@@ -106,6 +106,6 @@ mod tests {
         assert_eq!(repository.saves.get(), 1);
         let user = repository.get_current_user().await.unwrap().unwrap();
         assert_eq!(user.knowledge_set().study_cards().len(), 1);
-        assert!(user.knowledge_set().deleted_cards().len() >= 1);
+        assert!(!user.knowledge_set().deleted_cards().is_empty());
     }
 }
