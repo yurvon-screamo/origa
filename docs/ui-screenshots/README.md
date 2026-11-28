@@ -8,6 +8,10 @@
 
 | Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| words-full | words | mobile | en-US | 390×844 | 2026-11-28T16:37:24.708Z | b8b559f7 | не загружен |
+| words | words | mobile | en-US | 390×844 | 2026-11-28T16:37:24.595Z | b8b559f7 | не загружен |
+| words-full | words | mobile | vi-VN | 390×844 | 2026-11-28T16:34:10.751Z | b8b559f7 | не загружен |
+| words | words | mobile | vi-VN | 390×844 | 2026-11-28T16:34:10.639Z | b8b559f7 | не загружен |
 | writing-card | lesson-reading-quiz | mobile | ru-RU | 390×844 | 2026-11-28T14:20:35.282Z | 33ad91cc | [png](https://s3.origa.uwuwu.net/pr-screenshots/lesson-card-polish/lesson-reading-quiz--writing-card--mobile-db0842dd.png) |
 | quiz-answer | lesson-reading-quiz | mobile | ru-RU | 390×844 | 2026-11-28T14:19:36.054Z | 33ad91cc | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691/lesson-reading-quiz--quiz-answer--mobile-d79aeebd.png) |
 | quiz-question | lesson-reading-quiz | mobile | ru-RU | 390×844 | 2026-11-28T14:19:35.241Z | 33ad91cc | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691/lesson-reading-quiz--quiz-question--mobile-0a227cd9.png) |

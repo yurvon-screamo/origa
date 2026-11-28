@@ -1918,14 +1918,15 @@ input[type="submit"],
    The class is attached to the shell <main> by the SAME predicate that
    shows the bar (bottom_nav_visible_for) — the old fixed `pb-20` was
    smaller than the bar's real height (60px + inset) and let content end
-   UNDER the bar. Reset on ≥1024px, where the bar is lg-hidden. */
+   UNDER the bar. At ≥1024px the bar is `lg:hidden`, so its clearance is
+   replaced by the device inset: nothing else reserves the system zone. */
 .app-main-with-nav {
   padding-bottom: var(--bottom-nav-clearance);
 }
 
 @media (min-width: 1024px) {
   .app-main-with-nav {
-    padding-bottom: 0;
+    padding-bottom: var(--safe-bottom);
   }
 }
 
@@ -4265,6 +4266,23 @@ rt {
 
 .gap-4 {
   gap: 16px;
+}
+
+/* Wide EN/VI tab labels made the words action strip wider than the 342px
+   card content at 390px, pushing "+" past the card edge (uwuwu#413).
+   Keep this below the gap utilities: PageHeader adds `gap-2` to the same
+   element, so an earlier rule of equal specificity would lose the cascade.
+   Reuse the small-button horizontal padding and the 4px spacing step;
+   RU/KO keep the canon. */
+@media (max-width: 639px) {
+  .words-actions-compact {
+    gap: 4px;
+  }
+
+  .words-actions-compact .btn {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
 }
 
 .gap-6 {
