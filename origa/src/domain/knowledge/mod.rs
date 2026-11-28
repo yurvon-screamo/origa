@@ -17,6 +17,8 @@ mod stats_updater;
 mod tests;
 pub mod vocabulary;
 mod word_identity;
+mod word_identity_aliases;
+mod word_identity_key;
 
 use card::ImportDedupKey;
 pub use card::{Card, CardType, StudyCard};
@@ -39,6 +41,7 @@ pub use phrase::PhraseCard;
 pub use stats_tracker::StatsTracker;
 pub use vocabulary::{VocabularyCard, install_precompute_for_cards};
 pub use word_identity::{WordIdentityScanGroup, WordIdentityScanReport, scan_duplicate_cards};
+pub use word_identity_key::{WORD_ALIASES, WORD_CANDIDATES, WordKey, word_key};
 
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
