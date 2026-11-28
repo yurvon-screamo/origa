@@ -8,6 +8,10 @@
 
 | Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| words-full | words | mobile | en-US | 390×844 | 2026-11-28T16:37:24.708Z | b8b559f7 | не загружен |
+| words | words | mobile | en-US | 390×844 | 2026-11-28T16:37:24.595Z | b8b559f7 | не загружен |
+| words-full | words | mobile | vi-VN | 390×844 | 2026-11-28T16:34:10.751Z | b8b559f7 | не загружен |
+| words | words | mobile | vi-VN | 390×844 | 2026-11-28T16:34:10.639Z | b8b559f7 | не загружен |
 | lesson-complete | lesson-unification | mobile | ru-RU | 390×844 | 2026-11-28T04:34:26.332Z | 7f6660c0 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-unification--lesson-complete--mobile-0b78b017.png) |
 | acquaintance-training-answer-2 | lesson-unification | mobile | ru-RU | 390×844 | 2026-11-28T04:34:22.816Z | 7f6660c0 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-unification--acquaintance-training-answer-2--mobile-15cbd68a.png) |
 | acquaintance-training-answer-1 | lesson-unification | mobile | ru-RU | 390×844 | 2026-11-28T04:34:21.852Z | 7f6660c0 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-unification--acquaintance-training-answer-1--mobile-79786594.png) |
