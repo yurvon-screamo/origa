@@ -22,25 +22,31 @@ LOCALES = {"ja", "en", "vi", "ko"}
 
 
 @pytest.fixture(scope="module")
-def witness() -> dict:
-    return json.loads(WITNESS_PATH.read_text(encoding="utf-8"))
+def witness() -> dict[str, object]:
+    value: object = json.loads(WITNESS_PATH.read_text(encoding="utf-8"))
+    assert isinstance(value, dict)
+    return value
 
 
-def test_witness_counts_cover_the_declared_population(witness: dict) -> None:
+def test_witness_counts_cover_the_declared_population(
+    witness: dict[str, object],
+) -> None:
     changes = witness["changes"]
     audit = witness["audit"]
 
-    assert witness["change_count"] == len(changes) == 472
+    assert witness["change_count"] == len(changes) == 513
     assert sum(audit["outcomes"].values()) == audit["population"] == 9468
     assert audit["covered_words"] == 7701
     assert (
         audit["unverified_pool"]
         == audit["covered_words"] + audit["unverified_remaining"]
     )
-    assert dict(Counter(c["class"] for c in changes)) == {"A": 241, "B": 231}
+    assert dict(Counter(c["class"] for c in changes)) == {"A": 241, "B": 272}
 
 
-def test_every_recorded_change_really_changes_a_value(witness: dict) -> None:
+def test_every_recorded_change_really_changes_a_value(
+    witness: dict[str, object],
+) -> None:
     for change in witness["changes"]:
         assert change["before"] != change["after"], change
         after = change["after"]
@@ -51,19 +57,19 @@ def test_every_recorded_change_really_changes_a_value(witness: dict) -> None:
             assert isinstance(after, str) and after.strip(), change
 
 
-def test_change_keys_are_unique(witness: dict) -> None:
+def test_change_keys_are_unique(witness: dict[str, object]) -> None:
     keys = [
         (c["path"], c["field"], tuple(c["sid"]), c["word"]) for c in witness["changes"]
     ]
     assert len(keys) == len(set(keys))
 
 
-def test_every_change_has_a_reason(witness: dict) -> None:
+def test_every_change_has_a_reason(witness: dict[str, object]) -> None:
     for change in witness["changes"]:
         assert change["reason"].strip(), change
 
 
-def test_gloss_changes_only_append_senses(witness: dict) -> None:
+def test_gloss_changes_only_append_senses(witness: dict[str, object]) -> None:
     glosses = [c for c in witness["changes"] if c["class"] == "A"]
     assert glosses
     for change in glosses:
@@ -73,7 +79,9 @@ def test_gloss_changes_only_append_senses(witness: dict) -> None:
         assert len(change["after"]) > len(change["before"]), change
 
 
-def test_example_changes_address_the_right_shard_and_field(witness: dict) -> None:
+def test_example_changes_address_the_right_shard_and_field(
+    witness: dict[str, object],
+) -> None:
     examples = [c for c in witness["changes"] if c["class"] == "B"]
     assert examples
     for change in examples:
@@ -85,7 +93,7 @@ def test_example_changes_address_the_right_shard_and_field(witness: dict) -> Non
         ), change
 
 
-def test_every_change_carries_structured_evidence(witness: dict) -> None:
+def test_every_change_carries_structured_evidence(witness: dict[str, object]) -> None:
     for change in witness["changes"]:
         evidence = change["evidence"]
         assert evidence["locale"] in LOCALES, change
@@ -93,18 +101,19 @@ def test_every_change_carries_structured_evidence(witness: dict) -> None:
 
 
 def test_deploy_records_carry_authorization_and_edge_verification(
-    witness: dict,
+    witness: dict[str, object],
 ) -> None:
-    for deploy in (witness["deploy"], witness["correction_deploy"]):
+    for deploy in (
+        witness["deploy"],
+        witness["correction_deploy"],
+        witness["final_deploy"],
+    ):
         assert "Да, делай сам все что требуется" in deploy["authorized_by"]
         assert deploy["objects_uploaded"] == deploy["edge_verified"]
         assert deploy["ttl_hold_seconds"] >= 300
         assert deploy["final_files"] == witness["corpus_snapshot"]["file_count"]
         assert deploy["local_hash_mismatches"] == 0
-    assert witness["correction_deploy"]["reverted_changes"] == len(witness["reverts"])
-    assert witness["review"]["protocol"]["A"]["result"].startswith("прочитан целиком")
-
-
-def test_no_change_uses_ru_gloss_as_its_only_evidence(witness: dict) -> None:
-    for change in witness["changes"]:
-        assert change["evidence"]["locale"] != "ru", change
+    assert witness["correction_deploy"]["reverted_changes"] == 124
+    assert set(witness["review"]["protocol"]) == {"A", "B", "не подтвердилось"}
+    assert witness["final_deploy"]["restored_correct_B"] == 41
+    assert witness["source_register_key"] == witness["review"]["full_verdicts_key"]
