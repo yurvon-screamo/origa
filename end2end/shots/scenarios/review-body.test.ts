@@ -11,10 +11,8 @@ import type { ShotEntry } from "../manifest.ts";
 // The fake page models a lesson as a linear list of screens: every click
 // on a visible element advances to the next screen. That is enough for
 // the contracts under test here — stop conditions, captured counts,
-// frame names and the reroll budget. What it deliberately cannot see is
-// the ORDER of a reveal click vs the sink.shot that follows it (the fake
-// advances on click, so both orders look identical): the reveal-before-
-// capture ordering is pinned by the live capture run, not by these units.
+// frame names and the reroll budget. The quiz test reads the page at
+// the moment of sink.shot, so it pins the "frame before click" order.
 // Unsupported selectors fail loudly so a new selector shape in the walk
 // cannot silently pass against a broken model.
 

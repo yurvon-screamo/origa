@@ -53,10 +53,9 @@ export const lessonReadingQuizScenario: ShotScenario = {
               break;
             }
           }
-          // A second quiz in the same attempt means this pass cannot
-          // show the writing view: the quiz result state has no
-          // "next" control while the submit button is visible. Reroll
-          // the lesson instead of spinning on the same card.
+          // Once the quiz frame is in the sink, this attempt has
+          // proved its part. Further cards are left to another reroll;
+          // the writing view is not coupled to this walk any more.
           if (quizShot) break;
           await page.waitForTimeout(400);
           continue;

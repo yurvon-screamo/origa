@@ -3,6 +3,7 @@ import test from "node:test";
 
 import type { Page } from "@playwright/test";
 
+import { REVEALS } from "./review-body.ts";
 import { walkLessonCards } from "./lesson-view-walk.ts";
 
 function action(visible: boolean, onClick: () => void, clickFails = false) {
@@ -35,16 +36,7 @@ function fakePage(
     getByTestId: (id: string) => {
       if (id === "lesson-complete-screen")
         return action(Boolean(options.complete), () => undefined);
-      if (
-        [
-          "lesson-show-answer-btn",
-          "quiz-option-0",
-          "yesno-no-btn",
-          "audio-recall-reveal-btn",
-          "lesson-example-reveal",
-          "counter-binding-show-answer-btn",
-        ].includes(id)
-      ) {
+      if (REVEALS.includes(id)) {
         return action(
           !options.noReveal,
           () => clicked.push(`reveal:${id}`),
