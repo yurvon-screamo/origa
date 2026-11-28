@@ -1,7 +1,7 @@
 """Guards for the remainder translation-audit witness (uwuwu#1742).
 
 The witness is the reviewable artifact of this audit: corrections, the
-reviewer's protocol and both surgical CDN deploys are recorded here. The
+reviewer's protocol and all three surgical CDN deploys are recorded here. The
 canonical corpus lives outside the repository (ADR-083); these pure tests read
 the repository only, so a pin on mutable production state cannot rot.
 """
@@ -116,4 +116,19 @@ def test_deploy_records_carry_authorization_and_edge_verification(
     assert witness["correction_deploy"]["reverted_changes"] == 124
     assert set(witness["review"]["protocol"]) == {"A", "B", "не подтвердилось"}
     assert witness["final_deploy"]["restored_correct_B"] == 41
+    assert witness["final_deploy"]["stale_hashes_corrected"] == 7
+    assert "до корректирующего деплоя" in witness["final_deploy"]["manifest_base"]
     assert witness["source_register_key"] == witness["review"]["full_verdicts_key"]
+
+
+def test_caveats_and_pending_queue_have_external_carriers(
+    witness: dict[str, object],
+) -> None:
+    assert len(witness["caveat_restoration"]) == 11
+    for fix in witness["caveat_restoration"]:
+        assert fix["before"] != fix["after"], fix
+    assert witness["pending_queue_task"] == "origa#1775"
+    sids = [sid for item in witness["pending_queue"] for sid in item["sid"]]
+    assert sids and len(sids) == len(set(sids)), sids
+    for item in witness["pending_queue"]:
+        assert item["word"] and item["sid"] and item["reason"].strip(), item
