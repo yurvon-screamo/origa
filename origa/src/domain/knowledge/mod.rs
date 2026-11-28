@@ -40,7 +40,9 @@ pub(crate) use lesson_builder::{distribute_new_cards, jlpt_sort_key};
 pub use phrase::PhraseCard;
 pub use stats_tracker::StatsTracker;
 pub use vocabulary::{VocabularyCard, install_precompute_for_cards};
-pub use word_identity::{WordIdentityScanGroup, WordIdentityScanReport, scan_duplicate_cards};
+pub use word_identity::{
+    WordIdentityCleanupReport, WordIdentityScanGroup, WordIdentityScanReport, scan_duplicate_cards,
+};
 pub use word_identity_key::{WORD_ALIASES, WORD_CANDIDATES, WordKey, word_key};
 
 use serde::{Deserialize, Serialize};
@@ -251,6 +253,10 @@ impl KnowledgeSet {
 
         self.stats.merge(&new_values.stats);
         self.insights.merge(&new_values.insights);
+        // Key collisions from a remote device are resolved by the same
+        // deterministic winner as the startup cleanup, so no side wins by
+        // merge order or by local memory.
+        self.cleanup_word_identity();
         self.recalculate_daily_stats();
     }
 
@@ -695,6 +701,102 @@ impl KnowledgeSet {
             }
         }
         created
+    }
+
+    /// Idempotent cleanup of historical duplicates by the checked key.
+    ///
+    /// The winner is the card already stored under the canonical spelling,
+    /// otherwise the smallest Ulid. Memory from all losers is merged into
+    /// the winner; losers are removed with an id tombstone but without
+    /// touching the dismissed-companion blocklist. No card content is
+    /// rewritten. Example cards follow their word's key.
+    pub fn cleanup_word_identity(&mut self) -> WordIdentityCleanupReport {
+        let mut groups: HashMap<String, Vec<Ulid>> = HashMap::new();
+        for (id, study) in self.study_cards() {
+            if let Card::Vocabulary(vocab) = study.card() {
+                groups
+                    .entry(word_key(vocab.word().text()).as_str().to_string())
+                    .or_default()
+                    .push(*id);
+            }
+        }
+
+        let mut report = WordIdentityCleanupReport::default();
+        for (key, mut ids) in groups {
+            if ids.len() < 2 {
+                continue;
+            }
+            ids.sort_unstable();
+            report.groups_scanned += 1;
+            let winner = ids
+                .iter()
+                .copied()
+                .find(|id| {
+                    self.study_cards.get(id).is_some_and(|sc| {
+                        matches!(sc.card(), Card::Vocabulary(vocab) if vocab.word().text() == key)
+                    })
+                })
+                .unwrap_or(ids[0]);
+            for loser in ids.iter().copied().filter(|id| *id != winner) {
+                let Some(loser_card) = self.study_cards.remove(&loser) else {
+                    continue;
+                };
+                if let Some(winner_card) = self.study_cards.get_mut(&winner) {
+                    winner_card.merge(&loser_card);
+                }
+                self.deleted_cards.insert(loser);
+                report.removed.push(loser);
+            }
+            report.kept.push((winner, key));
+            report.groups_merged += 1;
+        }
+
+        let mut example_groups: HashMap<(String, u32), Vec<Ulid>> = HashMap::new();
+        for (id, study) in self.study_cards() {
+            if let Card::Example(example) = study.card() {
+                example_groups
+                    .entry((
+                        word_key(example.word()).as_str().to_string(),
+                        example.sentence_id(),
+                    ))
+                    .or_default()
+                    .push(*id);
+            }
+        }
+        for ((key, sentence_id), mut ids) in example_groups {
+            ids.sort_unstable();
+            let winner = ids[0];
+            for loser in ids.iter().copied().filter(|id| *id != winner) {
+                let Some(loser_card) = self.study_cards.remove(&loser) else {
+                    continue;
+                };
+                if let Some(winner_card) = self.study_cards.get_mut(&winner) {
+                    winner_card.merge(&loser_card);
+                }
+                self.deleted_cards.insert(loser);
+                report.removed.push(loser);
+            }
+            if let Some(winner_card) = self.study_cards.get_mut(&winner) {
+                let Card::Example(example) = winner_card.card() else {
+                    continue;
+                };
+                if example.word() != key {
+                    winner_card.replace_card(Card::Example(ExampleCard::new(key, sentence_id)));
+                }
+            }
+        }
+
+        report.unresolved = word_identity_key::WORD_CANDIDATES
+            .iter()
+            .filter(|surface| {
+                self.study_cards().values().any(|sc| {
+                    matches!(sc.card(), Card::Vocabulary(vocab) if vocab.word().text() == **surface)
+                })
+            })
+            .map(|surface| surface.to_string())
+            .collect();
+        self.recalculate_daily_stats();
+        report
     }
 
     fn recalculate_daily_stats(&mut self) {

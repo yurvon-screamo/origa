@@ -396,6 +396,10 @@ impl User {
         self.knowledge_set.update_card_content(card_id, new_card)
     }
 
+    pub fn cleanup_word_identity(&mut self) -> crate::domain::WordIdentityCleanupReport {
+        self.knowledge_set.cleanup_word_identity()
+    }
+
     pub fn create_companion_vocab_cards(&mut self, kanji_char: &str) -> Vec<StudyCard> {
         self.knowledge_set
             .create_companion_vocab_cards(kanji_char, &self.native_language)

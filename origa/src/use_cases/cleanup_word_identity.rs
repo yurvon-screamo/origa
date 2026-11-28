@@ -1,0 +1,111 @@
+//! Idempotent cleanup of historical word duplicates (uwuwu#1759).
+//!
+//! Runs at startup after onboarding. Deliberately uses the local `save`
+//! path, like the other startup migrations: the push to the server happens
+//! at the gated sync checkpoint. The user record is re-read immediately
+//! before the mutation so a concurrent import is not overwritten.
+
+use crate::domain::{OrigaError, WordIdentityCleanupReport};
+use crate::traits::UserRepository;
+
+#[derive(Clone)]
+pub struct CleanupWordIdentityUseCase<'a, R: UserRepository> {
+    repository: &'a R,
+}
+
+impl<'a, R: UserRepository> CleanupWordIdentityUseCase<'a, R> {
+    pub fn new(repository: &'a R) -> Self {
+        Self { repository }
+    }
+
+    pub async fn execute(&self) -> Result<WordIdentityCleanupReport, OrigaError> {
+        let Some(mut user) = self.repository.get_current_user().await? else {
+            return Ok(WordIdentityCleanupReport::default());
+        };
+        if !user.is_onboarding_completed() {
+            return Ok(WordIdentityCleanupReport::default());
+        }
+        let report = user.cleanup_word_identity();
+        if report.groups_merged == 0 {
+            return Ok(report);
+        }
+        // Re-read before save: a card created while the cleanup was running
+        // must not be lost. Applying the same cleanup to the fresh record
+        // keeps the result deterministic.
+        if let Some(mut fresh) = self.repository.get_current_user().await? {
+            let fresh_report = fresh.cleanup_word_identity();
+            self.repository.save(&fresh).await?;
+            return Ok(fresh_report);
+        }
+        self.repository.save(&user).await?;
+        Ok(report)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+    use std::future::Future;
+    use ulid::Ulid;
+
+    use crate::domain::{Card, NativeLanguage, User, VocabularyCard, value_objects::Question};
+    use crate::use_cases::tests::fixtures::InMemoryUserRepository;
+
+    struct CountingRepository {
+        inner: InMemoryUserRepository,
+        saves: Cell<usize>,
+    }
+
+    impl UserRepository for CountingRepository {
+        fn get_current_user(&self) -> impl Future<Output = Result<Option<User>, OrigaError>> {
+            self.inner.get_current_user()
+        }
+
+        fn save(&self, user: &User) -> impl Future<Output = Result<(), OrigaError>> {
+            self.saves.set(self.saves.get() + 1);
+            self.inner.save(user)
+        }
+
+        fn delete(&self, user_id: Ulid) -> impl Future<Output = Result<(), OrigaError>> {
+            self.inner.delete(user_id)
+        }
+    }
+
+    fn user_with_alias_pair() -> User {
+        let mut user = User::new("m@e.st".to_string(), NativeLanguage::Russian, None);
+        user.mark_onboarding_completed();
+        for word in ["祭", "祭り"] {
+            let card = Card::Vocabulary(VocabularyCard::new(
+                Question::new(word.to_string()).unwrap(),
+            ));
+            user.knowledge_set_mut()
+                .study_cards_mut_for_test()
+                .insert(Ulid::new(), crate::domain::StudyCard::new(card));
+        }
+        user
+    }
+
+    #[tokio::test]
+    async fn cleanup_merges_history_once_and_saves_locally() {
+        // Arrange
+        let repository = CountingRepository {
+            inner: InMemoryUserRepository::with_user(user_with_alias_pair()),
+            saves: Cell::new(0),
+        };
+
+        // Act
+        let report = CleanupWordIdentityUseCase::new(&repository)
+            .execute()
+            .await
+            .unwrap();
+
+        // Assert
+        assert_eq!(report.groups_merged, 1);
+        assert_eq!(report.removed.len(), 1);
+        assert_eq!(repository.saves.get(), 1);
+        let user = repository.get_current_user().await.unwrap().unwrap();
+        assert_eq!(user.knowledge_set().study_cards().len(), 1);
+        assert!(user.knowledge_set().deleted_cards().len() >= 1);
+    }
+}

@@ -374,8 +374,10 @@ pub fn start_dictionary_loading(
             }
         });
 
-        // Read-only duplicate scan: reports exact-key duplicates; never saves.
+        // Read-only duplicate scan, then idempotent cleanup of historical
+        // alias duplicates (uwuwu#1759). Cleanup writes locally only.
         crate::loaders::word_identity_scan::spawn(repository.clone());
+        crate::loaders::word_identity_scan::spawn_cleanup(repository.clone());
 
         // Phase C: jlpt_content (depends on kanji + grammar)
         if let Err(e) = load_with_retry(load_jlpt_content, 1).await {

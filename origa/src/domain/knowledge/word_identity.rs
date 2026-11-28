@@ -32,6 +32,16 @@ pub struct WordIdentityScanReport {
     pub groups: Vec<WordIdentityScanGroup>,
 }
 
+/// Result of the one-time, idempotent cleanup of historical duplicates.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct WordIdentityCleanupReport {
+    pub groups_scanned: usize,
+    pub groups_merged: usize,
+    pub kept: Vec<(ulid::Ulid, String)>,
+    pub removed: Vec<ulid::Ulid>,
+    pub unresolved: Vec<String>,
+}
+
 impl WordIdentityScanReport {
     pub fn group_count(&self) -> usize {
         self.groups.len()

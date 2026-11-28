@@ -2449,3 +2449,86 @@ fn decode_external_seed_file() {
         Err(e) => println!("DECODE_FAIL: {e}"),
     }
 }
+
+#[test]
+fn cleanup_merges_alias_memory_and_tombstones_the_loser() {
+    // Arrange
+    let mut set = KnowledgeSet::new();
+    let canonical = StudyCard::new(create_vocab_card("祭"));
+    let mut variant = StudyCard::new(create_vocab_card("祭り"));
+    let memory = create_known_memory_state();
+    variant.apply_review(memory, crate::domain::Rating::Good);
+    let winner_id = *canonical.card_id();
+    let loser_id = *variant.card_id();
+    set.study_cards.insert(winner_id, canonical);
+    set.study_cards.insert(loser_id, variant);
+
+    // Act
+    let report = set.cleanup_word_identity();
+
+    // Assert
+    assert_eq!(report.groups_merged, 1);
+    assert_eq!(report.kept, vec![(winner_id, "祭".to_string())]);
+    assert_eq!(report.removed, vec![loser_id]);
+    assert!(set.study_cards.contains_key(&winner_id));
+    assert!(!set.study_cards.contains_key(&loser_id));
+    assert!(set.deleted_cards().contains(&loser_id));
+    let winner = set.get_card(winner_id).unwrap();
+    assert!(winner.memory().is_known_card());
+    assert_eq!(winner.memory().reps(), 1);
+    assert!(set.deleted_companion_words_for_test().is_empty());
+}
+
+#[test]
+fn cleanup_is_idempotent_and_leaves_independent_articles_alone() {
+    // Arrange
+    let mut set = KnowledgeSet::new();
+    for word in [
+        "たべました",
+        "たべる",
+        "食べました",
+        "食べる",
+        "見る",
+        "見える",
+    ] {
+        set.study_cards
+            .insert(ulid::Ulid::new(), StudyCard::new(create_vocab_card(word)));
+    }
+
+    // Act
+    let first = set.cleanup_word_identity();
+    let second = set.cleanup_word_identity();
+
+    // Assert
+    assert_eq!(first.groups_merged, 1);
+    assert_eq!(second.groups_merged, 0);
+    assert!(second.removed.is_empty());
+    assert_eq!(set.study_cards().len(), 3);
+}
+
+#[test]
+fn merge_converges_to_the_canonical_winner_from_both_directions() {
+    // Arrange: each device has the pair with a different local review.
+    fn device() -> KnowledgeSet {
+        let mut set = KnowledgeSet::new();
+        let mut variant = StudyCard::new(create_vocab_card("祭り"));
+        variant.apply_review(create_known_memory_state(), crate::domain::Rating::Good);
+        set.study_cards
+            .insert(ulid::Ulid::new(), StudyCard::new(create_vocab_card("祭")));
+        set.study_cards.insert(ulid::Ulid::new(), variant);
+        set
+    }
+
+    let mut left = device();
+    let right = device();
+
+    // Act
+    left.merge(&right);
+
+    // Assert
+    assert_eq!(left.study_cards().len(), 1);
+    let winner = left.study_cards().values().next().unwrap();
+    assert!(matches!(winner.card(), Card::Vocabulary(v) if v.word().text() == "祭"));
+    assert_eq!(winner.memory().reps(), 1);
+    assert!(!left.deleted_cards().is_empty());
+}
