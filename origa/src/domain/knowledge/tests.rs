@@ -1664,6 +1664,52 @@ mod companion_vocab_cards {
     }
 
     #[test]
+    fn create_card_accepts_canonical_next_to_historical_variant() {
+        // Arrange
+        let mut knowledge_set = KnowledgeSet::new();
+        knowledge_set
+            .study_cards
+            .insert(ulid::Ulid::new(), StudyCard::new(create_vocab_card("祭り")));
+
+        // Act
+        let canonical = create_vocab_card("祭");
+        let added = knowledge_set.create_card(canonical.clone());
+        let variant = knowledge_set.create_card(create_vocab_card("祭り"));
+
+        // Assert
+        assert!(
+            added.is_ok(),
+            "canonical word must not be blocked by a variant"
+        );
+        assert!(matches!(variant, Err(OrigaError::DuplicateCard { .. })));
+    }
+
+    #[test]
+    fn create_companion_vocab_cards_skips_alias_of_existing_canonical() {
+        real_dictionaries_or_skip!();
+
+        // Arrange
+        let mut knowledge_set = KnowledgeSet::new();
+        let canonical = VocabularyCard::from_known_word("祭", &NativeLanguage::Russian).unwrap();
+        knowledge_set
+            .create_card(Card::Vocabulary(canonical))
+            .unwrap();
+
+        // Act
+        knowledge_set.create_companion_vocab_cards("祭", &NativeLanguage::Russian);
+
+        // Assert
+        let festival_cards = knowledge_set
+            .study_cards()
+            .values()
+            .filter(|study| {
+                matches!(study.card(), Card::Vocabulary(card) if crate::domain::word_key(card.word().text()).as_str() == "祭")
+            })
+            .count();
+        assert_eq!(festival_cards, 1);
+    }
+
+    #[test]
     fn create_companion_vocab_cards_creates_fewer_than_max() {
         real_dictionaries_or_skip!();
 

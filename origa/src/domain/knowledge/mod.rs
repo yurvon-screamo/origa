@@ -107,9 +107,56 @@ pub struct KnowledgeSet {
     import_dedup_index: Option<ImportDedupIndex>,
 }
 
-/// Dedup index maintained while a bulk import is active: one
-/// [`ImportDedupKey`] per existing card.
-type ImportDedupIndex = HashSet<ImportDedupKey>;
+/// Dedup index maintained while a bulk import is active. Exact keys reject
+/// identical surfaces; word keys reject a variant when a card with the same
+/// checked key exists. A canonical surface is always allowed next to a
+/// historical variant — the startup cleanup merges the pair later.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+struct ImportDedupIndex {
+    exact: HashSet<ImportDedupKey>,
+    word_keys: HashSet<String>,
+}
+
+impl ImportDedupIndex {
+    fn from_cards<'a>(cards: impl Iterator<Item = &'a Card>) -> Self {
+        let mut index = Self::default();
+        for card in cards {
+            index.insert(card);
+        }
+        index
+    }
+
+    fn insert(&mut self, card: &Card) {
+        self.exact.insert(ImportDedupKey::new(card));
+        if let Card::Vocabulary(vocab) = card {
+            self.word_keys
+                .insert(word_key(vocab.word().text()).as_str().to_string());
+        }
+    }
+
+    fn remove(&mut self, card: &Card) {
+        self.exact.remove(&ImportDedupKey::new(card));
+        if let Card::Vocabulary(vocab) = card {
+            self.word_keys
+                .remove(word_key(vocab.word().text()).as_str());
+        }
+    }
+
+    fn rejects(&self, card: &Card) -> bool {
+        if self.exact.contains(&ImportDedupKey::new(card)) {
+            return true;
+        }
+        if let Card::Vocabulary(vocab) = card {
+            let key = word_key(vocab.word().text());
+            if !key.is_canonical_surface(vocab.word().text())
+                && self.word_keys.contains(key.as_str())
+            {
+                return true;
+            }
+        }
+        false
+    }
+}
 
 fn deserialize_study_cards<'de, D>(deserializer: D) -> Result<HashMap<Ulid, StudyCard>, D::Error>
 where
@@ -266,12 +313,15 @@ impl KnowledgeSet {
             .remove(&card_id)
             .ok_or(OrigaError::CardNotFound { card_id })?;
         if let Card::Vocabulary(vocab) = removed.card() {
+            let key = word_key(vocab.word().text());
             self.deleted_companion_words
                 .insert(vocab.word().text().to_string());
+            self.deleted_companion_words
+                .insert(key.as_str().to_string());
         }
         self.deleted_cards.insert(card_id);
         if let Some(index) = &mut self.import_dedup_index {
-            index.remove(&ImportDedupKey::new(removed.card()));
+            index.remove(removed.card());
         } else {
             self.recalculate_daily_stats();
         }
@@ -296,12 +346,11 @@ impl KnowledgeSet {
     pub fn create_card(&mut self, card: Card) -> Result<StudyCard, OrigaError> {
         let study_card = StudyCard::new(card);
         let card_id = *study_card.card_id();
-        let dedup_key = ImportDedupKey::new(study_card.card());
 
         // Bulk-import mode checks uniqueness against the dedup index (O(1));
         // outside it, the linear scan keeps the single-card path as-is.
         if let Some(index) = &self.import_dedup_index {
-            if index.contains(&dedup_key) {
+            if index.rejects(study_card.card()) {
                 return Err(OrigaError::DuplicateCard {
                     question: study_card.card().content_key(),
                 });
@@ -326,11 +375,13 @@ impl KnowledgeSet {
         // dismissal. The companion path skips blocklisted words BEFORE reaching
         // `create_card`, so this eviction never fires for companion cards.
         if let Card::Vocabulary(vocab) = study_card.card() {
+            let key = word_key(vocab.word().text());
             self.deleted_companion_words.remove(vocab.word().text());
+            self.deleted_companion_words.remove(key.as_str());
         }
 
         if let Some(index) = &mut self.import_dedup_index {
-            index.insert(dedup_key);
+            index.insert(study_card.card());
         } else {
             self.recalculate_daily_stats();
         }
@@ -344,12 +395,9 @@ impl KnowledgeSet {
     /// full scans made those imports quadratic (the "N2 onboarding import is
     /// unusably slow" bug).
     pub(crate) fn begin_bulk_import(&mut self) {
-        self.import_dedup_index = Some(
-            self.study_cards
-                .values()
-                .map(|sc| ImportDedupKey::new(sc.card()))
-                .collect(),
-        );
+        self.import_dedup_index = Some(ImportDedupIndex::from_cards(
+            self.study_cards.values().map(|sc| sc.card()),
+        ));
     }
 
     /// Leaves bulk-import mode: drops the dedup index and recalculates the
@@ -383,6 +431,22 @@ impl KnowledgeSet {
         map
     }
 
+    /// A variant cannot be created beside an existing card with the same
+    /// checked key. The canonical spelling is exempt: a historical variant
+    /// must not block adding the dictionary word (uwuwu#1759).
+    fn variant_key_conflict(&self, card: &Card) -> bool {
+        let Card::Vocabulary(vocab) = card else {
+            return false;
+        };
+        let key = word_key(vocab.word().text());
+        if key.is_canonical_surface(vocab.word().text()) {
+            return false;
+        }
+        self.study_cards.values().any(|existing| {
+            matches!(existing.card(), Card::Vocabulary(other) if word_key(other.word().text()) == key)
+        })
+    }
+
     fn validate_unique_card(&self, card: &Card) -> Result<(), OrigaError> {
         if self.study_cards.values().any(|c| match (card, c.card()) {
             (Card::Vocabulary(vocabulary_card), Card::Vocabulary(existing_vocabulary_card)) => {
@@ -402,7 +466,8 @@ impl KnowledgeSet {
             },
 
             _ => false,
-        }) {
+        }) || self.variant_key_conflict(card)
+        {
             return Err(OrigaError::DuplicateCard {
                 question: card.content_key(),
             });
@@ -598,7 +663,12 @@ impl KnowledgeSet {
                 );
                 continue;
             }
-            if self.deleted_companion_words.contains(word.as_str()) {
+            let companion_key = word_key(word);
+            if self.deleted_companion_words.contains(word.as_str())
+                || self
+                    .deleted_companion_words
+                    .contains(companion_key.as_str())
+            {
                 tracing::debug!(
                     kanji = %kanji_char,
                     word = %word,

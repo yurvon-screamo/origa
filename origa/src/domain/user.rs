@@ -313,9 +313,10 @@ impl User {
     pub fn is_word_known(&self, word: &str) -> WordKnowledge {
         let meaning = get_translation(word, self.native_language());
 
+        let key = crate::domain::word_key(word);
         for study_card in self.knowledge_set().study_cards().values() {
             if let Card::Vocabulary(vocab_card) = study_card.card()
-                && vocab_card.word().text() == word
+                && crate::domain::word_key(vocab_card.word().text()) == key
             {
                 return WordKnowledge {
                     is_known: true,

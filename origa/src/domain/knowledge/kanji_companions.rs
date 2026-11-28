@@ -256,10 +256,10 @@ fn find_vocab_card<'a>(
     knowledge_set: &'a KnowledgeSet,
     word: &str,
 ) -> Option<(&'a Ulid, &'a super::StudyCard)> {
-    knowledge_set
-        .study_cards()
-        .iter()
-        .find(|(_, sc)| matches!(sc.card(), Card::Vocabulary(vocab) if vocab.word().text() == word))
+    let key = super::word_key(word);
+    knowledge_set.study_cards().iter().find(|(_, sc)| {
+        matches!(sc.card(), Card::Vocabulary(vocab) if super::word_key(vocab.word().text()) == key)
+    })
 }
 
 fn append_companions(
@@ -379,7 +379,9 @@ mod tests {
         }
 
         for word in &all_popular_words {
-            ks.create_card(create_vocab_card(word)).unwrap();
+            // Writing variants of one word now share a checked key; the
+            // duplicate is expected and is not part of this cap test.
+            let _ = ks.create_card(create_vocab_card(word));
         }
 
         assert!(
