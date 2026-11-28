@@ -296,6 +296,7 @@ mod severity_routing_wasm {
     #[wasm_bindgen_test]
     async fn chunk_fetch_failure_online_is_error() {
         let _online = OnlineOverride::install(true);
+        let _reachable = crate::core::tauri_mock::CdnReachableGuard::install();
         reset_stores();
         let install = index_then_dead_cdn();
         load_examples_via(&install).await.expect("index fixture");
@@ -347,6 +348,7 @@ mod severity_routing_wasm {
         // 404 / broken deploy) kills examples for the session — it must
         // report, not vanish into the caller's warn (uwuwu#1454 round 4).
         let _online = OnlineOverride::install(true);
+        let _reachable = crate::core::tauri_mock::CdnReachableGuard::install();
         reset_stores();
         // No index stub: every fetch fails.
         let cdn = MockCdn::new(vec![]);
@@ -389,6 +391,7 @@ mod severity_routing_wasm {
     #[wasm_bindgen_test]
     async fn unparsable_payload_is_error_while_online() {
         let _online = OnlineOverride::install(true);
+        let _reachable = crate::core::tauri_mock::CdnReachableGuard::install();
         reset_stores();
         let cdn = MockCdn::new(vec![
             ("examples/index.json".to_string(), INDEX_JSON.to_string()),

@@ -230,8 +230,19 @@ async fn load_words(content: &mut JlptContent) -> Result<(), OrigaError> {
 
     let total_words: usize = content.words_by_level.values().map(|s| s.len()).sum();
     if total_words == 0 {
+        // Fetch failures were already severity-routed by the aggregate
+        // above; reaching here without them means every file arrived and
+        // parsed but holds no words — a content bug regardless of
+        // connectivity (the rule this loader pins). It used to be caught
+        // only by the caller's unconditional `error!`, which is now a
+        // breadcrumb-safe debug (uwuwu#1454 round 6).
+        if fetch_failures.is_empty() {
+            tracing::error!(
+                "JLPT words content is empty: all level files fetched and parsed, zero words"
+            );
+        }
         return Err(OrigaError::RepositoryError {
-            reason: "No JLPT words loaded from CDN — all fetches failed".to_string(),
+            reason: "No JLPT words loaded from CDN".to_string(),
         });
     }
 
@@ -286,6 +297,7 @@ mod wasm_tests {
     #[wasm_bindgen_test]
     fn fetch_failures_online_are_one_error_event() {
         let _online = OnlineOverride::install(true);
+        let _reachable = crate::core::tauri_mock::CdnReachableGuard::install();
         log_capture::install();
         log_capture::take_events();
         report_jlpt_fetch_failures(&failures(5), 5);
@@ -312,6 +324,7 @@ mod wasm_tests {
     #[wasm_bindgen_test]
     fn no_failures_emit_nothing() {
         let _online = OnlineOverride::install(true);
+        let _reachable = crate::core::tauri_mock::CdnReachableGuard::install();
         log_capture::install();
         log_capture::take_events();
         report_jlpt_fetch_failures(&[], 5);

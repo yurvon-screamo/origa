@@ -381,6 +381,7 @@ mod wasm_tests {
     async fn outright_failure_online_returns_to_idle_with_error() {
         init_leptos_executor();
         let _online = OnlineOverride::install(true);
+        let _reachable = crate::core::tauri_mock::CdnReachableGuard::install();
         let store = store_in_idle();
         log_capture::install();
         log_capture::take_events();
@@ -440,6 +441,7 @@ mod wasm_tests {
     async fn partial_run_settles_complete() {
         init_leptos_executor();
         let _online = OnlineOverride::install(true);
+        let _reachable = crate::core::tauri_mock::CdnReachableGuard::install();
         let store = store_in_idle();
         log_capture::install();
         log_capture::take_events();

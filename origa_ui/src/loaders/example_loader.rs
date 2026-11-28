@@ -108,8 +108,8 @@ pub async fn load_example_detail_via<P: CdnProvider>(
                 if let Err(e) = cache_example_details(&json) {
                     // The fetch succeeded, the payload did not parse/cache
                     // — a content bug regardless of connectivity (the same
-                    // rule the JLPT loader pins), bounded by user
-                    // navigation.
+                    // rule the JLPT loader pins). The fetch branch above
+                    // carries the per-word bound note.
                     tracing::error!(
                         chunk_id = chunk_id,
                         error = ?e,

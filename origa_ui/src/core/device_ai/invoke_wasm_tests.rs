@@ -95,7 +95,7 @@ const COMPLETION_TICKS: u32 = 300;
 /// Fake invoke resolution delay. Spawned callers are scheduled by the browser,
 /// so the shared-query window must outlast a slow CI scheduler; the 25 ms
 /// value let the third caller arrive after the first query had settled, and
-/// on a loaded page (GC sweeps over the mount-reaper's freed heaps, uwuwu#1454
+/// on a loaded page (GC sweeps, deadline-adjacent runner load — uwuwu#1454
 /// round 5) even 150 ms was exceeded — 400 ms covers a full GC pause.
 const FAKE_INVOKE_DELAY_MS: i32 = 400;
 

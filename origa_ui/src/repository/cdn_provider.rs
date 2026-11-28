@@ -43,7 +43,16 @@ static CDN_UNREACHABLE: std::sync::atomic::AtomicBool = std::sync::atomic::Atomi
 
 #[cfg(any(target_arch = "wasm32", test))]
 pub fn mark_cdn_unreachable() {
-    CDN_UNREACHABLE.store(true, std::sync::atomic::Ordering::Release);
+    // The clear→set transition is itself the root incident of the loading
+    // pipeline (uwuwu#1454 round 6 review): an online user whose CDN host
+    // is dead (refusal, DNS, TLS, idle timeout) used to leave zero events
+    // — the verdict now reports once per unavailability episode, at the
+    // probe/manifest root. The loaders' cascading failures stay
+    // breadcrumbs through the shared severity gate.
+    let first = !CDN_UNREACHABLE.swap(true, std::sync::atomic::Ordering::Release);
+    if first {
+        crate::tracing_console::report_cdn_unreachable_incident();
+    }
 }
 
 pub fn is_cdn_unreachable() -> bool {

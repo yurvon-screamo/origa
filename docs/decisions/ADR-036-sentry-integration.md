@@ -393,17 +393,26 @@ error! point — produced **zero** Sentry events since this ADR shipped:
   "latest" — anything keyed on console-capture channels or lazy surfaces is
   fragile by construction (broken twice: v7→v8, v8→v10). Key delivery on the
   eager `captureException`/`captureMessage` surface.
-- Background network failures follow an ADR-079-style severity invariant:
-  online failure of a load-bearing fetch = `error!` (event); offline or
-  best-effort step = `warn!` (breadcrumbs) — an offline start must not flood
-  Sentry with error events. **The offline verdict never rests on
-  `navigator.onLine` alone** (ADR-053 §2: WKWebView lies in both
-  directions): the shared gate reports an incident only while the browser
-  claims online AND the startup probe has not proven the CDN unreachable
-  (`CdnUnreachable`, ADR-053). Known residual: a spurious `onLine=false`
-  while the CDN is actually reachable under-reports to breadcrumbs —
-  disproving the browser's offline claim would need a probe per failure;
-  accepted (uwuwu#1454 round 4).
+- Background network failures follow an ADR-079-style severity invariant
+  (uwuwu#1454, review round 6):
+  - **Root incident**: when the startup probe or the manifest fetch proves
+    the CDN unreachable, ONE `error!` event lands at that root per
+    unavailability episode (the clear→set transition of `CdnUnreachable`);
+    an offline browser claim degrades the root report to `warn!`. A dead
+    CDN host (refusal, DNS, TLS, idle timeout) with an online user is the
+    canonical incident of the loading pipeline and must not be silent.
+  - **Cascade**: downstream loader failures go through the shared gate
+    (`report_network_failure`): `error!` only while the browser claims
+    online AND the CDN has not been proven unreachable, `warn!`
+    (breadcrumbs) otherwise — an offline start must not flood Sentry.
+  - **The verdict never rests on `navigator.onLine` alone** (ADR-053 §2:
+    WKWebView lies in both directions): the gate combines the browser
+    signal with the probe verdict. Known residual — **owner fork, not
+    accepted by default**: a spurious `onLine=false` while the CDN is
+    actually reachable under-reports to breadcrumbs; disproving the
+    browser's offline claim would need a probe per failure.
+- Severity events carry a `src/…:line` source locator (`#[track_caller]` at
+  the shared gate) instead of pointing at the helper's internals.
 
 ### Actual state recorded (was "NOT TOUCHED" before)
 
@@ -424,11 +433,14 @@ error! point — produced **zero** Sentry events since this ADR shipped:
     `debug-files upload -t elf <path>...` — 3.x removed `--no-progress`
     and `--include`, and the first wiring died on exactly that; DIFs bind
     by build-id, so there is no release flag to pass. **Release-train
-    policy (explicit, review round 2): the upload step is
-    `continue-on-error` — missing debug files degrade crash symbolication
-    but must not fail the tag build** (a rotated token with wrong scopes
-    would otherwise red-light the whole release); the failing step stays
-    visible in the run UI.
+    policy (explicit, review round 2; owner fork still open — see below):
+    the upload step is `continue-on-error` — missing debug files degrade
+    crash symbolication but must not fail the tag build** (a rotated token
+    with wrong scopes would otherwise red-light the whole release). The
+    failing step shows as a WARNING in the run UI and the job stays green —
+    there is no notification on it, so a silently stopped upload after a
+    token rotation may go unnoticed until symbolication gaps surface in
+    Sentry.
   - **Known cost, owner fork open (Linux):** the job builds with
     `STRIP=none` + line-tables, and tauri fuses compile with bundling —
     deb/rpm carry the unstripped binary: measured 8.31 → 14.76 MiB per

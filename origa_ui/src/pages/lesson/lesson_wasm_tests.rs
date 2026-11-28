@@ -5403,7 +5403,12 @@ mod know_confirm_dispose {
     /// the suite order is a codegen-unit artifact that reshuffles on any
     /// source change (uwuwu#1454 fix round) — a predecessor test's late
     /// disposal panic can be mid-unwind exactly when this test arms.
-    /// Retry across ticks instead of failing on foreign noise.
+    /// Retry across ticks; if the thread never quiets (a real earlier
+    /// panic leaves the thread's panic counter non-zero for the rest of
+    /// the page — std refuses hook modification forever after), degrade
+    /// to an unarmed run instead of amplifying the foreign cascade into
+    /// this test's failure (uwuwu#1454 round 6 review: the cascade
+    /// itself has no owner; this test only refuses to add to it).
     async fn arm_task_panic_detector() {
         TASK_PANIC_SEEN.with(|flag| flag.set(false));
         if HOOK_ARMED.with(Cell::get) {
@@ -5425,8 +5430,9 @@ mod know_confirm_dispose {
             // A foreign panic is mid-unwind; let it drain, then retry.
             gloo_timers::future::TimeoutFuture::new(10).await;
         }
-        // Last resort unguarded: if the thread never quiets, surface loud.
-        install();
+        // Unarmed run: late task panics go undetected by THIS test (the
+        // runner still fails the test that owns the panic). The detector
+        // must not become a second failure on top of a foreign one.
     }
 
     fn assert_no_task_panic(context: &str) {

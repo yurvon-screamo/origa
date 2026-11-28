@@ -93,12 +93,29 @@ pub fn all_available_caps() -> JsValue {
     caps.into()
 }
 
-/// Overrides `navigator.userAgent` for the duration of the guard's lifetime
-/// (RAII restore on drop).
-///
-/// `platform_name()` reads the UA before the Tauri check, so an Android UA
-/// alone pins the platform to "android" even in a plain browser page — the
-/// same precedence the device gate relies on.
+/// Ensures the process-global unreachable verdict is CLEARED for the
+/// guard's lifetime and re-cleared on drop (RAII, the
+/// `UnreachableGuard` pattern from the dictionary heal tests). The
+/// probe state of a normal online start: without it, a flag raised by an
+/// earlier test silently turns "online = `error!`" assertions into
+/// "offline = `warn!`" with a misleading diagnosis (uwuwu#1454 round 6
+/// review — the same order-fragility class the e24444ae isolation
+/// round fixed).
+pub struct CdnReachableGuard;
+
+impl CdnReachableGuard {
+    pub fn install() -> Self {
+        crate::repository::cdn_provider::clear_cdn_unreachable();
+        Self
+    }
+}
+
+impl Drop for CdnReachableGuard {
+    fn drop(&mut self) {
+        crate::repository::cdn_provider::clear_cdn_unreachable();
+    }
+}
+
 /// Installs a data descriptor for `navigator.<key>` and returns the
 /// original own-property descriptor (absent when the property only lived
 /// on a grand prototype). Shared by the navigator overrides below — the
@@ -156,6 +173,12 @@ fn restore_navigator_override(key: &str, original: Option<JsValue>) {
     }
 }
 
+/// Overrides `navigator.userAgent` for the duration of the guard's lifetime
+/// (RAII restore on drop).
+///
+/// `platform_name()` reads the UA before the Tauri check, so an Android UA
+/// alone pins the platform to "android" even in a plain browser page — the
+/// same precedence the device gate relies on.
 pub struct UserAgentOverride {
     original: Option<JsValue>,
 }

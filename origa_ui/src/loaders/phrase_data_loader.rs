@@ -279,6 +279,7 @@ mod wasm_tests {
     #[wasm_bindgen_test]
     fn fetch_failures_online_are_one_error_event_with_details() {
         let _online = OnlineOverride::install(true);
+        let _reachable = crate::core::tauri_mock::CdnReachableGuard::install();
         log_capture::install();
         log_capture::take_events();
         let mut outcomes = fetch_failed(2);
@@ -310,6 +311,7 @@ mod wasm_tests {
         // Online: a payload that arrived but does not parse is a content
         // bug — error even though the network is fine.
         let _online = OnlineOverride::install(true);
+        let _reachable = crate::core::tauri_mock::CdnReachableGuard::install();
         log_capture::install();
         log_capture::take_events();
         report_batch_outcomes(
@@ -341,6 +343,7 @@ mod wasm_tests {
     #[wasm_bindgen_test]
     fn clean_batch_emits_no_events() {
         let _online = OnlineOverride::install(true);
+        let _reachable = crate::core::tauri_mock::CdnReachableGuard::install();
         log_capture::install();
         log_capture::take_events();
         report_batch_outcomes(&[ChunkOutcome::Loaded, ChunkOutcome::Loaded], 2);

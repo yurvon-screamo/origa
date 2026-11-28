@@ -147,13 +147,15 @@ enum FailureSeverity {
 /// Runs one resource loader and flips its readiness flag the moment that
 /// loader finishes — success or failure — instead of after the stage-wide
 /// `join!` barrier, so the loading overlay reflects real per-resource
-/// progress. Known limitation (uwuwu#1454 round 4): the severity gate
-/// cannot classify the error kind, so a non-network failure (a corrupted
-/// payload surfacing as `Err`) while offline degrades to `warn!` —
-/// loaders that can distinguish content bugs report them themselves
-/// (phrase batch, JLPT parse, example cache). The stage barriers themselves are preserved by the callers:
+/// progress. The stage barriers themselves are preserved by the callers:
 /// the loaders still run within their stage's `join!`, keeping the staged
 /// memory plan (iOS jetsam) unchanged.
+///
+/// Known limitation (uwuwu#1454 round 4): the severity gate cannot
+/// classify the error kind, so a non-network failure (a corrupted payload
+/// surfacing as `Err`) while offline degrades to `warn!` — loaders that
+/// can distinguish content bugs report them themselves (phrase batch,
+/// JLPT parse and empty content, example cache).
 async fn tracked<F, Fut>(
     resource: &'static str,
     flag: RwSignal<bool>,

@@ -41,7 +41,8 @@ pub(crate) fn route_level(level: Level) -> ConsoleRoute {
     }
 }
 
-/// Browser-online reader — the gate for network-failure severity.
+/// Browser-online reader — one of the two inputs of the severity gate's
+/// offline verdict (the other is the probe verdict `CdnUnreachable`).
 /// `navigator.onLine` at the moment of failure: the same truth
 /// `ConnectivityStore::new()` seeds its signal with, readable from
 /// background loaders without threading a leptos store through their
@@ -63,12 +64,35 @@ pub(crate) fn is_browser_online() -> bool {
     }
 }
 
+/// Reports the CDN-unreachable verdict itself — the root incident of the
+/// offline-first pipeline (uwuwu#1454 round 6 review). When the startup
+/// probe or the manifest fetch proves the CDN unreachable, ONE event lands
+/// at the root per unavailability episode; the loaders' cascading failures
+/// stay breadcrumbs through [`report_network_failure`]. Severity rests on
+/// the browser claim alone: online claim + unreachable CDN is the
+/// canonical incident (dead host / DNS / TLS while the user is online),
+/// an offline claim is expected degradation.
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) fn report_cdn_unreachable_incident() {
+    if is_browser_online() {
+        tracing::error!(
+            "CDN is unreachable: startup probe / manifest fetch failed (browser claims online)"
+        );
+    } else {
+        tracing::warn!("CDN is unreachable: startup probe / manifest fetch failed (offline)");
+    }
+}
+
 /// Single severity gate for the network invariant (uwuwu#1454, ADR-079
-/// style): a failed load-bearing fetch while online is an incident
-/// (`error!` — a Sentry event via the capture bridge), the same failure
-/// offline is expected degradation (`warn!` — breadcrumbs). One helper for
-/// every call site so the message shape and the level logic cannot drift
-/// apart.
+/// style): the ROOT incident of an unavailability episode is reported at
+/// the probe/manifest point ([`report_cdn_unreachable_incident`]); every
+/// downstream loader failure is a breadcrumb (`warn!`) while the CDN is
+/// proven unreachable or the browser claims offline, and an incident
+/// (`error!`) only when a load-bearing fetch fails while the browser
+/// claims online and the CDN has not been proven unreachable. One helper
+/// for every call site so the message shape and the level logic cannot
+/// drift apart.
+#[track_caller]
 pub(crate) fn report_network_failure(message: &str) {
     // The offline verdict never rests on `navigator.onLine` alone —
     // ADR-053 §2: WKWebView (tauri://localhost prod builds) lies in both
@@ -76,22 +100,27 @@ pub(crate) fn report_network_failure(message: &str) {
     // combines the browser signal with the startup probe's verified
     // verdict (`CdnUnreachable`: set by the manifest probe / a stalled
     // manifest fetch, cleared by Retry and the browser `online` event —
-    // never set from `onLine` alone). An incident is reported only while
-    // the browser claims online AND the CDN has not been proven
-    // unreachable; everything else degrades to breadcrumbs. Known
-    // residual (documented, accepted): a spurious `onLine=false` while
-    // the CDN is actually reachable under-reports to breadcrumbs —
-    // disproving the browser's offline claim would need a probe per
-    // failure, which the loaders cannot afford.
+    // never set from `onLine` alone). The root of such an episode is
+    // reported by `report_cdn_unreachable_incident`; this gate keeps the
+    // cascade out of Sentry. Known residual (owner fork, uwuwu#1454
+    // round 6): a spurious `onLine=false` while the CDN is actually
+    // reachable under-reports to breadcrumbs — disproving the browser's
+    // offline claim would need a probe per failure, which the loaders
+    // cannot afford.
     let offline = !is_browser_online() || crate::repository::cdn_provider::is_cdn_unreachable();
+    // The source locator rides on the message (#[track_caller] + a short
+    // "src/…:line" suffix): one shared gate would otherwise point every
+    // event at this helper instead of the failing call site.
+    let loc = std::panic::Location::caller();
+    let full_path = loc.file();
+    let short_file = full_path
+        .rsplit_once("src/")
+        .map(|(_, tail)| format!("src/{tail}"))
+        .unwrap_or_else(|| full_path.to_string());
     if offline {
-        tracing::warn!("{message} (offline)");
+        tracing::warn!("{message} (offline) [{short_file}:{}]", loc.line());
     } else {
-        // The source is identified by the message text: call sites pass
-        // distinctive contexts (resource name, chunk ids). The event's
-        // `[file:line]` locator necessarily points at this helper — that
-        // is the price of one shared gate instead of five copied matches.
-        tracing::error!("{message}");
+        tracing::error!("{message} [{short_file}:{}]", loc.line());
     }
 }
 
@@ -229,6 +258,7 @@ mod wasm_tests {
     #[wasm_bindgen_test]
     fn report_network_failure_online_is_error() {
         let _online = OnlineOverride::install(true);
+        let _reachable = crate::core::tauri_mock::CdnReachableGuard::install();
         log_capture::install();
         log_capture::take_events();
         report_network_failure("X fetch failed: chunk 7, boom");
@@ -240,6 +270,13 @@ mod wasm_tests {
             "online failure = incident"
         );
         assert!(events[0].1.contains("X fetch failed"), "message preserved");
+        // The #[track_caller] locator points at THIS call site, not at the
+        // shared gate's internals (uwuwu#1454 round 6).
+        assert!(
+            events[0].1.contains("tracing_console.rs:"),
+            "source locator rides on the message: {}",
+            events[0].1
+        );
         assert!(
             !events[0].1.contains("(offline)"),
             "online message must not carry the offline marker"
@@ -247,15 +284,68 @@ mod wasm_tests {
     }
 
     #[wasm_bindgen_test]
+    fn cdn_unreachable_transition_online_is_one_root_error_event() {
+        // The root incident of an unavailability episode (uwuwu#1454 round
+        // 6 review): an online user whose CDN host is dead (refusal, DNS,
+        // TLS, idle timeout) must leave one event at the probe/manifest
+        // root — silence here re-opened audit hole #2 in round 4.
+        let _online = OnlineOverride::install(true);
+        let _reachable = crate::core::tauri_mock::CdnReachableGuard::install();
+        log_capture::install();
+        log_capture::take_events();
+
+        crate::repository::cdn_provider::mark_cdn_unreachable();
+        // A second mark inside the same episode is deduplicated: the flag
+        // is already set, the root is already reported.
+        crate::repository::cdn_provider::mark_cdn_unreachable();
+
+        let events = log_capture::take_events();
+        crate::repository::cdn_provider::clear_cdn_unreachable();
+        assert_eq!(
+            events.len(),
+            1,
+            "one root event per episode, got {events:?}"
+        );
+        assert_eq!(
+            events[0].0,
+            tracing::Level::ERROR,
+            "online claim + unreachable CDN = the canonical incident"
+        );
+        assert!(
+            events[0].1.contains("CDN is unreachable"),
+            "root identity in the message: {}",
+            events[0].1
+        );
+    }
+
+    #[wasm_bindgen_test]
+    fn cdn_unreachable_transition_offline_is_root_warn_event() {
+        // An honest offline claim degrades the root report too: the
+        // episode is expected, not an incident.
+        let _offline = OnlineOverride::install(false);
+        let _reachable = crate::core::tauri_mock::CdnReachableGuard::install();
+        log_capture::install();
+        log_capture::take_events();
+
+        crate::repository::cdn_provider::mark_cdn_unreachable();
+
+        let events = log_capture::take_events();
+        crate::repository::cdn_provider::clear_cdn_unreachable();
+        assert_eq!(events.len(), 1, "got {events:?}");
+        assert_eq!(events[0].0, tracing::Level::WARN);
+        assert!(events[0].1.contains("(offline)"), "{}", events[0].1);
+    }
+
+    #[wasm_bindgen_test]
     fn report_network_failure_probe_unreachable_beats_online_claim() {
         // ADR-053 §2 direction: the browser claims online, but the startup
         // probe already proved the CDN unreachable (WKWebView lying
-        // `onLine=true`) — the honest offline start must degrade to
-        // breadcrumbs, not flood Sentry (uwuwu#1454 round 4).
+        // `onLine=true`) — the cascade must degrade to breadcrumbs; the
+        // episode's ONE root event already landed at the probe point.
         let _online = OnlineOverride::install(true);
         crate::repository::cdn_provider::mark_cdn_unreachable();
         log_capture::install();
-        log_capture::take_events();
+        log_capture::take_events(); // drain the root event from the mark
         report_network_failure("Failed to load probe-direction-res: dead");
         let events = log_capture::take_events();
         crate::repository::cdn_provider::clear_cdn_unreachable();
@@ -274,7 +364,7 @@ mod wasm_tests {
         // state after a normal online start): an online failure stays an
         // incident.
         let _online = OnlineOverride::install(true);
-        crate::repository::cdn_provider::clear_cdn_unreachable();
+        let _reachable = crate::core::tauri_mock::CdnReachableGuard::install();
         log_capture::install();
         log_capture::take_events();
         report_network_failure("Failed to load probe-direction-res: dead");
