@@ -26,6 +26,8 @@ export interface SinkOptions {
   commit: string;
   /** When set, every captured screen is also examined by the d3 decision model. */
   examiner?: Examiner;
+  /** Test hook; the harness always uses the 15 s budget. */
+  markerTimeout?: number;
 }
 
 const MARKER_TIMEOUT = 15_000;
@@ -83,7 +85,6 @@ export function createSink(page: Page, options: SinkOptions): ShotSink {
       );
 
       const settle = async (): Promise<boolean> => {
-        await waitForAppReady(page);
         if ((await marker.count()) === 0) return false;
         return await marker.evaluate((element, allowOffscreen) => {
           const style = getComputedStyle(element);
@@ -105,9 +106,18 @@ export function createSink(page: Page, options: SinkOptions): ShotSink {
 
       let okay = true;
       try {
-        await expect.poll(settle, { timeout: MARKER_TIMEOUT }).toBe(true);
+        await waitForAppReady(page);
       } catch {
         okay = false;
+      }
+      if (okay) {
+        try {
+          await expect
+            .poll(settle, { timeout: options.markerTimeout ?? MARKER_TIMEOUT })
+            .toBe(true);
+        } catch {
+          okay = false;
+        }
       }
       if (!okay) {
         const failed = baseEntry({

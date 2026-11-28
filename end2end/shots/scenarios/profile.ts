@@ -17,7 +17,9 @@ export const profileScenario: ShotScenario = {
     });
     await waitForAppReady(page);
     await sink.shot("profile-form", { marker: "profile-personal-data" });
-    await expect(page.getByTestId("profile-settings")).toBeVisible();
-    await sink.shot("profile-settings", { marker: "profile-page" });
+    const settings = page.getByTestId("profile-settings");
+    await expect(settings).toBeVisible();
+    await settings.scrollIntoViewIfNeeded();
+    await sink.shot("profile-settings", { marker: "profile-settings" });
   },
 };

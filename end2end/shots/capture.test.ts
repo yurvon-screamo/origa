@@ -96,6 +96,7 @@ async function sinkShot(
     baseURL: "http://localhost:1420",
     cdnBaseUrl: "http://localhost:8080",
     commit: "abc123",
+    markerTimeout: 50,
   });
   const entry = await sink.shot("home", {
     marker: options.marker ?? "home-page",

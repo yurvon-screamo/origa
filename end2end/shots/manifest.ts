@@ -80,6 +80,18 @@ export function stampProof(png: Buffer, proof: ShotProof): Buffer {
   throw new Error("invalid PNG: IEND not found");
 }
 
+function isProof(value: unknown): value is ShotProof {
+  if (typeof value !== "object" || value === null) return false;
+  const proof = value as Partial<ShotProof>;
+  return (
+    proof.schema === 1 &&
+    typeof proof.commit === "string" &&
+    proof.commit !== "" &&
+    typeof proof.screen === "string" &&
+    proof.screen !== ""
+  );
+}
+
 /**
  * Reads the proof chunk; a damaged chunk is an error, never an absence.
  * Legacy frames without the chunk return null.
@@ -101,18 +113,8 @@ export function readProof(png: Buffer): ShotProof | null {
         data.toString("latin1", 0, separator) === PROOF_KEYWORD
       ) {
         const proof: unknown = JSON.parse(data.toString("utf8", separator + 1));
-        if (
-          typeof proof !== "object" ||
-          proof === null ||
-          (proof as ShotProof).schema !== 1 ||
-          typeof (proof as ShotProof).commit !== "string" ||
-          (proof as ShotProof).commit === "" ||
-          typeof (proof as ShotProof).screen !== "string" ||
-          (proof as ShotProof).screen === ""
-        ) {
-          throw new Error("invalid proof payload");
-        }
-        return proof as ShotProof;
+        if (!isProof(proof)) throw new Error("invalid proof payload");
+        return proof;
       }
     }
     if (type === "IEND") break;

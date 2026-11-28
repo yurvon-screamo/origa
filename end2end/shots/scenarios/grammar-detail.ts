@@ -45,8 +45,10 @@ export const grammarDetailScenario: ShotScenario = {
     await expect(page.getByTestId("grammar-practice-progress")).toBeVisible({
       timeout: 15_000,
     });
+    const session = page.getByTestId("grammar-practice-session");
+    await session.scrollIntoViewIfNeeded();
     await sink.shot("grammar-practice-question", {
-      marker: "grammar-detail-container",
+      marker: "grammar-practice-session",
     });
 
     const deleteButton = page
