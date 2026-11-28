@@ -10,12 +10,15 @@ const DEMO_WORD = "私は本を読みます";
 /**
  * Add one word through the UI so the app writes a valid Vocabulary card.
  *
- * The page object asserts the selection and the drawer close; the grid
- * count then proves the card was persisted before a preset reads the store.
+ * A single-word input yields one analyzed row; a sentence yields several,
+ * so callers can keep the demo sentence path via `single: false`. The page
+ * object asserts the selection and the drawer close; the grid count then
+ * proves the card was persisted before a preset reads the store.
  */
 export async function addWord(
   context: PresetContext,
   text: string,
+  options: { single?: boolean } = {},
 ): Promise<void> {
   const words = new WordsPage(context.page);
   await context.page.goto("/words");
@@ -25,7 +28,13 @@ export async function addWord(
   await words.openAddModal();
   await words.enterText(text);
   await words.analyzeText();
-  await words.expectSingleAnalyzedWord();
+  if (options.single === false) {
+    await words.analyzedWordItems
+      .first()
+      .waitFor({ state: "visible", timeout: 10_000 });
+  } else {
+    await words.expectSingleAnalyzedWord();
+  }
   await words.selectFirstWord();
   await words.addSelectedWords();
   await expect(words.wordsGrid.getByTestId("words-card-item")).toHaveCount(
@@ -46,5 +55,5 @@ export async function addWord(
  */
 export async function withWord(context: PresetContext): Promise<void> {
   await fresh(context);
-  await addWord(context, DEMO_WORD);
+  await addWord(context, DEMO_WORD, { single: false });
 }

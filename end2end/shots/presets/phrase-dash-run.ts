@@ -103,15 +103,15 @@ export async function phraseDashRun(context: PresetContext): Promise<void> {
     );
   }
 
-  // A favorite phrase is pinned into the lesson core first, so the scenario
-  // reaches the question front without rating the word cards.
+  // Due and known-eligible: add_phrases places it after the anchor word,
+  // which keeps the phrases-list card free of favorite-only markers.
   cards[CARD_ID] = {
     card_id: CARD_ID,
     card: { Phrase: { phrase_id: PROD_PHRASE_ID } },
     memory_history: knownMemory(past, stamp),
-    is_favorite: true,
+    is_favorite: false,
     perfect_streak_since_known: 0,
-    favorite_changed_at: stamp,
+    favorite_changed_at: null,
   };
 
   GRAMMAR_RULE_IDS.forEach((ruleId, index) => {

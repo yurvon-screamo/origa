@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { descriptors } from "../catalog.ts";
 import { waitForAppReady, waitForSyncToast } from "./simple-page.ts";
+import { ADVANCES, REVEALS, clickFirstVisible } from "./review-body.ts";
 import type { ShotScenario } from "../scenario.ts";
 
 /** The sanitized question text of the prod phrase behind #914. */
@@ -13,8 +14,11 @@ const DASH_RUN = /[─―—]{2,}/u;
 /** The lesson places the phrase after its anchor word; a bounded walk is enough. */
 const MAX_CARDS = 8;
 
-/** A fresh lesson entry regenerates the shuffled core (same pattern as lesson-quiz-multi). */
+/** Each entry re-selects the anchor view (Normal / AudioRecall); bounded like lesson-quiz-multi. */
 const LESSON_ATTEMPTS = 3;
+
+/** Good advances the word; the shared list would click Again and re-queue it. */
+const WALK_ADVANCES = ["lesson-rating-btn-good", ...ADVANCES];
 
 /**
  * Recognizes the phrase question front on the live lesson card.
@@ -64,20 +68,24 @@ async function phraseQuestionSeen(page: Page): Promise<boolean> {
   return await page.getByTestId("lesson-show-answer-btn").isVisible();
 }
 
-/** Advance a non-target normal card with Good; Again would re-queue it. */
-async function advanceWordCard(page: Page): Promise<boolean> {
-  const reveal = page.getByTestId("lesson-show-answer-btn");
-  if (await reveal.isVisible().catch(() => false)) await reveal.click();
-  const good = page.getByTestId("lesson-rating-btn-good");
-  const visible = await good
-    .waitFor({ state: "visible", timeout: 3_000 })
-    .then(() => true)
-    .catch(() => false);
-  if (!visible) return false;
-  await good.click();
-  // Rating saves asynchronously; the next card mounts after the tick.
-  await page.waitForTimeout(700);
-  return true;
+/** Web-first wait for the next card's controls instead of a blind timeout. */
+async function waitForNextCard(page: Page): Promise<boolean> {
+  for (const id of [...REVEALS, "lesson-complete-screen"]) {
+    const visible = await page
+      .getByTestId(id)
+      .waitFor({ state: "visible", timeout: 400 })
+      .then(() => true)
+      .catch(() => false);
+    if (visible) return true;
+  }
+  return false;
+}
+
+/** Click through a non-target card with the shared bounded helpers. */
+async function advanceCard(page: Page): Promise<boolean> {
+  if (!(await clickFirstVisible(page, REVEALS, 1_500))) return false;
+  if (!(await clickFirstVisible(page, WALK_ADVANCES, 1_500))) return false;
+  return await waitForNextCard(page);
 }
 
 export const phraseDashRunScenario: ShotScenario = {
@@ -85,11 +93,19 @@ export const phraseDashRunScenario: ShotScenario = {
   async run({ page }, sink) {
     // ── Surface 1: the phrases list card ──
     await page.goto("/phrases");
-    const cardText = page
-      .getByTestId("phrases-card-item")
-      .first()
-      .getByTestId("phrases-card-text");
+    const card = page.getByTestId("phrases-card-item").first();
+    const cardText = card.getByTestId("phrases-card-text");
     await cardText.waitFor({ state: "visible", timeout: 60_000 });
+    // The ruby has no test id; the kanji-bearing card grows it asynchronously.
+    await card.locator(".furigana-ruby").first().waitFor({
+      state: "visible",
+      timeout: 120_000,
+    });
+    if (DASH_RUN.test((await cardText.textContent()) ?? "")) {
+      throw new Error(
+        "phrase-dash-run: dirty dash run rendered in the phrases list",
+      );
+    }
     await waitForAppReady(page);
     await waitForSyncToast(page);
     await sink.shot("phrases-list-clean");
@@ -105,7 +121,7 @@ export const phraseDashRunScenario: ShotScenario = {
         .getByTestId("lesson-page")
         .waitFor({ state: "visible", timeout: 90_000 });
       await completeAcquaintanceHandIfPresent(page);
-      for (let card = 0; card < MAX_CARDS; card++) {
+      for (let cardIndex = 0; cardIndex < MAX_CARDS; cardIndex++) {
         if (await phraseQuestionSeen(page)) {
           found = true;
           break;
@@ -117,7 +133,7 @@ export const phraseDashRunScenario: ShotScenario = {
             .catch(() => false)
         )
           break;
-        if (!(await advanceWordCard(page))) break;
+        if (!(await advanceCard(page))) break;
       }
     }
     if (!found) {
