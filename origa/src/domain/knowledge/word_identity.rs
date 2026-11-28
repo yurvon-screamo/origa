@@ -1,21 +1,30 @@
-//! Read-only scan of duplicate vocabulary cards by their stored content key.
+//! Read-only scan of vocabulary cards by the checked word key (uwuwu#1759).
 //!
-//! Word creation resolves the SudachiDict lemma once in `from_text`. Re-tokenizing
-//! an already stored word is NOT equivalent (normalized forms are not
-//! idempotent), so this module never rewrites card content — it only reports
-//! groups that share the exact key the creation paths use.
+//! The scan uses the frozen alias table, not re-tokenization: stored words
+//! are not fixed points of the tokenizer and retokenizing them renames
+//! independent dictionary articles (ADR-039, #1463). Nothing is mutated.
 
 use std::collections::HashMap;
 
-use ulid::Ulid;
+use super::word_identity_key::word_key;
+use super::{Card, CardType, KnowledgeSet};
 
-use super::{CardType, KnowledgeSet};
+/// One card in a duplicate group, with the memory snapshot used by reports.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WordIdentityMember {
+    pub card_id: ulid::Ulid,
+    pub surface: String,
+    pub stability: Option<u64>,
+    pub reps: u32,
+    pub marked_known: bool,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WordIdentityScanGroup {
+    /// Kept for wire compatibility with the #1463 scan report.
     pub card_type: CardType,
-    pub word: String,
-    pub card_ids: Vec<Ulid>,
+    pub key: String,
+    pub members: Vec<WordIdentityMember>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -31,40 +40,45 @@ impl WordIdentityScanReport {
     pub fn duplicate_cards(&self) -> usize {
         self.groups
             .iter()
-            .map(|group| group.card_ids.len() - 1)
+            .map(|group| group.members.len().saturating_sub(1))
             .sum()
     }
 }
 
-/// Groups vocabulary cards by the exact `(CardType, content_key)` identity
-/// used by `validate_unique_card`. Other card types are out of scope: their
-/// duplicates are handled by their own pipelines. No card is mutated.
+/// Groups vocabulary cards by the checked key. Other card types are out of
+/// scope; no card is mutated or saved.
 pub fn scan_duplicate_cards(set: &KnowledgeSet) -> WordIdentityScanReport {
-    let mut groups: HashMap<String, Vec<Ulid>> = HashMap::new();
+    let mut groups: HashMap<String, Vec<WordIdentityMember>> = HashMap::new();
     for (id, study) in set.study_cards() {
-        if let super::Card::Vocabulary(_) = study.card() {
+        if let Card::Vocabulary(vocab) = study.card() {
             groups
-                .entry(study.card().content_key())
+                .entry(word_key(vocab.word().text()).as_str().to_string())
                 .or_default()
-                .push(*id);
+                .push(WordIdentityMember {
+                    card_id: *id,
+                    surface: vocab.word().text().to_string(),
+                    stability: study.memory().stability().map(|value| value.value() as u64),
+                    reps: study.memory().reps(),
+                    marked_known: study.memory().is_known_card(),
+                });
         }
     }
 
     let mut report = WordIdentityScanReport::default();
-    for (word, mut ids) in groups {
-        if ids.len() < 2 {
+    for (key, mut members) in groups {
+        if members.len() < 2 {
             continue;
         }
-        ids.sort_unstable();
+        members.sort_by_key(|member| member.card_id);
         report.groups.push(WordIdentityScanGroup {
             card_type: CardType::Vocabulary,
-            word,
-            card_ids: ids,
+            key,
+            members,
         });
     }
     report
         .groups
-        .sort_by(|left, right| left.word.cmp(&right.word));
+        .sort_by(|left, right| left.key.cmp(&right.key));
     report
 }
 
@@ -81,12 +95,12 @@ mod tests {
     }
 
     #[test]
-    fn scan_reports_exact_duplicates_without_mutating_deck() {
+    fn scan_reports_alias_duplicates_without_mutating_deck() {
         // Arrange
         let mut set = KnowledgeSet::new();
-        set.create_card(card("食べる")).unwrap();
+        set.create_card(card("祭")).unwrap();
         set.study_cards
-            .insert(Ulid::new(), StudyCard::new(card("食べる")));
+            .insert(ulid::Ulid::new(), StudyCard::new(card("祭り")));
         let before = set.study_cards().len();
 
         // Act
@@ -95,33 +109,54 @@ mod tests {
         // Assert
         assert_eq!(report.group_count(), 1);
         assert_eq!(report.duplicate_cards(), 1);
-        assert_eq!(report.groups[0].word, "食べる");
+        assert_eq!(report.groups[0].key, "祭");
         assert_eq!(set.study_cards().len(), before);
+    }
+
+    #[test]
+    fn scan_groups_hiragana_and_inflected_forms_into_one_key() {
+        // Arrange
+        let mut set = KnowledgeSet::new();
+        for word in ["たべました", "たべる", "食べました", "食べる"] {
+            set.study_cards
+                .insert(ulid::Ulid::new(), StudyCard::new(card(word)));
+        }
+
+        // Act
+        let report = scan_duplicate_cards(&set);
+
+        // Assert
+        assert_eq!(report.group_count(), 1);
+        assert_eq!(report.groups[0].key, "食べる");
+        assert_eq!(report.duplicate_cards(), 3);
     }
 
     #[test]
     fn scan_keeps_independent_articles_in_separate_groups() {
         // Arrange
         let mut set = KnowledgeSet::new();
-        set.create_card(card("止める")).unwrap();
-        set.create_card(card("止む")).unwrap();
+        set.study_cards
+            .insert(ulid::Ulid::new(), StudyCard::new(card("止める")));
+        set.study_cards
+            .insert(ulid::Ulid::new(), StudyCard::new(card("止む")));
 
         // Act
         let report = scan_duplicate_cards(&set);
 
         // Assert
         assert_eq!(report.group_count(), 0);
-        assert_eq!(report.duplicate_cards(), 0);
     }
 
     #[test]
     fn scan_ignores_example_card_pairs() {
         // Arrange
         let mut set = KnowledgeSet::new();
-        set.create_card(Card::Example(crate::domain::ExampleCard::new("食べる", 7)))
-            .unwrap();
         set.study_cards.insert(
-            Ulid::new(),
+            ulid::Ulid::new(),
+            StudyCard::new(Card::Example(crate::domain::ExampleCard::new("食べる", 7))),
+        );
+        set.study_cards.insert(
+            ulid::Ulid::new(),
             StudyCard::new(Card::Example(crate::domain::ExampleCard::new("食べる", 7))),
         );
 
