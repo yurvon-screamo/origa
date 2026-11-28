@@ -143,6 +143,30 @@ test("every published link points at the frame it describes", async () => {
   );
 });
 
+test("byte-identical captures keep their own capture time", async () => {
+  const registry = await readRegistry(registryDir);
+  const bySha = new Map<string, RegistryShot[]>();
+  for (const entry of registry) {
+    bySha.set(entry.sha256, [...(bySha.get(entry.sha256) ?? []), entry]);
+  }
+
+  // A provenance fix that copies capturedAt from a neighbour leaves two
+  // different screens with one timestamp although their frames were taken
+  // separately. uwuwu#1691 had ten such records before the repair.
+  for (const [sha, entries] of bySha) {
+    const seen = new Map<string, string>();
+    for (const entry of entries) {
+      const screen = `${entry.scenario}--${entry.screen}--${entry.viewport}--${entry.locale}`;
+      const previous = seen.get(entry.capturedAt);
+      assert.ok(
+        previous === undefined || previous === screen,
+        `${sha.slice(0, 8)}: ${screen} reuses ${previous}'s capture time ${entry.capturedAt}`,
+      );
+      seen.set(entry.capturedAt, screen);
+    }
+  }
+});
+
 test("scenario-less variations stay exclusions, never coverage", async () => {
   const input = await buildStaticInput();
   const registry = await readRegistry(registryDir);
