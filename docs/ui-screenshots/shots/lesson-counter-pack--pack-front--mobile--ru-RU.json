@@ -14,7 +14,7 @@
   "commit": "33ad91cc948f740b6c38d6a6313a7140f353d391",
   "baseURL": "http://localhost:1441",
   "cdnBaseUrl": "http://localhost:8091",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691/lesson-counter-pack--pack-front--mobile-f53d1d1a.png",
+  "uploadedSha256": "f53d1d1ad84b018c99023aaffcddca722d7009a4d51e1240403035c4bf32f22e",
+  "uploadedAt": "2026-11-27T16:22:46.700Z"
 }

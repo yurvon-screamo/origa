@@ -14,7 +14,7 @@
   "commit": "33ad91cc948f740b6c38d6a6313a7140f353d391",
   "baseURL": "http://localhost:1441",
   "cdnBaseUrl": "http://localhost:8091",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691/lesson-reading-quiz--quiz-question--desktop-0b4e2caa.png",
+  "uploadedSha256": "0b4e2caa61e153d71d1d59de08299e7469d08e6bb6aeb677f12ae28916c1c53b",
+  "uploadedAt": "2026-11-27T16:22:55.265Z"
 }

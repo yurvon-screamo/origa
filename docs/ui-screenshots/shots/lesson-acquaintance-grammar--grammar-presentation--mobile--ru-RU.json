@@ -14,7 +14,7 @@
   "commit": "33ad91cc948f740b6c38d6a6313a7140f353d391",
   "baseURL": "http://localhost:1441",
   "cdnBaseUrl": "http://localhost:8091",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691/lesson-acquaintance-grammar--grammar-presentation--mobile-3d5716bc.png",
+  "uploadedSha256": "3d5716bc049479bdd9784150e7339510578474699f46826c3cb3bc83d2d2df0d",
+  "uploadedAt": "2026-11-27T16:22:41.003Z"
 }

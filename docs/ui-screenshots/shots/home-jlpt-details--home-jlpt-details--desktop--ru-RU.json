@@ -14,7 +14,7 @@
   "commit": "33ad91cc948f740b6c38d6a6313a7140f353d391",
   "baseURL": "http://localhost:1441",
   "cdnBaseUrl": "http://localhost:8091",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691/home-jlpt-details--home-jlpt-details--desktop-7c78ce63.png",
+  "uploadedSha256": "7c78ce63177d59853ab1e4aefbc22e5d8906dbfe0845e26b773136ecbce717d0",
+  "uploadedAt": "2026-11-27T16:22:31.287Z"
 }

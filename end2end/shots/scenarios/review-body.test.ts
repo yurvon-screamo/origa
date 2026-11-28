@@ -205,6 +205,29 @@ test("a genuinely unknown first card must still fail loudly", async () => {
   );
 });
 
+test("a quiz frame is taken while the options are still on screen", async () => {
+  const quizScreen: FakeScreen = [
+    { tag: "button", testid: "quiz-option-0" },
+    el("quiz-submit-btn"),
+  ];
+  const page = new FakePage([[quizScreen, completeScreen]]);
+  const screensAtShot: string[][] = [];
+  const sink = fakeSink();
+  sink.shot = async (name: string) => {
+    screensAtShot.push(
+      page.currentScreen().map((element) => element.testid ?? ""),
+    );
+    sink.names.push(name);
+    return { screen: name } as unknown as ShotEntry;
+  };
+
+  const captured = await captureReviewBody(page as unknown as Page, sink, 6);
+
+  assert.equal(captured, 1);
+  assert.deepEqual(sink.names, ["review-body-quiz-1"]);
+  assert.ok(screensAtShot[0]?.includes("quiz-option-0"));
+});
+
 test("an unknown kind with a reveal control is still captured", async () => {
   const page = new FakePage([
     [[el("lesson-example-reveal"), el("lesson-example-next")], completeScreen],

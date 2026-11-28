@@ -14,7 +14,7 @@
   "commit": "33ad91cc948f740b6c38d6a6313a7140f353d391",
   "baseURL": "http://localhost:1441",
   "cdnBaseUrl": "http://localhost:8091",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691/lesson-yesno-result--yesno-result--desktop-03a7c115.png",
+  "uploadedSha256": "03a7c1153ccbfa413aa324098d15becc31a1ab8a9eb9b8b0a7a377d69a1d67bc",
+  "uploadedAt": "2026-11-27T16:23:15.123Z"
 }

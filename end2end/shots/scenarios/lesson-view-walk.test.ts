@@ -21,7 +21,11 @@ function action(visible: boolean, onClick: () => void, clickFails = false) {
   };
 }
 
-function fakePage(clicked: string[], clickFails = false): Page {
+function fakePage(
+  clicked: string[],
+  clickFails = false,
+  options: { complete?: boolean; noReveal?: boolean } = {},
+): Page {
   return {
     // The boot-splash wait resolves immediately in these tests.
     locator: () => ({
@@ -30,9 +34,22 @@ function fakePage(clicked: string[], clickFails = false): Page {
     }),
     getByTestId: (id: string) => {
       if (id === "lesson-complete-screen")
-        return action(false, () => undefined);
-      if (id === "lesson-show-answer-btn" || id === "quiz-option-0") {
-        return action(true, () => clicked.push(`reveal:${id}`), clickFails);
+        return action(Boolean(options.complete), () => undefined);
+      if (
+        [
+          "lesson-show-answer-btn",
+          "quiz-option-0",
+          "yesno-no-btn",
+          "audio-recall-reveal-btn",
+          "lesson-example-reveal",
+          "counter-binding-show-answer-btn",
+        ].includes(id)
+      ) {
+        return action(
+          !options.noReveal,
+          () => clicked.push(`reveal:${id}`),
+          clickFails,
+        );
       }
       return action(true, () => clicked.push(`advance:${id}`));
     },
@@ -64,6 +81,26 @@ test("walkLessonCards advances cards until the discriminator appears", async () 
   assert.ok(clicked.some((item) => item.startsWith("advance:")));
 });
 
+test("the completion screen ends the walk without a reveal", async () => {
+  const clicked: string[] = [];
+  const found = await walkLessonCards(
+    fakePage(clicked, false, { complete: true }),
+    async () => false,
+  );
+  assert.equal(found, false);
+  assert.deepEqual(clicked, []);
+});
+
+test("a card without a reveal control ends the walk", async () => {
+  const clicked: string[] = [];
+  const found = await walkLessonCards(
+    fakePage(clicked, false, { noReveal: true }),
+    async () => false,
+  );
+  assert.equal(found, false);
+  assert.deepEqual(clicked, []);
+});
+
 test("a lost click is a miss, not a failed capture", async () => {
   const clicked: string[] = [];
   const found = await walkLessonCards(
@@ -73,5 +110,5 @@ test("a lost click is a miss, not a failed capture", async () => {
   );
   assert.equal(found, false);
   assert.ok(clicked.some((item) => item.startsWith("reveal:")));
-  assert.ok(clicked.some((item) => item.startsWith("advance:")));
+  assert.ok(!clicked.some((item) => item.startsWith("advance:")));
 });

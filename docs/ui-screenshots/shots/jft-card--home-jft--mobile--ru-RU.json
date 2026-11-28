@@ -14,7 +14,7 @@
   "commit": "33ad91cc948f740b6c38d6a6313a7140f353d391",
   "baseURL": "http://localhost:1441",
   "cdnBaseUrl": "http://localhost:8091",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691/jft-card--home-jft--mobile-3e88c430.png",
+  "uploadedSha256": "3e88c4305f7c241b2d11f295d6195d9f02ca47c485d109c754b0b8311cc98d09",
+  "uploadedAt": "2026-11-27T16:22:34.245Z"
 }

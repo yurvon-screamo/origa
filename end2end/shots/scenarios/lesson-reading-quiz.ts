@@ -53,16 +53,11 @@ export const lessonReadingQuizScenario: ShotScenario = {
               break;
             }
           }
-          // The writing view is a separate inventory row. Do not end
-          // the walk on the quiz: keep advancing until both views are
-          // proved or the reroll budget is spent.
-          if (quizShot && writingShot) break;
-          if (quizShot) {
-            await page
-              .getByTestId("lesson-card-next-btn")
-              .click({ timeout: 4_000 })
-              .catch(() => undefined);
-          }
+          // A second quiz in the same attempt means this pass cannot
+          // show the writing view: the quiz result state has no
+          // "next" control while the submit button is visible. Reroll
+          // the lesson instead of spinning on the same card.
+          if (quizShot) break;
           await page.waitForTimeout(400);
           continue;
         }

@@ -14,7 +14,7 @@
   "commit": "33ad91cc948f740b6c38d6a6313a7140f353d391",
   "baseURL": "http://localhost:1441",
   "cdnBaseUrl": "http://localhost:8091",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-20261104060556/lesson-review-body--review-body-quiz-2--mobile-92de1bde.png",
+  "uploadedSha256": "92de1bdefdc330fbf76b67980e9bad558d6b8088816e215e03e55b36febf470a",
+  "uploadedAt": "2026-11-08T12:52:17.424Z"
 }

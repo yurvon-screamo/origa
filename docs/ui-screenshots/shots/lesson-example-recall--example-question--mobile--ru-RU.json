@@ -14,7 +14,7 @@
   "commit": "33ad91cc948f740b6c38d6a6313a7140f353d391",
   "baseURL": "http://localhost:1441",
   "cdnBaseUrl": "http://localhost:8091",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691/lesson-example-recall--example-question--mobile-0378ade9.png",
+  "uploadedSha256": "0378ade9a79468891ba76c26adfe5dc876a7208170212cced5d276b2c09f7d77",
+  "uploadedAt": "2026-11-27T16:22:53.428Z"
 }

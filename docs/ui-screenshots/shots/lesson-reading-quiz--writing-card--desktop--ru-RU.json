@@ -14,7 +14,7 @@
   "commit": "33ad91cc948f740b6c38d6a6313a7140f353d391",
   "baseURL": "http://localhost:1441",
   "cdnBaseUrl": "http://localhost:8091",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/lesson-card-polish/lesson-reading-quiz--writing-card--desktop-1be097ec.png",
+  "uploadedSha256": "1be097ece0b535b1605455d4ce9d71e8ba1e28cad1bdb6018ac7d649f4a5bcee",
+  "uploadedAt": "2026-10-30T19:44:16.841Z"
 }

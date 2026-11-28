@@ -14,7 +14,7 @@
   "commit": "33ad91cc948f740b6c38d6a6313a7140f353d391",
   "baseURL": "http://localhost:1441",
   "cdnBaseUrl": "http://localhost:8091",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691/lesson-yesno-result--quiz-result-expanded--mobile-8aea49af.png",
+  "uploadedSha256": "8aea49af2759695a943307147f6f34aff36de19b2f3c4a6a451950a27c3621a5",
+  "uploadedAt": "2026-11-27T16:23:21.930Z"
 }

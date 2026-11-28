@@ -14,7 +14,7 @@
   "commit": "33ad91cc948f740b6c38d6a6313a7140f353d391",
   "baseURL": "http://localhost:1441",
   "cdnBaseUrl": "http://localhost:8091",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691/home-due-counter--due-counter--desktop-358be8c4.png",
+  "uploadedSha256": "358be8c475cc02e8755265c767f047ce54a44d475ccd463048ce08721dfc1e32",
+  "uploadedAt": "2026-11-27T16:22:29.098Z"
 }

@@ -66,7 +66,8 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "words",
     screens: ["words", "words-full"],
     viewports: BOTH,
-    status: "covered",
+    // Cast frames show the empty state; a filled list is still unproven.
+    status: "gap",
   },
   {
     id: "page:word-detail",
@@ -122,7 +123,8 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "examples",
     screens: ["examples-list"],
     viewports: BOTH,
-    status: "covered",
+    // The frame shows "no examples"; a populated page is still unproven.
+    status: "gap",
   },
   {
     id: "page:counters-detail",
@@ -281,8 +283,8 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "counters",
     screens: ["counters-add-drawer"],
     viewports: BOTH,
-    // Recaptured in #1736: the drawer is visible in both viewports.
-    status: "covered",
+    // The mobile frame catches the drawer mid-animation — not proof.
+    status: "gap",
   },
   {
     id: "variation:kanji-add-modal",
@@ -385,7 +387,8 @@ export const inventory: readonly CoverageRow[] = [
       "feedback-modal-filled",
     ],
     viewports: BOTH,
-    status: "covered",
+    // Four frames catch the modal mid-fade or miss it entirely — not proof.
+    status: "gap",
   },
   {
     id: "variation:token-popup",

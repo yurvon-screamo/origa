@@ -14,7 +14,7 @@
   "commit": "33ad91cc948f740b6c38d6a6313a7140f353d391",
   "baseURL": "http://localhost:1441",
   "cdnBaseUrl": "http://localhost:8091",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691/lesson-unification--lesson-complete--desktop-0d67a625.png",
+  "uploadedSha256": "0d67a625a8e2b05a0c5db938c4d95648218583176bc1392fd1f3e445fb04621f",
+  "uploadedAt": "2026-11-27T16:23:07.030Z"
 }
