@@ -59,7 +59,7 @@ pub use knowledge::{
     QuizOption, StudyCard, VocabularyCard, WORD_ALIASES, WORD_CANDIDATES,
     WordIdentityCleanupReport, WordIdentityScanGroup, WordIdentityScanReport, WordKey, YesNoCard,
     diagnose_empty_lesson, estimate_completion_date, install_precompute_for_cards,
-    scan_duplicate_cards, word_key,
+    refresh_phrase_views, scan_duplicate_cards, word_key,
 };
 pub(crate) use knowledge::{MAX_COMPANION_WORDS, distribute_new_cards, jlpt_sort_key};
 pub use stats::{RatingRatio, TodayOverview, compute_rating_ratio, compute_today_overview};
