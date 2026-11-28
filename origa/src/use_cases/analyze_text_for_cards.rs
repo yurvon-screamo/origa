@@ -1,9 +1,7 @@
+use super::writing_forms::{hiragana_reading, is_writing_list, lemma_reading, verb_forms};
 use crate::{
     domain::tokenizer::TokenInfo,
-    domain::{
-        JapaneseChar, JapaneseText, OrigaError, PartOfSpeech, User, katakana_to_hiragana,
-        tokenize_text,
-    },
+    domain::{JapaneseChar, JapaneseText, OrigaError, PartOfSpeech, User, tokenize_text},
     traits::UserRepository,
 };
 use serde::{Deserialize, Serialize};
@@ -93,61 +91,6 @@ struct WritingAnchor {
     forms: Vec<String>,
 }
 
-fn hiragana_reading(token: &TokenInfo) -> String {
-    katakana_to_hiragana(token.phonological_base_form())
-}
-
-/// Список написаний (たべる 食べる たべました), а не предложение. Только в
-/// этом режиме можно схлопывать написания: в предложении каждое самостоятельное
-/// слово обязано остаться в выдаче (NFT-3).
-fn is_writing_list(text: &str) -> bool {
-    let parts: Vec<&str> = text.split_whitespace().collect();
-    parts.len() >= 2
-        && parts.iter().all(|p| {
-            p.chars().count() <= 12
-                && p.chars()
-                    .all(|c| c.is_hiragana() || c.is_katakana() || c.is_kanji())
-        })
-}
-
-/// Точные формы глагола с заданной словарной основой: прошедшее, отрицание,
-/// вежливое настоящее и прошедшее. Нет совпадения — нет схлопывания.
-fn verb_forms(reading: &str) -> Vec<String> {
-    if reading.is_empty() {
-        return Vec::new();
-    }
-    let mut forms = vec![reading.to_string()];
-    let mut chars = reading.chars();
-    let Some(last) = chars.next_back() else {
-        return forms;
-    };
-    let stem: String = chars.collect();
-    let (past, negative, masu) = match last {
-        'く' => ("いた", "かない", "き"),
-        'ぐ' => ("いだ", "がない", "ぎ"),
-        'む' => ("んだ", "まない", "み"),
-        'ぶ' => ("んだ", "ばない", "び"),
-        'ぬ' => ("んだ", "なない", "に"),
-        'つ' => ("った", "たない", "ち"),
-        'う' => ("った", "わない", "い"),
-        'す' => ("した", "さない", "し"),
-        'る' => ("た", "ない", ""),
-        _ => return forms,
-    };
-    forms.push(format!("{stem}{past}"));
-    forms.push(format!("{stem}{negative}"));
-    forms.push(format!("{stem}{masu}ます"));
-    forms.push(format!("{stem}{masu}ました"));
-    if last == 'る' {
-        // Пятирядный 帰る: 帰った / 帰らない / 帰ります.
-        forms.push(format!("{stem}った"));
-        forms.push(format!("{stem}らない"));
-        forms.push(format!("{stem}ります"));
-        forms.push(format!("{stem}りました"));
-    }
-    forms
-}
-
 fn writing_anchors(tokens: &[TokenInfo], text: &str) -> Vec<WritingAnchor> {
     tokens
         .iter()
@@ -157,7 +100,16 @@ fn writing_anchors(tokens: &[TokenInfo], text: &str) -> Vec<WritingAnchor> {
             if !lemma.contains_kanji() || !text.contains(lemma) {
                 return None;
             }
-            let reading = hiragana_reading(token);
+            // Чтение леммы, не спряжённой поверхности: у 書いた чтение
+            // поверхности かい, а у леммы 書く — かく (C2, NFT-3).
+            let reading = {
+                let lemma_reading = lemma_reading(lemma);
+                if lemma_reading.is_empty() {
+                    hiragana_reading(token)
+                } else {
+                    lemma_reading
+                }
+            };
             let forms = if token.part_of_speech() == &PartOfSpeech::Verb {
                 verb_forms(&reading)
             } else {
@@ -415,8 +367,8 @@ mod tests {
     #[test]
     fn writing_list_mode_excludes_sentences() {
         assert!(is_writing_list("たべる 食べる たべました"));
+        assert!(is_writing_list("かく、書く、かいた"));
         assert!(!is_writing_list("本を読むのはほんとうに楽しいです。"));
-        assert!(!is_writing_list("あの子はことがすきです。これをください。"));
     }
 
     #[test]

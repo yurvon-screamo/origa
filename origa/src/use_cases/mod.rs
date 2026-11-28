@@ -30,6 +30,7 @@ mod take_acquaintance_replacement;
 mod toggle_favorite;
 mod transcribe_audio;
 mod update_user_profile;
+mod writing_forms;
 
 #[cfg(test)]
 mod tests;

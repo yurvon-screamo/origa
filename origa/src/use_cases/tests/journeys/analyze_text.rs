@@ -181,6 +181,14 @@ async fn analyze_text_collapses_script_and_inflection_variants_into_one_word() {
 #[case::yomu("よむ 読む よんだ", "読む")]
 #[case::aruku("あるく 歩く あるいた", "歩く")]
 #[case::kaku_negative("かかない 書く かきました", "書く")]
+#[case::yomu_te("よむ 読む よんで", "読む")]
+#[case::kaeru_te("かえる 帰る かえって", "帰る")]
+#[case::au_te("あう 会う あって", "会う")]
+#[case::arau_te("あらう 洗う あらって", "洗う")]
+#[case::shinu_te("しぬ 死ぬ しんで", "死ぬ")]
+#[case::miru_tai("みる 見る みたい", "見る")]
+#[case::kaku_negative_past("かく 書く かかなかった", "書く")]
+#[case::yomu_polite_negative("よむ 読む よみません", "読む")]
 #[tokio::test]
 async fn analyze_text_collapses_godan_script_and_inflection_variants(
     #[case] input: &str,
@@ -247,6 +255,18 @@ async fn analyze_text_keeps_independent_words_beside_a_writing_anchor() {
     assert!(bases.contains(&"此れ"), "{bases:?}"); // これ — самостоятельная статья
     let bases: Vec<&str> = list.words.iter().map(|w| w.base_form.as_str()).collect();
     assert!(bases.contains(&"本当"), "{bases:?}");
+
+    // Морфема несовпадающего чтения (かい при опоре 書く) не пропадает (C2).
+    let c2 = use_case
+        .execute("書く 書いた かい".to_string())
+        .await
+        .unwrap();
+    assert!(c2.words.len() >= 2, "{:?}", c2.words);
+    assert!(
+        c2.words.iter().any(|w| w.base_form == "かい"),
+        "{:?}",
+        c2.words
+    );
 }
 
 #[tokio::test]

@@ -1,5 +1,7 @@
-use crate::domain::{Card, OrigaError, StudyCard, VocabularyCard};
+use super::writing_forms::{lemma_reading, verb_forms};
+use crate::domain::{Card, JapaneseChar, OrigaError, StudyCard, User, VocabularyCard};
 use crate::traits::UserRepository;
+use std::collections::HashSet;
 use tracing::{debug, info, warn};
 
 pub struct CreateVocabularyCardResult {
@@ -11,6 +13,29 @@ pub struct CreateVocabularyCardResult {
 #[derive(Clone)]
 pub struct CreateVocabularyCardUseCase<'a, R: UserRepository> {
     repository: &'a R,
+}
+
+/// Набран ли вручную один из написаний слова, уже лежащего в колоде?
+/// Сравнение по точным формам, а не по Sudachi-лемме введённого отрезка.
+fn is_known_writing_form(user: &User, text: &str) -> bool {
+    let typed = text.trim();
+    if typed.is_empty() || !typed.chars().all(|c| c.is_hiragana()) {
+        return false;
+    }
+    let known_forms: HashSet<String> = user
+        .knowledge_set()
+        .study_cards()
+        .values()
+        .filter_map(|card| match card.card() {
+            Card::Vocabulary(v) => Some(v.word().text()),
+            _ => None,
+        })
+        .flat_map(|word| {
+            let reading = lemma_reading(word);
+            verb_forms(&reading)
+        })
+        .collect();
+    known_forms.contains(typed)
 }
 
 impl<'a, R: UserRepository> CreateVocabularyCardUseCase<'a, R> {
@@ -49,6 +74,18 @@ impl<'a, R: UserRepository> CreateVocabularyCardUseCase<'a, R> {
             question_text = %question_text,
             "Creating vocabulary card"
         );
+
+        // Ручной ввод формой хираганой слова, уже стоящего в колоде, не должен
+        // заводить чужую словарную статью (読む + よんだ → не 呼ぶ). Сравниваем
+        // с точными формами известных слов по чтению их лемм (uwuwu#1463).
+        if is_known_writing_form(user, &question_text) {
+            info!(user_id = %user.id(), word = %question_text, "Writing form of a known word, skipping");
+            return Ok(CreateVocabularyCardResult {
+                created_cards: Vec::new(),
+                skipped_no_translation: Vec::new(),
+                skipped_duplicates: vec![question_text],
+            });
+        }
 
         let result = VocabularyCard::from_text(&question_text, user.native_language());
 
