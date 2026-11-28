@@ -92,6 +92,111 @@ pub fn scan_duplicate_cards(set: &KnowledgeSet) -> WordIdentityScanReport {
     report
 }
 
+/// Resolves vocabulary groups into one canonical winner each.
+pub(super) fn resolve_vocabulary_groups(
+    set: &mut super::KnowledgeSet,
+    report: &mut WordIdentityCleanupReport,
+) {
+    let mut groups: HashMap<String, Vec<ulid::Ulid>> = HashMap::new();
+    for (id, study) in set.study_cards() {
+        if let Card::Vocabulary(vocab) = study.card() {
+            groups
+                .entry(word_key(vocab.word().text()).as_str().to_string())
+                .or_default()
+                .push(*id);
+        }
+    }
+
+    for (key, mut ids) in groups {
+        if ids.len() < 2 {
+            continue;
+        }
+        ids.sort_unstable();
+        report.groups_scanned += 1;
+        let winner = ids
+            .iter()
+            .copied()
+            .find(|id| {
+                set.get_card(*id).is_some_and(
+                    |sc| matches!(sc.card(), Card::Vocabulary(vocab) if vocab.word().text() == key),
+                )
+            })
+            .unwrap_or(ids[0]);
+        for loser in ids.iter().copied().filter(|id| *id != winner) {
+            remove_into_winner(set, winner, loser, report);
+        }
+        report.kept.push((winner, key));
+        report.groups_merged += 1;
+    }
+}
+
+/// Rebases example cards onto their word's key and resolves duplicate
+/// (word key, sentence id) pairs the same way as vocabulary groups.
+pub(super) fn resolve_example_groups(
+    set: &mut super::KnowledgeSet,
+    report: &mut WordIdentityCleanupReport,
+) {
+    let mut groups: HashMap<(String, u32), Vec<ulid::Ulid>> = HashMap::new();
+    for (id, study) in set.study_cards() {
+        if let Card::Example(example) = study.card() {
+            groups
+                .entry((
+                    word_key(example.word()).as_str().to_string(),
+                    example.sentence_id(),
+                ))
+                .or_default()
+                .push(*id);
+        }
+    }
+
+    for ((key, sentence_id), mut ids) in groups {
+        ids.sort_unstable();
+        let winner = ids[0];
+        for loser in ids.iter().copied().filter(|id| *id != winner) {
+            remove_into_winner(set, winner, loser, report);
+        }
+        if let Some(winner_card) = set.study_cards.get_mut(&winner) {
+            let Card::Example(example) = winner_card.card() else {
+                continue;
+            };
+            if example.word() != key {
+                winner_card.replace_card(Card::Example(super::ExampleCard::new(key, sentence_id)));
+            }
+        }
+    }
+}
+
+fn remove_into_winner(
+    set: &mut super::KnowledgeSet,
+    winner: ulid::Ulid,
+    loser: ulid::Ulid,
+    report: &mut WordIdentityCleanupReport,
+) {
+    let Some(loser_card) = set.study_cards.remove(&loser) else {
+        return;
+    };
+    if let Some(winner_card) = set.study_cards.get_mut(&winner) {
+        winner_card.merge(&loser_card);
+    }
+    set.deleted_cards.insert(loser);
+    report.removed.push(loser);
+}
+
+pub(super) fn collect_unresolved(
+    set: &super::KnowledgeSet,
+    report: &mut WordIdentityCleanupReport,
+) {
+    report.unresolved = super::word_identity_key::WORD_CANDIDATES
+        .iter()
+        .filter(|surface| {
+            set.study_cards().values().any(|sc| {
+                matches!(sc.card(), Card::Vocabulary(vocab) if vocab.word().text() == **surface)
+            })
+        })
+        .map(|surface| surface.to_string())
+        .collect();
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
