@@ -132,3 +132,68 @@ def test_caveats_and_pending_queue_have_external_carriers(
     assert sids and len(sids) == len(set(sids)), sids
     for item in witness["pending_queue"]:
         assert item["word"] and item["sid"] and item["reason"].strip(), item
+
+
+def test_reverts_are_disjoint_from_changes_and_carry_evidence(
+    witness: dict[str, object],
+) -> None:
+    """The 83 reviewer-rejected fixes are a distinct section, not double-counted."""
+    reverts = witness["reverts"]
+    assert len(reverts) == 83
+    change_keys = {
+        (c["path"], tuple(c["sid"]), c["word"], c["field"]) for c in witness["changes"]
+    }
+    keys = []
+    for c in reverts:
+        keys.append((c["path"], tuple(c["sid"]), c["word"], c["field"]))
+        assert c["before"] != c["after"], c
+        assert c["reason"].strip(), c
+        assert c["class"] in {"A", "B"}, c
+        evidence = c["evidence"]
+        assert isinstance(evidence["locale"], str) and evidence["locale"].strip(), c
+        assert evidence["quote"].strip(), c
+        if c["class"] == "A":
+            assert c["field"] == "ru.t" and c["path"].startswith("dictionary/"), c
+        else:
+            assert c["field"] == "ru" and c["path"].startswith("examples/"), c
+            assert all(
+                c["path"] == f"examples/data/s{sid // 1000:04d}.json"
+                for sid in c["sid"]
+            ), c
+    assert len(keys) == len(set(keys))
+    assert not (set(keys) & change_keys)
+
+
+def test_postprocessing_passes_are_folded_into_final_changes(
+    witness: dict[str, object],
+) -> None:
+    """Text cleanups and restored caveats are recorded twice on purpose:
+
+    as their own pass and as the final value inside ``changes``.  The value
+    shipped to production is the one in ``changes``; this pin keeps the two
+    representations from drifting apart (both were checked live at Testing).
+    """
+    changes = {(c["path"], tuple(c["sid"]), c["word"]): c for c in witness["changes"]}
+    for section, expected in (("text_cleanups", 43), ("caveat_restoration", 11)):
+        records = witness[section]
+        assert len(records) == expected, section
+        seen = set()
+        for c in records:
+            key = (c["path"], tuple(c["sid"]), c["word"])
+            assert key not in seen, (section, c)
+            seen.add(key)
+            assert c["before"] != c["after"], c
+            assert c["reason"].strip(), c
+            assert c["path"].startswith("dictionary/"), c
+            assert key in changes, (section, c)
+            assert changes[key]["after"] == c["after"], (section, c)
+            assert changes[key]["before"] != c["before"], (section, c)
+            assert all(isinstance(s, str) and s.strip() for s in c["after"]), c
+
+
+def test_text_cleanups_never_add_gloss_senses(
+    witness: dict[str, object],
+) -> None:
+    for c in witness["text_cleanups"]:
+        assert c["field"] == "ru.t", c
+        assert len(c["after"]) <= len(c["before"]), c
