@@ -15,7 +15,11 @@ import {
 } from "./coverage.ts";
 import { repoRoot } from "./config.ts";
 import type { ShotEntry } from "./manifest.ts";
-import { readRegistry, registryFileName, type RegistryShot } from "./registry.ts";
+import {
+  readRegistry,
+  registryFileName,
+  type RegistryShot,
+} from "./registry.ts";
 import type { ViewportTag } from "./viewports.ts";
 
 async function staticInput(): Promise<StaticCheckInput> {
