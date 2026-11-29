@@ -396,6 +396,61 @@ mod host_tests {
         );
     }
 
+    #[tokio::test]
+    async fn pull_engine_stops_at_the_first_selftest_url() {
+        let bridge = ScriptedBridge::new(&[SELFTEST_OCR_URL, SELFTEST_OCR_URL]);
+        run_pull_recovery(
+            5,
+            || bridge.tick(),
+            || bridge.pull(),
+            |url| bridge.route(url),
+        )
+        .await;
+        assert_eq!(
+            bridge.pulls.get(),
+            1,
+            "one probe at a time: a recovered link must end the poll"
+        );
+        assert_eq!(bridge.markers.borrow().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn pull_engine_exhausts_the_budget_when_no_link_arrives() {
+        let bridge = ScriptedBridge::new(&[]);
+        run_pull_recovery(
+            3,
+            || bridge.tick(),
+            || bridge.pull(),
+            |url| bridge.route(url),
+        )
+        .await;
+        assert_eq!(
+            bridge.pulls.get(),
+            3,
+            "a bounded poll must tick the whole budget, not stop after one miss"
+        );
+        assert!(bridge.markers.borrow().is_empty());
+    }
+
+    #[test]
+    fn ocr_marker_matches_the_smoke_script_contract() {
+        assert_eq!(ocr_marker("日本語"), "[selftest] ocr ok: 日本語");
+        assert_eq!(
+            ocr_marker("no glyphs here"),
+            "[selftest] ocr failed: no expected glyph in \"no glyphs here\""
+        );
+
+        let smoke = include_str!("../../../tauri/scripts/android_smoke.sh");
+        assert!(
+            smoke.contains(r#"grep '\[selftest\] ocr'"#),
+            "the smoke script must grep the marker prefix emitted by ocr_marker"
+        );
+        assert!(
+            smoke.contains(r#"*"[selftest] ocr ok"*)"#),
+            "the smoke script must accept the success marker emitted by ocr_marker"
+        );
+    }
+
     /// Structural pin for the JS wrapper: the host tests above exercise the
     /// engine, so they would stay green if `start_selftest_listener` were
     /// changed back to a one-shot pull. Keep the wrapper->engine wiring
