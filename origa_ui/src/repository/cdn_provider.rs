@@ -35,9 +35,11 @@ pub fn fetch_decision(cache_hit: bool, cdn_unreachable: bool) -> FetchDecision {
 }
 
 /// Process-global "the CDN is not reachable" verdict. Set by the
-/// startup manifest probe / a stalled manifest fetch; cleared by Retry
-/// and by the browser `online` event. A false positive only costs one
-/// extra attempt after the clear; a false negative hangs the app —
+/// startup manifest probe / a non-HTTP (stalled or refused) manifest
+/// fetch / a manifest payload that failed to parse (master-inherited:
+/// with a broken manifest the cache-first legs refuse too). Cleared by
+/// Retry and by the browser `online` event. A false positive only costs
+/// one extra attempt after the clear; a false negative hangs the app —
 /// which is why it is never set from `navigator.onLine` alone.
 static CDN_UNREACHABLE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 

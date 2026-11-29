@@ -9,7 +9,7 @@ use std::collections::HashSet;
 
 use leptos::prelude::*;
 use leptos::task::tick;
-use wasm_bindgen::JsCast;
+use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_test::*;
 
 use super::answer_display::CardAnswerDisplay;
@@ -5513,10 +5513,13 @@ mod know_confirm_dispose {
         // Unarmed run: late task panics go undetected by THIS test (the
         // runner still fails the test that owns the panic). The detector
         // must not become a second failure on top of a foreign one — but
-        // the silent green would guarantee nothing, so leave a trace.
-        tracing::warn!(
-            "task-panic detector unarmed: a foreign panic kept the thread's panic counter non-zero; late-panic detection is off for this run"
-        );
+        // the silent green would guarantee nothing, so leave a trace on
+        // the browser console (captured by the test runner; the
+        // `tracing` subscribers of the test binary buffer without
+        // printing, so the console API is the reachable channel here).
+        web_sys::console::warn_1(&JsValue::from_str(
+            "task-panic detector unarmed: a foreign panic kept the thread's panic counter non-zero; late-panic detection is off for this run",
+        ));
     }
 
     fn assert_no_task_panic(context: &str) {

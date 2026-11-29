@@ -411,8 +411,12 @@ error! point — produced **zero** Sentry events since this ADR shipped:
     accepted by default**: a spurious `onLine=false` while the CDN is
     actually reachable under-reports to breadcrumbs; disproving the
     browser's offline claim would need a probe per failure.
-- Severity events carry a `src/…:line` source locator (`#[track_caller]` at
-  the shared gate) instead of pointing at the helper's internals.
+- Severity events carry TWO source locators: the caller's
+  (`#[track_caller]` at the shared gate, prefixed `[src/…:line]`) and the
+  tracing layer's own (`metadata!` takes `file!()`/`line!()`, which
+  `#[track_caller]` does not influence, prefixed `[origa_ui/src/…:line]`).
+  They are told apart by the path prefix; the caller locator is the
+  meaningful one.
 
 ### Actual state recorded (was "NOT TOUCHED" before)
 

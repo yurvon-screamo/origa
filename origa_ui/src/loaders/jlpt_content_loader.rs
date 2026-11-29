@@ -155,9 +155,14 @@ fn build_counters_index(content: &mut JlptContent) {
     }
 }
 
-/// Guard against duplicate empty-content reports across retry attempts
-/// (uwuwu#1454 round 7: `load_with_retry` re-enters the loader).
+/// Guards against duplicate content-bug reports across retry attempts
+/// (uwuwu#1454 round 7: `load_with_retry` re-enters the loader, so each
+/// per-attempt report would fire twice per start). One flag per branch;
+/// process-lifetime (a content bug does not heal within a start, and the
+/// loader has no injection seam for isolated-reset tests).
 static EMPTY_CONTENT_REPORTED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+static PARSE_ERRORS_REPORTED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
 async fn load_words(content: &mut JlptContent) -> Result<(), OrigaError> {
@@ -207,12 +212,17 @@ async fn load_words(content: &mut JlptContent) -> Result<(), OrigaError> {
                 },
                 Err(e) => {
                     parse_failures += 1;
-                    tracing::error!(
-                        "JLPT {:?} words parse error for {}: {:?}",
-                        level,
-                        filename,
-                        e
-                    );
+                    // Once per process: the retry attempt re-parses the same
+                    // broken payload and must not duplicate the report
+                    // (same rule as the empty-content branch below).
+                    if !PARSE_ERRORS_REPORTED.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                        tracing::error!(
+                            "JLPT {:?} words parse error for {}: {:?}",
+                            level,
+                            filename,
+                            e
+                        );
+                    }
                 },
             },
             Err(e) => {

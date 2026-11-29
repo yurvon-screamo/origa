@@ -74,14 +74,13 @@ pub(crate) fn is_browser_online() -> bool {
 /// an offline claim is expected degradation.
 #[cfg(any(target_arch = "wasm32", test))]
 pub(crate) fn report_cdn_unreachable_incident(cause: &str) {
+    // `cause` names the triggering root and the transport error together
+    // (the callers pass e.g. "probe: …" / "manifest fetch: …"), so the
+    // event does not have to name both roots blindly.
     if is_browser_online() {
-        tracing::error!(
-            "CDN is unreachable ({cause}): startup probe / manifest fetch failed (browser claims online)"
-        );
+        tracing::error!("CDN is unreachable ({cause}) (browser claims online)");
     } else {
-        tracing::warn!(
-            "CDN is unreachable ({cause}): startup probe / manifest fetch failed (offline)"
-        );
+        tracing::warn!("CDN is unreachable ({cause}) (offline)");
     }
 }
 
@@ -263,6 +262,10 @@ mod wasm_tests {
         let _reachable = crate::core::tauri_mock::CdnReachableGuard::install();
         log_capture::install();
         log_capture::take_events();
+        // The caller locator must point at the line below, not at the
+        // gate's internals — `line!()` evaluated on the adjacent line pins
+        // it without asserting a hand-copied constant.
+        let call_line = std::line!() + 1;
         report_network_failure("X fetch failed: chunk 7, boom");
         let events = log_capture::take_events();
         assert_eq!(events.len(), 1, "exactly one event online, got {events:?}");
@@ -278,8 +281,10 @@ mod wasm_tests {
         // by the prefix, and this assert pins the caller's one
         // (uwuwu#1454 round 6 review).
         assert!(
-            events[0].1.contains("[src/tracing_console.rs:"),
-            "caller locator rides on the message: {}",
+            events[0]
+                .1
+                .contains(&format!("[src/tracing_console.rs:{call_line}]")),
+            "caller locator points at the exact call line: {}",
             events[0].1
         );
         assert!(

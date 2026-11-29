@@ -208,7 +208,7 @@ pub(crate) fn shared_cell<T>() -> (SharedCell<T>, SharedCell<T>) {
     (cell.clone(), cell)
 }
 
-/// Leak mount with i18n, `AuthStore` and `ConnectivityStore` provided.
+/// retained mount with i18n, `AuthStore` and `ConnectivityStore` provided.
 ///
 /// Stores are constructed inside the reactive scope (owner-scoped context)
 /// and handed to `f`, which may set initial signal values before rendering.

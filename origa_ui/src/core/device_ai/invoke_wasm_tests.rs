@@ -32,7 +32,7 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen_futures::spawn_local;
 use wasm_bindgen_test::*;
 
-use super::invoke::build_recognize_text_payload;
+use super::invoke::{CMD_GET_CAPABILITIES, build_recognize_text_payload};
 
 wasm_bindgen_test_configure!(run_in_browser);
 
@@ -114,8 +114,19 @@ fn reset_module_state() {
 /// resolves with `payload` after [`FAKE_INVOKE_DELAY_MS`].
 fn install_fake_tauri(payload: &JsValue) {
     let window = web_sys::window().expect("test browser window");
+    // Foreign leftover tasks that invoke ANY tauri command while this fake
+    // is installed must not pollute the invoke_count asserts (uwuwu#1454
+    // round 8: a late foreign call in the suite's tail order produced
+    // `left: 2.0, right: 1.0`). Only the capabilities command counts;
+    // foreign commands are rejected (their owners already finished) and
+    // tallied separately for diagnosis.
     let invoke_body = format!(
-        "window.__fakeInvokeCount = (window.__fakeInvokeCount || 0) + 1; \
+        "if (command !== '{CMD_GET_CAPABILITIES}') {{ \
+             window.__fakeForeignInvokes = (window.__fakeForeignInvokes || 0) + 1; \
+             console.warn('fake-tauri: foreign command rejected: ' + command); \
+             return Promise.reject(new Error('foreign command under the device_ai fake: ' + command)); \
+         }} \
+         window.__fakeInvokeCount = (window.__fakeInvokeCount || 0) + 1; \
          return new Promise(function (resolve) {{ \
              setTimeout(function () {{ resolve(window.__fakeDeviceAiCaps); }}, \
                  {FAKE_INVOKE_DELAY_MS}); \
