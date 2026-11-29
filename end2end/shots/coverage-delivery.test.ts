@@ -1,14 +1,22 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { crc32 } from "node:zlib";
 
 import { matchesScreen } from "./coverage-checks.ts";
 import { buildStaticInput } from "./coverage-input.ts";
 import { inventory } from "./coverage-inventory.ts";
 import { repoRoot } from "./config.ts";
-import { repoImageName, readPngSize } from "./manifest.ts";
+import {
+  readProof,
+  readPngSize,
+  repoImageName,
+  sha256Hex,
+  stampProof,
+  type ShotProof,
+} from "./manifest.ts";
 import { readRegistry, type RegistryShot } from "./registry.ts";
 import { VIEWPORTS, type ViewportTag } from "./viewports.ts";
 
@@ -45,101 +53,255 @@ function proofFrames(registry: readonly RegistryShot[]): RegistryShot[] {
   return frames;
 }
 
+interface DeliveryCounts {
+  readonly frames: number;
+  readonly stamped: number;
+  readonly legacy: number;
+}
+
 /**
- * The inventory is a promise: a row marked `covered` must be backed by a
- * delivered frame the reader can open. The registry and the PNG store are
- * the evidence the PR carries, so this test reads them as a user would.
+ * Checks the bytes on disk against one registry row. A legacy frame is
+ * exempt from the stamp comparison only: every delivery fact still applies.
  */
-test("every covered row has a delivered ru-RU frame pair", async () => {
-  const registry = await readRegistry(registryDir);
-
-  for (const found of proofFrames(registry)) {
-    let png: Buffer;
-    try {
-      png = await readFile(join(imagesDir, imageName(found)));
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        assert.fail(`registered PNG is missing: ${imageName(found)}`);
-      }
-      throw error;
+async function checkFrame(
+  entry: RegistryShot,
+  framesDir: string,
+): Promise<"stamped" | "legacy"> {
+  const name = imageName(entry);
+  let png: Buffer;
+  try {
+    png = await readFile(join(framesDir, name));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      assert.fail(`registered PNG is missing: ${name}`);
     }
-    assert.equal(
-      png.length,
-      found.bytes,
-      `PNG size differs from the registry: ${imageName(found)}`,
-    );
-    const size = readPngSize(png);
-    assert.deepEqual(
-      size,
-      { width: found.width, height: found.height },
-      `PNG dimensions differ from the registry: ${imageName(found)}`,
-    );
-    if (!found.fullPage) {
-      const viewport = VIEWPORTS[found.viewport as keyof typeof VIEWPORTS];
-      assert.ok(viewport, `unknown viewport: ${found.viewport}`);
-      assert.equal(
-        size.width,
-        viewport.width,
-        `frame does not match its viewport: ${imageName(found)}`,
-      );
-      assert.equal(
-        size.height,
-        viewport.height,
-        `frame does not match its viewport height: ${imageName(found)}`,
-      );
-    }
+    throw error;
   }
-});
 
-test("every delivered frame matches the sha256 in its registry entry", async () => {
-  const registry = await readRegistry(registryDir);
-  const required = new Set(proofFrames(registry).map(imageName));
-  let checked = 0;
-
-  for (const entry of registry) {
-    let png: Buffer;
-    try {
-      png = await readFile(join(imagesDir, imageName(entry)));
-    } catch (error) {
-      // Older entries can name frames that were never put into the store.
-      // A read failure that is not "absent" must never pass silently.
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
-      throw error;
-    }
-    assert.equal(
-      createHash("sha256").update(png).digest("hex"),
-      entry.sha256,
-      `sha256 differs for ${imageName(entry)}`,
-    );
-    checked++;
-  }
-  assert.ok(
-    checked >= required.size,
-    `checked ${checked} frames, but covered rows require ${required.size}`,
+  assert.equal(sha256Hex(png), entry.sha256, `sha256 differs for ${name}`);
+  assert.equal(
+    png.length,
+    entry.bytes,
+    `PNG size differs from the registry: ${name}`,
   );
-});
+  const size = readPngSize(png);
+  assert.deepEqual(
+    size,
+    { width: entry.width, height: entry.height },
+    `PNG dimensions differ from the registry: ${name}`,
+  );
+  if (!entry.fullPage) {
+    const viewport = VIEWPORTS[entry.viewport as keyof typeof VIEWPORTS];
+    assert.ok(viewport, `unknown viewport: ${entry.viewport}`);
+    assert.equal(
+      size.width,
+      viewport.width,
+      `frame does not match its viewport: ${name}`,
+    );
+    assert.equal(
+      size.height,
+      viewport.height,
+      `frame does not match its viewport height: ${name}`,
+    );
+  }
 
-test("every published link points at the frame it describes", async () => {
-  const registry = await readRegistry(registryDir);
-  const required = new Set(proofFrames(registry).map(imageName));
-  let checked = 0;
-
-  for (const entry of registry.filter((item) => item.url !== null)) {
+  if (entry.url === null) {
+    assert.equal(
+      entry.uploadedSha256,
+      null,
+      `unpublished frame claims a hash: ${name}`,
+    );
+    assert.equal(
+      entry.uploadedAt,
+      null,
+      `unpublished frame claims an upload: ${name}`,
+    );
+  } else {
     assert.equal(
       entry.uploadedSha256,
       entry.sha256,
-      `published hash differs from the frame: ${imageName(entry)}`,
+      `published hash differs from the frame: ${name}`,
     );
     assert.equal(
       entry.url?.split("/").pop(),
       `${entry.scenario}--${entry.screen}--${entry.viewport}-${entry.sha256.slice(0, 8)}.png`,
-      `CDN key does not carry the current sha8: ${imageName(entry)}`,
+      `CDN key does not carry the current sha8: ${name}`,
     );
-    checked++;
   }
+
+  let proof: ShotProof | null;
+  try {
+    proof = readProof(png);
+  } catch (error) {
+    assert.fail(`corrupt proof chunk in ${name}: ${String(error)}`);
+  }
+  if (proof === null) return "legacy";
+
+  assert.equal(
+    proof.commit,
+    entry.commit,
+    `proof commit differs from the registry: ${name}`,
+  );
+  assert.equal(
+    proof.screen,
+    entry.screen,
+    `proof screen differs from the registry: ${name}`,
+  );
+  assert.equal(
+    proof.screen,
+    name.split("--")[1],
+    `proof screen differs from the file name: ${name}`,
+  );
+  return "stamped";
+}
+
+async function checkDelivery(
+  registry: readonly RegistryShot[],
+  framesDir: string,
+): Promise<DeliveryCounts> {
+  let stamped = 0;
+  let legacy = 0;
+  for (const entry of registry) {
+    if ((await checkFrame(entry, framesDir)) === "stamped") stamped++;
+    else legacy++;
+  }
+  return { frames: registry.length, stamped, legacy };
+}
+
+test("every registry frame is delivered and checked, legacy frames counted", async (t) => {
+  const registry = await readRegistry(registryDir);
+  const required = new Set(proofFrames(registry).map(imageName));
+
+  const checked = await checkDelivery(registry, imagesDir);
+
+  t.diagnostic(
+    `frames ${checked.frames}: ${checked.stamped} stamped, ${checked.legacy} legacy; covered rows require ${required.size}`,
+  );
   assert.ok(
-    checked >= required.size,
-    `checked ${checked} links, but covered rows require ${required.size}`,
+    checked.frames >= required.size,
+    `checked ${checked.frames} frames, but covered rows require ${required.size}`,
+  );
+});
+
+/** A structurally valid PNG with no pixels: signature, IHDR, IEND. */
+function minimalPng(): Buffer {
+  const chunk = (type: string, data: Buffer): Buffer => {
+    const result = Buffer.alloc(12 + data.length);
+    result.writeUInt32BE(data.length, 0);
+    result.write(type, 4, "latin1");
+    data.copy(result, 8);
+    result.writeUInt32BE(
+      crc32(result.subarray(4, 8 + data.length)),
+      8 + data.length,
+    );
+    return result;
+  };
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk("IHDR", Buffer.alloc(13)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+interface DeliveryFixture {
+  readonly dir: string;
+  readonly registry: RegistryShot[];
+}
+
+async function fixture(
+  proof: ShotProof | null,
+  overrides: Partial<RegistryShot> = {},
+): Promise<DeliveryFixture> {
+  const dir = await mkdtemp(join(tmpdir(), "delivery-"));
+  const png = proof === null ? minimalPng() : stampProof(minimalPng(), proof);
+  await writeFile(join(dir, "home--home--desktop--ru-RU.png"), png);
+  const entry: RegistryShot = {
+    schema: 1,
+    scenario: "home",
+    screen: "home",
+    route: "/home",
+    viewport: "desktop",
+    locale: "ru-RU",
+    width: 0,
+    height: 0,
+    fullPage: true,
+    bytes: png.length,
+    sha256: sha256Hex(png),
+    capturedAt: "2026-11-29T00:00:00Z",
+    commit: "base-commit",
+    baseURL: "http://localhost:1420",
+    cdnBaseUrl: "http://localhost:8080",
+    url: null,
+    uploadedSha256: null,
+    uploadedAt: null,
+    ...overrides,
+  };
+  return { dir, registry: [entry] };
+}
+
+function homeProof(commit = "base-commit", screen = "home"): ShotProof {
+  return { schema: 1, commit, screen };
+}
+
+test("stamped and legacy frames are both counted", async (t) => {
+  const stamped = await fixture(homeProof());
+  const legacy = await fixture(null);
+  t.after(async () => {
+    await rm(stamped.dir, { recursive: true, force: true });
+    await rm(legacy.dir, { recursive: true, force: true });
+  });
+
+  const stampedCounts = await checkDelivery(stamped.registry, stamped.dir);
+  const legacyCounts = await checkDelivery(legacy.registry, legacy.dir);
+
+  assert.deepEqual(stampedCounts, { frames: 1, stamped: 1, legacy: 0 });
+  assert.deepEqual(legacyCounts, { frames: 1, stamped: 0, legacy: 1 });
+});
+
+test("a proof commit that differs from the registry is red", async (t) => {
+  const frames = await fixture(homeProof("forged-commit"));
+  t.after(() => rm(frames.dir, { recursive: true, force: true }));
+
+  await assert.rejects(
+    checkDelivery(frames.registry, frames.dir),
+    /proof commit differs/,
+  );
+});
+
+test("a proof screen that differs from the registry is red", async (t) => {
+  const frames = await fixture(homeProof("base-commit", "other"));
+  t.after(() => rm(frames.dir, { recursive: true, force: true }));
+
+  await assert.rejects(
+    checkDelivery(frames.registry, frames.dir),
+    /proof screen differs/,
+  );
+});
+
+test("a wrong sha256 is red even for a legacy frame", async (t) => {
+  const frames = await fixture(null, { sha256: "0".repeat(64) });
+  t.after(() => rm(frames.dir, { recursive: true, force: true }));
+
+  await assert.rejects(
+    checkDelivery(frames.registry, frames.dir),
+    /sha256 differs/,
+  );
+});
+
+test("a damaged proof chunk is red, not a legacy frame", async (t) => {
+  const frames = await fixture(homeProof());
+  t.after(() => rm(frames.dir, { recursive: true, force: true }));
+  const entry = frames.registry[0];
+  const file = join(frames.dir, imageName(entry));
+  const png = await readFile(file);
+  png[png.length - 15] ^= 0xff;
+  await writeFile(file, png);
+  entry.bytes = png.length;
+  entry.sha256 = sha256Hex(png);
+
+  await assert.rejects(
+    checkDelivery(frames.registry, frames.dir),
+    /corrupt proof chunk/,
   );
 });
 
