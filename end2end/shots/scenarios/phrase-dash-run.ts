@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { descriptors } from "../catalog.ts";
-import { waitForAppReady, waitForSyncToast } from "./simple-page.ts";
+import { waitForAppReady, waitForSyncToastToDisappear } from "./simple-page.ts";
 import { ADVANCES, REVEALS, clickFirstVisible } from "./review-body.ts";
 import type { ShotScenario } from "../scenario.ts";
 
@@ -142,7 +142,7 @@ export const phraseDashRunScenario: ShotScenario = {
       );
     }
     await waitForAppReady(page);
-    await waitForSyncToast(page);
+    await waitForSyncToastToDisappear(page);
     await sink.shot("phrases-list-clean");
 
     // ── Surface 2: the lesson question card (the bug's surface) ──
@@ -177,7 +177,7 @@ export const phraseDashRunScenario: ShotScenario = {
       );
     }
     await waitForAppReady(page);
-    await waitForSyncToast(page);
+    await waitForSyncToastToDisappear(page);
     await waitForProgressSettled(page);
     await sink.shot("lesson-phrase-question-clean");
   },
