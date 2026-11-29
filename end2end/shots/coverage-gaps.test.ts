@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 
 import { runCoverage } from "../scripts/shots-commands.ts";
-import { compareManifest, formatCoverageReport, provedRows } from "./coverage.ts";
+import {
+  compareManifest,
+  formatCoverageReport,
+  provedRows,
+} from "./coverage.ts";
 import { inventory } from "./coverage-inventory.ts";
 import type { CoverageRow } from "./coverage-types.ts";
 import type { ShotEntry } from "./manifest.ts";

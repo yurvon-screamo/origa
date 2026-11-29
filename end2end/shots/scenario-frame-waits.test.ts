@@ -106,14 +106,23 @@ function before(first: string, second: string): void {
   const a = events.indexOf(first);
   const b = events.indexOf(second);
   assert.ok(a >= 0, `${first} was never called (events: ${events.join(", ")})`);
-  assert.ok(b >= 0, `${second} was never called (events: ${events.join(", ")})`);
-  assert.ok(a < b, `${first} must precede ${second} (events: ${events.join(", ")})`);
+  assert.ok(
+    b >= 0,
+    `${second} was never called (events: ${events.join(", ")})`,
+  );
+  assert.ok(
+    a < b,
+    `${first} must precede ${second} (events: ${events.join(", ")})`,
+  );
 }
 
 test("consent frames only after the boot splash detaches", async () => {
   events.length = 0;
   await consentScenario.run(fakeContext(), fakeSink());
-  before("visible:resource-consent-download-button", "wait-detached:#origa-boot-splash");
+  before(
+    "visible:resource-consent-download-button",
+    "wait-detached:#origa-boot-splash",
+  );
   before("wait-detached:#origa-boot-splash", "shot:consent-screen");
 });
 
