@@ -291,7 +291,7 @@ fn append_companions(
 mod tests {
     use super::*;
     use crate::corpus::real_dictionaries_or_skip;
-    use crate::domain::knowledge::{KanjiCard, VocabularyCard};
+    use crate::domain::knowledge::{KanjiCard, StudyCard, VocabularyCard};
     use crate::domain::value_objects::Question;
     use chrono::Utc;
 
@@ -350,6 +350,34 @@ mod tests {
         assert!(
             result.core_count > 1,
             "core_count should include companion cards"
+        );
+    }
+
+    #[test]
+    fn add_kanji_companions_finds_a_variant_spelling_by_key() {
+        real_dictionaries_or_skip!();
+
+        // Arrange: the deck stores the popular word under a variant spelling.
+        let mut ks = KnowledgeSet::new();
+        let kanji_sc = ks.create_card(create_kanji_card("祭")).unwrap();
+        let variant = StudyCard::new(create_vocab_card("祭り"));
+        let variant_id = *variant.card_id();
+        ks.study_cards.insert(variant_id, variant);
+        let lesson = build_empty_lesson_with_cards(&ks, &[*kanji_sc.card_id()]);
+
+        // Act
+        let result = add_kanji_companions(
+            lesson,
+            &ks,
+            JapaneseLevel::N5,
+            NativeLanguage::Russian,
+            Utc::now(),
+        );
+
+        // Assert
+        assert!(
+            result.contains_key(&variant_id),
+            "companion lookup must match 祭り by its checked key 祭"
         );
     }
 

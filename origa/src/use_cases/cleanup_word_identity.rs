@@ -151,4 +151,22 @@ mod tests {
         assert_eq!(report.groups_merged, 0);
         assert_eq!(repository.saves.get(), 0);
     }
+    #[tokio::test]
+    async fn cleanup_without_a_user_does_nothing() {
+        // Arrange
+        let repository = CountingRepository {
+            inner: InMemoryUserRepository::new(),
+            saves: Cell::new(0),
+        };
+
+        // Act
+        let report = CleanupWordIdentityUseCase::new(&repository)
+            .execute()
+            .await
+            .unwrap();
+
+        // Assert
+        assert_eq!(report.groups_merged, 0);
+        assert_eq!(repository.saves.get(), 0);
+    }
 }

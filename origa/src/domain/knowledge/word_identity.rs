@@ -185,6 +185,56 @@ fn remove_into_winner(
     report.removed.push(loser);
 }
 
+/// A tombstoned loser can still carry reviews made on a device that had not
+/// seen the cleanup. Merge that memory into the deterministic winner of the
+/// key group before the loser is dropped.
+pub(super) fn merge_loser_memory_into_group(
+    set: &mut super::KnowledgeSet,
+    loser_id: ulid::Ulid,
+    loser: &super::StudyCard,
+) {
+    let candidates: Vec<ulid::Ulid> = set
+        .study_cards()
+        .iter()
+        .filter(|(id, sc)| **id != loser_id && same_key_group(loser.card(), sc.card()))
+        .map(|(id, _)| *id)
+        .collect();
+    let Some(winner) = candidates
+        .iter()
+        .copied()
+        .find(|id| is_canonical_winner(set.get_card(*id), loser.card()))
+        .or_else(|| candidates.iter().copied().min())
+    else {
+        return;
+    };
+    if let Some(winner_card) = set.study_cards.get_mut(&winner) {
+        winner_card.merge(loser);
+    }
+}
+
+fn same_key_group(left: &super::Card, right: &super::Card) -> bool {
+    match (left, right) {
+        (super::Card::Vocabulary(a), super::Card::Vocabulary(b)) => {
+            word_key(a.word().text()) == word_key(b.word().text())
+        },
+        (super::Card::Example(a), super::Card::Example(b)) => {
+            word_key(a.word()) == word_key(b.word()) && a.sentence_id() == b.sentence_id()
+        },
+        _ => false,
+    }
+}
+
+fn is_canonical_winner(candidate: Option<&super::StudyCard>, loser: &super::Card) -> bool {
+    let (Some(candidate), super::Card::Vocabulary(loser)) = (candidate, loser) else {
+        return false;
+    };
+    let super::Card::Vocabulary(word) = candidate.card() else {
+        return false;
+    };
+    let key = word_key(loser.word().text());
+    word.word().text() == key.as_str()
+}
+
 pub(super) fn collect_unresolved(
     set: &super::KnowledgeSet,
     report: &mut WordIdentityCleanupReport,

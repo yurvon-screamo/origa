@@ -2550,25 +2550,31 @@ fn merge_is_symmetric_for_alias_collisions() {
         (set, canonical_id, variant_id)
     }
 
-    let (mut left, left_canonical, left_variant) = device(true);
-    let (right, right_canonical, right_variant) = device(false);
+    for forward in [true, false] {
+        let (a_left, left_canonical, left_variant) = device(true);
+        let (a_right, right_canonical, right_variant) = device(false);
+        let (mut left, right) = if forward {
+            (a_left, a_right)
+        } else {
+            (a_right, a_left)
+        };
 
-    // Act
-    left.merge(&right);
+        // Act
+        left.merge(&right);
 
-    // Assert: in both directions the same canonical id wins and the same
-    // memory survives; device order does not choose the winner.
-    assert_eq!(left.study_cards().len(), 1);
-    let expected_winner = left_canonical.min(right_canonical);
-    let expected_loser = left_canonical.max(right_canonical);
-    assert!(left.study_cards().contains_key(&expected_winner));
-    assert!(left.deleted_cards().contains(&expected_loser));
-    assert!(left.deleted_cards().contains(&left_variant));
-    assert!(left.deleted_cards().contains(&right_variant));
-    assert_eq!(
-        left.study_cards().values().next().unwrap().memory().reps(),
-        1
-    );
+        // Assert: device order does not choose the winner.
+        assert_eq!(left.study_cards().len(), 1);
+        let expected_winner = left_canonical.min(right_canonical);
+        let expected_loser = left_canonical.max(right_canonical);
+        assert!(left.study_cards().contains_key(&expected_winner));
+        assert!(left.deleted_cards().contains(&expected_loser));
+        assert!(left.deleted_cards().contains(&left_variant));
+        assert!(left.deleted_cards().contains(&right_variant));
+        assert_eq!(
+            left.study_cards().values().next().unwrap().memory().reps(),
+            1
+        );
+    }
 }
 
 #[test]
@@ -2721,4 +2727,71 @@ fn cleanup_reports_unresolved_candidates_present_in_the_deck() {
 
     // Assert
     assert!(report.unresolved.iter().any(|word| word == surface));
+}
+
+#[test]
+fn merge_merges_remote_example_duplicate_by_key_and_sentence_id() {
+    fn device(reviews: usize) -> (KnowledgeSet, ulid::Ulid) {
+        let mut set = KnowledgeSet::new();
+        let id = ulid::Ulid::new();
+        let mut card = StudyCard::new(Card::Example(ExampleCard::new("たべる", 7)));
+        for _ in 0..reviews {
+            card.apply_review(create_known_memory_state(), crate::domain::Rating::Good);
+        }
+        set.study_cards.insert(id, card);
+        (set, id)
+    }
+
+    for (left_reviews, right_reviews) in [(1, 3), (3, 1)] {
+        let (mut left, left_id) = device(left_reviews);
+        let (right, right_id) = device(right_reviews);
+        let loser = left_id.max(right_id);
+
+        left.merge(&right);
+
+        assert_eq!(left.study_cards().len(), 1);
+        assert_eq!(
+            left.study_cards().values().next().unwrap().memory().reps(),
+            3
+        );
+        assert!(left.deleted_cards().contains(&loser));
+    }
+}
+
+#[test]
+fn merge_preserves_reviews_made_on_a_tombstoned_loser() {
+    fn devices() -> (KnowledgeSet, KnowledgeSet, ulid::Ulid) {
+        let mut a = KnowledgeSet::new();
+        let canonical_id = ulid::Ulid::new();
+        let loser_id = ulid::Ulid::new();
+        a.study_cards
+            .insert(canonical_id, StudyCard::new(create_vocab_card("祭")));
+        a.study_cards
+            .insert(loser_id, StudyCard::new(create_vocab_card("祭り")));
+        let report = a.cleanup_word_identity();
+        assert_eq!(report.groups_merged, 1);
+
+        let mut b = KnowledgeSet::new();
+        b.study_cards
+            .insert(canonical_id, StudyCard::new(create_vocab_card("祭")));
+        let mut reviewed = StudyCard::new(create_vocab_card("祭り"));
+        for _ in 0..3 {
+            reviewed.apply_review(create_known_memory_state(), crate::domain::Rating::Good);
+        }
+        b.study_cards.insert(loser_id, reviewed);
+        (a, b, loser_id)
+    }
+
+    // Both merge directions must carry the three reviews into the winner.
+    for forward in [true, false] {
+        let (a, b, loser_id) = devices();
+        let (mut left, right) = if forward { (a, b) } else { (b, a) };
+        left.merge(&right);
+        assert_eq!(left.study_cards().len(), 1);
+        assert_eq!(
+            left.study_cards().values().next().unwrap().memory().reps(),
+            3
+        );
+        assert!(left.deleted_cards().contains(&loser_id));
+    }
 }

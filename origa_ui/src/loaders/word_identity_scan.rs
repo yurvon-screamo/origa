@@ -46,7 +46,7 @@ pub fn spawn_cleanup(repository: HybridUserRepository) {
             .execute()
             .await
         {
-            Ok(report) if report.groups_merged > 0 => {
+            Ok(report) if report.groups_merged > 0 || report.examples_rebased > 0 => {
                 tracing::info!(?report, "Word identity merged")
             },
             Ok(_) => {},

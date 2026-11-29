@@ -229,61 +229,75 @@ impl KnowledgeSet {
 
     pub fn merge(&mut self, new_values: &KnowledgeSet) {
         // Merge is a sync path, never a bulk import: drop any active dedup
-        // index so `create_card` falls back to the linear uniqueness scan
-        // (merge itself validates uniqueness per card below).
+        // index so `create_card` falls back to the linear uniqueness scan.
         self.import_dedup_index = None;
+        self.merge_deleted_cards(&new_values.deleted_cards);
 
-        for deleted_id in &new_values.deleted_cards {
-            self.study_cards.remove(deleted_id);
-            self.deleted_cards.insert(*deleted_id);
-        }
-
-        // Union the dismissed-companion blocklist so post-sync auto-creation is
-        // suppressed consistently across devices. Existing study cards are NOT
-        // evicted: a legitimately user-created card for a blocklisted word on
-        // the remote must survive the merge.
         self.deleted_companion_words
             .extend(new_values.deleted_companion_words.iter().cloned());
         self.deleted_word_keys
             .extend(new_values.deleted_word_keys.iter().cloned());
 
-        for (id, study_card) in &new_values.study_cards {
-            if self.deleted_cards.contains(id) {
-                continue;
-            }
-            // A word explicitly deleted by the user stays deleted across
-            // devices: the key-level blocklist is written by `delete_card`
-            // and unioned above. Without this gate a remote alias would
-            // resurrect the word after its winner was removed.
-            if let Card::Vocabulary(vocab) = study_card.card() {
-                let key = word_key(vocab.word().text());
-                if vocab.word().text() != key.as_str()
-                    && self.deleted_word_keys.contains(key.as_str())
-                {
-                    continue;
-                }
-            }
-
-            if let Some(existing_card) = self.study_cards.get_mut(id) {
-                existing_card.merge(study_card);
-            } else if matches!(study_card.card(), Card::Vocabulary(_))
-                || !self.has_exact_duplicate(study_card.card())
-            {
-                // Remote vocabulary cards are admitted even when the same
-                // surface or checked key already exists locally: the cleanup
-                // below merges their FSRS memory into the deterministic
-                // winner and tombstones the loser. Rejecting here would
-                // silently lose reviews from the other device.
-                self.study_cards.insert(*id, study_card.clone());
-            }
-        }
+        let canonical_keys: HashSet<String> = new_values
+            .study_cards
+            .values()
+            .filter_map(|sc| match sc.card() {
+                Card::Vocabulary(vocab) => {
+                    let key = word_key(vocab.word().text());
+                    key.is_canonical_surface(vocab.word().text())
+                        .then(|| key.as_str().to_string())
+                },
+                _ => None,
+            })
+            .collect();
+        self.merge_incoming_cards(&new_values.study_cards, &canonical_keys);
 
         self.stats.merge(&new_values.stats);
         self.insights.merge(&new_values.insights);
         // Key collisions from a remote device are resolved by the same
-        // deterministic winner as the startup cleanup: the loser is
-        // tombstoned by id and its memory is merged into the winner.
+        // deterministic winner as the startup cleanup.
         self.cleanup_for_merge();
+    }
+
+    fn merge_deleted_cards(&mut self, deleted: &HashSet<Ulid>) {
+        for deleted_id in deleted {
+            if let Some(loser) = self.study_cards.get(deleted_id).cloned() {
+                word_identity::merge_loser_memory_into_group(self, *deleted_id, &loser);
+            }
+            self.study_cards.remove(deleted_id);
+            self.deleted_cards.insert(*deleted_id);
+        }
+    }
+
+    fn merge_incoming_cards(
+        &mut self,
+        incoming: &HashMap<Ulid, StudyCard>,
+        incoming_canonical_keys: &HashSet<String>,
+    ) {
+        for (id, study_card) in incoming {
+            if self.deleted_cards.contains(id) {
+                word_identity::merge_loser_memory_into_group(self, *id, study_card);
+                continue;
+            }
+            if let Some(existing_card) = self.study_cards.get_mut(id) {
+                existing_card.merge(study_card);
+                continue;
+            }
+            if let Card::Vocabulary(vocab) = study_card.card() {
+                let key = word_key(vocab.word().text());
+                if vocab.word().text() != key.as_str()
+                    && self.deleted_word_keys.contains(key.as_str())
+                    && !incoming_canonical_keys.contains(key.as_str())
+                {
+                    continue;
+                }
+            }
+            if matches!(study_card.card(), Card::Vocabulary(_) | Card::Example(_))
+                || !self.has_exact_duplicate(study_card.card())
+            {
+                self.study_cards.insert(*id, study_card.clone());
+            }
+        }
     }
 
     pub fn get_card(&self, card_id: Ulid) -> Option<&StudyCard> {
@@ -483,9 +497,9 @@ impl KnowledgeSet {
         })
     }
 
-    /// Exact (card type, content key) collision, without the alias rule.
-    /// Sync insertion uses it: a remote alias must be admitted temporarily so
-    /// the deterministic cleanup can merge its memory into the winner.
+    /// Exact (card type, content key) collision for non-vocabulary cards.
+    /// Vocabulary and example cards bypass it on sync so their memory can be
+    /// merged into the deterministic winner by the cleanup resolver.
     fn has_exact_duplicate(&self, card: &Card) -> bool {
         let key = ImportDedupKey::new(card);
         self.study_cards

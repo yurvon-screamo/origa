@@ -15,9 +15,9 @@ static ALIAS_INDEX: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::ne
 
 /// Canonical identity of a word surface. `as_str()` is the group key.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct WordKey(Cow<'static, str>);
+pub struct WordKey<'a>(Cow<'a, str>);
 
-impl WordKey {
+impl<'a> WordKey<'a> {
     /// True when the surface is already the canonical spelling of this key.
     pub fn is_canonical_surface(&self, surface: &str) -> bool {
         surface == self.as_str()
@@ -30,11 +30,11 @@ impl WordKey {
 
 /// Pure O(1) table lookup. No I/O, no tokenizer, no corpus access.
 /// Alias hits borrow the frozen table; unknown surfaces own their text.
-pub fn word_key(text: &str) -> WordKey {
+pub fn word_key(text: &str) -> WordKey<'_> {
     let index = ALIAS_INDEX.get_or_init(|| WORD_ALIASES.iter().copied().collect());
     match index.get(text) {
         Some(canonical) => WordKey(Cow::Borrowed(canonical)),
-        None => WordKey(Cow::Owned(text.to_string())),
+        None => WordKey(Cow::Borrowed(text)),
     }
 }
 
