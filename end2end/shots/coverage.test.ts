@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import { buildStaticInput } from "./coverage-input.ts";
@@ -12,7 +13,10 @@ import {
   type CoverageRow,
   type StaticCheckInput,
 } from "./coverage.ts";
+import { repoRoot } from "./config.ts";
 import type { ShotEntry } from "./manifest.ts";
+import { readRegistry, registryFileName, type RegistryShot } from "./registry.ts";
+import type { ViewportTag } from "./viewports.ts";
 
 async function staticInput(): Promise<StaticCheckInput> {
   return await buildStaticInput();
@@ -278,39 +282,81 @@ const grammarIds = [
   "variation:grammar-practice-answer-complete",
 ];
 
-test("the grammar-detail rows are covered in both viewports", () => {
-  for (const id of grammarIds) {
+function grammarRows(): CoverageRow[] {
+  return grammarIds.map((id) => {
     const item = inventory.find((entry) => entry.id === id);
     assert.ok(item, `${id} missing from the inventory`);
-    assert.equal(item.status, "covered", `${id} is not covered`);
+    return item;
+  });
+}
+
+/** Registry records carry string viewports; the proof gate wants typed frames. */
+function registryFrames(entries: readonly RegistryShot[]): ShotEntry[] {
+  return entries.map((entry) => ({
+    ...entry,
+    title: entry.scenario,
+    file: registryFileName(entry),
+    viewport: entry.viewport as ViewportTag,
+  }));
+}
+
+test("the grammar-detail rows are covered in both viewports", () => {
+  const rows = grammarRows();
+  for (const item of rows) {
+    assert.equal(item.status, "covered", `${item.id} is not covered`);
     assert.equal(item.scenario, "grammar-detail");
     assert.deepEqual(item.viewports, ["desktop", "mobile"]);
     assert.equal(item.exclusion, undefined);
   }
 
-  const answerRow = inventory.find(
-    (entry) => entry.id === "variation:grammar-practice-answer-complete",
+  const answerRow = rows.find(
+    (item) => item.id === "variation:grammar-practice-answer-complete",
   );
   assert.ok(answerRow);
   assert.ok(answerRow.screens.includes("grammar-practice-answer"));
   assert.ok(answerRow.screens.includes("grammar-practice-complete"));
 });
 
-test("a one-commit grammar-detail manifest proves the three practice rows", () => {
-  const rows = grammarIds.map((id) => {
-    const item = inventory.find((entry) => entry.id === id);
-    assert.ok(item, `${id} missing from the inventory`);
-    return item;
-  });
-  const screens = [...new Set(rows.flatMap((item) => item.screens))];
-  const entries = screens.flatMap((screen) =>
-    (["desktop", "mobile"] as const).map((viewport) =>
-      frame("grammar-detail", screen, viewport, "one-commit"),
-    ),
+test("the committed grammar-detail registry proves the three rows in one commit", async () => {
+  const rows = grammarRows();
+  const registry = await readRegistry(
+    join(repoRoot, "docs", "ui-screenshots", "shots"),
+  );
+  const entries = registryFrames(
+    registry.filter((entry) => entry.scenario === "grammar-detail"),
   );
 
   const issues = compareManifest(rows, entries);
 
   assert.deepEqual(issues, []);
   assert.deepEqual(provedRows(rows, issues), grammarIds);
+});
+
+test("a grammar-detail proof without the answer frames leaves its row unproved", () => {
+  const rows = grammarRows();
+  const screens = [...new Set(rows.flatMap((item) => item.screens))];
+  const entries = screens
+    .filter((screen) => screen !== "grammar-practice-answer")
+    .flatMap((screen) =>
+      (["desktop", "mobile"] as const).map((viewport) =>
+        frame("grammar-detail", screen, viewport, "one-commit"),
+      ),
+    );
+
+  const issues = compareManifest(rows, entries);
+
+  assert.deepEqual(issues, [
+    {
+      row: "variation:grammar-practice-answer-complete",
+      problem: 'no desktop frame for screen "grammar-practice-answer"',
+    },
+    {
+      row: "variation:grammar-practice-answer-complete",
+      problem: 'no mobile frame for screen "grammar-practice-answer"',
+    },
+  ]);
+  assert.deepEqual(provedRows(rows, issues), [
+    "page:grammar-detail",
+    "variation:grammar-practice",
+  ]);
 });
