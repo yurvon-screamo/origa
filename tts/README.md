@@ -119,7 +119,7 @@ their phrase IDs if local audio is missing).
 # from the work dir (same env as above, plus transformers 4.52.x layered
 # on PYTHONPATH if the local XPU env ships a newer major version)
 PYTHONPATH=$PWD/pylib python3 /path/to/repo/tts/gen_counter_audio.py \
-  --cdn-dir ~/origa-cdn --pool ref_pool --checkpoints checkpoints \
+  --cdn-dir ~/origa-cdn --pool ref_pool --checkpoints index-tts/checkpoints \
   --out out/counters --shard 0 --total-shards 2   # + a second worker with --shard 1
 bash /path/to/repo/tts/convert_opus.sh out/counters/manifest.json \
   out/counters opus_out/counters
