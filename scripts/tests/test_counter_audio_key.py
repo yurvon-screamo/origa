@@ -28,9 +28,7 @@ _GENERATOR = _REPO_ROOT / "tts" / "gen_counter_audio.py"
 
 
 def _load_audio_id():
-    tree = ast.parse(
-        _GENERATOR.read_text(encoding="utf-8"), filename=str(_GENERATOR)
-    )
+    tree = ast.parse(_GENERATOR.read_text(encoding="utf-8"), filename=str(_GENERATOR))
     namespace = {"hashlib": hashlib}
     kept = []
     for node in tree.body:
@@ -78,6 +76,6 @@ def test_key_shape_is_immutable_ulid_with_trailing_tts_marker():
     assert len(key) == 26
     assert key[:10] == "0000000000", "zero timestamp part (naming convention)"
     assert key.endswith("TTS"), "TTS marker at the tail, as in the runtime key"
-    assert all(
-        char in "0123456789ABCDEFGHJKMNPQRSTVWXYZ" for char in key[:-3]
-    ), "Crockford base32 payload"
+    assert all(char in "0123456789ABCDEFGHJKMNPQRSTVWXYZ" for char in key[:-3]), (
+        "Crockford base32 payload"
+    )
