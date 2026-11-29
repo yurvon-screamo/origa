@@ -272,6 +272,15 @@ async fn analyze_text_keeps_independent_words_beside_a_writing_anchor() {
             result.words
         );
     }
+    let result = use_case
+        .execute("会う約束をした。お金があった。".to_string())
+        .await
+        .unwrap();
+    let bases: Vec<&str> = result.words.iter().map(|w| w.base_form.as_str()).collect();
+    assert!(
+        bases.iter().any(|base| base.contains("有")),
+        "有る must survive: {bases:?}"
+    );
 
     // Морфема несовпадающего чтения (かい при опоре 書く) не пропадает (C2).
     let c2 = use_case

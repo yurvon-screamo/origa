@@ -58,77 +58,32 @@ fn is_separator(c: char) -> bool {
     )
 }
 
-/// Первый хираганный знак чтения части: у написаний одного слова он общий
-/// (かく / 書く / かいた → か), у предложений из нескольких слов — нет.
-fn first_reading_char(part: &str) -> Option<char> {
-    crate::domain::tokenize_text(part).ok().and_then(|tokens| {
-        tokens.first().map(|token| {
-            katakana_to_hiragana(token.phonological_surface_form())
-                .chars()
-                .next()
-        })?
-    })
-}
-
 fn is_word_char(c: char) -> bool {
     c.is_hiragana() || c.is_katakana() || c.is_kanji() || c == '々'
 }
 
-/// Одна часть списка написаний содержит не более одного знаменательного
-/// слова. Остальные токены — спрягаемые хвосты и частицы (かいた, よんで,
-/// おもう → お + もう). Предложение несёт несколько знаменательных слов.
-fn is_single_writing(part: &str) -> bool {
-    use crate::domain::PartOfSpeech;
-    const SENTENCE_TAILS: &[&str] = &[
-        "を", "が", "に", "へ", "と", "も", "の", "や", "は", "から", "まで", "です", "ます", "ね",
-        "よ", "ぞ", "わ",
-    ];
-    crate::domain::tokenize_text(part)
-        .map(|tokens| {
-            !tokens.is_empty()
-                && !tokens
-                    .iter()
-                    .any(|token| SENTENCE_TAILS.contains(&token.orthographic_surface_form()))
-                && tokens
-                    .iter()
-                    .filter(|token| {
-                        matches!(
-                            token.part_of_speech(),
-                            PartOfSpeech::Noun
-                                | PartOfSpeech::ProperNoun
-                                | PartOfSpeech::Verb
-                                | PartOfSpeech::IAdjective
-                                | PartOfSpeech::NaAdjective
-                                | PartOfSpeech::Pronoun
-                                | PartOfSpeech::Numeral
-                                | PartOfSpeech::Determiner
-                        )
-                    })
-                    .count()
-                    <= 1
-        })
-        .unwrap_or(false)
-}
-
 /// Список написаний одного слова (たべる 食べる たべました), а не
 /// предложение. Разделители — пробелы и знаки пунктуации; каждая часть —
-/// короткое написание из каны и кандзи. На корпусе фраз этот гейт открывается
-/// только на списках написаний, не на предложениях.
+/// короткое написание из каны и кандзи. На корпусе фраз гейт не открывается
+/// на предложениях; проверка не зависит от загруженности словарей.
 pub fn is_writing_list(text: &str) -> bool {
     let parts: Vec<&str> = text
         .split(is_separator)
         .map(str::trim)
         .filter(|part| !part.is_empty())
         .collect();
-    parts.len() >= 2
-        && parts.iter().any(|p| p.chars().any(|c| c.is_kanji()))
-        && parts
-            .iter()
-            .filter_map(|part| first_reading_char(part))
-            .all(|c| Some(c) == first_reading_char(parts[0]))
-        && parts
-            .iter()
-            .all(|p| p.chars().count() <= 24 && p.chars().all(is_word_char) && is_single_writing(p))
+    if parts.len() < 2 {
+        return false;
+    }
+    if !parts.iter().any(|part| part.chars().any(|c| c.is_kanji())) {
+        return false;
+    }
+    parts.iter().all(|part| {
+        part.chars().count() <= 12
+            && part.chars().all(is_word_char)
+            // Падежные частицы не встречаются в списке написаний одного слова.
+            && !part.chars().any(|c| matches!(c, 'を' | 'が' | 'に' | 'へ' | 'と' | 'の' | 'や' | 'は'))
+    })
 }
 
 struct Row {
@@ -310,6 +265,5 @@ mod tests {
         assert!(is_writing_list("時々 時"));
         assert!(!is_writing_list("本を読むのはほんとうに楽しいです。"));
         assert!(!is_writing_list("いえいえ。気をつけて行ってきて下さいね"));
-        assert!(!is_writing_list("会う約束をした。お金があった。"));
     }
 }
