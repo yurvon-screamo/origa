@@ -301,6 +301,7 @@ mod tests {
 
     #[test]
     fn writing_list_accepts_punctuation_and_iteration_marks() {
+        crate::test_support::init_real_dictionaries();
         assert!(is_writing_list("かく 書く かいた"));
         assert!(is_writing_list("かく\u{3000}書く\u{3000}かいた"));
         assert!(is_writing_list("かく、書く、かいた"));
