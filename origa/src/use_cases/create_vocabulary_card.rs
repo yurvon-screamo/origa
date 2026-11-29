@@ -1,4 +1,4 @@
-use super::writing_forms::{lemma_reading, verb_forms};
+use super::writing_forms::{lemma_forms, lemma_readings};
 use crate::domain::{
     Card, JapaneseChar, OrigaError, PartOfSpeech, StudyCard, User, VocabularyCard, tokenize_text,
 };
@@ -40,7 +40,7 @@ fn is_known_dictionary_form(user: &User, text: &str) -> bool {
                 })
                 .unwrap_or(false)
         })
-        .any(|word| lemma_reading(word) == typed)
+        .any(|word| lemma_readings(word).iter().any(|reading| reading == typed))
 }
 
 fn is_known_writing_form(user: &User, text: &str) -> bool {
@@ -66,10 +66,7 @@ fn is_known_writing_form(user: &User, text: &str) -> bool {
                 })
                 .unwrap_or(false)
         })
-        .flat_map(|word| {
-            let reading = lemma_reading(word);
-            verb_forms(&reading)
-        })
+        .flat_map(|word| lemma_forms(word, true))
         .collect();
     known_forms.contains(typed)
 }
@@ -118,10 +115,11 @@ impl<'a, R: UserRepository> CreateVocabularyCardUseCase<'a, R> {
         // набранное само является словарной статьёй (ならべる при 並ぶ в колоде),
         // оно остаётся самостоятельным словом (NFT-3).
         let typed = question_text.trim();
-        let is_exact_article = result
-            .cards
-            .iter()
-            .any(|card| lemma_reading(card.word().text()) == typed);
+        let is_exact_article = result.cards.iter().any(|card| {
+            lemma_readings(card.word().text())
+                .iter()
+                .any(|reading| reading == typed)
+        });
         if is_known_dictionary_form(user, &question_text)
             || (!is_exact_article && is_known_writing_form(user, &question_text))
         {

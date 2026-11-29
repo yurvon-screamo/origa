@@ -1,4 +1,4 @@
-use super::writing_forms::{hiragana_reading, is_writing_list, lemma_reading, verb_forms};
+use super::writing_forms::{hiragana_reading, is_writing_list, lemma_forms, verb_forms};
 use crate::{
     domain::tokenizer::TokenInfo,
     domain::{JapaneseChar, JapaneseText, OrigaError, PartOfSpeech, User, tokenize_text},
@@ -100,21 +100,18 @@ fn writing_anchors(tokens: &[TokenInfo], text: &str) -> Vec<WritingAnchor> {
             if !lemma.contains_kanji() || !text.contains(lemma) {
                 return None;
             }
-            // Чтение леммы, не спряжённой поверхности: у 書いた чтение
+            // Чтения леммы, не спряжённой поверхности: у 書いた чтение
             // поверхности かい, а у леммы 書く — かく (C2, NFT-3).
-            let reading = {
-                let lemma_reading = lemma_reading(lemma);
-                if lemma_reading.is_empty() {
-                    hiragana_reading(token)
+            // Многочтенийные леммы (入る: いる и はいる) дают все формы.
+            let is_verb = token.part_of_speech() == &PartOfSpeech::Verb;
+            let mut forms = lemma_forms(lemma, is_verb);
+            if forms.is_empty() {
+                forms = if is_verb {
+                    verb_forms(&hiragana_reading(token))
                 } else {
-                    lemma_reading
-                }
-            };
-            let forms = if token.part_of_speech() == &PartOfSpeech::Verb {
-                verb_forms(&reading)
-            } else {
-                vec![reading]
-            };
+                    vec![hiragana_reading(token)]
+                };
+            }
             Some(WritingAnchor {
                 lemma: lemma.to_string(),
                 forms,

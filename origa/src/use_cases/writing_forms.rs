@@ -11,25 +11,55 @@ pub fn hiragana_reading(token: &TokenInfo) -> String {
     katakana_to_hiragana(token.phonological_base_form())
 }
 
-/// Чтение словарной леммы из словаря фуриганы — не спряжённой поверхности.
-pub fn lemma_reading(lemma: &str) -> String {
-    if let Some(reading) = crate::dictionary::furigana_dict::get_furigana_dict()
-        .and_then(|dict| dict.lookup_word(lemma).into_iter().next())
-        .map(|entry| katakana_to_hiragana(&entry.reading))
-        .filter(|reading| !reading.is_empty())
-    {
-        return reading;
-    }
-    // В нативном контуре словарь фуриганы не загружен; читаем саму лемму.
-    crate::domain::tokenize_text(lemma)
-        .ok()
-        .and_then(|tokens| {
-            tokens
+/// Все чтения словарной леммы. У многочтенийных слов (入る: いる и はいる)
+/// первое чтение словаря не покрывает все написания — брать только его
+/// нельзя: в проде 「はいる 入る はいって» давало бы две карточки.
+pub fn lemma_readings(lemma: &str) -> Vec<String> {
+    let mut readings: Vec<String> = crate::dictionary::furigana_dict::get_furigana_dict()
+        .map(|dict| {
+            dict.lookup_word(lemma)
+                .into_iter()
+                .map(|entry| katakana_to_hiragana(&entry.reading))
+                .filter(|reading| !reading.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
+    if readings.is_empty() {
+        // В нативном контуре словарь фуриганы не загружен; читаем лемму.
+        if let Ok(tokens) = crate::domain::tokenize_text(lemma) {
+            if let Some(token) = tokens
                 .iter()
                 .find(|token| token.part_of_speech().is_vocabulary_word())
-                .map(hiragana_reading)
+            {
+                readings.push(hiragana_reading(token));
+            }
+        }
+    }
+    readings.sort();
+    readings.dedup();
+    readings
+}
+
+/// Все написания, которые лемма принимает: по каждому её чтению.
+pub fn lemma_forms(lemma: &str, is_verb: bool) -> Vec<String> {
+    forms_from_readings(&lemma_readings(lemma), is_verb)
+}
+
+/// Чистая функция для тестов прод-условия: несколько чтений одной леммы.
+fn forms_from_readings(readings: &[String], is_verb: bool) -> Vec<String> {
+    let mut forms: Vec<String> = readings
+        .iter()
+        .flat_map(|reading| {
+            if is_verb {
+                verb_forms(reading)
+            } else {
+                vec![reading.clone()]
+            }
         })
-        .unwrap_or_default()
+        .collect();
+    forms.sort();
+    forms.dedup();
+    forms
 }
 
 fn is_word_char(c: char) -> bool {
@@ -216,6 +246,19 @@ mod tests {
         }
         assert!(!forms.iter().any(|form| form == "かい"));
         assert!(verb_forms("").is_empty());
+    }
+
+    #[test]
+    fn multi_reading_lemma_covers_every_spelling() {
+        let readings = vec!["いる".to_string(), "はいる".to_string()];
+        let forms = forms_from_readings(&readings, true);
+        for form in ["いる", "はいって", "はいった", "はいります", "はいらない"]
+        {
+            assert!(forms.iter().any(|f| f == form), "missing {form}");
+        }
+        let forms = forms_from_readings(&readings, false);
+        assert!(forms.contains(&"はいる".to_string()));
+        assert!(forms.contains(&"いる".to_string()));
     }
 
     #[test]
