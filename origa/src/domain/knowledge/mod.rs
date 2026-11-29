@@ -748,8 +748,9 @@ impl KnowledgeSet {
     /// The winner is the card already stored under the canonical spelling,
     /// otherwise the smallest Ulid. Memory from all losers is merged into
     /// the winner; losers are removed with an id tombstone but without
-    /// touching the dismissed-companion blocklist. No card content is
-    /// rewritten. Example cards follow their word's key.
+    /// touching the dismissed-companion blocklist. No vocabulary card
+    /// content is rewritten; example cards follow their word's key. Sync
+    /// calls the same resolver so a remote variant cannot win by merge order.
     pub fn cleanup_word_identity(&mut self) -> WordIdentityCleanupReport {
         self.cleanup_impl(true)
     }
