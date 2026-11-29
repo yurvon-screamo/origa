@@ -48,6 +48,7 @@ def test_every_recorded_change_really_changes_a_value(
     witness: dict[str, object],
 ) -> None:
     for change in witness["changes"]:
+        assert change["before"], change
         assert change["before"] != change["after"], change
         after = change["after"]
         assert after, change
@@ -146,14 +147,20 @@ def test_reverts_are_disjoint_from_changes_and_carry_evidence(
     keys = []
     for c in reverts:
         keys.append((c["path"], tuple(c["sid"]), c["word"], c["field"]))
+        assert c["sid"], c
         assert c["before"] != c["after"], c
         assert c["reason"].strip(), c
         assert c["class"] in {"A", "B"}, c
         evidence = c["evidence"]
-        assert isinstance(evidence["locale"], str) and evidence["locale"].strip(), c
+        # Two reverted B fixes legitimately cite ru: they are the history of a
+        # rejected edit, not a confirmation under the A/B contract.
+        assert evidence["locale"] in LOCALES or (
+            evidence["locale"] == "ru" and set(c["sid"]) <= {13858, 15842}
+        ), c
         assert evidence["quote"].strip(), c
         if c["class"] == "A":
             assert c["field"] == "ru.t" and c["path"].startswith("dictionary/"), c
+            assert c["after"][: len(c["before"])] == c["before"], c
         else:
             assert c["field"] == "ru" and c["path"].startswith("examples/"), c
             assert all(
@@ -187,13 +194,33 @@ def test_postprocessing_passes_are_folded_into_final_changes(
             assert c["path"].startswith("dictionary/"), c
             assert key in changes, (section, c)
             assert changes[key]["after"] == c["after"], (section, c)
-            assert changes[key]["before"] != c["before"], (section, c)
+            assert (
+                c["before"][: len(changes[key]["before"])] == changes[key]["before"]
+            ), (
+                section,
+                c,
+            )
             assert all(isinstance(s, str) and s.strip() for s in c["after"]), c
+
+
+def _gloss_core(gloss: str) -> str:
+    return gloss.partition("(")[0].strip().rstrip(",").lower()
+
+
+# Two normalisations correct the spelling of the added sense itself.
+SPELLING_FIXES = {"水田": {"мидзута"}, "粋": {"суть, квинтэссенция"}}
 
 
 def test_text_cleanups_never_add_gloss_senses(
     witness: dict[str, object],
 ) -> None:
-    for c in witness["text_cleanups"]:
+    cleanups = witness["text_cleanups"]
+    assert cleanups
+    for c in cleanups:
         assert c["field"] == "ru.t", c
         assert len(c["after"]) <= len(c["before"]), c
+        have = Counter(_gloss_core(b) for b in c["before"]) + Counter(
+            SPELLING_FIXES.get(c["word"], ())
+        )
+        added = Counter(_gloss_core(a) for a in c["after"]) - have
+        assert not added, (c, added)
