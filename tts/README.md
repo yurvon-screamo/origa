@@ -47,6 +47,10 @@ transformers 4.47
 soundfile    (required — see patch note)
 ```
 
+Those are the original examples-run versions. The 29.11 counter run used torch
+`2.16.0.dev20261019+xpu` and a transformers 4.52.1 layer on `PYTHONPATH` (see
+"Numbers"); treat them as two dated configurations, not one blended env.
+
 **torchaudio patch**: torchcodec wheels target FFmpeg 4–6 while the reference
 workstation runs FFmpeg 9, so `torchaudio.load/save` are monkey-patched to
 soundfile inside `gen_batch.py`. Drop the patch if torchcodec catches up.
@@ -79,8 +83,9 @@ items = [{"id": r['i'], "text": r['x']}
 json.dump(items, open('full_corpus.json', 'w'), ensure_ascii=False)
 EOF
 
-# 3) generation — N shard workers (2 fit a 30 GB iGPU box; pair each with
-#    systemd Restart=always, see "Failure model" below)
+# 3) generation — N shard workers. On a free 30 GB box, pair each worker with
+#    systemd Restart=always. If other processes compete for RAM, use the
+#    single-worker supervisor recipe in "Failure model" instead.
 systemd-run --user --unit=tts-batch@0 --working-directory="$PWD" \
     <python> /path/to/repo/tts/gen_batch.py --shard 0 --total-shards 2
 systemd-run --user --unit=tts-batch@1 --working-directory="$PWD" \
@@ -134,6 +139,14 @@ partial corpus before anything reaches the immutable CDN prefix.
   `gc.collect() + torch.xpu.empty_cache() + synchronize()` to break the
   cascade — this single fix took sustained throughput from ~490 to ~700+
   files/hour (2 workers).
+- **Cleanup can fail too**: the primary Level Zero error is usually
+  `UR_RESULT_ERROR_OUT_OF_RESOURCES` (40) or `UR_RESULT_ERROR_OUT_OF_DEVICE_MEMORY`
+  (39). `UR_RESULT_ERROR_DEVICE_LOST` (20) can then appear inside
+  `torch.xpu.empty_cache()` while handling that error; it can also be primary.
+  Guard each cleanup call so it cannot mask the original error.
+  `gen_counter_audio.py` wraps `empty_cache` and `synchronize` in separate
+  `try/except RuntimeError` blocks. The `gen_batch.py` handler on master has
+  no such guard — a device-lost error there escapes as a traceback.
 - **Circuit breaker**: 5 consecutive failures `exit(1)`; systemd
   `Restart=always` recovers with clean VRAM in ~60 s. Checkpoints make the
   restart free.
@@ -142,9 +155,86 @@ partial corpus before anything reaches the immutable CDN prefix.
   prefix (a missing file 404s forever: the pitch/audio incident class).
   `convert_opus.sh` re-checks completeness as the final gate.
 - **iGPU = unified memory**: "VRAM" is system RAM; per-worker footprint is
-  ~10 GB (RSS + GPU). Two workers saturate a 30 GB box; a 4-worker plan OOMs.
+  ~10 GB (RSS + GPU). Two workers saturate a free 30 GB box; a 4-worker plan
+  OOMs. "30 GB on the box" is not "30 GB free" — pick the recipe below by
+  free RAM.
 - A finished worker does NOT retry its failures — re-run the same command
   (checkpoints skip the good clips and retry only the gaps).
+
+### Pick the restart recipe by free RAM (29.11.2026)
+
+The 2-worker command above assumes a free machine. On 2026-11-29 the same
+Arc B390 ran two IndexTTS workers while Rust linkers from another task held
+~10 GB of system RAM. shard-0 made 40 clips and failed with the primary error
+`UR_RESULT_ERROR_OUT_OF_RESOURCES`; its unguarded `empty_cache()` then raised
+`UR_RESULT_ERROR_DEVICE_LOST`. shard-1 failed on its first clip with a primary
+device-lost error. In the supervised run, 19 of 25 FAIL lines were
+`OUT_OF_DEVICE_MEMORY` or `OUT_OF_RESOURCES`; only 6 were device-lost. Treat
+resource exhaustion as the primary signal.
+
+Use one restart owner. Two owners restart the same process: systemd can
+relaunch a worker that the supervisor is about to start again, loading 5.3 GB
+of weights twice and skipping the completion check.
+
+| Contract | When to use | Restart behaviour |
+| :--- | :--- | :--- |
+| 2 workers + systemd `Restart=always` | Free 30 GB box | systemd restarts the worker in ~60 s |
+| 1 worker + bash supervisor | RAM shared with other work | Worker exits 1 after 5 consecutive failures; supervisor pauses 45 s and continues from valid audio clips |
+
+The bash loop is the supervisor used in this session. Any supervisor that
+checks completion and exits non-zero on failure works; the constraint is free
+RAM, not the process manager.
+
+Single-worker supervisor recipe (work dir as above):
+
+```bash
+cd /path/to/tts-demo
+export PYTHONPATH=$PWD/pylib:/path/to/repo/tts
+PY=/path/to/venv/bin/python      # venv with a working XPU torch
+SCRIPT=/path/to/repo/tts/gen_counter_audio.py
+EXPECTED=840
+
+count_valid() {
+  "$PY" - <<'PYEOF'
+import glob, soundfile as sf
+n = 0
+for f in glob.glob('out/counters/*.wav'):
+    try:
+        n += sf.info(f).duration >= 0.5
+    except Exception:
+        pass
+print(n)
+PYEOF
+}
+
+for attempt in $(seq 1 60); do
+  valid=$(count_valid)
+  echo "[supervisor] attempt $attempt, valid=$valid/$EXPECTED"
+  if [ "$valid" -ge "$EXPECTED" ]; then
+    echo "[supervisor] COMPLETE"
+    exit 0
+  fi
+  "$PY" "$SCRIPT" --cdn-dir ~/origa-cdn --pool ref_pool \
+    --checkpoints index-tts/checkpoints --out out/counters --gc-every 5
+  status=$?
+  echo "[supervisor] worker exit=$status"
+  sleep 45                       # Level Zero cool-down after a failed attempt
+done
+echo "[supervisor] GAVE UP after retries"
+exit 1
+```
+
+`count_valid()` mirrors the gate in "Checkpoint validity" below; keep the two
+in sync. `--checkpoints` is the model weights directory (`config.yaml`,
+`*.pth`) created in step 0, not the audio output directory. Audio keys are
+content-addressed, so a restart keeps valid clips and never overwrites them.
+
+`gen_counter_audio.py` ships with the counter-suffix audio work (uwuwu#1038,
+PR origa#1011). Do not apply this loop to `gen_batch.py` unchanged: its handler
+on master calls `empty_cache()` without a guard, so device-lost can escape as
+a traceback instead of `exit(1)`. Guarding that handler is a separate code
+change. The 2-worker command in the "Counter-suffix audio" section added by
+PR #1011 is the free-machine variant; use this loop when RAM is shared.
 
 ## Checkpoint validity
 
@@ -152,11 +242,40 @@ A wav counts as done only when `soundfile.info()` reads a duration ≥ 0.5 s —
 a file truncated by the OOM-killer (plausible size, broken tail) is retried,
 not shipped.
 
-## Numbers (Arc B390, 2 workers)
+## Numbers (Arc B390)
 
-| Metric | Value |
-| :--- | :--- |
-| Corpus | 22 413 sentences |
-| Generation | ~45 h wall (≈ 500–700 files/h) |
-| Output | 296 MB opus (24 kbps mono, ~13 KB/file) |
-| Median clip | 3.8 s |
+The old figures describe a free 30 GB machine with 2 workers. The 29.11.2026
+run shared RAM with other work and used 1 worker plus a supervisor.
+
+| Metric | Free box, 2 workers (old) | RAM contention, 1 worker (29.11.2026) |
+| :--- | :--- | :--- |
+| Corpus | 22 413 sentences | 840 counter readings |
+| Throughput | ~500–700 files/h (examples, 2 workers) | ~10 clips/min (counter readings, 1 worker) |
+| Generation | ~45 h wall | — |
+| OOM | cascade fixed by cleanup in handler | 5 exits after ~150, 20, 10, 10 and 150 clips; then 440 clips without a restart |
+| Recovery | systemd restart in ~60 s | exit 1, 45 s pause, resume from valid audio clips |
+| Attempts | — | 6th attempt finished the run |
+| Output | 296 MB opus (24 kbps mono, ~13 KB/file) | — |
+| Median clip | 3.8 s | — |
+
+The two throughput figures are not comparable: examples are ~3.8 s sentences
+in files/h; counter readings are short suffixes in clips/min. Do not budget
+the counter run as "one OOM per 150 clips" either — three of the five exits
+happened within 20 clips, and each restart costs a model load plus 45 s.
+
+Dependencies for the single-worker run (29.11.2026):
+
+- `pylib/`: a directory on `PYTHONPATH` that holds a transformers 4.x layer —
+  transformers 4.52.1, tokenizers 0.21.0, huggingface_hub 0.36.2 in the
+  recorded run. IndexTTS 2.5 is an editable git clone (package version 2.0.0)
+  whose glue needs transformers 4.x; the runtime venv ships transformers 5.x.
+  Keep the 4.x layer in `pylib/`, not in the venv, so vLLM stays intact.
+- `descript-audiotools` 0.7.2 in the runtime venv: the vendored `indextts`
+  package lacks `audiotools`. Only the transformers-family layer goes to
+  `pylib/`.
+- XPU torch: `2.16.0.dev20261019+xpu` was already present in two venvs on the
+  machine — `vllm-xpu` (a legacy path in `translator/docs/RUNBOOK.md`) and
+  `~/origa/translator/.venv` in the master checkout, outside this repo's
+  worktree. Reuse one and verify with
+  `python -c 'import torch; print(torch.__version__, torch.xpu.is_available())'`;
+  do not install a fresh CUDA build.
