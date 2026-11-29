@@ -41,6 +41,7 @@ def test_reconciliation_records_the_defect_based_rule(
     assert (rec["content_based_words"], rec["content_based_sids"]) == (91, 88)
     assert (rec["content_based_refs"], rec["with_ノット_refs"]) == (130, 133)
     assert "содержимому вердикта" in rec["rule"]
+    assert "source_reason_sid_convention" in rec
 
 
 def test_compound_fixes_use_ja_and_en_sense_evidence(
@@ -50,10 +51,20 @@ def test_compound_fixes_use_ja_and_en_sense_evidence(
     assert {fix["sid"] for fix in fixes} == {18825, 14401}
     for fix in fixes:
         assert fix["word"] == "突く"
+        assert fix["class"] == "A + другой дефект"
         assert fix["field"] == "ru"
         assert fix["path"] == f"examples/data/s{fix['sid'] // 1000:04d}.json"
         assert fix["before"] != fix["after"] and fix["after"].strip()
         assert fix["ja"].strip() and fix["en"].strip()
+        text = fix["after"].lower()
+        if fix["sid"] == 14401:
+            assert "тык" not in text and "толк" not in text, fix
+            assert any(word in text for word in ("опер", "полож", "локт")), fix
+        else:
+            assert any(word in text for word in ("удар", "мяч", "бить")), fix
+            assert any(word in text for word in ("мукур", "мыльн")), fix
+        senses = " ".join(str(item.get("sense", "")) for item in fix["evidence"])
+        assert senses.strip()
         locales = {item["locale"] for item in fix["evidence"]}
         assert {"ja", "en"} <= locales
         sources = {"ja": fix["ja"], "en": fix["en"], "ko": fix["ko"]}
@@ -80,6 +91,15 @@ def test_false_refs_carry_ja_aligned_evidence(witness: dict[str, object]) -> Non
     assert len(keys) == len(set(keys))
     outside = [row for row in rows if row["basis"] != "вердикт аудита #1742/#1773"]
     assert len(outside) == 7
+    announced = {
+        ("信", 1370): 56,
+        ("公", 11130): 17277,
+        ("供", 18797): 221,
+    }
+    for (word, sid), verdict_sid in announced.items():
+        row = next(item for item in rows if item["word"] == word and item["sid"] == sid)
+        assert row["verdict_row_sid"] == verdict_sid
+    assert any(row.get("source_reason_sid_differs") for row in rows)
     for row in rows:
         assert row["path"] == "examples/index.json"
         start, end = row["ref"][1], row["ref"][2]
@@ -87,26 +107,22 @@ def test_false_refs_carry_ja_aligned_evidence(witness: dict[str, object]) -> Non
         assert row["ja"].strip() and row["reason"].strip()
         if start < 0:
             assert (start, end) == (-1, -1) and row["span"] == "-1/-1"
+            assert row["word"] not in row["ja"], row
         else:
             assert row["span"] == row["word"] == row["ja"][start:end]
 
 
 def test_rule_check_counts_match_the_removals(witness: dict[str, object]) -> None:
     check = witness["rule_check"]
-    if isinstance(check, dict):
-        assert check["pool_refs_checked"] == 130
-        assert (check["refs_outside_verdicts"], check["false_outside_verdicts"]) == (
-            41,
-            7,
-        )
-        assert check["removed_refs"] == len(witness["false_alignment_refs"])
-        assert check["affected_words"] == 92
-        assert check["words_left_without_refs"] == 71
-        removed = {(row["word"], row["sid"]) for row in witness["false_alignment_refs"]}
-        assert all(
-            (item["word"], item["sid"]) not in removed
-            for item in check["survival_sample"]
-        )
+    assert check["pool_refs_checked"] == 130
+    assert (check["refs_outside_verdicts"], check["false_outside_verdicts"]) == (41, 7)
+    assert check["removed_refs"] == len(witness["false_alignment_refs"])
+    assert check["affected_words"] == 92
+    assert check["words_left_without_refs"] == 71
+    removed = {(row["word"], row["sid"]) for row in witness["false_alignment_refs"]}
+    assert all(
+        (item["word"], item["sid"]) not in removed for item in check["survival_sample"]
+    )
 
 
 def test_deploy_gate_and_class_carriers_are_explicit(

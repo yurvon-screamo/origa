@@ -91,7 +91,8 @@ def test_overlap_map_names_both_pending_patch_sets(
 def test_patch_set_archive_is_attached(witness: dict[str, object]) -> None:
     archive = witness["patch_set"]["archive"]
     assert archive["key"].startswith("blobs/origa/1780/")
-    assert archive["url"].startswith("https://")
+    assert "url" not in archive
+    assert "X-Amz" not in json.dumps(witness)
     assert re.fullmatch(r"[0-9a-f]{64}", archive["sha256"])
     assert archive["bytes"] > 0
     assert "scripts" in archive["contents"]
