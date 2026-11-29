@@ -55,6 +55,39 @@ const PULL_TICK_MS: u32 = 1500;
 /// a probe-less user session stops ticking after two minutes.
 const PULL_TICKS: usize = 80;
 
+/// Pull-recovery loop under test (uwuwu#1770). The WASM listener and the host
+/// tests drive the same loop and the same URL filter; only the timer, the
+/// bridge call and the routing action are supplied by the caller.
+async fn run_pull_recovery<S, P, R>(ticks: usize, mut sleep: S, mut pull: P, mut route: R)
+where
+    S: AsyncFnMut(),
+    P: AsyncFnMut() -> Option<String>,
+    R: FnMut(String),
+{
+    for _ in 0..ticks {
+        sleep().await;
+        if let Some(url) = pull().await
+            && parse_selftest_url(&url).is_some()
+        {
+            route(url);
+            return;
+        }
+    }
+}
+
+/// Marker text for a recognized probe image, shared by the WASM probe and the
+/// host tests so the assertion covers the production message format.
+fn ocr_marker(text: &str) -> String {
+    if PROBE_EXPECTED_CHARS
+        .iter()
+        .any(|glyph| text.contains(*glyph))
+    {
+        format!("[selftest] ocr ok: {text}")
+    } else {
+        format!("[selftest] ocr failed: no expected glyph in {text:?}")
+    }
+}
+
 // One probe at a time — a repeated deep link must not stack concurrent
 // recognitions (the smoke script fires the link once, but a stray second
 // fire during a slow first run would double-report markers). A doc comment
@@ -94,20 +127,23 @@ pub fn start_selftest_listener() {
     // Stops on the first routed selftest URL; the pushed-event listener
     // below keeps its own path.
     leptos::task::spawn_local(async move {
-        for _ in 0..PULL_TICKS {
-            TimeoutFuture::new(PULL_TICK_MS).await;
-            match invoke_with_args("get_current_deep_link", &JsValue::UNDEFINED).await {
-                Ok(url) => {
-                    if let Some(url) = url.as_string()
-                        && parse_selftest_url(&url).is_some()
-                    {
-                        route_selftest(&url);
-                        return;
-                    }
-                },
-                Err(e) => debug!("selftest: pull-poll failed: {e}"),
-            }
-        }
+        run_pull_recovery(
+            PULL_TICKS,
+            || async {
+                TimeoutFuture::new(PULL_TICK_MS).await;
+            },
+            || async {
+                match invoke_with_args("get_current_deep_link", &JsValue::UNDEFINED).await {
+                    Ok(url) => url.as_string(),
+                    Err(e) => {
+                        debug!("selftest: pull-poll failed: {e}");
+                        None
+                    },
+                }
+            },
+            |url| route_selftest(&url),
+        )
+        .await;
     });
 
     let Some(listen) = event_listen_fn() else {
@@ -150,19 +186,7 @@ fn route_selftest(url: &str) {
 /// script fails on a missing marker, so silence is never an outcome.
 async fn run_ocr_probe() {
     match device_ai::recognize_text(PROBE_IMAGE_B64).await {
-        Ok(result) => {
-            let hit = PROBE_EXPECTED_CHARS
-                .iter()
-                .any(|glyph| result.text.contains(*glyph));
-            if hit {
-                report(&format!("[selftest] ocr ok: {}", result.text));
-            } else {
-                report(&format!(
-                    "[selftest] ocr failed: no expected glyph in {:?}",
-                    result.text
-                ));
-            }
-        },
+        Ok(result) => report(&ocr_marker(&result.text)),
         Err(e) => report(&format!("[selftest] ocr failed: {e}")),
     }
 }
@@ -277,5 +301,93 @@ mod tests {
     #[case::empty("", None)]
     fn selftest_url_routing(#[case] url: &str, #[case] expected: Option<SelftestKind>) {
         assert_eq!(parse_selftest_url(url), expected);
+    }
+}
+
+/// Host contour for the two behavior pins moved out of the browser suite
+/// (uwuwu#1770). The loop, URL filter and marker formatter are production
+/// code above; only the WebView bridge and OCR result are scripted here.
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod host_tests {
+    use super::*;
+    use std::cell::{Cell, RefCell};
+    use std::rc::Rc;
+    use std::time::Duration;
+
+    struct ScriptedBridge {
+        pulls: Rc<Cell<usize>>,
+        urls: Vec<String>,
+        markers: Rc<RefCell<Vec<String>>>,
+    }
+
+    impl ScriptedBridge {
+        fn install(urls: &[&str]) -> Self {
+            Self {
+                pulls: Rc::new(Cell::new(0)),
+                urls: urls.iter().map(|url| (*url).to_string()).collect(),
+                markers: Rc::new(RefCell::new(Vec::new())),
+            }
+        }
+
+        async fn tick(&self) {
+            tokio::time::sleep(Duration::from_millis(0)).await;
+        }
+
+        async fn pull(&self) -> Option<String> {
+            let index = self.pulls.get();
+            self.pulls.set(index + 1);
+            self.urls.get(index).cloned()
+        }
+
+        fn route(&self, _url: String) {
+            // Only selftest URLs reach `route` (the engine filters them).
+            // The OCR result is scripted; the message format is production.
+            self.markers.borrow_mut().push(ocr_marker("日本語"));
+        }
+    }
+
+    #[tokio::test]
+    async fn late_selftest_link_is_recovered_by_the_pull_poll() {
+        let bridge = ScriptedBridge::install(&["", SELFTEST_OCR_URL]);
+        run_pull_recovery(
+            70,
+            || bridge.tick(),
+            || bridge.pull(),
+            |url| bridge.route(url),
+        )
+        .await;
+        assert!(
+            bridge.pulls.get() >= 2,
+            "a one-shot cold poll cannot see a link that lands after mount"
+        );
+        let markers = bridge.markers.borrow();
+        assert!(
+            markers
+                .iter()
+                .any(|marker| marker.contains("[selftest] ocr ok")),
+            "the late selftest link must reach OCR through the pull path; got {markers:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn polled_foreign_deep_link_is_never_routed_to_the_selftest_probe() {
+        let bridge = ScriptedBridge::install(&["origa://auth/callback?code=x"]);
+        run_pull_recovery(
+            2,
+            || bridge.tick(),
+            || bridge.pull(),
+            |url| bridge.route(url),
+        )
+        .await;
+        assert_eq!(
+            bridge.pulls.get(),
+            2,
+            "the poll must keep ticking across the warm-delivery window"
+        );
+        assert!(
+            bridge.markers.borrow().is_empty(),
+            "only selftest URLs may be routed; got {:?}",
+            bridge.markers
+        );
     }
 }
