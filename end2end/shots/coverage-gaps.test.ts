@@ -8,7 +8,7 @@ import {
   provedRows,
 } from "./coverage.ts";
 import { inventory } from "./coverage-inventory.ts";
-import type { CoverageRow } from "./coverage-types.ts";
+import type { CoverageRow, ExclusionCode } from "./coverage-types.ts";
 import type { ShotEntry } from "./manifest.ts";
 
 /**
@@ -50,46 +50,62 @@ function frameFor(
   };
 }
 
+function excludedRow(
+  id: string,
+  code: ExclusionCode,
+  reason: string,
+): CoverageRow {
+  return {
+    id,
+    kind: "variation",
+    route: null,
+    source: "test-marker",
+    scenario: null,
+    screens: ["screen"],
+    viewports: ["desktop", "mobile"],
+    status: "excluded",
+    exclusion: { code, reason },
+  };
+}
+
 test("withdrawn rows stay gaps even when their old frames are in the proof", () => {
   for (const id of WITHDRAWN) {
     const row = inventory.find((item) => item.id === id);
     assert.ok(row, `${id} disappeared from the inventory`);
     assert.equal(row.status, "gap", `${id} must stay an honest gap`);
-    const frames = row.viewports.flatMap((viewport) =>
-      row.screens.map((screen) => frameFor(row, viewport, screen)),
-    );
-    assert.deepEqual(compareManifest([row], frames), []);
     assert.deepEqual(
       provedRows([row], []),
       [],
       `${id} must never be reported as proved`,
     );
+    // The same row promoted without a frame is not proved either: the
+    // gate must reject the false coverage we withdrew in review.
+    const promoted = { ...row, status: "covered" as const };
+    const issues = compareManifest([promoted], []);
+    assert.ok(issues.length > 0, `${id} has no frame yet`);
+    assert.deepEqual(provedRows([promoted], issues), []);
   }
 });
 
 test("no-scenario exclusions are listed, not sent as owner questions", () => {
-  const rows = inventory.filter(
-    (item) => item.exclusion?.code === "no-scenario",
+  const rows = [
+    excludedRow("test:no-scenario", "no-scenario", "сценария нет"),
+    excludedRow("test:owner", "owner-question", "нужен дискриминатор"),
+  ];
+  const report = formatCoverageReport(rows, []);
+  const questions = report.split("Вопросы владельцу:")[1] ?? "";
+  assert.ok(
+    report.includes("excluded test:no-scenario — no-scenario: сценария нет"),
+    "the no-scenario reason must stay in the excluded list",
   );
-  assert.ok(rows.length > 0, "the no-scenario code must be in use");
-  const report = formatCoverageReport(inventory, []);
-  const questionLines = (report.split("Вопросы владельцу:")[1] ?? "")
-    .split("\n")
-    .filter((line) => line.length > 0);
-  for (const row of rows) {
-    assert.ok(
-      report.includes(`excluded ${row.id}`),
-      `${row.id} is missing from the excluded list`,
-    );
-    assert.ok(
-      report.includes(`no-scenario: ${row.exclusion?.reason}`),
-      `${row.id} lost its reason`,
-    );
-    assert.ok(
-      !questionLines.some((line) => line.startsWith(`  ${row.id}:`)),
-      `${row.id} is printed as an unanswered owner question`,
-    );
-  }
+  assert.ok(
+    questions.includes("test:owner:"),
+    "positive control: owner-question must reach the questions block",
+  );
+  assert.ok(
+    !questions.includes("test:no-scenario:"),
+    "no-scenario must not be printed as an unanswered owner question",
+  );
 });
 
 test("the coverage command proves a complete proof and fails a missing frame", async (t) => {

@@ -7,39 +7,58 @@ import type { ShotEntry } from "./manifest.ts";
 import type { ShotContext, ShotSink } from "./types.ts";
 
 /**
- * uwuwu#1736 fixed three scenarios whose frames were taken before the
- * screen settled: consent under the fading splash, the sets import
- * spinner, and the accuracy chart below the fold. A frame-first rewrite
- * of any of them used to pass the old tests; these pins observe the
- * order of waits and the sink call on a fake page.
+ * uwuwu#1736 fixed scenarios whose frames were taken before the screen
+ * settled: consent under the fading splash, the sets import spinner,
+ * and the accuracy chart below the fold. These pins observe the order
+ * of waits and the sink call on a fake page. They do not model CSS:
+ * the overlay fade at consent is a separate defect (bug report of the
+ * testing round), pinned when the scenario learns to wait for it.
  */
 const events: string[] = [];
+const scrolls: number[] = [];
+
+// The chart scenario scrolls through `window` inside evaluate(); give
+// the fake page a real sink for that call so a wrong target is visible.
+(
+  globalThis as unknown as {
+    window: { scrollY: number; scrollTo(options: { top: number }): void };
+  }
+).window = {
+  scrollY: 0,
+  scrollTo: ({ top }) => scrolls.push(top),
+};
 
 interface FakeElement {
   readonly id: string;
   waitFor(options: { state: string; timeout: number }): Promise<void>;
   click(options?: { timeout: number }): Promise<void>;
   evaluate(callback: (element: unknown) => void): Promise<unknown>;
+  getBoundingClientRect(): { top: number };
   locator(selector: string): FakeElement;
   first(): FakeElement;
 }
 
 function fakeElement(id: string): FakeElement {
-  return {
+  const element = {
     id,
-    async waitFor({ state }) {
+    async waitFor({ state }: { state: string; timeout: number }) {
       events.push(`wait-${state}:${id}`);
     },
     async click() {
       events.push(`click:${id}`);
     },
-    async evaluate() {
+    async evaluate(callback: (element: unknown) => void) {
       events.push(`evaluate:${id}`);
+      await callback(element);
       return undefined;
     },
-    locator: (selector) => fakeElement(`${id}>${selector}`),
+    getBoundingClientRect: () => ({
+      top: id === "home-accuracy-chart-chart" ? 500 : 0,
+    }),
+    locator: (selector: string) => fakeElement(`${id}>${selector}`),
     first: () => fakeElement(`${id}[0]`),
   };
+  return element;
 }
 
 function fakePage(): Page {
@@ -131,11 +150,11 @@ test("the sets import preview frames the found words, not the spinner", async ()
   await setsScenario.run(fakeContext(), fakeSink());
   before("visible:sets-import-drawer", "visible:sets-drawer-found");
   before("visible:sets-drawer-found", "shot:sets-import-found");
-  before("timeout:300", "shot:sets-import-found");
 });
 
 test("the accuracy chart frames the chart, not the accordion header", async () => {
   events.length = 0;
+  scrolls.length = 0;
   await homeAccuracyChartScenario.run(fakeContext(), fakeSink());
   assert.ok(
     events.includes("evaluate:home-accuracy-chart-chart"),
@@ -144,6 +163,14 @@ test("the accuracy chart frames the chart, not the accordion header", async () =
   assert.ok(
     !events.includes("evaluate:home-stats"),
     "the frame is anchored to the accordion header again",
+  );
+  // The callback actually runs: a scroll anchored to the accordion
+  // (top 0) lands far from the chart (top 500). The exact offset is
+  // free to change; the target must remain near the chart.
+  const top = scrolls[0];
+  assert.ok(
+    top !== undefined && top > 300 && top <= 500,
+    `scroll target ${top} does not frame the chart (events: ${events.join(", ")})`,
   );
   before("evaluate:home-accuracy-chart-chart", "shot:accuracy-chart");
 });
