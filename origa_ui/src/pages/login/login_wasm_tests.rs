@@ -382,7 +382,7 @@ async fn personal_data_card_idle_status_renders_controls() {
 // OAuth buttons — declarative Umami events land as clean DOM attributes
 // =========================================================================
 
-/// Regression for the leptos raw-element `attr:` path (#1453): the macro's
+/// Regression for the leptos raw-element `attr:` path (uwuwu#1453): the macro's
 /// raw-element branch renders `attr:data-umami-event` verbatim, and the
 /// Umami tracker's `[data-umami-event]` selector never matches it. The
 /// OAuth buttons are raw elements, so the fix is a plain
