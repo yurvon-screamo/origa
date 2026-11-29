@@ -1,5 +1,8 @@
 {
   "schema": 1,
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null,
   "scenario": "lesson-review-body",
   "screen": "review-body-yesno-1",
   "route": "/lesson",
@@ -8,13 +11,10 @@
   "width": 390,
   "height": 844,
   "fullPage": false,
-  "bytes": 203604,
-  "sha256": "9e59a2ce7e5d3a0585d2b839f0bf5c52d15b57abcfdcf522ca7b87d5748a6aa2",
-  "capturedAt": "2026-11-28T13:40:02.447Z",
-  "commit": "a76a16c19afe4947dbcafe20cca2bf97bfcc2e3a",
-  "baseURL": "http://localhost:1454",
-  "cdnBaseUrl": "http://localhost:8086",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "capturedAt": "2026-11-29T15:04:12.775Z",
+  "commit": "3fd3620751c36435e6d18e236171fa5afca257b3",
+  "baseURL": "http://localhost:1441",
+  "cdnBaseUrl": "http://localhost:8091",
+  "bytes": 200653,
+  "sha256": "7cdf0e841733476f2683aa0159361005ece0fd7bd693a5bd5c5c8f4cf000d3ba"
 }

@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 1243,
   "fullPage": true,
-  "bytes": 208647,
-  "sha256": "5b312cc3816002e8c37e576b3fc9d05027877e1123d4ee9e37600f132d374c3b",
-  "capturedAt": "2026-11-28T12:47:17.608Z",
-  "commit": "a76a16c19afe4947dbcafe20cca2bf97bfcc2e3a",
-  "baseURL": "http://localhost:1454",
-  "cdnBaseUrl": "http://localhost:8086",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691/lesson-acquaintance-kanji--kanji-presentation--desktop-cf2ee414.png",
-  "uploadedSha256": "cf2ee414386c4ca24dc1ce182c33f7346d206ce649dfa1836d25cabb9dc97e6b",
-  "uploadedAt": "2026-11-27T16:22:43.065Z"
+  "bytes": 208764,
+  "sha256": "ac4ffb4e9c6e97f6a77199e0404f5edbbb11ad07c0876d58fa04a75f9e50bbc3",
+  "capturedAt": "2026-11-29T13:58:28.540Z",
+  "commit": "3fd3620751c36435e6d18e236171fa5afca257b3",
+  "baseURL": "http://localhost:1441",
+  "cdnBaseUrl": "http://localhost:8091",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/lesson-acquaintance-kanji--kanji-presentation--desktop-5b312cc3.png",
+  "uploadedSha256": "5b312cc3816002e8c37e576b3fc9d05027877e1123d4ee9e37600f132d374c3b",
+  "uploadedAt": "2026-11-28T02:28:38.715Z"
 }

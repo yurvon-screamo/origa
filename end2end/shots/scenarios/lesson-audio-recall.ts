@@ -23,7 +23,7 @@ export const lessonAudioRecallScenario: ShotScenario = {
           return false;
         }
         await walkPage.waitForTimeout(700);
-        await sink.shot("audio-recall-question");
+        await sink.shot("audio-recall-question", { marker: "lesson-page" });
         await walkPage.getByTestId("audio-recall-reveal-btn").click();
         if (
           !(await isVisible(
@@ -33,7 +33,9 @@ export const lessonAudioRecallScenario: ShotScenario = {
         ) {
           throw new Error("audio-recall answer side never appeared");
         }
-        await sink.shot("audio-recall-answer");
+        await sink.shot("audio-recall-answer", {
+          marker: "audio-recall-know-btn",
+        });
         return true;
       },
       CARD_BUDGET,

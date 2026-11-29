@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 469086,
-  "sha256": "7d8167655902c5a30665610ac452c6c73f61fa4a7767b4adc9e4bc42e144133e",
-  "capturedAt": "2026-11-28T12:33:01.972Z",
-  "commit": "a76a16c19afe4947dbcafe20cca2bf97bfcc2e3a",
-  "baseURL": "http://localhost:1454",
-  "cdnBaseUrl": "http://localhost:8086",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691/jft-card--sets-jft-badge--desktop-7d816765.png",
+  "bytes": 469062,
+  "sha256": "b1c662beffde492f913f4b027638e56b7fdddd726da87b1e634894032114fb1f",
+  "capturedAt": "2026-11-29T13:44:37.838Z",
+  "commit": "3fd3620751c36435e6d18e236171fa5afca257b3",
+  "baseURL": "http://localhost:1441",
+  "cdnBaseUrl": "http://localhost:8091",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/jft-card--sets-jft-badge--desktop-7d816765.png",
   "uploadedSha256": "7d8167655902c5a30665610ac452c6c73f61fa4a7767b4adc9e4bc42e144133e",
-  "uploadedAt": "2026-11-27T16:22:33.443Z"
+  "uploadedAt": "2026-11-28T02:28:28.475Z"
 }

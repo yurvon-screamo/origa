@@ -8,13 +8,13 @@
   "width": 390,
   "height": 844,
   "fullPage": false,
-  "bytes": 290076,
-  "sha256": "b8a208c462fc14decf5cf208d2813396d57b1957eefc8c737dc058ca66e4dc71",
-  "capturedAt": "2026-11-28T13:56:32.900Z",
-  "commit": "a76a16c19afe4947dbcafe20cca2bf97bfcc2e3a",
-  "baseURL": "http://localhost:1454",
-  "cdnBaseUrl": "http://localhost:8086",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691/onboarding-import-progress--progress--mobile-e8a5ee6b.png",
-  "uploadedSha256": "e8a5ee6b31e7f97e83097e483150d9f76c7c3d394078c3d7e3154f0ddb4f6662",
-  "uploadedAt": "2026-11-27T16:23:34.370Z"
+  "bytes": 290418,
+  "sha256": "b6a3f7dc9aeab23f375979d728d3b8e38336612a416442923bdd162649d799df",
+  "capturedAt": "2026-11-29T15:19:57.341Z",
+  "commit": "3fd3620751c36435e6d18e236171fa5afca257b3",
+  "baseURL": "http://localhost:1441",
+  "cdnBaseUrl": "http://localhost:8091",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/onboarding-import-progress--progress--mobile-b8a208c4.png",
+  "uploadedSha256": "b8a208c462fc14decf5cf208d2813396d57b1957eefc8c737dc058ca66e4dc71",
+  "uploadedAt": "2026-11-28T02:29:11.386Z"
 }

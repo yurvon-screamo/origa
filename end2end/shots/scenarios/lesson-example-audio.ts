@@ -38,7 +38,9 @@ async function findAudioMode(page: Page, sink: ShotSink): Promise<boolean> {
     const question = await page.getByTestId("lesson-example-ja").innerText();
     if (question.includes(LISTEN_HINT)) {
       await page.waitForTimeout(700);
-      await sink.shot("example-audio-question");
+      await sink.shot("example-audio-question", {
+        marker: "lesson-example-audio",
+      });
       return true;
     }
     if ((await clickFirstVisible(page, NEXT_CONTROLS, 2_000)) === null) {
