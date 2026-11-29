@@ -3,36 +3,17 @@ import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { crc32 } from "node:zlib";
 import type { Page } from "@playwright/test";
 
 import { createSink } from "./capture.ts";
 import { readProof } from "./manifest.ts";
+import { minimalPng } from "./test-png.ts";
 
 // The sink measures computed styles; the stubbed element carries them.
 Object.assign(globalThis, {
   getComputedStyle: (element: { style: unknown }): unknown => element.style,
   window: { innerHeight: 800 },
 });
-
-function minimalPng(): Buffer {
-  const chunk = (type: string, data: Buffer): Buffer => {
-    const result = Buffer.alloc(12 + data.length);
-    result.writeUInt32BE(data.length, 0);
-    result.write(type, 4, "latin1");
-    data.copy(result, 8);
-    result.writeUInt32BE(
-      crc32(result.subarray(4, 8 + data.length)),
-      8 + data.length,
-    );
-    return result;
-  };
-  return Buffer.concat([
-    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    chunk("IHDR", Buffer.alloc(13)),
-    chunk("IEND", Buffer.alloc(0)),
-  ]);
-}
 
 interface MarkerState {
   readonly count?: number;

@@ -12,7 +12,6 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { crc32 } from "node:zlib";
 
 import { localProofContext } from "../scripts/shots-commands.ts";
 import { compareManifest, provedRows, type CoverageRow } from "./coverage.ts";
@@ -23,28 +22,11 @@ import {
   stampProof,
   type ShotEntry,
 } from "./manifest.ts";
+import { minimalPng } from "./test-png.ts";
 
 /** The gate never decodes pixels; a structurally valid PNG is enough. */
-function minimalPng(): Buffer {
-  const chunk = (type: string, data: Buffer): Buffer => {
-    const result = Buffer.alloc(12 + data.length);
-    result.writeUInt32BE(data.length, 0);
-    result.write(type, 4, "latin1");
-    data.copy(result, 8);
-    result.writeUInt32BE(
-      crc32(result.subarray(4, 8 + data.length)),
-      8 + data.length,
-    );
-    return result;
-  };
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(1280, 0);
-  ihdr.writeUInt32BE(800, 4);
-  return Buffer.concat([
-    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    chunk("IHDR", ihdr),
-    chunk("IEND", Buffer.alloc(0)),
-  ]);
+function homePng(): Buffer {
+  return minimalPng(1280, 800);
 }
 
 function stripProof(png: Buffer): Buffer {
@@ -90,7 +72,7 @@ async function homeProof(dir: string, commit: string): Promise<ShotEntry[]> {
   const entries: ShotEntry[] = [];
   for (const viewport of ["desktop", "mobile"] as const) {
     const file = join(dir, `home--home--${viewport}--ru-RU.png`);
-    const png = stampProof(minimalPng(), { schema: 1, commit, screen: "home" });
+    const png = stampProof(homePng(), { schema: 1, commit, screen: "home" });
     await writeFile(file, png);
     entries.push({
       scenario: "home",
@@ -224,7 +206,7 @@ test("the proof context reads HEAD from the checkout, not the manifest", async (
     assert.equal(ctx.expectedCommit, fixture.head);
     assert.equal(ctx.proofRoot, dir);
     const file = join(dir, "sample.png");
-    await writeFile(file, minimalPng());
+    await writeFile(file, homePng());
     assert.deepEqual(await ctx.readPng(file), await readFile(file));
   } finally {
     fixture.restore();
