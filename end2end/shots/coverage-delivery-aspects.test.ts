@@ -11,20 +11,27 @@ import { minimalPng } from "./test-png.ts";
 
 const PROOF: ShotProof = { schema: 1, commit: "base-commit", screen: "home" };
 
+interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+
 /**
  * A delivered frame whose registry row can be broken after its bytes are
- * known, so the hash and CDN-key checks can use the real value.
+ * known, so the hash and CDN-key checks can use the real value. A non-empty
+ * size isolates the width and height branches of the viewport check.
  */
 async function frame(
   t: TestContext,
   mutate: (entry: RegistryShot) => void,
   dir?: string,
+  size: Size = { width: 0, height: 0 },
 ): Promise<{ dir: string; entry: RegistryShot }> {
   const framesDir = dir ?? (await mkdtemp(join(tmpdir(), "delivery-aspect-")));
   if (dir === undefined) {
     t.after(() => rm(framesDir, { recursive: true, force: true }));
   }
-  const png = stampProof(minimalPng(), PROOF);
+  const png = stampProof(minimalPng(size.width, size.height), PROOF);
   const entry: RegistryShot = {
     schema: 1,
     scenario: "home",
@@ -32,8 +39,8 @@ async function frame(
     route: "/home",
     viewport: "desktop",
     locale: "ru-RU",
-    width: 0,
-    height: 0,
+    width: size.width,
+    height: size.height,
     fullPage: true,
     bytes: png.length,
     sha256: sha256Hex(png),
@@ -50,13 +57,17 @@ async function frame(
   return { dir: framesDir, entry };
 }
 
+interface Aspect {
+  readonly fact: string;
+  readonly break: (entry: RegistryShot) => void;
+  readonly expected: RegExp;
+  readonly absent?: RegExp;
+  readonly size?: Size;
+}
+
 /** Every message of the delivery check must come from a real broken fact. */
 test("every delivery check is pinned by a defect in its own fact", async (t) => {
-  const cases: ReadonlyArray<{
-    readonly fact: string;
-    readonly break: (entry: RegistryShot) => void;
-    readonly expected: RegExp;
-  }> = [
+  const cases: readonly Aspect[] = [
     {
       fact: "byte count",
       break: (entry) => {
@@ -79,12 +90,26 @@ test("every delivery check is pinned by a defect in its own fact", async (t) => 
       expected: /^PNG dimensions differ/,
     },
     {
-      fact: "viewport size",
+      // 390×0 against the mobile viewport: width matches, height is missing.
+      fact: "viewport height",
       break: (entry) => {
         entry.viewport = "mobile";
         entry.fullPage = false;
       },
-      expected: /^frame does not match its viewport/,
+      size: { width: 390, height: 0 },
+      expected: /^frame does not match its viewport height/,
+      absent: /^frame does not match its viewport:/,
+    },
+    {
+      // 0×844 against the mobile viewport: height matches, width is missing.
+      fact: "viewport width",
+      break: (entry) => {
+        entry.viewport = "mobile";
+        entry.fullPage = false;
+      },
+      size: { width: 0, height: 844 },
+      expected: /^frame does not match its viewport:/,
+      absent: /^frame does not match its viewport height/,
     },
     {
       fact: "viewport name",
@@ -111,10 +136,12 @@ test("every delivery check is pinned by a defect in its own fact", async (t) => 
     {
       fact: "published hash",
       break: (entry) => {
-        entry.url = `https://cdn.example/${imageName(entry)}`;
+        // The sha8 in the URL matches this PNG; only the hash field is forged.
+        entry.url = `https://cdn.example/home--home--desktop-${entry.sha256.slice(0, 8)}.png`;
         entry.uploadedSha256 = "0".repeat(64);
       },
       expected: /^published hash differs/,
+      absent: /^CDN key does not carry/,
     },
     {
       fact: "CDN key",
@@ -126,13 +153,21 @@ test("every delivery check is pinned by a defect in its own fact", async (t) => 
     },
   ];
 
-  for (const { fact, break: breakFact, expected } of cases) {
-    const frames = await frame(t, breakFact);
-    const report = await checkDelivery([frames.entry], frames.dir);
-    assert.ok(
-      report.problems.some((problem) => expected.test(problem)),
-      `${fact}: ${report.problems.join(" | ")}`,
-    );
+  for (const { fact, break: breakFact, expected, absent, size } of cases) {
+    await t.test(fact, async (st) => {
+      const frames = await frame(st, breakFact, undefined, size);
+      const report = await checkDelivery([frames.entry], frames.dir);
+      assert.ok(
+        report.problems.some((problem) => expected.test(problem)),
+        `${fact}: ${report.problems.join(" | ")}`,
+      );
+      if (absent !== undefined) {
+        assert.ok(
+          !report.problems.some((problem) => absent.test(problem)),
+          `${fact} also reported a neighbouring problem: ${report.problems.join(" | ")}`,
+        );
+      }
+    });
   }
 });
 
