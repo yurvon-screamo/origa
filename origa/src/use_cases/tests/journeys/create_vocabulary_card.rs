@@ -119,6 +119,36 @@ async fn manual_form_of_a_known_word_creates_no_foreign_card(
     assert_eq!(cards.values().next().unwrap().card().content_key(), known);
 }
 
+#[rstest]
+#[case::kinu("絹", "きのう")]
+#[case::narabu("並ぶ", "ならべる")]
+#[case::hajimeru("始める", "はじめて")]
+#[case::hiku("引く", "ひこう")]
+#[tokio::test]
+async fn manual_independent_word_next_to_a_known_word_is_created(
+    #[case] known: &str,
+    #[case] typed: &str,
+) {
+    real_dictionaries_or_skip!();
+
+    // Arrange
+    let repo = create_repo();
+    let use_case = CreateVocabularyCardUseCase::new(&repo);
+    use_case.execute(known.to_string()).await.unwrap();
+
+    // Act
+    let result = use_case.execute(typed.to_string()).await.unwrap();
+
+    // Assert — NFT-3: 昨日, 並べる, 初めて, 飛行 are their own articles.
+    assert_eq!(result.created_cards.len(), 1, "typed: {typed}");
+    let user = repo.get_current_user().await.unwrap().unwrap();
+    assert_eq!(
+        user.knowledge_set().study_cards().len(),
+        2,
+        "typed: {typed}"
+    );
+}
+
 #[tokio::test]
 async fn create_vocabulary_card_skips_non_japanese_text() {
     real_dictionaries_or_skip!();

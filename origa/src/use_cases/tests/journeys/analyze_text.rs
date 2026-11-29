@@ -189,6 +189,9 @@ async fn analyze_text_collapses_script_and_inflection_variants_into_one_word() {
 #[case::miru_tai("みる 見る みたい", "見る")]
 #[case::kaku_negative_past("かく 書く かかなかった", "書く")]
 #[case::yomu_polite_negative("よむ 読む よみません", "読む")]
+#[case::shinu_tara("しぬ 死ぬ しんだら", "死ぬ")]
+#[case::kaku_tara("かく 書く かいたら", "書く")]
+#[case::fullwidth_space("かく\u{3000}書く\u{3000}かいた", "書く")]
 #[tokio::test]
 async fn analyze_text_collapses_godan_script_and_inflection_variants(
     #[case] input: &str,
@@ -255,6 +258,20 @@ async fn analyze_text_keeps_independent_words_beside_a_writing_anchor() {
     assert!(bases.contains(&"此れ"), "{bases:?}"); // これ — самостоятельная статья
     let bases: Vec<&str> = list.words.iter().map(|w| w.base_form.as_str()).collect();
     assert!(bases.contains(&"本当"), "{bases:?}");
+
+    // Предложения с внутренней пунктуацией не попадают в режим списка (H1/r8).
+    for sentence in [
+        "いえいえ。気をつけて行ってきて下さいね",
+        "会う約束をした。お金があった。",
+        "部屋に入る。かれはいる。",
+    ] {
+        let result = use_case.execute(sentence.to_string()).await.unwrap();
+        assert!(
+            result.words.len() >= 2,
+            "sentence lost words: {sentence} → {:?}",
+            result.words
+        );
+    }
 
     // Морфема несовпадающего чтения (かい при опоре 書く) не пропадает (C2).
     let c2 = use_case

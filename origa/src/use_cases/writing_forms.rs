@@ -35,7 +35,8 @@ pub fn lemma_reading(lemma: &str) -> String {
 fn is_separator(c: char) -> bool {
     matches!(
         c,
-        ' ' | '\t'
+        ' ' | '\u{3000}'
+            | '\t'
             | '\n'
             | '\r'
             | '、'
@@ -61,9 +62,46 @@ fn is_word_char(c: char) -> bool {
     c.is_hiragana() || c.is_katakana() || c.is_kanji() || c == '々'
 }
 
+/// Одна часть списка написаний содержит не более одного знаменательного
+/// слова. Остальные токены — спрягаемые хвосты и частицы (かいた, よんで,
+/// おもう → お + もう). Предложение несёт несколько знаменательных слов.
+fn is_single_writing(part: &str) -> bool {
+    use crate::domain::PartOfSpeech;
+    const SENTENCE_TAILS: &[&str] = &[
+        "を", "が", "に", "へ", "と", "も", "の", "や", "は", "から", "まで", "です", "ます", "ね",
+        "よ", "ぞ", "わ",
+    ];
+    crate::domain::tokenize_text(part)
+        .map(|tokens| {
+            !tokens.is_empty()
+                && !tokens
+                    .iter()
+                    .any(|token| SENTENCE_TAILS.contains(&token.orthographic_surface_form()))
+                && tokens
+                    .iter()
+                    .filter(|token| {
+                        matches!(
+                            token.part_of_speech(),
+                            PartOfSpeech::Noun
+                                | PartOfSpeech::ProperNoun
+                                | PartOfSpeech::Verb
+                                | PartOfSpeech::IAdjective
+                                | PartOfSpeech::NaAdjective
+                                | PartOfSpeech::Pronoun
+                                | PartOfSpeech::Numeral
+                                | PartOfSpeech::Determiner
+                        )
+                    })
+                    .count()
+                    <= 1
+        })
+        .unwrap_or(false)
+}
+
 /// Список написаний одного слова (たべる 食べる たべました), а не
-/// предложение. Разделители — пробелы и знаки пунктуации; каждое написание
-/// короткое и состоит только из японских знаков.
+/// предложение. Разделители — пробелы и знаки пунктуации; каждая часть —
+/// короткое написание из каны и кандзи. На корпусе фраз этот гейт открывается
+/// только на списках написаний, не на предложениях.
 pub fn is_writing_list(text: &str) -> bool {
     let parts: Vec<&str> = text
         .split(is_separator)
@@ -71,9 +109,10 @@ pub fn is_writing_list(text: &str) -> bool {
         .filter(|part| !part.is_empty())
         .collect();
     parts.len() >= 2
+        && parts.iter().any(|p| p.chars().any(|c| c.is_kanji()))
         && parts
             .iter()
-            .all(|p| p.chars().count() <= 24 && p.chars().all(is_word_char))
+            .all(|p| p.chars().count() <= 24 && p.chars().all(is_word_char) && is_single_writing(p))
 }
 
 struct Row {
@@ -167,7 +206,7 @@ fn row(last: char) -> Option<Row> {
 /// Точные написания, которые глагол с такой словарной основой принимает.
 /// Сюда входят словарная форма, прошедшая, て, отрицание, прошедшее
 /// отрицание, ます/ました, вежливое отрицание, たい, потенциальная,
-/// волитивная и условная формы. Нет совпадения — нет схлопывания.
+/// волитивная и обе условные формы (ば и たら). Нет совпадения — нет схлопывания.
 pub fn verb_forms(reading: &str) -> Vec<String> {
     if reading.is_empty() {
         return Vec::new();
@@ -180,9 +219,10 @@ pub fn verb_forms(reading: &str) -> Vec<String> {
     let stem: String = chars.collect();
 
     if last == 'る' {
-        // Один и тот же знак бывает и в upper-one-row (食べる), и в
-        // пятирядном (帰る) спряжении — допускаем оба набора форм.
+        // Один и тот же знак бывает и в годан (帰る), и в итидан (食べる)
+        // спряжении — допускаем оба набора форм.
         forms.extend([
+            format!("{stem}たら"),
             format!("{stem}た"),
             format!("{stem}て"),
             format!("{stem}ない"),
@@ -198,6 +238,7 @@ pub fn verb_forms(reading: &str) -> Vec<String> {
     }
     if let Some(r) = row(last) {
         forms.extend([
+            format!("{stem}{}ら", r.past),
             format!("{stem}{}", r.past),
             format!("{stem}{}", r.te),
             format!("{stem}{}ない", r.a),
@@ -234,6 +275,7 @@ mod tests {
             "かける",
             "かけば",
             "かこう",
+            "かいたら",
         ] {
             assert!(forms.iter().any(|f| f == form), "missing {form}");
         }
@@ -244,10 +286,13 @@ mod tests {
     #[test]
     fn writing_list_accepts_punctuation_and_iteration_marks() {
         assert!(is_writing_list("かく 書く かいた"));
+        assert!(is_writing_list("かく\u{3000}書く\u{3000}かいた"));
         assert!(is_writing_list("かく、書く、かいた"));
         assert!(is_writing_list("かく, 書く, かいた"));
         assert!(is_writing_list("かく 書く かいた。"));
         assert!(is_writing_list("時々 時時"));
         assert!(!is_writing_list("本を読むのはほんとうに楽しいです。"));
+        assert!(!is_writing_list("いえいえ。気をつけて行ってきて下さいね"));
+        assert!(!is_writing_list("会う約束をした。お金があった。"));
     }
 }
