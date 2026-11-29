@@ -19,13 +19,14 @@ fn has_exact_duplicate(set: &KnowledgeSet, card: &Card) -> bool {
         .any(|existing| ImportDedupKey::new(existing.card()) == key)
 }
 
-/// Admit the other device's cards first. Tombstones are applied afterwards,
-/// so a winner arriving in the same sync is available when the loser's memory
-/// is transferred; the result no longer depends on hash-map order.
+/// Admit all the other device's cards first. Memory transfer for cards under
+/// a local tombstone is deferred until every incoming winner is present, so
+/// the result does not depend on hash-map order.
 pub(super) fn merge_incoming(set: &mut KnowledgeSet, incoming: &HashMap<Ulid, StudyCard>) {
+    let mut tombstoned = Vec::new();
     for (id, study_card) in incoming {
         if set.deleted_cards().contains(id) {
-            merge_loser_memory_into_group(set, *id, study_card);
+            tombstoned.push((*id, study_card.clone()));
             continue;
         }
         if let Some(existing_card) = set.study_cards.get_mut(id) {
@@ -37,6 +38,9 @@ pub(super) fn merge_incoming(set: &mut KnowledgeSet, incoming: &HashMap<Ulid, St
         {
             set.study_cards.insert(*id, study_card.clone());
         }
+    }
+    for (id, card) in tombstoned {
+        merge_loser_memory_into_group(set, id, &card);
     }
 }
 

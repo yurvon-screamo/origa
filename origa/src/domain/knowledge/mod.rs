@@ -299,6 +299,12 @@ impl KnowledgeSet {
                 .insert(vocab.word().text().to_string());
             self.deleted_companion_words
                 .insert(key.as_str().to_string());
+        } else if let Card::Example(example) = removed.card() {
+            self.deleted_companion_words.insert(format!(
+                "{}:{}",
+                example.word(),
+                example.sentence_id()
+            ));
         }
         self.deleted_cards.insert(card_id);
         if let Some(index) = &mut self.import_dedup_index {

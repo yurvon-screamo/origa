@@ -194,13 +194,19 @@ pub(super) fn merge_loser_memory_into_group(
     loser: &super::StudyCard,
 ) {
     // A card removed by the user is a deliberate deletion, not a cleanup
-    // loser: its reviews must not migrate into a neighbouring word.
-    let deleted_surface = match loser.card() {
-        super::Card::Vocabulary(vocab) => vocab.word().text(),
-        super::Card::Example(example) => example.word(),
-        _ => "",
+    // loser: its reviews must not migrate into a neighbouring word. The
+    // marker is the surface (or `word:sid` for examples) written by
+    // `delete_card` and unioned by merge. This is a proxy with an accepted
+    // boundary: a word dismissed on one device can suppress a same-named
+    // loser from another (recorded in the task report).
+    let marker = match loser.card() {
+        super::Card::Vocabulary(vocab) => Some(vocab.word().text().to_string()),
+        super::Card::Example(example) => {
+            Some(format!("{}:{}", example.word(), example.sentence_id()))
+        },
+        _ => None,
     };
-    if !deleted_surface.is_empty() && set.deleted_companion_words.contains(deleted_surface) {
+    if marker.is_some_and(|marker| set.deleted_companion_words.contains(&marker)) {
         return;
     }
     let candidates: Vec<ulid::Ulid> = set
