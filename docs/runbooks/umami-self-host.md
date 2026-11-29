@@ -191,7 +191,7 @@ wrong» в UI — карточка воронки без данных):
 | Onboarding funnel, Landing to Web app | **Funnels** | карточки с шагами и drop-off |
 | User retention (weekly) | **Retention** | cohort-таблица (окно из parameters) |
 | Traffic sources (UTM) | **UTM** | конструктор source/medium/campaign |
-| Landing downloads (by platform) | **Events** | список событий с count (имя события в строке); `download_*` читаются в этом списке — **в текущих данных их ещё нет** (лендинг-CTA трафик до инстанса не дошёл, появятся с кликами); Вкладка Breakdown — Fields-конструктор по размерностям (path/referrer/geo/UTM…): опции `Event` в меню Fields **нет** |
+| Landing downloads (by platform) | **Events** | список событий с count (имя события в строке); `download_*` читаются в этом списке — до 30.11 не выпускались ни разу: raw `attr:`-баг лендинга глушил всю download-воронку (аудит #1453, исправлено в PR #997) — появятся с деплоя исправленного лендинга и кликами; Вкладка Breakdown — Fields-конструктор по размерностям (path/referrer/geo/UTM…): опции `Event` в меню Fields **нет** |
 
 Breakdown-отчёт сохраняется валидными параметрами (`fields: ["event"]` —
 строки-имена из enum, объекты и `filter` в parameters схемой не допускаются —
@@ -239,6 +239,74 @@ payload (без `title`/`referrer`/браузерного UA) принимает
 `{"beep":"boop"}`, но запись не создаётся — payload должен повторять набор
 полей трекера. Синтетика попадает в данные — имя-маркер с датой делает её
 заметной, не путать с реальным трафиком.
+
+### Проверка доезда: прод-HTML и share-API (2026-11-28, аудит #1453)
+
+Два шага проверки, что события доезжают до самохоста. Тот же контур — шаг
+«Umami: доезд веб-аналитики» ночного крона (wiki, мастер
+`cron/Sentry-ночной-просмотр…`).
+
+**1. Прод-HTML ↔ мастер-тег** (лендинг):
+
+```bash
+curl -s https://origa.uwuwu.net/ | grep -c 'umami.origa.uwuwu.net'
+```
+
+Ожидается `> 0`. Мастер-тег и website id вшиты в `origa_landing/src/app.rs`.
+Ноль = прод стоит на образе без тега: сверить пин (Деплоймент origa, секция
+«landing») и пересобрать.
+
+**2. Органика через share-API** (записи по hostname `origa.uwuwu.net` за окно;
+выборка — вся, через пагинацию: API отдаёт страницы по 20 записей, `count` —
+всего за окно; подсчёт по первой странице врёт — проверено 30.11: при
+`count=83` первая страница давала 14 «органических», полная выборка — 47).
+Синтетика вычитается двумя фильтрами: маркерный путь `/__…` и `__` в query
+(маркер acceptance 28.11 стоял в query — `?__audit_marker=…` при
+`urlPath=/` — фильтр только по пути его пропускает). Слаг share-ссылки —
+в uwuwu-Деплойменте (секция umami); в public-репо не дублируется
+сознательно — см. «Read-only просмотр» выше.
+
+```bash
+export UMAMI_SHARE_SLUG=...  # из uwuwu-Деплоймента (секция umami)
+JWT=$(curl -s "https://umami.origa.uwuwu.net/api/share/$UMAMI_SHARE_SLUG" \
+  | python3 -c 'import json,sys;print(json.load(sys.stdin)["token"])')
+START=$(python3 -c "import time;print(int((time.time()-7*86400)*1000))")
+END=$(python3 -c "import time;print(int(time.time()*1000))")
+W=57c7d57f-3bd9-48cf-b9ee-ea02c95d967a
+python3 - "$JWT" "$W" "$START" "$END" <<'PY'
+import json, sys, urllib.request
+jwt, website, start, end = sys.argv[1:5]
+def fetch(page):
+    url = (f"https://umami.origa.uwuwu.net/api/websites/{website}/events"
+           f"?startAt={start}&endAt={end}&page={page}")
+    req = urllib.request.Request(url, headers={
+        "x-umami-share-token": jwt, "x-umami-share-context": "1"})
+    return json.load(urllib.request.urlopen(req))
+rows, page = [], 1
+while True:
+    r = fetch(page)
+    rows.extend(r["data"])
+    if len(rows) >= r["count"] or not r["data"]:
+        break
+    page += 1
+organic = [e for e in rows
+           if e.get("hostname") == "origa.uwuwu.net"
+           and not e.get("urlPath", "").startswith("/__")
+           and "__" not in (e.get("urlQuery") or "")]
+print(len(organic))
+PY
+```
+
+Ответ — число органических записей лендинга за окно. Без заголовков
+`x-umami-share-token` + `x-umami-share-context: 1` — 401. Практика для
+синтетических визитов: маркер ходить на путь `/__…`, не на query — тогда
+вычитание однозначно. Desktop-записи приходят с hostname `tauri.localhost` —
+вне проверки (граница аудита #1453).
+
+Граница: web-app до релиза 0.8.0 шлёт в Umami Cloud — beacon-check и
+эта проверка против самохоста для web-app неприменимы до релиза
+(см. Деплоймент origa, «Поверхности и пины»); на релизе 0.8.0 шаг
+расширяется на `app.origa.uwuwu.net` (Release Runbook, чеклист 0.8.0).
 
 ## 6. Доступы (состояние 2026-11-09)
 
