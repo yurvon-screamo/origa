@@ -350,6 +350,19 @@ test("a frame with no proof chunk is red even with a matching sha256", async () 
   assert.ok(issues.some((issue) => /without proof/.test(issue.problem)));
 });
 
+test("a substituted frame with a valid stamp is red", async () => {
+  const entry = frame("home", "home", "desktop");
+  // The stamp is untouched: one extra byte after IEND changes only the file bytes.
+  const substituted = Buffer.concat([stampFor(entry), Buffer.from([0])]);
+  const issues = await compareManifest(
+    [row({ viewports: ["desktop"] })],
+    [entry],
+    ctxFor([entry], { raw: new Map([[entry.file, substituted]]) }),
+  );
+  assert.ok(issues.some((issue) => /sha256 mismatch/.test(issue.problem)));
+  assert.deepEqual(provedRows([row()], issues), []);
+});
+
 test("a stamp from a non-ancestor commit is red", async () => {
   const frames = [frame("home", "home", "desktop", "old")];
   const issues = await compareManifest(

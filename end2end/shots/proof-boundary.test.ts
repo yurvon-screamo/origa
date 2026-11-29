@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { rmSync } from "node:fs";
+import {
+  appendFile,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -175,11 +183,12 @@ async function gitFixture(): Promise<GitFixture> {
     restore: () => {
       if (previous === undefined) delete process.env.GIT_DIR;
       else process.env.GIT_DIR = previous;
+      rmSync(dir, { recursive: true, force: true });
     },
   };
 }
 
-function cli(dir: string): { code: number; out: string } {
+function cli(dir: string): string {
   const result = spawnSync(
     "node",
     ["scripts/shots.ts", "coverage", "--run", dir],
@@ -190,7 +199,7 @@ function cli(dir: string): { code: number; out: string } {
       maxBuffer: 10 * 1024 * 1024,
     },
   );
-  return { code: result.status ?? 1, out: result.stdout + result.stderr };
+  return result.stdout + result.stderr;
 }
 
 const homeRow: CoverageRow = {
@@ -287,13 +296,26 @@ test("the CLI gate proves a frame stamped on a real ancestor", async () => {
   const dir = await tempRun();
   try {
     await homeProof(dir, fixture.base);
-    const result = cli(dir);
-    assert.match(result.out, provedHome);
-    assert.match(
-      result.out,
-      /page:root — AppRoutes \[desktop,mobile\] · кадры есть/,
-    );
-    assert.doesNotMatch(result.out, /^ {2}manifest:/m);
+    const out = cli(dir);
+    assert.match(out, provedHome);
+    assert.match(out, /page:root — AppRoutes \[desktop,mobile\] · кадры есть/);
+    assert.doesNotMatch(out, /^ {2}manifest:/m);
+  } finally {
+    fixture.restore();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a substituted frame with a valid stamp fails the CLI gate on sha256", async () => {
+  const fixture = await gitFixture();
+  const dir = await tempRun();
+  try {
+    const entries = await homeProof(dir, fixture.base);
+    await appendFile(entries[0].file, Buffer.from([0]));
+    const out = cli(dir);
+    assert.match(out, /sha256 mismatch:/);
+    assert.match(out, unprovedHome);
+    assert.doesNotMatch(out, provedHome);
   } finally {
     fixture.restore();
     await rm(dir, { recursive: true, force: true });
@@ -305,11 +327,12 @@ test("editing only the manifest commit field does not change the CLI verdict", a
   const dir = await tempRun();
   try {
     await homeProof(dir, fixture.base);
-    const honest = cli(dir).out;
+    const honest = cli(dir);
+    assert.match(honest, provedHome);
     const entries = await entriesOf(dir);
     for (const entry of entries) entry.commit = "another-forgery";
     await writeEntries(dir, entries);
-    assert.equal(cli(dir).out, honest);
+    assert.equal(cli(dir), honest);
   } finally {
     fixture.restore();
     await rm(dir, { recursive: true, force: true });
@@ -321,10 +344,10 @@ test("a real non-ancestor stamp fails the CLI gate", async () => {
   const dir = await tempRun();
   try {
     await homeProof(dir, fixture.side);
-    const result = cli(dir);
-    assert.match(result.out, /not an ancestor of HEAD/);
-    assert.match(result.out, unprovedHome);
-    assert.doesNotMatch(result.out, provedHome);
+    const out = cli(dir);
+    assert.match(out, /not an ancestor of HEAD/);
+    assert.match(out, unprovedHome);
+    assert.doesNotMatch(out, provedHome);
   } finally {
     fixture.restore();
     await rm(dir, { recursive: true, force: true });
@@ -337,10 +360,10 @@ test("real mixed commits fail the CLI gate", async () => {
   try {
     await homeProof(dir, fixture.base);
     await restampEntry(dir, fixture.head, 1);
-    const result = cli(dir);
-    assert.match(result.out, /mixed commits in one proof/);
-    assert.match(result.out, unprovedHome);
-    assert.doesNotMatch(result.out, provedHome);
+    const out = cli(dir);
+    assert.match(out, /mixed commits in one proof/);
+    assert.match(out, unprovedHome);
+    assert.doesNotMatch(out, provedHome);
   } finally {
     fixture.restore();
     await rm(dir, { recursive: true, force: true });
