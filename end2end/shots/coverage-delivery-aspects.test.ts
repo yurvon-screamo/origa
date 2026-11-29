@@ -134,22 +134,25 @@ test("every delivery check is pinned by a defect in its own fact", async (t) => 
       expected: /^unpublished frame claims an upload/,
     },
     {
-      fact: "published hash",
+      // ADR-067 §4: a published link must carry its upload facts. A
+      // link without a hash is a separate defect from a wrong key.
+      fact: "published link without hash",
       break: (entry) => {
-        // ADR-067 §4: the URL describes the last upload. Forging that
-        // hash must break the key, not force equality with local bytes.
+        entry.url = "https://cdn.example/home--home--desktop-deadbeef.png";
+        entry.uploadedSha256 = null;
+      },
+      expected: /^published link has no hash/,
+      absent: /^CDN key does not carry/,
+    },
+    {
+      // The URL describes the last upload, not the local frame. Both
+      // a forged hash and a wrong key break this one invariant.
+      fact: "published hash breaks the CDN key",
+      break: (entry) => {
         entry.url = `https://cdn.example/home--home--desktop-${entry.sha256.slice(0, 8)}.png`;
         entry.uploadedSha256 = "0".repeat(64);
       },
-      expected: /^CDN key does not carry/,
-    },
-    {
-      fact: "CDN key",
-      break: (entry) => {
-        entry.url = "https://cdn.example/home--home--desktop-deadbeef.png";
-        entry.uploadedSha256 = entry.sha256;
-      },
-      expected: /^CDN key does not carry/,
+      expected: /^CDN key does not carry the published sha8/,
     },
   ];
 

@@ -105,7 +105,7 @@ function checkLink(
   }
   const key = `${entry.scenario}--${entry.screen}--${entry.viewport}-${entry.uploadedSha256.slice(0, 8)}.png`;
   if (entry.url.split("/").pop() !== key) {
-    problems.push(`CDN key does not carry the current sha8: ${name}`);
+    problems.push(`CDN key does not carry the published sha8: ${name}`);
   }
 }
 
