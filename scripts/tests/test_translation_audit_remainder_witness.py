@@ -19,6 +19,7 @@ WITNESS_PATH = (
     REPO_ROOT / "docs" / "worklogs" / "2026-11-28-translation-audit-remainder.json"
 )
 LOCALES = {"ja", "en", "vi", "ko"}
+RU_EVIDENCE = {("パンク", 13858), ("許容", 15842)}
 
 
 @pytest.fixture(scope="module")
@@ -48,8 +49,9 @@ def test_every_recorded_change_really_changes_a_value(
     witness: dict[str, object],
 ) -> None:
     for change in witness["changes"]:
-        assert change["before"], change
-        assert change["before"] != change["after"], change
+        before = change["before"]
+        assert before and (not isinstance(before, str) or before.strip()), change
+        assert before != change["after"], change
         after = change["after"]
         assert after, change
         if isinstance(after, list):
@@ -155,13 +157,22 @@ def test_reverts_are_disjoint_from_changes_and_carry_evidence(
         # Two reverted B fixes legitimately cite ru: they are the history of a
         # rejected edit, not a confirmation under the A/B contract.
         assert evidence["locale"] in LOCALES or (
-            evidence["locale"] == "ru" and set(c["sid"]) <= {13858, 15842}
+            evidence["locale"] == "ru"
+            and c["class"] == "B"
+            and {(c["word"], sid) for sid in c["sid"]} <= RU_EVIDENCE
         ), c
         assert evidence["quote"].strip(), c
         if c["class"] == "A":
+            assert isinstance(c["before"], list) and c["before"], c
+            assert all(
+                isinstance(s, str) and s.strip() for s in c["before"] + c["after"]
+            ), c
             assert c["field"] == "ru.t" and c["path"].startswith("dictionary/"), c
             assert c["after"][: len(c["before"])] == c["before"], c
         else:
+            assert all(
+                isinstance(c[k], str) and c[k].strip() for k in ("before", "after")
+            ), c
             assert c["field"] == "ru" and c["path"].startswith("examples/"), c
             assert all(
                 c["path"] == f"examples/data/s{sid // 1000:04d}.json"
@@ -200,6 +211,7 @@ def test_postprocessing_passes_are_folded_into_final_changes(
                 section,
                 c,
             )
+            assert len(c["before"]) > len(changes[key]["before"]), (section, c)
             assert all(isinstance(s, str) and s.strip() for s in c["after"]), c
 
 
