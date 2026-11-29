@@ -305,14 +305,19 @@ mod tests {
 }
 
 /// Host contour for the two behavior pins moved out of the browser suite
-/// (uwuwu#1770). The loop, URL filter and marker formatter are production
-/// code above; only the WebView bridge and OCR result are scripted here.
+/// (uwuwu#1770). The poll loop, URL filter and marker format are production
+/// code above. The WebView bridge, OCR result and the routing action are
+/// scripted here: these tests pin the engine, not the JS listener wrapper.
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod host_tests {
     use super::*;
     use std::cell::{Cell, RefCell};
     use std::rc::Rc;
     use std::time::Duration;
+
+    /// Tick count inherited from the WASM pin's `wait_for_marker(70)`;
+    /// host ticks yield to the executor instead of sleeping 100 ms each.
+    const MARKER_WAIT_TICKS: usize = 70;
 
     struct ScriptedBridge {
         pulls: Rc<Cell<usize>>,
@@ -321,7 +326,7 @@ mod host_tests {
     }
 
     impl ScriptedBridge {
-        fn install(urls: &[&str]) -> Self {
+        fn new(urls: &[&str]) -> Self {
             Self {
                 pulls: Rc::new(Cell::new(0)),
                 urls: urls.iter().map(|url| (*url).to_string()).collect(),
@@ -348,9 +353,9 @@ mod host_tests {
 
     #[tokio::test]
     async fn late_selftest_link_is_recovered_by_the_pull_poll() {
-        let bridge = ScriptedBridge::install(&["", SELFTEST_OCR_URL]);
+        let bridge = ScriptedBridge::new(&["", SELFTEST_OCR_URL]);
         run_pull_recovery(
-            70,
+            MARKER_WAIT_TICKS,
             || bridge.tick(),
             || bridge.pull(),
             |url| bridge.route(url),
@@ -365,13 +370,13 @@ mod host_tests {
             markers
                 .iter()
                 .any(|marker| marker.contains("[selftest] ocr ok")),
-            "the late selftest link must reach OCR through the pull path; got {markers:?}"
+            "the late selftest URL must be routed through the pull engine; got {markers:?}"
         );
     }
 
     #[tokio::test]
     async fn polled_foreign_deep_link_is_never_routed_to_the_selftest_probe() {
-        let bridge = ScriptedBridge::install(&["origa://auth/callback?code=x"]);
+        let bridge = ScriptedBridge::new(&["origa://auth/callback?code=x"]);
         run_pull_recovery(
             2,
             || bridge.tick(),
@@ -388,6 +393,38 @@ mod host_tests {
             bridge.markers.borrow().is_empty(),
             "only selftest URLs may be routed; got {:?}",
             bridge.markers
+        );
+    }
+
+    /// Structural pin for the JS wrapper: the host tests above exercise the
+    /// engine, so they would stay green if `start_selftest_listener` were
+    /// changed back to a one-shot pull. Keep the wrapper->engine wiring
+    /// explicit; the bridge itself remains covered by the Android smoke job.
+    #[test]
+    fn listener_wires_the_shared_pull_engine() {
+        let source = include_str!("selftest.rs");
+        let wrapper = source
+            .split_once("pub fn start_selftest_listener()")
+            .map(|(_, rest)| rest)
+            .and_then(|rest| rest.split_once("let Some(listen) = event_listen_fn()"))
+            .map(|(head, _)| head)
+            .expect("listener body must be present");
+        assert!(
+            wrapper.contains("run_pull_recovery("),
+            "the production listener must drive the shared pull engine"
+        );
+        assert!(
+            wrapper.contains("PULL_TICKS"),
+            "the production listener must use the full poll budget"
+        );
+        assert!(
+            wrapper.contains("route_selftest(&url)"),
+            "the production listener must route recovered URLs"
+        );
+        assert_eq!(
+            source.matches("for _ in 0..PULL_TICKS").count(),
+            1,
+            "the poll loop must live only in the shared engine"
         );
     }
 }
