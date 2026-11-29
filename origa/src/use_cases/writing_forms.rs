@@ -11,11 +11,11 @@ pub fn hiragana_reading(token: &TokenInfo) -> String {
     katakana_to_hiragana(token.phonological_base_form())
 }
 
-/// Все чтения словарной леммы. У многочтенийных слов (入る: いる и はいる)
-/// первое чтение словаря не покрывает все написания — брать только его
-/// нельзя: в проде 「はいる 入る はいって» давало бы две карточки.
-pub fn lemma_readings(lemma: &str) -> Vec<String> {
-    let mut readings: Vec<String> = crate::dictionary::furigana_dict::get_furigana_dict()
+fn readings_from_store(
+    store: Option<&crate::dictionary::furigana_dict::FuriganaStore>,
+    lemma: &str,
+) -> Vec<String> {
+    store
         .map(|dict| {
             dict.lookup_word(lemma)
                 .into_iter()
@@ -23,7 +23,16 @@ pub fn lemma_readings(lemma: &str) -> Vec<String> {
                 .filter(|reading| !reading.is_empty())
                 .collect()
         })
-        .unwrap_or_default();
+        .unwrap_or_default()
+}
+
+/// Все чтения словарной леммы. У многочтенийных глаголов (入る: いる и
+/// はいる) первое чтение не покрывает все написания — в проде 「はいる 入る
+/// はいって» давало бы две карточки. Для не-глаголов все чтения брать
+/// нельзя: 一 читается ещё и いつ, и хираганное いつ пропадает из выдачи.
+pub fn lemma_readings(lemma: &str) -> Vec<String> {
+    let mut readings =
+        readings_from_store(crate::dictionary::furigana_dict::get_furigana_dict(), lemma);
     if readings.is_empty() {
         // В нативном контуре словарь фуриганы не загружен; читаем лемму.
         if let Ok(tokens) = crate::domain::tokenize_text(lemma) {
@@ -40,12 +49,36 @@ pub fn lemma_readings(lemma: &str) -> Vec<String> {
     readings
 }
 
-/// Все написания, которые лемма принимает: по каждому её чтению.
-pub fn lemma_forms(lemma: &str, is_verb: bool) -> Vec<String> {
-    forms_from_readings(&lemma_readings(lemma), is_verb)
+/// Годное для справки чтение не-глагола: первое по частоте в словаре.
+/// Все чтения существительных принимать нельзя — это теряет слова (NFT-3).
+pub fn lemma_primary_reading(lemma: &str) -> String {
+    let readings =
+        readings_from_store(crate::dictionary::furigana_dict::get_furigana_dict(), lemma);
+    if let Some(reading) = readings.into_iter().next() {
+        return reading;
+    }
+    crate::domain::tokenize_text(lemma)
+        .ok()
+        .and_then(|tokens| {
+            tokens
+                .iter()
+                .find(|token| token.part_of_speech().is_vocabulary_word())
+                .map(hiragana_reading)
+        })
+        .unwrap_or_default()
 }
 
-/// Чистая функция для тестов прод-условия: несколько чтений одной леммы.
+/// Все написания, которые лемма принимает: все чтения — только у глаголов.
+pub fn lemma_forms(lemma: &str, is_verb: bool) -> Vec<String> {
+    let readings = if is_verb {
+        lemma_readings(lemma)
+    } else {
+        vec![lemma_primary_reading(lemma)]
+    };
+    forms_from_readings(&readings, is_verb)
+}
+
+/// Чистая функция: несколько чтений одной леммы в условиях прода.
 fn forms_from_readings(readings: &[String], is_verb: bool) -> Vec<String> {
     let mut forms: Vec<String> = readings
         .iter()
@@ -246,6 +279,20 @@ mod tests {
         }
         assert!(!forms.iter().any(|form| form == "かい"));
         assert!(verb_forms("").is_empty());
+    }
+
+    #[test]
+    fn lemma_readings_takes_every_dictionary_entry_not_only_the_first() {
+        // Воспроизводит прод: словарь фуриганы загружен, у 入る два чтения.
+        // Если брать только первое, тест краснеет — мутация C3 ловится.
+        let dict = crate::dictionary::furigana_dict::build_furigana_dict_from_text(
+            "入る|いる|0:い\n入る|はいる|0:はい\n",
+        )
+        .unwrap();
+        let store = crate::dictionary::furigana_dict::FuriganaStore::Owned(dict);
+        let readings = readings_from_store(Some(&store), "入る");
+        assert_eq!(readings, vec!["いる".to_string(), "はいる".to_string()]);
+        assert!(forms_from_readings(&readings, true).contains(&"はいって".to_string()));
     }
 
     #[test]

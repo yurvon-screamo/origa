@@ -1,4 +1,4 @@
-use super::writing_forms::{lemma_forms, lemma_readings};
+use super::writing_forms::{lemma_forms, lemma_primary_reading, lemma_readings};
 use crate::domain::{
     Card, JapaneseChar, OrigaError, PartOfSpeech, StudyCard, User, VocabularyCard, tokenize_text,
 };
@@ -115,11 +115,10 @@ impl<'a, R: UserRepository> CreateVocabularyCardUseCase<'a, R> {
         // набранное само является словарной статьёй (ならべる при 並ぶ в колоде),
         // оно остаётся самостоятельным словом (NFT-3).
         let typed = question_text.trim();
-        let is_exact_article = result.cards.iter().any(|card| {
-            lemma_readings(card.word().text())
-                .iter()
-                .any(|reading| reading == typed)
-        });
+        let is_exact_article = result
+            .cards
+            .iter()
+            .any(|card| lemma_primary_reading(card.word().text()) == typed);
         if is_known_dictionary_form(user, &question_text)
             || (!is_exact_article && is_known_writing_form(user, &question_text))
         {
