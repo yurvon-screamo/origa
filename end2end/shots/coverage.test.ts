@@ -364,3 +364,35 @@ test("a grammar-detail proof without the answer frames leaves its row unproved",
     "variation:grammar-practice",
   ]);
 });
+
+test("a no-scenario exclusion needs no flag or file source", async () => {
+  const issues = await checkStatic(
+    await staticWithRows([
+      row({
+        status: "excluded",
+        exclusion: {
+          code: "no-scenario",
+          reason: "ни один сценарий не испускает экран",
+        },
+      }),
+    ]),
+  );
+  assert.deepEqual(
+    issues.filter((issue) => issue.row === "test:row"),
+    [],
+  );
+});
+
+test("a no-scenario exclusion is not printed as an open owner question", () => {
+  const item = row({
+    id: "test:no-scenario",
+    status: "excluded",
+    exclusion: {
+      code: "no-scenario",
+      reason: "variant without a scenario",
+    },
+  });
+  const report = formatCoverageReport([item], []);
+  assert.doesNotMatch(report, /Вопросы владельцу:/);
+  assert.match(report, /excluded test:no-scenario — no-scenario:/);
+});
