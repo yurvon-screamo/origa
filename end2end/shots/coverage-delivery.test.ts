@@ -26,7 +26,7 @@ const BASE_SCREEN = "home";
 const BYTE_PROBLEM =
   /^(registered PNG is missing|sha256 differs|PNG (size|dimensions) differs|frame does not match its viewport|unknown viewport)/;
 const LINK_PROBLEM =
-  /^(unpublished frame|published hash differs|CDN key does not carry)/;
+  /^(unpublished frame|published link has no hash|CDN key does not carry)/;
 const PROOF_PROBLEM = /^(corrupt proof chunk|proof (commit|screen) differs)/;
 
 function matchingProblems(report: DeliveryCounts, pattern: RegExp): string[] {

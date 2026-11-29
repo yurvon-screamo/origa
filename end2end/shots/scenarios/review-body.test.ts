@@ -11,10 +11,8 @@ import type { ShotEntry } from "../manifest.ts";
 // The fake page models a lesson as a linear list of screens: every click
 // on a visible element advances to the next screen. That is enough for
 // the contracts under test here — stop conditions, captured counts,
-// frame names and the reroll budget. What it deliberately cannot see is
-// the ORDER of a reveal click vs the sink.shot that follows it (the fake
-// advances on click, so both orders look identical): the reveal-before-
-// capture ordering is pinned by the live capture run, not by these units.
+// frame names and the reroll budget. The quiz test reads the page at
+// the moment of sink.shot, so it pins the "frame before click" order.
 // Unsupported selectors fail loudly so a new selector shape in the walk
 // cannot silently pass against a broken model.
 
@@ -203,6 +201,29 @@ test("a genuinely unknown first card must still fail loudly", async () => {
     captureReviewBody(page as unknown as Page, sink, 6),
     /did not reveal its first card/,
   );
+});
+
+test("a quiz frame is taken while the options are still on screen", async () => {
+  const quizScreen: FakeScreen = [
+    { tag: "button", testid: "quiz-option-0" },
+    el("quiz-submit-btn"),
+  ];
+  const page = new FakePage([[quizScreen, completeScreen]]);
+  const screensAtShot: string[][] = [];
+  const sink = fakeSink();
+  sink.shot = async (name: string) => {
+    screensAtShot.push(
+      page.currentScreen().map((element) => element.testid ?? ""),
+    );
+    sink.names.push(name);
+    return { screen: name } as unknown as ShotEntry;
+  };
+
+  const captured = await captureReviewBody(page as unknown as Page, sink, 6);
+
+  assert.equal(captured, 1);
+  assert.deepEqual(sink.names, ["review-body-quiz-1"]);
+  assert.ok(screensAtShot[0]?.includes("quiz-option-0"));
 });
 
 test("an unknown kind with a reveal control is still captured", async () => {

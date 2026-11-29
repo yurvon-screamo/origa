@@ -96,10 +96,14 @@ function checkLink(
     }
     return;
   }
-  if (entry.uploadedSha256 !== entry.sha256) {
-    problems.push(`published hash differs from the frame: ${name}`);
+  // ADR-067 §4: a local recapture keeps the last published link until
+  // the new frame is uploaded. The URL describes that upload, not the
+  // bytes currently on disk.
+  if (entry.uploadedSha256 === null) {
+    problems.push(`published link has no hash: ${name}`);
+    return;
   }
-  const key = `${entry.scenario}--${entry.screen}--${entry.viewport}-${entry.sha256.slice(0, 8)}.png`;
+  const key = `${entry.scenario}--${entry.screen}--${entry.viewport}-${entry.uploadedSha256.slice(0, 8)}.png`;
   if (entry.url.split("/").pop() !== key) {
     problems.push(`CDN key does not carry the current sha8: ${name}`);
   }

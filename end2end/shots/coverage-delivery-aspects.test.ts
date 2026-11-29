@@ -136,12 +136,12 @@ test("every delivery check is pinned by a defect in its own fact", async (t) => 
     {
       fact: "published hash",
       break: (entry) => {
-        // The sha8 in the URL matches this PNG; only the hash field is forged.
+        // ADR-067 §4: the URL describes the last upload. Forging that
+        // hash must break the key, not force equality with local bytes.
         entry.url = `https://cdn.example/home--home--desktop-${entry.sha256.slice(0, 8)}.png`;
         entry.uploadedSha256 = "0".repeat(64);
       },
-      expected: /^published hash differs/,
-      absent: /^CDN key does not carry/,
+      expected: /^CDN key does not carry/,
     },
     {
       fact: "CDN key",
