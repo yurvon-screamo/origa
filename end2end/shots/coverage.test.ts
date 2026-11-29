@@ -271,3 +271,46 @@ test("owner-question exclusions get their own report block", () => {
   assert.match(report, /Вопросы владельцу:/);
   assert.match(report, /нужен дискриминатор/);
 });
+
+const grammarIds = [
+  "page:grammar-detail",
+  "variation:grammar-practice",
+  "variation:grammar-practice-answer-complete",
+];
+
+test("the grammar-detail rows are covered in both viewports", () => {
+  for (const id of grammarIds) {
+    const item = inventory.find((entry) => entry.id === id);
+    assert.ok(item, `${id} missing from the inventory`);
+    assert.equal(item.status, "covered", `${id} is not covered`);
+    assert.equal(item.scenario, "grammar-detail");
+    assert.deepEqual(item.viewports, ["desktop", "mobile"]);
+    assert.equal(item.exclusion, undefined);
+  }
+
+  const answerRow = inventory.find(
+    (entry) => entry.id === "variation:grammar-practice-answer-complete",
+  );
+  assert.ok(answerRow);
+  assert.ok(answerRow.screens.includes("grammar-practice-answer"));
+  assert.ok(answerRow.screens.includes("grammar-practice-complete"));
+});
+
+test("a one-commit grammar-detail manifest proves the three practice rows", () => {
+  const rows = grammarIds.map((id) => {
+    const item = inventory.find((entry) => entry.id === id);
+    assert.ok(item, `${id} missing from the inventory`);
+    return item;
+  });
+  const screens = [...new Set(rows.flatMap((item) => item.screens))];
+  const entries = screens.flatMap((screen) =>
+    (["desktop", "mobile"] as const).map((viewport) =>
+      frame("grammar-detail", screen, viewport, "one-commit"),
+    ),
+  );
+
+  const issues = compareManifest(rows, entries);
+
+  assert.deepEqual(issues, []);
+  assert.deepEqual(provedRows(rows, issues), grammarIds);
+});
