@@ -247,7 +247,7 @@ async fn fetch_remote_manifest() -> Result<CacheManifest, OrigaError> {
     let (_response, text_str) = crate::utils::net_timeout::fetch_text_idle(&url).await?;
 
     serde_json::from_str(&text_str).map_err(|e| OrigaError::RepositoryError {
-        reason: format!("Failed to parse manifest JSON: {:?}", e),
+        reason: format!("manifest parse: Failed to parse manifest JSON: {:?}", e),
     })
 }
 

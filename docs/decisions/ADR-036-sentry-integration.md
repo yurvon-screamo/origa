@@ -87,9 +87,10 @@ build script reads it and re-emits under a crate-scoped name:
 separate CI var), so native and WASM layers cannot drift on release name.
 
 Env-var reads use `env::var()` + `cargo:rustc-env` + `cargo:rerun-if-env-changed`
-(NOT `option_env!`): `option_env!` captures at build-script compile time and
-its value is not invalidated by `rerun-if-env-changed`, so cached build-script
-binaries (CI uses `Swatinem/rust-cache`) would silently retain stale values.
+(NOT `option_env!`). Correction (2026-11-12, PR #909 probe): cargo DOES
+invalidate `option_env!` on `rerun-if-env-changed` — the invalidation
+motivation was wrong; the `env::var()` pattern stays for its empty-string
+handling (an empty var must behave like unset, ADR-024).
 This is the same pattern ADR-024 established for `ORIGA_CDN_BASE_URL` /
 `TRAILBASE_URL`. Empty/unset DSN = Sentry disabled at runtime (`init_sentry`
 returns `None`; `sentry::init` does likewise in WASM).

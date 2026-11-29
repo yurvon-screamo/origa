@@ -36,8 +36,8 @@ pub fn fetch_decision(cache_hit: bool, cdn_unreachable: bool) -> FetchDecision {
 
 /// Process-global "the CDN is not reachable" verdict. Set by the
 /// startup manifest probe / a non-HTTP (stalled or refused) manifest
-/// fetch / a manifest payload that failed to parse (master-inherited:
-/// with a broken manifest the cache-first legs refuse too). Cleared by
+/// fetch / a manifest payload that failed to parse (a broken manifest
+/// also refuses the cache-first legs). Cleared by
 /// Retry and by the browser `online` event. A false positive only costs
 /// one extra attempt after the clear; a false negative hangs the app —
 /// which is why it is never set from `navigator.onLine` alone.
@@ -53,9 +53,7 @@ pub fn mark_cdn_unreachable(cause: &str) {
     // with. The loaders' cascading failures stay breadcrumbs through the
     // shared severity gate.
     let first = !CDN_UNREACHABLE.swap(true, std::sync::atomic::Ordering::Release);
-    if first {
-        crate::tracing_console::report_cdn_unreachable_incident(cause);
-    }
+    first.then(|| crate::tracing_console::report_cdn_unreachable_incident(cause));
 }
 
 pub fn is_cdn_unreachable() -> bool {

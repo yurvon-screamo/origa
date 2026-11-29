@@ -23,8 +23,33 @@ struct JlptWordsFile {
 /// One aggregated severity-routed report for the level files
 /// (uwuwu#1454): five files fetch in parallel, a dead CDN must not emit
 /// five events for one root cause. Testable seam for the wasm suite.
+/// One aggregated severity-routed report for the level files whose
+/// payload arrived but did not parse (uwuwu#1454 round 9: every broken
+/// file is visible — names and count — in a single event). Once per
+/// process: `load_with_retry` re-parses the same payloads and must not
+/// duplicate the report. Testable seam for the wasm suite.
+fn report_jlpt_parse_failures(failures: &[String], total: usize) {
+    if failures.is_empty() {
+        return;
+    }
+    if PARSE_FAILURES_REPORTED.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    crate::tracing_console::report_network_failure(&format!(
+        "JLPT words parse failures ({}/{}): {}",
+        failures.len(),
+        total,
+        failures.join("; ")
+    ));
+}
+
 fn report_jlpt_fetch_failures(failures: &[String], total: usize) {
     if failures.is_empty() {
+        return;
+    }
+    // Same retry-dedup rule as the parse aggregate: the retry re-fetches
+    // the same dead CDN and must not duplicate the report.
+    if FETCH_FAILURES_REPORTED.swap(true, std::sync::atomic::Ordering::SeqCst) {
         return;
     }
     crate::tracing_console::report_network_failure(&format!(
@@ -155,15 +180,25 @@ fn build_counters_index(content: &mut JlptContent) {
     }
 }
 
-/// Guards against duplicate content-bug reports across retry attempts
-/// (uwuwu#1454 round 7: `load_with_retry` re-enters the loader, so each
-/// per-attempt report would fire twice per start). One flag per branch;
-/// process-lifetime (a content bug does not heal within a start, and the
-/// loader has no injection seam for isolated-reset tests).
+/// Guards against duplicate reports across retry attempts (uwuwu#1454
+/// rounds 7/9: `load_with_retry` re-enters the loader, and the dedup
+/// rule is exactly "the same failure repeats on retry" — different files
+/// and different roots stay visible). One flag per aggregate;
+/// process-lifetime (a content bug does not heal within a start).
 static EMPTY_CONTENT_REPORTED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
-static PARSE_ERRORS_REPORTED: std::sync::atomic::AtomicBool =
+static PARSE_FAILURES_REPORTED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
+static FETCH_FAILURES_REPORTED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+#[cfg(all(target_arch = "wasm32", test))]
+pub(crate) fn reset_jlpt_report_guards() {
+    use std::sync::atomic::Ordering::SeqCst;
+    EMPTY_CONTENT_REPORTED.store(false, SeqCst);
+    PARSE_FAILURES_REPORTED.store(false, SeqCst);
+    FETCH_FAILURES_REPORTED.store(false, SeqCst);
+}
 
 async fn load_words(content: &mut JlptContent) -> Result<(), OrigaError> {
     use futures::future::join_all;
@@ -197,7 +232,7 @@ async fn load_words(content: &mut JlptContent) -> Result<(), OrigaError> {
     // files fetch in parallel, a dead CDN would otherwise emit five events
     // for one root cause (uwuwu#1454 review).
     let mut fetch_failures: Vec<String> = Vec::new();
-    let mut parse_failures: usize = 0;
+    let mut parse_failures: Vec<String> = Vec::new();
     for (idx, (level, filename)) in levels.iter().enumerate() {
         match &results[idx] {
             Ok(json) => match serde_json::from_str::<JlptWordsFile>(json) {
@@ -211,30 +246,22 @@ async fn load_words(content: &mut JlptContent) -> Result<(), OrigaError> {
                     tracing::info!("JLPT {:?} words loaded: {}", level, count);
                 },
                 Err(e) => {
-                    parse_failures += 1;
-                    // Once per process: the retry attempt re-parses the same
-                    // broken payload and must not duplicate the report
-                    // (same rule as the empty-content branch below).
-                    if !PARSE_ERRORS_REPORTED.swap(true, std::sync::atomic::Ordering::SeqCst) {
-                        tracing::error!(
-                            "JLPT {:?} words parse error for {}: {:?}",
-                            level,
-                            filename,
-                            e
-                        );
-                    }
+                    // Collected for the single aggregated report below — a
+                    // fetched payload that does not parse is a content bug
+                    // regardless of connectivity, and every broken file
+                    // must be visible in the report (uwuwu#1454 round 9:
+                    // a per-file once-guard hid all but the first).
+                    parse_failures.push(format!("{level:?} {}: {e:?}", filename));
                 },
             },
             Err(e) => {
-                // Collected for the single aggregated report below; parse
-                // failures above stay per-level `error!` — a fetched
-                // payload that does not parse is a content bug regardless
-                // of connectivity.
+                // Collected for the single aggregated report below.
                 fetch_failures.push(format!("{level:?} {}: {e:?}", filename));
             },
         }
     }
     report_jlpt_fetch_failures(&fetch_failures, levels.len());
+    report_jlpt_parse_failures(&parse_failures, levels.len());
     tracing::info!(
         "JLPT words processed ({} total, {:.2}s)",
         content
@@ -247,17 +274,17 @@ async fn load_words(content: &mut JlptContent) -> Result<(), OrigaError> {
 
     let total_words: usize = content.words_by_level.values().map(|s| s.len()).sum();
     if total_words == 0 {
-        // Fetch failures were already severity-routed by the aggregate and
-        // parse failures by their per-level `error!` above — this report
-        // fires only when neither happened, i.e. every file arrived,
-        // parsed and held zero words: a content bug regardless of
-        // connectivity (the rule this loader pins). It used to be caught
-        // only by the caller's unconditional `error!`, which is now a
-        // breadcrumb-safe debug (uwuwu#1454 round 6 review). Once per
-        // process: `load_with_retry` re-enters this loader, and the same
-        // content bug must not report again per attempt.
+        // Fetch and parse failures were already severity-routed by their
+        // aggregates above — this report fires only when neither happened,
+        // i.e. every file arrived, parsed and held zero words: a content
+        // bug regardless of connectivity (the rule this loader pins). It
+        // used to be caught only by the caller's unconditional `error!`,
+        // which is now a breadcrumb-safe debug (uwuwu#1454 round 6
+        // review). Once per process: `load_with_retry` re-enters this
+        // loader, and the same content bug must not report again per
+        // attempt.
         if fetch_failures.is_empty()
-            && parse_failures == 0
+            && parse_failures.is_empty()
             && !EMPTY_CONTENT_REPORTED.swap(true, std::sync::atomic::Ordering::SeqCst)
         {
             tracing::error!(
@@ -319,6 +346,7 @@ mod wasm_tests {
 
     #[wasm_bindgen_test]
     fn fetch_failures_online_are_one_error_event() {
+        reset_jlpt_report_guards();
         let _online = OnlineOverride::install(true);
         let _reachable = crate::core::tauri_mock::CdnReachableGuard::install();
         log_capture::install();
@@ -334,6 +362,7 @@ mod wasm_tests {
 
     #[wasm_bindgen_test]
     fn fetch_failures_offline_are_one_warn_event() {
+        reset_jlpt_report_guards();
         let _offline = OnlineOverride::install(false);
         log_capture::install();
         log_capture::take_events();
@@ -346,11 +375,49 @@ mod wasm_tests {
 
     #[wasm_bindgen_test]
     fn no_failures_emit_nothing() {
+        reset_jlpt_report_guards();
         let _online = OnlineOverride::install(true);
         let _reachable = crate::core::tauri_mock::CdnReachableGuard::install();
         log_capture::install();
         log_capture::take_events();
         report_jlpt_fetch_failures(&[], 5);
         assert!(log_capture::take_events().is_empty());
+    }
+
+    #[wasm_bindgen_test]
+    fn parse_failures_are_one_aggregated_error_event_with_every_name() {
+        // uwuwu#1454 round 9: every broken file must be visible — count
+        // and names — in the single aggregated event.
+        reset_jlpt_report_guards();
+        let _online = OnlineOverride::install(true);
+        let _reachable = crate::core::tauri_mock::CdnReachableGuard::install();
+        log_capture::install();
+        log_capture::take_events();
+        report_jlpt_parse_failures(&failures(5), 5);
+        let events = log_capture::take_events();
+        assert_eq!(events.len(), 1, "one aggregated event, got {events:?}");
+        assert_eq!(events[0].0, tracing::Level::ERROR);
+        let m = &events[0].1;
+        assert!(m.contains("JLPT words parse failures (5/5)"), "{m}");
+        for name in ["jlpt_n5.json", "jlpt_n4.json", "jlpt_n3.json"] {
+            assert!(m.contains(name), "carries {name}: {m}");
+        }
+    }
+
+    #[wasm_bindgen_test]
+    fn parse_failures_dedup_is_the_retry_repeat_only() {
+        // The dedup rule: the SAME failure repeats on retry — the second
+        // identical report is suppressed, the first one stays.
+        reset_jlpt_report_guards();
+        let _online = OnlineOverride::install(true);
+        let _reachable = crate::core::tauri_mock::CdnReachableGuard::install();
+        log_capture::install();
+        log_capture::take_events();
+        report_jlpt_parse_failures(&failures(3), 5);
+        let first = log_capture::take_events();
+        report_jlpt_parse_failures(&failures(3), 5);
+        let second = log_capture::take_events();
+        assert_eq!(first.len(), 1, "first attempt reports: {first:?}");
+        assert!(second.is_empty(), "retry repeat is suppressed: {second:?}");
     }
 }

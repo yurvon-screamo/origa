@@ -91,9 +91,9 @@ const MOUNT_REAP_THRESHOLD: usize = 80;
 
 /// How many stale mounts a single new mount may dispose. Reaping dozens of
 /// owners in one go is one long synchronous stall on the JS event loop,
-/// and the suite has timing-sensitive tests whose windows (fake-invoke
-/// overlap, animation budgets) a stall can break; amortizing keeps each
-/// mount's cleanup slice tiny. Once the threshold trips, the registry
+/// and the suite has timing-sensitive tests (animation and completion
+/// budgets) a stall can break; amortizing keeps each mount's cleanup
+/// slice tiny. Once the threshold trips, the registry
 /// drains by this slice per mount, so its steady-state length sits a
 /// few entries below the threshold — the newest mounts (the live test's)
 /// are always far from the reap edge, and cross-`.await`-point task
