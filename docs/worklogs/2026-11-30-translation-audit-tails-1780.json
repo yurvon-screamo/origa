@@ -1477,15 +1477,15 @@
     "apply_contract": {
       "before_check": "verify_patch_1780.py before обязателен до записи",
       "archive_after_check": "каждый объект архива сверяется с files[*].after до копирования",
-      "backup": "before/ — пять исходных объектов, создаётся apply_patch_1780.py до перезаписи",
-      "failure": "при сбое копирования или after-сверки backup автоматически восстанавливается",
-      "restore": "python3 apply_patch_1780.py restore",
+      "backup": "before/ — пять исходных объектов; копия сверяется с files[*].before сразу после создания и весь набор — до первой записи restore",
+      "failure": "при сбое копирования или after-сверки backup автоматически восстанавливается; SIGKILL посреди копирования лечится ручным restore из before/",
+      "restore": "python3 apply_patch_1780.py restore — отказ, если живой объект не before/after (чужой patch-set), PATCH_RESTORE_FORCE=1 только по явному решению",
       "rkyv": "build-cdn-rkyv затем повторная after-сверка sha256"
     },
     "archive": {
-      "key": "blobs/origa/1780/48f54a56-ed6f-4455-8e38-af708342d6be-patchset-1780-v4.tar.gz",
-      "sha256": "00db452991487b8952cbadd5f92e2f0c65ca2c2e165876e08bf5bacac18256dd",
-      "bytes": 21820421,
+      "key": "blobs/origa/1780/dd162e2b-7382-4e13-85d4-f28b52062a75-patchset-1780-v5.tar.gz",
+      "sha256": "5b9777a921915eddd620c9a6184fb25aa7abcc5252af1509f8089b91936c0e7e",
+      "bytes": 21821265,
       "contents": "four JSON objects, regenerated vocabulary.rkyv, portable generate/apply/verify scripts, apply README"
     },
     "overlap": {
