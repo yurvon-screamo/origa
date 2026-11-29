@@ -216,7 +216,7 @@ Uses `rstest` for parameterized tests.
 
 ### WASM component tests (full suite)
 
-The runner budget is pinned in the root `.cargo/config.toml`: `WASM_BINDGEN_TEST_TIMEOUT = 180 s`. The toolchain default of 20 s cuts a full suite short on a slow runner. Cargo passes `[env]` to the runner it spawns through `CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER`; no manual export is needed.
+The runner budget is pinned in the root `.cargo/config.toml`: `WASM_BINDGEN_TEST_TIMEOUT = 180 s`. The toolchain default of 20 s cuts a full suite short on a slow runner. Cargo passes `[env]` to the runner it spawns through `CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER`; no manual export is needed. In CI the job log must show the runner reporting that budget; the exact string depends on the wasm-bindgen version (`Set timeout to 180 seconds...` in 0.2.114).
 
 Start the hermetic CDN mirror first. Use the canonical corpus path (`$ORIGA_CDN_DIR`, otherwise `~/origa-cdn`). The script takes two arguments: root directory and port.
 
