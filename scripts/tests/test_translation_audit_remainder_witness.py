@@ -236,3 +236,29 @@ def test_text_cleanups_never_add_gloss_senses(
         )
         added = Counter(_gloss_core(a) for a in c["after"]) - have
         assert not added, (c, added)
+
+
+def _blank_paths(value: object, path: str = "") -> list[str]:
+    """JSON paths of every whitespace-only string below ``value``."""
+    if isinstance(value, str):
+        return [] if value.strip() else [path or "<root>"]
+    if isinstance(value, dict):
+        return [
+            p
+            for key, item in value.items()
+            for p in _blank_paths(item, f"{path}.{key}")
+        ]
+    if isinstance(value, list):
+        return [
+            p
+            for i, item in enumerate(value)
+            for p in _blank_paths(item, f"{path}[{i}]")
+        ]
+    return []
+
+
+def test_witness_carries_no_blank_strings(witness: dict[str, object]) -> None:
+    """A sense, a quote, a reason or a word made of whitespace only is a broken
+    record, whatever section it sits in."""
+    blanks = _blank_paths(witness)
+    assert not blanks, blanks[:10]
