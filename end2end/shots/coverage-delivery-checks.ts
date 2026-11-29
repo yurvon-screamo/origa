@@ -1,0 +1,171 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+
+import { matchesScreen } from "./coverage-checks.ts";
+import { inventory } from "./coverage-inventory.ts";
+import {
+  readProof,
+  readPngSize,
+  repoImageName,
+  sha256Hex,
+  type ShotProof,
+} from "./manifest.ts";
+import type { RegistryShot } from "./registry.ts";
+import { VIEWPORTS, type ViewportTag } from "./viewports.ts";
+
+export interface DeliveryCounts {
+  readonly frames: number;
+  readonly stamped: number;
+  readonly legacy: number;
+  readonly problems: readonly string[];
+}
+
+/** The store's own naming rule, with the registry's string viewport narrowed. */
+export function imageName(entry: RegistryShot): string {
+  return repoImageName({ ...entry, viewport: entry.viewport as ViewportTag });
+}
+
+/** Frames the committed inventory claims as proof of its covered rows. */
+export function proofFrames(registry: readonly RegistryShot[]): RegistryShot[] {
+  const frames: RegistryShot[] = [];
+  for (const row of inventory.filter((item) => item.status === "covered")) {
+    assert.ok(row.scenario, `${row.id} has no scenario`);
+    for (const viewport of row.viewports) {
+      for (const screen of row.screens) {
+        const found = registry.find(
+          (entry) =>
+            entry.scenario === row.scenario &&
+            entry.viewport === viewport &&
+            entry.locale === "ru-RU" &&
+            matchesScreen(screen, entry.screen),
+        );
+        assert.ok(
+          found,
+          `${row.id}: no ${viewport} ru-RU frame in the registry for "${screen}"`,
+        );
+        frames.push(found);
+      }
+    }
+  }
+  return frames;
+}
+
+function checkBytes(
+  entry: RegistryShot,
+  png: Buffer,
+  name: string,
+  problems: string[],
+): void {
+  if (sha256Hex(png) !== entry.sha256)
+    problems.push(`sha256 differs for ${name}`);
+  if (png.length !== entry.bytes) {
+    problems.push(`PNG size differs from the registry: ${name}`);
+  }
+  const size = readPngSize(png);
+  if (size.width !== entry.width || size.height !== entry.height) {
+    problems.push(`PNG dimensions differ from the registry: ${name}`);
+  }
+  if (entry.fullPage) return;
+
+  const viewport = VIEWPORTS[entry.viewport as keyof typeof VIEWPORTS];
+  if (viewport === undefined) {
+    problems.push(`unknown viewport: ${entry.viewport}`);
+    return;
+  }
+  if (size.width !== viewport.width) {
+    problems.push(`frame does not match its viewport: ${name}`);
+  }
+  if (size.height !== viewport.height) {
+    problems.push(`frame does not match its viewport height: ${name}`);
+  }
+}
+
+function checkLink(
+  entry: RegistryShot,
+  name: string,
+  problems: string[],
+): void {
+  if (entry.url === null) {
+    if (entry.uploadedSha256 !== null) {
+      problems.push(`unpublished frame claims a hash: ${name}`);
+    }
+    if (entry.uploadedAt !== null) {
+      problems.push(`unpublished frame claims an upload: ${name}`);
+    }
+    return;
+  }
+  if (entry.uploadedSha256 !== entry.sha256) {
+    problems.push(`published hash differs from the frame: ${name}`);
+  }
+  const key = `${entry.scenario}--${entry.screen}--${entry.viewport}-${entry.sha256.slice(0, 8)}.png`;
+  if (entry.url.split("/").pop() !== key) {
+    problems.push(`CDN key does not carry the current sha8: ${name}`);
+  }
+}
+
+function checkStamp(
+  entry: RegistryShot,
+  png: Buffer,
+  name: string,
+  problems: string[],
+): "stamped" | "legacy" {
+  let proof: ShotProof | null;
+  try {
+    proof = readProof(png);
+  } catch (error) {
+    problems.push(`corrupt proof chunk in ${name}: ${String(error)}`);
+    return "legacy";
+  }
+  if (proof === null) return "legacy";
+
+  if (proof.commit !== entry.commit) {
+    problems.push(`proof commit differs from the registry: ${name}`);
+  }
+  if (proof.screen !== entry.screen) {
+    problems.push(`proof screen differs from the registry: ${name}`);
+  }
+  return "stamped";
+}
+
+/**
+ * Compares one delivered frame with its registry row. A legacy frame is
+ * exempt from the stamp comparison only; every delivery fact still applies.
+ * Problems are collected so one bad frame cannot hide the rest of the run.
+ */
+async function checkFrame(
+  entry: RegistryShot,
+  framesDir: string,
+  problems: string[],
+): Promise<"stamped" | "legacy"> {
+  const name = imageName(entry);
+  let png: Buffer;
+  try {
+    png = await readFile(join(framesDir, name));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      problems.push(`registered PNG is missing: ${name}`);
+      return "legacy";
+    }
+    throw error;
+  }
+
+  checkBytes(entry, png, name, problems);
+  checkLink(entry, name, problems);
+  return checkStamp(entry, png, name, problems);
+}
+
+/** Checks every registry row, keeping the stamped/legacy split visible. */
+export async function checkDelivery(
+  registry: readonly RegistryShot[],
+  framesDir: string,
+): Promise<DeliveryCounts> {
+  const problems: string[] = [];
+  let stamped = 0;
+  let legacy = 0;
+  for (const entry of registry) {
+    if ((await checkFrame(entry, framesDir, problems)) === "stamped") stamped++;
+    else legacy++;
+  }
+  return { frames: registry.length, stamped, legacy, problems };
+}

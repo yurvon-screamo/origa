@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { crc32 } from "node:zlib";
 
 import { buildStaticInput } from "./coverage-input.ts";
 import { inventory } from "./coverage-inventory.ts";
@@ -20,6 +19,7 @@ import {
   type ShotEntry,
   type ShotProof,
 } from "./manifest.ts";
+import { minimalPng } from "./test-png.ts";
 
 async function staticInput(): Promise<StaticCheckInput> {
   return await buildStaticInput();
@@ -37,26 +37,6 @@ function row(overrides: Partial<CoverageRow> = {}): CoverageRow {
     status: "covered",
     ...overrides,
   };
-}
-
-/** A structurally valid PNG with no pixels: signature, IHDR, IEND. */
-function minimalPng(): Buffer {
-  const chunk = (type: string, data: Buffer): Buffer => {
-    const result = Buffer.alloc(12 + data.length);
-    result.writeUInt32BE(data.length, 0);
-    result.write(type, 4, "latin1");
-    data.copy(result, 8);
-    result.writeUInt32BE(
-      crc32(result.subarray(4, 8 + data.length)),
-      8 + data.length,
-    );
-    return result;
-  };
-  return Buffer.concat([
-    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    chunk("IHDR", Buffer.alloc(13)),
-    chunk("IEND", Buffer.alloc(0)),
-  ]);
 }
 
 function stampFor(entry: ShotEntry, override?: Partial<ShotProof>): Buffer {
