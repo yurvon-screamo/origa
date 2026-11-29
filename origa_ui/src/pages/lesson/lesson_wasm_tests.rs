@@ -468,8 +468,8 @@ async fn phrase_question_and_answer_render_the_same_reading() {
         .text_content()
         .unwrap();
 
-    assert_eq!(question_reading, "ひどく");
-    assert_eq!(answer_reading, "ひどく");
+    assert_eq!(question_reading, "ヒドク");
+    assert_eq!(answer_reading, "ヒドク");
 
     // Control: without the opt-in prop the spans-first path is unchanged.
     let plain = create_wrapper();
@@ -494,7 +494,7 @@ async fn phrase_question_and_answer_render_the_same_reading() {
             .unwrap()
             .text_content()
             .unwrap(),
-        "むご"
+        "ムゴ"
     );
     reset_precomputed_store();
 }

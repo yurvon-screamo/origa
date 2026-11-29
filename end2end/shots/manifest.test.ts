@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { crc32 } from "node:zlib";
 
 import {
   readProof,
@@ -11,6 +10,7 @@ import {
   shotKey,
   stampProof,
 } from "./manifest.ts";
+import { minimalPng } from "./test-png.ts";
 
 /** Minimal PNG header: signature + IHDR with the given dimensions. */
 function pngHeader(width: number, height: number): Buffer {
@@ -84,26 +84,6 @@ test("registry key separates the locales of one screen", () => {
 
   assert.notEqual(ru, en);
 });
-
-/** A structurally valid PNG with no pixels: signature, IHDR, IEND. */
-function minimalPng(): Buffer {
-  const chunk = (type: string, data: Buffer): Buffer => {
-    const result = Buffer.alloc(12 + data.length);
-    result.writeUInt32BE(data.length, 0);
-    result.write(type, 4, "latin1");
-    data.copy(result, 8);
-    result.writeUInt32BE(
-      crc32(result.subarray(4, 8 + data.length)),
-      8 + data.length,
-    );
-    return result;
-  };
-  return Buffer.concat([
-    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    chunk("IHDR", Buffer.alloc(13)),
-    chunk("IEND", Buffer.alloc(0)),
-  ]);
-}
 
 test("a proof survives a stamp and read round trip", () => {
   const proof = { schema: 1 as const, commit: "abc123", screen: "home" };

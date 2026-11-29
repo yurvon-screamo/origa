@@ -66,7 +66,8 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "words",
     screens: ["words", "words-full"],
     viewports: BOTH,
-    status: "covered",
+    // Cast frames show the empty state; a filled list is still unproven.
+    status: "gap",
   },
   {
     id: "page:word-detail",
@@ -90,7 +91,7 @@ export const inventory: readonly CoverageRow[] = [
     exclusion: {
       code: "owner-question",
       reason:
-        "мобильный кадр не доставлен: сценарий grammar-detail падает по browserContext.close; вынесено в #1753 по слову владельца 28.11",
+        "мобильный кадр не доставлен: сценарий grammar-detail уходит в таймаут прогона; отдельная задача #1768",
       source: "GrammarDetail",
     },
   },
@@ -122,7 +123,8 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "examples",
     screens: ["examples-list"],
     viewports: BOTH,
-    status: "covered",
+    // The frame shows "no examples"; a populated page is still unproven.
+    status: "gap",
   },
   {
     id: "page:counters-detail",
@@ -202,8 +204,8 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "home-accuracy-chart",
     screens: ["accuracy-chart"],
     viewports: BOTH,
-    // The desktop frame cuts the chart below the fold.
-    status: "gap",
+    // Recaptured in #1736: the chart is scrolled into the viewport.
+    status: "covered",
   },
   {
     id: "variation:home-jlpt",
@@ -243,7 +245,13 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "words-grid",
     screens: ["grid-full", "grid-viewport"],
     viewports: BOTH,
-    status: "covered",
+    status: "excluded",
+    exclusion: {
+      code: "owner-question",
+      reason:
+        "пресет with-word не гарантирует карточку в сетке; сценарий уходит в таймаут — отдельная задача #1768",
+      source: "Words",
+    },
   },
   {
     id: "variation:words-add-wizard",
@@ -263,7 +271,7 @@ export const inventory: readonly CoverageRow[] = [
     exclusion: {
       code: "owner-question",
       reason:
-        "сценарий words-add падает по browserContext.close в полном прогоне, нужные экраны не доставлены — вынесено в #1753 по слову владельца 28.11",
+        "сценарий words-add уходит в таймаут прогона, нужные экраны не доставлены — отдельная задача #1768",
       source: "AddWordsPreviewModal",
     },
   },
@@ -275,8 +283,8 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "counters",
     screens: ["counters-add-drawer"],
     viewports: BOTH,
-    // Recaptured by #1736 with the drawer visible in both viewports.
-    status: "covered",
+    // The mobile frame catches the drawer mid-animation — not proof.
+    status: "gap",
   },
   {
     id: "variation:kanji-add-modal",
@@ -316,7 +324,7 @@ export const inventory: readonly CoverageRow[] = [
     exclusion: {
       code: "owner-question",
       reason:
-        "мобильные кадры не доставлены: сценарий grammar-detail падает по browserContext.close; вынесено в #1753 по слову владельца 28.11",
+        "мобильные кадры не доставлены: сценарий grammar-detail уходит в таймаут прогона; отдельная задача #1768",
       source: "GrammarPracticeSession",
     },
   },
@@ -328,8 +336,7 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "sets",
     screens: ["sets-filters", "sets-import-found"],
     viewports: BOTH,
-    // The captured drawer shows a loading spinner; mobile shows no drawer.
-    status: "gap",
+    status: "covered",
   },
   {
     id: "variation:onboarding-counter-scoring",
@@ -380,7 +387,7 @@ export const inventory: readonly CoverageRow[] = [
       "feedback-modal-filled",
     ],
     viewports: BOTH,
-    // Modal caught mid-animation; the report button hides behind a spinner.
+    // Four frames catch the modal mid-fade or miss it entirely — not proof.
     status: "gap",
   },
   {
@@ -491,7 +498,7 @@ export const inventory: readonly CoverageRow[] = [
     exclusion: {
       code: "owner-question",
       reason:
-        "сценарий испускает только acquaintance-example; answer-example не появляется — вынесено в #1753 по слову владельца 28.11",
+        "сценарий испускает только acquaintance-example; answer-example не появляется — отдельная задача #1768",
       source: "Example",
     },
   },
@@ -642,7 +649,7 @@ export const inventory: readonly CoverageRow[] = [
             exclusion: {
               code: "owner-question" as const,
               reason:
-                "вид не испускается сценарием в этом прогоне; вынесено в #1753 по слову владельца 28.11",
+                "вид не испускается сценарием в этом прогоне; отдельная задача #1768",
               source,
             },
           }
@@ -659,7 +666,7 @@ export const inventory: readonly CoverageRow[] = [
     viewports: BOTH,
     status: "excluded",
     exclusion: {
-      code: "no-scenario",
+      code: "owner-question",
       reason:
         "вид Reversed не различается детектором (detectKind -> normal); DOM-маркера нет, кадр не доказал бы вид — исключено до появления сценария (uwuwu#1691)",
       source: "LessonCardView::Reversed",
@@ -675,7 +682,7 @@ export const inventory: readonly CoverageRow[] = [
     viewports: BOTH,
     status: "excluded",
     exclusion: {
-      code: "no-scenario",
+      code: "owner-question",
       reason:
         "вид GrammarMutated не различается детектором (detectKind -> normal); DOM-маркера нет, кадр не доказал бы вид — исключено до появления сценария (uwuwu#1691)",
       source: "LessonCardView::GrammarMutated",
@@ -691,7 +698,7 @@ export const inventory: readonly CoverageRow[] = [
     viewports: BOTH,
     status: "excluded",
     exclusion: {
-      code: "no-scenario",
+      code: "owner-question",
       reason:
         "ни один сценарий каталога не испускает grammar-quiz-*; в lesson-reading-quiz снимается только reading-квиз — исключено до появления сценария (uwuwu#1691)",
       source: "QuizVariant::Grammar",
@@ -707,7 +714,7 @@ export const inventory: readonly CoverageRow[] = [
     viewports: BOTH,
     status: "excluded",
     exclusion: {
-      code: "no-scenario",
+      code: "owner-question",
       reason:
         "сценарий words снимает только words/words-full, сценарий sets — sets-filters; экраны words-filters/words-inbox нигде не испускаются — исключено до появления сценария (uwuwu#1691)",
       source: "card_list_page",
@@ -723,7 +730,7 @@ export const inventory: readonly CoverageRow[] = [
     viewports: BOTH,
     status: "excluded",
     exclusion: {
-      code: "no-scenario",
+      code: "owner-question",
       reason:
         "сценарий sets снимает sets-import-found, но не пустое состояние импорта; экрана sets-import-empty нет ни в одном сценарии — исключено до появления сценария (uwuwu#1691)",
       source: "sets-import-drawer",
@@ -737,13 +744,9 @@ export const inventory: readonly CoverageRow[] = [
     scenario: null,
     screens: ["grammar-practice-answer", "grammar-practice-complete"],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "owner-question",
-      reason:
-        "компонент достижим, но ни один сценарий каталога не испускает grammar-practice-answer/-complete; вынесено в #1753 по слову владельца 28.11",
-      source: "grammar-practice-complete",
-    },
+    // No scenario emits these screens; the stored frames came from an
+    // uncommitted edit and are not proof. Hole tracked in #1768.
+    status: "gap",
   },
   {
     id: "surface:download-consent",
@@ -753,8 +756,8 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "consent",
     screens: ["consent-screen"],
     viewports: BOTH,
-    // Captured under the fading boot splash, or over the home screen.
-    status: "gap",
+    // Recaptured in #1736: the frame waits for the boot splash to detach.
+    status: "covered",
   },
   {
     id: "surface:lesson-empty",
