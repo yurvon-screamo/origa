@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mock, test } from "node:test";
+import { crc32 } from "node:zlib";
 
 import { runCoverage } from "../scripts/shots-commands.ts";
+import { stampProof } from "./manifest.ts";
 import {
   compareManifest,
   formatCoverageReport,
@@ -25,12 +28,37 @@ const WITHDRAWN = [
   "variation:feedback-form",
 ] as const;
 
+/** A minimal valid PNG carrying a proof chunk for one synthetic frame. */
+function stubPng(entry: Pick<ShotEntry, "commit" | "screen">): Buffer {
+  const chunk = (type: string, data: Buffer): Buffer => {
+    const result = Buffer.alloc(12 + data.length);
+    result.writeUInt32BE(data.length, 0);
+    result.write(type, 4, "latin1");
+    data.copy(result, 8);
+    result.writeUInt32BE(
+      crc32(result.subarray(4, 8 + data.length)),
+      8 + data.length,
+    );
+    return result;
+  };
+  const png = Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk("IHDR", Buffer.alloc(13)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+  return stampProof(png, {
+    schema: 1,
+    commit: entry.commit,
+    screen: entry.screen,
+  });
+}
+
 function frameFor(
   row: CoverageRow,
   viewport: "desktop" | "mobile",
   screen: string,
 ): ShotEntry {
-  return {
+  const entry: ShotEntry = {
     scenario: row.scenario ?? row.id,
     title: row.source,
     screen,
@@ -48,6 +76,8 @@ function frameFor(
     baseURL: "http://localhost:1443",
     cdnBaseUrl: "http://localhost:8093",
   };
+  entry.sha256 = createHash("sha256").update(stubPng(entry)).digest("hex");
+  return entry;
 }
 
 function excludedRow(
@@ -68,7 +98,7 @@ function excludedRow(
   };
 }
 
-test("withdrawn rows stay gaps even when their old frames are in the proof", () => {
+test("withdrawn rows stay gaps even when their old frames are in the proof", async () => {
   for (const id of WITHDRAWN) {
     const row = inventory.find((item) => item.id === id);
     assert.ok(row, `${id} disappeared from the inventory`);
@@ -81,7 +111,12 @@ test("withdrawn rows stay gaps even when their old frames are in the proof", () 
     // The same row promoted without a frame is not proved either: the
     // gate must reject the false coverage we withdrew in review.
     const promoted = { ...row, status: "covered" as const };
-    const issues = compareManifest([promoted], []);
+    const issues = await compareManifest([promoted], [], {
+      expectedCommit: "test-commit",
+      isAncestor: () => true,
+      readPng: async () => Buffer.alloc(0),
+      proofRoot: "/tmp",
+    });
     assert.ok(issues.length > 0, `${id} has no frame yet`);
     assert.deepEqual(provedRows([promoted], issues), []);
   }
@@ -120,8 +155,18 @@ test("the coverage command proves a complete proof and fails a missing frame", a
         row.screens.map((screen) => frameFor(row, viewport, screen)),
       ),
     );
+  const proofContext = {
+    expectedCommit: "abc1234",
+    isAncestor: () => true,
+    proofRoot: "/tmp",
+    readPng: async (file: string) => {
+      const entry = entries.find((item) => item.file === file);
+      assert.ok(entry, `no synthetic PNG for ${file}`);
+      return stubPng(entry);
+    },
+  };
   assert.equal(
-    await runCoverage({ run: "synthetic" }, async () => entries),
+    await runCoverage({ run: "synthetic" }, async () => entries, proofContext),
     0,
     "a proof with every covered frame must pass",
   );
@@ -135,7 +180,7 @@ test("the coverage command proves a complete proof and fails a missing frame", a
       ),
   );
   assert.equal(
-    await runCoverage({ run: "synthetic" }, async () => missing),
+    await runCoverage({ run: "synthetic" }, async () => missing, proofContext),
     1,
     "a proof missing one covered frame must fail",
   );

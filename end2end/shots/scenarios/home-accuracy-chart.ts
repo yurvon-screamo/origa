@@ -26,14 +26,12 @@ export const homeAccuracyChartScenario: ShotScenario = {
     const chart = page.getByTestId("home-accuracy-chart-chart");
     await expect(chart).toBeVisible({ timeout: 120_000 });
 
-    // The obligation is the accuracy chart itself: scroll to it, not
-    // to the accordion header. A header-anchored frame leaves the
-    // chart and its axis below the fold.
+    // Frame the accuracy chart itself: the marker requires at least
+    // 80% of the chart box inside the viewport, so the chart is
+    // scrolled to the centre of the frame.
     await chart.evaluate((el) => {
-      const top = el.getBoundingClientRect().top + window.scrollY - 90;
-      window.scrollTo({ top });
+      el.scrollIntoView({ block: "center" });
     });
-    await page.waitForTimeout(300);
 
     await waitForSyncToastToDisappear(page);
 
@@ -44,6 +42,6 @@ export const homeAccuracyChartScenario: ShotScenario = {
       });
       await page.waitForTimeout(300);
     }
-    await sink.shot("accuracy-chart");
+    await sink.shot("accuracy-chart", { marker: "home-accuracy-chart" });
   },
 };

@@ -55,6 +55,10 @@ function fakeElement(id: string): FakeElement {
     getBoundingClientRect: () => ({
       top: id === "home-accuracy-chart-chart" ? 500 : 0,
     }),
+    scrollIntoView: () => {
+      events.push(`scroll-into-view:${id}`);
+      scrolls.push(id === "home-accuracy-chart-chart" ? 500 : 0);
+    },
     locator: (selector: string) => fakeElement(`${id}>${selector}`),
     first: () => fakeElement(`${id}[0]`),
   };

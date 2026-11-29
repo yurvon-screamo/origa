@@ -137,12 +137,11 @@ export async function captureReviewBody(
     // cannot reveal even its FIRST card collected nothing at all —
     // that is a broken selector, and it must fail loudly instead of
     // silently shrinking the coverage.
-    // A quiz reveals itself by clicking an option. The frame must
-    // show the options, so take it before that click; the other card
-    // kinds reveal with a separate button and are framed afterwards.
+    // A quiz reveals itself by clicking an option. Take its frame
+    // while the options are still visible, before that click.
     if (kind === "quiz") {
       await page.waitForTimeout(700);
-      await sink.shot(`review-body-quiz-${card}`);
+      await sink.shot(`review-body-quiz-${card}`, { marker: "lesson-page" });
       captured += 1;
     }
     const revealed = await clickFirstVisible(page, REVEALS, 3_000).catch(
@@ -158,7 +157,7 @@ export async function captureReviewBody(
     }
     if (kind !== "quiz") {
       await page.waitForTimeout(700);
-      await sink.shot(`review-body-${kind}-${card}`);
+      await sink.shot(`review-body-${kind}-${card}`, { marker: "lesson-page" });
       captured += 1;
     }
     const advanced = await clickFirstVisible(page, ADVANCES, 3_000).catch(
