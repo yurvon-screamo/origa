@@ -24,7 +24,7 @@ use crate::core::tauri;
 
 use super::contracts::{Capabilities, RecognitionResult, TextRecognitionResult};
 
-pub(crate) const CMD_GET_CAPABILITIES: &str = "plugin:device-ai-apis|get_capabilities";
+const CMD_GET_CAPABILITIES: &str = "plugin:device-ai-apis|get_capabilities";
 const CMD_VISION_RECOGNIZE_TEXT: &str = "plugin:device-ai-apis|vision_recognize_text";
 const CMD_SPEECH_RECOGNIZE: &str = "plugin:device-ai-apis|speech_recognize";
 
