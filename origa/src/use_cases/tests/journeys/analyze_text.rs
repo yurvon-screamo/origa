@@ -192,6 +192,11 @@ async fn analyze_text_collapses_script_and_inflection_variants_into_one_word() {
 #[case::shinu_tara("しぬ 死ぬ しんだら", "死ぬ")]
 #[case::kaku_tara("かく 書く かいたら", "書く")]
 #[case::fullwidth_space("かく\u{3000}書く\u{3000}かいた", "書く")]
+#[case::hana("はな 花", "花")]
+#[case::hayai("はやい 早い", "早い")]
+#[case::nomu_te("のむ 飲む のんで", "飲む")]
+#[case::toru_potential("とる 取る とれた", "取る")]
+#[case::hairu_te("はいる 入る はいって", "入る")]
 #[tokio::test]
 async fn analyze_text_collapses_godan_script_and_inflection_variants(
     #[case] input: &str,

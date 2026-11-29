@@ -32,58 +32,20 @@ pub fn lemma_reading(lemma: &str) -> String {
         .unwrap_or_default()
 }
 
-fn is_separator(c: char) -> bool {
-    matches!(
-        c,
-        ' ' | '\u{3000}'
-            | '\t'
-            | '\n'
-            | '\r'
-            | '、'
-            | ','
-            | '，'
-            | '・'
-            | '/'
-            | '。'
-            | '！'
-            | '？'
-            | '!'
-            | '?'
-            | '"'
-            | '\''
-            | '「'
-            | '」'
-            | '『'
-            | '』'
-    )
-}
-
 fn is_word_char(c: char) -> bool {
     c.is_hiragana() || c.is_katakana() || c.is_kanji() || c == '々'
 }
 
-/// Список написаний одного слова (たべる 食べる たべました), а не
-/// предложение. Разделители — пробелы и знаки пунктуации; каждая часть —
-/// короткое написание из каны и кандзи. На корпусе фраз гейт не открывается
-/// на предложениях; проверка не зависит от загруженности словарей.
+/// Список написаний одного слова через пробелы (たべる 食べる たべました).
+/// Решение владельца 29.11 (вариант А): только пробельный ввод. Знаки
+/// пунктуации выключают режим — такие списки вынесены в задачу-носитель.
+/// Проверка не зависит от загруженности словарей.
 pub fn is_writing_list(text: &str) -> bool {
-    let parts: Vec<&str> = text
-        .split(is_separator)
-        .map(str::trim)
-        .filter(|part| !part.is_empty())
-        .collect();
-    if parts.len() < 2 {
-        return false;
-    }
-    if !parts.iter().any(|part| part.chars().any(|c| c.is_kanji())) {
-        return false;
-    }
-    parts.iter().all(|part| {
-        part.chars().count() <= 12
-            && part.chars().all(is_word_char)
-            // Падежные частицы не встречаются в списке написаний одного слова.
-            && !part.chars().any(|c| matches!(c, 'を' | 'が' | 'に' | 'へ' | 'と' | 'の' | 'や' | 'は'))
-    })
+    let parts: Vec<&str> = text.split_whitespace().collect();
+    parts.len() >= 2
+        && parts
+            .iter()
+            .all(|part| part.chars().count() <= 12 && part.chars().all(is_word_char))
 }
 
 struct Row {
@@ -203,6 +165,7 @@ pub fn verb_forms(reading: &str) -> Vec<String> {
             format!("{stem}ません"),
             format!("{stem}たい"),
             format!("{stem}られる"),
+            format!("{stem}られた"),
             format!("{stem}れば"),
             format!("{stem}よう"),
         ]);
@@ -219,6 +182,7 @@ pub fn verb_forms(reading: &str) -> Vec<String> {
             format!("{stem}{}ません", r.i),
             format!("{stem}{}たい", r.i),
             format!("{stem}{}る", r.e),
+            format!("{stem}{}た", r.e),
             format!("{stem}{}ば", r.e),
             format!("{stem}{}う", r.o),
         ]);
@@ -255,14 +219,16 @@ mod tests {
     }
 
     #[test]
-    fn writing_list_accepts_punctuation_and_iteration_marks() {
-        crate::test_support::init_real_dictionaries();
+    fn writing_list_is_whitespace_only_by_owner_decision() {
         assert!(is_writing_list("かく 書く かいた"));
         assert!(is_writing_list("かく\u{3000}書く\u{3000}かいた"));
-        assert!(is_writing_list("かく、書く、かいた"));
-        assert!(is_writing_list("かく, 書く, かいた"));
-        assert!(is_writing_list("かく 書く かいた。"));
+        assert!(is_writing_list("はな 花"));
+        assert!(is_writing_list("はやい 早い"));
         assert!(is_writing_list("時々 時"));
+        // Вариант А: пунктуационные списки вынесены в задачу-носитель.
+        assert!(!is_writing_list("かく、書く、かいた"));
+        assert!(!is_writing_list("かく, 書く, かいた"));
+        assert!(!is_writing_list("かく 書く かいた。"));
         assert!(!is_writing_list("本を読むのはほんとうに楽しいです。"));
         assert!(!is_writing_list("いえいえ。気をつけて行ってきて下さいね"));
     }

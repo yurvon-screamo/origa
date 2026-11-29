@@ -366,9 +366,8 @@ mod tests {
 
     #[test]
     fn writing_list_mode_excludes_sentences() {
-        crate::test_support::init_real_dictionaries();
         assert!(is_writing_list("たべる 食べる たべました"));
-        assert!(is_writing_list("かく、書く、かいた"));
+        assert!(!is_writing_list("かく、書く、かいた"));
         assert!(!is_writing_list("本を読むのはほんとうに楽しいです。"));
     }
 
