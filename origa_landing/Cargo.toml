@@ -34,6 +34,7 @@ thiserror.workspace = true
 rstest = { workspace = true }
 tower = { workspace = true, features = ["util"] }
 http-body-util.workspace = true
+scraper.workspace = true
 
 [[test]]
 name = "redirect"

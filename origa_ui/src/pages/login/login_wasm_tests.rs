@@ -6,6 +6,7 @@
 
 use leptos::prelude::*;
 use leptos::task::tick;
+use scraper::{Html, Selector};
 use wasm_bindgen::JsCast;
 use wasm_bindgen_test::*;
 
@@ -400,14 +401,28 @@ async fn oauth_buttons_render_clean_umami_event_attributes() {
     tick().await;
 
     let html = wrapper.inner_html();
+    // Parse the rendered DOM: a substring check would also pass on the
+    // pre-fix literal `attr:data-umami-event="…"` markup.
+    let doc = Html::parse_fragment(&html);
+    let selector = Selector::parse("button[data-umami-event]").expect("valid selector");
+    let rendered: Vec<&str> = doc
+        .select(&selector)
+        .filter_map(|el| el.value().attr("data-umami-event"))
+        .collect();
     for event in ["login_apple", "login_google", "login_yandex"] {
         assert!(
-            html.contains(&format!("data-umami-event=\"{event}\"")),
+            rendered.contains(&event),
             "rendered OAuth buttons must carry a clean data-umami-event=\"{event}\""
         );
     }
-    assert!(
-        !html.contains("attr:data-umami-event"),
-        "no literal attr: prefix may reach the DOM — the tracker never matches it"
-    );
+    for node in doc.tree.nodes() {
+        if let Some(el) = node.value().as_element() {
+            for (name, _) in el.attrs() {
+                assert!(
+                    !name.starts_with("attr:"),
+                    "literal attr: prefix reached the DOM: {name}"
+                );
+            }
+        }
+    }
 }

@@ -14,6 +14,9 @@
 
 #![cfg(feature = "ssr")]
 
+use http::StatusCode;
+use scraper::{Html, Selector};
+
 use common::get;
 
 mod common;
@@ -87,4 +90,51 @@ async fn locale_links_render_clean_data_locale_attribute() {
         !body.contains("attr:data-locale"),
         "no literal attr:data-locale may reach the HTML"
     );
+}
+
+/// A substring check for `data-umami-event="download_windows"` also passes on
+/// the pre-fix HTML — `attr:data-umami-event="download_windows"` contains it.
+/// Parse the rendered page instead: the tracker sees attributes, not bytes,
+/// so assert on the parsed attribute set of the real download page.
+#[tokio::test]
+async fn download_funnel_events_are_real_attributes_the_tracker_can_select() {
+    // Arrange: the production router renders the download page.
+    let (status, body) = get("/download").await;
+    assert_eq!(status, StatusCode::OK);
+    let doc = Html::parse_document(&body);
+
+    // Act: what `[data-umami-event]` selects in the browser.
+    let selector = Selector::parse("[data-umami-event]").expect("valid selector");
+    let rendered: Vec<&str> = doc
+        .select(&selector)
+        .filter_map(|el| el.value().attr("data-umami-event"))
+        .collect();
+
+    // Assert: every funnel event is an attribute, including the badge and
+    // RustStore links the coarse substring tests did not enumerate.
+    for event in [
+        "open_webapp",
+        "download_windows",
+        "download_appstore",
+        "download_android_rustore",
+        "download_android",
+        "download_linux",
+        "download_linux_rpm",
+        "download_linux_aur",
+    ] {
+        assert!(
+            rendered.contains(&event),
+            "the tracker must see data-umami-event=\"{event}\" on a rendered link"
+        );
+    }
+    for node in doc.tree.nodes() {
+        if let Some(el) = node.value().as_element() {
+            for (name, _) in el.attrs() {
+                assert!(
+                    !name.starts_with("attr:"),
+                    "literal macro prefix reached the DOM: {name}"
+                );
+            }
+        }
+    }
 }
