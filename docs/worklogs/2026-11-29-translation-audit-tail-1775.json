@@ -1,0 +1,588 @@
+{
+  "title": "Хвост аудита переводов примеров: 11 B, 7 sid A и 4 дубли глосс (uwuwu#1775)",
+  "date": "2026-11-29",
+  "source_task": "uwuwu#1775",
+  "source_audit": {
+    "task": "uwuwu#1742",
+    "pr": "origa#1007",
+    "register_key": "blobs/origa/1742/c1e41b53-77ff-4763-b81f-7f7b56c84876-register-verdicts-final.json",
+    "witness": "docs/worklogs/2026-11-28-translation-audit-remainder.json"
+  },
+  "corpus_snapshot": {
+    "captured_at": "2026-11-29T07:00:00Z",
+    "manifest_generated_at": "2026-11-28T21:50:09Z",
+    "manifest_sha256": "635febe25575ef97017a0916fa7192097e5a96c2033493f587a78cbbcf6dde51",
+    "file_count": 832
+  },
+  "scope": {
+    "class_B_sids": 11,
+    "class_A_sids": 7,
+    "gloss_duplicate_words": 4
+  },
+  "example_fixes": [
+    {
+      "path": "examples/data/s0013.json",
+      "word": "パンク",
+      "sid": 13858,
+      "class": "B",
+      "field": "ru",
+      "before": "Я в шоке.",
+      "after": "У меня проколото колесо.",
+      "reason": "JA パンクしている + EN I have a flat tire — «прокол шины»; в RU-глоссе есть смысл «прокол (шины), проколоться», перевод «Я в шоке.» его не передаёт. Ревью #1742 отклонило вариант «Я в коллапсе.» как неверный.",
+      "evidence": {
+        "locale": "en",
+        "quote": "flat tire"
+      },
+      "pending_queue_reason": "ложный перевод «после» и неверное «до»; требует ручного перевода"
+    },
+    {
+      "path": "examples/data/s0011.json",
+      "word": "物産",
+      "sid": 11396,
+      "class": "B",
+      "field": "ru",
+      "before": "Я предложил вашей компании оказать содействие в совместных проектах.",
+      "after": "Мы предложили компании Кёрицу Буссан обратиться к вам за помощью.",
+      "reason": "JA 共立物産 — название компании (Kyoritsu Bussan), EN suggested Kyoritsu Bussan approach you; перевод «в совместных проектах / местные товары» подменяет имя собственное.",
+      "evidence": {
+        "locale": "en",
+        "quote": "Kyoritsu Bussan approach you for assistance"
+      },
+      "pending_queue_reason": "в example — название компании; оба перевода неверны"
+    },
+    {
+      "path": "examples/data/s0014.json",
+      "word": "つり",
+      "sid": 14412,
+      "class": "B",
+      "field": "ru",
+      "before": "Мне не нужен трюк.",
+      "after": "Мне не нужна сдача.",
+      "reason": "JA つりは要らんよ (釣り銭 — сдача) + EN Keep the change!; перевод «трюк» подменяет смысл «сдача». Ревью отклонило «рыбалка» как ложный смысл.",
+      "evidence": {
+        "locale": "en",
+        "quote": "Keep the change!"
+      },
+      "pending_queue_reason": "сдача, не рыбалка; оба перевода неверны"
+    },
+    {
+      "path": "examples/data/s0004.json",
+      "word": "爪先",
+      "sid": 4824,
+      "class": "B",
+      "field": "ru",
+      "before": "У меня начинает отваливаться кончик ногтей.",
+      "after": "У меня кончики пальцев ног поднимаются.",
+      "reason": "JA 爪先が浮きたっちゃう — «пальцы ног» (не «ногти», не «носок»); VI đầu ngón chân và KO 발끝 подтверждают «кончики пальцев ног», глагол «поднимаются». RU-глосса содержит «палец (на ноге)».",
+      "evidence": {
+        "locale": "vi",
+        "quote": "Đầu ngón chân tôi bị nhấc lên rồi"
+      },
+      "pending_queue_reason": "пальцы ног, не носок; оба перевода неверны"
+    },
+    {
+      "path": "examples/data/s0005.json",
+      "word": "脱走",
+      "sid": 5284,
+      "class": "B",
+      "field": "ru",
+      "before": "Похититель, сбежавший, пока не поймали.",
+      "after": "Сбежавший грабитель всё ещё не пойман.",
+      "reason": "JA 脱走した強盗 — «грабитель», не «похититель»; EN The escaped robber is still at large. RU-глосса «побег, бегство» сохранена.",
+      "evidence": {
+        "locale": "en",
+        "quote": "The escaped robber is still at large"
+      },
+      "pending_queue_reason": "похититель, не грабитель; требует ручного перевода"
+    },
+    {
+      "path": "examples/data/s0007.json",
+      "word": "狸",
+      "sid": 7439,
+      "class": "B",
+      "field": "ru",
+      "before": "Не рассчитывайте на то, что вы не поймаете змею.",
+      "after": "Не рассчитывайте на шкуру ещё не пойманного тануки.",
+      "reason": "JA 捕らぬ狸の皮算用 — пословица про тануки (енотовидную собаку); KO 잡히지 않는 너구리 подтверждает животное, «змея» — ложный смысл. RU-глосса «енотовидная собака (японский тануки)».",
+      "evidence": {
+        "locale": "ko",
+        "quote": "잡히지 않는 너구리"
+      },
+      "pending_queue_reason": "енотовидная собака, не змея; требует ручного перевода"
+    },
+    {
+      "path": "examples/data/s0010.json",
+      "word": "魔",
+      "sid": 10379,
+      "class": "B",
+      "field": "ru",
+      "before": "Много удачи.",
+      "after": "Добрым делам сопутствует зло.",
+      "reason": "JA 好事魔多し — идиома «добрым делам сопутствует зло/демоны»; в переводе утрачен 魔. RU-глосса «демон, зло, злой дух».",
+      "evidence": {
+        "locale": "ja",
+        "quote": "好事魔多し"
+      },
+      "pending_queue_reason": "идиома 好事魔多し — оба перевода неверны"
+    },
+    {
+      "path": "examples/data/s0011.json",
+      "word": "魔",
+      "sid": 11794,
+      "class": "B",
+      "field": "ru",
+      "before": "Часто говорят, что фондовый рынок – это поле битвы.",
+      "after": "Часто говорят, что фондовый рынок — это рынок демонов.",
+      "reason": "JA 株式市場は魔の市場, VI thị trường ma quỷ и KO 마의 시장 — «рынок демонов»; «поле битвы» подменяет 魔. RU-глосса «демон, зло, злой дух».",
+      "evidence": {
+        "locale": "vi",
+        "quote": "thị trường ma quỷ"
+      },
+      "pending_queue_reason": "идиома 魔の — оба перевода неверны"
+    },
+    {
+      "path": "examples/data/s0019.json",
+      "word": "発動",
+      "sid": 19199,
+      "class": "B",
+      "field": "ru",
+      "before": "Я понимаю, что вы хотите использовать \"Харуки\" и что вам это очень нравится, но... ну, присаживайтесь.",
+      "after": "Я понимаю, что у вас проснулась весенняя страсть и вам хочется сделать с «этим» кое-что, но... ну, присаживайтесь.",
+      "reason": "JA 春機が発動して — «весенняя страсть проснулась»; 春機 не имя «Харуки», а влечение, 発動 — «запуск/пробуждение». EN sexual desire flourishes. RU-глосса «запуск, инициирование».",
+      "evidence": {
+        "locale": "en",
+        "quote": "sexual desire flourishes"
+      },
+      "pending_queue_reason": "перевод «после» неточен; «до» также не передаёт смысл"
+    },
+    {
+      "path": "examples/data/s0013.json",
+      "word": "ぶつぶつ",
+      "sid": 13768,
+      "class": "B",
+      "field": "ru",
+      "before": "Он тихонько поклонился.",
+      "after": "Он пробормотал слова благодарности.",
+      "reason": "JA ぶつぶつと礼を言った — «бормотать благодарность»; VI lẩm bẩm nói lời cảm ơn и EN grunted his thanks. «Поклонился» утрачивает ぶつぶつ и подменяет 礼. RU-глосса «бормотание, ворчание».",
+      "evidence": {
+        "locale": "vi",
+        "quote": "lẩm bẩm nói lời cảm ơn"
+      },
+      "pending_queue_reason": "потеряно «поблагодарил»; требует ручного перевода"
+    },
+    {
+      "path": "examples/data/s0018.json",
+      "word": "シチュー",
+      "sid": 18032,
+      "class": "B",
+      "field": "ru",
+      "before": "Это точно тот самый соус.",
+      "after": "Наверняка тот суп мне и повредил.",
+      "reason": "JA あのシチューがあたった — «тот суп повредил/не подошёл»; EN The stew must have disagreed with me. Перевод «тот самый соус» утратил あたった и подменил シチュー. RU-глосса «густой суп».",
+      "evidence": {
+        "locale": "en",
+        "quote": "The stew must have disagreed with me"
+      },
+      "pending_queue_reason": "не переведено あたった; требует ручного перевода"
+    },
+    {
+      "path": "examples/data/s0016.json",
+      "word": "こく",
+      "sid": 16997,
+      "class": "A",
+      "field": "ru",
+      "before": "Этот суп совершенно не имеет горечи.",
+      "after": "Этот суп совершенно лишён насыщенности вкуса.",
+      "reason": "JA このスープはまったくこくがない — «нет тела/насыщенности»; VI không có vị béo. «Горечь» — ложный смысл; глосса «насыщенность вкуса (тело)» уже добавлена на прод в #1742.",
+      "evidence": {
+        "locale": "vi",
+        "quote": "Món súp này hoàn toàn không có vị béo chút nào"
+      },
+      "pending_queue_reason": "перевод неверен по reason аудитора; глосса добавлена, перевод не исправлен"
+    },
+    {
+      "path": "examples/data/s0018.json",
+      "word": "ジム",
+      "sid": 18473,
+      "class": "A",
+      "field": "ru",
+      "before": "В спортзале царит атмосфера, когда все решается без лишних слов и конфликтов.",
+      "after": "Джим во всём избегает неприятностей.",
+      "reason": "JA ジムは万事が事なかれ主義 — «Джим — сторонник политики „лишь бы не было Problems“»; EN Jim always avoids trouble. ジム здесь имя, не «спортзал»; глосса «Джим (имя собственное)» уже на проде.",
+      "evidence": {
+        "locale": "en",
+        "quote": "Jim always avoids trouble at all costs"
+      },
+      "pending_queue_reason": "перевод неверен по reason аудитора"
+    },
+    {
+      "path": "examples/data/s0013.json",
+      "word": "レギュラー",
+      "sid": 13182,
+      "class": "A",
+      "field": "ru",
+      "before": "Пожалуйста, сделайте полную заправку.",
+      "after": "Пожалуйста, заправьте полный бак бензином regular.",
+      "reason": "JA レギュラー満タンでお願いします + EN Fill it with regular — сорт бензина, а не просто «полная заправка»; глосса «бензин regular (сорт топлива)» уже на проде.",
+      "evidence": {
+        "locale": "en",
+        "quote": "Fill it with regular, please."
+      },
+      "pending_queue_reason": "перевод неверен по reason аудитора"
+    },
+    {
+      "path": "examples/data/s0013.json",
+      "word": "レギュラー",
+      "sid": 13183,
+      "class": "A",
+      "field": "ru",
+      "before": "Пожалуйста, пять галлонов регулярного напитка.",
+      "after": "Пять галлонов бензина regular, пожалуйста.",
+      "reason": "JA レギュラーを５ガロン + EN Five gallons of regular — бензин, «регулярный напиток» — ложный смысл; глосса «бензин regular» уже на проде.",
+      "evidence": {
+        "locale": "en",
+        "quote": "Five gallons of regular, please."
+      },
+      "pending_queue_reason": "перевод неверен по reason аудитора"
+    },
+    {
+      "path": "examples/data/s0010.json",
+      "word": "行列",
+      "sid": 10301,
+      "class": "A",
+      "field": "ru",
+      "before": "Очередь прошла мимо школы.",
+      "after": "Процессия прошла мимо школы.",
+      "reason": "JA 行列が学校の側を通った + EN The parade passed — процессия/парад, не «очередь»; глосса «процессия, парад» уже на проде.",
+      "evidence": {
+        "locale": "en",
+        "quote": "The parade passed our school"
+      },
+      "pending_queue_reason": "перевод неверен по reason аудитора"
+    },
+    {
+      "path": "examples/data/s0001.json",
+      "word": "行列",
+      "sid": 1704,
+      "class": "A",
+      "field": "ru",
+      "before": "Он вытянул шею, чтобы посмотреть на очередь.",
+      "after": "Он вытянул шею, чтобы посмотреть на процессию.",
+      "reason": "JA 行列を見ようと首を伸ばした + EN to see the procession — процессия, не «очередь»; глосса «процессия, парад» уже на проде.",
+      "evidence": {
+        "locale": "en",
+        "quote": "He craned his neck to see the procession"
+      },
+      "pending_queue_reason": "перевод неверен по reason аудитора"
+    },
+    {
+      "path": "examples/data/s0018.json",
+      "word": "臭い",
+      "sid": 18204,
+      "class": "A",
+      "field": "ru",
+      "before": "Он воняет.",
+      "after": "Он выглядит подозрительным.",
+      "reason": "JA あいつが臭い + EN He looks suspicious — переносный смысл «подозрительный», буквальное «воняет» неверно; глосса «подозрительный, вызывающий недоверие» уже на проде.",
+      "evidence": {
+        "locale": "en",
+        "quote": "He looks suspicious"
+      },
+      "pending_queue_reason": "перевод неверен по reason аудитора"
+    }
+  ],
+  "gloss_duplicate_fixes": [
+    {
+      "path": "dictionary/chunk_01.json",
+      "word": "ごろごろ",
+      "field": "ru.t",
+      "before": [
+        "валяться / лежать без дела",
+        "бездельничать / слоняться без цели",
+        "урчать (гул, громыханье)",
+        "урчать, громыхать (о звуке)"
+      ],
+      "after": [
+        "валяться / лежать без дела",
+        "бездельничать / слоняться без цели",
+        "урчать (гул, громыханье)"
+      ],
+      "removed": "урчать, громыхать (о звуке)",
+      "reason": "#1742 добавило два смысла для одной ономатопеи «гул/урчание»; удалён повтор, оставлен первый добавленный вариант по принципу минимальной правки.",
+      "evidence": {
+        "locale": "ja",
+        "quote": "胃がごろごろ音をたてます"
+      }
+    },
+    {
+      "path": "dictionary/chunk_03.json",
+      "word": "伝える",
+      "field": "ru.t",
+      "before": [
+        "передавать (информацию, сообщение)",
+        "сообщать, рассказывать",
+        "доводить до кого-либо (вещь, чувство)",
+        "проводить (тепло, электричество)",
+        "проводить (электричество, тепло)"
+      ],
+      "after": [
+        "передавать (информацию, сообщение)",
+        "сообщать, рассказывать",
+        "доводить до кого-либо (вещь, чувство)",
+        "проводить (тепло, электричество)"
+      ],
+      "removed": "проводить (электричество, тепло)",
+      "reason": "#1742 добавило два идентичных смысла «проводить тепло/электричество»; удалён повтор, оставлен первый добавленный вариант.",
+      "evidence": {
+        "locale": "en",
+        "quote": "Iron transmits heat well."
+      }
+    },
+    {
+      "path": "dictionary/chunk_08.json",
+      "word": "習い",
+      "field": "ru.t",
+      "before": [
+        "хобби",
+        "урок (например, по музыке, танцам)",
+        "тренировка (навыка)",
+        "привычка, обычай",
+        "обычай, привычка"
+      ],
+      "after": [
+        "хобби",
+        "урок (например, по музыке, танцам)",
+        "тренировка (навыка)",
+        "привычка, обычай"
+      ],
+      "removed": "обычай, привычка",
+      "reason": "#1742 добавило два идентичных смысла «привычка/обычай»; удалён повтор, оставлен первый добавленный вариант.",
+      "evidence": {
+        "locale": "ja",
+        "quote": "習い性となる"
+      }
+    },
+    {
+      "path": "dictionary/chunk_08.json",
+      "word": "被る",
+      "field": "ru.t",
+      "before": [
+        "надевать (головной убор, одежду)",
+        "накрывать (чем-либо сверху)",
+        "принимать на себя (ответственность, вину)",
+        "претерпевать, страдать от",
+        "претерпевать, испытывать"
+      ],
+      "after": [
+        "надевать (головной убор, одежду)",
+        "накрывать (чем-либо сверху)",
+        "принимать на себя (ответственность, вину)",
+        "претерпевать, страдать от"
+      ],
+      "removed": "претерпевать, испытывать",
+      "reason": "#1742 добавило два смысла с общим «претерпевать»; удалён повтор, оставлен первый добавленный вариант «страдать от».",
+      "evidence": {
+        "locale": "vi",
+        "quote": "Gánh chịu, bị đổ (lỗi)"
+      }
+    }
+  ],
+  "patch_set": {
+    "root": "scratch/patchset",
+    "backup_root": "scratch/backup",
+    "files": [
+      {
+        "path": "dictionary/chunk_01.json",
+        "sha256_before": "ccb9e4a17c7a2a603c78a7e8804fa830763fd747c9f79dbf6fbfbbc87352a54d",
+        "sha256_after": "99dfacf982e5e798efcd7788da0e9777c9ebcc36a2c5b46f2b3d44c3c36981f4",
+        "bytes_before": 6542201,
+        "bytes_after": 6542145,
+        "sids": [],
+        "words": [
+          "ごろごろ"
+        ],
+        "removed_senses": [
+          "урчать, громыхать (о звуке)"
+        ]
+      },
+      {
+        "path": "dictionary/chunk_03.json",
+        "sha256_before": "fa8c5801d1ee92b788800a8d66281f2f4766270048938165ebb8dbff945fe2e6",
+        "sha256_after": "597565bd06fdf0c98052a104d884e3ce16f62bdbd2d6f05e4a0be66c7f1d5a05",
+        "bytes_before": 6632124,
+        "bytes_after": 6632057,
+        "sids": [],
+        "words": [
+          "伝える"
+        ],
+        "removed_senses": [
+          "проводить (электричество, тепло)"
+        ]
+      },
+      {
+        "path": "dictionary/chunk_08.json",
+        "sha256_before": "62ca4a7ee7c255e288396c8471d7233efd5c062ad6181b4e24f972c8fca22e35",
+        "sha256_after": "eb693e87b1445e7764c35850a199d009dd844c683a7bef584e8eecdb7b82415f",
+        "bytes_before": 6530506,
+        "bytes_after": 6530414,
+        "sids": [],
+        "words": [
+          "習い",
+          "被る"
+        ],
+        "removed_senses": [
+          "обычай, привычка",
+          "претерпевать, испытывать"
+        ]
+      },
+      {
+        "path": "examples/data/s0001.json",
+        "sha256_before": "079111a7dcd19b4c0ff0dc655a93d56192aa02a3e9c87144c03fbf328629063c",
+        "sha256_after": "995965c381bab000bd3d5d102f43c7bcbba85fb85f5f250bdcf7b196ac9dd6d8",
+        "bytes_before": 295924,
+        "bytes_after": 295928,
+        "sids": [
+          1704
+        ],
+        "words": [],
+        "removed_senses": []
+      },
+      {
+        "path": "examples/data/s0004.json",
+        "sha256_before": "27d9900fd74356d35824af59f9da5e3c33a35dad81677242c91e96a8b2eada74",
+        "sha256_after": "cacd9cd35dc1ba0afbfda73ea2df1b63ccd147b1fc8cff2f362c0eb0b35d689c",
+        "bytes_before": 321372,
+        "bytes_after": 321364,
+        "sids": [
+          4824
+        ],
+        "words": [],
+        "removed_senses": []
+      },
+      {
+        "path": "examples/data/s0005.json",
+        "sha256_before": "327bebae89b1fa9b04f23595e162aeaad28d01315311bc1913d0bf7392c022aa",
+        "sha256_after": "923d8168f64c4f8e90c6ce6157bafaafb369055c39cc8c409dd6945532df0a9a",
+        "bytes_before": 311064,
+        "bytes_after": 311063,
+        "sids": [
+          5284
+        ],
+        "words": [],
+        "removed_senses": []
+      },
+      {
+        "path": "examples/data/s0007.json",
+        "sha256_before": "38dde610fef5418e8d74b51402682ffe68d073892583cbcc08f210a4d7f0d34b",
+        "sha256_after": "484bb340b34ba5337af8f45ccc791c3517586e808dfe52164b111769c84377d7",
+        "bytes_before": 310528,
+        "bytes_after": 310536,
+        "sids": [
+          7439
+        ],
+        "words": [],
+        "removed_senses": []
+      },
+      {
+        "path": "examples/data/s0010.json",
+        "sha256_before": "c4a431dcce92a1584642c6f322af21a64a7fd3df652cea1a31281f11a612b56b",
+        "sha256_after": "c4f0e0d1eba71bfe0be26773363322a6e3c9c12612704dc9c8f9c9de9e6c1a3e",
+        "bytes_before": 311664,
+        "bytes_after": 311700,
+        "sids": [
+          10379,
+          10301
+        ],
+        "words": [],
+        "removed_senses": []
+      },
+      {
+        "path": "examples/data/s0011.json",
+        "sha256_before": "be67a9ae7ab42e0908687a61a13a485899b7060dee481914ecca23613f505424",
+        "sha256_after": "3b290a6de2ba26640d8c46e76d21ef419c7df711a91e64b496bce9bcf0a0767d",
+        "bytes_before": 304215,
+        "bytes_after": 304214,
+        "sids": [
+          11396,
+          11794
+        ],
+        "words": [],
+        "removed_senses": []
+      },
+      {
+        "path": "examples/data/s0013.json",
+        "sha256_before": "0fd00e0d8eadb14349ab37cab6dc13ed81d88c5fbbea421f9774e564c02089e6",
+        "sha256_after": "f29ee297ab91ec7443dbf3603b399fde4c0d16f68ad70021e5345b07b60140ff",
+        "bytes_before": 298110,
+        "bytes_after": 298164,
+        "sids": [
+          13858,
+          13768,
+          13182,
+          13183
+        ],
+        "words": [],
+        "removed_senses": []
+      },
+      {
+        "path": "examples/data/s0014.json",
+        "sha256_before": "25d6f8cb423056e06ad99d385d647ff8929c671922caa016d351f548afb962f5",
+        "sha256_after": "fca14a3c45d910581e7b31650c15ce10fa7cbdc4e9ebc1823eed18fdde1ec9e2",
+        "bytes_before": 276861,
+        "bytes_after": 276863,
+        "sids": [
+          14412
+        ],
+        "words": [],
+        "removed_senses": []
+      },
+      {
+        "path": "examples/data/s0016.json",
+        "sha256_before": "4e789e2e39aef21c6dba056a255a739a20c877f3c80a2103b18f2ba5780968a7",
+        "sha256_after": "4bf7f3cd43de088864f8ce8aa2063309d91901afce90aebeb8e331c17db962e8",
+        "bytes_before": 310741,
+        "bytes_after": 310759,
+        "sids": [
+          16997
+        ],
+        "words": [],
+        "removed_senses": []
+      },
+      {
+        "path": "examples/data/s0018.json",
+        "sha256_before": "954c383c365fc313c6cbab8e82f981a3e0614af0a54211fb753c3cab3b6be5fd",
+        "sha256_after": "bb8913ed33c90a9b401f049bd05d01749e752bea5ded15956fe6ac0cbed1f298",
+        "bytes_before": 383158,
+        "bytes_after": 383132,
+        "sids": [
+          18032,
+          18473,
+          18204
+        ],
+        "words": [],
+        "removed_senses": []
+      },
+      {
+        "path": "examples/data/s0019.json",
+        "sha256_before": "69098a8578a4bd77cd193915aa64c43b6e61fb7a5c63e42f74cf8465101fac55",
+        "sha256_after": "a1f8f0e5745b746b9bc5432e24e24f70229b9778ff8e84ce666edfe05e69eab6",
+        "bytes_before": 407679,
+        "bytes_after": 407700,
+        "sids": [
+          19199
+        ],
+        "words": [],
+        "removed_senses": []
+      }
+    ],
+    "verification": "every target record differs only in the intended field; key order i,x,en,f,ru,vi,ko preserved; all other records byte-identical",
+    "live_corpus_touched": false,
+    "rkyv_note": "dictionary chunks changed — vocabulary.rkyv must be regenerated by deploy_cdn.py Step 0.5 before manifest recalculation at deploy time"
+  },
+  "deploy": {
+    "status": "not_deployed",
+    "gate": "NFT-2 из #1463: деплой на прод только по отдельной команде владельца",
+    "authorization_note": "Санкция #1742 от 28.11 14:58:34Z относилась к трём деплоям той задачи и на эту строку не экстраполируется."
+  },
+  "finalized_at": "2026-11-29T07:02:44Z"
+}
