@@ -20,7 +20,9 @@
 //!
 //! Every test is order-independent: module state (capabilities cache,
 //! in-flight query slot) and the fake `window.__TAURI__` bridge are reset at
-//! the start and the end of each test, with a per-test invoke counter.
+//! the start and the end of each test, with a per-test invoke counter. The
+//! bridge answers only the plugin command under test — unrelated IPC traffic
+//! (a leaked selftest pull-poll, for instance) cannot enter a verdict window.
 
 #![cfg(all(target_arch = "wasm32", test))]
 
@@ -29,10 +31,10 @@ use std::rc::Rc;
 
 use wasm_bindgen::JsCast;
 use wasm_bindgen::JsValue;
-use wasm_bindgen_futures::spawn_local;
+use wasm_bindgen_futures::{JsFuture, spawn_local};
 use wasm_bindgen_test::*;
 
-use super::invoke::{CMD_GET_CAPABILITIES, build_recognize_text_payload};
+use super::invoke::build_recognize_text_payload;
 
 wasm_bindgen_test_configure!(run_in_browser);
 
@@ -92,13 +94,11 @@ const ANDROID_UA: &str = "Mozilla/5.0 (Linux; Android 15; Pixel 6) AppleWebKit/5
 
 /// How long a test waits for spawned tasks, in 10 ms ticks.
 const COMPLETION_TICKS: u32 = 300;
-/// Fake invoke resolution delay. Spawned callers are scheduled by the browser,
-/// so the shared-query window must outlast a slow CI scheduler: 25 ms let
-/// the third caller arrive after the first query had settled. 150 ms is
-/// the #992-pinned value — the suite pays this window once per invoke
-/// test against the runner's whole-run deadline, so it stays at the
-/// smallest proven value.
-const FAKE_INVOKE_DELAY_MS: i32 = 150;
+/// The only command the test bridge answers and counts. A background poll
+/// left running by another suite invokes `get_current_deep_link` through the
+/// same process-global `window.__TAURI__`; answering it here with `null`
+/// keeps it out of this suite's counters (uwuwu#1757).
+const GET_CAPABILITIES: &str = "plugin:device-ai-apis|get_capabilities";
 
 /// Resets every piece of module state a capabilities test can observe:
 /// the cache, the in-flight query slot and any fake bridge from a previous
@@ -110,29 +110,19 @@ fn reset_module_state() {
     super::reset_cached_capabilities();
 }
 
-/// Installs a fake `window.__TAURI__.core.invoke` that counts calls and
-/// resolves with `payload` after [`FAKE_INVOKE_DELAY_MS`].
-fn install_fake_tauri(payload: &JsValue) {
+/// Installs `window.__TAURI__.core.invoke` with a script body that handles
+/// only [`GET_CAPABILITIES`]. Other commands resolve with `null`: a leaked
+/// background poll then cannot enter this suite's counters or verdicts.
+fn install_invoke_fn(script_body: &str) {
     let window = web_sys::window().expect("test browser window");
-    // Foreign leftover tasks that invoke ANY tauri command while this fake
-    // is installed must not pollute the invoke_count asserts (uwuwu#1454
-    // round 8: a late foreign call in the suite's tail order produced
-    // `left: 2.0, right: 1.0`). Only the capabilities command counts;
-    // foreign commands are rejected (their owners already finished) and
-    // tallied separately for diagnosis.
-    let invoke_body = format!(
-        "if (command !== '{CMD_GET_CAPABILITIES}') {{ \
-             window.__fakeForeignInvokes = (window.__fakeForeignInvokes || 0) + 1; \
-             console.warn('fake-tauri: foreign command rejected: ' + command); \
-             return Promise.reject(new Error('foreign command under the device_ai fake: ' + command)); \
+    let body = format!(
+        "if (String(command).indexOf('{GET_CAPABILITIES}') !== 0) {{ \
+             return Promise.resolve(null); \
          }} \
          window.__fakeInvokeCount = (window.__fakeInvokeCount || 0) + 1; \
-         return new Promise(function (resolve) {{ \
-             setTimeout(function () {{ resolve(window.__fakeDeviceAiCaps); }}, \
-                 {FAKE_INVOKE_DELAY_MS}); \
-         }});"
+         {script_body}"
     );
-    let invoke_fn = js_sys::Function::new_with_args("command, args", &invoke_body);
+    let invoke_fn = js_sys::Function::new_with_args("command, args", &body);
 
     let core = js_sys::Object::new();
     js_sys::Reflect::set(&core, &JsValue::from_str("invoke"), &invoke_fn.into())
@@ -141,8 +131,6 @@ fn install_fake_tauri(payload: &JsValue) {
     js_sys::Reflect::set(&tauri, &JsValue::from_str("core"), &core.into())
         .expect("set __TAURI__.core");
 
-    js_sys::Reflect::set(&window, &JsValue::from_str("__fakeDeviceAiCaps"), payload)
-        .expect("set fake payload");
     js_sys::Reflect::set(
         &window,
         &JsValue::from_str("__fakeInvokeCount"),
@@ -153,59 +141,45 @@ fn install_fake_tauri(payload: &JsValue) {
         .expect("install fake __TAURI__");
 }
 
-/// Installs a fake `window.__TAURI__.core.invoke` whose promise always
-/// rejects — models a plugin/bridge failure so retry semantics can be pinned.
-fn install_failing_tauri() {
+/// Installs a capabilities bridge that resolves immediately with `payload`.
+/// No wall-clock timer sits between a call and its verdict.
+fn install_fake_tauri(payload: &JsValue) {
     let window = web_sys::window().expect("test browser window");
-    let invoke_fn = js_sys::Function::new_with_args(
-        "command, args",
-        "window.__fakeInvokeCount = (window.__fakeInvokeCount || 0) + 1; \
-         return Promise.reject(new Error('fake bridge down'));",
-    );
-
-    let core = js_sys::Object::new();
-    js_sys::Reflect::set(&core, &JsValue::from_str("invoke"), &invoke_fn.into())
-        .expect("set core.invoke");
-    let tauri = js_sys::Object::new();
-    js_sys::Reflect::set(&tauri, &JsValue::from_str("core"), &core.into())
-        .expect("set __TAURI__.core");
-
-    js_sys::Reflect::set(
-        &window,
-        &JsValue::from_str("__fakeInvokeCount"),
-        &JsValue::from_f64(0.0),
-    )
-    .expect("reset invoke counter");
-    js_sys::Reflect::set(&window, &JsValue::from_str("__TAURI__"), &tauri.into())
-        .expect("install failing __TAURI__");
+    js_sys::Reflect::set(&window, &JsValue::from_str("__fakeDeviceAiCaps"), payload)
+        .expect("set fake payload");
+    install_invoke_fn("return Promise.resolve(window.__fakeDeviceAiCaps);");
 }
 
-/// Installs a fake `window.__TAURI__.core.invoke` that throws synchronously —
+/// Installs a capabilities bridge whose promise resolves only when
+/// [`settle_deferred_invoke`] runs. The concurrent-callers tests hold the
+/// shared-query window open by control flow instead of by a timer.
+fn install_deferred_fake_tauri() {
+    install_invoke_fn(
+        "return new Promise(function (resolve) { window.__fakeResolve = resolve; });",
+    );
+}
+
+/// Releases the deferred promise installed by [`install_deferred_fake_tauri`].
+fn settle_deferred_invoke(payload: &JsValue) {
+    let window = web_sys::window().expect("test browser window");
+    let resolve =
+        js_sys::Reflect::get(&window, &JsValue::from_str("__fakeResolve")).expect("read resolve");
+    let resolve: js_sys::Function = resolve.dyn_into().expect("deferred resolve is a function");
+    let _ = resolve.call1(&JsValue::UNDEFINED, payload);
+    let _ = js_sys::Reflect::delete_property(&window, &JsValue::from_str("__fakeResolve"));
+}
+
+/// Installs a bridge whose capabilities promise always rejects — models a
+/// plugin/bridge failure so retry semantics can be pinned.
+fn install_failing_tauri() {
+    install_invoke_fn("return Promise.reject(new Error('fake bridge down'));");
+}
+
+/// Installs a bridge that throws synchronously for the capabilities command —
 /// models a bridge that cannot even start the call (`invoke_promise` returns
 /// `Err`), exercising the already-rejected-promise path of the shared slot.
 fn install_throwing_tauri() {
-    let window = web_sys::window().expect("test browser window");
-    let invoke_fn = js_sys::Function::new_with_args(
-        "command, args",
-        "window.__fakeInvokeCount = (window.__fakeInvokeCount || 0) + 1; \
-         throw new Error('sync bridge failure');",
-    );
-
-    let core = js_sys::Object::new();
-    js_sys::Reflect::set(&core, &JsValue::from_str("invoke"), &invoke_fn.into())
-        .expect("set core.invoke");
-    let tauri = js_sys::Object::new();
-    js_sys::Reflect::set(&tauri, &JsValue::from_str("core"), &core.into())
-        .expect("set __TAURI__.core");
-
-    js_sys::Reflect::set(
-        &window,
-        &JsValue::from_str("__fakeInvokeCount"),
-        &JsValue::from_f64(0.0),
-    )
-    .expect("reset invoke counter");
-    js_sys::Reflect::set(&window, &JsValue::from_str("__TAURI__"), &tauri.into())
-        .expect("install throwing __TAURI__");
+    install_invoke_fn("throw new Error('sync bridge failure');");
 }
 
 /// Removes the fake bridge and its globals.
@@ -214,18 +188,56 @@ fn remove_fake_tauri() {
         Some(window) => window,
         None => return,
     };
-    for key in ["__TAURI__", "__fakeDeviceAiCaps", "__fakeInvokeCount"] {
+    for key in [
+        "__TAURI__",
+        "__fakeDeviceAiCaps",
+        "__fakeInvokeCount",
+        "__fakeResolve",
+    ] {
         let _ = js_sys::Reflect::delete_property(&window, &JsValue::from_str(key));
     }
 }
 
-/// Reads the fake invoke call counter installed by [`install_fake_tauri`].
+/// Yields one microtask turn. Every `spawn_local` caller queued before this
+/// await has then reached its first suspension point — where the shared query
+/// slot is either joined or missed. No wall-clock delay is involved.
+async fn yield_microtask() {
+    JsFuture::from(js_sys::Promise::resolve(&JsValue::UNDEFINED))
+        .await
+        .expect("an already-resolved promise cannot reject");
+}
+
+/// Reads the fake invoke call counter installed by [`install_invoke_fn`].
 fn invoke_count() -> f64 {
     let window = web_sys::window().expect("test browser window");
     js_sys::Reflect::get(&window, &JsValue::from_str("__fakeInvokeCount"))
         .expect("read invoke counter")
         .as_f64()
         .expect("invoke counter is a number")
+}
+
+/// uwuwu#1757: a leaked selftest pull-poll invokes `get_current_deep_link`
+/// through the same process-global bridge. That traffic is not a plugin
+/// query and must never enter this suite's counter.
+#[wasm_bindgen_test]
+async fn foreign_bridge_traffic_is_not_counted_as_a_plugin_query() {
+    let _serial = super::test_serial_lock().lock().await;
+    reset_module_state();
+    let _ua = UserAgentOverride::install(ANDROID_UA);
+    install_fake_tauri(&capabilities_payload(true));
+
+    let foreign = crate::core::tauri::invoke_promise("get_current_deep_link", &JsValue::UNDEFINED)
+        .expect("foreign bridge call starts");
+    JsFuture::from(foreign)
+        .await
+        .expect("foreign bridge call resolves");
+
+    assert_eq!(
+        invoke_count(),
+        0.0,
+        "unrelated IPC must not enter the plugin query counter"
+    );
+    reset_module_state();
 }
 
 /// Builds the plugin's capabilities payload (camelCase wire format) with
@@ -269,7 +281,7 @@ async fn concurrent_first_callers_share_one_query_and_all_get_the_real_result() 
     // Single-flight/cache mechanics exist only on plugin platforms: since
     // uwuwu#1098 plugin-less platforms skip the query before any invoke.
     let _ua = UserAgentOverride::install(ANDROID_UA);
-    install_fake_tauri(&capabilities_payload(true));
+    install_deferred_fake_tauri();
 
     let remaining = Rc::new(Cell::new(2_u32));
     let results: Rc<std::cell::RefCell<Vec<bool>>> = Rc::new(std::cell::RefCell::new(Vec::new()));
@@ -282,6 +294,15 @@ async fn concurrent_first_callers_share_one_query_and_all_get_the_real_result() 
             remaining.set(remaining.get() - 1);
         });
     }
+    // The futures executor drains every queued caller in one microtask, so
+    // this yield lands after all of them reached the shared-slot await.
+    yield_microtask().await;
+    assert_eq!(
+        invoke_count(),
+        1.0,
+        "concurrent first callers share one plugin query"
+    );
+    settle_deferred_invoke(&capabilities_payload(true));
     wait_for_tasks(&remaining).await;
 
     let results = results.borrow();
@@ -293,11 +314,6 @@ async fn concurrent_first_callers_share_one_query_and_all_get_the_real_result() 
     assert!(
         results.iter().all(|&available| available),
         "no caller may receive the synthetic unavailable: {results:?}"
-    );
-    assert_eq!(
-        invoke_count(),
-        1.0,
-        "concurrent first callers share one plugin query"
     );
 
     reset_module_state();
@@ -412,7 +428,7 @@ async fn three_concurrent_first_callers_share_one_query_and_all_get_the_real_res
     // Single-flight/cache mechanics exist only on plugin platforms: since
     // uwuwu#1098 plugin-less platforms skip the query before any invoke.
     let _ua = UserAgentOverride::install(ANDROID_UA);
-    install_fake_tauri(&capabilities_payload(true));
+    install_deferred_fake_tauri();
 
     let remaining = Rc::new(Cell::new(3_u32));
     let results: Rc<std::cell::RefCell<Vec<bool>>> = Rc::new(std::cell::RefCell::new(Vec::new()));
@@ -425,6 +441,16 @@ async fn three_concurrent_first_callers_share_one_query_and_all_get_the_real_res
             remaining.set(remaining.get() - 1);
         });
     }
+    // All three callers are queued ahead of this yield: the assertion below
+    // is taken before the query is allowed to settle, so a caller arriving
+    // late cannot hide behind a warm cache.
+    yield_microtask().await;
+    assert_eq!(
+        invoke_count(),
+        1.0,
+        "the shared query slot must survive until the query settles"
+    );
+    settle_deferred_invoke(&capabilities_payload(true));
     wait_for_tasks(&remaining).await;
 
     let results = results.borrow();
@@ -436,11 +462,6 @@ async fn three_concurrent_first_callers_share_one_query_and_all_get_the_real_res
     assert!(
         results.iter().all(|&available| available),
         "no caller may receive the synthetic unavailable: {results:?}"
-    );
-    assert_eq!(
-        invoke_count(),
-        1.0,
-        "the shared query slot must survive until the query settles"
     );
 
     reset_module_state();
