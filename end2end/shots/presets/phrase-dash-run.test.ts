@@ -16,6 +16,9 @@ const GRAMMAR_RULES = [
   "01G0000000000000006W000000",
   "01G000000000000000JC000000",
 ];
+/** A persisted StudyCard.card_id has no serde default: a wrong id is dropped at boot. */
+const ULID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
+const USER_KEY = "user:TEST";
 
 interface MemoryState {
   stability: { value: number };
@@ -28,6 +31,7 @@ interface Memory {
   last_review_date: string;
 }
 interface SeedCard {
+  card_id?: string;
   card?: {
     Phrase?: { phrase_id?: string };
     Grammar?: { rule_id?: string };
@@ -55,7 +59,7 @@ function reset(): void {
 mock.module("../seed.ts", {
   namedExports: {
     readStoredUser: async () => ({
-      key: "user:TEST",
+      key: USER_KEY,
       value: JSON.stringify(store),
     }),
     writeStoredUser: async (_page: Page, key: string, value: string) => {
@@ -141,7 +145,7 @@ test("the seed keeps phrase, grammar and word cards boot-eligible", async () => 
     "both grammar rules need their own card",
   );
 
-  const phraseCard = phrase[0][1];
+  const [, phraseCard] = phrase[0];
   assert.equal(
     phraseCard.is_favorite,
     false,
@@ -150,10 +154,26 @@ test("the seed keeps phrase, grammar and word cards boot-eligible", async () => 
   assert.equal(phraseCard.favorite_changed_at, null);
   assert.equal(phraseCard.perfect_streak_since_known, 0);
 
+  // Boot reads the canonical user:<ULID> key and deserialize_study_cards
+  // silently skips a card whose card_id fails to deserialize. Pin both:
+  // a seed under a foreign key or with a missing card_id is a lost seed.
+  const identity = [phrase[0], ...grammar.map((g) => g[0])];
+  for (const [key, entry] of identity) {
+    assert.match(key, ULID, `card key ${key} is not a ULID`);
+    assert.equal(entry.card_id, key, "card_id must equal its study_cards key");
+  }
+  assert.ok(
+    Object.keys(cards()).every((key) => cards()[key].card_id === key),
+    "every seeded card must carry its own id",
+  );
+
   const memory = (entry: SeedCard): MemoryState =>
     entry.memory_history!.current_state;
   const stamp = phraseCard.memory_history!.last_review_date;
-  assert.ok(Date.parse(stamp) > Date.parse("2020-01-01T00:00:00Z"));
+  assert.ok(
+    Math.abs(Date.now() - Date.parse(stamp)) < 60_000,
+    `LWW stamp ${stamp} is not fresh (now)`,
+  );
   assert.ok(
     Date.parse(memory(phraseCard).next_review_date) < Date.now(),
     "the phrase must stay due",
@@ -189,17 +209,15 @@ test("the seed keeps phrase, grammar and word cards boot-eligible", async () => 
     );
   }
 
-  assert.ok(calls.includes("fresh"));
-  assert.ok(calls.includes("addWord:少し"));
-  assert.ok(calls.includes("addWord:実"));
-  assert.ok(calls.includes("reload:domcontentloaded"));
-  assert.ok(calls.includes("goto:/home"));
-  assert.ok(calls.includes("home:visible:120000"));
-  assert.equal(
-    calls.filter((call) => call.startsWith("write:")).length,
-    1,
-    "the seed writes one user record",
-  );
+  assert.deepEqual(calls, [
+    "fresh",
+    "addWord:少し",
+    "addWord:実",
+    `write:${USER_KEY}`,
+    "reload:domcontentloaded",
+    "goto:/home",
+    "home:visible:120000",
+  ]);
 });
 
 test("a missing word card fails loudly instead of seeding a broken lesson", async () => {
@@ -210,8 +228,5 @@ test("a missing word card fails loudly instead of seeding a broken lesson", asyn
     phraseDashRun(context()),
     /word card 実 was not created/,
   );
-  assert.ok(
-    !calls.some((call) => call.startsWith("write:")),
-    "no partial record may reach the store",
-  );
+  assert.deepEqual(calls, ["fresh", "addWord:少し", "addWord:実"]);
 });

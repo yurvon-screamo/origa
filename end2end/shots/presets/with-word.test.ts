@@ -9,13 +9,19 @@ import type { PresetContext } from "./index.ts";
  * `addWord` is the shared step behind the phrase seed and the demo preset.
  * The regression it pins: a sentence analyzes into several rows while a
  * single word yields one, so the demo path must not demand a single row.
+ *
+ * The fake grid models the app persisting one card; `toHaveCount` fails when
+ * the preset asks for anything else. The real persistence fact belongs to
+ * the live capture — the unit only pins the requested count and step order.
  */
 const calls: string[] = [];
 let gridCount = 0;
+let gridAfterAdd = 0;
 
 function reset(): void {
   calls.length = 0;
   gridCount = 2;
+  gridAfterAdd = 3;
 }
 
 mock.module("@playwright/test", {
@@ -23,6 +29,11 @@ mock.module("@playwright/test", {
     expect: (target: { label: string }) => ({
       toHaveCount: async (expected: number, options: { timeout: number }) => {
         calls.push(`count:${target.label}:${expected}:${options.timeout}`);
+        assert.equal(
+          expected,
+          gridAfterAdd,
+          "the count assertion must match the grid after the card is added",
+        );
       },
     }),
   },
@@ -99,23 +110,19 @@ test("the demo sentence keeps the first-row path of the demo preset", async () =
 
   await withWord(context());
 
-  assert.ok(calls.includes("fresh"));
-  assert.ok(calls.includes("goto:/words"));
-  assert.ok(calls.includes("enter:私は本を読みます"));
-  assert.ok(
-    calls.includes("row:first:visible:10000"),
-    "the three-row sentence must wait for the first row only",
-  );
-  assert.ok(
-    !calls.includes("row:single"),
-    "demanding one row would break words-grid, lesson-example and words-add",
-  );
-  assert.ok(calls.includes("row:select-first"));
-  assert.ok(calls.includes("row:add"));
-  assert.ok(
-    calls.includes("count:grid:words-card-item:3:20000"),
-    "the grid must prove the card was persisted",
-  );
+  assert.deepEqual(calls, [
+    "fresh",
+    "goto:/words",
+    "page:wait:30000",
+    "count-before:words-card-item",
+    "modal:open",
+    "enter:私は本を読みます",
+    "analyze",
+    "row:first:visible:10000",
+    "row:select-first",
+    "row:add",
+    "count:grid:words-card-item:3:20000",
+  ]);
 });
 
 test("a single-word seed demands exactly one analyzed row", async () => {
@@ -123,11 +130,16 @@ test("a single-word seed demands exactly one analyzed row", async () => {
 
   await addWord(context(), "少し");
 
-  assert.ok(calls.includes("enter:少し"));
-  assert.ok(calls.includes("row:single"));
-  assert.ok(
-    !calls.some((call) => call.startsWith("row:first:")),
-    "the single-word path must not wait on the multi-row branch",
-  );
-  assert.ok(calls.includes("count:grid:words-card-item:3:20000"));
+  assert.deepEqual(calls, [
+    "goto:/words",
+    "page:wait:30000",
+    "count-before:words-card-item",
+    "modal:open",
+    "enter:少し",
+    "analyze",
+    "row:single",
+    "row:select-first",
+    "row:add",
+    "count:grid:words-card-item:3:20000",
+  ]);
 });
