@@ -10,7 +10,7 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen_test::*;
 
 use crate::repository::LoginFailure;
-use crate::test_support::{create_wrapper, mount_with_i18n, shared_cell};
+use crate::test_support::{create_wrapper, mount_with_i18n, mount_with_stores, shared_cell};
 
 wasm_bindgen_test_configure!(run_in_browser);
 
@@ -374,5 +374,40 @@ async fn personal_data_card_idle_status_renders_controls() {
         name_input.value(),
         "ivan.petrov",
         "the name input must be prefilled with the stored username"
+    );
+}
+
+// =========================================================================
+// OAuth buttons — declarative Umami events land as clean DOM attributes
+// =========================================================================
+
+/// Regression for the leptos raw-element `attr:` path (#1453): the macro's
+/// raw-element branch renders `attr:data-umami-event` verbatim, and the
+/// Umami tracker's `[data-umami-event]` selector never matches it. The
+/// OAuth buttons are raw elements, so the fix is a plain
+/// `data-umami-event`; this test pins the rendered DOM — clean attributes
+/// present, no literal `attr:` prefix anywhere. (The landing-side twin of
+/// this regression: `origa_landing/tests/umami_events.rs`.)
+#[wasm_bindgen_test]
+async fn oauth_buttons_render_clean_umami_event_attributes() {
+    let wrapper = create_wrapper();
+    mount_with_stores(&wrapper, |_auth, _connectivity| {
+        view! {
+            <crate::pages::login::oauth_buttons::OAuthButtons test_id="obt" />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let html = wrapper.inner_html();
+    for event in ["login_apple", "login_google", "login_yandex"] {
+        assert!(
+            html.contains(&format!("data-umami-event=\"{event}\"")),
+            "rendered OAuth buttons must carry a clean data-umami-event=\"{event}\""
+        );
+    }
+    assert!(
+        !html.contains("attr:data-umami-event"),
+        "no literal attr: prefix may reach the DOM — the tracker never matches it"
     );
 }
