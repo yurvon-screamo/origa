@@ -94,10 +94,12 @@ const ANDROID_UA: &str = "Mozilla/5.0 (Linux; Android 15; Pixel 6) AppleWebKit/5
 const COMPLETION_TICKS: u32 = 300;
 /// Fake invoke resolution delay. Spawned callers are scheduled by the browser,
 /// so the shared-query window must outlast a slow CI scheduler; the 25 ms
-/// value let the third caller arrive after the first query had settled, and
-/// on a loaded page (GC sweeps, deadline-adjacent runner load — uwuwu#1454
-/// round 5) even 150 ms was exceeded — 400 ms covers a full GC pause.
-const FAKE_INVOKE_DELAY_MS: i32 = 400;
+/// value let the third caller arrive after the first query had settled.
+/// 150 ms is the #992-pinned value; a round-5 experiment raised it to 400
+/// (GC-sweep paranoia) and back — the window costs the whole suite real
+/// time against the runner deadline (uwuwu#1454 round 6), and the stall
+/// that broke it under load (burst mount reaping) is amortized since.
+const FAKE_INVOKE_DELAY_MS: i32 = 150;
 
 /// Resets every piece of module state a capabilities test can observe:
 /// the cache, the in-flight query slot and any fake bridge from a previous
