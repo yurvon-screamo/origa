@@ -107,18 +107,17 @@ async function homeProof(dir: string, commit: string): Promise<ShotEntry[]> {
   return entries;
 }
 
-async function restampAll(dir: string, commit: string): Promise<void> {
+async function restampEntry(dir: string, commit: string, index: number) {
   const entries = await entriesOf(dir);
-  for (const entry of entries) {
-    const png = stampProof(stripProof(await readFile(entry.file)), {
-      schema: 1,
-      commit,
-      screen: entry.screen,
-    });
-    await writeFile(entry.file, png);
-    entry.sha256 = sha256Hex(png);
-    entry.bytes = png.byteLength;
-  }
+  const entry = entries[index];
+  const png = stampProof(stripProof(await readFile(entry.file)), {
+    schema: 1,
+    commit,
+    screen: entry.screen,
+  });
+  await writeFile(entry.file, png);
+  entry.sha256 = sha256Hex(png);
+  entry.bytes = png.byteLength;
   await writeEntries(dir, entries);
 }
 
@@ -126,18 +125,70 @@ async function tempRun(): Promise<string> {
   return await mkdtemp(join(tmpdir(), "proof-boundary-"));
 }
 
-function head(): string {
-  return execFileSync("git", ["rev-parse", "HEAD"], {
-    cwd: repoRoot,
-    encoding: "utf-8",
-  }).trim();
+interface GitFixture {
+  readonly head: string;
+  readonly base: string;
+  readonly side: string;
+  readonly restore: () => void;
+}
+
+/**
+ * A real history with three distinct commits: base is an ancestor of head,
+ * side is not. A CI checkout is depth 1, so HEAD~1 cannot be used; the
+ * fixture is switched in through GIT_DIR (inherited by the CLI child too).
+ */
+async function gitFixture(): Promise<GitFixture> {
+  const dir = await mkdtemp(join(tmpdir(), "proof-git-"));
+  const env = { ...process.env };
+  delete env.GIT_DIR;
+  const git = (...args: string[]): string =>
+    execFileSync("git", args, {
+      cwd: dir,
+      env,
+      encoding: "utf-8",
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
+  git("init", "-q", "-b", "master");
+  git("config", "user.name", "Proof Test");
+  git("config", "user.email", "proof@test.local");
+  await writeFile(join(dir, "base.txt"), "base\n");
+  git("add", "base.txt");
+  git("commit", "-q", "-m", "base");
+  const base = git("rev-parse", "HEAD");
+  git("checkout", "-q", "-b", "side");
+  await writeFile(join(dir, "side.txt"), "side\n");
+  git("add", "side.txt");
+  git("commit", "-q", "-m", "side");
+  const side = git("rev-parse", "HEAD");
+  git("checkout", "-q", "master");
+  await writeFile(join(dir, "head.txt"), "head\n");
+  git("add", "head.txt");
+  git("commit", "-q", "-m", "head");
+  const head = git("rev-parse", "HEAD");
+
+  const previous = process.env.GIT_DIR;
+  process.env.GIT_DIR = join(dir, ".git");
+  return {
+    head,
+    base,
+    side,
+    restore: () => {
+      if (previous === undefined) delete process.env.GIT_DIR;
+      else process.env.GIT_DIR = previous;
+    },
+  };
 }
 
 function cli(dir: string): { code: number; out: string } {
   const result = spawnSync(
     "node",
     ["scripts/shots.ts", "coverage", "--run", dir],
-    { cwd: join(repoRoot, "end2end"), encoding: "utf-8" },
+    {
+      cwd: join(repoRoot, "end2end"),
+      encoding: "utf-8",
+      timeout: 30_000,
+      maxBuffer: 10 * 1024 * 1024,
+    },
   );
   return { code: result.status ?? 1, out: result.stdout + result.stderr };
 }
@@ -153,76 +204,145 @@ const homeRow: CoverageRow = {
   status: "covered",
 };
 
-test("the proof context reads HEAD and real git ancestry, never the manifest", async () => {
+const provedHome = /page:home — Home \[desktop,mobile\] · кадры есть/;
+const unprovedHome = /page:home — Home \[desktop,mobile\] · кадров нет/;
+
+test("the proof context reads HEAD from the checkout, not the manifest", async () => {
+  const fixture = await gitFixture();
   const dir = await tempRun();
   try {
     const ctx = localProofContext(dir);
-    assert.equal(ctx.expectedCommit, head());
+    assert.equal(ctx.expectedCommit, fixture.head);
     assert.equal(ctx.proofRoot, dir);
-    // HEAD proves itself; a hash that is not in the history does not.
-    assert.equal(ctx.isAncestor(ctx.expectedCommit, ctx.expectedCommit), true);
-    assert.equal(ctx.isAncestor("0".repeat(40), ctx.expectedCommit), false);
     const file = join(dir, "sample.png");
     await writeFile(file, minimalPng());
     assert.deepEqual(await ctx.readPng(file), await readFile(file));
   } finally {
+    fixture.restore();
     await rm(dir, { recursive: true, force: true });
   }
 });
 
-test("the real git boundary proves a stamped frame and rejects a forged stamp", async () => {
+test("a real ancestor other than HEAD proves the row through localProofContext", async () => {
+  const fixture = await gitFixture();
   const dir = await tempRun();
   try {
-    const commit = head();
-    const honest = await homeProof(dir, commit);
+    const entries = await homeProof(dir, fixture.base);
     const ctx = localProofContext(dir);
-    assert.deepEqual(await compareManifest([homeRow], honest, ctx), []);
-    assert.deepEqual(
-      provedRows([homeRow], await compareManifest([homeRow], honest, ctx)),
-      ["page:home"],
+    assert.equal(ctx.isAncestor(fixture.base, fixture.head), true);
+    const issues = await compareManifest([homeRow], entries, ctx);
+    assert.deepEqual(issues, []);
+    assert.deepEqual(provedRows([homeRow], issues), ["page:home"]);
+    assert.equal(
+      readProof(await readFile(entries[0].file))?.commit,
+      fixture.base,
     );
-    // The manifest field was forged from the first frame; the gate never read it.
-    assert.equal(honest[0].commit, "forged-in-the-manifest");
-    assert.equal(readProof(await readFile(honest[0].file))?.commit, commit);
+  } finally {
+    fixture.restore();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
 
-    await restampAll(dir, "d".repeat(40));
-    const forged = await entriesOf(dir);
-    const issues = await compareManifest([homeRow], forged, ctx);
-    assert.ok(issues.some((issue) => /not an ancestor/.test(issue.problem)));
+test("a real side-branch commit is red through localProofContext", async () => {
+  const fixture = await gitFixture();
+  const dir = await tempRun();
+  try {
+    const entries = await homeProof(dir, fixture.side);
+    const ctx = localProofContext(dir);
+    assert.equal(ctx.isAncestor(fixture.side, fixture.head), false);
+    const issues = await compareManifest([homeRow], entries, ctx);
+    assert.equal(
+      issues.filter((issue) => /not an ancestor/.test(issue.problem)).length,
+      2,
+    );
     assert.deepEqual(provedRows([homeRow], issues), []);
   } finally {
+    fixture.restore();
     await rm(dir, { recursive: true, force: true });
   }
 });
 
-test("the CLI gate proves captured rows, ignores an edited field and rejects a new stamp", async () => {
+test("real mixed commits invalidate the whole proof through localProofContext", async () => {
+  const fixture = await gitFixture();
   const dir = await tempRun();
   try {
-    await homeProof(dir, head());
-    const honest = cli(dir);
-    assert.match(honest.out, /доказано манифестом 2/);
-    assert.match(
-      honest.out,
-      /page:home — Home \[desktop,mobile\] · кадры есть/,
+    await homeProof(dir, fixture.base);
+    await restampEntry(dir, fixture.head, 1);
+    const entries = await entriesOf(dir);
+    const issues = await compareManifest(
+      [homeRow],
+      entries,
+      localProofContext(dir),
     );
-    assert.doesNotMatch(honest.out, /^ {2}manifest:/m);
+    assert.ok(issues.some((issue) => /mixed commits/.test(issue.problem)));
+    assert.deepEqual(provedRows([homeRow], issues), []);
+  } finally {
+    fixture.restore();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
 
-    // Editing only the self-described field changes nothing.
+test("the CLI gate proves a frame stamped on a real ancestor", async () => {
+  const fixture = await gitFixture();
+  const dir = await tempRun();
+  try {
+    await homeProof(dir, fixture.base);
+    const result = cli(dir);
+    assert.match(result.out, provedHome);
+    assert.match(
+      result.out,
+      /page:root — AppRoutes \[desktop,mobile\] · кадры есть/,
+    );
+    assert.doesNotMatch(result.out, /^ {2}manifest:/m);
+  } finally {
+    fixture.restore();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("editing only the manifest commit field does not change the CLI verdict", async () => {
+  const fixture = await gitFixture();
+  const dir = await tempRun();
+  try {
+    await homeProof(dir, fixture.base);
+    const honest = cli(dir).out;
     const entries = await entriesOf(dir);
     for (const entry of entries) entry.commit = "another-forgery";
     await writeEntries(dir, entries);
-    const edited = cli(dir);
-    assert.equal(edited.out, honest.out);
-
-    await restampAll(dir, "deadbeef".repeat(5).slice(0, 40));
-    const forged = cli(dir);
-    assert.match(forged.out, /not an ancestor of HEAD/);
-    assert.match(forged.out, /доказано манифестом 0/);
-    assert.doesNotMatch(
-      forged.out,
-      /page:home — Home \[desktop,mobile\] · кадры есть/,
-    );
+    assert.equal(cli(dir).out, honest);
   } finally {
+    fixture.restore();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a real non-ancestor stamp fails the CLI gate", async () => {
+  const fixture = await gitFixture();
+  const dir = await tempRun();
+  try {
+    await homeProof(dir, fixture.side);
+    const result = cli(dir);
+    assert.match(result.out, /not an ancestor of HEAD/);
+    assert.match(result.out, unprovedHome);
+    assert.doesNotMatch(result.out, provedHome);
+  } finally {
+    fixture.restore();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("real mixed commits fail the CLI gate", async () => {
+  const fixture = await gitFixture();
+  const dir = await tempRun();
+  try {
+    await homeProof(dir, fixture.base);
+    await restampEntry(dir, fixture.head, 1);
+    const result = cli(dir);
+    assert.match(result.out, /mixed commits in one proof/);
+    assert.match(result.out, unprovedHome);
+    assert.doesNotMatch(result.out, provedHome);
+  } finally {
+    fixture.restore();
     await rm(dir, { recursive: true, force: true });
   }
 });
