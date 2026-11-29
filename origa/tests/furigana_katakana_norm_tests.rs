@@ -1,19 +1,20 @@
 //! Independent pins for the katakana furigana norm (uwuwu#1783, owner 29.11).
 //!
-//! The engineer's tests cover the corpus-backed surfaces; these tests drive
-//! the same public API with in-process fixtures only, so a future refactor
-//! cannot hide behind a missing CDN corpus or a skipped macro. Two invariants
-//! are pinned here: the segment constructor is the single normalization
-//! entrance, and that normalization is idempotent for readings the token
-//! path already stores in katakana.
+//! The engineer's `furigana_katakana_regression` and `furigana_tokens_regression`
+//! already pin the public span/token render paths with in-process fixtures;
+//! only the lib test `grammar_and_fallback_readings_are_katakana` depends on
+//! the local corpus and can silently skip without it. This file covers what
+//! neither does: the constructor's contract for readings already stored in
+//! katakana (no double conversion), voiced and small kana, the long-vowel
+//! mark, mixed scripts, and a token reading stored in hiragana.
 
 use std::collections::HashSet;
 use std::sync::Mutex;
 
 use origa::domain::{
-    AnnotatedSpan, FuriganaSegment, PartOfSpeech, PrecomputedEntry, PrecomputedToken,
-    furiganize_segments_from_precomputed_tokens, furiganize_text_precomputed,
-    install_precomputed_entry, reset_precomputed_store,
+    FuriganaSegment, PartOfSpeech, PrecomputedEntry, PrecomputedToken,
+    furiganize_segments_from_precomputed_tokens, install_precomputed_entry,
+    reset_precomputed_store,
 };
 use rstest::rstest;
 
@@ -48,36 +49,6 @@ fn segment_reading_is_katakana_and_idempotent(#[case] source: &str, #[case] expe
 
     // Assert
     assert_eq!(reading, Some(expected), "reading for source {source}");
-}
-
-/// A span reading stored in hiragana still renders katakana ruby. This is the
-/// statement's grammar example (努力 → ドリョク) without a corpus dependency.
-#[test]
-fn hiragana_span_renders_katakana_ruby() {
-    // Arrange
-    let _lock = STORE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let _guard = StoreGuard;
-    install_precomputed_entry(
-        "努力",
-        PrecomputedEntry {
-            furigana_spans: vec![AnnotatedSpan {
-                text: "努力".to_string(),
-                reading: Some("どりょく".to_string()),
-                reading_spans: vec![],
-            }],
-            tokens: vec![],
-        },
-    );
-
-    // Act
-    let html = furiganize_text_precomputed("努力", &HashSet::new())
-        .expect("the entry carries a span reading");
-
-    // Assert
-    assert!(
-        html.contains("<rt class=\"furigana-rt\">ドリョク</rt>"),
-        "grammar surface must render ドリョク, got: {html}"
-    );
 }
 
 /// The token path has no second converter of its own: even a token reading
