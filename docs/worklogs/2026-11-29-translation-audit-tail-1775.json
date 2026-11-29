@@ -398,12 +398,8 @@
         "bytes_before": 6542201,
         "bytes_after": 6542145,
         "sids": [],
-        "words": [
-          "ごろごろ"
-        ],
-        "removed_senses": [
-          "урчать, громыхать (о звуке)"
-        ]
+        "words": ["ごろごろ"],
+        "removed_senses": ["урчать, громыхать (о звуке)"]
       },
       {
         "path": "dictionary/chunk_03.json",
@@ -412,12 +408,8 @@
         "bytes_before": 6632124,
         "bytes_after": 6632057,
         "sids": [],
-        "words": [
-          "伝える"
-        ],
-        "removed_senses": [
-          "проводить (электричество, тепло)"
-        ]
+        "words": ["伝える"],
+        "removed_senses": ["проводить (электричество, тепло)"]
       },
       {
         "path": "dictionary/chunk_08.json",
@@ -426,14 +418,8 @@
         "bytes_before": 6530506,
         "bytes_after": 6530414,
         "sids": [],
-        "words": [
-          "習い",
-          "被る"
-        ],
-        "removed_senses": [
-          "обычай, привычка",
-          "претерпевать, испытывать"
-        ]
+        "words": ["習い", "被る"],
+        "removed_senses": ["обычай, привычка", "претерпевать, испытывать"]
       },
       {
         "path": "examples/data/s0001.json",
@@ -441,9 +427,7 @@
         "sha256_after": "995965c381bab000bd3d5d102f43c7bcbba85fb85f5f250bdcf7b196ac9dd6d8",
         "bytes_before": 295924,
         "bytes_after": 295928,
-        "sids": [
-          1704
-        ],
+        "sids": [1704],
         "words": [],
         "removed_senses": []
       },
@@ -453,9 +437,7 @@
         "sha256_after": "cacd9cd35dc1ba0afbfda73ea2df1b63ccd147b1fc8cff2f362c0eb0b35d689c",
         "bytes_before": 321372,
         "bytes_after": 321364,
-        "sids": [
-          4824
-        ],
+        "sids": [4824],
         "words": [],
         "removed_senses": []
       },
@@ -465,9 +447,7 @@
         "sha256_after": "923d8168f64c4f8e90c6ce6157bafaafb369055c39cc8c409dd6945532df0a9a",
         "bytes_before": 311064,
         "bytes_after": 311063,
-        "sids": [
-          5284
-        ],
+        "sids": [5284],
         "words": [],
         "removed_senses": []
       },
@@ -477,9 +457,7 @@
         "sha256_after": "484bb340b34ba5337af8f45ccc791c3517586e808dfe52164b111769c84377d7",
         "bytes_before": 310528,
         "bytes_after": 310536,
-        "sids": [
-          7439
-        ],
+        "sids": [7439],
         "words": [],
         "removed_senses": []
       },
@@ -489,10 +467,7 @@
         "sha256_after": "c4f0e0d1eba71bfe0be26773363322a6e3c9c12612704dc9c8f9c9de9e6c1a3e",
         "bytes_before": 311664,
         "bytes_after": 311700,
-        "sids": [
-          10379,
-          10301
-        ],
+        "sids": [10379, 10301],
         "words": [],
         "removed_senses": []
       },
@@ -502,10 +477,7 @@
         "sha256_after": "3b290a6de2ba26640d8c46e76d21ef419c7df711a91e64b496bce9bcf0a0767d",
         "bytes_before": 304215,
         "bytes_after": 304214,
-        "sids": [
-          11396,
-          11794
-        ],
+        "sids": [11396, 11794],
         "words": [],
         "removed_senses": []
       },
@@ -515,12 +487,7 @@
         "sha256_after": "f29ee297ab91ec7443dbf3603b399fde4c0d16f68ad70021e5345b07b60140ff",
         "bytes_before": 298110,
         "bytes_after": 298164,
-        "sids": [
-          13858,
-          13768,
-          13182,
-          13183
-        ],
+        "sids": [13858, 13768, 13182, 13183],
         "words": [],
         "removed_senses": []
       },
@@ -530,9 +497,7 @@
         "sha256_after": "fca14a3c45d910581e7b31650c15ce10fa7cbdc4e9ebc1823eed18fdde1ec9e2",
         "bytes_before": 276861,
         "bytes_after": 276863,
-        "sids": [
-          14412
-        ],
+        "sids": [14412],
         "words": [],
         "removed_senses": []
       },
@@ -542,9 +507,7 @@
         "sha256_after": "4bf7f3cd43de088864f8ce8aa2063309d91901afce90aebeb8e331c17db962e8",
         "bytes_before": 310741,
         "bytes_after": 310759,
-        "sids": [
-          16997
-        ],
+        "sids": [16997],
         "words": [],
         "removed_senses": []
       },
@@ -554,11 +517,7 @@
         "sha256_after": "bb8913ed33c90a9b401f049bd05d01749e752bea5ded15956fe6ac0cbed1f298",
         "bytes_before": 383158,
         "bytes_after": 383132,
-        "sids": [
-          18032,
-          18473,
-          18204
-        ],
+        "sids": [18032, 18473, 18204],
         "words": [],
         "removed_senses": []
       },
@@ -568,9 +527,7 @@
         "sha256_after": "a1f8f0e5745b746b9bc5432e24e24f70229b9778ff8e84ce666edfe05e69eab6",
         "bytes_before": 407679,
         "bytes_after": 407700,
-        "sids": [
-          19199
-        ],
+        "sids": [19199],
         "words": [],
         "removed_senses": []
       }

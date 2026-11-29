@@ -17,10 +17,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WITNESS_PATH = (
-    REPO_ROOT
-    / "docs"
-    / "worklogs"
-    / "2026-11-29-translation-audit-tail-1775.json"
+    REPO_ROOT / "docs" / "worklogs" / "2026-11-29-translation-audit-tail-1775.json"
 )
 LOCALES = {"ja", "en", "vi", "ko"}
 CLASS_B_SIDS = {
@@ -83,7 +80,7 @@ def test_example_fixes_address_the_right_shard_and_keep_sids_unique(
     sids = [f["sid"] for f in witness["example_fixes"]]
     assert len(sids) == len(set(sids)), sids
     for fix in witness["example_fixes"]:
-        assert fix["path"] == f'examples/data/s{fix["sid"] // 1000:04d}.json', fix
+        assert fix["path"] == f"examples/data/s{fix['sid'] // 1000:04d}.json", fix
 
 
 def test_gloss_fixes_remove_exactly_one_duplicated_sense(
@@ -107,9 +104,9 @@ def test_gloss_fixes_remove_exactly_one_duplicated_sense(
 def test_patch_set_files_cover_every_changed_path(
     witness: dict[str, object],
 ) -> None:
-    expected = {
-        fix["path"] for fix in witness["example_fixes"]
-    } | {fix["path"] for fix in witness["gloss_duplicate_fixes"]}
+    expected = {fix["path"] for fix in witness["example_fixes"]} | {
+        fix["path"] for fix in witness["gloss_duplicate_fixes"]
+    }
     files = witness["patch_set"]["files"]
     assert {f["path"] for f in files} == expected
     for entry in files:
