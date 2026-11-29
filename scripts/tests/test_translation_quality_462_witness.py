@@ -84,6 +84,13 @@ def test_reproduction_hashes_cover_changed_shards(witness: dict[str, object]) ->
         assert value["before"] != value["after"], value
 
 
+def test_reproduction_archive_is_attached(witness: dict[str, object]) -> None:
+    archive = witness["reproduction"]["archive"]
+    assert archive["key"].startswith("blobs/origa/1773/")
+    assert archive["url"].startswith("https://")
+    assert archive["contents"].strip()
+
+
 def test_witness_records_that_deploy_was_not_authorized(
     witness: dict[str, object],
 ) -> None:
@@ -95,3 +102,38 @@ def test_defect_groups_are_recorded(witness: dict[str, object]) -> None:
     groups = Counter(c["defect_group"] for c in witness["changes"])
     assert dict(groups) == dict(witness["audit"]["defect_groups"])
     assert all(name for name in groups)
+
+
+def test_corpus_snapshot_uses_the_manifest_shape(witness: dict[str, object]) -> None:
+    snapshot = witness["corpus_snapshot"]
+    assert snapshot["path"] == "$ORIGA_CDN_DIR / ~/origa-cdn"
+    assert snapshot["file_count"] == 832
+    assert len(snapshot["files"]) == 832
+    assert all(re.fullmatch(r"[0-9a-f]{64}", h) for h in snapshot["files"].values())
+    assert re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", snapshot["manifest_generated_at"]
+    )
+
+
+def test_no_op_reasons_name_the_actual_decision(witness: dict[str, object]) -> None:
+    template = "перевод верный, дефект не в тексте"
+    assert all(item["reason"] != template for item in witness["no_change"])
+    assert any(
+        "дублирует правку sid" in item["reason"] for item in witness["no_change"]
+    )
+    assert any("уже исправлено" in item["reason"] for item in witness["no_change"])
+
+
+def test_review_protocol_and_duplicate_decisions_are_recorded(
+    witness: dict[str, object],
+) -> None:
+    verdicts = witness["review"]["verdicts"]
+    assert len(verdicts) == 140
+    assert {item["verdict"] for item in verdicts} == {"ok"}
+    assert len({(item["idx"], item["sid"]) for item in verdicts}) == 140
+    decisions = witness["duplicate_decisions"]
+    assert len(decisions) == 12
+    assert all(
+        item["chosen"] != item["rejected"] and item["rationale"].strip()
+        for item in decisions
+    )
