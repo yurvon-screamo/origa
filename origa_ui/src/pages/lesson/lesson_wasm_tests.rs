@@ -6480,7 +6480,7 @@ mod counter_pack_contract {
     /// key — a swapped suffix/number/reading here means a silent 404 that
     /// only users without TTS would notice. Pure: independent of the global
     /// registry that earlier suites seed with fixture readings.
-    #[test]
+    #[wasm_bindgen_test]
     fn counter_binding_path_matches_the_generator_key() {
         use crate::pages::lesson::counter_bindings_session::binding_audio_path;
 
@@ -6529,6 +6529,45 @@ mod counter_pack_contract {
         assert!(
             announced,
             "the reveal channel prefetched the recorded clip (CDN-first, TTS only degrades)"
+        );
+    }
+
+    /// uwuwu#1038: a binding number missing from the registry has no
+    /// reading, hence no clip and no replay button — a dead button would
+    /// 404 and have no TTS text to fall back to.
+    #[wasm_bindgen_test]
+    async fn counter_pack_orphan_binding_hides_replay_button() {
+        let on_rate = Callback::new(|_: (u8, origa::domain::Rating, bool)| ());
+        let wrapper = create_wrapper();
+        mount_with_i18n(&wrapper, move || {
+            view! {
+                <CounterBindingsSession
+                    card=origa::domain::Card::Counter(CounterCard::new("虚"))
+                    items=vec![origa::domain::CounterBindingItem::new(1)]
+                    on_rate_binding=on_rate
+                    is_muted=Signal::derive(|| false)
+                    test_id=Signal::derive(|| "counter-bindings-card".to_string())
+                />
+            }
+            .into_any()
+        });
+        tick().await;
+
+        wrapper
+            .query_selector("[data-testid=\"counter-binding-show-answer-btn\"]")
+            .unwrap()
+            .expect("reveal button")
+            .dyn_into::<web_sys::HtmlElement>()
+            .unwrap()
+            .click();
+        tick().await;
+
+        assert!(
+            wrapper
+                .query_selector("[data-testid=\"counter-binding-audio-btn\"]")
+                .unwrap()
+                .is_none(),
+            "a suffix absent from the registry must not render a dead replay button"
         );
     }
 }

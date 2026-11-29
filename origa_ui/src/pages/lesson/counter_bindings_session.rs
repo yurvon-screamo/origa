@@ -43,16 +43,16 @@ fn should_speak_binding_reading(is_muted: bool, reading: &str) -> bool {
     !is_muted && !reading.is_empty()
 }
 
-/// Единственный резолв пути клипа связки: и reveal, и кнопка повтора
-/// берут путь отсюда. Чтение приходит из того же сигнала, что и ответ, —
-/// перепутанный порядок аргументов не даст тихий 404.
+/// Тонкая обёртка над контрактом ключа: reveal и кнопка повтора берут
+/// путь отсюда, но порядок аргументов на местах вызова тестом не защищён —
+/// пинывает только сам контракт (`counter_binding_path_matches_the_generator_key`).
 pub(super) fn binding_audio_path(suffix: &str, number: u8, reading: &str) -> String {
     counter_audio_path(suffix, number, reading)
 }
 
 /// Один канал звука связки: записанный клип и TTS-деградация (общая
-/// механика урока `lesson_card`). Вынесено из компонента, чтобы reveal
-/// не дублировал prefetch-контракт.
+/// механика урока `lesson_card`). Хелпер доступен тесту префетча, чтобы
+/// тот проверял момент CDN-first вне замыкания компонента.
 pub(super) fn play_binding_audio(path: &str, reading: &str) {
     let path = path.to_string();
     let reading = reading.to_string();
