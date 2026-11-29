@@ -283,6 +283,7 @@ pub fn furiganize_text_precomputed(text: &str, known_kanji: &HashSet<char>) -> O
 mod tests {
     use super::*;
     use crate::domain::{PrecomputedEntry, install_precomputed_entry, reset_precomputed_store};
+    use rstest::rstest;
 
     #[test]
     fn should_create_segment_with_reading() {
@@ -859,21 +860,23 @@ mod tests {
     /// a screen can consume. Both must stay katakana under the 29.11 norm
     /// (uwuwu#1783), whether the source stored kana in the dictionary or in
     /// the tokenizer's phonological surface.
-    #[test]
-    fn grammar_and_fallback_readings_are_katakana() {
+    #[rstest]
+    #[case::grammar_peace("平和", "ヘイワ")]
+    #[case::grammar_effort("努力", "ドリョク")]
+    #[case::lindera_fallback("提出書類", "テイシュツショルイ")]
+    fn grammar_and_fallback_readings_are_katakana(#[case] text: &str, #[case] expected: &str) {
+        // Arrange
         crate::corpus::real_dictionaries_or_skip!();
         let known = HashSet::new();
-        for (text, expected) in [
-            ("平和", "ヘイワ"),
-            ("努力", "ドリョク"),
-            ("提出書類", "テイシュツショルイ"),
-        ] {
-            let segments = furiganize_segments(text, &known).unwrap();
-            let readings: String = segments
-                .iter()
-                .filter_map(FuriganaSegment::reading)
-                .collect();
-            assert_eq!(readings, expected, "katakana norm for {text}");
-        }
+
+        // Act
+        let segments = furiganize_segments(text, &known).unwrap();
+        let readings: String = segments
+            .iter()
+            .filter_map(FuriganaSegment::reading)
+            .collect();
+
+        // Assert
+        assert_eq!(readings, expected, "katakana norm for {text}");
     }
 }

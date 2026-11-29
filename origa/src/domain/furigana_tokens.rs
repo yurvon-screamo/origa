@@ -66,8 +66,9 @@ mod tests {
     };
 
     /// The phrase question surface must read the same contextual token
-    /// array as the answer surface: the JmdictFurigana lemma for 酷い is
-    /// ムゴ, but this phrase is ヒドク (uwuwu#1705).
+    /// array as the answer surface: the JmdictFurigana lemma for 酷い
+    /// stores むご (renders ムゴ), but this phrase renders ヒドク
+    /// (uwuwu#1705).
     #[test]
     fn phrase_question_prefers_precomputed_token_readings() {
         let _guard = crate::domain::tokenizer::precomputed::STORE_TEST_LOCK

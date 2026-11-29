@@ -29,7 +29,7 @@ fn pair(surface: &str, reading: &str) -> RubyPair {
 }
 
 /// The screenshot case: the context pair must surface as the ruby text of
-/// the word segment — the dictionary reading (とう) must not appear.
+/// the word segment — the dictionary reading (トウ) must not appear.
 #[wasm_bindgen_test]
 async fn context_ruby_overrides_dictionary_in_example_render() {
     let wrapper = create_wrapper();
@@ -58,8 +58,8 @@ async fn context_ruby_overrides_dictionary_in_example_render() {
         "context reading アタマ must render as ruby; got: {html}"
     );
     assert!(
-        !html.contains("とう"),
-        "dictionary first-entry reading とう must not leak into the render; got: {html}"
+        !html.contains("トウ"),
+        "dictionary first-entry reading トウ must not leak into the render; got: {html}"
     );
 }
 
