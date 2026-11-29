@@ -73,12 +73,47 @@ async function waitForNextCard(page: Page): Promise<boolean> {
   for (const id of [...REVEALS, "lesson-complete-screen"]) {
     const visible = await page
       .getByTestId(id)
-      .waitFor({ state: "visible", timeout: 400 })
+      .waitFor({ state: "visible", timeout: 800 })
       .then(() => true)
       .catch(() => false);
     if (visible) return true;
   }
   return false;
+}
+
+/**
+ * The progress fills animate width/left over 0.5 s; a settled frame needs
+ * their computed geometry to match the inline target, not a fixed timer.
+ * The fills carry no test id in lesson_progress.rs.
+ */
+async function waitForProgressSettled(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => {
+      const track = document.querySelector<HTMLElement>(
+        ".progress-track-lesson",
+      );
+      if (!track) return false;
+      const fills = Array.from(
+        track.querySelectorAll<HTMLElement>(
+          ".progress-fill-core, .progress-fill-phrase",
+        ),
+      );
+      // clientWidth is the content box; the track has a 1 px border on each side.
+      const trackWidth = track.clientWidth;
+      return fills.every((fill) => {
+        const style = getComputedStyle(fill);
+        const targetWidth =
+          ((parseFloat(fill.style.width) || 0) * trackWidth) / 100;
+        if (Math.abs(parseFloat(style.width) - targetWidth) > 1) return false;
+        if (!fill.style.left) return true;
+        const targetLeft =
+          ((parseFloat(fill.style.left) || 0) * trackWidth) / 100;
+        return Math.abs(parseFloat(style.left) - targetLeft) <= 1;
+      });
+    },
+    null,
+    { timeout: 10_000 },
+  );
 }
 
 /** Click through a non-target card with the shared bounded helpers. */
@@ -143,6 +178,7 @@ export const phraseDashRunScenario: ShotScenario = {
     }
     await waitForAppReady(page);
     await waitForSyncToast(page);
+    await waitForProgressSettled(page);
     await sink.shot("lesson-phrase-question-clean");
   },
 };
