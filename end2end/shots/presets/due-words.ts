@@ -8,9 +8,6 @@ const DUE_LIMIT = 24;
 const iso = (ms: number) =>
   new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 
-/** Words that anchor seeded phrases in the #1753 reachability probes. */
-const ANCHOR_WORDS = ["今年", "夏", "分かる"];
-
 type MemoryState = {
   next_review_date?: string;
   stability?: { value?: number };
@@ -30,25 +27,8 @@ interface SeedCard {
 
 type Cards = Record<string, SeedCard>;
 
-function wordOf(card: SeedCard | undefined): string | null {
-  return card?.card?.Vocabulary?.word?.text ?? null;
-}
-
 function isVocabulary(card: SeedCard | undefined): boolean {
   return Object.keys(card?.card ?? {})[0] === "Vocabulary";
-}
-
-/** Anchor words first, then fill the bounded slice with word cards. */
-function pickDueIds(cards: Cards): Set<string> {
-  const due = new Set<string>();
-  for (const [id, card] of Object.entries(cards)) {
-    if (ANCHOR_WORDS.includes(wordOf(card) ?? "")) due.add(id);
-  }
-  for (const [id, card] of Object.entries(cards)) {
-    if (due.size >= DUE_LIMIT) break;
-    if (isVocabulary(card)) due.add(id);
-  }
-  return due;
 }
 
 /** Known, low-difficulty memory makes AudioRecall the live audio view. */
@@ -77,9 +57,9 @@ function patchCard(
  * The onboarded corpus with due vocabulary cards.
  *
  * `due-corpus` keeps only kanji due, but AudioRecall is drawn from
- * review Vocabulary cards. Anchor words go due first so an
- * interleaved phrase can attach to them; every patched card gets a
- * bumped `last_review_date` so the local seed wins the LWW merge.
+ * review Vocabulary cards. A bounded slice of word cards goes due in a
+ * known state, with `last_review_date` bumped so the local seed wins
+ * the LWW merge against the server snapshot.
  */
 export async function dueWords(context: PresetContext): Promise<void> {
   await onboarded(context);
@@ -91,7 +71,11 @@ export async function dueWords(context: PresetContext): Promise<void> {
   const cards = user.knowledge_set?.study_cards ?? {};
   const now = Date.now();
   const stamp = iso(now);
-  const due = pickDueIds(cards);
+  const due = new Set<string>();
+  for (const [id, card] of Object.entries(cards)) {
+    if (due.size >= DUE_LIMIT) break;
+    if (isVocabulary(card)) due.add(id);
+  }
   const dueDate = iso(now - day);
   const pushedDate = iso(now + 30 * day);
 

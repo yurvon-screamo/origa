@@ -1,20 +1,10 @@
-import { type Locator } from "@playwright/test";
-
 import { descriptors } from "../catalog.ts";
 import type { ShotScenario } from "../scenario.ts";
+import { isVisible } from "./review-body.ts";
 import { walkLessonCards } from "./lesson-view-walk.ts";
 
 const CARD_BUDGET = 30;
 const CONTROL_TIMEOUT = 4_000;
-
-async function visible(locator: Locator, timeout: number): Promise<boolean> {
-  try {
-    await locator.waitFor({ state: "visible", timeout });
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 /** An audio-recall card: question and answered side. */
 export const lessonAudioRecallScenario: ShotScenario = {
@@ -25,7 +15,7 @@ export const lessonAudioRecallScenario: ShotScenario = {
       page,
       async (walkPage) => {
         if (
-          !(await visible(
+          !(await isVisible(
             walkPage.getByTestId("audio-recall-card-root"),
             2_000,
           ))
@@ -36,7 +26,7 @@ export const lessonAudioRecallScenario: ShotScenario = {
         await sink.shot("audio-recall-question");
         await walkPage.getByTestId("audio-recall-reveal-btn").click();
         if (
-          !(await visible(
+          !(await isVisible(
             walkPage.getByTestId("audio-recall-know-btn"),
             10_000,
           ))
