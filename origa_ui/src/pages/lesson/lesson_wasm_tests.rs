@@ -6504,17 +6504,20 @@ mod counter_pack_contract {
         use crate::pages::lesson::counter_bindings_session::{
             binding_audio_path, play_binding_audio,
         };
-        use crate::repository::cdn_provider::{fetch_text_verified, get_cached_blob_url};
-
-        // Same soft environment gate as the #528 analogue: no CDN on the
-        // runner means no prefetch is observable, not a broken wiring.
-        if fetch_text_verified("counters/counters.json").await.is_err() {
-            tracing::warn!("CDN unreachable — skipping the counter clip prefetch test");
-            return;
-        }
+        use crate::repository::cdn_provider::{cdn, fetch_text_verified, get_cached_blob_url};
+        use origa::traits::CdnProvider;
 
         // A clip no other suite drives (本 × 1 is used by the key pin).
         let clip = binding_audio_path("つ", 5, "いつつ");
+        // Soft environment gate, like #528: the CI CDN corpus snapshot may
+        // predate counters/audio/. fetch_bytes only probes availability — it
+        // does not touch the blob-URL cache this test observes.
+        if fetch_text_verified("counters/counters.json").await.is_err()
+            || cdn().fetch_bytes(&clip).await.is_err()
+        {
+            tracing::warn!("counter clip unavailable on this CDN — skipping prefetch test");
+            return;
+        }
         assert!(
             get_cached_blob_url(&clip).is_none(),
             "precondition: clip not cached before playback"
