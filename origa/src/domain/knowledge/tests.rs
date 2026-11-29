@@ -2578,27 +2578,36 @@ fn merge_is_symmetric_for_alias_collisions() {
 }
 
 #[test]
-fn merge_does_not_resurrect_a_word_deleted_on_one_device() {
-    // Arrange: A has the pair, deletes the winner, B still has the variant.
-    let mut a = KnowledgeSet::new();
-    let winner_id = ulid::Ulid::new();
-    a.study_cards
-        .insert(winner_id, StudyCard::new(create_vocab_card("祭")));
-    a.study_cards
-        .insert(ulid::Ulid::new(), StudyCard::new(create_vocab_card("祭り")));
-    let cleanup = a.cleanup_word_identity();
-    assert_eq!(cleanup.groups_merged, 1);
-    a.delete_card(winner_id).unwrap();
+fn merge_transfers_loser_memory_when_winner_arrives_with_the_tombstone() {
+    // Arrange: the offline device holds only the reviewed variant; the other
+    // device cleaned the pair and sends the canonical winner with the tombstone.
+    let variant_id = ulid::Ulid::new();
+    let mut stale = KnowledgeSet::new();
+    let mut variant = StudyCard::new(create_vocab_card("祭り"));
+    for _ in 0..3 {
+        variant.apply_review(create_known_memory_state(), crate::domain::Rating::Good);
+    }
+    stale.study_cards.insert(variant_id, variant);
 
-    let mut b = KnowledgeSet::new();
-    b.study_cards
-        .insert(ulid::Ulid::new(), StudyCard::new(create_vocab_card("祭り")));
+    let mut cleaned = KnowledgeSet::new();
+    cleaned
+        .study_cards
+        .insert(ulid::Ulid::new(), StudyCard::new(create_vocab_card("祭")));
+    cleaned
+        .study_cards
+        .insert(variant_id, StudyCard::new(create_vocab_card("祭り")));
+    let report = cleaned.cleanup_word_identity();
+    assert_eq!(report.groups_merged, 1);
 
     // Act
-    a.merge(&b);
+    stale.merge(&cleaned);
 
     // Assert
-    assert!(a.study_cards().is_empty(), "deleted word must not return");
+    assert_eq!(stale.study_cards().len(), 1);
+    let winner = stale.study_cards().values().next().unwrap();
+    assert!(matches!(winner.card(), Card::Vocabulary(v) if v.word().text() == "祭"));
+    assert_eq!(winner.memory().reps(), 3);
+    assert!(stale.deleted_cards().contains(&variant_id));
 }
 
 #[test]

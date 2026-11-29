@@ -141,7 +141,7 @@ FSRS-память, рейтинг мимо `rate_card`. Числа 1–10, 0 = �
 
 ## Набор знаний
 
-Набор знаний [KnowledgeSet] — коллекция всех карточек пользователя: study_cards (HashMap<Ulid, StudyCard>), deleted_cards (tombstones), deleted_companion_words (blocklist), deleted_word_keys (marker explicitly deleted word keys, uwuwu#1759), stats (StatsTracker). Сериализуется как часть User. В коде: `domain::knowledge::KnowledgeSet`.
+Набор знаний [KnowledgeSet] — коллекция всех карточек пользователя: study_cards (HashMap<Ulid, StudyCard>), deleted_cards (tombstones), deleted_companion_words (blocklist), stats (StatsTracker). Сериализуется как часть User. В коде: `domain::knowledge::KnowledgeSet`.
 
 Tombstone [deleted_cards] — множество ULID удалённых карточек. Используется при merge между устройствами: карточка, удалённая на одном устройстве, не восстанавливается с другого.
 

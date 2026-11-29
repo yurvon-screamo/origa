@@ -357,12 +357,13 @@ mod tests {
     fn add_kanji_companions_finds_a_variant_spelling_by_key() {
         real_dictionaries_or_skip!();
 
-        // Arrange: the deck stores the popular word under a variant spelling.
+        // Arrange: the deck stores the canonical spelling, while the
+        // kanji's popular word is the alias 祭り. Exact matching fails here.
         let mut ks = KnowledgeSet::new();
         let kanji_sc = ks.create_card(create_kanji_card("祭")).unwrap();
-        let variant = StudyCard::new(create_vocab_card("祭り"));
-        let variant_id = *variant.card_id();
-        ks.study_cards.insert(variant_id, variant);
+        let canonical = StudyCard::new(create_vocab_card("祭"));
+        let canonical_id = *canonical.card_id();
+        ks.study_cards.insert(canonical_id, canonical);
         let lesson = build_empty_lesson_with_cards(&ks, &[*kanji_sc.card_id()]);
 
         // Act
@@ -376,8 +377,8 @@ mod tests {
 
         // Assert
         assert!(
-            result.contains_key(&variant_id),
-            "companion lookup must match 祭り by its checked key 祭"
+            result.contains_key(&canonical_id),
+            "companion lookup must match popular word 祭り by its checked key 祭"
         );
     }
 

@@ -193,6 +193,16 @@ pub(super) fn merge_loser_memory_into_group(
     loser_id: ulid::Ulid,
     loser: &super::StudyCard,
 ) {
+    // A card removed by the user is a deliberate deletion, not a cleanup
+    // loser: its reviews must not migrate into a neighbouring word.
+    let deleted_surface = match loser.card() {
+        super::Card::Vocabulary(vocab) => vocab.word().text(),
+        super::Card::Example(example) => example.word(),
+        _ => "",
+    };
+    if !deleted_surface.is_empty() && set.deleted_companion_words.contains(deleted_surface) {
+        return;
+    }
     let candidates: Vec<ulid::Ulid> = set
         .study_cards()
         .iter()
