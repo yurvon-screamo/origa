@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "onboarding-steps",
+  "screen": "step-intro",
+  "route": "/onboarding",
+  "viewport": "desktop",
+  "locale": "ru-RU",
+  "width": 1280,
+  "height": 800,
+  "fullPage": false,
+  "bytes": 630618,
+  "sha256": "a4b2812a565235525dbd8c8169cbbe9e33b9ed38be270ba11bf6b9b78af220da",
+  "capturedAt": "2026-11-28T02:30:32.466Z",
+  "commit": "7f6660c0f0de79aa3849884d8e9a9587bdfa5134",
+  "baseURL": "http://localhost:1431",
+  "cdnBaseUrl": "http://localhost:8083",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/onboarding-steps--step-intro--desktop-a4b2812a.png",
+  "uploadedSha256": "a4b2812a565235525dbd8c8169cbbe9e33b9ed38be270ba11bf6b9b78af220da",
+  "uploadedAt": "2026-11-28T12:38:58.116Z"
+}

@@ -1,5 +1,6 @@
 import { descriptors } from "../catalog.ts";
 import type { ShotScenario } from "../scenario.ts";
+import { waitForSyncToastToDisappear } from "./simple-page.ts";
 
 /**
  * The JFT-Basic readiness card on the home screen and its badge on the
@@ -20,7 +21,8 @@ export const jftCardScenario: ShotScenario = {
     await page
       .getByTestId("home-jft-readiness-stamp")
       .waitFor({ state: "visible", timeout: 10_000 });
-    await sink.shot("home-jft");
+    await waitForSyncToastToDisappear(page);
+    await sink.shot("home-jft", { marker: "home-jft-readiness-stamp" });
 
     // Sets page: filter to Irodori so the badge cards fill the viewport.
     await page.goto("/sets", { waitUntil: "domcontentloaded" });
@@ -35,6 +37,6 @@ export const jftCardScenario: ShotScenario = {
       .getByTestId("sets-card-jft-badge")
       .first()
       .waitFor({ state: "visible", timeout: 60_000 });
-    await sink.shot("sets-jft-badge");
+    await sink.shot("sets-jft-badge", { marker: "sets-card-jft-badge" });
   },
 };

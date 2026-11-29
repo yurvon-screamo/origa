@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "onboarding-steps",
+  "screen": "step-progress",
+  "route": "/onboarding",
+  "viewport": "mobile",
+  "locale": "ru-RU",
+  "width": 390,
+  "height": 844,
+  "fullPage": false,
+  "bytes": 266431,
+  "sha256": "27326674421f7275834287545582612612eb5cecd9e7832905e7929de3af23b2",
+  "capturedAt": "2026-11-28T02:32:10.889Z",
+  "commit": "7f6660c0f0de79aa3849884d8e9a9587bdfa5134",
+  "baseURL": "http://localhost:1431",
+  "cdnBaseUrl": "http://localhost:8083",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/onboarding-steps--step-progress--mobile-27326674.png",
+  "uploadedSha256": "27326674421f7275834287545582612612eb5cecd9e7832905e7929de3af23b2",
+  "uploadedAt": "2026-11-28T12:39:06.216Z"
+}

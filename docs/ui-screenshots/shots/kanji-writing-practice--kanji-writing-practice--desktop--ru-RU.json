@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 1541,
   "fullPage": true,
-  "bytes": 194672,
-  "sha256": "f16b3e2366b3043a7bffc319b0877decbf19783c20066698f009a416a0a394ff",
-  "capturedAt": "2026-11-11T14:13:27.857Z",
-  "commit": "a5dbbcb4009992abdd6cc1dcb7468214287cb9ff",
-  "baseURL": "http://localhost:1420",
-  "cdnBaseUrl": "http://localhost:8091",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-stroke-removed/kanji-writing-practice--kanji-writing-practice--desktop-f16b3e23.png",
-  "uploadedSha256": "f16b3e2366b3043a7bffc319b0877decbf19783c20066698f009a416a0a394ff",
-  "uploadedAt": "2026-11-11T14:13:41.502Z"
+  "bytes": 194636,
+  "sha256": "48dc7ce04396de258fc8eca30d8e22b3ff045b1b94d62ae25dcbb469cfe03b3f",
+  "capturedAt": "2026-11-28T00:37:19.271Z",
+  "commit": "005d060f9cdf74ec0c7ddbe7d8166dd98a685141",
+  "baseURL": "http://localhost:1421",
+  "cdnBaseUrl": "http://localhost:8082",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/kanji-writing-practice--kanji-writing-practice--desktop-48dc7ce0.png",
+  "uploadedSha256": "48dc7ce04396de258fc8eca30d8e22b3ff045b1b94d62ae25dcbb469cfe03b3f",
+  "uploadedAt": "2026-11-28T02:28:30.992Z"
 }

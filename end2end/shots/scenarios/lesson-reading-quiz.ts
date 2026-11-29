@@ -25,7 +25,11 @@ export const lessonReadingQuizScenario: ShotScenario = {
   async run({ page }, sink) {
     let quizShot = false;
     let writingShot = false;
-    for (let attempt = 0; attempt < 8 && !quizShot; attempt++) {
+    for (
+      let attempt = 0;
+      attempt < 8 && !(quizShot && writingShot);
+      attempt++
+    ) {
       await page.goto("/lesson");
       await page
         .getByTestId("lesson-page")
@@ -40,12 +44,21 @@ export const lessonReadingQuizScenario: ShotScenario = {
             .isVisible()
             .catch(() => false)
         ) {
-          quizShot = await captureReadingQuiz(page, sink);
-          if (quizShot) break;
-          // A single-reading kanji cannot produce a lenient
-          // state — the capture was skipped, reroll.
+          if (!quizShot) {
+            quizShot = await captureReadingQuiz(page, sink);
+            if (!quizShot) {
+              // A single-reading kanji cannot produce a lenient
+              // state — the capture was skipped, reroll.
+              await page.waitForTimeout(400);
+              break;
+            }
+          }
+          // The writing view is a separate inventory row. Do not end
+          // the walk on the quiz: keep advancing until both views are
+          // proved or the reroll budget is spent.
+          if (quizShot && writingShot) break;
           await page.waitForTimeout(400);
-          break;
+          continue;
         }
 
         // The writing card (stroke practice) on the way: capture it
@@ -61,7 +74,7 @@ export const lessonReadingQuizScenario: ShotScenario = {
             .catch(() => false))
         ) {
           await page.waitForTimeout(700);
-          await sink.shot("writing-card");
+          await sink.shot("writing-card", { marker: "lesson-page" });
           writingShot = true;
         }
 
@@ -147,6 +160,10 @@ export const lessonReadingQuizScenario: ShotScenario = {
       quizShot,
       "a kanji reading quiz must appear within the reroll budget",
     ).toBe(true);
+    expect(
+      writingShot,
+      "a writing card must appear within the reroll budget",
+    ).toBe(true);
   },
 };
 
@@ -187,7 +204,9 @@ async function loadKanjiDict(page: Page): Promise<KanjiEntry[]> {
 
 async function captureReadingQuiz(
   page: Page,
-  sink: { shot(name: string): Promise<unknown> },
+  sink: {
+    shot(name: string, options?: { marker?: string }): Promise<unknown>;
+  },
 ): Promise<boolean> {
   // The quiz renders the kanji through DisplayText with a dedicated
   // test id (`lesson-quiz-kanji`, quiz_card.rs).
@@ -230,7 +249,7 @@ async function captureReadingQuiz(
   }
 
   await page.waitForTimeout(500);
-  await sink.shot("quiz-question");
+  await sink.shot("quiz-question", { marker: "lesson-page" });
 
   await page.getByTestId("quiz-submit-btn").click({ timeout: 8_000 });
   await page
@@ -260,7 +279,7 @@ async function captureReadingQuiz(
       .catch(() => undefined);
     return false;
   }
-  await sink.shot("quiz-answer");
+  await sink.shot("quiz-answer", { marker: "lesson-page" });
 
   await page
     .getByTestId("lesson-card-next-btn")
