@@ -8,6 +8,8 @@
 
 | Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| consent-screen | consent | mobile | ru-RU | 390×844 | 2026-11-29T04:32:56.028Z | 126487bf | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/consent--consent-screen--mobile-0be82dcf.png) |
+| consent-screen | consent | desktop | ru-RU | 1280×800 | 2026-11-29T04:32:55.086Z | 126487bf | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/consent--consent-screen--desktop-ae1b7642.png) |
 | words-full | words | mobile | en-US | 390×844 | 2026-11-28T16:37:24.708Z | b8b559f7 | не загружен |
 | words | words | mobile | en-US | 390×844 | 2026-11-28T16:37:24.595Z | b8b559f7 | не загружен |
 | words-full | words | mobile | vi-VN | 390×844 | 2026-11-28T16:34:10.751Z | b8b559f7 | не загружен |
@@ -149,8 +151,6 @@
 | examples-list | examples | desktop | ru-RU | 1280×800 | 2026-11-28T00:10:35.045Z | 005d060f | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/examples--examples-list--desktop-f55e5cd4.png) |
 | detail-viewport | counters-detail | mobile | ru-RU | 390×844 | 2026-11-28T00:08:50.140Z | 005d060f | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/counters-detail--detail-viewport--mobile-290c0c2f.png) |
 | detail-full | counters-detail | mobile | ru-RU | 417×1352 | 2026-11-28T00:08:50.015Z | 005d060f | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/counters-detail--detail-full--mobile-6c00034a.png) |
-| consent-screen | consent | mobile | ru-RU | 390×844 | 2026-11-28T00:07:49.453Z | 7f6660c0 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/consent--consent-screen--mobile-e4761d30.png) |
-| consent-screen | consent | desktop | ru-RU | 1280×800 | 2026-11-28T00:07:48.647Z | 7f6660c0 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/consent--consent-screen--desktop-ef1861fd.png) |
 | counter-training-answer | acquaintance-counter-slide | mobile | ru-RU | 390×844 | 2026-11-28T00:07:47.160Z | 7f6660c0 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/acquaintance-counter-slide--counter-training-answer--mobile-2d1f07c6.png) |
 | counter-presentation | acquaintance-counter-slide | mobile | ru-RU | 390×844 | 2026-11-28T00:07:27.719Z | 7f6660c0 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/acquaintance-counter-slide--counter-presentation--mobile-83ea7f52.png) |
 | detail-viewport | counters-detail | desktop | ru-RU | 1280×800 | 2026-11-28T00:07:10.092Z | 005d060f | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/counters-detail--detail-viewport--desktop-7ae14d6e.png) |
