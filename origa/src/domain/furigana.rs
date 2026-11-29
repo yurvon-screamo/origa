@@ -6,7 +6,8 @@ use crate::dictionary::furigana_dict::{
 use crate::domain::JapaneseText;
 use crate::domain::furigana_annotator::AnnotatedSpan;
 use crate::domain::{
-    OrigaError, japanese::JapaneseChar, lookup_precomputed, tokenizer::tokenize_text,
+    OrigaError, hiragana_to_katakana, japanese::JapaneseChar, lookup_precomputed,
+    tokenizer::tokenize_text,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -20,7 +21,10 @@ impl FuriganaSegment {
     pub fn new(text: String, reading: Option<String>, is_known: bool) -> Self {
         Self {
             text,
-            reading,
+            // Owner norm 29.11 (uwuwu#1783): ruby readings are katakana on
+            // every surface, whatever script the source stored. This is the
+            // single entrance for readings from spans, tokens and context.
+            reading: reading.map(|r| hiragana_to_katakana(&r)),
             is_known,
         }
     }
@@ -97,9 +101,6 @@ fn annotate_single_word(text: &str, dict: &FuriganaStore) -> Option<AnnotatedSpa
     let best = dict.lookup_word(text).into_iter().next()?;
     Some(AnnotatedSpan {
         text: text.to_string(),
-        // Hiragana render (owner request): ruby in Japanese typography is
-        // kana-in-text-order — katakana here made readings read like foreign
-        // names (トウ, アキラ). Kanji-less kana passes through unchanged.
         reading: Some(best.reading.clone()),
         reading_spans: best
             .reading_spans
@@ -656,7 +657,7 @@ mod tests {
         // carrying the whole reading instead of panicking.
         assert_eq!(segments.len(), 1);
         assert_eq!(segments[0].text(), "触");
-        assert_eq!(segments[0].reading(), Some("ふれあ"));
+        assert_eq!(segments[0].reading(), Some("フレア"));
     }
 
     #[test]
@@ -678,11 +679,11 @@ mod tests {
 
         assert_eq!(segments.len(), 3);
         assert_eq!(segments[0].text(), "食");
-        assert_eq!(segments[0].reading(), Some("たべ"));
+        assert_eq!(segments[0].reading(), Some("タベ"));
         assert_eq!(segments[1].text(), "べ");
         assert_eq!(segments[1].reading(), None);
         assert_eq!(segments[2].text(), "物");
-        assert_eq!(segments[2].reading(), Some("もの"));
+        assert_eq!(segments[2].reading(), Some("モノ"));
     }
 
     #[test]
@@ -697,7 +698,7 @@ mod tests {
 
         assert_eq!(segments.len(), 1);
         assert_eq!(segments[0].text(), "大人");
-        assert_eq!(segments[0].reading(), Some("おとな"));
+        assert_eq!(segments[0].reading(), Some("オトナ"));
     }
 
     #[test]
@@ -734,7 +735,7 @@ mod tests {
 
         assert_eq!(segments.len(), 2);
         assert_eq!(segments[0].text(), "方");
-        assert_eq!(segments[0].reading(), Some("ほう"));
+        assert_eq!(segments[0].reading(), Some("ホウ"));
         assert_eq!(segments[1].text(), "程式");
         assert_eq!(segments[1].reading(), None);
     }
@@ -751,7 +752,7 @@ mod tests {
 
         assert_eq!(segments.len(), 1);
         assert_eq!(segments[0].text(), "食べ物");
-        assert_eq!(segments[0].reading(), Some("たべもの"));
+        assert_eq!(segments[0].reading(), Some("タベモノ"));
     }
 
     #[test]
@@ -777,10 +778,10 @@ mod tests {
 
         assert_eq!(segments.len(), 3);
         assert_eq!(segments[0].text(), "食");
-        assert_eq!(segments[0].reading(), Some("たべ"));
+        assert_eq!(segments[0].reading(), Some("タベ"));
         assert_eq!(segments[1].text(), "べ");
         assert_eq!(segments[2].text(), "物");
-        assert_eq!(segments[2].reading(), Some("もの"));
+        assert_eq!(segments[2].reading(), Some("モノ"));
     }
 
     /// Embedded furigana dictionary (corpus-free); the tokenizer fixture is
@@ -817,18 +818,18 @@ mod tests {
 
         let ta = segments
             .iter()
-            .find(|s| s.text() == "食" && s.reading() == Some("たべ"));
+            .find(|s| s.text() == "食" && s.reading() == Some("タベ"));
         assert!(
             ta.is_some(),
-            "expected segment '食' with reading 'たべ', got: {segments:?}"
+            "expected segment '食' with reading 'タベ', got: {segments:?}"
         );
 
         let mo = segments
             .iter()
-            .find(|s| s.text() == "物" && s.reading() == Some("もの"));
+            .find(|s| s.text() == "物" && s.reading() == Some("モノ"));
         assert!(
             mo.is_some(),
-            "expected segment '物' with reading 'もの', got: {segments:?}"
+            "expected segment '物' with reading 'モノ', got: {segments:?}"
         );
     }
 
@@ -852,5 +853,27 @@ mod tests {
         assert!(ta.is_known());
         let mo = segments.iter().find(|s| s.text() == "物").unwrap();
         assert!(!mo.is_known());
+    }
+
+    /// Grammar examples and lindera fallback are the other reading sources
+    /// a screen can consume. Both must stay katakana under the 29.11 norm
+    /// (uwuwu#1783), whether the source stored kana in the dictionary or in
+    /// the tokenizer's phonological surface.
+    #[test]
+    fn grammar_and_fallback_readings_are_katakana() {
+        crate::corpus::real_dictionaries_or_skip!();
+        let known = HashSet::new();
+        for (text, expected) in [
+            ("平和", "ヘイワ"),
+            ("努力", "ドリョク"),
+            ("提出書類", "テイシュツショルイ"),
+        ] {
+            let segments = furiganize_segments(text, &known).unwrap();
+            let readings: String = segments
+                .iter()
+                .filter_map(FuriganaSegment::reading)
+                .collect();
+            assert_eq!(readings, expected, "katakana norm for {text}");
+        }
     }
 }

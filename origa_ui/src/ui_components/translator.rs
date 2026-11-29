@@ -7,7 +7,7 @@ use leptos::task::spawn_local;
 use leptos::wasm_bindgen::JsCast;
 use leptos_use::use_event_listener;
 use origa::domain::{
-    NativeLanguage, PartOfSpeech, TokenTranslation, katakana_to_hiragana, lookup_precomputed,
+    NativeLanguage, PartOfSpeech, TokenTranslation, hiragana_to_katakana, lookup_precomputed,
     lookup_tokens_translations, tokenize_text,
 };
 
@@ -230,10 +230,10 @@ pub fn TranslatorText(
                     key=|(idx, _)| *idx
                     children=move |(idx, token): (usize, TokenTranslation)| {
                         let surface = token.surface_form.clone();
-                        // Ruby renders hiragana (owner request): lindera
-                        // readings are katakana lemma readings — カタカナ rt
-                        // made them read like foreign names (トウ, アキラ).
-                        let reading = katakana_to_hiragana(&token.reading);
+                        // Owner norm 29.11 (uwuwu#1783): ruby renders
+                        // katakana on every surface, including this token
+                        // path that bypasses FuriganaSegment.
+                        let reading = hiragana_to_katakana(&token.reading);
                         let base_form = token.base_form.clone();
                         let translation_text = token.translation.clone();
                         let grammar_label = token.grammar_label.clone();
