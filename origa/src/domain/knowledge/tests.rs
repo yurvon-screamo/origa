@@ -2507,28 +2507,87 @@ fn cleanup_is_idempotent_and_leaves_independent_articles_alone() {
 }
 
 #[test]
-fn merge_converges_to_the_canonical_winner_from_both_directions() {
-    // Arrange: each device has the pair with a different local review.
-    fn device() -> KnowledgeSet {
+fn merge_moves_remote_variant_reviews_into_the_canonical_winner() {
+    // Arrange: the pulling device has only the canonical word; the pushed
+    // record carries the historical variant with two reviews.
+    let mut local = KnowledgeSet::new();
+    local
+        .study_cards
+        .insert(ulid::Ulid::new(), StudyCard::new(create_vocab_card("祭")));
+    let mut remote = KnowledgeSet::new();
+    let mut variant = StudyCard::new(create_vocab_card("祭り"));
+    variant.apply_review(create_known_memory_state(), crate::domain::Rating::Good);
+    variant.apply_review(create_known_memory_state(), crate::domain::Rating::Good);
+    let variant_id = *variant.card_id();
+    remote.study_cards.insert(variant_id, variant);
+
+    // Act
+    local.merge(&remote);
+
+    // Assert
+    assert_eq!(local.study_cards().len(), 1);
+    let winner = local.study_cards().values().next().unwrap();
+    assert!(matches!(winner.card(), Card::Vocabulary(v) if v.word().text() == "祭"));
+    assert_eq!(winner.memory().reps(), 2);
+    assert!(local.deleted_cards().contains(&variant_id));
+    assert!(local.deleted_companion_words_for_test().is_empty());
+}
+
+#[test]
+fn merge_is_symmetric_for_alias_collisions() {
+    fn device(with_review: bool) -> (KnowledgeSet, ulid::Ulid, ulid::Ulid) {
         let mut set = KnowledgeSet::new();
-        let mut variant = StudyCard::new(create_vocab_card("祭り"));
-        variant.apply_review(create_known_memory_state(), crate::domain::Rating::Good);
+        let canonical_id = ulid::Ulid::new();
+        let variant_id = ulid::Ulid::new();
         set.study_cards
-            .insert(ulid::Ulid::new(), StudyCard::new(create_vocab_card("祭")));
-        set.study_cards.insert(ulid::Ulid::new(), variant);
-        set
+            .insert(canonical_id, StudyCard::new(create_vocab_card("祭")));
+        let mut variant = StudyCard::new(create_vocab_card("祭り"));
+        if with_review {
+            variant.apply_review(create_known_memory_state(), crate::domain::Rating::Good);
+        }
+        set.study_cards.insert(variant_id, variant);
+        (set, canonical_id, variant_id)
     }
 
-    let mut left = device();
-    let right = device();
+    let (mut left, left_canonical, left_variant) = device(true);
+    let (right, right_canonical, right_variant) = device(false);
 
     // Act
     left.merge(&right);
 
-    // Assert
+    // Assert: in both directions the same canonical id wins and the same
+    // memory survives; device order does not choose the winner.
     assert_eq!(left.study_cards().len(), 1);
-    let winner = left.study_cards().values().next().unwrap();
-    assert!(matches!(winner.card(), Card::Vocabulary(v) if v.word().text() == "祭"));
-    assert_eq!(winner.memory().reps(), 1);
-    assert!(!left.deleted_cards().is_empty());
+    assert!(left.study_cards().contains_key(&left_canonical));
+    assert!(!left.study_cards().contains_key(&right_canonical));
+    assert!(left.deleted_cards().contains(&left_variant));
+    assert!(left.deleted_cards().contains(&right_variant));
+    assert_eq!(
+        left.study_cards().values().next().unwrap().memory().reps(),
+        1
+    );
+}
+
+#[test]
+fn merge_does_not_resurrect_a_word_deleted_on_one_device() {
+    // Arrange: A has the pair, deletes the winner, B still has the variant.
+    let mut a = KnowledgeSet::new();
+    let winner_id = ulid::Ulid::new();
+    a.study_cards
+        .insert(winner_id, StudyCard::new(create_vocab_card("祭")));
+    a.study_cards
+        .insert(ulid::Ulid::new(), StudyCard::new(create_vocab_card("祭り")));
+    let cleanup = a.cleanup_word_identity();
+    assert_eq!(cleanup.groups_merged, 1);
+    a.delete_card(winner_id).unwrap();
+
+    let mut b = KnowledgeSet::new();
+    b.study_cards
+        .insert(ulid::Ulid::new(), StudyCard::new(create_vocab_card("祭り")));
+
+    // Act
+    a.merge(&b);
+
+    // Assert
+    assert!(a.study_cards().is_empty(), "deleted word must not return");
 }
