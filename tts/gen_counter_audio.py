@@ -10,7 +10,7 @@ reading mints a new key instead of overwriting an immutable CDN object.
 Usage (from the tts work dir described in tts/README.md):
 
     PYTHONPATH=<pylib> python3 tts/gen_counter_audio.py \
-        --cdn-dir ~/origa-cdn --pool ref_pool --checkpoints checkpoints \
+        --cdn-dir ~/origa-cdn --pool ref_pool --checkpoints index-tts/checkpoints \
         --out out/counters
 
 The manifest written beside ``--out`` is the deploy audit trail: it maps each
@@ -126,7 +126,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--cdn-dir", default=os.path.expanduser("~/origa-cdn"))
     parser.add_argument("--pool", default="ref_pool")
-    parser.add_argument("--checkpoints", default="checkpoints")
+    parser.add_argument("--checkpoints", default="index-tts/checkpoints")
     parser.add_argument("--out", default="out/counters")
     parser.add_argument("--shard", type=int, default=0)
     parser.add_argument("--total-shards", type=int, default=1)
