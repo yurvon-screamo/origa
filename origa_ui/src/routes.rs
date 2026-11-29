@@ -398,9 +398,11 @@ pub fn start_dictionary_loading(
         crate::loaders::word_identity_scan::spawn(repository.clone());
 
         // Phase C: jlpt_content (depends on kanji + grammar). The loader
-        // already reported its failures with the network invariant
-        // (one aggregated severity-routed event per attempt) — this line
-        // stays a debug breadcrumb, not a second event on the same root.
+        // already reported its failures with the network invariant (parse
+        // failures: one aggregated unconditional `error!` per process;
+        // fetch failures: one aggregated severity-routed event per
+        // attempt) — this line stays a debug breadcrumb, not a second
+        // event on the same root.
         if let Err(e) = load_with_retry(load_jlpt_content, 1).await {
             tracing::debug!("Failed to load jlpt_content: {e}");
         }

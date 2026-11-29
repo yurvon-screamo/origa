@@ -45,15 +45,15 @@ static CDN_UNREACHABLE: std::sync::atomic::AtomicBool = std::sync::atomic::Atomi
 
 #[cfg(any(target_arch = "wasm32", test))]
 pub fn mark_cdn_unreachable(cause: &str) {
-    // The clear→set transition is itself the root incident of the loading
-    // pipeline (uwuwu#1454 round 6 review): an online user whose CDN host
-    // is dead (refusal, DNS, TLS, idle timeout) used to leave zero events
-    // — the verdict now reports once per unavailability episode, at the
-    // probe/manifest root, carrying the transport cause it was recorded
-    // with. The loaders' cascading failures stay breadcrumbs through the
-    // shared severity gate.
-    let first = !CDN_UNREACHABLE.swap(true, std::sync::atomic::Ordering::Release);
-    first.then(|| crate::tracing_console::report_cdn_unreachable_incident(cause));
+    // Recording the verdict reports the root incident of the loading
+    // pipeline (uwuwu#1454 round 6 review): an online user whose CDN
+    // host is dead (refusal, DNS, TLS, idle timeout) used to leave zero
+    // events. The once-per-episode dedup and the severity routing live
+    // with the emitter (`tracing_console::report_cdn_unreachable_incident`);
+    // this module owns only the verdict flag — marking is a store plus a
+    // delegation, no branching.
+    CDN_UNREACHABLE.store(true, std::sync::atomic::Ordering::Release);
+    crate::tracing_console::report_cdn_unreachable_incident(cause);
 }
 
 pub fn is_cdn_unreachable() -> bool {
@@ -62,6 +62,11 @@ pub fn is_cdn_unreachable() -> bool {
 
 pub fn clear_cdn_unreachable() {
     CDN_UNREACHABLE.store(false, std::sync::atomic::Ordering::Release);
+    // The episode is over: the next unavailability reports its root
+    // again. The cfg mirrors the incident fn (host prod builds carry the
+    // flag without the observability layer).
+    #[cfg(any(target_arch = "wasm32", test))]
+    crate::tracing_console::reset_cdn_incident_episode();
 }
 
 /// Marker for the instant refusal errors produced under the

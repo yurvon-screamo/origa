@@ -64,6 +64,16 @@ pub(crate) fn is_browser_online() -> bool {
     }
 }
 
+/// Once-per-episode guard for the root incident (uwuwu#1454): the
+/// unavailability episode starts when the verdict is set and ends when it
+/// is cleared (`cdn_provider::clear_cdn_unreachable` resets this guard).
+/// The dedup lives here, next to the emitter, so `cdn_provider` stays
+/// branch-free — it owns the verdict flag, the observability layer owns
+/// the reporting semantics.
+#[cfg(any(target_arch = "wasm32", test))]
+static CDN_INCIDENT_REPORTED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
 /// Reports the CDN-unreachable verdict itself — the root incident of the
 /// offline-first pipeline (uwuwu#1454 round 6 review). When the startup
 /// probe or the manifest fetch proves the CDN unreachable, ONE event lands
@@ -76,12 +86,25 @@ pub(crate) fn is_browser_online() -> bool {
 pub(crate) fn report_cdn_unreachable_incident(cause: &str) {
     // `cause` names the triggering root and the transport error together
     // (the callers pass e.g. "probe: …" / "manifest fetch: …"), so the
-    // event does not have to name both roots blindly.
+    // event does not have to name both roots blindly. Repeated marks
+    // within one episode (several failing legs) stay breadcrumbs; a
+    // cleared verdict starts a new episode and reports again.
+    if CDN_INCIDENT_REPORTED.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
     if is_browser_online() {
         tracing::error!("CDN is unreachable ({cause}) (browser claims online)");
     } else {
         tracing::warn!("CDN is unreachable ({cause}) (offline)");
     }
+}
+
+/// Ends the current incident episode: the next `mark_cdn_unreachable`
+/// reports its root again. Called when the verdict is cleared (Retry,
+/// the browser `online` event).
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) fn reset_cdn_incident_episode() {
+    CDN_INCIDENT_REPORTED.store(false, std::sync::atomic::Ordering::SeqCst);
 }
 
 /// Single severity gate for the network invariant (uwuwu#1454, ADR-079
