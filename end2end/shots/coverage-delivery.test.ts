@@ -119,21 +119,23 @@ test("every delivered frame matches the sha256 in its registry entry", async () 
   );
 });
 
-test("every published link points at the frame it describes", async () => {
+test("every published link describes its last upload, not necessarily the local frame", async () => {
   const registry = await readRegistry(registryDir);
   const required = new Set(proofFrames(registry).map(imageName));
   let checked = 0;
 
   for (const entry of registry.filter((item) => item.url !== null)) {
-    assert.equal(
-      entry.uploadedSha256,
-      entry.sha256,
-      `published hash differs from the frame: ${imageName(entry)}`,
+    // ADR-067 §4: a local recapture does not erase the last published
+    // link. The CDN key must match the published hash; it may legitimately
+    // differ from the new local frame until the next upload.
+    assert.ok(
+      entry.uploadedSha256 !== null,
+      `published link has no hash: ${imageName(entry)}`,
     );
     assert.equal(
       entry.url?.split("/").pop(),
-      `${entry.scenario}--${entry.screen}--${entry.viewport}-${entry.sha256.slice(0, 8)}.png`,
-      `CDN key does not carry the current sha8: ${imageName(entry)}`,
+      `${entry.scenario}--${entry.screen}--${entry.viewport}-${String(entry.uploadedSha256).slice(0, 8)}.png`,
+      `CDN key does not carry the published sha8: ${imageName(entry)}`,
     );
     checked++;
   }

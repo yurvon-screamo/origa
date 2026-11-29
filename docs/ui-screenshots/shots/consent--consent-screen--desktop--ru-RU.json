@@ -14,7 +14,7 @@
   "commit": "126487bf1b0181684b7d4d7b8e2bd0b829fa8b80",
   "baseURL": "http://localhost:1431",
   "cdnBaseUrl": "http://localhost:8083",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/consent--consent-screen--desktop-ef1861fd.png",
+  "uploadedSha256": "ef1861fdc010a6c17c971b735420d79f51554c48b97eee581c22a958c8597181",
+  "uploadedAt": "2026-11-28T12:38:46.632Z"
 }
