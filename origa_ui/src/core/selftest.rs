@@ -409,7 +409,7 @@ mod host_tests {
         assert_eq!(
             bridge.pulls.get(),
             1,
-            "one probe at a time: a recovered link must end the poll"
+            "a recovered selftest URL must end the poll"
         );
         assert_eq!(bridge.markers.borrow().len(), 1);
     }
@@ -435,19 +435,24 @@ mod host_tests {
     #[test]
     fn ocr_marker_matches_the_smoke_script_contract() {
         assert_eq!(ocr_marker("日本語"), "[selftest] ocr ok: 日本語");
+        // One glyph is enough — recognizers segment the probe differently.
+        assert_eq!(ocr_marker("語"), "[selftest] ocr ok: 語");
+        assert_eq!(ocr_marker("日 本 語"), "[selftest] ocr ok: 日 本 語");
         assert_eq!(
             ocr_marker("no glyphs here"),
             "[selftest] ocr failed: no expected glyph in \"no glyphs here\""
         );
 
+        // The two marker lines of the smoke script are pinned verbatim on
+        // purpose — a rewrite of either line must update this pin too.
         let smoke = include_str!("../../../tauri/scripts/android_smoke.sh");
         assert!(
             smoke.contains(r#"grep '\[selftest\] ocr'"#),
-            "the smoke script must grep the marker prefix emitted by ocr_marker"
+            "verbatim pin: the smoke script's grep line changed; re-check the marker contract and update this pin"
         );
         assert!(
             smoke.contains(r#"*"[selftest] ocr ok"*)"#),
-            "the smoke script must accept the success marker emitted by ocr_marker"
+            "verbatim pin: the smoke script's success pattern changed; re-check the marker contract and update this pin"
         );
     }
 
@@ -468,18 +473,26 @@ mod host_tests {
             wrapper.contains("run_pull_recovery("),
             "the production listener must drive the shared pull engine"
         );
+        let budget = wrapper
+            .split_once("run_pull_recovery(")
+            .and_then(|(_, rest)| rest.split_once(','))
+            .map(|(arg, _)| arg.trim())
+            .expect("the listener must pass a poll budget to the engine");
+        assert_eq!(
+            budget, "PULL_TICKS",
+            "the production listener must pass the full poll budget"
+        );
         assert!(
-            wrapper.contains("PULL_TICKS"),
-            "the production listener must use the full poll budget"
+            wrapper.contains("invoke_with_args(\"get_current_deep_link\""),
+            "the listener must pull the link from the native bridge"
         );
         assert!(
             wrapper.contains("route_selftest(&url)"),
             "the production listener must route recovered URLs"
         );
-        assert_eq!(
-            source.matches("for _ in 0..PULL_TICKS").count(),
-            1,
-            "the poll loop must live only in the shared engine"
+        assert!(
+            !wrapper.contains("for _ in 0.."),
+            "the listener wrapper must not run its own poll loop; the shared engine owns it"
         );
     }
 }
