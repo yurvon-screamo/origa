@@ -21,15 +21,17 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import json
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _GENERATOR = _REPO_ROOT / "tts" / "gen_counter_audio.py"
 
 
-def _load_audio_id():
+def _generator_functions():
+    """Lift the pure helpers from the shipped generator source, not a copy."""
     tree = ast.parse(_GENERATOR.read_text(encoding="utf-8"), filename=str(_GENERATOR))
-    namespace = {"hashlib": hashlib}
+    namespace = {"hashlib": hashlib, "json": json, "Path": Path}
     kept = []
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(
@@ -37,19 +39,22 @@ def _load_audio_id():
             for target in node.targets
         ):
             kept.append(node)
-        elif isinstance(node, ast.FunctionDef) and node.name == "audio_id":
+        elif isinstance(node, ast.FunctionDef) and node.name in {
+            "audio_id",
+            "load_readings",
+        }:
             kept.append(node)
-    assert len(kept) == 2, (
-        "the generator must define CROCKFORD and audio_id at module level"
+    assert len(kept) == 3, (
+        "the generator must define CROCKFORD, audio_id and load_readings at module level"
     )
-    exec(  # noqa: S102 - test rig, restricted to the two extracted nodes
+    exec(  # noqa: S102 - test rig, restricted to the three extracted nodes
         compile(ast.Module(body=kept, type_ignores=[]), str(_GENERATOR), "exec"),
         namespace,
     )
-    return namespace["audio_id"]
+    return namespace["audio_id"], namespace["load_readings"]
 
 
-audio_id = _load_audio_id()
+audio_id, load_readings = _generator_functions()
 
 
 def test_generator_key_matches_runtime_contract_vectors():
@@ -79,3 +84,40 @@ def test_key_shape_is_immutable_ulid_with_trailing_tts_marker():
     assert all(char in "0123456789ABCDEFGHJKMNPQRSTVWXYZ" for char in key[:-3]), (
         "Crockford base32 payload"
     )
+
+
+def test_load_readings_uses_the_pinned_key_for_every_binding(tmp_path):
+    # The one production call site of audio_id: a changed row mapping here
+    # would silently desynchronise the corpus from the runtime contract.
+    corpus = tmp_path / "counters"
+    corpus.mkdir()
+    (corpus / "counters.json").write_text(
+        json.dumps(
+            {
+                "counters": [
+                    {
+                        "suffix": "本",
+                        "readings": [
+                            {"number": 1, "reading": "いっぽん"},
+                            {"number": 2, "reading": "にほん"},
+                        ],
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert load_readings(tmp_path) == [
+        {
+            "id": "0000000000VM1C06BD9N2EDTTS",
+            "suffix": "本",
+            "number": 1,
+            "reading": "いっぽん",
+        },
+        {
+            "id": audio_id("本", 2, "にほん"),
+            "suffix": "本",
+            "number": 2,
+            "reading": "にほん",
+        },
+    ]

@@ -355,6 +355,103 @@ Then("на ответе связки есть кнопка озвучки", asyn
     .waitFor({ timeout: 10_000 });
 });
 
+/// uwuwu#1038: isolate the reveal channel's own CDN request. After the
+/// precache-complete marker (re)appears, no other counter clip is in
+/// flight; clearing the Cache API then forces the Space-reveal fetch to
+/// the network. The URL is visible before any response, so the assertion
+/// needs neither a clip in the CI corpus nor a wasm reading fixture.
+Given(
+  "журнал запросов озвучки связки включён",
+  async ({ page, cdnRequestLog }) => {
+    // A clip played earlier in this page would short-circuit prefetch through
+    // the in-memory blob-URL cache, and a running card precache would flood
+    // the log with every reading's key. Drop the precache-complete marker and
+    // reload: the marker then becomes a completion signal for THIS run.
+    await page.evaluate(async () => {
+      const cache = await caches.open("origa-cdn-v1");
+      const keys = await cache.keys();
+      for (const request of keys) {
+        if (request.url.endsWith("/__origa_card_cache_complete__")) {
+          await cache.delete(request);
+        }
+      }
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page
+      .getByTestId("counter-bindings-card")
+      .waitFor({ timeout: 30_000 });
+    await page
+      .getByTestId("counter-binding-front")
+      .waitFor({ timeout: 10_000 });
+    await expect
+      .poll(
+        () =>
+          page.evaluate(async () => {
+            const cache = await caches.open("origa-cdn-v1");
+            const keys = await cache.keys();
+            return keys.some((r) =>
+              r.url.endsWith("/__origa_card_cache_complete__"),
+            );
+          }),
+        { timeout: 30_000, intervals: [500] },
+      )
+      .toBe(true);
+    // Now that precache is finished, drop its audio entries so the reveal's
+    // own fetch reaches the network. The URL exists before any CDN response:
+    // no clip in the CI corpus and no wasm fixture registry is involved.
+    await page.evaluate(async () => {
+      const cache = await caches.open("origa-cdn-v1");
+      const keys = await cache.keys();
+      for (const request of keys) {
+        if (request.url.includes("/counters/audio/"))
+          await cache.delete(request);
+      }
+    });
+    cdnRequestLog.length = 0;
+    page.on("request", (request) => cdnRequestLog.push(request.url()));
+  },
+);
+
+/// uwuwu#1038: acceptance pin for the reveal call site. The pack picks a
+/// different 本 binding per run, so the expected path is chosen by the
+/// reading actually shown. These literals are the generator's keys — the
+/// same vectors as counters.rs / test_counter_audio_key.py — not a
+/// reimplementation of the contract in TypeScript. A swapped suffix and
+/// reading at counter_bindings_session.rs:215 mints a key absent here, so
+/// the step fails even though the button renders and TTS still speaks.
+const COUNTER_BINDING_CLIPS: Record<string, string> = {
+  いっぽん: "counters/audio/0000000000VM1C06BD9N2EDTTS.opus",
+  にほん: "counters/audio/00000000004B0PQGPMV3EJCTTS.opus",
+  さんぼん: "counters/audio/0000000000BVN9SAC2QRPGQTTS.opus",
+  よんほん: "counters/audio/0000000000FJH5QVNK1ABQMTTS.opus",
+  ごほん: "counters/audio/0000000000N9JY59YA9R4A3TTS.opus",
+  ろっぽん: "counters/audio/0000000000KA940SDKTEP27TTS.opus",
+  ななほん: "counters/audio/0000000000WYSQR604TNCRATTS.opus",
+  はっぽん: "counters/audio/0000000000R17CYB2B6MSV7TTS.opus",
+  きゅうほん: "counters/audio/00000000004MYQJEKF2QZ63TTS.opus",
+  じゅっぽん: "counters/audio/0000000000B5K2402S6XXCETTS.opus",
+  なんぼん: "counters/audio/0000000000XMMQJMC0SHVCGTTS.opus",
+};
+
+Then(
+  "раскрытие связки запросило клип по ключу контракта",
+  async ({ page, cdnRequestLog }) => {
+    const reading = (
+      (await page
+        .getByTestId("counter-binding-answer-reading")
+        .textContent()) ?? ""
+    ).trim();
+    const clip = COUNTER_BINDING_CLIPS[reading];
+    expect(clip, `unexpected counter answer reading: ${reading}`).toBeDefined();
+    await expect
+      .poll(() => cdnRequestLog.some((url) => url.endsWith(clip)), {
+        timeout: 10_000,
+        intervals: [250],
+      })
+      .toBe(true);
+  },
+);
+
 When("пользователь проходит пачку связок до конца", async ({ page }) => {
   await page.getByTestId("counter-bindings-card").waitFor({ timeout: 30_000 });
   await page.getByTestId("counter-binding-front").waitFor({ timeout: 10_000 });
