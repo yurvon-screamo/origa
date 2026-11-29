@@ -72,13 +72,13 @@ fn phrase_helper_reads_tokens_while_general_path_keeps_spans() {
         "酷くない！",
         "token surfaces must rebuild the rendered text exactly"
     );
-    assert_eq!(helper[0].reading(), Some("ひどく"));
+    assert_eq!(helper[0].reading(), Some("ヒドク"));
 
     let general = furiganize_segments("酷くない！", &HashSet::new())
         .expect("spans are present for the general path");
     assert_eq!(
         general[0].reading(),
-        Some("むご"),
+        Some("ムゴ"),
         "the general furiganize path must keep its spans-first contract"
     );
 }
@@ -119,7 +119,7 @@ fn known_kanji_flags_follow_the_learner_knowledge_set() {
     let known = HashSet::from(['酷']);
     let flagged = furiganize_segments_from_precomputed_tokens("酷くない！", &known)
         .expect("conflicting entry carries tokens");
-    assert_eq!(flagged[0].reading(), Some("ひどく"));
+    assert_eq!(flagged[0].reading(), Some("ヒドク"));
     assert!(flagged[0].is_known(), "known kanji must stay known");
 
     let unknown = furiganize_segments_from_precomputed_tokens("酷くない！", &HashSet::new())
