@@ -193,6 +193,22 @@ pub(super) fn merge_loser_memory_into_group(
     loser_id: ulid::Ulid,
     loser: &super::StudyCard,
 ) {
+    merge_loser_memory_into_group_excluding(
+        set,
+        loser_id,
+        loser,
+        &std::collections::HashSet::new(),
+    );
+}
+
+/// `excluded` holds ids that are tombstoned in the same batch: a card that is
+/// about to disappear cannot win the group, whatever order the batch is read.
+pub(super) fn merge_loser_memory_into_group_excluding(
+    set: &mut super::KnowledgeSet,
+    loser_id: ulid::Ulid,
+    loser: &super::StudyCard,
+    excluded: &std::collections::HashSet<ulid::Ulid>,
+) {
     // A card removed by the user is a deliberate deletion, not a cleanup
     // loser: its reviews must not migrate into a neighbouring word. The
     // marker is the surface (or `word:sid` for examples) written by
@@ -212,7 +228,9 @@ pub(super) fn merge_loser_memory_into_group(
     let candidates: Vec<ulid::Ulid> = set
         .study_cards()
         .iter()
-        .filter(|(id, sc)| **id != loser_id && same_key_group(loser.card(), sc.card()))
+        .filter(|(id, sc)| {
+            **id != loser_id && !excluded.contains(id) && same_key_group(loser.card(), sc.card())
+        })
         .map(|(id, _)| *id)
         .collect();
     let Some(winner) = candidates

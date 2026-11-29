@@ -2892,3 +2892,108 @@ fn merge_does_not_mistake_a_deleted_word_for_a_deleted_example() {
             .any(|sc| sc.memory().reps() >= 3)
     );
 }
+
+#[test]
+fn merge_manual_vocabulary_deletion_does_not_move_reviews_to_a_live_neighbour() {
+    // Arrange: the deleting device keeps the canonical winner alive; the
+    // manually removed variant arrives again with three offline reviews.
+    let loser_id = ulid::Ulid::new();
+    let winner_id = ulid::Ulid::new();
+    let mut local = KnowledgeSet::new();
+    local
+        .study_cards
+        .insert(winner_id, StudyCard::new(create_vocab_card("祭")));
+    local
+        .study_cards
+        .insert(loser_id, StudyCard::new(create_vocab_card("祭り")));
+    local.delete_card(loser_id).unwrap();
+
+    let mut remote = KnowledgeSet::new();
+    let mut reviewed = StudyCard::new(create_vocab_card("祭り"));
+    for _ in 0..3 {
+        reviewed.apply_review(create_known_memory_state(), crate::domain::Rating::Good);
+    }
+    remote.study_cards.insert(loser_id, reviewed);
+
+    // Act
+    local.merge(&remote);
+
+    // Assert
+    assert_eq!(local.get_card(winner_id).unwrap().memory().reps(), 0);
+    assert!(!local.study_cards().contains_key(&loser_id));
+}
+
+#[test]
+fn merge_manual_example_deletion_does_not_move_reviews_to_a_live_neighbour() {
+    let loser_id = ulid::Ulid::new();
+    let winner_id = ulid::Ulid::new();
+    let mut local = KnowledgeSet::new();
+    local.study_cards.insert(
+        winner_id,
+        StudyCard::new(Card::Example(ExampleCard::new("食べる", 7))),
+    );
+    local.study_cards.insert(
+        loser_id,
+        StudyCard::new(Card::Example(ExampleCard::new("たべる", 7))),
+    );
+    local.delete_card(loser_id).unwrap();
+
+    let mut remote = KnowledgeSet::new();
+    let mut reviewed = StudyCard::new(Card::Example(ExampleCard::new("たべる", 7)));
+    for _ in 0..3 {
+        reviewed.apply_review(create_known_memory_state(), crate::domain::Rating::Good);
+    }
+    remote.study_cards.insert(loser_id, reviewed);
+
+    local.merge(&remote);
+
+    assert_eq!(local.get_card(winner_id).unwrap().memory().reps(), 0);
+    assert!(!local.study_cards().contains_key(&loser_id));
+}
+
+#[test]
+fn merge_remote_word_deletion_suppresses_the_same_named_loser() {
+    // Declared boundary: a word dismissed on one device suppresses reviews
+    // of a same-named loser from another device.
+    let loser_id = ulid::Ulid::new();
+    let winner_id = ulid::Ulid::new();
+    let mut local = KnowledgeSet::new();
+    local
+        .study_cards
+        .insert(winner_id, StudyCard::new(create_vocab_card("祭")));
+    let mut loser = StudyCard::new(create_vocab_card("祭り"));
+    for _ in 0..3 {
+        loser.apply_review(create_known_memory_state(), crate::domain::Rating::Good);
+    }
+    local.study_cards.insert(loser_id, loser);
+
+    let mut remote = KnowledgeSet::new();
+    remote.deleted_cards.insert(loser_id);
+    remote.deleted_companion_words.insert("祭り".to_string());
+
+    local.merge(&remote);
+
+    assert_eq!(local.get_card(winner_id).unwrap().memory().reps(), 0);
+    assert!(!local.study_cards().contains_key(&loser_id));
+}
+
+#[test]
+fn merge_same_id_keeps_local_content_and_merges_reviews() {
+    let id = ulid::Ulid::new();
+    let mut local = KnowledgeSet::new();
+    local
+        .study_cards
+        .insert(id, StudyCard::new(create_vocab_card("祭り")));
+    let mut remote = KnowledgeSet::new();
+    let mut reviewed = StudyCard::new(create_vocab_card("祭"));
+    for _ in 0..3 {
+        reviewed.apply_review(create_known_memory_state(), crate::domain::Rating::Good);
+    }
+    remote.study_cards.insert(id, reviewed);
+
+    local.merge(&remote);
+
+    let merged = local.get_card(id).unwrap();
+    assert!(matches!(merged.card(), Card::Vocabulary(v) if v.word().text() == "祭り"));
+    assert_eq!(merged.memory().reps(), 3);
+}

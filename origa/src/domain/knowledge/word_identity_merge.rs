@@ -5,7 +5,9 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::word_identity::merge_loser_memory_into_group;
+use super::word_identity::{
+    merge_loser_memory_into_group, merge_loser_memory_into_group_excluding,
+};
 use super::{Card, ImportDedupKey, KnowledgeSet, StudyCard};
 use ulid::Ulid;
 
@@ -45,11 +47,13 @@ pub(super) fn merge_incoming(set: &mut KnowledgeSet, incoming: &HashMap<Ulid, St
 }
 
 pub(super) fn merge_deleted(set: &mut KnowledgeSet, deleted: &HashSet<Ulid>) {
-    for deleted_id in deleted {
-        if let Some(loser) = set.study_cards.get(deleted_id).cloned() {
-            merge_loser_memory_into_group(set, *deleted_id, &loser);
+    let mut ids: Vec<Ulid> = deleted.iter().copied().collect();
+    ids.sort_unstable();
+    for deleted_id in ids {
+        if let Some(loser) = set.study_cards.get(&deleted_id).cloned() {
+            merge_loser_memory_into_group_excluding(set, deleted_id, &loser, deleted);
         }
-        set.study_cards.remove(deleted_id);
-        set.deleted_cards.insert(*deleted_id);
+        set.study_cards.remove(&deleted_id);
+        set.deleted_cards.insert(deleted_id);
     }
 }
