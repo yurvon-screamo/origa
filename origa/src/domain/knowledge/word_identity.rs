@@ -198,10 +198,11 @@ pub(super) fn merge_loser_memory_into_group_excluding(
 ) {
     // A card removed by the user is a deliberate deletion, not a cleanup
     // loser: its reviews must not migrate into a neighbouring word. The
-    // marker is the surface (or `word:sid` for examples) written by
-    // `delete_card` and unioned by merge. This is a proxy with an accepted
-    // boundary: a word dismissed on one device can suppress a same-named
-    // loser from another (recorded in the task report).
+    // marker is the surface or the word's key (or `word:sid` for examples),
+    // written by `delete_card` and unioned by merge. Accepted boundary by
+    // the owner: a variant deleted on one device suppresses a loser with
+    // the same checked key on another — including the canonical spelling.
+    // Quoted decision: «Варианта А» (uwuwu#1759).
     let marker = match loser.card() {
         super::Card::Vocabulary(vocab) => Some(vocab.word().text().to_string()),
         super::Card::Example(example) => {

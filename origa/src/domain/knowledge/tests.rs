@@ -3031,3 +3031,78 @@ fn merge_never_moves_reviews_into_a_card_tombstoned_by_the_same_sync() {
     assert_eq!(local.get_card(survivor).unwrap().memory().reps(), 3);
     assert_eq!(local.study_cards().len(), 1);
 }
+
+#[test]
+fn deferred_transfer_prefers_the_surviving_variant_over_a_tombstoned_canonical() {
+    // Arrange: the pulling device already cleaned the group and keeps the
+    // canonical winner. The stale device made reviews on the loser and then
+    // manually deleted the canonical, so it arrives with a tombstone+marker.
+    let loser_id = ulid::Ulid::new();
+    let canonical_id = ulid::Ulid::new();
+    let mut local = KnowledgeSet::new();
+    local
+        .study_cards
+        .insert(canonical_id, StudyCard::new(create_vocab_card("食べる")));
+    local
+        .study_cards
+        .insert(loser_id, StudyCard::new(create_vocab_card("たべる")));
+    assert_eq!(local.cleanup_word_identity().groups_merged, 1);
+
+    let mut stale = KnowledgeSet::new();
+    stale
+        .study_cards
+        .insert(canonical_id, StudyCard::new(create_vocab_card("食べる")));
+    stale.delete_card(canonical_id).unwrap();
+    let mut reviewed = StudyCard::new(create_vocab_card("たべる"));
+    for _ in 0..3 {
+        reviewed.apply_review(create_known_memory_state(), crate::domain::Rating::Good);
+    }
+    stale.study_cards.insert(loser_id, reviewed);
+    let survivor_id = ulid::Ulid::new();
+    stale
+        .study_cards
+        .insert(survivor_id, StudyCard::new(create_vocab_card("食べました")));
+
+    // Act
+    local.merge(&stale);
+
+    // Assert: reviews reach the variant that survives this sync.
+    assert_eq!(local.get_card(survivor_id).unwrap().memory().reps(), 3);
+    assert!(!local.study_cards().contains_key(&canonical_id));
+}
+
+#[test]
+fn tombstone_batch_never_moves_reviews_into_a_card_it_deletes() {
+    // Arrange: fixed ids make the user-deleted neighbour sort after the
+    // reviewed loser; without the exclusion it would win the group first.
+    let loser_id = ulid::Ulid::nil();
+    let deleted_neighbour = ulid::Ulid::from_bytes([1; 16]);
+    let survivor = ulid::Ulid::from_bytes([2; 16]);
+    let mut local = KnowledgeSet::new();
+    let mut reviewed = StudyCard::new(create_vocab_card("たべる"));
+    for _ in 0..3 {
+        reviewed.apply_review(create_known_memory_state(), crate::domain::Rating::Good);
+    }
+    local.study_cards.insert(loser_id, reviewed);
+    local.study_cards.insert(
+        deleted_neighbour,
+        StudyCard::new(create_vocab_card("たべました")),
+    );
+    local
+        .study_cards
+        .insert(survivor, StudyCard::new(create_vocab_card("食べました")));
+    local
+        .deleted_companion_words
+        .insert("たべました".to_string());
+
+    let mut remote = KnowledgeSet::new();
+    remote.deleted_cards.insert(loser_id);
+    remote.deleted_cards.insert(deleted_neighbour);
+
+    // Act
+    local.merge(&remote);
+
+    // Assert
+    assert!(!local.study_cards().contains_key(&deleted_neighbour));
+    assert_eq!(local.get_card(survivor).unwrap().memory().reps(), 3);
+}
