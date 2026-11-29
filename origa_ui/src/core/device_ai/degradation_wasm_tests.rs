@@ -9,6 +9,8 @@
 
 #![cfg(all(target_arch = "wasm32", test))]
 
+use wasm_bindgen::JsValue;
+use wasm_bindgen_futures::JsFuture;
 use wasm_bindgen_test::*;
 
 use super::{Feature, available, reset_cached_capabilities};
@@ -40,12 +42,8 @@ async fn caps_failure_on_android_escalates_to_error_event() {
     let _serial = super::test_serial_lock().lock().await;
     log_capture::install();
     reset_cached_capabilities();
-    // In-flight caps queries from earlier suites (device_ai invoke tests)
-    // reject on the JS event loop — their warnings land in whatever test
-    // window is open at that moment. Let the stragglers settle, then start
-    // the verdict window drained (the log_capture protocol: drain right
-    // before driving the behaviour under test).
-    gloo_timers::future::TimeoutFuture::new(50).await;
+    // The log buffer is process-global: drain once right before driving the
+    // behaviour under test so earlier suites' events stay out of the verdict.
     log_capture::take_events();
     let _ua = UserAgentOverride::install(ANDROID_UA);
     // Reject the caps query — the plugin "present but failing" scenario.
@@ -91,11 +89,10 @@ async fn web_platform_skips_the_query_without_a_round_trip() {
     let _serial = super::test_serial_lock().lock().await;
     log_capture::install();
     reset_cached_capabilities();
-    // Same settle+drain as the android test above: this test's window must
-    // not absorb straggler warnings from earlier suites' in-flight caps
-    // queries (observed on CI: 4 leftover "capabilities query failed"
-    // events from the invoke suite landed here and broke the == 1 count).
-    gloo_timers::future::TimeoutFuture::new(50).await;
+    // Drain once before driving the behaviour: the log buffer is global and
+    // earlier suites may have left events in it. No timer wait — a leaked
+    // background poll invokes only foreign commands, which the mock below
+    // answers without emitting a graded event (uwuwu#1757).
     log_capture::take_events();
     // Desktop UA is pinned explicitly: relying on the runner's UA made this
     // test depend on the CI browser and on other suites' UA overrides. Since
@@ -104,8 +101,27 @@ async fn web_platform_skips_the_query_without_a_round_trip() {
     let _ua = UserAgentOverride::install(DESKTOP_LINUX_UA);
     let _mock = TauriMock::install(|command, _args| {
         let command = command.as_string().unwrap_or_default();
-        rejected_with("[UNEXPECTED]", &command)
+        if command.starts_with("plugin:device-ai-apis|") {
+            rejected_with("[UNEXPECTED]", &command)
+        } else {
+            // Unrelated IPC (e.g. a leaked selftest pull-poll) is not a
+            // plugin round-trip and must not produce an `[UNEXPECTED]` event.
+            JsValue::UNDEFINED
+        }
     });
+
+    // uwuwu#1757: the leaked selftest pull-poll invokes a foreign command
+    // through this same process-global bridge during this test's window on CI.
+    // Inject one deterministically: a non-plugin command must resolve cleanly,
+    // never be rejected as an `[UNEXPECTED]` plugin round-trip. A mock reverted
+    // to reject-all would fail this pin without relying on the flaky local
+    // interleaving.
+    let foreign = crate::core::tauri::invoke_promise("get_current_deep_link", &JsValue::UNDEFINED)
+        .expect("foreign bridge call starts");
+    assert!(
+        JsFuture::from(foreign).await.is_ok(),
+        "foreign IPC must not be rejected as a plugin round-trip"
+    );
 
     let routed = available(Feature::TextRecognition).await;
     assert!(!routed, "plugin-less platforms route to the fallback");
