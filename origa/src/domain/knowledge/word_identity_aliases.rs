@@ -1,6 +1,8 @@
-//! Generated from the canonical corpus for uwuwu#1759; do not edit by hand.
-//! `cargo test -p utils --test word_identity_table_contract` re-derives both
-//! lists from the corpus and fails if this source drifts from them.
+//! Checked alias table for uwuwu#1759, derived from the canonical corpus by
+//! the design probe `r4_final_contract_v3.py` (log `r4_final_table_v3.log`).
+//! There is no in-repo generator binary: on a corpus change follow the
+//! rebuild procedure in AGENTS.md, «CDN / S3», then verify with
+//! `cargo test -p utils --test word_identity_table_contract -- --nocapture`.
 
 pub static WORD_ALIASES: &[(&str, &str)] = &[
     ("あり塚", "蟻塚"),

@@ -7,14 +7,20 @@
 
 pub use super::word_identity_aliases::{WORD_ALIASES, WORD_CANDIDATES};
 
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+static ALIAS_INDEX: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+
 /// Canonical identity of a word surface. `as_str()` is the group key.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct WordKey(String);
+pub struct WordKey(Cow<'static, str>);
 
 impl WordKey {
     /// True when the surface is already the canonical spelling of this key.
     pub fn is_canonical_surface(&self, surface: &str) -> bool {
-        surface == self.0
+        surface == self.as_str()
     }
 
     pub fn as_str(&self) -> &str {
@@ -22,14 +28,14 @@ impl WordKey {
     }
 }
 
-/// Pure table lookup. No I/O, no tokenizer, no corpus access.
+/// Pure O(1) table lookup. No I/O, no tokenizer, no corpus access.
+/// Alias hits borrow the frozen table; unknown surfaces own their text.
 pub fn word_key(text: &str) -> WordKey {
-    let canonical = WORD_ALIASES
-        .iter()
-        .find(|(variant, _)| *variant == text)
-        .map(|(_, canonical)| *canonical)
-        .unwrap_or(text);
-    WordKey(canonical.to_string())
+    let index = ALIAS_INDEX.get_or_init(|| WORD_ALIASES.iter().copied().collect());
+    match index.get(text) {
+        Some(canonical) => WordKey(Cow::Borrowed(canonical)),
+        None => WordKey(Cow::Owned(text.to_string())),
+    }
 }
 
 #[cfg(test)]
@@ -67,6 +73,8 @@ mod tests {
     #[case("する", "為る")]
     #[case("切れ", "切る")]
     #[case("喩え", "例え")]
+    #[case("為る", "成る")]
+    #[case("お酌", "酌")]
     fn independent_articles_keep_distinct_keys(#[case] left: &str, #[case] right: &str) {
         assert_ne!(word_key(left), word_key(right));
     }

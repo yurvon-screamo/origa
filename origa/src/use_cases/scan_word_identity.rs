@@ -1,4 +1,4 @@
-//! Read-only duplicate scan for existing decks (uwuwu#1463).
+//! Read-only duplicate scan for existing decks by checked key (uwuwu#1463/#1759).
 //!
 //! Word creation already collapses script and inflection variants through
 //! `from_text`. Re-tokenizing a stored word is not equivalent and was shown to

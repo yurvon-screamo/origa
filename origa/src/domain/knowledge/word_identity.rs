@@ -1,8 +1,9 @@
-//! Read-only scan of vocabulary cards by the checked word key (uwuwu#1759).
+//! Scan and cleanup of vocabulary cards by the checked word key (uwuwu#1759).
 //!
-//! The scan uses the frozen alias table, not re-tokenization: stored words
-//! are not fixed points of the tokenizer and retokenizing them renames
-//! independent dictionary articles (ADR-039, #1463). Nothing is mutated.
+//! The key comes from the frozen alias table, not from re-tokenization:
+//! stored words are not fixed points of the tokenizer and retokenizing them
+//! renames independent dictionary articles (ADR-039, #1463). `scan_duplicate_cards`
+//! is read-only; the `resolve_*` helpers mutate a deck during cleanup.
 
 use std::collections::HashMap;
 
@@ -10,33 +11,34 @@ use super::word_identity_key::word_key;
 use super::{Card, CardType, KnowledgeSet};
 
 /// One card in a duplicate group, with the memory snapshot used by reports.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct WordIdentityMember {
     pub card_id: ulid::Ulid,
     pub surface: String,
-    pub stability: Option<u64>,
+    pub stability: Option<f64>,
     pub reps: u32,
     pub marked_known: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct WordIdentityScanGroup {
-    /// Kept for wire compatibility with the #1463 scan report.
+    /// Vocabulary cards only today; retained from the #1463 report shape.
     pub card_type: CardType,
     pub key: String,
     pub members: Vec<WordIdentityMember>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct WordIdentityScanReport {
     pub groups: Vec<WordIdentityScanGroup>,
 }
 
 /// Result of the one-time, idempotent cleanup of historical duplicates.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct WordIdentityCleanupReport {
     pub groups_scanned: usize,
     pub groups_merged: usize,
+    pub examples_rebased: usize,
     pub kept: Vec<(ulid::Ulid, String)>,
     pub removed: Vec<ulid::Ulid>,
     pub unresolved: Vec<String>,
@@ -67,7 +69,7 @@ pub fn scan_duplicate_cards(set: &KnowledgeSet) -> WordIdentityScanReport {
                 .push(WordIdentityMember {
                     card_id: *id,
                     surface: vocab.word().text().to_string(),
-                    stability: study.memory().stability().map(|value| value.value() as u64),
+                    stability: study.memory().stability().map(|value| value.value()),
                     reps: study.memory().reps(),
                     marked_known: study.memory().is_known_card(),
                 });
@@ -161,6 +163,7 @@ pub(super) fn resolve_example_groups(
             };
             if example.word() != key {
                 winner_card.replace_card(Card::Example(super::ExampleCard::new(key, sentence_id)));
+                report.examples_rebased += 1;
             }
         }
     }

@@ -1,5 +1,6 @@
 use super::lesson_builder::MAX_LESSON_SIZE;
 use super::*;
+use crate::corpus::real_dictionaries_or_skip;
 use crate::domain::DailyBudget;
 use crate::domain::JapaneseLevel;
 use crate::domain::JlptContent;
@@ -2558,8 +2559,10 @@ fn merge_is_symmetric_for_alias_collisions() {
     // Assert: in both directions the same canonical id wins and the same
     // memory survives; device order does not choose the winner.
     assert_eq!(left.study_cards().len(), 1);
-    assert!(left.study_cards().contains_key(&left_canonical));
-    assert!(!left.study_cards().contains_key(&right_canonical));
+    let expected_winner = left_canonical.min(right_canonical);
+    let expected_loser = left_canonical.max(right_canonical);
+    assert!(left.study_cards().contains_key(&expected_winner));
+    assert!(left.deleted_cards().contains(&expected_loser));
     assert!(left.deleted_cards().contains(&left_variant));
     assert!(left.deleted_cards().contains(&right_variant));
     assert_eq!(
@@ -2590,4 +2593,132 @@ fn merge_does_not_resurrect_a_word_deleted_on_one_device() {
 
     // Assert
     assert!(a.study_cards().is_empty(), "deleted word must not return");
+}
+
+#[test]
+fn cleanup_rebases_a_single_example_card_and_counts_it() {
+    // Arrange
+    let mut set = KnowledgeSet::new();
+    set.study_cards.insert(
+        ulid::Ulid::new(),
+        StudyCard::new(Card::Example(ExampleCard::new("祭り", 7))),
+    );
+
+    // Act
+    let report = set.cleanup_word_identity();
+
+    // Assert
+    assert_eq!(report.groups_merged, 0);
+    assert_eq!(report.examples_rebased, 1);
+    let example = set.study_cards().values().next().unwrap();
+    assert!(
+        matches!(example.card(), Card::Example(card) if card.word() == "祭" && card.sentence_id() == 7)
+    );
+}
+
+#[test]
+fn cleanup_resolves_duplicate_example_cards_by_key_and_sentence_id() {
+    // Arrange
+    let mut set = KnowledgeSet::new();
+    let first = ulid::Ulid::new();
+    let second = ulid::Ulid::new();
+    set.study_cards.insert(
+        first,
+        StudyCard::new(Card::Example(ExampleCard::new("祭り", 7))),
+    );
+    set.study_cards.insert(
+        second,
+        StudyCard::new(Card::Example(ExampleCard::new("祭", 7))),
+    );
+
+    // Act
+    let report = set.cleanup_word_identity();
+
+    // Assert
+    let winner = first.min(second);
+    let loser = first.max(second);
+    assert_eq!(report.removed, vec![loser]);
+    assert!(set.deleted_cards().contains(&loser));
+    assert!(set.study_cards().contains_key(&winner));
+    assert_eq!(set.study_cards().len(), 1);
+}
+
+#[test]
+fn deleting_a_companion_suppresses_its_key_variant_on_recreation() {
+    real_dictionaries_or_skip!();
+
+    // Arrange
+    let mut ks = KnowledgeSet::new();
+    let created = ks.create_companion_vocab_cards("祭", &NativeLanguage::Russian);
+    let companion = created
+        .iter()
+        .find(|sc| matches!(sc.card(), Card::Vocabulary(v) if v.word().text() == "祭り"))
+        .expect("祭 has the 祭り companion");
+    let companion_id = *companion.card_id();
+    ks.delete_card(companion_id).unwrap();
+
+    // Act
+    let again = ks.create_companion_vocab_cards("祭", &NativeLanguage::Russian);
+
+    // Assert
+    assert!(
+        !again
+            .iter()
+            .any(|sc| matches!(sc.card(), Card::Vocabulary(v) if v.word().text() == "祭り")),
+        "dismissed companion must stay suppressed by key"
+    );
+}
+
+#[test]
+fn bulk_import_rejects_variant_when_canonical_exists() {
+    // Arrange
+    let mut set = KnowledgeSet::new();
+    set.begin_bulk_import();
+    set.create_card(create_vocab_card("祭")).unwrap();
+
+    // Act
+    let variant = set.create_card(create_vocab_card("祭り"));
+    let canonical_again = set.create_card(create_vocab_card("祭"));
+
+    // Assert
+    assert!(matches!(variant, Err(OrigaError::DuplicateCard { .. })));
+    assert!(matches!(
+        canonical_again,
+        Err(OrigaError::DuplicateCard { .. })
+    ));
+    set.end_bulk_import();
+}
+
+#[test]
+fn bulk_import_accepts_canonical_when_only_a_variant_exists() {
+    // Arrange
+    let mut set = KnowledgeSet::new();
+    set.study_cards
+        .insert(ulid::Ulid::new(), StudyCard::new(create_vocab_card("祭り")));
+    set.begin_bulk_import();
+
+    // Act
+    let added = set.create_card(create_vocab_card("祭"));
+
+    // Assert
+    assert!(added.is_ok());
+    set.end_bulk_import();
+    assert_eq!(set.study_cards().len(), 2);
+}
+
+#[test]
+fn cleanup_reports_unresolved_candidates_present_in_the_deck() {
+    // Arrange
+    let surface = crate::domain::WORD_CANDIDATES[0];
+    let mut set = KnowledgeSet::new();
+    set.study_cards.insert(
+        ulid::Ulid::new(),
+        StudyCard::new(create_vocab_card(surface)),
+    );
+
+    // Act
+    let report = set.cleanup_word_identity();
+
+    // Assert
+    assert!(report.unresolved.iter().any(|word| word == surface));
 }

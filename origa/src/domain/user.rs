@@ -1223,4 +1223,21 @@ mod tests {
         assert_eq!(deserialized.email(), "legacy@example.com");
         assert!(deserialized.onboarding_scoring_skipped().is_empty());
     }
+    #[test]
+    fn is_word_known_recognizes_a_canonical_spelling_of_a_stored_variant() {
+        // Arrange
+        let mut user = User::new("m@e.st".to_string(), NativeLanguage::Russian, None);
+        let card = Card::Vocabulary(VocabularyCard::new(
+            crate::domain::value_objects::Question::new("祭り".to_string()).unwrap(),
+        ));
+        user.knowledge_set_mut()
+            .study_cards_mut_for_test()
+            .insert(Ulid::new(), crate::domain::StudyCard::new(card));
+
+        // Act
+        let known = user.is_word_known("祭");
+
+        // Assert
+        assert!(known.is_known, "checked key must make the alias known");
+    }
 }

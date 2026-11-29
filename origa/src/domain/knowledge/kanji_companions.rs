@@ -379,9 +379,13 @@ mod tests {
         }
 
         for word in &all_popular_words {
-            // Writing variants of one word now share a checked key; the
-            // duplicate is expected and is not part of this cap test.
-            let _ = ks.create_card(create_vocab_card(word));
+            // Writing variants of one word now share a checked key; only
+            // that duplicate is expected in this cap test.
+            match ks.create_card(create_vocab_card(word)) {
+                Ok(_) => {},
+                Err(crate::domain::OrigaError::DuplicateCard { .. }) => {},
+                Err(e) => panic!("unexpected card creation error: {e:?}"),
+            }
         }
 
         assert!(

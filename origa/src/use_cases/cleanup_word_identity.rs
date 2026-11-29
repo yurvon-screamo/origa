@@ -19,25 +19,25 @@ impl<'a, R: UserRepository> CleanupWordIdentityUseCase<'a, R> {
     }
 
     pub async fn execute(&self) -> Result<WordIdentityCleanupReport, OrigaError> {
-        let Some(mut user) = self.repository.get_current_user().await? else {
+        let Some(user) = self.repository.get_current_user().await? else {
             return Ok(WordIdentityCleanupReport::default());
         };
         if !user.is_onboarding_completed() {
             return Ok(WordIdentityCleanupReport::default());
         }
-        let report = user.cleanup_word_identity();
-        if report.groups_merged == 0 {
+        // Re-read before the mutation; the first record is only a gate
+        // check, never the payload we save.
+        let Some(mut current) = self.repository.get_current_user().await? else {
+            return Ok(WordIdentityCleanupReport::default());
+        };
+        if !current.is_onboarding_completed() {
+            return Ok(WordIdentityCleanupReport::default());
+        }
+        let report = current.cleanup_word_identity();
+        if report.groups_merged == 0 && report.examples_rebased == 0 {
             return Ok(report);
         }
-        // Re-read before save: a card created while the cleanup was running
-        // must not be lost. Applying the same cleanup to the fresh record
-        // keeps the result deterministic.
-        if let Some(mut fresh) = self.repository.get_current_user().await? {
-            let fresh_report = fresh.cleanup_word_identity();
-            self.repository.save(&fresh).await?;
-            return Ok(fresh_report);
-        }
-        self.repository.save(&user).await?;
+        self.repository.save(&current).await?;
         Ok(report)
     }
 }
@@ -107,5 +107,48 @@ mod tests {
         let user = repository.get_current_user().await.unwrap().unwrap();
         assert_eq!(user.knowledge_set().study_cards().len(), 1);
         assert!(!user.knowledge_set().deleted_cards().is_empty());
+    }
+    #[tokio::test]
+    async fn cleanup_skips_user_in_onboarding_without_saving() {
+        // Arrange
+        let repository = CountingRepository {
+            inner: InMemoryUserRepository::with_user(User::new(
+                "m@e.st".to_string(),
+                NativeLanguage::Russian,
+                None,
+            )),
+            saves: Cell::new(0),
+        };
+
+        // Act
+        let report = CleanupWordIdentityUseCase::new(&repository)
+            .execute()
+            .await
+            .unwrap();
+
+        // Assert
+        assert_eq!(report.groups_merged, 0);
+        assert_eq!(repository.saves.get(), 0);
+    }
+
+    #[tokio::test]
+    async fn cleanup_without_duplicates_does_not_save() {
+        // Arrange
+        let mut user = User::new("m@e.st".to_string(), NativeLanguage::Russian, None);
+        user.mark_onboarding_completed();
+        let repository = CountingRepository {
+            inner: InMemoryUserRepository::with_user(user),
+            saves: Cell::new(0),
+        };
+
+        // Act
+        let report = CleanupWordIdentityUseCase::new(&repository)
+            .execute()
+            .await
+            .unwrap();
+
+        // Assert
+        assert_eq!(report.groups_merged, 0);
+        assert_eq!(repository.saves.get(), 0);
     }
 }
