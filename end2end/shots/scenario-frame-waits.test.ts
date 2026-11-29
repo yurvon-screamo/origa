@@ -68,6 +68,9 @@ function fakePage(): Page {
     },
     getByTestId: (id: string) => fakeElement(id),
     locator: (selector: string) => fakeElement(selector),
+    waitForFunction: async () => {
+      events.push("settled:consent-overlay");
+    },
     waitForTimeout: async (ms: number) => {
       events.push(`timeout:${ms}`);
     },
@@ -135,14 +138,15 @@ function before(first: string, second: string): void {
   );
 }
 
-test("consent frames only after the boot splash detaches", async () => {
+test("consent frames only after the splash and the overlay fade settle", async () => {
   events.length = 0;
   await consentScenario.run(fakeContext(), fakeSink());
   before(
     "visible:resource-consent-download-button",
     "wait-detached:#origa-boot-splash",
   );
-  before("wait-detached:#origa-boot-splash", "shot:consent-screen");
+  before("wait-detached:#origa-boot-splash", "settled:consent-overlay");
+  before("settled:consent-overlay", "shot:consent-screen");
 });
 
 test("the sets import preview frames the found words, not the spinner", async () => {

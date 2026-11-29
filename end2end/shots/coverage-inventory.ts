@@ -247,7 +247,7 @@ export const inventory: readonly CoverageRow[] = [
     viewports: BOTH,
     status: "excluded",
     exclusion: {
-      code: "no-scenario",
+      code: "owner-question",
       reason:
         "пресет with-word не гарантирует карточку в сетке; сценарий уходит в таймаут — отдельная задача #1768",
       source: "Words",
@@ -496,7 +496,7 @@ export const inventory: readonly CoverageRow[] = [
     viewports: BOTH,
     status: "excluded",
     exclusion: {
-      code: "no-scenario",
+      code: "owner-question",
       reason:
         "сценарий испускает только acquaintance-example; answer-example не появляется — отдельная задача #1768",
       source: "Example",
@@ -647,7 +647,7 @@ export const inventory: readonly CoverageRow[] = [
       ...(status === "excluded"
         ? {
             exclusion: {
-              code: "no-scenario" as const,
+              code: "owner-question" as const,
               reason:
                 "вид не испускается сценарием в этом прогоне; отдельная задача #1768",
               source,
@@ -744,13 +744,9 @@ export const inventory: readonly CoverageRow[] = [
     scenario: null,
     screens: ["grammar-practice-answer", "grammar-practice-complete"],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "no-scenario",
-      reason:
-        "компонент достижим, но ни один сценарий каталога не испускает grammar-practice-answer/-complete; отдельная задача #1768",
-      source: "grammar-practice-complete",
-    },
+    // No scenario emits these screens; the stored frames came from an
+    // uncommitted edit and are not proof. Hole tracked in #1768.
+    status: "gap",
   },
   {
     id: "surface:download-consent",

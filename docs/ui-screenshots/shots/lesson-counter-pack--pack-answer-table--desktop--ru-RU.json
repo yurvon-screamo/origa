@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 250879,
-  "sha256": "fc05b50b0889fd75c4bfc883496ac61c8f5e080b8d076a6ec31c008afa62f202",
-  "capturedAt": "2026-11-28T12:23:56.950Z",
-  "commit": "33ad91cc948f740b6c38d6a6313a7140f353d391",
-  "baseURL": "http://localhost:1441",
-  "cdnBaseUrl": "http://localhost:8091",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691/lesson-counter-pack--pack-answer-table--desktop-0bd919c2.png",
-  "uploadedSha256": "0bd919c2a97b778a109a70306e63420dd94b8f958219c1e09a1c71e1adbf9fc5",
-  "uploadedAt": "2026-11-27T16:22:46.081Z"
+  "bytes": 250170,
+  "sha256": "050f734a7729586c3bdf23fca5630032606baf3ce1c0c5c061e94056cbe18de6",
+  "capturedAt": "2026-11-28T01:38:43.753Z",
+  "commit": "7f6660c0f0de79aa3849884d8e9a9587bdfa5134",
+  "baseURL": "http://localhost:1431",
+  "cdnBaseUrl": "http://localhost:8083",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-counter-pack--pack-answer-table--desktop-050f734a.png",
+  "uploadedSha256": "050f734a7729586c3bdf23fca5630032606baf3ce1c0c5c061e94056cbe18de6",
+  "uploadedAt": "2026-11-28T12:37:38.619Z"
 }

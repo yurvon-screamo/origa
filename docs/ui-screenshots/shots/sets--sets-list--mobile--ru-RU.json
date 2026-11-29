@@ -10,11 +10,11 @@
   "fullPage": false,
   "bytes": 226909,
   "sha256": "07c83f27edaefa4c9797aa724ccc1030b0a8a7b018baf07fdc0c9fd44cc73662",
-  "capturedAt": "2026-11-28T13:16:45.947Z",
-  "commit": "33ad91cc948f740b6c38d6a6313a7140f353d391",
-  "baseURL": "http://localhost:1441",
-  "cdnBaseUrl": "http://localhost:8091",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "capturedAt": "2026-11-28T02:39:14.574Z",
+  "commit": "7f6660c0f0de79aa3849884d8e9a9587bdfa5134",
+  "baseURL": "http://localhost:1431",
+  "cdnBaseUrl": "http://localhost:8083",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/sets--sets-list--mobile-07c83f27.png",
+  "uploadedSha256": "07c83f27edaefa4c9797aa724ccc1030b0a8a7b018baf07fdc0c9fd44cc73662",
+  "uploadedAt": "2026-11-28T12:36:24.604Z"
 }
