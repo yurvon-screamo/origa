@@ -7,8 +7,8 @@ use leptos::task::spawn_local;
 use leptos::wasm_bindgen::JsCast;
 use leptos_use::use_event_listener;
 use origa::domain::{
-    NativeLanguage, PartOfSpeech, TokenTranslation, hiragana_to_katakana, lookup_precomputed,
-    lookup_tokens_translations, tokenize_text,
+    NativeLanguage, PartOfSpeech, TokenTranslation, hiragana_to_katakana, katakana_to_hiragana,
+    lookup_precomputed, lookup_tokens_translations, tokenize_text,
 };
 
 use crate::feedback::{FeedbackCategory, FeedbackContext, FeedbackSource, FeedbackSubject};
@@ -428,8 +428,10 @@ fn TokenPopup(
 ) -> impl IntoView {
     let i18n = use_i18n();
     // Kana particles have the same reading as their surface; printing both
-    // lines would duplicate them in the popup.
-    let reading = (reading != surface).then_some(reading);
+    // lines would duplicate them in the popup. Compare in hiragana so the
+    // katakana ruby norm does not make が and ガ look different here.
+    let reading =
+        (katakana_to_hiragana(&reading) != katakana_to_hiragana(&surface)).then_some(reading);
     let popup_ref: NodeRef<leptos::html::Div> = NodeRef::new();
     let shift_x: RwSignal<f64> = RwSignal::new(0.0);
 
