@@ -42,16 +42,17 @@ pub fn fetch_decision(cache_hit: bool, cdn_unreachable: bool) -> FetchDecision {
 static CDN_UNREACHABLE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 #[cfg(any(target_arch = "wasm32", test))]
-pub fn mark_cdn_unreachable() {
+pub fn mark_cdn_unreachable(cause: &str) {
     // The clear→set transition is itself the root incident of the loading
     // pipeline (uwuwu#1454 round 6 review): an online user whose CDN host
     // is dead (refusal, DNS, TLS, idle timeout) used to leave zero events
     // — the verdict now reports once per unavailability episode, at the
-    // probe/manifest root. The loaders' cascading failures stay
-    // breadcrumbs through the shared severity gate.
+    // probe/manifest root, carrying the transport cause it was recorded
+    // with. The loaders' cascading failures stay breadcrumbs through the
+    // shared severity gate.
     let first = !CDN_UNREACHABLE.swap(true, std::sync::atomic::Ordering::Release);
     if first {
-        crate::tracing_console::report_cdn_unreachable_incident();
+        crate::tracing_console::report_cdn_unreachable_incident(cause);
     }
 }
 
@@ -1001,7 +1002,7 @@ mod tests {
         clear_cdn_unreachable();
         assert!(!is_cdn_unreachable());
 
-        mark_cdn_unreachable();
+        mark_cdn_unreachable("test");
         assert!(is_cdn_unreachable());
 
         clear_cdn_unreachable();
@@ -1040,7 +1041,7 @@ mod tests {
             }
         }
         clear_cdn_unreachable();
-        mark_cdn_unreachable();
+        mark_cdn_unreachable("test");
         let _guard = UnreachableGuard;
 
         let started = std::time::Instant::now();

@@ -959,7 +959,7 @@ mod tests {
         assert!(!should_retry_after_error(&refused));
 
         // A proven-unreachable CDN makes any failure terminal for now.
-        mark_cdn_unreachable();
+        mark_cdn_unreachable("test");
         assert!(!should_retry_after_error(&http_500));
         clear_cdn_unreachable();
     }
@@ -1045,6 +1045,7 @@ mod wasm_tests {
     #[wasm_bindgen_test]
     async fn tracked_critical_failure_online_is_error() {
         let _online = OnlineOverride::install(true);
+        let _reachable = crate::core::tauri_mock::CdnReachableGuard::install();
         let flag = RwSignal::new(false);
         log_capture::install();
         log_capture::take_events();

@@ -84,7 +84,7 @@ pub async fn check_and_invalidate() -> Result<(), OrigaError> {
             // else (refusal, idle timeout) is a network-level failure:
             // record the verdict so cache misses refuse instantly.
             if !error_reason_starts_with_http(&e) {
-                super::cdn_provider::mark_cdn_unreachable();
+                super::cdn_provider::mark_cdn_unreachable(&e.to_string());
             }
             tracing::warn!(error = ?e, "Failed to fetch remote manifest, skipping invalidation");
             return Ok(());
@@ -186,7 +186,7 @@ pub async fn probe_manifest_reachable() -> bool {
     match crate::utils::net_timeout::send_request_idle(&url, &init, PROBE_IDLE_MS).await {
         Ok(_) => true,
         Err(e) => {
-            super::cdn_provider::mark_cdn_unreachable();
+            super::cdn_provider::mark_cdn_unreachable(&e.to_string());
             tracing::debug!(error = ?e, "CDN probe failed");
             false
         },

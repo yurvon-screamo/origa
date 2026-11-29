@@ -101,7 +101,7 @@ const MOUNT_REAP_THRESHOLD: usize = 80;
 const MOUNT_REAP_SLICE: usize = 4;
 
 /// One retained mount: its wrapper element and the deferred disposer.
-type LeakedMount = (web_sys::Element, Box<dyn FnOnce()>);
+type RetainedMount = (web_sys::Element, Box<dyn FnOnce()>);
 
 /// Registers a fresh mount and, past [`MOUNT_REAP_THRESHOLD`], disposes up
 /// to [`MOUNT_REAP_SLICE`] oldest entries per call: `UnmountHandle::drop`
@@ -110,7 +110,7 @@ type LeakedMount = (web_sys::Element, Box<dyn FnOnce()>);
 /// and the wrapper div leaves the DOM.
 fn reap_stale_mounts(wrapper: web_sys::Element, disposer: Box<dyn FnOnce()>) {
     thread_local! {
-        static MOUNTS: std::cell::RefCell<Vec<LeakedMount>> =
+        static MOUNTS: std::cell::RefCell<Vec<RetainedMount>> =
             const { std::cell::RefCell::new(Vec::new()) };
     }
     MOUNTS.with(|mounts| {

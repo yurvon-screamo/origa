@@ -93,12 +93,11 @@ const ANDROID_UA: &str = "Mozilla/5.0 (Linux; Android 15; Pixel 6) AppleWebKit/5
 /// How long a test waits for spawned tasks, in 10 ms ticks.
 const COMPLETION_TICKS: u32 = 300;
 /// Fake invoke resolution delay. Spawned callers are scheduled by the browser,
-/// so the shared-query window must outlast a slow CI scheduler; the 25 ms
-/// value let the third caller arrive after the first query had settled.
-/// 150 ms is the #992-pinned value; a round-5 experiment raised it to 400
-/// (GC-sweep paranoia) and back — the window costs the whole suite real
-/// time against the runner deadline (uwuwu#1454 round 6), and the stall
-/// that broke it under load (burst mount reaping) is amortized since.
+/// so the shared-query window must outlast a slow CI scheduler: 25 ms let
+/// the third caller arrive after the first query had settled. 150 ms is
+/// the #992-pinned value — the suite pays this window once per invoke
+/// test against the runner's whole-run deadline, so it stays at the
+/// smallest proven value.
 const FAKE_INVOKE_DELAY_MS: i32 = 150;
 
 /// Resets every piece of module state a capabilities test can observe:

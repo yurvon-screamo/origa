@@ -73,13 +73,15 @@ pub(crate) fn is_browser_online() -> bool {
 /// canonical incident (dead host / DNS / TLS while the user is online),
 /// an offline claim is expected degradation.
 #[cfg(any(target_arch = "wasm32", test))]
-pub(crate) fn report_cdn_unreachable_incident() {
+pub(crate) fn report_cdn_unreachable_incident(cause: &str) {
     if is_browser_online() {
         tracing::error!(
-            "CDN is unreachable: startup probe / manifest fetch failed (browser claims online)"
+            "CDN is unreachable ({cause}): startup probe / manifest fetch failed (browser claims online)"
         );
     } else {
-        tracing::warn!("CDN is unreachable: startup probe / manifest fetch failed (offline)");
+        tracing::warn!(
+            "CDN is unreachable ({cause}): startup probe / manifest fetch failed (offline)"
+        );
     }
 }
 
@@ -270,11 +272,14 @@ mod wasm_tests {
             "online failure = incident"
         );
         assert!(events[0].1.contains("X fetch failed"), "message preserved");
-        // The #[track_caller] locator points at THIS call site, not at the
-        // shared gate's internals (uwuwu#1454 round 6).
+        // The #[track_caller] locator (prefixed "[src/", caller's file:line)
+        // rides on the message; the tracing layer appends its own second
+        // locator with the "[origa_ui/src/" prefix — the two are told apart
+        // by the prefix, and this assert pins the caller's one
+        // (uwuwu#1454 round 6 review).
         assert!(
-            events[0].1.contains("tracing_console.rs:"),
-            "source locator rides on the message: {}",
+            events[0].1.contains("[src/tracing_console.rs:"),
+            "caller locator rides on the message: {}",
             events[0].1
         );
         assert!(
@@ -294,10 +299,10 @@ mod wasm_tests {
         log_capture::install();
         log_capture::take_events();
 
-        crate::repository::cdn_provider::mark_cdn_unreachable();
+        crate::repository::cdn_provider::mark_cdn_unreachable("test: host dead");
         // A second mark inside the same episode is deduplicated: the flag
         // is already set, the root is already reported.
-        crate::repository::cdn_provider::mark_cdn_unreachable();
+        crate::repository::cdn_provider::mark_cdn_unreachable("test: host dead");
 
         let events = log_capture::take_events();
         crate::repository::cdn_provider::clear_cdn_unreachable();
@@ -316,6 +321,11 @@ mod wasm_tests {
             "root identity in the message: {}",
             events[0].1
         );
+        assert!(
+            events[0].1.contains("test: host dead"),
+            "the transport cause rides on the root event: {}",
+            events[0].1
+        );
     }
 
     #[wasm_bindgen_test]
@@ -327,7 +337,7 @@ mod wasm_tests {
         log_capture::install();
         log_capture::take_events();
 
-        crate::repository::cdn_provider::mark_cdn_unreachable();
+        crate::repository::cdn_provider::mark_cdn_unreachable("test: host dead");
 
         let events = log_capture::take_events();
         crate::repository::cdn_provider::clear_cdn_unreachable();
@@ -343,7 +353,7 @@ mod wasm_tests {
         // `onLine=true`) — the cascade must degrade to breadcrumbs; the
         // episode's ONE root event already landed at the probe point.
         let _online = OnlineOverride::install(true);
-        crate::repository::cdn_provider::mark_cdn_unreachable();
+        crate::repository::cdn_provider::mark_cdn_unreachable("test: host dead");
         log_capture::install();
         log_capture::take_events(); // drain the root event from the mark
         report_network_failure("Failed to load probe-direction-res: dead");

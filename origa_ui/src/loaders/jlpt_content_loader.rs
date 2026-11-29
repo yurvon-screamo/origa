@@ -155,6 +155,11 @@ fn build_counters_index(content: &mut JlptContent) {
     }
 }
 
+/// Guard against duplicate empty-content reports across retry attempts
+/// (uwuwu#1454 round 7: `load_with_retry` re-enters the loader).
+static EMPTY_CONTENT_REPORTED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
 async fn load_words(content: &mut JlptContent) -> Result<(), OrigaError> {
     use futures::future::join_all;
 
@@ -187,6 +192,7 @@ async fn load_words(content: &mut JlptContent) -> Result<(), OrigaError> {
     // files fetch in parallel, a dead CDN would otherwise emit five events
     // for one root cause (uwuwu#1454 review).
     let mut fetch_failures: Vec<String> = Vec::new();
+    let mut parse_failures: usize = 0;
     for (idx, (level, filename)) in levels.iter().enumerate() {
         match &results[idx] {
             Ok(json) => match serde_json::from_str::<JlptWordsFile>(json) {
@@ -200,6 +206,7 @@ async fn load_words(content: &mut JlptContent) -> Result<(), OrigaError> {
                     tracing::info!("JLPT {:?} words loaded: {}", level, count);
                 },
                 Err(e) => {
+                    parse_failures += 1;
                     tracing::error!(
                         "JLPT {:?} words parse error for {}: {:?}",
                         level,
@@ -230,13 +237,19 @@ async fn load_words(content: &mut JlptContent) -> Result<(), OrigaError> {
 
     let total_words: usize = content.words_by_level.values().map(|s| s.len()).sum();
     if total_words == 0 {
-        // Fetch failures were already severity-routed by the aggregate
-        // above; reaching here without them means every file arrived and
-        // parsed but holds no words — a content bug regardless of
+        // Fetch failures were already severity-routed by the aggregate and
+        // parse failures by their per-level `error!` above — this report
+        // fires only when neither happened, i.e. every file arrived,
+        // parsed and held zero words: a content bug regardless of
         // connectivity (the rule this loader pins). It used to be caught
         // only by the caller's unconditional `error!`, which is now a
-        // breadcrumb-safe debug (uwuwu#1454 round 6).
-        if fetch_failures.is_empty() {
+        // breadcrumb-safe debug (uwuwu#1454 round 6 review). Once per
+        // process: `load_with_retry` re-enters this loader, and the same
+        // content bug must not report again per attempt.
+        if fetch_failures.is_empty()
+            && parse_failures == 0
+            && !EMPTY_CONTENT_REPORTED.swap(true, std::sync::atomic::Ordering::SeqCst)
+        {
             tracing::error!(
                 "JLPT words content is empty: all level files fetched and parsed, zero words"
             );

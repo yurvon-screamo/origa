@@ -5512,7 +5512,11 @@ mod know_confirm_dispose {
         }
         // Unarmed run: late task panics go undetected by THIS test (the
         // runner still fails the test that owns the panic). The detector
-        // must not become a second failure on top of a foreign one.
+        // must not become a second failure on top of a foreign one — but
+        // the silent green would guarantee nothing, so leave a trace.
+        tracing::warn!(
+            "task-panic detector unarmed: a foreign panic kept the thread's panic counter non-zero; late-panic detection is off for this run"
+        );
     }
 
     fn assert_no_task_panic(context: &str) {

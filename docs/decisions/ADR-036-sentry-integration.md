@@ -433,7 +433,8 @@ error! point — produced **zero** Sentry events since this ADR shipped:
     `debug-files upload -t elf <path>...` — 3.x removed `--no-progress`
     and `--include`, and the first wiring died on exactly that; DIFs bind
     by build-id, so there is no release flag to pass. **Release-train
-    policy (explicit, review round 2; owner fork still open — see below):
+    policy (explicit, review round 2; owner fork, uwuwu#1454 question 2 —
+    keep non-blocking vs make upload blocking on tag builds):
     the upload step is `continue-on-error` — missing debug files degrade
     crash symbolication but must not fail the tag build** (a rotated token
     with wrong scopes would otherwise red-light the whole release). The
