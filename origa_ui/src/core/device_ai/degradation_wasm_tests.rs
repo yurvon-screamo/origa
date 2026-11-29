@@ -10,7 +10,6 @@
 #![cfg(all(target_arch = "wasm32", test))]
 
 use wasm_bindgen::JsValue;
-use wasm_bindgen_futures::JsFuture;
 use wasm_bindgen_test::*;
 
 use super::{Feature, available, reset_cached_capabilities};
@@ -94,10 +93,15 @@ async fn web_platform_skips_the_query_without_a_round_trip() {
     // background poll invokes only foreign commands, which the mock below
     // answers without emitting a graded event (uwuwu#1757).
     log_capture::take_events();
-    // Desktop UA is pinned explicitly: relying on the runner's UA made this
-    // test depend on the CI browser and on other suites' UA overrides. Since
-    // uwuwu#1098 plugin-less platforms skip the query before any invoke: no
-    // caps failure to grade, only "no plugin round-trip, no error event".
+    // uwuwu#1757: on CI the preceding `three_concurrent…` test panicked under
+    // panic=abort — the JS trap shim kept the instance alive without unwinding,
+    // so that test's Android-UA guard was never dropped and this test inherited
+    // `android` in Navigator.prototype. Model that leaked guard here: both
+    // overrides are RAII, so the genuine descriptor is restored on drop and the
+    // model does not outlive this test. With the platform forced to `android`
+    // the own `available()` call would invoke the plugin and emit the exact CI
+    // signature — the Desktop pin below is what actually prevents the cascade.
+    let _leaked_android_ua = UserAgentOverride::install(ANDROID_UA);
     let _ua = UserAgentOverride::install(DESKTOP_LINUX_UA);
     let _mock = TauriMock::install(|command, _args| {
         let command = command.as_string().unwrap_or_default();
@@ -109,19 +113,6 @@ async fn web_platform_skips_the_query_without_a_round_trip() {
             JsValue::UNDEFINED
         }
     });
-
-    // uwuwu#1757: the leaked selftest pull-poll invokes a foreign command
-    // through this same process-global bridge during this test's window on CI.
-    // Inject one deterministically: a non-plugin command must resolve cleanly,
-    // never be rejected as an `[UNEXPECTED]` plugin round-trip. A mock reverted
-    // to reject-all would fail this pin without relying on the flaky local
-    // interleaving.
-    let foreign = crate::core::tauri::invoke_promise("get_current_deep_link", &JsValue::UNDEFINED)
-        .expect("foreign bridge call starts");
-    assert!(
-        JsFuture::from(foreign).await.is_ok(),
-        "foreign IPC must not be rejected as a plugin round-trip"
-    );
 
     let routed = available(Feature::TextRecognition).await;
     assert!(!routed, "plugin-less platforms route to the fallback");
