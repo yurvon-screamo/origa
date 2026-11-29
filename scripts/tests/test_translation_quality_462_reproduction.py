@@ -71,6 +71,12 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def test_corpus_snapshot_date_is_the_frozen_fact(witness: dict[str, Any]) -> None:
+    # This date is the skip key of the live test. If it drifts, that test
+    # silently disables itself instead of checking the corpus.
+    assert witness["corpus_snapshot"]["manifest_generated_at"] == "2026-11-28T21:50:09Z"
+
+
 def test_no_op_rows_outside_changes_are_recorded(witness: dict[str, Any]) -> None:
     changed = {change["sid"] for change in witness["changes"]}
     assert {row["sid"] for row in witness["no_change"]} - changed
@@ -137,6 +143,7 @@ def test_live_corpus_reproduction(witness: dict[str, Any], tmp_path: Path) -> No
     manifest: dict[str, Any] = json.loads(manifest_path.read_text(encoding="utf-8"))
     if manifest["generated_at"] != witness["corpus_snapshot"]["manifest_generated_at"]:
         pytest.skip("corpus manifest moved past the witness snapshot")
+    assert manifest["files"] == witness["corpus_snapshot"]["files"]
 
     shard_hashes = witness["reproduction"]["shard_hashes"]
     changes_by_shard: dict[str, list[dict[str, Any]]] = defaultdict(list)
