@@ -59,12 +59,20 @@ def test_compound_fixes_use_ja_and_en_sense_evidence(
         text = fix["after"].lower()
         if fix["sid"] == 14401:
             assert "тык" not in text and "толк" not in text, fix
-            assert any(word in text for word in ("опер", "полож", "локт")), fix
+            assert any(word in text for word in ("не ", "перестань", "прекрати")), fix
+            assert any(word in text for word in ("опер", "опир", "полож")), fix
+            assert "локт" in text, fix
         else:
-            assert any(word in text for word in ("удар", "мяч", "бить")), fix
+            assert any(word in text for word in ("бьют", "удар", "бить")), fix
+            assert any(word in text for word in ("мяч", "шар")), fix
             assert any(word in text for word in ("мукур", "мыльн")), fix
-        senses = " ".join(str(item.get("sense", "")) for item in fix["evidence"])
-        assert senses.strip()
+        senses = {str(item["sense"]).strip() for item in fix["evidence"]}
+        assert senses and "" not in senses, fix
+        assert (
+            any("опер" in sense for sense in senses)
+            if fix["sid"] == 14401
+            else any("удар" in sense for sense in senses)
+        ), fix
         locales = {item["locale"] for item in fix["evidence"]}
         assert {"ja", "en"} <= locales
         sources = {"ja": fix["ja"], "en": fix["en"], "ko": fix["ko"]}

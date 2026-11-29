@@ -96,6 +96,13 @@ def test_patch_set_archive_is_attached(witness: dict[str, object]) -> None:
     assert re.fullmatch(r"[0-9a-f]{64}", archive["sha256"])
     assert archive["bytes"] > 0
     assert "scripts" in archive["contents"]
+    contract = witness["patch_set"]["apply_contract"]
+    assert "до записи" in contract["before_check"]
+    assert "files[*].after" in contract["archive_after_check"]
+    assert "before/" in contract["backup"]
+    assert "восстанавливается" in contract["failure"]
+    assert "restore" in contract["restore"]
+    assert "after-сверка" in contract["rkyv"]
 
 
 def test_manifest_reference_is_a_scratch_snapshot(
