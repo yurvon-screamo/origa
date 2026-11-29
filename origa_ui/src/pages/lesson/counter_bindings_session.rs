@@ -44,21 +44,17 @@ fn should_speak_binding_reading(is_muted: bool, reading: &str) -> bool {
 }
 
 /// Единственный резолв пути клипа связки: и reveal, и кнопка повтора
-/// берут путь отсюда. Чтение берётся из того же реестра, что и ответ, —
-/// перепутанный порядок аргументов или связка-сирота не дадут тихий 404.
-pub(super) fn binding_audio_path(suffix: &str, number: u8) -> Option<String> {
-    let entry = origa::dictionary::counters::get_counter(suffix)?;
-    let reading = entry.reading_for(number)?;
-    Some(counter_audio_path(suffix, number, reading))
+/// берут путь отсюда. Чтение приходит из того же сигнала, что и ответ, —
+/// перепутанный порядок аргументов не даст тихий 404.
+pub(super) fn binding_audio_path(suffix: &str, number: u8, reading: &str) -> String {
+    counter_audio_path(suffix, number, reading)
 }
 
 /// Один канал звука связки: записанный клип и TTS-деградация (общая
 /// механика урока `lesson_card`). Вынесено из компонента, чтобы reveal
 /// не дублировал prefetch-контракт.
-fn play_binding_audio(suffix: &str, number: u8, reading: &str) {
-    let Some(path) = binding_audio_path(suffix, number) else {
-        return;
-    };
+pub(super) fn play_binding_audio(path: &str, reading: &str) {
+    let path = path.to_string();
     let reading = reading.to_string();
     crate::ui_components::stop_current_audio();
     spawn_local(async move {
@@ -216,7 +212,8 @@ pub fn CounterBindingsSession(
         // Фронт связки НЕ озвучивается: звучащее чтение выдало бы ответ.
         let reading = current_reading.get_untracked();
         if should_speak_binding_reading(is_muted.get_untracked(), &reading) {
-            play_binding_audio(&suffix.get_value(), number, &reading);
+            let path = binding_audio_path(&suffix.get_value(), number, &reading);
+            play_binding_audio(&path, &reading);
         }
     };
 
@@ -261,7 +258,9 @@ pub fn CounterBindingsSession(
                     // AudioButtons не берёт реактивный text — компонент
                     // пересоздаётся замыканием на каждой смене связки.
                     let reading = current_reading.get();
-                    let path = binding_audio_path(&suffix.get_value(), current_number.get());
+                    let path = (!reading.is_empty()).then(|| {
+                        binding_audio_path(&suffix.get_value(), current_number.get(), &reading)
+                    });
                     view! {
                         <div class="ml-auto">
                             <AudioButtons
