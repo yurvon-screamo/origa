@@ -43,11 +43,22 @@ fn should_speak_binding_reading(is_muted: bool, reading: &str) -> bool {
     !is_muted && !reading.is_empty()
 }
 
+/// Единственный резолв пути клипа связки: и reveal, и кнопка повтора
+/// берут путь отсюда. Чтение берётся из того же реестра, что и ответ, —
+/// перепутанный порядок аргументов или связка-сирота не дадут тихий 404.
+pub(super) fn binding_audio_path(suffix: &str, number: u8) -> Option<String> {
+    let entry = origa::dictionary::counters::get_counter(suffix)?;
+    let reading = entry.reading_for(number)?;
+    Some(counter_audio_path(suffix, number, reading))
+}
+
 /// Один канал звука связки: записанный клип и TTS-деградация (общая
-/// механика урока `lesson_card`). Вынесено из компонента, чтобы reveal и
-/// view не дублировали prefetch-контракт.
+/// механика урока `lesson_card`). Вынесено из компонента, чтобы reveal
+/// не дублировал prefetch-контракт.
 fn play_binding_audio(suffix: &str, number: u8, reading: &str) {
-    let path = counter_audio_path(suffix, number, reading);
+    let Some(path) = binding_audio_path(suffix, number) else {
+        return;
+    };
     let reading = reading.to_string();
     crate::ui_components::stop_current_audio();
     spawn_local(async move {
@@ -250,16 +261,12 @@ pub fn CounterBindingsSession(
                     // AudioButtons не берёт реактивный text — компонент
                     // пересоздаётся замыканием на каждой смене связки.
                     let reading = current_reading.get();
-                    let path = counter_audio_path(
-                        &suffix.get_value(),
-                        current_number.get(),
-                        &reading,
-                    );
+                    let path = binding_audio_path(&suffix.get_value(), current_number.get());
                     view! {
                         <div class="ml-auto">
                             <AudioButtons
                                 text=reading
-                                audio_path=Some(path)
+                                audio_path=path
                                 test_id=Signal::derive(|| "counter-binding-audio-btn".to_string())
                             />
                         </div>

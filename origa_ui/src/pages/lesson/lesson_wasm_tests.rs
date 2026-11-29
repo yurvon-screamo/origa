@@ -6475,4 +6475,61 @@ mod counter_pack_contract {
             "the common counter step follows the pack"
         );
     }
+
+    /// uwuwu#1038: reveal must prefetch the recorded clip by the key derived
+    /// from the registry reading, exactly like #528's example autoplay.
+    /// A swapped argument here would silently degrade to TTS — audible only
+    /// for users without a platform voice, so the blob-URL cache is the
+    /// deterministic discriminator (no network stubs, no speechSynthesis).
+    #[wasm_bindgen_test]
+    async fn counter_pack_reveal_prefetches_clip_by_registry_key() {
+        use crate::pages::lesson::counter_bindings_session::binding_audio_path;
+        use crate::repository::cdn_provider::{fetch_text_verified, get_cached_blob_url};
+
+        origa::dictionary::counters::init_minimal_counters();
+        // Same soft environment gate as the #528 analogue: no CDN on the
+        // runner means no prefetch is observable, not a broken wiring.
+        if fetch_text_verified("counters/counters.json").await.is_err() {
+            tracing::warn!("CDN unreachable — skipping the counter clip prefetch test");
+            return;
+        }
+
+        // Exact key emitted by tts/gen_counter_audio.py for 本 × 1 (いっぽん).
+        let clip = binding_audio_path("本", 1).expect("本/1 has a registry reading");
+        assert_eq!(clip, "counters/audio/0000000000VM1C06BD9N2EDTTS.opus");
+        assert!(
+            get_cached_blob_url(&clip).is_none(),
+            "precondition: clip not cached before reveal"
+        );
+
+        let on_rate = Callback::new(|_: (u8, origa::domain::Rating, bool)| ());
+        let wrapper = create_wrapper();
+        mount_with_i18n(&wrapper, move || {
+            view! {
+                <CounterBindingsSession
+                    card=origa::domain::Card::Counter(CounterCard::new("本"))
+                    items=vec![origa::domain::CounterBindingItem::new(1)]
+                    on_rate_binding=on_rate
+                    is_muted=Signal::derive(|| false)
+                    test_id=Signal::derive(|| "counter-bindings-card".to_string())
+                />
+            }
+            .into_any()
+        });
+        tick().await;
+
+        wrapper
+            .query_selector("[data-testid=\"counter-binding-show-answer-btn\"]")
+            .unwrap()
+            .expect("reveal button")
+            .dyn_into::<web_sys::HtmlElement>()
+            .unwrap()
+            .click();
+
+        let announced = wait_until(|| get_cached_blob_url(&clip).is_some(), 80, 250).await;
+        assert!(
+            announced,
+            "reveal prefetched the recorded clip by its derived key"
+        );
+    }
 }
