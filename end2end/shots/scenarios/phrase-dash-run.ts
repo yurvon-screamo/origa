@@ -143,7 +143,7 @@ export const phraseDashRunScenario: ShotScenario = {
     }
     await waitForAppReady(page);
     await waitForSyncToastToDisappear(page);
-    await sink.shot("phrases-list-clean");
+    await sink.shot("phrases-list-clean", { marker: "phrases-card-text" });
 
     // ── Surface 2: the lesson question card (the bug's surface) ──
     const { completeAcquaintanceHandIfPresent } = await import(
@@ -179,6 +179,8 @@ export const phraseDashRunScenario: ShotScenario = {
     await waitForAppReady(page);
     await waitForSyncToastToDisappear(page);
     await waitForProgressSettled(page);
-    await sink.shot("lesson-phrase-question-clean");
+    await sink.shot("lesson-phrase-question-clean", {
+      marker: "lesson-show-answer-btn",
+    });
   },
 };
