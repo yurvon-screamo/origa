@@ -79,6 +79,8 @@ interface Options {
   fileIssues: boolean;
   /** Capture directory whose manifests are compared with the inventory. */
   run?: string;
+  /** True even when --run carries no value. */
+  runProvided: boolean;
 }
 
 /** Parses `--key value`, `--key=value` and boolean flags. */
@@ -141,6 +143,7 @@ function parseOptions(argv: string[]): Options {
     examModel: last("exam-model") ?? process.env.OLLAMA_MODEL ?? "d3:2b",
     fileIssues: flags.has("file-issues"),
     run: last("run"),
+    runProvided: flags.has("run") || values.has("run"),
   };
 }
 
@@ -168,6 +171,9 @@ function listCommand(): number {
 }
 
 async function coverageCommand(options: Options): Promise<number> {
+  if (options.runProvided && !options.run) {
+    throw new Error("coverage --run needs a directory");
+  }
   return await runCoverage(
     options,
     readManifestEntries,
