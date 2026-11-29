@@ -16,6 +16,8 @@ import type { ShotContext, ShotSink } from "./types.ts";
  */
 const events: string[] = [];
 const scrolls: number[] = [];
+let overlayOpacity = "0.7";
+let settledAt: string | null = null;
 
 // The chart scenario scrolls through `window` inside evaluate(); give
 // the fake page a real sink for that call so a wrong target is visible.
@@ -27,6 +29,30 @@ const scrolls: number[] = [];
   scrollY: 0,
   scrollTo: ({ top }) => scrolls.push(top),
 };
+
+// The consent scenario polls `getComputedStyle(overlay).opacity` until
+// the fade-in ends. Model the DOM so the predicate is actually executed:
+// a wrong selector or an early opacity threshold must fail the pin.
+interface FakeOverlay {
+  readonly kind: "consent-overlay";
+}
+const consentOverlay: FakeOverlay = { kind: "consent-overlay" };
+(
+  globalThis as unknown as {
+    document: {
+      querySelector(selector: string): FakeOverlay | null;
+    };
+    getComputedStyle(element: FakeOverlay): { opacity: string };
+  }
+).document = {
+  querySelector: (selector) =>
+    selector === ".loading-overlay.anima-page-fade" ? consentOverlay : null,
+};
+(
+  globalThis as unknown as {
+    getComputedStyle(element: FakeOverlay): { opacity: string };
+  }
+).getComputedStyle = () => ({ opacity: overlayOpacity });
 
 interface FakeElement {
   readonly id: string;
@@ -72,8 +98,19 @@ function fakePage(): Page {
     },
     getByTestId: (id: string) => fakeElement(id),
     locator: (selector: string) => fakeElement(selector),
-    waitForFunction: async () => {
-      events.push("settled:consent-overlay");
+    waitForFunction: async (predicate: () => boolean) => {
+      // Start mid-fade; a predicate that accepts an unsettled overlay
+      // resolves too early, one with a wrong selector never resolves.
+      overlayOpacity = "0.7";
+      for (let poll = 0; poll < 10; poll++) {
+        if (predicate()) {
+          settledAt = overlayOpacity;
+          events.push("settled:consent-overlay");
+          return true;
+        }
+        overlayOpacity = String(Math.min(1, 0.7 + (poll + 1) * 0.1));
+      }
+      throw new Error("consent overlay never settled");
     },
     waitForTimeout: async (ms: number) => {
       events.push(`timeout:${ms}`);
@@ -144,6 +181,7 @@ function before(first: string, second: string): void {
 
 test("consent frames only after the splash and the overlay fade settle", async () => {
   events.length = 0;
+  settledAt = null;
   await consentScenario.run(fakeContext(), fakeSink());
   before(
     "visible:resource-consent-download-button",
@@ -151,6 +189,11 @@ test("consent frames only after the splash and the overlay fade settle", async (
   );
   before("wait-detached:#origa-boot-splash", "settled:consent-overlay");
   before("settled:consent-overlay", "shot:consent-screen");
+  assert.equal(
+    settledAt,
+    "1",
+    "the frame must wait for full overlay opacity, not a mid-fade state",
+  );
 });
 
 test("the sets import preview frames the found words, not the spinner", async () => {
