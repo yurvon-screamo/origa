@@ -2997,3 +2997,37 @@ fn merge_same_id_keeps_local_content_and_merges_reviews() {
     assert!(matches!(merged.card(), Card::Vocabulary(v) if v.word().text() == "祭り"));
     assert_eq!(merged.memory().reps(), 3);
 }
+
+#[test]
+fn merge_never_moves_reviews_into_a_card_tombstoned_by_the_same_sync() {
+    // Arrange: X has one live alias (doomed by Y's tombstone) and a tombstone
+    // for the reviewed loser. Y sends that loser with three reviews plus a
+    // replacement alias that survives the sync.
+    let doomed = ulid::Ulid::nil();
+    let loser_id = ulid::Ulid::new();
+    let survivor = ulid::Ulid::new();
+    let mut local = KnowledgeSet::new();
+    local
+        .study_cards
+        .insert(doomed, StudyCard::new(create_vocab_card("たべる")));
+    local.deleted_cards.insert(loser_id);
+
+    let mut remote = KnowledgeSet::new();
+    let mut reviewed = StudyCard::new(create_vocab_card("たべました"));
+    for _ in 0..3 {
+        reviewed.apply_review(create_known_memory_state(), crate::domain::Rating::Good);
+    }
+    remote.study_cards.insert(loser_id, reviewed);
+    remote
+        .study_cards
+        .insert(survivor, StudyCard::new(create_vocab_card("食べました")));
+    remote.deleted_cards.insert(doomed);
+
+    // Act
+    local.merge(&remote);
+
+    // Assert: the reviews land on the card that survives the sync.
+    assert!(!local.study_cards().contains_key(&doomed));
+    assert_eq!(local.get_card(survivor).unwrap().memory().reps(), 3);
+    assert_eq!(local.study_cards().len(), 1);
+}

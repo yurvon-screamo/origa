@@ -228,7 +228,9 @@ impl KnowledgeSet {
         self.import_dedup_index = None;
         self.deleted_companion_words
             .extend(new_values.deleted_companion_words.iter().cloned());
-        word_identity_merge::merge_incoming(self, &new_values.study_cards);
+        let mut tombstones = self.deleted_cards.clone();
+        tombstones.extend(new_values.deleted_cards.iter().copied());
+        word_identity_merge::merge_incoming(self, &new_values.study_cards, &tombstones);
         word_identity_merge::merge_deleted(self, &new_values.deleted_cards);
         self.stats.merge(&new_values.stats);
         self.insights.merge(&new_values.insights);

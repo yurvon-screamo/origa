@@ -188,19 +188,6 @@ fn remove_into_winner(
 /// A tombstoned loser can still carry reviews made on a device that had not
 /// seen the cleanup. Merge that memory into the deterministic winner of the
 /// key group before the loser is dropped.
-pub(super) fn merge_loser_memory_into_group(
-    set: &mut super::KnowledgeSet,
-    loser_id: ulid::Ulid,
-    loser: &super::StudyCard,
-) {
-    merge_loser_memory_into_group_excluding(
-        set,
-        loser_id,
-        loser,
-        &std::collections::HashSet::new(),
-    );
-}
-
 /// `excluded` holds ids that are tombstoned in the same batch: a card that is
 /// about to disappear cannot win the group, whatever order the batch is read.
 pub(super) fn merge_loser_memory_into_group_excluding(

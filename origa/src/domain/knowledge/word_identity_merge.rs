@@ -5,9 +5,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::word_identity::{
-    merge_loser_memory_into_group, merge_loser_memory_into_group_excluding,
-};
+use super::word_identity::merge_loser_memory_into_group_excluding;
 use super::{Card, ImportDedupKey, KnowledgeSet, StudyCard};
 use ulid::Ulid;
 
@@ -22,9 +20,13 @@ fn has_exact_duplicate(set: &KnowledgeSet, card: &Card) -> bool {
 }
 
 /// Admit all the other device's cards first. Memory transfer for cards under
-/// a local tombstone is deferred until every incoming winner is present, so
-/// the result does not depend on hash-map order.
-pub(super) fn merge_incoming(set: &mut KnowledgeSet, incoming: &HashMap<Ulid, StudyCard>) {
+/// a tombstone is deferred until every incoming winner is present, and the
+/// recipient is chosen only among cards that survive this sync's tombstones.
+pub(super) fn merge_incoming(
+    set: &mut KnowledgeSet,
+    incoming: &HashMap<Ulid, StudyCard>,
+    tombstones: &HashSet<Ulid>,
+) {
     let mut tombstoned = Vec::new();
     for (id, study_card) in incoming {
         if set.deleted_cards().contains(id) {
@@ -42,7 +44,7 @@ pub(super) fn merge_incoming(set: &mut KnowledgeSet, incoming: &HashMap<Ulid, St
         }
     }
     for (id, card) in tombstoned {
-        merge_loser_memory_into_group(set, id, &card);
+        merge_loser_memory_into_group_excluding(set, id, &card, tombstones);
     }
 }
 
