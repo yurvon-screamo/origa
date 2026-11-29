@@ -58,6 +58,18 @@ fn is_separator(c: char) -> bool {
     )
 }
 
+/// Первый хираганный знак чтения части: у написаний одного слова он общий
+/// (かく / 書く / かいた → か), у предложений из нескольких слов — нет.
+fn first_reading_char(part: &str) -> Option<char> {
+    crate::domain::tokenize_text(part).ok().and_then(|tokens| {
+        tokens.first().map(|token| {
+            katakana_to_hiragana(token.phonological_surface_form())
+                .chars()
+                .next()
+        })?
+    })
+}
+
 fn is_word_char(c: char) -> bool {
     c.is_hiragana() || c.is_katakana() || c.is_kanji() || c == '々'
 }
@@ -110,6 +122,10 @@ pub fn is_writing_list(text: &str) -> bool {
         .collect();
     parts.len() >= 2
         && parts.iter().any(|p| p.chars().any(|c| c.is_kanji()))
+        && parts
+            .iter()
+            .filter_map(|part| first_reading_char(part))
+            .all(|c| Some(c) == first_reading_char(parts[0]))
         && parts
             .iter()
             .all(|p| p.chars().count() <= 24 && p.chars().all(is_word_char) && is_single_writing(p))
@@ -290,7 +306,7 @@ mod tests {
         assert!(is_writing_list("かく、書く、かいた"));
         assert!(is_writing_list("かく, 書く, かいた"));
         assert!(is_writing_list("かく 書く かいた。"));
-        assert!(is_writing_list("時々 時時"));
+        assert!(is_writing_list("時々 時"));
         assert!(!is_writing_list("本を読むのはほんとうに楽しいです。"));
         assert!(!is_writing_list("いえいえ。気をつけて行ってきて下さいね"));
         assert!(!is_writing_list("会う約束をした。お金があった。"));
