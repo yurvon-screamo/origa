@@ -201,7 +201,10 @@ test("the CLI gate proves captured rows, ignores an edited field and rejects a n
     await homeProof(dir, head());
     const honest = cli(dir);
     assert.match(honest.out, /доказано манифестом 2/);
-    assert.match(honest.out, /page:home — Home \[desktop,mobile\] · кадры есть/);
+    assert.match(
+      honest.out,
+      /page:home — Home \[desktop,mobile\] · кадры есть/,
+    );
     assert.doesNotMatch(honest.out, /^ {2}manifest:/m);
 
     // Editing only the self-described field changes nothing.
@@ -215,7 +218,10 @@ test("the CLI gate proves captured rows, ignores an edited field and rejects a n
     const forged = cli(dir);
     assert.match(forged.out, /not an ancestor of HEAD/);
     assert.match(forged.out, /доказано манифестом 0/);
-    assert.doesNotMatch(forged.out, /page:home — Home \[desktop,mobile\] · кадры есть/);
+    assert.doesNotMatch(
+      forged.out,
+      /page:home — Home \[desktop,mobile\] · кадры есть/,
+    );
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
