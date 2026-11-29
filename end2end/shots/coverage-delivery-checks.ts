@@ -1,4 +1,3 @@
-import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -18,6 +17,7 @@ export interface DeliveryCounts {
   readonly frames: number;
   readonly stamped: number;
   readonly legacy: number;
+  readonly invalid: number;
   readonly problems: readonly string[];
 }
 
@@ -30,7 +30,7 @@ export function imageName(entry: RegistryShot): string {
 export function proofFrames(registry: readonly RegistryShot[]): RegistryShot[] {
   const frames: RegistryShot[] = [];
   for (const row of inventory.filter((item) => item.status === "covered")) {
-    assert.ok(row.scenario, `${row.id} has no scenario`);
+    if (!row.scenario) throw new Error(`${row.id} has no scenario`);
     for (const viewport of row.viewports) {
       for (const screen of row.screens) {
         const found = registry.find(
@@ -40,10 +40,11 @@ export function proofFrames(registry: readonly RegistryShot[]): RegistryShot[] {
             entry.locale === "ru-RU" &&
             matchesScreen(screen, entry.screen),
         );
-        assert.ok(
-          found,
-          `${row.id}: no ${viewport} ru-RU frame in the registry for "${screen}"`,
-        );
+        if (!found) {
+          throw new Error(
+            `${row.id}: no ${viewport} ru-RU frame in the registry for "${screen}"`,
+          );
+        }
         frames.push(found);
       }
     }
@@ -109,13 +110,13 @@ function checkStamp(
   png: Buffer,
   name: string,
   problems: string[],
-): "stamped" | "legacy" {
+): "stamped" | "legacy" | "invalid" {
   let proof: ShotProof | null;
   try {
     proof = readProof(png);
   } catch (error) {
     problems.push(`corrupt proof chunk in ${name}: ${String(error)}`);
-    return "legacy";
+    return "invalid";
   }
   if (proof === null) return "legacy";
 
@@ -137,7 +138,7 @@ async function checkFrame(
   entry: RegistryShot,
   framesDir: string,
   problems: string[],
-): Promise<"stamped" | "legacy"> {
+): Promise<"stamped" | "legacy" | "invalid"> {
   const name = imageName(entry);
   let png: Buffer;
   try {
@@ -145,7 +146,7 @@ async function checkFrame(
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       problems.push(`registered PNG is missing: ${name}`);
-      return "legacy";
+      return "invalid";
     }
     throw error;
   }
@@ -163,9 +164,12 @@ export async function checkDelivery(
   const problems: string[] = [];
   let stamped = 0;
   let legacy = 0;
+  let invalid = 0;
   for (const entry of registry) {
-    if ((await checkFrame(entry, framesDir, problems)) === "stamped") stamped++;
-    else legacy++;
+    const state = await checkFrame(entry, framesDir, problems);
+    if (state === "stamped") stamped++;
+    else if (state === "legacy") legacy++;
+    else invalid++;
   }
-  return { frames: registry.length, stamped, legacy, problems };
+  return { frames: registry.length, stamped, legacy, invalid, problems };
 }

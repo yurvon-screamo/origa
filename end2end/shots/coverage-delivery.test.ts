@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 
 import { matchesScreen } from "./coverage-checks.ts";
 import {
@@ -23,6 +23,12 @@ const registryDir = join(repoRoot, "docs/ui-screenshots/shots");
 const BASE_COMMIT = "base-commit";
 const BASE_SCREEN = "home";
 
+const BYTE_PROBLEM =
+  /^(registered PNG is missing|sha256 differs|PNG (size|dimensions) differs|frame does not match its viewport|unknown viewport)/;
+const LINK_PROBLEM =
+  /^(unpublished frame|published hash differs|CDN key does not carry)/;
+const PROOF_PROBLEM = /^(corrupt proof chunk|proof (commit|screen) differs)/;
+
 function matchingProblems(report: DeliveryCounts, pattern: RegExp): string[] {
   return report.problems.filter((problem) => pattern.test(problem));
 }
@@ -34,12 +40,9 @@ test("every registered frame is delivered with matching bytes and dimensions", a
   const report = await checkDelivery(registry, imagesDir);
 
   t.diagnostic(
-    `frames ${report.frames}: ${report.stamped} stamped, ${report.legacy} legacy; covered rows require ${required.size}`,
+    `frames ${report.frames}: ${report.stamped} stamped, ${report.legacy} legacy, ${report.invalid} invalid; covered rows require ${required.size}`,
   );
-  assert.deepEqual(
-    matchingProblems(report, /missing|sha256|size|dimensions|viewport/),
-    [],
-  );
+  assert.deepEqual(matchingProblems(report, BYTE_PROBLEM), []);
 });
 
 test("every published link points at the frame it describes", async () => {
@@ -47,10 +50,7 @@ test("every published link points at the frame it describes", async () => {
 
   const report = await checkDelivery(registry, imagesDir);
 
-  assert.deepEqual(
-    matchingProblems(report, /unpublished|published hash|CDN key/),
-    [],
-  );
+  assert.deepEqual(matchingProblems(report, LINK_PROBLEM), []);
 });
 
 test("every stamp matches its registry commit and screen", async () => {
@@ -58,7 +58,21 @@ test("every stamp matches its registry commit and screen", async () => {
 
   const report = await checkDelivery(registry, imagesDir);
 
-  assert.deepEqual(matchingProblems(report, /proof/), []);
+  assert.deepEqual(matchingProblems(report, PROOF_PROBLEM), []);
+});
+
+test("every delivery problem is classified by one of the three checks", async () => {
+  const registry = await readRegistry(registryDir);
+
+  const report = await checkDelivery(registry, imagesDir);
+  const classified = report.problems.filter(
+    (problem) =>
+      BYTE_PROBLEM.test(problem) ||
+      LINK_PROBLEM.test(problem) ||
+      PROOF_PROBLEM.test(problem),
+  );
+
+  assert.deepEqual(classified, [...report.problems]);
 });
 
 interface DeliveryFixture {
@@ -67,10 +81,12 @@ interface DeliveryFixture {
 }
 
 async function fixture(
+  t: TestContext,
   proof: ShotProof | null,
   overrides: Partial<RegistryShot> = {},
 ): Promise<DeliveryFixture> {
   const dir = await mkdtemp(join(tmpdir(), "delivery-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
   const png = proof === null ? minimalPng() : stampProof(minimalPng(), proof);
   const entry: RegistryShot = {
     schema: 1,
@@ -102,12 +118,8 @@ function homeProof(commit = BASE_COMMIT, screen = BASE_SCREEN): ShotProof {
 }
 
 test("stamped and legacy frames are both counted", async (t) => {
-  const stamped = await fixture(homeProof());
-  const legacy = await fixture(null);
-  t.after(async () => {
-    await rm(stamped.dir, { recursive: true, force: true });
-    await rm(legacy.dir, { recursive: true, force: true });
-  });
+  const stamped = await fixture(t, homeProof());
+  const legacy = await fixture(t, null);
 
   const stampedReport = await checkDelivery(stamped.registry, stamped.dir);
   const legacyReport = await checkDelivery(legacy.registry, legacy.dir);
@@ -115,14 +127,15 @@ test("stamped and legacy frames are both counted", async (t) => {
   assert.equal(stampedReport.frames, 1);
   assert.equal(stampedReport.stamped, 1);
   assert.equal(stampedReport.legacy, 0);
+  assert.equal(stampedReport.invalid, 0);
   assert.equal(legacyReport.frames, 1);
   assert.equal(legacyReport.stamped, 0);
   assert.equal(legacyReport.legacy, 1);
+  assert.equal(legacyReport.invalid, 0);
 });
 
 test("a proof commit that differs from the registry is red", async (t) => {
-  const frames = await fixture(homeProof("forged-commit"));
-  t.after(() => rm(frames.dir, { recursive: true, force: true }));
+  const frames = await fixture(t, homeProof("forged-commit"));
 
   const report = await checkDelivery(frames.registry, frames.dir);
 
@@ -132,8 +145,7 @@ test("a proof commit that differs from the registry is red", async (t) => {
 });
 
 test("a proof screen that differs from the registry is red", async (t) => {
-  const frames = await fixture(homeProof(BASE_COMMIT, "other"));
-  t.after(() => rm(frames.dir, { recursive: true, force: true }));
+  const frames = await fixture(t, homeProof(BASE_COMMIT, "other"));
 
   const report = await checkDelivery(frames.registry, frames.dir);
 
@@ -143,8 +155,7 @@ test("a proof screen that differs from the registry is red", async (t) => {
 });
 
 test("a wrong sha256 is red even for a legacy frame", async (t) => {
-  const frames = await fixture(null, { sha256: "0".repeat(64) });
-  t.after(() => rm(frames.dir, { recursive: true, force: true }));
+  const frames = await fixture(t, null, { sha256: "0".repeat(64) });
 
   const report = await checkDelivery(frames.registry, frames.dir);
 
@@ -152,8 +163,7 @@ test("a wrong sha256 is red even for a legacy frame", async (t) => {
 });
 
 test("a damaged proof chunk is red, not a legacy frame", async (t) => {
-  const frames = await fixture(homeProof());
-  t.after(() => rm(frames.dir, { recursive: true, force: true }));
+  const frames = await fixture(t, homeProof());
   const entry = frames.registry[0];
   const file = join(frames.dir, imageName(entry));
   const png = await readFile(file);
@@ -168,11 +178,13 @@ test("a damaged proof chunk is red, not a legacy frame", async (t) => {
   assert.ok(
     report.problems.some((problem) => /corrupt proof chunk/.test(problem)),
   );
+  assert.equal(report.stamped, 0);
+  assert.equal(report.legacy, 0);
+  assert.equal(report.invalid, 1);
 });
 
 test("a missing PNG is red even for a legacy row", async (t) => {
-  const frames = await fixture(null);
-  t.after(() => rm(frames.dir, { recursive: true, force: true }));
+  const frames = await fixture(t, null);
   await rm(join(frames.dir, imageName(frames.registry[0])));
 
   const report = await checkDelivery(frames.registry, frames.dir);
@@ -182,6 +194,9 @@ test("a missing PNG is red even for a legacy row", async (t) => {
       /registered PNG is missing/.test(problem),
     ),
   );
+  assert.equal(report.stamped, 0);
+  assert.equal(report.legacy, 0);
+  assert.equal(report.invalid, 1);
 });
 
 test("byte-identical captures keep their own capture time", async () => {
