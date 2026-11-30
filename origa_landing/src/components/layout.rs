@@ -73,7 +73,7 @@ pub fn Layout(locale: Locale) -> impl IntoView {
                         vec![
                             view! { <span class="landing-header__lang-sep">" · "</span> }.into_any(),
                             view! {
-                                <a href=href class="landing-header__lang-link" attr:data-locale=code>
+                                <a href=href class="landing-header__lang-link" data-locale=code>
                                     {label}
                                 </a>
                             }
