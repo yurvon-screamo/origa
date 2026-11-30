@@ -1,5 +1,5 @@
-use super::writing_forms::{hiragana_reading, is_writing_list, lemma_forms, verb_forms};
-use super::writing_list::is_punctuated_writing_list;
+use super::writing_forms::{hiragana_reading, lemma_forms, verb_forms};
+use super::writing_list::is_writing_list_mode;
 use crate::{
     domain::tokenizer::TokenInfo,
     domain::{JapaneseChar, JapaneseText, OrigaError, PartOfSpeech, User, tokenize_text},
@@ -187,7 +187,7 @@ impl<'a, R: UserRepository> AnalyzeTextForCardsUseCase<'a, R> {
 
         // Только список написаний одного слова схлопывается; в предложении
         // каждое самостоятельное слово остаётся в выдаче (uwuwu#1463, NFT-3).
-        let anchors = if is_writing_list(&text) || is_punctuated_writing_list(&text) {
+        let anchors = if is_writing_list_mode(&text) {
             writing_anchors(&tokens, &text)
         } else {
             Vec::new()
@@ -289,6 +289,7 @@ impl<'a, R: UserRepository> AnalyzeTextForCardsUseCase<'a, R> {
 mod tests {
     use super::*;
     use crate::domain::tokenizer::TokenInfo;
+    use crate::use_cases::writing_forms::is_writing_list;
 
     /// Пары «числительное → суффикс» детектятся только по реестру:
     /// суффикс вне реестра или не-числительный сосед игнорируются.

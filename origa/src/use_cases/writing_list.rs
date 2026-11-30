@@ -7,7 +7,7 @@
 use crate::domain::tokenizer::{PartOfSpeech, TokenInfo};
 use crate::domain::{JapaneseChar, JapaneseText, katakana_to_hiragana, tokenize_text};
 
-use super::writing_forms::lemma_forms;
+use super::writing_forms::{is_writing_list, lemma_forms};
 
 /// Punctuation that may separate writings. Other signs stay out of scope.
 const SEPARATORS: [char; 12] = [
@@ -109,6 +109,11 @@ fn parse_part(part: &str) -> Option<(WritingPart, String, bool)> {
         return None;
     }
     parse_kanji_part(part, &tokens)
+}
+
+/// Both accepted writing-list modes: whitespace (#1463) and punctuation (#1788).
+pub(crate) fn is_writing_list_mode(text: &str) -> bool {
+    is_writing_list(text) || is_punctuated_writing_list(text)
 }
 
 /// Whether the whole input is a list of writings of one word.
