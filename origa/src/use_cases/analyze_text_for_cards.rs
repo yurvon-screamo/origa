@@ -1,5 +1,7 @@
+use super::writing_forms::{hiragana_reading, is_writing_list, lemma_forms, verb_forms};
 use crate::{
-    domain::{OrigaError, PartOfSpeech, User, tokenize_text},
+    domain::tokenizer::TokenInfo,
+    domain::{JapaneseChar, JapaneseText, OrigaError, PartOfSpeech, User, tokenize_text},
     traits::UserRepository,
 };
 use serde::{Deserialize, Serialize};
@@ -81,6 +83,89 @@ fn user_knows_counter(user: &User, suffix: &str) -> bool {
         .any(|sc| matches!(sc.card(), crate::domain::Card::Counter(c) if c.suffix() == suffix))
 }
 
+/// Канони́ческое написание, которое пользователь явно напечатал во вводе.
+/// Только для списка написаний одного слова; статьи словаря не меняются.
+struct WritingAnchor {
+    lemma: String,
+    /// Точные написания, которые считаются вариантами этой леммы.
+    forms: Vec<String>,
+}
+
+fn writing_anchors(tokens: &[TokenInfo], text: &str) -> Vec<WritingAnchor> {
+    tokens
+        .iter()
+        .filter(|token| token.part_of_speech().is_vocabulary_word())
+        .filter_map(|token| {
+            let lemma = token.orthographic_base_form();
+            if !lemma.contains_kanji() || !text.contains(lemma) {
+                return None;
+            }
+            // Чтения леммы, не спряжённой поверхности: у 書いた чтение
+            // поверхности かい, а у леммы 書く — かく (C2, NFT-3).
+            // Многочтенийные леммы (入る: いる и はいる) дают все формы.
+            let is_verb = token.part_of_speech() == &PartOfSpeech::Verb;
+            let mut forms = lemma_forms(lemma, is_verb);
+            if forms.is_empty() {
+                forms = if is_verb {
+                    verb_forms(&hiragana_reading(token))
+                } else {
+                    vec![hiragana_reading(token)]
+                };
+            }
+            Some(WritingAnchor {
+                lemma: lemma.to_string(),
+                forms,
+            })
+        })
+        .collect()
+}
+
+/// Индексы токенов, чьи склейки хираганских поверхностей точно равны одной из
+/// форм опоры (お + もう → おもう, う + たった → うたった). Префиксы и сокуон
+/// совпадением не считаются — самостоятельные слова не пропадают.
+fn matched_run_end(tokens: &[TokenInfo], start: usize, forms: &[String]) -> Option<usize> {
+    let mut spelled = String::new();
+    for (offset, token) in tokens.iter().enumerate().skip(start) {
+        let surface = token.orthographic_surface_form();
+        if !surface.chars().all(|c| c.is_hiragana()) {
+            return None;
+        }
+        spelled.push_str(surface);
+        if forms.contains(&spelled) {
+            return Some(offset);
+        }
+        if !forms.iter().any(|form| form.starts_with(&spelled)) {
+            return None;
+        }
+    }
+    None
+}
+
+fn variant_indices(tokens: &[TokenInfo], anchors: &[WritingAnchor]) -> Vec<usize> {
+    let mut covered = std::collections::HashSet::new();
+    for anchor in anchors {
+        for start in 0..tokens.len() {
+            if let Some(end) = matched_run_end(tokens, start, &anchor.forms) {
+                covered.extend(start..=end);
+            }
+        }
+    }
+    let mut indices: Vec<usize> = covered.into_iter().collect();
+    indices.sort_unstable();
+    indices
+}
+
+/// Вариант ли это написания опоры — только точное совпадение склейки с одной
+/// из её форм. Части слова, совпадающие по префиксу, не отбрасываются.
+fn is_variant_of_anchor(
+    base: &str,
+    anchors: &[WritingAnchor],
+    index: usize,
+    variants: &[usize],
+) -> bool {
+    variants.binary_search(&index).is_ok() && anchors.iter().any(|anchor| anchor.lemma != base)
+}
+
 impl<'a, R: UserRepository> AnalyzeTextForCardsUseCase<'a, R> {
     pub fn new(repository: &'a R) -> Self {
         Self { repository }
@@ -99,15 +184,30 @@ impl<'a, R: UserRepository> AnalyzeTextForCardsUseCase<'a, R> {
 
         debug!(token_count = tokens.len(), "Tokenized text");
 
+        // Только список написаний одного слова схлопывается; в предложении
+        // каждое самостоятельное слово остаётся в выдаче (uwuwu#1463, NFT-3).
+        let anchors = if is_writing_list(&text) {
+            writing_anchors(&tokens, &text)
+        } else {
+            Vec::new()
+        };
+        let variants = variant_indices(&tokens, &anchors);
+
         let mut words: Vec<AnalyzedWord> = Vec::new();
         let mut seen_words = std::collections::HashSet::new();
 
-        for token in &tokens {
+        for (index, token) in tokens.iter().enumerate() {
             if !token.part_of_speech().is_vocabulary_word() {
                 continue;
             }
 
-            let word_text = token.orthographic_base_form().to_string();
+            let base = token.orthographic_base_form();
+            let is_anchor = anchors.iter().any(|anchor| anchor.lemma == base);
+            if !is_anchor && is_variant_of_anchor(base, &anchors, index, &variants) {
+                continue;
+            }
+
+            let word_text = base.to_string();
             if seen_words.contains(&word_text) {
                 continue;
             }
@@ -245,6 +345,27 @@ mod tests {
             "Noun 一 + Suffix 本 is a pair; 月/人 is not"
         );
         assert_eq!(detected[0].0, "本");
+    }
+
+    #[test]
+    fn verb_forms_matches_exact_inflections_only() {
+        let forms = verb_forms("かく");
+        assert!(forms.contains(&"かく".to_string()));
+        assert!(forms.contains(&"かいた".to_string()));
+        assert!(forms.contains(&"かかない".to_string()));
+        assert!(forms.contains(&"かきます".to_string()));
+        assert!(forms.contains(&"かきました".to_string()));
+        // Neither a prefix nor a sokuon wildcard counts as a match (NFT-3).
+        assert!(!forms.iter().any(|form| form == "かい"));
+        assert!(!forms.iter().any(|form| form == "かっ"));
+        assert!(verb_forms("").is_empty());
+    }
+
+    #[test]
+    fn writing_list_mode_excludes_sentences() {
+        assert!(is_writing_list("たべる 食べる たべました"));
+        assert!(!is_writing_list("かく、書く、かいた"));
+        assert!(!is_writing_list("本を読むのはほんとうに楽しいです。"));
     }
 
     #[test]
