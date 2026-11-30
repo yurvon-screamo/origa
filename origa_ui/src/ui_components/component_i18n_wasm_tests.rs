@@ -744,6 +744,174 @@ mod translator_popup_gate {
         panic!("token surface not found: {surface}");
     }
 
+    /// Wait until the quick-add button settles: `None` means in deck,
+    /// `Some(true)` means offered, `Some(false)` is the hidden checking row.
+    async fn wait_add_button_offer(wrapper: &web_sys::Element) -> Option<bool> {
+        for _ in 0..40 {
+            tick().await;
+            crate::utils::yield_to_browser().await;
+            let btn = wrapper
+                .query_selector("[data-testid=\"token-popup-add-word\"]")
+                .unwrap();
+            match btn {
+                None => return Some(false),
+                Some(el) if !el.has_attribute("disabled") => return Some(true),
+                Some(_) => {},
+            }
+        }
+        None
+    }
+
+    /// The popup closes on a token click, so two clicks reopen it.
+    async fn reopen_popup(wrapper: &web_sys::Element, surface: &str) {
+        open_popup(wrapper, surface).await;
+        open_popup(wrapper, surface).await;
+    }
+
+    /// The reported bug (#1799): a word already in the deck still offers
+    /// the quick-add button. Seed the repository with 魚, not just the
+    /// AuthStore snapshot, so the gate must read the real deck.
+    #[wasm_bindgen_test]
+    async fn quick_add_hidden_for_word_already_in_deck() {
+        use crate::repository::HybridUserRepository;
+        use crate::test_support::{install_session_for_user, vocabulary_study_card};
+        use origa::traits::UserRepository;
+
+        install_test_vocabulary();
+        install_entry();
+        let mut user = test_user("deck-word");
+        let seeded = vocabulary_study_card("魚");
+        user.create_card(seeded.card().clone())
+            .expect("seed vocabulary card");
+        let repo = HybridUserRepository::new();
+        repo.save(&user).await.expect("seed user in repository");
+        let _session = install_session_for_user(&user);
+        let wrapper = create_wrapper();
+        let _mount = mount_with_router_and_stores(&wrapper, Some(user), || {
+            view! {
+                <TranslatorText
+                    text="魚が"
+                    native_language=Signal::derive(|| origa::domain::NativeLanguage::Russian)
+                />
+            }
+            .into_any()
+        });
+        wait_for_tokens(&wrapper).await;
+        open_popup(&wrapper, "魚").await;
+        let offered = wait_add_button_offer(&wrapper).await;
+        assert_eq!(
+            offered,
+            Some(false),
+            "word already in deck must not show quick-add"
+        );
+    }
+
+    /// A card written to the repository after mount (another surface in
+    /// the same session, or this button) hides the quick-add action on the
+    /// next open. No AuthStore refresh is involved (uwuwu#1799).
+    #[wasm_bindgen_test]
+    async fn quick_add_hides_after_card_written_during_session() {
+        use crate::repository::HybridUserRepository;
+        use crate::test_support::{install_session_for_user, vocabulary_study_card};
+        use origa::traits::UserRepository;
+
+        install_test_vocabulary();
+        install_entry();
+        let user = test_user("session-add");
+        let repo = HybridUserRepository::new();
+        repo.save(&user).await.expect("seed user");
+        let _session = install_session_for_user(&user);
+        let wrapper = create_wrapper();
+        let _mount = mount_with_router_and_stores(&wrapper, Some(user.clone()), || {
+            view! {
+                <TranslatorText
+                    text="魚が"
+                    native_language=Signal::derive(|| origa::domain::NativeLanguage::Russian)
+                />
+            }
+            .into_any()
+        });
+        wait_for_tokens(&wrapper).await;
+        open_popup(&wrapper, "魚").await;
+        assert_eq!(
+            wait_add_button_offer(&wrapper).await,
+            Some(true),
+            "control: the action is offered before the write"
+        );
+
+        let mut stored = repo
+            .get_current_user()
+            .await
+            .expect("read user")
+            .expect("stored user");
+        let card = vocabulary_study_card("魚");
+        stored.create_card(card.card().clone()).expect("write card");
+        repo.save(&stored).await.expect("persist card");
+
+        reopen_popup(&wrapper, "魚").await;
+        assert_eq!(
+            wait_add_button_offer(&wrapper).await,
+            Some(false),
+            "card written in the session hides quick-add on reopen"
+        );
+    }
+
+    /// Removing a card in the same session brings the action back: the
+    /// gate reads the repository, not the login-time AuthStore snapshot.
+    #[wasm_bindgen_test]
+    async fn quick_add_returns_after_card_removed_during_session() {
+        use crate::repository::HybridUserRepository;
+        use crate::test_support::{install_session_for_user, vocabulary_study_card};
+        use origa::traits::UserRepository;
+
+        install_test_vocabulary();
+        install_entry();
+        let mut user = test_user("session-remove");
+        let seeded = vocabulary_study_card("魚");
+        user.create_card(seeded.card().clone()).expect("seed card");
+        let repo = HybridUserRepository::new();
+        repo.save(&user).await.expect("seed user in repository");
+        let _session = install_session_for_user(&user);
+        let wrapper = create_wrapper();
+        let _mount = mount_with_router_and_stores(&wrapper, Some(user), || {
+            view! {
+                <TranslatorText
+                    text="魚が"
+                    native_language=Signal::derive(|| origa::domain::NativeLanguage::Russian)
+                />
+            }
+            .into_any()
+        });
+        wait_for_tokens(&wrapper).await;
+        open_popup(&wrapper, "魚").await;
+        assert_eq!(
+            wait_add_button_offer(&wrapper).await,
+            Some(false),
+            "control: the action is hidden while the card is in the deck"
+        );
+
+        let mut stored = repo
+            .get_current_user()
+            .await
+            .expect("read user")
+            .expect("stored user");
+        let card_id = *stored
+            .knowledge_set()
+            .study_cards()
+            .keys()
+            .next()
+            .expect("seeded card id");
+        stored.delete_card(card_id).expect("delete card");
+        repo.save(&stored).await.expect("persist removal");
+
+        reopen_popup(&wrapper, "魚").await;
+        assert_eq!(
+            wait_add_button_offer(&wrapper).await,
+            Some(true),
+            "card removed in the session brings quick-add back"
+        );
+    }
+
     /// Without the repository context (isolated mount) the add button is
     /// absent — the FeedbackContext pattern: no shell, no action buttons.
     #[wasm_bindgen_test]
@@ -795,15 +963,14 @@ mod translator_popup_gate {
         });
         wait_for_tokens(&wrapper).await;
 
-        // Vocabulary token (Noun 魚): the button renders.
+        // Vocabulary token (Noun 魚): the action settles as offered after
+        // the async deck read, not as the hidden checking row.
         open_popup(&wrapper, "魚").await;
         let popup = wrapper.query_selector(".token-popup").unwrap();
         assert!(popup.is_some(), "popup opened after the token click");
-        let vocab_btn = wrapper
-            .query_selector("[data-testid=\"token-popup-add-word\"]")
-            .unwrap();
-        assert!(
-            vocab_btn.is_some(),
+        assert_eq!(
+            wait_add_button_offer(&wrapper).await,
+            Some(true),
             "vocabulary token shows the quick-add button"
         );
 
