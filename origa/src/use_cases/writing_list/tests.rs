@@ -103,7 +103,7 @@ fn a_non_verb_rejects_an_inflection_of_its_reading() {
 }
 
 #[tokio::test]
-async fn punctuation_gate_accepts_every_declared_separator_and_rejects_non_lists() {
+async fn punctuation_gate_accepts_remaining_separators_and_rejects_non_lists() {
     real_dictionaries_or_skip!();
 
     // Arrange — separators declared in the gate, plus the cases that stay
