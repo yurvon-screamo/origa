@@ -16,7 +16,10 @@ import type { ShotContext, ShotSink } from "./types.ts";
  */
 const events: string[] = [];
 const scrolls: number[] = [];
-let overlayOpacity = "0.7";
+// Explicit strings: the float ladder 0.7 + n*0.1 skips 0.9 (0.8999…)
+// and lands on 0.9999…, which hides early thresholds from the pin.
+const OPACITY_LADDER = ["0.7", "0.8", "0.9", "0.95", "0.99", "1"];
+let overlayOpacity = OPACITY_LADDER[0];
 let settledAt: string | null = null;
 
 // The chart scenario scrolls through `window` inside evaluate(); give
@@ -101,14 +104,13 @@ function fakePage(): Page {
     waitForFunction: async (predicate: () => boolean) => {
       // Start mid-fade; a predicate that accepts an unsettled overlay
       // resolves too early, one with a wrong selector never resolves.
-      overlayOpacity = "0.7";
-      for (let poll = 0; poll < 10; poll++) {
+      for (const opacity of OPACITY_LADDER) {
+        overlayOpacity = opacity;
         if (predicate()) {
           settledAt = overlayOpacity;
           events.push("settled:consent-overlay");
           return true;
         }
-        overlayOpacity = String(Math.min(1, 0.7 + (poll + 1) * 0.1));
       }
       throw new Error("consent overlay never settled");
     },
