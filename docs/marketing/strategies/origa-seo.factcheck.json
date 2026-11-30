@@ -64,7 +64,7 @@
       "claim": "Domain origa.uwuwu.net is behind Cloudflare (migrated from Aeza), with valid IPv4+IPv6, indexable by Google/Yandex/Bing.",
       "confidence": 1.0,
       "status": "verified",
-      "sources": ["docs/decisions/ADR-007-landing-dns-indexing-fix.md:84-109"],
+      "sources": ["uwuwu wiki: Projects/origa/ADR/ADR-007 (Landing DNS — Replace CNAME with A Record)"],
       "note": ""
     },
     {
