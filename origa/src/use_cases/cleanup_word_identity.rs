@@ -49,7 +49,9 @@ mod tests {
     use std::future::Future;
     use ulid::Ulid;
 
-    use crate::domain::{Card, NativeLanguage, User, VocabularyCard, value_objects::Question};
+    use crate::domain::{
+        Card, ExampleCard, NativeLanguage, StudyCard, User, VocabularyCard, value_objects::Question,
+    };
     use crate::use_cases::tests::fixtures::InMemoryUserRepository;
 
     struct CountingRepository {
@@ -205,7 +207,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn cleanup_uses_the_freshly_reread_user_and_the_second_run_is_a_noop() {
+    async fn cleanup_uses_the_freshly_reread_user() {
         // Arrange: the gate read sees a deck without duplicates; the second
         // read sees the imported duplicate that must be merged and saved.
         let fresh = user_with_alias_pair();
@@ -244,13 +246,63 @@ mod tests {
         assert_eq!(repository.saves.get(), 1);
         let saved = repository.inner.get_current_user().await.unwrap().unwrap();
         assert_eq!(saved.knowledge_set().study_cards().len(), 1);
+    }
 
-        // A fresh startup on the saved state merges nothing and writes nothing.
+    #[tokio::test]
+    async fn cleanup_second_run_on_the_saved_state_is_a_noop() {
+        // Arrange: the repository already holds the result of the first
+        // startup cleanup — one canonical card and a tombstone.
+        let repository = CountingRepository {
+            inner: InMemoryUserRepository::with_user(user_with_alias_pair()),
+            saves: Cell::new(0),
+        };
+        let first = CleanupWordIdentityUseCase::new(&repository)
+            .execute()
+            .await
+            .unwrap();
+        assert_eq!(first.groups_merged, 1);
+
+        // Act
         let second = CleanupWordIdentityUseCase::new(&repository)
             .execute()
             .await
             .unwrap();
+
+        // Assert
         assert_eq!(second.groups_merged, 0);
+        assert!(second.removed.is_empty());
         assert_eq!(repository.saves.get(), 1);
+    }
+
+    #[tokio::test]
+    async fn cleanup_saves_when_only_example_cards_change() {
+        // Arrange: no vocabulary duplicates, but one example card still
+        // carries a variant surface that must be rebased to its key.
+        let mut user = User::new("m@e.st".to_string(), NativeLanguage::Russian, None);
+        user.mark_onboarding_completed();
+        user.knowledge_set_mut().study_cards_mut_for_test().insert(
+            Ulid::new(),
+            StudyCard::new(Card::Example(ExampleCard::new("祭り", 7))),
+        );
+        let repository = CountingRepository {
+            inner: InMemoryUserRepository::with_user(user),
+            saves: Cell::new(0),
+        };
+
+        // Act
+        let report = CleanupWordIdentityUseCase::new(&repository)
+            .execute()
+            .await
+            .unwrap();
+
+        // Assert: the example-only branch is a real local write too.
+        assert_eq!(report.groups_merged, 0);
+        assert_eq!(report.examples_rebased, 1);
+        assert_eq!(repository.saves.get(), 1);
+        let saved = repository.inner.get_current_user().await.unwrap().unwrap();
+        let example = saved.knowledge_set().study_cards().values().next().unwrap();
+        assert!(
+            matches!(example.card(), Card::Example(card) if card.word() == "祭" && card.sentence_id() == 7)
+        );
     }
 }

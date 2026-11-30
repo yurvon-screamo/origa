@@ -2513,11 +2513,13 @@ fn cleanup_merges_memory_of_all_four_form_cards_into_the_canonical_card() {
     // review history. The canonical surface must win regardless of its id.
     let canonical_id = ulid::Ulid::from_bytes([9; 16]);
     let mut set = KnowledgeSet::new();
+    // The canonical card is the weakest participant: both the highest reps
+    // and the newest FSRS state must arrive from losing surfaces.
     for (index, (word, reps, stability)) in [
-        ("たべました", 1_u32, 2.0),
-        ("たべる", 4, 3.0),
-        ("食べました", 2, 4.0),
-        ("食べる", 3, 5.0),
+        ("食べる", 1_u32, 2.0),
+        ("たべました", 2, 3.0),
+        ("たべる", 3, 4.0),
+        ("食べました", 4, 5.0),
     ]
     .into_iter()
     .enumerate()

@@ -338,45 +338,62 @@ mod tests {
     }
 
     #[test]
-    fn scan_exposes_both_member_ids_and_their_memory_snapshot() {
-        // Arrange: four historical surfaces of one word, each with one review.
+    fn scan_exposes_the_deck_member_ids_and_their_memory_snapshot() {
+        // Arrange: four historical surfaces with deliberately different
+        // memory, including one card the learner already marked as known.
         let mut set = KnowledgeSet::new();
-        for word in ["たべました", "たべる", "食べました", "食べる"] {
+        let forms = [
+            ("たべました", 1_u32, 3.0, false),
+            ("たべる", 2, 4.0, false),
+            ("食べました", 3, 5.0, false),
+            (
+                "食べる",
+                4,
+                crate::domain::memory::KNOWN_CARD_STABILITY_THRESHOLD + 1.0,
+                true,
+            ),
+        ];
+        let deck_ids: Vec<ulid::Ulid> = (1..=forms.len())
+            .map(|byte| ulid::Ulid::from_bytes([byte as u8; 16]))
+            .collect();
+        for (index, (word, reps, stability, marked_known)) in forms.into_iter().enumerate() {
             let mut study = StudyCard::new(card(word));
-            let state = crate::domain::memory::MemoryState::new(
-                crate::domain::memory::Stability::new(3.0).unwrap(),
-                crate::domain::memory::Difficulty::new(2.0).unwrap(),
-                chrono::Utc::now(),
-            );
-            study.apply_review(state, crate::domain::Rating::Good);
-            set.study_cards.insert(ulid::Ulid::new(), study);
+            for _ in 0..reps {
+                let state = crate::domain::memory::MemoryState::new(
+                    crate::domain::memory::Stability::new(stability).unwrap(),
+                    crate::domain::memory::Difficulty::new(2.0).unwrap(),
+                    chrono::Utc::now(),
+                );
+                study.apply_review(state, crate::domain::Rating::Good);
+            }
+            if marked_known {
+                study.stamp_marked_known(chrono::Utc::now());
+            }
+            set.study_cards.insert(deck_ids[index], study);
         }
 
         // Act
         let report = scan_duplicate_cards(&set);
 
-        // Assert: the report is actionable — every member has its own id,
-        // its surface and the memory the cleanup must preserve.
+        // Assert: every group member points at the real deck card and carries
+        // that card's own memory — the report is actionable for cleanup.
         assert_eq!(report.group_count(), 1);
         let group = &report.groups[0];
+        assert_eq!(group.card_type, CardType::Vocabulary);
         assert_eq!(group.key, "食べる");
+        assert_eq!(report.duplicate_cards(), 3);
         assert_eq!(group.members.len(), 4);
-        let ids: std::collections::HashSet<_> =
-            group.members.iter().map(|member| member.card_id).collect();
-        assert_eq!(ids.len(), 4);
-        let mut surfaces: Vec<&str> = group
-            .members
-            .iter()
-            .map(|member| member.surface.as_str())
-            .collect();
-        surfaces.sort_unstable();
-        assert_eq!(
-            surfaces,
-            vec!["たべました", "たべる", "食べました", "食べる"]
-        );
-        assert!(group.members.iter().all(|member| member.reps == 1
-            && member.stability == Some(3.0)
-            && !member.marked_known));
+        for (index, (word, reps, stability, marked_known)) in forms.into_iter().enumerate() {
+            let member = group
+                .members
+                .iter()
+                .find(|member| member.surface == word)
+                .unwrap_or_else(|| panic!("missing {word} in the scan report"));
+            assert_eq!(member.card_id, deck_ids[index]);
+            assert_eq!(member.reps, reps);
+            assert_eq!(member.stability, Some(stability));
+            assert_eq!(member.marked_known, marked_known);
+        }
     }
 
     #[test]
