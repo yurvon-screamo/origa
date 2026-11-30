@@ -204,15 +204,18 @@ test("the kanji drawer is framed after the cursor parks and a wait", async () =>
   await kanjiScenario.run(fakeContext(), fakeSink());
   before("visible:kanji-add-drawer", "mouse:2:2");
   before("mouse:2:2", "shot:kanji-add-drawer");
-  // Observed: without any wait, one run in five captured the drawer
-  // mid-slide. The cause is not established, so pin the presence of a
-  // wait, not its duration or mechanism — a DOM-based wait is equally
-  // acceptable. No mouse event may move the cursor back before the frame.
+  // Observed: without a real wait, runs captured the drawer mid-slide.
+  // The cause is not established, so pin a wait that actually waits —
+  // a delay, a DOM predicate over document.getAnimations(), or a
+  // repeatable CSS assertion. `locator.waitFor()` is NOT accepted: on
+  // an already-visible drawer it returns at once, and live runs with
+  // that replacement still captured the drawer mid-slide. No mouse
+  // event may move the cursor back before the frame.
   const between = events.slice(
     events.indexOf("mouse:2:2") + 1,
     events.indexOf("shot:kanji-add-drawer"),
   );
-  const waited = ["timeout:", "settled:", "css:", "wait-"].some((prefix) =>
+  const waited = ["timeout:", "settled:", "css:"].some((prefix) =>
     between.some((event) => event.startsWith(prefix)),
   );
   assert.ok(
