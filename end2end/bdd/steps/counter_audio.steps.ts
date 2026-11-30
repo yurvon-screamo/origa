@@ -29,10 +29,11 @@ async function shownClip(page: Page): Promise<string> {
   return clip;
 }
 
-/// uwuwu#1038: isolate the reveal and replay CDN requests. A 404 route
-/// makes every consumer go to the network (nothing is cached), the reload
-/// clears the in-memory blob-URL cache, and the precache-complete marker
-/// closes the window before the listener is attached. The URL is visible
+/// uwuwu#1038: isolate the reveal and replay CDN requests by construction
+/// rather than by timing. The 404 route makes each consumer fetch on its
+/// own, the reload clears the in-memory blob-URL cache, the
+/// precache-complete marker closes the precache window, and the Cache API
+/// cleanup removes any clip cached by the first load. The URL is visible
 /// before any response: no clip in the CI corpus and no wasm fixture
 /// registry is needed.
 Given(
@@ -69,6 +70,17 @@ Given(
         { timeout: 30_000, intervals: [500] },
       )
       .toBe(true);
+    // Precache of the first load may have filled the Cache API before the
+    // 404 route was installed. Drop those entries explicitly: timing of
+    // the reload must not decide whether playback goes to the network.
+    await page.evaluate(async () => {
+      const cache = await caches.open("origa-cdn-v1");
+      for (const request of await cache.keys()) {
+        if (request.url.includes("/counters/audio/")) {
+          await cache.delete(request);
+        }
+      }
+    });
     cdnRequestLog.length = 0;
     page.on("request", (request) => cdnRequestLog.push(request.url()));
   },
@@ -101,5 +113,9 @@ Then("повтор озвучки запросил клип по ключу ко
     { timeout: 10_000 },
   );
   await page.getByTestId("counter-binding-audio-btn").click();
-  expect((await request).url().endsWith(clip)).toBe(true);
+  const requested = (await request).url();
+  expect(
+    requested.endsWith(clip),
+    `requested ${requested}, expected ${clip}`,
+  ).toBe(true);
 });
