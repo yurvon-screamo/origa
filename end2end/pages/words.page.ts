@@ -248,7 +248,10 @@ export class WordsPage extends BasePage {
     await this.analyzedWordItems
       .first()
       .waitFor({ state: "visible", timeout: 5000 });
-    const texts = await this.analyzedWordItems.allTextContents();
+    // The drawer renders furigana in parentheses inside the word surface.
+    const texts = (await this.analyzedWordItems.allTextContents()).map((text) =>
+      text.replace(/\([^)]*\)/g, ""),
+    );
     expect(
       texts.some((text) => text.includes(word)),
       `missing ${word}: ${texts}`,
