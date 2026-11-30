@@ -11,14 +11,46 @@ from __future__ import annotations
 import re
 
 RE_TOKEN_GROUPS = re.compile(r"[\(\{\[]")
+KANA_RE = re.compile(r"[\u3040-\u30ff]")
+KANJI_RE = re.compile(r"[\u4e00-\u9fff]")
+
+
+def bline_forms(line: str) -> set[str]:
+    """Forms from one B-line: headwords + parenthesised readings + braced surfaces."""
+    forms: set[str] = set()
+    for tok in line.split():
+        base = RE_TOKEN_GROUPS.split(tok)[0]
+        if base:
+            forms.add(base)
+        for match in re.finditer(r"\(([^)]*)\)|\{([^}]*)\}", tok):
+            value = match.group(1) or match.group(2)
+            if value:
+                forms.add(value)
+    return forms
+
+
+def bline_ruby(line: str) -> list[list[str]]:
+    """[kanji, reading] pairs from one B-line (UI ruby seed)."""
+    ruby: list[list[str]] = []
+    for tok in line.split():
+        base = RE_TOKEN_GROUPS.split(tok)[0]
+        if not base or not (KANA_RE.search(base) or KANJI_RE.search(base)):
+            continue
+        match = re.search(r"\(([^)]*)\)", tok)
+        if match:
+            reading = match.group(1)
+            # Tanaka id artifacts (`で(2028980)`) are not readings.
+            if any(ch.isdigit() for ch in reading) or reading.startswith("#"):
+                continue
+            ruby.append([base, reading])
+    return ruby
 
 
 def _locate_token(ja: str, surfaces: list[str], cursor: int) -> tuple[int, int] | None:
     """First surface occurrence in the sentence: from the cursor, then from zero.
 
     A retry from zero can locate a token behind the cursor; the cursor then
-    moves backwards with it. That is intentional: the 685-token tail of a
-    Tanaka sentence still aligns to the real surface order.
+    follows it back so that later tokens still align to the real surfaces.
     """
     for start in (cursor, 0):
         for surface in surfaces:

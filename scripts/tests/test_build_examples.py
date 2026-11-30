@@ -527,12 +527,12 @@ def test_prefix_of_longer_token_is_not_registered(tmp_path, furigana):
     assert matches.get("お好み焼き", {}) == {}
 
 
-def test_token_surface_keeps_kana_word_and_rejects_its_longer_neighbour(
+def test_token_surface_keeps_cicada_word_and_rejects_seminar_substring(
     tmp_path, furigana
 ):
-    # Arrange: セミ is a token; セミナー in another sentence is a different token.
+    # Arrange: a real Tanaka B-line carries セミ in braces; セミナー is a different token.
     pairs = [
-        ("セミが鳴いている。", "セミ(セミ) が(が) 鳴い(鳴く)て(て) いる(いる) 。"),
+        ("セミが鳴いている。", "蝉{セミ} が(#2028930) 鳴く[01]{鳴いている}"),
         (
             "今日のセミナーに行った。",
             "今日(今日) の(の) セミナー(セミナー) に(に) 行っ(行く)た(た) 。",
@@ -575,3 +575,63 @@ def test_token_search_retries_from_zero_for_an_out_of_order_bline():
     # Assert: the cursor moves back to the earlier token and continues from there.
     assert spans[0] == (2, 3)
     assert spans[1] == (0, 1)
+
+
+def test_sentence_ids_stay_aligned_when_a_bline_is_missing(tmp_path, furigana):
+    # Arrange: a valid A-line in the middle has no following B-line.
+    path = tmp_path / "examples.utf"
+    path.write_text(
+        "A: セミが鳴いている。\te\nB: 蝉{セミ} が(#2028930) 鳴く[01]{鳴いている}\n"
+        "A: 彼は本を書く。\te\n"
+        "A: 彼はスタイルがいい。\te\nB: 彼(かれ)[01] は スタイル[01] が(#2028930) いい\n",
+        encoding="utf-8",
+    )
+
+    # Act
+    sentences, matches = gen.parse_and_match({"セミ": "N5", "スタイル": "N3"}, path)
+
+    # Assert: sentences[sid] is the A-line with that id, and refs point at it.
+    assert [s["id"] for s in sentences] == [0, 1, 2]
+    assert [s["x"] for s in sentences] == [
+        "セミが鳴いている。",
+        "彼は本を書く。",
+        "彼はスタイルがいい。",
+    ]
+    assert matches["セミ"] == {0: [0, 2]}
+    assert matches["スタイル"] == {2: [2, 6]}
+
+
+def test_token_search_order_does_not_admit_a_prefix_of_a_later_token(
+    tmp_path, furigana
+):
+    # Arrange: 事(こと) is located after 軍事上; a per-surface retry from zero
+    # would move the cursor backwards and admit 軍事 as a token prefix.
+    pairs = [
+        (
+            "原子力を軍事上の目的に使用することは許されない。",
+            "原子力 を 軍事上{軍事上の} 目的 に 使用 為る(する){する} "
+            + "事(こと){こと} に 許す{許されない} 。",
+        )
+    ]
+
+    # Act
+    _, matches = _parse(tmp_path, pairs, {"軍事": "N3"})
+
+    # Assert
+    assert matches.get("軍事", {}) == {}
+
+
+def test_cross_token_substring_is_not_registered(tmp_path, furigana):
+    # Arrange: 中立 crosses the 途中 / 立ち寄った token boundary.
+    pairs = [
+        (
+            "彼はロサンゼルスとシカゴに途中立ち寄った。",
+            "彼(かれ)[01] は ロサンゼルス と シカゴ に 途中 立ち寄る{立ち寄った} 。",
+        )
+    ]
+
+    # Act
+    _, matches = _parse(tmp_path, pairs, {"中立": "N3"})
+
+    # Assert
+    assert matches.get("中立", {}) == {}

@@ -40,7 +40,14 @@ import urllib.request
 from collections import defaultdict
 from collections.abc import Iterator
 from pathlib import Path
-from _bline_tokens import RE_TOKEN_GROUPS, bline_token_spans, spans_align
+from _bline_tokens import (
+    KANA_RE,
+    KANJI_RE,
+    bline_forms,
+    bline_ruby,
+    bline_token_spans,
+    spans_align,
+)
 from _cdn_corpus import corpus_dir
 
 REPO = Path(__file__).resolve().parent.parent
@@ -58,9 +65,6 @@ SENT_END = ("。", "？", "！", "！?", "？？")
 RE_GENDER_TAG = re.compile(r"\s*\[[MF]\]")
 RE_ID_TAG = re.compile(r"#ID=\S+$")
 RE_TRAIL_WS = re.compile(r"\s+")
-
-KANA_RE = re.compile(r"[\u3040-\u30ff]")
-KANJI_RE = re.compile(r"[\u4e00-\u9fff]")
 
 
 def is_kana(s: str) -> bool:
@@ -96,39 +100,6 @@ def load_furigana() -> tuple[dict[str, set[str]], dict[str, set[str]]]:
                 fwd[p[0]].add(p[1])
                 rev[p[1]].add(p[0])
     return fwd, rev
-
-
-def bline_forms(line: str) -> set[str]:
-    """Forms from one B-line: headwords + parenthesised readings + braced surfaces."""
-    forms: set[str] = set()
-    for tok in line.split():
-        base = RE_TOKEN_GROUPS.split(tok)[0]
-        if base:
-            forms.add(base)
-        for m in re.finditer(r"\(([^)]*)\)|\{([^}]*)\}", tok):
-            v = m.group(1) or m.group(2)
-            if v:
-                forms.add(v)
-    return forms
-
-
-def bline_ruby(line: str) -> list[list[str]]:
-    """[kanji, reading] pairs from one B-line (UI ruby seed)."""
-    ruby: list[list[str]] = []
-    for tok in line.split():
-        base = RE_TOKEN_GROUPS.split(tok)[0]
-        if not base or not (KANA_RE.search(base) or KANJI_RE.search(base)):
-            continue
-        m = re.search(r"\(([^)]*)\)", tok)
-        if m:
-            reading = m.group(1)
-            # Tanaka id artifacts (`で(2028980)`): a numeric token id, not
-            # a reading — shipped as pairs like で|#2028980 and rendered
-            # as garbage furigana.
-            if any(ch.isdigit() for ch in reading) or reading.startswith("#"):
-                continue
-            ruby.append([base, reading])
-    return ruby
 
 
 def clean_en(en: str) -> str:
@@ -177,32 +148,40 @@ def _build_form_to_word(
     return form_to_word
 
 
-def _iter_examples(path: Path) -> Iterator[tuple[int, dict, str]]:
-    """Yield (sid, sentence, B-line) for valid Tanaka A/B pairs."""
+def _iter_examples(path: Path) -> Iterator[tuple[int, dict, str | None]]:
+    """Yield (sid, sentence, B-line) for every valid Tanaka A-line.
+
+    A-line without a following B-line yields with None: sentences[sid] must
+    stay aligned with the sequential id even if a corpus dump skips a B-line.
+    """
     sid = 0
-    pending: dict | None = None
+    pending: tuple[int, dict] | None = None
     with path.open(encoding="utf-8") as fh:
         for raw in fh:
             if raw.startswith("A: "):
+                if pending is not None:
+                    yield pending[0], pending[1], None
+                    pending = None
                 a_part, _, en_part = raw[3:].partition("\t")
                 ja = a_part.strip()
                 ok = MIN_SENT_CHARS <= len(ja) <= MAX_SENT_CHARS and ja.endswith(
                     SENT_END
                 )
                 if ok:
-                    pending = {
+                    sentence = {
                         "id": sid,
                         "x": ja,
                         "en": clean_en(en_part.strip()),
                         "f": [],
                     }
+                    pending = (sid, sentence)
                     sid += 1
-                else:
-                    pending = None
                 continue
             if raw.startswith("B: ") and pending is not None:
-                yield pending["id"], pending, raw[3:]
+                yield pending[0], pending[1], raw[3:]
                 pending = None
+    if pending is not None:
+        yield pending[0], pending[1], None
 
 
 def parse_and_match(
@@ -266,6 +245,8 @@ def parse_and_match(
 
     for sid, sentence, b_line in _iter_examples(examples_path):
         sentences.append(sentence)
+        if b_line is None:
+            continue
         ja = sentence["x"]
         sentence["f"] = bline_ruby(b_line)
         spans = bline_token_spans(ja, b_line)
