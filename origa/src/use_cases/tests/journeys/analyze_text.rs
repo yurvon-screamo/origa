@@ -177,6 +177,8 @@ async fn analyze_text_deduplicates_words() {
 #[case::comma_ja("かく、書く、かいた", "書く")]
 #[case::comma_ascii("かく, 書く, かいた", "書く")]
 #[case::period("かく 書く かいた。", "書く")]
+#[case::period_ascii("かく. 書く. かいた", "書く")]
+#[case::trailing_period_ascii("かく 書く かいた.", "書く")]
 #[case::quotes("「かく」 「書く」 「かいた」", "書く")]
 #[case::corner_quotes("『はな』 『花』", "花")]
 #[case::double_quotes("\"はな\" \"花\"", "花")]

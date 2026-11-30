@@ -1,6 +1,7 @@
 use super::{WritingPart, is_one_writing_list, is_punctuated_writing_list};
 use crate::corpus::real_dictionaries_or_skip;
 use crate::use_cases::writing_forms::forms_from_readings;
+use rstest::rstest;
 
 fn part(reading: &str, has_kanji: bool) -> WritingPart {
     WritingPart {
@@ -102,39 +103,37 @@ fn a_non_verb_rejects_an_inflection_of_its_reading() {
     assert!(as_verb);
 }
 
-#[tokio::test]
-async fn punctuation_gate_accepts_remaining_separators_and_rejects_non_lists() {
+#[rstest]
+#[case::fullwidth_comma("はな，花")]
+#[case::fullwidth_period("はな．花")]
+#[case::corner_quotes("『はな』 『花』")]
+#[case::double_quotes("\"はな\" \"花\"")]
+#[case::single_quotes("'はな' '花'")]
+#[case::period_ascii("かく. 書く. かいた")]
+#[case::trailing_period_ascii("かく 書く かいた.")]
+#[case::nomu("のむ、飲む、のんで")]
+#[case::taberu("たべる、食べる、たべました")]
+#[case::taberu_te("たべる、食べる、たべて")]
+#[case::open_gate_without_anchor("かく、書いた、かきました")]
+fn punctuation_gate_opens_on_writing_list(#[case] input: &str) {
     real_dictionaries_or_skip!();
 
-    // Arrange — separators declared in the gate, plus the cases that stay
-    // green in analysis even with the punctuation gate switched off.
-    let lists = [
-        "はな，花",
-        "はな．花",
-        "『はな』 『花』",
-        "\"はな\" \"花\"",
-        "'はな' '花'",
-        "のむ、飲む、のんで",
-        "たべる、食べる、たべました",
-        "たべる、食べる、たべて",
-        "かく、書いた、かきました",
-    ];
-    let non_lists = [
-        "花、鳥",
-        "見る、見える",
-        "はな・花",
-        "かく、カク",
-        "かく、書いた、かしました",
-        "いえいえ。気をつけて行ってきて下さいね",
-    ];
-
     // Act + Assert — the predicate is the gate, not the analysis dedup.
-    for input in lists {
-        assert!(is_punctuated_writing_list(input), "gate closed on {input}");
-    }
-    for input in non_lists {
-        assert!(!is_punctuated_writing_list(input), "gate opened on {input}");
-    }
+    assert!(is_punctuated_writing_list(input), "gate closed on {input}");
+}
+
+#[rstest]
+#[case::two_lemmas("花、鳥")]
+#[case::two_similar_verbs("見る、見える")]
+#[case::nakaguro("はな・花")]
+#[case::katakana_part("かく、カク")]
+#[case::foreign_form("かく、書いた、かしました")]
+#[case::sentence("いえいえ。気をつけて行ってきて下さいね")]
+fn punctuation_gate_stays_closed_on_non_list(#[case] input: &str) {
+    real_dictionaries_or_skip!();
+
+    // Act + Assert — no collapse path may start here.
+    assert!(!is_punctuated_writing_list(input), "gate opened on {input}");
 }
 
 #[test]
