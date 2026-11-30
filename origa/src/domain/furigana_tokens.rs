@@ -5,7 +5,7 @@
 
 use std::collections::HashSet;
 
-use crate::domain::{FuriganaSegment, JapaneseChar, katakana_to_hiragana, lookup_precomputed};
+use crate::domain::{FuriganaSegment, JapaneseChar, lookup_precomputed};
 
 /// Furigana for surfaces whose answer side renders `PrecomputedEntry::tokens`.
 /// Deriving both sides from the same token array keeps one phrase at one
@@ -36,10 +36,13 @@ pub fn furiganize_segments_from_precomputed_tokens(
                 if !token.surface.chars().any(|c| c.is_kanji()) {
                     return FuriganaSegment::new(token.surface.clone(), None, false);
                 }
+                // Token readings already store katakana (#1698); the
+                // segment constructor enforces the kana norm for every
+                // other source as well (uwuwu#1783).
                 let reading = if token.reading.is_empty() {
                     None
                 } else {
-                    Some(katakana_to_hiragana(&token.reading))
+                    Some(token.reading.clone())
                 };
                 let is_known = reading.is_some()
                     && token
@@ -63,8 +66,9 @@ mod tests {
     };
 
     /// The phrase question surface must read the same contextual token
-    /// array as the answer surface: the JmdictFurigana lemma for 酷い is
-    /// むご, but this phrase is ひどく (uwuwu#1705).
+    /// array as the answer surface: the JmdictFurigana lemma for 酷い
+    /// stores むご (renders ムゴ), but this phrase renders ヒドク
+    /// (uwuwu#1705).
     #[test]
     fn phrase_question_prefers_precomputed_token_readings() {
         let _guard = crate::domain::tokenizer::precomputed::STORE_TEST_LOCK
@@ -116,7 +120,7 @@ mod tests {
             .iter()
             .find(|s| s.text() == "酷く")
             .expect("token surface must be preserved");
-        assert_eq!(kanji.reading(), Some("ひどく"));
+        assert_eq!(kanji.reading(), Some("ヒドク"));
         reset_precomputed_store();
     }
 
@@ -170,7 +174,7 @@ mod tests {
         assert!(
             furiganize_text_precomputed("酷くない！", &HashSet::new())
                 .unwrap_or_default()
-                .contains("むごい")
+                .contains("ムゴイ")
         );
         reset_precomputed_store();
     }

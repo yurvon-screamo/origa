@@ -16,8 +16,10 @@ export const profileScenario: ShotScenario = {
       timeout: 15_000,
     });
     await waitForAppReady(page);
-    await sink.shot("profile-form");
-    await expect(page.getByTestId("profile-settings")).toBeVisible();
-    await sink.shot("profile-settings");
+    await sink.shot("profile-form", { marker: "profile-personal-data" });
+    const settings = page.getByTestId("profile-settings");
+    await expect(settings).toBeVisible();
+    await settings.scrollIntoViewIfNeeded();
+    await sink.shot("profile-settings", { marker: "profile-settings" });
   },
 };

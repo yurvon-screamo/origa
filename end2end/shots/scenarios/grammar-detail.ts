@@ -111,7 +111,9 @@ export const grammarDetailScenario: ShotScenario = {
     await expect(page.getByTestId("grammar-detail-breadcrumbs")).toBeVisible({
       timeout: 30_000,
     });
-    await sink.shot("grammar-detail-overview");
+    await sink.shot("grammar-detail-overview", {
+      marker: "grammar-detail-breadcrumbs",
+    });
 
     const practiceTab = page.getByTestId("grammar-detail-tabs-practice");
     if (await practiceTab.isVisible().catch(() => false)) {
@@ -136,14 +138,18 @@ export const grammarDetailScenario: ShotScenario = {
       timeout: 15_000,
     });
     await framePractice(page, "grammar-practice-progress");
-    await sink.shot("grammar-practice-question");
+    await sink.shot("grammar-practice-question", {
+      marker: "grammar-practice-progress",
+    });
 
     await clickFirstVisible(page, OPTIONS);
     await optionsSettled(page);
     const nextButton = page.getByTestId("grammar-practice-next-btn");
     await expect(nextButton).toBeVisible({ timeout: 10_000 });
     await framePractice(page, "grammar-practice-progress");
-    await sink.shot("grammar-practice-answer");
+    await sink.shot("grammar-practice-answer", {
+      marker: "grammar-practice-progress",
+    });
 
     const complete = page.getByTestId("grammar-practice-complete");
     for (let answered = 0; answered < MAX_ANSWERS; answered++) {
@@ -156,7 +162,9 @@ export const grammarDetailScenario: ShotScenario = {
     }
     await expect(complete).toBeVisible({ timeout: 10_000 });
     await framePractice(page, "grammar-practice-complete");
-    await sink.shot("grammar-practice-complete");
+    await sink.shot("grammar-practice-complete", {
+      marker: "grammar-practice-complete",
+    });
 
     await clickFirstVisible(page, DELETE_BUTTONS);
     const modal = page.getByTestId("grammar-detail-delete-modal");
@@ -170,6 +178,8 @@ export const grammarDetailScenario: ShotScenario = {
         { timeout: 5_000 },
       )
       .toBeGreaterThan(0.95);
-    await sink.shot("grammar-delete-modal");
+    await sink.shot("grammar-delete-modal", {
+      marker: "grammar-detail-delete-modal",
+    });
   },
 };

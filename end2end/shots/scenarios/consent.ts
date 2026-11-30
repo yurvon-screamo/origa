@@ -10,6 +10,24 @@ export const consentScenario: ShotScenario = {
     await expect(
       page.getByTestId("resource-consent-download-button"),
     ).toBeVisible({ timeout: 60_000 });
-    await sink.shot("consent-screen");
+    // The consent screen mounts while the boot splash is fading and
+    // then fades in itself. Wait for both to settle: a frame taken
+    // mid-progress is not a stable baseline.
+    await page
+      .locator("#origa-boot-splash")
+      .waitFor({ state: "detached", timeout: 60_000 });
+    await page.waitForFunction(
+      () => {
+        const overlay = document.querySelector(
+          ".loading-overlay.anima-page-fade",
+        );
+        return overlay !== null && getComputedStyle(overlay).opacity === "1";
+      },
+      null,
+      { timeout: 60_000 },
+    );
+    await sink.shot("consent-screen", {
+      marker: "resource-consent-download-button",
+    });
   },
 };
