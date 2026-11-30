@@ -311,42 +311,33 @@ pub fn start_dictionary_loading(
         // corpus swap deletes rules that released clients may still hold
         // cards for. Transfer merge twins onto their survivors, drop the
         // rest — idempotent, so a re-run after any reload is a no-op.
-        spawn_local({
-            let repository = repository.clone();
-            async move {
-                match origa::use_cases::MigrateGrammarCardsUseCase::new()
-                    .execute(&repository)
-                    .await
-                {
-                    Ok(report) if report.total() > 0 => {
-                        tracing::info!(?report, "Grammar v3 card migration")
-                    },
-                    Ok(_) => {},
-                    Err(e) => tracing::warn!("Grammar card migration failed: {e}"),
-                }
-            }
-        });
+        // Grammar and counter migrations are user-record writers. Await them
+        // before the word-identity cleanup and the phrase seeder: parallel
+        // fire-and-forget writers would restore a deck read before the merge
+        // (uwuwu#1759, tester round 2).
+        match origa::use_cases::MigrateGrammarCardsUseCase::new()
+            .execute(&repository)
+            .await
+        {
+            Ok(report) if report.total() > 0 => {
+                tracing::info!(?report, "Grammar v3 card migration")
+            },
+            Ok(_) => {},
+            Err(e) => tracing::warn!("Grammar card migration failed: {e}"),
+        }
 
-        // Миграция счётных суффиксов для существующих юзеров (issue #415,
-        // §8): детект из вокаба + докидывание ≤ уровня, все карты новые —
-        // пул руки знакомства. Идемпотентна: повторные старты — no-op.
-        spawn_local({
-            let repository = repository.clone();
-            async move {
-                if !origa::dictionary::counters::is_counters_loaded() {
-                    tracing::warn!("🔢 Counters registry not loaded — migration skipped");
-                    return;
-                }
-                match origa::use_cases::MigrateCountersForExistingUsersUseCase::new(&repository)
-                    .execute()
-                    .await
-                {
-                    Ok(0) => {},
-                    Ok(n) => tracing::info!(n, "🔢 Counter cards migrated for existing user"),
-                    Err(e) => tracing::warn!("Counter migration failed: {e}"),
-                }
+        if !origa::dictionary::counters::is_counters_loaded() {
+            tracing::warn!("🔢 Counters registry not loaded — migration skipped");
+        } else {
+            match origa::use_cases::MigrateCountersForExistingUsersUseCase::new(&repository)
+                .execute()
+                .await
+            {
+                Ok(0) => {},
+                Ok(n) => tracing::info!(n, "🔢 Counter cards migrated for existing user"),
+                Err(e) => tracing::warn!("Counter migration failed: {e}"),
             }
-        });
+        }
 
         // Background tokenizer warmup (#521): the dictionary left the
         // overlay, but content-creation flows (add word, set imports)

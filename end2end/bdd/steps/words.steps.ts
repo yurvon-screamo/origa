@@ -99,7 +99,10 @@ Then("в сетке слов две карточки", async ({ page }) => {
   expect(await wordsPage.getCardCount()).toBe(2);
 });
 
-async function expectCardsAfterCleanup(page: Page, count: number): Promise<void> {
+async function expectCardsAfterCleanup(
+  page: Page,
+  count: number,
+): Promise<void> {
   const wordsPage = new WordsPage(page);
   await expect(wordsPage.wordsGrid).toBeVisible({ timeout: 10_000 });
   expect(await wordsPage.getCardCount()).toBe(count);
@@ -310,9 +313,19 @@ Then("слово {string} отображается в сетке", async ({ page
 // but `create_card` no longer lets them be added through the UI. Seed the
 // stored user directly — the same shape an older client wrote to IndexedDB.
 const HISTORICAL_FORMS = [
-  { id: "01JCA000000000000000000001", word: "たべました", reps: 2, stability: 3.0 },
+  {
+    id: "01JCA000000000000000000001",
+    word: "たべました",
+    reps: 2,
+    stability: 3.0,
+  },
   { id: "01JCA000000000000000000002", word: "たべる", reps: 3, stability: 4.0 },
-  { id: "01JCA000000000000000000003", word: "食べました", reps: 4, stability: 5.0 },
+  {
+    id: "01JCA000000000000000000003",
+    word: "食べました",
+    reps: 4,
+    stability: 5.0,
+  },
   // The canonical card is deliberately the weakest: the merged memory must
   // come from the losers, not from the winner's own state.
   { id: "01JCA000000000000000000004", word: "食べる", reps: 1, stability: 2.0 },
@@ -354,7 +367,8 @@ async function seedHistoricalDeck(
     updated_at?: string;
     knowledge_set?: { study_cards?: Record<string, unknown> };
   };
-  const cards = (user.knowledge_set ??= { study_cards: {} }).study_cards ??= {};
+  const cards = ((user.knowledge_set ??= { study_cards: {} }).study_cards ??=
+    {});
   for (const form of forms) {
     // The later the review, the later the state the cleanup must preserve.
     const reviewedAt = `2026-11-2${form.reps}T12:00:00Z`;
@@ -422,8 +436,18 @@ Given(
     await seedHistoricalDeck(
       page,
       [
-        { id: "01JCA000000000000000000001", word: left, reps: 2, stability: 3.0 },
-        { id: "01JCA000000000000000000002", word: right, reps: 1, stability: 2.0 },
+        {
+          id: "01JCA000000000000000000001",
+          word: left,
+          reps: 2,
+          stability: 3.0,
+        },
+        {
+          id: "01JCA000000000000000000002",
+          word: right,
+          reps: 1,
+          stability: 2.0,
+        },
       ],
       2,
     );
@@ -440,8 +464,9 @@ Then(
         async () => {
           const stored = await readStoredUser(page).catch(() => null);
           return stored
-            ? persistedCards(stored.value).filter((card) => card.card?.Vocabulary)
-                .length
+            ? persistedCards(stored.value).filter(
+                (card) => card.card?.Vocabulary,
+              ).length
             : -1;
         },
         { timeout: 8_000, message: "first startup must keep the merged deck" },
