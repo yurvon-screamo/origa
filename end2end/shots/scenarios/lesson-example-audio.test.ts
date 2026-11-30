@@ -18,7 +18,8 @@ interface Card {
   question: string;
   /** Both next controls are absent when false. */
   next?: boolean;
-  nextClickFails?: boolean;
+  /** The named control detaches on click; the other one must still work. */
+  nextClickFails?: string;
 }
 
 const HINT = "Прослушайте предложение";
@@ -87,7 +88,7 @@ function fakePage(cards: Card[], calls: string[]) {
           id,
           card?.next !== false,
           advance,
-          Boolean(card?.nextClickFails),
+          card?.nextClickFails === id,
         );
       }
       throw new Error(`unexpected test id ${id}`);
@@ -216,6 +217,45 @@ test("no live advance control ends the walk without a click", async () => {
   assert.deepEqual(shots, []);
   assert.ok(!calls.some((call) => call.startsWith("click:")));
   assert.equal(calls.filter((call) => call === "goto:/lesson").length, 2);
+  assertVisibleWaits(calls);
+});
+
+test("an unavailable card without a live advance control ends the walk", async () => {
+  // The speaker button may still be mounted while the sentence chunk is
+  // unavailable: without the early exit the walk would capture a false
+  // proof frame from a card whose content never loaded.
+  const { calls, shots, error } = await run([
+    { unavailable: true, audio: true, question: HINT, next: false },
+    { unavailable: true, audio: true, question: HINT, next: false },
+  ]);
+
+  assert.match(
+    error?.message ?? "",
+    /no example audio-mode card in the bounded walk/,
+  );
+  assert.deepEqual(shots, []);
+  assert.ok(!calls.some((call) => call.startsWith("click:")));
+  assert.equal(calls.filter((call) => call === "goto:/lesson").length, 2);
+  assertVisibleWaits(calls);
+});
+
+test("a lost next click falls back to the understood control", async () => {
+  const { calls, shots, error } = await run([
+    {
+      audio: true,
+      question: "本を読みます",
+      nextClickFails: "lesson-example-next",
+    },
+    { audio: true, question: HINT },
+  ]);
+
+  assert.equal(error, null);
+  assert.deepEqual(shots, [
+    { name: "example-audio-question", marker: "lesson-example-audio" },
+  ]);
+  assert.ok(calls.includes("wait:lesson-example-next:visible:2000"));
+  assert.ok(!calls.includes("click:lesson-example-next"));
+  assert.ok(calls.includes("click:lesson-example-understood"));
   assertVisibleWaits(calls);
 });
 
