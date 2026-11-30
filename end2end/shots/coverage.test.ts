@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { test } from "node:test";
 
+import { localProofContext } from "../scripts/shots-commands.ts";
+import { repoRoot } from "./config.ts";
 import { buildStaticInput } from "./coverage-input.ts";
 import { inventory } from "./coverage-inventory.ts";
 import {
@@ -14,12 +17,15 @@ import {
   type StaticCheckInput,
 } from "./coverage.ts";
 import {
+  repoImageName,
   sha256Hex,
   stampProof,
   type ShotEntry,
   type ShotProof,
 } from "./manifest.ts";
+import { readRegistry } from "./registry.ts";
 import { minimalPng } from "./test-png.ts";
+import type { ViewportTag } from "./viewports.ts";
 
 async function staticInput(): Promise<StaticCheckInput> {
   return await buildStaticInput();
@@ -434,4 +440,88 @@ test("a no-scenario exclusion is not printed as an open owner question", () => {
   const report = formatCoverageReport([item], []);
   assert.doesNotMatch(report, /Вопросы владельцу:/);
   assert.match(report, /excluded test:no-scenario — no-scenario:/);
+});
+
+const grammarIds = [
+  "page:grammar-detail",
+  "variation:grammar-practice",
+  "variation:grammar-practice-answer-complete",
+];
+
+function grammarRows(): CoverageRow[] {
+  return grammarIds.map((id) => {
+    const item = inventory.find((entry) => entry.id === id);
+    assert.ok(item, `${id} missing from the inventory`);
+    return item;
+  });
+}
+
+test("the grammar-detail rows are covered in both viewports", () => {
+  const rows = grammarRows();
+  for (const item of rows) {
+    assert.equal(item.status, "covered", `${item.id} is not covered`);
+    assert.equal(item.scenario, "grammar-detail");
+    assert.deepEqual(item.viewports, ["desktop", "mobile"]);
+    assert.equal(item.exclusion, undefined);
+  }
+
+  const answerRow = rows.find(
+    (item) => item.id === "variation:grammar-practice-answer-complete",
+  );
+  assert.ok(answerRow);
+  assert.ok(answerRow.screens.includes("grammar-practice-answer"));
+  assert.ok(answerRow.screens.includes("grammar-practice-complete"));
+});
+
+test("the committed grammar-detail registry proves the three rows", async () => {
+  const images = join(repoRoot, "docs", "ui-screenshots", "images");
+  const registry = await readRegistry(
+    join(repoRoot, "docs", "ui-screenshots", "shots"),
+  );
+  const entries: ShotEntry[] = registry
+    .filter((entry) => entry.scenario === "grammar-detail")
+    .map((entry) => ({
+      ...entry,
+      title: entry.scenario,
+      viewport: entry.viewport as ViewportTag,
+      file: join(
+        images,
+        repoImageName({ ...entry, viewport: entry.viewport as ViewportTag }),
+      ),
+    }));
+  const issues = await compareManifest(
+    grammarRows(),
+    entries,
+    localProofContext(images),
+  );
+  assert.deepEqual(issues, []);
+  assert.deepEqual(provedRows(grammarRows(), issues), grammarIds);
+});
+
+test("a grammar-detail proof without the answer frames leaves its row unproved", async () => {
+  const rows = grammarRows();
+  const screens = [...new Set(rows.flatMap((item) => item.screens))];
+  const frames = screens
+    .filter((screen) => screen !== "grammar-practice-answer")
+    .flatMap((screen) =>
+      (["desktop", "mobile"] as const).map((viewport) =>
+        frame("grammar-detail", screen, viewport, "one-commit"),
+      ),
+    );
+
+  const issues = await compareManifest(rows, frames, ctxFor(frames));
+  assert.deepEqual(issues, [
+    {
+      row: "variation:grammar-practice-answer-complete",
+      problem: 'no desktop frame for screen "grammar-practice-answer"',
+    },
+    {
+      row: "variation:grammar-practice-answer-complete",
+      problem: 'no mobile frame for screen "grammar-practice-answer"',
+    },
+  ]);
+  assert.deepEqual(provedRows(rows, issues), [
+    "page:grammar-detail",
+    "variation:grammar-practice",
+  ]);
 });
