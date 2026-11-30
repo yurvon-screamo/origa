@@ -603,19 +603,19 @@ mod wasm_tests {
     }
 
     /// Hermetic `window.Sentry` stub for the delivery-bridge pins below.
-    /// Records `captureException`/`flush` calls and restores the previous
-    /// value on drop (RAII — same shape as the navigator guards in
-    /// `tauri_mock`). Keeps these tests off the live SDK entirely: the
-    /// `#[ignore]`d probes prove real delivery; these pins make a regression
-    /// in the bridge itself fail the ordinary CI suite.
+    /// Records `captureException`/`flush` calls. `window.Sentry` itself is
+    /// saved and restored by the shared [`SentryValueGuard`] (one `Drop`
+    /// for the restore lives there, not here); this struct's own `Drop`
+    /// only clears the `__bridge*` counter props. Keeps these tests off the
+    /// live SDK entirely: the `#[ignore]`d probes prove real delivery;
+    /// these pins make a regression in the bridge itself fail the ordinary
+    /// CI suite.
     struct SentryCaptureStub {
-        original: Option<JsValue>,
+        _guard: SentryValueGuard,
     }
 
     impl SentryCaptureStub {
         fn install() -> Self {
-            let w: JsValue = web_sys::window().expect("test browser window").into();
-            let original = Reflect::get(&w, &JsValue::from_str("Sentry")).ok();
             js_sys::eval(
                 r#"(function() {
                     window.__bridgeCaptureCount = 0;
@@ -623,7 +623,7 @@ mod wasm_tests {
                     window.__bridgeLastMessage = '';
                     window.__bridgeFlushCount = 0;
                     window.__bridgeFlushTimeout = -1;
-                    window.Sentry = {
+                    window.__pendingSentryStub = {
                         captureException: function(e) {
                             window.__bridgeCaptureCount++;
                             window.__bridgeLastIsError = (e instanceof Error);
@@ -637,23 +637,16 @@ mod wasm_tests {
                 })();"#,
             )
             .expect("sentry capture stub installs");
-            Self { original }
+            let stub = js_sys::eval("window.__pendingSentryStub").expect("stub object");
+            let _ = js_sys::eval("delete window.__pendingSentryStub;");
+            Self {
+                _guard: SentryValueGuard::install(stub),
+            }
         }
     }
 
     impl Drop for SentryCaptureStub {
         fn drop(&mut self) {
-            let w: JsValue = web_sys::window().expect("test browser window").into();
-            let key = JsValue::from_str("Sentry");
-            match self.original.take() {
-                Some(v) if !v.is_undefined() && !v.is_null() => {
-                    let _ = Reflect::set(&w, &key, &v);
-                },
-                _ => {
-                    let obj: js_sys::Object = w.unchecked_into();
-                    let _ = js_sys::Reflect::delete_property(&obj, &key);
-                },
-            }
             let _ = js_sys::eval(
                 "delete window.__bridgeCaptureCount; delete window.__bridgeLastIsError; \
                  delete window.__bridgeLastMessage; delete window.__bridgeFlushCount; \
@@ -776,11 +769,10 @@ mod wasm_tests {
     /// emitted level, not the capture bridge, so without this pin the dead
     /// channel could return with the whole wasm suite still green.
     ///
-    /// По проводке `init_tracing`: регистрация слоя с `LevelFilter` и обёртка
-    /// panic-hook живут в `lib.rs`; переустановить глобальный subscriber и
-    /// hook в общем тестовом бинарнике без шва в прод-коде нельзя. Остаток
-    /// зафиксирован в отчёте (кандидат на follow-up: `build_subscriber(max_level)`);
-    /// приёмочный слой в CI — `#[ignore]`-проба C.
+    /// По проводке `init_tracing`: отдельный бинарник
+    /// `tests/init_tracing_wiring_wasm.rs` зовёт настоящий `init_tracing()`
+    /// в свежем процессе и гоняется в CI — остатка тут больше нет, кроме
+    /// обёртки panic-hook (`lib.rs:36-40`: старше PR и вне его дельты).
     #[wasm_bindgen_test]
     fn error_event_captures_but_warn_is_not_captured() {
         use tracing_subscriber::prelude::*;
