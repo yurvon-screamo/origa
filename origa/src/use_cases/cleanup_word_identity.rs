@@ -2,8 +2,11 @@
 //!
 //! Runs at startup after onboarding. Deliberately uses the local `save`
 //! path, like the other startup migrations: the push to the server happens
-//! at the gated sync checkpoint. The user record is re-read immediately
-//! before the mutation so a concurrent import is not overwritten.
+//! at the gated sync checkpoint. The user record is re-read before the
+//! mutation so a writer that saved after this use case read the gate does
+//! not overwrite an onboarding change. This does NOT protect against a
+//! writer that read earlier and saves later: all startup writers of the
+//! user record are therefore awaited in sequence by the UI caller.
 
 use crate::domain::{OrigaError, WordIdentityCleanupReport};
 use crate::traits::UserRepository;

@@ -31,7 +31,6 @@ use leptos_router::hooks::use_location;
 use leptos_router::path;
 use origa::domain::{OrigaError, User};
 use origa::traits::UserRepository;
-use origa::use_cases::{CleanupWordIdentityUseCase, SeedReadyPhrasesUseCase};
 
 use crate::repository::HybridUserRepository;
 
@@ -307,37 +306,9 @@ pub fn start_dictionary_loading(
             return;
         }
 
-        // One-time v3 grammar card migration (#503 content pass): the
-        // corpus swap deletes rules that released clients may still hold
-        // cards for. Transfer merge twins onto their survivors, drop the
-        // rest — idempotent, so a re-run after any reload is a no-op.
-        // Grammar and counter migrations are user-record writers. Await them
-        // before the word-identity cleanup and the phrase seeder: parallel
-        // fire-and-forget writers would restore a deck read before the merge
-        // (uwuwu#1759, tester round 2).
-        match origa::use_cases::MigrateGrammarCardsUseCase::new()
-            .execute(&repository)
-            .await
-        {
-            Ok(report) if report.total() > 0 => {
-                tracing::info!(?report, "Grammar v3 card migration")
-            },
-            Ok(_) => {},
-            Err(e) => tracing::warn!("Grammar card migration failed: {e}"),
-        }
-
-        if !origa::dictionary::counters::is_counters_loaded() {
-            tracing::warn!("🔢 Counters registry not loaded — migration skipped");
-        } else {
-            match origa::use_cases::MigrateCountersForExistingUsersUseCase::new(&repository)
-                .execute()
-                .await
-            {
-                Ok(0) => {},
-                Ok(n) => tracing::info!(n, "🔢 Counter cards migrated for existing user"),
-                Err(e) => tracing::warn!("Counter migration failed: {e}"),
-            }
-        }
+        // All startup writers of the user record run in sequence here;
+        // see `loaders::startup_user_writers` for the invariant.
+        crate::loaders::startup_user_writers::run_before_content(&repository).await;
 
         // Background tokenizer warmup (#521): the dictionary left the
         // overlay, but content-creation flows (add word, set imports)
@@ -365,19 +336,6 @@ pub fn start_dictionary_loading(
             }
         });
 
-        // Read-only duplicate scan can stay fire-and-forget. The cleanup is
-        // awaited before the seeder below: both write the same user record,
-        // and an async cleanup could be overwritten by a seeder that read
-        // the deck before the merge (uwuwu#1759, tester round 2).
-        crate::loaders::word_identity_scan::spawn(repository.clone());
-        match CleanupWordIdentityUseCase::new(&repository).execute().await {
-            Ok(report) if report.groups_merged > 0 || report.examples_rebased > 0 => {
-                tracing::info!(?report, "Word identity merged")
-            },
-            Ok(_) => {},
-            Err(e) => tracing::warn!("Word identity cleanup failed: {e}"),
-        }
-
         // Phase C: jlpt_content (depends on kanji + grammar)
         if let Err(e) = load_with_retry(load_jlpt_content, 1).await {
             tracing::error!("Failed to load jlpt_content: {e}");
@@ -388,10 +346,7 @@ pub fn start_dictionary_loading(
         // removed-слов живёт в
         // KnowledgeSet::create_companion_vocab_cards, досоздание компаньонов
         // выполняют пайплайны добавления кандзи (онбординг/sets/ручное).
-        let seed_use_case = SeedReadyPhrasesUseCase::new(&repository);
-        if let Err(e) = seed_use_case.execute().await {
-            tracing::warn!("Failed to seed ready phrases: {e}");
-        }
+        crate::loaders::startup_user_writers::run_seeder(&repository).await;
 
         // Phase D-2: examples index (#528, non-critical — the word page
         // degrades to an empty state when it is missing).

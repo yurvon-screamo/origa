@@ -1,4 +1,5 @@
-//! Startup duplicate scan (uwuwu#1463) and idempotent cleanup (uwuwu#1759).
+//! Startup read-only duplicate scan (uwuwu#1463, uwuwu#1759). Cleanup is a
+//! separate awaited writer in `loaders::startup_user_writers`.
 
 use leptos::task::spawn_local;
 
