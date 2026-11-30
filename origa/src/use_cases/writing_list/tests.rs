@@ -1,4 +1,5 @@
-use super::{WritingPart, is_one_writing_list};
+use super::{WritingPart, is_one_writing_list, is_punctuated_writing_list};
+use crate::corpus::real_dictionaries_or_skip;
 use crate::use_cases::writing_forms::forms_from_readings;
 
 fn part(reading: &str, has_kanji: bool) -> WritingPart {
@@ -68,7 +69,7 @@ fn a_form_of_another_lemma_is_rejected() {
 }
 
 #[test]
-fn a_non_verb_uses_only_the_primary_reading() {
+fn a_non_verb_accepts_its_primary_reading() {
     // Arrange
     let parts = [part("はな", false), part("はな", true)];
     let forms = forms(&["はな"], false);
@@ -78,6 +79,62 @@ fn a_non_verb_uses_only_the_primary_reading() {
 
     // Assert
     assert!(accepted);
+}
+
+#[test]
+fn a_non_verb_rejects_an_inflection_of_its_reading() {
+    // Arrange — ふく inflects as a verb, but a non-verb must not inherit
+    // those forms just because the reading is the same.
+    let parts = [
+        part("ふく", false),
+        part("ふく", true),
+        part("ふいた", false),
+    ];
+    let noun_forms = forms(&["ふく"], false);
+    let verb_forms = forms(&["ふく"], true);
+
+    // Act
+    let as_noun = is_one_writing_list(&parts, "吹く", &noun_forms);
+    let as_verb = is_one_writing_list(&parts, "吹く", &verb_forms);
+
+    // Assert
+    assert!(!as_noun);
+    assert!(as_verb);
+}
+
+#[tokio::test]
+async fn punctuation_gate_accepts_every_declared_separator_and_rejects_non_lists() {
+    real_dictionaries_or_skip!();
+
+    // Arrange — separators declared in the gate, plus the cases that stay
+    // green in analysis even with the punctuation gate switched off.
+    let lists = [
+        "はな，花",
+        "はな．花",
+        "『はな』 『花』",
+        "\"はな\" \"花\"",
+        "'はな' '花'",
+        "のむ、飲む、のんで",
+        "たべる、食べる、たべました",
+        "たべる、食べる、たべて",
+        "かく、書いた、かきました",
+    ];
+    let non_lists = [
+        "花、鳥",
+        "見る、見える",
+        "はな・花",
+        "かく、カク",
+        "かく、書いた、かしました",
+        "いえいえ。気をつけて行ってきて下さいね",
+    ];
+
+    // Act + Assert — the predicate is the gate, not the analysis dedup.
+    for input in lists {
+        assert!(is_punctuated_writing_list(input), "gate closed on {input}");
+    }
+    for input in non_lists {
+        assert!(!is_punctuated_writing_list(input), "gate opened on {input}");
+    }
 }
 
 #[test]

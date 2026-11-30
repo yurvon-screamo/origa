@@ -5,7 +5,6 @@ use crate::use_cases::AnalyzeTextForCardsUseCase;
 use crate::use_cases::tests::fixtures::{
     InMemoryUserRepository, create_test_vocab_card, real_dictionaries_or_skip,
 };
-use crate::use_cases::writing_list::is_punctuated_writing_list;
 
 #[tokio::test]
 async fn analyze_text_finds_vocabulary_candidates() {
@@ -179,6 +178,11 @@ async fn analyze_text_deduplicates_words() {
 #[case::comma_ascii("かく, 書く, かいた", "書く")]
 #[case::period("かく 書く かいた。", "書く")]
 #[case::quotes("「かく」 「書く」 「かいた」", "書く")]
+#[case::corner_quotes("『はな』 『花』", "花")]
+#[case::double_quotes("\"はな\" \"花\"", "花")]
+#[case::single_quotes("'はな' '花'", "花")]
+#[case::fullwidth_comma("はな，花", "花")]
+#[case::fullwidth_period("はな．花", "花")]
 #[case::hana_punct("はな、花", "花")]
 #[case::hayai_punct("はやい、早い", "早い")]
 #[case::nomu_punct("のむ、飲む、のんで", "飲む")]
@@ -309,9 +313,11 @@ async fn punctuation_lists_keep_independent_words() {
     let use_case = AnalyzeTextForCardsUseCase::new(&repo);
 
     // Act — none of these inputs is a list of writings of one word. The
-    // expected row counts are the observed results with the real dictionaries.
+    // minimums are the observed row counts with the real dictionaries; the
+    // second 書く input also exposes the form filter in the rows themselves.
     let inputs: &[(&str, usize)] = &[
         ("かく、書いた、かしました", 3),
+        ("書く、かいた、かしました", 3),
         ("花、鳥", 2),
         ("見る、見える", 2),
         ("はな・花", 2),
@@ -340,9 +346,9 @@ async fn punctuation_lists_keep_independent_words() {
     })
     .collect();
 
-    // Assert — the content filter stays closed and no article is swallowed.
+    // Assert — no article is swallowed, including the foreign-form article
+    // that would disappear if the content filter were removed.
     for ((input, minimum), words) in inputs.iter().zip(results.iter()) {
-        assert!(!is_punctuated_writing_list(input), "gate opened on {input}");
         assert!(words.len() >= *minimum, "{input} → {words:?}");
     }
     let sentence = use_case
@@ -378,8 +384,9 @@ async fn punctuation_list_without_explicit_lemma_does_not_collapse() {
         .await
         .unwrap();
 
-    // Assert — the gate opens, yet no anchor is available to collapse onto.
-    assert!(is_punctuated_writing_list("かく、書いた、かきました"));
+    // Assert — even with the gate open no anchor is available, so all three
+    // articles stay in analysis (the gate flag itself is pinned in the
+    // writing-list unit tests).
     assert_eq!(analysis.words.len(), 3, "{:?}", analysis.words);
 }
 
