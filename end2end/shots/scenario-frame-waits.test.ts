@@ -101,6 +101,16 @@ function fakePage(): Page {
     },
     getByTestId: (id: string) => fakeElement(id),
     locator: (selector: string) => fakeElement(selector),
+    mouse: {
+      async move(x: number, y: number) {
+        events.push(`mouse:${x}:${y}`);
+      },
+    },
+    keyboard: {
+      async press(key: string) {
+        events.push(`key:${key}`);
+      },
+    },
     waitForFunction: async (predicate: () => boolean) => {
       // Start mid-fade; a predicate that accepts an unsettled overlay
       // resolves too early, one with a wrong selector never resolves.
@@ -161,6 +171,7 @@ mock.module("@playwright/test", {
   },
 });
 
+const { kanjiScenario } = await import("./scenarios/kanji.ts");
 const { consentScenario } = await import("./scenarios/consent.ts");
 const { setsScenario } = await import("./scenarios/sets.ts");
 const { homeAccuracyChartScenario } = await import(
@@ -180,6 +191,13 @@ function before(first: string, second: string): void {
     `${first} must precede ${second} (events: ${events.join(", ")})`,
   );
 }
+
+test("the kanji drawer is framed after the cursor leaves its button", async () => {
+  events.length = 0;
+  await kanjiScenario.run(fakeContext(), fakeSink());
+  before("visible:kanji-add-drawer", "mouse:2:2");
+  before("mouse:2:2", "shot:kanji-add-drawer");
+});
 
 test("consent frames only after the splash and the overlay fade settle", async () => {
   events.length = 0;
