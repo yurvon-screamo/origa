@@ -2508,6 +2508,54 @@ fn cleanup_is_idempotent_and_leaves_independent_articles_alone() {
 }
 
 #[test]
+fn cleanup_merges_memory_of_all_four_form_cards_into_the_canonical_card() {
+    // Arrange: a historical deck with all four forms, each carrying its own
+    // review history. The canonical surface must win regardless of its id.
+    let canonical_id = ulid::Ulid::from_bytes([9; 16]);
+    let mut set = KnowledgeSet::new();
+    for (index, (word, reps, stability)) in [
+        ("たべました", 1_u32, 2.0),
+        ("たべる", 4, 3.0),
+        ("食べました", 2, 4.0),
+        ("食べる", 3, 5.0),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let id = if word == "食べる" {
+            canonical_id
+        } else {
+            ulid::Ulid::from_bytes([index as u8 + 1; 16])
+        };
+        let mut study = StudyCard::new(create_vocab_card(word));
+        for _ in 0..reps {
+            let state = MemoryState::new(
+                crate::domain::memory::Stability::new(stability).unwrap(),
+                crate::domain::memory::Difficulty::new(2.0).unwrap(),
+                chrono::Utc::now(),
+            );
+            study.apply_review(state, crate::domain::Rating::Good);
+        }
+        set.study_cards.insert(id, study);
+    }
+
+    // Act
+    let report = set.cleanup_word_identity();
+
+    // Assert: one canonical card remains, with the merged review history of
+    // all four participants and tombstones for the three losers.
+    assert_eq!(report.groups_merged, 1);
+    assert_eq!(report.kept, vec![(canonical_id, "食べる".to_string())]);
+    assert_eq!(report.removed.len(), 3);
+    assert_eq!(set.study_cards().len(), 1);
+    let winner = set.get_card(canonical_id).unwrap();
+    assert_eq!(winner.memory().reps(), 4);
+    assert_eq!(winner.memory().good_review_count(), 4);
+    assert_eq!(winner.memory().stability().unwrap().value(), 5.0);
+    assert_eq!(set.deleted_cards().len(), 3);
+}
+
+#[test]
 fn merge_moves_remote_variant_reviews_into_the_canonical_winner() {
     // Arrange: the pulling device has only the canonical word; the pushed
     // record carries the historical variant with two reviews.

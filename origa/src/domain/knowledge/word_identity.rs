@@ -338,6 +338,48 @@ mod tests {
     }
 
     #[test]
+    fn scan_exposes_both_member_ids_and_their_memory_snapshot() {
+        // Arrange: four historical surfaces of one word, each with one review.
+        let mut set = KnowledgeSet::new();
+        for word in ["たべました", "たべる", "食べました", "食べる"] {
+            let mut study = StudyCard::new(card(word));
+            let state = crate::domain::memory::MemoryState::new(
+                crate::domain::memory::Stability::new(3.0).unwrap(),
+                crate::domain::memory::Difficulty::new(2.0).unwrap(),
+                chrono::Utc::now(),
+            );
+            study.apply_review(state, crate::domain::Rating::Good);
+            set.study_cards.insert(ulid::Ulid::new(), study);
+        }
+
+        // Act
+        let report = scan_duplicate_cards(&set);
+
+        // Assert: the report is actionable — every member has its own id,
+        // its surface and the memory the cleanup must preserve.
+        assert_eq!(report.group_count(), 1);
+        let group = &report.groups[0];
+        assert_eq!(group.key, "食べる");
+        assert_eq!(group.members.len(), 4);
+        let ids: std::collections::HashSet<_> =
+            group.members.iter().map(|member| member.card_id).collect();
+        assert_eq!(ids.len(), 4);
+        let mut surfaces: Vec<&str> = group
+            .members
+            .iter()
+            .map(|member| member.surface.as_str())
+            .collect();
+        surfaces.sort_unstable();
+        assert_eq!(
+            surfaces,
+            vec!["たべました", "たべる", "食べました", "食べる"]
+        );
+        assert!(group.members.iter().all(|member| member.reps == 1
+            && member.stability == Some(3.0)
+            && !member.marked_known));
+    }
+
+    #[test]
     fn scan_ignores_example_card_pairs() {
         // Arrange
         let mut set = KnowledgeSet::new();

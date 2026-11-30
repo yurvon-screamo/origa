@@ -169,4 +169,88 @@ mod tests {
         assert_eq!(report.groups_merged, 0);
         assert_eq!(repository.saves.get(), 0);
     }
+
+    /// The first read is only the onboarding gate. A concurrent import may
+    /// land between the two reads: the cleanup must work on the second,
+    /// current record rather than resurrect the stale one.
+    struct RereadingRepository {
+        inner: InMemoryUserRepository,
+        stale: std::cell::RefCell<Option<User>>,
+        reads: Cell<usize>,
+        saves: Cell<usize>,
+    }
+
+    impl UserRepository for RereadingRepository {
+        fn get_current_user(&self) -> impl Future<Output = Result<Option<User>, OrigaError>> {
+            let read = self.reads.get();
+            self.reads.set(read + 1);
+            let stale = self.stale.borrow().clone();
+            async move {
+                if read == 0 {
+                    Ok(stale)
+                } else {
+                    self.inner.get_current_user().await
+                }
+            }
+        }
+
+        fn save(&self, user: &User) -> impl Future<Output = Result<(), OrigaError>> {
+            self.saves.set(self.saves.get() + 1);
+            self.inner.save(user)
+        }
+
+        fn delete(&self, user_id: Ulid) -> impl Future<Output = Result<(), OrigaError>> {
+            self.inner.delete(user_id)
+        }
+    }
+
+    #[tokio::test]
+    async fn cleanup_uses_the_freshly_reread_user_and_the_second_run_is_a_noop() {
+        // Arrange: the gate read sees a deck without duplicates; the second
+        // read sees the imported duplicate that must be merged and saved.
+        let fresh = user_with_alias_pair();
+        let loser_id = fresh
+            .knowledge_set()
+            .study_cards()
+            .keys()
+            .copied()
+            .find(|id| {
+                matches!(
+                    fresh.knowledge_set().get_card(*id).unwrap().card(),
+                    Card::Vocabulary(vocab) if vocab.word().text() == "祭り"
+                )
+            })
+            .unwrap();
+        let mut stale = fresh.clone();
+        stale
+            .knowledge_set_mut()
+            .study_cards_mut_for_test()
+            .remove(&loser_id);
+        let repository = RereadingRepository {
+            inner: InMemoryUserRepository::with_user(fresh.clone()),
+            stale: std::cell::RefCell::new(Some(stale)),
+            reads: Cell::new(0),
+            saves: Cell::new(0),
+        };
+
+        // Act
+        let first = CleanupWordIdentityUseCase::new(&repository)
+            .execute()
+            .await
+            .unwrap();
+
+        // Assert
+        assert_eq!(first.groups_merged, 1);
+        assert_eq!(repository.saves.get(), 1);
+        let saved = repository.inner.get_current_user().await.unwrap().unwrap();
+        assert_eq!(saved.knowledge_set().study_cards().len(), 1);
+
+        // A fresh startup on the saved state merges nothing and writes nothing.
+        let second = CleanupWordIdentityUseCase::new(&repository)
+            .execute()
+            .await
+            .unwrap();
+        assert_eq!(second.groups_merged, 0);
+        assert_eq!(repository.saves.get(), 1);
+    }
 }
