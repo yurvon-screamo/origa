@@ -61,10 +61,27 @@ export const ADVANCES = [
   "lesson-card-next-btn",
   "quiz-submit-btn",
   "lesson-rating-btn-again",
+  // Phrase cards rate with their own controls; the yes/no buttons are
+  // question-side only, so they belong in REVEALS, not here.
+  "lesson-phrase-rating-understood",
+  "lesson-phrase-rating-did-not-understand",
   "audio-recall-know-btn",
   "lesson-example-understood",
   "lesson-example-next",
 ];
+
+/** Waits for a locator to be visible; a miss is not an assertion failure. */
+export async function isVisible(
+  locator: Locator,
+  timeout: number,
+): Promise<boolean> {
+  try {
+    await locator.waitFor({ state: "visible", timeout });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 async function firstVisible(
   page: Page,
