@@ -662,6 +662,39 @@ mod wasm_tests {
         }
     }
 
+    /// RAII override of `window.Sentry` with an arbitrary value — restores
+    /// the previous one on drop even if the test panics (unlike a manual
+    /// restore block). Shared by the no-SDK pin and the bootstrap pin.
+    struct SentryValueGuard {
+        original: Option<JsValue>,
+    }
+
+    impl SentryValueGuard {
+        fn install(value: JsValue) -> Self {
+            let w: JsValue = web_sys::window().expect("test browser window").into();
+            let key = JsValue::from_str("Sentry");
+            let original = Reflect::get(&w, &key).ok();
+            let _ = Reflect::set(&w, &key, &value);
+            Self { original }
+        }
+    }
+
+    impl Drop for SentryValueGuard {
+        fn drop(&mut self) {
+            let w: JsValue = web_sys::window().expect("test browser window").into();
+            let key = JsValue::from_str("Sentry");
+            match self.original.take() {
+                Some(v) if !v.is_undefined() && !v.is_null() => {
+                    let _ = Reflect::set(&w, &key, &v);
+                },
+                _ => {
+                    let obj: js_sys::Object = w.unchecked_into();
+                    let _ = js_sys::Reflect::delete_property(&obj, &key);
+                },
+            }
+        }
+    }
+
     fn bridge_num(expr: &str) -> f64 {
         js_sys::eval(expr)
             .ok()
@@ -718,39 +751,46 @@ mod wasm_tests {
 
     /// `capture_exception` runs on every WASM panic, including Sentry-disabled
     /// builds — it must never panic itself when `window.Sentry` is absent
-    /// (ADR-036 §5, uwuwu#1454).
+    /// (ADR-036 §5, uwuwu#1454). The RAII guard restores `window.Sentry` even
+    /// on panic, so a failure cannot leak into the next test.
     #[wasm_bindgen_test]
-    fn capture_exception_without_sentry_is_noop() {
-        let w: JsValue = web_sys::window().expect("test browser window").into();
-        let key = JsValue::from_str("Sentry");
-        let original = Reflect::get(&w, &key).ok();
-        let _ = Reflect::set(&w, &key, &JsValue::UNDEFINED);
+    fn capture_exception_without_sentry_does_not_panic() {
+        let _guard = SentryValueGuard::install(JsValue::UNDEFINED);
+        // A marker after the call proves execution continued past the bridge.
+        let _ = js_sys::eval("window.__nopMarker = 1;");
         capture_exception("no sdk present"); // must not panic
-        match original {
-            Some(v) if !v.is_undefined() && !v.is_null() => {
-                let _ = Reflect::set(&w, &key, &v);
-            },
-            _ => {
-                let obj: js_sys::Object = w.unchecked_into();
-                let _ = js_sys::Reflect::delete_property(&obj, &key);
-            },
-        }
+        let _ = js_sys::eval("window.__nopMarker = 2;");
+        assert_eq!(
+            bridge_num("window.__nopMarker"),
+            2.0,
+            "the no-SDK path must return, not unwind"
+        );
+        let _ = js_sys::eval("delete window.__nopMarker;");
     }
 
     /// The revived error channel itself (audit hole #1): a `tracing::error!`
     /// through `ConsoleSentryLayer` must reach `captureException`, while a
-    /// `warn!` stays a breadcrumb (no capture). This drives the real layer —
-    /// the `log_capture` subscriber tests elsewhere only pin the emitted
-    /// level, not the capture bridge, so without this pin the dead channel
-    /// could return with the whole wasm suite still green.
+    /// `warn!` must not be captured (this stub has no console-capture SDK, so
+    /// breadcrumb creation itself belongs to the live probe). This drives the
+    /// real layer — the `log_capture` subscriber tests elsewhere only pin the
+    /// emitted level, not the capture bridge, so without this pin the dead
+    /// channel could return with the whole wasm suite still green.
+    ///
+    /// По проводке `init_tracing`: регистрация слоя с `LevelFilter` и обёртка
+    /// panic-hook живут в `lib.rs`; переустановить глобальный subscriber и
+    /// hook в общем тестовом бинарнике без шва в прод-коде нельзя. Остаток
+    /// зафиксирован в отчёте (кандидат на follow-up: `build_subscriber(max_level)`);
+    /// приёмочный слой в CI — `#[ignore]`-проба C.
     #[wasm_bindgen_test]
-    fn error_event_captures_but_warn_is_breadcrumb_only() {
+    fn error_event_captures_but_warn_is_not_captured() {
         use tracing_subscriber::prelude::*;
         let _stub = SentryCaptureStub::install();
 
         let subscriber = tracing_subscriber::Registry::default()
             .with(crate::tracing_console::ConsoleSentryLayer::new());
+        let mut err_line = 0u32;
         tracing::subscriber::with_default(subscriber, || {
+            err_line = std::line!() + 1;
             tracing::error!("uwuwu1454 routed error");
             tracing::warn!("uwuwu1454 routed warn");
         });
@@ -758,12 +798,100 @@ mod wasm_tests {
         assert_eq!(
             bridge_num("window.__bridgeCaptureCount"),
             1.0,
-            "only the ERROR routes to captureException; WARN is a breadcrumb"
+            "only the ERROR routes to captureException; WARN is not captured"
         );
+        let captured = bridge_str("window.__bridgeLastMessage");
         assert!(
-            bridge_str("window.__bridgeLastMessage").contains("uwuwu1454 routed error"),
-            "the captured Error carries the routed message"
+            captured.contains("uwuwu1454 routed error"),
+            "the captured Error carries the routed message: {captured}"
         );
+        // The layer appends its own `[file:line]` from event metadata
+        // (tracing_console.rs on_event) — the only non-ignored pin of this
+        // locator besides the live probe's title (Common-7 code review).
+        assert!(
+            captured.contains(&format!("[origa_ui/src/sentry.rs:{err_line}]")),
+            "layer-owned source locator is present: {captured}"
+        );
+    }
+
+    /// Receiver half of hole #1: the injected bootstrap's `sentryOnLoad`
+    /// callback must actually call `Sentry.init` with the invariant options
+    /// and tag the layer. The generated-JS substring checks above cannot
+    /// catch a runtime error inside the callback — the very class that
+    /// killed the old capture receiver silently — so drive the real function
+    /// object against an `{ init, setTag }` stub.
+    ///
+    /// `dsn`/`release`/`environment` are baked by the FIRST `init_with` in
+    /// the page (`__sentryFlushInstalled` guard), so pin the constants and
+    /// the `beforeSend` function's behavior, never those parameters —
+    /// otherwise the test becomes order-dependent.
+    #[wasm_bindgen_test]
+    fn sentry_on_load_configures_sdk_invariants() {
+        let _ = js_sys::eval("window.__sdkInitOpts = null; window.__sdkTags = [];");
+        let stub = js_sys::eval(
+            r#"(function() {
+                return {
+                    init: function(o) { window.__sdkInitOpts = o; },
+                    setTag: function(k, v) { window.__sdkTags.push([k, v]); }
+                };
+            })()"#,
+        )
+        .expect("sdk stub builds");
+        let _guard = SentryValueGuard::install(stub);
+
+        // Non-empty fake DSN: `init_with` is a no-op on an empty DSN and would
+        // never install `sentryOnLoad`. The fake key means no real SDK loads.
+        init_with(
+            "https://abc123def456@o789.ingest.sentry.io/42",
+            "1.0.0",
+            "test",
+        );
+        js_sys::eval("window.sentryOnLoad();").expect("sentryOnLoad runs");
+
+        let opts = js_sys::eval("window.__sdkInitOpts").expect("init recorder");
+        assert!(
+            !opts.is_undefined() && !opts.is_null(),
+            "sentryOnLoad must call Sentry.init"
+        );
+        let get = |k: &str| Reflect::get(&opts, &JsValue::from_str(k)).expect("read init opt");
+
+        // beforeSend is a real function that fingerprints the live RUST-4/R
+        // shape (`type='RuntimeError'`, `value='unreachable'`).
+        let bf = get("beforeSend")
+            .dyn_into::<js_sys::Function>()
+            .expect("beforeSend is a function");
+        let ev = js_sys::JSON::parse(
+            r#"{"exception":{"values":[{"type":"RuntimeError","value":"unreachable"}]}}"#,
+        )
+        .expect("mock event parses");
+        let out = bf.call1(&JsValue::UNDEFINED, &ev).expect("beforeSend runs");
+        let fp = Reflect::get(&out, &"fingerprint".into())
+            .expect("fingerprint field")
+            .dyn_into::<js_sys::Array>()
+            .expect("fingerprint is an array");
+        assert_eq!(
+            fp.get(0).as_string().as_deref(),
+            Some("wasm-unreachable"),
+            "beforeSend fingerprints the real unreachable shape"
+        );
+
+        assert_eq!(get("sendDefaultPii").as_bool(), Some(false));
+        assert_eq!(get("enableLogs").as_bool(), Some(true));
+        assert_eq!(get("tracesSampleRate").as_f64(), Some(1.0));
+
+        let tags = js_sys::eval("window.__sdkTags")
+            .expect("tag recorder")
+            .dyn_into::<js_sys::Array>()
+            .expect("tags array");
+        assert!(
+            tags.iter().any(|t| {
+                let pair = t.dyn_into::<js_sys::Array>().expect("tag pair");
+                pair.get(0).as_string().as_deref() == Some("layer")
+                    && pair.get(1).as_string().as_deref() == Some("ui")
+            }),
+            "setTag(\"layer\", \"ui\") must run"
+        );
+        let _ = js_sys::eval("delete window.__sdkInitOpts; delete window.__sdkTags;");
     }
 
     /// LIVE PROBE A — receiver pipe (uwuwu#1454 verification): `captureException`
