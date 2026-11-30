@@ -37,6 +37,7 @@ import re
 import sys
 import urllib.request
 from collections import defaultdict
+from collections.abc import Iterator
 from pathlib import Path
 from _cdn_corpus import corpus_dir
 
@@ -110,6 +111,40 @@ def bline_forms(line: str) -> set[str]:
     return forms
 
 
+def _locate_token(ja: str, surfaces: list[str], cursor: int) -> tuple[int, int] | None:
+    """First surface occurrence in the sentence: from the cursor, then from zero."""
+    for start in (cursor, 0):
+        for surface in surfaces:
+            if surface and (idx := ja.find(surface, start)) != -1:
+                return idx, idx + len(surface)
+    return None
+
+
+def bline_token_spans(ja: str, line: str) -> list[tuple[int, int]]:
+    """Character spans of Tanaka token surfaces in the A-line sentence.
+
+    The dictionary base is the surface when it occurs in the text; a braced
+    form replaces it when it does not (此れ[01]{これ}, 待つ{お待ち}). A
+    parenthesised reading is never a surface and is not considered here.
+    A token that is not found gets no span.
+    """
+    spans: list[tuple[int, int]] = []
+    cursor = 0
+    for token in line.split():
+        base = RE_TOKEN_GROUPS.split(token)[0].rstrip("~")
+        surfaces = [base] + re.findall(r"\{([^}]*)\}", token)
+        found = _locate_token(ja, surfaces, cursor)
+        if found is not None:
+            spans.append(found)
+            cursor = found[1]
+    return spans
+
+
+def _spans_align(start: int, end: int, spans: list[tuple[int, int]]) -> bool:
+    """Whether [start, end) is a union of whole token spans."""
+    return start in {s for s, _ in spans} and end in {e for _, e in spans}
+
+
 def bline_ruby(line: str) -> list[list[str]]:
     """[kanji, reading] pairs from one B-line (UI ruby seed)."""
     ruby: list[list[str]] = []
@@ -158,6 +193,51 @@ def ensure_examples_file(path: Path) -> None:
             dst.write(chunk)
 
 
+def _build_form_to_word(
+    words: dict[str, str],
+    fwd: dict[str, set[str]],
+    rev: dict[str, set[str]],
+) -> dict[str, set[str]]:
+    """Map every index form (surface or reading) to its candidate words."""
+    form_to_word: dict[str, set[str]] = defaultdict(set)
+    for w in words:
+        form_to_word[w].add(w)
+        for reading in fwd.get(w, ()):  # kanji word -> readings
+            form_to_word[reading].add(w)
+        if is_kana(w):
+            for form in rev.get(w, ()):  # kana word -> kanji forms
+                form_to_word[form].add(w)
+    return form_to_word
+
+
+def _iter_examples(path: Path) -> Iterator[tuple[int, dict, str]]:
+    """Yield (sid, sentence, B-line) for valid Tanaka A/B pairs."""
+    sid = 0
+    pending: dict | None = None
+    with path.open(encoding="utf-8") as fh:
+        for raw in fh:
+            if raw.startswith("A: "):
+                a_part, _, en_part = raw[3:].partition("\t")
+                ja = a_part.strip()
+                ok = MIN_SENT_CHARS <= len(ja) <= MAX_SENT_CHARS and ja.endswith(
+                    SENT_END
+                )
+                if ok:
+                    pending = {
+                        "id": sid,
+                        "x": ja,
+                        "en": clean_en(en_part.strip()),
+                        "f": [],
+                    }
+                    sid += 1
+                else:
+                    pending = None
+                continue
+            if raw.startswith("B: ") and pending is not None:
+                yield pending["id"], pending, raw[3:]
+                pending = None
+
+
 def parse_and_match(
     words: dict[str, str], examples_path: Path
 ) -> tuple[list[dict], dict[str, dict[int, list[int]]]]:
@@ -171,31 +251,16 @@ def parse_and_match(
     matches:   {word: {sid: [start, end]}} — sentence ids with word offsets.
     """
     fwd, rev = load_furigana()
-
-    # form -> word candidates (index words may cover several popular words)
-    form_to_word: dict[str, set[str]] = defaultdict(set)
-    for w in words:
-        form_to_word[w].add(w)
-        for r in fwd.get(w, ()):  # kanji word -> readings
-            form_to_word[r].add(w)
-        if is_kana(w):
-            for kanji_form in rev.get(w, ()):  # kana word -> kanji forms
-                form_to_word[kanji_form].add(w)
+    form_to_word = _build_form_to_word(words, fwd, rev)
 
     sentences: list[dict] = []
     matches: dict[str, dict[int, list[int]]] = defaultdict(dict)
     holes: set[str] = set(words)  # words without a match yet
 
-    def match_sentence(sid: int, ja: str, forms: set[str]) -> set[str]:
-        """Register matches for one sentence; returns the matched words."""
-        hit_words: set[str] = set()
-
-        # exact-form matches (index)
-        for form in forms:
-            for w in form_to_word.get(form, ()):
-                hit_words.add(w)
-
-        # substring matches for words still missing any match
+    def register_substrings(
+        sid: int, ja: str, hit_words: set[str], spans: list[tuple[int, int]]
+    ) -> None:
+        """Register boundary-confirmed substrings for words still missing a match."""
         chars = set(ja)
         by_first: dict[str, list[str]] = defaultdict(list)
         for w in holes:
@@ -204,9 +269,22 @@ def parse_and_match(
         for ws in by_first.values():
             for w in ws:
                 idx = ja.find(w)
-                if idx != -1:
+                if idx != -1 and _spans_align(idx, idx + len(w), spans):
                     matches[w][sid] = [idx, idx + len(w)]
                     hit_words.add(w)
+
+    def match_sentence(
+        sid: int, ja: str, forms: set[str], spans: list[tuple[int, int]]
+    ) -> set[str]:
+        """Register matches for one sentence; returns the matched words."""
+        hit_words: set[str] = set()
+
+        # exact-form matches (index)
+        for form in forms:
+            for w in form_to_word.get(form, ()):
+                hit_words.add(w)
+
+        register_substrings(sid, ja, hit_words, spans)
 
         # offsets for index hits
         for w in hit_words:
@@ -219,28 +297,12 @@ def parse_and_match(
                 matches[w][sid] = [-1, -1]  # form differs from surface (kana variant)
         return hit_words
 
-    pending: int | None = None  # sid awaiting its B-line
-    with examples_path.open(encoding="utf-8") as fh:
-        for raw in fh:
-            if raw.startswith("A: "):
-                a_part, _, en_part = raw[3:].partition("\t")
-                ja = a_part.strip()
-                en = clean_en(en_part.strip())
-                ok = MIN_SENT_CHARS <= len(ja) <= MAX_SENT_CHARS and ja.endswith(
-                    SENT_END
-                )
-                if ok:
-                    sid = len(sentences)
-                    sentences.append({"id": sid, "x": ja, "en": en, "f": []})
-                    pending = sid
-                else:
-                    pending = None
-                continue
-            if raw.startswith("B: ") and pending is not None:
-                ja = sentences[pending]["x"]
-                sentences[pending]["f"] = bline_ruby(raw[3:])
-                holes -= match_sentence(pending, ja, bline_forms(raw[3:]))
-                pending = None
+    for sid, sentence, b_line in _iter_examples(examples_path):
+        sentences.append(sentence)
+        ja = sentence["x"]
+        sentence["f"] = bline_ruby(b_line)
+        spans = bline_token_spans(ja, b_line)
+        holes -= match_sentence(sid, ja, bline_forms(b_line), spans)
 
     return sentences, matches
 
