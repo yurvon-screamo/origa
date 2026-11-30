@@ -31,7 +31,7 @@ use leptos_router::hooks::use_location;
 use leptos_router::path;
 use origa::domain::{OrigaError, User};
 use origa::traits::UserRepository;
-use origa::use_cases::SeedReadyPhrasesUseCase;
+use origa::use_cases::{CleanupWordIdentityUseCase, SeedReadyPhrasesUseCase};
 
 use crate::repository::HybridUserRepository;
 
@@ -374,10 +374,18 @@ pub fn start_dictionary_loading(
             }
         });
 
-        // Read-only duplicate scan, then idempotent cleanup of historical
-        // alias duplicates (uwuwu#1759). Cleanup writes locally only.
+        // Read-only duplicate scan can stay fire-and-forget. The cleanup is
+        // awaited before the seeder below: both write the same user record,
+        // and an async cleanup could be overwritten by a seeder that read
+        // the deck before the merge (uwuwu#1759, tester round 2).
         crate::loaders::word_identity_scan::spawn(repository.clone());
-        crate::loaders::word_identity_scan::spawn_cleanup(repository.clone());
+        match CleanupWordIdentityUseCase::new(&repository).execute().await {
+            Ok(report) if report.groups_merged > 0 || report.examples_rebased > 0 => {
+                tracing::info!(?report, "Word identity merged")
+            },
+            Ok(_) => {},
+            Err(e) => tracing::warn!("Word identity cleanup failed: {e}"),
+        }
 
         // Phase C: jlpt_content (depends on kanji + grammar)
         if let Err(e) = load_with_retry(load_jlpt_content, 1).await {

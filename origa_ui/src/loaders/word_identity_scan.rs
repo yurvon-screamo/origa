@@ -37,20 +37,3 @@ pub fn spawn(repository: HybridUserRepository) {
         }
     });
 }
-
-/// Idempotent cleanup of historical alias duplicates. Local `save` only:
-/// delivery to the server happens at the gated sync checkpoint.
-pub fn spawn_cleanup(repository: HybridUserRepository) {
-    spawn_local(async move {
-        match origa::use_cases::CleanupWordIdentityUseCase::new(&repository)
-            .execute()
-            .await
-        {
-            Ok(report) if report.groups_merged > 0 || report.examples_rebased > 0 => {
-                tracing::info!(?report, "Word identity merged")
-            },
-            Ok(_) => {},
-            Err(e) => tracing::warn!("Word identity cleanup failed: {e}"),
-        }
-    });
-}
