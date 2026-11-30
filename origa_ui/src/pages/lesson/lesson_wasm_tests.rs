@@ -468,8 +468,8 @@ async fn phrase_question_and_answer_render_the_same_reading() {
         .text_content()
         .unwrap();
 
-    assert_eq!(question_reading, "ひどく");
-    assert_eq!(answer_reading, "ひどく");
+    assert_eq!(question_reading, "ヒドク");
+    assert_eq!(answer_reading, "ヒドク");
 
     // Control: without the opt-in prop the spans-first path is unchanged.
     let plain = create_wrapper();
@@ -494,7 +494,7 @@ async fn phrase_question_and_answer_render_the_same_reading() {
             .unwrap()
             .text_content()
             .unwrap(),
-        "むご"
+        "ムゴ"
     );
     reset_precomputed_store();
 }
@@ -6473,6 +6473,101 @@ mod counter_pack_contract {
                 .unwrap(),
             "Some(1)",
             "the common counter step follows the pack"
+        );
+    }
+
+    /// uwuwu#1038: the shared path resolver must emit the generator's exact
+    /// key — a swapped suffix/number/reading here means a silent 404 that
+    /// only users without TTS would notice. Pure: independent of the global
+    /// registry that earlier suites seed with fixture readings.
+    #[wasm_bindgen_test]
+    fn counter_binding_path_matches_the_generator_key() {
+        use crate::pages::lesson::counter_bindings_session::binding_audio_path;
+
+        assert_eq!(
+            binding_audio_path("本", 1, "いっぽん"),
+            "counters/audio/0000000000VM1C06BD9N2EDTTS.opus"
+        );
+        assert_ne!(
+            binding_audio_path("本", 1, "いっぽん"),
+            binding_audio_path("本", 2, "いっぽん"),
+            "number is part of the key"
+        );
+    }
+
+    /// uwuwu#1038: the reveal channel prefetches the recorded clip from the
+    /// CDN (blob-URL cache is the deterministic discriminator, like #528).
+    /// The global counter registry is fixture-seeded by other suites, so
+    /// this drives the same helper the reveal calls with a real clip key.
+    #[wasm_bindgen_test]
+    async fn counter_binding_clip_is_prefetched_cdn_first() {
+        use crate::pages::lesson::counter_bindings_session::{
+            binding_audio_path, play_binding_audio,
+        };
+        use crate::repository::cdn_provider::{cdn, fetch_text_verified, get_cached_blob_url};
+        use origa::traits::CdnProvider;
+
+        // A clip no other suite drives (本 × 1 is used by the key pin).
+        let clip = binding_audio_path("つ", 5, "いつつ");
+        // Soft environment gate, like #528: the CI CDN corpus snapshot may
+        // predate counters/audio/. fetch_bytes only probes availability — it
+        // does not touch the blob-URL cache this test observes.
+        if fetch_text_verified("counters/counters.json").await.is_err()
+            || cdn().fetch_bytes(&clip).await.is_err()
+        {
+            tracing::warn!("counter clip unavailable on this CDN — skipping prefetch test");
+            return;
+        }
+        assert!(
+            get_cached_blob_url(&clip).is_none(),
+            "precondition: clip not cached before playback"
+        );
+
+        play_binding_audio(&clip, "いつつ");
+
+        let announced = wait_until(|| get_cached_blob_url(&clip).is_some(), 80, 250).await;
+        assert!(
+            announced,
+            "the reveal channel prefetched the recorded clip (CDN-first, TTS only degrades)"
+        );
+    }
+
+    /// uwuwu#1038: a binding number missing from the registry has no
+    /// reading, hence no clip and no replay button — a dead button would
+    /// 404 and have no TTS text to fall back to.
+    #[wasm_bindgen_test]
+    async fn counter_pack_orphan_binding_hides_replay_button() {
+        let on_rate = Callback::new(|_: (u8, origa::domain::Rating, bool)| ());
+        let wrapper = create_wrapper();
+        mount_with_i18n(&wrapper, move || {
+            view! {
+                <CounterBindingsSession
+                    card=origa::domain::Card::Counter(CounterCard::new("虚"))
+                    items=vec![origa::domain::CounterBindingItem::new(1)]
+                    on_rate_binding=on_rate
+                    is_muted=Signal::derive(|| false)
+                    test_id=Signal::derive(|| "counter-bindings-card".to_string())
+                />
+            }
+            .into_any()
+        });
+        tick().await;
+
+        wrapper
+            .query_selector("[data-testid=\"counter-binding-show-answer-btn\"]")
+            .unwrap()
+            .expect("reveal button")
+            .dyn_into::<web_sys::HtmlElement>()
+            .unwrap()
+            .click();
+        tick().await;
+
+        assert!(
+            wrapper
+                .query_selector("[data-testid=\"counter-binding-audio-btn\"]")
+                .unwrap()
+                .is_none(),
+            "a suffix absent from the registry must not render a dead replay button"
         );
     }
 }

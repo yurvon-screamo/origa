@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 336940,
-  "sha256": "3c220db20226616a1ec319831efa8eedfa7dd2295bc6ce4decae8fdbefd404cf",
-  "capturedAt": "2026-11-27T10:08:36.449Z",
-  "commit": "0cb1efaa8b8bb42addc661107550646f8ff27190",
-  "baseURL": "http://localhost:1421",
-  "cdnBaseUrl": "http://localhost:8082",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691/counter-scoring--card-after--desktop-3c220db2.png",
+  "bytes": 337050,
+  "sha256": "5e52c9681bf13022a5c9995607fae524f9b02493bea1927cf702702b42f465ad",
+  "capturedAt": "2026-11-29T12:44:45.675Z",
+  "commit": "3fd3620751c36435e6d18e236171fa5afca257b3",
+  "baseURL": "http://localhost:1441",
+  "cdnBaseUrl": "http://localhost:8091",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/counter-scoring--card-after--desktop-3c220db2.png",
   "uploadedSha256": "3c220db20226616a1ec319831efa8eedfa7dd2295bc6ce4decae8fdbefd404cf",
-  "uploadedAt": "2026-11-27T16:22:00.285Z"
+  "uploadedAt": "2026-11-28T02:28:13.649Z"
 }

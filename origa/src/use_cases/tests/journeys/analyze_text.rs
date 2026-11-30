@@ -1,3 +1,5 @@
+use rstest::rstest;
+
 use crate::domain::{NativeLanguage, OrigaError, User};
 use crate::use_cases::AnalyzeTextForCardsUseCase;
 use crate::use_cases::tests::fixtures::{
@@ -141,6 +143,139 @@ async fn analyze_text_deduplicates_words() {
         .filter(|w| w.base_form == "猫")
         .count();
     assert_eq!(cat_count, 1, "Duplicate words should be deduplicated");
+}
+
+#[rstest]
+#[case::control("たべる 食べる たべました", "食べる")]
+#[case::kaku("かく 書く かいた", "書く")]
+#[case::kiku("きく 聞く きいた", "聞く")]
+#[case::matsu("まつ 待つ まった", "待つ")]
+#[case::omou("おもう 思う おもった", "思う")]
+#[case::utau("うたう 歌う うたった", "歌う")]
+#[case::yomu("よむ 読む よんだ", "読む")]
+#[case::aruku("あるく 歩く あるいた", "歩く")]
+#[case::kaku_negative("かかない 書く かきました", "書く")]
+#[case::yomu_te("よむ 読む よんで", "読む")]
+#[case::kaeru_te("かえる 帰る かえって", "帰る")]
+#[case::au_te("あう 会う あって", "会う")]
+#[case::arau_te("あらう 洗う あらって", "洗う")]
+#[case::shinu_te("しぬ 死ぬ しんで", "死ぬ")]
+#[case::miru_tai("みる 見る みたい", "見る")]
+#[case::kaku_negative_past("かく 書く かかなかった", "書く")]
+#[case::yomu_polite_negative("よむ 読む よみません", "読む")]
+#[case::shinu_tara("しぬ 死ぬ しんだら", "死ぬ")]
+#[case::kaku_tara("かく 書く かいたら", "書く")]
+#[case::fullwidth_space("かく\u{3000}書く\u{3000}かいた", "書く")]
+#[case::hana("はな 花", "花")]
+#[case::hayai("はやい 早い", "早い")]
+#[case::nomu_te("のむ 飲む のんで", "飲む")]
+#[case::toru_potential("とる 取る とれた", "取る")]
+#[case::hairu_te("はいる 入る はいって", "入る")]
+#[case::kau("かう 買う かった", "買う")]
+#[case::tatsu("たつ 立つ たった", "立つ")]
+#[case::utsu("うつ 打つ うった", "打つ")]
+#[tokio::test]
+async fn analyze_text_collapses_godan_script_and_inflection_variants(
+    #[case] input: &str,
+    #[case] expected: &str,
+) {
+    real_dictionaries_or_skip!();
+
+    // Arrange
+    let user = User::new(
+        "test@example.com".to_string(),
+        NativeLanguage::Russian,
+        None,
+    );
+    let repo = InMemoryUserRepository::with_user(user);
+    let use_case = AnalyzeTextForCardsUseCase::new(&repo);
+
+    // Act — the same three writings the words drawer analyses in one pass.
+    let analysis = use_case.execute(input.to_string()).await.unwrap();
+
+    // Assert — one card candidate, and it must be the kanji lemma (uwuwu#1463 US-1).
+    assert_eq!(analysis.words.len(), 1, "input: {input}");
+    assert_eq!(analysis.total_found, 1, "input: {input}");
+    assert_eq!(analysis.words[0].base_form, expected, "input: {input}");
+}
+
+#[tokio::test]
+async fn analyze_text_keeps_independent_words_beside_a_writing_anchor() {
+    real_dictionaries_or_skip!();
+
+    // Arrange
+    let user = User::new(
+        "test@example.com".to_string(),
+        NativeLanguage::Russian,
+        None,
+    );
+    let repo = InMemoryUserRepository::with_user(user);
+    let use_case = AnalyzeTextForCardsUseCase::new(&repo);
+
+    // Act — a sentence with a kanji anchor must keep every other article.
+    let sentence = use_case
+        .execute("本を読むのはほんとうに楽しいです。".to_string())
+        .await
+        .unwrap();
+    let two_sentences = use_case
+        .execute("あの子はことがすきです。これをください。".to_string())
+        .await
+        .unwrap();
+    // Even in writing-list mode a longer word sharing the anchor's prefix is independent.
+    let list = use_case.execute("本 ほんとう".to_string()).await.unwrap();
+
+    // Assert — NFT-3: 本当, こと, これ survive next to their anchors.
+    let bases: Vec<&str> = sentence
+        .words
+        .iter()
+        .map(|w| w.base_form.as_str())
+        .collect();
+    assert!(bases.contains(&"本"), "{bases:?}");
+    assert!(bases.contains(&"本当"), "{bases:?}");
+    let bases: Vec<&str> = two_sentences
+        .words
+        .iter()
+        .map(|w| w.base_form.as_str())
+        .collect();
+    assert!(bases.contains(&"こと"), "{bases:?}");
+    assert!(bases.contains(&"此れ"), "{bases:?}"); // これ — самостоятельная статья
+    let bases: Vec<&str> = list.words.iter().map(|w| w.base_form.as_str()).collect();
+    assert!(bases.contains(&"本当"), "{bases:?}");
+
+    // Предложения с внутренней пунктуацией не попадают в режим списка (H1/r8).
+    for sentence in [
+        "いえいえ。気をつけて行ってきて下さいね",
+        "会う約束をした。お金があった。",
+        "部屋に入る。かれはいる。",
+    ] {
+        let result = use_case.execute(sentence.to_string()).await.unwrap();
+        assert!(
+            result.words.len() >= 2,
+            "sentence lost words: {sentence} → {:?}",
+            result.words
+        );
+    }
+    let result = use_case
+        .execute("会う約束をした。お金があった。".to_string())
+        .await
+        .unwrap();
+    let bases: Vec<&str> = result.words.iter().map(|w| w.base_form.as_str()).collect();
+    assert!(
+        bases.iter().any(|base| base.contains("有")),
+        "有る must survive: {bases:?}"
+    );
+
+    // Морфема несовпадающего чтения (かい при опоре 書く) не пропадает (C2).
+    let c2 = use_case
+        .execute("書く 書いた かい".to_string())
+        .await
+        .unwrap();
+    assert!(c2.words.len() >= 2, "{:?}", c2.words);
+    assert!(
+        c2.words.iter().any(|w| w.base_form == "かい"),
+        "{:?}",
+        c2.words
+    );
 }
 
 #[tokio::test]

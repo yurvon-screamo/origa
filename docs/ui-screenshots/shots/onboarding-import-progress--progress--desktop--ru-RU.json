@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 523525,
-  "sha256": "349e16f16f90f4c16f7bc2b6d7858368ecfa8fa75caf79fbb56704e84d95c81c",
-  "capturedAt": "2026-11-27T12:34:56.288Z",
-  "commit": "0cb1efaa8b8bb42addc661107550646f8ff27190",
-  "baseURL": "http://localhost:1421",
-  "cdnBaseUrl": "http://localhost:8082",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691/onboarding-import-progress--progress--desktop-349e16f1.png",
+  "bytes": 524175,
+  "sha256": "f2d68aba7727cbe29d57fd80ecd12ce3815a9adb89a7597c24ca6cf473bfa048",
+  "capturedAt": "2026-11-29T15:18:06.574Z",
+  "commit": "3fd3620751c36435e6d18e236171fa5afca257b3",
+  "baseURL": "http://localhost:1441",
+  "cdnBaseUrl": "http://localhost:8091",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/onboarding-import-progress--progress--desktop-349e16f1.png",
   "uploadedSha256": "349e16f16f90f4c16f7bc2b6d7858368ecfa8fa75caf79fbb56704e84d95c81c",
-  "uploadedAt": "2026-11-27T16:23:32.062Z"
+  "uploadedAt": "2026-11-28T02:29:08.974Z"
 }

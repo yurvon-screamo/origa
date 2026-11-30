@@ -26,19 +26,24 @@ pub fn shell(_options: LeptosOptions) -> impl IntoView {
                 // as=font preloads even same-origin — without it browsers
                 // fetch twice (the preload is discarded because the font
                 // fetch is CORS-mode).
+                // `as` is a Rust keyword: the plain `as=` attribute parses to
+                // a checked method call and fails, and the `attr:` prefix is
+                // rendered verbatim by leptos_macro's raw-element path — so
+                // the attribute goes through the tachys custom-attribute
+                // spread, which lands as a clean as="font" in the HTML.
                 <link
                     rel="preload"
-                    attr:as="font"
                     type="font/woff2"
                     crossorigin="anonymous"
                     href="/fonts/landing/cormorant-garamond-v21-cyrillic_latin-300.woff2"
+                    {::leptos::tachys::html::attribute::custom::custom_attribute("as", "font")}
                 />
                 <link
                     rel="preload"
-                    attr:as="font"
                     type="font/woff2"
                     crossorigin="anonymous"
                     href="/fonts/landing/dm-mono-v16-latin_latin-ext-regular.woff2"
+                    {::leptos::tachys::html::attribute::custom::custom_attribute("as", "font")}
                 />
                 <meta name="yandex-verification" content="95bbd9366a113be4" />
                 <meta name="google-site-verification" content="8HXC9phyHedz5AeimJ12tIo7HtXXHrnm2ewE4Qm3zEw" />

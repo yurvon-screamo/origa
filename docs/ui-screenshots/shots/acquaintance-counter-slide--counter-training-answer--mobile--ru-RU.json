@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "acquaintance-counter-slide",
+  "screen": "counter-training-answer",
+  "route": "/lesson",
+  "viewport": "mobile",
+  "locale": "ru-RU",
+  "width": 390,
+  "height": 844,
+  "fullPage": false,
+  "bytes": 106117,
+  "sha256": "00786c72f8351ff988ef0ea769f63da317cfca35d0c3d3f0dc6a9d9dd5141101",
+  "capturedAt": "2026-11-29T12:36:52.036Z",
+  "commit": "3fd3620751c36435e6d18e236171fa5afca257b3",
+  "baseURL": "http://localhost:1441",
+  "cdnBaseUrl": "http://localhost:8091",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/acquaintance-counter-slide--counter-training-answer--mobile-2d1f07c6.png",
+  "uploadedSha256": "2d1f07c67139046630220d532d1792847f3b49b6f44192d9e0aa7ccfa83f378e",
+  "uploadedAt": "2026-11-28T12:36:42.941Z"
+}

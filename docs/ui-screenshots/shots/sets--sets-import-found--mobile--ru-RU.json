@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "sets",
+  "screen": "sets-import-found",
+  "route": "/sets",
+  "viewport": "mobile",
+  "locale": "ru-RU",
+  "width": 390,
+  "height": 844,
+  "fullPage": false,
+  "bytes": 80982,
+  "sha256": "10baf5f582ca33b249157fd794ee364256c6a182c15bec2d83379a7e4dab9237",
+  "capturedAt": "2026-11-29T15:30:19.754Z",
+  "commit": "3fd3620751c36435e6d18e236171fa5afca257b3",
+  "baseURL": "http://localhost:1441",
+  "cdnBaseUrl": "http://localhost:8091",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/sets--sets-import-found--mobile-3c033620.png",
+  "uploadedSha256": "3c033620508dcc2c8c6d201d74ffa4d5937d87b811912a4c916cc416e9732448",
+  "uploadedAt": "2026-11-28T12:36:32.760Z"
+}

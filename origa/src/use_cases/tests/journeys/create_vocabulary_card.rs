@@ -1,3 +1,5 @@
+use rstest::rstest;
+
 use crate::domain::{CardType, NativeLanguage, OrigaError, User};
 use crate::traits::UserRepository;
 use crate::use_cases::CreateVocabularyCardUseCase;
@@ -84,6 +86,66 @@ async fn create_vocabulary_card_collapses_script_and_inflection_variants() {
     assert_eq!(
         cards.values().next().unwrap().card().content_key(),
         "食べる"
+    );
+}
+
+#[rstest]
+#[case::yomu("読む", "よんだ")]
+#[case::matsu("待つ", "まった")]
+#[case::au("会う", "あった")]
+#[case::kaku("書く", "かく")]
+#[case::kiku("聞く", "きく")]
+#[case::aruku("歩く", "あるいた")]
+#[tokio::test]
+async fn manual_form_of_a_known_word_creates_no_foreign_card(
+    #[case] known: &str,
+    #[case] typed: &str,
+) {
+    real_dictionaries_or_skip!();
+
+    // Arrange
+    let repo = create_repo();
+    let use_case = CreateVocabularyCardUseCase::new(&repo);
+    use_case.execute(known.to_string()).await.unwrap();
+
+    // Act — the user types the same word in a hiragana form.
+    let result = use_case.execute(typed.to_string()).await.unwrap();
+
+    // Assert — no foreign article (呼ぶ, 又, 有る, 斯く, 菊 …) is created.
+    assert!(result.created_cards.is_empty(), "typed: {typed}");
+    let user = repo.get_current_user().await.unwrap().unwrap();
+    let cards = user.knowledge_set().study_cards();
+    assert_eq!(cards.len(), 1, "typed: {typed}");
+    assert_eq!(cards.values().next().unwrap().card().content_key(), known);
+}
+
+#[rstest]
+#[case::kinu("絹", "きのう")]
+#[case::narabu("並ぶ", "ならべる")]
+#[case::hajimeru("始める", "はじめて")]
+#[case::hiku("引く", "ひこう")]
+#[tokio::test]
+async fn manual_independent_word_next_to_a_known_word_is_created(
+    #[case] known: &str,
+    #[case] typed: &str,
+) {
+    real_dictionaries_or_skip!();
+
+    // Arrange
+    let repo = create_repo();
+    let use_case = CreateVocabularyCardUseCase::new(&repo);
+    use_case.execute(known.to_string()).await.unwrap();
+
+    // Act
+    let result = use_case.execute(typed.to_string()).await.unwrap();
+
+    // Assert — NFT-3: 昨日, 並べる, 初めて, 飛行 are their own articles.
+    assert_eq!(result.created_cards.len(), 1, "typed: {typed}");
+    let user = repo.get_current_user().await.unwrap().unwrap();
+    assert_eq!(
+        user.knowledge_set().study_cards().len(),
+        2,
+        "typed: {typed}"
     );
 }
 

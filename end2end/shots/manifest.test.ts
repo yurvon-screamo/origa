@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  readProof,
   readPngSize,
   repoImageName,
   sha256Hex,
   shotFileName,
   shotKey,
+  stampProof,
 } from "./manifest.ts";
+import { minimalPng } from "./test-png.ts";
 
 /** Minimal PNG header: signature + IHDR with the given dimensions. */
 function pngHeader(width: number, height: number): Buffer {
@@ -80,4 +83,41 @@ test("registry key separates the locales of one screen", () => {
   });
 
   assert.notEqual(ru, en);
+});
+
+test("a proof survives a stamp and read round trip", () => {
+  const proof = { schema: 1 as const, commit: "abc123", screen: "home" };
+  const stamped = stampProof(minimalPng(), proof);
+
+  assert.deepEqual(readProof(stamped), proof);
+  assert.equal(readProof(minimalPng()), null);
+});
+
+test("a damaged proof chunk fails loudly", () => {
+  const stamped = stampProof(minimalPng(), {
+    schema: 1,
+    commit: "abc123",
+    screen: "home",
+  });
+  const damaged = Buffer.from(stamped);
+  damaged[damaged.length - 20] ^= 0xff;
+
+  assert.throws(() => readProof(damaged), /corrupt PNG chunk/);
+});
+
+test("a proof with an unknown schema is rejected", () => {
+  const png = stampProof(minimalPng(), {
+    schema: 99 as 1,
+    commit: "abc123",
+    screen: "home",
+  });
+  assert.throws(() => readProof(png), /invalid proof payload/);
+});
+
+test("the same pixels with a different commit have a different hash", () => {
+  const png = minimalPng();
+  const first = stampProof(png, { schema: 1, commit: "aaa", screen: "home" });
+  const second = stampProof(png, { schema: 1, commit: "bbb", screen: "home" });
+
+  assert.notEqual(sha256Hex(first), sha256Hex(second));
 });

@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 325551,
-  "sha256": "c9057c0857f9c86929f804f8aef1696b3bac9754372e75f5c63d9095d2c47836",
-  "capturedAt": "2026-11-27T12:27:32.937Z",
-  "commit": "0cb1efaa8b8bb42addc661107550646f8ff27190",
-  "baseURL": "http://localhost:1421",
-  "cdnBaseUrl": "http://localhost:8082",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691/lesson-yesno-result--quiz-result--desktop-c9057c08.png",
-  "uploadedSha256": "c9057c0857f9c86929f804f8aef1696b3bac9754372e75f5c63d9095d2c47836",
-  "uploadedAt": "2026-11-27T16:23:11.965Z"
+  "bytes": 322406,
+  "sha256": "ed927fd74983d8760df85aa78b100b11d58c477bcbafc82b387c076e6dd52815",
+  "capturedAt": "2026-11-29T15:10:40.711Z",
+  "commit": "3fd3620751c36435e6d18e236171fa5afca257b3",
+  "baseURL": "http://localhost:1441",
+  "cdnBaseUrl": "http://localhost:8091",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-yesno-result--quiz-result--desktop-88dd8f39.png",
+  "uploadedSha256": "88dd8f398c6fb9e20d76a01115c70ead2d17009184764349af40d49dd2ab8dd8",
+  "uploadedAt": "2026-11-28T12:38:33.488Z"
 }
