@@ -79,7 +79,7 @@ pub fn lemma_forms(lemma: &str, is_verb: bool) -> Vec<String> {
 }
 
 /// Чистая функция: несколько чтений одной леммы в условиях прода.
-fn forms_from_readings(readings: &[String], is_verb: bool) -> Vec<String> {
+pub(crate) fn forms_from_readings(readings: &[String], is_verb: bool) -> Vec<String> {
     let mut forms: Vec<String> = readings
         .iter()
         .flat_map(|reading| {

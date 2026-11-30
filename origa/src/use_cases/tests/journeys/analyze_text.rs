@@ -174,6 +174,18 @@ async fn analyze_text_deduplicates_words() {
 #[case::kau("かう 買う かった", "買う")]
 #[case::tatsu("たつ 立つ たった", "立つ")]
 #[case::utsu("うつ 打つ うった", "打つ")]
+#[case::comma_ja("かく、書く、かいた", "書く")]
+#[case::comma_ascii("かく, 書く, かいた", "書く")]
+#[case::period("かく 書く かいた。", "書く")]
+#[case::quotes("「かく」 「書く」 「かいた」", "書く")]
+#[case::hana_punct("はな、花", "花")]
+#[case::hayai_punct("はやい、早い", "早い")]
+#[case::nomu_punct("のむ、飲む、のんで", "飲む")]
+#[case::shinu_tara_punct("しぬ、死ぬ、しんだら", "死ぬ")]
+#[case::hairu_punct("はいる、入る、はいって", "入る")]
+#[case::kaku_inflected_kanji("かく、書く、書きました", "書く")]
+#[case::owner_taberu("たべる、食べる、たべました", "食べる")]
+#[case::inherited_tai("見る、みたい", "見る")]
 #[tokio::test]
 async fn analyze_text_collapses_godan_script_and_inflection_variants(
     #[case] input: &str,
@@ -276,6 +288,58 @@ async fn analyze_text_keeps_independent_words_beside_a_writing_anchor() {
         "{:?}",
         c2.words
     );
+}
+
+#[tokio::test]
+async fn punctuation_lists_keep_independent_words() {
+    real_dictionaries_or_skip!();
+
+    // Arrange
+    let user = User::new(
+        "test@example.com".to_string(),
+        NativeLanguage::Russian,
+        None,
+    );
+    let repo = InMemoryUserRepository::with_user(user);
+    let use_case = AnalyzeTextForCardsUseCase::new(&repo);
+
+    // Act — none of these inputs is a list of writings of one word.
+    let inputs = [
+        "かく、書いた、かしました",
+        "花、鳥",
+        "見る、見える",
+        "はな・花",
+        "かく、カク、かいた",
+        "いえいえ。気をつけて行ってきて下さいね",
+    ];
+    let results: Vec<Vec<String>> = futures::future::join_all(
+        inputs
+            .iter()
+            .map(|input| use_case.execute(input.to_string())),
+    )
+    .await
+    .into_iter()
+    .map(|result| {
+        result
+            .unwrap()
+            .words
+            .into_iter()
+            .map(|word| word.base_form)
+            .collect()
+    })
+    .collect();
+
+    // Assert — NFT-2: no independent article is swallowed.
+    for (input, words) in inputs.iter().zip(results.iter()) {
+        assert!(words.len() >= 2, "{input} → {words:?}");
+    }
+
+    // The gate may open without an anchor: no collapse must happen then.
+    let without_anchor = use_case
+        .execute("かく、書いた、かきました".to_string())
+        .await
+        .unwrap();
+    assert_eq!(without_anchor.words.len(), 3, "{:?}", without_anchor.words);
 }
 
 #[tokio::test]

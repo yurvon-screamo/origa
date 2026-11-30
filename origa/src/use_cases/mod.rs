@@ -31,6 +31,7 @@ mod toggle_favorite;
 mod transcribe_audio;
 mod update_user_profile;
 mod writing_forms;
+mod writing_list;
 
 pub use writing_forms::lemma_forms;
 
