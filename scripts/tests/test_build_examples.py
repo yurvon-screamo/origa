@@ -568,7 +568,9 @@ def test_token_search_retries_from_zero_for_an_out_of_order_bline():
     from _bline_tokens import bline_token_spans
 
     # Act
-    spans = bline_token_spans("彼は本を書く。", "本(本) 彼(かれ) は(は) を(を) 書く(かく) 。")
+    spans = bline_token_spans(
+        "彼は本を書く。", "本(本) 彼(かれ) は(は) を(を) 書く(かく) 。"
+    )
 
     # Assert: the cursor moves back to the earlier token and continues from there.
     assert spans[0] == (2, 3)
