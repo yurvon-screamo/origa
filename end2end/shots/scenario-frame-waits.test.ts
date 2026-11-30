@@ -8,17 +8,16 @@ import type { ShotContext, ShotSink } from "./types.ts";
 
 /**
  * uwuwu#1736 fixed scenarios whose frames were taken before the screen
- * settled: consent under the fading splash, the sets import spinner,
- * and the accuracy chart below the fold. These pins observe the order
- * of waits and the sink call on a fake page. They do not model CSS:
- * the overlay fade at consent is a separate defect (bug report of the
- * testing round), pinned when the scenario learns to wait for it.
+ * settled: consent under the fading splash, the kanji drawer sliding
+ * in, the sets import spinner, and the accuracy chart below the fold.
+ * The fake page models just enough of the DOM and mouse to execute the
+ * predicates the scenarios wait on; it does not model CSS transitions.
  */
 const events: string[] = [];
 const scrolls: number[] = [];
-// Explicit strings: the float ladder 0.7 + n*0.1 skips 0.9 (0.8999…)
-// and lands on 0.9999…, which hides early thresholds from the pin.
-const OPACITY_LADDER = ["0.7", "0.8", "0.9", "0.95", "0.99", "1"];
+// Explicit strings cover the whole fade, including the last stretch
+// between 0.99 and 1. The earlier float ladder skipped that interval.
+const OPACITY_LADDER = ["0.7", "0.8", "0.9", "0.95", "0.99", "0.999", "1"];
 let overlayOpacity = OPACITY_LADDER[0];
 let settledAt: string | null = null;
 
@@ -192,11 +191,26 @@ function before(first: string, second: string): void {
   );
 }
 
-test("the kanji drawer is framed after the cursor leaves its button", async () => {
+test("the kanji drawer waits for the cursor to park and the slide to start", async () => {
   events.length = 0;
   await kanjiScenario.run(fakeContext(), fakeSink());
   before("visible:kanji-add-drawer", "mouse:2:2");
   before("mouse:2:2", "shot:kanji-add-drawer");
+  // The fixed pause gives the drawer's entry animation a frame to
+  // start, so `animations: "disabled"` can finish it. Pin the WAIT
+  // step, not its number: replacing it with a DOM-based wait is fine.
+  const between = events.slice(
+    events.indexOf("mouse:2:2") + 1,
+    events.indexOf("shot:kanji-add-drawer"),
+  );
+  assert.ok(
+    between.some((event) => event.startsWith("timeout:")),
+    `the drawer frame needs a wait after parking the cursor (events: ${events.join(", ")})`,
+  );
+  assert.ok(
+    !between.some((event) => event.startsWith("mouse:")),
+    `the cursor must stay parked until the frame (events: ${events.join(", ")})`,
+  );
 });
 
 test("consent frames only after the splash and the overlay fade settle", async () => {
