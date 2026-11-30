@@ -4,7 +4,8 @@
 Sources (issue #528):
   1. Tanaka Corpus / WWWJDIC examples.utf (~148k ja-en pairs, CC-BY) —
      B-lines carry a headword index used for word matching.
-  2. Substring pass over A-line text for compound words the index misses.
+  2. Boundary-checked substring pass for compound words the index misses:
+     a raw find() hit is kept only when its span aligns with Tanaka token ends.
 
 Outputs (all under cdn/examples/):
   index.json        {"v","h","words": {word: {"refs": [[sid, start, end]..]}},
@@ -39,6 +40,7 @@ import urllib.request
 from collections import defaultdict
 from collections.abc import Iterator
 from pathlib import Path
+from _bline_tokens import RE_TOKEN_GROUPS, bline_token_spans, spans_align
 from _cdn_corpus import corpus_dir
 
 REPO = Path(__file__).resolve().parent.parent
@@ -52,7 +54,6 @@ MAX_PER_WORD = 3
 CHUNK_SIZE = 1000  # sentences per data chunk
 SENT_END = ("。", "？", "！", "！?", "？？")
 
-RE_TOKEN_GROUPS = re.compile(r"[\(\{\[]")
 # [M]/[F] gender tags and #ID= suffixes in Tanaka English translations
 RE_GENDER_TAG = re.compile(r"\s*\[[MF]\]")
 RE_ID_TAG = re.compile(r"#ID=\S+$")
@@ -109,40 +110,6 @@ def bline_forms(line: str) -> set[str]:
             if v:
                 forms.add(v)
     return forms
-
-
-def _locate_token(ja: str, surfaces: list[str], cursor: int) -> tuple[int, int] | None:
-    """First surface occurrence in the sentence: from the cursor, then from zero."""
-    for start in (cursor, 0):
-        for surface in surfaces:
-            if surface and (idx := ja.find(surface, start)) != -1:
-                return idx, idx + len(surface)
-    return None
-
-
-def bline_token_spans(ja: str, line: str) -> list[tuple[int, int]]:
-    """Character spans of Tanaka token surfaces in the A-line sentence.
-
-    The dictionary base is the surface when it occurs in the text; a braced
-    form replaces it when it does not (此れ[01]{これ}, 待つ{お待ち}). A
-    parenthesised reading is never a surface and is not considered here.
-    A token that is not found gets no span.
-    """
-    spans: list[tuple[int, int]] = []
-    cursor = 0
-    for token in line.split():
-        base = RE_TOKEN_GROUPS.split(token)[0].rstrip("~")
-        surfaces = [base] + re.findall(r"\{([^}]*)\}", token)
-        found = _locate_token(ja, surfaces, cursor)
-        if found is not None:
-            spans.append(found)
-            cursor = found[1]
-    return spans
-
-
-def _spans_align(start: int, end: int, spans: list[tuple[int, int]]) -> bool:
-    """Whether [start, end) is a union of whole token spans."""
-    return start in {s for s, _ in spans} and end in {e for _, e in spans}
 
 
 def bline_ruby(line: str) -> list[list[str]]:
@@ -269,7 +236,7 @@ def parse_and_match(
         for ws in by_first.values():
             for w in ws:
                 idx = ja.find(w)
-                if idx != -1 and _spans_align(idx, idx + len(w), spans):
+                if idx != -1 and spans_align(idx, idx + len(w), spans):
                     matches[w][sid] = [idx, idx + len(w)]
                     hit_words.add(w)
 

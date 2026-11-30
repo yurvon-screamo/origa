@@ -405,7 +405,7 @@ def _parse(tmp_path, pairs, words):
         (
             "タイル",
             "彼はスタイルがいい。",
-            "彼(彼) は(は) スタイル(スタイル) が(が) いい(いい) 。",
+            "彼(かれ)[01] は スタイル[01] が(#2028930) いい",
         ),
         (
             "れんぼ",
@@ -454,7 +454,7 @@ def test_braced_surfaces_keep_inflected_phrase(tmp_path, furigana):
         (
             "彼が帰ってくるときまでお待ちください。",
             "彼(かれ) が(#2028930) 帰る{帰って} 来る(くる)[01]{くる} 時(とき){とき} "
-            "迄{まで} 待つ{お待ち} 下さい{ください} 。",
+            + "迄{まで} 待つ{お待ち} 下さい{ください} 。",
         )
     ]
 
@@ -471,7 +471,7 @@ def test_token_with_tilde_suffix_keeps_whole_word(tmp_path, furigana):
         (
             "私は、アイスコーヒーが好きではないし、彼女もそうだ。",
             "私(わたし)[01] は アイスコーヒー~ が(#2028930) 好き(すき) では無い{ではない} "
-            "為る(する){し} 彼女 も 然う[01]{そう} だ 。",
+            + "為る(する){し} 彼女 も 然う[01]{そう} だ 。",
         )
     ]
 
@@ -516,7 +516,7 @@ def test_prefix_of_longer_token_is_not_registered(tmp_path, furigana):
         (
             "お好み焼き屋に行ったので、なんか服が油臭い！",
             "お好み焼き屋~ に 行く[01]{行った} ので なんか 服(ふく)[01] "
-            "が(#2028930) 油 臭い(くさい)[04] 。",
+            + "が(#2028930) 油 臭い(くさい)[04] 。",
         )
     ]
 
@@ -525,3 +525,51 @@ def test_prefix_of_longer_token_is_not_registered(tmp_path, furigana):
 
     # Assert
     assert matches.get("お好み焼き", {}) == {}
+
+
+def test_token_surface_keeps_kana_word_and_rejects_its_longer_neighbour(
+    tmp_path, furigana
+):
+    # Arrange: セミ is a token; セミナー in another sentence is a different token.
+    pairs = [
+        ("セミが鳴いている。", "セミ(セミ) が(が) 鳴い(鳴く)て(て) いる(いる) 。"),
+        (
+            "今日のセミナーに行った。",
+            "今日(今日) の(の) セミナー(セミナー) に(に) 行っ(行く)た(た) 。",
+        ),
+    ]
+
+    # Act
+    _, matches = _parse(tmp_path, pairs, {"セミ": "N5", "セミナー": "N4"})
+
+    # Assert
+    assert matches["セミ"] == {0: [0, 2]}
+    assert matches["セミナー"] == {1: [3, 7]}
+
+
+def test_tilde_token_keeps_new_year_word(tmp_path, furigana):
+    # Arrange: お年玉 appears only as a non-headword token surface.
+    pairs = [
+        (
+            "それはいわゆる「お年玉」でした。",
+            "其れ[01]{それ} は 所謂{いわゆる} お年玉~ です{でした}",
+        )
+    ]
+
+    # Act
+    _, matches = _parse(tmp_path, pairs, {"お年玉": "N4"})
+
+    # Assert
+    assert matches["お年玉"] == {0: [8, 11]}
+
+
+def test_token_search_retries_from_zero_for_an_out_of_order_bline():
+    # Arrange: 本 precedes 彼 in the B-line, so the second token needs a retry.
+    from _bline_tokens import bline_token_spans
+
+    # Act
+    spans = bline_token_spans("彼は本を書く。", "本(本) 彼(かれ) は(は) を(を) 書く(かく) 。")
+
+    # Assert: the cursor moves back to the earlier token and continues from there.
+    assert spans[0] == (2, 3)
+    assert spans[1] == (0, 1)
