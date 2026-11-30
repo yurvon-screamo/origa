@@ -90,13 +90,31 @@ fn get_card_cdn_resources(card: &StudyCard) -> Vec<String> {
         Card::Phrase(p) => phrase_resources(p.phrase_id()),
         Card::Kanji(k) => kanji_svg_resources(k.kanji().text(), Some(&k.jlpt().to_string())),
         Card::Grammar(_) => vec![],
-        // Контент счётного суффикса резолвится из реестра в памяти —
-        // CDN-ресурсов у counter-карт нет. Пример (#528 v3): текст
-        // грузится лениво на показе, но сгенерированное TTS-аудио
-        // (examples/audio/{id}.opus) прекешируем заранее — мгновенный
+        // Пример (#528 v3): текст грузится лениво на показе, но
+        // сгенерированное TTS-аудио прекешируем заранее — мгновенный
         // тап на play, как у фраз.
         Card::Example(e) => vec![example_audio_path(e.sentence_id())],
-        Card::Counter(_) => vec![],
+        // uwuwu#1038: клипы связок тоже TTS и тоже immutable — тот же
+        // контракт мгновенного тапа. Ключ выводится из реестра чтений,
+        // того же источника, что и ответ карточки (без нового индекса).
+        Card::Counter(c) => {
+            let suffix = c.suffix();
+            origa::dictionary::counters::get_counter(suffix)
+                .map(|entry| {
+                    entry
+                        .readings()
+                        .iter()
+                        .map(|r| {
+                            origa::dictionary::counters::counter_audio_path(
+                                suffix,
+                                r.number(),
+                                r.reading(),
+                            )
+                        })
+                        .collect()
+                })
+                .unwrap_or_default()
+        },
     }
 }
 
@@ -478,4 +496,36 @@ mod wasm_tests {
             view! { <div data-testid="card-precache-test-mount"></div> }.into_any()
         });
     }
+}
+
+/// uwuwu#1038: counter bindings get the same instant-on-play precache as
+/// phrases and examples — every reading of the card's suffix maps to its
+/// immutable clip, with the key derived by the shared contract.
+#[test]
+fn counter_card_precaches_every_binding_clip() {
+    use origa::dictionary::counters::{counter_audio_path, init_minimal_counters};
+    use origa::domain::CounterCard;
+
+    init_minimal_counters();
+    let card = StudyCard::new(Card::Counter(CounterCard::new("本")));
+    let resources = get_card_cdn_resources(&card);
+    let expected: Vec<String> = [1_u8, 2, 3, 0]
+        .iter()
+        .map(|number| {
+            counter_audio_path(
+                "本",
+                *number,
+                origa::dictionary::counters::get_counter("本")
+                    .unwrap()
+                    .reading_for(*number)
+                    .unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(resources, expected);
+    assert!(resources.iter().all(|p| p.starts_with("counters/audio/")));
+    assert!(
+        resources.contains(&"counters/audio/0000000000VM1C06BD9N2EDTTS.opus".to_string()),
+        "本 × 1 keeps the generator's exact key"
+    );
 }

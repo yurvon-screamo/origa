@@ -18,6 +18,11 @@ export const kanjiScenario: ShotScenario = {
     await expect(page.getByTestId("kanji-add-drawer")).toBeVisible({
       timeout: 15_000,
     });
+    // The previous click leaves the cursor on the drawer's "add"
+    // button; its hover style changes the baseline frame. Park the
+    // cursor outside the drawer before capturing.
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(100);
     await sink.shot("kanji-add-drawer", { marker: "kanji-add-drawer" });
 
     await page.keyboard.press("Escape");

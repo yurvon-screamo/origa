@@ -160,9 +160,16 @@ def main() -> None:
                 os.remove(fn)
             # OOM debris: unwinding does not free failed-inference tensors;
             # without this cleanup one OOM poisons every following item.
+            # A lost device can make the cleanup itself throw (Level Zero
+            # DEVICE_LOST), which would mask the original error and exit the
+            # worker mid-shard — guard each call. gen_counter_audio.py uses
+            # the same contract; keep both handlers in sync.
             gc.collect()
-            torch.xpu.empty_cache()
-            torch.xpu.synchronize()
+            for cleanup in (torch.xpu.empty_cache, torch.xpu.synchronize):
+                try:
+                    cleanup()
+                except RuntimeError:
+                    pass
             return False
 
     # Pass 1: everything missing/invalid; pass 2 (below): retries failures.
