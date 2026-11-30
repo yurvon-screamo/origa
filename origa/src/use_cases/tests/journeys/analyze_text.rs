@@ -145,32 +145,6 @@ async fn analyze_text_deduplicates_words() {
     assert_eq!(cat_count, 1, "Duplicate words should be deduplicated");
 }
 
-#[tokio::test]
-async fn analyze_text_collapses_script_and_inflection_variants_into_one_word() {
-    real_dictionaries_or_skip!();
-
-    // Arrange
-    let user = User::new(
-        "test@example.com".to_string(),
-        NativeLanguage::Russian,
-        None,
-    );
-    let repo = InMemoryUserRepository::with_user(user);
-    let use_case = AnalyzeTextForCardsUseCase::new(&repo);
-
-    // Act — three writings of the same word: hiragana, kanji, inflected form.
-    let analysis = use_case
-        .execute("たべる 食べる たべました".to_string())
-        .await
-        .unwrap();
-
-    // Assert — the analysis path must agree with the manual entry path:
-    // one card candidate, keyed by the SudachiDict lemma (uwuwu#1463 US-1).
-    assert_eq!(analysis.words.len(), 1);
-    assert_eq!(analysis.total_found, 1);
-    assert_eq!(analysis.words[0].base_form, "食べる");
-}
-
 #[rstest]
 #[case::control("たべる 食べる たべました", "食べる")]
 #[case::kaku("かく 書く かいた", "書く")]
@@ -197,6 +171,9 @@ async fn analyze_text_collapses_script_and_inflection_variants_into_one_word() {
 #[case::nomu_te("のむ 飲む のんで", "飲む")]
 #[case::toru_potential("とる 取る とれた", "取る")]
 #[case::hairu_te("はいる 入る はいって", "入る")]
+#[case::kau("かう 買う かった", "買う")]
+#[case::tatsu("たつ 立つ たった", "立つ")]
+#[case::utsu("うつ 打つ うった", "打つ")]
 #[tokio::test]
 async fn analyze_text_collapses_godan_script_and_inflection_variants(
     #[case] input: &str,
@@ -218,6 +195,7 @@ async fn analyze_text_collapses_godan_script_and_inflection_variants(
 
     // Assert — one card candidate, and it must be the kanji lemma (uwuwu#1463 US-1).
     assert_eq!(analysis.words.len(), 1, "input: {input}");
+    assert_eq!(analysis.total_found, 1, "input: {input}");
     assert_eq!(analysis.words[0].base_form, expected, "input: {input}");
 }
 
