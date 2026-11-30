@@ -16,6 +16,11 @@ import type { ShotContext, ShotSink } from "./types.ts";
  */
 const events: string[] = [];
 const scrolls: number[] = [];
+// Explicit strings: the float ladder 0.7 + n*0.1 skips 0.9 (0.8999…)
+// and lands on 0.9999…, which hides early thresholds from the pin.
+const OPACITY_LADDER = ["0.7", "0.8", "0.9", "0.95", "0.99", "1"];
+let overlayOpacity = OPACITY_LADDER[0];
+let settledAt: string | null = null;
 
 // The chart scenario scrolls through `window` inside evaluate(); give
 // the fake page a real sink for that call so a wrong target is visible.
@@ -27,6 +32,30 @@ const scrolls: number[] = [];
   scrollY: 0,
   scrollTo: ({ top }) => scrolls.push(top),
 };
+
+// The consent scenario polls `getComputedStyle(overlay).opacity` until
+// the fade-in ends. Model the DOM so the predicate is actually executed:
+// a wrong selector or an early opacity threshold must fail the pin.
+interface FakeOverlay {
+  readonly kind: "consent-overlay";
+}
+const consentOverlay: FakeOverlay = { kind: "consent-overlay" };
+(
+  globalThis as unknown as {
+    document: {
+      querySelector(selector: string): FakeOverlay | null;
+    };
+    getComputedStyle(element: FakeOverlay): { opacity: string };
+  }
+).document = {
+  querySelector: (selector) =>
+    selector === ".loading-overlay.anima-page-fade" ? consentOverlay : null,
+};
+(
+  globalThis as unknown as {
+    getComputedStyle(element: FakeOverlay): { opacity: string };
+  }
+).getComputedStyle = () => ({ opacity: overlayOpacity });
 
 interface FakeElement {
   readonly id: string;
@@ -72,8 +101,28 @@ function fakePage(): Page {
     },
     getByTestId: (id: string) => fakeElement(id),
     locator: (selector: string) => fakeElement(selector),
-    waitForFunction: async () => {
-      events.push("settled:consent-overlay");
+    mouse: {
+      async move(x: number, y: number) {
+        events.push(`mouse:${x}:${y}`);
+      },
+    },
+    keyboard: {
+      async press(key: string) {
+        events.push(`key:${key}`);
+      },
+    },
+    waitForFunction: async (predicate: () => boolean) => {
+      // Start mid-fade; a predicate that accepts an unsettled overlay
+      // resolves too early, one with a wrong selector never resolves.
+      for (const opacity of OPACITY_LADDER) {
+        overlayOpacity = opacity;
+        if (predicate()) {
+          settledAt = overlayOpacity;
+          events.push("settled:consent-overlay");
+          return true;
+        }
+      }
+      throw new Error("consent overlay never settled");
     },
     waitForTimeout: async (ms: number) => {
       events.push(`timeout:${ms}`);
@@ -122,6 +171,7 @@ mock.module("@playwright/test", {
   },
 });
 
+const { kanjiScenario } = await import("./scenarios/kanji.ts");
 const { consentScenario } = await import("./scenarios/consent.ts");
 const { setsScenario } = await import("./scenarios/sets.ts");
 const { homeAccuracyChartScenario } = await import(
@@ -142,8 +192,16 @@ function before(first: string, second: string): void {
   );
 }
 
+test("the kanji drawer is framed after the cursor leaves its button", async () => {
+  events.length = 0;
+  await kanjiScenario.run(fakeContext(), fakeSink());
+  before("visible:kanji-add-drawer", "mouse:2:2");
+  before("mouse:2:2", "shot:kanji-add-drawer");
+});
+
 test("consent frames only after the splash and the overlay fade settle", async () => {
   events.length = 0;
+  settledAt = null;
   await consentScenario.run(fakeContext(), fakeSink());
   before(
     "visible:resource-consent-download-button",
@@ -151,6 +209,11 @@ test("consent frames only after the splash and the overlay fade settle", async (
   );
   before("wait-detached:#origa-boot-splash", "settled:consent-overlay");
   before("settled:consent-overlay", "shot:consent-screen");
+  assert.equal(
+    settledAt,
+    "1",
+    "the frame must wait for full overlay opacity, not a mid-fade state",
+  );
 });
 
 test("the sets import preview frames the found words, not the spinner", async () => {
