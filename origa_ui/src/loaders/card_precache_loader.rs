@@ -182,10 +182,8 @@ async fn settle_precache_outcome(
     store_precache_marker().await;
 }
 
-/// The marker closes the precache window for consumers (uwuwu#1038
-/// counter-audio E2E) and enables cache validation on next startup —
-/// consulted only when the state is Complete, so storing it on an Idle
-/// attempt does not suppress the retry.
+/// Stores the precache-completion marker on every settled attempt —
+/// see [`settle_precache_outcome`] for the Idle/Complete contract.
 async fn store_precache_marker() {
     if let Err(e) =
         crate::repository::cdn_provider::store_cache_marker("/__origa_card_cache_complete__", "ok")
@@ -468,6 +466,54 @@ mod wasm_tests {
     }
 
     #[wasm_bindgen_test]
+    async fn marker_is_stored_on_every_settled_attempt() {
+        // uwuwu#1454 review round 12: the marker is the precache-window
+        // barrier for the #1038 counter-audio E2E, so it must be present
+        // on BOTH outcomes — an outright failure (Idle) and a partial
+        // success (Complete). Pinned at the transition level, not through
+        // the E2E corpus (whose "all downloads failed" state is incidental).
+        init_leptos_executor();
+        let _online = OnlineOverride::install(true);
+        let _reachable = crate::core::tauri_mock::CdnReachableGuard::install();
+        let store = store_in_idle();
+        const MARKER: &str = "/__origa_card_cache_complete__";
+        let _ = crate::repository::cdn_provider::purge_entry(MARKER).await;
+
+        settle_precache_outcome(
+            DownloadResult {
+                total: 6,
+                succeeded: 0,
+            },
+            &store,
+        )
+        .await;
+        assert_eq!(store.card_cache_state.get_untracked(), CardCacheState::Idle);
+        assert!(
+            crate::repository::cdn_provider::is_cached(MARKER).await,
+            "outright failure closes the precache window: marker missing"
+        );
+
+        let _ = crate::repository::cdn_provider::purge_entry(MARKER).await;
+        settle_precache_outcome(
+            DownloadResult {
+                total: 6,
+                succeeded: 3,
+            },
+            &store,
+        )
+        .await;
+        assert_eq!(
+            store.card_cache_state.get_untracked(),
+            CardCacheState::Complete
+        );
+        assert!(
+            crate::repository::cdn_provider::is_cached(MARKER).await,
+            "partial success closes the precache window: marker missing"
+        );
+        let _ = crate::repository::cdn_provider::purge_entry(MARKER).await;
+    }
+
+    #[wasm_bindgen_test]
     async fn partial_run_settles_complete() {
         init_leptos_executor();
         let _online = OnlineOverride::install(true);
@@ -499,9 +545,10 @@ mod wasm_tests {
         );
     }
 
-    /// `settle_precache_outcome` creates signals through the store and the
-    /// Complete branch awaits CDN storage — both need the executor a mount
-    /// initializes (see review_request_wasm_tests for the same dependency).
+    /// `settle_precache_outcome` creates signals through the store, and
+    /// both branches await CDN storage (the marker write) — the executor
+    /// a mount initializes is needed in each case (see
+    /// review_request_wasm_tests for the same dependency).
     fn init_leptos_executor() {
         let wrapper = crate::test_support::create_wrapper();
         crate::test_support::mount_to_wrapper(&wrapper, move || {

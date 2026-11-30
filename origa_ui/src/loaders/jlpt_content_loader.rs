@@ -20,7 +20,6 @@ struct JlptWordsFile {
     words: Vec<String>,
 }
 
-/// One aggregated severity-routed report for the level files
 /// One aggregated `error!` for the level files whose payload arrived but
 /// did not parse (uwuwu#1454 round 9): every broken file is visible —
 /// count and names — in a single event, UNCONDITIONAL on connectivity
@@ -278,8 +277,8 @@ async fn load_words(content: &mut JlptContent) -> Result<(), OrigaError> {
         // Fetch and parse failures were already routed by their aggregates
         // above (fetch: severity-routed per attempt; parse: unconditional
         // `error!` once per process) — this report fires only when neither
-        // happened,
-        // i.e. every file arrived, parsed and held zero words: a content
+        // happened, i.e. every file arrived, parsed and held zero words: a
+        // content
         // bug regardless of connectivity (the rule this loader pins). It
         // used to be caught only by the caller's unconditional `error!`,
         // which is now a breadcrumb-safe debug (uwuwu#1454 round 6

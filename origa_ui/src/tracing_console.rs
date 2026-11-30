@@ -67,9 +67,9 @@ pub(crate) fn is_browser_online() -> bool {
 /// Once-per-episode guard for the root incident (uwuwu#1454): the
 /// unavailability episode starts when the verdict is set and ends when it
 /// is cleared (`cdn_provider::clear_cdn_unreachable` resets this guard).
-/// The dedup lives here, next to the emitter, so `cdn_provider` stays
-/// branch-free — it owns the verdict flag, the observability layer owns
-/// the reporting semantics.
+/// The dedup lives here, next to the emitter, so the verdict marker in
+/// `cdn_provider::mark_cdn_unreachable` stays branch-free — that module
+/// owns the flag, the observability layer owns the reporting semantics.
 #[cfg(any(target_arch = "wasm32", test))]
 static CDN_INCIDENT_REPORTED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
