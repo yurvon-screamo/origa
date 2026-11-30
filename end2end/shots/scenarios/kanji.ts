@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 
 import { descriptors } from "../catalog.ts";
 import type { ShotScenario } from "../scenario.ts";
+import { waitForAnimations } from "./animation-wait.ts";
 import { waitForAppReady } from "./simple-page.ts";
 
 /** The kanji list and its add drawer. */
@@ -13,12 +14,17 @@ export const kanjiScenario: ShotScenario = {
       timeout: 60_000,
     });
     await waitForAppReady(page);
-    await sink.shot("kanji-list");
+    await sink.shot("kanji-list", { marker: "kanji-page" });
     await page.getByTestId("kanji-add-btn").click();
-    await expect(page.getByTestId("kanji-add-drawer")).toBeVisible({
-      timeout: 15_000,
-    });
-    await sink.shot("kanji-add-drawer");
+    const drawer = page.getByTestId("kanji-add-drawer");
+    await expect(drawer).toBeVisible({ timeout: 15_000 });
+    await waitForAnimations(drawer);
+    // The previous click leaves the cursor on the drawer's "add"
+    // button; its hover style changes the baseline frame. Park the
+    // cursor outside the drawer before capturing.
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(100);
+    await sink.shot("kanji-add-drawer", { marker: "kanji-add-drawer" });
 
     await page.keyboard.press("Escape");
     await page.getByTestId("kanji-card-item").first().click();
@@ -29,7 +35,7 @@ export const kanjiScenario: ShotScenario = {
       await expect(page.getByTestId("kanji-detail-tabs")).toBeVisible({
         timeout: 30_000,
       });
-      await sink.shot("kanji-detail-tabs");
+      await sink.shot("kanji-detail-tabs", { marker: "kanji-detail-tabs" });
     }
   },
 };

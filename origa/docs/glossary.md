@@ -201,7 +201,7 @@ Blocklist companion-слов [deleted_companion_words] — множество с
 
 Родной язык [NativeLanguage] — язык интерфейса/переводов пользователя: English или Russian. Влияет на выбор переводов в карточках и фразах. В коде: `domain::value_objects::NativeLanguage`.
 
-Фуригана [FuriganaSegment] — сегмент текста с аннотацией чтения (хирагана над кандзи). В коде: `domain::furigana::FuriganaSegment`. Функции: `furiganize_text`, `furiganize_text_html`.
+Фуригана [FuriganaSegment] — сегмент текста с аннотацией чтения (катакана над кандзи). В коде: `domain::furigana::FuriganaSegment`. Функции: `furiganize_text`, `furiganize_text_html`.
 
 Часть речи [PartOfSpeech] — грамматическая классификация токена (существительное, глагол, и т.д.). Используется при токенизации и генерации quiz. В коде: `domain::tokenizer::PartOfSpeech`.
 

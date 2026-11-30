@@ -25,23 +25,31 @@ export const feedbackFormScenario: ShotScenario = {
     await lesson.expectLessonVisible();
     await waitForAppReady(page);
 
-    // 1) Lesson header with the report button (question phase).
+    // 1) Lesson header with the report button in the card phase.
+    // The header mounts before the card: framing it on the
+    // «Подготовка карточек для урока…» не задокументированный экран.
+    await expect(lesson.lessonCard).toBeVisible({ timeout: 60_000 });
+    await expect(lesson.lessonLoading).toBeHidden({ timeout: 60_000 });
     await page
       .getByTestId("lesson-report-btn")
       .waitFor({ state: "visible", timeout: 60_000 });
-    await sink.shot("lesson-header-report-disabled");
+    await sink.shot("lesson-header-report-disabled", {
+      marker: "lesson-report-btn",
+    });
 
     // 2) The modal opened from the lesson header.
     await page.getByTestId("lesson-report-btn").click();
     await expect(page.getByTestId("feedback-modal")).toBeVisible({
       timeout: 15_000,
     });
-    await sink.shot("feedback-modal-subject");
+    await sink.shot("feedback-modal-subject", { marker: "feedback-modal" });
 
     // 3) The same modal with a filled message.
     await page
       .getByTestId("feedback-message-input")
       .fill("Чтение не соответствует карточке");
-    await sink.shot("feedback-modal-filled");
+    await sink.shot("feedback-modal-filled", {
+      marker: "feedback-message-input",
+    });
   },
 };

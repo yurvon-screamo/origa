@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 636132,
-  "sha256": "dcdeadb4ea404b4dd3293423dfdd04dbc7ef6386c04f72d545c430df852b6c2f",
-  "capturedAt": "2026-11-27T12:33:10.462Z",
-  "commit": "0cb1efaa8b8bb42addc661107550646f8ff27190",
-  "baseURL": "http://localhost:1421",
-  "cdnBaseUrl": "http://localhost:8082",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691/login--login--desktop-dcdeadb4.png",
+  "bytes": 636237,
+  "sha256": "871e77073fd2f719b9571f4f0d78093b6ab47cfcf1ca44d7838a44b94a96d04e",
+  "capturedAt": "2026-11-30T01:29:53.932Z",
+  "commit": "a0d215a83717da40e9267b0c6eafd7d854d25cf6",
+  "baseURL": "http://localhost:1454",
+  "cdnBaseUrl": "http://localhost:8086",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/login--login--desktop-dcdeadb4.png",
   "uploadedSha256": "dcdeadb4ea404b4dd3293423dfdd04dbc7ef6386c04f72d545c430df852b6c2f",
-  "uploadedAt": "2026-11-27T16:23:29.447Z"
+  "uploadedAt": "2026-11-28T02:29:06.857Z"
 }

@@ -8,13 +8,13 @@
   "width": 390,
   "height": 844,
   "fullPage": false,
-  "bytes": 212557,
-  "sha256": "92de1bdefdc330fbf76b67980e9bad558d6b8088816e215e03e55b36febf470a",
-  "capturedAt": "2026-11-08T12:51:36.548Z",
-  "commit": "5d64bf7a6a3cc4085376437faf8c5de96a28efe1",
-  "baseURL": "http://localhost:1420",
-  "cdnBaseUrl": "http://localhost:8081",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-20261104060556/lesson-review-body--review-body-quiz-2--mobile-92de1bde.png",
-  "uploadedSha256": "92de1bdefdc330fbf76b67980e9bad558d6b8088816e215e03e55b36febf470a",
-  "uploadedAt": "2026-11-08T12:52:17.424Z"
+  "bytes": 213273,
+  "sha256": "41b65235c835334fe31156ddbafd78eeb1423684ea0d9ea01c46a541cac0d2ce",
+  "capturedAt": "2026-11-30T01:17:19.133Z",
+  "commit": "a0d215a83717da40e9267b0c6eafd7d854d25cf6",
+  "baseURL": "http://localhost:1454",
+  "cdnBaseUrl": "http://localhost:8086",
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }

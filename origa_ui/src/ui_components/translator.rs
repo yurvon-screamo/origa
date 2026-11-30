@@ -7,8 +7,8 @@ use leptos::task::spawn_local;
 use leptos::wasm_bindgen::JsCast;
 use leptos_use::use_event_listener;
 use origa::domain::{
-    NativeLanguage, PartOfSpeech, TokenTranslation, katakana_to_hiragana, lookup_precomputed,
-    lookup_tokens_translations, tokenize_text,
+    NativeLanguage, PartOfSpeech, TokenTranslation, hiragana_to_katakana, katakana_to_hiragana,
+    lookup_precomputed, lookup_tokens_translations, tokenize_text,
 };
 
 use crate::feedback::{FeedbackCategory, FeedbackContext, FeedbackSource, FeedbackSubject};
@@ -230,10 +230,10 @@ pub fn TranslatorText(
                     key=|(idx, _)| *idx
                     children=move |(idx, token): (usize, TokenTranslation)| {
                         let surface = token.surface_form.clone();
-                        // Ruby renders hiragana (owner request): lindera
-                        // readings are katakana lemma readings — カタカナ rt
-                        // made them read like foreign names (トウ, アキラ).
-                        let reading = katakana_to_hiragana(&token.reading);
+                        // Owner norm 29.11 (uwuwu#1783): ruby renders
+                        // katakana on every surface, including this token
+                        // path that bypasses FuriganaSegment.
+                        let reading = hiragana_to_katakana(&token.reading);
                         let base_form = token.base_form.clone();
                         let translation_text = token.translation.clone();
                         let grammar_label = token.grammar_label.clone();
@@ -428,8 +428,10 @@ fn TokenPopup(
 ) -> impl IntoView {
     let i18n = use_i18n();
     // Kana particles have the same reading as their surface; printing both
-    // lines would duplicate them in the popup.
-    let reading = (reading != surface).then_some(reading);
+    // lines would duplicate them in the popup. Compare in hiragana so the
+    // katakana ruby norm does not make が and ガ look different here.
+    let reading =
+        (katakana_to_hiragana(&reading) != katakana_to_hiragana(&surface)).then_some(reading);
     let popup_ref: NodeRef<leptos::html::Div> = NodeRef::new();
     let shift_x: RwSignal<f64> = RwSignal::new(0.0);
 

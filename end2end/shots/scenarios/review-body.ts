@@ -61,10 +61,27 @@ export const ADVANCES = [
   "lesson-card-next-btn",
   "quiz-submit-btn",
   "lesson-rating-btn-again",
+  // Phrase cards rate with their own controls; the yes/no buttons are
+  // question-side only, so they belong in REVEALS, not here.
+  "lesson-phrase-rating-understood",
+  "lesson-phrase-rating-did-not-understand",
   "audio-recall-know-btn",
   "lesson-example-understood",
   "lesson-example-next",
 ];
+
+/** Waits for a locator to be visible; a miss is not an assertion failure. */
+export async function isVisible(
+  locator: Locator,
+  timeout: number,
+): Promise<boolean> {
+  try {
+    await locator.waitFor({ state: "visible", timeout });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 async function firstVisible(
   page: Page,
@@ -137,6 +154,13 @@ export async function captureReviewBody(
     // cannot reveal even its FIRST card collected nothing at all —
     // that is a broken selector, and it must fail loudly instead of
     // silently shrinking the coverage.
+    // A quiz reveals itself by clicking an option. Take its frame
+    // while the options are still visible, before that click.
+    if (kind === "quiz") {
+      await page.waitForTimeout(700);
+      await sink.shot(`review-body-quiz-${card}`, { marker: "lesson-page" });
+      captured += 1;
+    }
     const revealed = await clickFirstVisible(page, REVEALS, 3_000).catch(
       () => null,
     );
@@ -148,9 +172,11 @@ export async function captureReviewBody(
       }
       break;
     }
-    await page.waitForTimeout(700);
-    await sink.shot(`review-body-${kind}-${card}`);
-    captured += 1;
+    if (kind !== "quiz") {
+      await page.waitForTimeout(700);
+      await sink.shot(`review-body-${kind}-${card}`, { marker: "lesson-page" });
+      captured += 1;
+    }
     const advanced = await clickFirstVisible(page, ADVANCES, 3_000).catch(
       () => null,
     );

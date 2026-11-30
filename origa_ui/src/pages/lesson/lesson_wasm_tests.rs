@@ -468,8 +468,8 @@ async fn phrase_question_and_answer_render_the_same_reading() {
         .text_content()
         .unwrap();
 
-    assert_eq!(question_reading, "ひどく");
-    assert_eq!(answer_reading, "ひどく");
+    assert_eq!(question_reading, "ヒドク");
+    assert_eq!(answer_reading, "ヒドク");
 
     // Control: without the opt-in prop the spans-first path is unchanged.
     let plain = create_wrapper();
@@ -494,7 +494,7 @@ async fn phrase_question_and_answer_render_the_same_reading() {
             .unwrap()
             .text_content()
             .unwrap(),
-        "むご"
+        "ムゴ"
     );
     reset_precomputed_store();
 }
@@ -860,6 +860,86 @@ fn yesno_fixture(is_correct: bool) -> origa::domain::YesNoCard {
         "ねこです。".to_string(),
         is_correct,
     )
+}
+
+/// The wasm harness mounts into bare HTML without the built stylesheet.
+/// Inject the real one so computed margins match the shipped app.
+fn inject_lesson_stylesheet() {
+    let doc = document();
+    let head = doc.head().expect("test page has a <head>");
+    if head
+        .query_selector("style[data-app-css]")
+        .expect("querySelector on <head>")
+        .is_some()
+    {
+        return;
+    }
+    let style = doc.create_element("style").expect("<style> creates");
+    style.set_attribute("data-app-css", "").expect("attr sets");
+    style.set_text_content(Some(include_str!("../../../input.css")));
+    head.append_child(&style).expect("<style> appends");
+}
+
+fn computed_margin_top(element: &web_sys::Element) -> String {
+    web_sys::window()
+        .expect("window in browser test")
+        .get_computed_style(element)
+        .expect("getComputedStyle resolves")
+        .expect("element has a computed style")
+        .get_property_value("margin-top")
+        .expect("margin-top is a string")
+}
+
+#[wasm_bindgen_test]
+async fn yesno_action_rows_share_one_gap_below_the_card() {
+    // Arrange
+    inject_lesson_stylesheet();
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <YesNoCardView
+                yesno_card=yesno_fixture(true)
+                show_result=Signal::from(false)
+                selected_answer=None
+                on_answer=Callback::new(|_: bool| {})
+                on_dont_know=Callback::new(|()| {})
+                dont_know_selected=Signal::from(false)
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    // Act
+    let no_button = wrapper
+        .query_selector("[data-testid=\"yesno-no-btn\"]")
+        .unwrap()
+        .expect("НЕТ button renders");
+    let no_row = no_button.parent_element().expect("row has a parent");
+    let dont_know = wrapper
+        .query_selector("[data-testid=\"yesno-dont-know-btn\"]")
+        .unwrap()
+        .expect("«Не знаю» button renders");
+    let card = wrapper
+        .query_selector("[data-testid=\"lesson-card-root\"]")
+        .unwrap()
+        .expect("lesson card renders");
+    let no_margin = computed_margin_top(&no_row);
+    let dont_know_margin = computed_margin_top(&dont_know);
+    let gap = no_row.get_bounding_client_rect().top() - card.get_bounding_client_rect().bottom();
+
+    // Assert
+    assert_eq!(
+        dont_know_margin, "16px",
+        "the fallback row keeps its 16px gap"
+    );
+    assert_eq!(
+        no_margin, dont_know_margin,
+        "both action rows must share the same gap below the card"
+    );
+    assert!(gap >= 12.0, "the action rows must clear the card border");
 }
 
 #[wasm_bindgen_test]
@@ -6393,6 +6473,101 @@ mod counter_pack_contract {
                 .unwrap(),
             "Some(1)",
             "the common counter step follows the pack"
+        );
+    }
+
+    /// uwuwu#1038: the shared path resolver must emit the generator's exact
+    /// key — a swapped suffix/number/reading here means a silent 404 that
+    /// only users without TTS would notice. Pure: independent of the global
+    /// registry that earlier suites seed with fixture readings.
+    #[wasm_bindgen_test]
+    fn counter_binding_path_matches_the_generator_key() {
+        use crate::pages::lesson::counter_bindings_session::binding_audio_path;
+
+        assert_eq!(
+            binding_audio_path("本", 1, "いっぽん"),
+            "counters/audio/0000000000VM1C06BD9N2EDTTS.opus"
+        );
+        assert_ne!(
+            binding_audio_path("本", 1, "いっぽん"),
+            binding_audio_path("本", 2, "いっぽん"),
+            "number is part of the key"
+        );
+    }
+
+    /// uwuwu#1038: the reveal channel prefetches the recorded clip from the
+    /// CDN (blob-URL cache is the deterministic discriminator, like #528).
+    /// The global counter registry is fixture-seeded by other suites, so
+    /// this drives the same helper the reveal calls with a real clip key.
+    #[wasm_bindgen_test]
+    async fn counter_binding_clip_is_prefetched_cdn_first() {
+        use crate::pages::lesson::counter_bindings_session::{
+            binding_audio_path, play_binding_audio,
+        };
+        use crate::repository::cdn_provider::{cdn, fetch_text_verified, get_cached_blob_url};
+        use origa::traits::CdnProvider;
+
+        // A clip no other suite drives (本 × 1 is used by the key pin).
+        let clip = binding_audio_path("つ", 5, "いつつ");
+        // Soft environment gate, like #528: the CI CDN corpus snapshot may
+        // predate counters/audio/. fetch_bytes only probes availability — it
+        // does not touch the blob-URL cache this test observes.
+        if fetch_text_verified("counters/counters.json").await.is_err()
+            || cdn().fetch_bytes(&clip).await.is_err()
+        {
+            tracing::warn!("counter clip unavailable on this CDN — skipping prefetch test");
+            return;
+        }
+        assert!(
+            get_cached_blob_url(&clip).is_none(),
+            "precondition: clip not cached before playback"
+        );
+
+        play_binding_audio(&clip, "いつつ");
+
+        let announced = wait_until(|| get_cached_blob_url(&clip).is_some(), 80, 250).await;
+        assert!(
+            announced,
+            "the reveal channel prefetched the recorded clip (CDN-first, TTS only degrades)"
+        );
+    }
+
+    /// uwuwu#1038: a binding number missing from the registry has no
+    /// reading, hence no clip and no replay button — a dead button would
+    /// 404 and have no TTS text to fall back to.
+    #[wasm_bindgen_test]
+    async fn counter_pack_orphan_binding_hides_replay_button() {
+        let on_rate = Callback::new(|_: (u8, origa::domain::Rating, bool)| ());
+        let wrapper = create_wrapper();
+        mount_with_i18n(&wrapper, move || {
+            view! {
+                <CounterBindingsSession
+                    card=origa::domain::Card::Counter(CounterCard::new("虚"))
+                    items=vec![origa::domain::CounterBindingItem::new(1)]
+                    on_rate_binding=on_rate
+                    is_muted=Signal::derive(|| false)
+                    test_id=Signal::derive(|| "counter-bindings-card".to_string())
+                />
+            }
+            .into_any()
+        });
+        tick().await;
+
+        wrapper
+            .query_selector("[data-testid=\"counter-binding-show-answer-btn\"]")
+            .unwrap()
+            .expect("reveal button")
+            .dyn_into::<web_sys::HtmlElement>()
+            .unwrap()
+            .click();
+        tick().await;
+
+        assert!(
+            wrapper
+                .query_selector("[data-testid=\"counter-binding-audio-btn\"]")
+                .unwrap()
+                .is_none(),
+            "a suffix absent from the registry must not render a dead replay button"
         );
     }
 }

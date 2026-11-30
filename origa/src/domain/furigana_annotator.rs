@@ -269,7 +269,8 @@ mod tests {
         let reading = span.reading.as_ref().expect("明日 should have a reading");
         // The reading_hint was アス (literary) — the annotator must NOT
         // use it and must pick the first dictionary entry instead.
-        // Readings render hiragana as stored in JmdictFurigana.
+        // The annotator keeps the source reading; segment construction
+        // normalizes it to katakana for consumers (uwuwu#1783).
         assert_eq!(
             reading, "あした",
             "明日 should use the most frequent reading あした, got {}",

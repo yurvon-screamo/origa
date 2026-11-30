@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 249879,
-  "sha256": "7c78ce63177d59853ab1e4aefbc22e5d8906dbfe0845e26b773136ecbce717d0",
-  "capturedAt": "2026-11-27T16:15:00.846Z",
-  "commit": "0cb1efaa8b8bb42addc661107550646f8ff27190",
-  "baseURL": "http://localhost:1421",
-  "cdnBaseUrl": "http://localhost:8082",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691/home-jlpt-details--home-jlpt-details--desktop-7c78ce63.png",
-  "uploadedSha256": "7c78ce63177d59853ab1e4aefbc22e5d8906dbfe0845e26b773136ecbce717d0",
-  "uploadedAt": "2026-11-27T16:22:31.287Z"
+  "bytes": 250588,
+  "sha256": "819f32a3b63aaf23bda56096a5007dcad0acac4f0a22b17c0b977ea65428d8ab",
+  "capturedAt": "2026-11-30T00:03:06.433Z",
+  "commit": "a0d215a83717da40e9267b0c6eafd7d854d25cf6",
+  "baseURL": "http://localhost:1454",
+  "cdnBaseUrl": "http://localhost:8086",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/home-jlpt-details--home-jlpt-details--desktop-20834f3b.png",
+  "uploadedSha256": "20834f3b6a02bb56c2ca882c0b8f0c8255251dde7c1e8fb9976a0422eb45ccb7",
+  "uploadedAt": "2026-11-28T12:37:28.597Z"
 }

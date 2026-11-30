@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "lesson-quiz-multi",
+  "screen": "multi-quiz-question",
+  "route": "/lesson",
+  "viewport": "mobile",
+  "locale": "ru-RU",
+  "width": 390,
+  "height": 844,
+  "fullPage": false,
+  "bytes": 210743,
+  "sha256": "330454df392fd97b2be98464ae29ff28ad482c8f1b720fe026d456f9ceb4fed8",
+  "capturedAt": "2026-11-30T01:07:08.399Z",
+  "commit": "a0d215a83717da40e9267b0c6eafd7d854d25cf6",
+  "baseURL": "http://localhost:1454",
+  "cdnBaseUrl": "http://localhost:8086",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-quiz-multi--multi-quiz-question--mobile-ba1469f4.png",
+  "uploadedSha256": "ba1469f4d7c8fd2f47f49e238f4bc4c18687c36628fae46903b4c72eb788891e",
+  "uploadedAt": "2026-11-28T12:36:45.509Z"
+}

@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 643104,
-  "sha256": "747b68717c5f18d661ce3596f19ea81e3e7a6eae2fedb9053ece365bb0466905",
-  "capturedAt": "2026-11-27T14:34:30.321Z",
-  "commit": "0cb1efaa8b8bb42addc661107550646f8ff27190",
-  "baseURL": "http://localhost:1421",
-  "cdnBaseUrl": "http://localhost:8082",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691/word-examples--detail-viewport--desktop-747b6871.png",
+  "bytes": 643223,
+  "sha256": "580424253599d82797f39f896c08bd495503650c587d4d3220fd2f939529b5cb",
+  "capturedAt": "2026-11-30T01:54:14.590Z",
+  "commit": "a0d215a83717da40e9267b0c6eafd7d854d25cf6",
+  "baseURL": "http://localhost:1454",
+  "cdnBaseUrl": "http://localhost:8086",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/word-examples--detail-viewport--desktop-747b6871.png",
   "uploadedSha256": "747b68717c5f18d661ce3596f19ea81e3e7a6eae2fedb9053ece365bb0466905",
-  "uploadedAt": "2026-11-27T16:24:01.737Z"
+  "uploadedAt": "2026-11-28T02:29:31.123Z"
 }
