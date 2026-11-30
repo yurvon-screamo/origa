@@ -3,7 +3,8 @@
 # pkgname/pkgver and srcdir/pkgdir are assigned/consumed by makepkg
 # itself, not by this file.
 # Origa Linux distribution channels: .deb (Debian/Ubuntu), .rpm
-# (RHEL/Fedora), AUR (Arch) — see ADR-065 in the uwuwu wiki (Projects/origa/ADR).
+# (RHEL/Fedora), AUR (Arch) — see ADR-065 in the uwuwu wiki
+# (Projects/origa/ADR/ADR-065: Flatpak channel retired, Linux = .deb + .rpm + AUR).
 # In-app self-updater is intentionally disabled on Arch: this package is
 # updated via the AUR helper (`yay -Syu`); the app skips the update check
 # on systems without dpkg/rpm.

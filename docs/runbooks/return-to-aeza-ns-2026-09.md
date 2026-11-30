@@ -1,7 +1,7 @@
 # Return to Aeza NS — RU Cloudflare-NS blocking incident (2026-09-03)
 
 **Status:** EXECUTED (zone restore pending Aeza NS propagation for MX/SPF/TXT)
-**ADR:** ADR-046 (uwuwu-вики: `Projects/origa/ADR/ADR-046`)
+**ADR:** ADR-046 (uwuwu-вики: `Projects/origa/ADR/ADR-046: Return DNS Delegation to Aeza NS — RU Blocking of Cloudflare Authoritative NS`)
 **Registrar:** OnlineNIC, Inc. (domain expires **2026-11-23** — renew before!)
 **Aeza IDs:** service `1095525`, domain (v2) `2776`. API v2 auth: `X-API-Key` header
 (**not** `Authorization: Bearer` — returns 401 `not_auth`; live-checked 2026-09-03).
