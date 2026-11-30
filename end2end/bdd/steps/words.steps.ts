@@ -51,6 +51,14 @@ Then("результатов анализа одна строка", async ({ pag
   await wordsPage.expectSingleAnalyzedWord();
 });
 
+Then(
+  "среди результатов анализа есть слово {string}",
+  async ({ page }, word: string) => {
+    const wordsPage = new WordsPage(page);
+    await wordsPage.expectAnalyzedWordsContain(word);
+  },
+);
+
 When("выбирает первое слово из результатов", async ({ page }) => {
   const wordsPage = new WordsPage(page);
   await wordsPage.selectFirstWord();

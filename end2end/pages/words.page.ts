@@ -244,6 +244,17 @@ export class WordsPage extends BasePage {
     expect(await this.analyzedWordItems.count()).toBe(1);
   }
 
+  async expectAnalyzedWordsContain(word: string): Promise<void> {
+    await this.analyzedWordItems
+      .first()
+      .waitFor({ state: "visible", timeout: 5000 });
+    const texts = await this.analyzedWordItems.allTextContents();
+    expect(
+      texts.some((text) => text.includes(word)),
+      `missing ${word}: ${texts}`,
+    ).toBe(true);
+  }
+
   async selectFirstWord(): Promise<void> {
     const firstItem = this.analyzedWordItems.first();
     await firstItem.waitFor({ state: "visible", timeout: 5000 });
