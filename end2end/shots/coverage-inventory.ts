@@ -408,13 +408,7 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "phrase-dash-run",
     screens: ["phrases-list-clean", "lesson-phrase-question-clean"],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "owner-question",
-      reason:
-        "обе поверхности сняты в uwuwu#1761 (PR origa#1012); перевод в covered после полного proof этой задачи",
-      source: "phrase_card_item",
-    },
+    status: "covered",
   },
   {
     id: "variation:acquaintance-word-presentation",
