@@ -227,12 +227,23 @@ test("scenario-less variations stay exclusions, never coverage", async () => {
   const input = await buildStaticInput();
   const registry = await readRegistry(registryDir);
 
-  // The five rows listed in uwuwu#1691 carry code `no-scenario`. When
-  // #1736 adds a scenario for one of them, an exam key or a captured
-  // screen appears and this test fails: the exclusion must be revisited.
-  const scenarioLess = inventory.filter(
-    (row) => row.exclusion?.code === "no-scenario",
-  );
+  // The five scenario-less rows of uwuwu#1691. Their exclusion code was
+  // changed in #1736, so filtering by code would iterate an empty list
+  // and assert nothing. Pin the rows by id instead: a scenario, an exam
+  // key or a delivered frame must force a fresh look at the exclusion.
+  const scenarioLessIds = [
+    "variation:lesson-card-reversed",
+    "variation:lesson-card-grammar-mutated",
+    "variation:lesson-grammar-quiz",
+    "variation:words-filters-inbox",
+    "variation:sets-import-empty",
+  ] as const;
+
+  const scenarioLess = scenarioLessIds.map((id) => {
+    const row = inventory.find((item) => item.id === id);
+    assert.ok(row, `${id} disappeared from the inventory`);
+    return row;
+  });
 
   for (const row of scenarioLess) {
     assert.equal(row.status, "excluded", `${row.id} must not claim coverage`);
