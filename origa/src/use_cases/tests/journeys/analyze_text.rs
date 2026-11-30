@@ -384,6 +384,37 @@ async fn punctuation_list_without_explicit_lemma_does_not_collapse() {
 }
 
 #[tokio::test]
+async fn two_lemma_writing_list_with_overlapping_forms_keeps_both_articles() {
+    real_dictionaries_or_skip!();
+
+    // Arrange — かける is both a form of 書く and the reading of 掛ける.
+    let user = User::new(
+        "test@example.com".to_string(),
+        NativeLanguage::Russian,
+        None,
+    );
+    let repo = InMemoryUserRepository::with_user(user);
+    let use_case = AnalyzeTextForCardsUseCase::new(&repo);
+
+    // Act — a second kanji lemma must disqualify the list even when every
+    // part happens to match the first lemma's form table.
+    let analysis = use_case
+        .execute("書く、かく、掛ける".to_string())
+        .await
+        .unwrap();
+    let words: Vec<&str> = analysis
+        .words
+        .iter()
+        .map(|word| word.base_form.as_str())
+        .collect();
+
+    // Assert — both articles and the unanchored hiragana article survive.
+    assert_eq!(words.len(), 3, "{words:?}");
+    assert!(words.contains(&"書く"), "{words:?}");
+    assert!(words.contains(&"掛ける"), "{words:?}");
+}
+
+#[tokio::test]
 async fn analyze_text_without_user_returns_error() {
     real_dictionaries_or_skip!();
 
