@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import path from "path";
 import { end2endRoot } from "../../helpers/paths";
 import { expect, type Page } from "@playwright/test";
@@ -87,34 +86,22 @@ Then("слово отображается в сетке слов", async ({ page
   await expect(wordsPage.emptyState).not.toBeVisible();
 });
 
-Then("в сетке слов одна карточка", async ({ page }) => {
-  const wordsPage = new WordsPage(page);
-  await expect(wordsPage.wordsGrid).toBeVisible({ timeout: 10_000 });
-  expect(await wordsPage.getCardCount()).toBe(1);
-});
-
-Then("в сетке слов две карточки", async ({ page }) => {
-  const wordsPage = new WordsPage(page);
-  await expect(wordsPage.wordsGrid).toBeVisible({ timeout: 10_000 });
-  expect(await wordsPage.getCardCount()).toBe(2);
-});
-
-async function expectCardsAfterCleanup(
-  page: Page,
-  count: number,
-): Promise<void> {
+async function expectWordCards(page: Page, count: number): Promise<void> {
   const wordsPage = new WordsPage(page);
   await expect(wordsPage.wordsGrid).toBeVisible({ timeout: 10_000 });
   expect(await wordsPage.getCardCount()).toBe(count);
-  if (count === 1) await testerShot(page, "02-after-cleanup.png");
 }
 
+Then("в сетке слов одна карточка", async ({ page }) => {
+  await expectWordCards(page, 1);
+});
+
 Then("после чистки в сетке слов одна карточка", async ({ page }) => {
-  await expectCardsAfterCleanup(page, 1);
+  await expectWordCards(page, 1);
 });
 
 Then("после чистки в сетке слов две карточки", async ({ page }) => {
-  await expectCardsAfterCleanup(page, 2);
+  await expectWordCards(page, 2);
 });
 
 Then("карточка слова — без второй рамки", async ({ page }) => {
@@ -347,14 +334,6 @@ function persistedCards(userJson: string): StoredCard[] {
   return Object.values(user.knowledge_set?.study_cards ?? {});
 }
 
-/** Opt-in screenshots for a manual run; CI leaves the env var unset. */
-async function testerShot(page: Page, name: string): Promise<void> {
-  const dir = process.env.WORD_IDENTITY_SHOT_DIR;
-  if (!dir) return;
-  fs.mkdirSync(dir, { recursive: true });
-  await page.screenshot({ path: path.join(dir, name), fullPage: true });
-}
-
 type HistoricalForm = (typeof HISTORICAL_FORMS)[number];
 
 /** Wait for the background startup cleanup before asserting the UI. */
@@ -370,9 +349,16 @@ async function seedHistoricalDeck(
   };
   const cards = ((user.knowledge_set ??= { study_cards: {} }).study_cards ??=
     {});
+  const futureDate = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .replace(/\.\d{3}Z$/, "Z");
   for (const form of forms) {
     // The later the review, the later the state the cleanup must preserve.
-    const reviewedAt = `2026-11-2${form.reps}T12:00:00Z`;
+    const reviewedAt = new Date(
+      Date.now() - (5 - form.reps) * 24 * 60 * 60 * 1000,
+    )
+      .toISOString()
+      .replace(/\.\d{3}Z$/, "Z");
     cards[form.id] = {
       card_id: form.id,
       card: {
@@ -387,7 +373,7 @@ async function seedHistoricalDeck(
         current_state: {
           stability: { value: form.stability },
           difficulty: { value: 5.0 },
-          next_review_date: "2027-01-01T12:00:00Z",
+          next_review_date: futureDate,
           card_state: "Review",
         },
         reps: form.reps,
@@ -426,7 +412,6 @@ async function seedHistoricalDeck(
 Given(
   "в колоде пользователя четыре написания одного слова с разными отзывами",
   async ({ page }) => {
-    await testerShot(page, "01-before-seed.png");
     await seedHistoricalDeck(page, HISTORICAL_FORMS, 1);
   },
 );

@@ -179,10 +179,9 @@ mod tests {
     /// land between the two reads: the cleanup must work on the second,
     /// current record rather than resurrect the stale one.
     struct RereadingRepository {
-        inner: InMemoryUserRepository,
+        delegate: CountingRepository,
         stale: std::cell::RefCell<Option<User>>,
         reads: Cell<usize>,
-        saves: Cell<usize>,
     }
 
     impl UserRepository for RereadingRepository {
@@ -194,18 +193,17 @@ mod tests {
                 if read == 0 {
                     Ok(stale)
                 } else {
-                    self.inner.get_current_user().await
+                    self.delegate.get_current_user().await
                 }
             }
         }
 
         fn save(&self, user: &User) -> impl Future<Output = Result<(), OrigaError>> {
-            self.saves.set(self.saves.get() + 1);
-            self.inner.save(user)
+            self.delegate.save(user)
         }
 
         fn delete(&self, user_id: Ulid) -> impl Future<Output = Result<(), OrigaError>> {
-            self.inner.delete(user_id)
+            self.delegate.delete(user_id)
         }
     }
 
@@ -232,10 +230,12 @@ mod tests {
             .study_cards_mut_for_test()
             .remove(&loser_id);
         let repository = RereadingRepository {
-            inner: InMemoryUserRepository::with_user(fresh.clone()),
+            delegate: CountingRepository {
+                inner: InMemoryUserRepository::with_user(fresh.clone()),
+                saves: Cell::new(0),
+            },
             stale: std::cell::RefCell::new(Some(stale)),
             reads: Cell::new(0),
-            saves: Cell::new(0),
         };
 
         // Act
@@ -246,8 +246,14 @@ mod tests {
 
         // Assert
         assert_eq!(first.groups_merged, 1);
-        assert_eq!(repository.saves.get(), 1);
-        let saved = repository.inner.get_current_user().await.unwrap().unwrap();
+        assert_eq!(repository.delegate.saves.get(), 1);
+        let saved = repository
+            .delegate
+            .inner
+            .get_current_user()
+            .await
+            .unwrap()
+            .unwrap();
         assert_eq!(saved.knowledge_set().study_cards().len(), 1);
     }
 

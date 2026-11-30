@@ -2508,18 +2508,19 @@ fn cleanup_is_idempotent_and_leaves_independent_articles_alone() {
 }
 
 #[test]
-fn cleanup_merges_memory_of_all_four_form_cards_into_the_canonical_card() {
+fn cleanup_merges_reps_and_newest_state_from_different_losers_into_canonical() {
     // Arrange: a historical deck with all four forms, each carrying its own
     // review history. The canonical surface must win regardless of its id.
     let canonical_id = ulid::Ulid::from_bytes([9; 16]);
     let mut set = KnowledgeSet::new();
-    // The canonical card is the weakest participant: both the highest reps
-    // and the newest FSRS state must arrive from losing surfaces.
+    // The canonical card is the weakest participant. The highest reps and
+    // the newest FSRS state live on DIFFERENT losers, so a one-sided memory
+    // transfer cannot satisfy both assertions.
     for (index, (word, reps, stability)) in [
         ("食べる", 1_u32, 2.0),
         ("たべました", 2, 3.0),
-        ("たべる", 3, 4.0),
-        ("食べました", 4, 5.0),
+        ("食べました", 4, 4.0),
+        ("たべる", 3, 5.0),
     ]
     .into_iter()
     .enumerate()
