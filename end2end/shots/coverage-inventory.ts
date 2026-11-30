@@ -611,7 +611,6 @@ export const inventory: readonly CoverageRow[] = [
     [
       ["quiz", "quiz-option", "covered"],
       ["yesno", "yesno-yes-btn", "excluded"],
-      ["audio-recall", "audio-recall-card-root", "excluded"],
       ["counter-bindings", "counter-binding-front", "excluded"],
       ["normal", "lesson-show-answer-btn", "excluded"],
       ["writing", "kanji-drawing-canvas", "excluded"],
@@ -638,6 +637,16 @@ export const inventory: readonly CoverageRow[] = [
         : {}),
     }),
   ),
+  {
+    id: "variation:lesson-review-body-audio-recall",
+    kind: "variation",
+    route: "/lesson",
+    source: "audio-recall-card-root",
+    scenario: "lesson-audio-recall",
+    screens: ["audio-recall-question", "audio-recall-answer"],
+    viewports: BOTH,
+    status: "covered",
+  },
   {
     id: "variation:lesson-card-reversed",
     kind: "variation",
