@@ -24,7 +24,7 @@ fn one_lemma_with_one_reading_accepts_writing_and_inflection() {
     let forms = forms(&["かく"], true);
 
     // Act
-    let accepted = is_one_writing_list(&parts, "書く", true, &forms);
+    let accepted = is_one_writing_list(&parts, "書く", &forms);
 
     // Assert
     assert!(accepted);
@@ -42,8 +42,8 @@ fn multiple_lemma_readings_cover_the_production_inflection() {
     let multiple = forms(&["いる", "はいる"], true);
 
     // Act
-    let without_second_reading = is_one_writing_list(&parts, "入る", true, &single);
-    let with_second_reading = is_one_writing_list(&parts, "入る", true, &multiple);
+    let without_second_reading = is_one_writing_list(&parts, "入る", &single);
+    let with_second_reading = is_one_writing_list(&parts, "入る", &multiple);
 
     // Assert
     assert!(!without_second_reading);
@@ -61,7 +61,7 @@ fn a_form_of_another_lemma_is_rejected() {
     let forms = forms(&["かく"], true);
 
     // Act
-    let accepted = is_one_writing_list(&parts, "書く", true, &forms);
+    let accepted = is_one_writing_list(&parts, "書く", &forms);
 
     // Assert
     assert!(!accepted);
@@ -74,7 +74,7 @@ fn a_non_verb_uses_only_the_primary_reading() {
     let forms = forms(&["はな"], false);
 
     // Act
-    let accepted = is_one_writing_list(&parts, "花", false, &forms);
+    let accepted = is_one_writing_list(&parts, "花", &forms);
 
     // Assert
     assert!(accepted);
@@ -87,7 +87,7 @@ fn a_list_without_a_kanji_part_is_rejected() {
     let forms = forms(&["かく"], true);
 
     // Act
-    let accepted = is_one_writing_list(&parts, "書く", true, &forms);
+    let accepted = is_one_writing_list(&parts, "書く", &forms);
 
     // Assert
     assert!(!accepted);
@@ -100,7 +100,7 @@ fn a_single_part_is_not_a_list() {
     let forms = forms(&["かく"], true);
 
     // Act
-    let accepted = is_one_writing_list(&parts, "書く", true, &forms);
+    let accepted = is_one_writing_list(&parts, "書く", &forms);
 
     // Assert
     assert!(!accepted);

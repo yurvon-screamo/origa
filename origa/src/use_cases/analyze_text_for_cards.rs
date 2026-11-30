@@ -364,7 +364,7 @@ mod tests {
     }
 
     #[test]
-    fn writing_list_mode_excludes_sentences() {
+    fn whitespace_writing_list_excludes_punctuation() {
         assert!(is_writing_list("たべる 食べる たべました"));
         assert!(!is_writing_list("かく、書く、かいた"));
         assert!(!is_writing_list("本を読むのはほんとうに楽しいです。"));

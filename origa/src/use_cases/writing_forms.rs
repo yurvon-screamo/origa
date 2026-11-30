@@ -99,16 +99,18 @@ fn is_word_char(c: char) -> bool {
     c.is_hiragana() || c.is_katakana() || c.is_kanji() || c == '々'
 }
 
-/// Список написаний одного слова через пробелы (たべる 食べる たべました).
-/// Решение владельца 29.11 (вариант А): только пробельный ввод. Знаки
-/// пунктуации выключают режим — такие списки вынесены в задачу-носитель.
-/// Проверка не зависит от загруженности словарей.
+/// Cheap shape filter shared by both writing-list modes (#1463, #1788).
+pub(crate) fn is_writing_part(part: &str) -> bool {
+    const MAX_PART_CHARS: usize = 12;
+    part.chars().count() <= MAX_PART_CHARS && part.chars().all(is_word_char)
+}
+
+/// The whitespace-only writing-list mode (たべる 食べる たべました).
+/// This predicate below excludes punctuation; the product gate combines it
+/// with the punctuation mode from `writing_list`. Dictionary-independent.
 pub fn is_writing_list(text: &str) -> bool {
     let parts: Vec<&str> = text.split_whitespace().collect();
-    parts.len() >= 2
-        && parts
-            .iter()
-            .all(|part| part.chars().count() <= 12 && part.chars().all(is_word_char))
+    parts.len() >= 2 && parts.iter().all(|part| is_writing_part(part))
 }
 
 struct Row {

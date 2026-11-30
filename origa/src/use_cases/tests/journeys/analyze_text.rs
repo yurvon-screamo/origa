@@ -5,6 +5,7 @@ use crate::use_cases::AnalyzeTextForCardsUseCase;
 use crate::use_cases::tests::fixtures::{
     InMemoryUserRepository, create_test_vocab_card, real_dictionaries_or_skip,
 };
+use crate::use_cases::writing_list::is_punctuated_writing_list;
 
 #[tokio::test]
 async fn analyze_text_finds_vocabulary_candidates() {
@@ -186,6 +187,10 @@ async fn analyze_text_deduplicates_words() {
 #[case::kaku_inflected_kanji("かく、書く、書きました", "書く")]
 #[case::owner_taberu("たべる、食べる、たべました", "食べる")]
 #[case::inherited_tai("見る、みたい", "見る")]
+#[case::kaku_te("かく、書く、書いて", "書く")]
+#[case::kaku_ba("かく、書く、書けば", "書く")]
+#[case::omou_te("おもう、思う、思って", "思う")]
+#[case::taberu_te("たべる、食べる、たべて", "食べる")]
 #[tokio::test]
 async fn analyze_text_collapses_godan_script_and_inflection_variants(
     #[case] input: &str,
@@ -303,19 +308,25 @@ async fn punctuation_lists_keep_independent_words() {
     let repo = InMemoryUserRepository::with_user(user);
     let use_case = AnalyzeTextForCardsUseCase::new(&repo);
 
-    // Act — none of these inputs is a list of writings of one word.
-    let inputs = [
-        "かく、書いた、かしました",
-        "花、鳥",
-        "見る、見える",
-        "はな・花",
-        "かく、カク、かいた",
-        "いえいえ。気をつけて行ってきて下さいね",
+    // Act — none of these inputs is a list of writings of one word. The
+    // expected row counts are the observed results with the real dictionaries.
+    let inputs: &[(&str, usize)] = &[
+        ("かく、書いた、かしました", 3),
+        ("花、鳥", 2),
+        ("見る、見える", 2),
+        ("はな・花", 2),
+        ("かく、カク、かいた", 2),
+        ("いえいえ。気をつけて行ってきて下さいね", 6),
+        (
+            "月が昇る前に戻らねば、上さまに示しがつきません。このままでは…",
+            9,
+        ),
+        ("会う約束をした。お金があった。", 5),
     ];
     let results: Vec<Vec<String>> = futures::future::join_all(
         inputs
             .iter()
-            .map(|input| use_case.execute(input.to_string())),
+            .map(|(input, _)| use_case.execute(input.to_string())),
     )
     .await
     .into_iter()
@@ -329,17 +340,47 @@ async fn punctuation_lists_keep_independent_words() {
     })
     .collect();
 
-    // Assert — NFT-2: no independent article is swallowed.
-    for (input, words) in inputs.iter().zip(results.iter()) {
-        assert!(words.len() >= 2, "{input} → {words:?}");
+    // Assert — the content filter stays closed and no article is swallowed.
+    for ((input, minimum), words) in inputs.iter().zip(results.iter()) {
+        assert!(!is_punctuated_writing_list(input), "gate opened on {input}");
+        assert!(words.len() >= *minimum, "{input} → {words:?}");
     }
+    let sentence = use_case
+        .execute("会う約束をした。お金があった。".to_string())
+        .await
+        .unwrap();
+    assert!(
+        sentence
+            .words
+            .iter()
+            .any(|word| word.base_form.contains("有")),
+        "有る must survive: {:?}",
+        sentence.words
+    );
+}
 
-    // The gate may open without an anchor: no collapse must happen then.
-    let without_anchor = use_case
+#[tokio::test]
+async fn punctuation_list_without_explicit_lemma_does_not_collapse() {
+    real_dictionaries_or_skip!();
+
+    // Arrange
+    let user = User::new(
+        "test@example.com".to_string(),
+        NativeLanguage::Russian,
+        None,
+    );
+    let repo = InMemoryUserRepository::with_user(user);
+    let use_case = AnalyzeTextForCardsUseCase::new(&repo);
+
+    // Act — all parts are forms of 書く, but its dictionary form is not typed.
+    let analysis = use_case
         .execute("かく、書いた、かきました".to_string())
         .await
         .unwrap();
-    assert_eq!(without_anchor.words.len(), 3, "{:?}", without_anchor.words);
+
+    // Assert — the gate opens, yet no anchor is available to collapse onto.
+    assert!(is_punctuated_writing_list("かく、書いた、かきました"));
+    assert_eq!(analysis.words.len(), 3, "{:?}", analysis.words);
 }
 
 #[tokio::test]

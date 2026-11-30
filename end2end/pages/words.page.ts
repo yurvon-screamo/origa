@@ -253,7 +253,7 @@ export class WordsPage extends BasePage {
       text.replace(/\([^)]*\)/g, ""),
     );
     expect(
-      texts.some((text) => text.includes(word)),
+      texts.some((text) => text.startsWith(word)),
       `missing ${word}: ${texts}`,
     ).toBe(true);
   }
