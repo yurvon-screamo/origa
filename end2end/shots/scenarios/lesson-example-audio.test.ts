@@ -222,8 +222,11 @@ test("no live advance control ends the walk without a click", async () => {
 
 test("an unavailable card without a live advance control ends the walk", async () => {
   // The speaker button may still be mounted while the sentence chunk is
-  // unavailable: without the early exit the walk would capture a false
-  // proof frame from a card whose content never loaded.
+  // unavailable. The unavailable guard keeps the walk away from the audio
+  // check: without it a card whose content never loaded would yield a
+  // false proof frame. With no live advance control the walk ends the
+  // attempt at once instead of spending the rest of the card budget on
+  // that card.
   const { calls, shots, error } = await run([
     { unavailable: true, audio: true, question: HINT, next: false },
     { unavailable: true, audio: true, question: HINT, next: false },
