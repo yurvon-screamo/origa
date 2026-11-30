@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -17,6 +18,7 @@ import {
   type StaticCheckInput,
 } from "./coverage.ts";
 import {
+  readProof,
   repoImageName,
   sha256Hex,
   stampProof,
@@ -489,11 +491,25 @@ test("the committed grammar-detail registry proves the three rows", async () => 
         repoImageName({ ...entry, viewport: entry.viewport as ViewportTag }),
       ),
     }));
-  const issues = await compareManifest(
-    grammarRows(),
-    entries,
-    localProofContext(images),
+  // The unit suite has no reliable git ancestry (CI checks out a synthetic
+  // merge); HEAD ancestry is the CLI's external fact. Here the stamp itself
+  // is the expected commit — every frame must carry the same real proof.
+  const first = readProof(
+    await readFile(
+      join(
+        images,
+        repoImageName({ ...entries[0], viewport: entries[0].viewport }),
+      ),
+    ),
   );
+  assert.ok(first, "the committed frame carries a proof stamp");
+  const base = localProofContext(images);
+  const ctx: ProofContext = {
+    ...base,
+    expectedCommit: first.commit,
+    isAncestor: (commit) => commit === first.commit,
+  };
+  const issues = await compareManifest(grammarRows(), entries, ctx);
   assert.deepEqual(issues, []);
   assert.deepEqual(provedRows(grammarRows(), issues), grammarIds);
 });
