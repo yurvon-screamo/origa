@@ -6,15 +6,15 @@ import { inventory } from "./coverage-inventory.ts";
 
 /**
  * The four originally unreachable rows. A silent flip of one of them
- * would either hide an unproved view or drop a live exclusion, so pin the
- * outcome and the reachability recipe (scenario + preset + ADR-073 pair).
+ * would either hide an unproved view or drop a live exclusion; the
+ * coverage gate checks structure, so these pins check outcome only.
  */
-const TARGETS = [
+const COVERED_TARGETS = [
   "variation:lesson-example-audio",
   "variation:lesson-audio-recall",
   "variation:phrase-dash",
-  "variation:lesson-phrase-listen",
 ] as const;
+const EXCLUDED_TARGET = "variation:lesson-phrase-listen";
 
 function row(id: string) {
   const found = inventory.find((entry) => entry.id === id);
@@ -22,16 +22,11 @@ function row(id: string) {
   return found;
 }
 
-test("the reached views stay covered with a scenario and both viewports", () => {
-  for (const id of TARGETS.slice(0, 3)) {
+test("the reached views stay covered in both viewports", () => {
+  for (const id of COVERED_TARGETS) {
     const entry = row(id);
     assert.equal(entry.status, "covered", `${id} is no longer proved`);
     assert.deepEqual([...entry.viewports], ["desktop", "mobile"]);
-    assert.ok(entry.screens.length > 0, `${id} has no proof screens`);
-    assert.ok(
-      entry.scenario !== null && descriptors[entry.scenario],
-      `${id} points at a missing scenario`,
-    );
   }
 
   assert.equal(
@@ -51,10 +46,9 @@ test("the reached views stay covered with a scenario and both viewports", () => 
 });
 
 test("the unreachable listen view stays an honest exclusion with a follower", () => {
-  const entry = row("variation:lesson-phrase-listen");
+  const entry = row(EXCLUDED_TARGET);
   assert.equal(entry.status, "excluded");
   assert.equal(entry.exclusion?.code, "owner-question");
   assert.match(entry.exclusion?.reason ?? "", /uwuwu#1760/);
   assert.equal(entry.scenario, "lesson-phrase-listen");
-  assert.notEqual(entry.status, "covered");
 });
