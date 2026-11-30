@@ -150,9 +150,14 @@ pub fn start_card_precache(
 /// (the requested content is not there), offline it is expected
 /// degradation (uwuwu#1454 network invariant). The session state returns
 /// to Idle so the run can be retried; marking Complete with zero files
-/// would poison the cache for the whole session. Partial runs keep the
-/// per-file `warn!`s from `batch_download` (best-effort; on-demand fetch
-/// covers the gaps) and settle as Complete.
+/// would poison the cache for the whole session. The marker is stored on
+/// every finished attempt — it means the precache window is closed, not
+/// that every clip is present; the marker is only consulted when the
+/// state is Complete, so an Idle session still retries on startup
+/// (uwuwu#1038 counter-audio E2E installs a 404 route and waits for the
+/// marker). Partial runs keep the per-file `warn!`s from
+/// `batch_download` (best-effort; on-demand fetch covers the gaps) and
+/// settle as Complete.
 async fn settle_precache_outcome(
     result: DownloadResult,
     store: &crate::store::offline_bundle_store::OfflineBundleStore,
@@ -164,6 +169,7 @@ async fn settle_precache_outcome(
             result.succeeded, result.total
         ));
         store.set_card_cache_state(crate::store::offline_bundle_store::CardCacheState::Idle);
+        store_precache_marker().await;
         return;
     }
     tracing::info!(
@@ -173,8 +179,14 @@ async fn settle_precache_outcome(
         "Card pre-cache complete"
     );
     store.set_card_cache_state(crate::store::offline_bundle_store::CardCacheState::Complete);
+    store_precache_marker().await;
+}
 
-    // Store marker to enable cache validation on next startup
+/// The marker closes the precache window for consumers (uwuwu#1038
+/// counter-audio E2E) and enables cache validation on next startup —
+/// consulted only when the state is Complete, so storing it on an Idle
+/// attempt does not suppress the retry.
+async fn store_precache_marker() {
     if let Err(e) =
         crate::repository::cdn_provider::store_cache_marker("/__origa_card_cache_complete__", "ok")
             .await
