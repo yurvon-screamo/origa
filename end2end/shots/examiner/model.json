@@ -459,10 +459,22 @@
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-audio-recall:audio-recall-question": {
-      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+      "questions": [
+        "text-overlap",
+        "tofu-glyphs",
+        "broken-state",
+        "lesson-stage"
+      ],
+      "expect": { "lesson-stage": ["training-question"] }
     },
     "lesson-audio-recall:audio-recall-answer": {
-      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+      "questions": [
+        "text-overlap",
+        "tofu-glyphs",
+        "broken-state",
+        "lesson-stage"
+      ],
+      "expect": { "lesson-stage": ["training-revealed"] }
     },
     "lesson-quiz-multi:multi-quiz-question": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]

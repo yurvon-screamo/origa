@@ -117,6 +117,59 @@ test("the committed inventory satisfies the structural invariants", async () => 
   assert.deepEqual(checkStatic(await staticInput()), []);
 });
 
+test("the review-body audio-recall row is proved by the audio-recall scenario frames", async () => {
+  const rows = inventory.filter(
+    (item) =>
+      item.id === "variation:lesson-audio-recall" ||
+      item.id === "variation:lesson-review-body-audio-recall",
+  );
+  assert.equal(rows.length, 2);
+  const family = rows.find(
+    (item) => item.id === "variation:lesson-review-body-audio-recall",
+  );
+  assert.equal(family?.status, "covered");
+  assert.equal(family?.scenario, "lesson-audio-recall");
+  assert.deepEqual(family?.screens, [
+    "audio-recall-question",
+    "audio-recall-answer",
+  ]);
+
+  const frames = ["audio-recall-question", "audio-recall-answer"].flatMap(
+    (screen) => [
+      frame("lesson-audio-recall", screen, "desktop"),
+      frame("lesson-audio-recall", screen, "mobile"),
+    ],
+  );
+  const issues = await compareManifest(rows, frames, ctxFor(frames));
+  assert.deepEqual(issues, []);
+  assert.deepEqual(provedRows(rows, issues).sort(), [
+    "variation:lesson-audio-recall",
+    "variation:lesson-review-body-audio-recall",
+  ]);
+});
+
+test("the old review-body binding stays red against audio-recall frames", async () => {
+  const old = row({
+    id: "variation:lesson-review-body-audio-recall",
+    source: "audio-recall-card-root",
+    scenario: "lesson-review-body",
+    screens: ["review-body-audio-recall-*"],
+  });
+  const frames = [
+    frame("lesson-audio-recall", "audio-recall-question", "desktop"),
+    frame("lesson-audio-recall", "audio-recall-question", "mobile"),
+  ];
+  const issues = await compareManifest([old], frames, ctxFor(frames));
+  assert.ok(
+    issues.some((issue) =>
+      issue.problem.includes(
+        'no desktop frame for screen "review-body-audio-recall-*"',
+      ),
+    ),
+  );
+  assert.deepEqual(provedRows([old], issues), []);
+});
+
 test("every catalog scenario is named by an inventory row", async () => {
   const referenced = new Set(
     inventory.map((item) => item.scenario).filter((id): id is string => !!id),
