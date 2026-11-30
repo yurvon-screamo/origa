@@ -9,9 +9,13 @@ import type { Locator } from "@playwright/test";
  */
 export async function waitForAnimations(locator: Locator): Promise<void> {
   await locator.evaluate(async (element) => {
-    const running = element
-      .getAnimations({ subtree: true })
-      .filter((animation) => animation.playState === "running");
+    const animations =
+      typeof element.getAnimations === "function"
+        ? element.getAnimations({ subtree: true })
+        : [];
+    const running = animations.filter(
+      (animation) => animation.playState === "running",
+    );
     await Promise.all(
       running.map((animation) => animation.finished.catch(() => undefined)),
     );
