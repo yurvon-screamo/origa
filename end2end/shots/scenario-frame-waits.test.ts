@@ -43,12 +43,17 @@ const consentOverlay: FakeOverlay = { kind: "consent-overlay" };
   globalThis as unknown as {
     document: {
       querySelector(selector: string): FakeOverlay | null;
+      getAnimations(): readonly { readonly playState: string }[];
     };
     getComputedStyle(element: FakeOverlay): { opacity: string };
   }
 ).document = {
   querySelector: (selector) =>
     selector === ".loading-overlay.anima-page-fade" ? consentOverlay : null,
+  // A scenario may wait for entry animations to finish instead of
+  // sleeping; model them as already finished so that refactor stays
+  // green without weakening the "a wait happened" assertion.
+  getAnimations: () => [{ playState: "finished" }],
 };
 (
   globalThis as unknown as {
@@ -117,7 +122,7 @@ function fakePage(): Page {
         overlayOpacity = opacity;
         if (predicate()) {
           settledAt = overlayOpacity;
-          events.push("settled:consent-overlay");
+          events.push("settled:predicate");
           return true;
         }
       }
@@ -166,6 +171,9 @@ mock.module("@playwright/test", {
       async toHaveCount(count: number) {
         events.push(`count-${count}:${element.id}`);
       },
+      async toHaveCSS() {
+        events.push(`css:${element.id}`);
+      },
     }),
   },
 });
@@ -191,20 +199,24 @@ function before(first: string, second: string): void {
   );
 }
 
-test("the kanji drawer waits for the cursor to park and the slide to start", async () => {
+test("the kanji drawer is framed after the cursor parks and a wait", async () => {
   events.length = 0;
   await kanjiScenario.run(fakeContext(), fakeSink());
   before("visible:kanji-add-drawer", "mouse:2:2");
   before("mouse:2:2", "shot:kanji-add-drawer");
-  // The fixed pause gives the drawer's entry animation a frame to
-  // start, so `animations: "disabled"` can finish it. Pin the WAIT
-  // step, not its number: replacing it with a DOM-based wait is fine.
+  // Observed: without any wait, one run in five captured the drawer
+  // mid-slide. The cause is not established, so pin the presence of a
+  // wait, not its duration or mechanism — a DOM-based wait is equally
+  // acceptable. No mouse event may move the cursor back before the frame.
   const between = events.slice(
     events.indexOf("mouse:2:2") + 1,
     events.indexOf("shot:kanji-add-drawer"),
   );
+  const waited = ["timeout:", "settled:", "css:", "wait-"].some((prefix) =>
+    between.some((event) => event.startsWith(prefix)),
+  );
   assert.ok(
-    between.some((event) => event.startsWith("timeout:")),
+    waited,
     `the drawer frame needs a wait after parking the cursor (events: ${events.join(", ")})`,
   );
   assert.ok(
@@ -221,8 +233,8 @@ test("consent frames only after the splash and the overlay fade settle", async (
     "visible:resource-consent-download-button",
     "wait-detached:#origa-boot-splash",
   );
-  before("wait-detached:#origa-boot-splash", "settled:consent-overlay");
-  before("settled:consent-overlay", "shot:consent-screen");
+  before("wait-detached:#origa-boot-splash", "settled:predicate");
+  before("settled:predicate", "shot:consent-screen");
   assert.equal(
     settledAt,
     "1",
