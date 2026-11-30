@@ -602,6 +602,170 @@ mod wasm_tests {
         let _ = wasm_bindgen_futures::JsFuture::from(promise).await;
     }
 
+    /// Hermetic `window.Sentry` stub for the delivery-bridge pins below.
+    /// Records `captureException`/`flush` calls and restores the previous
+    /// value on drop (RAII — same shape as the navigator guards in
+    /// `tauri_mock`). Keeps these tests off the live SDK entirely: the
+    /// `#[ignore]`d probes prove real delivery; these pins make a regression
+    /// in the bridge itself fail the ordinary CI suite.
+    struct SentryCaptureStub {
+        original: Option<JsValue>,
+    }
+
+    impl SentryCaptureStub {
+        fn install() -> Self {
+            let w: JsValue = web_sys::window().expect("test browser window").into();
+            let original = Reflect::get(&w, &JsValue::from_str("Sentry")).ok();
+            js_sys::eval(
+                r#"(function() {
+                    window.__bridgeCaptureCount = 0;
+                    window.__bridgeLastIsError = false;
+                    window.__bridgeLastMessage = '';
+                    window.__bridgeFlushCount = 0;
+                    window.__bridgeFlushTimeout = -1;
+                    window.Sentry = {
+                        captureException: function(e) {
+                            window.__bridgeCaptureCount++;
+                            window.__bridgeLastIsError = (e instanceof Error);
+                            window.__bridgeLastMessage = (e && e.message) ? e.message : '';
+                        },
+                        flush: function(t) {
+                            window.__bridgeFlushCount++;
+                            window.__bridgeFlushTimeout = t;
+                        }
+                    };
+                })();"#,
+            )
+            .expect("sentry capture stub installs");
+            Self { original }
+        }
+    }
+
+    impl Drop for SentryCaptureStub {
+        fn drop(&mut self) {
+            let w: JsValue = web_sys::window().expect("test browser window").into();
+            let key = JsValue::from_str("Sentry");
+            match self.original.take() {
+                Some(v) if !v.is_undefined() && !v.is_null() => {
+                    let _ = Reflect::set(&w, &key, &v);
+                },
+                _ => {
+                    let obj: js_sys::Object = w.unchecked_into();
+                    let _ = js_sys::Reflect::delete_property(&obj, &key);
+                },
+            }
+            let _ = js_sys::eval(
+                "delete window.__bridgeCaptureCount; delete window.__bridgeLastIsError; \
+                 delete window.__bridgeLastMessage; delete window.__bridgeFlushCount; \
+                 delete window.__bridgeFlushTimeout;",
+            );
+        }
+    }
+
+    fn bridge_num(expr: &str) -> f64 {
+        js_sys::eval(expr)
+            .ok()
+            .and_then(|v| v.as_f64())
+            .unwrap_or(-1.0)
+    }
+
+    fn bridge_bool(expr: &str) -> bool {
+        js_sys::eval(expr)
+            .ok()
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+    }
+
+    fn bridge_str(expr: &str) -> String {
+        js_sys::eval(expr)
+            .ok()
+            .and_then(|v| v.as_string())
+            .unwrap_or_default()
+    }
+
+    /// Hole #1 delivery bridge: `capture_exception` must hand a real `Error`
+    /// to `window.Sentry.captureException` and kick `flush(2000)`. A regression
+    /// back to a bare string (which collapses every panic into one issue) or
+    /// a dropped flush (queued event never leaves the SDK buffer) fails here.
+    #[wasm_bindgen_test]
+    fn capture_exception_delivers_real_error_and_flushes() {
+        let _stub = SentryCaptureStub::install();
+        capture_exception("uwuwu1454 bridge pin");
+        assert_eq!(
+            bridge_num("window.__bridgeCaptureCount"),
+            1.0,
+            "exactly one captureException call"
+        );
+        assert!(
+            bridge_bool("window.__bridgeLastIsError"),
+            "must wrap in new Error so Sentry can group by stack"
+        );
+        assert!(
+            bridge_str("window.__bridgeLastMessage").contains("uwuwu1454 bridge pin"),
+            "message preserved on the Error"
+        );
+        assert_eq!(
+            bridge_num("window.__bridgeFlushCount"),
+            1.0,
+            "flush kicked immediately after capture"
+        );
+        assert_eq!(
+            bridge_num("window.__bridgeFlushTimeout"),
+            2000.0,
+            "flush budget is 2000 ms"
+        );
+    }
+
+    /// `capture_exception` runs on every WASM panic, including Sentry-disabled
+    /// builds — it must never panic itself when `window.Sentry` is absent
+    /// (ADR-036 §5, uwuwu#1454).
+    #[wasm_bindgen_test]
+    fn capture_exception_without_sentry_is_noop() {
+        let w: JsValue = web_sys::window().expect("test browser window").into();
+        let key = JsValue::from_str("Sentry");
+        let original = Reflect::get(&w, &key).ok();
+        let _ = Reflect::set(&w, &key, &JsValue::UNDEFINED);
+        capture_exception("no sdk present"); // must not panic
+        match original {
+            Some(v) if !v.is_undefined() && !v.is_null() => {
+                let _ = Reflect::set(&w, &key, &v);
+            },
+            _ => {
+                let obj: js_sys::Object = w.unchecked_into();
+                let _ = js_sys::Reflect::delete_property(&obj, &key);
+            },
+        }
+    }
+
+    /// The revived error channel itself (audit hole #1): a `tracing::error!`
+    /// through `ConsoleSentryLayer` must reach `captureException`, while a
+    /// `warn!` stays a breadcrumb (no capture). This drives the real layer —
+    /// the `log_capture` subscriber tests elsewhere only pin the emitted
+    /// level, not the capture bridge, so without this pin the dead channel
+    /// could return with the whole wasm suite still green.
+    #[wasm_bindgen_test]
+    fn error_event_captures_but_warn_is_breadcrumb_only() {
+        use tracing_subscriber::prelude::*;
+        let _stub = SentryCaptureStub::install();
+
+        let subscriber = tracing_subscriber::Registry::default()
+            .with(crate::tracing_console::ConsoleSentryLayer::new());
+        tracing::subscriber::with_default(subscriber, || {
+            tracing::error!("uwuwu1454 routed error");
+            tracing::warn!("uwuwu1454 routed warn");
+        });
+
+        assert_eq!(
+            bridge_num("window.__bridgeCaptureCount"),
+            1.0,
+            "only the ERROR routes to captureException; WARN is a breadcrumb"
+        );
+        assert!(
+            bridge_str("window.__bridgeLastMessage").contains("uwuwu1454 routed error"),
+            "the captured Error carries the routed message"
+        );
+    }
+
     /// LIVE PROBE A — receiver pipe (uwuwu#1454 verification): `captureException`
     /// against the real SDK the production loader URL serves. Compiled with
     /// SENTRY_DSN/SENTRY_ENVIRONMENT baked in. `#[ignore]`-gated: an
