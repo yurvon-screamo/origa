@@ -106,6 +106,7 @@ async function expectCardsAfterCleanup(
   const wordsPage = new WordsPage(page);
   await expect(wordsPage.wordsGrid).toBeVisible({ timeout: 10_000 });
   expect(await wordsPage.getCardCount()).toBe(count);
+  if (count === 1) await testerShot(page, "02-after-cleanup.png");
 }
 
 Then("после чистки в сетке слов одна карточка", async ({ page }) => {
@@ -487,6 +488,5 @@ Then(
       5.0,
       2,
     );
-    await testerShot(page, "02-after-cleanup.png");
   },
 );
