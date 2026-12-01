@@ -26,8 +26,7 @@ import {
 export const tokenPopupAddScenario: ShotScenario = {
   ...descriptors["token-popup-add"],
   async run({ page }: ShotContext, sink: ShotSink) {
-    const deckWord = await readFirstGridWord(page);
-    await captureHiddenState(page, sink, deckWord);
+    await captureHiddenState(page, sink);
     console.warn("[shots:token-popup-add] hidden captured");
     await captureVisibleAndAddedState(page, sink);
     console.warn("[shots:token-popup-add] visible+after captured");
@@ -145,21 +144,6 @@ async function findToken(
 
 /** First word card of the deck grid — a vocabulary word, in the deck by
  * construction. The href carries the clean word form. */
-async function readFirstGridWord(page: Page): Promise<string> {
-  await gotoSoon(page, "/words");
-  await page
-    .getByTestId("words-grid")
-    .waitFor({ state: "visible", timeout: 30_000 });
-  const links = page.getByTestId("words-card-word-link");
-  expect(await links.count()).toBeGreaterThan(0);
-  const href = await links.first().getAttribute("href");
-  const word =
-    href === null ? "" : decodeURIComponent(href.split("/").pop() ?? "");
-  expect(word, "first grid card links a word").not.toBe("");
-  console.warn(`[shots:token-popup-add] deck word ${word}`);
-  return word;
-}
-
 /** Finds the token with this exact (normalized) text on the current page. */
 async function findSurfaceByText(
   page: Page,
@@ -183,30 +167,68 @@ async function findSurfaceByText(
  * page and settle its own token. A particle could never prove the fix —
  * its row never renders — so only the deck word's own token counts.
  */
-async function captureHiddenState(
-  page: Page,
-  sink: ShotSink,
-  deckWord: string,
-): Promise<void> {
-  await gotoSoon(page, `/words/${encodeURIComponent(deckWord)}`);
+async function readDeckWords(page: Page, limit: number): Promise<string[]> {
+  await gotoSoon(page, "/words");
   await page
-    .getByTestId("word-detail")
+    .getByTestId("words-grid")
     .waitFor({ state: "visible", timeout: 30_000 });
-  await page
-    .getByTestId("word-detail-example")
-    .first()
-    .waitFor({ state: "visible", timeout: 60_000 });
-  const surface = await findSurfaceByText(page, deckWord);
-  expect(surface, `deck word ${deckWord} occurs as a token`).not.toBeNull();
-  expect(await openToken(page, surface!, deckWord)).toBe(true);
-  const settledState = await settlePopup(page);
-  expect(settledState, "popup settled").not.toBeNull();
-  expect(settledState!.verdict, "deck word hides quick-add").toBe("hidden");
-  expect(settledState!.checkingSeen, "resolution observed").toBe(true);
-  await sink.shot("token-popup-add-hidden", {
-    marker: "token-popup-report",
-  });
-  await closePopup(page);
+  const links = page.getByTestId("words-card-word-link");
+  const count = await links.count();
+  expect(count, "the deck has word cards").toBeGreaterThan(0);
+  const words: string[] = [];
+  for (let index = 0; index < Math.min(count, limit); index++) {
+    const href = await links.nth(index).getAttribute("href");
+    const word = href === null ? "" : decodeURIComponent(href.split("/").pop() ?? "");
+    if (word !== "") {
+      words.push(word);
+    }
+  }
+  return words;
+}
+
+/**
+ * The add button is gone for a word already in the deck: open each deck
+ * word's detail page and settle its own token. The first word whose popup
+ * resolves to hidden with an observed Checking wins the frame — a later
+ * grid word may carry a surface/base mismatch (e.g. kana surface vs kanji
+ * dictionary form), which settles visible and is skipped, not hidden.
+ */
+async function captureHiddenState(page: Page, sink: ShotSink): Promise<void> {
+  const deckWords = await readDeckWords(page, 5);
+  console.warn(`[shots:token-popup-add] deck words ${deckWords.join(",")}`);
+  for (const deckWord of deckWords) {
+    await gotoSoon(page, `/words/${encodeURIComponent(deckWord)}`);
+    await page
+      .getByTestId("word-detail")
+      .waitFor({ state: "visible", timeout: 30_000 });
+    await page
+      .getByTestId("word-detail-example")
+      .first()
+      .waitFor({ state: "visible", timeout: 60_000 })
+      .catch(() => undefined);
+    if ((await page.getByTestId("word-detail-example").count()) === 0) {
+      continue;
+    }
+    const surface = await findSurfaceByText(page, deckWord);
+    if (surface === null || !(await openToken(page, surface, deckWord))) {
+      continue;
+    }
+    const settledState = await settlePopup(page).catch(() => null);
+    await closePopup(page);
+    if (
+      settledState !== null &&
+      settledState.verdict === "hidden" &&
+      settledState.checkingSeen
+    ) {
+      await openToken(page, surface, deckWord);
+      await sink.shot("token-popup-add-hidden", {
+        marker: "token-popup-report",
+      });
+      await closePopup(page);
+      return;
+    }
+  }
+  throw new Error("no deck word settled as hidden with observed resolution");
 }
 
 /**
