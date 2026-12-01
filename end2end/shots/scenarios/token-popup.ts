@@ -167,7 +167,12 @@ export async function settlePopup(page: Page): Promise<Settlement | null> {
   const deadline = Date.now() + 15_000;
   for (;;) {
     if ((await addButton.count().catch(() => 0)) > 0) {
-      if (await addButton.first().isEnabled().catch(() => false)) {
+      if (
+        await addButton
+          .first()
+          .isEnabled()
+          .catch(() => false)
+      ) {
         return { verdict: "visible", checkingSeen };
       }
       checkingSeen = true;

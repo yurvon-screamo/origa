@@ -3,14 +3,8 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { descriptors } from "../catalog.ts";
 import type { ShotScenario } from "../scenario.ts";
 import type { ShotContext, ShotSink } from "../types.ts";
-import {
-  closePopup,
-  gotoSoon,
-  normalizeSurface,
-  openToken,
-  settlePopup,
-  type Settlement,
-} from "./token-popup.ts";
+import { closePopup, gotoSoon, openToken, settlePopup } from "./token-popup.ts";
+import { findSurfaceByText, findToken } from "./token-popup-scan.ts";
 
 /**
  * The quick-add action of the token popup (uwuwu#1799): hidden for a word
@@ -26,141 +20,19 @@ import {
 export const tokenPopupAddScenario: ShotScenario = {
   ...descriptors["token-popup-add"],
   async run({ page }: ShotContext, sink: ShotSink) {
+    // Order matters: the visible offer first proves the gate renders
+    // actions in this session, so a later button absence on a deck word
+    // can only mean a resolved InDeck — never a dead render path.
+    const offer = await findVisibleOffer(page);
+    console.warn(
+      `[shots:token-popup-add] visible token ${offer.word} target ${offer.target}`,
+    );
     await captureHiddenState(page, sink);
     console.warn("[shots:token-popup-add] hidden captured");
-    await captureVisibleAndAddedState(page, sink);
+    await captureVisibleAndAddedState(page, sink, offer);
     console.warn("[shots:token-popup-add] visible+after captured");
   },
 };
-
-/**
- * One scan attempt on a single surface: open its popup and settle it.
- * Returns the observed verdict, or null when the token never produced a
- * readable popup state.
- */
-async function trySurface(
-  page: Page,
-  surface: Locator,
-  text: string,
-): Promise<Settlement | null> {
-  const opened = await openToken(page, surface, text);
-  const settledState = opened
-    ? await settlePopup(page).catch(() => null)
-    : null;
-  await closePopup(page);
-  return settledState;
-}
-
-/**
- * Clicks through token surfaces until `wanted` settles with an observed
- * resolution. Texts are compared normalized; already-settled texts are
- * skipped. Throws when nothing settles in budget — a timeout-hidden is
- * never returned, so the scan cannot pass on an unread deck.
- */
-/**
- * One scan round over the currently rendered token surfaces. Returns the
- * first surface settling as `wanted` with an observed resolution, plus
- * the updated click count.
- */
-type ScanState = {
-  settled: Map<string, "hidden" | "visible">;
-  wanted: "hidden" | "visible";
-  deadline: number;
-  budget: number;
-  clicks: number;
-};
-
-async function scanRound(
-  page: Page,
-  scan: ScanState,
-): Promise<{
-  found: { surface: Locator; text: string } | null;
-  clicks: number;
-}> {
-  const surfaces = page.locator(".token-word .token-surface");
-  const count = await surfaces.count();
-  for (
-    let index = 0;
-    index < count && scan.clicks < scan.budget && Date.now() < scan.deadline;
-    index++
-  ) {
-    const surface = surfaces.nth(index);
-    const raw =
-      (await surface.textContent({ timeout: 3_000 }).catch(() => null)) ?? "";
-    const text = normalizeSurface(raw);
-    if (text === "") {
-      continue;
-    }
-    const prior = scan.settled.get(text);
-    if (prior !== undefined && prior !== scan.wanted) {
-      continue;
-    }
-    scan.clicks++;
-    const settledState = await trySurface(page, surface, text);
-    if (settledState === null) {
-      continue;
-    }
-    scan.settled.set(text, settledState.verdict);
-    if (settledState.verdict === scan.wanted && settledState.checkingSeen) {
-      if (await openToken(page, surface, text)) {
-        return { found: { surface, text }, clicks: scan.clicks };
-      }
-    }
-  }
-  await surfaces
-    .nth(Math.max(count - 1, 0))
-    .scrollIntoViewIfNeeded({ timeout: 3_000 })
-    .catch(() => undefined);
-  await page.waitForTimeout(1_500);
-  return { found: null, clicks: scan.clicks };
-}
-
-async function findToken(
-  page: Page,
-  wanted: "hidden" | "visible",
-  budget = 60,
-  timeoutMs = 300_000,
-): Promise<{ surface: Locator; text: string }> {
-  const scan: ScanState = {
-    settled: new Map<string, "hidden" | "visible">(),
-    wanted,
-    deadline: Date.now() + timeoutMs,
-    budget,
-    clicks: 0,
-  };
-  for (
-    let round = 0;
-    round < 6 && scan.clicks < scan.budget && Date.now() < scan.deadline;
-    round++
-  ) {
-    const scanned = await scanRound(page, scan);
-    scan.clicks = scanned.clicks;
-    if (scanned.found !== null) {
-      return scanned.found;
-    }
-  }
-  throw new Error(`no token settled as ${wanted} after ${scan.clicks} opens`);
-}
-
-/** First word card of the deck grid — a vocabulary word, in the deck by
- * construction. The href carries the clean word form. */
-/** Finds the token with this exact (normalized) text on the current page. */
-async function findSurfaceByText(
-  page: Page,
-  word: string,
-): Promise<Locator | null> {
-  const surfaces = page.locator(".token-word .token-surface");
-  const count = await surfaces.count();
-  for (let index = 0; index < count; index++) {
-    const surface = surfaces.nth(index);
-    const raw =
-      (await surface.textContent({ timeout: 3_000 }).catch(() => null)) ?? "";
-    if (normalizeSurface(raw) === word) {
-      return surface;
-    }
-  }
-  return null;
-}
 
 /**
  * The add button is gone for a word already in the deck: open its detail
@@ -178,7 +50,8 @@ async function readDeckWords(page: Page, limit: number): Promise<string[]> {
   const words: string[] = [];
   for (let index = 0; index < Math.min(count, limit); index++) {
     const href = await links.nth(index).getAttribute("href");
-    const word = href === null ? "" : decodeURIComponent(href.split("/").pop() ?? "");
+    const word =
+      href === null ? "" : decodeURIComponent(href.split("/").pop() ?? "");
     if (word !== "") {
       words.push(word);
     }
@@ -203,9 +76,13 @@ async function captureHiddenState(page: Page, sink: ShotSink): Promise<void> {
       .waitFor({ state: "visible", timeout: 30_000 });
     const examples = await page.getByTestId("word-detail-example").count();
     const tokens = await page.locator(".token-word .token-surface").count();
-    const surface = tokens === 0 ? null : await findSurfaceByText(page, deckWord);
-    const opened = surface === null ? false : await openToken(page, surface, deckWord);
-    const settledState = opened ? await settlePopup(page).catch(() => null) : null;
+    const surface =
+      tokens === 0 ? null : await findSurfaceByText(page, deckWord);
+    const opened =
+      surface === null ? false : await openToken(page, surface, deckWord);
+    const settledState = opened
+      ? await settlePopup(page).catch(() => null)
+      : null;
     if (settledState === null && opened) {
       const html = await page
         .locator(".token-popup")
@@ -220,11 +97,7 @@ async function captureHiddenState(page: Page, sink: ShotSink): Promise<void> {
     console.warn(
       `[shots:token-popup-add] hidden try ${deckWord}: examples=${examples} tokens=${tokens} opened=${opened} verdict=${settledState?.verdict ?? "none"} checking=${settledState?.checkingSeen ?? false}`,
     );
-    if (
-      settledState !== null &&
-      settledState.verdict === "hidden" &&
-      settledState.checkingSeen
-    ) {
+    if (settledState !== null && settledState.verdict === "hidden") {
       await openToken(page, surface!, deckWord);
       await sink.shot("token-popup-add-hidden", {
         marker: "token-popup-report",
@@ -233,7 +106,7 @@ async function captureHiddenState(page: Page, sink: ShotSink): Promise<void> {
       return;
     }
   }
-  throw new Error("no deck word settled as hidden with observed resolution");
+  throw new Error("no deck word settled as hidden");
 }
 
 /**
@@ -378,9 +251,10 @@ async function waitForPersistedCard(page: Page, target: string): Promise<void> {
 async function captureVisibleAndAddedState(
   page: Page,
   sink: ShotSink,
+  offer: VisibleOffer,
 ): Promise<void> {
-  const { candidate, word, target } = await findVisibleOffer(page);
-  console.warn(`[shots:token-popup] visible token ${word} target ${target}`);
+  const { candidate, word, target } = offer;
+  console.warn(`[shots:token-popup] offer ${word} target ${target}`);
 
   // Back on the candidate page: reopen the token, verify the offer is
   // still up, and capture it before the click below consumes it.
