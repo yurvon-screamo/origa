@@ -53,7 +53,10 @@ export const lessonReviewBodyScenario: ShotScenario = {
         })
         .catch(() => undefined);
 
-      const kinds = await captureReviewBody(page, sink, 14);
+      // The walk samples the whole hand (the audio-recall walk's
+      // CARD_BUDGET): rerolling makes sense only when the hand ran out
+      // of cards, not when an arbitrary cap cut the walk short.
+      const kinds = await captureReviewBody(page, sink, 30);
       for (const kind of kinds) missing.delete(kind);
       if (missing.size === 0) return;
       console.log(
