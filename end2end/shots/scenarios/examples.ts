@@ -14,18 +14,16 @@ import { captureSimplePage } from "./simple-page.ts";
 export const examplesScenario: ShotScenario = {
   ...descriptors["examples"],
   async run({ page }, sink) {
-    await captureSimplePage(
-      page,
-      sink,
-      "/examples",
-      "examples-page",
-      "examples-list",
-      async () => {
+    await captureSimplePage(page, sink, {
+      route: "/examples",
+      marker: "examples-page",
+      screen: "examples-list",
+      beforeShot: async () => {
         // The screen documents the populated list: no card, no proof.
         await expect(
           page.getByTestId("examples-card-item").first(),
         ).toBeVisible({ timeout: 30_000 });
       },
-    );
+    });
   },
 };

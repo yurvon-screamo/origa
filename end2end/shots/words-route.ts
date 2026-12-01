@@ -1,5 +1,23 @@
 import { expect, type Page } from "@playwright/test";
 
+/** Waits out the cold-boot flake of a protected route (see below). */
+async function awaitVisibleWithColdBootRetry(
+  page: Page,
+  testId: string,
+): Promise<void> {
+  try {
+    await expect(page.getByTestId(testId).first()).toBeVisible({
+      timeout: 60_000,
+    });
+  } catch {
+    await page.waitForTimeout(25_000);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.getByTestId(testId).first()).toBeVisible({
+      timeout: 90_000,
+    });
+  }
+}
+
 /**
  * Opens a words-family route through the cold-boot flake.
  *
@@ -14,17 +32,7 @@ export async function gotoWordsRoute(
   readyTestId = "words-header",
 ): Promise<void> {
   await page.goto(route);
-  try {
-    await expect(page.getByTestId(readyTestId)).toBeVisible({
-      timeout: 60_000,
-    });
-  } catch {
-    await page.waitForTimeout(25_000);
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await expect(page.getByTestId(readyTestId)).toBeVisible({
-      timeout: 90_000,
-    });
-  }
+  await awaitVisibleWithColdBootRetry(page, readyTestId);
 }
 
 /**
@@ -33,20 +41,11 @@ export async function gotoWordsRoute(
  * The `with-word` preset leaves the page on /words after adding the card.
  * A redundant navigation boots the app again and the local seed loses the
  * LWW merge against the server snapshot, so keep the mounted page when
- * the preset already put us here. The card wait carries the cold-boot
- * reload fallback above.
+ * the preset already put us here.
  */
 export async function gotoWordsWithCard(page: Page): Promise<void> {
   if (!/\/words$/.test(page.url())) await page.goto("/words");
-  try {
-    await expect(page.getByTestId("words-card-item").first()).toBeVisible({
-      timeout: 60_000,
-    });
-  } catch {
-    await page.waitForTimeout(25_000);
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await expect(page.getByTestId("words-card-item").first()).toBeVisible({
-      timeout: 90_000,
-    });
-  }
+  // A visible first card proves the list is non-empty: no card, no proof.
+  await awaitVisibleWithColdBootRetry(page, "words-card-item");
+  await page.waitForTimeout(2_000); // fonts settle
 }

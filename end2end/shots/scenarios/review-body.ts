@@ -121,7 +121,8 @@ const QUESTION_SHOTS: Readonly<Record<string, string>> = {
 };
 
 /**
- * Walks the review body: every card is revealed, captured and advanced.
+ * Walks the review body: every card is revealed and advanced; the
+ * question-side kinds (QUESTION_SHOTS) are also captured.
  *
  * The captures are named `review-body-<kind>-<card>` — the kind depends
  * on the scheduler's random pick, which is exactly the coverage the
@@ -178,6 +179,10 @@ export async function captureReviewBody(
       });
       if (entry.file !== "") capturedKinds.add(kind);
     }
+    // Only the question-side kinds carry row proof (quiz / yesno /
+    // normal: QUESTION_SHOTS). Every other kind is revealed and
+    // advanced past without a frame: audio-recall is proven by its
+    // own scenario, and an unknown card has no row to prove.
     const revealed = await clickFirstVisible(page, REVEALS, 3_000).catch(
       () => null,
     );
@@ -197,10 +202,8 @@ export async function captureReviewBody(
       }
       break;
     }
-    if (questionMarker === undefined) {
-      await page.waitForTimeout(700);
-      await sink.shot(`review-body-${kind}-${card}`, { marker: "lesson-page" });
-    }
+    // Every revealed kind advances the walk; a missing advance
+    // control ends it.
     const advanced = await clickFirstVisible(page, ADVANCES, 3_000).catch(
       () => null,
     );

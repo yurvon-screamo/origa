@@ -28,15 +28,19 @@ export async function waitForSyncToastToDisappear(page: Page): Promise<void> {
 export async function captureSimplePage(
   page: Page,
   sink: ShotSink,
-  route: string,
-  marker: string,
-  screen: string,
-  /** An extra proof gate checked after the marker settles, before the shot. */
-  beforeShot?: () => Promise<void>,
+  capture: {
+    route: string;
+    marker: string;
+    screen: string;
+    /** An extra proof gate checked after the marker settles, before the shot. */
+    beforeShot?: () => Promise<void>;
+  },
 ): Promise<void> {
-  await page.goto(route);
-  await expect(page.getByTestId(marker)).toBeVisible({ timeout: 60_000 });
+  await page.goto(capture.route);
+  await expect(page.getByTestId(capture.marker)).toBeVisible({
+    timeout: 60_000,
+  });
   await waitForAppReady(page);
-  await beforeShot?.();
-  await sink.shot(screen, { marker });
+  await capture.beforeShot?.();
+  await sink.shot(capture.screen, { marker: capture.marker });
 }

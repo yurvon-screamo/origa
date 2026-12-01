@@ -282,7 +282,9 @@ test("a control-less screen with a next button advances instead of breaking the 
   assert.deepEqual(sink.names, ["review-body-normal-2"]);
 });
 
-test("an unknown kind with a reveal control is still captured", async () => {
+test("an unknown kind is revealed and advanced past without a frame", async () => {
+  // audio-recall is proven by its own scenario and an unknown card has
+  // no row — the walk reveals and advances both without capturing.
   const page = new FakePage([
     [[el("lesson-example-reveal"), el("lesson-example-next")], completeScreen],
   ]);
@@ -291,7 +293,7 @@ test("an unknown kind with a reveal control is still captured", async () => {
   const kinds = await captureReviewBody(page as unknown as Page, sink, 6);
 
   assert.deepEqual(kinds, new Set());
-  assert.deepEqual(sink.names, ["review-body-unknown-1"]);
+  assert.deepEqual(sink.names, []);
 });
 
 test("no advance control after a frame ends the walk quietly, keeping the frame", async () => {
@@ -323,21 +325,22 @@ test("the walk stops early once the requested kinds are captured", async () => {
   assert.deepEqual(sink.names, ["review-body-normal-1"]);
 });
 
-test("the scenario rerolls a writing-first lesson and captures the target", async () => {
-  // Attempt 0 opens on writing; attempt 1 carries the normal target.
+test("the scenario rerolls a writing-first lesson and captures both targets", async () => {
+  // Attempt 0 opens on writing; attempt 1 carries a yes/no card and a
+  // normal card — both target kinds in one walk.
   const page = new FakePage([
     [writingScreen],
-    [revealScreen, ratingScreen, completeScreen],
+    [yesnoScreen, ratingScreen, revealScreen, ratingScreen, completeScreen],
   ]);
   const sink = fakeSink();
 
   await lessonReviewBodyScenario.run(scenarioContext(page), sink);
 
-  assert.deepEqual(sink.names, ["review-body-normal-1"]);
+  assert.deepEqual(sink.names, ["review-body-yesno-1", "review-body-normal-2"]);
 });
 
-test("the scenario rerolls while the target kind is missing", async () => {
-  // Attempt 0 holds only quizzes; attempt 1 brings the normal target.
+test("the scenario rerolls while a target kind is missing", async () => {
+  // Attempt 0 holds only quizzes; attempt 1 brings both targets.
   const quizLesson: FakeScreen[] = [
     ...[0, 1].flatMap(() => [
       [
@@ -348,7 +351,10 @@ test("the scenario rerolls while the target kind is missing", async () => {
     ]),
     completeScreen,
   ];
-  const page = new FakePage([quizLesson, normalLesson(1)]);
+  const page = new FakePage([
+    quizLesson,
+    [yesnoScreen, ratingScreen, revealScreen, ratingScreen, completeScreen],
+  ]);
   const sink = fakeSink();
 
   await lessonReviewBodyScenario.run(scenarioContext(page), sink);
@@ -356,7 +362,8 @@ test("the scenario rerolls while the target kind is missing", async () => {
   assert.deepEqual(sink.names, [
     "review-body-quiz-1",
     "review-body-quiz-2",
-    "review-body-normal-1",
+    "review-body-yesno-1",
+    "review-body-normal-2",
   ]);
 });
 

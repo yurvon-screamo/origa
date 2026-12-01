@@ -13,7 +13,6 @@ export const wordsGridScenario: ShotScenario = {
   ...descriptors["words-grid"],
   async run({ page }, sink) {
     await gotoWordsWithCard(page);
-    await page.waitForTimeout(2_000); // fonts settle
     await sink.shot("grid-full", {
       fullPage: true,
       marker: "words-card-item",

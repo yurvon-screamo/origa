@@ -6,15 +6,17 @@ import { captureReviewBody } from "./review-body.ts";
  * The review body of a lesson on a hard-words due profile.
  *
  * The `due-hard-words` preset makes high-difficulty vocabulary cards due,
- * so the review views are a random mix of Normal / Quiz / YesNo (a fifth
- * each) with no writing practice in the mix — every view of the hand is
- * walkable, and the first walk already proves both target kinds. (With
- * the `due-corpus` kanji seed the writing card truncated the walk and
- * the pair depended on a reroll lottery.)
+ * so the review views are a random mix of Normal / Quiz / YesNo /
+ * AudioRecall / Reversed (a fifth each, plus the example companions)
+ * with no writing practice in the mix — every view of the hand is
+ * walkable, and the yesno view shows up in most hands. (With the
+ * `due-corpus` kanji seed the writing card truncated the walk and the
+ * pair depended on a reroll lottery.)
  *
  * The seeded profile survives in localStorage, so a reroll re-enters
- * the same hand shape. The budget is honest: if no frames land within
- * it the error names the missing kinds, it does not blame selectors.
+ * the same hand shape. The budget is honest: if a target kind is not
+ * captured within it the error names the missing kinds, it does not
+ * blame selectors.
  */
 const REROLL_BUDGET = 5;
 const HAND_WAIT_FIRST_MS = 45_000;
@@ -23,12 +25,12 @@ const HAND_WAIT_RETRY_MS = 10_000;
 const CARD_BUDGET = 30;
 
 /**
- * The kind this scenario must prove in both viewports. The yesno view
- * has no stabilizable seed within the e2e contour (its row is a gap
- * with a holder task); counter-bindings and writing are covered by
- * their redirect rows, audio-recall by its own scenario.
+ * The kinds this scenario must prove in both viewports. The
+ * counter-bindings and writing views are covered by their redirect
+ * rows (lesson-counter-pack / lesson-reading-quiz — task #1768), the
+ * audio-recall view by its own scenario (uwuwu#1763, PR #1033).
  */
-const TARGET_KINDS = new Set(["normal"]);
+const TARGET_KINDS = new Set(["yesno", "normal"]);
 
 export const lessonReviewBodyScenario: ShotScenario = {
   ...descriptors["lesson-review-body"],
