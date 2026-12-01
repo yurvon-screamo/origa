@@ -7,11 +7,12 @@ import { captureReviewBody } from "./review-body.ts";
  *
  * The `due-hard-words` preset makes high-difficulty vocabulary cards due,
  * so the review views are a random mix of Normal / Quiz / YesNo /
- * AudioRecall / Reversed (a fifth each, plus the example companions)
- * with no writing practice in the mix — every view of the hand is
- * walkable, and the yesno view shows up in most hands. (With the
- * `due-corpus` kanji seed the writing card truncated the walk and the
- * pair depended on a reroll lottery.)
+ * AudioRecall / Reversed (plus the example companions) with no writing
+ * practice in the mix — every view of the hand is walkable. Yesno is
+ * rare in the mix (~2% of hand cards measured), so the pair is a
+ * lottery the reroll budget cannot guarantee — hence the gap row with
+ * holder uwuwu#1854. (With the `due-corpus` kanji seed the writing
+ * card truncated the walk instead.)
  *
  * The seeded profile survives in localStorage, so a reroll re-enters
  * the same hand shape. The budget is honest: if a target kind is not

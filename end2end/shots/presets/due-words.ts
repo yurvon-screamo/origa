@@ -52,20 +52,21 @@ export function makeHard(state: MemoryState): void {
   if (state.difficulty) state.difficulty.value = 7.5;
 }
 
+/** The shared inputs of one patch run: dates, stamp and memory rewrite. */
+interface PatchRun {
+  dueDate: string;
+  pushedDate: string;
+  stamp: string;
+  patch: MemoryPatch;
+}
+
 /** Returns true when this card was one of the due word cards. */
-function patchCard(
-  card: SeedCard,
-  isDue: boolean,
-  dueDate: string,
-  pushedDate: string,
-  stamp: string,
-  patch: MemoryPatch,
-): boolean {
+function patchCard(card: SeedCard, isDue: boolean, run: PatchRun): boolean {
   const state = card.memory_history?.current_state;
   if (!state) return false;
-  state.next_review_date = isDue ? dueDate : pushedDate;
-  if (isDue) patch(state);
-  if (card.memory_history) card.memory_history.last_review_date = stamp;
+  state.next_review_date = isDue ? run.dueDate : run.pushedDate;
+  if (isDue) run.patch(state);
+  if (card.memory_history) card.memory_history.last_review_date = run.stamp;
   return isDue;
 }
 
@@ -96,13 +97,15 @@ export async function seedDueVocabulary(
     if (due.size >= DUE_LIMIT) break;
     if (isVocabulary(card)) due.add(id);
   }
-  const dueDate = iso(now - day);
-  const pushedDate = iso(now + 30 * day);
-
   let patched = 0;
+  const run = {
+    dueDate: iso(now - day),
+    pushedDate: iso(now + 30 * day),
+    stamp,
+    patch,
+  };
   for (const [id, card] of Object.entries(cards)) {
-    if (patchCard(card, due.has(id), dueDate, pushedDate, stamp, patch))
-      patched += 1;
+    if (patchCard(card, due.has(id), run)) patched += 1;
   }
   if (patched === 0) {
     throw new Error(`${name}: no Vocabulary card with memory state to patch`);

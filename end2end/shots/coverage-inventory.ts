@@ -591,13 +591,14 @@ export const inventory: readonly CoverageRow[] = [
     }),
   ),
   {
-    // The pair is a lottery, not a proof: the kanji seed truncates the
-    // walk on the unskippable writing card (~50% red runs), and on the
-    // hard-vocabulary seed yesno nets ~3-5% of cards (0/39 and 1/41 in
-    // full-hand walks) while a full hand busts the spec timeout — the
-    // desktop+mobile pair is not guaranteed within the reroll budget.
-    // Deterministic seeding of the view is the owner's decision.
-    // Holder: uwuwu#1854.
+    // The pair is a lottery, not a proof. Measured over full-hand walks
+    // (30-card budget): 2 yesno in 86 hand cards (~2%, denominator: all
+    // cards of the hand; Normal takes about three quarters of the
+    // vocabulary cards — the fallback when generate_yesno finds no
+    // distractors). A full hand is 55-69 cards and does not fit the
+    // spec timeout, and the kanji seed truncates the walk on the
+    // unskippable writing card (~50% red runs). Deterministic seeding
+    // of the view is the owner's decision. Holder: uwuwu#1854.
     id: "variation:lesson-review-body-yesno",
     kind: "variation",
     route: "/lesson",

@@ -109,10 +109,10 @@ async function detectKind(page: Page): Promise<string> {
 /**
  * The kinds framed on the question side, before the reveal click, with
  * the marker that must be on screen: a quiz reveals itself by clicking
- * an option, and the yes/no and normal markers disappear on reveal, so
- * their frames are taken while the kind's own marker (the row source)
- * is still visible. Every other kind reveals with a separate button
- * and is framed afterwards.
+ * an option, and the yesno and normal markers disappear on reveal.
+ * Every other kind is revealed and advanced past without a frame:
+ * audio-recall is proven by its own scenario, and an unknown card has
+ * no row to prove.
  */
 const QUESTION_SHOTS: Readonly<Record<string, string>> = {
   quiz: "lesson-page",
@@ -202,8 +202,9 @@ export async function captureReviewBody(
       }
       break;
     }
-    // Every revealed kind advances the walk; a missing advance
-    // control ends it.
+    // The answer side always carries an advance control while the hand
+    // goes on; reaching one without means the hand ended on the lesson
+    // complete screen (caught above) or the controls changed shape.
     const advanced = await clickFirstVisible(page, ADVANCES, 3_000).catch(
       () => null,
     );
