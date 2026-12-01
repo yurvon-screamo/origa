@@ -73,10 +73,22 @@ export async function scanRound(
     scan.clicks++;
     const settledState = await trySurface(page, surface, text);
     if (settledState === null) {
+      const html = await page
+        .locator(".token-popup")
+        .first()
+        .innerHTML()
+        .catch(() => "(no popup)");
+      console.warn(
+        `[shots:token-popup] inconclusive ${text}: ${html.slice(0, 200)}`,
+      );
       continue;
     }
     scan.settled.set(text, settledState.verdict);
-    if (settledState.verdict === scan.wanted && settledState.checkingSeen) {
+    // checkingSeen is logged evidence, not a gate: on a fast read the
+    // Checking row resolves before the first poll. Soundness comes from
+    // the DOM rule in settlePopup (a deadline never yields hidden) plus
+    // the visible-first ordering of this scenario.
+    if (settledState.verdict === scan.wanted) {
       if (await openToken(page, surface, text)) {
         return { found: { surface, text }, clicks: scan.clicks };
       }

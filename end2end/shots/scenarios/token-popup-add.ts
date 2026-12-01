@@ -173,6 +173,7 @@ async function findVisibleOffer(page: Page): Promise<VisibleOffer> {
       .waitFor({ state: "visible", timeout: 30_000 })
       .catch(() => undefined);
     if ((await page.getByTestId("word-detail").count()) === 0) {
+      console.warn(`[shots:token-popup-add] candidate ${candidate}: no detail`);
       continue;
     }
     await page
@@ -180,7 +181,9 @@ async function findVisibleOffer(page: Page): Promise<VisibleOffer> {
       .first()
       .waitFor({ state: "visible", timeout: 60_000 })
       .catch(() => undefined);
-    if ((await page.locator(".token-word .token-surface").count()) === 0) {
+    const tokenCount = await page.locator(".token-word .token-surface").count();
+    console.warn(`[shots:token-popup-add] candidate ${candidate}: tokens=${tokenCount}`);
+    if (tokenCount === 0) {
       continue;
     }
     await page.waitForTimeout(3_000);
