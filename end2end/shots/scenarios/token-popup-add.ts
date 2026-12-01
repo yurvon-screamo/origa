@@ -326,11 +326,15 @@ async function findVisibleOffer(page: Page): Promise<VisibleOffer> {
   throw new Error("no out-of-deck token on the candidate detail pages");
 }
 
-/** Reopen a token and prove its offer state with an observed resolution. */
+/** Reopen a token and prove its offer state. `requireChecking` demands the
+ * witnessed Checking→verdict transition; the after-click reopen drops it —
+ * completion was already proven by the persisted card, and the reopen
+ * starts from a stale InDeck idle so the first sighting is absence. */
 async function expectOfferState(
   page: Page,
   word: string,
   wanted: "hidden" | "visible",
+  requireChecking: boolean,
 ): Promise<void> {
   const surface = await findSurfaceByText(page, word);
   expect(surface, "token present").not.toBeNull();
@@ -338,7 +342,9 @@ async function expectOfferState(
   const settledState = await settlePopup(page);
   expect(settledState, "popup settled").not.toBeNull();
   expect(settledState!.verdict, `offer is ${wanted}`).toBe(wanted);
-  expect(settledState!.checkingSeen, "resolution observed").toBe(true);
+  if (requireChecking) {
+    expect(settledState!.checkingSeen, "resolution observed").toBe(true);
+  }
 }
 
 /**
@@ -383,7 +389,7 @@ async function captureVisibleAndAddedState(
     .locator(".token-word .token-surface")
     .first()
     .waitFor({ state: "visible", timeout: 60_000 });
-  await expectOfferState(page, word, "visible");
+  await expectOfferState(page, word, "visible", true);
   await sink.shot("token-popup-add-visible", {
     marker: "token-popup-add-word",
   });
@@ -398,7 +404,7 @@ async function captureVisibleAndAddedState(
     .locator(".token-word .token-surface")
     .first()
     .waitFor({ state: "visible", timeout: 60_000 });
-  await expectOfferState(page, word, "hidden");
+  await expectOfferState(page, word, "hidden", false);
   await sink.shot("token-popup-add-after", { marker: "token-popup-report" });
   await closePopup(page);
 

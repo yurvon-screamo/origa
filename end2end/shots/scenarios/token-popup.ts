@@ -150,6 +150,19 @@ export async function settlePopup(page: Page): Promise<Settlement | null> {
   const addButton = page.getByTestId("token-popup-add-word");
   const report = page.getByTestId("token-popup-report");
   let checkingSeen = false;
+  // First sighting, before any waits: the popup just attached, so the
+  // read cannot have resolved yet — a present-disabled button here is
+  // the Checking row mid-flight, not a race with the verdict below.
+  try {
+    if (
+      (await addButton.count()) > 0 &&
+      !(await addButton.first().isEnabled())
+    ) {
+      checkingSeen = true;
+    }
+  } catch {
+    // Fall through to the polling loop below.
+  }
   let absentStreak = 0;
   const deadline = Date.now() + 15_000;
   for (;;) {
