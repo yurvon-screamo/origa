@@ -107,6 +107,20 @@ async function detectKind(page: Page): Promise<string> {
 }
 
 /**
+ * The kinds framed on the question side, before the reveal click, with
+ * the marker that must be on screen: a quiz reveals itself by clicking
+ * an option, and the yes/no and normal markers disappear on reveal, so
+ * their frames are taken while the kind's own marker (the row source)
+ * is still visible. Every other kind reveals with a separate button
+ * and is framed afterwards.
+ */
+const QUESTION_SHOTS: Readonly<Record<string, string>> = {
+  quiz: "lesson-page",
+  yesno: "yesno-yes-btn",
+  normal: "lesson-show-answer-btn",
+};
+
+/**
  * Walks the review body: every card is revealed, captured and advanced.
  *
  * The captures are named `review-body-<kind>-<card>` — the kind depends
@@ -114,7 +128,7 @@ async function detectKind(page: Page): Promise<string> {
  * semantic examiner grades (see the `review-body-*` wildcard in the
  * exam model).
  *
- * Returns the kinds whose kind-marker frames settled (the marker wait
+ * Returns the kinds whose question-side frames settled (the marker wait
  * rejects a frame whose row source is not on screen) — the caller
  * rerolls until its target kinds are covered and exits honestly when
  * the budget is out.
@@ -123,6 +137,7 @@ export async function captureReviewBody(
   page: Page,
   sink: ShotSink,
   maxCards = 8,
+  stopKinds?: Set<string>,
 ): Promise<Set<string>> {
   const capturedKinds = new Set<string>();
   for (let card = 1; card <= maxCards; card++) {
@@ -155,32 +170,13 @@ export async function captureReviewBody(
     // cannot reveal even its FIRST card collected nothing at all —
     // that is a broken selector, and it must fail loudly instead of
     // silently shrinking the coverage.
-    // A quiz reveals itself by clicking an option, and a yes/no card
-    // and a normal card are identified by controls that disappear on
-    // reveal. The frame must show the kind's own marker (the row
-    // source), so those three are taken BEFORE the reveal click; the
-    // other card kinds reveal with a separate button and are framed
-    // afterwards.
-    if (kind === "quiz") {
+    const questionMarker = QUESTION_SHOTS[kind];
+    if (questionMarker !== undefined) {
       await page.waitForTimeout(700);
-      const entry = await sink.shot(`review-body-quiz-${card}`, {
-        marker: "lesson-page",
+      const entry = await sink.shot(`review-body-${kind}-${card}`, {
+        marker: questionMarker,
       });
-      if (entry.file !== "") capturedKinds.add("quiz");
-    }
-    if (kind === "yesno") {
-      await page.waitForTimeout(700);
-      const entry = await sink.shot(`review-body-yesno-${card}`, {
-        marker: "yesno-yes-btn",
-      });
-      if (entry.file !== "") capturedKinds.add("yesno");
-    }
-    if (kind === "normal") {
-      await page.waitForTimeout(700);
-      const entry = await sink.shot(`review-body-normal-${card}`, {
-        marker: "lesson-show-answer-btn",
-      });
-      if (entry.file !== "") capturedKinds.add("normal");
+      if (entry.file !== "") capturedKinds.add(kind);
     }
     const revealed = await clickFirstVisible(page, REVEALS, 3_000).catch(
       () => null,
@@ -201,10 +197,7 @@ export async function captureReviewBody(
       }
       break;
     }
-    // audio-recall and unknown kinds reveal with a separate button and
-    // are framed afterwards; quiz, yesno and normal already have their
-    // frames from before the click.
-    if (kind !== "quiz" && kind !== "yesno" && kind !== "normal") {
+    if (questionMarker === undefined) {
       await page.waitForTimeout(700);
       await sink.shot(`review-body-${kind}-${card}`, { marker: "lesson-page" });
     }
@@ -212,6 +205,15 @@ export async function captureReviewBody(
       () => null,
     );
     if (!advanced) break;
+    // The target kinds are in — no need to sample the rest of the hand
+    // (a full-hand walk costs minutes per attempt against the spec's
+    // fixed timeout).
+    if (
+      stopKinds !== undefined &&
+      [...stopKinds].every((kind) => capturedKinds.has(kind))
+    ) {
+      break;
+    }
   }
   return capturedKinds;
 }

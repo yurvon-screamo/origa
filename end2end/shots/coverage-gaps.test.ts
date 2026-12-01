@@ -11,14 +11,10 @@ import type { CoverageRow, ExclusionCode } from "./coverage-types.ts";
 import type { ShotEntry } from "./manifest.ts";
 
 /**
- * Review rounds 1–3 of uwuwu#1736 found that four rows were marked
- * `covered` by frames that did not show the claimed screen, and the
- * owner returned them to `gap` (the follow-up lived in uwuwu#1768).
- * That follow-up has landed: the rows are covered again with
- * marker-gated frames of their own scenarios, and the delivery gate
- * (coverage-delivery.test.ts) keeps demanding the matching bytes. The
- * static pin below existed to hold the withdrawal in place until that
- * explicit inventory change — it retired with it.
+ * The four rows uwuwu#1736 withdrew to `gap` (frames did not show the
+ * claimed screen) are covered again with marker-gated frames of their
+ * own scenarios; the delivery gate (coverage-delivery.test.ts) keeps
+ * demanding the matching bytes.
  */
 
 /** A minimal valid PNG carrying a proof chunk for one synthetic frame. */

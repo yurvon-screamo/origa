@@ -159,7 +159,7 @@
         "broken-state",
         "lesson-stage"
       ],
-      "expect": { "lesson-stage": ["training-revealed"] }
+      "expect": { "lesson-stage": ["training-question"] }
     },
     "lesson-review-body:review-body-audio-recall-*": {
       "questions": [

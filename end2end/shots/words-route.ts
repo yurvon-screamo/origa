@@ -26,3 +26,27 @@ export async function gotoWordsRoute(
     });
   }
 }
+
+/**
+ * Lands on /words with a card in the list.
+ *
+ * The `with-word` preset leaves the page on /words after adding the card.
+ * A redundant navigation boots the app again and the local seed loses the
+ * LWW merge against the server snapshot, so keep the mounted page when
+ * the preset already put us here. The card wait carries the cold-boot
+ * reload fallback above.
+ */
+export async function gotoWordsWithCard(page: Page): Promise<void> {
+  if (!/\/words$/.test(page.url())) await page.goto("/words");
+  try {
+    await expect(page.getByTestId("words-card-item").first()).toBeVisible({
+      timeout: 60_000,
+    });
+  } catch {
+    await page.waitForTimeout(25_000);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.getByTestId("words-card-item").first()).toBeVisible({
+      timeout: 90_000,
+    });
+  }
+}

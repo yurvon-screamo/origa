@@ -31,9 +31,12 @@ export async function captureSimplePage(
   route: string,
   marker: string,
   screen: string,
+  /** An extra proof gate checked after the marker settles, before the shot. */
+  beforeShot?: () => Promise<void>,
 ): Promise<void> {
   await page.goto(route);
   await expect(page.getByTestId(marker)).toBeVisible({ timeout: 60_000 });
   await waitForAppReady(page);
+  await beforeShot?.();
   await sink.shot(screen, { marker });
 }

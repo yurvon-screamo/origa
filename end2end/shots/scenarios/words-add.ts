@@ -14,6 +14,17 @@ import type { ShotScenario } from "../scenario.ts";
  * framed on its own element, not on the drawer shell, so a wrong stage
  * cannot pass the marker.
  */
+/**
+ * Drawer-scoped drop zones hosting the file inputs. The inputs
+ * themselves are visually hidden and the native picker buttons render
+ * desktop-Tauri only, so the drop zone is the sanctioned selector — one
+ * constant feeds both the assert and the marker, they cannot drift apart.
+ */
+const IMAGE_DROP_ZONE =
+  '[data-testid="words-add-drawer"] div.border-dashed:has(input[type="file"][accept^="image"])';
+const AUDIO_DROP_ZONE =
+  '[data-testid="words-add-drawer"] div.border-dashed:has(input[type="file"][accept="audio/*"])';
+
 export const wordsAddScenario: ShotScenario = {
   ...descriptors["words-add"],
   async run({ page }, sink) {
@@ -27,8 +38,7 @@ export const wordsAddScenario: ShotScenario = {
     });
     await sink.shot("words-add-input", { marker: "words-add-drawer" });
 
-    // The Anki tab content carries its own root marker; the image tab
-    // proves itself on its always-rendered picker button.
+    // The Anki tab content carries its own root marker.
     await page.getByTestId("words-add-tabs-anki").click();
     await expect(page.getByTestId("words-drawer-anki")).toBeVisible({
       timeout: 10_000,
@@ -36,32 +46,22 @@ export const wordsAddScenario: ShotScenario = {
     await sink.shot("words-add-anki", { marker: "words-drawer-anki" });
 
     // The image tab: the native picker button renders desktop-Tauri
-    // only (native_file_button.rs), so in the browser build the drop
-    // zone hosting the image file input is the sanctioned css selector
-    // (the input itself is visually hidden).
+    // only (native_file_button.rs), so in the browser build the frame
+    // settles on the drop zone hosting the image file input.
     await page.getByTestId("words-add-tabs-image").click();
-    const imageDropZone = page.locator(
-      '[data-testid="words-add-drawer"] div.border-dashed:has(input[type="file"][accept^="image"])',
-    );
-    await expect(imageDropZone).toBeVisible({ timeout: 10_000 });
-    await sink.shot("words-add-image", {
-      marker:
-        'css=[data-testid="words-add-drawer"] div.border-dashed:has(input[type="file"][accept^="image"])',
+    await expect(page.locator(IMAGE_DROP_ZONE)).toBeVisible({
+      timeout: 10_000,
     });
+    await sink.shot("words-add-image", { marker: `css=${IMAGE_DROP_ZONE}` });
 
     // The audio stage mounts no test_id on its drop zone (the only
-    // marker there belongs to a conditional long-record panel, and the
-    // file input itself is visually hidden), so the drop zone hosting
-    // that input is the sanctioned css selector.
+    // marker there belongs to a conditional long-record panel), so the
+    // frame settles on the drop zone hosting the audio file input.
     await page.getByTestId("words-add-tabs-audio").click();
-    const audioDropZone = page.locator(
-      '[data-testid="words-add-drawer"] div.border-dashed:has(input[type="file"][accept="audio/*"])',
-    );
-    await expect(audioDropZone).toBeVisible({ timeout: 10_000 });
-    await sink.shot("words-add-audio", {
-      marker:
-        'css=[data-testid="words-add-drawer"] div.border-dashed:has(input[type="file"][accept="audio/*"])',
+    await expect(page.locator(AUDIO_DROP_ZONE)).toBeVisible({
+      timeout: 10_000,
     });
+    await sink.shot("words-add-audio", { marker: `css=${AUDIO_DROP_ZONE}` });
 
     // Back to the text tab, then the analyzed preview.
     await page.getByTestId("words-add-tabs-text").click();

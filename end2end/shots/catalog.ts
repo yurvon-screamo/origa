@@ -193,7 +193,7 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     title: "Тело повторения урока (due-профиль)",
     route: "/lesson",
     locale: "ru-RU",
-    preset: "due-corpus",
+    preset: "due-hard-words",
   },
   "grammar-page": {
     id: "grammar-page",

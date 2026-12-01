@@ -42,8 +42,9 @@ export const lessonExampleScenario: ShotScenario = {
       if (visible) {
         // The example line loads from the CDN asynchronously; the
         // line IS the documented screen element, so the frame is
-        // taken only when it is on the slide (a missing index is a
-        // loud negative record, not a screenshot of a bare slide).
+        // taken only when it is on the slide. A missing index fails
+        // the wait loudly — a bare slide without the documented
+        // element is not the screen and must not be captured.
         await page
           .getByTestId("lesson-word-example")
           .waitFor({ state: "visible", timeout: 15_000 });

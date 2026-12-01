@@ -576,7 +576,6 @@ export const inventory: readonly CoverageRow[] = [
   ...(
     [
       ["quiz", "quiz-option", "covered"],
-      ["yesno", "yesno-yes-btn", "covered"],
       ["normal", "lesson-show-answer-btn", "covered"],
     ] as const
   ).map(
@@ -591,6 +590,21 @@ export const inventory: readonly CoverageRow[] = [
       status,
     }),
   ),
+  {
+    // No seed within the e2e contour stabilizes this view: the kanji
+    // seed truncates the walk on the unskippable writing card (reroll
+    // lottery, ~50% red), the hard-vocabulary seed falls back to
+    // Normal — generate_yesno needs dictionary translations the seed
+    // words lack. Holder: uwuwu#1854 (seeding decision).
+    id: "variation:lesson-review-body-yesno",
+    kind: "variation",
+    route: "/lesson",
+    source: "yesno-yes-btn",
+    scenario: "lesson-review-body",
+    screens: ["review-body-yesno-*"],
+    viewports: BOTH,
+    status: "gap",
+  },
   {
     // The audio-recall view is proven by the audio-recall scenario —
     // the card root is the row source marker (uwuwu#1763, PR #1033).
