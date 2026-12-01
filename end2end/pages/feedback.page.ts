@@ -15,6 +15,7 @@ export class FeedbackPage extends BasePage {
   readonly unavailableInfo: Locator;
   readonly errorAlert: Locator;
   readonly successBlock: Locator;
+  readonly reasonsGroup: Locator;
 
   constructor(page: Page) {
     super(page);
@@ -27,6 +28,7 @@ export class FeedbackPage extends BasePage {
     this.unavailableInfo = page.getByTestId("feedback-unavailable");
     this.errorAlert = page.getByTestId("feedback-error");
     this.successBlock = page.getByTestId("feedback-success");
+    this.reasonsGroup = page.getByTestId("feedback-reasons");
   }
 
   async expectOpen(): Promise<void> {
@@ -40,6 +42,10 @@ export class FeedbackPage extends BasePage {
 
   async fillMessage(text: string): Promise<void> {
     await this.messageInput.fill(text);
+  }
+
+  async pickReason(testId: string): Promise<void> {
+    await this.page.getByTestId(testId).click();
   }
 
   async submit(): Promise<void> {

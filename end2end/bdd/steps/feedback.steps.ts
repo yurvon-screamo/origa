@@ -67,6 +67,33 @@ Then("кнопка отправки формы обратной связи не�
   await expect(feedbackPage.submitButton).toBeDisabled();
 });
 
+Then("кнопка отправки формы обратной связи активна", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await expect(feedbackPage.submitButton).toBeVisible();
+  await expect(feedbackPage.submitButton).toBeEnabled();
+});
+
+// Quick reasons (uwuwu#1800, US-3): the report can be filed by reason
+// alone, the comment stays optional.
+const REASON_TEST_IDS: Record<string, string> = {
+  опечатка: "feedback-reason-typo",
+  "неверный перевод": "feedback-reason-translation",
+  "нет звука": "feedback-reason-noaudio",
+};
+
+When(
+  "пользователь выбирает быструю причину {string}",
+  async ({ page }, reason: string) => {
+    const testId = REASON_TEST_IDS[reason];
+    if (!testId) {
+      throw new Error(`unknown quick reason: ${reason}`);
+    }
+    const feedbackPage = new FeedbackPage(page);
+    await expect(feedbackPage.reasonsGroup).toBeVisible();
+    await feedbackPage.pickReason(testId);
+  },
+);
+
 // ═══════════════════════════════════════════════════════════════════════
 // Translator token popup entry (A1, ADR-055)
 // ═══════════════════════════════════════════════════════════════════════
