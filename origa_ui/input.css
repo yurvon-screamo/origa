@@ -6985,6 +6985,21 @@ textarea.feedback-comment:focus::placeholder {
   margin-top: 0;
 }
 
+/* Feedback actions on mobile (uwuwu#1800, UC-1): full-width 50/50 pair
+   with thumb-sized targets; desktop keeps the compact right-aligned row. */
+@media (max-width: 639px) {
+  .feedback-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    justify-content: stretch;
+  }
+
+  .feedback-actions .btn {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
 /* Success state: check-draw + auto-close. */
 .feedback-success {
   display: flex;
