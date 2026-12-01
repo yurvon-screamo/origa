@@ -576,7 +576,6 @@ export const inventory: readonly CoverageRow[] = [
   ...(
     [
       ["quiz", "quiz-option", "covered"],
-      ["yesno", "yesno-yes-btn", "covered"],
       ["normal", "lesson-show-answer-btn", "covered"],
     ] as const
   ).map(
@@ -591,6 +590,23 @@ export const inventory: readonly CoverageRow[] = [
       status,
     }),
   ),
+  {
+    // The pair is a lottery, not a proof: the kanji seed truncates the
+    // walk on the unskippable writing card (~50% red runs), and on the
+    // hard-vocabulary seed yesno nets ~3-5% of cards (0/39 and 1/41 in
+    // full-hand walks) while a full hand busts the spec timeout — the
+    // desktop+mobile pair is not guaranteed within the reroll budget.
+    // Deterministic seeding of the view is the owner's decision.
+    // Holder: uwuwu#1854.
+    id: "variation:lesson-review-body-yesno",
+    kind: "variation",
+    route: "/lesson",
+    source: "yesno-yes-btn",
+    scenario: "lesson-review-body",
+    screens: ["review-body-yesno-*"],
+    viewports: BOTH,
+    status: "gap",
+  },
   {
     // The audio-recall view is proven by the audio-recall scenario —
     // the card root is the row source marker (uwuwu#1763, PR #1033).

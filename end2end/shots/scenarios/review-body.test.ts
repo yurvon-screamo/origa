@@ -325,22 +325,21 @@ test("the walk stops early once the requested kinds are captured", async () => {
   assert.deepEqual(sink.names, ["review-body-normal-1"]);
 });
 
-test("the scenario rerolls a writing-first lesson and captures both targets", async () => {
-  // Attempt 0 opens on writing; attempt 1 carries a yes/no card and a
-  // normal card — both target kinds in one walk.
+test("the scenario rerolls a writing-first lesson and captures the target", async () => {
+  // Attempt 0 opens on writing; attempt 1 carries the normal target.
   const page = new FakePage([
     [writingScreen],
-    [yesnoScreen, ratingScreen, revealScreen, ratingScreen, completeScreen],
+    [revealScreen, ratingScreen, completeScreen],
   ]);
   const sink = fakeSink();
 
   await lessonReviewBodyScenario.run(scenarioContext(page), sink);
 
-  assert.deepEqual(sink.names, ["review-body-yesno-1", "review-body-normal-2"]);
+  assert.deepEqual(sink.names, ["review-body-normal-1"]);
 });
 
-test("the scenario rerolls while a target kind is missing", async () => {
-  // Attempt 0 holds only quizzes; attempt 1 brings both targets.
+test("the scenario rerolls while the target kind is missing", async () => {
+  // Attempt 0 holds only quizzes; attempt 1 brings the normal target.
   const quizLesson: FakeScreen[] = [
     ...[0, 1].flatMap(() => [
       [
@@ -351,10 +350,7 @@ test("the scenario rerolls while a target kind is missing", async () => {
     ]),
     completeScreen,
   ];
-  const page = new FakePage([
-    quizLesson,
-    [yesnoScreen, ratingScreen, revealScreen, ratingScreen, completeScreen],
-  ]);
+  const page = new FakePage([quizLesson, normalLesson(1)]);
   const sink = fakeSink();
 
   await lessonReviewBodyScenario.run(scenarioContext(page), sink);
@@ -362,8 +358,7 @@ test("the scenario rerolls while a target kind is missing", async () => {
   assert.deepEqual(sink.names, [
     "review-body-quiz-1",
     "review-body-quiz-2",
-    "review-body-yesno-1",
-    "review-body-normal-2",
+    "review-body-normal-1",
   ]);
 });
 

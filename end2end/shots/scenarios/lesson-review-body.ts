@@ -25,12 +25,15 @@ const HAND_WAIT_RETRY_MS = 10_000;
 const CARD_BUDGET = 30;
 
 /**
- * The kinds this scenario must prove in both viewports. The
- * counter-bindings and writing views are covered by their redirect
- * rows (lesson-counter-pack / lesson-reading-quiz — task #1768), the
- * audio-recall view by its own scenario (uwuwu#1763, PR #1033).
+ * The kind this scenario must prove in both viewports. The yesno view
+ * is a lottery, not a target: it nets ~3-5% of hard-vocabulary cards
+ * and the kanji seed truncates on writing, so the desktop+mobile pair
+ * is not guaranteed within the reroll budget — its row is a gap with
+ * holder uwuwu#1854 (deterministic seeding is the owner's decision).
+ * Counter-bindings and writing are covered by their redirect rows,
+ * audio-recall by its own scenario.
  */
-const TARGET_KINDS = new Set(["yesno", "normal"]);
+const TARGET_KINDS = new Set(["normal"]);
 
 export const lessonReviewBodyScenario: ShotScenario = {
   ...descriptors["lesson-review-body"],
