@@ -94,6 +94,16 @@ export async function openToken(
       .locator(".token-popup")
       .waitFor({ state: "visible", timeout: 4_000 })
       .catch(() => undefined);
+    if (normalizeSurface(await popupSurface(page)) !== want) {
+      await closePopup(page);
+      continue;
+    }
+    // Viewport matters: visibility checks below are viewport-sensitive,
+    // and a popup under the fold would read as absent.
+    await page
+      .locator(".token-popup")
+      .scrollIntoViewIfNeeded({ timeout: 3_000 })
+      .catch(() => undefined);
     if (normalizeSurface(await popupSurface(page)) === want) {
       return true;
     }

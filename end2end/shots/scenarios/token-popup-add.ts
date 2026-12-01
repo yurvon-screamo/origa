@@ -156,6 +156,7 @@ async function readFirstGridWord(page: Page): Promise<string> {
   const word =
     href === null ? "" : decodeURIComponent(href.split("/").pop() ?? "");
   expect(word, "first grid card links a word").not.toBe("");
+  console.warn(`[shots:token-popup-add] deck word ${word}`);
   return word;
 }
 
