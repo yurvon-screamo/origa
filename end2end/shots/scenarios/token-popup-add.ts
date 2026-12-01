@@ -215,7 +215,7 @@ async function captureHiddenState(page: Page, sink: ShotSink): Promise<void> {
       settledState.verdict === "hidden" &&
       settledState.checkingSeen
     ) {
-      await openToken(page, surface, deckWord);
+      await openToken(page, surface!, deckWord);
       await sink.shot("token-popup-add-hidden", {
         marker: "token-popup-report",
       });
