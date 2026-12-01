@@ -18,6 +18,16 @@
 | feedback-modal-reasons | feedback-form | desktop | ru-RU | 1280×800 | 2026-12-01T00:47:58.783Z | 5c0fce0d | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800/feedback-form--feedback-modal-reasons--desktop-c8237162.png) |
 | feedback-modal-subject | feedback-form | desktop | ru-RU | 1280×800 | 2026-12-01T00:47:58.590Z | 5c0fce0d | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800/feedback-form--feedback-modal-subject--desktop-b12f0313.png) |
 | lesson-header-report-disabled | feedback-form | desktop | ru-RU | 1280×800 | 2026-12-01T00:47:58.002Z | 5c0fce0d | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800/feedback-form--lesson-header-report-disabled--desktop-81aab30f.png) |
+| grammar-delete-modal | grammar-detail | mobile | ru-RU | 390×844 | 2026-11-30T15:25:32.428Z | 47c6b400 | не загружен |
+| grammar-practice-complete | grammar-detail | mobile | ru-RU | 390×844 | 2026-11-30T15:25:30.434Z | 47c6b400 | не загружен |
+| grammar-practice-answer | grammar-detail | mobile | ru-RU | 390×844 | 2026-11-30T15:25:30.282Z | 47c6b400 | не загружен |
+| grammar-practice-question | grammar-detail | mobile | ru-RU | 390×844 | 2026-11-30T15:25:29.768Z | 47c6b400 | не загружен |
+| grammar-detail-overview | grammar-detail | mobile | ru-RU | 390×844 | 2026-11-30T15:25:29.182Z | 47c6b400 | не загружен |
+| grammar-delete-modal | grammar-detail | desktop | ru-RU | 1280×800 | 2026-11-30T15:23:49.142Z | 47c6b400 | не загружен |
+| grammar-practice-complete | grammar-detail | desktop | ru-RU | 1280×800 | 2026-11-30T15:23:48.572Z | 47c6b400 | не загружен |
+| grammar-practice-answer | grammar-detail | desktop | ru-RU | 1280×800 | 2026-11-30T15:23:48.279Z | 47c6b400 | не загружен |
+| grammar-practice-question | grammar-detail | desktop | ru-RU | 1280×800 | 2026-11-30T15:23:47.498Z | 47c6b400 | не загружен |
+| grammar-detail-overview | grammar-detail | desktop | ru-RU | 1280×800 | 2026-11-30T15:23:47.059Z | 47c6b400 | не загружен |
 | word-training-front | lesson-acquaintance-word | mobile | ru-RU | 390×844 | 2026-11-30T02:48:42.472Z | a0d215a8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-acquaintance-word--word-training-front--mobile-5709435c.png) |
 | word-training-audio-front | lesson-acquaintance-word | mobile | ru-RU | 390×844 | 2026-11-30T02:48:36.690Z | a0d215a8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-acquaintance-word--word-training-audio-front--mobile-d3ddeae5.png) |
 | word-training-answer | lesson-acquaintance-word | mobile | ru-RU | 390×844 | 2026-11-30T02:48:35.128Z | a0d215a8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-acquaintance-word--word-training-answer--mobile-95fbf745.png) |
@@ -188,8 +198,6 @@
 | review-body-yesno-2 | lesson-review-body | mobile | ru-RU | 390×844 | 2026-11-28T13:40:13.272Z | a76a16c1 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691/lesson-review-body--review-body-yesno-2--mobile-07f2d6cf.png) |
 | review-body-quiz-1 | lesson-review-body | mobile | ru-RU | 390×844 | 2026-11-28T12:50:17.559Z | 33ad91cc | не загружен |
 | review-body-normal-2 | lesson-review-body | mobile | ru-RU | 390×844 | 2026-11-28T01:10:12.922Z | 005d060f | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/lesson-review-body--review-body-normal-2--mobile-a066acce.png) |
-| grammar-detail-overview | grammar-detail | desktop | ru-RU | 1280×800 | 2026-11-27T23:58:52.078Z | 7f6660c0 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1736-grammar/grammar-detail--grammar-detail-overview--desktop-c45e7502.png) |
-| grammar-practice-question | grammar-detail | desktop | ru-RU | 1280×800 | 2026-11-27T15:49:03.300Z | 2267641b | [png](https://s3.origa.uwuwu.net/pr-screenshots/2267641b/grammar-detail--grammar-practice-question--desktop-9a15e211.png) |
 | review-body-quiz-6 | lesson-review-body | mobile | ru-RU | 390×844 | 2026-11-27T12:21:41.785Z | 0cb1efaa | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691/lesson-review-body--review-body-quiz-6--mobile-04a4720e.png) |
 | review-body-normal-5 | lesson-review-body | mobile | ru-RU | 390×844 | 2026-11-27T12:21:29.821Z | 0cb1efaa | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691/lesson-review-body--review-body-normal-5--mobile-fd47b709.png) |
 | review-body-normal-4 | lesson-review-body | mobile | ru-RU | 390×844 | 2026-11-27T12:21:12.970Z | 0cb1efaa | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691/lesson-review-body--review-body-normal-4--mobile-8118a71c.png) |

@@ -87,13 +87,7 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "grammar-detail",
     screens: ["grammar-detail-overview"],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "owner-question",
-      reason:
-        "мобильный кадр не доставлен: сценарий grammar-detail уходит в таймаут прогона; отдельная задача #1768",
-      source: "GrammarDetail",
-    },
+    status: "covered",
   },
   {
     id: "page:grammar",
@@ -320,13 +314,7 @@ export const inventory: readonly CoverageRow[] = [
       "grammar-delete-modal",
     ],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "owner-question",
-      reason:
-        "мобильные кадры не доставлены: сценарий grammar-detail уходит в таймаут прогона; отдельная задача #1768",
-      source: "GrammarPracticeSession",
-    },
+    status: "covered",
   },
   {
     id: "variation:sets-import",
@@ -613,7 +601,6 @@ export const inventory: readonly CoverageRow[] = [
     [
       ["quiz", "quiz-option", "covered"],
       ["yesno", "yesno-yes-btn", "excluded"],
-      ["audio-recall", "audio-recall-card-root", "excluded"],
       ["counter-bindings", "counter-binding-front", "excluded"],
       ["normal", "lesson-show-answer-btn", "excluded"],
       ["writing", "kanji-drawing-canvas", "excluded"],
@@ -640,6 +627,16 @@ export const inventory: readonly CoverageRow[] = [
         : {}),
     }),
   ),
+  {
+    id: "variation:lesson-review-body-audio-recall",
+    kind: "variation",
+    route: "/lesson",
+    source: "audio-recall-card-root",
+    scenario: "lesson-audio-recall",
+    screens: ["audio-recall-question", "audio-recall-answer"],
+    viewports: BOTH,
+    status: "covered",
+  },
   {
     id: "variation:lesson-card-reversed",
     kind: "variation",
@@ -725,12 +722,10 @@ export const inventory: readonly CoverageRow[] = [
     kind: "variation",
     route: "/grammar/:id",
     source: "grammar-practice-complete",
-    scenario: null,
+    scenario: "grammar-detail",
     screens: ["grammar-practice-answer", "grammar-practice-complete"],
     viewports: BOTH,
-    // No scenario emits these screens; the stored frames came from an
-    // uncommitted edit and are not proof. Hole tracked in #1768.
-    status: "gap",
+    status: "covered",
   },
   {
     id: "surface:download-consent",
