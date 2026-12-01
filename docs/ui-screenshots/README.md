@@ -8,6 +8,10 @@
 
 | Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| review-body-normal-1 | lesson-review-body | mobile | ru-RU | 390×844 | 2026-12-01T17:39:13.892Z | ca604b58 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-1--mobile-1c565f99.png) |
+| review-body-normal-3 | lesson-review-body | desktop | ru-RU | 1280×800 | 2026-12-01T17:36:26.072Z | ca604b58 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-3--desktop-c6cd6469.png) |
+| review-body-quiz-2 | lesson-review-body | desktop | ru-RU | 1280×800 | 2026-12-01T17:36:12.136Z | ca604b58 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-2--desktop-7b0f67e6.png) |
+| review-body-quiz-1 | lesson-review-body | desktop | ru-RU | 1280×800 | 2026-12-01T17:36:06.179Z | ca604b58 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-1--desktop-dafb8130.png) |
 | review-body-normal-5 | lesson-review-body | mobile | ru-RU | 390×844 | 2026-12-01T15:59:16.021Z | 52d6d74e | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-5--mobile-fa3f3f8b.png) |
 | review-body-unknown-4 | lesson-review-body | mobile | ru-RU | 390×844 | 2026-12-01T15:58:47.152Z | 52d6d74e | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-unknown-4--mobile-a3eb7244.png) |
 | review-body-audio-recall-3 | lesson-review-body | mobile | ru-RU | 390×844 | 2026-12-01T15:58:05.311Z | 52d6d74e | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-audio-recall-3--mobile-96e4525f.png) |
@@ -33,7 +37,6 @@
 | review-body-yesno-3 | lesson-review-body | mobile | ru-RU | 390×844 | 2026-12-01T10:53:52.645Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-yesno-3--mobile-0fd03dd6.png) |
 | review-body-normal-2 | lesson-review-body | mobile | ru-RU | 390×844 | 2026-12-01T10:53:41.619Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-2--mobile-fbd9b732.png) |
 | review-body-yesno-1 | lesson-review-body | mobile | ru-RU | 390×844 | 2026-12-01T10:53:24.450Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-yesno-1--mobile-62d1eeab.png) |
-| review-body-quiz-1 | lesson-review-body | desktop | ru-RU | 1280×800 | 2026-12-01T10:49:25.390Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-1--desktop-f559e775.png) |
 | review-body-yesno-1 | lesson-review-body | desktop | ru-RU | 1280×800 | 2026-12-01T10:48:52.454Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-yesno-1--desktop-4a58e3e1.png) |
 | writing-card | lesson-reading-quiz | mobile | ru-RU | 390×844 | 2026-12-01T10:45:17.115Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--writing-card--mobile-f2a03c4f.png) |
 | quiz-answer | lesson-reading-quiz | mobile | ru-RU | 390×844 | 2026-12-01T10:45:11.885Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--quiz-answer--mobile-f4cb75ab.png) |
@@ -158,8 +161,6 @@
 | acquaintance-training-answer-1 | lesson-unification | desktop | ru-RU | 1280×800 | 2026-11-30T01:19:43.018Z | a0d215a8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-unification--acquaintance-training-answer-1--desktop-d3a58e51.png) |
 | acquaintance-presentation | lesson-unification | desktop | ru-RU | 1280×800 | 2026-11-30T01:19:38.167Z | a0d215a8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-unification--acquaintance-presentation--desktop-d8d91aac.png) |
 | review-body-quiz-2 | lesson-review-body | mobile | ru-RU | 390×844 | 2026-11-30T01:17:19.133Z | a0d215a8 | не загружен |
-| review-body-normal-1 | lesson-review-body | mobile | ru-RU | 390×844 | 2026-11-30T01:17:10.156Z | a0d215a8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-review-body--review-body-normal-1--mobile-670f072c.png) |
-| review-body-quiz-2 | lesson-review-body | desktop | ru-RU | 1280×800 | 2026-11-30T01:13:49.085Z | a0d215a8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/lesson-review-body--review-body-quiz-2--desktop-c1fc342f.png) |
 | multi-quiz-result | lesson-quiz-multi | mobile | ru-RU | 390×844 | 2026-11-30T01:07:08.641Z | a0d215a8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-quiz-multi--multi-quiz-result--mobile-ce1bd76a.png) |
 | multi-quiz-question | lesson-quiz-multi | mobile | ru-RU | 390×844 | 2026-11-30T01:07:08.399Z | a0d215a8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-quiz-multi--multi-quiz-question--mobile-ba1469f4.png) |
 | multi-quiz-result | lesson-quiz-multi | desktop | ru-RU | 1280×800 | 2026-11-30T01:05:10.838Z | a0d215a8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-quiz-multi--multi-quiz-result--desktop-437450ab.png) |
