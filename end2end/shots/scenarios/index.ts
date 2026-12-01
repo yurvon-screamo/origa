@@ -38,6 +38,7 @@ import { phraseDashRunScenario } from "./phrase-dash-run.ts";
 import { profileScenario } from "./profile.ts";
 import { setsScenario } from "./sets.ts";
 import { tokenPopupScenario } from "./token-popup.ts";
+import { tokenPopupAddScenario } from "./token-popup-add.ts";
 import { wordExamplesScenario } from "./word-examples.ts";
 import { wordsAddScenario } from "./words-add.ts";
 import { wordsGridScenario } from "./words-grid.ts";
@@ -62,6 +63,7 @@ export const implementations: Record<string, ShotScenario> = {
   [homeJlptDetailsScenario.id]: homeJlptDetailsScenario,
   [feedbackFormScenario.id]: feedbackFormScenario,
   [tokenPopupScenario.id]: tokenPopupScenario,
+  [tokenPopupAddScenario.id]: tokenPopupAddScenario,
   [jftCardScenario.id]: jftCardScenario,
   [lessonAcquaintanceGrammarScenario.id]: lessonAcquaintanceGrammarScenario,
   [lessonAcquaintanceKanjiScenario.id]: lessonAcquaintanceKanjiScenario,

@@ -168,6 +168,64 @@ pub fn TranslatorText(
     // StoredValue keeps the per-token children closure Fn-compatible.
     let report_i18n = StoredValue::new(i18n);
 
+    // Deck membership for the open popup (uwuwu#1799). One instance for
+    // the component: a single popup is open at a time. The target guard
+    // pairs every in-flight read with the token it was started for, so a
+    // late answer for another token — or for a finished click — cannot
+    // overwrite the current state. Starts `Checking` so the first open
+    // never flashes a stale offer before the read.
+    let deck_state: RwSignal<DeckState> = RwSignal::new(DeckState::Checking);
+    let deck_target = StoredValue::new(String::new());
+    let deck_epoch = StoredValue::new(0_u64);
+    let disposed = StoredValue::new(());
+
+    // Read the deck when a popup opens. AuthStore.user is a login-time
+    // snapshot; other surfaces write cards during the session without
+    // updating it, so the repository is the source of truth here.
+    {
+        let state_signal = deck_state;
+        Effect::new(move |_| {
+            let tokens = translations.get();
+            let open = expanded.get();
+            let target = open.and_then(|idx| {
+                tokens
+                    .get(idx)
+                    .filter(|token| token.pos.is_vocabulary_word())
+                    .map(|token| add_word_target(&token.base_form, &token.surface_form))
+            });
+            let Some(target) = target else {
+                // No popup (or a non-candidate token): park in `Checking`
+                // so the next open never flashes a stale offer — unless a
+                // click is still in flight, which owns the final state.
+                if state_signal.get_untracked() != DeckState::Adding {
+                    state_signal.set(DeckState::Checking);
+                }
+                return;
+            };
+            // Reopening the same token mid-flight keeps `Adding`: the
+            // completion below still owns the final state.
+            if state_signal.get_untracked() == DeckState::Adding
+                && deck_target.get_value() == target
+            {
+                return;
+            }
+            state_signal.set(DeckState::Checking);
+            deck_target.update_value(|current| *current = target.clone());
+            deck_epoch.update_value(|epoch| *epoch += 1);
+            let epoch = deck_epoch.get_value();
+            let Some(repo) = repository.get_value() else {
+                state_signal.set(DeckState::OutOfDeck);
+                return;
+            };
+            spawn_local(async move {
+                let state = deck_state_from_repository(&repo, &target).await;
+                if !disposed.is_disposed() && deck_epoch.get_value() == epoch {
+                    state_signal.set(state);
+                }
+            });
+        });
+    }
+
     let text_for_spawn = text.clone();
     spawn_local(async move {
         let lang = native_lang.get();
@@ -342,13 +400,10 @@ pub fn TranslatorText(
                         // Quick-add (#528+): vocabulary tokens only — a
                         // particle/grammar token is not a deck candidate.
                         // The button is offered only while the target is
-                        // known to be out of the deck (uwuwu#1799). The
-                        // shared domain predicate is the single definition
-                        // of "in the deck" across the app.
+                        // known to be out of the deck (uwuwu#1799). Display
+                        // state only: creation-time dedup keeps its own
+                        // predicates inside the use case.
                         let is_candidate = token.pos.is_vocabulary_word();
-                        let deck_state: RwSignal<DeckState> =
-                            RwSignal::new(DeckState::Checking);
-                        let disposed = StoredValue::new(());
                         let target = add_word_target(&base_form, &surface);
                         let on_add_word = repository.with_value(|repo| {
                             repo.as_ref()
@@ -356,12 +411,15 @@ pub fn TranslatorText(
                                 .map(|repo| {
                                     let repository = repo.clone();
                                     let word = target.clone();
-                                    let state_signal = deck_state;
                                     Callback::new(move |()| {
-                                        state_signal.set(DeckState::Adding);
+                                        deck_target.update_value(|current| {
+                                            *current = word.clone();
+                                        });
+                                        deck_epoch.update_value(|epoch| *epoch += 1);
+                                        let epoch = deck_epoch.get_value();
+                                        deck_state.set(DeckState::Adding);
                                         let repository = repository.clone();
                                         let word = word.clone();
-                                        let state_signal = state_signal;
                                         // Close first (the report-button
                                         // pattern): the action is fired,
                                         // the sentence stays readable.
@@ -388,49 +446,23 @@ pub fn TranslatorText(
                                             // or failed push still leaves a
                                             // card in the deck. Re-read after
                                             // every outcome, not only Ok.
+                                            // Stale guard: a newer popup or
+                                            // click owns the state by now.
                                             let state = if created {
                                                 DeckState::InDeck
                                             } else {
                                                 deck_state_from_repository(&repository, &word)
                                                     .await
                                             };
-                                            if !disposed.is_disposed() {
-                                                state_signal.set(state);
+                                            if !disposed.is_disposed()
+                                                && deck_epoch.get_value() == epoch
+                                            {
+                                                deck_state.set(state);
                                             }
                                         });
                                     })
                                 })
                         });
-
-                        // Read the deck when the popup opens. AuthStore.user
-                        // is a login-time snapshot; other surfaces write
-                        // cards during the session without updating it.
-                        {
-                            let repo = repository.get_value();
-                            let word = target.clone();
-                            let state_signal = deck_state;
-                            Effect::new(move |_| {
-                                if expanded.get() != Some(idx)
-                                    || !is_candidate
-                                    || state_signal.get_untracked() == DeckState::Adding
-                                {
-                                    return;
-                                }
-                                state_signal.set(DeckState::Checking);
-                                let Some(repo) = repo.clone() else {
-                                    state_signal.set(DeckState::OutOfDeck);
-                                    return;
-                                };
-                                let word = word.clone();
-                                spawn_local(async move {
-                                    let state =
-                                        deck_state_from_repository(&repo, &word).await;
-                                    if !disposed.is_disposed() {
-                                        state_signal.set(state);
-                                    }
-                                });
-                            });
-                        }
 
                         if clickable {
                             view! {
@@ -591,19 +623,25 @@ fn TokenPopup(
                 }
                 on_add_word.as_ref().map(|add| {
                     let add = *add;
-                    // Keep the action row's height while the deck read is
-                    // in flight: removing it would shift the report line
-                    // down on every open for the common "not in deck" case.
-                    let hidden = state == DeckState::Checking;
+                    // The row keeps its height while the deck read is in
+                    // flight: removing it would shift the report line down
+                    // on every open. Both the separator and the button read
+                    // the live signal (not a snapshot), so neither an
+                    // orphan line nor a stale button can linger.
+                    let concealed = move || {
+                        if deck_state.get() == DeckState::Checking {
+                            "visibility: hidden".to_string()
+                        } else {
+                            String::new()
+                        }
+                    };
                     view! {
-                        <div class="token-popup-report-sep" aria-hidden="true"></div>
+                        <div class="token-popup-report-sep" aria-hidden="true" style=concealed></div>
                         <button
                             class="token-popup-add"
                             data-testid="token-popup-add-word"
-                            disabled=hidden
-                            style=move || {
-                                if hidden { "visibility: hidden".to_string() } else { String::new() }
-                            }
+                            disabled=move || deck_state.get() == DeckState::Checking
+                            style=concealed
                             on:click=move |ev: leptos::ev::MouseEvent| {
                                 ev.stop_propagation();
                                 add.run(());

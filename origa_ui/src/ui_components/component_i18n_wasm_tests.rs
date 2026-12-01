@@ -744,9 +744,20 @@ mod translator_popup_gate {
         panic!("token surface not found: {surface}");
     }
 
-    /// Wait until the quick-add button settles: `None` means in deck,
-    /// `Some(true)` means offered, `Some(false)` is the hidden checking row.
+    /// Wait until the quick-add button settles after the popup is open.
+    /// `Some(true)` = the action is offered (enabled button);
+    /// `Some(false)` = the action is absent (word in deck, non-candidate,
+    /// or no repository); `None` = the button never settled within the
+    /// budget (still checking or popup missing — inconclusive, not a pass).
     async fn wait_add_button_offer(wrapper: &web_sys::Element) -> Option<bool> {
+        // The absence verdict is only meaningful with the popup on screen:
+        // without this wait "no button yet" reads as "no button ever".
+        for _ in 0..20 {
+            tick().await;
+            if wrapper.query_selector(".token-popup").unwrap().is_some() {
+                break;
+            }
+        }
         for _ in 0..40 {
             tick().await;
             crate::utils::yield_to_browser().await;

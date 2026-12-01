@@ -153,6 +153,13 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     locale: "ru-RU",
     preset: "onboarded",
   },
+  "token-popup-add": {
+    id: "token-popup-add",
+    title: "Поповер токена: кнопка «+ В колоду»",
+    route: "/words/:word",
+    locale: "ru-RU",
+    preset: "onboarded",
+  },
   "jft-card": {
     id: "jft-card",
     title: "Карточка готовности JFT-Basic",
