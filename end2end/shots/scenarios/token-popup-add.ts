@@ -213,7 +213,7 @@ async function captureHiddenState(page: Page, sink: ShotSink): Promise<void> {
         .innerHTML()
         .catch(() => "(no popup)");
       console.warn(
-        `[shots:token-popup-add] popup dump for ${deckWord}: ${html.slice(0, 500)}`,
+        `[shots:token-popup-add] popup dump for ${deckWord}: ${html.slice(0, 2000)}`,
       );
     }
     await closePopup(page);

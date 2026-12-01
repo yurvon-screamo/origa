@@ -127,32 +127,45 @@ export type Settlement = {
 };
 
 /**
- * Settles one opened popup. `hidden` requires the `Checking` row to have
- * been observed first: sustained absence alone cannot tell "in deck" from
- * "read still in flight", so without a witnessed resolution the result is
- * inconclusive (`null`), never `hidden`.
+ * Settles one opened popup on DOM presence, never viewport visibility.
+ * The Checking row always keeps a disabled button in the DOM, so
+ * sustained button absence with a rendered report means resolved InDeck —
+ * never a still-reading popup. Without a rendered report the popup is
+ * unusable and the result is inconclusive (`null`), never `hidden`.
  */
 export async function settlePopup(page: Page): Promise<Settlement | null> {
-  await page
-    .locator(".token-popup")
-    .waitFor({ state: "visible", timeout: 8_000 })
-    .catch(() => null);
+  const popup = page.locator(".token-popup");
+  if ((await popup.count().catch(() => 0)) === 0) {
+    await popup
+      .first()
+      .waitFor({ state: "attached", timeout: 8_000 })
+      .catch(() => null);
+    if ((await popup.count().catch(() => 0)) === 0) {
+      return null;
+    }
+  }
+  // No scrolling here: openToken already brought the popup into view,
+  // and every millisecond counts for observing the Checking row before
+  // the deck read resolves.
   const addButton = page.getByTestId("token-popup-add-word");
   const report = page.getByTestId("token-popup-report");
-  if (!(await report.isVisible({ timeout: 8_000 }).catch(() => false))) {
-    return null;
-  }
   let checkingSeen = false;
-  const deadline = Date.now() + 10_000;
+  let absentStreak = 0;
+  const deadline = Date.now() + 15_000;
   for (;;) {
-    const visible = await addButton.isVisible().catch(() => false);
-    if (visible) {
-      if (await addButton.isEnabled().catch(() => false)) {
+    if ((await addButton.count().catch(() => 0)) > 0) {
+      if (await addButton.first().isEnabled().catch(() => false)) {
         return { verdict: "visible", checkingSeen };
       }
       checkingSeen = true;
-    } else if (checkingSeen) {
-      return { verdict: "hidden", checkingSeen };
+      absentStreak = 0;
+    } else if ((await report.count().catch(() => 0)) > 0) {
+      absentStreak++;
+      if (absentStreak >= 5) {
+        return { verdict: "hidden", checkingSeen };
+      }
+    } else {
+      absentStreak = 0;
     }
     if (Date.now() > deadline) {
       return null;
