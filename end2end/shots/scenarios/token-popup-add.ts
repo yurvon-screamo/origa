@@ -194,27 +194,22 @@ async function readDeckWords(page: Page, limit: number): Promise<string[]> {
  * dictionary form), which settles visible and is skipped, not hidden.
  */
 async function captureHiddenState(page: Page, sink: ShotSink): Promise<void> {
-  const deckWords = await readDeckWords(page, 5);
+  const deckWords = await readDeckWords(page, 8);
   console.warn(`[shots:token-popup-add] deck words ${deckWords.join(",")}`);
   for (const deckWord of deckWords) {
     await gotoSoon(page, `/words/${encodeURIComponent(deckWord)}`);
     await page
       .getByTestId("word-detail")
       .waitFor({ state: "visible", timeout: 30_000 });
-    await page
-      .getByTestId("word-detail-example")
-      .first()
-      .waitFor({ state: "visible", timeout: 60_000 })
-      .catch(() => undefined);
-    if ((await page.getByTestId("word-detail-example").count()) === 0) {
-      continue;
-    }
-    const surface = await findSurfaceByText(page, deckWord);
-    if (surface === null || !(await openToken(page, surface, deckWord))) {
-      continue;
-    }
-    const settledState = await settlePopup(page).catch(() => null);
+    const examples = await page.getByTestId("word-detail-example").count();
+    const tokens = await page.locator(".token-word .token-surface").count();
+    const surface = tokens === 0 ? null : await findSurfaceByText(page, deckWord);
+    const opened = surface === null ? false : await openToken(page, surface, deckWord);
+    const settledState = opened ? await settlePopup(page).catch(() => null) : null;
     await closePopup(page);
+    console.warn(
+      `[shots:token-popup-add] hidden try ${deckWord}: examples=${examples} tokens=${tokens} opened=${opened} verdict=${settledState?.verdict ?? "none"} checking=${settledState?.checkingSeen ?? false}`,
+    );
     if (
       settledState !== null &&
       settledState.verdict === "hidden" &&
