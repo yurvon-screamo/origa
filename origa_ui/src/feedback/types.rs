@@ -257,10 +257,7 @@ mod tests {
     #[test]
     fn reason_tags_are_stable() {
         assert_eq!(FeedbackReason::Typo.as_str(), "typo");
-        assert_eq!(
-            FeedbackReason::Translation.as_str(),
-            "wrong_translation"
-        );
+        assert_eq!(FeedbackReason::Translation.as_str(), "wrong_translation");
         assert_eq!(FeedbackReason::NoAudio.as_str(), "no_audio");
     }
 

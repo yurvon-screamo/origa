@@ -13,8 +13,8 @@
 #![cfg(all(target_arch = "wasm32", test))]
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use leptos::prelude::*;
 use leptos::task::tick;
@@ -316,10 +316,7 @@ fn click_reason(wrapper: &web_sys::Element, test_id: &str) {
         .query_selector("input[type=\"checkbox\"]")
         .expect("query ok")
         .expect("reason has a native checkbox");
-    input
-        .dyn_ref::<web_sys::HtmlElement>()
-        .unwrap()
-        .click();
+    input.dyn_ref::<web_sys::HtmlElement>().unwrap().click();
 }
 
 #[wasm_bindgen_test]

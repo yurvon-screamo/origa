@@ -67,9 +67,7 @@ pub fn FeedbackModal() -> impl IntoView {
 
     let message_trimmed_empty = Signal::derive(move || message.get().trim().is_empty());
     let reasons_empty = Signal::derive(move || reasons.get().is_empty());
-    let has_content = Signal::derive(move || {
-        !reasons_empty.get() || !message_trimmed_empty.get()
-    });
+    let has_content = Signal::derive(move || !reasons_empty.get() || !message_trimmed_empty.get());
     let is_offline =
         Signal::derive(move || connectivity.as_ref().is_some_and(|c| !c.is_online.get()));
     let feedback_for_gating = feedback.clone();
