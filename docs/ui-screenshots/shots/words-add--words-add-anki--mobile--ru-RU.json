@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "words-add",
+  "screen": "words-add-anki",
+  "route": "/words",
+  "viewport": "mobile",
+  "locale": "ru-RU",
+  "width": 390,
+  "height": 844,
+  "fullPage": false,
+  "bytes": 70099,
+  "sha256": "17c63603474e9dd5a4adfe2115c8ccf9f6b1f79c763219867a0dfae5752c46ad",
+  "capturedAt": "2026-12-01T09:31:03.402Z",
+  "commit": "dfc931ed82ea5a704e7f62a8765ee9f4cb9e9a61",
+  "baseURL": "http://localhost:11420",
+  "cdnBaseUrl": "http://localhost:18080",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/words-add--words-add-anki--mobile-17c63603.png",
+  "uploadedSha256": "17c63603474e9dd5a4adfe2115c8ccf9f6b1f79c763219867a0dfae5752c46ad",
+  "uploadedAt": "2026-12-01T10:01:13.910Z"
+}

@@ -8,13 +8,13 @@
   "width": 390,
   "height": 844,
   "fullPage": false,
-  "bytes": 181803,
-  "sha256": "f45b79cb0a4bf7ed4cfe949c4f100a9d0cab37c42b3bd3a1ce886913f5e1f621",
-  "capturedAt": "2026-11-30T01:03:22.757Z",
-  "commit": "a0d215a83717da40e9267b0c6eafd7d854d25cf6",
-  "baseURL": "http://localhost:1454",
-  "cdnBaseUrl": "http://localhost:8086",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/lesson-example-recall--example-question--mobile-0378ade9.png",
-  "uploadedSha256": "0378ade9a79468891ba76c26adfe5dc876a7208170212cced5d276b2c09f7d77",
-  "uploadedAt": "2026-11-28T02:28:47.692Z"
+  "bytes": 179624,
+  "sha256": "8040f909b6eba4e095febea39320b2921d260c5d2177f734e56595f838c2cd2e",
+  "capturedAt": "2026-12-01T09:38:38.083Z",
+  "commit": "dfc931ed82ea5a704e7f62a8765ee9f4cb9e9a61",
+  "baseURL": "http://localhost:11420",
+  "cdnBaseUrl": "http://localhost:18080",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-example-recall--example-question--mobile-8040f909.png",
+  "uploadedSha256": "8040f909b6eba4e095febea39320b2921d260c5d2177f734e56595f838c2cd2e",
+  "uploadedAt": "2026-12-01T09:59:44.984Z"
 }

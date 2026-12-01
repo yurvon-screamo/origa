@@ -134,9 +134,7 @@ export async function captureReviewBody(
     if (completeShown) break;
 
     const kind = await detectKind(page);
-    console.log(
-      `[shots] card ${card}: kind ${kind}`,
-    );
+    console.log(`[shots] card ${card}: kind ${kind}`);
     // The writing card reveals by DRAWING strokes — it has no reveal
     // control at all, so the reveal probe below can never pass and a
     // walk cannot advance past it (lesson-reading-quiz rerolls for

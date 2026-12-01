@@ -300,10 +300,7 @@ test("the scenario rerolls a writing-first lesson and captures both targets", as
 
   await lessonReviewBodyScenario.run(scenarioContext(page), sink);
 
-  assert.deepEqual(sink.names, [
-    "review-body-yesno-1",
-    "review-body-normal-2",
-  ]);
+  assert.deepEqual(sink.names, ["review-body-yesno-1", "review-body-normal-2"]);
 });
 
 test("the scenario rerolls until every target kind is captured", async () => {
