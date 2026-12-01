@@ -5,6 +5,7 @@ import type { ShotScenario } from "../scenario.ts";
 import type { ShotContext, ShotSink } from "../types.ts";
 import { closePopup, gotoSoon, openToken, settlePopup } from "./token-popup.ts";
 import {
+  captureHiddenState,
   expectOfferState,
   findSurfaceByText,
   findToken,
@@ -44,25 +45,6 @@ export const tokenPopupAddScenario: ShotScenario = {
  * page and settle its own token. A particle could never prove the fix —
  * its row never renders — so only the deck word's own token counts.
  */
-async function readDeckWords(page: Page, limit: number): Promise<string[]> {
-  await gotoSoon(page, "/words");
-  await page
-    .getByTestId("words-grid")
-    .waitFor({ state: "visible", timeout: 30_000 });
-  const links = page.getByTestId("words-card-word-link");
-  const count = await links.count();
-  expect(count, "the deck has word cards").toBeGreaterThan(0);
-  const words: string[] = [];
-  for (let index = 0; index < Math.min(count, limit); index++) {
-    const href = await links.nth(index).getAttribute("href");
-    const word =
-      href === null ? "" : decodeURIComponent(href.split("/").pop() ?? "");
-    if (word !== "") {
-      words.push(word);
-    }
-  }
-  return words;
-}
 
 /**
  * The add button is gone for a word already in the deck: open each deck
@@ -71,71 +53,6 @@ async function readDeckWords(page: Page, limit: number): Promise<string[]> {
  * grid word may carry a surface/base mismatch (e.g. kana surface vs kanji
  * dictionary form), which settles visible and is skipped, not hidden.
  */
-/**
- * One deck word tried as the hidden proof: open its detail page and
- * settle its own token. Returns true when the hidden frame was captured.
- */
-async function tryHiddenWord(
-  page: Page,
-  sink: ShotSink,
-  deckWord: string,
-): Promise<boolean> {
-  await gotoSoon(page, `/words/${encodeURIComponent(deckWord)}`);
-  await page
-    .getByTestId("word-detail")
-    .waitFor({ state: "visible", timeout: 30_000 });
-  const examples = await page.getByTestId("word-detail-example").count();
-  const tokens = await page.locator(".token-word .token-surface").count();
-  const surface = tokens === 0 ? null : await findSurfaceByText(page, deckWord);
-  const opened = surface === null ? false : await openToken(page, surface, deckWord);
-  const settled = opened ? await settlePopup(page).catch(() => null) : null;
-  if (settled === null && opened) {
-    const html = await page
-      .locator(".token-popup")
-      .first()
-      .innerHTML()
-      .catch(() => "(no popup)");
-    console.warn(`[shots:token-popup-add] popup dump for ${deckWord}: ${html.slice(0, 500)}`);
-  }
-  await closePopup(page);
-  console.warn(
-    `[shots:token-popup-add] hidden try ${deckWord}: examples=${examples} tokens=${tokens} opened=${opened} verdict=${settled?.verdict ?? "none"} checking=${settled?.checkingSeen ?? false}`,
-  );
-  if (settled === null || settled.verdict !== "hidden") {
-    return false;
-  }
-  const reopened = await findSurfaceByText(page, deckWord);
-  if (reopened === null || !(await openToken(page, reopened, deckWord))) {
-    return false;
-  }
-  const confirmed = await settlePopup(page).catch(() => null);
-  await closePopup(page);
-  if (confirmed === null || confirmed.verdict !== "hidden") {
-    return false;
-  }
-  if (!(await openToken(page, reopened, deckWord))) {
-    return false;
-  }
-  await sink.shot("token-popup-add-hidden", {
-    marker: "token-popup-report",
-  });
-  await closePopup(page);
-  return true;
-}
-
-async function captureHiddenState(page: Page, sink: ShotSink): Promise<void> {
-  const deckWords = await readDeckWords(page, 8);
-  console.warn(`[shots:token-popup-add] deck words ${deckWords.join(",")}`);
-  for (const deckWord of deckWords) {
-    if (await tryHiddenWord(page, sink, deckWord)) {
-      return;
-    }
-  }
-  throw new Error("no deck word settled as hidden");
-}
-
-
-
 
 /**
  * The add button is offered for a word outside the deck; clicking it and
@@ -169,7 +86,6 @@ async function candidateForms(
   }
   return [...forms];
 }
-
 
 /**
  * Wait until any of the candidate spellings shows card actions on its

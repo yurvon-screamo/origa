@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import type { ShotSink } from "../types.ts";
 import {
   closePopup,
   gotoSoon,
@@ -162,7 +163,10 @@ export async function findSurfaceByText(
  * line carries CJK (the dictionary form); a kana-only line on a kanji
  * surface is the reading, and the target stays the surface.
  */
-export async function resolveTarget(page: Page, surfaceText: string): Promise<string> {
+export async function resolveTarget(
+  page: Page,
+  surfaceText: string,
+): Promise<string> {
   const lines = await page
     .locator(".token-popup .token-popup-reading")
     .allTextContents();
@@ -181,7 +185,10 @@ export async function resolveTarget(page: Page, surfaceText: string): Promise<st
 }
 /** Cards matching a grid search query — the creation proof that survives
  * pagination, since the filter narrows the grid to the word. */
-export async function gridSearchCount(page: Page, query: string): Promise<number> {
+export async function gridSearchCount(
+  page: Page,
+  query: string,
+): Promise<number> {
   await gotoSoon(page, "/words");
   await page
     .getByTestId("words-grid")
@@ -210,4 +217,96 @@ export async function expectOfferState(
   console.warn(
     `[shots:token-popup-add] offer ${wanted} checking=${settledState!.checkingSeen}`,
   );
+}
+
+/**
+ * One deck word tried as the hidden proof: open its detail page and
+ * settle its own token. Returns true when the hidden frame was captured.
+ */
+export async function tryHiddenWord(
+  page: Page,
+  sink: ShotSink,
+  deckWord: string,
+): Promise<boolean> {
+  await gotoSoon(page, `/words/${encodeURIComponent(deckWord)}`);
+  await page
+    .getByTestId("word-detail")
+    .waitFor({ state: "visible", timeout: 30_000 });
+  const examples = await page.getByTestId("word-detail-example").count();
+  const tokens = await page.locator(".token-word .token-surface").count();
+  const surface = tokens === 0 ? null : await findSurfaceByText(page, deckWord);
+  const opened =
+    surface === null ? false : await openToken(page, surface, deckWord);
+  const settled = opened ? await settlePopup(page).catch(() => null) : null;
+  if (settled === null && opened) {
+    const html = await page
+      .locator(".token-popup")
+      .first()
+      .innerHTML()
+      .catch(() => "(no popup)");
+    console.warn(
+      `[shots:token-popup-add] popup dump for ${deckWord}: ${html.slice(0, 500)}`,
+    );
+  }
+  await closePopup(page);
+  console.warn(
+    `[shots:token-popup-add] hidden try ${deckWord}: examples=${examples} tokens=${tokens} opened=${opened} verdict=${settled?.verdict ?? "none"} checking=${settled?.checkingSeen ?? false}`,
+  );
+  if (settled === null || settled.verdict !== "hidden") {
+    return false;
+  }
+  const reopened = await findSurfaceByText(page, deckWord);
+  if (reopened === null || !(await openToken(page, reopened, deckWord))) {
+    return false;
+  }
+  const confirmed = await settlePopup(page).catch(() => null);
+  await closePopup(page);
+  if (confirmed === null || confirmed.verdict !== "hidden") {
+    return false;
+  }
+  if (!(await openToken(page, reopened, deckWord))) {
+    return false;
+  }
+  await sink.shot("token-popup-add-hidden", {
+    marker: "token-popup-report",
+  });
+  await closePopup(page);
+  return true;
+}
+
+export async function captureHiddenState(
+  page: Page,
+  sink: ShotSink,
+): Promise<void> {
+  const deckWords = await readDeckWords(page, 8);
+  console.warn(`[shots:token-popup-add] deck words ${deckWords.join(",")}`);
+  for (const deckWord of deckWords) {
+    if (await tryHiddenWord(page, sink, deckWord)) {
+      return;
+    }
+  }
+  throw new Error("no deck word settled as hidden");
+}
+
+export async function readDeckWords(
+  page: Page,
+  limit: number,
+): Promise<string[]> {
+  await gotoSoon(page, "/words");
+  await page
+    .getByTestId("words-grid")
+    .waitFor({ state: "visible", timeout: 30_000 });
+  const links = page.getByTestId("words-card-word-link");
+  const count = await links.count();
+  expect(count, "the deck has word cards").toBeGreaterThan(0);
+  const words: string[] = [];
+  for (let index = 0; index < Math.min(count, limit); index++) {
+    const href = await links.nth(index).getAttribute("href");
+    const word =
+      href === null ? "" : decodeURIComponent(href.split("/").pop() ?? "");
+    if (word !== "") {
+      words.push(word);
+    }
+  }
+  return words;
 }
