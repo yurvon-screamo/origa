@@ -9,7 +9,8 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 
 use crate::feedback::{
-    FEEDBACK_MESSAGE_MAX_CHARS, FeedbackContext, FeedbackReport, FeedbackSubmitError,
+    FEEDBACK_MESSAGE_MAX_CHARS, FeedbackContext, FeedbackReason, FeedbackReport,
+    FeedbackSubmitError,
 };
 use crate::i18n::use_i18n;
 use crate::store::connectivity::ConnectivityStore;
@@ -37,12 +38,14 @@ pub fn FeedbackModal() -> impl IntoView {
     let draft = feedback.draft;
     let is_open = RwSignal::new(false);
     let message = RwSignal::new(String::new());
+    let reasons = RwSignal::new(Vec::<FeedbackReason>::new());
     let state = RwSignal::new(FormState::Idle);
 
-    // Opening a draft (re)initializes the form: fresh textarea, fresh state.
-    // A resubmission after Error keeps the draft but resets Sending.
+    // Opening a draft (re)initializes the form: fresh reasons, fresh
+    // textarea, fresh state.
     Effect::new(move |_| {
         if draft.get().is_some() {
+            reasons.set(Vec::new());
             message.set(String::new());
             state.set(FormState::Idle);
             is_open.set(true);
@@ -63,14 +66,28 @@ pub fn FeedbackModal() -> impl IntoView {
     });
 
     let message_trimmed_empty = Signal::derive(move || message.get().trim().is_empty());
+    let reasons_empty = Signal::derive(move || reasons.get().is_empty());
+    let has_content = Signal::derive(move || {
+        !reasons_empty.get() || !message_trimmed_empty.get()
+    });
     let is_offline =
         Signal::derive(move || connectivity.as_ref().is_some_and(|c| !c.is_online.get()));
     let feedback_for_gating = feedback.clone();
     let can_submit = Signal::derive(move || {
         state.get() == FormState::Idle
-            && !message_trimmed_empty.get()
+            && has_content.get()
             && !is_offline.get()
             && !feedback_for_gating.is_cooling_down()
+    });
+
+    let toggle_reason = Callback::new(move |reason: FeedbackReason| {
+        reasons.update(|picked| {
+            if let Some(pos) = picked.iter().position(|r| *r == reason) {
+                picked.remove(pos);
+            } else {
+                picked.push(reason);
+            }
+        });
     });
 
     let submit = Callback::new(move |_: ()| {
@@ -78,7 +95,8 @@ pub fn FeedbackModal() -> impl IntoView {
             return;
         };
         let text = message.get_untracked().trim().to_string();
-        if text.is_empty() {
+        let picked = reasons.get_untracked();
+        if text.is_empty() && picked.is_empty() {
             return;
         }
 
@@ -87,10 +105,14 @@ pub fn FeedbackModal() -> impl IntoView {
         let feedback_for_cooldown = feedback.clone();
         // Dispose-сентинел сабмит-задачи (паттерн on_yes_know).
         let submit_disposed = StoredValue::new(());
+        // Semantics (uwuwu#1800): the report is reassembled from the saved
+        // draft at submit time — Retry after an error re-reads the current
+        // reasons and message, so an edited draft sends the edited content.
         let report = FeedbackReport {
             category: current_draft.category,
             source: current_draft.source,
             subject: current_draft.subject.clone(),
+            reasons: picked,
             message: text,
             environment: current_draft.environment.clone(),
         };
@@ -165,10 +187,63 @@ pub fn FeedbackModal() -> impl IntoView {
                                 </div>
                             </Show>
 
-                            // Message input.
+                            // Quick reasons (uwuwu#1800, US-3): multiselect, no
+                            // required marker — the pair "reason or text" is
+                            // required as a whole, not either part alone.
+                            <fieldset class="feedback-reasons" data-testid="feedback-reasons">
+                                <legend class="feedback-label">
+                                    {move || i18n.get_keys().feedback().message_label().inner().to_string() }
+                                </legend>
+                                {[
+                                    (
+                                        FeedbackReason::Typo,
+                                        "feedback-reason-typo",
+                                        Signal::derive(move || {
+                                            i18n.get_keys().feedback().reason_typo().inner().to_string()
+                                        }),
+                                    ),
+                                    (
+                                        FeedbackReason::Translation,
+                                        "feedback-reason-translation",
+                                        Signal::derive(move || {
+                                            i18n.get_keys().feedback().reason_translation().inner().to_string()
+                                        }),
+                                    ),
+                                    (
+                                        FeedbackReason::NoAudio,
+                                        "feedback-reason-noaudio",
+                                        Signal::derive(move || {
+                                            i18n.get_keys().feedback().reason_no_audio().inner().to_string()
+                                        }),
+                                    ),
+                                ]
+                                .into_iter()
+                                .map(|(reason, test_id, label)| {
+                                    let checked = Signal::derive(move || {
+                                        reasons.get().contains(&reason)
+                                    });
+                                    view! {
+                                        <label class="feedback-reason" data-testid=test_id.to_string()>
+                                            <input
+                                                type="checkbox"
+                                                class="feedback-reason__input"
+                                                checked=move || checked.get()
+                                                disabled=move || state.get() == FormState::Sending
+                                                on:change=move |_| {
+                                                    toggle_reason.run(reason);
+                                                }
+                                            />
+                                            <span class="checkbox-box" aria-hidden="true"></span>
+                                            <span class="feedback-reason__label">{move || label.get()}</span>
+                                        </label>
+                                    }
+                                })
+                                .collect::<Vec<_>>()}
+                            </fieldset>
+
+                            // Optional comment.
                             <label class="feedback-label" for="feedback-message">
-                                {move || i18n.get_keys().feedback().message_label().inner().to_string() }
-                                <span class="feedback-label__required" aria-hidden="true">"*"</span>
+                                {move || i18n.get_keys().feedback().comment_label().inner().to_string() }
                             </label>
                             <Input
                                 value=message
@@ -180,6 +255,7 @@ pub fn FeedbackModal() -> impl IntoView {
                                 disabled=Signal::derive(move || state.get() == FormState::Sending)
                                 id=Signal::derive(|| "feedback-message".to_string())
                                 test_id=Signal::derive(|| "feedback-message-input".to_string())
+                                class=Signal::derive(|| "feedback-comment".to_string())
                             />
 
 
@@ -203,7 +279,7 @@ pub fn FeedbackModal() -> impl IntoView {
 
                             <div class="feedback-actions">
                                 <Button
-                                    variant=Signal::derive(|| ButtonVariant::Default)
+                                    variant=Signal::derive(|| ButtonVariant::Ghost)
                                     on_click=Callback::new(move |ev: leptos::ev::MouseEvent| {
                                         ev.stop_propagation();
                                         close.run(());
@@ -236,7 +312,7 @@ pub fn FeedbackModal() -> impl IntoView {
                                             ev.stop_propagation();
                                             submit.run(());
                                         })
-                                        disabled=Signal::derive(move || message_trimmed_empty.get() || is_offline.get())
+                                        disabled=Signal::derive(move || !has_content.get() || is_offline.get())
                                         test_id=Signal::derive(|| "feedback-retry-btn".to_string())
                                     >
                                         {move || i18n.get_keys().feedback().retry().inner().to_string()}

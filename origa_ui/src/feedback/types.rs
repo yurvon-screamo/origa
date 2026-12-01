@@ -18,6 +18,32 @@ pub enum FeedbackCategory {
     Content,
 }
 
+/// Quick reason picked by the user in the modal (uwuwu#1800, US-3).
+/// Unlike [`FeedbackCategory`] (derived from the entry point), reasons are
+/// chosen by the user and travel as an additive `feedback_reasons` tag plus
+/// a `Reasons:` prefix in the message. Empty = text-only report.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FeedbackReason {
+    /// Typo in the content («Опечатка»).
+    Typo,
+    /// Wrong translation («Неверный перевод»).
+    Translation,
+    /// Missing or broken audio («Нет звука»).
+    NoAudio,
+}
+
+impl FeedbackReason {
+    /// Stable tag value sent to Sentry (filterable in the feedback stream).
+    /// Order in the joined tag follows enum declaration order.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            FeedbackReason::Typo => "typo",
+            FeedbackReason::Translation => "wrong_translation",
+            FeedbackReason::NoAudio => "no_audio",
+        }
+    }
+}
+
 impl FeedbackCategory {
     /// Stable tag value sent to Sentry (filterable in the feedback stream).
     pub fn as_str(self) -> &'static str {
@@ -90,7 +116,10 @@ pub struct FeedbackReport {
     pub category: FeedbackCategory,
     pub source: FeedbackSource,
     pub subject: FeedbackSubject,
-    /// The user's free-form description (trimmed, non-empty, <= 2000 chars).
+    /// User-picked quick reasons (possibly empty = text-only report).
+    pub reasons: Vec<FeedbackReason>,
+    /// The user's free-form description (trimmed, non-empty unless reasons
+    /// are picked, <= 2000 chars).
     pub message: String,
     pub environment: FeedbackEnvironment,
 }
@@ -99,11 +128,29 @@ pub struct FeedbackReport {
 pub const FEEDBACK_MESSAGE_MAX_CHARS: usize = 2000;
 
 impl FeedbackReport {
-    /// Build the display message: user text first, subject lines appended so
-    /// the report is self-contained in the Sentry feedback stream (where the
-    /// structured tags/extra live alongside, not instead of, the message).
+    /// Build the display message: reasons prefix (when picked), then user
+    /// text, then subject lines appended so the report is self-contained in
+    /// the Sentry feedback stream (where the structured tags/extra live
+    /// alongside, not instead of, the message).
+    ///
+    /// Semantics: the report is reassembled from the saved draft at submit
+    /// time (uwuwu#1800) — Retry after an error re-reads the current reasons
+    /// and message signals, so an edited draft sends the edited content.
     pub fn compose_message(&self) -> String {
-        let mut out = self.message.clone();
+        let mut out = String::new();
+        if !self.reasons.is_empty() {
+            out.push_str("Reasons: ");
+            out.push_str(
+                &self
+                    .reasons
+                    .iter()
+                    .map(|r| r.as_str())
+                    .collect::<Vec<_>>()
+                    .join(","),
+            );
+            out.push_str("\n\n");
+        }
+        out.push_str(&self.message);
         if !self.subject.surface.is_empty() {
             out.push_str("\n\n— subject —\n");
             out.push_str(&self.subject.surface);
@@ -143,6 +190,7 @@ mod tests {
             category: FeedbackCategory::Translation,
             source: FeedbackSource::TranslatorPopup,
             subject: subject(),
+            reasons: vec![],
             message: "wrong gloss".to_string(),
             environment: FeedbackEnvironment {
                 app_version: "0.7.0",
@@ -169,6 +217,7 @@ mod tests {
                 reading: None,
                 context_line: None,
             },
+            reasons: vec![],
             message: "typo on card".to_string(),
             environment: FeedbackEnvironment {
                 app_version: "0.7.0",
@@ -179,6 +228,40 @@ mod tests {
         };
 
         assert_eq!(report.compose_message(), "typo on card");
+    }
+
+    #[test]
+    fn compose_message_prefixes_reasons_in_enum_order() {
+        let report = FeedbackReport {
+            category: FeedbackCategory::Content,
+            source: FeedbackSource::LessonHeader,
+            subject: subject(),
+            reasons: vec![FeedbackReason::NoAudio, FeedbackReason::Typo],
+            message: "no sound".to_string(),
+            environment: FeedbackEnvironment {
+                app_version: "0.7.0",
+                platform: "web".to_string(),
+                page: "/lesson".to_string(),
+                ui_language: "en".to_string(),
+            },
+        };
+
+        let composed = report.compose_message();
+        assert!(
+            composed.starts_with("Reasons: no_audio,typo\n\n"),
+            "reasons prefix first: {composed}"
+        );
+        assert!(composed.contains("no sound"));
+    }
+
+    #[test]
+    fn reason_tags_are_stable() {
+        assert_eq!(FeedbackReason::Typo.as_str(), "typo");
+        assert_eq!(
+            FeedbackReason::Translation.as_str(),
+            "wrong_translation"
+        );
+        assert_eq!(FeedbackReason::NoAudio.as_str(), "no_audio");
     }
 
     #[test]

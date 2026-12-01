@@ -695,7 +695,7 @@
   "feedback": {
     "title": "Сообщить о проблеме",
     "message_label": "Что не так?",
-    "message_placeholder": "ОПИШИТЕ ПРОБЛЕМУ",
+    "message_placeholder": "Опишите проблему",
     "submit": "Отправить",
     "cancel": "Отмена",
     "sent": "Отправлено",
@@ -705,7 +705,11 @@
     "release_only": "Отправка репортов доступна в релизных сборках",
     "offline_hint": "Нужно подключение",
     "translator_report": "Неверный перевод?",
-    "lesson_report_aria": "Сообщить о проблеме с карточкой"
+    "lesson_report_aria": "Сообщить о проблеме с карточкой",
+    "comment_label": "Комментарий (необязательно)",
+    "reason_typo": "Опечатка",
+    "reason_translation": "Неверный перевод",
+    "reason_no_audio": "Нет звука"
   },
   "ui": {
     "card_not_studied": "Карточка ещё не изучалась",
