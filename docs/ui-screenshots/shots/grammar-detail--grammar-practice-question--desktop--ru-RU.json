@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 243703,
-  "sha256": "2f3728d93a23674db52291fe832384f1ba1d509234a9aeabbeb10091b7dee939",
-  "capturedAt": "2026-11-30T15:23:47.498Z",
-  "commit": "47c6b4007fecf1ca09987af389a0ae0a0fc8a76a",
-  "baseURL": "http://localhost:1452",
-  "cdnBaseUrl": "http://localhost:8087",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "bytes": 237946,
+  "sha256": "2588d451b79814674504d9225a39bcc0d3b325ba0e6329ffa61063dfa6ea0078",
+  "capturedAt": "2026-12-01T04:44:02.248Z",
+  "commit": "0c4c12d2041e8a99729a874050d7a26a564810ae",
+  "baseURL": "http://localhost:1420",
+  "cdnBaseUrl": "http://localhost:8080",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1800b/grammar-detail--grammar-practice-question--desktop-2588d451.png",
+  "uploadedSha256": "2588d451b79814674504d9225a39bcc0d3b325ba0e6329ffa61063dfa6ea0078",
+  "uploadedAt": "2026-12-01T04:49:25.331Z"
 }

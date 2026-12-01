@@ -417,20 +417,40 @@ async fn reason_rows_have_visible_labels_and_focusable_inputs() {
             .query_selector(&format!("[data-testid=\"{test_id}\"]"))
             .expect("query ok")
             .unwrap_or_else(|| panic!("{test_id} rendered"));
-        let text = label.text_content().unwrap_or_default();
+        // The label must be visible text, not the `sr-only` pattern of the
+        // shared `Checkbox` (a length check alone also passes `sr-only`).
         assert!(
-            text.trim().len() >= 2,
-            "{test_id} has a visible label, got {text:?}"
+            label
+                .query_selector(".sr-only")
+                .expect("query ok")
+                .is_none(),
+            "{test_id} label must not hide behind sr-only"
         );
+        let visible = label
+            .query_selector(".feedback-reason__label")
+            .expect("query ok")
+            .unwrap_or_else(|| panic!("{test_id} has a visible label span"));
+        assert!(
+            visible.text_content().unwrap_or_default().trim().len() >= 2,
+            "{test_id} has visible label text"
+        );
+        // A `display: none` input keeps `tabIndex === 0` but never takes
+        // focus — only a real focus proves keyboard reachability.
         let input = label
             .query_selector("input[type=\"checkbox\"]")
             .expect("query ok")
             .expect("native checkbox present")
             .dyn_into::<web_sys::HtmlElement>()
             .unwrap();
+        input.focus().expect("focus call works");
+        tick().await;
+        let active = web_sys::window()
+            .and_then(|w| w.document())
+            .and_then(|d| d.active_element())
+            .expect("active element readable");
         assert!(
-            input.tab_index() >= 0,
-            "{test_id} input stays in the tab order"
+            active.is_same_node(Some(&input)),
+            "{test_id} input really takes keyboard focus"
         );
     }
 }

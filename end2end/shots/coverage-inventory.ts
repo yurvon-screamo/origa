@@ -377,7 +377,8 @@ export const inventory: readonly CoverageRow[] = [
       "feedback-modal-filled",
     ],
     viewports: BOTH,
-    // Four frames catch the modal mid-fade or miss it entirely — not proof.
+    // Backdrop rests at full opacity (uwuwu#1800): pre-fix frames showed
+    // the lesson through the veil, not a mid-fade catch.
     status: "gap",
   },
   {

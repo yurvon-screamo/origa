@@ -108,36 +108,26 @@ impl FeedbackSink for SentryFeedbackSink {
         // Only the `message` field above is hard (SubmitFailed on error) —
         // a payload without the user text is pointless.
         let env = &report.environment;
-        let mut tag_pairs: Vec<(String, String)> = vec![
-            (
-                "feedback_category".to_string(),
-                report.category.as_str().to_string(),
-            ),
-            (
-                "feedback_source".to_string(),
-                report.source.as_str().to_string(),
-            ),
-            ("app_version".to_string(), env.app_version.to_string()),
-            ("platform".to_string(), env.platform.clone()),
-            ("page".to_string(), env.page.clone()),
-            ("ui_language".to_string(), env.ui_language.clone()),
-        ];
-        // Empty reasons = text-only report: the tag is omitted, not sent
-        // empty (uwuwu#1800 contract).
-        if !report.reasons.is_empty() {
-            tag_pairs.push((
-                "feedback_reasons".to_string(),
-                report
-                    .reasons
-                    .iter()
-                    .map(|r| r.as_str())
-                    .collect::<Vec<_>>()
-                    .join(","),
-            ));
-        }
         let tags = Object::new();
-        for (key, value) in &tag_pairs {
-            let _ = Reflect::set(&tags, &JsValue::from_str(key), &JsValue::from_str(value));
+        for (key, value) in [
+            ("feedback_category", report.category.as_str().to_string()),
+            ("feedback_source", report.source.as_str().to_string()),
+            ("app_version", env.app_version.to_string()),
+            ("platform", env.platform.clone()),
+            ("page", env.page.clone()),
+            ("ui_language", env.ui_language.clone()),
+        ] {
+            let _ = Reflect::set(&tags, &JsValue::from_str(key), &JsValue::from_str(&value));
+        }
+        // Empty reasons = text-only report: the tag is omitted, not sent
+        // empty (uwuwu#1800 contract). The encoding is owned by
+        // `FeedbackReason::join`, shared with the message prefix.
+        if !report.reasons.is_empty() {
+            let _ = Reflect::set(
+                &tags,
+                &JsValue::from_str("feedback_reasons"),
+                &JsValue::from_str(&super::types::FeedbackReason::join(&report.reasons)),
+            );
         }
 
         let subject = Object::new();

@@ -22,7 +22,7 @@ pub enum FeedbackCategory {
 /// Unlike [`FeedbackCategory`] (derived from the entry point), reasons are
 /// chosen by the user and travel as an additive `feedback_reasons` tag plus
 /// a `Reasons:` prefix in the message. Empty = text-only report.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum FeedbackReason {
     /// Typo in the content («Опечатка»).
     Typo,
@@ -34,13 +34,26 @@ pub enum FeedbackReason {
 
 impl FeedbackReason {
     /// Stable tag value sent to Sentry (filterable in the feedback stream).
-    /// Order in the joined tag follows enum declaration order.
     pub fn as_str(self) -> &'static str {
         match self {
             FeedbackReason::Typo => "typo",
             FeedbackReason::Translation => "wrong_translation",
             FeedbackReason::NoAudio => "no_audio",
         }
+    }
+
+    /// Canonical encoding of a picked set (uwuwu#1800): sorted by enum
+    /// declaration order, comma-joined. The single owner of the format —
+    /// both the message prefix and the `feedback_reasons` tag read it, so
+    /// click order never leaks into filters. Empty = `""`.
+    pub fn join(reasons: &[FeedbackReason]) -> String {
+        let mut sorted = reasons.to_vec();
+        sorted.sort();
+        sorted
+            .iter()
+            .map(|r| r.as_str())
+            .collect::<Vec<_>>()
+            .join(",")
     }
 }
 
@@ -132,22 +145,11 @@ impl FeedbackReport {
     /// text, then subject lines appended so the report is self-contained in
     /// the Sentry feedback stream (where the structured tags/extra live
     /// alongside, not instead of, the message).
-    ///
-    /// Semantics: the report is reassembled from the saved draft at submit
-    /// time (uwuwu#1800) — Retry after an error re-reads the current reasons
-    /// and message signals, so an edited draft sends the edited content.
     pub fn compose_message(&self) -> String {
         let mut out = String::new();
         if !self.reasons.is_empty() {
             out.push_str("Reasons: ");
-            out.push_str(
-                &self
-                    .reasons
-                    .iter()
-                    .map(|r| r.as_str())
-                    .collect::<Vec<_>>()
-                    .join(","),
-            );
+            out.push_str(&FeedbackReason::join(&self.reasons));
             out.push_str("\n\n");
         }
         out.push_str(&self.message);
@@ -248,8 +250,8 @@ mod tests {
 
         let composed = report.compose_message();
         assert!(
-            composed.starts_with("Reasons: no_audio,typo\n\n"),
-            "reasons prefix first: {composed}"
+            composed.starts_with("Reasons: typo,no_audio\n\n"),
+            "click order normalized to enum order: {composed}"
         );
         assert!(composed.contains("no sound"));
     }

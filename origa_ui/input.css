@@ -2955,7 +2955,7 @@ rt {
   }
 
   to {
-    opacity: 0.6;
+    opacity: 1;
   }
 }
 
@@ -3294,7 +3294,7 @@ rt {
 /* Backdrop exit - fade out */
 @keyframes anima-backdrop-exit {
   from {
-    opacity: 0.6;
+    opacity: 1;
   }
 
   to {
@@ -6947,6 +6947,10 @@ rt {
   outline-offset: 2px;
 }
 
+.feedback-reason:hover .checkbox-box {
+  background: var(--bg-aged);
+}
+
 .feedback-reason .feedback-reason__input:checked + .checkbox-box::after {
   content: "";
   position: absolute;
@@ -6986,12 +6990,18 @@ textarea.feedback-comment:focus::placeholder {
   .feedback-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    justify-content: stretch;
   }
 
   .feedback-actions .btn {
     width: 100%;
     min-height: 44px;
+  }
+
+  /* Quiet Cancel still reads as a second full-width box (uwuwu#1800,
+     UC-1): a framed Ghost on mobile, borderless Ghost on desktop. */
+  .feedback-actions .btn-ghost {
+    background: var(--bg-paper);
+    border-color: var(--border-dark);
   }
 }
 

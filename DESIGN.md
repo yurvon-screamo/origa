@@ -153,7 +153,9 @@ components:
     textColor: "{colors.bg-paper}"
     borderColor: "{colors.accent-terracotta}"
   modal-backdrop:
-    backgroundColor: "rgba(26, 25, 21, 0.6)"
+    backgroundColor: "{colors.bg-cream}"
+    # Непрозрачная (uwuwu#1800, вариант А): анимация входа держится на
+    # opacity 1, страница за окном не просвечивает.
   modal-content:
     backgroundColor: "{colors.bg-paper}"
     borderWidth: "1px"
@@ -446,7 +448,7 @@ Hover-эффект: псевдо-элемент `::before` с
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(26, 25, 21, 0.6);
+  background: var(--bg-cream);
   z-index: 100;
 }
 
