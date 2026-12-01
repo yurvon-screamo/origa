@@ -179,10 +179,8 @@ export async function captureReviewBody(
       });
       if (entry.file !== "") capturedKinds.add(kind);
     }
-    // Only the question-side kinds carry row proof (quiz / yesno /
-    // normal: QUESTION_SHOTS). Every other kind is revealed and
-    // advanced past without a frame: audio-recall is proven by its
-    // own scenario, and an unknown card has no row to prove.
+    // Kinds outside QUESTION_SHOTS carry no row proof — reveal and
+    // advance past without a frame.
     const revealed = await clickFirstVisible(page, REVEALS, 3_000).catch(
       () => null,
     );

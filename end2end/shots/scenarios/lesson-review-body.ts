@@ -22,15 +22,16 @@ import { captureReviewBody } from "./review-body.ts";
 const REROLL_BUDGET = 5;
 const HAND_WAIT_FIRST_MS = 45_000;
 const HAND_WAIT_RETRY_MS = 10_000;
-/** Cards sampled per walk — the whole hand, like the audio-recall walk. */
+/** Cards sampled per walk — the first 30 of the hand (spec-timeout bound; a full hand is 55-69 cards). */
 const CARD_BUDGET = 30;
 
 /**
  * The kind this scenario must prove in both viewports. The yesno view
- * is a lottery, not a target: it nets ~3-5% of hard-vocabulary cards
- * and the kanji seed truncates on writing, so the desktop+mobile pair
- * is not guaranteed within the reroll budget — its row is a gap with
- * holder uwuwu#1854 (deterministic seeding is the owner's decision).
+ * is a lottery, not a target: measured 2 in 86 hand cards (~2%) over
+ * 30-card bounded walks (no walk reached the hand end), and the kanji
+ * seed truncates on writing — so the desktop+mobile pair is not
+ * guaranteed within the reroll budget. Its row is a gap with holder
+ * uwuwu#1854 (deterministic seeding is the owner's decision).
  * Counter-bindings and writing are covered by their redirect rows,
  * audio-recall by its own scenario.
  */
