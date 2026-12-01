@@ -47,7 +47,6 @@ export const tokenPopupScenario: ShotScenario = {
   },
 };
 
-
 /** Navigation with a hard cap: a hanging app server must fail fast here,
  * not burn the whole test timeout in one `goto`. */
 async function gotoSoon(page: Page, url: string): Promise<void> {
@@ -84,10 +83,16 @@ async function popupSurface(page: Page, timeoutMs = 1_000): Promise<string> {
  * mismatch means stale — close and retry once). Returns false when the
  * token never gets its own popup.
  */
-async function openToken(page: Page, surface: Locator, text: string): Promise<boolean> {
+async function openToken(
+  page: Page,
+  surface: Locator,
+  text: string,
+): Promise<boolean> {
   for (let attempt = 0; attempt < 2; attempt++) {
     if (attempt > 0 || (await popupSurface(page)) !== text) {
-      await surface.scrollIntoViewIfNeeded({ timeout: 3_000 }).catch(() => undefined);
+      await surface
+        .scrollIntoViewIfNeeded({ timeout: 3_000 })
+        .catch(() => undefined);
       await surface.click({ timeout: 3_000 }).catch(() => undefined);
     }
     await page
@@ -154,7 +159,11 @@ async function findToken(
   const deadline = Date.now() + timeoutMs;
   let clicks = 0;
   let nulls = 0;
-  for (let round = 0; round < 6 && clicks < budget && Date.now() < deadline; round++) {
+  for (
+    let round = 0;
+    round < 6 && clicks < budget && Date.now() < deadline;
+    round++
+  ) {
     const surfaces = page.locator(".token-word .token-surface");
     const count = await surfaces.count();
     for (
@@ -163,7 +172,9 @@ async function findToken(
       index++
     ) {
       const surface = surfaces.nth(index);
-      const text = ((await surface.textContent({ timeout: 3_000 }).catch(() => null)) ?? "").trim();
+      const text = (
+        (await surface.textContent({ timeout: 3_000 }).catch(() => null)) ?? ""
+      ).trim();
       if (text === "") {
         continue;
       }
@@ -269,9 +280,7 @@ async function captureVisibleAndAddedState(
       .first()
       .waitFor({ state: "visible", timeout: 60_000 })
       .catch(() => undefined);
-    const tokenCount = await page
-      .locator(".token-word .token-surface")
-      .count();
+    const tokenCount = await page.locator(".token-word .token-surface").count();
     const diag = await page.evaluate(() => ({
       overlays: document.querySelectorAll(
         '[data-testid="app-loading-overlay"],[data-testid="loading-overlay"]',
@@ -283,13 +292,18 @@ async function captureVisibleAndAddedState(
         const el = document.querySelector(".token-word .token-surface");
         if (!el) return null;
         const r = el.getBoundingClientRect();
-        const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        const at = document.elementFromPoint(
+          r.x + r.width / 2,
+          r.y + r.height / 2,
+        );
         return {
           x: Math.round(r.x),
           y: Math.round(r.y),
           w: Math.round(r.width),
           h: Math.round(r.height),
-          hit: at ? `${at.tagName}.${(at as Element).className}`.slice(0, 80) : null,
+          hit: at
+            ? `${at.tagName}.${(at as Element).className}`.slice(0, 80)
+            : null,
         };
       })(),
     }));
@@ -328,7 +342,9 @@ async function captureVisibleAndAddedState(
     .locator(".token-word .token-surface")
     .filter({ hasText: new RegExp(`^${escapeRegExp(word)}$`) })
     .first();
-  await surfaceAgain.scrollIntoViewIfNeeded({ timeout: 3_000 }).catch(() => undefined);
+  await surfaceAgain
+    .scrollIntoViewIfNeeded({ timeout: 3_000 })
+    .catch(() => undefined);
   expect(await openToken(page, surfaceAgain, word), "reopened the token").toBe(
     true,
   );
