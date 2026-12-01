@@ -23,9 +23,18 @@ const REROLL_BUDGET = 5;
 const HAND_WAIT_FIRST_MS = 45_000;
 const HAND_WAIT_RETRY_MS = 10_000;
 
+/**
+ * The kinds this scenario must prove in both viewports. The
+ * counter-bindings and writing views are covered by their redirect
+ * rows (lesson-counter-pack / lesson-reading-quiz — task #1768), the
+ * audio-recall view waits for the owner's seeding decision (#1763).
+ */
+const TARGET_KINDS = new Set(["yesno", "normal"]);
+
 export const lessonReviewBodyScenario: ShotScenario = {
   ...descriptors["lesson-review-body"],
   async run({ page }, sink) {
+    const missing = new Set(TARGET_KINDS);
     for (let attempt = 0; attempt < REROLL_BUDGET; attempt++) {
       await page.goto("/lesson");
       await page
@@ -44,14 +53,15 @@ export const lessonReviewBodyScenario: ShotScenario = {
         })
         .catch(() => undefined);
 
-      const captured = await captureReviewBody(page, sink, 6);
-      if (captured > 0) return;
+      const kinds = await captureReviewBody(page, sink, 14);
+      for (const kind of kinds) missing.delete(kind);
+      if (missing.size === 0) return;
       console.log(
-        `[shots] attempt ${attempt}: no review-body frames captured, rerolling`,
+        `[shots] attempt ${attempt}: target kinds not captured yet (${[...missing].join(", ")}), rerolling`,
       );
     }
     throw new Error(
-      `no review-body frames captured in ${REROLL_BUDGET} attempts`,
+      `target review-body kinds not captured in ${REROLL_BUDGET} attempts: ${[...missing].join(", ")}`,
     );
   },
 };

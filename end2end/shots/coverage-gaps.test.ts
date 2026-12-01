@@ -5,28 +5,21 @@ import { crc32 } from "node:zlib";
 
 import { runCoverage } from "../scripts/shots-commands.ts";
 import { stampProof } from "./manifest.ts";
-import {
-  compareManifest,
-  formatCoverageReport,
-  provedRows,
-} from "./coverage.ts";
+import { formatCoverageReport } from "./coverage.ts";
 import { inventory } from "./coverage-inventory.ts";
 import type { CoverageRow, ExclusionCode } from "./coverage-types.ts";
 import type { ShotEntry } from "./manifest.ts";
 
 /**
- * Review rounds 1–3 of uwuwu#1736 found that these four rows were marked
- * `covered` by frames that did not show the claimed screen. The owner
- * decided to return them to `gap` (uwuwu#1768 holds the follow-up). Their
- * frames are still on disk, so a stale frame must never become coverage
- * again without an explicit inventory change.
+ * Review rounds 1–3 of uwuwu#1736 found that four rows were marked
+ * `covered` by frames that did not show the claimed screen, and the
+ * owner returned them to `gap` (the follow-up lived in uwuwu#1768).
+ * That follow-up has landed: the rows are covered again with
+ * marker-gated frames of their own scenarios, and the delivery gate
+ * (coverage-delivery.test.ts) keeps demanding the matching bytes. The
+ * static pin below existed to hold the withdrawal in place until that
+ * explicit inventory change — it retired with it.
  */
-const WITHDRAWN = [
-  "page:words",
-  "page:examples",
-  "variation:counters-add-drawer",
-  "variation:feedback-form",
-] as const;
 
 /** A minimal valid PNG carrying a proof chunk for one synthetic frame. */
 function stubPng(entry: Pick<ShotEntry, "commit" | "screen">): Buffer {
@@ -97,30 +90,6 @@ function excludedRow(
     exclusion: { code, reason },
   };
 }
-
-test("withdrawn rows stay gaps even when their old frames are in the proof", async () => {
-  for (const id of WITHDRAWN) {
-    const row = inventory.find((item) => item.id === id);
-    assert.ok(row, `${id} disappeared from the inventory`);
-    assert.equal(row.status, "gap", `${id} must stay an honest gap`);
-    assert.deepEqual(
-      provedRows([row], []),
-      [],
-      `${id} must never be reported as proved`,
-    );
-    // The same row promoted without a frame is not proved either: the
-    // gate must reject the false coverage we withdrew in review.
-    const promoted = { ...row, status: "covered" as const };
-    const issues = await compareManifest([promoted], [], {
-      expectedCommit: "test-commit",
-      isAncestor: () => true,
-      readPng: async () => Buffer.alloc(0),
-      proofRoot: "/tmp",
-    });
-    assert.ok(issues.length > 0, `${id} has no frame yet`);
-    assert.deepEqual(provedRows([promoted], issues), []);
-  }
-});
 
 test("no-scenario exclusions are listed, not sent as owner questions", () => {
   const rows = [

@@ -133,13 +133,14 @@ function fakeSink(): ShotSink & { names: string[] } {
     entries: [],
     shot: async (name: string) => {
       names.push(name);
-      return { screen: name } as unknown as ShotEntry;
+      return { screen: name, file: "fake.png" } as unknown as ShotEntry;
     },
   };
 }
 
 const el = (testid: string): FakeElement => ({ tag: "div", testid });
 const revealScreen: FakeScreen = [el("lesson-show-answer-btn")];
+const yesnoScreen: FakeScreen = [el("yesno-yes-btn"), el("yesno-no-btn")];
 const ratingScreen: FakeScreen = [
   el("lesson-rating-btn-again"),
   el("lesson-card-next-btn"),
@@ -161,9 +162,9 @@ test("a writing card holding the first screen stops the walk honestly — no sta
   const page = new FakePage([[writingScreen, revealScreen]]);
   const sink = fakeSink();
 
-  const captured = await captureReviewBody(page as unknown as Page, sink, 6);
+  const kinds = await captureReviewBody(page as unknown as Page, sink, 6);
 
-  assert.equal(captured, 0);
+  assert.deepEqual(kinds, new Set());
   assert.deepEqual(sink.names, []);
 });
 
@@ -171,9 +172,9 @@ test("a run of normal cards is captured and counted", async () => {
   const page = new FakePage([normalLesson(2)]);
   const sink = fakeSink();
 
-  const captured = await captureReviewBody(page as unknown as Page, sink, 6);
+  const kinds = await captureReviewBody(page as unknown as Page, sink, 6);
 
-  assert.equal(captured, 2);
+  assert.deepEqual(kinds, new Set(["normal"]));
   assert.deepEqual(sink.names, [
     "review-body-normal-1",
     "review-body-normal-2",
@@ -184,9 +185,9 @@ test("a writing card deeper in the lesson stops with the frames already collecte
   const page = new FakePage([[...normalLesson(2).slice(0, 4), writingScreen]]);
   const sink = fakeSink();
 
-  const captured = await captureReviewBody(page as unknown as Page, sink, 6);
+  const kinds = await captureReviewBody(page as unknown as Page, sink, 6);
 
-  assert.equal(captured, 2);
+  assert.deepEqual(kinds, new Set(["normal"]));
   assert.deepEqual(sink.names, [
     "review-body-normal-1",
     "review-body-normal-2",
@@ -216,14 +217,52 @@ test("a quiz frame is taken while the options are still on screen", async () => 
       page.currentScreen().map((element) => element.testid ?? ""),
     );
     sink.names.push(name);
-    return { screen: name } as unknown as ShotEntry;
+    return { screen: name, file: "fake.png" } as unknown as ShotEntry;
   };
 
-  const captured = await captureReviewBody(page as unknown as Page, sink, 6);
+  const kinds = await captureReviewBody(page as unknown as Page, sink, 6);
 
-  assert.equal(captured, 1);
+  assert.deepEqual(kinds, new Set(["quiz"]));
   assert.deepEqual(sink.names, ["review-body-quiz-1"]);
   assert.ok(screensAtShot[0]?.includes("quiz-option-0"));
+});
+
+test("a yes/no frame is taken while the ДА/НЕТ row is still on screen", async () => {
+  const page = new FakePage([[yesnoScreen, ratingScreen, completeScreen]]);
+  const screensAtShot: string[][] = [];
+  const sink = fakeSink();
+  sink.shot = async (name: string) => {
+    screensAtShot.push(
+      page.currentScreen().map((element) => element.testid ?? ""),
+    );
+    sink.names.push(name);
+    return { screen: name, file: "fake.png" } as unknown as ShotEntry;
+  };
+
+  const kinds = await captureReviewBody(page as unknown as Page, sink, 6);
+
+  assert.deepEqual(kinds, new Set(["yesno"]));
+  assert.deepEqual(sink.names, ["review-body-yesno-1"]);
+  // The kind marker (the row source) must be on screen at the moment
+  // of the shot — the row documents the question side (uwuwu#1768).
+  assert.ok(screensAtShot[0]?.includes("yesno-yes-btn"));
+});
+
+test("a control-less screen with a next button advances instead of breaking the walk", async () => {
+  // A quiz result screen (modeled as the card the walk lands on after
+  // a submit) carries no reveal control — only the next button. The
+  // fallback advance keeps the walk in the lesson instead of shedding
+  // the rest of the hand after every quiz.
+  const resultScreen: FakeScreen = [el("lesson-card-next-btn")];
+  const page = new FakePage([
+    [resultScreen, revealScreen, ratingScreen, completeScreen],
+  ]);
+  const sink = fakeSink();
+
+  const kinds = await captureReviewBody(page as unknown as Page, sink, 6);
+
+  assert.deepEqual(kinds, new Set(["normal"]));
+  assert.deepEqual(sink.names, ["review-body-normal-2"]);
 });
 
 test("an unknown kind with a reveal control is still captured", async () => {
@@ -232,9 +271,9 @@ test("an unknown kind with a reveal control is still captured", async () => {
   ]);
   const sink = fakeSink();
 
-  const captured = await captureReviewBody(page as unknown as Page, sink, 6);
+  const kinds = await captureReviewBody(page as unknown as Page, sink, 6);
 
-  assert.equal(captured, 1);
+  assert.deepEqual(kinds, new Set());
   assert.deepEqual(sink.names, ["review-body-unknown-1"]);
 });
 
@@ -244,15 +283,36 @@ test("no advance control after a frame ends the walk quietly, keeping the frame"
   ]);
   const sink = fakeSink();
 
-  const captured = await captureReviewBody(page as unknown as Page, sink, 6);
+  const kinds = await captureReviewBody(page as unknown as Page, sink, 6);
 
-  assert.equal(captured, 1);
+  assert.deepEqual(kinds, new Set(["normal"]));
   assert.deepEqual(sink.names, ["review-body-normal-1"]);
 });
 
-test("the scenario rerolls a writing-first lesson and captures the next one", async () => {
-  // Attempt 0 opens on writing; attempt 1 is a fresh normal lesson.
-  const page = new FakePage([[writingScreen], normalLesson(2)]);
+test("the scenario rerolls a writing-first lesson and captures both targets", async () => {
+  // Attempt 0 opens on writing; attempt 1 carries a yes/no card and a
+  // normal card — both target kinds in one walk.
+  const page = new FakePage([
+    [writingScreen],
+    [yesnoScreen, ratingScreen, revealScreen, ratingScreen, completeScreen],
+  ]);
+  const sink = fakeSink();
+
+  await lessonReviewBodyScenario.run(scenarioContext(page), sink);
+
+  assert.deepEqual(sink.names, [
+    "review-body-yesno-1",
+    "review-body-normal-2",
+  ]);
+});
+
+test("the scenario rerolls until every target kind is captured", async () => {
+  // Attempt 0 holds only normal cards; attempt 1 brings the missing
+  // yes/no — the reroll continues while a target kind is missing.
+  const page = new FakePage([
+    normalLesson(2),
+    [yesnoScreen, ratingScreen, completeScreen],
+  ]);
   const sink = fakeSink();
 
   await lessonReviewBodyScenario.run(scenarioContext(page), sink);
@@ -260,6 +320,7 @@ test("the scenario rerolls a writing-first lesson and captures the next one", as
   assert.deepEqual(sink.names, [
     "review-body-normal-1",
     "review-body-normal-2",
+    "review-body-yesno-1",
   ]);
 });
 
@@ -272,7 +333,7 @@ test("the scenario gives up with an honest error when every attempt opens unwalk
 
   await assert.rejects(
     lessonReviewBodyScenario.run(scenarioContext(page), sink),
-    /no review-body frames/,
+    /target review-body kinds not captured/,
   );
   assert.deepEqual(sink.names, []);
 });

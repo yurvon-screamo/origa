@@ -114,17 +114,17 @@ async function detectKind(page: Page): Promise<string> {
  * semantic examiner grades (see the `review-body-*` wildcard in the
  * exam model).
  *
- * Returns the number of captured frames: 0 means the walk collected
- * nothing (a writing card held the first screen, or the lesson was
- * already complete) — the caller decides between a reroll and an
- * honest exit.
+ * Returns the kinds whose kind-marker frames settled (the marker wait
+ * rejects a frame whose row source is not on screen) — the caller
+ * rerolls until its target kinds are covered and exits honestly when
+ * the budget is out.
  */
 export async function captureReviewBody(
   page: Page,
   sink: ShotSink,
   maxCards = 8,
-): Promise<number> {
-  let captured = 0;
+): Promise<Set<string>> {
+  const capturedKinds = new Set<string>();
   for (let card = 1; card <= maxCards; card++) {
     const completeShown = await page
       .getByTestId("lesson-complete-screen")
@@ -134,6 +134,9 @@ export async function captureReviewBody(
     if (completeShown) break;
 
     const kind = await detectKind(page);
+    console.log(
+      `[shots] card ${card}: kind ${kind}`,
+    );
     // The writing card reveals by DRAWING strokes — it has no reveal
     // control at all, so the reveal probe below can never pass and a
     // walk cannot advance past it (lesson-reading-quiz rerolls for
@@ -154,17 +157,45 @@ export async function captureReviewBody(
     // cannot reveal even its FIRST card collected nothing at all —
     // that is a broken selector, and it must fail loudly instead of
     // silently shrinking the coverage.
-    // A quiz reveals itself by clicking an option. Take its frame
-    // while the options are still visible, before that click.
+    // A quiz reveals itself by clicking an option, and a yes/no card
+    // and a normal card are identified by controls that disappear on
+    // reveal. The frame must show the kind's own marker (the row
+    // source), so those three are taken BEFORE the reveal click; the
+    // other card kinds reveal with a separate button and are framed
+    // afterwards.
     if (kind === "quiz") {
       await page.waitForTimeout(700);
-      await sink.shot(`review-body-quiz-${card}`, { marker: "lesson-page" });
-      captured += 1;
+      const entry = await sink.shot(`review-body-quiz-${card}`, {
+        marker: "lesson-page",
+      });
+      if (entry.file !== "") capturedKinds.add("quiz");
+    }
+    if (kind === "yesno") {
+      await page.waitForTimeout(700);
+      const entry = await sink.shot(`review-body-yesno-${card}`, {
+        marker: "yesno-yes-btn",
+      });
+      if (entry.file !== "") capturedKinds.add("yesno");
+    }
+    if (kind === "normal") {
+      await page.waitForTimeout(700);
+      const entry = await sink.shot(`review-body-normal-${card}`, {
+        marker: "lesson-show-answer-btn",
+      });
+      if (entry.file !== "") capturedKinds.add("normal");
     }
     const revealed = await clickFirstVisible(page, REVEALS, 3_000).catch(
       () => null,
     );
     if (!revealed) {
+      // A quiz result screen carries no reveal control — only the next
+      // button. Advancing here keeps the walk in the lesson instead of
+      // shedding the rest of the hand after every quiz (the reroll
+      // budget stays the same; each attempt just samples more cards).
+      const movedOn = await clickFirstVisible(page, ADVANCES, 2_000).catch(
+        () => null,
+      );
+      if (movedOn) continue;
       if (card === 1) {
         throw new Error(
           "the review body did not reveal its first card — the walk selectors are stale",
@@ -172,15 +203,17 @@ export async function captureReviewBody(
       }
       break;
     }
-    if (kind !== "quiz") {
+    // audio-recall and unknown kinds reveal with a separate button and
+    // are framed afterwards; quiz, yesno and normal already have their
+    // frames from before the click.
+    if (kind !== "quiz" && kind !== "yesno" && kind !== "normal") {
       await page.waitForTimeout(700);
       await sink.shot(`review-body-${kind}-${card}`, { marker: "lesson-page" });
-      captured += 1;
     }
     const advanced = await clickFirstVisible(page, ADVANCES, 3_000).catch(
       () => null,
     );
     if (!advanced) break;
   }
-  return captured;
+  return capturedKinds;
 }

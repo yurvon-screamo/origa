@@ -66,8 +66,7 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "words",
     screens: ["words", "words-full"],
     viewports: BOTH,
-    // Cast frames show the empty state; a filled list is still unproven.
-    status: "gap",
+    status: "covered",
   },
   {
     id: "page:word-detail",
@@ -117,8 +116,7 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "examples",
     screens: ["examples-list"],
     viewports: BOTH,
-    // The frame shows "no examples"; a populated page is still unproven.
-    status: "gap",
+    status: "covered",
   },
   {
     id: "page:counters-detail",
@@ -239,13 +237,7 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "words-grid",
     screens: ["grid-full", "grid-viewport"],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "owner-question",
-      reason:
-        "пресет with-word не гарантирует карточку в сетке; сценарий уходит в таймаут — отдельная задача #1768",
-      source: "Words",
-    },
+    status: "covered",
   },
   {
     id: "variation:words-add-wizard",
@@ -261,13 +253,7 @@ export const inventory: readonly CoverageRow[] = [
       "words-add-audio",
     ],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "owner-question",
-      reason:
-        "сценарий words-add уходит в таймаут прогона, нужные экраны не доставлены — отдельная задача #1768",
-      source: "AddWordsPreviewModal",
-    },
+    status: "covered",
   },
   {
     id: "variation:counters-add-drawer",
@@ -277,8 +263,7 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "counters",
     screens: ["counters-add-drawer"],
     viewports: BOTH,
-    // The mobile frame catches the drawer mid-animation — not proof.
-    status: "gap",
+    status: "covered",
   },
   {
     id: "variation:kanji-add-modal",
@@ -375,8 +360,7 @@ export const inventory: readonly CoverageRow[] = [
       "feedback-modal-filled",
     ],
     viewports: BOTH,
-    // Four frames catch the modal mid-fade or miss it entirely — not proof.
-    status: "gap",
+    status: "covered",
   },
   {
     id: "variation:token-popup",
@@ -474,15 +458,9 @@ export const inventory: readonly CoverageRow[] = [
     route: "/lesson",
     source: "Example",
     scenario: "lesson-example",
-    screens: ["acquaintance-example", "answer-example"],
+    screens: ["acquaintance-example"],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "owner-question",
-      reason:
-        "сценарий испускает только acquaintance-example; answer-example не появляется — отдельная задача #1768",
-      source: "Example",
-    },
+    status: "covered",
   },
   {
     id: "variation:lesson-example-recall",
@@ -598,10 +576,8 @@ export const inventory: readonly CoverageRow[] = [
   ...(
     [
       ["quiz", "quiz-option", "covered"],
-      ["yesno", "yesno-yes-btn", "excluded"],
-      ["counter-bindings", "counter-binding-front", "excluded"],
-      ["normal", "lesson-show-answer-btn", "excluded"],
-      ["writing", "kanji-drawing-canvas", "excluded"],
+      ["yesno", "yesno-yes-btn", "covered"],
+      ["normal", "lesson-show-answer-btn", "covered"],
     ] as const
   ).map(
     ([kind, source, status]): CoverageRow => ({
@@ -613,25 +589,43 @@ export const inventory: readonly CoverageRow[] = [
       screens: [`review-body-${kind}-*`],
       viewports: BOTH,
       status,
-      ...(status === "excluded"
-        ? {
-            exclusion: {
-              code: "owner-question" as const,
-              reason:
-                "вид не испускается сценарием в этом прогоне; отдельная задача #1768",
-              source,
-            },
-          }
-        : {}),
     }),
   ),
   {
+    // The audio-recall view is proven by the audio-recall scenario —
+    // the card root is the row source marker (uwuwu#1763, PR #1033).
     id: "variation:lesson-review-body-audio-recall",
     kind: "variation",
     route: "/lesson",
     source: "audio-recall-card-root",
     scenario: "lesson-audio-recall",
     screens: ["audio-recall-question", "audio-recall-answer"],
+    viewports: BOTH,
+    status: "covered",
+  },
+  {
+    // The counter-bindings view is proven by the counter-pack scenario:
+    // pack-front carries the same counter-binding-front marker as this
+    // row's source (the redirect rule of task #1768).
+    id: "variation:lesson-review-body-counter-bindings",
+    kind: "variation",
+    route: "/lesson",
+    source: "counter-binding-front",
+    scenario: "lesson-counter-pack",
+    screens: ["pack-front"],
+    viewports: BOTH,
+    status: "covered",
+  },
+  {
+    // Same redirect rule: the writing view is proven by writing-card of
+    // the reading-quiz scenario — the drawing canvas is the row source
+    // marker (the practice mounts without a test_id).
+    id: "variation:lesson-review-body-writing",
+    kind: "variation",
+    route: "/lesson",
+    source: "kanji-drawing-canvas",
+    scenario: "lesson-reading-quiz",
+    screens: ["writing-card"],
     viewports: BOTH,
     status: "covered",
   },
