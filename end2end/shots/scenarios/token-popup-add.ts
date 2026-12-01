@@ -206,6 +206,16 @@ async function captureHiddenState(page: Page, sink: ShotSink): Promise<void> {
     const surface = tokens === 0 ? null : await findSurfaceByText(page, deckWord);
     const opened = surface === null ? false : await openToken(page, surface, deckWord);
     const settledState = opened ? await settlePopup(page).catch(() => null) : null;
+    if (settledState === null && opened) {
+      const html = await page
+        .locator(".token-popup")
+        .first()
+        .innerHTML()
+        .catch(() => "(no popup)");
+      console.warn(
+        `[shots:token-popup-add] popup dump for ${deckWord}: ${html.slice(0, 500)}`,
+      );
+    }
     await closePopup(page);
     console.warn(
       `[shots:token-popup-add] hidden try ${deckWord}: examples=${examples} tokens=${tokens} opened=${opened} verdict=${settledState?.verdict ?? "none"} checking=${settledState?.checkingSeen ?? false}`,
