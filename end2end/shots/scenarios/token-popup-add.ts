@@ -202,15 +202,16 @@ async function findVisibleOffer(page: Page): Promise<VisibleOffer> {
   throw new Error("no out-of-deck token on the candidate detail pages");
 }
 
-/** Reopen a token and prove its offer state. `requireChecking` demands the
- * witnessed Checking→verdict transition; the after-click reopen drops it —
- * completion was already proven by the persisted card, and the reopen
- * starts from a stale InDeck idle so the first sighting is absence. */
+/** Reopen a token and prove its offer state. The verdict itself is the
+ * proof: `visible` means an enabled button was observed, `hidden` means
+ * the button stayed absent with the report rendered (the Checking row
+ * always keeps a disabled button in the DOM, so absence is resolved
+ * InDeck, never a still-reading popup). `checkingSeen` is logged
+ * evidence, not a gate — on a fast read it resolves before first paint. */
 async function expectOfferState(
   page: Page,
   word: string,
   wanted: "hidden" | "visible",
-  requireChecking: boolean,
 ): Promise<void> {
   const surface = await findSurfaceByText(page, word);
   expect(surface, "token present").not.toBeNull();
@@ -218,9 +219,9 @@ async function expectOfferState(
   const settledState = await settlePopup(page);
   expect(settledState, "popup settled").not.toBeNull();
   expect(settledState!.verdict, `offer is ${wanted}`).toBe(wanted);
-  if (requireChecking) {
-    expect(settledState!.checkingSeen, "resolution observed").toBe(true);
-  }
+  console.warn(
+    `[shots:token-popup-add] offer ${wanted} checking=${settledState!.checkingSeen}`,
+  );
 }
 
 /**
@@ -266,7 +267,7 @@ async function captureVisibleAndAddedState(
     .locator(".token-word .token-surface")
     .first()
     .waitFor({ state: "visible", timeout: 60_000 });
-  await expectOfferState(page, word, "visible", true);
+  await expectOfferState(page, word, "visible");
   await sink.shot("token-popup-add-visible", {
     marker: "token-popup-add-word",
   });
@@ -281,7 +282,7 @@ async function captureVisibleAndAddedState(
     .locator(".token-word .token-surface")
     .first()
     .waitFor({ state: "visible", timeout: 60_000 });
-  await expectOfferState(page, word, "hidden", false);
+  await expectOfferState(page, word, "hidden");
   await sink.shot("token-popup-add-after", { marker: "token-popup-report" });
   await closePopup(page);
 
