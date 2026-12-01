@@ -1,8 +1,5 @@
 {
   "schema": 1,
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null,
   "scenario": "lesson-review-body",
   "screen": "review-body-yesno-1",
   "route": "/lesson",
@@ -11,10 +8,13 @@
   "width": 390,
   "height": 844,
   "fullPage": false,
-  "capturedAt": "2026-11-29T15:04:12.775Z",
-  "commit": "3fd3620751c36435e6d18e236171fa5afca257b3",
-  "baseURL": "http://localhost:1441",
-  "cdnBaseUrl": "http://localhost:8091",
-  "bytes": 200653,
-  "sha256": "7cdf0e841733476f2683aa0159361005ece0fd7bd693a5bd5c5c8f4cf000d3ba"
+  "bytes": 257044,
+  "sha256": "62d1eeab12468a822bf07c54d800662906d33489fa926fc5850fb8d78218b743",
+  "capturedAt": "2026-12-01T10:53:24.450Z",
+  "commit": "bc6e56ae6e96af753a9ef602c76e43c4a2dffd80",
+  "baseURL": "http://localhost:11420",
+  "cdnBaseUrl": "http://localhost:18080",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-yesno-1--mobile-62d1eeab.png",
+  "uploadedSha256": "62d1eeab12468a822bf07c54d800662906d33489fa926fc5850fb8d78218b743",
+  "uploadedAt": "2026-12-01T10:58:24.876Z"
 }

@@ -8,13 +8,13 @@
   "width": 390,
   "height": 844,
   "fullPage": false,
-  "bytes": 212950,
-  "sha256": "00d7bd77ab5b3ba6782025cd1333bc3f0ee5b982deaebed08863cf25763a6188",
-  "capturedAt": "2026-12-01T09:45:56.167Z",
-  "commit": "dfc931ed82ea5a704e7f62a8765ee9f4cb9e9a61",
+  "bytes": 211936,
+  "sha256": "6b60c56c6c384937a88345e9ea0e7bca6ce61a71d529749a51888439827b1b2a",
+  "capturedAt": "2026-12-01T10:45:11.054Z",
+  "commit": "bc6e56ae6e96af753a9ef602c76e43c4a2dffd80",
   "baseURL": "http://localhost:11420",
   "cdnBaseUrl": "http://localhost:18080",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--quiz-question--mobile-00d7bd77.png",
-  "uploadedSha256": "00d7bd77ab5b3ba6782025cd1333bc3f0ee5b982deaebed08863cf25763a6188",
-  "uploadedAt": "2026-12-01T10:00:01.571Z"
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--quiz-question--mobile-6b60c56c.png",
+  "uploadedSha256": "6b60c56c6c384937a88345e9ea0e7bca6ce61a71d529749a51888439827b1b2a",
+  "uploadedAt": "2026-12-01T10:58:18.810Z"
 }

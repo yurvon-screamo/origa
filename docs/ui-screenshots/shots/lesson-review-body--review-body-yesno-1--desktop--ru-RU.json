@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 358929,
-  "sha256": "ed3f961924b0eb8250ffbcc9d04bf3aabd53d8d2029150d740973f32f55ffd42",
-  "capturedAt": "2026-11-29T15:01:00.295Z",
-  "commit": "3fd3620751c36435e6d18e236171fa5afca257b3",
-  "baseURL": "http://localhost:1441",
-  "cdnBaseUrl": "http://localhost:8091",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "bytes": 433015,
+  "sha256": "4a58e3e1589e26920b1d7a76d5768baa7787966542ef993737468f719d21108d",
+  "capturedAt": "2026-12-01T10:48:52.454Z",
+  "commit": "bc6e56ae6e96af753a9ef602c76e43c4a2dffd80",
+  "baseURL": "http://localhost:11420",
+  "cdnBaseUrl": "http://localhost:18080",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-yesno-1--desktop-4a58e3e1.png",
+  "uploadedSha256": "4a58e3e1589e26920b1d7a76d5768baa7787966542ef993737468f719d21108d",
+  "uploadedAt": "2026-12-01T10:58:21.946Z"
 }

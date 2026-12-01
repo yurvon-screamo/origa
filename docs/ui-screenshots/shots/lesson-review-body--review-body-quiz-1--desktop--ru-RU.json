@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 406081,
-  "sha256": "e25dd07f1214b487df1203b58a0548957c1b0ab69e34056850c1d39eb4f7270a",
-  "capturedAt": "2026-12-01T09:51:10.574Z",
-  "commit": "dfc931ed82ea5a704e7f62a8765ee9f4cb9e9a61",
+  "bytes": 404708,
+  "sha256": "f559e7752e3442fe379ad879168cb2e891786426b34691ae7570eac342f43cb4",
+  "capturedAt": "2026-12-01T10:49:25.390Z",
+  "commit": "bc6e56ae6e96af753a9ef602c76e43c4a2dffd80",
   "baseURL": "http://localhost:11420",
   "cdnBaseUrl": "http://localhost:18080",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-1--desktop-e25dd07f.png",
-  "uploadedSha256": "e25dd07f1214b487df1203b58a0548957c1b0ab69e34056850c1d39eb4f7270a",
-  "uploadedAt": "2026-12-01T10:00:07.932Z"
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-1--desktop-f559e775.png",
+  "uploadedSha256": "f559e7752e3442fe379ad879168cb2e891786426b34691ae7570eac342f43cb4",
+  "uploadedAt": "2026-12-01T10:58:23.002Z"
 }

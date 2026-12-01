@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 283105,
-  "sha256": "5cdce2c1aea0e66654ff45dfd43b61b7d819b907e8fb7c8036f598ff7ab53c76",
-  "capturedAt": "2026-12-01T09:44:03.998Z",
-  "commit": "dfc931ed82ea5a704e7f62a8765ee9f4cb9e9a61",
+  "bytes": 282128,
+  "sha256": "7b9041d402bd9366276b9d470f76d77d6358cafe1f4cf3d964c04a57e55c288a",
+  "capturedAt": "2026-12-01T10:43:09.249Z",
+  "commit": "bc6e56ae6e96af753a9ef602c76e43c4a2dffd80",
   "baseURL": "http://localhost:11420",
   "cdnBaseUrl": "http://localhost:18080",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--writing-card--desktop-5cdce2c1.png",
-  "uploadedSha256": "5cdce2c1aea0e66654ff45dfd43b61b7d819b907e8fb7c8036f598ff7ab53c76",
-  "uploadedAt": "2026-12-01T09:59:59.370Z"
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--writing-card--desktop-7b9041d4.png",
+  "uploadedSha256": "7b9041d402bd9366276b9d470f76d77d6358cafe1f4cf3d964c04a57e55c288a",
+  "uploadedAt": "2026-12-01T10:58:16.563Z"
 }
