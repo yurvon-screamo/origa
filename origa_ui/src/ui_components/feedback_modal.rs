@@ -162,6 +162,7 @@ pub fn FeedbackModal() -> impl IntoView {
             is_open=is_open
             title=title
             block_close=block_close
+            class=Signal::derive(|| "feedback-modal".to_string())
         >
             <Show
                 when=move || state.get() == FormState::Success

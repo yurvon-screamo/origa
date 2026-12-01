@@ -13,6 +13,10 @@ pub fn Modal(
     /// being discarded mid-send.
     #[prop(optional, into, default = Signal::from(false))]
     block_close: Signal<bool>,
+    /// Extra class for the modal box (additive, neutral for other callers;
+    /// uwuwu#1800 uses it to scope the close-button axis fix).
+    #[prop(optional, into)]
+    class: Signal<String>,
     children: ChildrenFn,
 ) -> impl IntoView {
     let children = StoredValue::new(children);
@@ -95,10 +99,16 @@ pub fn Modal(
     };
 
     let modal_class = move || {
-        if is_closing.get() {
+        let base = if is_closing.get() {
             "modal-content anima-modal-exit"
         } else {
             "modal-content anima-modal-enter"
+        };
+        let extra = class.get();
+        if extra.trim().is_empty() {
+            base.to_string()
+        } else {
+            format!("{base} {}", extra.trim())
         }
     };
 

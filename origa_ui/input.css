@@ -42,7 +42,7 @@
     var(--accent-olive) 40%,
     transparent
   );
-  --backdrop: color-mix(in srgb, var(--fg-black) 60%, transparent);
+  --backdrop: var(--bg-cream);
   --token-highlight: #d2d5c3;
   --token-highlight-active: #d2d5c3;
 
@@ -6907,6 +6907,82 @@ rt {
   gap: var(--space-sm);
   justify-content: flex-end;
   margin-top: var(--space-xs);
+}
+
+/* Feedback reasons (uwuwu#1800, US-3): local rows reusing the visual
+   checkbox-box primitive, not the `Checkbox` component (its input is
+   `display: none` and its label is `.sr-only` — both violate the visible
+   label + keyboard focus requirements of this form). */
+.feedback-reasons {
+  border: none;
+  margin: 0 0 var(--space-sm);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.feedback-reason {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.feedback-reason .feedback-reason__input {
+  display: block;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.feedback-reason__label {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  letter-spacing: 0.05em;
+}
+
+.feedback-reason .feedback-reason__input:focus-visible + .checkbox-box {
+  outline: 2px solid var(--accent-terracotta);
+  outline-offset: 2px;
+}
+
+.feedback-reason .feedback-reason__input:checked + .checkbox-box::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  background: var(--fg-black);
+}
+
+/* Feedback comment field (uwuwu#1800, US-1/US-2): exactly one focus
+   indicator (the hard offset) and a sentence-case placeholder that hides
+   on focus so the caret never overlaps the hint text. */
+.feedback-comment::placeholder {
+  text-transform: none;
+  letter-spacing: 0.05em;
+}
+
+textarea.feedback-comment:focus::placeholder {
+  color: transparent;
+}
+
+.feedback-comment.anima-focus-ring:focus-visible {
+  outline: none;
+}
+
+/* Feedback header axis (uwuwu#1800, US-2): title and close button share
+   one horizontal axis inside this modal only. */
+.feedback-modal .modal-header {
+  align-items: center;
+}
+
+.feedback-modal .modal-header .drawer-header {
+  margin-top: 0;
 }
 
 /* Success state: check-draw + auto-close. */
