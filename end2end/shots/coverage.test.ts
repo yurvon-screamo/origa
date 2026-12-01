@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { test } from "node:test";
 
+import { localProofContext } from "../scripts/shots-commands.ts";
+import { repoRoot } from "./config.ts";
 import { buildStaticInput } from "./coverage-input.ts";
 import { inventory } from "./coverage-inventory.ts";
 import {
@@ -14,12 +18,16 @@ import {
   type StaticCheckInput,
 } from "./coverage.ts";
 import {
+  readProof,
+  repoImageName,
   sha256Hex,
   stampProof,
   type ShotEntry,
   type ShotProof,
 } from "./manifest.ts";
+import { readRegistry } from "./registry.ts";
 import { minimalPng } from "./test-png.ts";
+import type { ViewportTag } from "./viewports.ts";
 
 async function staticInput(): Promise<StaticCheckInput> {
   return await buildStaticInput();
@@ -107,6 +115,59 @@ test("the router table has every application route", async () => {
 
 test("the committed inventory satisfies the structural invariants", async () => {
   assert.deepEqual(checkStatic(await staticInput()), []);
+});
+
+test("the review-body audio-recall row is proved by the audio-recall scenario frames", async () => {
+  const rows = inventory.filter(
+    (item) =>
+      item.id === "variation:lesson-audio-recall" ||
+      item.id === "variation:lesson-review-body-audio-recall",
+  );
+  assert.equal(rows.length, 2);
+  const family = rows.find(
+    (item) => item.id === "variation:lesson-review-body-audio-recall",
+  );
+  assert.equal(family?.status, "covered");
+  assert.equal(family?.scenario, "lesson-audio-recall");
+  assert.deepEqual(family?.screens, [
+    "audio-recall-question",
+    "audio-recall-answer",
+  ]);
+
+  const frames = ["audio-recall-question", "audio-recall-answer"].flatMap(
+    (screen) => [
+      frame("lesson-audio-recall", screen, "desktop"),
+      frame("lesson-audio-recall", screen, "mobile"),
+    ],
+  );
+  const issues = await compareManifest(rows, frames, ctxFor(frames));
+  assert.deepEqual(issues, []);
+  assert.deepEqual(provedRows(rows, issues).sort(), [
+    "variation:lesson-audio-recall",
+    "variation:lesson-review-body-audio-recall",
+  ]);
+});
+
+test("the old review-body binding stays red against audio-recall frames", async () => {
+  const old = row({
+    id: "variation:lesson-review-body-audio-recall",
+    source: "audio-recall-card-root",
+    scenario: "lesson-review-body",
+    screens: ["review-body-audio-recall-*"],
+  });
+  const frames = [
+    frame("lesson-audio-recall", "audio-recall-question", "desktop"),
+    frame("lesson-audio-recall", "audio-recall-question", "mobile"),
+  ];
+  const issues = await compareManifest([old], frames, ctxFor(frames));
+  assert.ok(
+    issues.some((issue) =>
+      issue.problem.includes(
+        'no desktop frame for screen "review-body-audio-recall-*"',
+      ),
+    ),
+  );
+  assert.deepEqual(provedRows([old], issues), []);
 });
 
 test("every catalog scenario is named by an inventory row", async () => {
@@ -434,4 +495,102 @@ test("a no-scenario exclusion is not printed as an open owner question", () => {
   const report = formatCoverageReport([item], []);
   assert.doesNotMatch(report, /Вопросы владельцу:/);
   assert.match(report, /excluded test:no-scenario — no-scenario:/);
+});
+
+const grammarIds = [
+  "page:grammar-detail",
+  "variation:grammar-practice",
+  "variation:grammar-practice-answer-complete",
+];
+
+function grammarRows(): CoverageRow[] {
+  return grammarIds.map((id) => {
+    const item = inventory.find((entry) => entry.id === id);
+    assert.ok(item, `${id} missing from the inventory`);
+    return item;
+  });
+}
+
+test("the grammar-detail rows are covered in both viewports", () => {
+  const rows = grammarRows();
+  for (const item of rows) {
+    assert.equal(item.status, "covered", `${item.id} is not covered`);
+    assert.equal(item.scenario, "grammar-detail");
+    assert.deepEqual(item.viewports, ["desktop", "mobile"]);
+    assert.equal(item.exclusion, undefined);
+  }
+
+  const answerRow = rows.find(
+    (item) => item.id === "variation:grammar-practice-answer-complete",
+  );
+  assert.ok(answerRow);
+  assert.ok(answerRow.screens.includes("grammar-practice-answer"));
+  assert.ok(answerRow.screens.includes("grammar-practice-complete"));
+});
+
+test("the committed grammar-detail registry proves the three rows", async () => {
+  const images = join(repoRoot, "docs", "ui-screenshots", "images");
+  const registry = await readRegistry(
+    join(repoRoot, "docs", "ui-screenshots", "shots"),
+  );
+  const entries: ShotEntry[] = registry
+    .filter((entry) => entry.scenario === "grammar-detail")
+    .map((entry) => ({
+      ...entry,
+      title: entry.scenario,
+      viewport: entry.viewport as ViewportTag,
+      file: join(
+        images,
+        repoImageName({ ...entry, viewport: entry.viewport as ViewportTag }),
+      ),
+    }));
+  // The unit suite has no reliable git ancestry (CI checks out a synthetic
+  // merge); HEAD ancestry is the CLI's external fact. Here the stamp itself
+  // is the expected commit — every frame must carry the same real proof.
+  const first = readProof(
+    await readFile(
+      join(
+        images,
+        repoImageName({ ...entries[0], viewport: entries[0].viewport }),
+      ),
+    ),
+  );
+  assert.ok(first, "the committed frame carries a proof stamp");
+  const base = localProofContext(images);
+  const ctx: ProofContext = {
+    ...base,
+    expectedCommit: first.commit,
+    isAncestor: (commit) => commit === first.commit,
+  };
+  const issues = await compareManifest(grammarRows(), entries, ctx);
+  assert.deepEqual(issues, []);
+  assert.deepEqual(provedRows(grammarRows(), issues), grammarIds);
+});
+
+test("a grammar-detail proof without the answer frames leaves its row unproved", async () => {
+  const rows = grammarRows();
+  const screens = [...new Set(rows.flatMap((item) => item.screens))];
+  const frames = screens
+    .filter((screen) => screen !== "grammar-practice-answer")
+    .flatMap((screen) =>
+      (["desktop", "mobile"] as const).map((viewport) =>
+        frame("grammar-detail", screen, viewport, "one-commit"),
+      ),
+    );
+
+  const issues = await compareManifest(rows, frames, ctxFor(frames));
+  assert.deepEqual(issues, [
+    {
+      row: "variation:grammar-practice-answer-complete",
+      problem: 'no desktop frame for screen "grammar-practice-answer"',
+    },
+    {
+      row: "variation:grammar-practice-answer-complete",
+      problem: 'no mobile frame for screen "grammar-practice-answer"',
+    },
+  ]);
+  assert.deepEqual(provedRows(rows, issues), [
+    "page:grammar-detail",
+    "variation:grammar-practice",
+  ]);
 });
