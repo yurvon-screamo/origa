@@ -1,7 +1,8 @@
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 import {
   closePopup,
+  gotoSoon,
   normalizeSurface,
   openToken,
   settlePopup,
@@ -107,9 +108,15 @@ export async function findToken(
   wanted: "hidden" | "visible",
   budget = 60,
   timeoutMs = 300_000,
+  skip: string[] = [],
 ): Promise<{ surface: Locator; text: string }> {
+  // Tried texts enter the map as settled-otherwise, so the scan passes
+  // over them. Only sound for wanted === "visible" (the sole caller):
+  // "hidden" entries are skipped, never returned as matches.
   const scan: ScanState = {
-    settled: new Map<string, "hidden" | "visible">(),
+    settled: new Map<string, "hidden" | "visible">(
+      skip.map((text) => [text, "hidden"] as const),
+    ),
     wanted,
     deadline: Date.now() + timeoutMs,
     budget,
@@ -147,4 +154,60 @@ export async function findSurfaceByText(
     }
   }
   return null;
+}
+
+/**
+ * The dictionary form the quick-add flow files the card under: the base
+ * line of the open popup when shown, else the surface text. A shown base
+ * line carries CJK (the dictionary form); a kana-only line on a kanji
+ * surface is the reading, and the target stays the surface.
+ */
+export async function resolveTarget(page: Page, surfaceText: string): Promise<string> {
+  const lines = await page
+    .locator(".token-popup .token-popup-reading")
+    .allTextContents();
+  const cjk = /[㐀-䶿一-鿿]/;
+  if (lines.length === 0) {
+    return surfaceText;
+  }
+  const last = (lines[lines.length - 1] ?? "").trim();
+  if (lines.length > 1) {
+    return last === "" ? surfaceText : last;
+  }
+  if (cjk.test(last)) {
+    return last;
+  }
+  return cjk.test(surfaceText) ? surfaceText : last;
+}
+/** Cards matching a grid search query — the creation proof that survives
+ * pagination, since the filter narrows the grid to the word. */
+export async function gridSearchCount(page: Page, query: string): Promise<number> {
+  await gotoSoon(page, "/words");
+  await page
+    .getByTestId("words-grid")
+    .waitFor({ state: "visible", timeout: 30_000 });
+  await page.getByTestId("words-search-input").fill(query);
+  await page.waitForTimeout(2_000);
+  return await page.getByTestId("words-card-item").count();
+}
+/** Reopen a token and prove its offer state. The verdict itself is the
+ * proof: `visible` means an enabled button was observed, `hidden` means
+ * the button stayed absent with the report rendered (the Checking row
+ * always keeps a disabled button in the DOM, so absence is resolved
+ * InDeck, never a still-reading popup). `checkingSeen` is logged
+ * evidence, not a gate — on a fast read it resolves before first paint. */
+export async function expectOfferState(
+  page: Page,
+  word: string,
+  wanted: "hidden" | "visible",
+): Promise<void> {
+  const surface = await findSurfaceByText(page, word);
+  expect(surface, "token present").not.toBeNull();
+  expect(await openToken(page, surface!, word)).toBe(true);
+  const settledState = await settlePopup(page);
+  expect(settledState, "popup settled").not.toBeNull();
+  expect(settledState!.verdict, `offer is ${wanted}`).toBe(wanted);
+  console.warn(
+    `[shots:token-popup-add] offer ${wanted} checking=${settledState!.checkingSeen}`,
+  );
 }
