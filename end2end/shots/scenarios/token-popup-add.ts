@@ -148,6 +148,7 @@ async function attemptToken(
   candidate: string,
   word: string,
   target: string,
+  consoleLines: string[],
 ): Promise<"done" | "skip"> {
   await openCandidateTokens(page, candidate);
   await expectOfferState(page, word, "visible");
@@ -159,6 +160,7 @@ async function attemptToken(
   const forms = await candidateForms(page, word, target);
   const stored = await waitForPersistedCardAnyForm(page, forms);
   if (stored === null) {
+    console.warn(`[shots:token-popup-add] console tap: ${consoleLines.slice(-8).join(" | ")}`);
     throw new Error(`use case did not persist a card for ${target}`);
   }
   console.warn(`[shots:token-popup-add] persisted as ${stored}`);
@@ -189,7 +191,15 @@ async function captureVisibleAndAddedState(
   // persisted card, reopened hidden, exactly one card. A token whose card
   // lands under another spelling (kana surface vs kanji dictionary form)
   // is skipped as unsuitable — not failed — since the gate honestly still
-  // offers it.
+  // offers it. Browser console lines from the use case are tapped to tell
+  // a genuinely broken click apart from an unanticipated stored form.
+  const consoleLines: string[] = [];
+  page.on("console", (message) => {
+    const text = message.text();
+    if (/quick-add|card creation|persist|duplicate|translation|from_text|tokeniz/i.test(text)) {
+      consoleLines.push(`[${message.type()}] ${text.slice(0, 300)}`);
+    }
+  });
   const tried = new Set<string>();
   const candidates = ["あいかわらず", "曖昧"];
   for (const candidate of candidates) {
@@ -211,7 +221,7 @@ async function captureVisibleAndAddedState(
         continue;
       }
       if (
-        (await attemptToken(page, sink, candidate, word, target)) === "done"
+        (await attemptToken(page, sink, candidate, word, target, consoleLines)) === "done"
       ) {
         return;
       }
