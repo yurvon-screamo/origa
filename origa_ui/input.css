@@ -6997,11 +6997,11 @@ textarea.feedback-comment:focus::placeholder {
     min-height: 44px;
   }
 
-  /* Quiet Cancel still reads as a second full-width box (uwuwu#1800,
-     UC-1): a framed Ghost on mobile, borderless Ghost on desktop. */
-  .feedback-actions .btn-ghost {
-    background: var(--bg-paper);
-    border-color: var(--border-dark);
+  /* Quiet Cancel keeps its Ghost face on mobile too (uwuwu#1800, NFT-1):
+     in Idle the disabled Send cannot dominate, so the Cancel dims with it
+     instead of outshining it; both 50/50 zones stay in place. */
+  .feedback-actions:has(.btn-filled:disabled) .btn-ghost {
+    opacity: 0.4;
   }
 }
 
