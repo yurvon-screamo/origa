@@ -88,16 +88,19 @@ async function candidateForms(
 }
 
 /**
- * Wait until any of the candidate spellings shows card actions on its
+ * Wait until one of the candidate spellings shows card actions on its
  * detail page: the page reads the repository on mount, so visible
  * actions prove the use case (including its local write) has finished.
- * Returns the spelling the card was filed under, or null on timeout.
+ * A cold dictionary download+inflate can stall the use case for minutes
+ * (the click gates on it); the persisted card is the ground truth, so
+ * this poll is deliberately long. Returns the spelling the card was
+ * filed under, or null on timeout.
  */
 async function waitForPersistedCardAnyForm(
   page: Page,
   forms: string[],
 ): Promise<string | null> {
-  const landed = Date.now() + 90_000;
+  const landed = Date.now() + 600_000;
   for (;;) {
     for (const form of forms) {
       await gotoSoon(page, `/words/${encodeURIComponent(form)}`);
