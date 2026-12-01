@@ -160,10 +160,15 @@ async function attemptToken(
   });
 
   await page.getByTestId("token-popup-add-word").click();
+  // The click must close the popup: that proves the callback ran and the
+  // use case was fired (a missed click would time out above instead).
+  await page
+    .locator(".token-popup")
+    .waitFor({ state: "hidden", timeout: 10_000 });
   const forms = await candidateForms(page, word, target);
   const stored = await waitForPersistedCardAnyForm(page, forms);
   if (stored === null) {
-    console.warn(`[shots:token-popup-add] console tap: ${consoleLines.slice(-8).join(" | ")}`);
+    console.warn(`[shots:token-popup-add] console tap: ${consoleLines.join(" | ")}`);
     throw new Error(`use case did not persist a card for ${target}`);
   }
   console.warn(`[shots:token-popup-add] persisted as ${stored}`);
@@ -194,13 +199,13 @@ async function captureVisibleAndAddedState(
   // persisted card, reopened hidden, exactly one card. A token whose card
   // lands under another spelling (kana surface vs kanji dictionary form)
   // is skipped as unsuitable — not failed — since the gate honestly still
-  // offers it. Browser console lines from the use case are tapped to tell
-  // a genuinely broken click apart from an unanticipated stored form.
+  // offers it. Every browser console line is tapped (ring buffer); on a
+  // stuck completion the dump shows whether the use case even ran.
   const consoleLines: string[] = [];
   page.on("console", (message) => {
-    const text = message.text();
-    if (/quick-add|card creation|persist|duplicate|translation|from_text|tokeniz/i.test(text)) {
-      consoleLines.push(`[${message.type()}] ${text.slice(0, 300)}`);
+    consoleLines.push(`[${message.type()}] ${message.text().slice(0, 200)}`);
+    if (consoleLines.length > 120) {
+      consoleLines.shift();
     }
   });
   const tried = new Set<string>();
