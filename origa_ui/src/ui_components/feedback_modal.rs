@@ -29,7 +29,7 @@ enum FormState {
 }
 
 /// One quick-reason row (uwuwu#1800, US-3): a local `<label>` with a visible
-/// signature, not the shared `Checkbox` — its input is `display: none` and
+/// label, not the shared `Checkbox` — its input is `display: none` and
 /// its label `.sr-only`, both violating this form's visible-label and
 /// keyboard-focus requirements.
 #[component]
@@ -58,6 +58,56 @@ fn FeedbackReasonRow(
     }
 }
 
+/// Quick-reason group (uwuwu#1800, US-3): the fieldset with the three
+/// multiselect rows. Extracted from `FeedbackModal` so the modal keeps
+/// its complexity budget; the rows stay dumb leaves (`FeedbackReasonRow`).
+#[component]
+fn FeedbackReasonGroup(
+    reasons: RwSignal<Vec<FeedbackReason>>,
+    #[prop(into)] sending: Signal<bool>,
+    on_toggle: Callback<FeedbackReason>,
+) -> impl IntoView {
+    let i18n = use_i18n();
+    // No required marker: the pair "reason or text" is required as a whole,
+    // not either part alone.
+    view! {
+        <fieldset class="feedback-reasons" data-testid="feedback-reasons">
+            <legend class="feedback-label">
+                {move || i18n.get_keys().feedback().message_label().inner().to_string() }
+            </legend>
+            <FeedbackReasonRow
+                reason=FeedbackReason::Typo
+                label=Signal::derive(move || {
+                    i18n.get_keys().feedback().reason_typo().inner().to_string()
+                })
+                checked=Signal::derive(move || reasons.get().contains(&FeedbackReason::Typo))
+                disabled=sending
+                test_id=Signal::derive(|| "feedback-reason-typo".to_string())
+                on_toggle=on_toggle
+            />
+            <FeedbackReasonRow
+                reason=FeedbackReason::Translation
+                label=Signal::derive(move || {
+                    i18n.get_keys().feedback().reason_translation().inner().to_string()
+                })
+                checked=Signal::derive(move || reasons.get().contains(&FeedbackReason::Translation))
+                disabled=sending
+                test_id=Signal::derive(|| "feedback-reason-translation".to_string())
+                on_toggle=on_toggle
+            />
+            <FeedbackReasonRow
+                reason=FeedbackReason::NoAudio
+                label=Signal::derive(move || {
+                    i18n.get_keys().feedback().reason_no_audio().inner().to_string()
+                })
+                checked=Signal::derive(move || reasons.get().contains(&FeedbackReason::NoAudio))
+                disabled=sending
+                test_id=Signal::derive(|| "feedback-reason-noaudio".to_string())
+                on_toggle=on_toggle
+            />
+        </fieldset>
+    }
+}
 /// Global feedback modal. Mount once (app shell) next to `ToastContainer`.
 /// Opening is driven by `FeedbackContext.draft`, not by props.
 #[component]
@@ -198,7 +248,6 @@ pub fn FeedbackModal() -> impl IntoView {
                 fallback=move || {
                     view! {
                         <div class="feedback-form" data-testid="feedback-form">
-                            // Subject block: the content the user is reporting.
                             <Show when=move || draft.get().is_some_and(|d| !d.subject.surface.is_empty())>
                                 <div class="feedback-subject" data-testid="feedback-subject">
                                     <div class="feedback-subject__surface font-serif">
@@ -217,50 +266,11 @@ pub fn FeedbackModal() -> impl IntoView {
                                 </div>
                             </Show>
 
-                            // Quick reasons (uwuwu#1800, US-3): multiselect, no
-                            // required marker — the pair "reason or text" is
-                            // required as a whole, not either part alone.
-                            <fieldset class="feedback-reasons" data-testid="feedback-reasons">
-                                <legend class="feedback-label">
-                                    {move || i18n.get_keys().feedback().message_label().inner().to_string() }
-                                </legend>
-                                <FeedbackReasonRow
-                                    reason=FeedbackReason::Typo
-                                    label=Signal::derive(move || {
-                                        i18n.get_keys().feedback().reason_typo().inner().to_string()
-                                    })
-                                    checked=Signal::derive(move || {
-                                        reasons.get().contains(&FeedbackReason::Typo)
-                                    })
-                                    disabled=Signal::derive(move || state.get() == FormState::Sending)
-                                    test_id=Signal::derive(|| "feedback-reason-typo".to_string())
-                                    on_toggle=toggle_reason
-                                />
-                                <FeedbackReasonRow
-                                    reason=FeedbackReason::Translation
-                                    label=Signal::derive(move || {
-                                        i18n.get_keys().feedback().reason_translation().inner().to_string()
-                                    })
-                                    checked=Signal::derive(move || {
-                                        reasons.get().contains(&FeedbackReason::Translation)
-                                    })
-                                    disabled=Signal::derive(move || state.get() == FormState::Sending)
-                                    test_id=Signal::derive(|| "feedback-reason-translation".to_string())
-                                    on_toggle=toggle_reason
-                                />
-                                <FeedbackReasonRow
-                                    reason=FeedbackReason::NoAudio
-                                    label=Signal::derive(move || {
-                                        i18n.get_keys().feedback().reason_no_audio().inner().to_string()
-                                    })
-                                    checked=Signal::derive(move || {
-                                        reasons.get().contains(&FeedbackReason::NoAudio)
-                                    })
-                                    disabled=Signal::derive(move || state.get() == FormState::Sending)
-                                    test_id=Signal::derive(|| "feedback-reason-noaudio".to_string())
-                                    on_toggle=toggle_reason
-                                />
-                            </fieldset>
+                            <FeedbackReasonGroup
+                                reasons=reasons
+                                sending=Signal::derive(move || state.get() == FormState::Sending)
+                                on_toggle=toggle_reason
+                            />
 
                             <label class="feedback-label" for="feedback-message">
                                 {move || i18n.get_keys().feedback().comment_label().inner().to_string() }
@@ -278,7 +288,6 @@ pub fn FeedbackModal() -> impl IntoView {
                                 class=Signal::derive(|| "feedback-comment".to_string())
                             />
 
-
                             <Show when=move || is_offline.get()>
                                 <div class="feedback-offline-hint" data-testid="feedback-offline-hint">
                                     {move || i18n.get_keys().feedback().offline_hint().inner().to_string()}
@@ -295,7 +304,6 @@ pub fn FeedbackModal() -> impl IntoView {
                                     {move || i18n.get_keys().feedback().submit_failed().inner().to_string()}
                                 </div>
                             </Show>
-
 
                             <div class="feedback-actions">
                                 <Button

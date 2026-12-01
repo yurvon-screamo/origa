@@ -434,6 +434,26 @@ async fn reason_rows_have_visible_labels_and_focusable_inputs() {
             visible.text_content().unwrap_or_default().trim().len() >= 2,
             "{test_id} has visible label text"
         );
+        // A `display: none`, `visibility: hidden` or zero-size label would
+        // also pass the blacklist/length asserts — the rect and computed
+        // style close the gap the class name cannot.
+        let win = web_sys::window().expect("window readable");
+        let rect = label.get_bounding_client_rect();
+        assert!(
+            rect.width() > 0.0 && rect.height() > 0.0,
+            "{test_id} label has a non-zero box"
+        );
+        let css = win
+            .get_computed_style(&label)
+            .expect("computed style readable")
+            .expect("style object present");
+        for prop in ["display", "visibility"] {
+            let value = css.get_property_value(prop).expect("property readable");
+            assert!(
+                value != "none" && value != "hidden",
+                "{test_id} label is rendered ({prop}={value})"
+            );
+        }
         // A `display: none` input keeps `tabIndex === 0` but never takes
         // focus — only a real focus proves keyboard reachability.
         let input = label

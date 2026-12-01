@@ -24,7 +24,7 @@ use leptos::wasm_bindgen::JsCast;
 use leptos::wasm_bindgen::JsValue;
 use wasm_bindgen_futures::JsFuture;
 
-use super::types::FeedbackReport;
+use super::types::{FeedbackReason, FeedbackReport};
 
 /// Why a submission did not go through.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -126,7 +126,7 @@ impl FeedbackSink for SentryFeedbackSink {
             let _ = Reflect::set(
                 &tags,
                 &JsValue::from_str("feedback_reasons"),
-                &JsValue::from_str(&super::types::FeedbackReason::join(&report.reasons)),
+                &JsValue::from_str(&FeedbackReason::join(&report.reasons)),
             );
         }
 

@@ -377,8 +377,8 @@ export const inventory: readonly CoverageRow[] = [
       "feedback-modal-filled",
     ],
     viewports: BOTH,
-    // Backdrop rests at full opacity (uwuwu#1800): pre-fix frames showed
-    // the lesson through the veil, not a mid-fade catch.
+    // Still `gap`: the WITHDRAWN pin (`coverage-gaps.test.ts`) holds this
+    // row until #1768 hands the line over — new frames alone don't flip it.
     status: "gap",
   },
   {
