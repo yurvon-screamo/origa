@@ -6878,11 +6878,6 @@ rt {
   color: var(--fg-black);
 }
 
-.feedback-label__required {
-  color: var(--accent-terracotta);
-  margin-left: 2px;
-}
-
 .feedback-offline-hint,
 .feedback-info {
   font-family: var(--font-mono);
