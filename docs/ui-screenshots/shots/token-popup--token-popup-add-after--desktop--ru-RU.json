@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "token-popup",
+  "screen": "token-popup-add-after",
+  "route": "/phrases",
+  "viewport": "desktop",
+  "locale": "ru-RU",
+  "width": 1280,
+  "height": 800,
+  "fullPage": false,
+  "bytes": 635722,
+  "sha256": "2d46da08d50b99fc0f13cd11766062ba2290f7e40bea0e4b27063928c3af48d1",
+  "capturedAt": "2026-12-01T04:37:40.188Z",
+  "commit": "25ee8dc78360708bc97b84baedf9777051d62a36",
+  "baseURL": "http://localhost:1432",
+  "cdnBaseUrl": "http://localhost:8092",
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
+}

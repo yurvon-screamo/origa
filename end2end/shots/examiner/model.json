@@ -320,6 +320,15 @@
     "token-popup:token-popup-report": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
+    "token-popup:token-popup-add-hidden": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "token-popup:token-popup-add-visible": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "token-popup:token-popup-add-after": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
     "word-examples:detail-full": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },

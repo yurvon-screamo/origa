@@ -396,7 +396,12 @@ export const inventory: readonly CoverageRow[] = [
     route: "/phrases",
     source: "token-popup",
     scenario: "token-popup",
-    screens: ["token-popup-report"],
+    screens: [
+      "token-popup-report",
+      "token-popup-add-hidden",
+      "token-popup-add-visible",
+      "token-popup-add-after",
+    ],
     viewports: BOTH,
     status: "covered",
   },
