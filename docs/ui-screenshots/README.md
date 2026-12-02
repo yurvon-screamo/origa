@@ -8,8 +8,8 @@
 
 | Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| examples-list | examples | mobile | ru-RU | 390×844 | 2026-12-02T01:41:50.402Z | a41f9183 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/examples--examples-list--mobile-fe8ea04e.png) |
-| examples-list | examples | desktop | ru-RU | 1280×800 | 2026-12-02T01:40:13.592Z | a41f9183 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/examples--examples-list--desktop-33dcdce6.png) |
+| examples-list | examples | mobile | ru-RU | 390×844 | 2026-12-02T02:50:57.528Z | 3e12d729 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/examples--examples-list--mobile-8badfbf6.png) |
+| examples-list | examples | desktop | ru-RU | 1280×800 | 2026-12-02T02:49:19.823Z | 3e12d729 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/examples--examples-list--desktop-e334404a.png) |
 | review-body-normal-1 | lesson-review-body | mobile | ru-RU | 390×844 | 2026-12-01T17:39:13.892Z | ca604b58 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-1--mobile-1c565f99.png) |
 | review-body-normal-3 | lesson-review-body | desktop | ru-RU | 1280×800 | 2026-12-01T17:36:26.072Z | ca604b58 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-3--desktop-c6cd6469.png) |
 | review-body-quiz-2 | lesson-review-body | desktop | ru-RU | 1280×800 | 2026-12-01T17:36:12.136Z | ca604b58 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-2--desktop-7b0f67e6.png) |
