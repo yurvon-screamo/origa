@@ -158,6 +158,7 @@ async function attemptToken(
   await sink.shot("token-popup-add-visible", {
     marker: "token-popup-add-word",
   });
+  const forms = await candidateForms(page, word, target);
 
   await page.getByTestId("token-popup-add-word").click();
   // The click must close the popup: that proves the callback ran and the
@@ -170,7 +171,10 @@ async function attemptToken(
   // reload the app and destroy its in-flight WASM task. No goto until
   // the write has had time to land.
   await page.waitForTimeout(60_000);
-  const forms = await candidateForms(page, word, target);
+  // Dump in-page (no navigation yet): the sequence around the click with
+  // timestamps shows whether the use case loaded its dictionaries, wrote,
+  // or silently skipped.
+  console.warn(`[shots:token-popup-add] tap@60s: ${consoleLines.join(" || ")}`);
   const stored = await waitForPersistedCardAnyForm(page, forms);
   if (stored === null) {
     console.warn(`[shots:token-popup-add] console tap: ${consoleLines.join(" | ")}`);
@@ -206,10 +210,12 @@ async function captureVisibleAndAddedState(
   // is skipped as unsuitable — not failed — since the gate honestly still
   // offers it. Every browser console line is tapped (ring buffer); on a
   // stuck completion the dump shows whether the use case even ran.
+  const t0 = Date.now();
   const consoleLines: string[] = [];
   page.on("console", (message) => {
-    consoleLines.push(`[${message.type()}] ${message.text().slice(0, 200)}`);
-    if (consoleLines.length > 120) {
+    const dt = ((Date.now() - t0) / 1000).toFixed(1);
+    consoleLines.push(`+${dt}s [${message.type()}] ${message.text().slice(0, 250)}`);
+    if (consoleLines.length > 400) {
       consoleLines.shift();
     }
   });
