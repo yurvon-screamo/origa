@@ -265,8 +265,8 @@ async function attemptToken(
   console.warn(`[shots:token-popup-add] persisted as ${stored}`);
 
   await openCandidateTokens(page, candidate);
-  const reopened = await findSurfaceByText(page, word);
-  if (reopened === null || !(await openToken(page, reopened, word))) {
+  const reopenedAfter = await findSurfaceByText(page, word);
+  if (reopenedAfter === null || !(await openToken(page, reopenedAfter, word))) {
     return "skip";
   }
   const settled = await settlePopup(page).catch(() => null);
@@ -274,7 +274,7 @@ async function attemptToken(
   if (settled === null || settled.verdict !== "hidden") {
     return "skip";
   }
-  await openToken(page, reopened, word);
+  await openToken(page, reopenedAfter, word);
   await sink.shot("token-popup-add-after", { marker: "token-popup-report" });
   await closePopup(page);
 
