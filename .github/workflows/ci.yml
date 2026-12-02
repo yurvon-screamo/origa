@@ -945,7 +945,41 @@ jobs:
               run: wasm-pack --version
 
             - name: Run WASM component tests
-              run: wasm-pack test --headless --chrome origa_ui --features csr
+              # Split into sequential groups (uwuwu#1800, variant В): the full
+              # suite in one browser session SIGKILLs the driver on CI runners
+              # (zero tests executed, 7 identical failures), while the same
+              # binary runs green locally. Each group gets a fresh browser
+              # session, so a sick session fails its group instead of the
+              # whole job, and the culprit area is visible in the group name.
+              # Filters are substring matches; the partition is exhaustive and
+              # disjoint (verified against the full test list: 105/99/63/34/
+              # 29/13/49/30/36). Keep it so: a new test file must fall into
+              # exactly one group (CI has no gate for this; review checks it).
+              run: |
+                  set -ux
+                  FAILED_GROUPS=""
+                  run_group() {
+                      local name="$1"
+                      shift
+                      echo "--- WASM group: $name ($*)"
+                      if ! wasm-pack test --headless --chrome origa_ui --features csr -- "$@"; then
+                          FAILED_GROUPS="$FAILED_GROUPS $name"
+                      fi
+                  }
+                  run_group "pages-lesson" "pages::lesson"
+                  run_group "pages-rest" "pages::" --skip "pages::lesson"
+                  run_group "ui-component" "ui_components::component_"
+                  run_group "ui-context" "ui_components::context_"
+                  run_group "ui-feedback" "ui_components::feedback_"
+                  run_group "ui-form" "ui_components::form_"
+                  run_group "ui-rest" "ui_components::" --skip "ui_components::component_" --skip "ui_components::context_" --skip "ui_components::feedback_" --skip "ui_components::form_"
+                  run_group "core" "core::"
+                  run_group "misc" --skip "pages::" --skip "ui_components::" --skip "core::"
+                  if [ -n "$FAILED_GROUPS" ]; then
+                      echo "FAILED WASM groups:$FAILED_GROUPS"
+                      exit 1
+                  fi
+                  echo "All WASM groups passed"
 
             - name: Dump CDN mirror access log
               # Positive hermeticity evidence: every dictionary/content
