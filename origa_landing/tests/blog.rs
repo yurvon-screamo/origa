@@ -1016,17 +1016,26 @@ async fn article_returns_200_with_h1(#[case] slug: &str, #[case] locale: &str) {
 #[rstest]
 #[case("learn-hiragana-katakana", "en")]
 #[case("learn-hiragana-katakana", "ru")]
+#[case("learn-hiragana-katakana", "ko")]
+#[case("learn-hiragana-katakana", "vi")]
 #[case("jlpt-n5-preparation", "en")]
 #[case("jlpt-n5-preparation", "ru")]
+#[case("jlpt-n5-preparation", "ko")]
+#[case("jlpt-n5-preparation", "vi")]
 #[case("japanese-textbooks-beginners", "en")]
 #[case("japanese-textbooks-beginners", "ru")]
+#[case("japanese-textbooks-beginners", "ko")]
+#[case("japanese-textbooks-beginners", "vi")]
 #[case("how-many-kanji-to-learn", "en")]
 #[case("how-many-kanji-to-learn", "ru")]
+#[case("how-many-kanji-to-learn", "ko")]
+#[case("how-many-kanji-to-learn", "vi")]
 #[case("learn-japanese-from-anime", "en")]
 #[case("learn-japanese-from-anime", "ru")]
+#[case("learn-japanese-from-anime", "ko")]
+#[case("learn-japanese-from-anime", "vi")]
 // Native-render smoke for the previously EN+RU-only cluster (now full
-// coverage): en/ru cases predate the KO/VI translations and stay as the
-// minimal smoke; full coverage is asserted by the hreflang test below.
+// coverage #1840): all four locales must render natively.
 #[tokio::test]
 async fn partial_coverage_article_returns_200_with_h1(#[case] slug: &str, #[case] locale: &str) {
     let uri = format!("{}/blog/{slug}", locale_prefix(locale));
@@ -1232,5 +1241,74 @@ async fn all_internal_links_in_article_bodies_resolve() {
     assert!(
         !checked.is_empty(),
         "link collector unexpectedly found no links; the extractor is broken"
+    );
+}
+
+// =========================================================================
+// #1840 audit regressions: og:locale:alternate + localized og:image on blog
+// =========================================================================
+
+#[tokio::test]
+async fn blog_article_emits_og_locale_alternates_for_translations() {
+    // A-13: BlogPostPage used to emit only og:locale, no alternates —
+    // while / and /download (PageMeta) emitted the full set. Alternates
+    // must list the other translation locales, never the canonical itself.
+    let (_, body) = get("/blog/anki-alternative-japanese").await;
+    assert!(
+        body.contains(r#"property="og:locale" content="en_US""#),
+        "EN article must declare og:locale=en_US"
+    );
+    for alt in ["ru_RU", "ko_KR", "vi_VN"] {
+        assert!(
+            body.contains(&format!(
+                r#"property="og:locale:alternate" content="{alt}""#
+            )),
+            "EN article must declare og:locale:alternate {alt}"
+        );
+    }
+    assert_eq!(
+        body.matches(r#"property="og:locale:alternate""#).count(),
+        3,
+        "EN full-coverage article must emit exactly 3 alternates"
+    );
+}
+
+#[tokio::test]
+async fn ko_blog_article_og_alternates_exclude_self() {
+    let (_, body) = get("/ko/blog/anki-alternative-japanese").await;
+    assert!(
+        body.contains(r#"property="og:locale" content="ko_KR""#),
+        "KO article must declare og:locale=ko_KR"
+    );
+    for alt in ["en_US", "ru_RU", "vi_VN"] {
+        assert!(
+            body.contains(&format!(
+                r#"property="og:locale:alternate" content="{alt}""#
+            )),
+            "KO article must declare og:locale:alternate {alt}"
+        );
+    }
+    assert!(
+        !body.contains(r#"property="og:locale:alternate" content="ko_KR""#),
+        "KO article must not list itself as its own alternate"
+    );
+}
+
+#[tokio::test]
+async fn ko_vi_blog_og_image_is_localized() {
+    // A-09: KO/VI used to serve en.hero.png. og:image must now be locale-specific.
+    let (_, ko_body) = get("/ko/blog/anki-alternative-japanese").await;
+    assert!(
+        ko_body.contains(
+            r#"property="og:image" content="https://origa.uwuwu.net/images/ko.hero.png""#
+        ),
+        "KO article og:image must be ko.hero.png"
+    );
+    let (_, vi_body) = get("/vi/blog/anki-alternative-japanese").await;
+    assert!(
+        vi_body.contains(
+            r#"property="og:image" content="https://origa.uwuwu.net/images/vi.hero.png""#
+        ),
+        "VI article og:image must be vi.hero.png"
     );
 }

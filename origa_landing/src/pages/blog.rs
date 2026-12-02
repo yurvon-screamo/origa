@@ -232,6 +232,13 @@ fn render_article(
         <Meta property="og:image" content=meta.og_image.clone()/>
         <Meta property="og:url" content=meta.canonical.clone()/>
         <Meta property="og:locale" content=meta.og_locale/>
+        {translation_locales
+            .iter()
+            .filter(|loc| **loc != meta.canonical_locale)
+            .map(|loc| {
+                view! { <Meta property="og:locale:alternate" content=loc.og_locale()/> }
+            })
+            .collect_view()}
         <Meta name="twitter:card" content="summary_large_image"/>
         <Meta name="twitter:title" content=post.frontmatter.meta_title.clone()/>
         <Meta name="twitter:description" content=post.frontmatter.meta_description.clone()/>

@@ -53,16 +53,16 @@ fn is_iso_date(value: &str) -> bool {
 
 #[test]
 fn lastmod_appears_once_per_url() {
-    // Each <url> element carries exactly one <lastmod>. As of 2026-10 the
+    // Each <url> element carries exactly one <lastmod>. As of 2026-12 the
     // count is: 7 static page groups × 5 locales (35, JA added in #772)
     // + 4 blog index URLs
-    // + 7 full articles × 4 locales (28) + 5 EN+RU articles × 2 locales (10)
+    // + 12 full articles × 4 locales (48, 2026-08 cluster KO/VI shipped #1840)
     // + JFT-Basic cluster: 1 article × 3 locales (3) + 3 VI-only articles (3)
-    // + docs (2 index + 10 article pairs × 4 locales = 44) = 127 <url>
+    // + docs (2 index + 10 article pairs × 4 locales = 44) = 137 <url>
     // entries. The count assertion catches drift in either direction — a
     // missing locale variant or a duplicate entry.
     let values = lastmod_values(&sitemap_contents());
-    assert_eq!(values.len(), 127, "expected one <lastmod> per <url>");
+    assert_eq!(values.len(), 137, "expected one <lastmod> per <url>");
 }
 
 #[test]
@@ -72,17 +72,9 @@ fn every_url_block_has_full_hreflang_alternate_set() {
     //   (en/ru/ko/vi/ja + x-default). Detected via the /ja URL, which only
     //   static blocks advertise while JA blog/docs are out of the sitemap.
     // - Blog core and docs with all 4 locales: 5 entries
-    //   (en/ru/ko/vi + x-default).
-    // - The EN+RU-only blog cluster (2026-08): 3 entries (en/ru + x-default)
-    //   — alternates must point only at translations that exist (see the
-    //   partial-coverage cases in tests/blog.rs).
-    const PARTIAL_COVERAGE_PATHS: &[&str] = &[
-        "/blog/learn-hiragana-katakana",
-        "/blog/jlpt-n5-preparation",
-        "/blog/japanese-textbooks-beginners",
-        "/blog/how-many-kanji-to-learn",
-        "/blog/learn-japanese-from-anime",
-    ];
+    //   (en/ru/ko/vi + x-default). Since #1840 the 2026-08 cluster ships
+    //   KO/VI too, so no EN+RU-only partial class remains.
+    const PARTIAL_COVERAGE_PATHS: &[&str] = &[];
     let xml = sitemap_contents();
     for block in xml.split("<url>").skip(1) {
         let url_block = block.split("</url>").next().unwrap_or(block);

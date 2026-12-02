@@ -27,17 +27,19 @@ const PUBLIC_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/public");
 const IMAGES_DIR: &str = "images";
 
 /// Every file allowed under `public/images/`.
-const EXPECTED_IMAGES: [&str; 26] = [
+const EXPECTED_IMAGES: [&str; 28] = [
     // Collages and the logo — referenced literally from the pages and from
     // the root READMEs (which render them through relative paths).
     "images/content.png",
     "images/en.all_in_one.png",
     "images/en.hero.png",
     "images/en.learn.png",
+    "images/ko.hero.png",
     "images/logo.png",
     "images/ru.all_in_one.png",
     "images/ru.hero.png",
     "images/ru.learn.png",
+    "images/vi.hero.png",
     // Application captures — webp, two locales, built from format strings.
     "images/app/en.car.grammar.webp",
     "images/app/en.car.lesson.webp",

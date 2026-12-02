@@ -64,7 +64,10 @@ impl Locale {
 
     pub fn image_prefix(&self) -> &'static str {
         match self {
-            Locale::Ko | Locale::Vi | Locale::Ja => "en",
+            // JA still falls back to EN until a ja.hero.png ships (only the
+            // official Apple badge artwork is allowed, same interim rule as
+            // the App Store badge in download.rs).
+            Locale::Ja => "en",
             _ => self.as_str(),
         }
     }

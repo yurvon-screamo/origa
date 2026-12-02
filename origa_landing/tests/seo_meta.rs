@@ -722,3 +722,81 @@ async fn blog_article_jsonld_dates_match_og_times() {
         "Article JSON-LD dateModified must match the frontmatter `lastmod` ({lastmod}): {json}"
     );
 }
+
+#[tokio::test]
+async fn ko_vi_footer_labels_are_localized() {
+    // A-10: KO/VI footer Legal column used to render English fallback
+    // ("Legal / Privacy Policy / Terms of Service") while RU was translated.
+    let ko_body = get_body("/ko").await;
+    assert!(
+        ko_body.contains("법률"),
+        "KO footer must render localized legal heading"
+    );
+    assert!(
+        ko_body.contains("개인정보처리방침"),
+        "KO footer must render localized privacy link"
+    );
+    assert!(
+        ko_body.contains("이용약관"),
+        "KO footer must render localized terms link"
+    );
+    let vi_body = get_body("/vi").await;
+    assert!(
+        vi_body.contains("Pháp lý"),
+        "VI footer must render localized legal heading"
+    );
+    assert!(
+        vi_body.contains("Chính sách quyền riêng tư"),
+        "VI footer must render localized privacy link"
+    );
+    assert!(
+        vi_body.contains("Điều khoản sử dụng"),
+        "VI footer must render localized terms link"
+    );
+}
+
+#[tokio::test]
+async fn download_has_no_msi_no_play_no_ms_links() {
+    // A-01/A-02: /download must link only existing channels. Windows formats
+    // must not advertise .msi (no such asset); Play/MS Store links stay out
+    // until #1031 (Play) and an MS channel decision land.
+    for uri in ["/download", "/ru/download", "/ko/download", "/vi/download"] {
+        let body = get_body(uri).await;
+        assert!(
+            !body.contains(".msi"),
+            "/download must not mention .msi on {uri}"
+        );
+        assert!(
+            !body.to_lowercase().contains("play.google.com"),
+            "/download must not link Play before #1031 on {uri}"
+        );
+        assert!(
+            !body.to_lowercase().contains("microsoft.com/store")
+                && !body.to_lowercase().contains("apps.microsoft.com"),
+            "/download must not link MS Store on {uri}"
+        );
+        assert!(
+            body.contains(".exe"),
+            "/download must still offer the Windows .exe on {uri}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn ko_vi_home_og_image_is_localized() {
+    // A-09 (static pages): PageMeta og:image must be locale-specific too.
+    let ko_body = get_body("/ko").await;
+    assert!(
+        ko_body.contains(
+            r#"property="og:image" content="https://origa.uwuwu.net/images/ko.hero.png""#
+        ),
+        "KO home og:image must be ko.hero.png"
+    );
+    let vi_body = get_body("/vi").await;
+    assert!(
+        vi_body.contains(
+            r#"property="og:image" content="https://origa.uwuwu.net/images/vi.hero.png""#
+        ),
+        "VI home og:image must be vi.hero.png"
+    );
+}
