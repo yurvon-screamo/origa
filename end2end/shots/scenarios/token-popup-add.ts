@@ -191,6 +191,53 @@ async function attemptToken(
   // the write has had time to land.
   await page.waitForTimeout(60_000);
   console.warn(`[shots:token-popup-add] tap@60s: ${consoleLines.join(" || ")}`);
+  // In-page IndexedDB dump: what the local store actually holds after
+  // the click, without any navigation. This is the ground truth the
+  // save_sync local write must have landed.
+  const idbDump = await page.evaluate(
+    () =>
+      new Promise<string[]>((resolve) => {
+        const open = indexedDB.open("origa");
+        open.onsuccess = () => {
+          const db = open.result as IDBDatabase;
+          try {
+            const tx = db.transaction(["users"], "readonly");
+            const rows: string[] = [];
+            const cursorReq = tx.objectStore("users").openCursor();
+            cursorReq.onsuccess = (event) => {
+              const cursor = (event.target as IDBRequest<IDBCursorWithValue | null>)
+                .result;
+              if (cursor) {
+                const value = cursor.value as { data?: unknown };
+                rows.push(
+                  `${String(cursor.key)}:${JSON.stringify(value).length}`,
+                );
+                cursor.continue();
+              } else {
+                resolve(rows);
+              }
+            };
+            cursorReq.onerror = () => resolve([`cursor-error`]);
+          } catch (e) {
+            resolve([`tx-error ${String(e)}`]);
+          }
+        };
+        open.onerror = () => resolve(["open-error"]);
+      }),
+  );
+  console.warn(`[shots:token-popup-add] idb rows: ${idbDump.join(", ")}`);
+  // The app's own verdict, still in-page: settle the same token again.
+  // hidden = the gate's repository read saw the persisted card locally.
+  const reopened = await findSurfaceByText(page, word);
+  if (reopened !== null && (await openToken(page, reopened, word))) {
+    const settled = await settlePopup(page).catch(() => null);
+    console.warn(
+      `[shots:token-popup-add] in-page verdict after wait: ${settled?.verdict ?? "none"}`,
+    );
+    await closePopup(page);
+  } else {
+    console.warn("[shots:token-popup-add] in-page reopen failed");
+  }
   // Ground truth per the reviewer: the /words grid. The detail-page
   // action bar can hide for its own normalization reasons; the grid
   // lists every stored card word, so dump it whole and match any form.
