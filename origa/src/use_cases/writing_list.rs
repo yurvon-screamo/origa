@@ -52,14 +52,14 @@ fn parse_kanji_part(part: &str, tokens: &[TokenInfo]) -> Option<ParsedPart> {
     let mut is_verb = false;
     for token in tokens {
         let part_of_speech = token.part_of_speech();
-        let is_conjugation = part_of_speech.is_vocabulary_word()
+        let joins_form_glue = part_of_speech.is_vocabulary_word()
             || part_of_speech == &PartOfSpeech::AuxiliaryVerb
             || (part_of_speech == &PartOfSpeech::Particle
                 && token
                     .orthographic_surface_form()
                     .chars()
                     .all(|c| c.is_hiragana()));
-        if !is_conjugation {
+        if !joins_form_glue {
             return None;
         }
         surface.push_str(token.orthographic_surface_form());

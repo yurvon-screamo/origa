@@ -106,7 +106,7 @@ pub(crate) fn is_writing_part(part: &str) -> bool {
 }
 
 /// The whitespace-only writing-list mode (たべる 食べる たべました).
-/// This predicate below excludes punctuation; the product gate combines it
+/// This predicate excludes punctuation; the product gate combines it
 /// with the punctuation mode from `writing_list`. Dictionary-independent.
 pub fn is_writing_list(text: &str) -> bool {
     let parts: Vec<&str> = text.split_whitespace().collect();
