@@ -1,5 +1,26 @@
 import { Page, Locator, expect } from "@playwright/test";
 import { BasePage } from "./base.page";
+import { parseShadowLayers } from "../helpers/box-shadow.ts";
+
+/**
+ * Reads the comment field's focus-relevant computed look. Kept
+ * self-contained and named: Playwright serializes it by source into the
+ * browser context, so it must not close over anything.
+ */
+function readFieldLook() {
+  const ta = document.querySelector(
+    '[data-testid="feedback-message-input"]',
+  ) as HTMLTextAreaElement | null;
+  if (!ta) return null;
+  const cs = getComputedStyle(ta);
+  return {
+    focused: document.activeElement === ta,
+    outlineStyle: cs.outlineStyle,
+    boxShadow: cs.boxShadow,
+    borderColor: cs.borderLeftColor,
+    borderWidth: cs.borderLeftWidth,
+  };
+}
 
 /**
  * Feedback modal (issue #414, ADR-055). Opened contextually from the
@@ -257,75 +278,38 @@ export class FeedbackPage extends BasePage {
 
   /** The field's resting border (color and width) — the baseline the focused state must not change. */
   async fieldBorder(): Promise<{ color: string; width: string }> {
-    const probe = await this.page.evaluate(() => {
-      const ta = document.querySelector(
-        '[data-testid="feedback-message-input"]',
-      ) as HTMLTextAreaElement | null;
-      if (!ta) return null;
-      const cs = getComputedStyle(ta);
-      return { color: cs.borderLeftColor, width: cs.borderLeftWidth };
-    });
+    const probe = await this.page.evaluate(readFieldLook);
     expect(probe, "comment field present").toBeTruthy();
-    return probe!;
+    expect(
+      probe!.focused,
+      "the baseline is taken without focus — otherwise the repaint comparison turns into a tautology",
+    ).toBe(false);
+    return { color: probe!.borderColor, width: probe!.borderWidth };
   }
 
   /**
-   * US-1/US-2 (uwuwu#1800): exactly one focus indicator — a single
-   * hard-offset shadow layer (blur 0, non-zero offset), no outline frame,
-   * and the border itself unchanged from its resting look. `box-shadow`
-   * carries a transition, so the probe settles like the geometry ones.
+   * US-1 (uwuwu#1800): exactly one focus indicator — a single hard-offset
+   * shadow layer (blur 0, non-zero offset), no outline frame, and the
+   * border itself unchanged from its resting look. `box-shadow` carries a
+   * transition, so the probe settles like the geometry ones.
    */
   async expectSingleFocusIndicator(baseline: {
     color: string;
     width: string;
   }): Promise<void> {
     await expect(async () => {
-      const probe = await this.page.evaluate(() => {
-        const ta = document.querySelector(
-          '[data-testid="feedback-message-input"]',
-        ) as HTMLTextAreaElement | null;
-        if (!ta) return null;
-        const cs = getComputedStyle(ta);
-        // Split box-shadow into layers on top-level commas only — color
-        // functions carry their own commas.
-        const shadow = cs.boxShadow;
-        const layers: string[] = [];
-        let depth = 0;
-        let current = "";
-        for (const ch of shadow) {
-          if (ch === "(") depth += 1;
-          if (ch === ")") depth -= 1;
-          if (ch === "," && depth === 0) {
-            layers.push(current.trim());
-            current = "";
-          } else {
-            current += ch;
-          }
-        }
-        if (current.trim()) layers.push(current.trim());
-        // A computed shadow layer reads "<color> <x> <y> <blur> <spread?>".
-        const metrics = layers.map((layer) => {
-          const px = (layer.match(/-?[\d.]+px/g) ?? []).map(parseFloat);
-          return { x: px[0] ?? NaN, y: px[1] ?? NaN, blur: px[2] ?? NaN };
-        });
-        return {
-          focused: document.activeElement === ta,
-          outlineStyle: cs.outlineStyle,
-          layers: metrics,
-          borderColor: cs.borderLeftColor,
-          borderWidth: cs.borderLeftWidth,
-        };
-      });
+      const probe = await this.page.evaluate(readFieldLook);
       expect(probe, "comment field present").toBeTruthy();
       expect(probe!.focused, "the field really holds focus").toBe(true);
       expect(probe!.outlineStyle, "no second focus frame (outline)").toBe(
         "none",
       );
+      const layers = parseShadowLayers(probe!.boxShadow);
       expect(
-        probe!.layers.length,
-        `exactly one shadow layer, got ${JSON.stringify(probe!.layers)}`,
+        layers.length,
+        `exactly one shadow layer, got ${JSON.stringify(layers)}`,
       ).toBe(1);
-      const layer = probe!.layers[0];
+      const layer = layers[0];
       expect(layer.blur, "the indicator is a hard offset (blur 0)").toBe(0);
       expect(Math.abs(layer.x), "the offset is real (x ≠ 0)").toBeGreaterThan(
         0,

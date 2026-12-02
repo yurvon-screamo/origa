@@ -109,7 +109,7 @@ Then("кнопки формы растянуты пополам на всю ши
 });
 
 Then(
-  "кнопки формы на десктопе компактны и прижаты вправо",
+  "кнопки формы на десктопе компактны и прижаты вправо, отмена не притушена",
   async ({ page }) => {
     const feedbackPage = new FeedbackPage(page);
     await feedbackPage.expectActionsDesktopCompact();
