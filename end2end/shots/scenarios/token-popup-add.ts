@@ -166,6 +166,10 @@ async function attemptToken(
     .locator(".token-popup")
     .waitFor({ state: "hidden", timeout: 10_000 });
   console.warn(`[shots:token-popup-add] post-click tap: ${consoleLines.slice(-30).join(" | ")}`);
+  // Let the use case finish IN THIS PAGE: navigating away now would
+  // reload the app and destroy its in-flight WASM task. No goto until
+  // the write has had time to land.
+  await page.waitForTimeout(60_000);
   const forms = await candidateForms(page, word, target);
   const stored = await waitForPersistedCardAnyForm(page, forms);
   if (stored === null) {
