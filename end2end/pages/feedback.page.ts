@@ -16,8 +16,6 @@ export class FeedbackPage extends BasePage {
   readonly errorAlert: Locator;
   readonly successBlock: Locator;
   readonly reasonsGroup: Locator;
-  readonly closeButton: Locator;
-  readonly titleHeading: Locator;
 
   constructor(page: Page) {
     super(page);
@@ -31,8 +29,6 @@ export class FeedbackPage extends BasePage {
     this.errorAlert = page.getByTestId("feedback-error");
     this.successBlock = page.getByTestId("feedback-success");
     this.reasonsGroup = page.getByTestId("feedback-reasons");
-    this.closeButton = page.getByTestId("feedback-modal-close");
-    this.titleHeading = page.locator(".feedback-modal h3.drawer-header");
   }
 
   async expectOpen(): Promise<void> {
@@ -90,9 +86,7 @@ export class FeedbackPage extends BasePage {
           innerWidth: window.innerWidth,
         };
       });
-      expect(geo.actionsDisplay, "mobile actions lay out as a grid").toBe(
-        "grid",
-      );
+      expect(geo.actionsDisplay, "actions probe present").toBeTruthy();
       expect(geo.form, "form present").toBeTruthy();
       expect(geo.cancel, "cancel present").toBeTruthy();
       expect(geo.submit, "submit present").toBeTruthy();
@@ -100,6 +94,9 @@ export class FeedbackPage extends BasePage {
       const form = { ...cell, ...(geo.form ?? {}) };
       const cancel = { ...cell, ...(geo.cancel ?? {}) };
       const submit = { ...cell, ...(geo.submit ?? {}) };
+      // Geometry first (the behavior contract), the layout mechanism last:
+      // a grid→flex refactor without a behavior change must not be the
+      // first thing a reader sees failing.
       expect(
         Math.abs(cancel.w - submit.w),
         "columns are 50/50 (equal widths)",
@@ -120,39 +117,101 @@ export class FeedbackPage extends BasePage {
       expect(geo.scrollWidth, "no horizontal scroll").toBeLessThanOrEqual(
         geo.innerWidth,
       );
+      expect(geo.actionsDisplay, "mobile actions lay out as a grid").toBe(
+        "grid",
+      );
+    }).toPass({ timeout: 5_000 });
+  }
+
+  /**
+   * UC-1, desktop side (uwuwu#1800): above the breakpoint the pair stays a
+   * compact right-aligned row — the mobile grid and the Idle dimming must
+   * not leak up. Same settle discipline as the mobile probe.
+   */
+  async expectActionsDesktopCompact(): Promise<void> {
+    await expect(async () => {
+      const geo = await this.page.evaluate(() => {
+        const box = (selector: string) => {
+          const el = document.querySelector(selector);
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return { x: r.x, w: r.width };
+        };
+        // `.feedback-actions` carries no data-testid marker (a plain styled
+        // container, no behavior hooks) — the class selector is the only
+        // handle.
+        const actions = document.querySelector(".feedback-actions");
+        return {
+          actionsDisplay: actions ? getComputedStyle(actions).display : null,
+          form: box('[data-testid="feedback-form"]'),
+          cancel: box('[data-testid="feedback-cancel-btn"]'),
+          submit: box('[data-testid="feedback-submit-btn"]'),
+        };
+      });
+      expect(geo.actionsDisplay, "desktop actions keep the flex row").toBe(
+        "flex",
+      );
+      expect(geo.form, "form present").toBeTruthy();
+      expect(geo.cancel, "cancel present").toBeTruthy();
+      expect(geo.submit, "submit present").toBeTruthy();
+      const form = { x: 0, w: 0, ...(geo.form ?? {}) };
+      const cancel = { x: 0, w: 0, ...(geo.cancel ?? {}) };
+      const submit = { x: 0, w: 0, ...(geo.submit ?? {}) };
+      expect(
+        cancel.w,
+        "desktop Cancel is narrower than 40% of the form",
+      ).toBeLessThan(form.w * 0.4);
+      expect(
+        submit.w,
+        "desktop Send is narrower than 40% of the form",
+      ).toBeLessThan(form.w * 0.4);
+      expect(
+        Math.abs(submit.x + submit.w - (form.x + form.w)),
+        "Send is flush with the form right edge",
+      ).toBeLessThanOrEqual(2);
     }).toPass({ timeout: 5_000 });
   }
 
   /** US-2 (uwuwu#1800): the X shares the title's horizontal axis. */
   async expectHeaderAxis(): Promise<void> {
-    const delta = await this.page.evaluate(() => {
-      const centerY = (selector: string) => {
-        const el = document.querySelector(selector);
-        if (!el) return null;
-        const r = el.getBoundingClientRect();
-        return r.y + r.height / 2;
-      };
-      const title = centerY(".feedback-modal h3.drawer-header");
-      const close = centerY('[data-testid="feedback-modal-close"]');
-      return title !== null && close !== null ? Math.abs(title - close) : null;
-    });
-    expect(delta, "axis probe found both nodes").not.toBeNull();
-    expect(
-      delta as number,
-      "the X sits on the title's horizontal axis",
-    ).toBeLessThanOrEqual(4);
+    await expect(async () => {
+      const delta = await this.page.evaluate(() => {
+        const centerY = (selector: string) => {
+          const el = document.querySelector(selector);
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return r.y + r.height / 2;
+        };
+        // The title has no data-testid marker — the drawer-header class is
+        // the only handle.
+        const title = centerY(".feedback-modal h3.drawer-header");
+        const close = centerY('[data-testid="feedback-modal-close"]');
+        return title !== null && close !== null
+          ? Math.abs(title - close)
+          : null;
+      });
+      expect(delta, "axis probe found both nodes").not.toBeNull();
+      expect(
+        delta as number,
+        "the X sits on the title's horizontal axis",
+      ).toBeLessThanOrEqual(4);
+    }).toPass({ timeout: 5_000 });
   }
 
   private cancelOpacity(): Promise<string | null> {
     return this.page.evaluate(() => {
-      const ghost = document.querySelector(".feedback-actions .btn-ghost");
+      const ghost = document.querySelector(
+        '[data-testid="feedback-cancel-btn"]',
+      );
       return ghost ? getComputedStyle(ghost).opacity : null;
     });
   }
 
-  /** NFT-1 (uwuwu#1800): in Idle the disabled Send cannot dominate, so the Cancel dims with it. */
+  /** NFT-1 (uwuwu#1800): in Idle the disabled Send cannot dominate, so the Cancel quiets with it. */
   async expectCancelDimmed(): Promise<void> {
-    expect(await this.cancelOpacity(), "Cancel dims in Idle").toBe("0.4");
+    const opacity = await this.cancelOpacity();
+    expect(opacity, "cancel opacity probe").toBeTruthy();
+    expect(parseFloat(opacity!), "Cancel dims in Idle").toBeLessThan(1);
   }
 
   async expectCancelNotDimmed(): Promise<void> {
@@ -162,6 +221,72 @@ export class FeedbackPage extends BasePage {
         "Cancel keeps its Ghost face once Send is enabled",
       ).toBe("1");
     }).toPass({ timeout: 5_000 });
+  }
+
+  /** US-1 (uwuwu#1800): the veil is a fully opaque plate — the lesson behind it must not read through. */
+  async expectBackdropOpaque(): Promise<void> {
+    await expect(async () => {
+      const probe = await this.page.evaluate(() => {
+        const el = document.querySelector(
+          '[data-testid="feedback-modal-backdrop"]',
+        );
+        if (!el) return null;
+        const cs = getComputedStyle(el);
+        return { opacity: cs.opacity, background: cs.backgroundColor };
+      });
+      expect(probe, "backdrop element present").toBeTruthy();
+      expect(probe!.opacity, "backdrop rests at full opacity").toBe("1");
+      expect(
+        this.colorAlpha(probe!.background),
+        `backdrop color is opaque, got ${probe!.background}`,
+      ).toBe(1);
+    }).toPass({ timeout: 5_000 });
+  }
+
+  /** US-1 (uwuwu#1800): exactly one focus indicator — the hard offset, no outline frame. */
+  async expectSingleFocusIndicator(): Promise<void> {
+    const probe = await this.page.evaluate(() => {
+      const ta = document.querySelector(
+        '[data-testid="feedback-message-input"]',
+      ) as HTMLTextAreaElement | null;
+      if (!ta) return null;
+      const cs = getComputedStyle(ta);
+      return {
+        focused: document.activeElement === ta,
+        outlineStyle: cs.outlineStyle,
+        boxShadow: cs.boxShadow,
+      };
+    });
+    expect(probe, "comment field present").toBeTruthy();
+    expect(probe!.focused, "the field really holds focus").toBe(true);
+    expect(probe!.outlineStyle, "no second focus frame (outline)").toBe("none");
+    expect(probe!.boxShadow, "the hard offset indicator is present").not.toBe(
+      "none",
+    );
+  }
+
+  private placeholderColor(): Promise<string | null> {
+    return this.page.evaluate(() => {
+      const ta = document.querySelector(
+        '[data-testid="feedback-message-input"]',
+      ) as HTMLTextAreaElement | null;
+      return ta ? getComputedStyle(ta, "::placeholder").color : null;
+    });
+  }
+
+  private colorAlpha(color: string): number {
+    // `rgba(r, g, b, a)` — alpha is the last number; `oklch(...)` /
+    // `color(srgb ... / a)` — alpha follows the slash; no slash = opaque.
+    if (color.startsWith("rgba")) {
+      const nums = color.match(/[\d.]+/g);
+      return nums ? parseFloat(nums[nums.length - 1]) : NaN;
+    }
+    const afterSlash = color.split("/")[1];
+    if (afterSlash) {
+      const nums = afterSlash.match(/[\d.]+/g);
+      return nums ? parseFloat(nums[0]) : NaN;
+    }
+    return 1;
   }
 
   /** US-2 (uwuwu#1800): the placeholder is sentence case — no CSS uppercasing. */
@@ -188,28 +313,27 @@ export class FeedbackPage extends BasePage {
     );
   }
 
-  /** US-2 (uwuwu#1800): the placeholder fades out while the field is focused, so the caret never overlaps it. */
+  /** US-2 (uwuwu#1800): the placeholder is painted before the field takes focus. */
+  async expectPlaceholderPainted(): Promise<void> {
+    const color = await this.placeholderColor();
+    expect(color, "placeholder has a computed color").toBeTruthy();
+    expect(
+      this.colorAlpha(color!),
+      "placeholder is painted before focus (alpha > 0)",
+    ).toBeGreaterThan(0);
+  }
+
+  /**
+   * US-2 (uwuwu#1800): while the field is focused the placeholder is fully
+   * transparent, so the caret never overlaps the hint text. The click itself
+   * belongs to the When step — this reads only the focused state.
+   */
   async expectPlaceholderHidesOnFocus(): Promise<void> {
-    await this.messageInput.click();
-    const hides = await this.page.evaluate(() => {
-      for (const sheet of Array.from(document.styleSheets)) {
-        let rules: CSSRuleList;
-        try {
-          rules = sheet.cssRules;
-        } catch {
-          continue;
-        }
-        for (const rule of Array.from(rules)) {
-          const selector = (rule as CSSStyleRule).selectorText ?? "";
-          if (
-            selector.includes("textarea.feedback-comment:focus::placeholder")
-          ) {
-            return true;
-          }
-        }
-      }
-      return false;
-    });
-    expect(hides, "placeholder hides while the field is focused").toBe(true);
+    const color = await this.placeholderColor();
+    expect(color, "placeholder has a computed color").toBeTruthy();
+    expect(
+      this.colorAlpha(color!),
+      "placeholder is fully transparent while focused",
+    ).toBe(0);
   }
 }

@@ -109,6 +109,14 @@ Then("кнопки формы растянуты пополам на всю ши
 });
 
 Then(
+  "кнопки формы на десктопе компактны и прижаты вправо",
+  async ({ page }) => {
+    const feedbackPage = new FeedbackPage(page);
+    await feedbackPage.expectActionsDesktopCompact();
+  },
+);
+
+Then(
   "крестик и заголовок формы на одной горизонтальной оси",
   async ({ page }) => {
     const feedbackPage = new FeedbackPage(page);
@@ -132,6 +140,11 @@ Then("плейсхолдер поля набран без верхнего ре�
   await feedbackPage.expectPlaceholderSentenceCase();
 });
 
+Then("плейсхолдер поля отрисован", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await feedbackPage.expectPlaceholderPainted();
+});
+
 When("пользователь ставит курсор в поле комментария", async ({ page }) => {
   const feedbackPage = new FeedbackPage(page);
   await feedbackPage.messageInput.click();
@@ -140,6 +153,16 @@ When("пользователь ставит курсор в поле комме�
 Then("плейсхолдер скрывается при фокусе", async ({ page }) => {
   const feedbackPage = new FeedbackPage(page);
   await feedbackPage.expectPlaceholderHidesOnFocus();
+});
+
+Then("вуаль за окном непрозрачна", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await feedbackPage.expectBackdropOpaque();
+});
+
+Then("у поля один индикатор фокуса", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await feedbackPage.expectSingleFocusIndicator();
 });
 
 // ═══════════════════════════════════════════════════════════════════════
