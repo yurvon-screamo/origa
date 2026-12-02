@@ -3,7 +3,13 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { descriptors } from "../catalog.ts";
 import type { ShotScenario } from "../scenario.ts";
 import type { ShotContext, ShotSink } from "../types.ts";
-import { closePopup, gotoSoon, openToken, settlePopup } from "./token-popup.ts";
+import {
+  closePopup,
+  gotoSoon,
+  normalizeSurface,
+  openToken,
+  settlePopup,
+} from "./token-popup.ts";
 import {
   captureHiddenState,
   expectOfferState,
@@ -184,8 +190,11 @@ async function attemptToken(
     .locator('[data-testid="words-card-item"]')
     .allTextContents();
   console.warn(`[shots:token-popup-add] grid after click (${gridWords.length}): ${gridWords.join(",")}`);
+  // Grid rows render furigana parens (迚(トテ)も) — match normalized.
   const stored = forms.find((form) =>
-    gridWords.some((row) => row.includes(form)),
+    gridWords.some((row) =>
+      normalizeSurface(row).includes(normalizeSurface(form)),
+    ),
   );
   if (stored === undefined) {
     throw new Error(`use case did not persist a card for ${target}`);
