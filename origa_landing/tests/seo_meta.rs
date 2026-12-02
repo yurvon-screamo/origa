@@ -789,8 +789,9 @@ async fn download_has_no_msi_no_play_no_ms_links() {
 }
 
 #[tokio::test]
-async fn ko_vi_home_og_image_is_localized() {
-    // Static pages: PageMeta og:image must be locale-specific too.
+async fn ko_vi_home_og_image_url_is_locale_specific() {
+    // Static pages: PageMeta og:image URL must be locale-specific too
+    // (pixels interim, same as blog).
     let ko_body = get_body("/ko").await;
     assert!(
         ko_body.contains(
@@ -841,29 +842,12 @@ async fn screenshot_prefix_uses_en_fallback_for_ko_vi() {
 #[tokio::test]
 async fn docs_article_emits_og_locale_alternates() {
     // Docs pages carry the same OG locale contract as blog articles.
-    let (_, body) = {
-        use axum::body::Body;
-        use http::{Request, StatusCode};
-        use http_body_util::BodyExt;
-        use tower::ServiceExt;
-        let response = common::test_router()
-            .oneshot(
-                Request::builder()
-                    .uri("/ko/docs/fsrs")
-                    .body(Body::empty())
-                    .expect("valid request"),
-            )
-            .await
-            .expect("router responded");
-        assert_eq!(response.status(), StatusCode::OK);
-        let bytes = response
-            .into_body()
-            .collect()
-            .await
-            .expect("body")
-            .to_bytes();
-        (StatusCode::OK, String::from_utf8_lossy(&bytes).into_owned())
-    };
+    let (status, body) = common::get("/ko/docs/fsrs").await;
+    assert_eq!(
+        status,
+        http::StatusCode::OK,
+        "expected 200 for /ko/docs/fsrs"
+    );
     assert!(
         body.contains(r#"property="og:locale" content="ko_KR""#),
         "KO docs must declare og:locale=ko_KR"

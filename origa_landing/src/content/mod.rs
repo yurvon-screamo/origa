@@ -64,7 +64,7 @@ impl Locale {
 
     /// Prefix for application screenshots (`/images/app/{prefix}.*`).
     /// Only EN and RU ship app captures; KO/VI/JA fall back to EN until the
-    /// app ships those interface locales (same rule as before).
+    /// app ships those interface locales.
     pub fn image_prefix(&self) -> &'static str {
         match self {
             Locale::Ko | Locale::Vi | Locale::Ja => "en",

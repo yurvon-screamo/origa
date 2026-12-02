@@ -159,9 +159,12 @@ impl ArticleMeta {
         Self {
             canonical: format!("{BASE_URL}{}", article_url(canonical_locale, post.slug)),
             keywords: post.frontmatter.target_keywords.join(", "),
+            // On fallback renders the served content is the canonical
+            // locale's article, so the image follows the canonical locale
+            // too (a noindex page; keeps locale signals consistent).
             og_image: format!(
                 "{BASE_URL}/images/{}.hero.png",
-                requested_locale.og_image_prefix()
+                canonical_locale.og_image_prefix()
             ),
             og_locale: if is_fallback {
                 Locale::En.og_locale()

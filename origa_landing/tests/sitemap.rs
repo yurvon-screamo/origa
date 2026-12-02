@@ -8,7 +8,8 @@
 //!   - each `<lastmod>` is an ISO-8601 date,
 //!   - `<lastmod>` follows `<loc>` (the schema-required element order),
 //!   - no unresolved `{{...}}` placeholder leaks into the output.
-//!   - every registered blog/docs URL is present (registry↔sitemap parity).
+//!   - every content file has a sitemap URL and vice versa
+//!     (content↔sitemap parity, both directions).
 //!
 //! The HTTP cache policy for `/sitemap.xml` (`no-cache`) is covered by
 //! `cache_headers::sitemap_xml_has_no_cache`; it is not re-asserted here to
@@ -55,12 +56,12 @@ fn is_iso_date(value: &str) -> bool {
 #[test]
 fn lastmod_appears_once_per_url() {
     // Each <url> element carries exactly one <lastmod>. As of 2026-12 the
-    // count is: 7 static page groups × 5 locales (35, JA added earlier)
+    // count is: 7 static page groups × 5 locales (35, incl. JA)
     // + 4 blog index URLs
     // + 16 full articles × 4 locales (64, incl. 2026-08 cluster + articles
-    //   13–16 since 2026-09-18)
+    //   13–16)
     // + JFT-Basic cluster: 1 article × 3 locales (3) + 3 VI-only articles (3)
-    // + docs (2 index + 11 article pairs × 4 locales = 48, incl. counters)
+    // + docs (1 index + 11 articles × 4 locales = 48, incl. counters)
     // = 157 <url> entries. The count assertion catches drift in either
     // direction — a missing locale variant or a duplicate entry.
     let values = lastmod_values(&sitemap_contents());
@@ -254,11 +255,12 @@ fn lastmod_values_are_not_uniform_across_urls() {
 
 #[test]
 fn sitemap_covers_every_content_file() {
-    // Registry↔sitemap parity: every content file under
+    // Content↔sitemap parity, forward direction: every content file under
     // content/blog/{en,ru,ko,vi} and content/docs/{en,ru,ko,vi} must have a
     // matching <loc> in the sitemap. Catches the class, not an instance:
-    // adding a registry entry without a sitemap URL fails here instead of
-    // shipping a crawl gap.
+    // adding a content file without a sitemap URL fails here instead of
+    // shipping a crawl gap (today slug == filename, so this is equivalent
+    // to registry parity).
     let xml = sitemap_contents();
     let manifest_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let base = manifest_dir.join("content");
@@ -288,5 +290,54 @@ fn sitemap_covers_every_content_file() {
                 );
             }
         }
+    }
+    // Reverse direction: every blog/docs <loc> in the sitemap must resolve
+    // to a content file. Catches a URL left in the template after its
+    // article was removed.
+    for block in xml.split("<url>").skip(1) {
+        let url_block = block.split("</url>").next().unwrap_or(block);
+        let Some(loc_start) = url_block.find("<loc>") else {
+            continue;
+        };
+        let after = &url_block[loc_start + "<loc>".len()..];
+        let Some(loc_end) = after.find("</loc>") else {
+            continue;
+        };
+        let url = &after[..loc_end];
+        let Some(path) = url.strip_prefix("https://origa.uwuwu.net") else {
+            continue;
+        };
+        // Static pages, blog/docs indexes and locale roots have no file.
+        if !path.contains("/blog/") && !path.contains("/docs/") {
+            continue;
+        }
+        if path == "/blog" || path == "/ru/blog" || path == "/ko/blog" || path == "/vi/blog" {
+            continue;
+        }
+        let (locale_dir, rest) = if let Some(rest) = path.strip_prefix("/ru/") {
+            ("ru", rest)
+        } else if let Some(rest) = path.strip_prefix("/ko/") {
+            ("ko", rest)
+        } else if let Some(rest) = path.strip_prefix("/vi/") {
+            ("vi", rest)
+        } else if let Some(rest) = path.strip_prefix("/") {
+            ("en", rest)
+        } else {
+            continue;
+        };
+        let rel = if rest == "docs" {
+            format!("docs/{locale_dir}/index.md")
+        } else if let Some(slug) = rest.strip_prefix("blog/") {
+            format!("blog/{locale_dir}/{slug}.md")
+        } else if let Some(slug) = rest.strip_prefix("docs/") {
+            format!("docs/{locale_dir}/{slug}.md")
+        } else {
+            continue;
+        };
+        let file = base.join(&rel);
+        assert!(
+            file.is_file(),
+            "sitemap <loc>{url}</loc> has no content file (expected {rel})"
+        );
     }
 }

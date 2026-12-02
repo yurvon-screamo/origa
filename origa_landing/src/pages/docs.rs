@@ -92,9 +92,11 @@ impl DocMeta {
         Self {
             canonical: format!("{BASE_URL}{}", doc_url(canonical_locale, doc.slug)),
             keywords: doc.frontmatter.target_keywords.join(", "),
+            // Fallback renders serve the canonical locale's article, so the
+            // image follows the canonical locale too (noindex page).
             og_image: format!(
                 "{BASE_URL}/images/{}.hero.png",
-                requested_locale.og_image_prefix()
+                canonical_locale.og_image_prefix()
             ),
             og_locale: if is_fallback {
                 Locale::En.og_locale()

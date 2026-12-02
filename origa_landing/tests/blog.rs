@@ -1295,8 +1295,10 @@ async fn ko_blog_article_og_alternates_exclude_self() {
 }
 
 #[tokio::test]
-async fn ko_vi_blog_og_image_is_localized() {
-    // KO/VI used to serve en.hero.png. og:image must now be locale-specific.
+async fn ko_vi_blog_og_image_url_is_locale_specific() {
+    // KO/VI used to serve en.hero.png. og:image URL must now be
+    // locale-specific (pixels are interim copies of EN until a design
+    // pass localizes them).
     let (_, ko_body) = get("/ko/blog/anki-alternative-japanese").await;
     assert!(
         ko_body.contains(
