@@ -8,6 +8,8 @@
 
 | Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| examples-list | examples | mobile | ru-RU | 390×844 | 2026-12-02T01:37:19.755Z | 60d75a26 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/examples--examples-list--mobile-7e17e9cf.png) |
+| examples-list | examples | desktop | ru-RU | 1280×800 | 2026-12-02T01:35:41.913Z | 60d75a26 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/examples--examples-list--desktop-82b75c31.png) |
 | review-body-normal-1 | lesson-review-body | mobile | ru-RU | 390×844 | 2026-12-01T17:39:13.892Z | ca604b58 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-1--mobile-1c565f99.png) |
 | review-body-normal-3 | lesson-review-body | desktop | ru-RU | 1280×800 | 2026-12-01T17:36:26.072Z | ca604b58 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-3--desktop-c6cd6469.png) |
 | review-body-quiz-2 | lesson-review-body | desktop | ru-RU | 1280×800 | 2026-12-01T17:36:12.136Z | ca604b58 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-2--desktop-7b0f67e6.png) |
@@ -68,8 +70,6 @@
 | counters-list | counters | mobile | ru-RU | 390×844 | 2026-12-01T10:18:42.194Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/counters--counters-list--mobile-b9aa2000.png) |
 | counters-add-drawer | counters | desktop | ru-RU | 1280×800 | 2026-12-01T10:17:03.729Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/counters--counters-add-drawer--desktop-83216d05.png) |
 | counters-list | counters | desktop | ru-RU | 1280×800 | 2026-12-01T10:17:02.970Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/counters--counters-list--desktop-2c707030.png) |
-| examples-list | examples | mobile | ru-RU | 390×844 | 2026-12-01T10:15:24.601Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/examples--examples-list--mobile-b8596fc4.png) |
-| examples-list | examples | desktop | ru-RU | 1280×800 | 2026-12-01T10:13:46.399Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/examples--examples-list--desktop-5e44f29e.png) |
 | words-full | words | mobile | ru-RU | 390×894 | 2026-12-01T10:12:07.319Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/words--words-full--mobile-d6d4101e.png) |
 | words | words | mobile | ru-RU | 390×844 | 2026-12-01T10:12:07.159Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/words--words--mobile-03048ca1.png) |
 | words-full | words | desktop | ru-RU | 1280×800 | 2026-12-01T10:10:25.635Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/words--words-full--desktop-2c34ca57.png) |

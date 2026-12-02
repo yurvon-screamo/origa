@@ -22,10 +22,15 @@ export const examplesScenario: ShotScenario = {
         // The screen documents the populated list: no card, no proof.
         const firstCard = page.getByTestId("examples-card-item").first();
         await expect(firstCard).toBeVisible({ timeout: 30_000 });
-        // Cards mount before the dictionary data resolves: the sentence
-        // slot shows the "Загрузка словарей…" spinner meanwhile, so a
-        // frame taken on a merely visible card proves the placeholder,
-        // not the screen. Wait out the warmup, then insist on the text.
+        // Cards mount before their data resolves: the sentence slot
+        // shows a skeleton until the CDN index lands, and the
+        // "Загрузка словарей…" spinner until the dictionary warms up —
+        // so a frame taken on a merely visible card proves a
+        // placeholder, not the screen. Wait both out, then insist on
+        // the rendered text.
+        await expect(
+          firstCard.getByTestId("examples-card-text-skeleton"),
+        ).toHaveCount(0, { timeout: 30_000 });
         await expect(
           firstCard.getByTestId("translator-dict-loading"),
         ).toHaveCount(0, { timeout: 30_000 });
