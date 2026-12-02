@@ -102,43 +102,6 @@ async function gridCountAll(page: Page): Promise<number> {
   return await page.getByTestId("words-card-item").count();
 }
 
-/**
- * Wait until one of the candidate spellings shows card actions on its
- * detail page: the page reads the repository on mount, so visible
- * actions prove the use case (including its local write) has finished.
- * A cold dictionary download+inflate can stall the use case for minutes
- * (the click gates on it); the persisted card is the ground truth, so
- * this poll is deliberately long. Returns the spelling the card was
- * filed under, or null on timeout.
- */
-async function waitForPersistedCardAnyForm(
-  page: Page,
-  forms: string[],
-): Promise<string | null> {
-  const landed = Date.now() + 600_000;
-  for (;;) {
-    for (const form of forms) {
-      await gotoSoon(page, `/words/${encodeURIComponent(form)}`);
-      await page
-        .getByTestId("word-detail")
-        .waitFor({ state: "visible", timeout: 15_000 })
-        .catch(() => undefined);
-      if (
-        (await page
-          .getByTestId("word-detail-actions")
-          .count()
-          .catch(() => 0)) > 0
-      ) {
-        return form;
-      }
-      if (Date.now() > landed) {
-        return null;
-      }
-    }
-    await page.waitForTimeout(3_000);
-  }
-}
-
 /** Opens a candidate word page and waits for its example tokens. */
 async function openCandidateTokens(
   page: Page,
@@ -227,38 +190,49 @@ async function attemptToken(
   );
   console.warn(`[shots:token-popup-add] idb rows: ${idbDump.join(", ")}`);
   // The app's own verdict, still in-page: settle the same token again.
-  // hidden = the gate's repository read saw the persisted card locally.
+  // hidden = the gate's repository read saw the persisted card locally —
+  // the real proof of the click's effect (no reload, no restore race).
   const reopened = await findSurfaceByText(page, word);
-  if (reopened !== null && (await openToken(page, reopened, word))) {
-    const settled = await settlePopup(page).catch(() => null);
-    console.warn(
-      `[shots:token-popup-add] in-page verdict after wait: ${settled?.verdict ?? "none"}`,
-    );
-    await closePopup(page);
-  } else {
-    console.warn("[shots:token-popup-add] in-page reopen failed");
+  if (reopened === null || !(await openToken(page, reopened, word))) {
+    throw new Error("could not reopen the token after the click");
   }
-  // Ground truth per the reviewer: the /words grid. The detail-page
-  // action bar can hide for its own normalization reasons; the grid
-  // lists every stored card word, so dump it whole and match any form.
-  await gotoSoon(page, "/words");
-  await page
-    .getByTestId("words-grid")
-    .waitFor({ state: "visible", timeout: 30_000 });
-  await page.waitForTimeout(2_000);
-  const gridWords = await page
-    .locator('[data-testid="words-card-item"]')
-    .allTextContents();
-  console.warn(`[shots:token-popup-add] grid after click (${gridWords.length}): ${gridWords.join(",")}`);
-  // Grid rows render furigana parens (迚(トテ)も) — match normalized.
-  const stored = forms.find((form) =>
-    gridWords.some((row) =>
-      normalizeSurface(row).includes(normalizeSurface(form)),
-    ),
-  );
+  const settled = await settlePopup(page).catch(() => null);
+  await closePopup(page);
+  expect(
+    settled?.verdict,
+    "in-page reopen must settle hidden: the gate re-read the deck and saw the new card",
+  ).toBe("hidden");
+  console.warn("[shots:token-popup-add] in-page verdict hidden");
+  // Ground truth per the reviewer: the /words grid. A single reload can
+  // race the sync valve (restore pulls the not-yet-pushed remote over
+  // the fresh local write), so poll across reloads until convergence.
+  let gridWords: string[] = [];
+  let stored: string | undefined;
+  for (let round = 0; round < 8 && stored === undefined; round++) {
+    await gotoSoon(page, "/words");
+    await page
+      .getByTestId("words-grid")
+      .waitFor({ state: "visible", timeout: 30_000 });
+    await page.waitForTimeout(2_000);
+    gridWords = await page
+      .locator('[data-testid="words-card-item"]')
+      .allTextContents();
+    // Grid rows render furigana parens (迚(トテ)も) — match normalized.
+    stored = forms.find((form) =>
+      gridWords.some((row) =>
+        normalizeSurface(row).includes(normalizeSurface(form)),
+      ),
+    );
+    if (stored === undefined) {
+      console.warn(
+        `[shots:token-popup-add] grid round ${round}: ${gridWords.length} cards, no match yet`,
+      );
+      await page.waitForTimeout(5_000);
+    }
+  }
   if (stored === undefined) {
     console.warn(
-      `[shots:token-popup-add] before=${beforeCount} after=${gridWords.length} normalized grid: ${gridWords.map((r) => normalizeSurface(r)).join(",")}`,
+      `[shots:token-popup-add] before=${beforeCount} last=${gridWords.length} normalized grid: ${gridWords.map((r) => normalizeSurface(r)).join(",")}`,
     );
     throw new Error(`use case did not persist a card for ${target}`);
   }
@@ -269,9 +243,9 @@ async function attemptToken(
   if (reopenedAfter === null || !(await openToken(page, reopenedAfter, word))) {
     return "skip";
   }
-  const settled = await settlePopup(page).catch(() => null);
+  const settledAfter = await settlePopup(page).catch(() => null);
   await closePopup(page);
-  if (settled === null || settled.verdict !== "hidden") {
+  if (settledAfter === null || settledAfter.verdict !== "hidden") {
     return "skip";
   }
   await openToken(page, reopenedAfter, word);
