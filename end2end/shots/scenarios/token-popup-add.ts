@@ -123,43 +123,13 @@ async function openCandidateTokens(
   // token turns out unsuitable (stored under another spelling while the
   // gate honestly still offers it). Throws when the click wrote nothing.
  */
-async function attemptToken(
-  page: Page,
-  sink: ShotSink,
-  candidate: string,
-  word: string,
-  target: string,
-  consoleLines: string[],
-): Promise<"done" | "skip"> {
-  const beforeCount = await gridCountAll(page);
-  await openCandidateTokens(page, candidate);
-  await expectOfferState(page, word, "visible");
-  await sink.shot("token-popup-add-visible", {
-    marker: "token-popup-add-word",
-  });
-  const forms = await candidateForms(page, word, target);
-  console.warn(
-    `[shots:token-popup-add] clicked word=${word} target=${target} forms=${forms.join("/")} before=${beforeCount}`,
-  );
-
-  await page.getByTestId("token-popup-add-word").click();
-  // The click must close the popup: that proves the callback ran and the
-  // use case was fired (a missed click would time out above instead).
-  await page
-    .locator(".token-popup")
-    .waitFor({ state: "hidden", timeout: 10_000 });
-  console.warn(
-    `[shots:token-popup-add] post-click tap: ${consoleLines.slice(-30).join(" | ")}`,
-  );
-  // Let the use case finish IN THIS PAGE: navigating away now would
-  // reload the app and destroy its in-flight WASM task. No goto until
-  // the write has had time to land.
+/** Post-click diagnostics in the still-open page: an IndexedDB dump of
+ * the local store, then the app's own verdict on the same token — hidden
+ * means the gate's repository read saw the persisted card (no reload, no
+ * restore race). Throws when the click wrote nothing locally. */
+async function proveLocalCard(page: Page, word: string): Promise<void> {
   await page.waitForTimeout(60_000);
-  console.warn(`[shots:token-popup-add] tap@60s: ${consoleLines.join(" || ")}`);
-  // In-page IndexedDB dump: what the local store actually holds after
-  // the click, without any navigation. This is the ground truth the
-  // save_sync local write must have landed.
-  const idbDump = await page.evaluate(
+  const idbRows = await page.evaluate(
     () =>
       new Promise<string[]>((resolve) => {
         const open = indexedDB.open("origa");
@@ -183,7 +153,7 @@ async function attemptToken(
                 resolve(rows);
               }
             };
-            cursorReq.onerror = () => resolve([`cursor-error`]);
+            cursorReq.onerror = () => resolve(["cursor-error"]);
           } catch (e) {
             resolve([`tx-error ${String(e)}`]);
           }
@@ -191,10 +161,7 @@ async function attemptToken(
         open.onerror = () => resolve(["open-error"]);
       }),
   );
-  console.warn(`[shots:token-popup-add] idb rows: ${idbDump.join(", ")}`);
-  // The app's own verdict, still in-page: settle the same token again.
-  // hidden = the gate's repository read saw the persisted card locally —
-  // the real proof of the click's effect (no reload, no restore race).
+  console.warn(`[shots:token-popup-add] idb rows: ${idbRows.join(", ")}`);
   const reopened = await findSurfaceByText(page, word);
   if (reopened === null || !(await openToken(page, reopened, word))) {
     throw new Error("could not reopen the token after the click");
@@ -206,9 +173,20 @@ async function attemptToken(
     "in-page reopen must settle hidden: the gate re-read the deck and saw the new card",
   ).toBe("hidden");
   console.warn("[shots:token-popup-add] in-page verdict hidden");
-  // Ground truth per the reviewer: the /words grid. A single reload can
-  // race the sync valve (restore pulls the not-yet-pushed remote over
-  // the fresh local write), so poll across reloads until convergence.
+}
+
+/**
+ * Ground truth per the reviewer: the /words grid. A single reload can
+ * race the sync valve (restore pulls the not-yet-pushed remote over the
+ * fresh local write), so poll across reloads until convergence. Returns
+ * the spelling the card was stored under.
+ */
+async function waitForGridConvergence(
+  page: Page,
+  forms: string[],
+  beforeCount: number,
+  target: string,
+): Promise<string> {
   let gridWords: string[] = [];
   let stored: string | undefined;
   for (let round = 0; round < 8 && stored === undefined; round++) {
@@ -239,6 +217,39 @@ async function attemptToken(
     );
     throw new Error(`use case did not persist a card for ${target}`);
   }
+  return stored;
+}
+
+async function attemptToken(
+  page: Page,
+  sink: ShotSink,
+  candidate: string,
+  word: string,
+  target: string,
+  consoleLines: string[],
+): Promise<"done" | "skip"> {
+  const beforeCount = await gridCountAll(page);
+  await openCandidateTokens(page, candidate);
+  await expectOfferState(page, word, "visible");
+  await sink.shot("token-popup-add-visible", {
+    marker: "token-popup-add-word",
+  });
+  const forms = await candidateForms(page, word, target);
+  console.warn(
+    `[shots:token-popup-add] clicked word=${word} target=${target} forms=${forms.join("/")} before=${beforeCount}`,
+  );
+
+  await page.getByTestId("token-popup-add-word").click();
+  // The click must close the popup: that proves the callback ran and the
+  // use case was fired (a missed click would time out above instead).
+  await page
+    .locator(".token-popup")
+    .waitFor({ state: "hidden", timeout: 10_000 });
+  console.warn(
+    `[shots:token-popup-add] post-click tap: ${consoleLines.slice(-30).join(" | ")}`,
+  );
+  await proveLocalCard(page, word);
+  const stored = await waitForGridConvergence(page, forms, beforeCount, target);
   console.warn(`[shots:token-popup-add] persisted as ${stored}`);
 
   await openCandidateTokens(page, candidate);
