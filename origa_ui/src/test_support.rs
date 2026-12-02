@@ -4,17 +4,18 @@
 //! (commit 48dd9dc) so every `*_wasm_tests.rs` file reuses one mount API.
 //!
 //! Mount helpers:
-//! - [`mount_to_wrapper`] — leak mount (the 48dd9dc pattern). For components
-//!   WITHOUT global listeners only.
+//! - [`mount_to_wrapper`] — retained mount (the 48dd9dc pattern: the view
+//!   stays alive for the test; the bounded reaper disposes old mounts as
+//!   new tests start). For components WITHOUT global listeners only.
 //! - [`mount_disposable`] — RAII mount: the view unmounts when the returned
 //!   handle drops at the end of the test. Required for components that
 //!   install global listeners (e.g. `<Router>` → history/popstate).
-//! - [`mount_with_i18n`] — leak mount + i18n context (for `use_i18n()`).
+//! - [`mount_with_i18n`] — retained mount + i18n context (for `use_i18n()`).
 //! - [`mount_with_router`] — disposable mount inside a real `<Router>` +
 //!   i18n context. `RouterContext` is `pub(crate)` in leptos_router 0.8, so
 //!   `A` / `use_navigate` need a real router; disposal removes the stale
 //!   router's listeners so later tests are unaffected.
-//! - [`mount_with_stores`] — leak mount + i18n + `AuthStore` +
+//! - [`mount_with_stores`] — retained mount + i18n + `AuthStore` +
 //!   `ConnectivityStore`. Stores are created inside the mount closure
 //!   (owner-scoped) and passed to the caller's closure; their `RwSignal`
 //!   fields are `Copy`, so a test can capture a signal (e.g. into an
@@ -70,13 +71,59 @@ pub(crate) fn provide_i18n() {
 }
 
 /// Mount a view closure into `wrapper`'s reactive scope. The `UnmountHandle`
-/// is leaked to keep the component alive for the test (48dd9dc pattern).
+/// is retained instead of dropped (the 48dd9dc pattern — the component must
+/// stay alive for the whole test) and handed to the bounded reaper
+/// ([`reap_stale_mounts`]), which disposes old mounts as new tests start so
+/// the page's memory tracks the working set instead of growing with the
+/// suite size (uwuwu#1454 round 5; measured on the lesson block: peak
+/// renderer RSS 2.45 GB without reaping vs 578 MB with it).
 pub(crate) fn mount_to_wrapper<F>(wrapper: &web_sys::Element, f: F)
 where
     F: FnOnce() -> AnyView + 'static,
 {
     let dispose = leptos::mount::mount_to(wrapper.clone().unchecked_into(), f);
-    std::mem::forget(dispose);
+    let disposer: Box<dyn FnOnce()> = Box::new(move || drop(dispose));
+    reap_stale_mounts(wrapper.clone(), disposer);
+}
+
+/// Reaping starts once this many mounts have piled up.
+const MOUNT_REAP_THRESHOLD: usize = 80;
+
+/// How many stale mounts a single new mount may dispose. Reaping dozens of
+/// owners in one go is one long synchronous stall on the JS event loop,
+/// and the suite has timing-sensitive tests (animation and completion
+/// budgets) a stall can break; amortizing keeps each mount's cleanup
+/// slice tiny. Once the threshold trips, the registry
+/// drains by this slice per mount, so its steady-state length sits a
+/// few entries below the threshold — the newest mounts (the live test's)
+/// are always far from the reap edge, and cross-`.await`-point task
+/// continuations get the whole headroom as a grace window.
+const MOUNT_REAP_SLICE: usize = 4;
+
+/// One retained mount: its wrapper element and the deferred disposer.
+type RetainedMount = (web_sys::Element, Box<dyn FnOnce()>);
+
+/// Registers a fresh mount and, past [`MOUNT_REAP_THRESHOLD`], disposes up
+/// to [`MOUNT_REAP_SLICE`] oldest entries per call: `UnmountHandle::drop`
+/// unmounts the view and disposes the reactive owner, which runs every
+/// `on_cleanup` registered inside the mount (global listeners included),
+/// and the wrapper div leaves the DOM.
+fn reap_stale_mounts(wrapper: web_sys::Element, disposer: Box<dyn FnOnce()>) {
+    thread_local! {
+        static MOUNTS: std::cell::RefCell<Vec<RetainedMount>> =
+            const { std::cell::RefCell::new(Vec::new()) };
+    }
+    MOUNTS.with(|mounts| {
+        let mut mounts = mounts.borrow_mut();
+        if mounts.len() >= MOUNT_REAP_THRESHOLD {
+            let cut = MOUNT_REAP_SLICE.min(mounts.len());
+            for (stale_wrapper, dispose) in mounts.drain(..cut) {
+                dispose();
+                stale_wrapper.remove();
+            }
+        }
+        mounts.push((wrapper, disposer));
+    });
 }
 
 /// Mount whose view unmounts automatically when the returned handle drops at
@@ -161,7 +208,7 @@ pub(crate) fn shared_cell<T>() -> (SharedCell<T>, SharedCell<T>) {
     (cell.clone(), cell)
 }
 
-/// Leak mount with i18n, `AuthStore` and `ConnectivityStore` provided.
+/// retained mount with i18n, `AuthStore` and `ConnectivityStore` provided.
 ///
 /// Stores are constructed inside the reactive scope (owner-scoped context)
 /// and handed to `f`, which may set initial signal values before rendering.
