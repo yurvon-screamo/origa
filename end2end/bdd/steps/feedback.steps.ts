@@ -95,6 +95,54 @@ When(
 );
 
 // ═══════════════════════════════════════════════════════════════════════
+// Mobile UX and typography pins (uwuwu#1800: UC-1, NFT-1, US-2)
+// ═══════════════════════════════════════════════════════════════════════
+
+When("пользователь устанавливает мобильный экран урока", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await feedbackPage.setMobileViewport();
+});
+
+Then("кнопки формы растянуты пополам на всю ширину окна", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await feedbackPage.expectActions5050FullWidth();
+});
+
+Then(
+  "крестик и заголовок формы на одной горизонтальной оси",
+  async ({ page }) => {
+    const feedbackPage = new FeedbackPage(page);
+    await feedbackPage.expectHeaderAxis();
+  },
+);
+
+Then("кнопка отправки неактивна, а отмена притушена", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await expect(feedbackPage.submitButton).toBeDisabled();
+  await feedbackPage.expectCancelDimmed();
+});
+
+Then("отмена перестаёт быть притушенной", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await feedbackPage.expectCancelNotDimmed();
+});
+
+Then("плейсхолдер поля набран без верхнего регистра", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await feedbackPage.expectPlaceholderSentenceCase();
+});
+
+When("пользователь ставит курсор в поле комментария", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await feedbackPage.messageInput.click();
+});
+
+Then("плейсхолдер скрывается при фокусе", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await feedbackPage.expectPlaceholderHidesOnFocus();
+});
+
+// ═══════════════════════════════════════════════════════════════════════
 // Translator token popup entry (A1, ADR-055)
 // ═══════════════════════════════════════════════════════════════════════
 
