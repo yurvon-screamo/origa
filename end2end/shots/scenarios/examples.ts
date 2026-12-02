@@ -37,6 +37,12 @@ export const examplesScenario: ShotScenario = {
         await expect(firstCard.getByTestId("examples-card-text")).toBeVisible({
           timeout: 30_000,
         });
+        // The cursor rests where the session setup clicked last; on a
+        // loaded card that spot may sit under a hoverable control and
+        // the frame would carry its tooltip (repo practice: kanji.ts).
+        // Park the cursor in the corner before capturing.
+        await page.mouse.move(2, 2);
+        await page.waitForTimeout(100);
       },
     });
   },

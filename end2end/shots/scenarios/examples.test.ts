@@ -49,6 +49,11 @@ function context(): ShotContext {
         calls.push(`goto:${route}`);
       },
       waitForTimeout: async () => {},
+      mouse: {
+        move: async (x: number, y: number) => {
+          calls.push(`mouse:${x},${y}`);
+        },
+      },
       getByTestId: (id: string) => {
         const scoped = (
           label: string,
@@ -59,7 +64,7 @@ function context(): ShotContext {
             calls.push(`first:${name}`);
             return scoped(label, name);
           },
-          getByTestId: (nested: string) => scoped(`id:${nested}`, nested),
+          getByTestId: (nested: string) => scoped(`${label}>${nested}`, nested),
         });
         return scoped(`id:${id}`, id);
       },
@@ -122,16 +127,36 @@ test("the loading gates precede the text", async () => {
 
   const card = calls.indexOf("visible:id:examples-card-item:30000");
   const skeleton = calls.indexOf(
-    "count:id:examples-card-text-skeleton:0:30000",
+    "count:id:examples-card-item>examples-card-text-skeleton:0:30000",
   );
-  const dict = calls.indexOf("count:id:translator-dict-loading:0:30000");
-  const text = calls.indexOf("visible:id:examples-card-text:30000");
+  const dict = calls.indexOf(
+    "count:id:examples-card-item>translator-dict-loading:0:30000",
+  );
+  const text = calls.indexOf(
+    "visible:id:examples-card-item>examples-card-text:30000",
+  );
   const shot = calls.indexOf("shot:examples-list:examples-page");
   assert.ok(card >= 0, "the card gate is missing");
   assert.ok(skeleton > card, "the skeleton gate must follow the card gate");
   assert.ok(dict > card, "the dictionary gate must follow the card gate");
   assert.ok(text > dict, "the text gate must follow the loading gates");
   assert.ok(shot > text, "the frame must follow the text gate");
+  // The gates are scoped to the first card: page-level lookups would
+  // produce bare `id:…` labels instead of the `card>…` chain above.
+  assert.ok(
+    calls.some((call) => call === "first:examples-card-item"),
+    "the gates target the first card",
+  );
+  // The cursor is parked out of the card before the frame, or the shot
+  // may carry a hover tooltip that is not on the screen.
+  assert.ok(
+    calls.indexOf("mouse:2,2") > text,
+    "the cursor must park before the frame",
+  );
+  assert.ok(
+    calls.indexOf("mouse:2,2") < shot,
+    "the cursor must park before the frame",
+  );
 });
 
 test("an empty list fails the gate without a frame", async () => {
