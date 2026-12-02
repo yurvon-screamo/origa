@@ -44,10 +44,13 @@ fn install_test_vocabulary() {
     use origa::dictionary::vocabulary::{VocabularyChunkData, init_vocabulary};
 
     let empty = "{}".to_string();
+    // 魚 carries a Russian translation so the quick-add creation tests
+    // can run the full from_text path against the fixture (uwuwu#1799).
     let particles = r#"{
         "が": {"ru": {"t": ["частица, указывающая на подлежащее"], "d": ""}},
         "よ": {"ru": {"t": ["частица, обозначающая вопрос или подтверждение"], "d": ""}},
-        "な": {"ru": {"t": ["быть, являться (связка)"], "d": ""}}
+        "な": {"ru": {"t": ["быть, являться (связка)"], "d": ""}},
+        "魚": {"ru": {"t": ["рыба"], "d": ""}}
     }"#;
     let _ = init_vocabulary(VocabularyChunkData {
         chunk_01: particles.to_string(),
@@ -817,12 +820,14 @@ mod translator_popup_gate {
         );
     }
 
-    /// The full quick-add chain in a real browser (uwuwu#1799 follow-up):
-    /// an out-of-deck vocabulary token offers the action, the click fires
-    /// `add_word_to_deck`, and the repository afterwards knows the word.
-    /// This is the e2e visible→click→persisted chain compressed to the
-    /// component level — creation itself (use case + save) must work in
-    /// the browser, not only natively.
+    /// The full quick-add creation chain in a real browser (uwuwu#1799
+    /// follow-up): from_text produces a card for a fixture word, the
+    /// local repository write lands, and the repository read the gate
+    /// uses knows the word afterwards. The e2e visible→click→persisted
+    /// chain compressed to the component level — creation must work in
+    /// the browser, not only natively. The remote push is out of scope
+    /// here (no backend in this harness; save_sync is local-first by
+    /// contract).
     #[wasm_bindgen_test]
     async fn quick_add_click_creates_card_in_repository() {
         use crate::repository::HybridUserRepository;
@@ -862,10 +867,8 @@ mod translator_popup_gate {
         // the gate uses. Each step logged so a browser-only failure
         // names its stage.
         web_sys::console::log_1(&"t1 step: calling from_text".into());
-        let from_text = origa::domain::VocabularyCard::from_text(
-            "魚",
-            &origa::domain::NativeLanguage::Russian,
-        );
+        let from_text =
+            origa::domain::VocabularyCard::from_text("魚", &origa::domain::NativeLanguage::Russian);
         web_sys::console::log_1(
             &format!(
                 "t1 from_text: cards={} skipped={:?}",
@@ -900,11 +903,7 @@ mod translator_popup_gate {
             .expect("current user")
             .expect("user exists");
         web_sys::console::log_1(
-            &format!(
-                "t1 readback: known={}",
-                stored.is_word_known("魚").is_known
-            )
-            .into(),
+            &format!("t1 readback: known={}", stored.is_word_known("魚").is_known).into(),
         );
         assert!(
             stored.is_word_known("魚").is_known,
