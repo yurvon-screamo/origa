@@ -61,7 +61,7 @@ fn lastmod_appears_once_per_url() {
     // + 16 full articles × 4 locales (64, incl. 2026-08 cluster + articles
     //   13–16)
     // + JFT-Basic cluster: 1 article × 3 locales (3) + 3 VI-only articles (3)
-    // + docs (1 index + 11 articles × 4 locales = 48, incl. counters)
+    // + docs ((1 index + 11 articles) × 4 locales = 48, incl. counters)
     // = 157 <url> entries. The count assertion catches drift in either
     // direction — a missing locale variant or a duplicate entry.
     let values = lastmod_values(&sitemap_contents());
@@ -253,6 +253,15 @@ fn lastmod_values_are_not_uniform_across_urls() {
     );
 }
 
+/// Locale directory → sitemap path prefix, shared by both parity
+/// directions below.
+const CONTENT_LOCALES: &[(&str, &str)] = &[("en", ""), ("ru", "/ru"), ("ko", "/ko"), ("vi", "/vi")];
+
+/// Index URLs have no content file behind them.
+const INDEX_URLS: &[&str] = &[
+    "/blog", "/ru/blog", "/ko/blog", "/vi/blog", "/docs", "/ru/docs", "/ko/docs", "/vi/docs",
+];
+
 #[test]
 fn sitemap_covers_every_content_file() {
     // Content↔sitemap parity, forward direction: every content file under
@@ -265,7 +274,7 @@ fn sitemap_covers_every_content_file() {
     let manifest_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let base = manifest_dir.join("content");
     for dir in ["blog", "docs"] {
-        for (code, prefix) in [("en", ""), ("ru", "/ru"), ("ko", "/ko"), ("vi", "/vi")] {
+        for (code, prefix) in CONTENT_LOCALES {
             let dir_path = base.join(dir).join(code);
             let entries = std::fs::read_dir(&dir_path)
                 .unwrap_or_else(|e| panic!("cannot read {}: {e}", dir_path.display()));
@@ -291,27 +300,36 @@ fn sitemap_covers_every_content_file() {
             }
         }
     }
-    // Reverse direction: every blog/docs <loc> in the sitemap must resolve
-    // to a content file. Catches a URL left in the template after its
-    // article was removed.
+    // Reverse direction lives in its own test below so each direction
+    // fails under its own name.
+}
+
+#[test]
+fn every_sitemap_article_url_has_content_file() {
+    // Every blog/docs <loc> in the sitemap must resolve to a content file.
+    // Catches a URL left in the template after its article was removed.
+    // Unknown shapes fail openly instead of being skipped: a new URL family
+    // must extend the mapping below, not slip through a `continue`.
+    let xml = sitemap_contents();
+    let base = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("content");
     for block in xml.split("<url>").skip(1) {
         let url_block = block.split("</url>").next().unwrap_or(block);
-        let Some(loc_start) = url_block.find("<loc>") else {
-            continue;
-        };
+        let loc_start = url_block
+            .find("<loc>")
+            .unwrap_or_else(|| panic!("sitemap <url> block without <loc>: {url_block}"));
         let after = &url_block[loc_start + "<loc>".len()..];
-        let Some(loc_end) = after.find("</loc>") else {
-            continue;
-        };
+        let loc_end = after
+            .find("</loc>")
+            .unwrap_or_else(|| panic!("sitemap <loc> without closing tag: {url_block}"));
         let url = &after[..loc_end];
-        let Some(path) = url.strip_prefix("https://origa.uwuwu.net") else {
-            continue;
-        };
-        // Static pages, blog/docs indexes and locale roots have no file.
-        if !path.contains("/blog/") && !path.contains("/docs/") {
+        let path = url
+            .strip_prefix("https://origa.uwuwu.net")
+            .unwrap_or_else(|| panic!("sitemap <loc> outside the landing origin: {url}"));
+        if INDEX_URLS.contains(&path) {
             continue;
         }
-        if path == "/blog" || path == "/ru/blog" || path == "/ko/blog" || path == "/vi/blog" {
+        // Static pages and locale roots have no content file.
+        if !path.contains("/blog/") && !path.contains("/docs/") {
             continue;
         }
         let (locale_dir, rest) = if let Some(rest) = path.strip_prefix("/ru/") {
@@ -323,16 +341,14 @@ fn sitemap_covers_every_content_file() {
         } else if let Some(rest) = path.strip_prefix("/") {
             ("en", rest)
         } else {
-            continue;
+            panic!("unrecognized sitemap URL shape: {url}");
         };
-        let rel = if rest == "docs" {
-            format!("docs/{locale_dir}/index.md")
-        } else if let Some(slug) = rest.strip_prefix("blog/") {
+        let rel = if let Some(slug) = rest.strip_prefix("blog/") {
             format!("blog/{locale_dir}/{slug}.md")
         } else if let Some(slug) = rest.strip_prefix("docs/") {
             format!("docs/{locale_dir}/{slug}.md")
         } else {
-            continue;
+            panic!("unrecognized sitemap URL shape: {url}");
         };
         let file = base.join(&rel);
         assert!(

@@ -843,11 +843,7 @@ async fn screenshot_prefix_uses_en_fallback_for_ko_vi() {
 async fn docs_article_emits_og_locale_alternates() {
     // Docs pages carry the same OG locale contract as blog articles.
     let (status, body) = common::get("/ko/docs/fsrs").await;
-    assert_eq!(
-        status,
-        http::StatusCode::OK,
-        "expected 200 for /ko/docs/fsrs"
-    );
+    assert_eq!(status, StatusCode::OK, "expected 200 for /ko/docs/fsrs");
     assert!(
         body.contains(r#"property="og:locale" content="ko_KR""#),
         "KO docs must declare og:locale=ko_KR"
@@ -864,4 +860,20 @@ async fn docs_article_emits_og_locale_alternates() {
         !body.contains(r#"property="og:locale:alternate" content="ko_KR""#),
         "KO docs must not list itself as its own alternate"
     );
+}
+
+#[tokio::test]
+async fn fallback_renders_use_canonical_og_image() {
+    // Fallback renders serve the canonical locale's article, so og:image
+    // must follow the canonical locale, not the requested one: VI has no
+    // jft-basic-ssw article and JA has no docs, both fall back to EN.
+    for uri in ["/vi/blog/jft-basic-ssw-japanese-test", "/ja/docs/fsrs"] {
+        let body = get_body(uri).await;
+        assert!(
+            body.contains(
+                r#"property="og:image" content="https://origa.uwuwu.net/images/en.hero.png""#
+            ),
+            "{uri} fallback og:image must be en.hero.png"
+        );
+    }
 }
