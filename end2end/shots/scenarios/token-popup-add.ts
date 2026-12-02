@@ -171,13 +171,23 @@ async function attemptToken(
   // reload the app and destroy its in-flight WASM task. No goto until
   // the write has had time to land.
   await page.waitForTimeout(60_000);
-  // Dump in-page (no navigation yet): the sequence around the click with
-  // timestamps shows whether the use case loaded its dictionaries, wrote,
-  // or silently skipped.
   console.warn(`[shots:token-popup-add] tap@60s: ${consoleLines.join(" || ")}`);
-  const stored = await waitForPersistedCardAnyForm(page, forms);
-  if (stored === null) {
-    console.warn(`[shots:token-popup-add] console tap: ${consoleLines.join(" | ")}`);
+  // Ground truth per the reviewer: the /words grid. The detail-page
+  // action bar can hide for its own normalization reasons; the grid
+  // lists every stored card word, so dump it whole and match any form.
+  await gotoSoon(page, "/words");
+  await page
+    .getByTestId("words-grid")
+    .waitFor({ state: "visible", timeout: 30_000 });
+  await page.waitForTimeout(2_000);
+  const gridWords = await page
+    .locator('[data-testid="words-card-item"]')
+    .allTextContents();
+  console.warn(`[shots:token-popup-add] grid after click (${gridWords.length}): ${gridWords.join(",")}`);
+  const stored = forms.find((form) =>
+    gridWords.some((row) => row.includes(form)),
+  );
+  if (stored === undefined) {
     throw new Error(`use case did not persist a card for ${target}`);
   }
   console.warn(`[shots:token-popup-add] persisted as ${stored}`);
