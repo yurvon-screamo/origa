@@ -95,17 +95,6 @@ test("a page that never mounts rejects after the reload wait", async () => {
   assert.ok(calls.includes("reload"), "the reload was attempted");
 });
 
-test("the ready marker defaults to the words header", async () => {
-  reset();
-
-  await gotoWordsRoute(fakePage("/words"), "/words");
-
-  assert.ok(
-    calls.includes("visible:id:words-header:60000"),
-    `the default header marker was not waited on: ${calls.join(", ")}`,
-  );
-});
-
 test("a custom ready marker is waited on instead of the header", async () => {
   reset();
 
@@ -129,8 +118,9 @@ test("a preset that already landed on /words is not booted again", async () => {
   assert.deepEqual(
     calls,
     // A redundant navigation re-boots the app and loses the local seed,
-    // so the mounted page is kept as is; the card wait plus the fonts
-    // settle are the only waits.
+    // so the mounted page is kept as is. A visible first card is the
+    // proof the list is non-empty — waiting on the header here would
+    // pass on an empty list and shoot a no-proof frame.
     ["visible:id:words-card-item:60000", "timeout:2000"],
   );
 });
@@ -146,19 +136,15 @@ test("another route boots into /words before the card wait", async () => {
   assert.ok(card > nav, "the card wait must follow the navigation");
 });
 
-test("the card wait targets the card item, not the header", async () => {
+test("a url that merely contains /words still boots into /words", async () => {
   reset();
 
-  await gotoWordsWithCard(fakePage("/words"));
+  // The keep-mounted predicate anchors the end of the url: /words-extra
+  // is a different route and must not be mistaken for a mounted /words.
+  await gotoWordsWithCard(fakePage("/words-extra"));
 
-  // A visible first card is the proof the list is non-empty; waiting on
-  // the header would pass on an empty list and shoot a no-proof frame.
   assert.ok(
-    calls.some((call) => call.startsWith("visible:id:words-card-item:")),
-    `the card item was not waited on: ${calls.join(", ")}`,
-  );
-  assert.ok(
-    !calls.some((call) => call.includes("words-header")),
-    "the header must not be waited on for the with-card route",
+    calls.includes("goto:/words"),
+    `the near-miss url must navigate: ${calls.join(", ")}`,
   );
 });

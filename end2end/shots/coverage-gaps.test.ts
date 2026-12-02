@@ -7,7 +7,11 @@ import { runCoverage } from "../scripts/shots-commands.ts";
 import { stampProof } from "./manifest.ts";
 import { formatCoverageReport } from "./coverage.ts";
 import { inventory } from "./coverage-inventory.ts";
-import type { CoverageRow, ExclusionCode } from "./coverage-types.ts";
+import type {
+  CoverageRow,
+  CoverageStatus,
+  ExclusionCode,
+} from "./coverage-types.ts";
 import type { ShotEntry } from "./manifest.ts";
 
 /**
@@ -15,7 +19,31 @@ import type { ShotEntry } from "./manifest.ts";
  * claimed screen) are covered again with marker-gated frames of their
  * own scenarios; the delivery gate (coverage-delivery.test.ts) keeps
  * demanding the matching bytes.
+ *
+ * The delivery gate only holds the direction covered → frames exist: a
+ * row flipping back to `gap` or to an `excluded owner-question` excuse
+ * leaves it green. The fifteen rows of uwuwu#1768 are pinned to their
+ * negotiated outcome below — the original problem of that task (a
+ * documented excuse instead of proof) must not return silently while
+ * four PRs touch this inventory.
  */
+const TASK_ROW_OUTCOMES: Readonly<Record<string, CoverageStatus>> = {
+  "variation:words-grid": "covered",
+  "variation:words-add-wizard": "covered",
+  "variation:lesson-example": "covered",
+  "variation:lesson-review-body-normal": "covered",
+  "variation:lesson-review-body-yesno": "gap",
+  "variation:lesson-review-body-audio-recall": "covered",
+  "variation:lesson-review-body-counter-bindings": "covered",
+  "variation:lesson-review-body-writing": "covered",
+  "page:grammar-detail": "covered",
+  "variation:grammar-practice": "covered",
+  "variation:grammar-practice-answer-complete": "covered",
+  "variation:feedback-form": "covered",
+  "variation:counters-add-drawer": "covered",
+  "page:words": "covered",
+  "page:examples": "covered",
+};
 
 /** A minimal valid PNG carrying a proof chunk for one synthetic frame. */
 function stubPng(entry: Pick<ShotEntry, "commit" | "screen">): Buffer {
@@ -148,5 +176,27 @@ test("the coverage command proves a complete proof and fails a missing frame", a
     await runCoverage({ run: "synthetic" }, async () => missing, proofContext),
     1,
     "a proof missing one covered frame must fail",
+  );
+});
+
+test("the fifteen rows of uwuwu#1768 keep their negotiated outcome", () => {
+  const byId = new Map(inventory.map((row) => [row.id, row]));
+  const drifted: string[] = [];
+  for (const [id, expected] of Object.entries(TASK_ROW_OUTCOMES)) {
+    const row = byId.get(id);
+    assert.ok(row, `the inventory lost the row ${id}`);
+    if (row.status !== expected) {
+      drifted.push(`${id}: ${row.status} instead of ${expected}`);
+    }
+    assert.notEqual(
+      row.status,
+      "excluded",
+      `${id} fell back to an excuse (${row.exclusion?.code}: ${row.exclusion?.reason}) — the outcome is owner-approved proof or a live-holder gap, not an owner-question`,
+    );
+  }
+  assert.deepEqual(
+    drifted,
+    [],
+    "inventory outcomes drifted from the uwuwu#1768 verdict (14 covered, yesno gap with uwuwu#1854)",
   );
 });

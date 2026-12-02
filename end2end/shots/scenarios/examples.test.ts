@@ -85,6 +85,10 @@ test("a seeded list passes the card gate before the frame", async () => {
 
   await examplesScenario.run(context(), sink());
 
+  assert.ok(
+    calls.includes("goto:/examples"),
+    `the scenario must navigate to /examples: ${calls.join(", ")}`,
+  );
   const page = calls.indexOf("visible:id:examples-page:60000");
   const gate = calls.indexOf("visible:id:examples-card-item:30000");
   const shot = calls.indexOf("shot:examples-list:examples-page");

@@ -117,6 +117,40 @@ test("the five frames settle on their own stage markers", async () => {
   );
 });
 
+test("every drawer frame is gated on its own stage marker", async () => {
+  reset();
+
+  await wordsAddScenario.run(context(), sink());
+
+  // A frame taken on a stage that has not settled is the regression
+  // class behind the uwuwu#1761 hang: each stage asserts its own
+  // element before the shot, and the preview gate targets the analyzed
+  // row, not the drawer shell (the wrong stage cannot pass).
+  const stages: Array<[string, string]> = [
+    [
+      "visible:id:words-add-drawer:15000",
+      "shot:words-add-input:words-add-drawer",
+    ],
+    [
+      "visible:id:words-drawer-anki:10000",
+      "shot:words-add-anki:words-drawer-anki",
+    ],
+    [
+      "visible:id:words-drawer-item:30000",
+      "shot:words-add-preview:words-drawer-item",
+    ],
+  ];
+  for (const [gate, frame] of stages) {
+    const gateAt = calls.indexOf(gate);
+    const frameAt = calls.indexOf(frame);
+    assert.ok(gateAt >= 0, `the stage gate is missing: ${gate}`);
+    assert.ok(
+      frameAt > gateAt,
+      `the frame must follow its stage gate: ${frame}`,
+    );
+  }
+});
+
 test("the image and audio frames are gated on their own drop zones", async () => {
   reset();
 
