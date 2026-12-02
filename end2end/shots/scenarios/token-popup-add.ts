@@ -148,7 +148,9 @@ async function attemptToken(
   await page
     .locator(".token-popup")
     .waitFor({ state: "hidden", timeout: 10_000 });
-  console.warn(`[shots:token-popup-add] post-click tap: ${consoleLines.slice(-30).join(" | ")}`);
+  console.warn(
+    `[shots:token-popup-add] post-click tap: ${consoleLines.slice(-30).join(" | ")}`,
+  );
   // Let the use case finish IN THIS PAGE: navigating away now would
   // reload the app and destroy its in-flight WASM task. No goto until
   // the write has had time to land.
@@ -168,8 +170,9 @@ async function attemptToken(
             const rows: string[] = [];
             const cursorReq = tx.objectStore("users").openCursor();
             cursorReq.onsuccess = (event) => {
-              const cursor = (event.target as IDBRequest<IDBCursorWithValue | null>)
-                .result;
+              const cursor = (
+                event.target as IDBRequest<IDBCursorWithValue | null>
+              ).result;
               if (cursor) {
                 const value = cursor.value as { data?: unknown };
                 rows.push(
@@ -270,7 +273,9 @@ async function captureVisibleAndAddedState(
   const consoleLines: string[] = [];
   page.on("console", (message) => {
     const dt = ((Date.now() - t0) / 1000).toFixed(1);
-    consoleLines.push(`+${dt}s [${message.type()}] ${message.text().slice(0, 250)}`);
+    consoleLines.push(
+      `+${dt}s [${message.type()}] ${message.text().slice(0, 250)}`,
+    );
     if (consoleLines.length > 400) {
       consoleLines.shift();
     }
@@ -296,7 +301,14 @@ async function captureVisibleAndAddedState(
         continue;
       }
       if (
-        (await attemptToken(page, sink, candidate, word, target, consoleLines)) === "done"
+        (await attemptToken(
+          page,
+          sink,
+          candidate,
+          word,
+          target,
+          consoleLines,
+        )) === "done"
       ) {
         return;
       }
