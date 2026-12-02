@@ -61,10 +61,27 @@ export const ADVANCES = [
   "lesson-card-next-btn",
   "quiz-submit-btn",
   "lesson-rating-btn-again",
+  // Phrase cards rate with their own controls; the yes/no buttons are
+  // question-side only, so they belong in REVEALS, not here.
+  "lesson-phrase-rating-understood",
+  "lesson-phrase-rating-did-not-understand",
   "audio-recall-know-btn",
   "lesson-example-understood",
   "lesson-example-next",
 ];
+
+/** Waits for a locator to be visible; a miss is not an assertion failure. */
+export async function isVisible(
+  locator: Locator,
+  timeout: number,
+): Promise<boolean> {
+  try {
+    await locator.waitFor({ state: "visible", timeout });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 async function firstVisible(
   page: Page,
@@ -90,24 +107,40 @@ async function detectKind(page: Page): Promise<string> {
 }
 
 /**
- * Walks the review body: every card is revealed, captured and advanced.
+ * The kinds framed on the question side, before the reveal click, with
+ * the marker that must be on screen: a quiz reveals itself by clicking
+ * an option, and the yesno and normal markers disappear on reveal.
+ * Every other kind is revealed and advanced past without a frame:
+ * audio-recall is proven by its own scenario, and an unknown card has
+ * no row to prove.
+ */
+const QUESTION_SHOTS: Readonly<Record<string, string>> = {
+  quiz: "lesson-page",
+  yesno: "yesno-yes-btn",
+  normal: "lesson-show-answer-btn",
+};
+
+/**
+ * Walks the review body: every card is revealed and advanced; the
+ * question-side kinds (QUESTION_SHOTS) are also captured.
  *
  * The captures are named `review-body-<kind>-<card>` — the kind depends
  * on the scheduler's random pick, which is exactly the coverage the
  * semantic examiner grades (see the `review-body-*` wildcard in the
  * exam model).
  *
- * Returns the number of captured frames: 0 means the walk collected
- * nothing (a writing card held the first screen, or the lesson was
- * already complete) — the caller decides between a reroll and an
- * honest exit.
+ * Returns the kinds whose question-side frames settled (the marker wait
+ * rejects a frame whose row source is not on screen) — the caller
+ * rerolls until its target kinds are covered and exits honestly when
+ * the budget is out.
  */
 export async function captureReviewBody(
   page: Page,
   sink: ShotSink,
   maxCards = 8,
-): Promise<number> {
-  let captured = 0;
+  stopKinds?: Set<string>,
+): Promise<Set<string>> {
+  const capturedKinds = new Set<string>();
   for (let card = 1; card <= maxCards; card++) {
     const completeShown = await page
       .getByTestId("lesson-complete-screen")
@@ -117,6 +150,7 @@ export async function captureReviewBody(
     if (completeShown) break;
 
     const kind = await detectKind(page);
+    console.log(`[shots] card ${card}: kind ${kind}`);
     // The writing card reveals by DRAWING strokes — it has no reveal
     // control at all, so the reveal probe below can never pass and a
     // walk cannot advance past it (lesson-reading-quiz rerolls for
@@ -137,17 +171,28 @@ export async function captureReviewBody(
     // cannot reveal even its FIRST card collected nothing at all —
     // that is a broken selector, and it must fail loudly instead of
     // silently shrinking the coverage.
-    // A quiz reveals itself by clicking an option. Take its frame
-    // while the options are still visible, before that click.
-    if (kind === "quiz") {
+    const questionMarker = QUESTION_SHOTS[kind];
+    if (questionMarker !== undefined) {
       await page.waitForTimeout(700);
-      await sink.shot(`review-body-quiz-${card}`, { marker: "lesson-page" });
-      captured += 1;
+      const entry = await sink.shot(`review-body-${kind}-${card}`, {
+        marker: questionMarker,
+      });
+      if (entry.file !== "") capturedKinds.add(kind);
     }
+    // Kinds outside QUESTION_SHOTS carry no row proof — reveal and
+    // advance past without a frame.
     const revealed = await clickFirstVisible(page, REVEALS, 3_000).catch(
       () => null,
     );
     if (!revealed) {
+      // A quiz result screen carries no reveal control — only the next
+      // button. Advancing here keeps the walk in the lesson instead of
+      // shedding the rest of the hand after every quiz (the reroll
+      // budget stays the same; each attempt just samples more cards).
+      const movedOn = await clickFirstVisible(page, ADVANCES, 2_000).catch(
+        () => null,
+      );
+      if (movedOn) continue;
       if (card === 1) {
         throw new Error(
           "the review body did not reveal its first card — the walk selectors are stale",
@@ -155,15 +200,22 @@ export async function captureReviewBody(
       }
       break;
     }
-    if (kind !== "quiz") {
-      await page.waitForTimeout(700);
-      await sink.shot(`review-body-${kind}-${card}`, { marker: "lesson-page" });
-      captured += 1;
-    }
+    // The answer side always carries an advance control while the hand
+    // goes on; reaching one without means the hand ended on the lesson
+    // complete screen (caught above) or the controls changed shape.
     const advanced = await clickFirstVisible(page, ADVANCES, 3_000).catch(
       () => null,
     );
     if (!advanced) break;
+    // The target kinds are in — no need to sample the rest of the hand
+    // (a full-hand walk costs minutes per attempt against the spec's
+    // fixed timeout).
+    if (
+      stopKinds !== undefined &&
+      [...stopKinds].every((kind) => capturedKinds.has(kind))
+    ) {
+      break;
+    }
   }
-  return captured;
+  return capturedKinds;
 }

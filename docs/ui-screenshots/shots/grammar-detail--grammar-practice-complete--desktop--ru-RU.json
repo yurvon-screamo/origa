@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "grammar-detail",
+  "screen": "grammar-practice-complete",
+  "route": "/grammar/:id",
+  "viewport": "desktop",
+  "locale": "ru-RU",
+  "width": 1280,
+  "height": 800,
+  "fullPage": false,
+  "bytes": 244688,
+  "sha256": "7c241903df417d10f6876128d876c95691b8271754fa69709d14b27b88f5b3bb",
+  "capturedAt": "2026-11-30T15:23:48.572Z",
+  "commit": "47c6b4007fecf1ca09987af389a0ae0a0fc8a76a",
+  "baseURL": "http://localhost:1452",
+  "cdnBaseUrl": "http://localhost:8087",
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
+}

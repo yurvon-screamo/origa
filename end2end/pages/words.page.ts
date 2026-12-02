@@ -270,8 +270,10 @@ export class WordsPage extends BasePage {
       const item = this.analyzedWordItems.nth(i);
       const checkbox = item.locator('input[type="checkbox"]');
       if (await checkbox.isChecked()) {
-        // Skip disabled items (no translation found) — they can't be
-        // toggled and will stay checked regardless.
+        // Disabled rows (already added or no translation) are never
+        // pre-selected since uwuwu#1797, so reaching a checked one here
+        // means a live row — but keep the guard: a disabled row can't
+        // be toggled and must not break the sweep.
         const isDisabled = await item
           .evaluate((el) => el.classList.contains("cursor-not-allowed"))
           .catch(() => false);
@@ -291,6 +293,19 @@ export class WordsPage extends BasePage {
   async addSelectedWords(): Promise<void> {
     await this.drawerAddBtn.click({ timeout: 5000 });
     await expect(this.drawer).not.toBeVisible({ timeout: 15_000 });
+  }
+
+  /** Every analyzed row must render unchecked (uwuwu#1797: known words
+   * are not pre-selected after analysis). */
+  async expectAnalyzedWordsUnchecked(): Promise<void> {
+    const count = await this.analyzedWordItems.count();
+    expect(count).toBeGreaterThan(0);
+    for (let i = 0; i < count; i++) {
+      const checkbox = this.analyzedWordItems
+        .nth(i)
+        .locator('input[type="checkbox"]');
+      await expect(checkbox).not.toBeChecked({ timeout: 5000 });
+    }
   }
 
   async cancelAddModal(): Promise<void> {

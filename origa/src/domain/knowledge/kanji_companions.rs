@@ -256,10 +256,10 @@ fn find_vocab_card<'a>(
     knowledge_set: &'a KnowledgeSet,
     word: &str,
 ) -> Option<(&'a Ulid, &'a super::StudyCard)> {
-    knowledge_set
-        .study_cards()
-        .iter()
-        .find(|(_, sc)| matches!(sc.card(), Card::Vocabulary(vocab) if vocab.word().text() == word))
+    let key = super::word_key(word);
+    knowledge_set.study_cards().iter().find(|(_, sc)| {
+        matches!(sc.card(), Card::Vocabulary(vocab) if super::word_key(vocab.word().text()) == key)
+    })
 }
 
 fn append_companions(
@@ -291,7 +291,7 @@ fn append_companions(
 mod tests {
     use super::*;
     use crate::corpus::real_dictionaries_or_skip;
-    use crate::domain::knowledge::{KanjiCard, VocabularyCard};
+    use crate::domain::knowledge::{KanjiCard, StudyCard, VocabularyCard};
     use crate::domain::value_objects::Question;
     use chrono::Utc;
 
@@ -354,6 +354,35 @@ mod tests {
     }
 
     #[test]
+    fn add_kanji_companions_finds_a_variant_spelling_by_key() {
+        real_dictionaries_or_skip!();
+
+        // Arrange: the deck stores the canonical spelling, while the
+        // kanji's popular word is the alias 祭り. Exact matching fails here.
+        let mut ks = KnowledgeSet::new();
+        let kanji_sc = ks.create_card(create_kanji_card("祭")).unwrap();
+        let canonical = StudyCard::new(create_vocab_card("祭"));
+        let canonical_id = *canonical.card_id();
+        ks.study_cards.insert(canonical_id, canonical);
+        let lesson = build_empty_lesson_with_cards(&ks, &[*kanji_sc.card_id()]);
+
+        // Act
+        let result = add_kanji_companions(
+            lesson,
+            &ks,
+            JapaneseLevel::N5,
+            NativeLanguage::Russian,
+            Utc::now(),
+        );
+
+        // Assert
+        assert!(
+            result.contains_key(&canonical_id),
+            "companion lookup must match popular word 祭り by its checked key 祭"
+        );
+    }
+
+    #[test]
     fn add_kanji_companions_respects_max_limit() {
         real_dictionaries_or_skip!();
 
@@ -379,7 +408,13 @@ mod tests {
         }
 
         for word in &all_popular_words {
-            ks.create_card(create_vocab_card(word)).unwrap();
+            // Writing variants of one word now share a checked key; only
+            // that duplicate is expected in this cap test.
+            match ks.create_card(create_vocab_card(word)) {
+                Ok(_) => {},
+                Err(crate::domain::OrigaError::DuplicateCard { .. }) => {},
+                Err(e) => panic!("unexpected card creation error: {e:?}"),
+            }
         }
 
         assert!(

@@ -65,7 +65,9 @@ export const lessonReadingQuizScenario: ShotScenario = {
         // once — the corner stroke-progress label and the drawing
         // canvas are lesson-card UI this catalog otherwise misses.
         // Class selector: the writing card mounts the practice
-        // without a test_id, so the canvas carries no testid.
+        // without a test_id, so the canvas carries no testid — the
+        // same marker the coverage row names as its source
+        // (variation:lesson-review-body-writing, task #1768).
         if (
           !writingShot &&
           (await page
@@ -74,7 +76,9 @@ export const lessonReadingQuizScenario: ShotScenario = {
             .catch(() => false))
         ) {
           await page.waitForTimeout(700);
-          await sink.shot("writing-card", { marker: "lesson-page" });
+          await sink.shot("writing-card", {
+            marker: "css=canvas.kanji-drawing-canvas",
+          });
           writingShot = true;
         }
 

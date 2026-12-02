@@ -118,18 +118,6 @@
         "lesson-stage": ["presentation"]
       }
     },
-    "lesson-example:answer-example": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state",
-        "lesson-stage",
-        "card-has-japanese"
-      ],
-      "expect": {
-        "lesson-stage": ["training-revealed"]
-      }
-    },
     "lesson-reading-quiz:quiz-answer": {
       "questions": [
         "text-overlap",
@@ -171,7 +159,7 @@
         "broken-state",
         "lesson-stage"
       ],
-      "expect": { "lesson-stage": ["training-revealed"] }
+      "expect": { "lesson-stage": ["training-question"] }
     },
     "lesson-review-body:review-body-audio-recall-*": {
       "questions": [
@@ -350,6 +338,12 @@
     "grammar-detail:grammar-practice-question": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
+    "grammar-detail:grammar-practice-answer": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "grammar-detail:grammar-practice-complete": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
     "grammar-detail:grammar-delete-modal": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
@@ -453,10 +447,22 @@
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-audio-recall:audio-recall-question": {
-      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+      "questions": [
+        "text-overlap",
+        "tofu-glyphs",
+        "broken-state",
+        "lesson-stage"
+      ],
+      "expect": { "lesson-stage": ["training-question"] }
     },
     "lesson-audio-recall:audio-recall-answer": {
-      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+      "questions": [
+        "text-overlap",
+        "tofu-glyphs",
+        "broken-state",
+        "lesson-stage"
+      ],
+      "expect": { "lesson-stage": ["training-revealed"] }
     },
     "lesson-quiz-multi:multi-quiz-question": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]

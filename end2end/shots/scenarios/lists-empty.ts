@@ -6,12 +6,10 @@ import { captureSimplePage } from "./simple-page.ts";
 export const listsEmptyScenario: ShotScenario = {
   ...descriptors["lists-empty"],
   async run({ page }, sink) {
-    await captureSimplePage(
-      page,
-      sink,
-      "/words",
-      "words-empty-state",
-      "words-empty",
-    );
+    await captureSimplePage(page, sink, {
+      route: "/words",
+      marker: "words-empty-state",
+      screen: "words-empty",
+    });
   },
 };
