@@ -165,6 +165,7 @@ async function attemptToken(
   await page
     .locator(".token-popup")
     .waitFor({ state: "hidden", timeout: 10_000 });
+  console.warn(`[shots:token-popup-add] post-click tap: ${consoleLines.slice(-30).join(" | ")}`);
   const forms = await candidateForms(page, word, target);
   const stored = await waitForPersistedCardAnyForm(page, forms);
   if (stored === null) {
