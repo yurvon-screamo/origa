@@ -61,9 +61,10 @@ fn FeedbackReasonRow(
 
 /// Quick-reason group (uwuwu#1800, US-3): the fieldset with the three
 /// multiselect rows. Extracted from `FeedbackModal` together with the form
-/// body so the modal stays under the complexity gate (measured cognitive 18
-/// at a 20 threshold — re-measure with `qlty metrics` after touching this
-/// file, view nesting counts fast); the rows stay dumb leaves
+/// body so the modal keeps the smells gate clean (measured cognitive 18;
+/// the gate threshold 20 in `qlty.toml` applies to `smells.function_complexity`,
+/// not to the raw metric — re-run `qlty metrics` after touching this file,
+/// view nesting counts fast); the rows stay dumb leaves
 /// (`FeedbackReasonRow`).
 #[component]
 fn FeedbackReasonGroup(

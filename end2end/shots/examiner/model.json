@@ -124,18 +124,6 @@
         "lesson-stage": ["presentation"]
       }
     },
-    "lesson-example:answer-example": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state",
-        "lesson-stage",
-        "card-has-japanese"
-      ],
-      "expect": {
-        "lesson-stage": ["training-revealed"]
-      }
-    },
     "lesson-reading-quiz:quiz-answer": {
       "questions": [
         "text-overlap",
@@ -177,7 +165,7 @@
         "broken-state",
         "lesson-stage"
       ],
-      "expect": { "lesson-stage": ["training-revealed"] }
+      "expect": { "lesson-stage": ["training-question"] }
     },
     "lesson-review-body:review-body-audio-recall-*": {
       "questions": [

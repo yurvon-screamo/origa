@@ -23,7 +23,11 @@ export const lessonAudioRecallScenario: ShotScenario = {
           return false;
         }
         await walkPage.waitForTimeout(700);
-        await sink.shot("audio-recall-question", { marker: "lesson-page" });
+        // The question side carries the row source marker, not the
+        // page shell: a settled root proves the framed screen.
+        await sink.shot("audio-recall-question", {
+          marker: "audio-recall-card-root",
+        });
         await walkPage.getByTestId("audio-recall-reveal-btn").click();
         if (
           !(await isVisible(

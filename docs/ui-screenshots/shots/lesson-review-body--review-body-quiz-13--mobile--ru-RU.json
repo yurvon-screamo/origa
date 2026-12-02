@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "lesson-review-body",
+  "screen": "review-body-quiz-13",
+  "route": "/lesson",
+  "viewport": "mobile",
+  "locale": "ru-RU",
+  "width": 390,
+  "height": 844,
+  "fullPage": false,
+  "bytes": 238065,
+  "sha256": "c6fa57949b3104997d3ad4e3646bb45c28ef1f3246e0322f79fc92f2e042cc18",
+  "capturedAt": "2026-12-01T10:55:50.688Z",
+  "commit": "bc6e56ae6e96af753a9ef602c76e43c4a2dffd80",
+  "baseURL": "http://localhost:11420",
+  "cdnBaseUrl": "http://localhost:18080",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-13--mobile-c6fa5794.png",
+  "uploadedSha256": "c6fa57949b3104997d3ad4e3646bb45c28ef1f3246e0322f79fc92f2e042cc18",
+  "uploadedAt": "2026-12-01T10:58:35.584Z"
+}

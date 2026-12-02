@@ -6,12 +6,10 @@ import { captureSimplePage } from "./simple-page.ts";
 export const lessonEmptyScenario: ShotScenario = {
   ...descriptors["lesson-empty"],
   async run({ page }, sink) {
-    await captureSimplePage(
-      page,
-      sink,
-      "/lesson",
-      "lesson-empty-import-btn",
-      "lesson-empty",
-    );
+    await captureSimplePage(page, sink, {
+      route: "/lesson",
+      marker: "lesson-empty-import-btn",
+      screen: "lesson-empty",
+    });
   },
 };

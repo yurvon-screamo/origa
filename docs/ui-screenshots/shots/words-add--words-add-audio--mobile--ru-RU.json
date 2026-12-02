@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "words-add",
+  "screen": "words-add-audio",
+  "route": "/words",
+  "viewport": "mobile",
+  "locale": "ru-RU",
+  "width": 390,
+  "height": 844,
+  "fullPage": false,
+  "bytes": 80489,
+  "sha256": "68cd787d5097ef74d1a9773f614862aa438cc7474f4f5a7d3cc5ab130a6fc73e",
+  "capturedAt": "2026-12-01T10:29:10.399Z",
+  "commit": "bc6e56ae6e96af753a9ef602c76e43c4a2dffd80",
+  "baseURL": "http://localhost:11420",
+  "cdnBaseUrl": "http://localhost:18080",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/words-add--words-add-audio--mobile-68cd787d.png",
+  "uploadedSha256": "68cd787d5097ef74d1a9773f614862aa438cc7474f4f5a7d3cc5ab130a6fc73e",
+  "uploadedAt": "2026-12-01T10:58:47.256Z"
+}
