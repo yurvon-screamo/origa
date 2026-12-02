@@ -18,6 +18,7 @@ pub mod phrase_data_loader;
 pub mod phrase_loader;
 pub mod pitch_audio_loader;
 pub mod precache_loader;
+pub mod startup_user_writers;
 pub mod well_known_set_loader;
 #[cfg(target_arch = "wasm32")]
 pub mod whisper_model_loader;

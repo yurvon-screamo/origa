@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 
 import { descriptors } from "../catalog.ts";
 import type { ShotScenario } from "../scenario.ts";
+import { waitForAnimations } from "./animation-wait.ts";
 import { waitForAppReady } from "./simple-page.ts";
 
 /** The counters list and its add drawer. */
@@ -15,9 +16,9 @@ export const countersScenario: ShotScenario = {
     await waitForAppReady(page);
     await sink.shot("counters-list", { marker: "counters-page" });
     await page.getByTestId("counters-add-btn").click();
-    await expect(page.getByTestId("counters-add-drawer")).toBeVisible({
-      timeout: 15_000,
-    });
+    const drawer = page.getByTestId("counters-add-drawer");
+    await expect(drawer).toBeVisible({ timeout: 15_000 });
+    await waitForAnimations(drawer);
     await sink.shot("counters-add-drawer", { marker: "counters-add-drawer" });
   },
 };

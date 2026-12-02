@@ -3,29 +3,44 @@ import type { ShotScenario } from "../scenario.ts";
 import { captureReviewBody } from "./review-body.ts";
 
 /**
- * The review body of a lesson on a due profile.
+ * The review body of a lesson on a hard-words due profile.
  *
- * The `due-corpus` preset makes kanji and example cards due today, so
- * the lesson core is a random mix of reading/meaning quizzes, yes/no
- * cards and normal showings — the randomized part of the lesson the
- * scripted asserts cannot pin down and the semantic examiner grades
- * (the `lesson-review-body:review-body-*` wildcard in the exam model).
+ * The `due-hard-words` preset makes high-difficulty vocabulary cards due,
+ * so the review views are a random mix of Normal / Quiz / YesNo /
+ * AudioRecall / Reversed (plus the example companions) with no writing
+ * practice in the mix — every view of the hand is walkable. Yesno is
+ * rare in the mix (~2% of hand cards measured), so the pair is a
+ * lottery the reroll budget cannot guarantee — hence the gap row with
+ * holder uwuwu#1854. (With the `due-corpus` kanji seed the writing
+ * card truncated the walk instead.)
  *
- * The writing view (stroke practice) is part of that mix and cannot be
- * advanced past — its reveal IS the drawing, there is no skip control.
- * When it holds the first card the walk collects nothing, so the
- * scenario re-enters the lesson — a reload regenerates every view for
- * free, the seeded profile survives in localStorage (the same reroll
- * lesson-reading-quiz walks). The budget is honest: if no frames land
- * within it the error says exactly that, it does not blame selectors.
+ * The seeded profile survives in localStorage, so a reroll re-enters
+ * the same hand shape. The budget is honest: if a target kind is not
+ * captured within it the error names the missing kinds, it does not
+ * blame selectors.
  */
 const REROLL_BUDGET = 5;
 const HAND_WAIT_FIRST_MS = 45_000;
 const HAND_WAIT_RETRY_MS = 10_000;
+/** Cards sampled per walk — the first 30 of the hand (spec-timeout bound; a full hand is 55-69 cards). */
+const CARD_BUDGET = 30;
+
+/**
+ * The kind this scenario must prove in both viewports. The yesno view
+ * is a lottery, not a target: measured 2 in 86 hand cards (~2%) over
+ * 30-card bounded walks (no walk reached the hand end), and the kanji
+ * seed truncates on writing — so the desktop+mobile pair is not
+ * guaranteed within the reroll budget. Its row is a gap with holder
+ * uwuwu#1854 (deterministic seeding is the owner's decision).
+ * Counter-bindings and writing are covered by their redirect rows,
+ * audio-recall by its own scenario.
+ */
+const TARGET_KINDS = new Set(["normal"]);
 
 export const lessonReviewBodyScenario: ShotScenario = {
   ...descriptors["lesson-review-body"],
   async run({ page }, sink) {
+    const missing = new Set(TARGET_KINDS);
     for (let attempt = 0; attempt < REROLL_BUDGET; attempt++) {
       await page.goto("/lesson");
       await page
@@ -44,14 +59,20 @@ export const lessonReviewBodyScenario: ShotScenario = {
         })
         .catch(() => undefined);
 
-      const captured = await captureReviewBody(page, sink, 6);
-      if (captured > 0) return;
+      const kinds = await captureReviewBody(
+        page,
+        sink,
+        CARD_BUDGET,
+        TARGET_KINDS,
+      );
+      for (const kind of kinds) missing.delete(kind);
+      if (missing.size === 0) return;
       console.log(
-        `[shots] attempt ${attempt}: no review-body frames captured, rerolling`,
+        `[shots] attempt ${attempt}: target kinds not captured yet (${[...missing].join(", ")}), rerolling`,
       );
     }
     throw new Error(
-      `no review-body frames captured in ${REROLL_BUDGET} attempts`,
+      `target review-body kinds not captured in ${REROLL_BUDGET} attempts: ${[...missing].join(", ")}`,
     );
   },
 };

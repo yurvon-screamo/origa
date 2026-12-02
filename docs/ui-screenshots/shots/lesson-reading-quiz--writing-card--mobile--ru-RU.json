@@ -8,13 +8,13 @@
   "width": 390,
   "height": 844,
   "fullPage": false,
-  "bytes": 166285,
-  "sha256": "49aa1af93dd2354f733a1e856bfb665d97dae562edbd9da8ac1b4ae4ed13b73e",
-  "capturedAt": "2026-11-29T14:58:16.303Z",
-  "commit": "3fd3620751c36435e6d18e236171fa5afca257b3",
-  "baseURL": "http://localhost:1441",
-  "cdnBaseUrl": "http://localhost:8091",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-reading-quiz--writing-card--mobile-b86a9102.png",
-  "uploadedSha256": "b86a91028cbdbbc16bad52a2be5ee89018703f49354bf5a28856b7621a316c6b",
-  "uploadedAt": "2026-11-28T12:37:45.756Z"
+  "bytes": 168489,
+  "sha256": "f2a03c4f7e111d5bd5bcc6790b5b2d66d5fb878f16ebab225f49de02e66f34d7",
+  "capturedAt": "2026-12-01T10:45:17.115Z",
+  "commit": "bc6e56ae6e96af753a9ef602c76e43c4a2dffd80",
+  "baseURL": "http://localhost:11420",
+  "cdnBaseUrl": "http://localhost:18080",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--writing-card--mobile-f2a03c4f.png",
+  "uploadedSha256": "f2a03c4f7e111d5bd5bcc6790b5b2d66d5fb878f16ebab225f49de02e66f34d7",
+  "uploadedAt": "2026-12-01T10:58:20.866Z"
 }

@@ -17,6 +17,9 @@ mod stats_updater;
 mod tests;
 pub mod vocabulary;
 mod word_identity;
+mod word_identity_aliases;
+mod word_identity_key;
+mod word_identity_merge;
 
 use card::ImportDedupKey;
 pub use card::{Card, CardType, StudyCard};
@@ -38,7 +41,10 @@ pub(crate) use lesson_builder::{distribute_new_cards, jlpt_sort_key};
 pub use phrase::PhraseCard;
 pub use stats_tracker::StatsTracker;
 pub use vocabulary::{VocabularyCard, install_precompute_for_cards};
-pub use word_identity::{WordIdentityScanGroup, WordIdentityScanReport, scan_duplicate_cards};
+pub use word_identity::{
+    WordIdentityCleanupReport, WordIdentityScanGroup, WordIdentityScanReport, scan_duplicate_cards,
+};
+pub use word_identity_key::{WORD_ALIASES, WORD_CANDIDATES, WordKey, word_key};
 
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -104,9 +110,56 @@ pub struct KnowledgeSet {
     import_dedup_index: Option<ImportDedupIndex>,
 }
 
-/// Dedup index maintained while a bulk import is active: one
-/// [`ImportDedupKey`] per existing card.
-type ImportDedupIndex = HashSet<ImportDedupKey>;
+/// Dedup index maintained while a bulk import is active. Exact keys reject
+/// identical surfaces; word keys reject a variant when a card with the same
+/// checked key exists. A canonical surface is always allowed next to a
+/// historical variant — the startup cleanup merges the pair later.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+struct ImportDedupIndex {
+    exact: HashSet<ImportDedupKey>,
+    word_keys: HashSet<String>,
+}
+
+impl ImportDedupIndex {
+    fn from_cards<'a>(cards: impl Iterator<Item = &'a Card>) -> Self {
+        let mut index = Self::default();
+        for card in cards {
+            index.insert(card);
+        }
+        index
+    }
+
+    fn insert(&mut self, card: &Card) {
+        self.exact.insert(ImportDedupKey::new(card));
+        if let Card::Vocabulary(vocab) = card {
+            self.word_keys
+                .insert(word_key(vocab.word().text()).as_str().to_string());
+        }
+    }
+
+    fn remove(&mut self, card: &Card) {
+        self.exact.remove(&ImportDedupKey::new(card));
+        if let Card::Vocabulary(vocab) = card {
+            self.word_keys
+                .remove(word_key(vocab.word().text()).as_str());
+        }
+    }
+
+    fn rejects(&self, card: &Card) -> bool {
+        if self.exact.contains(&ImportDedupKey::new(card)) {
+            return true;
+        }
+        if let Card::Vocabulary(vocab) = card {
+            let key = word_key(vocab.word().text());
+            if !key.is_canonical_surface(vocab.word().text())
+                && self.word_keys.contains(key.as_str())
+            {
+                return true;
+            }
+        }
+        false
+    }
+}
 
 fn deserialize_study_cards<'de, D>(deserializer: D) -> Result<HashMap<Ulid, StudyCard>, D::Error>
 where
@@ -171,37 +224,17 @@ impl KnowledgeSet {
 
     pub fn merge(&mut self, new_values: &KnowledgeSet) {
         // Merge is a sync path, never a bulk import: drop any active dedup
-        // index so `create_card` falls back to the linear uniqueness scan
-        // (merge itself validates uniqueness per card below).
+        // index so `create_card` falls back to the linear uniqueness scan.
         self.import_dedup_index = None;
-
-        for deleted_id in &new_values.deleted_cards {
-            self.study_cards.remove(deleted_id);
-            self.deleted_cards.insert(*deleted_id);
-        }
-
-        // Union the dismissed-companion blocklist so post-sync auto-creation is
-        // suppressed consistently across devices. Existing study cards are NOT
-        // evicted: a legitimately user-created card for a blocklisted word on
-        // the remote must survive the merge.
         self.deleted_companion_words
             .extend(new_values.deleted_companion_words.iter().cloned());
-
-        for (id, study_card) in &new_values.study_cards {
-            if self.deleted_cards.contains(id) {
-                continue;
-            }
-
-            if let Some(existing_card) = self.study_cards.get_mut(id) {
-                existing_card.merge(study_card);
-            } else if self.validate_unique_card(study_card.card()).is_ok() {
-                self.study_cards.insert(*id, study_card.clone());
-            }
-        }
-
+        let mut tombstones = self.deleted_cards.clone();
+        tombstones.extend(new_values.deleted_cards.iter().copied());
+        word_identity_merge::merge_incoming(self, &new_values.study_cards, &tombstones);
+        word_identity_merge::merge_deleted(self, &new_values.deleted_cards);
         self.stats.merge(&new_values.stats);
         self.insights.merge(&new_values.insights);
-        self.recalculate_daily_stats();
+        self.cleanup_for_merge();
     }
 
     pub fn get_card(&self, card_id: Ulid) -> Option<&StudyCard> {
@@ -263,12 +296,21 @@ impl KnowledgeSet {
             .remove(&card_id)
             .ok_or(OrigaError::CardNotFound { card_id })?;
         if let Card::Vocabulary(vocab) = removed.card() {
+            let key = word_key(vocab.word().text());
             self.deleted_companion_words
                 .insert(vocab.word().text().to_string());
+            self.deleted_companion_words
+                .insert(key.as_str().to_string());
+        } else if let Card::Example(example) = removed.card() {
+            self.deleted_companion_words.insert(format!(
+                "{}:{}",
+                example.word(),
+                example.sentence_id()
+            ));
         }
         self.deleted_cards.insert(card_id);
         if let Some(index) = &mut self.import_dedup_index {
-            index.remove(&ImportDedupKey::new(removed.card()));
+            index.remove(removed.card());
         } else {
             self.recalculate_daily_stats();
         }
@@ -293,12 +335,11 @@ impl KnowledgeSet {
     pub fn create_card(&mut self, card: Card) -> Result<StudyCard, OrigaError> {
         let study_card = StudyCard::new(card);
         let card_id = *study_card.card_id();
-        let dedup_key = ImportDedupKey::new(study_card.card());
 
         // Bulk-import mode checks uniqueness against the dedup index (O(1));
         // outside it, the linear scan keeps the single-card path as-is.
         if let Some(index) = &self.import_dedup_index {
-            if index.contains(&dedup_key) {
+            if index.rejects(study_card.card()) {
                 return Err(OrigaError::DuplicateCard {
                     question: study_card.card().content_key(),
                 });
@@ -323,11 +364,13 @@ impl KnowledgeSet {
         // dismissal. The companion path skips blocklisted words BEFORE reaching
         // `create_card`, so this eviction never fires for companion cards.
         if let Card::Vocabulary(vocab) = study_card.card() {
+            let key = word_key(vocab.word().text());
             self.deleted_companion_words.remove(vocab.word().text());
+            self.deleted_companion_words.remove(key.as_str());
         }
 
         if let Some(index) = &mut self.import_dedup_index {
-            index.insert(dedup_key);
+            index.insert(study_card.card());
         } else {
             self.recalculate_daily_stats();
         }
@@ -341,12 +384,9 @@ impl KnowledgeSet {
     /// full scans made those imports quadratic (the "N2 onboarding import is
     /// unusably slow" bug).
     pub(crate) fn begin_bulk_import(&mut self) {
-        self.import_dedup_index = Some(
-            self.study_cards
-                .values()
-                .map(|sc| ImportDedupKey::new(sc.card()))
-                .collect(),
-        );
+        self.import_dedup_index = Some(ImportDedupIndex::from_cards(
+            self.study_cards.values().map(|sc| sc.card()),
+        ));
     }
 
     /// Leaves bulk-import mode: drops the dedup index and recalculates the
@@ -380,6 +420,22 @@ impl KnowledgeSet {
         map
     }
 
+    /// A variant cannot be created beside an existing card with the same
+    /// checked key. The canonical spelling is exempt: a historical variant
+    /// must not block adding the dictionary word (uwuwu#1759).
+    fn variant_key_conflict(&self, card: &Card) -> bool {
+        let Card::Vocabulary(vocab) = card else {
+            return false;
+        };
+        let key = word_key(vocab.word().text());
+        if key.is_canonical_surface(vocab.word().text()) {
+            return false;
+        }
+        self.study_cards.values().any(|existing| {
+            matches!(existing.card(), Card::Vocabulary(other) if word_key(other.word().text()) == key)
+        })
+    }
+
     fn validate_unique_card(&self, card: &Card) -> Result<(), OrigaError> {
         if self.study_cards.values().any(|c| match (card, c.card()) {
             (Card::Vocabulary(vocabulary_card), Card::Vocabulary(existing_vocabulary_card)) => {
@@ -399,7 +455,8 @@ impl KnowledgeSet {
             },
 
             _ => false,
-        }) {
+        }) || self.variant_key_conflict(card)
+        {
             return Err(OrigaError::DuplicateCard {
                 question: card.content_key(),
             });
@@ -595,7 +652,12 @@ impl KnowledgeSet {
                 );
                 continue;
             }
-            if self.deleted_companion_words.contains(word.as_str()) {
+            let companion_key = word_key(word);
+            if self.deleted_companion_words.contains(word.as_str())
+                || self
+                    .deleted_companion_words
+                    .contains(companion_key.as_str())
+            {
                 tracing::debug!(
                     kanji = %kanji_char,
                     word = %word,
@@ -622,6 +684,35 @@ impl KnowledgeSet {
             }
         }
         created
+    }
+
+    /// Idempotent cleanup of historical duplicates by the checked key.
+    ///
+    /// The winner is the card already stored under the canonical spelling,
+    /// otherwise the smallest Ulid. Memory from all losers is merged into
+    /// the winner; losers are removed with an id tombstone but without
+    /// touching the dismissed-companion blocklist. No vocabulary card
+    /// content is rewritten; example cards follow their word's key. Sync
+    /// calls the same resolver so a remote variant cannot win by merge order.
+    pub fn cleanup_word_identity(&mut self) -> WordIdentityCleanupReport {
+        self.cleanup_impl(true)
+    }
+
+    /// Sync path: resolve collisions without building the `unresolved` list
+    /// (that report belongs to the startup scan, not to every merge).
+    fn cleanup_for_merge(&mut self) {
+        let _ = self.cleanup_impl(false);
+    }
+
+    fn cleanup_impl(&mut self, include_unresolved: bool) -> WordIdentityCleanupReport {
+        let mut report = WordIdentityCleanupReport::default();
+        word_identity::resolve_vocabulary_groups(self, &mut report);
+        word_identity::resolve_example_groups(self, &mut report);
+        if include_unresolved {
+            word_identity::collect_unresolved(self, &mut report);
+        }
+        self.recalculate_daily_stats();
+        report
     }
 
     fn recalculate_daily_stats(&mut self) {

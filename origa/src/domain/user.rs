@@ -313,9 +313,10 @@ impl User {
     pub fn is_word_known(&self, word: &str) -> WordKnowledge {
         let meaning = get_translation(word, self.native_language());
 
+        let key = crate::domain::word_key(word);
         for study_card in self.knowledge_set().study_cards().values() {
             if let Card::Vocabulary(vocab_card) = study_card.card()
-                && vocab_card.word().text() == word
+                && crate::domain::word_key(vocab_card.word().text()) == key
             {
                 return WordKnowledge {
                     is_known: true,
@@ -393,6 +394,10 @@ impl User {
 
     pub fn update_card_content(&mut self, card_id: Ulid, new_card: Card) -> Result<(), OrigaError> {
         self.knowledge_set.update_card_content(card_id, new_card)
+    }
+
+    pub fn cleanup_word_identity(&mut self) -> crate::domain::WordIdentityCleanupReport {
+        self.knowledge_set.cleanup_word_identity()
     }
 
     pub fn create_companion_vocab_cards(&mut self, kanji_char: &str) -> Vec<StudyCard> {
@@ -1217,5 +1222,22 @@ mod tests {
         // Assert
         assert_eq!(deserialized.email(), "legacy@example.com");
         assert!(deserialized.onboarding_scoring_skipped().is_empty());
+    }
+    #[test]
+    fn is_word_known_recognizes_a_canonical_spelling_of_a_stored_variant() {
+        // Arrange
+        let mut user = User::new("m@e.st".to_string(), NativeLanguage::Russian, None);
+        let card = Card::Vocabulary(VocabularyCard::new(
+            crate::domain::value_objects::Question::new("祭り".to_string()).unwrap(),
+        ));
+        user.knowledge_set_mut()
+            .study_cards_mut_for_test()
+            .insert(Ulid::new(), crate::domain::StudyCard::new(card));
+
+        // Act
+        let known = user.is_word_known("祭");
+
+        // Assert
+        assert!(known.is_known, "checked key must make the alias known");
     }
 }

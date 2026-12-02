@@ -5,11 +5,13 @@ import { descriptors } from "../catalog.ts";
 import type { ShotScenario } from "../scenario.ts";
 
 /**
- * The lesson in its two shapes: the acquaintance slide of the hand and the
- * answer side of the review body.
+ * The acquaintance slide of the lesson hand: the word slide with its
+ * example sentence line (issue #528).
  *
- * The profile behind the screens has exactly one word (see the
- * `with-word` preset), so the hand is a single slide.
+ * The profile behind the screen has exactly one word (see the
+ * `with-word` preset), so the hand is a single slide. The answer side
+ * of an example card is a review-body view — it is proven by the
+ * `lesson-example-recall` scenario, not here.
  */
 export const lessonExampleScenario: ShotScenario = {
   ...descriptors["lesson-example"],
@@ -24,43 +26,33 @@ export const lessonExampleScenario: ShotScenario = {
       .waitFor({ state: "visible", timeout: 90_000 });
     await lesson.expectLessonVisible();
 
-    let acquaintanceShot = false;
-    let answerShot = false;
-
     // The hand shows several slides (kanji, word, grammar, counter).
-    // Walk it to the word slide — the screen the example-sentence
-    // feature (issue #528) landed on. The hand must be on screen
-    // first: the lesson opens with a loading state, and a wait for a
-    // marker during that load reads as absent.
+    // Walk it to the word slide. The hand must be on screen first:
+    // the lesson opens with a loading state, and a wait for a marker
+    // during that load reads as absent.
     const hand = page.getByTestId("acquaintance-view");
     await hand.waitFor({ state: "visible", timeout: 90_000 });
-    for (let index = 0; index < 12 && !acquaintanceShot; index++) {
+    let shot = false;
+    for (let index = 0; index < 12 && !shot; index++) {
       const wordSlide = page.getByTestId("acquaintance-word-slide");
       const visible = await wordSlide
         .waitFor({ state: "visible", timeout: index === 0 ? 30_000 : 8_000 })
         .then(() => true)
         .catch(() => false);
       if (visible) {
-        // The example line of the slide loads from the CDN
-        // asynchronously. When the examples index is not
-        // available, the slide renders without it — the screen is
-        // still the screen, but the registry must not pretend the
-        // capture shows the example.
-        const exampleLine = await page
+        // The example line loads from the CDN asynchronously; the
+        // line IS the documented screen element, so the frame is
+        // taken only when it is on the slide. A missing index fails
+        // the wait loudly — a bare slide without the documented
+        // element is not the screen and must not be captured.
+        await page
           .getByTestId("lesson-word-example")
-          .waitFor({ state: "visible", timeout: 15_000 })
-          .then(() => true)
-          .catch(() => false);
-        if (!exampleLine) {
-          console.warn(
-            "[shots] the slide has no example line — the examples index is not available",
-          );
-        }
+          .waitFor({ state: "visible", timeout: 15_000 });
         await page.waitForTimeout(1_500);
         await sink.shot("acquaintance-example", {
-          marker: "acquaintance-view",
+          marker: "lesson-word-example",
         });
-        acquaintanceShot = true;
+        shot = true;
         break;
       }
       const next = page.getByTestId("acquaintance-next-btn");
@@ -69,39 +61,7 @@ export const lessonExampleScenario: ShotScenario = {
       await page.waitForTimeout(700);
     }
 
-    // Walk the hand to the REVIEW body of the lesson and capture the
-    // answer side.
-    const {
-      completeTrainingUntilCriterion,
-      completeAcquaintanceHandIfPresent,
-    } = await import("../../helpers/lesson.ts");
-    const nextBtn = page.getByTestId("acquaintance-next-btn");
-    for (let index = 0; index < 24; index++) {
-      const trainingVisible = await page
-        .getByTestId("acquaintance-training")
-        .isVisible({ timeout: 800 })
-        .catch(() => false);
-      if (trainingVisible) break;
-      await nextBtn.click({ timeout: 2_000 }).catch(() => undefined);
-    }
-    await completeTrainingUntilCriterion(page);
-    await completeAcquaintanceHandIfPresent(page);
-
-    for (let index = 0; index < 12 && !answerShot; index++) {
-      try {
-        await lesson.showAnswer();
-        await expect(page.getByTestId("lesson-card")).toBeVisible({
-          timeout: 8_000,
-        });
-        await page.waitForTimeout(800);
-        await sink.shot("answer-example", { marker: "lesson-card" });
-        answerShot = true;
-      } catch {
-        await lesson.clickNextCard().catch(() => undefined);
-      }
-    }
-
-    if (!answerShot && !acquaintanceShot) {
+    if (!shot) {
       // The lesson opens with a different view than the expectation
       // (the schedule of a fresh profile changed): report what IS on
       // screen, so the next reader of the log does not have to guess.
@@ -110,10 +70,7 @@ export const lessonExampleScenario: ShotScenario = {
         JSON.stringify(await visibleTestIds(page)),
       );
     }
-    expect(
-      answerShot || acquaintanceShot,
-      "at least one lesson example screenshot",
-    ).toBe(true);
+    expect(shot, "the word slide with the example line").toBe(true);
   },
 };
 

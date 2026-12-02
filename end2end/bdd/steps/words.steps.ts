@@ -1,8 +1,9 @@
 import path from "path";
 import { end2endRoot } from "../../helpers/paths";
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { Given, When, Then } from "../fixtures";
 import { WordsPage } from "../../pages";
+import { readStoredUser, writeStoredUser } from "../../shots/seed.ts";
 
 Given("у пользователя есть добавленное слово", async ({ page }) => {
   const wordsPage = new WordsPage(page);
@@ -85,10 +86,22 @@ Then("слово отображается в сетке слов", async ({ page
   await expect(wordsPage.emptyState).not.toBeVisible();
 });
 
-Then("в сетке слов одна карточка", async ({ page }) => {
+async function expectWordCards(page: Page, count: number): Promise<void> {
   const wordsPage = new WordsPage(page);
   await expect(wordsPage.wordsGrid).toBeVisible({ timeout: 10_000 });
-  expect(await wordsPage.getCardCount()).toBe(1);
+  expect(await wordsPage.getCardCount()).toBe(count);
+}
+
+Then("в сетке слов одна карточка", async ({ page }) => {
+  await expectWordCards(page, 1);
+});
+
+Then("после чистки в сетке слов одна карточка", async ({ page }) => {
+  await expectWordCards(page, 1);
+});
+
+Then("после чистки в сетке слов две карточки", async ({ page }) => {
+  await expectWordCards(page, 2);
 });
 
 Then("карточка слова — без второй рамки", async ({ page }) => {
@@ -282,4 +295,201 @@ Then("слово {string} отображается в сетке", async ({ page
   await expect(wordsPage.cardMatchingWord(word).first()).toBeVisible({
     timeout: 10_000,
   });
+});
+
+// Historical deck: these four surfaces are one word by the checked table,
+// but `create_card` no longer lets them be added through the UI. Seed the
+// stored user directly — the same shape an older client wrote to IndexedDB.
+const HISTORICAL_FORMS = [
+  {
+    id: "01JCA000000000000000000001",
+    word: "たべました",
+    reps: 2,
+    stability: 3.0,
+  },
+  { id: "01JCA000000000000000000002", word: "たべる", reps: 3, stability: 4.0 },
+  {
+    id: "01JCA000000000000000000003",
+    word: "食べました",
+    reps: 4,
+    stability: 5.0,
+  },
+  // The canonical card is deliberately the weakest: the merged memory must
+  // come from the losers, not from the winner's own state.
+  { id: "01JCA000000000000000000004", word: "食べる", reps: 1, stability: 2.0 },
+];
+
+interface StoredCard {
+  card?: { Vocabulary?: { word?: { text?: string } } };
+  memory_history?: {
+    reps?: number;
+    current_state?: { stability?: { value?: number } };
+  };
+}
+
+function persistedCards(userJson: string): StoredCard[] {
+  const user = JSON.parse(userJson) as {
+    knowledge_set?: { study_cards?: Record<string, StoredCard> };
+  };
+  return Object.values(user.knowledge_set?.study_cards ?? {});
+}
+
+type HistoricalForm = (typeof HISTORICAL_FORMS)[number];
+
+/** Wait for the background startup cleanup before asserting the UI. */
+async function seedHistoricalDeck(
+  page: Page,
+  forms: HistoricalForm[],
+  expectedSurvivors: number,
+): Promise<void> {
+  const stored = await readStoredUser(page);
+  const user = JSON.parse(stored.value) as {
+    updated_at?: string;
+    knowledge_set?: { study_cards?: Record<string, unknown> };
+  };
+  const cards = ((user.knowledge_set ??= { study_cards: {} }).study_cards ??=
+    {});
+  const futureDate = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .replace(/\.\d{3}Z$/, "Z");
+  for (const form of forms) {
+    // The later the review, the later the state the cleanup must preserve.
+    const reviewedAt = new Date(
+      Date.now() - (5 - form.reps) * 24 * 60 * 60 * 1000,
+    )
+      .toISOString()
+      .replace(/\.\d{3}Z$/, "Z");
+    cards[form.id] = {
+      card_id: form.id,
+      card: {
+        Vocabulary: {
+          word: { text: form.word },
+          reverse_side: { text: "есть" },
+          pos: null,
+          tokens: null,
+        },
+      },
+      memory_history: {
+        current_state: {
+          stability: { value: form.stability },
+          difficulty: { value: 5.0 },
+          next_review_date: futureDate,
+          card_state: "Review",
+        },
+        reps: form.reps,
+        lapses: 0,
+        easy_count: 0,
+        good_count: form.reps,
+        last_review_date: reviewedAt,
+        last_rating: "Good",
+        consecutive_again: 0,
+        ghost: null,
+        marked_known_at: null,
+      },
+      is_favorite: false,
+      perfect_streak_since_known: 0,
+      favorite_changed_at: null,
+    };
+  }
+  // Keep the local write newer than the server row so the mount merge
+  // cannot discard the seeded deck.
+  user.updated_at = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+  await writeStoredUser(page, stored.key, JSON.stringify(user));
+  // Reload restarts the startup scan and cleanup, exactly as a user
+  // updating to the fixed build would see on the next launch. The app logs
+  // the merge; wait for that event instead of guessing at startup timing.
+  const merged =
+    expectedSurvivors < forms.length
+      ? page.waitForEvent("console", {
+          predicate: (msg) => msg.text().includes("Word identity merged"),
+          timeout: 120_000,
+        })
+      : null;
+  await page.reload({ waitUntil: "domcontentloaded" });
+  if (merged) await merged;
+}
+
+Given(
+  "в колоде пользователя четыре написания одного слова с разными отзывами",
+  async ({ page }) => {
+    await seedHistoricalDeck(page, HISTORICAL_FORMS, 1);
+  },
+);
+
+Given(
+  "в колоде пользователя независимые статьи {string} и {string}",
+  async ({ page }, left: string, right: string) => {
+    await seedHistoricalDeck(
+      page,
+      [
+        {
+          id: "01JCA000000000000000000001",
+          word: left,
+          reps: 2,
+          stability: 3.0,
+        },
+        {
+          id: "01JCA000000000000000000002",
+          word: right,
+          reps: 1,
+          stability: 2.0,
+        },
+      ],
+      2,
+    );
+  },
+);
+
+Then(
+  "после старта в сохранённой колоде одна карточка с объединённой памятью",
+  async ({ page }) => {
+    // Check BEFORE another page load can run the cleanup a second time:
+    // the first startup must leave a single canonical card in storage.
+    await expect
+      .poll(
+        async () => {
+          const stored = await readStoredUser(page).catch(() => null);
+          return stored
+            ? persistedCards(stored.value).filter(
+                (card) => card.card?.Vocabulary,
+              ).length
+            : -1;
+        },
+        { timeout: 8_000, message: "first startup must keep the merged deck" },
+      )
+      .toBe(1);
+
+    const stored = await readStoredUser(page);
+    const vocabulary = persistedCards(stored.value).filter(
+      (card) => card.card?.Vocabulary,
+    );
+    expect(vocabulary).toHaveLength(1);
+    const card = vocabulary[0];
+    expect(card.card?.Vocabulary?.word?.text).toBe("食べる");
+    // The canonical card is the weakest seed; both reps and the newest FSRS
+    // state must come from losing surfaces.
+    expect(card.memory_history?.reps).toBe(4);
+    expect(card.memory_history?.current_state?.stability?.value).toBeCloseTo(
+      5.0,
+      2,
+    );
+  },
+);
+Then("кнопка добавления выбранных слов неактивна", async ({ page }) => {
+  const wordsPage = new WordsPage(page);
+  await expect(wordsPage.drawerAddBtn).toBeDisabled({ timeout: 10_000 });
+});
+
+Then("кнопка добавления выбранных слов активна", async ({ page }) => {
+  const wordsPage = new WordsPage(page);
+  await expect(wordsPage.drawerAddBtn).toBeEnabled({ timeout: 10_000 });
+});
+
+Then("все строки результатов отображаются без галочек", async ({ page }) => {
+  const wordsPage = new WordsPage(page);
+  await wordsPage.expectAnalyzedWordsUnchecked();
+});
+
+Then("число карточек слов равно {int}", async ({ page }, expected: number) => {
+  await expectWordCards(page, expected);
 });
