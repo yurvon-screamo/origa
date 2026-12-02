@@ -277,13 +277,12 @@ async fn load_words(content: &mut JlptContent) -> Result<(), OrigaError> {
         // Fetch and parse failures were already routed by their aggregates
         // above (fetch: severity-routed per attempt; parse: unconditional
         // `error!` once per process) — this report fires only when neither
-        // happened, i.e. every file arrived, parsed and held zero words: a
-        // content
-        // bug regardless of connectivity (the rule this loader pins). It
-        // used to be caught only by the caller's unconditional `error!`,
-        // which is now a breadcrumb-safe debug (uwuwu#1454 round 6
-        // review). Once per process: `load_with_retry` re-enters this
-        // loader, and the same content bug must not report again per
+        // happened: every file arrived, parsed and held zero words, a
+        // content bug regardless of connectivity (the rule this loader
+        // pins). It used to be caught only by the caller's unconditional
+        // `error!`, which is now a breadcrumb-safe debug (uwuwu#1454
+        // round 6 review). Once per process: `load_with_retry` re-enters
+        // this loader, and the same content bug must not report again per
         // attempt.
         if fetch_failures.is_empty()
             && parse_failures.is_empty()

@@ -477,7 +477,9 @@ mod wasm_tests {
         let _reachable = crate::core::tauri_mock::CdnReachableGuard::install();
         let store = store_in_idle();
         const MARKER: &str = "/__origa_card_cache_complete__";
-        let _ = crate::repository::cdn_provider::purge_entry(MARKER).await;
+        crate::repository::cdn_provider::purge_entry(MARKER)
+            .await
+            .expect("marker purge before the Idle branch must succeed");
 
         settle_precache_outcome(
             DownloadResult {
@@ -493,7 +495,9 @@ mod wasm_tests {
             "outright failure closes the precache window: marker missing"
         );
 
-        let _ = crate::repository::cdn_provider::purge_entry(MARKER).await;
+        crate::repository::cdn_provider::purge_entry(MARKER)
+            .await
+            .expect("marker purge between the branches must succeed");
         settle_precache_outcome(
             DownloadResult {
                 total: 6,
@@ -510,7 +514,9 @@ mod wasm_tests {
             crate::repository::cdn_provider::is_cached(MARKER).await,
             "partial success closes the precache window: marker missing"
         );
-        let _ = crate::repository::cdn_provider::purge_entry(MARKER).await;
+        crate::repository::cdn_provider::purge_entry(MARKER)
+            .await
+            .expect("marker purge cleanup must succeed");
     }
 
     #[wasm_bindgen_test]
