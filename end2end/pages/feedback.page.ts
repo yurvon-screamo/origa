@@ -76,6 +76,9 @@ export class FeedbackPage extends BasePage {
           const r = el.getBoundingClientRect();
           return { x: r.x, w: r.width, h: r.height };
         };
+        // `.feedback-actions` carries no data-testid marker (a plain styled
+        // container, no behavior hooks) — the class selector is the only
+        // handle.
         const actions = document.querySelector(".feedback-actions");
         return {
           actionsDisplay: actions ? getComputedStyle(actions).display : null,
@@ -90,10 +93,10 @@ export class FeedbackPage extends BasePage {
       expect(geo.form, "form present").toBeTruthy();
       expect(geo.cancel, "cancel present").toBeTruthy();
       expect(geo.submit, "submit present").toBeTruthy();
-      const cell = { x: 0, w: 0, h: 0 };
-      const form = { ...cell, ...(geo.form ?? {}) };
-      const cancel = { ...cell, ...(geo.cancel ?? {}) };
-      const submit = { ...cell, ...(geo.submit ?? {}) };
+      const zeroBox = { x: 0, w: 0, h: 0 } as const;
+      const form = { ...zeroBox, ...(geo.form ?? {}) };
+      const cancel = { ...zeroBox, ...(geo.cancel ?? {}) };
+      const submit = { ...zeroBox, ...(geo.submit ?? {}) };
       // Geometry first (the behavior contract), the layout mechanism last:
       // a grid→flex refactor without a behavior change must not be the
       // first thing a reader sees failing.
@@ -125,8 +128,9 @@ export class FeedbackPage extends BasePage {
 
   /**
    * UC-1, desktop side (uwuwu#1800): above the breakpoint the pair stays a
-   * compact right-aligned row — the mobile grid and the Idle dimming must
-   * not leak up. Same settle discipline as the mobile probe.
+   * compact right-aligned row, and the Idle dimming must not leak up with
+   * it (the Cancel keeps its full Ghost face). Same settle discipline as
+   * the mobile probe.
    */
   async expectActionsDesktopCompact(): Promise<void> {
     await expect(async () => {
@@ -141,16 +145,17 @@ export class FeedbackPage extends BasePage {
         // container, no behavior hooks) — the class selector is the only
         // handle.
         const actions = document.querySelector(".feedback-actions");
+        const cancel = document.querySelector(
+          '[data-testid="feedback-cancel-btn"]',
+        );
         return {
           actionsDisplay: actions ? getComputedStyle(actions).display : null,
+          cancelOpacity: cancel ? getComputedStyle(cancel).opacity : null,
           form: box('[data-testid="feedback-form"]'),
           cancel: box('[data-testid="feedback-cancel-btn"]'),
           submit: box('[data-testid="feedback-submit-btn"]'),
         };
       });
-      expect(geo.actionsDisplay, "desktop actions keep the flex row").toBe(
-        "flex",
-      );
       expect(geo.form, "form present").toBeTruthy();
       expect(geo.cancel, "cancel present").toBeTruthy();
       expect(geo.submit, "submit present").toBeTruthy();
@@ -169,6 +174,13 @@ export class FeedbackPage extends BasePage {
         Math.abs(submit.x + submit.w - (form.x + form.w)),
         "Send is flush with the form right edge",
       ).toBeLessThanOrEqual(2);
+      expect(
+        geo.cancelOpacity,
+        "desktop Cancel keeps its full Ghost face in Idle",
+      ).toBe("1");
+      expect(geo.actionsDisplay, "desktop actions keep the flex row").toBe(
+        "flex",
+      );
     }).toPass({ timeout: 5_000 });
   }
 
@@ -243,26 +255,91 @@ export class FeedbackPage extends BasePage {
     }).toPass({ timeout: 5_000 });
   }
 
-  /** US-1 (uwuwu#1800): exactly one focus indicator — the hard offset, no outline frame. */
-  async expectSingleFocusIndicator(): Promise<void> {
+  /** The field's resting border (color and width) — the baseline the focused state must not change. */
+  async fieldBorder(): Promise<{ color: string; width: string }> {
     const probe = await this.page.evaluate(() => {
       const ta = document.querySelector(
         '[data-testid="feedback-message-input"]',
       ) as HTMLTextAreaElement | null;
       if (!ta) return null;
       const cs = getComputedStyle(ta);
-      return {
-        focused: document.activeElement === ta,
-        outlineStyle: cs.outlineStyle,
-        boxShadow: cs.boxShadow,
-      };
+      return { color: cs.borderLeftColor, width: cs.borderLeftWidth };
     });
     expect(probe, "comment field present").toBeTruthy();
-    expect(probe!.focused, "the field really holds focus").toBe(true);
-    expect(probe!.outlineStyle, "no second focus frame (outline)").toBe("none");
-    expect(probe!.boxShadow, "the hard offset indicator is present").not.toBe(
-      "none",
-    );
+    return probe!;
+  }
+
+  /**
+   * US-1/US-2 (uwuwu#1800): exactly one focus indicator — a single
+   * hard-offset shadow layer (blur 0, non-zero offset), no outline frame,
+   * and the border itself unchanged from its resting look. `box-shadow`
+   * carries a transition, so the probe settles like the geometry ones.
+   */
+  async expectSingleFocusIndicator(baseline: {
+    color: string;
+    width: string;
+  }): Promise<void> {
+    await expect(async () => {
+      const probe = await this.page.evaluate(() => {
+        const ta = document.querySelector(
+          '[data-testid="feedback-message-input"]',
+        ) as HTMLTextAreaElement | null;
+        if (!ta) return null;
+        const cs = getComputedStyle(ta);
+        // Split box-shadow into layers on top-level commas only — color
+        // functions carry their own commas.
+        const shadow = cs.boxShadow;
+        const layers: string[] = [];
+        let depth = 0;
+        let current = "";
+        for (const ch of shadow) {
+          if (ch === "(") depth += 1;
+          if (ch === ")") depth -= 1;
+          if (ch === "," && depth === 0) {
+            layers.push(current.trim());
+            current = "";
+          } else {
+            current += ch;
+          }
+        }
+        if (current.trim()) layers.push(current.trim());
+        // A computed shadow layer reads "<color> <x> <y> <blur> <spread?>".
+        const metrics = layers.map((layer) => {
+          const px = (layer.match(/-?[\d.]+px/g) ?? []).map(parseFloat);
+          return { x: px[0] ?? NaN, y: px[1] ?? NaN, blur: px[2] ?? NaN };
+        });
+        return {
+          focused: document.activeElement === ta,
+          outlineStyle: cs.outlineStyle,
+          layers: metrics,
+          borderColor: cs.borderLeftColor,
+          borderWidth: cs.borderLeftWidth,
+        };
+      });
+      expect(probe, "comment field present").toBeTruthy();
+      expect(probe!.focused, "the field really holds focus").toBe(true);
+      expect(probe!.outlineStyle, "no second focus frame (outline)").toBe(
+        "none",
+      );
+      expect(
+        probe!.layers.length,
+        `exactly one shadow layer, got ${JSON.stringify(probe!.layers)}`,
+      ).toBe(1);
+      const layer = probe!.layers[0];
+      expect(layer.blur, "the indicator is a hard offset (blur 0)").toBe(0);
+      expect(Math.abs(layer.x), "the offset is real (x ≠ 0)").toBeGreaterThan(
+        0,
+      );
+      expect(Math.abs(layer.y), "the offset is real (y ≠ 0)").toBeGreaterThan(
+        0,
+      );
+      expect(probe!.borderColor, "focus does not repaint the border").toBe(
+        baseline.color,
+      );
+      expect(probe!.borderWidth, "focus does not resize the border").toBe(
+        baseline.width,
+      );
+    }).toPass({ timeout: 5_000 });
   }
 
   private placeholderColor(): Promise<string | null> {

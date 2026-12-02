@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { When, Then } from "../fixtures";
 import { FeedbackPage, LessonPage } from "../../pages";
 
@@ -160,9 +160,25 @@ Then("вуаль за окном непрозрачна", async ({ page }) => {
   await feedbackPage.expectBackdropOpaque();
 });
 
-Then("у поля один индикатор фокуса", async ({ page }) => {
+// The resting border look, captured before the field takes focus — the
+// focused state must not repaint or resize it (uwuwu#1800, one-indicator
+// contract). Cross-step state: the capture and the assert are two steps of
+// one scenario on one page, keyed by the page instance.
+const fieldBorderBaseline = new WeakMap<
+  Page,
+  { color: string; width: string }
+>();
+
+Then("эталон рамки поля снят", async ({ page }) => {
   const feedbackPage = new FeedbackPage(page);
-  await feedbackPage.expectSingleFocusIndicator();
+  fieldBorderBaseline.set(page, await feedbackPage.fieldBorder());
+});
+
+Then("у поля один индикатор фокуса", async ({ page }) => {
+  const baseline = fieldBorderBaseline.get(page);
+  expect(baseline, "border baseline captured before the click").toBeTruthy();
+  const feedbackPage = new FeedbackPage(page);
+  await feedbackPage.expectSingleFocusIndicator(baseline!);
 });
 
 // ═══════════════════════════════════════════════════════════════════════
