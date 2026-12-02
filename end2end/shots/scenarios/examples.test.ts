@@ -151,7 +151,7 @@ test("the loading gates precede the text", async () => {
   // may carry a hover tooltip that is not on the screen.
   assert.ok(
     calls.indexOf("mouse:2,2") > text,
-    "the cursor must park before the frame",
+    "the cursor must park after the text gate",
   );
   assert.ok(
     calls.indexOf("mouse:2,2") < shot,
