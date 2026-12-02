@@ -29,6 +29,12 @@ mock.module("@playwright/test", {
           throw new Error("the list rendered without cards");
         }
       },
+      toHaveCount: async (
+        count: number,
+        options: { timeout: number },
+      ): Promise<void> => {
+        calls.push(`count:${target.label}:${count}:${options.timeout}`);
+      },
     }),
   },
 });
@@ -44,14 +50,18 @@ function context(): ShotContext {
       },
       waitForTimeout: async () => {},
       getByTestId: (id: string) => {
-        const locator = { label: `id:${id}` };
-        return {
-          ...locator,
+        const scoped = (
+          label: string,
+          name: string,
+        ): Record<string, unknown> => ({
+          label,
           first: () => {
-            calls.push(`first:${id}`);
-            return locator;
+            calls.push(`first:${name}`);
+            return scoped(label, name);
           },
-        };
+          getByTestId: (nested: string) => scoped(`id:${nested}`, nested),
+        });
+        return scoped(`id:${id}`, id);
       },
       locator: (selector: string) => {
         const locator = { selector };
@@ -99,6 +109,25 @@ test("a seeded list passes the card gate before the frame", async () => {
     calls.some((call) => call === "first:examples-card-item"),
     "the gate targets the first card",
   );
+});
+
+test("the dictionary warmup gate precedes the text", async () => {
+  // Cards mount before the dictionary data resolves: the frame must
+  // wait out the "Загрузка словарей…" spinner (translator-dict-loading
+  // count 0) and insist on the rendered text — otherwise the proof
+  // shows the loading placeholder, not the screen.
+  reset(true);
+
+  await examplesScenario.run(context(), sink());
+
+  const card = calls.indexOf("visible:id:examples-card-item:30000");
+  const dict = calls.indexOf("count:id:translator-dict-loading:0:30000");
+  const text = calls.indexOf("visible:id:examples-card-text:30000");
+  const shot = calls.indexOf("shot:examples-list:examples-page");
+  assert.ok(card >= 0, "the card gate is missing");
+  assert.ok(dict > card, "the dictionary gate must follow the card gate");
+  assert.ok(text > dict, "the text gate must follow the dictionary gate");
+  assert.ok(shot > text, "the frame must follow the text gate");
 });
 
 test("an empty list fails the gate without a frame", async () => {

@@ -20,9 +20,18 @@ export const examplesScenario: ShotScenario = {
       screen: "examples-list",
       beforeShot: async () => {
         // The screen documents the populated list: no card, no proof.
+        const firstCard = page.getByTestId("examples-card-item").first();
+        await expect(firstCard).toBeVisible({ timeout: 30_000 });
+        // Cards mount before the dictionary data resolves: the sentence
+        // slot shows the "Загрузка словарей…" spinner meanwhile, so a
+        // frame taken on a merely visible card proves the placeholder,
+        // not the screen. Wait out the warmup, then insist on the text.
         await expect(
-          page.getByTestId("examples-card-item").first(),
-        ).toBeVisible({ timeout: 30_000 });
+          firstCard.getByTestId("translator-dict-loading"),
+        ).toHaveCount(0, { timeout: 30_000 });
+        await expect(firstCard.getByTestId("examples-card-text")).toBeVisible({
+          timeout: 30_000,
+        });
       },
     });
   },
