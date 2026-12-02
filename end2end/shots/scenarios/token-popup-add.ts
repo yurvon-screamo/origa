@@ -93,6 +93,15 @@ async function candidateForms(
   return [...forms];
 }
 
+/** Total stored cards on the /words grid (no search filter). */
+async function gridCountAll(page: Page): Promise<number> {
+  await gotoSoon(page, "/words");
+  await page
+    .getByTestId("words-grid")
+    .waitFor({ state: "visible", timeout: 30_000 });
+  return await page.getByTestId("words-card-item").count();
+}
+
 /**
  * Wait until one of the candidate spellings shows card actions on its
  * detail page: the page reads the repository on mount, so visible
@@ -159,12 +168,16 @@ async function attemptToken(
   target: string,
   consoleLines: string[],
 ): Promise<"done" | "skip"> {
+  const beforeCount = await gridCountAll(page);
   await openCandidateTokens(page, candidate);
   await expectOfferState(page, word, "visible");
   await sink.shot("token-popup-add-visible", {
     marker: "token-popup-add-word",
   });
   const forms = await candidateForms(page, word, target);
+  console.warn(
+    `[shots:token-popup-add] clicked word=${word} target=${target} forms=${forms.join("/")} before=${beforeCount}`,
+  );
 
   await page.getByTestId("token-popup-add-word").click();
   // The click must close the popup: that proves the callback ran and the
@@ -197,6 +210,9 @@ async function attemptToken(
     ),
   );
   if (stored === undefined) {
+    console.warn(
+      `[shots:token-popup-add] before=${beforeCount} after=${gridWords.length} normalized grid: ${gridWords.map((r) => normalizeSurface(r)).join(",")}`,
+    );
     throw new Error(`use case did not persist a card for ${target}`);
   }
   console.warn(`[shots:token-popup-add] persisted as ${stored}`);
