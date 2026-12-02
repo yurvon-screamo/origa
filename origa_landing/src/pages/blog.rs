@@ -161,7 +161,7 @@ impl ArticleMeta {
             keywords: post.frontmatter.target_keywords.join(", "),
             og_image: format!(
                 "{BASE_URL}/images/{}.hero.png",
-                requested_locale.image_prefix()
+                requested_locale.og_image_prefix()
             ),
             og_locale: if is_fallback {
                 Locale::En.og_locale()

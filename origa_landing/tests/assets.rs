@@ -9,9 +9,10 @@
 //!    new entry, and a missing file fails here rather than in production.
 //! 2. The set of files under `public/images/` is exactly the allowlist: no
 //!    orphan ships to production, no referenced file goes missing. The
-//!    dynamic families (`{lang}.{name}.webp`, `{lang}.car.{slide}.webp`)
-//!    cannot be recovered from the source by scanning it — the allowlist is
-//!    what covers them.
+//!    dynamic families (`{lang}.hero.png` for OG, `{lang}.{name}.webp` and
+//!    `{lang}.car.{slide}.webp` for app captures) resolve via locale
+//!    prefixes — the allowlist is what covers them, and the prefix mapping
+//!    is pinned by `screenshot_prefix_uses_en_fallback` in seo_meta tests.
 //!
 //! TRIPWIRE, NOT TECH DEBT: adding a landing image means adding one line to
 //! `EXPECTED_IMAGES`. Deleting the check instead is how a 10 MB pile of

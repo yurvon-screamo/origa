@@ -725,7 +725,7 @@ async fn blog_article_jsonld_dates_match_og_times() {
 
 #[tokio::test]
 async fn ko_vi_footer_labels_are_localized() {
-    // A-10: KO/VI footer Legal column used to render English fallback
+    // KO/VI footer Legal column used to render English fallback
     // ("Legal / Privacy Policy / Terms of Service") while RU was translated.
     let ko_body = get_body("/ko").await;
     assert!(
@@ -757,10 +757,16 @@ async fn ko_vi_footer_labels_are_localized() {
 
 #[tokio::test]
 async fn download_has_no_msi_no_play_no_ms_links() {
-    // A-01/A-02: /download must link only existing channels. Windows formats
+    // /download must link only existing channels. Windows formats
     // must not advertise .msi (no such asset); Play/MS Store links stay out
-    // until #1031 (Play) and an MS channel decision land.
-    for uri in ["/download", "/ru/download", "/ko/download", "/vi/download"] {
+    // until Play ships and an MS channel decision lands.
+    for uri in [
+        "/download",
+        "/ru/download",
+        "/ko/download",
+        "/vi/download",
+        "/ja/download",
+    ] {
         let body = get_body(uri).await;
         assert!(
             !body.contains(".msi"),
@@ -768,7 +774,7 @@ async fn download_has_no_msi_no_play_no_ms_links() {
         );
         assert!(
             !body.to_lowercase().contains("play.google.com"),
-            "/download must not link Play before #1031 on {uri}"
+            "/download must not link Play on {uri}"
         );
         assert!(
             !body.to_lowercase().contains("microsoft.com/store")
@@ -784,7 +790,7 @@ async fn download_has_no_msi_no_play_no_ms_links() {
 
 #[tokio::test]
 async fn ko_vi_home_og_image_is_localized() {
-    // A-09 (static pages): PageMeta og:image must be locale-specific too.
+    // Static pages: PageMeta og:image must be locale-specific too.
     let ko_body = get_body("/ko").await;
     assert!(
         ko_body.contains(
@@ -798,5 +804,80 @@ async fn ko_vi_home_og_image_is_localized() {
             r#"property="og:image" content="https://origa.uwuwu.net/images/vi.hero.png""#
         ),
         "VI home og:image must be vi.hero.png"
+    );
+}
+
+#[tokio::test]
+async fn screenshot_prefix_uses_en_fallback_for_ko_vi() {
+    // App captures exist only as en.* and ru.* under public/images/app.
+    // KO/VI/JA pages must reference the EN captures, never ko.* or vi.*
+    // (which 404). OG hero images are the only locale-specific family.
+    for uri in ["/ko", "/vi", "/ko/features", "/vi/features"] {
+        let body = get_body(uri).await;
+        assert!(
+            !body.contains("ko.car."),
+            "{uri} must not reference missing ko.car captures"
+        );
+        assert!(
+            !body.contains("vi.car."),
+            "{uri} must not reference missing vi.car captures"
+        );
+        assert!(
+            !body.contains("/images/app/ko."),
+            "{uri} must not reference missing ko app captures"
+        );
+        assert!(
+            !body.contains("/images/app/vi."),
+            "{uri} must not reference missing vi app captures"
+        );
+    }
+    let ko_home = get_body("/ko").await;
+    assert!(
+        ko_home.contains("/images/app/en.car."),
+        "/ko home must use EN carousel captures"
+    );
+}
+
+#[tokio::test]
+async fn docs_article_emits_og_locale_alternates() {
+    // Docs pages carry the same OG locale contract as blog articles.
+    let (_, body) = {
+        use axum::body::Body;
+        use http::{Request, StatusCode};
+        use http_body_util::BodyExt;
+        use tower::ServiceExt;
+        let response = common::test_router()
+            .oneshot(
+                Request::builder()
+                    .uri("/ko/docs/fsrs")
+                    .body(Body::empty())
+                    .expect("valid request"),
+            )
+            .await
+            .expect("router responded");
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = response
+            .into_body()
+            .collect()
+            .await
+            .expect("body")
+            .to_bytes();
+        (StatusCode::OK, String::from_utf8_lossy(&bytes).into_owned())
+    };
+    assert!(
+        body.contains(r#"property="og:locale" content="ko_KR""#),
+        "KO docs must declare og:locale=ko_KR"
+    );
+    for alt in ["en_US", "ru_RU", "vi_VN"] {
+        assert!(
+            body.contains(&format!(
+                r#"property="og:locale:alternate" content="{alt}""#
+            )),
+            "KO docs must declare og:locale:alternate {alt}"
+        );
+    }
+    assert!(
+        !body.contains(r#"property="og:locale:alternate" content="ko_KR""#),
+        "KO docs must not list itself as its own alternate"
     );
 }

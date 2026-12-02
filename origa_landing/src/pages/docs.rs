@@ -94,7 +94,7 @@ impl DocMeta {
             keywords: doc.frontmatter.target_keywords.join(", "),
             og_image: format!(
                 "{BASE_URL}/images/{}.hero.png",
-                requested_locale.image_prefix()
+                requested_locale.og_image_prefix()
             ),
             og_locale: if is_fallback {
                 Locale::En.og_locale()
@@ -159,6 +159,13 @@ fn render_doc_page(
         <Meta property="og:image" content=meta.og_image.clone()/>
         <Meta property="og:url" content=meta.canonical.clone()/>
         <Meta property="og:locale" content=meta.og_locale/>
+        {translation_locales
+            .iter()
+            .filter(|loc| **loc != meta.canonical_locale)
+            .map(|loc| {
+                view! { <Meta property="og:locale:alternate" content=loc.og_locale()/> }
+            })
+            .collect_view()}
         <Meta name="twitter:card" content="summary_large_image"/>
         <Meta name="twitter:title" content=page.frontmatter.meta_title.clone()/>
         <Meta name="twitter:description" content=page.frontmatter.meta_description.clone()/>

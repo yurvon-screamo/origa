@@ -860,7 +860,7 @@ async fn all_blog_index_urls_return_200() {
 
 #[tokio::test]
 async fn ja_blog_index_renders_empty_state_in_japanese() {
-    // JA ships no blog articles yet (issue #772): the index must render the
+    // JA ships no blog articles yet: the index must render the
     // localized empty state rather than leaking EN articles into the JA URL
     // space (list_by_locale is a strict locale filter).
     let (status, body) = get("/ja/blog").await;
@@ -1035,9 +1035,9 @@ async fn article_returns_200_with_h1(#[case] slug: &str, #[case] locale: &str) {
 #[case("learn-japanese-from-anime", "ko")]
 #[case("learn-japanese-from-anime", "vi")]
 // Native-render smoke for the previously EN+RU-only cluster (now full
-// coverage #1840): all four locales must render natively.
+// coverage): all four locales must render natively.
 #[tokio::test]
-async fn partial_coverage_article_returns_200_with_h1(#[case] slug: &str, #[case] locale: &str) {
+async fn full_coverage_cluster_returns_200_with_h1(#[case] slug: &str, #[case] locale: &str) {
     let uri = format!("{}/blog/{slug}", locale_prefix(locale));
     let (status, body) = get(&uri).await;
     assert_eq!(status, StatusCode::OK, "expected 200 for {uri}");
@@ -1245,12 +1245,12 @@ async fn all_internal_links_in_article_bodies_resolve() {
 }
 
 // =========================================================================
-// #1840 audit regressions: og:locale:alternate + localized og:image on blog
+// Audit regressions: og:locale:alternate + localized og:image on blog
 // =========================================================================
 
 #[tokio::test]
 async fn blog_article_emits_og_locale_alternates_for_translations() {
-    // A-13: BlogPostPage used to emit only og:locale, no alternates —
+    // BlogPostPage used to emit only og:locale, no alternates —
     // while / and /download (PageMeta) emitted the full set. Alternates
     // must list the other translation locales, never the canonical itself.
     let (_, body) = get("/blog/anki-alternative-japanese").await;
@@ -1296,7 +1296,7 @@ async fn ko_blog_article_og_alternates_exclude_self() {
 
 #[tokio::test]
 async fn ko_vi_blog_og_image_is_localized() {
-    // A-09: KO/VI used to serve en.hero.png. og:image must now be locale-specific.
+    // KO/VI used to serve en.hero.png. og:image must now be locale-specific.
     let (_, ko_body) = get("/ko/blog/anki-alternative-japanese").await;
     assert!(
         ko_body.contains(

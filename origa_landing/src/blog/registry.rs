@@ -188,7 +188,7 @@ const ARTICLES: &[(Locale, &str, &str)] = &[
         include_str!("../../content/blog/vi/yaponskiy-s-nulya.md"),
     ),
     // Articles 8–12: SEO cluster expansion (2026-08) — now all 4 locales.
-    // KO/VI translations shipped (#1840), so `locales_for_slug` returns four
+    // KO/VI translations shipped, so `locales_for_slug` returns four
     // locales and hreflang alternates are {en, ru, ko, vi, x-default}.
     // Article 8: "Learn Hiragana and Katakana".
     (
