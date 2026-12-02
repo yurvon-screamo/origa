@@ -877,3 +877,21 @@ async fn fallback_renders_use_canonical_og_image() {
         );
     }
 }
+
+#[tokio::test]
+async fn fallback_renders_use_canonical_twitter_image() {
+    // Tester pin for audit #1840 round 3: twitter:image rides the same
+    // canonical og_image as og:image. A fallback that fixes og:image but
+    // leaks the requested locale into twitter:image must fail here.
+    for uri in ["/vi/blog/jft-basic-ssw-japanese-test", "/ja/docs/fsrs"] {
+        let body = get_body(uri).await;
+        assert!(
+            body.contains("https://origa.uwuwu.net/images/en.hero.png"),
+            "{uri} fallback twitter:image must be en.hero.png"
+        );
+        assert!(
+            !body.contains("vi.hero.png") && !body.contains("ja.hero.png"),
+            "{uri} fallback must not leak requested-locale hero pixels"
+        );
+    }
+}

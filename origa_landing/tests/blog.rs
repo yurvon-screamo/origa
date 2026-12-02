@@ -1314,3 +1314,33 @@ async fn ko_vi_blog_og_image_url_is_locale_specific() {
         "VI article og:image must be vi.hero.png"
     );
 }
+
+#[test]
+fn ko_best_app_uses_learner_subject_not_honorific() {
+    // Tester pin for audit #1840 A-16 (review rounds 1-3): the five KO
+    // sentences where the actor is the learner must use 학습자, not the
+    // honorific 귀하 (round 1) nor the reflexive 자신 bound to an
+    // inanimate subject (round 2: "FSRS forgets itself", "Origa teaches
+    // what it meets itself"). A revert to either form must fail here.
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("content/blog/ko/best-japanese-learning-app.md");
+    let text = std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
+    assert!(
+        !text.contains("귀하"),
+        "KO best-app article must not contain the honorific 귀하"
+    );
+    for fragment in [
+        "학습자가 구체적으로 어떤 카드를 어떻게 잊는지",
+        "학습자의 언어로 되어 있습니다",
+        "학습자가 실제로 만나는 것을 가르칩니다",
+        "학습자의 수준보다 살짝 높여서",
+        "학습자가 직접 가져오는 것이 아니라",
+        "학습자를 늦춥니다",
+    ] {
+        assert!(
+            text.contains(fragment),
+            "KO best-app article must contain learner-subject fragment: {fragment}"
+        );
+    }
+}
