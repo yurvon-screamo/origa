@@ -9,6 +9,7 @@
 
 use std::collections::HashSet;
 
+use leptos::ev::MouseEvent;
 use leptos::prelude::*;
 use leptos::task::tick;
 use origa::use_cases::AnalyzedWord;
@@ -19,6 +20,8 @@ use crate::i18n::Locale;
 use crate::loaders::dictionary::ensure_tokenizer_loaded;
 use crate::loaders::example_loader::WordExample;
 use crate::pages::words::WordsHeader;
+use crate::pages::words::add_words_preview_modal::PreviewStage;
+use crate::pages::words::add_words_preview_modal_state::addable_base_forms;
 use crate::pages::words::analyzed_word_item::AnalyzedWordItem;
 use crate::pages::words::vocabulary_card_item::VocabularyCardItem;
 use crate::pages::words::word_detail::ExampleCard;
@@ -218,6 +221,178 @@ async fn vocabulary_card_item_delete_opens_confirm_modal() {
             .unwrap()
             .is_some(),
         "delete click must open the confirmation modal"
+    );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Add-words preview stage
+// ═══════════════════════════════════════════════════════════════════════
+
+fn add_button(wrapper: &web_sys::Element) -> web_sys::HtmlButtonElement {
+    wrapper
+        .query_selector("[data-testid=\"words-drawer-add-btn\"]")
+        .expect("query selector must be valid")
+        .expect("the preview stage must render the add button")
+        .unchecked_into()
+}
+
+#[wasm_bindgen_test]
+async fn add_button_is_disabled_when_the_selection_only_contains_known_words() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, move || {
+        let selected: RwSignal<HashSet<String>> =
+            RwSignal::new(HashSet::from(["食べる".to_string()]));
+        view! {
+            <PreviewStage
+                analyzed_words=vec![analyzed_word(true, Some("есть".to_string()))]
+                selected_words=selected
+                known_kanji=HashSet::new()
+                is_creating=RwSignal::new(false)
+                on_word_toggle=Callback::new(|_| {})
+                on_cancel=Callback::new(|_: MouseEvent| {})
+                on_create=Callback::new(|_| {})
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    assert!(
+        add_button(&wrapper).disabled(),
+        "a known word cannot be added, so the button must be disabled"
+    );
+}
+
+/// Rendering end of the analysis auto-select: `analyze_text` feeds
+/// `addable_base_forms` into the selection (unit-pinned in
+/// `add_words_preview_modal_state`), so a known word arrives unselected —
+/// this test pins that such a selection renders unchecked with the add
+/// button disabled. The no-toggle behavior of the known row itself is
+/// covered by `analyzed_word_item_known_word_ignores_clicks`, the
+/// end-to-end sweep by the BDD scenario «все строки без галочек».
+#[wasm_bindgen_test]
+async fn preview_stage_with_analysis_selection_leaves_known_word_unchecked_and_button_disabled() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, move || {
+        let words = vec![analyzed_word(true, Some("есть".to_string()))];
+        let selected: RwSignal<HashSet<String>> = RwSignal::new(addable_base_forms(&words));
+        view! {
+            <PreviewStage
+                analyzed_words=words
+                selected_words=selected
+                known_kanji=HashSet::new()
+                is_creating=RwSignal::new(false)
+                on_word_toggle=Callback::new(|_| {})
+                on_cancel=Callback::new(|_: MouseEvent| {})
+                on_create=Callback::new(|_| {})
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let checkbox = wrapper
+        .query_selector("[data-testid=\"words-drawer-item\"] input[type=\"checkbox\"]")
+        .expect("query selector must be valid")
+        .expect("the known word row must render a checkbox")
+        .unchecked_into::<web_sys::HtmlInputElement>();
+    assert!(
+        !checkbox.checked(),
+        "a known word must not be checked after analysis"
+    );
+    assert!(
+        add_button(&wrapper).disabled(),
+        "an all-known selection must leave the add button disabled"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn add_button_is_enabled_when_a_new_word_is_selected() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, move || {
+        let selected: RwSignal<HashSet<String>> =
+            RwSignal::new(HashSet::from(["食べる".to_string()]));
+        view! {
+            <PreviewStage
+                analyzed_words=vec![analyzed_word(false, Some("есть".to_string()))]
+                selected_words=selected
+                known_kanji=HashSet::new()
+                is_creating=RwSignal::new(false)
+                on_word_toggle=Callback::new(|_| {})
+                on_cancel=Callback::new(|_: MouseEvent| {})
+                on_create=Callback::new(|_| {})
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    assert!(
+        !add_button(&wrapper).disabled(),
+        "a selected new word must enable the button"
+    );
+}
+
+/// UX state 3 of the modal (uwuwu#1797): unchecking the last addable word
+/// must re-disable the button reactively. The three static-selection tests
+/// above mount with a fixed `selected_words` set; this one walks the live
+/// transition — the row toggle fires `on_word_toggle` (wired like
+/// `PreviewModalState::toggle_word`) and the guard must recompute.
+#[wasm_bindgen_test]
+async fn unchecking_the_only_addable_word_disables_the_add_button() {
+    let wrapper = create_wrapper();
+    let (set_selected, get_selected) = shared_cell::<RwSignal<HashSet<String>>>();
+    mount_with_i18n(&wrapper, move || {
+        let selected: RwSignal<HashSet<String>> =
+            RwSignal::new(HashSet::from(["食べる".to_string()]));
+        set_selected.set(Some(selected));
+        view! {
+            <PreviewStage
+                analyzed_words=vec![analyzed_word(false, Some("есть".to_string()))]
+                selected_words=selected
+                known_kanji=HashSet::new()
+                is_creating=RwSignal::new(false)
+                on_word_toggle=Callback::new(move |word: String| {
+                    // mirrors PreviewModalState::toggle_word
+                    let mut current = selected.get();
+                    if current.remove(&word) {
+                        selected.set(current);
+                    } else {
+                        current.insert(word);
+                        selected.set(current);
+                    }
+                })
+                on_cancel=Callback::new(|_: MouseEvent| {})
+                on_create=Callback::new(|_| {})
+            />
+        }
+        .into_any()
+    });
+    let selected = get_selected.get().expect("captured selected signal");
+    tick().await;
+
+    assert!(
+        !add_button(&wrapper).disabled(),
+        "a selected addable word must keep the button enabled"
+    );
+
+    // Act: the user unchecks the only addable word by clicking its row
+    wrapper
+        .query_selector("[data-testid=\"words-drawer-item\"]")
+        .expect("query selector must be valid")
+        .expect("the preview stage must render the word row")
+        .unchecked_into::<web_sys::HtmlElement>()
+        .click();
+    tick().await;
+
+    // Assert: empty selection → the button is disabled again
+    assert!(
+        selected.get().is_empty(),
+        "the row toggle must clear the selection"
+    );
+    assert!(
+        add_button(&wrapper).disabled(),
+        "unchecking the last addable word must disable the button"
     );
 }
 
