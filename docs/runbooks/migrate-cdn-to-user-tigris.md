@@ -7,7 +7,7 @@ execute it. Current CDN topology: ADR-049 (VPS reverse proxy chain) and ADR-057
 kept verbatim for the record.
 
 **Date:** 2026-08-02 (Slice 0–1), 2026-08-03 (Slice 2 cutover initiated).
-**ADR:** [ADR-037](../decisions/ADR-037-migrate-cdn-to-user-tigris-deprecate-s3-proxy.md).
+**ADR:** ADR-037 (uwuwu-вики: `Projects/origa/ADR/ADR-037: Migrate CDN bucket to user-owned Tigris, deprecate Railway s3-proxy`).
 
 ## ⚠️ Aeza NS propagation: 24-48 h window
 
