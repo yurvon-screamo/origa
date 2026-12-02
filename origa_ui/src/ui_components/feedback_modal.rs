@@ -9,6 +9,7 @@
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 
+use crate::feedback::context::FeedbackDraft;
 use crate::feedback::{
     FEEDBACK_MESSAGE_MAX_CHARS, FeedbackContext, FeedbackReason, FeedbackReport,
     FeedbackSubmitError,
@@ -108,13 +109,159 @@ fn FeedbackReasonGroup(
         </fieldset>
     }
 }
+
+/// The form itself (uwuwu#1800): subject plate, quick reasons, comment,
+/// status hints and actions. Extracted from `FeedbackModal` so the modal
+/// keeps its complexity budget — the nesting of the form view lives here.
+#[component]
+fn FeedbackFormBody(
+    draft: RwSignal<Option<FeedbackDraft>>,
+    message: RwSignal<String>,
+    reasons: RwSignal<Vec<FeedbackReason>>,
+    state: RwSignal<FormState>,
+    on_close: Callback<()>,
+    on_submit: Callback<()>,
+) -> impl IntoView {
+    let i18n = use_i18n();
+    let feedback = use_context::<FeedbackContext>().expect("FeedbackContext not provided");
+    let connectivity = use_context::<ConnectivityStore>();
+
+    let message_trimmed_empty = Signal::derive(move || message.get().trim().is_empty());
+    let reasons_empty = Signal::derive(move || reasons.get().is_empty());
+    let has_content = Signal::derive(move || !reasons_empty.get() || !message_trimmed_empty.get());
+    let is_offline =
+        Signal::derive(move || connectivity.as_ref().is_some_and(|c| !c.is_online.get()));
+    let feedback_for_gating = feedback.clone();
+    let can_submit = Signal::derive(move || {
+        state.get() == FormState::Idle
+            && has_content.get()
+            && !is_offline.get()
+            && !feedback_for_gating.is_cooling_down()
+    });
+
+    let toggle_reason = Callback::new(move |reason: FeedbackReason| {
+        reasons.update(|picked| {
+            if let Some(pos) = picked.iter().position(|r| *r == reason) {
+                picked.remove(pos);
+            } else {
+                picked.push(reason);
+            }
+        });
+    });
+
+    let block_close = Signal::derive(move || state.get() == FormState::Sending);
+
+    view! {
+        <div class="feedback-form" data-testid="feedback-form">
+            <Show when=move || draft.get().is_some_and(|d| !d.subject.surface.is_empty())>
+                <div class="feedback-subject" data-testid="feedback-subject">
+                    <div class="feedback-subject__surface font-serif">
+                        {move || draft.get().map(|d| d.subject.surface.clone()).unwrap_or_default()}
+                    </div>
+                    <Show when=move || draft.get().is_some_and(|d| d.subject.reading.as_deref().is_some_and(|r| !r.is_empty()))>
+                        <div class="feedback-subject__reading">
+                            {move || draft.get().and_then(|d| d.subject.reading).unwrap_or_default()}
+                        </div>
+                    </Show>
+                    <Show when=move || draft.get().is_some_and(|d| d.subject.context_line.as_deref().is_some_and(|l| !l.is_empty()))>
+                        <div class="feedback-subject__context">
+                            {move || draft.get().and_then(|d| d.subject.context_line).unwrap_or_default()}
+                        </div>
+                    </Show>
+                </div>
+            </Show>
+
+            <FeedbackReasonGroup
+                reasons=reasons
+                sending=Signal::derive(move || state.get() == FormState::Sending)
+                on_toggle=toggle_reason
+            />
+
+            <label class="feedback-label" for="feedback-message">
+                {move || i18n.get_keys().feedback().comment_label().inner().to_string() }
+            </label>
+            <Input
+                value=message
+                rows=Signal::derive(|| Some(4usize))
+                maxlength=Signal::derive(|| Some(FEEDBACK_MESSAGE_MAX_CHARS))
+                placeholder=Signal::derive(move || {
+                    i18n.get_keys().feedback().message_placeholder().inner().to_string()
+                })
+                disabled=Signal::derive(move || state.get() == FormState::Sending)
+                id=Signal::derive(|| "feedback-message".to_string())
+                test_id=Signal::derive(|| "feedback-message-input".to_string())
+                class=Signal::derive(|| "feedback-comment".to_string())
+            />
+
+            <Show when=move || is_offline.get()>
+                <div class="feedback-offline-hint" data-testid="feedback-offline-hint">
+                    {move || i18n.get_keys().feedback().offline_hint().inner().to_string()}
+                </div>
+            </Show>
+
+            <Show when=move || state.get() == FormState::Unavailable>
+                <div class="feedback-info" data-testid="feedback-unavailable" role="status">
+                    {move || i18n.get_keys().feedback().release_only().inner().to_string()}
+                </div>
+            </Show>
+            <Show when=move || state.get() == FormState::Error>
+                <div class="feedback-error" data-testid="feedback-error" role="alert">
+                    {move || i18n.get_keys().feedback().submit_failed().inner().to_string()}
+                </div>
+            </Show>
+
+            <div class="feedback-actions">
+                <Button
+                    variant=Signal::derive(|| ButtonVariant::Ghost)
+                    on_click=Callback::new(move |ev: leptos::ev::MouseEvent| {
+                        ev.stop_propagation();
+                        on_close.run(());
+                    })
+                    disabled=block_close
+                    test_id=Signal::derive(|| "feedback-cancel-btn".to_string())
+                >
+                    {move || i18n.get_keys().feedback().cancel().inner().to_string()}
+                </Button>
+                <Show
+                    when=move || state.get() == FormState::Error
+                    fallback=move || view! {
+                        <Button
+                            variant=Signal::derive(|| ButtonVariant::Filled)
+                            on_click=Callback::new(move |ev: leptos::ev::MouseEvent| {
+                                ev.stop_propagation();
+                                on_submit.run(());
+                            })
+                            disabled=Signal::derive(move || !can_submit.get())
+                            loading=Signal::derive(move || state.get() == FormState::Sending)
+                            test_id=Signal::derive(|| "feedback-submit-btn".to_string())
+                        >
+                            {move || i18n.get_keys().feedback().submit().inner().to_string()}
+                        </Button>
+                    }
+                >
+                    <Button
+                        variant=Signal::derive(|| ButtonVariant::Filled)
+                        on_click=Callback::new(move |ev: leptos::ev::MouseEvent| {
+                            ev.stop_propagation();
+                            on_submit.run(());
+                        })
+                        disabled=Signal::derive(move || !has_content.get() || is_offline.get())
+                        test_id=Signal::derive(|| "feedback-retry-btn".to_string())
+                    >
+                        {move || i18n.get_keys().feedback().retry().inner().to_string()}
+                    </Button>
+                </Show>
+            </div>
+        </div>
+    }
+}
+
 /// Global feedback modal. Mount once (app shell) next to `ToastContainer`.
 /// Opening is driven by `FeedbackContext.draft`, not by props.
 #[component]
 pub fn FeedbackModal() -> impl IntoView {
     let i18n = use_i18n();
     let feedback = use_context::<FeedbackContext>().expect("FeedbackContext not provided");
-    let connectivity = use_context::<ConnectivityStore>();
 
     let draft = feedback.draft;
     let is_open = RwSignal::new(false);
@@ -144,29 +291,6 @@ pub fn FeedbackModal() -> impl IntoView {
     let close = Callback::new(move |_: ()| {
         is_open.set(false);
         draft.set(None);
-    });
-
-    let message_trimmed_empty = Signal::derive(move || message.get().trim().is_empty());
-    let reasons_empty = Signal::derive(move || reasons.get().is_empty());
-    let has_content = Signal::derive(move || !reasons_empty.get() || !message_trimmed_empty.get());
-    let is_offline =
-        Signal::derive(move || connectivity.as_ref().is_some_and(|c| !c.is_online.get()));
-    let feedback_for_gating = feedback.clone();
-    let can_submit = Signal::derive(move || {
-        state.get() == FormState::Idle
-            && has_content.get()
-            && !is_offline.get()
-            && !feedback_for_gating.is_cooling_down()
-    });
-
-    let toggle_reason = Callback::new(move |reason: FeedbackReason| {
-        reasons.update(|picked| {
-            if let Some(pos) = picked.iter().position(|r| *r == reason) {
-                picked.remove(pos);
-            } else {
-                picked.push(reason);
-            }
-        });
     });
 
     let submit = Callback::new(move |_: ()| {
@@ -247,107 +371,14 @@ pub fn FeedbackModal() -> impl IntoView {
                 when=move || state.get() == FormState::Success
                 fallback=move || {
                     view! {
-                        <div class="feedback-form" data-testid="feedback-form">
-                            <Show when=move || draft.get().is_some_and(|d| !d.subject.surface.is_empty())>
-                                <div class="feedback-subject" data-testid="feedback-subject">
-                                    <div class="feedback-subject__surface font-serif">
-                                        {move || draft.get().map(|d| d.subject.surface.clone()).unwrap_or_default()}
-                                    </div>
-                                    <Show when=move || draft.get().is_some_and(|d| d.subject.reading.as_deref().is_some_and(|r| !r.is_empty()))>
-                                        <div class="feedback-subject__reading">
-                                            {move || draft.get().and_then(|d| d.subject.reading).unwrap_or_default()}
-                                        </div>
-                                    </Show>
-                                    <Show when=move || draft.get().is_some_and(|d| d.subject.context_line.as_deref().is_some_and(|l| !l.is_empty()))>
-                                        <div class="feedback-subject__context">
-                                            {move || draft.get().and_then(|d| d.subject.context_line).unwrap_or_default()}
-                                        </div>
-                                    </Show>
-                                </div>
-                            </Show>
-
-                            <FeedbackReasonGroup
-                                reasons=reasons
-                                sending=Signal::derive(move || state.get() == FormState::Sending)
-                                on_toggle=toggle_reason
-                            />
-
-                            <label class="feedback-label" for="feedback-message">
-                                {move || i18n.get_keys().feedback().comment_label().inner().to_string() }
-                            </label>
-                            <Input
-                                value=message
-                                rows=Signal::derive(|| Some(4usize))
-                                maxlength=Signal::derive(|| Some(FEEDBACK_MESSAGE_MAX_CHARS))
-                                placeholder=Signal::derive(move || {
-                                    i18n.get_keys().feedback().message_placeholder().inner().to_string()
-                                })
-                                disabled=Signal::derive(move || state.get() == FormState::Sending)
-                                id=Signal::derive(|| "feedback-message".to_string())
-                                test_id=Signal::derive(|| "feedback-message-input".to_string())
-                                class=Signal::derive(|| "feedback-comment".to_string())
-                            />
-
-                            <Show when=move || is_offline.get()>
-                                <div class="feedback-offline-hint" data-testid="feedback-offline-hint">
-                                    {move || i18n.get_keys().feedback().offline_hint().inner().to_string()}
-                                </div>
-                            </Show>
-
-                            <Show when=move || state.get() == FormState::Unavailable>
-                                <div class="feedback-info" data-testid="feedback-unavailable" role="status">
-                                    {move || i18n.get_keys().feedback().release_only().inner().to_string()}
-                                </div>
-                            </Show>
-                            <Show when=move || state.get() == FormState::Error>
-                                <div class="feedback-error" data-testid="feedback-error" role="alert">
-                                    {move || i18n.get_keys().feedback().submit_failed().inner().to_string()}
-                                </div>
-                            </Show>
-
-                            <div class="feedback-actions">
-                                <Button
-                                    variant=Signal::derive(|| ButtonVariant::Ghost)
-                                    on_click=Callback::new(move |ev: leptos::ev::MouseEvent| {
-                                        ev.stop_propagation();
-                                        close.run(());
-                                    })
-                                    disabled=block_close
-                                    test_id=Signal::derive(|| "feedback-cancel-btn".to_string())
-                                >
-                                    {move || i18n.get_keys().feedback().cancel().inner().to_string()}
-                                </Button>
-                                <Show
-                                    when=move || state.get() == FormState::Error
-                                    fallback=move || view! {
-                                        <Button
-                                            variant=Signal::derive(|| ButtonVariant::Filled)
-                                            on_click=Callback::new(move |ev: leptos::ev::MouseEvent| {
-                                                ev.stop_propagation();
-                                                submit.run(());
-                                            })
-                                            disabled=Signal::derive(move || !can_submit.get())
-                                            loading=Signal::derive(move || state.get() == FormState::Sending)
-                                            test_id=Signal::derive(|| "feedback-submit-btn".to_string())
-                                        >
-                                            {move || i18n.get_keys().feedback().submit().inner().to_string()}
-                                        </Button>
-                                    }
-                                >
-                                    <Button
-                                        variant=Signal::derive(|| ButtonVariant::Filled)
-                                        on_click=Callback::new(move |ev: leptos::ev::MouseEvent| {
-                                            ev.stop_propagation();
-                                            submit.run(());
-                                        })
-                                        disabled=Signal::derive(move || !has_content.get() || is_offline.get())
-                                        test_id=Signal::derive(|| "feedback-retry-btn".to_string())
-                                    >
-                                        {move || i18n.get_keys().feedback().retry().inner().to_string()}
-                                    </Button>
-                                </Show>
-                            </div>
-                        </div>
+                        <FeedbackFormBody
+                            draft=draft
+                            message=message
+                            reasons=reasons
+                            state=state
+                            on_close=close
+                            on_submit=submit
+                        />
                     }
                 }
             >

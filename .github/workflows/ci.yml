@@ -946,15 +946,22 @@ jobs:
 
             - name: Run WASM component tests
               # Split into sequential groups (uwuwu#1800, variant В): the full
-              # suite in one browser session SIGKILLs the driver on CI runners
-              # (zero tests executed, 7 identical failures), while the same
-              # binary runs green locally. Each group gets a fresh browser
-              # session, so a sick session fails its group instead of the
-              # whole job, and the culprit area is visible in the group name.
+              # suite in one browser session never finishes on CI runners —
+              # after the 180 s runner budget the harness reports "Failed to
+              # detect test as having been run. It might have timed out" and
+              # the cleanup SIGKILLs the driver (zero result lines, 12
+              # identical failures fleet-wide). Which test (or combination)
+              # hangs is not established — the known class of #1770 (full
+              # runs flake on global state). Each group gets a fresh browser
+              # session and its own budget, so a hanging group is named
+              # instead of killing the whole job silently; the per-group test
+              # time sums to seconds, far below the budget.
               # Filters are substring matches; the partition is exhaustive and
               # disjoint (verified against the full test list: 105/99/63/34/
-              # 29/13/49/30/36). Keep it so: a new test file must fall into
-              # exactly one group (CI has no gate for this; review checks it).
+              # 29/13/49/30/36 — recount on suite changes). A new test lands
+              # in exactly one group by its module prefix; anything outside
+              # `pages::`/`ui_components::`/`core::` falls into `misc` (dupes
+              # are harmless, gaps are not — review checks this).
               run: |
                   set -ux
                   FAILED_GROUPS=""
