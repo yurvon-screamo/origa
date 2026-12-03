@@ -860,7 +860,7 @@ async fn all_blog_index_urls_return_200() {
 
 #[tokio::test]
 async fn ja_blog_index_renders_empty_state_in_japanese() {
-    // JA ships no blog articles yet (issue #772): the index must render the
+    // JA ships no blog articles yet: the index must render the
     // localized empty state rather than leaking EN articles into the JA URL
     // space (list_by_locale is a strict locale filter).
     let (status, body) = get("/ja/blog").await;
@@ -1016,19 +1016,28 @@ async fn article_returns_200_with_h1(#[case] slug: &str, #[case] locale: &str) {
 #[rstest]
 #[case("learn-hiragana-katakana", "en")]
 #[case("learn-hiragana-katakana", "ru")]
+#[case("learn-hiragana-katakana", "ko")]
+#[case("learn-hiragana-katakana", "vi")]
 #[case("jlpt-n5-preparation", "en")]
 #[case("jlpt-n5-preparation", "ru")]
+#[case("jlpt-n5-preparation", "ko")]
+#[case("jlpt-n5-preparation", "vi")]
 #[case("japanese-textbooks-beginners", "en")]
 #[case("japanese-textbooks-beginners", "ru")]
+#[case("japanese-textbooks-beginners", "ko")]
+#[case("japanese-textbooks-beginners", "vi")]
 #[case("how-many-kanji-to-learn", "en")]
 #[case("how-many-kanji-to-learn", "ru")]
+#[case("how-many-kanji-to-learn", "ko")]
+#[case("how-many-kanji-to-learn", "vi")]
 #[case("learn-japanese-from-anime", "en")]
 #[case("learn-japanese-from-anime", "ru")]
+#[case("learn-japanese-from-anime", "ko")]
+#[case("learn-japanese-from-anime", "vi")]
 // Native-render smoke for the previously EN+RU-only cluster (now full
-// coverage): en/ru cases predate the KO/VI translations and stay as the
-// minimal smoke; full coverage is asserted by the hreflang test below.
+// coverage): all four locales must render natively.
 #[tokio::test]
-async fn partial_coverage_article_returns_200_with_h1(#[case] slug: &str, #[case] locale: &str) {
+async fn full_coverage_cluster_returns_200_with_h1(#[case] slug: &str, #[case] locale: &str) {
     let uri = format!("{}/blog/{slug}", locale_prefix(locale));
     let (status, body) = get(&uri).await;
     assert_eq!(status, StatusCode::OK, "expected 200 for {uri}");
@@ -1232,5 +1241,148 @@ async fn all_internal_links_in_article_bodies_resolve() {
     assert!(
         !checked.is_empty(),
         "link collector unexpectedly found no links; the extractor is broken"
+    );
+}
+
+// =========================================================================
+// Audit regressions: og:locale:alternate + localized og:image on blog
+// =========================================================================
+
+#[tokio::test]
+async fn blog_article_emits_og_locale_alternates_for_translations() {
+    // BlogPostPage used to emit only og:locale, no alternates —
+    // while / and /download (PageMeta) emitted the full set. Alternates
+    // must list the other translation locales, never the canonical itself.
+    let (_, body) = get("/blog/anki-alternative-japanese").await;
+    assert!(
+        body.contains(r#"property="og:locale" content="en_US""#),
+        "EN article must declare og:locale=en_US"
+    );
+    for alt in ["ru_RU", "ko_KR", "vi_VN"] {
+        assert!(
+            body.contains(&format!(
+                r#"property="og:locale:alternate" content="{alt}""#
+            )),
+            "EN article must declare og:locale:alternate {alt}"
+        );
+    }
+    assert_eq!(
+        body.matches(r#"property="og:locale:alternate""#).count(),
+        3,
+        "EN full-coverage article must emit exactly 3 alternates"
+    );
+}
+
+#[tokio::test]
+async fn ko_blog_article_og_alternates_exclude_self() {
+    let (_, body) = get("/ko/blog/anki-alternative-japanese").await;
+    assert!(
+        body.contains(r#"property="og:locale" content="ko_KR""#),
+        "KO article must declare og:locale=ko_KR"
+    );
+    for alt in ["en_US", "ru_RU", "vi_VN"] {
+        assert!(
+            body.contains(&format!(
+                r#"property="og:locale:alternate" content="{alt}""#
+            )),
+            "KO article must declare og:locale:alternate {alt}"
+        );
+    }
+    assert!(
+        !body.contains(r#"property="og:locale:alternate" content="ko_KR""#),
+        "KO article must not list itself as its own alternate"
+    );
+}
+
+#[tokio::test]
+async fn ko_vi_blog_og_image_url_is_locale_specific() {
+    // KO/VI used to serve en.hero.png. og:image URL must now be
+    // locale-specific (pixels are interim copies of EN until a design
+    // pass localizes them).
+    let (_, ko_body) = get("/ko/blog/anki-alternative-japanese").await;
+    assert!(
+        ko_body.contains(
+            r#"property="og:image" content="https://origa.uwuwu.net/images/ko.hero.png""#
+        ),
+        "KO article og:image must be ko.hero.png"
+    );
+    let (_, vi_body) = get("/vi/blog/anki-alternative-japanese").await;
+    assert!(
+        vi_body.contains(
+            r#"property="og:image" content="https://origa.uwuwu.net/images/vi.hero.png""#
+        ),
+        "VI article og:image must be vi.hero.png"
+    );
+}
+
+#[test]
+fn ko_articles_use_plain_register_not_honorific() {
+    // Content pin (reads files from disk, no router): the honorific 귀하
+    // was replaced across the KO blog. Every article in the locale
+    // directory is checked so a revert in any current or future file
+    // fails here.
+    let base = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("content/blog/ko");
+    let entries =
+        std::fs::read_dir(&base).unwrap_or_else(|e| panic!("cannot read {}: {e}", base.display()));
+    let mut checked = 0;
+    for entry in entries {
+        let entry = entry.unwrap_or_else(|e| panic!("cannot list {}: {e}", base.display()));
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("md") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
+        assert!(
+            !text.contains("귀하"),
+            "KO article {} must not contain the honorific 귀하",
+            path.display()
+        );
+        checked += 1;
+    }
+    assert!(
+        checked > 0,
+        "expected KO blog articles in {}",
+        base.display()
+    );
+}
+
+#[tokio::test]
+async fn ko_best_app_renders_learner_subject() {
+    // The learner carries each of five sentences: every needle binds
+    // 학습자 to the word right after it — subject, possessor, or object —
+    // so a revert of any single sentence to the reflexive form fails
+    // while a register reword of the sentence tail keeps it green.
+    let (_, body) = get("/ko/blog/best-japanese-learning-app").await;
+    for needle in [
+        "학습자가 구체적으로",
+        "학습자의 언어로",
+        "학습자가 실제로",
+        "학습자의 수준보다",
+        "학습자가 직접",
+        "학습자를 늦춥",
+    ] {
+        assert!(
+            body.contains(needle),
+            "KO best-app render must bind the learner to the next word: {needle}"
+        );
+    }
+}
+
+#[test]
+fn ko_kanji_guide_quotes_the_character() {
+    // The bare juxtaposition is quoted so the kanji does not read as
+    // running Korean text.
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("content/blog/ko/is-kanji-hard-to-learn.md");
+    let text = std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
+    assert!(
+        text.contains("‘人’은 ‘人間’과"),
+        "KO kanji guide must quote 人 in the N5-list sentence"
+    );
+    assert!(
+        !text.contains("人은 人間과"),
+        "KO kanji guide must not carry the bare unquoted form"
     );
 }

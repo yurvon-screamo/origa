@@ -357,6 +357,8 @@ export const inventory: readonly CoverageRow[] = [
     screens: [
       "lesson-header-report-disabled",
       "feedback-modal-subject",
+      "feedback-modal-reasons",
+      "feedback-modal-focus",
       "feedback-modal-filled",
     ],
     viewports: BOTH,

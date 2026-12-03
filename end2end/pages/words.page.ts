@@ -244,6 +244,20 @@ export class WordsPage extends BasePage {
     expect(await this.analyzedWordItems.count()).toBe(1);
   }
 
+  async expectAnalyzedWordsContain(word: string): Promise<void> {
+    await this.analyzedWordItems
+      .first()
+      .waitFor({ state: "visible", timeout: 5000 });
+    // The drawer renders furigana in parentheses inside the word surface.
+    const texts = (await this.analyzedWordItems.allTextContents()).map((text) =>
+      text.replace(/\([^)]*\)/g, ""),
+    );
+    expect(
+      texts.some((text) => text.startsWith(word)),
+      `missing ${word}: ${texts}`,
+    ).toBe(true);
+  }
+
   async selectFirstWord(): Promise<void> {
     const firstItem = this.analyzedWordItems.first();
     await firstItem.waitFor({ state: "visible", timeout: 5000 });

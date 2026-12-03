@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 262951,
-  "sha256": "f60706789184f7d969ad1520725db3e7ec587d9a6395b4526f657badeafc9d37",
-  "capturedAt": "2026-11-30T15:23:49.142Z",
-  "commit": "47c6b4007fecf1ca09987af389a0ae0a0fc8a76a",
-  "baseURL": "http://localhost:1452",
-  "cdnBaseUrl": "http://localhost:8087",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "bytes": 14408,
+  "sha256": "12a50ecd058d4c7d256c47e9154028161f2209ff51e88ca7c0f1ebe86e3d344b",
+  "capturedAt": "2026-12-02T10:27:38.818Z",
+  "commit": "914b483bd87c2578219cae095d0a152ddf8afcf8",
+  "baseURL": "http://localhost:1420",
+  "cdnBaseUrl": "http://localhost:8080",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-delete-modal--desktop-12a50ecd.png",
+  "uploadedSha256": "12a50ecd058d4c7d256c47e9154028161f2209ff51e88ca7c0f1ebe86e3d344b",
+  "uploadedAt": "2026-12-02T10:32:54.112Z"
 }
