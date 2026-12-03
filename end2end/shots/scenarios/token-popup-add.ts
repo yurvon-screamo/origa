@@ -197,6 +197,59 @@ async function waitForLocalWrite(page: Page, idbBefore: string): Promise<void> {
 }
 
 /**
+ * Decodes the persisted user JSON in-page: what the local store really
+ * holds for the target word after the click — the definitive content
+ * witness (row length alone cannot name the card).
+ */
+async function idbUserProbe(page: Page, word: string): Promise<void> {
+  const report = await page.evaluate((w) => {
+    return new Promise<Record<string, unknown>>((resolve) => {
+      const open = indexedDB.open("origa");
+      open.onsuccess = () => {
+        const db = open.result as IDBDatabase;
+        const tx = db.transaction(["users"], "readonly");
+        const req = tx.objectStore("users").openCursor();
+        req.onsuccess = (event) => {
+          const cursor = (event.target as IDBRequest<IDBCursorWithValue>)
+            .result;
+          if (!cursor) {
+            resolve({ error: "no row" });
+            return;
+          }
+          const value = cursor.value;
+          const text =
+            typeof value === "string" ? value : JSON.stringify(value);
+          let parsed: Record<string, unknown> = {};
+          try {
+            parsed = JSON.parse(text) as Record<string, unknown>;
+          } catch (e) {
+            resolve({ error: `parse: ${String(e)}` });
+            return;
+          }
+          const ks = parsed.knowledge_set as Record<string, unknown> | undefined;
+          resolve({
+            len: text.length,
+            hasKana: text.includes(w),
+            topKeys: Object.keys(parsed).join(","),
+            ksKeys: ks ? Object.keys(ks).join(",") : "none",
+            cardCollectionSizes: ks
+              ? Object.entries(ks)
+                  .filter(([, v]) => v && typeof v === "object")
+                  .map(
+                    ([k, v]) =>
+                      `${k}:${Object.keys(v as Record<string, unknown>).length}`,
+                  )
+                  .join(",")
+              : "none",
+          });
+        };
+      };
+    });
+  }, word);
+  console.warn(`[shots:token-popup-add] idb probe: ${JSON.stringify(report)}`);
+}
+
+/**
  * The whole proof tail of one token, in-page wherever the product is
  * in-page: wait for the persisted card, reopen the token (the gate
  * re-reads the deck → hidden), capture the `after` frame, then walk to
@@ -213,6 +266,7 @@ async function completeQuickAddProof(ctx: {
   idbBefore: string;
 }): Promise<void> {
   await waitForLocalWrite(ctx.page, ctx.idbBefore);
+  await idbUserProbe(ctx.page, ctx.word);
 
   // Reopen in-page: the gate performs a fresh repository read and the
   // button is gone — this frame IS the post-completion state.
