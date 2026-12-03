@@ -1,3 +1,4 @@
+import type { LessonPin } from "./pin.ts";
 import type { PresetId } from "./presets/registry.ts";
 
 /**
@@ -24,6 +25,11 @@ export interface ScenarioDescriptor {
   auth?: "session" | "none";
   /** "required" leaves the first-run download consent visible. */
   consent?: "preapproved" | "required";
+  /**
+   * Orders a fixed hand: the scenario opens `/lesson?seed=<n>` and its
+   * walk must meet `expect` or fail as a drift.
+   */
+  lessonSeed?: LessonPin;
 }
 
 export const descriptors: Record<string, ScenarioDescriptor> = {
@@ -96,6 +102,11 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     route: "/lesson",
     locale: "ru-RU",
     preset: "due-corpus",
+    lessonSeed: {
+      seed: 0,
+      expect: { kind: "quiz", withinCards: 10 },
+      note: "the lenient reading quiz and the writing card must share one walk",
+    },
   },
   "lesson-yesno-result": {
     id: "lesson-yesno-result",
@@ -194,6 +205,11 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     route: "/lesson",
     locale: "ru-RU",
     preset: "due-hard-words",
+    lessonSeed: {
+      seed: 0,
+      expect: { kind: "yesno", withinCards: 10 },
+      note: "yesno is ~2–5% of the hand cards; a reroll budget could not pair the viewports",
+    },
   },
   "grammar-page": {
     id: "grammar-page",
@@ -314,7 +330,12 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     title: "Урок: фраза на слух",
     route: "/lesson",
     locale: "ru-RU",
-    preset: "onboarded",
+    preset: "phrase-listen",
+    lessonSeed: {
+      seed: 0,
+      expect: { kind: "phrase-listen", withinCards: 30 },
+      note: "the phrase sits where the hand layout puts it — a fixed hand deals it on every profile",
+    },
   },
   "lesson-audio-recall": {
     id: "lesson-audio-recall",

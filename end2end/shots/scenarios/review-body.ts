@@ -1,5 +1,11 @@
 import { type Locator, type Page } from "@playwright/test";
 
+import {
+  expectPinnedHand,
+  shouldStopWalk,
+  type LessonKind,
+  type LessonPin,
+} from "../pin.ts";
 import type { ShotSink } from "../types.ts";
 
 /** Clicks the first of the given test ids that is on screen. */
@@ -31,8 +37,15 @@ export async function clickFirstVisible(
   return null;
 }
 
+/**
+ * The marker of the PhraseListen card. Checked inside an already matched
+ * `quiz` — the card carries quiz option buttons too, and a first-position
+ * probe would cost every other card the full miss timeout.
+ */
+export const PHRASE_LISTEN_MARKER = '[data-testid="phrase-audio-player"]';
+
 /** The question kinds of the review body, in the order the walk checks them. */
-export const QUESTION_MARKERS: Array<[string, string]> = [
+export const QUESTION_MARKERS: ReadonlyArray<readonly [LessonKind, string]> = [
   ["quiz", 'button[data-testid^="quiz-option-"]'],
   ["yesno", '[data-testid="yesno-yes-btn"]'],
   ["audio-recall", '[data-testid="audio-recall-play-btn"]'],
@@ -97,11 +110,12 @@ async function firstVisible(
 }
 
 /** The question kind of the current card, "unknown" when no marker matches. */
-async function detectKind(page: Page): Promise<string> {
+export async function detectKind(page: Page): Promise<LessonKind> {
   for (const [name, selector] of QUESTION_MARKERS) {
-    if (await firstVisible(page, selector)) {
-      return name;
-    }
+    if (!(await firstVisible(page, selector))) continue;
+    if (name !== "quiz") return name;
+    const listen = await firstVisible(page, PHRASE_LISTEN_MARKER);
+    return listen ? "phrase-listen" : "quiz";
   }
   return "unknown";
 }
@@ -114,7 +128,7 @@ async function detectKind(page: Page): Promise<string> {
  * audio-recall is proven by its own scenario, and an unknown card has
  * no row to prove.
  */
-const QUESTION_SHOTS: Readonly<Record<string, string>> = {
+const QUESTION_SHOTS: Readonly<Partial<Record<LessonKind, string>>> = {
   quiz: "lesson-page",
   yesno: "yesno-yes-btn",
   normal: "lesson-show-answer-btn",
@@ -130,17 +144,20 @@ const QUESTION_SHOTS: Readonly<Record<string, string>> = {
  * exam model).
  *
  * Returns the kinds whose question-side frames settled (the marker wait
- * rejects a frame whose row source is not on screen) — the caller
- * rerolls until its target kinds are covered and exits honestly when
- * the budget is out.
+ * rejects a frame whose row source is not on screen).
+ *
+ * `pin` is the order of a pinned scenario: the walk goes on until the
+ * ordered kind and the scenario's goals are captured, and a hand that
+ * never dealt the order fails as a drift — a fixed hand has no rerolls.
  */
 export async function captureReviewBody(
   page: Page,
   sink: ShotSink,
   maxCards = 8,
-  stopKinds?: Set<string>,
+  pin?: { expect: LessonPin["expect"]; goals: ReadonlySet<string> },
 ): Promise<Set<string>> {
   const capturedKinds = new Set<string>();
+  const seenKinds: LessonKind[] = [];
   for (let card = 1; card <= maxCards; card++) {
     const completeShown = await page
       .getByTestId("lesson-complete-screen")
@@ -150,6 +167,13 @@ export async function captureReviewBody(
     if (completeShown) break;
 
     const kind = await detectKind(page);
+    // A pinned hand is fixed: a card no marker knows means the product
+    // changed shape, and the drift check names the walk that was seen.
+    if (kind === "unknown" && pin !== undefined) {
+      expectPinnedHand(seenKinds, pin.expect);
+      break;
+    }
+    seenKinds.push(kind);
     console.log(`[shots] card ${card}: kind ${kind}`);
     // The writing card reveals by DRAWING strokes — it has no reveal
     // control at all, so the reveal probe below can never pass and a
@@ -207,15 +231,11 @@ export async function captureReviewBody(
       () => null,
     );
     if (!advanced) break;
-    // The target kinds are in — no need to sample the rest of the hand
-    // (a full-hand walk costs minutes per attempt against the spec's
-    // fixed timeout).
-    if (
-      stopKinds !== undefined &&
-      [...stopKinds].every((kind) => capturedKinds.has(kind))
-    ) {
-      break;
-    }
+    // The order and the goals are in — no need to sample the rest of
+    // the hand (a full-hand walk costs minutes per attempt against the
+    // spec's fixed timeout).
+    if (pin !== undefined && shouldStopWalk(capturedKinds, pin)) break;
   }
+  if (pin !== undefined) expectPinnedHand(seenKinds, pin.expect);
   return capturedKinds;
 }

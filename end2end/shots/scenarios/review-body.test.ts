@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import type { BrowserContext, Locator, Page } from "@playwright/test";
 
-import { captureReviewBody } from "./review-body.ts";
+import { captureReviewBody, detectKind } from "./review-body.ts";
 import { lessonReviewBodyScenario } from "./lesson-review-body.ts";
 import type { ShotContext, ShotSink } from "../types.ts";
 import type { ShotEntry } from "../manifest.ts";
@@ -89,7 +89,10 @@ class FakePage {
    * The first goto loads the initial lesson script; every next goto is
    * a reload — the views regenerate, the next script takes over.
    */
-  goto(_url: string): Promise<unknown> {
+  urls: string[] = [];
+
+  goto(url: string): Promise<unknown> {
+    this.urls.push(url);
     if (this.loaded && this.lessonIndex < this.lessons.length - 1)
       this.lessonIndex += 1;
     this.loaded = true;
@@ -308,70 +311,114 @@ test("no advance control after a frame ends the walk quietly, keeping the frame"
   assert.deepEqual(sink.names, ["review-body-normal-1"]);
 });
 
-test("the walk stops early once the requested kinds are captured", async () => {
-  // normal lands on card 1 — the walk must not sample the rest of the
-  // hand (a full-hand walk costs minutes per attempt).
-  const page = new FakePage([normalLesson(4)]);
-  const sink = fakeSink();
+const yesnoOrder = { kind: "yesno", withinCards: 10 } as const;
+const normalGoal = new Set(["normal"]);
 
-  const kinds = await captureReviewBody(
-    page as unknown as Page,
-    sink,
-    30,
-    new Set(["normal"]),
-  );
-
-  assert.deepEqual(kinds, new Set(["normal"]));
-  assert.deepEqual(sink.names, ["review-body-normal-1"]);
-});
-
-test("the scenario rerolls a writing-first lesson and captures the target", async () => {
-  // Attempt 0 opens on writing; attempt 1 carries the normal target.
+test("the walk stops early once the order and the goals are captured", async () => {
+  // yesno on card 1, normal on card 2 — the walk must not sample the
+  // rest of the hand (a full-hand walk costs minutes per attempt).
   const page = new FakePage([
-    [writingScreen],
-    [revealScreen, ratingScreen, completeScreen],
+    [yesnoScreen, ratingScreen, revealScreen, ratingScreen, ...normalLesson(2)],
   ]);
   const sink = fakeSink();
 
-  await lessonReviewBodyScenario.run(scenarioContext(page), sink);
+  const kinds = await captureReviewBody(page as unknown as Page, sink, 30, {
+    expect: yesnoOrder,
+    goals: normalGoal,
+  });
 
-  assert.deepEqual(sink.names, ["review-body-normal-1"]);
+  assert.deepEqual(kinds, new Set(["yesno", "normal"]));
+  assert.deepEqual(sink.names, ["review-body-yesno-1", "review-body-normal-2"]);
 });
 
-test("the scenario rerolls while the target kind is missing", async () => {
-  // Attempt 0 holds only quizzes; attempt 1 brings the normal target.
-  const quizLesson: FakeScreen[] = [
-    ...[0, 1].flatMap(() => [
-      [
-        { tag: "button", testid: "quiz-option-0" } as FakeElement,
-        el("quiz-submit-btn"),
-      ],
-      ratingScreen,
-    ]),
-    completeScreen,
-  ];
-  const page = new FakePage([quizLesson, normalLesson(1)]);
+test("a pinned walk does not stop on its goal before the order is in", async () => {
+  // normal lands first: without yesno the walk must go on.
+  const page = new FakePage([
+    [revealScreen, ratingScreen, yesnoScreen, ratingScreen, completeScreen],
+  ]);
   const sink = fakeSink();
 
-  await lessonReviewBodyScenario.run(scenarioContext(page), sink);
+  await captureReviewBody(page as unknown as Page, sink, 30, {
+    expect: yesnoOrder,
+    goals: normalGoal,
+  });
 
-  assert.deepEqual(sink.names, [
-    "review-body-quiz-1",
-    "review-body-quiz-2",
-    "review-body-normal-1",
-  ]);
+  assert.deepEqual(sink.names, ["review-body-normal-1", "review-body-yesno-2"]);
 });
 
-test("the scenario gives up with an honest error when every attempt opens unwalkably", async () => {
-  const allWriting: FakeScreen[][] = Array.from({ length: 5 }, () => [
-    writingScreen,
-  ]);
-  const page = new FakePage(allWriting);
+test("a pinned hand that never dealt the order fails as a drift, frames kept", async () => {
+  const page = new FakePage([normalLesson(3)]);
   const sink = fakeSink();
 
   await assert.rejects(
-    lessonReviewBodyScenario.run(scenarioContext(page), sink),
-    /target review-body kinds not captured/,
+    captureReviewBody(page as unknown as Page, sink, 10, {
+      expect: yesnoOrder,
+      goals: normalGoal,
+    }),
+    /pinned lesson drifted: expected yesno within 10 cards, saw \[normal, normal, normal\]/,
+  );
+  assert.deepEqual(sink.names, [
+    "review-body-normal-1",
+    "review-body-normal-2",
+    "review-body-normal-3",
+  ]);
+});
+
+test("the order met inside the window passes even when the walk ends sooner", async () => {
+  const page = new FakePage([[yesnoScreen, ratingScreen, completeScreen]]);
+  const sink = fakeSink();
+
+  await captureReviewBody(page as unknown as Page, sink, 10, {
+    expect: yesnoOrder,
+    goals: new Set(),
+  });
+
+  assert.deepEqual(sink.names, ["review-body-yesno-1"]);
+});
+
+test("a PhraseListen card with quiz option buttons is detected as phrase-listen, not quiz", async () => {
+  const page = new FakePage([
+    [[{ tag: "button", testid: "quiz-option-0" }, el("phrase-audio-player")]],
+  ]);
+
+  assert.equal(await detectKind(page as unknown as Page), "phrase-listen");
+});
+
+test("a quiz card without the listen player is detected as quiz", async () => {
+  const page = new FakePage([[[{ tag: "button", testid: "quiz-option-0" }]]]);
+
+  assert.equal(await detectKind(page as unknown as Page), "quiz");
+});
+
+test("the scenario captures the order and the goal of its pin in one walk", async () => {
+  const pin = lessonReviewBodyScenario.lessonSeed;
+  assert.ok(pin, "lesson-review-body carries a lesson pin");
+  const orderedScreen: FakeScreen =
+    pin.expect.kind === "yesno"
+      ? yesnoScreen
+      : [{ tag: "button", testid: "quiz-option-0" }, el("quiz-submit-btn")];
+  const page = new FakePage([
+    [orderedScreen, ratingScreen, revealScreen, ratingScreen, completeScreen],
+  ]);
+  const sink = fakeSink();
+
+  await lessonReviewBodyScenario.run(scenarioContext(page), sink);
+
+  assert.deepEqual(page.urls, [`/lesson?seed=${pin.seed}`]);
+  assert.deepEqual(sink.names, [
+    `review-body-${pin.expect.kind}-1`,
+    "review-body-normal-2",
+  ]);
+});
+
+test("the scenario refuses to run without a pin", async () => {
+  const page = new FakePage([normalLesson(1)]);
+  const sink = fakeSink();
+  const unpinned = { ...lessonReviewBodyScenario, lessonSeed: undefined };
+
+  await assert.rejects(
+    unpinned.run(scenarioContext(page), sink),
+    /requires a lesson pin/,
   );
   assert.deepEqual(sink.names, []);
 });
