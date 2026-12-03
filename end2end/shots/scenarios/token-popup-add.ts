@@ -204,42 +204,44 @@ async function waitForLocalWrite(page: Page, idbBefore: string): Promise<void> {
  * sync and drop the fresh card from the session) and prove exactly one
  * card via the words search counter.
  */
-async function completeQuickAddProof(
-  page: Page,
-  sink: ShotSink,
-  candidate: string,
-  word: string,
-  forms: string[],
-  idbBefore: string,
-): Promise<void> {
-  await waitForLocalWrite(page, idbBefore);
+async function completeQuickAddProof(ctx: {
+  page: Page;
+  sink: ShotSink;
+  candidate: string;
+  word: string;
+  forms: string[];
+  idbBefore: string;
+}): Promise<void> {
+  await waitForLocalWrite(ctx.page, ctx.idbBefore);
 
   // Reopen in-page: the gate performs a fresh repository read and the
   // button is gone — this frame IS the post-completion state.
-  await openCandidateTokens(page, candidate);
-  const reopened = await findSurfaceByText(page, word);
-  if (reopened === null || !(await openToken(page, reopened, word))) {
+  await openCandidateTokens(ctx.page, ctx.candidate);
+  const reopened = await findSurfaceByText(ctx.page, ctx.word);
+  if (reopened === null || !(await openToken(ctx.page, reopened, ctx.word))) {
     throw new Error("could not reopen the token after the click");
   }
-  const settled = await settlePopup(page).catch(() => null);
+  const settled = await settlePopup(ctx.page).catch(() => null);
   expect(
     settled?.verdict,
     "reopen must settle hidden: the gate re-read the deck and saw the new card",
   ).toBe("hidden");
-  await sink.shot("token-popup-add-after", { marker: "token-popup-report" });
-  await closePopup(page);
+  await ctx.sink.shot("token-popup-add-after", {
+    marker: "token-popup-report",
+  });
+  await closePopup(ctx.page);
 
   // The reviewer's counter proof, without leaving the SPA: sidebar nav
   // keeps the WASM instance (and the card-bearing user) alive.
-  await page.locator('[data-testid="sidebar-tab-words"]').click();
-  await page
+  await ctx.page.locator('[data-testid="sidebar-tab-words"]').click();
+  await ctx.page
     .getByTestId("words-grid")
     .waitFor({ state: "visible", timeout: 30_000 });
-  const gridWords = await page
+  const gridWords = await ctx.page
     .locator('[data-testid="words-card-item"]')
     .allTextContents();
   // Grid rows render furigana parens (迚(トテ)も) — match normalized.
-  const stored = forms.find((form) =>
+  const stored = ctx.forms.find((form) =>
     gridWords.some((row) =>
       normalizeSurface(row).includes(normalizeSurface(form)),
     ),
@@ -250,45 +252,52 @@ async function completeQuickAddProof(
     );
     throw new Error("the persisted card is not in the words grid");
   }
-  await page.getByTestId("words-search-input").fill(stored);
-  await page.waitForTimeout(2_000);
+  await ctx.page.getByTestId("words-search-input").fill(stored);
+  await ctx.page.waitForTimeout(2_000);
   expect(
-    await page.getByTestId("words-card-item").count(),
+    await ctx.page.getByTestId("words-card-item").count(),
     "exactly one card for the added word",
   ).toBe(1);
   console.warn(`[shots:token-popup-add] counter proof: 1 card for ${stored}`);
 }
 
-async function attemptToken(
-  page: Page,
-  sink: ShotSink,
-  candidate: string,
-  word: string,
-  target: string,
-  consoleLines: string[],
-): Promise<"done" | "skip"> {
-  const beforeCount = await gridCountAll(page);
-  await openCandidateTokens(page, candidate);
-  await expectOfferState(page, word, "visible");
-  await sink.shot("token-popup-add-visible", {
+async function attemptToken(ctx: {
+  page: Page;
+  sink: ShotSink;
+  candidate: string;
+  word: string;
+  target: string;
+  consoleLines: string[];
+}): Promise<"done" | "skip"> {
+  const beforeCount = await gridCountAll(ctx.page);
+  await openCandidateTokens(ctx.page, ctx.candidate);
+  await expectOfferState(ctx.page, ctx.word, "visible");
+  await ctx.sink.shot("token-popup-add-visible", {
     marker: "token-popup-add-word",
   });
-  const forms = await candidateForms(page, word, target);
+  const forms = await candidateForms(ctx.page, ctx.word, ctx.target);
   console.warn(
-    `[shots:token-popup-add] clicked word=${word} target=${target} forms=${forms.join("/")} before=${beforeCount}`,
+    `[shots:token-popup-add] clicked word=${ctx.word} target=${ctx.target} forms=${forms.join("/")} before=${beforeCount}`,
   );
-  const idbBefore = await idbUserRows(page);
+  const idbBefore = await idbUserRows(ctx.page);
 
-  await page.getByTestId("token-popup-add-word").click();
+  await ctx.page.getByTestId("token-popup-add-word").click();
   // The click must close the popup: that proves the callback ran and the
   // use case was fired (a missed click would time out above instead).
-  await page
+  await ctx.page
     .locator(".token-popup")
     .waitFor({ state: "hidden", timeout: 10_000 });
   console.warn(
-    `[shots:token-popup-add] post-click tap: ${consoleLines.slice(-30).join(" | ")}`,
+    `[shots:token-popup-add] post-click tap: ${ctx.consoleLines.slice(-30).join(" | ")}`,
   );
-  await completeQuickAddProof(page, sink, candidate, word, forms, idbBefore);
+  await completeQuickAddProof({
+    page: ctx.page,
+    sink: ctx.sink,
+    candidate: ctx.candidate,
+    word: ctx.word,
+    forms: forms,
+    idbBefore: idbBefore,
+  });
   return "done";
 }
 
@@ -334,14 +343,14 @@ async function captureVisibleAndAddedState(
         continue;
       }
       if (
-        (await attemptToken(
+        (await attemptToken({
           page,
           sink,
           candidate,
           word,
           target,
           consoleLines,
-        )) === "done"
+        })) === "done"
       ) {
         return;
       }
