@@ -123,13 +123,10 @@ async function openCandidateTokens(
   // token turns out unsuitable (stored under another spelling while the
   // gate honestly still offers it). Throws when the click wrote nothing.
  */
-/** Post-click diagnostics in the still-open page: an IndexedDB dump of
- * the local store, then the app's own verdict on the same token — hidden
- * means the gate's repository read saw the persisted card (no reload, no
- * restore race). Throws when the click wrote nothing locally. */
-async function proveLocalCard(page: Page, word: string): Promise<void> {
-  await page.waitForTimeout(60_000);
-  const idbRows = await page.evaluate(
+/** Raw local-store rows (key:payload-size): the ground truth of what
+ * save_sync's local write actually persisted, read in-page. */
+async function idbUserRows(page: Page): Promise<string> {
+  const rows = await page.evaluate(
     () =>
       new Promise<string[]>((resolve) => {
         const open = indexedDB.open("origa");
@@ -137,7 +134,7 @@ async function proveLocalCard(page: Page, word: string): Promise<void> {
           const db = open.result as IDBDatabase;
           try {
             const tx = db.transaction(["users"], "readonly");
-            const rows: string[] = [];
+            const out: string[] = [];
             const cursorReq = tx.objectStore("users").openCursor();
             cursorReq.onsuccess = (event) => {
               const cursor = (
@@ -145,12 +142,12 @@ async function proveLocalCard(page: Page, word: string): Promise<void> {
               ).result;
               if (cursor) {
                 const value = cursor.value as { data?: unknown };
-                rows.push(
+                out.push(
                   `${String(cursor.key)}:${JSON.stringify(value).length}`,
                 );
                 cursor.continue();
               } else {
-                resolve(rows);
+                resolve(out);
               }
             };
             cursorReq.onerror = () => resolve(["cursor-error"]);
@@ -161,63 +158,105 @@ async function proveLocalCard(page: Page, word: string): Promise<void> {
         open.onerror = () => resolve(["open-error"]);
       }),
   );
-  console.warn(`[shots:token-popup-add] idb rows: ${idbRows.join(", ")}`);
+  return rows.join(", ");
+}
+
+/** Parses the `user:<id>:<len>` payload size out of an idbUserRows dump. */
+function userRowSize(dump: string): number {
+  const row = dump.split(", ").find((r) => r.startsWith("user:"));
+  if (row === undefined) {
+    return 0;
+  }
+  return Number(row.split(":").at(-1)) || 0;
+}
+
+/**
+ * The use case completes when its local write lands: save_sync writes
+ * the card-bearing user into IndexedDB before touching the network, so
+ * a grown user-row payload is the in-page completion signal — no
+ * navigation, no restore race.
+ */
+async function waitForLocalWrite(page: Page, idbBefore: string): Promise<void> {
+  const before = userRowSize(idbBefore);
+  const deadline = Date.now() + 90_000;
+  for (;;) {
+    const after = userRowSize(await idbUserRows(page));
+    if (after > before) {
+      console.warn(
+        `[shots:token-popup-add] local write landed: ${before} -> ${after}`,
+      );
+      return;
+    }
+    if (Date.now() > deadline) {
+      throw new Error(
+        `local write never landed (user row ${before} -> ${after})`,
+      );
+    }
+    await page.waitForTimeout(3_000);
+  }
+}
+
+/**
+ * The whole proof tail of one token, in-page wherever the product is
+ * in-page: wait for the persisted card, reopen the token (the gate
+ * re-reads the deck → hidden), capture the `after` frame, then walk to
+ * /words through the SPA nav (a full reload would race the in-flight
+ * sync and drop the fresh card from the session) and prove exactly one
+ * card via the words search counter.
+ */
+async function completeQuickAddProof(
+  page: Page,
+  sink: ShotSink,
+  candidate: string,
+  word: string,
+  forms: string[],
+  idbBefore: string,
+): Promise<void> {
+  await waitForLocalWrite(page, idbBefore);
+
+  // Reopen in-page: the gate performs a fresh repository read and the
+  // button is gone — this frame IS the post-completion state.
+  await openCandidateTokens(page, candidate);
   const reopened = await findSurfaceByText(page, word);
   if (reopened === null || !(await openToken(page, reopened, word))) {
     throw new Error("could not reopen the token after the click");
   }
   const settled = await settlePopup(page).catch(() => null);
-  await closePopup(page);
   expect(
     settled?.verdict,
-    "in-page reopen must settle hidden: the gate re-read the deck and saw the new card",
+    "reopen must settle hidden: the gate re-read the deck and saw the new card",
   ).toBe("hidden");
-  console.warn("[shots:token-popup-add] in-page verdict hidden");
-}
+  await sink.shot("token-popup-add-after", { marker: "token-popup-report" });
+  await closePopup(page);
 
-/**
- * Ground truth per the reviewer: the /words grid. A single reload can
- * race the sync valve (restore pulls the not-yet-pushed remote over the
- * fresh local write), so poll across reloads until convergence. Returns
- * the spelling the card was stored under.
- */
-async function waitForGridConvergence(
-  page: Page,
-  forms: string[],
-  beforeCount: number,
-  target: string,
-): Promise<string> {
-  let gridWords: string[] = [];
-  let stored: string | undefined;
-  for (let round = 0; round < 8 && stored === undefined; round++) {
-    await gotoSoon(page, "/words");
-    await page
-      .getByTestId("words-grid")
-      .waitFor({ state: "visible", timeout: 30_000 });
-    await page.waitForTimeout(2_000);
-    gridWords = await page
-      .locator('[data-testid="words-card-item"]')
-      .allTextContents();
-    // Grid rows render furigana parens (迚(トテ)も) — match normalized.
-    stored = forms.find((form) =>
-      gridWords.some((row) =>
-        normalizeSurface(row).includes(normalizeSurface(form)),
-      ),
-    );
-    if (stored === undefined) {
-      console.warn(
-        `[shots:token-popup-add] grid round ${round}: ${gridWords.length} cards, no match yet`,
-      );
-      await page.waitForTimeout(5_000);
-    }
-  }
+  // The reviewer's counter proof, without leaving the SPA: sidebar nav
+  // keeps the WASM instance (and the card-bearing user) alive.
+  await page.locator('[data-testid="sidebar-tab-words"]').click();
+  await page
+    .getByTestId("words-grid")
+    .waitFor({ state: "visible", timeout: 30_000 });
+  const gridWords = await page
+    .locator('[data-testid="words-card-item"]')
+    .allTextContents();
+  // Grid rows render furigana parens (迚(トテ)も) — match normalized.
+  const stored = forms.find((form) =>
+    gridWords.some((row) =>
+      normalizeSurface(row).includes(normalizeSurface(form)),
+    ),
+  );
   if (stored === undefined) {
     console.warn(
-      `[shots:token-popup-add] before=${beforeCount} last=${gridWords.length} normalized grid: ${gridWords.map((r) => normalizeSurface(r)).join(",")}`,
+      `[shots:token-popup-add] grid (${gridWords.length} cards): ${gridWords.map((r) => normalizeSurface(r)).join(",")}`,
     );
-    throw new Error(`use case did not persist a card for ${target}`);
+    throw new Error("the persisted card is not in the words grid");
   }
-  return stored;
+  await page.getByTestId("words-search-input").fill(stored);
+  await page.waitForTimeout(2_000);
+  expect(
+    await page.getByTestId("words-card-item").count(),
+    "exactly one card for the added word",
+  ).toBe(1);
+  console.warn(`[shots:token-popup-add] counter proof: 1 card for ${stored}`);
 }
 
 async function attemptToken(
@@ -238,6 +277,7 @@ async function attemptToken(
   console.warn(
     `[shots:token-popup-add] clicked word=${word} target=${target} forms=${forms.join("/")} before=${beforeCount}`,
   );
+  const idbBefore = await idbUserRows(page);
 
   await page.getByTestId("token-popup-add-word").click();
   // The click must close the popup: that proves the callback ran and the
@@ -248,25 +288,7 @@ async function attemptToken(
   console.warn(
     `[shots:token-popup-add] post-click tap: ${consoleLines.slice(-30).join(" | ")}`,
   );
-  await proveLocalCard(page, word);
-  const stored = await waitForGridConvergence(page, forms, beforeCount, target);
-  console.warn(`[shots:token-popup-add] persisted as ${stored}`);
-
-  await openCandidateTokens(page, candidate);
-  const reopenedAfter = await findSurfaceByText(page, word);
-  if (reopenedAfter === null || !(await openToken(page, reopenedAfter, word))) {
-    return "skip";
-  }
-  const settledAfter = await settlePopup(page).catch(() => null);
-  await closePopup(page);
-  if (settledAfter === null || settledAfter.verdict !== "hidden") {
-    return "skip";
-  }
-  await openToken(page, reopenedAfter, word);
-  await sink.shot("token-popup-add-after", { marker: "token-popup-report" });
-  await closePopup(page);
-
-  expect(await gridSearchCount(page, stored), "exactly one card").toBe(1);
+  await completeQuickAddProof(page, sink, candidate, word, forms, idbBefore);
   return "done";
 }
 
