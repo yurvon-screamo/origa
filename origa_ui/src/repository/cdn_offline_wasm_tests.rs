@@ -22,7 +22,7 @@ wasm_bindgen_test_configure!(run_in_browser);
 async fn cache_miss_fails_instantly_when_cdn_is_unreachable() {
     // Arrange: nothing cached under this unique path, the flag is set.
     clear_cdn_unreachable();
-    mark_cdn_unreachable();
+    mark_cdn_unreachable("test");
     let provider = CacheFirstCdnProvider;
     let path = "/offline-probe/never-cached.json";
 
@@ -52,7 +52,7 @@ async fn unreachable_flag_round_trips_and_clears() {
     clear_cdn_unreachable();
     assert!(!is_cdn_unreachable());
 
-    crate::repository::cdn_provider::mark_cdn_unreachable();
+    crate::repository::cdn_provider::mark_cdn_unreachable("test");
     assert!(is_cdn_unreachable());
 
     clear_cdn_unreachable();

@@ -722,3 +722,190 @@ async fn blog_article_jsonld_dates_match_og_times() {
         "Article JSON-LD dateModified must match the frontmatter `lastmod` ({lastmod}): {json}"
     );
 }
+
+#[tokio::test]
+async fn ko_vi_footer_labels_are_localized() {
+    // KO/VI footer Legal column used to render English fallback
+    // ("Legal / Privacy Policy / Terms of Service") while RU was translated.
+    let ko_body = get_body("/ko").await;
+    assert!(
+        ko_body.contains("법률"),
+        "KO footer must render localized legal heading"
+    );
+    assert!(
+        ko_body.contains("개인정보처리방침"),
+        "KO footer must render localized privacy link"
+    );
+    assert!(
+        ko_body.contains("이용약관"),
+        "KO footer must render localized terms link"
+    );
+    let vi_body = get_body("/vi").await;
+    assert!(
+        vi_body.contains("Pháp lý"),
+        "VI footer must render localized legal heading"
+    );
+    assert!(
+        vi_body.contains("Chính sách quyền riêng tư"),
+        "VI footer must render localized privacy link"
+    );
+    assert!(
+        vi_body.contains("Điều khoản sử dụng"),
+        "VI footer must render localized terms link"
+    );
+}
+
+#[tokio::test]
+async fn download_has_no_msi_no_play_no_ms_links() {
+    // /download must link only existing channels. Windows formats
+    // must not advertise .msi (no such asset); Play/MS Store links stay out
+    // until Play ships and an MS channel decision lands.
+    for uri in [
+        "/download",
+        "/ru/download",
+        "/ko/download",
+        "/vi/download",
+        "/ja/download",
+    ] {
+        let body = get_body(uri).await;
+        assert!(
+            !body.contains(".msi"),
+            "/download must not mention .msi on {uri}"
+        );
+        assert!(
+            !body.to_lowercase().contains("play.google.com"),
+            "/download must not link Play on {uri}"
+        );
+        assert!(
+            !body.to_lowercase().contains("microsoft.com/store")
+                && !body.to_lowercase().contains("apps.microsoft.com"),
+            "/download must not link MS Store on {uri}"
+        );
+        assert!(
+            body.contains(".exe"),
+            "/download must still offer the Windows .exe on {uri}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn ko_vi_home_og_image_url_is_locale_specific() {
+    // Static pages: PageMeta og:image URL must be locale-specific too
+    // (pixels interim, same as blog).
+    let ko_body = get_body("/ko").await;
+    assert!(
+        ko_body.contains(
+            r#"property="og:image" content="https://origa.uwuwu.net/images/ko.hero.png""#
+        ),
+        "KO home og:image must be ko.hero.png"
+    );
+    let vi_body = get_body("/vi").await;
+    assert!(
+        vi_body.contains(
+            r#"property="og:image" content="https://origa.uwuwu.net/images/vi.hero.png""#
+        ),
+        "VI home og:image must be vi.hero.png"
+    );
+}
+
+#[tokio::test]
+async fn screenshot_prefix_uses_en_fallback_for_ko_vi() {
+    // App captures exist only as en.* and ru.* under public/images/app.
+    // KO/VI/JA pages must reference the EN captures, never ko.* or vi.*
+    // (which 404). OG hero images are the only locale-specific family.
+    for uri in ["/ko", "/vi", "/ko/features", "/vi/features"] {
+        let body = get_body(uri).await;
+        assert!(
+            !body.contains("ko.car."),
+            "{uri} must not reference missing ko.car captures"
+        );
+        assert!(
+            !body.contains("vi.car."),
+            "{uri} must not reference missing vi.car captures"
+        );
+        assert!(
+            !body.contains("/images/app/ko."),
+            "{uri} must not reference missing ko app captures"
+        );
+        assert!(
+            !body.contains("/images/app/vi."),
+            "{uri} must not reference missing vi app captures"
+        );
+    }
+    let ko_home = get_body("/ko").await;
+    assert!(
+        ko_home.contains("/images/app/en.car."),
+        "/ko home must use EN carousel captures"
+    );
+}
+
+#[tokio::test]
+async fn docs_article_emits_og_locale_alternates() {
+    // Docs pages carry the same OG locale contract as blog articles.
+    let (status, body) = common::get("/ko/docs/fsrs").await;
+    assert_eq!(status, StatusCode::OK, "expected 200 for /ko/docs/fsrs");
+    assert!(
+        body.contains(r#"property="og:locale" content="ko_KR""#),
+        "KO docs must declare og:locale=ko_KR"
+    );
+    for alt in ["en_US", "ru_RU", "vi_VN"] {
+        assert!(
+            body.contains(&format!(
+                r#"property="og:locale:alternate" content="{alt}""#
+            )),
+            "KO docs must declare og:locale:alternate {alt}"
+        );
+    }
+    assert!(
+        !body.contains(r#"property="og:locale:alternate" content="ko_KR""#),
+        "KO docs must not list itself as its own alternate"
+    );
+}
+
+#[tokio::test]
+async fn fallback_renders_use_canonical_og_image() {
+    // Fallback renders serve the canonical locale's article, so og:image
+    // must follow the canonical locale, not the requested one: VI has no
+    // jft-basic-ssw article and JA has no docs, both fall back to EN.
+    // Precondition: both URIs are fallbacks today (noindex). Once a
+    // VI/JA translation lands they turn native and this test must move
+    // with them.
+    for uri in ["/vi/blog/jft-basic-ssw-japanese-test", "/ja/docs/fsrs"] {
+        let body = get_body(uri).await;
+        assert!(
+            body.contains(r#"name="robots" content="noindex"#),
+            "{uri} must be a noindex fallback for this test to apply"
+        );
+        assert!(
+            body.contains(
+                r#"property="og:image" content="https://origa.uwuwu.net/images/en.hero.png""#
+            ),
+            "{uri} fallback og:image must be en.hero.png"
+        );
+    }
+}
+
+#[tokio::test]
+async fn fallback_renders_use_canonical_twitter_image() {
+    // Same canonical-image contract for twitter:image. The /ja/docs/fsrs
+    // case cannot discriminate today (JA maps to en either way); it guards
+    // the shape while the /vi/blog case below guards the behavior. Docs
+    // has no VI-fallback slug, so no discriminating docs case exists.
+    for uri in ["/vi/blog/jft-basic-ssw-japanese-test", "/ja/docs/fsrs"] {
+        let body = get_body(uri).await;
+        assert!(
+            body.contains(r#"name="robots" content="noindex"#),
+            "{uri} must be a noindex fallback for this test to apply"
+        );
+        assert!(
+            body.contains(
+                r#"name="twitter:image" content="https://origa.uwuwu.net/images/en.hero.png""#
+            ),
+            "{uri} fallback twitter:image must be en.hero.png"
+        );
+        assert!(
+            !body.contains("vi.hero.png") && !body.contains("ja.hero.png"),
+            "{uri} fallback must not leak requested-locale hero pixels"
+        );
+    }
+}

@@ -39,7 +39,7 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     title: "Экран «Слова»",
     route: "/words",
     locale: "ru-RU",
-    preset: "fresh",
+    preset: "with-word",
   },
   "word-examples": {
     id: "word-examples",
@@ -200,7 +200,7 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     title: "Тело повторения урока (due-профиль)",
     route: "/lesson",
     locale: "ru-RU",
-    preset: "due-corpus",
+    preset: "due-hard-words",
   },
   "grammar-page": {
     id: "grammar-page",
@@ -258,7 +258,7 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     title: "Экран примеров",
     route: "/examples",
     locale: "ru-RU",
-    preset: "onboarded",
+    preset: "due-examples",
   },
   counters: {
     id: "counters",

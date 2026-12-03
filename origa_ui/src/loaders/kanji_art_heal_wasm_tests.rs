@@ -90,7 +90,7 @@ async fn poisoned_kanji_art_entry_is_detected_and_purged() {
         }
     }
     clear_cdn_unreachable();
-    mark_cdn_unreachable();
+    mark_cdn_unreachable("test");
     let _guard = UnreachableGuard;
 
     // Seed the poison the way the app's own markers are written (same

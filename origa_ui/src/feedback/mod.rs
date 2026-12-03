@@ -19,7 +19,8 @@ pub mod types;
 pub use context::FeedbackContext;
 pub use sink::FeedbackSubmitError;
 pub use types::{
-    FEEDBACK_MESSAGE_MAX_CHARS, FeedbackCategory, FeedbackReport, FeedbackSource, FeedbackSubject,
+    FEEDBACK_MESSAGE_MAX_CHARS, FeedbackCategory, FeedbackReason, FeedbackReport, FeedbackSource,
+    FeedbackSubject,
 };
 
 /// Current router path for the report environment (e.g. `/lesson`).

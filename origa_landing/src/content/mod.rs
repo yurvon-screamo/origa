@@ -62,9 +62,23 @@ impl Locale {
         }
     }
 
+    /// Prefix for application screenshots (`/images/app/{prefix}.*`).
+    /// Only EN and RU ship app captures; KO/VI/JA fall back to EN until the
+    /// app ships those interface locales.
     pub fn image_prefix(&self) -> &'static str {
         match self {
             Locale::Ko | Locale::Vi | Locale::Ja => "en",
+            _ => self.as_str(),
+        }
+    }
+
+    /// Prefix for the OG hero image (`/images/{prefix}.hero.png`).
+    /// KO/VI ship locale-specific URLs (pixels interim — copy of EN until a
+    /// design pass localizes them); JA still falls back to EN until a
+    /// ja.hero.png ships.
+    pub fn og_image_prefix(&self) -> &'static str {
+        match self {
+            Locale::Ja => "en",
             _ => self.as_str(),
         }
     }

@@ -81,7 +81,7 @@ async fn wait_for(predicate: impl Fn() -> bool) -> bool {
 async fn drawing_block_renders_no_stroke_progress_label() {
     reset_kanji_art_state();
     clear_cdn_unreachable();
-    mark_cdn_unreachable();
+    mark_cdn_unreachable("test");
     let _guard = UnreachableGuard;
 
     let cache = open_cache().await;

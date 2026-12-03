@@ -2,7 +2,7 @@ use crate::core::share_intake::{self, ShareWire};
 use crate::i18n::{t, use_i18n};
 use crate::pages::words::add_words_preview_modal_handlers::create_preview_modal_handlers;
 use crate::pages::words::add_words_preview_modal_state::{
-    AnalysisStage, InputMode, PreviewModalState, analysis_stage,
+    AnalysisStage, InputMode, PreviewModalState, addable_base_forms, analysis_stage,
 };
 use crate::pages::words::analyzed_word_item::AnalyzedWordItem;
 use crate::pages::words::anki_import_stage::AnkiImportStage;
@@ -488,7 +488,7 @@ pub fn AddWordsPreviewModal(
 }
 
 #[component]
-fn PreviewStage(
+pub(super) fn PreviewStage(
     analyzed_words: Vec<AnalyzedWord>,
     selected_words: RwSignal<std::collections::HashSet<String>>,
     known_kanji: std::collections::HashSet<char>,
@@ -500,6 +500,7 @@ fn PreviewStage(
     let i18n = use_i18n();
     let analyzed_words_count = analyzed_words.len();
     let new_words_count = analyzed_words.iter().filter(|w| !w.is_known).count();
+    let addable_forms = addable_base_forms(&analyzed_words);
 
     view! {
         <div>
@@ -539,7 +540,7 @@ fn PreviewStage(
             <Button
                 variant=ButtonVariant::Olive
                 disabled=Signal::derive(move || {
-                    selected_words.get().is_empty()
+                    !selected_words.get().iter().any(|word| addable_forms.contains(word))
                         || is_creating.get()
                 })
                 on_click=Callback::new(move |_| on_create.run(()))

@@ -213,7 +213,7 @@ pub static CONTENT: Content = Content {
     download_meta_description: "Tải Origa miễn phí cho Windows, Linux, macOS, Android hoặc iOS. Học tiếng Nhật offline.",
     download_h1: "Tải Origa",
     download_windows: "Windows",
-    download_windows_formats: ".exe, .msi",
+    download_windows_formats: ".exe",
     download_linux: "Linux",
     download_linux_formats: ".deb, .rpm, AUR",
     download_android: "Android",
@@ -270,12 +270,11 @@ pub static CONTENT: Content = Content {
     integrations_anki_detail: ".anki2 · .anki21 · .anki21b",
     integrations_anki_note: "Nhập bộ bài Anki và tiếp tục học từ nơi bạn dừng lại. Mọi tiến trình được chuyển sang.",
 
-    // Legal pages: English fallback. Vietnamese legal translation requires
-    // native review and is tracked separately; the learning content itself
-    // is fully localized.
-    footer_legal: "Legal",
-    legal_privacy_link: "Privacy Policy",
-    legal_terms_link: "Terms of Service",
+    // Legal pages: footer labels localized (like RU); full privacy/terms
+    // bodies stay in English until native legal review.
+    footer_legal: "Pháp lý",
+    legal_privacy_link: "Chính sách quyền riêng tư",
+    legal_terms_link: "Điều khoản sử dụng",
 
     privacy_meta_title: "Privacy Policy | Origa",
     privacy_meta_description: "What data Origa collects (account, learning progress, diagnostics), why it is collected, where it is stored, and your rights.",

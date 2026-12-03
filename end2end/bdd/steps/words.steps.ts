@@ -52,6 +52,14 @@ Then("результатов анализа одна строка", async ({ pag
   await wordsPage.expectSingleAnalyzedWord();
 });
 
+Then(
+  "среди результатов анализа есть слово {string}",
+  async ({ page }, word: string) => {
+    const wordsPage = new WordsPage(page);
+    await wordsPage.expectAnalyzedWordsContain(word);
+  },
+);
+
 When("выбирает первое слово из результатов", async ({ page }) => {
   const wordsPage = new WordsPage(page);
   await wordsPage.selectFirstWord();
@@ -475,3 +483,21 @@ Then(
     );
   },
 );
+Then("кнопка добавления выбранных слов неактивна", async ({ page }) => {
+  const wordsPage = new WordsPage(page);
+  await expect(wordsPage.drawerAddBtn).toBeDisabled({ timeout: 10_000 });
+});
+
+Then("кнопка добавления выбранных слов активна", async ({ page }) => {
+  const wordsPage = new WordsPage(page);
+  await expect(wordsPage.drawerAddBtn).toBeEnabled({ timeout: 10_000 });
+});
+
+Then("все строки результатов отображаются без галочек", async ({ page }) => {
+  const wordsPage = new WordsPage(page);
+  await wordsPage.expectAnalyzedWordsUnchecked();
+});
+
+Then("число карточек слов равно {int}", async ({ page }, expected: number) => {
+  await expectWordCards(page, expected);
+});

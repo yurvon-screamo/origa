@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { When, Then } from "../fixtures";
 import { FeedbackPage, LessonPage } from "../../pages";
 
@@ -65,6 +65,120 @@ Then("кнопка отправки формы обратной связи не�
   const feedbackPage = new FeedbackPage(page);
   await expect(feedbackPage.submitButton).toBeVisible();
   await expect(feedbackPage.submitButton).toBeDisabled();
+});
+
+Then("кнопка отправки формы обратной связи активна", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await expect(feedbackPage.submitButton).toBeVisible();
+  await expect(feedbackPage.submitButton).toBeEnabled();
+});
+
+// Quick reasons (uwuwu#1800, US-3): the report can be filed by reason
+// alone, the comment stays optional.
+const REASON_TEST_IDS: Record<string, string> = {
+  опечатка: "feedback-reason-typo",
+  "неверный перевод": "feedback-reason-translation",
+  "нет звука": "feedback-reason-noaudio",
+};
+
+When(
+  "пользователь выбирает быструю причину {string}",
+  async ({ page }, reason: string) => {
+    const testId = REASON_TEST_IDS[reason];
+    if (!testId) {
+      throw new Error(`unknown quick reason: ${reason}`);
+    }
+    const feedbackPage = new FeedbackPage(page);
+    await expect(feedbackPage.reasonsGroup).toBeVisible();
+    await feedbackPage.pickReason(testId);
+  },
+);
+
+// ═══════════════════════════════════════════════════════════════════════
+// Mobile UX and typography pins (uwuwu#1800: UC-1, NFT-1, US-2)
+// ═══════════════════════════════════════════════════════════════════════
+
+When("пользователь устанавливает мобильный экран урока", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await feedbackPage.setMobileViewport();
+});
+
+Then("кнопки формы растянуты пополам на всю ширину окна", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await feedbackPage.expectActions5050FullWidth();
+});
+
+Then(
+  "кнопки формы на десктопе компактны и прижаты вправо, отмена не притушена",
+  async ({ page }) => {
+    const feedbackPage = new FeedbackPage(page);
+    await feedbackPage.expectActionsDesktopCompact();
+  },
+);
+
+Then(
+  "крестик и заголовок формы на одной горизонтальной оси",
+  async ({ page }) => {
+    const feedbackPage = new FeedbackPage(page);
+    await feedbackPage.expectHeaderAxis();
+  },
+);
+
+Then("кнопка отправки неактивна, а отмена притушена", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await expect(feedbackPage.submitButton).toBeDisabled();
+  await feedbackPage.expectCancelDimmed();
+});
+
+Then("отмена перестаёт быть притушенной", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await feedbackPage.expectCancelNotDimmed();
+});
+
+Then("плейсхолдер поля набран без верхнего регистра", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await feedbackPage.expectPlaceholderSentenceCase();
+});
+
+Then("плейсхолдер поля отрисован", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await feedbackPage.expectPlaceholderPainted();
+});
+
+When("пользователь ставит курсор в поле комментария", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await feedbackPage.messageInput.click();
+});
+
+Then("плейсхолдер скрывается при фокусе", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await feedbackPage.expectPlaceholderHidesOnFocus();
+});
+
+Then("вуаль за окном непрозрачна", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await feedbackPage.expectBackdropOpaque();
+});
+
+// The resting border look, captured before the field takes focus — the
+// focused state must not repaint or resize it (uwuwu#1800, one-indicator
+// contract). Cross-step state: the capture and the assert are two steps of
+// one scenario on one page, keyed by the page instance.
+const fieldBorderBaseline = new WeakMap<
+  Page,
+  { color: string; width: string }
+>();
+
+Then("эталон рамки поля снят", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  fieldBorderBaseline.set(page, await feedbackPage.fieldBorder());
+});
+
+Then("у поля один индикатор фокуса", async ({ page }) => {
+  const baseline = fieldBorderBaseline.get(page);
+  expect(baseline, "border baseline captured before the click").toBeTruthy();
+  const feedbackPage = new FeedbackPage(page);
+  await feedbackPage.expectSingleFocusIndicator(baseline!);
 });
 
 // ═══════════════════════════════════════════════════════════════════════

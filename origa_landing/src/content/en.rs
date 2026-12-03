@@ -213,7 +213,7 @@ pub static CONTENT: Content = Content {
     download_meta_description: "Download Origa free for Windows, Linux, macOS, Android, or iOS. All platforms work offline.",
     download_h1: "Get Origa",
     download_windows: "Windows",
-    download_windows_formats: ".exe, .msi",
+    download_windows_formats: ".exe",
     download_linux: "Linux",
     download_linux_formats: ".deb, .rpm, AUR",
     download_android: "Android",
