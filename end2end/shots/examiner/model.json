@@ -19,6 +19,12 @@
     "feedback-form:feedback-modal-subject": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
+    "feedback-form:feedback-modal-focus": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "feedback-form:feedback-modal-reasons": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
     "feedback-form:lesson-header-report-disabled": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },

@@ -8,6 +8,30 @@
 
 | Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| counters-add-drawer | counters | mobile | ru-RU | 390×844 | 2026-12-02T10:32:34.807Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/counters--counters-add-drawer--mobile-0b4c31fd.png) |
+| counters-list | counters | mobile | ru-RU | 390×844 | 2026-12-02T10:32:34.217Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/counters--counters-list--mobile-26ad82a4.png) |
+| counters-add-drawer | counters | desktop | ru-RU | 1280×800 | 2026-12-02T10:30:57.778Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/counters--counters-add-drawer--desktop-14bf37dd.png) |
+| counters-list | counters | desktop | ru-RU | 1280×800 | 2026-12-02T10:30:57.242Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/counters--counters-list--desktop-2b0b0a06.png) |
+| grammar-delete-modal | grammar-detail | mobile | ru-RU | 390×844 | 2026-12-02T10:29:19.562Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-delete-modal--mobile-8d67b23e.png) |
+| grammar-practice-complete | grammar-detail | mobile | ru-RU | 390×844 | 2026-12-02T10:29:17.413Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-practice-complete--mobile-b342be1f.png) |
+| grammar-practice-answer | grammar-detail | mobile | ru-RU | 390×844 | 2026-12-02T10:29:17.137Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-practice-answer--mobile-a3e9ff25.png) |
+| grammar-practice-question | grammar-detail | mobile | ru-RU | 390×844 | 2026-12-02T10:29:16.474Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-practice-question--mobile-be7fff5c.png) |
+| grammar-detail-overview | grammar-detail | mobile | ru-RU | 390×844 | 2026-12-02T10:29:15.928Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-detail-overview--mobile-aa2d267a.png) |
+| grammar-delete-modal | grammar-detail | desktop | ru-RU | 1280×800 | 2026-12-02T10:27:38.818Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-delete-modal--desktop-12a50ecd.png) |
+| grammar-practice-complete | grammar-detail | desktop | ru-RU | 1280×800 | 2026-12-02T10:27:38.176Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-practice-complete--desktop-4a929f0d.png) |
+| grammar-practice-answer | grammar-detail | desktop | ru-RU | 1280×800 | 2026-12-02T10:27:37.955Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-practice-answer--desktop-e26e80cc.png) |
+| grammar-practice-question | grammar-detail | desktop | ru-RU | 1280×800 | 2026-12-02T10:27:37.426Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-practice-question--desktop-9e77226e.png) |
+| grammar-detail-overview | grammar-detail | desktop | ru-RU | 1280×800 | 2026-12-02T10:27:37.300Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-detail-overview--desktop-81709481.png) |
+| feedback-modal-filled | feedback-form | mobile | ru-RU | 390×844 | 2026-12-02T10:26:00.117Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/feedback-form--feedback-modal-filled--mobile-c0e3c7f8.png) |
+| feedback-modal-focus | feedback-form | mobile | ru-RU | 390×844 | 2026-12-02T10:26:00.081Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/feedback-form--feedback-modal-focus--mobile-9d90a61b.png) |
+| feedback-modal-reasons | feedback-form | mobile | ru-RU | 390×844 | 2026-12-02T10:26:00.033Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/feedback-form--feedback-modal-reasons--mobile-ac869c9a.png) |
+| feedback-modal-subject | feedback-form | mobile | ru-RU | 390×844 | 2026-12-02T10:25:59.935Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/feedback-form--feedback-modal-subject--mobile-64fb97eb.png) |
+| lesson-header-report-disabled | feedback-form | mobile | ru-RU | 390×844 | 2026-12-02T10:25:59.418Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/feedback-form--lesson-header-report-disabled--mobile-0929150e.png) |
+| feedback-modal-filled | feedback-form | desktop | ru-RU | 1280×800 | 2026-12-02T10:24:13.790Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/feedback-form--feedback-modal-filled--desktop-e2c24718.png) |
+| feedback-modal-focus | feedback-form | desktop | ru-RU | 1280×800 | 2026-12-02T10:24:13.739Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/feedback-form--feedback-modal-focus--desktop-d06e7ef2.png) |
+| feedback-modal-reasons | feedback-form | desktop | ru-RU | 1280×800 | 2026-12-02T10:24:13.672Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/feedback-form--feedback-modal-reasons--desktop-aa7d9549.png) |
+| feedback-modal-subject | feedback-form | desktop | ru-RU | 1280×800 | 2026-12-02T10:24:13.557Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/feedback-form--feedback-modal-subject--desktop-a7ead768.png) |
+| lesson-header-report-disabled | feedback-form | desktop | ru-RU | 1280×800 | 2026-12-02T10:24:12.955Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/feedback-form--lesson-header-report-disabled--desktop-c442717e.png) |
 | examples-list | examples | mobile | ru-RU | 390×844 | 2026-12-02T02:50:57.528Z | 3e12d729 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/examples--examples-list--mobile-8badfbf6.png) |
 | examples-list | examples | desktop | ru-RU | 1280×800 | 2026-12-02T02:49:19.823Z | 3e12d729 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/examples--examples-list--desktop-e334404a.png) |
 | review-body-normal-1 | lesson-review-body | mobile | ru-RU | 390×844 | 2026-12-01T17:39:13.892Z | ca604b58 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-1--mobile-1c565f99.png) |
@@ -60,30 +84,10 @@
 | grid-full | words-grid | mobile | ru-RU | 390×894 | 2026-12-01T10:25:47.128Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/words-grid--grid-full--mobile-4f5b4b00.png) |
 | grid-viewport | words-grid | desktop | ru-RU | 1280×800 | 2026-12-01T10:24:04.451Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/words-grid--grid-viewport--desktop-8f7ea213.png) |
 | grid-full | words-grid | desktop | ru-RU | 1280×800 | 2026-12-01T10:24:04.181Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/words-grid--grid-full--desktop-d37b3887.png) |
-| feedback-modal-filled | feedback-form | mobile | ru-RU | 390×844 | 2026-12-01T10:22:22.015Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/feedback-form--feedback-modal-filled--mobile-0ca1b846.png) |
-| feedback-modal-subject | feedback-form | mobile | ru-RU | 390×844 | 2026-12-01T10:22:21.789Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/feedback-form--feedback-modal-subject--mobile-cd220a0e.png) |
-| lesson-header-report-disabled | feedback-form | mobile | ru-RU | 390×844 | 2026-12-01T10:22:21.392Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/feedback-form--lesson-header-report-disabled--mobile-ddb319d1.png) |
-| feedback-modal-filled | feedback-form | desktop | ru-RU | 1280×800 | 2026-12-01T10:20:32.551Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/feedback-form--feedback-modal-filled--desktop-454af4f9.png) |
-| feedback-modal-subject | feedback-form | desktop | ru-RU | 1280×800 | 2026-12-01T10:20:32.326Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/feedback-form--feedback-modal-subject--desktop-a9f02d1d.png) |
-| lesson-header-report-disabled | feedback-form | desktop | ru-RU | 1280×800 | 2026-12-01T10:20:31.843Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/feedback-form--lesson-header-report-disabled--desktop-5edafbce.png) |
-| counters-add-drawer | counters | mobile | ru-RU | 390×844 | 2026-12-01T10:18:42.634Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/counters--counters-add-drawer--mobile-236d14f2.png) |
-| counters-list | counters | mobile | ru-RU | 390×844 | 2026-12-01T10:18:42.194Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/counters--counters-list--mobile-b9aa2000.png) |
-| counters-add-drawer | counters | desktop | ru-RU | 1280×800 | 2026-12-01T10:17:03.729Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/counters--counters-add-drawer--desktop-83216d05.png) |
-| counters-list | counters | desktop | ru-RU | 1280×800 | 2026-12-01T10:17:02.970Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/counters--counters-list--desktop-2c707030.png) |
 | words-full | words | mobile | ru-RU | 390×894 | 2026-12-01T10:12:07.319Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/words--words-full--mobile-d6d4101e.png) |
 | words | words | mobile | ru-RU | 390×844 | 2026-12-01T10:12:07.159Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/words--words--mobile-03048ca1.png) |
 | words-full | words | desktop | ru-RU | 1280×800 | 2026-12-01T10:10:25.635Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/words--words-full--desktop-2c34ca57.png) |
 | words | words | desktop | ru-RU | 1280×800 | 2026-12-01T10:10:25.341Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/words--words--desktop-1365df09.png) |
-| grammar-delete-modal | grammar-detail | mobile | ru-RU | 390×844 | 2026-11-30T15:25:32.428Z | 47c6b400 | не загружен |
-| grammar-practice-complete | grammar-detail | mobile | ru-RU | 390×844 | 2026-11-30T15:25:30.434Z | 47c6b400 | не загружен |
-| grammar-practice-answer | grammar-detail | mobile | ru-RU | 390×844 | 2026-11-30T15:25:30.282Z | 47c6b400 | не загружен |
-| grammar-practice-question | grammar-detail | mobile | ru-RU | 390×844 | 2026-11-30T15:25:29.768Z | 47c6b400 | не загружен |
-| grammar-detail-overview | grammar-detail | mobile | ru-RU | 390×844 | 2026-11-30T15:25:29.182Z | 47c6b400 | не загружен |
-| grammar-delete-modal | grammar-detail | desktop | ru-RU | 1280×800 | 2026-11-30T15:23:49.142Z | 47c6b400 | не загружен |
-| grammar-practice-complete | grammar-detail | desktop | ru-RU | 1280×800 | 2026-11-30T15:23:48.572Z | 47c6b400 | не загружен |
-| grammar-practice-answer | grammar-detail | desktop | ru-RU | 1280×800 | 2026-11-30T15:23:48.279Z | 47c6b400 | не загружен |
-| grammar-practice-question | grammar-detail | desktop | ru-RU | 1280×800 | 2026-11-30T15:23:47.498Z | 47c6b400 | не загружен |
-| grammar-detail-overview | grammar-detail | desktop | ru-RU | 1280×800 | 2026-11-30T15:23:47.059Z | 47c6b400 | не загружен |
 | word-training-front | lesson-acquaintance-word | mobile | ru-RU | 390×844 | 2026-11-30T02:48:42.472Z | a0d215a8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-acquaintance-word--word-training-front--mobile-5709435c.png) |
 | word-training-audio-front | lesson-acquaintance-word | mobile | ru-RU | 390×844 | 2026-11-30T02:48:36.690Z | a0d215a8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-acquaintance-word--word-training-audio-front--mobile-d3ddeae5.png) |
 | word-training-answer | lesson-acquaintance-word | mobile | ru-RU | 390×844 | 2026-11-30T02:48:35.128Z | a0d215a8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-acquaintance-word--word-training-answer--mobile-95fbf745.png) |

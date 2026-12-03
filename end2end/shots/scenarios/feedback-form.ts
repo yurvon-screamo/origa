@@ -44,7 +44,19 @@ export const feedbackFormScenario: ShotScenario = {
     });
     await sink.shot("feedback-modal-subject", { marker: "feedback-modal" });
 
-    // 3) The same modal with a filled message.
+    // 3) Quick reasons picked (uwuwu#1800): multiselect, no required mark.
+    await page.getByTestId("feedback-reason-typo").click();
+    await page.getByTestId("feedback-reason-translation").click();
+    await sink.shot("feedback-modal-reasons", { marker: "feedback-reasons" });
+
+    // 4) Comment field focused: the placeholder hides so the caret never
+    // overlaps the hint text (uwuwu#1800, US-2).
+    await page.getByTestId("feedback-message-input").click();
+    await sink.shot("feedback-modal-focus", {
+      marker: "feedback-message-input",
+    });
+
+    // 5) The same modal with a filled message.
     await page
       .getByTestId("feedback-message-input")
       .fill("Чтение не соответствует карточке");
