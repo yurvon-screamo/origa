@@ -333,7 +333,7 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     preset: "phrase-listen",
     lessonSeed: {
       seed: 1,
-      expect: { kind: "phrase-listen", withinCards: 10 },
+      expect: { kind: "phrase-listen", withinCards: 30 },
       note: "the phrase sits where the hand layout puts it — a fixed hand deals it on every profile",
     },
   },

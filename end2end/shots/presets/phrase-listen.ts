@@ -32,6 +32,7 @@ interface SeedCard {
   memory_history?: {
     current_state?: Record<string, unknown> | null;
     last_review_date?: string | null;
+    reps?: number;
   } | null;
 }
 
@@ -43,7 +44,8 @@ interface SeedCard {
  * `dueWords` supplies the core, this preset supplies the pair. The pair
  * sits where the hand layout puts the due phrases of the tail; that place
  * follows from the hand size, which is the same on every profile because
- * `dueWords` picks its slice by word text.
+ * `dueWords` picks its slice by word text. Alone in the tail, the pair
+ * sits at about a third of the hand — deep enough to need the wide window.
  */
 export async function phraseListen(context: PresetContext): Promise<void> {
   await dueWords(context);
@@ -56,18 +58,22 @@ export async function phraseListen(context: PresetContext): Promise<void> {
   const cards = (user.knowledge_set.study_cards ??= {});
   const stamp = iso(Date.now());
 
-  // Keep the seeded pair as the only due phrases: imported corpus cards
-  // are pushed out so the anchored picker cannot choose a phrase without
-  // a known distinct translation.
+  // Keep the seeded pair as the only phrases the lesson can draw. Every
+  // other phrase card — the imported corpus ones, the new ones included —
+  // waits until 2099: corpus phrases enter as new cards in the order of
+  // their card ids, which differ per profile, and the hand would not be
+  // the same on desktop and mobile.
   const seededIds = new Set<string>(PHRASES.map((phrase) => phrase.cardId));
   for (const [id, card] of Object.entries(cards)) {
     if (Object.keys(card.card ?? {})[0] !== "Phrase" || seededIds.has(id)) {
       continue;
     }
-    const state = card.memory_history?.current_state as
-      | { next_review_date?: string }
-      | undefined;
-    if (state) state.next_review_date = "2099-01-01T00:00:00Z";
+    const history = (card.memory_history ??= {});
+    history.current_state ??= {};
+    history.current_state.next_review_date = "2099-01-01T00:00:00Z";
+    history.current_state.card_state = "Review";
+    history.reps ??= 2;
+    history.last_review_date ??= stamp;
   }
 
   for (const phrase of PHRASES) {
