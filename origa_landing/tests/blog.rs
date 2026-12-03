@@ -1325,7 +1325,8 @@ fn ko_articles_use_plain_register_not_honorific() {
     let entries =
         std::fs::read_dir(&base).unwrap_or_else(|e| panic!("cannot read {}: {e}", base.display()));
     let mut checked = 0;
-    for entry in entries.flatten() {
+    for entry in entries {
+        let entry = entry.unwrap_or_else(|e| panic!("cannot list {}: {e}", base.display()));
         let path = entry.path();
         if path.extension().and_then(|e| e.to_str()) != Some("md") {
             continue;
@@ -1348,10 +1349,10 @@ fn ko_articles_use_plain_register_not_honorific() {
 
 #[tokio::test]
 async fn ko_best_app_renders_learner_subject() {
-    // The learner is the actor in five sentences: each needle binds the
-    // subject to the start of its predicate in one breath, so a revert of
-    // any single sentence to the reflexive form fails while a register
-    // reword of the sentence tail keeps it green.
+    // The learner carries each of five sentences: every needle binds
+    // 학습자 to the word right after it — subject, possessor, or object —
+    // so a revert of any single sentence to the reflexive form fails
+    // while a register reword of the sentence tail keeps it green.
     let (_, body) = get("/ko/blog/best-japanese-learning-app").await;
     for needle in [
         "학습자가 구체적으로",
@@ -1363,7 +1364,7 @@ async fn ko_best_app_renders_learner_subject() {
     ] {
         assert!(
             body.contains(needle),
-            "KO best-app render must bind the learner to its predicate: {needle}"
+            "KO best-app render must bind the learner to the next word: {needle}"
         );
     }
 }
