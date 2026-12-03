@@ -88,10 +88,10 @@ pub static CONTENT: Content = Content {
     home_principle_content_text: "Study what you're actually reading, watching or listening to, not someone else's word list.",
     home_principle_fsrs_title: "Smart spaced repetition.",
     home_principle_fsrs_text: "FSRS algorithm adapts review intervals to your memory.",
-    home_principle_local_title: "Everything runs locally.",
-    home_principle_local_text: "All AI models and data processing happen on your device. Nothing is sent to the cloud.",
+    home_principle_local_title: "OCR runs on your device.",
+    home_principle_local_text: "The OCR model runs on your device. Your study progress is stored on it and syncs through your account when you sign in.",
     home_principle_offline_title: "Works offline.",
-    home_principle_offline_text: "Full functionality without internet. Study on the train, on a plane, anywhere.",
+    home_principle_offline_text: "Reviews, dictionaries and card creation from photos work without an internet connection.",
     home_cta_title: "Start learning Japanese your way",
 
     features_meta_title: "Vocabulary, Kanji, Grammar & Listening | Origa",
@@ -149,7 +149,7 @@ pub static CONTENT: Content = Content {
     faq_q2: "Is Origa an alternative to Anki?",
     faq_a2: "Anki is a powerful tool for building custom decks. Origa adds automatic furigana, OCR card creation, built-in dictionaries, and grammar and listening in one app. You can also import your existing Anki decks.",
     faq_q3: "Can I learn Japanese offline?",
-    faq_a3: "Yes. All features work offline: the OCR and speech-to-text models run locally on your device, so you can create and review cards without an internet connection.",
+    faq_a3: "Yes. Card review, dictionaries and card creation from photos work offline: the OCR model runs on your device.",
     faq_q4: "Does Origa help with JLPT?",
     faq_a4: "Yes. Origa tracks your JLPT level, organises the grammar reference by N5 to N1, maps kanji dictionaries to JLPT levels, and shows review analytics so you can see where you stand.",
     faq_q5: "Is Origa available in my language?",
@@ -275,7 +275,7 @@ pub static CONTENT: Content = Content {
     legal_terms_link: "Terms of Service",
 
     privacy_meta_title: "Privacy Policy | Origa",
-    privacy_meta_description: "What data Origa collects (account, learning progress, diagnostics), why it is collected, where it is stored, and your rights.",
+    privacy_meta_description: "What data Origa collects (account, learning progress, diagnostics, usage analytics), why it is collected, where it is stored, and your rights.",
     privacy_h1: "Privacy Policy",
     privacy_last_updated_label: "Last updated",
     privacy_body: PR_BODY_EN,
@@ -311,10 +311,10 @@ pub const PR_BODY_EN: &str = r#"
       <tr><td>Imported sets</td><td>Identifiers of content sets you imported (the set contents themselves are public catalog data).</td></tr>
       <tr><td>Optional profile</td><td>A Telegram user identifier, only if you choose to link a Telegram account.</td></tr>
       <tr><td>Diagnostics</td><td>Crash reports, performance traces, and technical logs, sent to Sentry (sentry.io), a third-party error-monitoring service. They include the app version, operating system version, and device model, and an anonymous installation identifier, a random UUID generated on first launch and used to count installations. These records are not linked to your account, email, or learning progress.</td></tr>
-      <tr><td>Web analytics</td><td>Aggregated pageview statistics for this website and the web app (pages visited, referrer, approximate country, browser and operating system), collected by our self-hosted Umami instance (umami.origa.uwuwu.net), a privacy-focused analytics service operated by Origa. The tracker sets no cookies, uses no cross-site identifiers, does not store IP addresses, and is not linked to your account or the diagnostics identifier. If your browser sends a Do Not Track signal, pageviews are not recorded.</td></tr>
+      <tr><td>Usage analytics</td><td>Aggregated page and screen view statistics for this website, the web app and the desktop and mobile applications (pages and screens visited, referrer, approximate country, browser and operating system), collected by our self-hosted Umami instance (umami.origa.uwuwu.net), a privacy-focused analytics service operated by Origa. The tracker sets no cookies, uses no cross-site identifiers, does not store IP addresses, and is not linked to your account or the diagnostics identifier. If your browser sends a Do Not Track signal, pageviews are not recorded.</td></tr>
     </tbody>
   </table>
-  <p>Origa does <strong>not</strong> collect advertising identifiers, precise location, contacts, or your browsing activity outside Origa services; pageview statistics inside Origa services are aggregated and anonymous, as described above. The on-device machine-learning models (OCR for camera text recognition, Whisper for speech recognition) run entirely on your device; camera frames and audio are processed locally and are never uploaded.</p>
+  <p>Origa does <strong>not</strong> collect advertising identifiers, precise location, contacts, or your browsing activity outside Origa services; pageview statistics inside Origa services are aggregated and anonymous, as described above. The machine-learning models for camera text recognition (OCR) and for transcribing uploaded audio files run entirely on your device; camera frames and uploaded audio files are processed locally and never leave your device. Live microphone recognition on mobile devices works differently: the audio you record is sent to the speech recognition service built into your device's operating system (Apple or Google), which transcribes it according to its own privacy policy.</p>
 </section>
 <section>
   <h2>How data is used</h2>
@@ -324,7 +324,7 @@ pub const PR_BODY_EN: &str = r#"
     <li>To display your progress, level and review schedule inside the app.</li>
     <li>To diagnose crashes and performance problems, so they can be fixed.</li>
     <li>To measure installations and launches in aggregate, through the anonymous installation identifier sent to Sentry.</li>
-    <li>To understand, in aggregate, which pages and features visitors use, through anonymous web analytics.</li>
+    <li>To understand, in aggregate, which pages, screens and features users visit, through anonymous usage analytics.</li>
   </ul>
   <p>The email received from an OAuth provider is used solely to identify your account and to synchronise progress; it is not sold or transferred to third parties. Diagnostic records sent to Sentry serve no advertising purpose and are not combined with data from other services.</p>
 </section>
@@ -333,7 +333,8 @@ pub const PR_BODY_EN: &str = r#"
   <ul>
     <li>Account and progress data: the TrailBase server at <code>app.origa.uwuwu.net</code>, hosted in Singapore.</li>
     <li>Crash reports, performance traces and technical logs: Sentry (sentry.io), hosted in the USA. These records are not linked to your account.</li>
-    <li>Aggregated web-analytics statistics: our self-hosted Umami instance (umami.origa.uwuwu.net), operated by Origa. Anonymous records, not linked to your account.</li>
+    <li>Aggregated usage-analytics statistics (website, web app, desktop and mobile applications): our self-hosted Umami instance (umami.origa.uwuwu.net), operated by Origa. Anonymous records, not linked to your account.</li>
+    <li>Audio you record for live recognition: processed by the speech recognition service of your operating system (Apple or Google). Origa does not store it on its own servers.</li>
     <li>Static assets (dictionaries, machine-learning models, phrase audio): the CDN at <code>s3.origa.uwuwu.net</code>. These are public catalog content, not user data.</li>
     <li>OAuth sign-in is handled by Google, Yandex, and Apple according to their respective privacy policies.</li>
   </ul>
@@ -363,7 +364,8 @@ pub const PR_BODY_EN: &str = r#"
     <li>Yandex OAuth (oauth.yandex.ru) — optional sign-in provider.</li>
     <li>Apple OAuth (appleid.apple.com) — optional sign-in provider.</li>
     <li>Sentry (sentry.io) — crash reporting and error monitoring; receives crash reports, performance traces and technical logs, not linked to your account.</li>
-    <li>Umami (umami.origa.uwuwu.net) — privacy-focused web analytics, self-hosted and operated by Origa; receives anonymous, cookieless pageview statistics, not linked to your account.</li>
+    <li>Umami (umami.origa.uwuwu.net) — privacy-focused usage analytics, self-hosted and operated by Origa; receives anonymous, cookieless page and screen view events from the website, web app and desktop/mobile applications, not linked to your account.</li>
+    <li>Apple and Google — providers of the speech recognition services built into iOS and Android, used for live microphone recognition; they process the recorded audio according to their respective privacy policies.</li>
     <li>Static CDN (s3.origa.uwuwu.net) — public catalog content.</li>
   </ul>
   <p>Origa does not include advertising SDKs or cross-device tracking SDKs, and the data listed above is not used for advertising and is not transferred to data brokers.</p>
@@ -385,7 +387,7 @@ pub const TO_BODY_EN: &str = r#"
 </section>
 <section>
   <h2>2. Description of the service</h2>
-  <p>Origa is a free application for learning the Japanese language. It includes vocabulary, kanji, grammar, listening practice, spaced repetition, and optional on-device optical character recognition and speech recognition. The source code is publicly available on GitHub under the Business Source License (BSL).</p>
+  <p>Origa is a free application for learning the Japanese language. It includes vocabulary, kanji, grammar, listening practice, spaced repetition, optional on-device optical character recognition and audio-file transcription, and optional live speech recognition performed by the speech recognition service of your operating system. The source code is publicly available on GitHub under the Business Source License (BSL).</p>
 </section>
 <section>
   <h2>3. License to use</h2>

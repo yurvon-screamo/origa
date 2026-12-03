@@ -3,9 +3,9 @@ title: "Capture: OCR and Speech Recognition in Origa"
 slug: /docs/capture
 locale: en
 meta_title: "Capture in Origa — On-Device OCR and Speech Recognition"
-meta_description: "How Origa's on-device OCR and speech recognition work, when models download, supported formats, and known limits. All processing happens locally."
+meta_description: "How Origa's OCR and speech recognition work: on-device OCR and audio-file transcription, live mobile recognition through your operating system's service, model downloads, formats, and limits."
 target_keywords: ["japanese ocr app", "japanese speech recognition", "japanese stt offline", "japanese text recognition", "ocr japanese learning"]
-lastmod: 2026-07-23
+lastmod: 2026-12-04
 status: ready
 ---
 
@@ -13,7 +13,7 @@ status: ready
 
 # Capture: OCR and speech recognition
 
-Origa can read Japanese from images and transcribe it from audio. Both features run on your device. The processing never sends your photos or recordings to a server. This page covers how to use them and what their limits are.
+Origa can read Japanese from images and transcribe it from audio. The OCR model and the audio-file transcription model run on your device and never send your photos or recordings to a server. Live microphone recognition on mobile devices is the exception: it uses your operating system's speech recognition service. This page covers how to use the features and what their limits are.
 
 ## Optical character recognition (OCR)
 
@@ -47,6 +47,8 @@ STT transcribes spoken Japanese from an audio file. Use it when you have a recor
 
 **Supported format:** WAV only. Other common formats (MP3, M4A, OGG) are not currently accepted. Convert your file before uploading.
 
+**Live microphone:** on iOS, Android and macOS the words screen also offers live recording. It transcribes through the speech recognition service built into your operating system, so the recorded audio is processed by the platform provider. The Audio tab with a WAV file runs entirely on your device.
+
 **When the model downloads:** As with OCR, the STT model is not bundled. It downloads on first use, then runs offline.
 
 **What STT handles well:** clear single-speaker audio, slow to moderate pace.
@@ -55,7 +57,7 @@ STT transcribes spoken Japanese from an audio file. Use it when you have a recor
 
 ## Privacy
 
-Both OCR and STT run entirely on your device. The image or audio you supply is processed locally and is never uploaded. The only network traffic is the one-time model download from Origa's CDN.
+The OCR model and the audio-file transcription model run entirely on your device. The image or audio file you supply is processed locally and never leaves your device. The only network traffic on this path is the one-time model download from Origa's CDN. Live microphone recognition on mobile devices works differently: the recorded audio is sent to the speech recognition service built into your operating system (Apple or Google), which processes it according to its own privacy policy.
 
 ## When to use capture
 

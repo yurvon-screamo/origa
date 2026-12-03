@@ -10,7 +10,7 @@
 
 オリガ là ứng dụng học tiếng Nhật và ôn luyện cho kỳ thi JLPT.
 
-Thuật toán lặp lại ngắt quãng (FSRS), OCR tích hợp, nhận dạng văn bản và giọng nói. Toàn bộ xử lý AI chạy cục bộ trên thiết bị của bạn. Chỉ cần kết nối internet cho lần đăng nhập đầu tiên và tải nội dung ban đầu.
+Thuật toán lặp lại ngắt quãng (FSRS), OCR tích hợp, nhận dạng văn bản và giọng nói. OCR và chép tệp âm thanh chạy trên thiết bị; nhận dạng giọng nói trực tiếp trên di động dùng dịch vụ nhận dạng của hệ điều hành. Cần internet để đăng nhập, tải nội dung và đồng bộ.
 
 **Trang web:** <https://origa.uwuwu.net> · **Ứng dụng web:** <https://app.origa.uwuwu.net>
 
@@ -22,8 +22,8 @@ Thuật toán lặp lại ngắt quãng (FSRS), OCR tích hợp, nhận dạng v
 
 * **Học từ nội dung của bạn:** bạn chọn những gì muốn học. Ứng dụng thích ứng với những gì bạn đã biết và những gì bạn đang đọc, xem hoặc nghe ngay lúc này.
 * **Thuật toán thông minh:** hệ thống lặp lại ngắt quãng FSRS (giống Anki) tối ưu hóa khoảng cách ôn tập cho từng từ.
-* **Quyền riêng tư:** mọi mô hình AI chạy cục bộ trên thiết bị. Ảnh, âm thanh và hoạt động học được xử lý ngay trên máy, không tải lên dịch vụ bên ngoài.
-* **Ưu tiên ngoại tuyến:** đầy đủ chức năng không cần internet sau lần thiết lập đầu tiên.
+* **Quyền riêng tư:** mô hình OCR và mô hình chép tệp âm thanh chạy trên thiết bị — ảnh và âm thanh đã tải lên không rời khỏi máy. Nhận dạng giọng nói trực tiếp trên di động dùng dịch vụ nhận dạng của hệ điều hành.
+* **Ưu tiên ngoại tuyến:** ôn tập, từ điển và tạo thẻ từ ảnh hoạt động không cần internet.
 * **Đa nền tảng:** Web, Windows, Linux, macOS, Android, iOS.
 * **Học bằng tiếng mẹ đẻ:** giao diện và từ điển bằng tiếng Nga, tiếng Anh, tiếng Hàn và tiếng Việt (tiếng Indonesia và tiếng Tây Ban Nha trong kế hoạch).
 * **Phân tích JLPT:** theo dõi cấp độ hiện tại và dự báo tiến độ học.
