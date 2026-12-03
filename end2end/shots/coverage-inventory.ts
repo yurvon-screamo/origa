@@ -490,13 +490,10 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "lesson-phrase-listen",
     screens: ["phrase-listen-question"],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "owner-question",
-      reason:
-        "PhraseListen не порождается при due-фразах; отдельная задача на приложенческий стоп, uwuwu#1760",
-      source: "phrase-audio-player",
-    },
+    // Pinned hand (uwuwu#1854) on the `phrase-listen` preset: the lesson
+    // rebuilds the review phrase views once their details load, and the
+    // seeded hand deals the listen view on every profile.
+    status: "covered",
   },
   {
     id: "variation:lesson-audio-recall",
