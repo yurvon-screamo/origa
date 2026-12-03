@@ -4,12 +4,7 @@ import { descriptors } from "../catalog.ts";
 import { waitForUserRecordWrite } from "../../helpers/syncwait.ts";
 import type { ShotScenario } from "../scenario.ts";
 import type { ShotContext, ShotSink } from "../types.ts";
-import {
-  closePopup,
-  gotoSoon,
-  openToken,
-  settlePopup,
-} from "./token-popup.ts";
+import { closePopup, gotoSoon, openToken, settlePopup } from "./token-popup.ts";
 import {
   captureHiddenState,
   expectOfferState,
