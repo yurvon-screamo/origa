@@ -126,6 +126,7 @@ export async function seedDueVocabulary(
   context: PresetContext,
   patch: MemoryPatch,
   name: string,
+  limit = DUE_LIMIT,
 ): Promise<void> {
   await onboarded(context);
 
@@ -137,7 +138,7 @@ export async function seedDueVocabulary(
   const now = Date.now();
   const stamp = iso(now);
   const dueAt = new Map<string, number>();
-  selectDueSlice(cards, DUE_LIMIT).forEach(([id], position) =>
+  selectDueSlice(cards, limit).forEach(([id], position) =>
     dueAt.set(id, position),
   );
   let patched = 0;

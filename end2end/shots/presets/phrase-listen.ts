@@ -17,7 +17,10 @@ const PHRASES = [
   },
 ] as const;
 
-const FAR_FUTURE = "2099-01-01T00:00:00Z";
+/**
+ * A review date of its own per phrase: the lesson orders cards by date,
+ * and the pair must keep its places on every profile.
+ */
 const PHRASE_REVIEW_DATES = [
   "2020-01-01T00:00:00Z",
   "2020-01-03T00:00:00Z",
@@ -29,15 +32,18 @@ interface SeedCard {
   memory_history?: {
     current_state?: Record<string, unknown> | null;
     last_review_date?: string | null;
-    reps?: number;
   } | null;
 }
+
 /**
  * A due-vocabulary core plus two due phrase cards.
  *
  * `generate_phrase_quiz` needs a second Phrase card with a different
  * answer as a distractor; `add_phrases` needs a non-empty lesson core.
- * `dueWords` supplies the core, this preset supplies the pair.
+ * `dueWords` supplies the core, this preset supplies the pair. The pair
+ * sits where the hand layout puts the due phrases of the tail; that place
+ * follows from the hand size, which is the same on every profile because
+ * `dueWords` picks its slice by word text.
  */
 export async function phraseListen(context: PresetContext): Promise<void> {
   await dueWords(context);
@@ -50,22 +56,18 @@ export async function phraseListen(context: PresetContext): Promise<void> {
   const cards = (user.knowledge_set.study_cards ??= {});
   const stamp = iso(Date.now());
 
-  // Keep the seeded pair as the only phrases the lesson can draw: every
-  // other phrase card — the imported corpus ones included, new ones
-  // included — gets a review state far in the future. A phrase left
-  // without a date would enter by its card id, and ids differ per
-  // profile: the hand would not be the same on desktop and mobile.
+  // Keep the seeded pair as the only due phrases: imported corpus cards
+  // are pushed out so the anchored picker cannot choose a phrase without
+  // a known distinct translation.
   const seededIds = new Set<string>(PHRASES.map((phrase) => phrase.cardId));
   for (const [id, card] of Object.entries(cards)) {
     if (Object.keys(card.card ?? {})[0] !== "Phrase" || seededIds.has(id)) {
       continue;
     }
-    const history = (card.memory_history ??= {});
-    history.current_state ??= {};
-    history.current_state.next_review_date = FAR_FUTURE;
-    history.current_state.card_state = "Review";
-    history.reps ??= 2;
-    history.last_review_date ??= stamp;
+    const state = card.memory_history?.current_state as
+      | { next_review_date?: string }
+      | undefined;
+    if (state) state.next_review_date = "2099-01-01T00:00:00Z";
   }
 
   for (const phrase of PHRASES) {
@@ -77,8 +79,6 @@ export async function phraseListen(context: PresetContext): Promise<void> {
         current_state: {
           stability: { value: 6.0 },
           difficulty: { value: 5.0 },
-          // A date of its own: the lesson orders cards by date, so the
-          // two phrases keep their places on every profile.
           next_review_date: reviewDate,
           card_state: "Review",
         },
