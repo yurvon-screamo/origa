@@ -189,6 +189,13 @@ there are no rerolls for a pinned scenario.
   goals is the new pin. An entry in `/lesson?seed=` costs about twenty
   seconds on a ready profile. Twenty candidates without a hit is a
   product change to look at, not a seed problem — report it on the task.
+- **What a seed fixes.** The hand of one knowledge set. Two profiles
+  hold the same hand under one seed only when their cards differ in
+  review dates (`due-words`, `due-hard-words`, `due-corpus` see to it).
+  `phrase-listen` is the known exception: the corpus phrases that are
+  still new cards enter by their card ids, so the listen card is not the
+  same card at the same place on two profiles — that scenario pins the
+  kind by its window, not by the seed.
 - **`LessonKind`** lives in `shots/pin.ts`; the markers are
   `QUESTION_MARKERS` of `scenarios/review-body.ts`. A `phrase-listen`
   card carries `quiz-option-*` buttons too, so the shared detector checks
