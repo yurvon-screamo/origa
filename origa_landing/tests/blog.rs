@@ -1318,47 +1318,59 @@ async fn ko_vi_blog_og_image_url_is_locale_specific() {
 #[test]
 fn ko_articles_use_plain_register_not_honorific() {
     // Content pin (reads files from disk, no router): the honorific 귀하
-    // was replaced across three KO articles. A revert in any of them must
-    // fail here.
+    // was replaced across the KO blog. Every article in the locale
+    // directory is checked so a revert in any current or future file
+    // fails here.
     let base = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("content/blog/ko");
-    for file in [
-        "best-japanese-learning-app.md",
-        "anki-alternative-japanese.md",
-        "yaponskiy-s-nulya.md",
-    ] {
-        let text = std::fs::read_to_string(base.join(file))
-            .unwrap_or_else(|e| panic!("cannot read {file}: {e}"));
+    let entries =
+        std::fs::read_dir(&base).unwrap_or_else(|e| panic!("cannot read {}: {e}", base.display()));
+    let mut checked = 0;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("md") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
         assert!(
             !text.contains("귀하"),
-            "KO article {file} must not contain the honorific 귀하"
+            "KO article {} must not contain the honorific 귀하",
+            path.display()
         );
+        checked += 1;
     }
+    assert!(
+        checked > 0,
+        "expected KO blog articles in {}",
+        base.display()
+    );
 }
 
 #[tokio::test]
 async fn ko_best_app_renders_learner_subject() {
-    // The learner is the actor in five sentences: short predicates, not
-    // full lines, so a register reword keeps this green while a revert to
-    // the reflexive form fails.
+    // The learner is the actor in five sentences: each needle binds the
+    // subject to the start of its predicate in one breath, so a revert of
+    // any single sentence to the reflexive form fails while a register
+    // reword of the sentence tail keeps it green.
     let (_, body) = get("/ko/blog/best-japanese-learning-app").await;
     for needle in [
-        "학습자가",
-        "학습자의",
-        "학습자를",
-        "잊는지",
-        "만나는",
-        "늦춥",
+        "학습자가 구체적으로",
+        "학습자의 언어로",
+        "학습자가 실제로",
+        "학습자의 수준보다",
+        "학습자가 직접",
+        "학습자를 늦춥",
     ] {
         assert!(
             body.contains(needle),
-            "KO best-app render must contain learner-subject predicate: {needle}"
+            "KO best-app render must bind the learner to its predicate: {needle}"
         );
     }
 }
 
 #[test]
 fn ko_kanji_guide_quotes_the_character() {
-    // A-07: the bare juxtaposition is quoted so the kanji does not read as
+    // The bare juxtaposition is quoted so the kanji does not read as
     // running Korean text.
     let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("content/blog/ko/is-kanji-hard-to-learn.md");
