@@ -232,6 +232,14 @@ export async function tryHiddenWord(
   await page
     .getByTestId("word-detail")
     .waitFor({ state: "visible", timeout: 30_000 });
+  // Example tokens render only after the tokenizer dictionary settles
+  // (a cold CDN run can take a while) — wait instead of counting a
+  // not-yet-tokenized page as tokenless.
+  await page
+    .locator(".token-word .token-surface")
+    .first()
+    .waitFor({ state: "visible", timeout: 60_000 })
+    .catch(() => undefined);
   const examples = await page.getByTestId("word-detail-example").count();
   const tokens = await page.locator(".token-word .token-surface").count();
   const surface = tokens === 0 ? null : await findSurfaceByText(page, deckWord);
