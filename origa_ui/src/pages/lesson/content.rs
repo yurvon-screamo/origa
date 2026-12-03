@@ -16,9 +16,7 @@ use crate::store::auth_store::AuthStore;
 use crate::ui_components::{Spinner, Text, TextSize, TypographyVariant};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use origa::domain::{
-    Card, LessonEmptyDiagnosis, LessonRandomizer, diagnose_empty_lesson, refresh_phrase_views,
-};
+use origa::domain::{Card, LessonEmptyDiagnosis, diagnose_empty_lesson, refresh_phrase_views};
 use origa::traits::UserRepository;
 use origa::use_cases::SelectAcquaintanceHandUseCase;
 use origa::use_cases::SelectCardsToLessonUseCase;
@@ -50,18 +48,6 @@ fn parse_grammar_practice_query(raw_query: &str) -> Option<LessonMode> {
     Some(LessonMode::GrammarPractice { grammar_rule_id })
 }
 
-/// The seed of this lesson's hand, when the URL names one: `/lesson?seed=7`
-/// builds the hand a test ordered. Without the parameter the seed is OS
-/// entropy — the same build either way, only the input differs. A `u64`
-/// in decimal; anything else means "not given".
-fn parse_lesson_seed(raw_query: &str) -> Option<u64> {
-    raw_query
-        .trim_start_matches('?')
-        .split('&')
-        .find_map(|pair| pair.strip_prefix("seed="))
-        .and_then(|raw| raw.parse::<u64>().ok())
-}
-
 #[component]
 pub fn LessonContent() -> impl IntoView {
     let i18n = use_i18n();
@@ -81,11 +67,7 @@ pub fn LessonContent() -> impl IntoView {
 
     let resolved_mode = StoredValue::new(resolved_mode);
 
-    let lesson_seed = StoredValue::new(parse_lesson_seed(
-        &web_sys::window()
-            .and_then(|w| w.location().search().ok())
-            .unwrap_or_default(),
-    ));
+    let lesson_query = StoredValue::new(super::lesson_seed::lesson_query());
 
     let lesson_state = RwSignal::new(LessonState::default());
     let is_loading = RwSignal::new(true);
@@ -316,10 +298,8 @@ pub fn LessonContent() -> impl IntoView {
             let new_card_policy = origa::domain::NewCardPolicy::Exclude;
             // One randomizer for the whole build: the use case and the
             // phrase view refresh below draw from the same stream.
-            let mut lesson_randomizer = lesson_seed.with_value(|seed| match seed {
-                Some(seed) => LessonRandomizer::from_seed(*seed),
-                None => LessonRandomizer::from_entropy(),
-            });
+            let mut lesson_randomizer =
+                lesson_query.with_value(|query| super::lesson_seed::lesson_randomizer(query));
             let cards_result = use_case
                 .execute(new_card_policy, jlpt_content, &mut lesson_randomizer)
                 .await;
@@ -587,33 +567,6 @@ pub fn LessonContent() -> impl IntoView {
 mod grammar_practice_query_tests {
     use super::*;
     use rstest::rstest;
-
-    #[test]
-    fn parse_lesson_seed_reads_a_decimal_seed() {
-        // Arrange
-        let query = "?seed=42";
-
-        // Act
-        let parsed = parse_lesson_seed(query);
-
-        // Assert
-        assert_eq!(parsed, Some(42));
-    }
-
-    #[test]
-    fn parse_lesson_seed_finds_the_seed_among_other_params() {
-        assert_eq!(parse_lesson_seed("?foo=1&seed=42&bar=2"), Some(42));
-    }
-
-    #[rstest]
-    #[case::missing_param("?foo=1")]
-    #[case::empty_value("?seed=")]
-    #[case::not_a_number("?seed=seven")]
-    #[case::negative("?seed=-1")]
-    #[case::empty_query("")]
-    fn parse_lesson_seed_unusable_input_means_not_given(#[case] query: &str) {
-        assert_eq!(parse_lesson_seed(query), None);
-    }
 
     #[test]
     fn parse_grammar_practice_query_full_mode_and_id_yields_grammar_practice_mode() {
