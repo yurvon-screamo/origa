@@ -265,8 +265,9 @@ jobs:
                           - docs/**
                           - '**/*worklog*'
                           - '**/*handoff*'
-                          - '**/*.stale-*'
+                          - '**/*plan*'
                           - '**/plans/**'
+                          - '**/*.stale-*'
 
     version:
         name: Version
@@ -411,14 +412,18 @@ jobs:
             - name: No process artifacts in the tree
               # Classes banned in AGENTS.md («НИКОГДА»): worklogs, plans,
               # handoff notes, audit/factcheck dumps, stale backups, dated
-              # one-off snapshots. Path-scoped where legit code shares the
-              # name (origa_ui/src/store/lesson_handoff.rs is product
-              # code); the shots registry (docs/ui-screenshots) and the
-              # landing docs (origa_landing/content/docs) are live
-              # surfaces, not artifacts.
+              # one-off snapshots. Match is case-insensitive. Name
+              # signatures (worklog / plan / handoff / stale) are checked
+              # repo-wide — plan and handoff only in doc files
+              # (origa_ui/src/store/lesson_handoff.rs is product code).
+              # The five dead dirs and dated snapshots are docs/-scoped:
+              # dated research files are the marketing naming convention
+              # (AGENTS.md «Маркетинг и SEO»). The shots registry
+              # (docs/ui-screenshots) and the landing docs
+              # (origa_landing/content/docs) are live surfaces.
               run: |
-                  offenders="$(git ls-files | grep -E \
-                    '(^docs/(worklogs|plans|backups|\.factcheck|runbooks)/|^docs/.*handoff|^docs/[^/]*plan[^/]*\.md$|^docs/[^/]+-20[0-9]{2}-[0-9]{2}\.[a-z0-9]+$|worklog|\.stale-)' || true)"
+                  offenders="$(git ls-files | grep -iE \
+                    '(^docs/(worklogs|plans|backups|\.factcheck|runbooks)/|work[-_ ]?log|\.stale-|handoff[^/]*(/[^/]*)*\.(md|txt)$|plan[^/]*(/[^/]*)*\.(md|txt)$|^docs/[^/]*20[0-9]{2}-[0-9]{2}(-[0-9]{2})?[^/]*\.md$)' || true)"
                   if [ -n "$offenders" ]; then
                       echo "::error::Process artifacts are banned from the repo — their home is the task body and the project wiki (AGENTS.md). Offenders:"
                       printf '%s\n' "$offenders"
