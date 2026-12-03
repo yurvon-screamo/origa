@@ -54,12 +54,14 @@ mock.module("./onboarded.ts", {
   },
 });
 
-const { dueWords } = await import("./due-words.ts");
+const { DUE_DATE_STEP_MS, dueWords } = await import("./due-words.ts");
 
 function card(kind: string, index: number, memory = true): SeedCard {
   const old = new Date(Date.now() - 5 * DAY).toISOString();
   return {
-    card: { [kind]: { word: { text: `${kind}-${index}` } } },
+    card: {
+      [kind]: { word: { text: `${kind}-${String(index).padStart(3, "0")}` } },
+    },
     memory_history: memory
       ? {
           current_state: {
@@ -161,3 +163,52 @@ test("due-words fails loudly when no Vocabulary card has memory state", async ()
   assert.deepEqual(calls, ["onboarded"]);
   assert.deepEqual(writes, []);
 });
+
+test("due-words gives every due card its own date, later cards earlier", async () => {
+  reset(26);
+
+  await dueWords(context());
+
+  const all = cards();
+  const dates = Array.from({ length: 24 }, (_, i) =>
+    Date.parse(state(all[`v-${i}`]).next_review_date!),
+  );
+  assert.equal(new Set(dates).size, 24, "due dates must be distinct");
+  for (let i = 1; i < dates.length; i += 1) {
+    assert.equal(
+      dates[i - 1] - dates[i],
+      DUE_DATE_STEP_MS,
+      "the due dates step by one constant",
+    );
+  }
+});
+
+test("the due slice follows the word text, not the stored order", async () => {
+  reset(26);
+  await dueWords(context());
+  const dueWordsForward = dueWordTexts();
+
+  const study = store.knowledge_set!.study_cards!;
+  const reversed = Object.fromEntries(Object.entries(study).reverse());
+  store = { knowledge_set: { study_cards: reversed } } as SeedStore;
+
+  await dueWords(context());
+
+  assert.deepEqual(dueWordTexts(), dueWordsForward);
+});
+
+function dueWordTexts(): string[] {
+  return Object.values(cards())
+    .filter((entry) => entry.memory_history?.current_state?.next_review_date)
+    .filter((entry) => {
+      const review = Date.parse(
+        entry.memory_history!.current_state!.next_review_date!,
+      );
+      return review < Date.now();
+    })
+    .map(
+      (entry) =>
+        (entry.card!.Vocabulary as { word: { text: string } }).word.text,
+    )
+    .sort();
+}

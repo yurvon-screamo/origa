@@ -59,7 +59,9 @@ const { dueHardWords } = await import("./due-hard-words.ts");
 function card(kind: string, index: number, memory = true): SeedCard {
   const old = new Date(Date.now() - 5 * DAY).toISOString();
   return {
-    card: { [kind]: { word: { text: `${kind}-${index}` } } },
+    card: {
+      [kind]: { word: { text: `${kind}-${String(index).padStart(3, "0")}` } },
+    },
     memory_history: memory
       ? {
           current_state: {

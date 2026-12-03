@@ -1,4 +1,5 @@
 import { readStoredUser, writeStoredUser } from "../seed.ts";
+import { DUE_DATE_STEP_MS } from "./due-words.ts";
 import { onboarded } from "./onboarded.ts";
 import type { PresetContext } from "./index.ts";
 
@@ -9,6 +10,11 @@ const iso = (ms: number) =>
 
 function cardKind(card: Record<string, unknown> | undefined): string {
   return Object.keys(card ?? {})[0] ?? "";
+}
+
+function kanjiText(card: SeedCard): string {
+  const kanji = card.card?.Kanji as { kanji?: { text?: string } } | undefined;
+  return kanji?.kanji?.text ?? "";
 }
 
 interface SeedCard {
@@ -45,12 +51,25 @@ export async function dueCorpus(context: PresetContext): Promise<void> {
   const cards = user.knowledge_set?.study_cards ?? {};
   const now = Date.now();
   const stamp = iso(now);
-  for (const card of Object.values(cards)) {
+  // Every due kanji gets its own date, stepping back from a day ago:
+  // the lesson orders cards by date, so the hand order is the same on
+  // every profile whatever the ids of its cards are.
+  const dueKanji = Object.entries(cards)
+    .filter(([, card]) => cardKind(card?.card) === "Kanji")
+    .map(([id, card]) => [id, card] as const)
+    // By the kanji itself: the same kanji must take the same date on
+    // every profile, whatever the id of its card.
+    .sort(
+      ([idA, a], [idB, b]) =>
+        kanjiText(a).localeCompare(kanjiText(b)) || idA.localeCompare(idB),
+    );
+  const dueAt = new Map(dueKanji.map(([id], position) => [id, position]));
+  for (const [id, card] of Object.entries(cards)) {
     const state = card?.memory_history?.current_state;
     if (!state) continue;
-    const kind = cardKind(card.card);
-    if (kind === "Kanji") {
-      state.next_review_date = iso(now - day);
+    const position = dueAt.get(id);
+    if (position !== undefined) {
+      state.next_review_date = iso(now - day - position * DUE_DATE_STEP_MS);
     } else {
       state.next_review_date = iso(now + 30 * day);
     }
