@@ -228,7 +228,7 @@ pub static CONTENT: Content = Content {
     compare_score: "カバレッジ",
 
     download_meta_title: "Origaをダウンロード — オフライン日本語学習アプリ",
-    download_meta_description: "Windows、Linux、macOS、Android、iOS向けのOrigaを無料でダウンロード。全プラットフォームでオフライン動作。",
+    download_meta_description: "Windows、Linux、macOS、Android、iOS向けのOrigaを無料でダウンロード。オフライン学習に対応。",
     download_h1: "Origaを手に入れる",
     download_windows: "Windows",
     download_windows_formats: ".exe",
@@ -241,7 +241,7 @@ pub static CONTENT: Content = Content {
     download_app_store_badge_alt: "App Storeからダウンロード",
     download_rustore_badge_alt: "RuStoreで入手",
     download_button: "ダウンロード",
-    download_subtitle: "どのデバイスへでもOrigaをダウンロード。すべてオフラインで動作します。",
+    download_subtitle: "どのデバイスへでもOrigaをダウンロード。復習・辞書・写真からのカード作成はオフラインで動作します。",
 
     integrations_meta_title: "語彙セットと単語リスト | Origa",
     integrations_meta_description: "Duolingo、Anki、みんなの日本語、いろどり、JLPTなどから語彙をインポート。すぐに学習を始められる既成の単語セット。",

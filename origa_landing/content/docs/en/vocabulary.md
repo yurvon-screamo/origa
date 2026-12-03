@@ -33,7 +33,7 @@ There are four ways to create vocabulary cards. The full flow is described in [G
 
 - **Text.** Type or paste Japanese; Origa tokenizes and looks up translations.
 - **Image.** Run on-device OCR to extract Japanese text from a photo.
-- **Audio.** Transcribe a `.wav` recording with on-device speech recognition.
+- **Audio.** Transcribe a `.wav` recording with speech recognition (on your device, except on macOS).
 - **Anki deck.** Import an existing `.apkg` file. Origa auto-detects the word and translation fields.
 
 When you add multiple words at once, Origa shows a preview list. You confirm which to keep; duplicates are skipped silently.

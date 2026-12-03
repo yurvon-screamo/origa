@@ -210,7 +210,7 @@ pub static CONTENT: Content = Content {
     compare_score: "커버리지",
 
     download_meta_title: "Origa 다운로드 — 오프라인 일본어 학습 앱",
-    download_meta_description: "Windows, Linux, macOS, Android, iOS용 Origa를 무료로 다운로드하세요. 모든 플랫폼 오프라인 지원.",
+    download_meta_description: "Windows, Linux, macOS, Android, iOS용 Origa를 무료로 다운로드하세요. 오프라인 학습을 지원합니다.",
     download_h1: "Origa 받기",
     download_windows: "Windows",
     download_windows_formats: ".exe",
@@ -223,7 +223,7 @@ pub static CONTENT: Content = Content {
     download_app_store_badge_alt: "App Store에서 다운로드",
     download_rustore_badge_alt: "RuStore에서 설치",
     download_button: "다운로드",
-    download_subtitle: "어떤 기기에나 Origa를 다운로드하세요. 모든 것이 오프라인에서 작동합니다.",
+    download_subtitle: "어떤 기기에나 Origa를 다운로드하세요. 복습, 사전, 사진으로 카드 만들기는 오프라인에서 작동합니다.",
 
     integrations_meta_title: "단어 세트 및 콘텐츠 | Origa",
     integrations_meta_description: "Duolingo, Anki, 미나노니혼고, 이로도리, JLPT 등에서 어휘를 가져오세요. 학습 준비가 된 사전 단어 세트.",

@@ -30,7 +30,7 @@ Nếu bạn mới đến, hãy bắt đầu từ đây. Hướng dẫn này gồ
 - **[Hán tự](/vi/docs/kanji):** furigana tự động ẩn dần khi bạn học, luyện viết theo thứ tự nét, và hán tự bám theo JLPT.
 - **[Ngữ pháp](/vi/docs/grammar):** tài liệu tham khảo theo JLPT với ví dụ dựng từ vốn từ bạn đã biết.
 - **[Câu và luyện nghe](/vi/docs/phrases):** câu của người bản xứ kèm âm thanh gốc, tự động chọn theo trình độ của bạn.
-- **[Chụp nhận diện](/vi/docs/capture):** OCR và nhận dạng giọng nói trên máy: cách dùng, khi nào mô hình được tải về, và các giới hạn đã biết.
+- **[Chụp nhận diện](/vi/docs/capture):** OCR và nhận dạng giọng nói: cách dùng, khi nào mô hình được tải về, và các giới hạn đã biết.
 
 ## Tham khảo
 

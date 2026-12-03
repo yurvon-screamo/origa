@@ -30,7 +30,7 @@ If you are new, start here. The guide covers install, sign-in, onboarding, your 
 - **[Kanji](/docs/kanji):** automatic furigana that hides as you learn, writing practice with stroke order, and JLPT-mapped kanji.
 - **[Grammar](/docs/grammar):** JLPT-organized reference with examples built from vocabulary you already know.
 - **[Phrases and listening](/docs/phrases):** native-speaker phrases with original audio, automatically selected for your level.
-- **[Capture](/docs/capture):** on-device OCR and speech recognition: how to use them, when models download, and known limits.
+- **[Capture](/docs/capture):** OCR and speech recognition: how to use them, when models download, and known limits.
 
 ## Reference
 

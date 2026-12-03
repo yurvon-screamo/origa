@@ -64,7 +64,7 @@ The most direct way to study what matters to you is to add your own vocabulary. 
 
 - **Text.** Type or paste a Japanese word or sentence. Origa tokenizes it, looks up the translation, and shows a preview of the cards it can create. You pick what to keep.
 - **Image.** Drop or paste a photo, or pick a file. Origa runs optical character recognition on-device and extracts the Japanese text for you to review and add. The recognition model downloads the first time you use this feature.
-- **Audio.** Upload a `.wav` recording. Origa transcribes it on-device using a speech recognition model and adds the recognized words. As with OCR, the model downloads on first use.
+- **Audio.** Upload a `.wav` recording. Origa transcribes it with speech recognition (on your device, except on macOS where the system speech recognition service is used) and adds the recognized words. As with OCR, the model downloads on first use on the platforms that use it.
 - **Anki deck.** Import an existing `.apkg` file. Origa detects the word and translation fields automatically and brings the cards in.
 
 For all four, Origa fills in pronunciation (furigana), part of speech, and JLPT level where it can. Duplicate words are skipped.
@@ -94,4 +94,4 @@ If you know you will be offline for a while (a flight, a long commute), open **P
 
 - [How lessons work](/docs/lesson): the review cycle, card types, and how Origa schedules reviews
 - [Vocabulary](/docs/vocabulary): dictionaries, audio, and importing word sets
-- [Capture (OCR and speech)](/docs/capture): how on-device recognition works and its limits
+- [Capture (OCR and speech)](/docs/capture): how recognition works and its limits

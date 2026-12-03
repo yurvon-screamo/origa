@@ -64,7 +64,7 @@ Cách thẳng nhất để học thứ quan trọng với bạn là thêm từ v
 
 - **Văn bản.** Gõ hoặc dán một từ hay câu tiếng Nhật. Origa phân đoạn nó, tra nghĩa, và hiện xem trước các thẻ có thể tạo. Bạn chọn phần giữ lại.
 - **Hình ảnh.** Kéo thả hoặc dán một ảnh, hoặc chọn tệp. Origa chạy nhận dạng ký tự quang học ngay trên máy và trích văn bản tiếng Nhật để bạn xem lại rồi thêm. Mô hình nhận dạng được tải về ở lần dùng đầu.
-- **Âm thanh.** Tải lên bản ghi `.wav`. Origa chuyển thành văn bản trên máy bằng mô hình nhận dạng giọng nói và thêm các từ nhận ra. Như OCR, mô hình tải về ở lần dùng đầu.
+- **Âm thanh.** Tải lên bản ghi `.wav`. Origa chuyển thành văn bản bằng nhận dạng giọng nói (trên thiết bị, trừ macOS dùng dịch vụ nhận dạng giọng nói của hệ điều hành) và thêm các từ nhận ra. Như OCR, mô hình tải về ở lần dùng đầu trên các nền tảng dùng mô hình này.
 - **Bộ bài Anki.** Nhập tệp `.apkg` có sẵn. Origa tự dò trường từ và trường nghĩa rồi đưa thẻ vào.
 
 Cả bốn cách, Origa điền phát âm (furigana), từ loại và trình độ JLPT ở chỗ làm được. Từ trùng lặp bị bỏ qua.
@@ -94,4 +94,4 @@ Nếu bạn biết mình sẽ ngoại tuyến một khoảng (chuyến bay, di c
 
 - [Cách bài học hoạt động](/vi/docs/lesson): chu trình ôn tập, các dạng thẻ, và cách Origa lên lịch
 - [Từ vựng](/vi/docs/vocabulary): từ điển, âm thanh, và nhập bộ từ
-- [Chụp nhận diện (OCR và giọng nói)](/vi/docs/capture): cách nhận dạng trên máy hoạt động và giới hạn của nó
+- [Chụp nhận diện (OCR và giọng nói)](/vi/docs/capture): cách nhận dạng hoạt động và giới hạn của nó
