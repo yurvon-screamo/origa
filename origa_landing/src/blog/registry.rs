@@ -187,11 +187,9 @@ const ARTICLES: &[(Locale, &str, &str)] = &[
         "yaponskiy-s-nulya",
         include_str!("../../content/blog/vi/yaponskiy-s-nulya.md"),
     ),
-    // Articles 8–12: SEO cluster expansion (2026-08) — EN + RU only. KO/VI
-    // translations are not published yet, so `locales_for_slug` returns two
-    // locales and hreflang alternates stay at {en, ru, x-default}. When a
-    // KO/VI translation ships, append its tuple here and widen the sitemap
-    // template's hreflang set for that slug.
+    // Articles 8–12: SEO cluster expansion (2026-08) — now all 4 locales.
+    // KO/VI translations shipped, so `locales_for_slug` returns four
+    // locales and hreflang alternates are {en, ru, ko, vi, x-default}.
     // Article 8: "Learn Hiragana and Katakana".
     (
         Locale::En,

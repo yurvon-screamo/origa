@@ -213,7 +213,7 @@ pub static CONTENT: Content = Content {
     download_meta_description: "Windows, Linux, macOS, Android, iOS용 Origa를 무료로 다운로드하세요. 모든 플랫폼 오프라인 지원.",
     download_h1: "Origa 받기",
     download_windows: "Windows",
-    download_windows_formats: ".exe, .msi",
+    download_windows_formats: ".exe",
     download_linux: "Linux",
     download_linux_formats: ".deb, .rpm, AUR",
     download_android: "Android",
@@ -270,12 +270,11 @@ pub static CONTENT: Content = Content {
     integrations_anki_detail: ".anki2 · .anki21 · .anki21b",
     integrations_anki_note: "Anki 덱을 가져와서 중단한 곳에서 계속 학습하세요. 모든 진행 상황이 이전됩니다.",
 
-    // Legal pages: English fallback. Korean legal translation requires native
-    // review and is tracked separately; the learning content itself is fully
-    // localized.
-    footer_legal: "Legal",
-    legal_privacy_link: "Privacy Policy",
-    legal_terms_link: "Terms of Service",
+    // Legal pages: footer labels localized (like RU); full privacy/terms
+    // bodies stay in English until native legal review.
+    footer_legal: "법률",
+    legal_privacy_link: "개인정보처리방침",
+    legal_terms_link: "이용약관",
 
     privacy_meta_title: "Privacy Policy | Origa",
     privacy_meta_description: "What data Origa collects (account, learning progress, diagnostics), why it is collected, where it is stored, and your rights.",

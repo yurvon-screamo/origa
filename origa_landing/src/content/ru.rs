@@ -213,7 +213,7 @@ pub static CONTENT: Content = Content {
     download_meta_description: "Скачайте Origa бесплатно для Windows, Linux, macOS, Android или iOS. Все платформы — офлайн.",
     download_h1: "Получите Origa",
     download_windows: "Windows",
-    download_windows_formats: ".exe, .msi",
+    download_windows_formats: ".exe",
     download_linux: "Linux",
     download_linux_formats: ".deb, .rpm, AUR",
     download_android: "Android",

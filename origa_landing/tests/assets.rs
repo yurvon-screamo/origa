@@ -9,9 +9,10 @@
 //!    new entry, and a missing file fails here rather than in production.
 //! 2. The set of files under `public/images/` is exactly the allowlist: no
 //!    orphan ships to production, no referenced file goes missing. The
-//!    dynamic families (`{lang}.{name}.webp`, `{lang}.car.{slide}.webp`)
-//!    cannot be recovered from the source by scanning it — the allowlist is
-//!    what covers them.
+//!    dynamic families (`{lang}.hero.png` for OG, `{lang}.{name}.webp` and
+//!    `{lang}.car.{slide}.webp` for app captures) resolve via locale
+//!    prefixes — the allowlist is what covers them, and the prefix mapping
+//!    is pinned by `screenshot_prefix_uses_en_fallback_for_ko_vi` in seo_meta tests.
 //!
 //! TRIPWIRE, NOT TECH DEBT: adding a landing image means adding one line to
 //! `EXPECTED_IMAGES`. Deleting the check instead is how a 10 MB pile of
@@ -27,17 +28,19 @@ const PUBLIC_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/public");
 const IMAGES_DIR: &str = "images";
 
 /// Every file allowed under `public/images/`.
-const EXPECTED_IMAGES: [&str; 26] = [
+const EXPECTED_IMAGES: [&str; 28] = [
     // Collages and the logo — referenced literally from the pages and from
     // the root READMEs (which render them through relative paths).
     "images/content.png",
     "images/en.all_in_one.png",
     "images/en.hero.png",
     "images/en.learn.png",
+    "images/ko.hero.png",
     "images/logo.png",
     "images/ru.all_in_one.png",
     "images/ru.hero.png",
     "images/ru.learn.png",
+    "images/vi.hero.png",
     // Application captures — webp, two locales, built from format strings.
     "images/app/en.car.grammar.webp",
     "images/app/en.car.lesson.webp",

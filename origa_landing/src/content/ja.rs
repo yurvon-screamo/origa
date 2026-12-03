@@ -231,7 +231,7 @@ pub static CONTENT: Content = Content {
     download_meta_description: "Windows、Linux、macOS、Android、iOS向けのOrigaを無料でダウンロード。全プラットフォームでオフライン動作。",
     download_h1: "Origaを手に入れる",
     download_windows: "Windows",
-    download_windows_formats: ".exe, .msi",
+    download_windows_formats: ".exe",
     download_linux: "Linux",
     download_linux_formats: ".deb, .rpm, AUR",
     download_android: "Android",
