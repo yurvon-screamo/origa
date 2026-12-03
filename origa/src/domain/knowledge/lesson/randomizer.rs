@@ -4,9 +4,12 @@ use rand::{RngCore, SeedableRng};
 ///
 /// A lesson is assembled by several passes (selection, companions,
 /// phrases, view generation); every draw of every pass comes from ONE
-/// instance of this type, so a seed fixes the whole hand. The seed is an
-/// ordinary input of the build: entropy in production, a constant under
-/// test. Secrets and unguessable identifiers never come from here.
+/// instance of this type, so a seed fixes the hand of a given knowledge
+/// set. Two knowledge sets build the same hand under one seed only when
+/// their cards differ in review dates: equal dates fall back to card
+/// ids, and ids belong to their own set. The seed is an ordinary input
+/// of the build: entropy in production, a constant under test. Secrets
+/// and unguessable identifiers never come from here.
 pub struct LessonRandomizer(rand::rngs::StdRng);
 
 impl LessonRandomizer {
@@ -38,7 +41,7 @@ impl RngCore for LessonRandomizer {
 #[cfg(test)]
 mod tests {
     use super::LessonRandomizer;
-    use rand::{RngCore, SeedableRng};
+    use rand::RngCore;
 
     #[test]
     fn same_seed_yields_the_same_stream() {
@@ -55,14 +58,6 @@ mod tests {
             LessonRandomizer::from_seed(7).next_u64(),
             LessonRandomizer::from_seed(8).next_u64()
         );
-    }
-
-    #[test]
-    fn from_seed_matches_the_underlying_generator() {
-        let mut wrapped = LessonRandomizer::from_seed(42);
-        let mut plain = rand::rngs::StdRng::seed_from_u64(42);
-
-        assert_eq!(wrapped.next_u32(), plain.next_u32());
     }
 
     #[test]

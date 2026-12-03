@@ -2,6 +2,7 @@ use super::*;
 use crate::corpus::real_dictionaries_or_skip;
 use crate::domain::RatingContext;
 use crate::domain::knowledge::KanjiCard;
+use crate::domain::knowledge::LessonRandomizer;
 use crate::domain::knowledge::lesson::types::LessonCardView;
 use crate::domain::value_objects::NativeLanguage;
 use ulid::Ulid;
@@ -33,7 +34,12 @@ mod grammar_quiz {
 
         let lang = NativeLanguage::Russian;
 
-        let result = generation::generate_quiz(grammar_card, &other_cards, &lang, &mut rand::rng());
+        let result = generation::generate_quiz(
+            grammar_card,
+            &other_cards,
+            &lang,
+            &mut LessonRandomizer::from_seed(42),
+        );
 
         assert!(result.is_ok());
 
@@ -57,8 +63,12 @@ mod grammar_quiz {
 
         let lang = NativeLanguage::Russian;
 
-        let result =
-            generation::generate_quiz(grammar_card.clone(), &other_cards, &lang, &mut rand::rng());
+        let result = generation::generate_quiz(
+            grammar_card.clone(),
+            &other_cards,
+            &lang,
+            &mut LessonRandomizer::from_seed(42),
+        );
 
         assert!(result.is_ok());
 
@@ -89,8 +99,12 @@ mod grammar_quiz {
 
         let lang = NativeLanguage::Russian;
 
-        let result =
-            generation::generate_quiz(grammar_card.clone(), &other_cards, &lang, &mut rand::rng());
+        let result = generation::generate_quiz(
+            grammar_card.clone(),
+            &other_cards,
+            &lang,
+            &mut LessonRandomizer::from_seed(42),
+        );
 
         assert!(result.is_ok());
 
@@ -158,7 +172,7 @@ mod generate_grammar_quiz_tests {
             grammar_card.clone(),
             &ks,
             &NativeLanguage::Russian,
-            &mut rand::rng(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         match result.unwrap() {
@@ -180,7 +194,7 @@ mod generate_grammar_quiz_tests {
             grammar_card,
             &ks,
             &NativeLanguage::Russian,
-            &mut rand::rng(),
+            &mut LessonRandomizer::from_seed(42),
         );
         let view = result.expect("should succeed");
 
@@ -214,7 +228,7 @@ mod generate_grammar_quiz_tests {
             grammar_card.clone(),
             &ks,
             &NativeLanguage::Russian,
-            &mut rand::rng(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         match result.unwrap() {
@@ -238,7 +252,7 @@ mod generate_grammar_quiz_tests {
             grammar_card,
             &ks,
             &NativeLanguage::Russian,
-            &mut rand::rng(),
+            &mut LessonRandomizer::from_seed(42),
         )
         .expect("should succeed");
 
@@ -279,7 +293,7 @@ mod generate_quiz_vocab_kanji_tests {
             cards[0].clone(),
             &cards[1..],
             &NativeLanguage::Russian,
-            &mut rand::rng(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         match result.expect("should succeed") {
@@ -299,7 +313,7 @@ mod generate_quiz_vocab_kanji_tests {
             card.clone(),
             &[],
             &NativeLanguage::Russian,
-            &mut rand::rng(),
+            &mut LessonRandomizer::from_seed(42),
         );
         match result.unwrap() {
             LessonCardView::Normal(c) => assert_eq!(c, card),
@@ -316,7 +330,7 @@ mod generate_quiz_vocab_kanji_tests {
             card.clone(),
             &same,
             &NativeLanguage::Russian,
-            &mut rand::rng(),
+            &mut LessonRandomizer::from_seed(42),
         );
         match result.unwrap() {
             LessonCardView::Normal(c) => assert_eq!(c, card),
@@ -336,7 +350,7 @@ mod generate_quiz_vocab_kanji_tests {
             kanji_cards[0].clone(),
             &kanji_cards[1..],
             &NativeLanguage::Russian,
-            &mut rand::rng(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         match result.expect("should succeed") {
@@ -366,7 +380,7 @@ mod generate_quiz_vocab_kanji_tests {
             cards[0].clone(),
             &cards[1..],
             &NativeLanguage::English,
-            &mut rand::rng(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         match result.expect("English-locale quiz must be generated") {
@@ -433,7 +447,7 @@ mod generate_quiz_pos_filter_tests {
                 verbs[0].clone(),
                 &pool,
                 &NativeLanguage::Russian,
-                &mut rand::rng(),
+                &mut LessonRandomizer::from_seed(42),
             );
 
             match result.expect("should succeed") {
@@ -466,8 +480,12 @@ mod generate_quiz_pos_filter_tests {
             .map(|w| create_vocab_card(w))
             .collect();
 
-        let result =
-            generation::generate_quiz(verb, &nouns, &NativeLanguage::Russian, &mut rand::rng());
+        let result = generation::generate_quiz(
+            verb,
+            &nouns,
+            &NativeLanguage::Russian,
+            &mut LessonRandomizer::from_seed(42),
+        );
 
         match result.expect("should succeed") {
             LessonCardView::Quiz(quiz) => {
@@ -491,7 +509,7 @@ mod generate_quiz_pos_filter_tests {
             verbs[0].clone(),
             &verbs[1..],
             &NativeLanguage::Russian,
-            &mut rand::rng(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         match result.expect("should succeed") {

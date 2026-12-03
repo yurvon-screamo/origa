@@ -57,7 +57,7 @@ async fn yesno_journey_correct_answer_results_in_good_rating() {
         .execute(
             NewCardPolicy::Inject,
             &JlptContent::new(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         )
         .await
         .unwrap();
@@ -121,7 +121,7 @@ async fn yesno_journey_wrong_answer_results_in_again_rating() {
         .execute(
             NewCardPolicy::Inject,
             &JlptContent::new(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         )
         .await
         .unwrap();
@@ -247,7 +247,7 @@ async fn yesno_journey_transition_to_next_card_after_rating() {
         .execute(
             NewCardPolicy::Inject,
             &JlptContent::new(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         )
         .await
         .unwrap();
@@ -300,7 +300,7 @@ async fn yesno_journey_all_rating_cases(
         .execute(
             NewCardPolicy::Inject,
             &JlptContent::new(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         )
         .await
         .unwrap();

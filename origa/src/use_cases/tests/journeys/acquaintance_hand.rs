@@ -549,7 +549,7 @@ fn favorited_unknown_card_never_enters_exclude_review_but_enters_inject() {
         level,
         lang,
         NewCardPolicy::Exclude,
-        &mut LessonRandomizer::from_entropy(),
+        &mut LessonRandomizer::from_seed(42),
     );
 
     // Assert Inject (историческое поведение): избранная новая попадает в урок

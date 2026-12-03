@@ -406,7 +406,7 @@ async fn select_cards_to_lesson_includes_open_ghost_hand() {
         .execute(
             crate::domain::NewCardPolicy::Exclude,
             &JlptContent::new(),
-            &mut crate::domain::LessonRandomizer::from_entropy(),
+            &mut crate::domain::LessonRandomizer::from_seed(42),
         )
         .await
         .unwrap();

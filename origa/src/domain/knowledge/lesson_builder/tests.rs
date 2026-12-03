@@ -232,7 +232,7 @@ fn phrase_tail_eligible_uses_entire_knowledge_set() {
         &ks,
         NativeLanguage::Russian,
         &mut budget,
-        &mut LessonRandomizer::from_entropy(),
+        &mut LessonRandomizer::from_seed(42),
     );
     let phrases = lesson_phrase_ids(&result);
 
@@ -304,7 +304,7 @@ fn no_anchor_phrases_ignore_new_phrase_budget() {
         &ks,
         NativeLanguage::Russian,
         &mut zero_budget,
-        &mut LessonRandomizer::from_entropy(),
+        &mut LessonRandomizer::from_seed(42),
     );
     let count = lesson_phrase_ids(&result).len();
 
@@ -371,7 +371,7 @@ fn interleaved_phrases_target_high_difficulty() {
         &ks,
         NativeLanguage::Russian,
         &mut budget,
-        &mut LessonRandomizer::from_entropy(),
+        &mut LessonRandomizer::from_seed(42),
     );
     let phrases = lesson_phrase_ids(&result);
 
@@ -416,7 +416,7 @@ fn interleaved_phrases_no_total_cap_multi_anchor() {
         &ks,
         NativeLanguage::Russian,
         &mut budget,
-        &mut LessonRandomizer::from_entropy(),
+        &mut LessonRandomizer::from_seed(42),
     );
     let phrases = lesson_phrase_ids(&result);
 
@@ -822,7 +822,7 @@ fn interleaved_phrases_fallback_to_known() {
         &ks,
         NativeLanguage::Russian,
         &mut budget,
-        &mut LessonRandomizer::from_entropy(),
+        &mut LessonRandomizer::from_seed(42),
     );
     let phrases = lesson_phrase_ids(&result);
 
@@ -1329,7 +1329,7 @@ fn phrase_appears_after_its_anchor_word_first_showing() {
         &ks,
         NativeLanguage::Russian,
         &mut budget,
-        &mut LessonRandomizer::from_entropy(),
+        &mut LessonRandomizer::from_seed(42),
     );
 
     let phrase_ids = lesson_phrase_ids(&result);
@@ -1375,7 +1375,7 @@ fn constraint_holds_across_many_anchors_and_phrases() {
         &ks,
         NativeLanguage::Russian,
         &mut budget,
-        &mut LessonRandomizer::from_entropy(),
+        &mut LessonRandomizer::from_seed(42),
     );
 
     let positions = first_showing_positions(&result);
@@ -1421,7 +1421,7 @@ fn anchorless_phrases_are_distributed_not_clustered_at_end() {
         &ks,
         NativeLanguage::Russian,
         &mut budget,
-        &mut LessonRandomizer::from_entropy(),
+        &mut LessonRandomizer::from_seed(42),
     );
 
     let phrase_indices: Vec<usize> = result
@@ -1640,7 +1640,7 @@ fn new_no_anchor_phrase_appears_when_anchored_exhausts_budget() {
         &ks,
         NativeLanguage::Russian,
         &mut budget,
-        &mut LessonRandomizer::from_entropy(),
+        &mut LessonRandomizer::from_seed(42),
     );
     let phrases = lesson_phrase_ids(&result);
 
@@ -2033,7 +2033,7 @@ fn build_lesson(ks: &KnowledgeSet, policy: NewCardPolicy) -> LessonData {
         JapaneseLevel::N5,
         NativeLanguage::Russian,
         policy,
-        &mut LessonRandomizer::from_entropy(),
+        &mut LessonRandomizer::from_seed(42),
     )
 }
 
@@ -2358,7 +2358,7 @@ fn counter_binds_slot_waits_for_the_seed_day_then_arrives() {
         crate::domain::JapaneseLevel::N5,
         crate::domain::NativeLanguage::Russian,
         crate::domain::NewCardPolicy::Exclude,
-        &mut LessonRandomizer::from_entropy(),
+        &mut LessonRandomizer::from_seed(42),
     );
     assert!(
         !lesson_today
@@ -2375,7 +2375,7 @@ fn counter_binds_slot_waits_for_the_seed_day_then_arrives() {
         crate::domain::JapaneseLevel::N5,
         crate::domain::NativeLanguage::Russian,
         crate::domain::NewCardPolicy::Exclude,
-        &mut LessonRandomizer::from_entropy(),
+        &mut LessonRandomizer::from_seed(42),
     );
     assert!(
         lesson_tomorrow
@@ -2424,7 +2424,7 @@ fn new_counter_goes_to_the_hand_not_the_review_pool() {
         crate::domain::JapaneseLevel::N5,
         crate::domain::NativeLanguage::Russian,
         crate::domain::NewCardPolicy::Exclude,
-        &mut LessonRandomizer::from_entropy(),
+        &mut LessonRandomizer::from_seed(42),
     );
     assert!(
         !lesson
@@ -2457,7 +2457,7 @@ fn known_counter_stays_out_of_the_lesson() {
         crate::domain::JapaneseLevel::N5,
         crate::domain::NativeLanguage::Russian,
         crate::domain::NewCardPolicy::Exclude,
-        &mut LessonRandomizer::from_entropy(),
+        &mut LessonRandomizer::from_seed(42),
     );
     assert!(
         !lesson
@@ -2491,7 +2491,7 @@ fn favorite_known_counter_does_not_return_as_semantic_show() {
         crate::domain::JapaneseLevel::N5,
         crate::domain::NativeLanguage::Russian,
         crate::domain::NewCardPolicy::Exclude,
-        &mut LessonRandomizer::from_entropy(),
+        &mut LessonRandomizer::from_seed(42),
     );
     assert!(
         !lesson
@@ -2737,4 +2737,80 @@ fn card_insertion_order_does_not_change_a_seeded_hand() {
 
     // Assert
     assert_eq!(hand_shape(&first), hand_shape(&second));
+}
+
+/// A hard "bye" that anchors the fixture phrase, plus the phrase card —
+/// the cards of `interleaved_phrases_target_high_difficulty`, inserted in
+/// the given direction.
+fn phrase_anchor_set(insert_reversed: bool) -> (KnowledgeSet, Ulid, Ulid) {
+    let mut ks = KnowledgeSet::new();
+    let bye_id = Ulid::from(1_000u128);
+    let phrase_card_id = phrase_id_bye();
+    let mut inserted = [
+        (bye_id, vocab_card("bye")),
+        (phrase_card_id, phrase_card(phrase_card_id)),
+    ];
+    if insert_reversed {
+        inserted.reverse();
+    }
+    for (id, card) in inserted {
+        ks.study_cards.insert(id, StudyCard::new(card));
+    }
+    for _ in 0..3 {
+        ks.rate_card(
+            bye_id,
+            Rating::Again,
+            RateMode::ShortTerm,
+            RatingContext::Explicit,
+        )
+        .expect("rate bye");
+    }
+    (ks, bye_id, phrase_card_id)
+}
+
+fn seeded_phrases(ks: &KnowledgeSet, bye_id: Ulid, seed: u64) -> LessonData {
+    let lesson = LessonData {
+        cards: vec![(bye_id, lesson_card_for(vocab_card("bye")))],
+        core_count: 1,
+    };
+    let mut budget = 5;
+    add_phrases(
+        lesson,
+        ks,
+        NativeLanguage::Russian,
+        &mut budget,
+        &mut LessonRandomizer::from_seed(seed),
+    )
+}
+
+#[test]
+fn same_seed_keeps_the_phrase_hand_whatever_the_insertion_order() {
+    // Arrange
+    ensure_test_phrase_index();
+    let (forward, bye_forward, _) = phrase_anchor_set(false);
+    let (backward, bye_backward, phrase_id) = phrase_anchor_set(true);
+
+    // Act
+    let first = seeded_phrases(&forward, bye_forward, 7);
+    let second = seeded_phrases(&backward, bye_backward, 7);
+
+    // Assert
+    let placed = |lesson: &LessonData| {
+        lesson
+            .cards
+            .iter()
+            .position(|(id, _)| *id == phrase_id)
+            .expect("the anchored phrase is in the hand")
+    };
+    assert_eq!(placed(&first), placed(&second));
+    fn phrase_view(lesson: &LessonData, id: Ulid) -> Option<&LessonCardView> {
+        lesson
+            .iter()
+            .find(|entry| *entry.0 == id)
+            .map(|(_, card)| card.view())
+    }
+    assert_eq!(
+        phrase_view(&first, phrase_id),
+        phrase_view(&second, phrase_id)
+    );
 }

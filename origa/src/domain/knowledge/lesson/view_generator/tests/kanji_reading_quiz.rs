@@ -2,6 +2,7 @@ use super::*;
 use crate::corpus::real_dictionaries_or_skip;
 use crate::dictionary::kanji::KanjiInfo;
 use crate::domain::knowledge::KanjiCard;
+use crate::domain::knowledge::LessonRandomizer;
 use crate::domain::knowledge::lesson::types::{LessonCardView, QuizMode};
 use crate::domain::memory::{Difficulty, MemoryState, Rating, Stability};
 use chrono::Utc;
@@ -58,7 +59,7 @@ fn generate_reading_quiz_for(
         cards[0].clone(),
         &other_cards,
         &mut kanji_cache,
-        &mut rand::rng(),
+        &mut LessonRandomizer::from_seed(42),
     )
 }
 
@@ -246,7 +247,7 @@ fn fallback_when_more_than_six_target_readings() {
             cards[0].clone(),
             &other_cards,
             &mut kanji_cache,
-            &mut rand::rng(),
+            &mut LessonRandomizer::from_seed(42),
         )
         .unwrap();
         assert!(
@@ -316,7 +317,7 @@ fn fallback_when_less_than_two_distractors() {
         cards[0].clone(),
         &[],
         &mut kanji_cache,
-        &mut rand::rng(),
+        &mut LessonRandomizer::from_seed(42),
     );
 
     match result.unwrap() {
@@ -410,7 +411,7 @@ fn generate_reading_quiz_fallback_no_readings() {
         card.clone(),
         &[],
         &mut kanji_cache,
-        &mut rand::rng(),
+        &mut LessonRandomizer::from_seed(42),
     );
 
     match result.unwrap() {

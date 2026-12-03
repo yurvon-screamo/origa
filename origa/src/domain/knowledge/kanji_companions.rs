@@ -338,7 +338,7 @@ mod tests {
             .map(|id| {
                 let sc = knowledge_set.get_card(*id).unwrap();
                 let view =
-                    generator.apply_view(sc, sc.is_new(), &mut LessonRandomizer::from_entropy());
+                    generator.apply_view(sc, sc.is_new(), &mut LessonRandomizer::from_seed(42));
                 (*id, LessonCard::new(*id, view, false))
             })
             .collect();
@@ -364,7 +364,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         assert!(
@@ -398,7 +398,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         // Assert
@@ -457,7 +457,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         let companion_count = result.len() - lesson_card_ids.len();
@@ -490,7 +490,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         let count = result
@@ -518,7 +518,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         assert_eq!(
@@ -550,7 +550,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         assert!(
@@ -601,7 +601,7 @@ mod tests {
             user_level,
             NativeLanguage::Russian,
             Utc::now(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         assert!(
@@ -630,7 +630,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         let count = result
@@ -659,7 +659,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         assert!(
@@ -697,7 +697,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         let count = result
@@ -737,7 +737,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         let reverse_count = result.cards.len() - vocab_ids.len();
@@ -789,7 +789,7 @@ mod tests {
             JapaneseLevel::N1,
             NativeLanguage::Russian,
             Utc::now(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         let reverse_count = result.cards.len() - lesson_card_ids.len();
@@ -833,7 +833,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         assert!(
@@ -885,7 +885,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         // Assert: отмеченный кандзи заглушен до конца дня, сосед вошёл
@@ -921,7 +921,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         // Assert: назавтра канал компаньонов снова открыт
@@ -951,7 +951,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         // Assert: слово-компаньон заглушено, слот не замещается глубиной списка
@@ -987,7 +987,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         // Assert: слова известного источника притягиваются как раньше
@@ -1022,7 +1022,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             crate::domain::NewCardPolicy::Exclude,
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         );
 
         // Assert

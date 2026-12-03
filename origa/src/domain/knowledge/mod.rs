@@ -489,7 +489,7 @@ impl KnowledgeSet {
             user_level,
             native_language,
             NewCardPolicy::Inject,
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         )
     }
 

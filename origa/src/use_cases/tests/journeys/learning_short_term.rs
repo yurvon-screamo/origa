@@ -40,7 +40,7 @@ async fn select_cards_to_lesson_includes_high_difficulty_cards() {
         .execute(
             NewCardPolicy::Inject,
             &JlptContent::new(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         )
         .await
         .unwrap();
@@ -58,7 +58,7 @@ async fn select_cards_to_lesson_includes_new_cards() {
         .execute(
             NewCardPolicy::Inject,
             &JlptContent::new(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         )
         .await
         .unwrap();
@@ -79,7 +79,7 @@ async fn select_cards_to_lesson_returns_empty_for_empty_knowledge_set() {
         .execute(
             NewCardPolicy::Inject,
             &JlptContent::new(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         )
         .await
         .unwrap();
@@ -140,7 +140,7 @@ async fn full_short_term_cycle_processes_all_cards() {
         .execute(
             NewCardPolicy::Inject,
             &JlptContent::new(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         )
         .await
         .unwrap();
@@ -223,7 +223,7 @@ async fn padding_cards_are_marked_as_short_term() {
         .execute(
             NewCardPolicy::Inject,
             &JlptContent::new(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         )
         .await
         .unwrap();

@@ -20,7 +20,7 @@ async fn select_cards_to_lesson_returns_cards() {
         .execute(
             NewCardPolicy::Inject,
             &JlptContent::new(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         )
         .await
         .unwrap();
@@ -41,7 +41,7 @@ async fn select_cards_to_lesson_returns_empty_for_empty_knowledge_set() {
         .execute(
             NewCardPolicy::Inject,
             &JlptContent::new(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         )
         .await
         .unwrap();
@@ -89,7 +89,7 @@ async fn full_lesson_cycle_updates_history() {
         .execute(
             NewCardPolicy::Inject,
             &JlptContent::new(),
-            &mut LessonRandomizer::from_entropy(),
+            &mut LessonRandomizer::from_seed(42),
         )
         .await
         .unwrap();
