@@ -233,10 +233,16 @@ async function completeQuickAddProof(ctx: {
 
   // The reviewer's counter proof, without leaving the SPA: sidebar nav
   // keeps the WASM instance (and the card-bearing user) alive.
+  console.warn(
+    `[shots:token-popup-add] idb after verdict: [${await idbUserRows(ctx.page)}]`,
+  );
   await ctx.page.locator('[data-testid="sidebar-tab-words"]').click();
   await ctx.page
     .getByTestId("words-grid")
     .waitFor({ state: "visible", timeout: 30_000 });
+  console.warn(
+    `[shots:token-popup-add] nav done, url=${ctx.page.url()}, idb=[${await idbUserRows(ctx.page)}]`,
+  );
   const gridWords = await ctx.page
     .locator('[data-testid="words-card-item"]')
     .allTextContents();
