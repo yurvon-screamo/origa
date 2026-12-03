@@ -156,6 +156,44 @@ on the developer's machine, but the onboarding flow of a fresh profile is
 not verified in a pipeline yet (ADR-066, "Not Done Here"; ADR-067). The
 weekly job follows that work.
 
+### Fixed lesson hands (`lessonSeed`)
+
+Which view a lesson card gets is the product's lesson randomizer, and a
+rare view (yesno is a few percent of the hand) is a lottery no reroll
+budget can guarantee. A scenario that needs a view orders the hand: its
+catalog descriptor carries
+
+```ts
+lessonSeed: { seed: <n>, expect: { kind: "<LessonKind>", withinCards: <n> }, note: "…" }
+```
+
+and the scenario opens `/lesson?seed=<n>` (`pinnedLessonRoute`) — the
+build runs on that seed, so desktop and mobile (different profiles) see
+the same sequence of views. The walk goes on until the order and the
+scenario's goals are captured, never past `withinCards`; a hand that
+never dealt the order fails with `pinned lesson drifted: … re-pin` —
+there are no rerolls for a pinned scenario.
+
+- **Presets of a pinned scenario** must order the hand by data, not by
+  stored-map order: `due-words`/`due-hard-words` pick the due slice by
+  word text and give every due card its own review date
+  (`DUE_DATE_STEP_MS`); `due-corpus` does the same by kanji. Equal dates
+  fall back to card ids, which differ per profile.
+- **Re-pin.** The error names the expected kind. The product changed
+  what its lesson build draws; pick a new seed on one profile and write
+  it into the catalog: open a session with the scenario's preset, keep
+  the profile snapshot (`readStoredUser`), and for each candidate
+  restore the snapshot (`writeStoredUser`), open `/lesson?seed=<n>` and
+  walk `within` cards, logging kinds (`detectKind` gives the shared
+  vocabulary). The first seed that meets `expect` and the scenario's
+  goals is the new pin. An entry in `/lesson?seed=` costs about twenty
+  seconds on a ready profile. Twenty candidates without a hit is a
+  product change to look at, not a seed problem — report it on the task.
+- **`LessonKind`** lives in `shots/pin.ts`; the markers are
+  `QUESTION_MARKERS` of `scenarios/review-body.ts`. A `phrase-listen`
+  card carries `quiz-option-*` buttons too, so the shared detector checks
+  its player inside an already matched `quiz`.
+
 ### Screen examiner (`--examine`, pre-release manual testing)
 
 `capture --examine` sends every captured screen through a local d3
