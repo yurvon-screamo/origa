@@ -236,6 +236,11 @@ async function completeQuickAddProof(ctx: {
   console.warn(
     `[shots:token-popup-add] idb after verdict: [${await idbUserRows(ctx.page)}]`,
   );
+  // Home first: /words/:word and /words share the route component, so a
+  // direct sidebar hop reuses the mounted list context with its stale
+  // pre-click read; going through another route forces a remount.
+  await ctx.page.locator('[data-testid="sidebar-tab-home"]').click();
+  await ctx.page.waitForTimeout(1_000);
   await ctx.page.locator('[data-testid="sidebar-tab-words"]').click();
   await ctx.page
     .getByTestId("words-grid")
