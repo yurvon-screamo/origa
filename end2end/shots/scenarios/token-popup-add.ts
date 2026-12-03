@@ -232,20 +232,11 @@ async function completeQuickAddProof(ctx: {
   console.warn(
     `[shots:token-popup-add] idb after verdict: [${await idbUserRows(ctx.page)}]`,
   );
-  // Home first: /words/:word and /words share the route component, so a
-  // direct nav hop reuses the mounted list context with its stale
-  // pre-click read; going through another route forces a remount. The
-  // nav control differs per viewport: the desktop sidebar vs the mobile
-  // bottom bar (`.or` matches whichever is in the DOM).
-  const homeLink = ctx.page
-    .getByTestId("sidebar-tab-home")
-    .or(ctx.page.getByTestId("bottom-tab-home"));
-  await homeLink.click();
-  await ctx.page.waitForTimeout(1_000);
-  const wordsLink = ctx.page
-    .getByTestId("sidebar-tab-words")
-    .or(ctx.page.getByTestId("bottom-tab-words"));
-  await wordsLink.click();
+  // The detail page's breadcrumb link SPA-navigates to the list (a full
+  // reload here would race the in-flight sync and drop the fresh card
+  // from the session). The breadcrumb anchor carries no test-id — the
+  // href is its only stable marker.
+  await ctx.page.locator('a[href="/words"]').first().click();
   await ctx.page
     .getByTestId("words-grid")
     .waitFor({ state: "visible", timeout: 30_000 });
