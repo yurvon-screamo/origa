@@ -17,10 +17,13 @@ pub(crate) fn build_lesson_core(
     jlpt_content: &JlptContent,
     native_language: NativeLanguage,
     policy: NewCardPolicy,
+    randomizer: &mut LessonRandomizer,
 ) -> LessonData {
     let now = Utc::now();
     let mut all_cards = knowledge_set.study_cards().iter().collect::<Vec<_>>();
-    all_cards.sort_by_key(|(_, card)| card.memory().next_review_date());
+    // Equal dates keep the order of card ids: the map's iteration order
+    // must not decide which cards a lesson holds.
+    all_cards.sort_by_key(|(id, card)| (card.memory().next_review_date(), **id));
 
     let favorite_cards: Vec<_> = all_cards
         .iter()
@@ -45,7 +48,6 @@ pub(crate) fn build_lesson_core(
     let mut selected_cards = collect_ghost_hand(&all_cards, &favorite_ids, now);
 
     collect_core_high_difficulty(&all_cards, &mut selected_cards, &favorite_ids, now);
-    let mut rng = rand::rng();
     if policy == NewCardPolicy::Inject {
         collect_core_new_cards(
             &all_cards,
@@ -53,7 +55,7 @@ pub(crate) fn build_lesson_core(
             &favorite_ids,
             daily_new_limit.saturating_sub(knowledge_set.new_cards_studied_today()),
             jlpt_content,
-            &mut rng,
+            randomizer,
             now,
         );
     }
@@ -68,8 +70,9 @@ pub(crate) fn build_lesson_core(
         &padding_cards,
         knowledge_set,
         native_language,
+        randomizer,
     );
-    cards.shuffle(&mut rand::rng());
+    cards.shuffle(&mut *randomizer);
     let core_count = cards.len();
 
     LessonData { cards, core_count }
@@ -119,7 +122,12 @@ pub(super) fn collect_ghost_hand<'a>(
         .filter(|(id, card)| !favorite_ids.contains(id) && card.memory().ghost_hand_ready(now))
         .copied()
         .collect();
-    hand.sort_by_key(|(_, card)| card.memory().ghost().and_then(|g| g.due_at().copied()));
+    hand.sort_by_key(|(id, card)| {
+        (
+            card.memory().ghost().and_then(|g| g.due_at().copied()),
+            **id,
+        )
+    });
     hand.into_iter().take(limit).collect()
 }
 
@@ -243,7 +251,7 @@ pub(super) fn collect_padding<'a>(
         })
         .copied()
         .collect();
-    candidates.sort_by_key(|(_, card)| card.memory().next_review_date());
+    candidates.sort_by_key(|(id, card)| (card.memory().next_review_date(), **id));
     candidates.into_iter().take(needed).collect()
 }
 
@@ -262,6 +270,7 @@ pub(super) fn build_core_lesson_cards(
     padding_cards: &[(&Ulid, &StudyCard)],
     knowledge_set: &KnowledgeSet,
     native_language: NativeLanguage,
+    randomizer: &mut LessonRandomizer,
 ) -> Vec<(Ulid, LessonCard)> {
     let padding_ids: HashSet<_> = padding_cards.iter().map(|(id, _)| **id).collect();
     let mut generator = LessonViewGenerator::new(knowledge_set, native_language);
@@ -269,7 +278,7 @@ pub(super) fn build_core_lesson_cards(
     let favorite_lessons: Vec<_> = favorite_cards
         .iter()
         .map(|(card_id, study_card)| {
-            let view = generator.apply_view(study_card, study_card.is_new(), &mut rand::rng());
+            let view = generator.apply_view(study_card, study_card.is_new(), randomizer);
             let is_short_term = padding_ids.contains(card_id);
             (**card_id, LessonCard::new(**card_id, view, is_short_term))
         })
@@ -278,7 +287,7 @@ pub(super) fn build_core_lesson_cards(
     let selected_lessons: Vec<_> = selected_cards
         .iter()
         .map(|(card_id, study_card)| {
-            let view = generator.apply_view(study_card, study_card.is_new(), &mut rand::rng());
+            let view = generator.apply_view(study_card, study_card.is_new(), randomizer);
             let is_short_term = padding_ids.contains(card_id);
             (**card_id, LessonCard::new(**card_id, view, is_short_term))
         })
@@ -287,7 +296,7 @@ pub(super) fn build_core_lesson_cards(
     let padding_lessons: Vec<_> = padding_cards
         .iter()
         .map(|(card_id, study_card)| {
-            let view = generator.apply_view(study_card, study_card.is_new(), &mut rand::rng());
+            let view = generator.apply_view(study_card, study_card.is_new(), randomizer);
             (**card_id, LessonCard::new(**card_id, view, true))
         })
         .collect();

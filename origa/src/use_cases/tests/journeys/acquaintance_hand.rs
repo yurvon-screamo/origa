@@ -3,8 +3,8 @@
 
 use crate::domain::RatingContext;
 use crate::domain::{
-    Card, DailyBudget, JlptContent, NativeLanguage, NewCardPolicy, OrigaError, RateMode, Rating,
-    User,
+    Card, DailyBudget, JlptContent, LessonRandomizer, NativeLanguage, NewCardPolicy, OrigaError,
+    RateMode, Rating, User,
 };
 use crate::traits::UserRepository;
 use crate::use_cases::tests::fixtures::{InMemoryUserRepository, create_test_vocab_card};
@@ -549,6 +549,7 @@ fn favorited_unknown_card_never_enters_exclude_review_but_enters_inject() {
         level,
         lang,
         NewCardPolicy::Exclude,
+        &mut LessonRandomizer::from_entropy(),
     );
 
     // Assert Inject (историческое поведение): избранная новая попадает в урок

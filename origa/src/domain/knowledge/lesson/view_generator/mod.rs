@@ -63,15 +63,19 @@ impl<'a> LessonViewGenerator<'a> {
         // грамматика ещё не прошла руку знакомства — её слайд юзер
         // не видел, и рейтинг мутированного слова не должен уводить её
         // из «новых» в обход знакомства.
-        let known_grammars: Vec<_> = knowledge_set
+        // By card id: the grammar a mutated word gets is drawn from this
+        // list, and a seeded lesson build must draw the same one twice.
+        let mut known_grammars: Vec<_> = knowledge_set
             .study_cards()
-            .values()
-            .filter(|study_card| !study_card.memory().is_new())
-            .filter_map(|x| match x.card() {
-                Card::Grammar(grammar_rule_card) => Some(grammar_rule_card.clone()),
+            .iter()
+            .filter(|(_, study_card)| !study_card.memory().is_new())
+            .filter_map(|(id, study_card)| match study_card.card() {
+                Card::Grammar(grammar_rule_card) => Some((*id, grammar_rule_card.clone())),
                 _ => None,
             })
             .collect();
+        known_grammars.sort_by_key(|(id, _)| *id);
+        let known_grammars = known_grammars.into_iter().map(|(_, rule)| rule).collect();
 
         Self {
             knowledge_set,
@@ -133,6 +137,7 @@ impl<'a> LessonViewGenerator<'a> {
                         card.clone(),
                         self.knowledge_set,
                         &self.native_language,
+                        rng,
                     )
                     .unwrap_or_else(|_| LessonCardView::Normal(card.clone()))
                 } else {
@@ -200,10 +205,10 @@ impl<'a> LessonViewGenerator<'a> {
         if rand_val < PROB_KANJI_NORMAL {
             LessonCardView::Normal(card.clone())
         } else if rand_val < PROB_KANJI_READING_QUIZ {
-            generation::generate_kanji_reading_quiz(card.clone(), same_type_cards, kanji_cache)
+            generation::generate_kanji_reading_quiz(card.clone(), same_type_cards, kanji_cache, rng)
                 .unwrap_or_else(|_| LessonCardView::Normal(card.clone()))
         } else if rand_val < PROB_KANJI_QUIZ {
-            generation::generate_quiz(card.clone(), same_type_cards, &native_language)
+            generation::generate_quiz(card.clone(), same_type_cards, &native_language, rng)
                 .unwrap_or_else(|_| LessonCardView::Normal(card.clone()))
         } else if rand_val < PROB_KANJI_YESNO {
             generation::generate_yesno(card.clone(), same_type_cards, &native_language, rng)
@@ -256,7 +261,7 @@ impl<'a> LessonViewGenerator<'a> {
             if rand_val < PROB_HD_NORMAL_VIEW {
                 LessonCardView::Normal(card.clone())
             } else if rand_val < PROB_HD_QUIZ_VIEW {
-                generation::generate_quiz(card.clone(), same_type_cards, &self.native_language)
+                generation::generate_quiz(card.clone(), same_type_cards, &self.native_language, rng)
                     .unwrap_or_else(|_| LessonCardView::Normal(card.clone()))
             } else if rand_val < PROB_HD_YESNO_VIEW {
                 generation::generate_yesno(
@@ -294,7 +299,7 @@ impl<'a> LessonViewGenerator<'a> {
             return LessonCardView::Normal(card.clone());
         }
 
-        generation::generate_phrase_quiz(card.clone(), same_type_cards, &self.native_language)
+        generation::generate_phrase_quiz(card.clone(), same_type_cards, &self.native_language, rng)
             .unwrap_or_else(|| LessonCardView::Normal(card.clone()))
     }
 }

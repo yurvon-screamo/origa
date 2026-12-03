@@ -5,7 +5,7 @@ use chrono::{DateTime, Utc};
 use rand::seq::SliceRandom;
 use ulid::Ulid;
 
-use super::lesson::{LessonCard, LessonData, LessonViewGenerator};
+use super::lesson::{LessonCard, LessonData, LessonRandomizer, LessonViewGenerator};
 use super::{Card, CardType, KnowledgeSet, StudyCard};
 use crate::domain::{JapaneseLevel, JlptContent, NativeLanguage};
 

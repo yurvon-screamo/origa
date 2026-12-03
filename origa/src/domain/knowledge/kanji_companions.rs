@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use chrono::{DateTime, Utc};
 use ulid::Ulid;
 
-use super::lesson::{LessonCard, LessonData, LessonViewGenerator};
+use super::lesson::{LessonCard, LessonData, LessonRandomizer, LessonViewGenerator};
 use super::{Card, KnowledgeSet, MAX_COMPANION_WORDS};
 use crate::dictionary::kanji::get_kanji_info;
 use crate::domain::japanese::JapaneseChar;
@@ -18,6 +18,7 @@ pub(crate) fn add_kanji_companions(
     user_level: JapaneseLevel,
     native_language: NativeLanguage,
     now: DateTime<Utc>,
+    randomizer: &mut LessonRandomizer,
 ) -> LessonData {
     let already_in_lesson: HashSet<Ulid> = lesson_data.cards.iter().map(|(id, _)| *id).collect();
 
@@ -27,6 +28,7 @@ pub(crate) fn add_kanji_companions(
         already_in_lesson,
         native_language,
         now,
+        randomizer,
     );
 
     add_reverse_companions(
@@ -36,6 +38,7 @@ pub(crate) fn add_kanji_companions(
         &already_in_lesson,
         native_language,
         now,
+        randomizer,
     )
 }
 
@@ -45,6 +48,7 @@ fn add_forward_companions(
     mut already_in_lesson: HashSet<Ulid>,
     native_language: NativeLanguage,
     now: DateTime<Utc>,
+    randomizer: &mut LessonRandomizer,
 ) -> (LessonData, HashSet<Ulid>) {
     let kanji_ids = collect_kanji_ids(&lesson_data, knowledge_set);
     if kanji_ids.is_empty() {
@@ -61,7 +65,13 @@ fn add_forward_companions(
     }
 
     (
-        append_companions(lesson_data, knowledge_set, &companions, native_language),
+        append_companions(
+            lesson_data,
+            knowledge_set,
+            &companions,
+            native_language,
+            randomizer,
+        ),
         already_in_lesson,
     )
 }
@@ -73,6 +83,7 @@ fn add_reverse_companions(
     already_in_lesson: &HashSet<Ulid>,
     native_language: NativeLanguage,
     now: DateTime<Utc>,
+    randomizer: &mut LessonRandomizer,
 ) -> LessonData {
     let kanji_index: HashMap<char, (&Ulid, &super::StudyCard)> = knowledge_set
         .study_cards()
@@ -106,13 +117,16 @@ fn add_reverse_companions(
         .take(MAX_REVERSE_COMPANION_CARDS_PER_LESSON)
         .collect();
 
-    append_companions(lesson_data, knowledge_set, &capped, native_language)
+    append_companions(
+        lesson_data,
+        knowledge_set,
+        &capped,
+        native_language,
+        randomizer,
+    )
 }
 
-fn collect_kanji_from_vocab(
-    lesson_data: &LessonData,
-    knowledge_set: &KnowledgeSet,
-) -> HashSet<char> {
+fn collect_kanji_from_vocab(lesson_data: &LessonData, knowledge_set: &KnowledgeSet) -> Vec<char> {
     let mut kanji_chars = HashSet::new();
 
     for (id, _) in &lesson_data.cards {
@@ -130,11 +144,15 @@ fn collect_kanji_from_vocab(
         }
     }
 
-    kanji_chars
+    // A fixed order: the reverse companions are cut at a cap, and a
+    // seeded lesson build must keep the same ones.
+    let mut ordered: Vec<char> = kanji_chars.into_iter().collect();
+    ordered.sort_unstable();
+    ordered
 }
 
 fn find_reverse_companions<'a>(
-    kanji_chars: &HashSet<char>,
+    kanji_chars: &[char],
     kanji_index: &HashMap<char, (&'a Ulid, &'a super::StudyCard)>,
     already_in_lesson: &HashSet<Ulid>,
     user_level: JapaneseLevel,
@@ -257,9 +275,13 @@ fn find_vocab_card<'a>(
     word: &str,
 ) -> Option<(&'a Ulid, &'a super::StudyCard)> {
     let key = super::word_key(word);
-    knowledge_set.study_cards().iter().find(|(_, sc)| {
-        matches!(sc.card(), Card::Vocabulary(vocab) if super::word_key(vocab.word().text()) == key)
-    })
+    knowledge_set
+        .study_cards()
+        .iter()
+        .filter(|(_, sc)| {
+            matches!(sc.card(), Card::Vocabulary(vocab) if super::word_key(vocab.word().text()) == key)
+        })
+        .min_by_key(|(id, _)| **id)
 }
 
 fn append_companions(
@@ -267,13 +289,14 @@ fn append_companions(
     knowledge_set: &KnowledgeSet,
     companions: &[(Ulid, &super::StudyCard)],
     native_language: NativeLanguage,
+    randomizer: &mut LessonRandomizer,
 ) -> LessonData {
     let mut generator = LessonViewGenerator::new(knowledge_set, native_language);
 
     let companion_lessons: Vec<(Ulid, LessonCard)> = companions
         .iter()
         .map(|(card_id, study_card)| {
-            let view = generator.apply_view(study_card, study_card.is_new(), &mut rand::rng());
+            let view = generator.apply_view(study_card, study_card.is_new(), randomizer);
             (*card_id, LessonCard::new(*card_id, view, false))
         })
         .collect();
@@ -314,7 +337,8 @@ mod tests {
             .iter()
             .map(|id| {
                 let sc = knowledge_set.get_card(*id).unwrap();
-                let view = generator.apply_view(sc, sc.is_new(), &mut rand::rng());
+                let view =
+                    generator.apply_view(sc, sc.is_new(), &mut LessonRandomizer::from_entropy());
                 (*id, LessonCard::new(*id, view, false))
             })
             .collect();
@@ -340,6 +364,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
+            &mut LessonRandomizer::from_entropy(),
         );
 
         assert!(
@@ -373,6 +398,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
+            &mut LessonRandomizer::from_entropy(),
         );
 
         // Assert
@@ -431,6 +457,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
+            &mut LessonRandomizer::from_entropy(),
         );
 
         let companion_count = result.len() - lesson_card_ids.len();
@@ -463,6 +490,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
+            &mut LessonRandomizer::from_entropy(),
         );
 
         let count = result
@@ -490,6 +518,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
+            &mut LessonRandomizer::from_entropy(),
         );
 
         assert_eq!(
@@ -521,6 +550,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
+            &mut LessonRandomizer::from_entropy(),
         );
 
         assert!(
@@ -565,8 +595,14 @@ mod tests {
         let lesson = build_empty_lesson_with_cards(&ks, &[*vocab_sc.card_id()]);
 
         let user_level = nichi_level;
-        let result =
-            add_kanji_companions(lesson, &ks, user_level, NativeLanguage::Russian, Utc::now());
+        let result = add_kanji_companions(
+            lesson,
+            &ks,
+            user_level,
+            NativeLanguage::Russian,
+            Utc::now(),
+            &mut LessonRandomizer::from_entropy(),
+        );
 
         assert!(
             result.contains_key(kanji_nichi_sc.card_id()),
@@ -594,6 +630,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
+            &mut LessonRandomizer::from_entropy(),
         );
 
         let count = result
@@ -622,6 +659,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
+            &mut LessonRandomizer::from_entropy(),
         );
 
         assert!(
@@ -659,6 +697,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
+            &mut LessonRandomizer::from_entropy(),
         );
 
         let count = result
@@ -698,6 +737,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
+            &mut LessonRandomizer::from_entropy(),
         );
 
         let reverse_count = result.cards.len() - vocab_ids.len();
@@ -749,6 +789,7 @@ mod tests {
             JapaneseLevel::N1,
             NativeLanguage::Russian,
             Utc::now(),
+            &mut LessonRandomizer::from_entropy(),
         );
 
         let reverse_count = result.cards.len() - lesson_card_ids.len();
@@ -792,6 +833,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
+            &mut LessonRandomizer::from_entropy(),
         );
 
         assert!(
@@ -843,6 +885,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
+            &mut LessonRandomizer::from_entropy(),
         );
 
         // Assert: отмеченный кандзи заглушен до конца дня, сосед вошёл
@@ -878,6 +921,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
+            &mut LessonRandomizer::from_entropy(),
         );
 
         // Assert: назавтра канал компаньонов снова открыт
@@ -907,6 +951,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
+            &mut LessonRandomizer::from_entropy(),
         );
 
         // Assert: слово-компаньон заглушено, слот не замещается глубиной списка
@@ -942,6 +987,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             Utc::now(),
+            &mut LessonRandomizer::from_entropy(),
         );
 
         // Assert: слова известного источника притягиваются как раньше
@@ -976,6 +1022,7 @@ mod tests {
             JapaneseLevel::N5,
             NativeLanguage::Russian,
             crate::domain::NewCardPolicy::Exclude,
+            &mut LessonRandomizer::from_entropy(),
         );
 
         // Assert
