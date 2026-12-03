@@ -297,8 +297,8 @@ Linux-каналы: `.deb` (Debian/Ubuntu) + `.rpm` (RHEL/Fedora) — оба с 
 
 ### Tone rules (наследуются от лендинга + дополнения)
 
-- Те же правила, что в `docs/landing-content-plan.md §10`: без pricing, open source, license, BSL,
-  без superlatives, без humor, прямое обращение "you"/"вы".
+- Без pricing, open source, license, BSL, без superlatives, без humor,
+  прямое обращение "you"/"вы".
 - **Без сравнений с конкурентами.** `/compare` уже это закрывает. docs = "как работает + как пользоваться",
   не "чем лучше".
 - **Без конкретных чисел**, которые могут меняться между релизами: cards/day, FSRS-параметры, размеры
