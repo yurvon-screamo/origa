@@ -7,7 +7,6 @@ import type { ShotContext, ShotSink } from "../types.ts";
 import {
   closePopup,
   gotoSoon,
-  normalizeSurface,
   openToken,
   settlePopup,
 } from "./token-popup.ts";
@@ -17,7 +16,6 @@ import {
   findSurfaceByText,
   findToken,
   gridSearchCount,
-  resolveTarget,
 } from "./token-popup-scan.ts";
 
 /**
@@ -88,15 +86,6 @@ async function candidateForms(page: Page, word: string): Promise<string[]> {
     }
   }
   return [...forms];
-}
-
-/** Total stored cards on the /words grid (no search filter). */
-async function gridCountAll(page: Page): Promise<number> {
-  await gotoSoon(page, "/words");
-  await page
-    .getByTestId("words-grid")
-    .waitFor({ state: "visible", timeout: 30_000 });
-  return await page.getByTestId("words-card-item").count();
 }
 
 /** Opens a candidate word page and waits for its example tokens. */
@@ -203,7 +192,6 @@ async function attemptToken(ctx: {
   candidate: string;
   word: string;
 }): Promise<"done" | "skip"> {
-  const beforeCount = await gridCountAll(ctx.page);
   await openCandidateTokens(ctx.page, ctx.candidate);
   await expectOfferState(ctx.page, ctx.word, "visible");
   await ctx.sink.shot("token-popup-add-visible", {
