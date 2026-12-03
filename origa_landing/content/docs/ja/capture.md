@@ -3,7 +3,7 @@ title: "キャプチャ: OrigaのOCRと音声認識"
 slug: /docs/capture
 locale: ja
 meta_title: "Origaのキャプチャ — OCRと音声認識"
-meta_description: "OrigaのOCRと音声認識の仕組み:多くのプラットフォームで端末内で動くOCRと音声文字起こし、macOSのファイル文字起こしとライブ認識はOSの音声認識サービス経由、モデルのダウンロードタイミング、対応形式、既知の限界。"
+meta_description: "OrigaのOCRと音声認識の仕組み:多くのプラットフォームで端末内で動くOCRと音声文字起こし、macOSのファイル文字起こしとiOS・Android・macOSのライブ認識はOSの音声認識サービス経由、モデルのダウンロードタイミング、対応形式、既知の限界。"
 target_keywords: ["日本語 ocr アプリ", "日本語 音声認識 オフライン", "日本語 stt", "漫画 単語帳 自動", "日本語 文字認識 学習"]
 lastmod: 2026-12-04
 status: ready

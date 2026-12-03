@@ -271,14 +271,14 @@ fn terms_disclose_platform_speech_recognition() {
 
 #[test]
 fn landing_strings_make_no_never_uploaded_promises() {
-    // Per locale: (old local-title, cloud-silence, full-offline download,
-    // full-offline meta, local-STT) markers that promised more than the app
-    // does.
     // Per locale: (old local-title, cloud-silence, full-offline home
     // principle, full-offline download subtitle, full-offline download meta,
     // local-STT) markers that promised more than the app does. Each field
-    // keeps its own round-1 marker so a revert of any single field to the
-    // master wording turns the gate red again.
+    // keeps its own master-baseline marker so a revert of any single field
+    // turns the gate red again. The vi download markers are empty by
+    // design: the vi download strings on master never claimed offline
+    // completeness ("Học tiếng Nhật ngoại tuyến" is a capability claim),
+    // so there is no baseline to pin there.
     let cases: &[(Locale, &str, &str, &str, &str, &str, &str)] = &[
         (
             Locale::En,
@@ -387,6 +387,8 @@ const DOCS_BANNED_MARKERS: &[(Locale, &[&str])] = &[
             "how on-device recognition works",
             "the app runs offline",
             "all processing happens locally",
+            "both features run on your device",
+            "the processing never sends your photos or recordings",
             // old meta_description / meta_title claims
             "on-device ocr and audio-file transcription",
             "live mobile recognition",
@@ -401,6 +403,8 @@ const DOCS_BANNED_MARKERS: &[(Locale, &[&str])] = &[
             "распознавание на устройстве",
             "приложение работает офлайн",
             "обработка полностью локальная",
+            "обе функции работают на вашем устройстве",
+            "никогда не отправляет ваши фото или записи",
             // old meta_description claim
             "локальные ocr и расшифровка аудиофайлов",
         ],
@@ -415,6 +419,8 @@ const DOCS_BANNED_MARKERS: &[(Locale, &[&str])] = &[
             "端末上での認識の仕組み",
             "アプリはオフラインで動作します",
             "すべての処理はローカル",
+            "どちらの機能も端末上で動作し",
+            "が端末上で文字起こしし、認識したテキストを表示します",
             // old meta_description claim
             "端末内で動くocrと音声ファイルの文字起こし",
         ],
@@ -428,6 +434,9 @@ const DOCS_BANNED_MARKERS: &[(Locale, &[&str])] = &[
             "기기 내 인식의 작동 방식",
             "앱이 오프라인으로 작동합니다",
             "모든 처리는 로컬",
+            "두 기능 모두 기기에서 작동합니다",
+            "처리 과정은 사진이나 녹음을 서버로 보내지 않습니다",
+            "기기에서 전사하고 인식된 텍스트를 보여줍니다",
             // old meta_description claim
             "기기에서 실행되는 ocr과 오디오 파일 전사",
         ],
@@ -441,6 +450,9 @@ const DOCS_BANNED_MARKERS: &[(Locale, &[&str])] = &[
             "nhận dạng trên máy hoạt động",
             "ứng dụng chạy ngoại tuyến",
             "mọi xử lý chạy cục bộ",
+            "cả hai tính năng chạy trên máy của bạn",
+            "quá trình xử lý không bao giờ gửi ảnh hay bản ghi",
+            "chuyển thành văn bản trên máy bằng mô hình nhận dạng giọng nói",
             // old meta_description claim
             "chép tệp âm thanh chạy trên máy, nhận dạng trực tiếp trên di động",
         ],
@@ -448,7 +460,7 @@ const DOCS_BANNED_MARKERS: &[(Locale, &[&str])] = &[
 ];
 
 /// Case-insensitive containment: the meta_title/meta_description claims were
-/// missed in round 2 because the markers were case-sensitive.
+/// missed because the markers were case-sensitive.
 fn contains_ignore_case(haystack: &str, needle: &str) -> bool {
     haystack.to_lowercase().contains(&needle.to_lowercase())
 }
@@ -480,10 +492,10 @@ fn docs_pages_keep_the_platform_asr_scoping() {
             if page == "capture" {
                 let marker = match locale {
                     Locale::En => "built into macOS",
-                    Locale::Ru => "на macOS",
-                    Locale::Ja => "macOSでは",
-                    Locale::Ko => "macOS의",
-                    Locale::Vi => "trên macOS",
+                    Locale::Ru => "macOS (Apple)",
+                    Locale::Ja => "macOS内蔵",
+                    Locale::Ko => "macOS 내장",
+                    Locale::Vi => "của macOS",
                 };
                 assert!(
                     contains_ignore_case(&text, marker),
@@ -495,32 +507,34 @@ fn docs_pages_keep_the_platform_asr_scoping() {
     }
 }
 
-/// The README files carried the same claims from master (nothing-is-sent /
-/// all-AI-local) and from the round-1 rewrite (no macOS exception); they are
-/// not compiled into the landing crate, so the gate reads them from the repo
-/// root. Markers cover both baselines.
+/// The README files carried the same claims on master (nothing-is-sent /
+/// all-AI-local) and in the intermediate rewrite (no macOS exception); they
+/// are not compiled into the landing crate, so the gate reads them from the
+/// repo root. Markers cover both baselines.
 const README_BANNED_MARKERS: &[(Locale, &str, &[&str])] = &[
     (
         Locale::En,
         "except on macOS",
         &[
+            "ai processing runs locally on your device",
             "transcription run on your device; live speech recognition on mobile",
             "photos and uploaded audio never leave it",
             "live mobile speech recognition",
             "never uploaded",
             "all ai models run locally",
+            "full functionality without internet",
         ],
     ),
     (
         Locale::Ru,
         "на macOS",
         &[
-            "работают на устройстве,\nживое распознавание речи на мобильных",
+            "ии-обработка работает локально",
             "фото и загруженное аудио его не покидают",
             "живое распознавание речи на мобильных",
-            "ии-обработка работает локально",
             "все ИИ-модели работают локально",
             "не загружаются во внешние сервисы",
+            "полноценная работа без интернета",
         ],
     ),
     (
@@ -533,6 +547,7 @@ const README_BANNED_MARKERS: &[(Locale, &str, &[&str])] = &[
             "ai 처리는 기기 내에서",
             "모든 ai 모델은 기기에서",
             "외부로 전송되지 않습니다",
+            "인터넷 없이 모든 기능을 사용할 수 있습니다",
         ],
     ),
     (
@@ -544,6 +559,7 @@ const README_BANNED_MARKERS: &[(Locale, &str, &[&str])] = &[
             "nhận dạng giọng nói trực tiếp trên di động",
             "chạy cục bộ",
             "không tải lên dịch vụ bên ngoài",
+            "đầy đủ chức năng không cần internet",
         ],
     ),
 ];

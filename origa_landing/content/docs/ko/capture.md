@@ -3,7 +3,7 @@ title: "Origa 캡처: OCR과 음성 인식"
 slug: /docs/capture
 locale: ko
 meta_title: "Origa 캡처 — OCR과 음성 인식"
-meta_description: "Origa의 OCR과 음성 인식 작동 방식: 대부분 플랫폼에서 기기에서 실행되는 OCR과 오디오 전사, macOS의 파일 전사와 실시간 인식은 OS 음성 인식 서비스로 처리, 모델 다운로드 시점, 지원 형식, 알려진 한계."
+meta_description: "Origa의 OCR과 음성 인식 작동 방식: 대부분 플랫폼에서 기기에서 실행되는 OCR과 오디오 전사, macOS의 파일 전사와 macOS·iOS·Android의 실시간 인식은 OS 음성 인식 서비스로 처리, 모델 다운로드 시점, 지원 형식, 알려진 한계."
 target_keywords: ["일본어 ocr 앱", "일본어 음성 인식", "일본어 stt 오프라인", "일본어 텍스트 인식", "ocr 일본어 학습"]
 lastmod: 2026-12-04
 status: ready
