@@ -867,8 +867,15 @@ async fn fallback_renders_use_canonical_og_image() {
     // Fallback renders serve the canonical locale's article, so og:image
     // must follow the canonical locale, not the requested one: VI has no
     // jft-basic-ssw article and JA has no docs, both fall back to EN.
+    // Precondition: both URIs are fallbacks today (noindex). Once a
+    // VI/JA translation lands they turn native and this test must move
+    // with them.
     for uri in ["/vi/blog/jft-basic-ssw-japanese-test", "/ja/docs/fsrs"] {
         let body = get_body(uri).await;
+        assert!(
+            body.contains(r#"name="robots" content="noindex"#),
+            "{uri} must be a noindex fallback for this test to apply"
+        );
         assert!(
             body.contains(
                 r#"property="og:image" content="https://origa.uwuwu.net/images/en.hero.png""#
@@ -880,13 +887,20 @@ async fn fallback_renders_use_canonical_og_image() {
 
 #[tokio::test]
 async fn fallback_renders_use_canonical_twitter_image() {
-    // Tester pin for audit #1840 round 3: twitter:image rides the same
-    // canonical og_image as og:image. A fallback that fixes og:image but
-    // leaks the requested locale into twitter:image must fail here.
+    // Same canonical-image contract for twitter:image. The /ja/docs/fsrs
+    // case cannot discriminate today (JA maps to en either way); it guards
+    // the shape while the /vi/blog case below guards the behavior. Docs
+    // has no VI-fallback slug, so no discriminating docs case exists.
     for uri in ["/vi/blog/jft-basic-ssw-japanese-test", "/ja/docs/fsrs"] {
         let body = get_body(uri).await;
         assert!(
-            body.contains("https://origa.uwuwu.net/images/en.hero.png"),
+            body.contains(r#"name="robots" content="noindex"#),
+            "{uri} must be a noindex fallback for this test to apply"
+        );
+        assert!(
+            body.contains(
+                r#"name="twitter:image" content="https://origa.uwuwu.net/images/en.hero.png""#
+            ),
             "{uri} fallback twitter:image must be en.hero.png"
         );
         assert!(
