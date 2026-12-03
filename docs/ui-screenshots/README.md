@@ -8,14 +8,11 @@
 
 | Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| token-popup-add-after | token-popup | mobile | ru-RU | 390×844 | 2026-12-01T04:39:47.582Z | 25ee8dc7 | не загружен |
-| token-popup-add-visible | token-popup | mobile | ru-RU | 390×844 | 2026-12-01T04:39:44.109Z | 25ee8dc7 | не загружен |
-| token-popup-add-hidden | token-popup | mobile | ru-RU | 390×844 | 2026-12-01T04:39:38.217Z | 25ee8dc7 | не загружен |
+| token-popup-add-after | token-popup-add | desktop | ru-RU | 1280×800 | 2026-12-03T17:40:03.009Z | c50c5c1f | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-after--desktop-239c3faf.png) |
+| token-popup-add-visible | token-popup-add | desktop | ru-RU | 1280×800 | 2026-12-03T17:39:59.802Z | c50c5c1f | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-visible--desktop-268e285c.png) |
+| token-popup-add-hidden | token-popup-add | desktop | ru-RU | 1280×800 | 2026-12-03T17:39:45.298Z | c50c5c1f | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-hidden--desktop-fb64dc0d.png) |
+| token-popup-report | token-popup | desktop | ru-RU | 1280×800 | 2026-12-03T17:37:54.908Z | c50c5c1f | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup--token-popup-report--desktop-4ccb877e.png) |
 | token-popup-report | token-popup | mobile | ru-RU | 390×844 | 2026-12-01T04:39:29.471Z | 25ee8dc7 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/token-popup--token-popup-report--mobile-4b7908df.png) |
-| token-popup-add-after | token-popup | desktop | ru-RU | 1280×800 | 2026-12-01T04:37:40.188Z | 25ee8dc7 | не загружен |
-| token-popup-add-visible | token-popup | desktop | ru-RU | 1280×800 | 2026-12-01T04:37:36.971Z | 25ee8dc7 | не загружен |
-| token-popup-add-hidden | token-popup | desktop | ru-RU | 1280×800 | 2026-12-01T04:37:31.154Z | 25ee8dc7 | не загружен |
-| token-popup-report | token-popup | desktop | ru-RU | 1280×800 | 2026-12-01T04:37:21.612Z | 25ee8dc7 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/token-popup--token-popup-report--desktop-1050a4b0.png) |
 | grammar-delete-modal | grammar-detail | mobile | ru-RU | 390×844 | 2026-11-30T15:25:32.428Z | 47c6b400 | не загружен |
 | grammar-practice-complete | grammar-detail | mobile | ru-RU | 390×844 | 2026-11-30T15:25:30.434Z | 47c6b400 | не загружен |
 | grammar-practice-answer | grammar-detail | mobile | ru-RU | 390×844 | 2026-11-30T15:25:30.282Z | 47c6b400 | не загружен |

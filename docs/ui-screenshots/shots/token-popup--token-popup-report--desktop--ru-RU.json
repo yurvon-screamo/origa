@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 384890,
-  "sha256": "1d6d17a422bed2847f197964b09931d7d4f8d0cbdb3e076c207977313e16551d",
-  "capturedAt": "2026-12-01T04:37:21.612Z",
-  "commit": "25ee8dc78360708bc97b84baedf9777051d62a36",
+  "bytes": 364268,
+  "sha256": "4ccb877ee63419ee66a275108ea67dd060695cd0e00fea0350dc8409b0b0f285",
+  "capturedAt": "2026-12-03T17:37:54.908Z",
+  "commit": "c50c5c1f0c8aaf3a66cfd14506010dd45d5ad0aa",
   "baseURL": "http://localhost:1432",
   "cdnBaseUrl": "http://localhost:8092",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/token-popup--token-popup-report--desktop-1050a4b0.png",
-  "uploadedSha256": "1050a4b08eb54c84a53c90bd8e06ebeb7de2726c2ae8c204927b616d1b7bdbd6",
-  "uploadedAt": "2026-11-28T12:39:10.907Z"
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup--token-popup-report--desktop-4ccb877e.png",
+  "uploadedSha256": "4ccb877ee63419ee66a275108ea67dd060695cd0e00fea0350dc8409b0b0f285",
+  "uploadedAt": "2026-12-03T17:40:10.081Z"
 }
