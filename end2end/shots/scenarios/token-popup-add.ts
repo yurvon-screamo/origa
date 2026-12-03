@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 import { descriptors } from "../catalog.ts";
+import { waitForUserRecordWrite } from "../../helpers/syncwait.ts";
 import type { ShotScenario } from "../scenario.ts";
 import type { ShotContext, ShotSink } from "../types.ts";
 import {
@@ -119,79 +120,6 @@ async function openCandidateTokens(
   // token turns out unsuitable (stored under another spelling while the
   // gate honestly still offers it). Throws when the click wrote nothing.
  */
-/** Raw local-store rows (key:payload-size): the ground truth of what
- * save_sync's local write actually persisted, read in-page. */
-async function idbUserRows(page: Page): Promise<string> {
-  const rows = await page.evaluate(
-    () =>
-      new Promise<string[]>((resolve) => {
-        const open = indexedDB.open("origa");
-        open.onsuccess = () => {
-          const db = open.result as IDBDatabase;
-          try {
-            const tx = db.transaction(["users"], "readonly");
-            const out: string[] = [];
-            const cursorReq = tx.objectStore("users").openCursor();
-            cursorReq.onsuccess = (event) => {
-              const cursor = (
-                event.target as IDBRequest<IDBCursorWithValue | null>
-              ).result;
-              if (cursor) {
-                const value = cursor.value as { data?: unknown };
-                out.push(
-                  `${String(cursor.key)}:${JSON.stringify(value).length}`,
-                );
-                cursor.continue();
-              } else {
-                resolve(out);
-              }
-            };
-            cursorReq.onerror = () => resolve(["cursor-error"]);
-          } catch (e) {
-            resolve([`tx-error ${String(e)}`]);
-          }
-        };
-        open.onerror = () => resolve(["open-error"]);
-      }),
-  );
-  return rows.join(", ");
-}
-
-/** Parses the `user:<id>:<len>` payload size out of an idbUserRows dump. */
-function userRowSize(dump: string): number {
-  const row = dump.split(", ").find((r) => r.startsWith("user:"));
-  if (row === undefined) {
-    return 0;
-  }
-  return Number(row.split(":").at(-1)) || 0;
-}
-
-/**
- * The use case completes when its local write lands: save_sync writes
- * the card-bearing user into IndexedDB before touching the network, so
- * a grown user-row payload is the in-page completion signal — no
- * navigation, no restore race.
- */
-async function waitForLocalWrite(page: Page, idbBefore: string): Promise<void> {
-  const before = userRowSize(idbBefore);
-  const deadline = Date.now() + 90_000;
-  for (;;) {
-    const after = userRowSize(await idbUserRows(page));
-    if (after > before) {
-      console.warn(
-        `[shots:token-popup-add] local write landed: ${before} -> ${after}`,
-      );
-      return;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(
-        `local write never landed (user row ${before} -> ${after})`,
-      );
-    }
-    await page.waitForTimeout(3_000);
-  }
-}
-
 /**
  * The whole proof tail of one token, in-page wherever the product is
  * in-page: wait for the persisted card, reopen the token (the gate
@@ -206,9 +134,18 @@ async function completeQuickAddProof(ctx: {
   candidate: string;
   word: string;
   forms: string[];
-  idbBefore: string;
+  remoteWrite: Promise<{ ok: () => boolean; status: () => number }>;
 }): Promise<void> {
-  await waitForLocalWrite(ctx.page, ctx.idbBefore);
+  // The use case is complete when its save_sync lands on the server:
+  // the network-level witness (Playwright's response event) works even
+  // while the page's main thread is busy deflating the multi-megabyte
+  // push payload — in-page probes would stall with it.
+  const write = await ctx.remoteWrite;
+  expect(
+    write.ok(),
+    "the quick-add sync push must complete (use case finished)",
+  ).toBe(true);
+  console.warn("[shots:token-popup-add] sync push landed");
 
   // Reopen in-page: the gate performs a fresh repository read and the
   // button is gone — this frame IS the post-completion state.
@@ -229,9 +166,6 @@ async function completeQuickAddProof(ctx: {
 
   // The reviewer's counter proof, without leaving the SPA: sidebar nav
   // keeps the WASM instance (and the card-bearing user) alive.
-  console.warn(
-    `[shots:token-popup-add] idb after verdict: [${await idbUserRows(ctx.page)}]`,
-  );
   // The detail page's breadcrumb link SPA-navigates to the list (a full
   // reload here would race the in-flight sync and drop the fresh card
   // from the session). The breadcrumb anchor carries no test-id — the
@@ -276,7 +210,8 @@ async function attemptToken(ctx: {
     marker: "token-popup-add-word",
   });
   const forms = await candidateForms(ctx.page, ctx.word);
-  const idbBefore = await idbUserRows(ctx.page);
+  // Registered BEFORE the click (a fast push would slip past otherwise).
+  const remoteWrite = waitForUserRecordWrite(ctx.page, 600_000);
 
   await ctx.page.getByTestId("token-popup-add-word").click();
   // The click must close the popup: that proves the callback ran and the
@@ -289,8 +224,8 @@ async function attemptToken(ctx: {
     sink: ctx.sink,
     candidate: ctx.candidate,
     word: ctx.word,
-    forms: forms,
-    idbBefore: idbBefore,
+    forms,
+    remoteWrite,
   });
   return "done";
 }
