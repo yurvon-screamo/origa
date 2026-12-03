@@ -1,20 +1,26 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
-import { resolveCdnSource } from "../config.ts";
 import { readStoredUser, writeStoredUser } from "../seed.ts";
-import { byCodePoint, dueWords, selectDueSlice, wordOf } from "./due-words.ts";
+import { dueWords } from "./due-words.ts";
 import type { PresetContext } from "./index.ts";
 
 const iso = (ms: number) =>
   new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 
-/** How many phrases the lesson may draw — the tail cap of the lesson builder. */
-const KEPT_PHRASES = 5;
-/** One hour between two kept phrases: the lesson orders cards by date. */
-const KEPT_DATE_STEP_MS = 60 * 60 * 1000;
-const KEPT_DUE_BASE = "2020-01-01T00:00:00Z";
-const FAR_FUTURE = "2099-01-01T00:00:00Z";
+/** Two real corpus phrases with distinct Russian answers (chunk p0000). */
+const PHRASES = [
+  {
+    cardId: "01JQ0000000000000000000001",
+    phraseId: "00000000000011FR8YW9DXRPTJ",
+  },
+  {
+    cardId: "01JQ0000000000000000000002",
+    phraseId: "0000000000003TJXKAQM1NCC1C",
+  },
+] as const;
+
+const PHRASE_REVIEW_DATES = [
+  "2020-01-01T00:00:00Z",
+  "2020-01-03T00:00:00Z",
+] as const;
 
 interface SeedCard {
   card_id?: string;
@@ -22,52 +28,20 @@ interface SeedCard {
   memory_history?: {
     current_state?: Record<string, unknown> | null;
     last_review_date?: string | null;
-    reps?: number;
   } | null;
 }
 
-/** One entry of the corpus phrase index (`phrases/phrase_index.json`). */
-interface PhraseIndexEntry {
-  /** The phrase id — an id of the corpus, the same on every profile. */
-  i: string;
-  /** The tokens of the phrase; a vocabulary word among them anchors it. */
-  t: string[];
-}
-
-const phraseIdOf = (card: SeedCard): string =>
-  (card.card?.Phrase as { phrase_id?: string } | undefined)?.phrase_id ?? "";
-
 /**
- * The phrase ids of the corpus that anchor on one of `words`, by phrase
- * id. Read from the local corpus: the same index the bundle loads.
- */
-export function anchoredPhraseIds(words: ReadonlySet<string>): string[] {
-  const { cacheDir } = resolveCdnSource();
-  if (cacheDir === null) {
-    throw new Error(
-      "phrase-listen needs the local corpus (ORIGA_CDN_DIR) for the phrase index",
-    );
-  }
-  const index = JSON.parse(
-    readFileSync(join(cacheDir, "phrases", "phrase_index.json"), "utf8"),
-  ) as { phrases: PhraseIndexEntry[] };
-  return index.phrases
-    .filter((entry) => entry.t.some((token) => words.has(token)))
-    .map((entry) => entry.i)
-    .sort(byCodePoint);
-}
-
-/**
- * A due-vocabulary core plus a fixed, small set of due phrase cards.
+ * A due-vocabulary core plus two due phrase cards.
  *
- * The kept phrases anchor on words of the due slice, so the lesson takes
- * them as anchored review phrases — after the first showing of their
- * anchor word, on every profile alike: the slice is picked by word text
- * and the phrase ids belong to the corpus. Every other phrase, the new
- * ones included, waits until 2099: left as new cards they would enter by
- * their card ids, and those differ per profile. A review phrase needs
- * another phrase of the lesson with a different answer for the listen
- * view — the kept set provides it.
+ * `generate_phrase_quiz` needs a second Phrase card with a different
+ * answer as a distractor; `add_phrases` needs a non-empty lesson core.
+ * `dueWords` supplies the core, this preset supplies the pair.
+ *
+ * Known limit: the corpus phrases that are still new cards enter the
+ * lesson too, by their card ids — and those differ per profile. On two
+ * profiles the listen card is therefore not the same card at the same
+ * place; the scenario pins the kind by a wide window, not by the seed.
  */
 export async function phraseListen(context: PresetContext): Promise<void> {
   await dueWords(context);
@@ -80,30 +54,44 @@ export async function phraseListen(context: PresetContext): Promise<void> {
   const cards = (user.knowledge_set.study_cards ??= {});
   const stamp = iso(Date.now());
 
-  const sliceWords = new Set(selectDueSlice(cards, 24).map(([, card]) => wordOf(card)));
-  const kept = anchoredPhraseIds(sliceWords)
-    .filter((phraseId) =>
-      Object.values(cards).some((card) => phraseIdOf(card) === phraseId),
-    )
-    .slice(0, KEPT_PHRASES);
-  const keptDateAt = (phraseId: string): string =>
-    iso(Date.parse(KEPT_DUE_BASE) - kept.indexOf(phraseId) * KEPT_DATE_STEP_MS);
-
-  for (const card of Object.values(cards)) {
-    const phraseId = phraseIdOf(card);
-    if (phraseId === "") continue;
-    const history = (card.memory_history ??= {});
-    history.current_state ??= {};
-    history.current_state.next_review_date = kept.includes(phraseId)
-      ? keptDateAt(phraseId)
-      : FAR_FUTURE;
-    history.current_state.card_state = "Review";
-    history.reps ??= 2;
-    history.last_review_date ??= stamp;
+  // Keep the seeded pair as the only due phrases: imported corpus cards
+  // are pushed out so the anchored picker cannot choose a phrase without
+  // a known distinct translation.
+  const seededIds = new Set<string>(PHRASES.map((phrase) => phrase.cardId));
+  for (const [id, card] of Object.entries(cards)) {
+    if (Object.keys(card.card ?? {})[0] !== "Phrase" || seededIds.has(id)) {
+      continue;
+    }
+    const state = card.memory_history?.current_state as
+      | { next_review_date?: string }
+      | undefined;
+    if (state) state.next_review_date = "2099-01-01T00:00:00Z";
   }
-  console.log(
-    `[shots] phrase-listen: ${kept.length} anchored phrases kept due`,
-  );
+
+  for (const phrase of PHRASES) {
+    const reviewDate = PHRASE_REVIEW_DATES[PHRASES.indexOf(phrase)];
+    cards[phrase.cardId] = {
+      card_id: phrase.cardId,
+      card: { Phrase: { phrase_id: phrase.phraseId } },
+      memory_history: {
+        current_state: {
+          stability: { value: 6.0 },
+          difficulty: { value: 5.0 },
+          // A date of its own: the lesson orders cards by date, so the
+          // two phrases keep their places on every profile.
+          next_review_date: reviewDate,
+          card_state: "Review",
+        },
+        reps: 2,
+        lapses: 0,
+        easy_count: 0,
+        good_count: 2,
+        last_review_date: stamp,
+        last_rating: "Good",
+        consecutive_again: 0,
+      },
+    } as SeedCard;
+  }
 
   await writeStoredUser(context.page, stored.key, JSON.stringify(user));
   await context.page.reload({ waitUntil: "domcontentloaded" });
