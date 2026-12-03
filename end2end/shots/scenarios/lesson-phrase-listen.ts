@@ -53,16 +53,26 @@ async function settledKind(page: Page): Promise<LessonKind> {
   return kind;
 }
 
+/** The spinner of the player button while the audio is loading or playing. */
+const PLAYER_SPINNER = '[data-testid="phrase-audio-player"] .animate-spin';
+
 /**
- * The listen player plays on mount, and its button is a spinner until
- * the audio starts; a frame taken earlier shows no player.
+ * Brings the player to its idle face — the play button. The phrase audio
+ * plays on mount; a headless browser may never start it, and then the
+ * button stays a spinner. Pausing the element is what a listener does
+ * with the button, and it settles the player the same way.
  */
-async function waitForPlayerReady(page: Page): Promise<void> {
-  const spinner = page.locator(
-    '[data-testid="phrase-audio-player"] .animate-spin',
-  );
+async function settlePlayer(page: Page): Promise<void> {
+  const spinner = page.locator(PLAYER_SPINNER);
   await spinner
     .waitFor({ state: "detached", timeout: 20_000 })
+    .catch(() => undefined);
+  if (!(await spinner.isVisible().catch(() => false))) return;
+  await page.evaluate(() =>
+    document.querySelectorAll("audio").forEach((audio) => audio.pause()),
+  );
+  await spinner
+    .waitFor({ state: "detached", timeout: 5_000 })
     .catch(() => undefined);
 }
 
@@ -82,7 +92,7 @@ export const lessonPhraseListenScenario: ShotScenario = {
       seen.push(kind);
       console.log(`[shots] card ${card}: kind ${kind}`);
       if (kind === "phrase-listen") {
-        await waitForPlayerReady(page);
+        await settlePlayer(page);
         await sink.shot("phrase-listen-question", {
           marker: "phrase-audio-player",
         });
