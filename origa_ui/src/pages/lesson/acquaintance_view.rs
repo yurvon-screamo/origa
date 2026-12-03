@@ -822,7 +822,7 @@ fn ActionBar(ctx: AcquaintanceContext) -> impl IntoView {
             // disposed" when the task outlived the page.
             spawn_local(async move {
                 // «Уже знаю» идёт существующим механизмом mark-as-known и не
-                // тратит дневной лимит (docs/acquaintance-mode.md §4).
+                // тратит дневной лимит.
                 if let Err(e) = MarkCardAsKnownUseCase::new(&repo).execute(card_id).await {
                     tracing::error!("Mark-as-known failed for {card_id}: {e}");
                 }
@@ -834,7 +834,7 @@ fn ActionBar(ctx: AcquaintanceContext) -> impl IntoView {
                 }
 
                 // Замена: слот выбывшей карты занимает новая карта из пула —
-                // рука не уменьшается (docs/acquaintance-mode.md, «Уже знаю»).
+                // рука не уменьшается («Уже знаю»).
                 let exclude: Vec<Ulid> = ctx_for_replace
                     .state
                     .get_untracked()

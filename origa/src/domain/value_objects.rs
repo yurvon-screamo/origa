@@ -297,8 +297,7 @@ pub enum DailyLoad {
 }
 
 impl DailyLoad {
-    /// Значения кратны размеру руки знакомства (HAND_MAX_SIZE = 7,
-    /// docs/acquaintance-mode.md): темп задаёт число полных рук
+    /// Значения кратны размеру руки знакомства (HAND_MAX_SIZE = 7): темп задаёт число полных рук
     /// в день (1–6), поэтому хвостовых «обрубков» лимита не возникает.
     pub fn new_cards_per_day(&self) -> usize {
         match self {
