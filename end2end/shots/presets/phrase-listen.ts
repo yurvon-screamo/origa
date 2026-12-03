@@ -17,6 +17,7 @@ const PHRASES = [
   },
 ] as const;
 
+const FAR_FUTURE = "2099-01-01T00:00:00Z";
 const PHRASE_REVIEW_DATES = [
   "2020-01-01T00:00:00Z",
   "2020-01-03T00:00:00Z",
@@ -28,9 +29,9 @@ interface SeedCard {
   memory_history?: {
     current_state?: Record<string, unknown> | null;
     last_review_date?: string | null;
+    reps?: number;
   } | null;
 }
-
 /**
  * A due-vocabulary core plus two due phrase cards.
  *
@@ -49,18 +50,22 @@ export async function phraseListen(context: PresetContext): Promise<void> {
   const cards = (user.knowledge_set.study_cards ??= {});
   const stamp = iso(Date.now());
 
-  // Keep the seeded pair as the only due phrases: imported corpus cards
-  // are pushed out so the anchored picker cannot choose a phrase without
-  // a known distinct translation.
+  // Keep the seeded pair as the only phrases the lesson can draw: every
+  // other phrase card — the imported corpus ones included, new ones
+  // included — gets a review state far in the future. A phrase left
+  // without a date would enter by its card id, and ids differ per
+  // profile: the hand would not be the same on desktop and mobile.
   const seededIds = new Set<string>(PHRASES.map((phrase) => phrase.cardId));
   for (const [id, card] of Object.entries(cards)) {
     if (Object.keys(card.card ?? {})[0] !== "Phrase" || seededIds.has(id)) {
       continue;
     }
-    const state = card.memory_history?.current_state as
-      | { next_review_date?: string }
-      | undefined;
-    if (state) state.next_review_date = "2099-01-01T00:00:00Z";
+    const history = (card.memory_history ??= {});
+    history.current_state ??= {};
+    history.current_state.next_review_date = FAR_FUTURE;
+    history.current_state.card_state = "Review";
+    history.reps ??= 2;
+    history.last_review_date ??= stamp;
   }
 
   for (const phrase of PHRASES) {

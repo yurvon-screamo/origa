@@ -6,6 +6,7 @@ import {
   expectPinnedGoals,
   expectPinnedHand,
   pinnedLessonRoute,
+  requiredPin,
   type LessonKind,
 } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
@@ -34,10 +35,7 @@ const PIN_GOALS: ReadonlySet<string> = new Set(["lenient-quiz", "writing"]);
 export const lessonReadingQuizScenario: ShotScenario = {
   ...descriptors["lesson-reading-quiz"],
   async run({ page }, sink) {
-    const pin = this.lessonSeed;
-    if (pin === undefined) {
-      throw new Error("lesson-reading-quiz requires a lesson pin");
-    }
+    const pin = requiredPin("lesson-reading-quiz");
     await page.goto(pinnedLessonRoute(pin));
     await page
       .getByTestId("lesson-page")
@@ -121,7 +119,7 @@ async function walkStep(walk: KanjiWalk): Promise<boolean> {
     return true;
   }
 
-  const kind = (await detectKind(page)) ?? "unknown";
+  const kind = await detectKind(page);
   walk.seen.push(kind);
   console.log(`[shots] card: kind=${kind}`);
 

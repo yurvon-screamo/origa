@@ -1,6 +1,7 @@
 import { type Locator, type Page } from "@playwright/test";
 
 import {
+  expectPinnedGoals,
   expectPinnedHand,
   shouldStopWalk,
   type LessonKind,
@@ -25,7 +26,7 @@ export async function clickFirstVisible(
     if (visible) {
       // WASM can re-render the card between the visibility probe and
       // the click. A lost click is a miss, not a failed capture — the
-      // caller advances to the next control or rerolls the lesson.
+      // caller moves on to the next control.
       try {
         await locator.click({ timeout: 3_000 });
         return id;
@@ -109,15 +110,46 @@ async function firstVisible(
   return visible ? locator : null;
 }
 
-/** The question kind of the current card, "unknown" when no marker matches. */
-export async function detectKind(page: Page): Promise<LessonKind> {
+/**
+ * The kind of a card by its markers — one rule for every detector: the
+ * first marker of `QUESTION_MARKERS` that matches names the kind, and a
+ * matched `quiz` is a `phrase-listen` when the listen player is on screen
+ * too (the card carries quiz option buttons).
+ */
+async function kindFromMarkers(
+  matches: (selector: string) => Promise<boolean>,
+): Promise<LessonKind> {
   for (const [name, selector] of QUESTION_MARKERS) {
-    if (!(await firstVisible(page, selector))) continue;
+    if (!(await matches(selector))) continue;
     if (name !== "quiz") return name;
-    const listen = await firstVisible(page, PHRASE_LISTEN_MARKER);
-    return listen ? "phrase-listen" : "quiz";
+    return (await matches(PHRASE_LISTEN_MARKER)) ? "phrase-listen" : "quiz";
   }
   return "unknown";
+}
+
+/**
+ * The kind of the current card, "unknown" when no marker matches. Waits
+ * out a missing marker (2 s each) — for a card known to be mounted.
+ */
+export async function detectKind(page: Page): Promise<LessonKind> {
+  return await kindFromMarkers(
+    async (selector) => (await firstVisible(page, selector)) !== null,
+  );
+}
+
+/**
+ * The kind on screen right now, "unknown" when nothing matched — no
+ * waiting: for walks that settle the card themselves and cannot afford
+ * a miss timeout per marker.
+ */
+export async function detectKindNow(page: Page): Promise<LessonKind> {
+  return await kindFromMarkers(async (selector) =>
+    page
+      .locator(selector)
+      .first()
+      .isVisible()
+      .catch(() => false),
+  );
 }
 
 /**
@@ -139,7 +171,7 @@ const QUESTION_SHOTS: Readonly<Partial<Record<LessonKind, string>>> = {
  * question-side kinds (QUESTION_SHOTS) are also captured.
  *
  * The captures are named `review-body-<kind>-<card>` — the kind depends
- * on the scheduler's random pick, which is exactly the coverage the
+ * on the lesson randomizer's draw, which is exactly the coverage the
  * semantic examiner grades (see the `review-body-*` wildcard in the
  * exam model).
  *
@@ -148,7 +180,8 @@ const QUESTION_SHOTS: Readonly<Partial<Record<LessonKind, string>>> = {
  *
  * `pin` is the order of a pinned scenario: the walk goes on until the
  * ordered kind and the scenario's goals are captured, and a hand that
- * never dealt the order fails as a drift — a fixed hand has no rerolls.
+ * dealt neither the order nor every goal fails as a drift — a fixed
+ * hand has no rerolls.
  */
 export async function captureReviewBody(
   page: Page,
@@ -168,7 +201,8 @@ export async function captureReviewBody(
 
     const kind = await detectKind(page);
     // A pinned hand is fixed: a card no marker knows means the product
-    // changed shape, and the drift check names the walk that was seen.
+    // changed shape. The walk stops; the checks at its end say what the
+    // hand lacked.
     if (kind === "unknown" && pin !== undefined) {
       expectPinnedHand(seenKinds, pin.expect);
       break;
@@ -177,8 +211,7 @@ export async function captureReviewBody(
     console.log(`[shots] card ${card}: kind ${kind}`);
     // The writing card reveals by DRAWING strokes — it has no reveal
     // control at all, so the reveal probe below can never pass and a
-    // walk cannot advance past it (lesson-reading-quiz rerolls for
-    // the same reason). Stop here BEFORE the probe: with the check
+    // walk cannot advance past it. Stop here BEFORE the probe: with the check
     // buried in the no-reveal branch a first-screen writing card
     // would burn ~18 s of pointless probing and then die on the
     // stale-selector guard. No frame either: the exam model grades
@@ -189,9 +222,9 @@ export async function captureReviewBody(
       console.log(`[shots] card ${card}: writing card, the walk stops here`);
       break;
     }
-    // The review body is scheduler-randomized: a card kind whose
-    // controls this walk does not know must stop the walk, not fail
-    // the capture — the exam grades what was collected. A walk that
+    // A card kind whose controls this walk does not know must stop the
+    // walk, not fail the capture — the exam grades what was collected
+    // (a pinned walk reports it as a drift below). A walk that
     // cannot reveal even its FIRST card collected nothing at all —
     // that is a broken selector, and it must fail loudly instead of
     // silently shrinking the coverage.
@@ -211,8 +244,7 @@ export async function captureReviewBody(
     if (!revealed) {
       // A quiz result screen carries no reveal control — only the next
       // button. Advancing here keeps the walk in the lesson instead of
-      // shedding the rest of the hand after every quiz (the reroll
-      // budget stays the same; each attempt just samples more cards).
+      // shedding the rest of the hand after every quiz.
       const movedOn = await clickFirstVisible(page, ADVANCES, 2_000).catch(
         () => null,
       );
@@ -236,6 +268,10 @@ export async function captureReviewBody(
     // spec's fixed timeout).
     if (pin !== undefined && shouldStopWalk(capturedKinds, pin)) break;
   }
-  if (pin !== undefined) expectPinnedHand(seenKinds, pin.expect);
+  if (pin === undefined) return capturedKinds;
+  expectPinnedHand(seenKinds, pin.expect);
+  // Every early exit above ends here: a goal left without its frame on a
+  // fixed hand is a drift too, not a shorter walk.
+  expectPinnedGoals(capturedKinds, pin.goals, pin.expect.withinCards);
   return capturedKinds;
 }

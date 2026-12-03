@@ -1,5 +1,5 @@
 import { descriptors } from "../catalog.ts";
-import { pinnedLessonRoute } from "../pin.ts";
+import { pinnedLessonRoute, requiredPin } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
 import { captureReviewBody } from "./review-body.ts";
 
@@ -21,10 +21,7 @@ const PIN_GOALS: ReadonlySet<string> = new Set(["normal"]);
 export const lessonReviewBodyScenario: ShotScenario = {
   ...descriptors["lesson-review-body"],
   async run({ page }, sink) {
-    const pin = this.lessonSeed;
-    if (pin === undefined) {
-      throw new Error("lesson-review-body requires a lesson pin");
-    }
+    const pin = requiredPin("lesson-review-body");
     await page.goto(pinnedLessonRoute(pin));
     await page
       .getByTestId("lesson-page")

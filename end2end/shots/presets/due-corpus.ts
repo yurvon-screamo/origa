@@ -1,5 +1,5 @@
 import { readStoredUser, writeStoredUser } from "../seed.ts";
-import { DUE_DATE_STEP_MS } from "./due-words.ts";
+import { DUE_DATE_STEP_MS, byCodePoint } from "./due-words.ts";
 import { onboarded } from "./onboarded.ts";
 import type { PresetContext } from "./index.ts";
 
@@ -61,7 +61,7 @@ export async function dueCorpus(context: PresetContext): Promise<void> {
     // every profile, whatever the id of its card.
     .sort(
       ([idA, a], [idB, b]) =>
-        kanjiText(a).localeCompare(kanjiText(b)) || idA.localeCompare(idB),
+        byCodePoint(kanjiText(a), kanjiText(b)) || byCodePoint(idA, idB),
     );
   const dueAt = new Map(dueKanji.map(([id], position) => [id, position]));
   for (const [id, card] of Object.entries(cards)) {

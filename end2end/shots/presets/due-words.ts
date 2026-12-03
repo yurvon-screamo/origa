@@ -83,6 +83,15 @@ function patchCard(
   return isDueAt !== undefined;
 }
 
+/**
+ * Orders strings by code points — the same order on every machine. The
+ * default `localeCompare` depends on the locale of the process, and a
+ * seed is worthless if the slice it orders is picked differently elsewhere.
+ */
+export function byCodePoint(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 /** The word of a vocabulary card in the wire shape, "" when there is none. */
 function wordOf(card: SeedCard): string {
   return card.card?.Vocabulary?.word?.text ?? "";
@@ -100,7 +109,7 @@ export function selectDueSlice(
     .filter(([, card]) => isVocabulary(card) && wordOf(card) !== "")
     .sort(
       ([idA, a], [idB, b]) =>
-        wordOf(a).localeCompare(wordOf(b)) || idA.localeCompare(idB),
+        byCodePoint(wordOf(a), wordOf(b)) || byCodePoint(idA, idB),
     )
     .slice(0, limit);
 }

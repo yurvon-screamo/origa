@@ -24,8 +24,19 @@ export interface LessonPin {
   note: string;
 }
 
+import { descriptors } from "./catalog.ts";
+
 /** The section of `end2end/AGENTS.md` the drift error points at. */
 const REPIN_PROCEDURE = "end2end/AGENTS.md, «Fixed lesson hands»";
+
+/** The scenario's pin from the catalog — a pinned scenario cannot run without one. */
+export function requiredPin(scenarioId: string): LessonPin {
+  const pin = descriptors[scenarioId].lessonSeed;
+  if (pin === undefined) {
+    throw new Error(`${scenarioId} requires a lesson pin`);
+  }
+  return pin;
+}
 
 /**
  * The lesson route that builds the pinned hand.

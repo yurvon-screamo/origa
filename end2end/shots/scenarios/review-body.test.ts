@@ -3,8 +3,9 @@ import { test } from "node:test";
 
 import type { BrowserContext, Locator, Page } from "@playwright/test";
 
-import { captureReviewBody, detectKind } from "./review-body.ts";
+import { captureReviewBody, detectKind, detectKindNow } from "./review-body.ts";
 import { lessonReviewBodyScenario } from "./lesson-review-body.ts";
+import { requiredPin } from "../pin.ts";
 import type { ShotContext, ShotSink } from "../types.ts";
 import type { ShotEntry } from "../manifest.ts";
 
@@ -65,6 +66,10 @@ class FakeLocator {
   async click(_options?: { timeout?: number }): Promise<void> {
     if (!this.visible()) throw new Error("fake page: element not clickable");
     this.page.advance();
+  }
+
+  isVisible(): Promise<boolean> {
+    return Promise.resolve(this.visible());
   }
 
   private visible(): boolean {
@@ -411,16 +416,21 @@ test("the scenario captures the order and the goal of its pin in one walk", asyn
   ]);
 });
 
-test("the scenario refuses to run without a pin", async () => {
-  const page = new FakePage([normalLesson(1)]);
-  const sink = fakeSink();
-  const unpinned = { ...lessonReviewBodyScenario, lessonSeed: undefined };
+test("a scenario without a pin in the catalog cannot run as pinned", () => {
+  assert.throws(() => requiredPin("home"), /home requires a lesson pin/);
+});
 
-  await assert.rejects(
-    unpinned.run(scenarioContext(page), sink),
-    /requires a lesson pin/,
-  );
-  assert.deepEqual(sink.names, []);
+test("the instant detector keeps the priority of the waiting one", async () => {
+  const listen: FakeScreen = [
+    { tag: "button", testid: "quiz-option-0" },
+    el("phrase-audio-player"),
+  ];
+  const quiz: FakeScreen = [{ tag: "button", testid: "quiz-option-0" }];
+  const page = new FakePage([[listen, quiz]]);
+
+  assert.equal(await detectKindNow(page as unknown as Page), "phrase-listen");
+  page.advance();
+  assert.equal(await detectKindNow(page as unknown as Page), "quiz");
 });
 
 const scenarioContext = (page: FakePage) => {
