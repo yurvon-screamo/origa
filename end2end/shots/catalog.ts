@@ -206,7 +206,7 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     locale: "ru-RU",
     preset: "due-hard-words",
     lessonSeed: {
-      seed: 0,
+      seed: 1,
       expect: { kind: "yesno", withinCards: 10 },
       note: "yesno is ~2–5% of the hand cards; a reroll budget could not pair the viewports",
     },

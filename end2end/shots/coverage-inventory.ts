@@ -591,16 +591,9 @@ export const inventory: readonly CoverageRow[] = [
     }),
   ),
   {
-    // The pair is a lottery, not a proof. Measured over 30-card bounded
-    // walks (no walk reached the hand end): 2 yesno in 86 hand cards
-    // (~2%, denominator: all cards of the hand). Three quarters of the
-    // non-companion cards read as Normal — direct picks plus every
-    // fallback (quiz, yesno-error, reversed-ineligible), so the Normal
-    // share alone does not prove a yesno-fallback rate. A full hand is
-    // 55-69 cards and does not fit the spec timeout, and the kanji seed
-    // truncates the walk on the unskippable writing card (~50% red
-    // runs). Deterministic seeding of the view is the owner's decision.
-    // Holder: uwuwu#1854.
+    // Pinned hand (uwuwu#1854): the scenario opens `/lesson?seed=1` — the
+    // lesson randomizer deals yesno first on every profile, so desktop
+    // and mobile show the same hand. A hand without yesno is a drift.
     id: "variation:lesson-review-body-yesno",
     kind: "variation",
     route: "/lesson",
@@ -608,7 +601,7 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "lesson-review-body",
     screens: ["review-body-yesno-*"],
     viewports: BOTH,
-    status: "gap",
+    status: "covered",
   },
   {
     // The audio-recall view is proven by the audio-recall scenario —
