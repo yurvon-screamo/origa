@@ -93,7 +93,7 @@ export function byCodePoint(a: string, b: string): number {
 }
 
 /** The word of a vocabulary card in the wire shape, "" when there is none. */
-function wordOf(card: SeedCard): string {
+export function wordOf(card: SeedCard): string {
   return card.card?.Vocabulary?.word?.text ?? "";
 }
 
