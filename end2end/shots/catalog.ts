@@ -103,7 +103,7 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     locale: "ru-RU",
     preset: "due-corpus",
     lessonSeed: {
-      seed: 0,
+      seed: 5,
       expect: { kind: "quiz", withinCards: 10 },
       note: "the lenient reading quiz and the writing card must share one walk",
     },
@@ -332,8 +332,8 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     locale: "ru-RU",
     preset: "phrase-listen",
     lessonSeed: {
-      seed: 0,
-      expect: { kind: "phrase-listen", withinCards: 30 },
+      seed: 1,
+      expect: { kind: "phrase-listen", withinCards: 10 },
       note: "the phrase sits where the hand layout puts it — a fixed hand deals it on every profile",
     },
   },
