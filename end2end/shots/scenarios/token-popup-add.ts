@@ -1,7 +1,7 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
-import { descriptors } from "../catalog.ts";
 import { waitForUserRecordWrite } from "../../helpers/syncwait.ts";
+import { descriptors } from "../catalog.ts";
 import type { ShotScenario } from "../scenario.ts";
 import type { ShotContext, ShotSink } from "../types.ts";
 import { closePopup, gotoSoon, openToken, settlePopup } from "./token-popup.ts";
@@ -9,9 +9,7 @@ import {
   captureHiddenState,
   expectOfferState,
   findSurfaceByText,
-  findToken,
-  gridSearchCount,
-} from "./token-popup-scan.ts";
+} from "./token-popup-hidden.ts";
 
 /**
  * The quick-add action of the token popup (uwuwu#1799): hidden for a word
@@ -20,9 +18,12 @@ import {
  *
  * States are deterministic, never luck-of-draw: `hidden` settles on the
  * detail page of a word read from the deck grid (in the deck by
- * construction); `visible` on detail pages of words above the N4 deck
- * (`あいかわらず`, fallback `曖昧`); `after` reopens the same token once
- * the use case has completed. See `docs/ui-screenshots` for the frames.
+ * construction, candidacy controlled via the popup's grammar block);
+ * `visible` settles on the detail page of a word above the N4 deck — the
+ * word's own token is the out-of-deck candidate, and
+ * `expectOfferState` fails loudly if that assumption ever breaks; the
+ * `after` chain reopens the same page's token in-page. See
+ * `docs/ui-screenshots` for the frames.
  */
 export const tokenPopupAddScenario: ShotScenario = {
   ...descriptors["token-popup-add"],
@@ -39,29 +40,6 @@ export const tokenPopupAddScenario: ShotScenario = {
     console.warn("[shots:token-popup-add] visible+after captured");
   },
 };
-
-/**
- * The add button is gone for a word already in the deck: open its detail
- * page and settle its own token. A particle could never prove the fix —
- * its row never renders — so only the deck word's own token counts.
- */
-
-/**
- * The add button is gone for a word already in the deck: open each deck
- * word's detail page and settle its own token. The first word whose popup
- * resolves to hidden with an observed Checking wins the frame — a later
- * grid word may carry a surface/base mismatch (e.g. kana surface vs kanji
- * dictionary form), which settles visible and is skipped, not hidden.
- */
-
-/**
- * The add button is offered for a word outside the deck; clicking it and
- * reopening the same token shows the deck state without a reload. The
- * chain visible → click → completed use case → hidden on a fresh read IS
- * the proof: `visible` means the deck lacked the target, `hidden` on
- * reopen means the click wrote it — the button is gone, so no second
- * card can be created; the grid search confirms exactly one card exists.
- */
 
 /**
  * Every spelling the use case may have filed the card under: the surface
@@ -98,32 +76,23 @@ async function openCandidateTokens(
 }
 
 /**
- * One token through the whole chain: verify the offer, capture it, click,
- * wait for the persisted card, reopen hidden, capture `after`, and prove
- * exactly one card exists. Returns "done" on full proof; "skip" when the
-  // token turns out unsuitable (stored under another spelling while the
-  // gate honestly still offers it). Throws when the click wrote nothing.
- */
-/**
- * The whole proof tail of one token, in-page wherever the product is
- * in-page: wait for the persisted card, reopen the token (the gate
- * re-reads the deck → hidden), capture the `after` frame, then walk to
- * /words through the SPA nav (a full reload would race the in-flight
- * sync and drop the fresh card from the session) and prove exactly one
- * card via the words search counter.
+ * The proof tail of one token, in-page throughout. The use case is
+ * complete when its sync push lands on the server (the network witness
+ * works even while the page's main thread is busy deflating the
+ * multi-megabyte push payload — in-page probes would stall with it).
+ * Then the SAME page's token is reopened — no navigation between the
+ * click and the hidden verdict — and the /words search counter proves
+ * exactly one card. The breadcrumb walk to /words happens only after
+ * the `after` frame: the SPA nav keeps the WASM instance alive, a full
+ * reload here would drop the fresh card from the session.
  */
 async function completeQuickAddProof(ctx: {
   page: Page;
   sink: ShotSink;
-  candidate: string;
   word: string;
   forms: string[];
   remoteWrite: Promise<{ ok: () => boolean; status: () => number }>;
 }): Promise<void> {
-  // The use case is complete when its save_sync lands on the server:
-  // the network-level witness (Playwright's response event) works even
-  // while the page's main thread is busy deflating the multi-megabyte
-  // push payload — in-page probes would stall with it.
   const write = await ctx.remoteWrite;
   expect(
     write.ok(),
@@ -131,9 +100,9 @@ async function completeQuickAddProof(ctx: {
   ).toBe(true);
   console.warn("[shots:token-popup-add] sync push landed");
 
-  // Reopen in-page: the gate performs a fresh repository read and the
-  // button is gone — this frame IS the post-completion state.
-  await openCandidateTokens(ctx.page, ctx.candidate);
+  // Reopen in-page: the token surface from the click is still mounted,
+  // the gate performs a fresh repository read and the button is gone —
+  // this frame IS the no-reload post-completion state.
   const reopened = await findSurfaceByText(ctx.page, ctx.word);
   if (reopened === null || !(await openToken(ctx.page, reopened, ctx.word))) {
     throw new Error("could not reopen the token after the click");
@@ -148,12 +117,9 @@ async function completeQuickAddProof(ctx: {
   });
   await closePopup(ctx.page);
 
-  // The reviewer's counter proof, without leaving the SPA: sidebar nav
-  // keeps the WASM instance (and the card-bearing user) alive.
-  // The detail page's breadcrumb link SPA-navigates to the list (a full
-  // reload here would race the in-flight sync and drop the fresh card
-  // from the session). The breadcrumb anchor carries no test-id — the
-  // href is its only stable marker.
+  // The detail page's breadcrumb link SPA-navigates to the list. The
+  // breadcrumb anchor carries no test-id — the href is its only stable
+  // marker.
   await ctx.page.locator('a[href="/words"]').first().click();
   await ctx.page
     .getByTestId("words-grid")
@@ -161,13 +127,19 @@ async function completeQuickAddProof(ctx: {
   // The list renders a pagination window (ListUiStore.visible_count), so
   // the raw grid cannot be scanned for the new card — the words SEARCH
   // filters the whole deck, which is the counter to assert on. Grid rows
-  // render furigana parens (迚(トテ)も) — match normalized.
+  // render furigana parens (迚(トテ)も) — match normalized. The filter is
+  // debounced: wait until the row count moves off the unfiltered count
+  // instead of sleeping a fixed number of milliseconds.
+  const items = ctx.page.getByTestId("words-card-item");
   let stored: string | undefined;
   let count = 0;
   for (const form of ctx.forms) {
     await ctx.page.getByTestId("words-search-input").fill(form);
-    await ctx.page.waitForTimeout(2_000);
-    count = await ctx.page.getByTestId("words-card-item").count();
+    const before = await items.count();
+    await expect
+      .poll(async () => await items.count(), { timeout: 15_000 })
+      .not.toBe(before);
+    count = await items.count();
     console.warn(`[shots:token-popup-add] search "${form}" -> ${count}`);
     if (count > 0) {
       stored = form;
@@ -181,20 +153,27 @@ async function completeQuickAddProof(ctx: {
   console.warn(`[shots:token-popup-add] counter proof: 1 card for ${stored}`);
 }
 
+/**
+ * One token through the whole chain: verify the offer, capture it,
+ * click, wait for the sync push, reopen in-page hidden, capture
+ * `after`, and prove exactly one card exists. Any broken link throws —
+ * nothing here is skippable.
+ */
 async function attemptToken(ctx: {
   page: Page;
   sink: ShotSink;
-  candidate: string;
   word: string;
-}): Promise<"done" | "skip"> {
-  await openCandidateTokens(ctx.page, ctx.candidate);
+}): Promise<void> {
   await expectOfferState(ctx.page, ctx.word, "visible");
   await ctx.sink.shot("token-popup-add-visible", {
     marker: "token-popup-add-word",
   });
   const forms = await candidateForms(ctx.page, ctx.word);
-  // Registered BEFORE the click (a fast push would slip past otherwise).
+  // Registered BEFORE the click (a fast push would slip past otherwise);
+  // the catch guard only prevents an unhandled rejection if a later
+  // step throws before this promise is awaited.
   const remoteWrite = waitForUserRecordWrite(ctx.page, 600_000);
+  void remoteWrite.catch(() => undefined);
 
   await ctx.page.getByTestId("token-popup-add-word").click();
   // The click must close the popup: that proves the callback ran and the
@@ -205,45 +184,26 @@ async function attemptToken(ctx: {
   await completeQuickAddProof({
     page: ctx.page,
     sink: ctx.sink,
-    candidate: ctx.candidate,
     word: ctx.word,
     forms,
     remoteWrite,
   });
-  return "done";
 }
 
 async function captureVisibleAndAddedState(
   page: Page,
   sink: ShotSink,
 ): Promise<void> {
-  // Try tokens until one proves the whole chain: visible offer, click,
-  // persisted card, reopened hidden, exactly one card. A token whose card
-  // lands under another spelling (kana surface vs kanji dictionary form)
-  // is skipped as unsuitable — not failed — since the gate honestly still
-  // offers it.
-  const tried = new Set<string>();
-  const candidates = ["あいかわらず", "曖昧"];
-  for (const candidate of candidates) {
+  // The word's own token is the out-of-deck candidate by construction:
+  // the seeded deck is N4 vocabulary, the target word is above it — and
+  // expectOfferState inside attemptToken fails loudly if that assumption
+  // ever breaks.
+  for (const candidate of ["あいかわらず", "曖昧"]) {
     if (!(await openCandidateTokens(page, candidate))) {
       continue;
     }
-    for (let attempt = 0; attempt < 3; attempt++) {
-      let found: { surface: Locator; text: string };
-      try {
-        found = await findToken(page, "visible", 60, 180_000, [...tried]);
-      } catch {
-        break;
-      }
-      const word = found.text;
-      tried.add(word);
-      if ((await gridSearchCount(page, word)) !== 0) {
-        continue;
-      }
-      if ((await attemptToken({ page, sink, candidate, word })) === "done") {
-        return;
-      }
-    }
+    await attemptToken({ page, sink, word: candidate });
+    return;
   }
-  throw new Error("no token completed the visible-click-hidden chain");
+  throw new Error("no candidate completed the visible-click-hidden chain");
 }

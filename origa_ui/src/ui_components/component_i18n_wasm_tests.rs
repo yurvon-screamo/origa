@@ -747,19 +747,28 @@ mod translator_popup_gate {
         panic!("token surface not found: {surface}");
     }
 
-    /// Wait until the quick-add button settles after the popup is open.
+    /// Wait until the quick-add button settles while a popup is mounted.
     /// `Some(true)` = the action is offered (enabled button);
-    /// `Some(false)` = the action is absent (word in deck, non-candidate,
-    /// or no repository); `None` = the button never settled within the
-    /// budget (still checking or popup missing — inconclusive, not a pass).
+    /// `Some(false)` = the action is absent while the popup is mounted
+    /// (word in deck, non-candidate, or no repository);
+    /// `None` = inconclusive — either the popup never mounted or the
+    /// button never left the Checking row within the budget. The
+    /// caller is responsible for mounting the popup first: absence
+    /// without a popup is exactly the vacuous pass this helper's doc
+    /// once disguised.
     async fn wait_add_button_offer(wrapper: &web_sys::Element) -> Option<bool> {
         // The absence verdict is only meaningful with the popup on screen:
-        // without this wait "no button yet" reads as "no button ever".
+        // without this gate "no button yet" reads as "no button ever".
+        let mut mounted = false;
         for _ in 0..20 {
             tick().await;
             if wrapper.query_selector(".token-popup").unwrap().is_some() {
+                mounted = true;
                 break;
             }
+        }
+        if !mounted {
+            return None;
         }
         for _ in 0..40 {
             tick().await;
@@ -776,10 +785,30 @@ mod translator_popup_gate {
         None
     }
 
-    /// The popup closes on a token click, so two clicks reopen it.
+    /// Reopen the popup on a token: close it first only if it is still
+    /// on screen (a blind toggle click turned "reopen" into
+    /// open→close), then open once and wait until it is mounted — the
+    /// offer verdicts below are meaningless without the popup on
+    /// screen, so a failed reopen panics instead of passing vacuously.
     async fn reopen_popup(wrapper: &web_sys::Element, surface: &str) {
+        if wrapper.query_selector(".token-popup").unwrap().is_some() {
+            open_popup(wrapper, surface).await;
+            for _ in 0..20 {
+                tick().await;
+                if wrapper.query_selector(".token-popup").unwrap().is_none() {
+                    break;
+                }
+            }
+        }
         open_popup(wrapper, surface).await;
-        open_popup(wrapper, surface).await;
+        for _ in 0..20 {
+            tick().await;
+            crate::utils::yield_to_browser().await;
+            if wrapper.query_selector(".token-popup").unwrap().is_some() {
+                return;
+            }
+        }
+        panic!("popup did not reopen on {surface}");
     }
 
     /// The reported bug (#1799): a word already in the deck still offers
@@ -820,16 +849,16 @@ mod translator_popup_gate {
         );
     }
 
-    /// The full quick-add creation chain in a real browser (uwuwu#1799
-    /// follow-up): from_text produces a card for a fixture word, the
-    /// local repository write lands, and the repository read the gate
-    /// uses knows the word afterwards. The e2e visible→click→persisted
-    /// chain compressed to the component level — creation must work in
-    /// the browser, not only natively. The remote push is out of scope
-    /// here (no backend in this harness; save_sync is local-first by
-    /// contract).
+    /// Vocabulary creation persists where the gate reads (uwuwu#1799
+    /// follow-up, decomposed): `from_text` produces a card for a fixture
+    /// word, the local repository write lands, and the fresh read the
+    /// gate uses knows the word. This is the domain+repository half of
+    /// the chain; the click half (through `add_word_to_deck`) is
+    /// `quick_add_button_click_hides_the_action`. The remote push is out
+    /// of scope here (no backend in this harness; save_sync is
+    /// local-first by contract).
     #[wasm_bindgen_test]
-    async fn quick_add_click_creates_card_in_repository() {
+    async fn from_text_card_is_visible_to_deck_gate_read() {
         use crate::repository::HybridUserRepository;
         use crate::test_support::install_session_for_user;
         use origa::domain::Card;
@@ -838,12 +867,14 @@ mod translator_popup_gate {
         install_test_vocabulary();
         install_entry();
         // The creation path tokenizes on the domain side; a runner that
-        // cannot provide the tokenizer dictionary cannot observe it — skip
-        // (same contract as the #845 language-wiring test).
+        // cannot provide the tokenizer dictionary cannot observe it.
         if crate::loaders::dictionary::ensure_tokenizer_loaded()
             .await
             .is_err()
         {
+            web_sys::console::warn_1(
+                &"[skip] wasm creation test: tokenizer dictionary unavailable".into(),
+            );
             return;
         }
         let user = test_user("quick-add-create");
@@ -851,7 +882,7 @@ mod translator_popup_gate {
         repo.save(&user).await.expect("seed user");
         let _session = install_session_for_user(&user);
 
-        // Baseline for the assertion below: the word is not in the deck.
+        // Baseline: the fixture word starts out of the deck.
         assert!(
             !repo
                 .get_current_user()
@@ -862,21 +893,8 @@ mod translator_popup_gate {
                 .is_known,
             "fixture word must start out of the deck"
         );
-        // Decomposed: domain creation, then a LOCAL-ONLY repository
-        // write (no push — this harness has no backend), then the read
-        // the gate uses. Each step logged so a browser-only failure
-        // names its stage.
-        web_sys::console::log_1(&"t1 step: calling from_text".into());
         let from_text =
             origa::domain::VocabularyCard::from_text("魚", &origa::domain::NativeLanguage::Russian);
-        web_sys::console::log_1(
-            &format!(
-                "t1 from_text: cards={} skipped={:?}",
-                from_text.cards.len(),
-                from_text.skipped_no_translation
-            )
-            .into(),
-        );
         assert!(
             !from_text.cards.is_empty(),
             "browser from_text must produce a card for the fixture word, skipped: {:?}",
@@ -887,33 +905,30 @@ mod translator_popup_gate {
             .await
             .expect("current user")
             .expect("user exists");
-        let mut created = 0;
         for vocab in from_text.cards {
-            let card = Card::Vocabulary(vocab);
             current
-                .create_card(card)
+                .create_card(Card::Vocabulary(vocab))
                 .expect("create_card on a fresh user");
-            created += 1;
         }
-        web_sys::console::log_1(&format!("t1 created={created}").into());
         repo.save(&current).await.expect("local save");
         let stored = repo
             .get_current_user()
             .await
             .expect("current user")
             .expect("user exists");
-        web_sys::console::log_1(
-            &format!("t1 readback: known={}", stored.is_word_known("魚").is_known).into(),
-        );
         assert!(
             stored.is_word_known("魚").is_known,
             "the created card must be visible through the repository read the gate uses"
         );
     }
 
-    /// The UI half of the same chain: clicking the offered button closes
-    /// the popup (the callback fired) and the deck read that follows the
-    /// use case lands InDeck, so the next open does not offer the action.
+    /// The UI half of the chain, through `add_word_to_deck`: clicking
+    /// the offered button runs the use case — its card becomes readable
+    /// from the repository the gate reads — and the popup closes;
+    /// reopening the popup on the same token in the same session does
+    /// not offer the action again. A click that creates no card fails
+    /// the repository poll below; a reopen that fails to mount the
+    /// popup panics in `reopen_popup` — neither link can pass vacuously.
     #[wasm_bindgen_test]
     async fn quick_add_button_click_hides_the_action() {
         use crate::repository::HybridUserRepository;
@@ -927,6 +942,9 @@ mod translator_popup_gate {
             .await
             .is_err()
         {
+            web_sys::console::warn_1(
+                &"[skip] wasm click test: tokenizer dictionary unavailable".into(),
+            );
             return;
         }
         let user = test_user("quick-add-click");
@@ -957,26 +975,45 @@ mod translator_popup_gate {
         btn.dyn_ref::<web_sys::HtmlElement>()
             .expect("button element")
             .click();
-        // The callback closes the popup right away; the use case runs in
-        // spawn_local and the gate re-reads the repository afterwards.
-        let mut hidden = false;
-        for _ in 0..60 {
+        // The callback closes the popup right away (the report-button
+        // pattern); the use case runs in spawn_local.
+        for _ in 0..40 {
             tick().await;
             crate::utils::yield_to_browser().await;
-            if wrapper
-                .query_selector("[data-testid=\"token-popup-add-word\"]")
-                .unwrap()
-                .is_none()
-            {
-                hidden = true;
+            if wrapper.query_selector(".token-popup").unwrap().is_none() {
                 break;
             }
         }
-        assert!(hidden, "click must remove the action from the popup");
+        assert!(
+            wrapper.query_selector(".token-popup").unwrap().is_none(),
+            "the callback must close the popup"
+        );
+        // The use case is complete when the card is readable from the
+        // repository the gate reads — button absence proves nothing
+        // (the popup closing hides it either way).
+        let mut created = false;
+        for _ in 0..200 {
+            tick().await;
+            crate::utils::yield_to_browser().await;
+            if repo
+                .get_current_user()
+                .await
+                .expect("current user")
+                .expect("user exists")
+                .is_word_known("魚")
+                .is_known
+            {
+                created = true;
+                break;
+            }
+        }
+        assert!(
+            created,
+            "the click must create the card in the repository the gate reads"
+        );
         reopen_popup(&wrapper, "魚").await;
-        let offered_after = wait_add_button_offer(&wrapper).await;
         assert_eq!(
-            offered_after,
+            wait_add_button_offer(&wrapper).await,
             Some(false),
             "the same session must not re-offer quick-add for the added word"
         );
