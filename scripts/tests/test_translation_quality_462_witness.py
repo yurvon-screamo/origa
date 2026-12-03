@@ -14,9 +14,10 @@ from pathlib import Path
 
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
 WITNESS_PATH = (
-    REPO_ROOT / "docs" / "worklogs" / "2026-11-29-translation-quality-462.json"
+    Path(__file__).resolve().parent
+    / "fixtures"
+    / "2026-11-29-translation-quality-462.json"
 )
 
 
