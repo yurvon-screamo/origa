@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "lesson-phrase-listen",
+  "screen": "phrase-listen-question",
+  "route": "/lesson",
+  "viewport": "desktop",
+  "locale": "ru-RU",
+  "width": 1280,
+  "height": 800,
+  "fullPage": false,
+  "bytes": 260594,
+  "sha256": "b2395331c628498c69a9c62f45de9f01893a72f0bb227ac3801f9550febd8cae",
+  "capturedAt": "2026-12-03T16:54:48.659Z",
+  "commit": "f05ff2bc26e525cdfac90c51e27ebb059148c624",
+  "baseURL": "http://localhost:1454",
+  "cdnBaseUrl": "http://localhost:8154",
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
+}

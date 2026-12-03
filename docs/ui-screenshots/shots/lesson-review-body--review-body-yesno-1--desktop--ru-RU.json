@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "lesson-review-body",
+  "screen": "review-body-yesno-1",
+  "route": "/lesson",
+  "viewport": "desktop",
+  "locale": "ru-RU",
+  "width": 1280,
+  "height": 800,
+  "fullPage": false,
+  "bytes": 439033,
+  "sha256": "f67e9bb6503426cfc82820a19adca56e32c5b2bd27802f9471c00b7adbaf6ff4",
+  "capturedAt": "2026-12-03T17:01:25.733Z",
+  "commit": "f05ff2bc26e525cdfac90c51e27ebb059148c624",
+  "baseURL": "http://localhost:1454",
+  "cdnBaseUrl": "http://localhost:8154",
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
+}
