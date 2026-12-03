@@ -216,6 +216,10 @@ async function idbUserProbe(page: Page, word: string): Promise<void> {
             resolve({ error: "no row" });
             return;
           }
+          if (!String(cursor.key).startsWith("user:")) {
+            cursor.continue();
+            return;
+          }
           const value = cursor.value;
           const text =
             typeof value === "string" ? value : JSON.stringify(value);
@@ -226,7 +230,9 @@ async function idbUserProbe(page: Page, word: string): Promise<void> {
             resolve({ error: `parse: ${String(e)}` });
             return;
           }
-          const ks = parsed.knowledge_set as Record<string, unknown> | undefined;
+          const ks = parsed.knowledge_set as
+            | Record<string, unknown>
+            | undefined;
           resolve({
             len: text.length,
             hasKana: text.includes(w),
@@ -299,30 +305,26 @@ async function completeQuickAddProof(ctx: {
   await ctx.page
     .getByTestId("words-grid")
     .waitFor({ state: "visible", timeout: 30_000 });
-  console.warn(
-    `[shots:token-popup-add] nav done, url=${ctx.page.url()}, idb=[${await idbUserRows(ctx.page)}]`,
-  );
-  const gridWords = await ctx.page
-    .locator('[data-testid="words-card-item"]')
-    .allTextContents();
-  // Grid rows render furigana parens (迚(トテ)も) — match normalized.
-  const stored = ctx.forms.find((form) =>
-    gridWords.some((row) =>
-      normalizeSurface(row).includes(normalizeSurface(form)),
-    ),
-  );
-  if (stored === undefined) {
-    console.warn(
-      `[shots:token-popup-add] grid (${gridWords.length} cards): ${gridWords.map((r) => normalizeSurface(r)).join(",")}`,
-    );
-    throw new Error("the persisted card is not in the words grid");
+  // The list renders a pagination window (ListUiStore.visible_count), so
+  // the raw grid cannot be scanned for the new card — the words SEARCH
+  // filters the whole deck, which is the counter to assert on. Grid rows
+  // render furigana parens (迚(トテ)も) — match normalized.
+  let stored: string | undefined;
+  let count = 0;
+  for (const form of ctx.forms) {
+    await ctx.page.getByTestId("words-search-input").fill(form);
+    await ctx.page.waitForTimeout(2_000);
+    count = await ctx.page.getByTestId("words-card-item").count();
+    console.warn(`[shots:token-popup-add] search "${form}" -> ${count}`);
+    if (count > 0) {
+      stored = form;
+      break;
+    }
   }
-  await ctx.page.getByTestId("words-search-input").fill(stored);
-  await ctx.page.waitForTimeout(2_000);
-  expect(
-    await ctx.page.getByTestId("words-card-item").count(),
-    "exactly one card for the added word",
-  ).toBe(1);
+  if (stored === undefined) {
+    throw new Error("the persisted card is not in the words search");
+  }
+  expect(count, "exactly one card for the added word").toBe(1);
   console.warn(`[shots:token-popup-add] counter proof: 1 card for ${stored}`);
 }
 
