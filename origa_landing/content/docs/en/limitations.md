@@ -5,7 +5,7 @@ locale: en
 meta_title: "Known Limitations of Origa — Honest Boundaries"
 meta_description: "Where Origa falls short: STT format limits, OCR accuracy on stylized text, no guest mode, sync requires internet, and other current boundaries."
 target_keywords: ["origa limitations", "japanese learning app limits", "japanese ocr limits", "japanese stt wav only"]
-lastmod: 2026-09-23
+lastmod: 2026-12-04
 status: ready
 ---
 

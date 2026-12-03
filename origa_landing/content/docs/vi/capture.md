@@ -3,7 +3,7 @@ title: "Chụp nhận diện: OCR và nhận dạng giọng nói trong Origa"
 slug: /docs/capture
 locale: vi
 meta_title: "Chụp nhận diện trong Origa — OCR và nhận dạng giọng nói"
-meta_description: "OCR và nhận dạng giọng nói trong Origa hoạt động thế nào: OCR và chép tệp âm thanh chạy trên máy, nhận dạng trực tiếp trên di động qua dịch vụ của hệ điều hành, khi nào mô hình được tải, định dạng, giới hạn."
+meta_description: "OCR và nhận dạng giọng nói trong Origa hoạt động thế nào: OCR và chép tệp âm thanh chạy trên máy trên hầu hết nền tảng; chép tệp trên macOS và nhận dạng trực tiếp (macOS, iOS, Android) qua dịch vụ nhận dạng của nền tảng; khi nào mô hình được tải, định dạng, giới hạn."
 target_keywords: ["ứng dụng ocr tiếng nhật", "nhận dạng giọng nói tiếng nhật", "stt tiếng nhật ngoại tuyến", "nhận dạng văn bản tiếng nhật", "ocr học tiếng nhật"]
 lastmod: 2026-12-04
 status: ready

@@ -5,7 +5,7 @@ locale: en
 meta_title: "Vocabulary in Origa — Dictionaries, Audio, Imports"
 meta_description: "How vocabulary works in Origa: built-in dictionaries, audio pronunciation, creating cards from text or imports, and managing your word sets."
 target_keywords: ["japanese vocabulary app", "japanese dictionary app", "japanese flashcards", "japanese word cards", "japanese vocabulary study"]
-lastmod: 2026-07-23
+lastmod: 2026-12-04
 status: ready
 ---
 

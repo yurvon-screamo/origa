@@ -5,7 +5,7 @@ locale: vi
 meta_title: "Các giới hạn đã biết của Origa — Ranh giới nói thẳng"
 meta_description: "Origa còn thiếu ở đâu: STT chỉ nhận WAV, OCR chưa chính xác trên chữ trang trí, không có chế độ khách, đồng bộ cần mạng, và các ranh giới hiện tại khác."
 target_keywords: ["giới hạn origa", "giới hạn ứng dụng học tiếng nhật", "giới hạn ocr tiếng nhật", "stt tiếng nhật chỉ wav"]
-lastmod: 2026-09-23
+lastmod: 2026-12-04
 status: ready
 ---
 

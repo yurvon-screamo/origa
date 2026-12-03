@@ -78,7 +78,7 @@ const EXPECTED_DATA_TYPES: &[(&str, bool, &[&str])] = &[
     ),
     (
         "NSPrivacyCollectedDataTypeDeviceID",
-        false,
+        true,
         &["NSPrivacyCollectedDataTypePurposeAnalytics"],
     ),
     (
@@ -274,11 +274,17 @@ fn landing_strings_make_no_never_uploaded_promises() {
     // Per locale: (old local-title, cloud-silence, full-offline download,
     // full-offline meta, local-STT) markers that promised more than the app
     // does.
-    let cases: &[(Locale, &str, &str, &str, &str, &str)] = &[
+    // Per locale: (old local-title, cloud-silence, full-offline home
+    // principle, full-offline download subtitle, full-offline download meta,
+    // local-STT) markers that promised more than the app does. Each field
+    // keeps its own round-1 marker so a revert of any single field to the
+    // master wording turns the gate red again.
+    let cases: &[(Locale, &str, &str, &str, &str, &str, &str)] = &[
         (
             Locale::En,
             "Everything runs locally",
             "cloud",
+            "Full functionality",
             "Everything works offline",
             "All platforms work offline",
             "speech-to-text models run locally",
@@ -287,6 +293,7 @@ fn landing_strings_make_no_never_uploaded_promises() {
             Locale::Ru,
             "Всё работает локально",
             "облак",
+            "Полный функционал",
             "всё работает офлайн",
             "Все платформы — офлайн",
             "распознавания речи запускаются локально",
@@ -295,6 +302,7 @@ fn landing_strings_make_no_never_uploaded_promises() {
             Locale::Ko,
             "모든 것이 로컬",
             "클라우드",
+            "모든 기능",
             "모든 것이 오프라인에서 작동",
             "모든 플랫폼 오프라인",
             "음성 인식 모델이 기기에서 로컬",
@@ -303,6 +311,7 @@ fn landing_strings_make_no_never_uploaded_promises() {
             Locale::Vi,
             "Mọi thứ chạy cục bộ",
             "đám mây",
+            "Đầy đủ chức năng",
             "",
             "",
             "nhận dạng giọng nói chạy cục bộ",
@@ -311,12 +320,22 @@ fn landing_strings_make_no_never_uploaded_promises() {
             Locale::Ja,
             "すべてローカル",
             "クラウド",
+            "全機能",
             "すべてオフラインで動作",
             "全プラットフォームでオフライン動作",
             "音声認識のモデルは端末内",
         ),
     ];
-    for (locale, old_title, cloud, full_offline, full_offline_meta, local_stt) in cases {
+    for (
+        locale,
+        old_title,
+        cloud,
+        offline_home,
+        download_subtitle_marker,
+        download_meta_marker,
+        local_stt,
+    ) in cases
+    {
         let c = locale.content();
         assert!(
             !c.home_principle_local_title.contains(old_title),
@@ -326,25 +345,20 @@ fn landing_strings_make_no_never_uploaded_promises() {
             !c.home_principle_local_text.contains(cloud),
             "{cloud:?} overpromises — account sync, diagnostics and analytics use the network"
         );
-        for (field_value, marker, what) in [
-            (
-                c.home_principle_offline_text,
-                full_offline,
-                "home offline principle",
-            ),
-            (c.download_subtitle, full_offline, "download subtitle"),
-            (
-                c.download_meta_description,
-                full_offline_meta,
-                "download meta description",
-            ),
-        ] {
-            if marker.is_empty() {
-                continue;
-            }
+        assert!(
+            !c.home_principle_offline_text.contains(offline_home),
+            "{offline_home:?} overpromises in the offline principle — live recognition and sync need a connection"
+        );
+        if !download_subtitle_marker.is_empty() {
             assert!(
-                !field_value.contains(marker),
-                "{marker:?} overpromises in the {what} — live recognition and sync need a connection"
+                !c.download_subtitle.contains(download_subtitle_marker),
+                "{download_subtitle_marker:?} overpromises on the download page"
+            );
+        }
+        if !download_meta_marker.is_empty() {
+            assert!(
+                !c.download_meta_description.contains(download_meta_marker),
+                "{download_meta_marker:?} overpromises in the download meta"
             );
         }
         assert!(
@@ -360,70 +374,88 @@ fn landing_strings_make_no_never_uploaded_promises() {
 }
 
 /// Banned markers for the docs pages fixed together with capture.md
-/// (getting-started, vocabulary, index, limitations) — per locale, matched
-/// against the markdown sources on disk.
-const DOCS_BANNED_MARKERS: &[(Locale, &str, &[&str])] = &[
+/// (getting-started, vocabulary, index, limitations, capture) — per locale,
+/// matched case-insensitively against the markdown sources on disk
+/// (frontmatter meta fields included).
+const DOCS_BANNED_MARKERS: &[(Locale, &[&str])] = &[
     (
         Locale::En,
-        "transcribes it on-device",
         &[
             "transcribes it on-device",
             "with on-device speech recognition",
-            "on-device OCR and speech recognition",
+            "on-device ocr and speech recognition",
             "how on-device recognition works",
             "the app runs offline",
+            "all processing happens locally",
+            // old meta_description / meta_title claims
+            "on-device ocr and audio-file transcription",
+            "live mobile recognition",
         ],
     ),
     (
         Locale::Ru,
-        "расшифровывает его на устройстве",
         &[
             "расшифровывает его на устройстве",
             "распознавания речи на устройстве",
             "распознавание речи на устройстве",
             "распознавание на устройстве",
             "приложение работает офлайн",
+            "обработка полностью локальная",
+            // old meta_description claim
+            "локальные ocr и расшифровка аудиофайлов",
         ],
     ),
     (
         Locale::Ja,
-        "端末上に文字起こし",
         &[
             "端末上に文字起こし",
             "端末上の音声認識で文字起こし",
-            "端末上のOCRと音声認識",
-            "端末上で動くOCR",
+            "端末上のocrと音声認識",
+            "端末上で動くocr",
             "端末上での認識の仕組み",
             "アプリはオフラインで動作します",
+            "すべての処理はローカル",
+            // old meta_description claim
+            "端末内で動くocrと音声ファイルの文字起こし",
         ],
     ),
     (
         Locale::Ko,
-        "기기에서 음성 인식 모델로 전사",
         &[
             "기기에서 음성 인식 모델로 전사",
             "기기 내 음성 인식으로 전사",
-            "기기 내 OCR과 음성 인식",
+            "기기 내 ocr과 음성 인식",
             "기기 내 인식의 작동 방식",
             "앱이 오프라인으로 작동합니다",
+            "모든 처리는 로컬",
+            // old meta_description claim
+            "기기에서 실행되는 ocr과 오디오 파일 전사",
         ],
     ),
     (
         Locale::Vi,
-        "chép lại trên máy",
         &[
             "chép lại trên máy",
             "nhận dạng giọng nói trên máy",
             "giọng nói trên máy:",
             "nhận dạng trên máy hoạt động",
             "ứng dụng chạy ngoại tuyến",
+            "mọi xử lý chạy cục bộ",
+            // old meta_description claim
+            "chép tệp âm thanh chạy trên máy, nhận dạng trực tiếp trên di động",
         ],
     ),
 ];
 
+/// Case-insensitive containment: the meta_title/meta_description claims were
+/// missed in round 2 because the markers were case-sensitive.
+fn contains_ignore_case(haystack: &str, needle: &str) -> bool {
+    haystack.to_lowercase().contains(&needle.to_lowercase())
+}
+
 #[test]
 fn docs_pages_keep_the_platform_asr_scoping() {
-    for (locale, _, markers) in DOCS_BANNED_MARKERS {
+    for (locale, markers) in DOCS_BANNED_MARKERS {
         let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("content/docs")
             .join(locale.as_str());
@@ -439,7 +471,7 @@ fn docs_pages_keep_the_platform_asr_scoping() {
                 .unwrap_or_else(|e| panic!("docs page {} must exist: {e}", path.display()));
             for marker in markers.iter() {
                 assert!(
-                    !text.contains(marker),
+                    !contains_ignore_case(&text, marker),
                     "{} still overpromises: {marker:?}",
                     path.display()
                 );
@@ -448,13 +480,13 @@ fn docs_pages_keep_the_platform_asr_scoping() {
             if page == "capture" {
                 let marker = match locale {
                     Locale::En => "built into macOS",
-                    Locale::Ru => "macOS (Apple)",
-                    Locale::Ja => "macOS内蔵",
-                    Locale::Ko => "macOS 내장",
-                    Locale::Vi => "của macOS",
+                    Locale::Ru => "на macOS",
+                    Locale::Ja => "macOSでは",
+                    Locale::Ko => "macOS의",
+                    Locale::Vi => "trên macOS",
                 };
                 assert!(
-                    text.contains(marker),
+                    contains_ignore_case(&text, marker),
                     "capture.md ({}) must keep the macOS platform-speech disclosure",
                     locale.as_str()
                 );
@@ -463,31 +495,104 @@ fn docs_pages_keep_the_platform_asr_scoping() {
     }
 }
 
+/// The README files carried the same claims from master (nothing-is-sent /
+/// all-AI-local) and from the round-1 rewrite (no macOS exception); they are
+/// not compiled into the landing crate, so the gate reads them from the repo
+/// root. Markers cover both baselines.
+const README_BANNED_MARKERS: &[(Locale, &str, &[&str])] = &[
+    (
+        Locale::En,
+        "except on macOS",
+        &[
+            "transcription run on your device; live speech recognition on mobile",
+            "photos and uploaded audio never leave it",
+            "live mobile speech recognition",
+            "never uploaded",
+            "all ai models run locally",
+        ],
+    ),
+    (
+        Locale::Ru,
+        "на macOS",
+        &[
+            "работают на устройстве,\nживое распознавание речи на мобильных",
+            "фото и загруженное аудио его не покидают",
+            "живое распознавание речи на мобильных",
+            "ии-обработка работает локально",
+            "все ИИ-модели работают локально",
+            "не загружаются во внешние сервисы",
+        ],
+    ),
+    (
+        Locale::Ko,
+        "macOS는",
+        &[
+            "실행되고, 모바일 실시간 음성 인식은",
+            "사진과 업로드한 오디오는 기기를 떠나지 않습니다",
+            "모바일 실시간 음성 인식은 운영체제의",
+            "ai 처리는 기기 내에서",
+            "모든 ai 모델은 기기에서",
+            "외부로 전송되지 않습니다",
+        ],
+    ),
+    (
+        Locale::Vi,
+        "macOS dùng",
+        &[
+            "chạy trên thiết bị; nhận dạng giọng nói trực tiếp trên di động",
+            "ảnh và âm thanh đã tải lên không rời khỏi máy",
+            "nhận dạng giọng nói trực tiếp trên di động",
+            "chạy cục bộ",
+            "không tải lên dịch vụ bên ngoài",
+        ],
+    ),
+];
+
+#[test]
+fn readmes_keep_the_platform_asr_scoping() {
+    for (locale, positive_marker, markers) in README_BANNED_MARKERS {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join(match locale {
+                Locale::En => "README.md",
+                Locale::Ru => "README.ru.md",
+                Locale::Ko => "README.ko.md",
+                Locale::Vi => "README.vi.md",
+                Locale::Ja => unreachable!("README has no JA variant"),
+            });
+        let text = fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("{} must exist: {e}", path.display()));
+        for marker in markers.iter() {
+            assert!(
+                !contains_ignore_case(&text, marker),
+                "{} still overpromises: {marker:?}",
+                path.display()
+            );
+        }
+        assert!(
+            contains_ignore_case(&text, positive_marker),
+            "{} must keep the macOS platform-speech scoping",
+            path.display()
+        );
+    }
+}
+
 #[tokio::test]
 async fn privacy_and_capture_pages_render_honest_texts_in_all_locales() {
-    // Per-locale capture-page markers that promised more than the app does
-    // (EN plus the translated old claims); empty entries are skipped.
-    let capture_markers: &[(Locale, &[&str])] = &[
-        (
-            Locale::En,
-            &["All processing happens locally", "never uploaded"],
-        ),
-        (
-            Locale::Ru,
-            &["Обработка полностью локальная", "никогда не загружаются"],
-        ),
-        (
-            Locale::Ja,
-            &[
-                "すべての処理はローカル",
-                "アップロードされることはありません",
-            ],
-        ),
-        (Locale::Ko, &["모든 처리는 로컬", "업로드되지 않습니다"]),
-        (
-            Locale::Vi,
-            &["Mọi xử lý chạy cục bộ", "không bao giờ được tải lên"],
-        ),
+    // Capture-page markers that promised more than the app does, checked
+    // against every locale's rendered page (EN plus the translated old
+    // claims).
+    let capture_markers: &[&str] = &[
+        "All processing happens locally",
+        "never uploaded",
+        "Обработка полностью локальная",
+        "никогда не загружаются",
+        "すべての処理はローカル",
+        "アップロードされることはありません",
+        "모든 처리는 로컬",
+        "업로드되지 않습니다",
+        "Mọi xử lý chạy cục bộ",
+        "không bao giờ được tải lên",
     ];
     for locale in Locale::ALL {
         let prefix = locale.path_prefix();
@@ -517,13 +622,11 @@ async fn privacy_and_capture_pages_render_honest_texts_in_all_locales() {
             StatusCode::OK,
             "capture docs must render for {prefix}"
         );
-        for (_, markers) in capture_markers.iter() {
-            for marker in markers.iter() {
-                assert!(
-                    !body.contains(marker),
-                    "overbroad claim rendered on {prefix}/docs/capture: {marker:?}"
-                );
-            }
+        for marker in capture_markers.iter() {
+            assert!(
+                !body.contains(marker),
+                "overbroad claim rendered on {prefix}/docs/capture: {marker:?}"
+            );
         }
     }
     // The macOS platform-speech exception must be spelled out where the docs

@@ -5,7 +5,7 @@ locale: ja
 meta_title: "Origaドキュメント — 仕組みと使い方"
 meta_description: "Origaの仕組みガイド: はじめに、レッスン、語彙、漢字、文法、フレーズ、キャプチャ、現在の限界。"
 target_keywords: ["origa ドキュメント", "origa 使い方", "日本語学習アプリ ガイド", "origa ヘルプ"]
-lastmod: 2026-09-23
+lastmod: 2026-12-04
 status: ready
 ---
 

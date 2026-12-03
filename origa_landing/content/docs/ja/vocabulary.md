@@ -5,7 +5,7 @@ locale: ja
 meta_title: "Origaの語彙 — 辞書、音声、インポート"
 meta_description: "Origaの語彙の仕組み: 内蔵辞書、音声発音、テキストやインポートからのカード作成、単語セットの管理。"
 target_keywords: ["日本語 単語 アプリ", "日本語 辞書 アプリ", "日本語 flashcard", "単語カード 学習", "日本語 語彙 暗記"]
-lastmod: 2026-07-23
+lastmod: 2026-12-04
 status: ready
 ---
 

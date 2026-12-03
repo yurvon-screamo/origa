@@ -5,7 +5,7 @@ locale: vi
 meta_title: "Từ vựng trong Origa — Từ điển, Âm thanh, Nhập"
 meta_description: "Từ vựng hoạt động thế nào trong Origa: từ điển tích hợp, phát âm bằng âm thanh, tạo thẻ từ văn bản hoặc nhập, và quản lý bộ từ."
 target_keywords: ["ứng dụng từ vựng tiếng nhật", "ứng dụng từ điển tiếng nhật", "thẻ ghi nhớ tiếng nhật", "thẻ từ tiếng nhật", "học từ vựng tiếng nhật"]
-lastmod: 2026-07-23
+lastmod: 2026-12-04
 status: ready
 ---
 

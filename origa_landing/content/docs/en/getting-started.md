@@ -5,7 +5,7 @@ locale: en
 meta_title: "Getting Started with Origa — Japanese Learning App"
 meta_description: "Install Origa, sign in, choose your pace and level, import vocabulary, and complete your first lesson. Works offline after first setup."
 target_keywords: ["japanese learning app getting started", "how to use origa", "japanese learning app setup", "origa first lesson", "japanese app onboarding"]
-lastmod: 2026-09-26
+lastmod: 2026-12-04
 status: ready
 ---
 

@@ -5,7 +5,7 @@ locale: ja
 meta_title: "Origa のはじめ方 — 日本語学習アプリ"
 meta_description: "Origaをインストールし、ログインしてペースとレベルを選び、単語をインポートして最初のレッスンを終えるまで。初回セットアップ後はオフラインで動作します。"
 target_keywords: ["日本語学習アプリ はじめ方", "origa 使い方", "日本語学習アプリ 設定", "origa 最初のレッスン", "日本語アプリ オンボーディング"]
-lastmod: 2026-10-13
+lastmod: 2026-12-04
 status: ready
 ---
 

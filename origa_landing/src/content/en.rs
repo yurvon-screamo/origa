@@ -326,6 +326,7 @@ pub const PR_BODY_EN: &str = r#"
     <li>To diagnose crashes and performance problems, so they can be fixed.</li>
     <li>To measure installations and launches in aggregate, through the anonymous installation identifier sent to Sentry.</li>
     <li>To understand, in aggregate, which pages, screens and features users visit, through anonymous usage analytics.</li>
+    <li>To review the feedback you submit through the in-app form, so problems can be found and fixed. Feedback is anonymous and is not linked to your account.</li>
   </ul>
   <p>The email received from an OAuth provider is used solely to identify your account and to synchronise progress; it is not sold or transferred to third parties. Diagnostic records sent to Sentry serve no advertising purpose and are not combined with data from other services.</p>
 </section>

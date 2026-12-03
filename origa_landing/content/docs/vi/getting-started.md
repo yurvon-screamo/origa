@@ -5,7 +5,7 @@ locale: vi
 meta_title: "Bắt đầu với Origa — Ứng dụng học tiếng Nhật"
 meta_description: "Cài đặt Origa, đăng nhập, chọn tốc độ và trình độ, nhập từ vựng, và hoàn thành bài học đầu tiên. Hoạt động ngoại tuyến sau lần thiết lập đầu."
 target_keywords: ["ứng dụng học tiếng nhật bắt đầu", "cách dùng origa", "cài đặt ứng dụng học tiếng nhật", "bài học đầu tiên origa", "onboarding ứng dụng tiếng nhật"]
-lastmod: 2026-09-26
+lastmod: 2026-12-04
 status: ready
 ---
 

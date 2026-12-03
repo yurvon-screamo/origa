@@ -5,7 +5,7 @@ locale: ja
 meta_title: "Origaの既知の限界 — 正直な境界"
 meta_description: "Origaの不足している点: STTはWAV形式のみ、装飾テキストでのOCR精度、ゲストモードなし、同期にインターネットが必要、その他の現在の境界。"
 target_keywords: ["origa 限界", "日本語学習アプリ 制限", "日本語 ocr 制限", "日本語 stt wav"]
-lastmod: 2026-09-23
+lastmod: 2026-12-04
 status: ready
 ---
 

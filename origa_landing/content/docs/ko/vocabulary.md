@@ -5,7 +5,7 @@ locale: ko
 meta_title: "Origa 어휘 — 사전, 오디오, 가져오기"
 meta_description: "Origa에서 어휘이 작동하는 방식: 내장 사전, 오디오 발음, 텍스트나 가져오기로 카드 만들기, 단어 세트 관리."
 target_keywords: ["일본어 어휘 앱", "일본어 사전 앱", "일본어 플래시카드", "일본어 단어 카드", "일본어 어휘 공부"]
-lastmod: 2026-07-23
+lastmod: 2026-12-04
 status: ready
 ---
 

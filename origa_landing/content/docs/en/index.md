@@ -5,7 +5,7 @@ locale: en
 meta_title: "Origa Documentation — How It Works and How to Use It"
 meta_description: "Guides on how Origa works: getting started, lessons, vocabulary, kanji, grammar, phrases, capture, and current limitations."
 target_keywords: ["origa documentation", "origa help", "origa guide", "how origa works", "japanese learning app docs"]
-lastmod: 2026-09-23
+lastmod: 2026-12-04
 status: ready
 ---
 

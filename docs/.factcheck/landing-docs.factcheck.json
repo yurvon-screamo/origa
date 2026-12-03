@@ -93,7 +93,7 @@
     "capture": {
       "file": "content/docs/{en,ru}/capture.md",
       "claims": [
-        {"claim": "OCR always runs on-device; audio-file transcription runs on-device on web/Windows/Linux/iOS/Android; on macOS file transcription and live recognition go through the Apple system speech service (ADR-035 routing matrix).", "confidence": 1.0, "sources": ["origa_landing/tests/privacy_declarations.rs", "audio_transcribe.rs:150-160 (native file-ASR primary on macOS)", "tauri/src/lib.rs:138-139 (macos-only command)", "ADR-035 routing matrix", "Privacy policy PR_BODY_EN"], "note": "uwuwu#1902 round 2: scoped per ADR-035; was \"OCR and STT run on-device; never upload user media\"."},
+        {"claim": "OCR always runs on-device; audio-file transcription runs on-device on web/Windows/Linux/iOS/Android; on macOS file transcription and live recognition go through the Apple system speech service (ADR-035 routing matrix).", "confidence": 1.0, "sources": ["audio_transcribe.rs:150-160 (native file-ASR primary on macOS)", "tauri/src/lib.rs:138-139 (macos-only command)", "ADR-035 routing matrix", "Privacy policy PR_BODY_EN"], "note": "uwuwu#1902 round 2: scoped per ADR-035; was \"OCR and STT run on-device; never upload user media\"."},
         {"claim": "OCR supports PNG, JPEG, WebP with file size limit.", "confidence": 1.0, "sources": ["ocr_processing.rs:32", "image_input_stage.rs:236"]},
         {"claim": "OCR model downloads on first use, then runs offline.", "confidence": 1.0, "sources": ["ocr_model_loader.rs:48-60 (load_or_download_model)"]},
         {"claim": "OCR struggles with stylized fonts, low contrast, vertical layouts, small chars; no handwriting.", "confidence": 0.95, "sources": ["NDLOCR-Lite model capabilities"], "note": "Limitations inferred from model type; not benchmarked in repo."},
@@ -132,7 +132,7 @@
       "type": "readme-divergence",
       "claim": "README 'nothing sent to the cloud' inaccurate for first-run.",
       "severity": "info",
-      "note": "All docs state first-run requires internet. README needs separate reconciliation."
+      "note": "All docs state first-run requires internet. Reconciled in uwuwu#1902 (PR origa#1042): the claim was removed from README."
     },
     {
       "type": "structural-simplification",

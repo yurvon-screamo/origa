@@ -5,7 +5,7 @@ locale: ko
 meta_title: "Origa의 알려진 제약 — 있는 그대로의 경계"
 meta_description: "Origa가 부족한 부분: STT 형식 제한, 꾸민 텍스트에 약한 OCR, 게스트 모드 없음, 동기화에는 인터넷 필요 등 현재의 경계."
 target_keywords: ["origa 제약", "일본어 학습 앱 한계", "일본어 ocr 한계", "일본어 stt wav만"]
-lastmod: 2026-09-23
+lastmod: 2026-12-04
 status: ready
 ---
 

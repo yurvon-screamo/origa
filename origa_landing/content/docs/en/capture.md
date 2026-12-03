@@ -2,8 +2,8 @@
 title: "Capture: OCR and Speech Recognition in Origa"
 slug: /docs/capture
 locale: en
-meta_title: "Capture in Origa — On-Device OCR and Speech Recognition"
-meta_description: "How Origa's OCR and speech recognition work: on-device OCR and audio-file transcription, live mobile recognition through your operating system's service, model downloads, formats, and limits."
+meta_title: "Capture in Origa — OCR and Speech Recognition"
+meta_description: "How Origa's OCR and speech recognition work: on-device OCR and audio transcription on most platforms; file transcription on macOS and live recognition on macOS, iOS and Android through the platform speech service; model downloads, formats, and limits."
 target_keywords: ["japanese ocr app", "japanese speech recognition", "japanese stt offline", "japanese text recognition", "ocr japanese learning"]
 lastmod: 2026-12-04
 status: ready

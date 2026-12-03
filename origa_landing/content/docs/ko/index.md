@@ -5,7 +5,7 @@ locale: ko
 meta_title: "Origa 문서 — 작동 방식과 사용법"
 meta_description: "Origa의 작동 방식을 다루는 안내: 시작하기, 레슨, 어휘, 한자, 문법, 문장, 캡처, 현재 제약 사항."
 target_keywords: ["origa 문서", "origa 도움말", "origa 사용법", "origa 작동 방식", "일본어 학습 앱 문서"]
-lastmod: 2026-09-23
+lastmod: 2026-12-04
 status: ready
 ---
 
