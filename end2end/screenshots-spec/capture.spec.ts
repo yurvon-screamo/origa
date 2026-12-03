@@ -38,7 +38,9 @@ test.describe("screenshot scenarios", () => {
   for (const id of requested) {
     test(`shots: ${id}`, async ({ browser }) => {
       // A capture drives the whole app: login, onboarding, navigation.
-      test.setTimeout(1_200_000);
+      // Mobile runs the same chains noticeably slower (scan opens, wasm
+      // renders); the desktop budget fits with less headroom.
+      test.setTimeout(3_600_000);
       const examiner = await createExaminerFromEnv(process.env, outDir);
       await runScenarioWithManifest(browser, id, {
         outDir,
