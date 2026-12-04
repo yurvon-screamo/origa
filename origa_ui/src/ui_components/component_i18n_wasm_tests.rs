@@ -885,6 +885,38 @@ mod translator_popup_gate {
         );
     }
 
+    /// A session whose user record is not in the repository still offers
+    /// quick-add. The deck read falls back to OutOfDeck on a missing user;
+    /// hiding the button here would block a fresh profile before its first
+    /// save (uwuwu#1799 interaction states).
+    #[wasm_bindgen_test]
+    async fn quick_add_offered_when_repository_has_no_user() {
+        use crate::test_support::install_session_for_user;
+
+        install_test_vocabulary();
+        install_entry();
+        let user = test_user("no-repository-user");
+        let _session = install_session_for_user(&user);
+        // AuthStore carries the user; the repository has no record for it.
+        let wrapper = create_wrapper();
+        let _mount = mount_with_router_and_stores(&wrapper, Some(user), || {
+            view! {
+                <TranslatorText
+                    text="魚が"
+                    native_language=Signal::derive(|| origa::domain::NativeLanguage::Russian)
+                />
+            }
+            .into_any()
+        });
+        wait_for_tokens(&wrapper).await;
+        open_popup(&wrapper, "魚").await;
+        assert_eq!(
+            wait_add_button_offer(&wrapper).await,
+            Some(true),
+            "no saved user must not hide the quick-add action"
+        );
+    }
+
     /// Vocabulary creation persists where the gate reads (uwuwu#1799
     /// follow-up, decomposed): `from_text` produces a card for a fixture
     /// word, the local repository write lands, and the fresh read the
