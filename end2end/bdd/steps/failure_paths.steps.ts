@@ -2,11 +2,11 @@ import { expect } from "@playwright/test";
 import { When, Then, Given } from "../fixtures";
 import { HomePage, OnboardingPage } from "../../pages";
 import { getTrailBaseUrl } from "../../config";
+import { LOCAL_CDN_PORT } from "../../shots/config.ts";
 
-// URL вынесен в константу: и локальный trunk-билд, и CI dist-билд
-// компилируются с ORIGA_CDN_BASE_URL=http://localhost:8080 (end2end/.env
-// и ci.yml e2e-build) — паттерн одинаков на обоих окружениях.
-const CDN_URL = "http://localhost:8080/**";
+// Порт CDN берётся из того же источника, что и webServer харнеса: локальный
+// чекаут получает детерминированный порт, CI — канонический 8080.
+const CDN_URL = `http://localhost:${LOCAL_CDN_PORT}/**`;
 const LOGIN_API = "**/api/auth/v1/login";
 
 Given("CDN недоступен", async ({ page }) => {
