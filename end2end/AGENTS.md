@@ -68,6 +68,8 @@ port survives.
 **Faster local boots:** start the app server yourself and the suite reuses it (`reuseExistingServer`):
 `TRAILBASE_URL=http://localhost:14000 ORIGA_CDN_BASE_URL=http://localhost:18080 trunk serve --cargo-profile wasm-dev --port 11420` (then, with the baked 14000/18080 ports, the full port trio `E2E_TRAILBASE_PORT=14000 E2E_CDN_PORT=18080 E2E_APP_PORT=11420 npx playwright test ...` — the harness defaults 4000/8080 would refuse connections against this build). The `wasm-dev` profile cuts the bundle ~410 MB → ~25 MB and boots shrink accordingly. **The env pair is mandatory**: without it the build bakes the production URLs (`app.origa.uwuwu.net`), and a local run silently talks to the production TrailBase — the config-level guard that keeps the harness off production does not cover a manually started `trunk serve`.
 
+**One trunk per worktree:** a manual `trunk serve` and a screenshots build (`trunk build` / the harness webServer) share `origa_ui/dist` (`Trunk.toml`, `[build] dist = "dist"`). A second build overwrites the WASM a running server hands out; the server stays up but serves the other build's ports. Do not run both in one worktree — use a separate worktree for the other build.
+
 **Required `.env`** (gitignored; copy `.env.example`):
 
 ```ini
@@ -109,8 +111,12 @@ npm run shots -- store --out /tmp/opencode/shots/<label>  # keep baseline PNGs f
 `--run` читает печать `origa-proof` (commit/screen) из байтов PNG и сверяет её с HEAD чекаута по родству и между кадрами; поле `commit` манифеста информационное. Кадр без печати, с расходящимся sha256 или отрицательная запись (пустой `file`, маркер не установился) красный. Каждый `sink.shot(name, { marker })` обязан назвать test-id (или `css=`-селектор): синк ждёт сплеш detached и маркер видимым с порогом 0.8×min(бокс, вьюпорт), снимает с `animations: "disabled"`. Гейт не читает маркер напрямую — только отрицательную запись. Печать не защищает от перепечатки PNG; `--base-url`/dist печатают HEAD чекаута, а не снятый бандл.
 
 `capture` checks the environment first (`shots/preflight.ts`): a missing
-`cdn/fonts/`, a poisoned `dist/` or an output directory inside the
-repository fail the run before a pixel is written. Then the Playwright
+`cdn/fonts/`, a poisoned `dist/`, baked `TRAILBASE_URL`/`ORIGA_CDN_BASE_URL`
+that disagree with the declared port trio, or an output directory inside the
+repository fail the run before a pixel is written. The capture repeats the
+baked-URL check against the served bundle (`shots/bundle.ts`) and writes the
+values it read into the manifest — an expected URL is never a substitute for
+the served one. Then the Playwright
 driver (`screenshots-spec/capture.spec.ts`) takes the screenshots, and the
 CLI writes the captures into the registry
 (`docs/ui-screenshots/shots/`) and prints the markdown block for a pull

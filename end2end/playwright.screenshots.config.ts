@@ -7,8 +7,8 @@ import {
   APP_SERVER_TIMEOUT,
   LOCAL_CDN_PORT,
   SERVE_MODE,
+  TRAILBASE_BASE_URL,
   resolveCdnSource,
-  TRAILBASE_PORT,
 } from "./shots/config.ts";
 
 const isCI = !!process.env.CI;
@@ -112,7 +112,7 @@ export default defineConfig({
       stderr: "pipe",
       env: {
         ORIGA_CDN_BASE_URL: cdnBaseUrl,
-        TRAILBASE_URL: `http://localhost:${TRAILBASE_PORT}`,
+        TRAILBASE_URL: TRAILBASE_BASE_URL,
         ORIGA_COMMIT: headCommit(),
       },
     },

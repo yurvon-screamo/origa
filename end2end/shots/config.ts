@@ -55,6 +55,15 @@ export const TRAILBASE_PORT = parsePort(
   process.env.E2E_TRAILBASE_PORT ?? 4000,
 );
 
+/**
+ * TrailBase endpoint the harness declares to the app build.
+ *
+ * The webServer recipes and the baked-URL check must derive it from one
+ * constant: an inline `localhost:${TRAILBASE_PORT}` in a config would let
+ * the declaration drift from what the capture verifies.
+ */
+export const TRAILBASE_BASE_URL = `http://localhost:${TRAILBASE_PORT}`;
+
 function parsePort(name: string, raw: string | number): number {
   const value = Number(raw);
   if (!Number.isInteger(value) || value <= 0 || value > 65535) {

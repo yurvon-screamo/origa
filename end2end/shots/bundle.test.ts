@@ -1,0 +1,110 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import {
+  bakedEndpoints,
+  chunksOf,
+  scanBundle,
+  verifyBakedUrls,
+} from "./bundle.ts";
+
+const INDEX =
+  '<html><script src="origa_ui-abc123.js"></script>' +
+  '<link rel="modulepreload" href="origa_ui-abc123.wasm"></html>';
+
+async function mockBundle(...text: string[]): Promise<string[]> {
+  return await scanBundle(INDEX, async () => Buffer.from(text.join("\0")));
+}
+
+test("a bundle mock with foreign ports fails both endpoint checks", async () => {
+  const chunks = await mockBundle(
+    "http://localhost:4000",
+    "http://localhost:8080",
+  );
+
+  const errors = verifyBakedUrls(chunks, {
+    trailbaseUrl: "http://localhost:14000",
+    cdnBaseUrl: "http://localhost:18080",
+  });
+
+  assert.equal(errors.length, 2);
+  assert.match(errors[0], /TRAILBASE_URL=http:\/\/localhost:14000/u);
+  assert.match(errors[1], /ORIGA_CDN_BASE_URL=http:\/\/localhost:18080/u);
+  assert.match(errors.join("\n"), /найдены http:\/\/localhost:4000/u);
+});
+
+test("matching ports pass and the manifest takes the values read from the bundle", async () => {
+  const chunks = await mockBundle(
+    "http://127.0.0.1:14000",
+    "http://127.0.0.1:18080/",
+  );
+
+  const baked = bakedEndpoints(chunks, {
+    trailbaseUrl: "http://localhost:14000",
+    cdnBaseUrl: "http://localhost:18080",
+  });
+
+  assert.deepEqual(baked, {
+    trailbaseUrl: "http://127.0.0.1:14000",
+    cdnBaseUrl: "http://127.0.0.1:18080",
+  });
+});
+
+test("a URL glued to the next WASM constant is still found", async () => {
+  const chunks = await mockBundle(
+    "Token expiredhttp://localhost:14000Invalid JWT format",
+    "disabled (no SENTRY_DSN_UI)http://localhost:18080audio/webm",
+  );
+
+  assert.deepEqual(
+    bakedEndpoints(chunks, {
+      trailbaseUrl: "http://localhost:14000",
+      cdnBaseUrl: "http://localhost:18080",
+    }),
+    {
+      trailbaseUrl: "http://localhost:14000",
+      cdnBaseUrl: "http://localhost:18080",
+    },
+  );
+});
+
+test("a corpus-less production CDN matches the production URL", async () => {
+  const chunks = await mockBundle(
+    "http://localhost:4000",
+    "https://s3.origa.uwuwu.net/fonts/cormorant.woff2",
+  );
+
+  assert.deepEqual(
+    verifyBakedUrls(chunks, {
+      trailbaseUrl: "http://localhost:4000",
+      cdnBaseUrl: "https://s3.origa.uwuwu.net",
+    }),
+    [],
+  );
+});
+
+test("an endpoint crossing a chunk boundary is still found", () => {
+  const url = "http://localhost:14000";
+  const bytes = Buffer.concat([
+    Buffer.alloc(65_530, 0),
+    Buffer.from(url, "ascii"),
+    Buffer.alloc(200, 0),
+  ]);
+
+  const chunks = chunksOf(bytes);
+
+  const errors = verifyBakedUrls(chunks, {
+    trailbaseUrl: url,
+    cdnBaseUrl: "https://s3.origa.uwuwu.net",
+  });
+
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /ORIGA_CDN_BASE_URL/u);
+});
+
+test("a bundle without assets is loud instead of silently unverified", async () => {
+  await assert.rejects(
+    scanBundle("<html></html>", async () => Buffer.alloc(0)),
+    /нет ассетов/u,
+  );
+});
