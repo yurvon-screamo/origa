@@ -27,33 +27,81 @@ export const SERVE_MODE: ServeMode = process.env.CI ? "dist" : "build";
 /** Production CDN endpoint — read-only, safe as a content source. */
 export const DEFAULT_PROD_CDN_URL = "https://s3.origa.uwuwu.net";
 
-/**
- * Port the local corpus server listens on.
- *
- * Overridable (`E2E_CDN_PORT`): a developer machine may run its own
- * service on 8080 (a local llama-server, say) — Playwright would then
- * "reuse" that stranger as its CDN server and the app would download
- * its dictionaries from it.
- */
-export const LOCAL_CDN_PORT = parsePort(
-  "E2E_CDN_PORT",
-  process.env.E2E_CDN_PORT ?? 8080,
-);
+/** Repository root — `end2end/` lives one level below it. */
+export const repoRoot = join(fileURLToPath(new URL("../..", import.meta.url)));
+
+export interface E2ePorts {
+  readonly trailbase: number;
+  readonly cdn: number;
+  readonly app: number;
+}
+
+const PORT_SLOTS = 500;
+const PORT_STRIDE = 3;
+const CI_PORTS: E2ePorts = { trailbase: 4000, cdn: 8080, app: 1420 };
 
 /**
- * Port the TrailBase fixture listens on.
+ * Resolves the three service ports of one checkout.
  *
- * Overridable (`E2E_TRAILBASE_PORT`): a shared dev machine may already run
- * a TrailBase from ANOTHER checkout (a parallel worktree) — the hard-coded
- * port would either collide with it or make the global setup kill the
- * stranger's process (`pkill 'trail run'` was global before this override
- * and the port-scoped kill relies on the address being part of the
- * command line).
+ * Two worktrees on the same machine get different ports without a manual
+ * override: the slot is a hash of the checkout path, which carries the
+ * factory row-id. Explicit `E2E_*_PORT` values still win. CI keeps the
+ * canonical ports because its jobs bake those URLs into builds and the
+ * runners are isolated.
+ *
+ * A slot collision between checkouts is not repaired by taking a nearby
+ * port: the harness refuses to bind an occupied port (see
+ * `helpers/ports.ts`). A silent shift to another port would rebuild the
+ * bundle against a URL the tests do not know about.
  */
-export const TRAILBASE_PORT = parsePort(
-  "E2E_TRAILBASE_PORT",
-  process.env.E2E_TRAILBASE_PORT ?? 4000,
-);
+export function resolveE2ePorts(
+  env: NodeJS.ProcessEnv = process.env,
+  checkoutRoot: string = repoRoot,
+): E2ePorts {
+  const derived = env.CI
+    ? CI_PORTS
+    : (() => {
+        const slot = checkoutSlot(checkoutRoot);
+        return {
+          trailbase: 4000 + slot * PORT_STRIDE,
+          cdn: 8080 + slot * PORT_STRIDE,
+          app: 1420 + slot * PORT_STRIDE,
+        };
+      })();
+  const ports = {
+    trailbase: parsePort(
+      "E2E_TRAILBASE_PORT",
+      env.E2E_TRAILBASE_PORT ?? derived.trailbase,
+    ),
+    cdn: parsePort("E2E_CDN_PORT", env.E2E_CDN_PORT ?? derived.cdn),
+    app: parsePort("E2E_APP_PORT", env.E2E_APP_PORT ?? derived.app),
+  };
+  const unique = new Set([ports.trailbase, ports.cdn, ports.app]);
+  if (unique.size !== 3) {
+    throw new Error(
+      "E2E_*_PORT: порты сервисов коллидируют — задайте три разных порта",
+    );
+  }
+  return ports;
+}
+
+/** FNV-1a of the checkout path, stable between the Playwright processes. */
+function checkoutSlot(checkoutRoot: string): number {
+  let hash = 2166136261;
+  for (let index = 0; index < checkoutRoot.length; index++) {
+    hash ^= checkoutRoot.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % PORT_SLOTS;
+}
+
+const PORTS = resolveE2ePorts();
+
+/** Port the local corpus server listens on (`E2E_CDN_PORT` overrides). */
+export const LOCAL_CDN_PORT = PORTS.cdn;
+
+/** Port the TrailBase fixture listens on (`E2E_TRAILBASE_PORT` overrides). */
+export const TRAILBASE_PORT = PORTS.trailbase;
 
 /**
  * TrailBase endpoint the harness declares to the app build.
@@ -103,19 +151,8 @@ export function parseTimeout(name: string, raw: string | number): number {
   return value;
 }
 
-/**
- * Port the app is served on.
- *
- * Overridable (`E2E_APP_PORT`): sibling agent sessions share this machine
- * — two captures must not fight over the same app port.
- */
-export const APP_PORT = parsePort(
-  "E2E_APP_PORT",
-  process.env.E2E_APP_PORT ?? 1420,
-);
-
-/** Repository root — `end2end/` lives one level below it. */
-export const repoRoot = join(fileURLToPath(new URL("../..", import.meta.url)));
+/** Port the app is served on (`E2E_APP_PORT` overrides). */
+export const APP_PORT = PORTS.app;
 
 /**
  * Where the CDN corpus lives by default: `~/origa-cdn` (machine-local state

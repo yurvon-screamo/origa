@@ -39,8 +39,13 @@ test.describe("screenshot scenarios", () => {
 
   for (const id of requested) {
     test(`shots: ${id}`, async ({ browser }) => {
-      // A capture drives the whole app: login, onboarding, navigation.
-      test.setTimeout(1_200_000);
+      // A capture drives the whole app: login, onboarding, navigation,
+      // cold tokenizer-dictionary loads from the CDN, and — for the
+      // quick-add proof chain — deck-grid sampling plus the in-flight
+      // sync push it waits out. Observed full chains run well past the
+      // old 20-minute budget on this machine, so every capture scenario
+      // gets one generous ceiling instead of per-scenario tuning.
+      test.setTimeout(3_600_000);
       const examiner = await createExaminerFromEnv(process.env, outDir);
       await runScenarioWithManifest(browser, id, {
         outDir,

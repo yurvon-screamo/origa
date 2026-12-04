@@ -7,7 +7,7 @@ import type { Page } from "@playwright/test";
  * acquaintance hand close, …) before doing a full page reload.
  */
 const RECORD_WRITE_METHODS = new Set(["POST", "PUT", "PATCH"]);
-const USER_RECORD_URL = /\/api\/records\/v1\/(user|domain_user)(\/|$)/;
+export const USER_RECORD_URL = /\/api\/records\/v1\/(user|domain_user)(\/|$)/;
 
 /**
  * Registers (BEFORE the triggering action — a fast save can slip past the
