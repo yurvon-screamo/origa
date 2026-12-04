@@ -5,7 +5,7 @@ locale: en
 meta_title: "Best Japanese Learning Apps That Work Offline (2026)"
 meta_description: "'Offline' means different things in different apps: offline review, offline lookup, offline AI. A practical breakdown of which Japanese learning apps actually work without internet, and what you trade."
 target_keywords: ["learn japanese offline", "best app to learn japanese offline", "japanese learning app free offline", "offline japanese flashcards app"]
-lastmod: 2026-10-12
+lastmod: 2026-12-05
 published: 2026-07-21
 status: ready
 ---
@@ -14,7 +14,7 @@ status: ready
 
 # Best Apps to Learn Japanese Offline: What "Offline" Actually Means
 
-"Offline" is one of those words that means whatever the marketing department needs it to mean. Some apps call themselves "offline" because their flashcards work without a connection. Others mean "the dictionary is cached locally." A few mean "every feature, including OCR and voice recognition, runs on the device." When you search for the best app to learn Japanese offline, the useful first question is: offline *what*?
+"Offline" is one of those words that means whatever the marketing department needs it to mean. Some apps call themselves "offline" because their flashcards work without a connection. Others mean "the dictionary is cached locally." A few mean "OCR and audio-file transcription run on the device." When you search for the best app to learn Japanese offline, the useful first question is: offline *what*?
 
 This is a breakdown of what offline means in the major categories of Japanese-learning apps, what you actually get without a connection, and what you give up. It includes Origa, with its limits stated plainly. Origa is built for offline-first, but offline-first is not offline-perfect.
 
@@ -34,8 +34,8 @@ It helps to separate the layers, because apps mix and match them:
 
 1. **Offline review.** Your existing flashcards are on the device. You can review them without internet. This is the minimum.
 2. **Offline lookup.** The dictionary is on the device. You can search a word and get a translation without a connection.
-3. **Offline content creation.** You can add new cards from text, from a photo (OCR), or from audio (speech-to-text) without sending data anywhere.
-4. **Offline AI.** The language models that power OCR, speech recognition, furigana generation, etc., run on the device.
+3. **Offline content creation.** You can add new cards from text, from a photo (OCR), or from a saved audio file (speech-to-text) without uploading them. A live microphone uses the operating system's speech service.
+4. **Offline AI.** The OCR and audio-file transcription models run on the device; a live microphone uses the operating system's speech service.
 
 An app that is "offline" in layer 1 but not in layer 3 is, in practice, an app that stops growing the moment you lose connectivity. You can review yesterday's cards on the subway, but you can't add new ones from a manga you're reading. That's a real limitation, and it's where most "offline" apps actually sit.
 
@@ -77,9 +77,9 @@ These apps ship their dictionary on-device. Lookup works without a connection. M
 
 ### Learning-integrated apps with on-device AI (where Origa sits)
 
-**Offline layers:** 1, 2, 3, and 4, by design.
+**Offline layers:** 1, 2, 3, and 4 for review, lookup, OCR and saved-audio transcription; a live microphone uses the platform speech service (Apple or Google; on macOS also for files).
 
-Origa was built to run offline end-to-end. The SRS works offline (layer 1). The bilingual dictionary is on-device (layer 2). Card creation from a photo or screenshot works offline (layer 3) because the OCR (NDLOCR-Lite) runs locally (layer 4). Speech-to-text for adding cards from audio also runs locally. There's no server call in the normal study flow.
+Origa is built offline-first. The SRS works offline (layer 1). The bilingual dictionary is on-device (layer 2). Card creation from a photo or screenshot works offline (layer 3) because the OCR (NDLOCR-Lite) runs locally (layer 4). Audio-file transcription runs on-device on the web, Windows, Linux, iOS and Android; on macOS it uses the system speech service of Apple. Live microphone recognition on macOS, iOS and Android uses the platform service (Apple or Google). Review, lookup and on-device capture need no server call.
 
 If you want to study Japanese on a 12-hour flight without paying for wifi, all of Origa works there. The catch is in the limitations below.
 
@@ -94,7 +94,7 @@ The four layers from above, applied to the apps in this guide:
 | Duolingo | Downloaded lessons only | No | No | No |
 | WaniKani / Bunpro | No (online-only) | No | No | No |
 | Akebi / Imiwa / Shirabe Jisho | Starred list, no SRS | Yes | No | Partly |
-| Origa | Yes | Yes | Yes, incl. OCR capture | Yes |
+| Origa | Yes | Yes | Yes, incl. OCR and saved-audio capture | Yes, except macOS files and live mic |
 
 The scorecard is the whole "best offline app" question in one view: rows differ less in marketing language than in which layer they stop at.
 
@@ -102,8 +102,8 @@ The scorecard is the whole "best offline app" question in one view: rows differ 
 
 Offline-first is not free, and the trade-offs are worth knowing before committing.
 
-- **App size.** On-device AI models are large. Origa ships with NDLOCR-Lite and a Whisper STT model. Together, these add hundreds of megabytes to the install. Cloud-based apps stay small because the heavy lifting happens on a server.
-- **Battery and CPU.** Local OCR and STT use your device's processor. On older phones, scanning a manga page takes a couple of seconds and warms the device. Cloud OCR is faster on slow hardware.
+- **App size.** On-device AI models are large. On the paths where they are used, Origa ships with NDLOCR-Lite and a Whisper STT model. Together, these add hundreds of megabytes to the install. Cloud-based apps stay small because the heavy lifting happens on a server.
+- **Battery and CPU.** Local OCR and audio-file transcription use your device's processor. On older phones, scanning a manga page takes a couple of seconds and warms the device. Cloud OCR is faster on slow hardware.
 - **Accuracy ceilings.** Cloud OCR and translation models are often more accurate than on-device ones, because they can be larger. NDLOCR-Lite is good; Google's server-side Vision API is sometimes better. The gap is narrowing, but it exists.
 - **Update lag.** Cloud apps improve silently on the server. Offline-first apps ship model updates as app updates. You have to update the app to get a better OCR model.
 
@@ -116,7 +116,7 @@ Specifics, so the claims are checkable:
 - **Local SRS.** FSRS runs on-device. Review works in airplane mode.
 - **Local dictionary.** Bilingual dictionaries (English, Russian, Korean and Vietnamese paired with Japanese) come with the initial content download and live on-device afterwards.
 - **Local OCR (NDLOCR-Lite).** Scan a photo or paste a screenshot, words are recognized on-device.
-- **Local STT (Whisper).** Add a card from audio without sending the audio to a server.
+- **Audio-file STT (Whisper).** Add a card from a saved recording without uploading it on web, Windows, Linux, iOS and Android; on macOS the system speech service handles the file, and live microphone recognition on macOS/iOS/Android uses Apple or Google.
 - **Local furigana generation.** Furigana over kanji is generated on-device and hides automatically on kanji you've learned.
 
 There is no feature in Origa's normal flow that requires an internet connection. The only thing that needs connectivity is the initial download and optional cloud sync.
@@ -139,7 +139,7 @@ If you don't actually need offline (you study at home on wifi and don't care abo
 
 ### Does Origa work fully offline?
 
-Yes. OCR, STT, SRS, dictionary, and furigana all run on-device. You can study end-to-end without an internet connection after the initial install.
+After the initial content download, review, lookup and card creation from photos and saved audio work offline on the on-device paths. On macOS, audio transcription uses Apple's speech service; live microphone recognition on macOS/iOS/Android uses Apple or Google. Those paths need their service; SRS, dictionary and furigana stay local.
 
 ### Why would I want offline OCR?
 

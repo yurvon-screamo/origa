@@ -5,7 +5,7 @@ locale: en
 meta_title: "Japanese AI Tutors Compared (2026): What Works"
 meta_description: "AI tutors are good at explaining grammar and correcting sentences. They don't schedule your reviews or help you remember. A practical breakdown of where AI fits in Japanese learning."
 target_keywords: ["japanese ai tutor", "best ai japanese language tutor free", "ai japanese tutor app", "ai conversation practice japanese"]
-lastmod: 2026-10-11
+lastmod: 2026-12-05
 published: 2026-07-21
 status: ready
 ---
@@ -66,9 +66,9 @@ The pattern across most "AI tutor" apps is the same: they ship the conversation/
 
 ### Learning-integrated AI (where Origa sits, partially)
 
-Origa uses AI: local OCR (NDLOCR-Lite), local speech-to-text (Whisper), furigana generation, automated vocabulary extraction. But it is **not an AI tutor in the conversational sense**. It does not have a chatbot. It does not explain grammar on demand.
+Origa uses AI: local OCR (NDLOCR-Lite), audio-file transcription on-device on the web, Windows, Linux, iOS and Android (macOS uses the system speech service), furigana generation, automated vocabulary extraction. But it is **not an AI tutor in the conversational sense**. It does not have a chatbot. It does not explain grammar on demand.
 
-What Origa does is use AI as the entry point to a retention pipeline. You scan a page, the AI reads the words; you record audio, the AI transcribes it; you paste text, the AI extracts vocabulary. Each captured item becomes a flashcard scheduled by FSRS. The AI is the input layer, not the teaching layer. (See [how Origa uses AI for OCR, STT, and vocabulary extraction](/docs/capture).)
+What Origa does is use AI as the entry point to a retention pipeline. You scan a page, the AI reads the words; you upload a recording, the AI transcribes it (on-device except on macOS); you paste text, the AI extracts vocabulary. Each captured item becomes a flashcard scheduled by FSRS. The AI is the input layer, not the teaching layer. (See [how Origa uses AI for OCR, STT, and vocabulary extraction](/docs/capture).)
 
 An AI tutor and Origa are not substitutes. An AI tutor explains a grammar point; Origa makes sure you remember the words in the example sentence. Most serious learners end up using both: a chatbot for one-off questions, an SRS for the things that matter.
 
@@ -87,7 +87,7 @@ A checklist that actually separates value from hype:
 Concretely, where Origa's AI sits:
 
 - **Local OCR (NDLOCR-Lite).** On-device. Scans photos and screenshots to extract Japanese words.
-- **Local STT (Whisper).** On-device. Transcribes audio you record for vocabulary mining.
+- **Audio-file STT (Whisper).** On-device on the web, Windows, Linux, iOS and Android; on macOS the system speech service handles the file. Live microphone recognition on macOS/iOS/Android uses Apple or Google.
 - **Local furigana generation.** On-device. Adds readings to kanji automatically.
 - **Vocabulary extraction.** Paste a sentence; the system identifies and parses individual words.
 - **No conversational AI.** Origa does not chat with you. If you want grammar explanations on demand, pair it with ChatGPT or Claude.
@@ -97,7 +97,7 @@ The design choice is explicit: use AI where it removes friction from the capture
 ## Known limitations
 
 - **Origa does not replace an AI tutor.** If your bottleneck is "I need someone to explain grammar to me," Origa doesn't help. Use a chatbot.
-- **Local AI has limits.** On-device OCR and STT are good but not as accurate as the best cloud services on stylized or noisy input. Expect occasional manual correction.
+- **Local AI has limits.** On-device OCR and audio-file transcription are good but not as accurate as the best cloud services on stylized or noisy input. Expect occasional manual correction.
 - **No AI-driven curriculum yet.** Origa's structure comes from JLPT levels and textbook imports, not from AI generating a learning path. This is a deliberate choice; an AI curriculum would introduce the same plateau problem as AI tutors.
 
 ## How to decide
@@ -118,11 +118,11 @@ For guided scenarios and structured lessons, yes: they wrap the AI in a learning
 
 ### Does Origa have an AI chatbot?
 
-No. Origa uses AI for OCR, speech-to-text, and vocabulary extraction, the input side of learning. For conversational AI, pair Origa with ChatGPT, Claude, or a dedicated AI tutor app.
+No. Origa uses AI for OCR, audio-file speech-to-text, and vocabulary extraction, the input side of learning. For conversational AI, pair Origa with ChatGPT, Claude, or a dedicated AI tutor app.
 
 ### Is local AI as good as cloud AI?
 
-For OCR and STT on typical Japanese input: close, sometimes equal. For conversational AI: no, cloud models are substantially better. The trade-off is privacy and offline use vs. raw capability.
+For OCR and on-device audio-file STT on typical Japanese input: close, sometimes equal. For conversational AI: no, cloud models are substantially better. The trade-off is privacy and offline use vs. raw capability.
 
 ### What's the cheapest setup that works?
 

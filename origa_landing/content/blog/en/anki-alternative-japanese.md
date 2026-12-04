@@ -5,7 +5,7 @@ locale: en
 meta_title: "Anki Alternative for Japanese: When to Switch (2026)"
 meta_description: "Anki is powerful, but setup eats your study time. A field guide to when Anki is right for Japanese, when an alternative helps, and what to look for."
 target_keywords: ["anki alternative japanese", "japanese flashcards app", "spaced repetition app japanese free", "anki alternative japanese reddit"]
-lastmod: 2026-10-12
+lastmod: 2026-12-05
 published: 2026-07-19
 status: ready
 ---
@@ -122,7 +122,7 @@ Yes, it's currently free to use across all platforms.
 
 ### Does Origa work offline?
 
-Yes. The OCR and speech-to-text models run locally, so card creation and review work without an internet connection.
+Yes for review, lookup and card creation from photos and saved audio on the on-device paths. On macOS, audio transcription uses the system speech service; live microphone recognition on macOS/iOS/Android uses Apple or Google.
 
 ### What if I only study on iPhone?
 

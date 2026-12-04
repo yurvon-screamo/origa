@@ -20,6 +20,15 @@
       "source": "human (EN+RU); LLM machine-translated (KO+VI)",
       "rechecks": [
         {
+          "checked_at": "2026-12-05",
+          "scope": "FAQ offline answer in all 5 locales scoped to the ADR-035 platform matrix",
+          "verified": [
+            "Offline answer now limits card creation from audio to on-device file ASR paths; live microphone uses the OS service",
+            "Lastmod bumped in every locale; line count unchanged"
+          ],
+          "gate": "READY (audio claims scoped)"
+        },
+        {
           "checked_at": "2026-10-11",
           "scope": "EN diff (17 lines): bold lead-ins removed, heading trimmed, scheduler row reworded, lastmod bump",
           "verified": [
@@ -68,6 +77,15 @@
       "first_published": "2026-07-19",
       "source": "human (EN+RU); LLM machine-translated (KO+VI)",
       "rechecks": [
+        {
+          "checked_at": "2026-12-05",
+          "scope": "FAQ offline answer in KO/VI scoped to the ADR-035 platform matrix (EN/RU link to the offline article)",
+          "verified": [
+            "Offline answer now limits card creation from audio to on-device file ASR paths; live microphone uses the OS service",
+            "Lastmod bumped in KO/VI; line count unchanged"
+          ],
+          "gate": "READY (audio claims scoped)"
+        },
         {
           "checked_at": "2026-10-11",
           "scope": "EN commit dc701979: tautology fix (specifically/specific card) + lastmod; RU twin passed same day with zero diff",
@@ -173,6 +191,15 @@
       "source": "human (EN draft factcheck round-2); LLM machine-translated (RU/KO/VI from EN)",
       "rechecks": [
         {
+          "checked_at": "2026-12-05",
+          "scope": "All 5 locales: audio and offline claims scoped to the ADR-035 platform matrix",
+          "verified": [
+            "File ASR on-device on web/Windows/Linux/iOS/Android; macOS file ASR and live ASR use the Apple speech service; live ASR on iOS/Android uses Apple/Google",
+            "Lastmod bumped in every edited locale; line count unchanged"
+          ],
+          "gate": "READY (audio claims scoped)"
+        },
+        {
           "checked_at": "2026-10-11",
           "scope": "EN commit 5de2b755: 2 fact-drift fixes (dictionaries via initial CDN download, not bundled; furigana dictionary/tokenizer-driven, not a model) + lastmod. RU twin d44ab898: meta_description colon + lastmod",
           "verified": [
@@ -221,6 +248,15 @@
       "first_published": "2026-07-21",
       "source": "human (EN draft factcheck round-2); LLM machine-translated (RU/KO/VI from EN)",
       "rechecks": [
+        {
+          "checked_at": "2026-12-05",
+          "scope": "All 5 locales: STT wording split between audio-file transcription and live microphone",
+          "verified": [
+            "On-device file ASR on web/Windows/Linux/iOS/Android; macOS file and live ASR use the Apple speech service; live ASR on iOS/Android uses Apple/Google",
+            "Lastmod bumped in every edited locale; line count unchanged"
+          ],
+          "gate": "READY (audio claims scoped)"
+        },
         {
           "checked_at": "2026-10-11",
           "scope": "RU batch commit 6c38adf6: calc drop + kantselyarit fix + lastmod; pricing table (:82 competitors) untouched — watchlist",
@@ -383,12 +419,13 @@
       ]
     },
     {
-      "claim": "Origa OCR and STT models run locally (offline card creation).",
+      "claim": "Origa OCR and audio-file transcription run on-device on the web, Windows, Linux, iOS and Android; on macOS, file transcription and live microphone recognition use the macOS speech service (Apple), and live microphone on iOS/Android uses the platform service (Apple or Google). Offline card creation covers the installed content contour and the on-device paths, not the live microphone.",
       "confidence": 1.0,
       "status": "verified",
       "sources": [
         "README.md",
-        "AGENTS.md"
+        "origa_landing/content/docs/en/capture.md",
+        "docs/decisions/ADR-035-device-ai-apis-primary-with-fallback.md"
       ]
     },
     {
