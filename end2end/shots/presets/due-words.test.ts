@@ -54,7 +54,9 @@ mock.module("./onboarded.ts", {
   },
 });
 
-const { DUE_DATE_STEP_MS, dueWords } = await import("./due-words.ts");
+const { DUE_DATE_STEP_MS, dueWords, selectDueSlice } = await import(
+  "./due-words.ts"
+);
 
 function card(kind: string, index: number, memory = true): SeedCard {
   const old = new Date(Date.now() - 5 * DAY).toISOString();
@@ -195,6 +197,19 @@ test("the due slice follows the word text, not the stored order", async () => {
   await dueWords(context());
 
   assert.deepEqual(dueWordTexts(), dueWordsForward);
+});
+
+test("the due slice itself is ordered by word text, then by card id", () => {
+  const vocab = (word: string): SeedCard => ({
+    card: { Vocabulary: { word: { text: word } } },
+  });
+  const ids = (stored: Record<string, SeedCard>): string[] =>
+    selectDueSlice(stored, 2).map(([id]) => id);
+
+  // apple < banana by code point; the stored map is in another order.
+  assert.deepEqual(ids({ m: vocab("banana"), a: vocab("apple") }), ["a", "m"]);
+  // Equal words fall back to the card id — the same slice on every map walk.
+  assert.deepEqual(ids({ b: vocab("apple"), a: vocab("apple") }), ["a", "b"]);
 });
 
 function dueWordTexts(): string[] {

@@ -41,6 +41,7 @@ class FakePlayerPage {
     return {
       waitFor: async () => undefined,
       isVisible: async () => testid === "lesson-page",
+      click: async () => undefined,
     };
   }
 }
@@ -154,6 +155,21 @@ test("the walk fails before the frame when the player stays on its spinner", asy
   await assert.rejects(
     captureListenHand(slowPage(page), sink),
     /the listen player never left its loading face/,
+  );
+  assert.deepEqual(names, []);
+});
+
+test("a hand that never deals the listen view fails as a drift", async () => {
+  // Every card is a known kind that the walk advances past; the player
+  // never shows up — the window must close with the drift error, not a
+  // silent short walk.
+  const page = new FakePlayerPage();
+  page.markers.add("yesno-yes-btn");
+  const { names, sink } = fakeSink();
+
+  await assert.rejects(
+    captureListenHand(slowPage(page), sink),
+    /pinned lesson drifted: expected phrase-listen within 30 cards/,
   );
   assert.deepEqual(names, []);
 });

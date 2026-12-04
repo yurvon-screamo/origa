@@ -5,6 +5,7 @@ import {
   expectPinnedGoals,
   expectPinnedHand,
   pinnedLessonRoute,
+  requiredPin,
   shouldStopWalk,
   type LessonKind,
   type LessonPin,
@@ -22,6 +23,35 @@ test("the lesson route carries the seed", () => {
 
 test("the ordered kind within the window passes", () => {
   expectPinnedHand(["normal", "quiz", "yesno"], yesnoOrder);
+});
+
+test("the ordered kind on the last card of the window passes", () => {
+  const seen: LessonKind[] = Array.from({ length: 9 }, () => "normal");
+  seen.push("yesno");
+
+  expectPinnedHand(seen, yesnoOrder);
+});
+
+test("a scenario that orders no hand cannot run pinned", () => {
+  // `lesson-yesno-result` exists in the catalog without a `lessonSeed`:
+  // the pin guard must fail with its own message instead of walking an
+  // unpinned hand.
+  assert.throws(
+    () => requiredPin("lesson-yesno-result"),
+    /lesson-yesno-result requires a lesson pin/,
+  );
+});
+
+test("every pinned lesson scenario carries a usable order", () => {
+  for (const id of [
+    "lesson-review-body",
+    "lesson-reading-quiz",
+    "lesson-phrase-listen",
+  ]) {
+    const pin = requiredPin(id);
+    assert.ok(Number.isInteger(pin.seed), `${id}: seed is an integer`);
+    assert.ok(pin.expect.withinCards >= 1, `${id}: window is positive`);
+  }
 });
 
 test("the ordered kind past the window is a drift", () => {
