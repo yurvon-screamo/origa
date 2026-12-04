@@ -1,14 +1,20 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { listOllamaModels } from "./examiner/d3.ts";
+import {
+  readDistBundleChunks,
+  readServedBundleChunks,
+  verifyBakedUrls,
+} from "./bundle.ts";
 import {
   APP_PORT,
   LOCAL_CDN_PORT,
+  TRAILBASE_BASE_URL,
   TRAILBASE_PORT,
   type CdnSource,
   type ServeMode,
 } from "./config.ts";
+import { listOllamaModels } from "./examiner/d3.ts";
 import {
   hasAwsProfile,
   inspectFonts,
@@ -30,6 +36,10 @@ export interface PreflightFacts {
   dictPresent: boolean;
   /** Built bundle still carries the trunk live-reload bridge. */
   distPoisoned: boolean;
+  /** Bundle bytes the run will serve, chunked; null when not readable yet. */
+  bakedChunks: string[] | null;
+  /** TrailBase endpoint declared by the harness ports. */
+  expectedTrailbaseUrl: string;
   corpusProbe: CorpusProbe | null;
   listeners: ListenerInfo[];
   appBaseUrl: string;
@@ -97,8 +107,12 @@ function describe(facts: PreflightFacts): string[] {
   return [
     `Режим сборки: ${facts.serveMode === "dist" ? "готовый dist" : "сборка из исходников"}`,
     `Приложение: ${facts.appBaseUrl}`,
+    `TrailBase: ${facts.expectedTrailbaseUrl}`,
     `CDN: ${facts.cdnBaseUrl}`,
     `Корпус: ${facts.cdnCacheDir ?? "локального корпуса нет — контент с прод-CDN"}`,
+    ...(facts.bakedChunks
+      ? ["Бандл: прочитан, проверка портов выполнена"]
+      : []),
   ];
 }
 
@@ -126,6 +140,14 @@ function checkToolchain(facts: PreflightFacts): string[] {
  */
 function checkBundle(facts: PreflightFacts): string[] {
   const errors: string[] = [];
+  if (facts.bakedChunks !== null) {
+    errors.push(
+      ...verifyBakedUrls(facts.bakedChunks, {
+        trailbaseUrl: facts.expectedTrailbaseUrl,
+        cdnBaseUrl: facts.cdnBaseUrl,
+      }),
+    );
+  }
   if (facts.serveMode === "build") {
     if (!facts.fontsReady) {
       errors.push(
@@ -252,12 +274,36 @@ function checkExaminer(facts: PreflightFacts): string[] {
   return [];
 }
 
+/**
+ * Reads the endpoints baked into the bundle the run will serve.
+ *
+ * A dist run reads `origa_ui/dist` directly: the static server starts only
+ * inside Playwright, after this check. A build run asks the running server;
+ * when it is not up yet, the capture re-checks before the first pixel.
+ */
+async function probeBundleUrls(
+  options: PreflightOptions,
+): Promise<string[] | null> {
+  try {
+    if (options.serveMode === "dist") {
+      return await readDistBundleChunks(options.distDir);
+    }
+    return await readServedBundleChunks(
+      options.appBaseUrl,
+      AbortSignal.timeout(3000),
+    );
+  } catch {
+    return null;
+  }
+}
+
 /** Collects the facts and evaluates them. */
 export async function runPreflight(
   options: PreflightOptions,
 ): Promise<PreflightReport> {
   const { cdnSource } = options;
   const fonts = inspectFonts(process.env.ORIGA_CDN_DIR, options.distDir);
+  const bakedChunks = await probeBundleUrls(options);
   const corpusProbe =
     cdnSource.cacheDir === null
       ? null
@@ -289,6 +335,8 @@ export async function runPreflight(
       ),
     distPoisoned:
       options.serveMode === "dist" && isDistPoisoned(options.distDir),
+    bakedChunks,
+    expectedTrailbaseUrl: TRAILBASE_BASE_URL,
     corpusProbe,
     listeners,
     appBaseUrl: options.appBaseUrl,

@@ -24,7 +24,12 @@ import { config as loadDotenv } from "dotenv";
 import { assertCaptureFlags } from "./shots-flags.ts";
 import { localProofContext, runCoverage, runStore } from "./shots-commands.ts";
 import { listDescriptors } from "../shots/catalog.ts";
-import { APP_PORT, SERVE_MODE, resolveCdnSource } from "../shots/config.ts";
+import {
+  APP_PORT,
+  SERVE_MODE,
+  TRAILBASE_BASE_URL,
+  resolveCdnSource,
+} from "../shots/config.ts";
 import { readExamRecords, resetExamTraces } from "../shots/examiner/examine.ts";
 import {
   collectFindings,
@@ -492,6 +497,7 @@ async function runDriver(
         SHOT_VIEWPORTS: options.viewports.join(","),
         SHOT_LOCALE: options.locale ?? "",
         SHOT_CDN_BASE_URL: cdnBaseUrl,
+        SHOT_TRAILBASE_URL: TRAILBASE_BASE_URL,
         SHOT_COMMIT: headCommit(),
         E2E_APP_BASE_URL: appBaseUrl,
         ...(options.examine

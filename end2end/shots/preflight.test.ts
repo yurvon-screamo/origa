@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { APP_PORT, LOCAL_CDN_PORT, TRAILBASE_PORT } from "./config.ts";
+import {
+  APP_PORT,
+  LOCAL_CDN_PORT,
+  TRAILBASE_BASE_URL,
+  TRAILBASE_PORT,
+} from "./config.ts";
 import { evaluatePreflight, type PreflightFacts } from "./preflight.ts";
 
 function facts(overrides: Partial<PreflightFacts> = {}): PreflightFacts {
@@ -11,6 +16,8 @@ function facts(overrides: Partial<PreflightFacts> = {}): PreflightFacts {
     fontsReady: true,
     dictPresent: true,
     distPoisoned: false,
+    bakedChunks: null,
+    expectedTrailbaseUrl: TRAILBASE_BASE_URL,
     corpusProbe: { path: "dictionaries/JmdictFurigana.rkyv", present: true },
     listeners: [],
     appBaseUrl: "http://localhost:1420",
@@ -64,6 +71,38 @@ test("a poisoned bundle fails the capture", () => {
 
   assert.equal(report.errors.length, 1);
   assert.match(report.errors[0], /trunk build --release/);
+});
+
+test("a bundle baked with foreign ports fails before the capture", () => {
+  const report = evaluatePreflight(
+    facts({
+      cdnBaseUrl: "http://localhost:18080",
+      expectedTrailbaseUrl: "http://localhost:14000",
+      bakedChunks: ["http://localhost:4000", "http://localhost:8080"],
+    }),
+  );
+
+  assert.equal(report.errors.length, 2);
+  assert.match(
+    report.errors.join("\n"),
+    /TRAILBASE_URL=http:\/\/localhost:14000/u,
+  );
+  assert.match(
+    report.errors.join("\n"),
+    /ORIGA_CDN_BASE_URL=http:\/\/localhost:18080/u,
+  );
+});
+
+test("loopback aliases of the declared ports pass the baked check", () => {
+  const report = evaluatePreflight(
+    facts({
+      cdnBaseUrl: "http://localhost:18080",
+      expectedTrailbaseUrl: "http://localhost:14000",
+      bakedChunks: ["http://127.0.0.1:14000", "http://127.0.0.1:18080"],
+    }),
+  );
+
+  assert.deepEqual(report.errors, []);
 });
 
 test("an output directory inside the repository fails the capture", () => {

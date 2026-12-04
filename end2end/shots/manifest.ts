@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { crc32 } from "node:zlib";
 
+import type { BakedEndpoints } from "./bundle.ts";
 import type { ViewportTag } from "./viewports.ts";
 
 /**
@@ -27,6 +28,7 @@ export interface ShotEntry {
   capturedAt: string;
   commit: string;
   baseURL: string;
+  /** CDN URL read from the served bundle, not the URL the harness expected. */
   cdnBaseUrl: string;
 }
 
@@ -34,6 +36,8 @@ export interface ShotManifest {
   version: 1;
   label: string;
   entries: ShotEntry[];
+  /** Endpoints read from the served bundle before the first pixel. */
+  baked?: BakedEndpoints;
 }
 
 /**
