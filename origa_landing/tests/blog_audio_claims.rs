@@ -181,10 +181,7 @@ fn llms_txt_drops_the_fully_offline_promise() {
         "llms.txt must not promise full offline work"
     );
     for marker in ["macos", "apple", "google"] {
-        assert!(
-            text.contains(marker),
-            "llms.txt must disclose {marker}"
-        );
+        assert!(text.contains(marker), "llms.txt must disclose {marker}");
     }
 }
 
