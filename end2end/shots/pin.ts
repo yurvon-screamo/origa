@@ -1,3 +1,4 @@
+import { descriptors } from "./catalog.ts";
 /**
  * The kinds a walk can meet in a lesson hand — one source for the
  * detectors (`scenarios/review-body.ts`) and for the orders of the
@@ -24,18 +25,16 @@ export interface LessonPin {
   note: string;
 }
 
-import { descriptors } from "./catalog.ts";
-
 /** The section of `end2end/AGENTS.md` the drift error points at. */
 const REPIN_PROCEDURE = "end2end/AGENTS.md, «Fixed lesson hands»";
 
 /** The scenario's pin from the catalog — a pinned scenario cannot run without one. */
 export function requiredPin(scenarioId: string): LessonPin {
-  const pin = descriptors[scenarioId].lessonSeed;
-  if (pin === undefined) {
+  const descriptor = descriptors[scenarioId];
+  if (descriptor?.lessonSeed === undefined) {
     throw new Error(`${scenarioId} requires a lesson pin`);
   }
-  return pin;
+  return descriptor.lessonSeed;
 }
 
 /**

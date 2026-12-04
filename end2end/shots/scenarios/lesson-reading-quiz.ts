@@ -22,7 +22,7 @@ import { detectKind } from "./review-body.ts";
  *
  * The `due-corpus` preset makes the kanji cards due (everything else is
  * pushed out), so the lesson body is kanji only. Which view a kanji gets
- * is the scheduler's draw (reading quiz / meaning quiz / yesno / writing
+ * is the lesson randomizer's draw (reading quiz / meaning quiz / yesno / writing
  * / normal), and the writing card cannot be advanced past — so the hand
  * is pinned: the scenario's `lessonSeed` fixes the hand, one walk
  * takes the lenient quiz and then goes on to the writing card, and a

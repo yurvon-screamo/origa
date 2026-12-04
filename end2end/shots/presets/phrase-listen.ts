@@ -38,10 +38,13 @@ interface SeedCard {
  * answer as a distractor; `add_phrases` needs a non-empty lesson core.
  * `dueWords` supplies the core, this preset supplies the pair.
  *
- * Known limit: the corpus phrases that are still new cards enter the
- * lesson too, by their card ids — and those differ per profile. On two
- * profiles the listen card is therefore not the same card at the same
- * place; the scenario pins the kind by a wide window, not by the seed.
+ * Known limit: the pair is not at the same place on two profiles. The
+ * corpus phrases that are still new cards (no review state yet) may
+ * enter the lesson as new no-anchor phrases — which of them do depends
+ * on the profile — and the size of that tail moves the pair (measured:
+ * the listen view on the 8th card on one profile, on the 12th on
+ * another). The scenario therefore pins the kind by a wide window, not
+ * by the seed.
  */
 export async function phraseListen(context: PresetContext): Promise<void> {
   await dueWords(context);
@@ -54,9 +57,9 @@ export async function phraseListen(context: PresetContext): Promise<void> {
   const cards = (user.knowledge_set.study_cards ??= {});
   const stamp = iso(Date.now());
 
-  // Keep the seeded pair as the only due phrases: imported corpus cards
-  // are pushed out so the anchored picker cannot choose a phrase without
-  // a known distinct translation.
+  // Corpus phrases that already have a review state wait until 2099: no
+  // anchored picker may choose a phrase without a known distinct
+  // translation. The new ones are left as they are (known limit above).
   const seededIds = new Set<string>(PHRASES.map((phrase) => phrase.cardId));
   for (const [id, card] of Object.entries(cards)) {
     if (Object.keys(card.card ?? {})[0] !== "Phrase" || seededIds.has(id)) {

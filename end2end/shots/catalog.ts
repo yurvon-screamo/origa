@@ -334,7 +334,7 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     lessonSeed: {
       seed: 1,
       expect: { kind: "phrase-listen", withinCards: 30 },
-      note: "the phrase sits where the hand layout puts it — a fixed hand deals it on every profile",
+      note: "the listen view is rare in the draw; the window is wide because the listen card is not at the same place on two profiles (see the phrase-listen preset)",
     },
   },
   "lesson-audio-recall": {

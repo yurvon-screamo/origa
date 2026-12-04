@@ -93,7 +93,7 @@ export function byCodePoint(a: string, b: string): number {
 }
 
 /** The word of a vocabulary card in the wire shape, "" when there is none. */
-export function wordOf(card: SeedCard): string {
+function wordOf(card: SeedCard): string {
   return card.card?.Vocabulary?.word?.text ?? "";
 }
 
@@ -126,7 +126,6 @@ export async function seedDueVocabulary(
   context: PresetContext,
   patch: MemoryPatch,
   name: string,
-  limit = DUE_LIMIT,
 ): Promise<void> {
   await onboarded(context);
 
@@ -138,7 +137,7 @@ export async function seedDueVocabulary(
   const now = Date.now();
   const stamp = iso(now);
   const dueAt = new Map<string, number>();
-  selectDueSlice(cards, limit).forEach(([id], position) =>
+  selectDueSlice(cards, DUE_LIMIT).forEach(([id], position) =>
     dueAt.set(id, position),
   );
   let patched = 0;

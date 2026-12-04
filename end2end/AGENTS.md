@@ -193,9 +193,10 @@ there are no rerolls for a pinned scenario.
   hold the same hand under one seed only when their cards differ in
   review dates (`due-words`, `due-hard-words`, `due-corpus` see to it).
   `phrase-listen` is the known exception: the corpus phrases that are
-  still new cards enter by their card ids, so the listen card is not the
-  same card at the same place on two profiles — that scenario pins the
-  kind by its window, not by the seed.
+  still new cards enter as no-anchor phrases by their card ids, which
+  differ per profile, and the size of that tail moves the due pair — the
+  listen view came 8th on one profile and 12th on another. That scenario
+  pins the kind by its window, not by the seed.
 - **`LessonKind`** lives in `shots/pin.ts`; the markers are
   `QUESTION_MARKERS` of `scenarios/review-body.ts`. A `phrase-listen`
   card carries `quiz-option-*` buttons too, so the shared detector checks

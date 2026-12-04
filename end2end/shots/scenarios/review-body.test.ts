@@ -369,6 +369,22 @@ test("a pinned hand that never dealt the order fails as a drift, frames kept", a
   ]);
 });
 
+test("the order met on an early exit but a goal without its frame is a drift", async () => {
+  // yesno on card 1, then the lesson ends: the goal "normal" never got
+  // its frame — a fixed hand must not pass on a shorter walk.
+  const page = new FakePage([[yesnoScreen, ratingScreen, completeScreen]]);
+  const sink = fakeSink();
+
+  await assert.rejects(
+    captureReviewBody(page as unknown as Page, sink, 10, {
+      expect: yesnoOrder,
+      goals: normalGoal,
+    }),
+    /pinned lesson drifted: scenario goals \[normal\] not captured within 10 cards/,
+  );
+  assert.deepEqual(sink.names, ["review-body-yesno-1"]);
+});
+
 test("the order met inside the window passes even when the walk ends sooner", async () => {
   const page = new FakePage([[yesnoScreen, ratingScreen, completeScreen]]);
   const sink = fakeSink();

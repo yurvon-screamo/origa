@@ -19,20 +19,28 @@ import {
  * A phrase card in the listen mode — the audio player is the
  * discriminator.
  *
- * The `phrase-listen` preset makes two due phrases with different
- * answers and keeps every other phrase out of the lesson; after the
- * lesson loads their details, the lesson randomizer deals the listen
- * view to a review phrase in most draws. The hand is pinned
- * (`/lesson?seed=`): one walk meets the player, and a hand that never
- * does fails as a drift (no rerolls). The walk is the scenario's own —
- * the shared one waits out every missing marker, and a phrase sits deep
- * in the hand (the layout places it, not the draw).
+ * The `phrase-listen` preset makes a due-vocabulary core and due review
+ * phrases; after the lesson loads their details, the lesson randomizer
+ * deals the listen view to a review phrase in most draws. The hand is
+ * opened on the scenario's seed, and the walk meets the player within
+ * the window — a hand that never does fails as a drift (no rerolls).
+ *
+ * The listen card is NOT at the same place on two profiles (the known
+ * limit of `presets/phrase-listen.ts`): this scenario pins the kind by
+ * its window, not by the seed. The walk is the scenario's own — the
+ * shared one waits out every missing marker, and a phrase sits deep in
+ * the hand.
  */
 
 /** The settle time before a fresh card is probed: it mounts a moment after the advance click. */
 const CARD_SETTLE_MS = 700;
 /** Probes for a card that has not named itself yet: an unmounted card reads "unknown". */
 const UNKNOWN_PROBES = 3;
+/**
+ * The spinner of the player button. Raw class selector: the audio player
+ * sets no test id on its button or its loading icon.
+ */
+const PLAYER_SPINNER = '[data-testid="phrase-audio-player"] .animate-spin';
 
 async function visible(page: Page, selector: string): Promise<boolean> {
   return await page
@@ -43,27 +51,27 @@ async function visible(page: Page, selector: string): Promise<boolean> {
 }
 
 /** The kind of the mounted card; "unknown" only after the card had time to mount. */
-async function settledKind(page: Page): Promise<LessonKind> {
-  let kind: LessonKind = "unknown";
+export async function settledKind(page: Page): Promise<LessonKind> {
   for (let probe = 0; probe < UNKNOWN_PROBES; probe += 1) {
     await page.waitForTimeout(CARD_SETTLE_MS);
-    kind = await detectKindNow(page);
+    const kind = await detectKindNow(page);
     if (kind !== "unknown") return kind;
   }
-  return kind;
+  return "unknown";
 }
-
-/** The spinner of the player button while the audio is loading or playing. */
-const PLAYER_SPINNER = '[data-testid="phrase-audio-player"] .animate-spin';
 
 /**
  * Brings the player to its idle face — the play button. The phrase audio
  * plays on mount; a headless browser may never start it, and then the
  * button stays a spinner: a pause on audio that never started fires no
  * event. The player also settles on a failed source, so the element is
- * pointed at one — the frame needs the face of the player, not its sound.
+ * pointed at one (`audio` is a raw tag selector: the player exposes no
+ * test id on it) — the frame needs the face of the player, not its sound.
+ *
+ * Fails when the face never comes: a frame with a spinner proves loading,
+ * not listening.
  */
-async function settlePlayer(page: Page): Promise<void> {
+export async function settlePlayer(page: Page): Promise<void> {
   const spinner = page.locator(PLAYER_SPINNER);
   await spinner
     .waitFor({ state: "detached", timeout: 20_000 })
@@ -76,9 +84,7 @@ async function settlePlayer(page: Page): Promise<void> {
       audio.load();
     }),
   );
-  await spinner
-    .waitFor({ state: "detached", timeout: 5_000 })
-    .catch(() => undefined);
+  await spinner.waitFor({ state: "detached", timeout: 5_000 });
 }
 
 export const lessonPhraseListenScenario: ShotScenario = {
