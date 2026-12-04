@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
 
 import { waitForUserRecordWrite } from "../../helpers/syncwait.ts";
 import { descriptors } from "../catalog.ts";
@@ -127,7 +127,7 @@ async function proveExactlyOneCard(ctx: {
   forms: string[];
 }): Promise<void> {
   // The breadcrumb anchor carries no test-id — the href identifies it.
-  await ctx.page.locator('a[href="/words"]').first().click();
+  await ctx.page.locator('a[href="/words"]').first().click({ timeout: 10_000 });
   await ctx.page
     .getByTestId("words-grid")
     .waitFor({ state: "visible", timeout: 30_000 });
@@ -155,7 +155,9 @@ async function proveExactlyOneCard(ctx: {
   let stored: string | undefined;
   let count = 0;
   for (const form of ctx.forms) {
-    await ctx.page.getByTestId("words-search-input").fill(form);
+    await ctx.page
+      .getByTestId("words-search-input")
+      .fill(form, { timeout: 10_000 });
     count = await settledCount();
     console.warn(`[shots:token-popup-add] search "${form}" -> ${count}`);
     if (count > 0) {
@@ -170,10 +172,62 @@ async function proveExactlyOneCard(ctx: {
   console.warn(`[shots:token-popup-add] counter proof: 1 card for ${stored}`);
 }
 
+const USER_RECORD_PATCH = /\/api\/records\/v1\/(user|domain_user)(\/|$)/;
+
+/**
+ * Holds the first user-record PATCH after registration. Reopening the
+ * popup while that response is held proves the button stays hidden for
+ * the whole use case, not just after a fresh repository read.
+ */
+async function holdUserRecordWrite(page: Page): Promise<{
+  waitHeld: () => Promise<void>;
+  release: () => void;
+  cleanup: () => Promise<void>;
+}> {
+  let markHeld!: () => void;
+  const seen = new Promise<void>((resolve) => {
+    markHeld = resolve;
+  });
+  let markReleased!: () => void;
+  const released = new Promise<void>((resolve) => {
+    markReleased = resolve;
+  });
+  const handler = async (route: Route): Promise<void> => {
+    if (route.request().method() !== "PATCH") {
+      await route.continue();
+      return;
+    }
+    markHeld();
+    await released;
+    await route.continue();
+  };
+  await page.route(USER_RECORD_PATCH, handler);
+  return {
+    waitHeld: () => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<void>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("the quick-add push was never held")),
+          60_000,
+        );
+      });
+      return Promise.race([seen, timeout]).finally(() => {
+        if (timer !== undefined) {
+          clearTimeout(timer);
+        }
+      });
+    },
+    release: () => markReleased(),
+    cleanup: async () => {
+      await page.unroute(USER_RECORD_PATCH, handler);
+    },
+  };
+}
+
 /**
  * One token through the whole chain: verify the offer, capture it,
- * click, wait for the sync push, reopen in-page hidden, capture
- * `after`, and prove exactly one card exists. Any broken link throws —
+ * click, reopen while the push is held, release it, capture `after`,
+ * and prove exactly one card exists. Any broken link throws —
  * nothing here is skippable.
  */
 async function attemptToken(ctx: {
@@ -181,7 +235,7 @@ async function attemptToken(ctx: {
   sink: ShotSink;
   word: string;
 }): Promise<void> {
-  await expectOfferState(ctx.page, ctx.word, "visible");
+  await expectOfferState(ctx.page, ctx.word);
   await ctx.sink.shot("token-popup-add-visible", {
     marker: "token-popup-add-word",
   });
@@ -192,12 +246,55 @@ async function attemptToken(ctx: {
   const remoteWrite = waitForUserRecordWrite(ctx.page, 600_000);
   void remoteWrite.catch(() => undefined);
 
-  await ctx.page.getByTestId("token-popup-add-word").click();
-  // The click must close the popup: that proves the callback ran and the
-  // use case was fired (a missed click would time out above instead).
-  await ctx.page
-    .locator(".token-popup")
-    .waitFor({ state: "hidden", timeout: 10_000 });
+  const heldPush = await holdUserRecordWrite(ctx.page);
+  try {
+    await ctx.page
+      .getByTestId("token-popup-add-word")
+      .click({ timeout: 10_000 });
+    // The click must close the popup: that proves the callback ran and
+    // the use case was fired (a missed click times out above instead).
+    await ctx.page
+      .locator(".token-popup")
+      .waitFor({ state: "hidden", timeout: 10_000 });
+    await heldPush.waitHeld();
+
+    // The push response is held, so the use case cannot have settled.
+    // Reopen in-page and prove `Adding` hides the action for the whole
+    // in-flight window — a fresh repository read must not fill in for it.
+    const reopened = await findSurfaceByText(ctx.page, ctx.word);
+    if (reopened === null || !(await openToken(ctx.page, reopened, ctx.word))) {
+      throw new Error("could not reopen the token while the push is held");
+    }
+    await ctx.page
+      .locator(
+        '.token-popup[data-deck-state="adding"][data-add-settled="false"]',
+      )
+      .waitFor({ state: "attached", timeout: 15_000 });
+    expect(
+      await ctx.page.getByTestId("token-popup-add-word").count(),
+      "an in-flight use case must not offer the button",
+    ).toBe(0);
+    console.warn(
+      "[shots:token-popup-add] adding popup offers no button while push is held",
+    );
+
+    heldPush.release();
+    await ctx.page
+      .locator(
+        '.token-popup[data-add-settled="true"][data-deck-state="in-deck"]',
+      )
+      .waitFor({ state: "attached", timeout: 60_000 });
+    expect(
+      await ctx.page.getByTestId("token-popup-add-word").count(),
+      "a completed use case must not offer the button in the open popup",
+    ).toBe(0);
+    console.warn(
+      "[shots:token-popup-add] settled in-deck in the already open popup",
+    );
+  } finally {
+    heldPush.release();
+    await heldPush.cleanup().catch(() => undefined);
+  }
   await capturePostCompletionFrame({
     page: ctx.page,
     sink: ctx.sink,

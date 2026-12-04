@@ -28,30 +28,21 @@ export async function findSurfaceByText(
 }
 
 /**
- * Verifies the offer state of a token's popup: `visible` needs an
- * enabled action button; `hidden` needs a resolved `in-deck` state and
- * sustained button absence with the report rendered. `Adding` also
- * hides the button, so the state attribute is part of the `hidden`
- * contract — not just the DOM absence.
+ * Verifies that a token's popup offers the action: an enabled button with
+ * the report line rendered, not a hidden `Adding` or `InDeck` row.
  */
 export async function expectOfferState(
   page: Page,
   word: string,
-  wanted: "hidden" | "visible",
 ): Promise<void> {
   const surface = await findSurfaceByText(page, word);
   expect(surface, "token present").not.toBeNull();
   expect(await openToken(page, surface!, word)).toBe(true);
-  if (wanted === "hidden") {
-    await page
-      .locator('.token-popup[data-deck-state="in-deck"]')
-      .waitFor({ state: "attached", timeout: 15_000 });
-  }
   const settledState = await settlePopup(page);
   expect(settledState, "popup settled").not.toBeNull();
-  expect(settledState!.verdict, `offer is ${wanted}`).toBe(wanted);
+  expect(settledState!.verdict, "offer is visible").toBe("visible");
   console.warn(
-    `[shots:token-popup-add] offer ${wanted} checking=${settledState!.checkingSeen}`,
+    `[shots:token-popup-add] offer visible checking=${settledState!.checkingSeen}`,
   );
 }
 

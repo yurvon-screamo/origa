@@ -750,11 +750,11 @@ mod translator_popup_gate {
     /// Settles the quick-add button while a popup is mounted.
     /// `Some(true)` = the action is offered (enabled button);
     /// `Some(false)` = the action is absent — word in deck (InDeck),
-    /// non-candidate, no repository, or a still-pending read (Adding);
-    /// `None` = inconclusive — the popup went away or the button never
-    /// left the Checking row within the budget. Callers that need the
-    /// deck-membership verdict must first settle the popup's
-    /// `data-deck-state` rather than read absence alone.
+    /// non-candidate, no repository, or an unfinished use case (Adding);
+    /// `None` = inconclusive — the popup went away, the read is still
+    /// pending (Checking), or the button never left that row in time.
+    /// Callers that need the deck-membership verdict must first settle
+    /// the popup's `data-deck-state` rather than read absence alone.
     async fn wait_add_button_offer(wrapper: &web_sys::Element) -> Option<bool> {
         // The absence verdict is only meaningful with the popup on screen:
         // without this gate "no button yet" reads as "no button ever".
@@ -812,39 +812,33 @@ mod translator_popup_gate {
     /// returned, then reports the popup's `data-deck-state`. A fresh
     /// popup read can report InDeck while the click's push is still
     /// pending — only `data-add-settled` marks the return (uwuwu#1799).
-    async fn settled_deck_state(wrapper: &web_sys::Element) -> String {
-        let mut observed = String::from("no-popup");
+    /// `None` means the return was never observed: a state read without
+    /// that flag is not a completed use case and must never pass an
+    /// assertion about the BDD step "use case returned success".
+    async fn settled_deck_state(wrapper: &web_sys::Element) -> Option<String> {
         for _ in 0..400 {
             tick().await;
             crate::utils::yield_to_browser().await;
-            match wrapper.query_selector(".token-popup").unwrap() {
-                Some(popup) => {
-                    let settled = popup
-                        .get_attribute("data-add-settled")
-                        .unwrap_or_else(|| String::from("no-attribute"));
-                    observed = popup
-                        .get_attribute("data-deck-state")
-                        .unwrap_or_else(|| String::from("no-attribute"));
-                    if settled == "true" {
-                        // The two attributes are batched in one reactive
-                        // write; re-read the state once to avoid a stale
-                        // DOM snapshot between attribute reads.
-                        for _ in 0..20 {
-                            observed = popup
-                                .get_attribute("data-deck-state")
-                                .unwrap_or_else(|| String::from("no-attribute"));
-                            if observed != "adding" {
-                                return observed;
-                            }
-                            tick().await;
-                        }
-                        return observed;
-                    }
-                },
-                None => observed = String::from("no-popup"),
+            let Some(popup) = wrapper.query_selector(".token-popup").unwrap() else {
+                continue;
+            };
+            let settled = popup.get_attribute("data-add-settled").unwrap_or_default();
+            if settled != "true" {
+                continue;
             }
+            // The two attributes are batched in one reactive write;
+            // re-read the state to avoid a stale DOM snapshot between
+            // attribute reads.
+            for _ in 0..20 {
+                let state = popup.get_attribute("data-deck-state").unwrap_or_default();
+                if state != "adding" {
+                    return Some(state);
+                }
+                tick().await;
+            }
+            return None;
         }
-        observed
+        None
     }
 
     /// The reported bug (#1799): a word already in the deck still offers
@@ -891,13 +885,20 @@ mod translator_popup_gate {
     /// save (uwuwu#1799 interaction states).
     #[wasm_bindgen_test]
     async fn quick_add_offered_when_repository_has_no_user() {
+        use crate::repository::HybridUserRepository;
         use crate::test_support::install_session_for_user;
+        use origa::traits::UserRepository;
 
         install_test_vocabulary();
         install_entry();
         let user = test_user("no-repository-user");
         let _session = install_session_for_user(&user);
         // AuthStore carries the user; the repository has no record for it.
+        let repo = HybridUserRepository::new();
+        assert!(
+            repo.get_current_user().await.expect("read user").is_none(),
+            "precondition: the session has no saved user"
+        );
         let wrapper = create_wrapper();
         let _mount = mount_with_router_and_stores(&wrapper, Some(user), || {
             view! {
@@ -914,6 +915,51 @@ mod translator_popup_gate {
             wait_add_button_offer(&wrapper).await,
             Some(true),
             "no saved user must not hide the quick-add action"
+        );
+    }
+
+    /// The deck read reserves the action row: on open the button is in
+    /// the DOM, disabled and hidden, so the report line does not shift.
+    /// The DOM is read right after the click, before yielding to the
+    /// browser — the resolved states remove the button entirely.
+    #[wasm_bindgen_test]
+    async fn quick_add_checking_row_reserves_space_without_offer() {
+        install_test_vocabulary();
+        install_entry();
+        let wrapper = create_wrapper();
+        let _mount =
+            mount_with_router_and_stores(&wrapper, Some(test_user("checking-row")), || {
+                view! {
+                    <TranslatorText
+                        text="魚が"
+                        native_language=Signal::derive(|| origa::domain::NativeLanguage::Russian)
+                    />
+                }
+                .into_any()
+            });
+        wait_for_tokens(&wrapper).await;
+        open_popup(&wrapper, "魚").await;
+        let popup = wrapper
+            .query_selector(".token-popup")
+            .unwrap()
+            .expect("popup mounted on the token click");
+        assert_eq!(
+            popup.get_attribute("data-deck-state").as_deref(),
+            Some("checking"),
+            "the deck read must start in Checking"
+        );
+        let button = popup
+            .query_selector("[data-testid=\"token-popup-add-word\"]")
+            .unwrap()
+            .expect("the action row is reserved while checking");
+        assert!(
+            button.has_attribute("disabled"),
+            "the checking button must not be clickable"
+        );
+        assert_eq!(
+            button.get_attribute("style").as_deref(),
+            Some("visibility: hidden"),
+            "the checking button must not flash before the deck read"
         );
     }
 
@@ -1056,9 +1102,9 @@ mod translator_popup_gate {
             wrapper.query_selector(".token-popup").unwrap().is_none(),
             "the callback must close the popup"
         );
-        // The use case is complete when the card is readable from the
-        // repository the gate reads — button absence proves nothing
-        // (the popup closing hides it either way).
+        // Card readability only proves the local write: save_sync writes
+        // before the remote push. The use case is complete when
+        // `data-add-settled` flips; the assertion below checks that flag.
         let mut created = false;
         for _ in 0..200 {
             tick().await;
@@ -1088,8 +1134,8 @@ mod translator_popup_gate {
         // completion handler restores `OutOfDeck`.
         assert_eq!(
             settled_deck_state(&wrapper).await,
-            "in-deck",
-            "after the use case returns the reopened popup must show InDeck"
+            Some(String::from("in-deck")),
+            "the use case must return and the reopened popup must show InDeck"
         );
         assert_eq!(
             wait_add_button_offer(&wrapper).await,
