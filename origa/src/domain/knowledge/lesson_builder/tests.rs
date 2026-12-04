@@ -9,7 +9,7 @@ use crate::domain::RateMode;
 use crate::domain::RatingContext;
 use crate::domain::knowledge::LessonCardView;
 use crate::domain::knowledge::{
-    ExampleCard, GrammarRuleCard, KanjiCard, PhraseCard, VocabularyCard,
+    CounterCard, ExampleCard, GrammarRuleCard, KanjiCard, PhraseCard, VocabularyCard,
 };
 use crate::domain::memory::Rating;
 use crate::domain::value_objects::Question;
@@ -3147,17 +3147,62 @@ fn due_example_cards_keep_the_same_order_whatever_the_insertion_order() {
 // so a build that samples `rand::rng()` somewhere shows a different hand
 // under the same seed.
 
-/// The two corpus phrases of the list view test index: both anchor on a
-/// "bye" core word.
-const MIXED_PHRASE_IDS: [&str; 2] = ["01KPJ5S3N1DRFFD236Z4EZ03HK", "01KPJ5S3N1DRFFD236Z4EZ03HX"];
+/// The corpus phrases of the test index the mixed hand uses. The first
+/// three are detailed by the journeys fixture too (chunk 0), so this test
+/// installs the SAME texts for them: whichever chunk the lookup wins, the
+/// view is equal. The last two belong to this test only — the listen card
+/// needs several foreign answers to draw its distractors from.
+const MIXED_PHRASES: [(&str, &str, &str, &str); 5] = [
+    (
+        "01KPJ5S3N1DRFFD236Z4EZ03HK",
+        "test bye",
+        "Do svidaniya mir",
+        "Goodbye world",
+    ),
+    (
+        "01KPJ5S3N1DRFFD236Z4EZ03HN",
+        "test morning",
+        "Dobroe utro",
+        "Good morning",
+    ),
+    (
+        "01KPJ5S3N1DRFFD236Z4EZ03HJ",
+        "test hello",
+        "Privet mir",
+        "Hello world",
+    ),
+    (
+        "01KPJ5S3N1DRFFD236Z4EZ03HX",
+        "bye x4",
+        "Совсем другая фраза",
+        "A different phrase",
+    ),
+    (
+        "01KPJ5S3N1DRFFD236Z4EZ03HT",
+        "w1 x1",
+        "Третья фраза",
+        "A third phrase",
+    ),
+];
 
 fn install_mixed_phrase_details() {
-    let json = format!(
-        r#"[{{"i":"{}","x":"テストの文","ru":"Первая фраза","en":"The first phrase"}},{{"i":"{}","x":"別の文","ru":"Вторая фраза","en":"The second phrase"}}]"#,
-        MIXED_PHRASE_IDS[0], MIXED_PHRASE_IDS[1]
-    );
+    let entries: Vec<String> = MIXED_PHRASES
+        .iter()
+        .map(|(id, text, ru, en)| format!(r#"{{"i":"{id}","x":"{text}","ru":"{ru}","en":"{en}"}}"#))
+        .collect();
+    let json = format!("[{}]", entries.join(","));
     crate::dictionary::phrase::cache_phrase_details(9_200, &json).expect("install phrase details");
 }
+
+/// Two refs per word: the companion pass draws a sentence and a gap from
+/// this index, so one ref would make both draws constant.
+const MIXED_EXAMPLE_INDEX: &str = r#"{
+    "v": 1, "h": "mixed", "s": 8,
+    "words": {
+        "読む": {"refs": [[0, 0, 3], [1, 0, 4]]},
+        "食べる": {"refs": [[0, 0, 5], [1, 0, 6]]}
+    }
+}"#;
 
 fn seed_state(
     ks: &mut KnowledgeSet,
@@ -3178,17 +3223,30 @@ fn seed_state(
         ));
 }
 
-/// A hand with every draw of a review lesson: due vocabulary and kanji,
-/// a known grammar rule, due phrases with details, due examples, and an
-/// in-progress verb the grammar quiz draws its word from.
+/// A hand with every draw of a review lesson: due vocabulary (one word per
+/// phrase anchor), due kanji, a known grammar rule, due phrases with
+/// details, a due counter with registry bindings, due examples, a favorite
+/// due example, in-progress verbs (the grammar quiz draws its word from
+/// them) and a word with example refs (the companion pass).
 fn mixed_hand_set(reversed: bool) -> KnowledgeSet {
     let mut ks = KnowledgeSet::new();
     let due = Utc::now() - chrono::Duration::days(2);
+    crate::dictionary::counters::tests::init_test_counters();
 
     let mut cards: Vec<(u128, Card, f64, f64)> = Vec::new();
-    for (position, word) in ["今年", "夏", "海", "分かる", "読む", "bye"]
-        .iter()
-        .enumerate()
+    for (position, word) in [
+        "今年",
+        "夏",
+        "海",
+        "分かる",
+        "読む",
+        "bye",
+        "test",
+        "hello",
+        "morning",
+    ]
+    .iter()
+    .enumerate()
     {
         cards.push((10_000 + position as u128, vocab_card(word), 5.0, 7.5));
     }
@@ -3205,12 +3263,15 @@ fn mixed_hand_set(reversed: bool) -> KnowledgeSet {
         Card::Grammar(GrammarRuleCard::new_test_with_id(
             Ulid::from_string("01G00000000000000024000000").unwrap(),
         )),
-        30.0,
         5.0,
+        7.5,
     ));
-    // The grammar quiz draws its word from known or in-progress vocabulary.
-    cards.push((13_000, vocab_card("食べる"), 5.0, 5.0));
-    for (position, phrase_id) in MIXED_PHRASE_IDS.iter().enumerate() {
+    // Four in-progress verbs: the grammar quiz draws its word from the
+    // known-or-in-progress pool, and one word would make the draw constant.
+    for (position, word) in ["食べる", "見る", "書く", "行く"].iter().enumerate() {
+        cards.push((13_000 + position as u128, vocab_card(word), 5.0, 5.0));
+    }
+    for (position, (phrase_id, _, _, _)) in MIXED_PHRASES.iter().enumerate() {
         cards.push((
             14_000 + position as u128,
             phrase_card(Ulid::from_string(phrase_id).unwrap()),
@@ -3230,6 +3291,10 @@ fn mixed_hand_set(reversed: bool) -> KnowledgeSet {
     // which builds its view with `apply_view` — the other example-brand
     // draw of the build.
     cards.push((15_100, Card::Example(ExampleCard::new("夏", 3)), 5.0, 5.0));
+
+    let mut counter = CounterCard::new("本");
+    counter.ensure_registry_bindings();
+    cards.push((16_000, Card::Counter(counter), 5.0, 7.5));
 
     if reversed {
         cards.reverse();
@@ -3257,6 +3322,7 @@ fn view_name(view: &LessonCardView) -> &'static str {
         LessonCardView::GrammarMutated { .. } => "grammar-mutated",
         LessonCardView::Writing(_) => "writing",
         LessonCardView::PhraseListen { .. } => "phrase-listen",
+        LessonCardView::Example { premiere: true, .. } => "example-companion",
         LessonCardView::Example { .. } => "example",
         LessonCardView::CounterBindings { .. } => "counter-bindings",
         LessonCardView::KanjiReadingQuiz(_) => "kanji-reading-quiz",
@@ -3266,10 +3332,17 @@ fn view_name(view: &LessonCardView) -> &'static str {
 
 #[test]
 fn a_mixed_seeded_hand_stays_the_same_for_the_same_seed() {
-    // Arrange: every review draw of the build is reachable here; the
-    // companion fixture (`hard_vocab_set`) keeps its kanji new, so their
-    // views are always Normal and no draw happens.
+    // Arrange: every review draw of the build is reachable here. The test
+    // holds the example-index lock for its whole body — the index and the
+    // phrase details are process-global, and a neighbour that swaps them
+    // between the two builds would fake a drift.
     real_dictionaries_or_skip!();
+    let _example_guard = crate::dictionary::example::EXAMPLE_INDEX_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    crate::dictionary::example::reset_example_index_for_test();
+    crate::dictionary::example::init_example_index(MIXED_EXAMPLE_INDEX)
+        .expect("install example index");
     ensure_test_phrase_index();
     install_mixed_phrase_details();
     let forward = mixed_hand_set(false);
@@ -3295,9 +3368,17 @@ fn a_mixed_seeded_hand_stays_the_same_for_the_same_seed() {
             seen.insert(view_name(card.view()));
         }
     }
+    crate::dictionary::example::reset_example_index_for_test();
 
     // Fixture sanity: the draws under test are really reached.
-    for kind in ["kanji-reading-quiz", "example"] {
+    for kind in [
+        "kanji-reading-quiz",
+        "grammar-quiz",
+        "phrase-listen",
+        "counter-bindings",
+        "example",
+        "example-companion",
+    ] {
         assert!(
             seen.contains(kind),
             "fixture sanity: a {kind} view is drawn, saw {seen:?}"
@@ -3340,6 +3421,8 @@ fn the_minor_slot_of_a_new_card_group_keeps_its_type_for_the_same_seed() {
     let backward = new_cards_set(true);
 
     // Act + Assert
+    let mut to_kanji = 0;
+    let mut to_grammar = 0;
     for seed in 0u64..10 {
         let pick = |ks: &KnowledgeSet| -> Vec<Ulid> {
             let all: Vec<(&Ulid, &StudyCard)> = ks.study_cards().iter().collect();
@@ -3355,10 +3438,22 @@ fn the_minor_slot_of_a_new_card_group_keeps_its_type_for_the_same_seed() {
             picks.sort();
             picks
         };
+        let first = pick(&forward);
         assert_eq!(
-            pick(&forward),
+            first,
             pick(&backward),
             "seed {seed}: the insertion order must not change the slots"
         );
+        if first.contains(&Ulid::from(21_000u128)) {
+            to_kanji += 1;
+        } else {
+            to_grammar += 1;
+        }
     }
+    // Fixture sanity: the tie is really drawn both ways — a fixture that
+    // stopped producing one of the outcomes would pass silently.
+    assert!(
+        to_kanji > 0 && to_grammar > 0,
+        "fixture sanity: the tie goes both ways (kanji {to_kanji}, grammar {to_grammar})"
+    );
 }

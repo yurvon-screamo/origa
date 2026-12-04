@@ -90,9 +90,10 @@ fn in_progress_verb() -> StudyCard {
 
 #[test]
 fn a_seeded_hand_draws_the_same_grammar_for_the_same_word() {
-    // Arrange: two sets of the same eight rules in two insertion orders;
-    // ten fresh pairs of sets — a map walk that breaks the order can
-    // coincide with the sorted one in one pair, not in ten.
+    // Arrange: two sets of the same eight rules in two insertion orders.
+    // One pair is enough: the map walk is fixed for a map inside one
+    // process, so another pair would replay the first — a fresh process
+    // is the independent sample.
     real_dictionaries_or_skip!();
     let forward = grammar_set(false);
     let backward = grammar_set(true);
@@ -100,20 +101,17 @@ fn a_seeded_hand_draws_the_same_grammar_for_the_same_word() {
 
     // Act + Assert
     let mut mutated = 0;
-    for round in 0..10 {
-        let mut first_generator = LessonViewGenerator::new(&forward, NativeLanguage::Russian);
-        let mut second_generator = LessonViewGenerator::new(&backward, NativeLanguage::Russian);
-        for seed in 0u64..32 {
-            let first = first_generator.apply_view(&card, false, &mut StdRng::seed_from_u64(seed));
-            let second =
-                second_generator.apply_view(&card, false, &mut StdRng::seed_from_u64(seed));
-            assert_eq!(
-                first, second,
-                "round {round}, seed {seed}: the drawn grammar follows the list order"
-            );
-            if matches!(first, LessonCardView::GrammarMutated { .. }) {
-                mutated += 1;
-            }
+    let mut first_generator = LessonViewGenerator::new(&forward, NativeLanguage::Russian);
+    let mut second_generator = LessonViewGenerator::new(&backward, NativeLanguage::Russian);
+    for seed in 0u64..32 {
+        let first = first_generator.apply_view(&card, false, &mut StdRng::seed_from_u64(seed));
+        let second = second_generator.apply_view(&card, false, &mut StdRng::seed_from_u64(seed));
+        assert_eq!(
+            first, second,
+            "seed {seed}: the drawn grammar follows the list order"
+        );
+        if matches!(first, LessonCardView::GrammarMutated { .. }) {
+            mutated += 1;
         }
     }
     assert!(
