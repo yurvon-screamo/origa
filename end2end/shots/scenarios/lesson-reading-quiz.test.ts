@@ -32,6 +32,8 @@ const ADVANCE_IDS = new Set([
 class FakeQuizPage {
   cards: Set<string>[] = [];
   index = 0;
+  /** How many advance controls the walk pressed — its card count. */
+  advances = 0;
   /** The lesson chrome, on screen for the whole walk. */
   chrome = new Set(["lesson-page"]);
 
@@ -69,6 +71,8 @@ class FakeQuizPage {
 
   private advance(testid: string): void {
     if (!ADVANCE_IDS.has(testid)) return;
+    if (!this.current().has(testid)) return;
+    this.advances += 1;
     if (this.index < this.cards.length - 1) this.index += 1;
   }
 }
@@ -174,4 +178,5 @@ test("a quiz one card past the window is a drift, no frame", async () => {
     /pinned lesson drifted: expected quiz within 10 cards/,
   );
   assert.deepEqual(names, []);
+  assert.equal(page.advances, 10, "the walk never reads past the window");
 });
