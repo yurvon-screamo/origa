@@ -36,8 +36,10 @@ export function chunksOf(bytes: Buffer): string[] {
  * Scans the bundle through the loader: `index.html` names the assets, the
  * loader reads them either from disk or from the running server.
  *
- * `isComplete` lets a caller stop before the large WASM asset when small
- * assets already carry both endpoints.
+ * Only asset bytes count: `origa_ui/index.html` itself carries the
+ * production CDN font URL, which could satisfy the CDN arm without reading
+ * the bundle at all. `isComplete` lets a caller stop before the large WASM
+ * asset when small assets already carry both endpoints.
  */
 export async function scanBundle(
   indexHtml: string,
@@ -50,8 +52,7 @@ export async function scanBundle(
   if (assets.length === 0) {
     throw new Error("в index.html бандла нет ассетов origa_ui-*.js/wasm");
   }
-  const chunks = chunksOf(Buffer.from(indexHtml, "utf8"));
-  if (isComplete(chunks)) return chunks;
+  const chunks: string[] = [];
 
   // JS first: it is small and carries the URLs in some build layouts.
   const ordered = [
@@ -103,7 +104,14 @@ export async function readServedBundleChunks(
  * runbook: both are the same endpoint, and the port carries the decision.
  */
 function endpointVariants(target: string): string[] {
-  const url = new URL(target);
+  let url: URL;
+  try {
+    url = new URL(target);
+  } catch {
+    throw new Error(
+      `некорректный ожидаемый URL: "${target}" — задайте SHOT_CDN_BASE_URL или E2E_*_PORT`,
+    );
+  }
   const hosts =
     url.hostname === "localhost" || url.hostname === "127.0.0.1"
       ? ["localhost", "127.0.0.1"]
@@ -121,22 +129,32 @@ function findEndpoint(
   target: string,
 ): string | null {
   for (const variant of endpointVariants(target)) {
-    if (chunks.some((chunk) => chunk.includes(variant))) return variant;
+    for (const chunk of chunks) {
+      let from = 0;
+      for (;;) {
+        const index = chunk.indexOf(variant, from);
+        if (index < 0) break;
+        const next = chunk[index + variant.length];
+        // A longer port (`4000` → `40000`) is a different endpoint.
+        if (next === undefined || !/[0-9]/u.test(next)) return variant;
+        from = index + 1;
+      }
+    }
   }
   return null;
 }
 
-/** Ports actually baked into the bundle, for a readable mismatch message. */
+/** Origins actually baked into the bundle, for a readable mismatch message. */
 function describeChunks(chunks: readonly string[]): string[] {
-  const ports = new Set<string>();
+  const found = new Set<string>();
   for (const chunk of chunks) {
     for (const match of chunk.matchAll(
-      /https?:\/\/(?:localhost|127\.0\.0\.1):(\d{1,5})/gu,
+      /https?:\/\/(?:localhost:\d{1,5}|127\.0\.0\.1:\d{1,5}|[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?::\d{1,5})?)/gu,
     )) {
-      ports.add(match[1]);
+      found.add(match[0]);
     }
   }
-  return [...ports].map((port) => `http://localhost:${port}`);
+  return [...found].slice(0, 8);
 }
 
 /** Errors for endpoints whose expected URL is not baked into the bundle. */
@@ -151,8 +169,12 @@ export function verifyBakedUrls(
   ] as const) {
     if (findEndpoint(chunks, target) !== null) continue;
     const found = describeChunks(chunks);
+    const detail =
+      found.length > 0
+        ? `найдены ${found.join(", ")}`
+        : "ни одного адреса не найдено";
     errors.push(
-      `в отданном бандле нет ${variable}=${target}: найдены ${found.join(", ") || "ни одного адреса"}. ` +
+      `в отданном бандле нет ${variable}=${target}: ${detail}. ` +
         "Бандл собран под другие порты — пересоберите его под порты харнеса " +
         "(E2E_TRAILBASE_PORT / E2E_CDN_PORT) или задайте эти переменные по портам бандла",
     );
@@ -179,22 +201,17 @@ export function bakedEndpoints(
 }
 
 /**
- * The served bundle is the same for every scenario of a run, so the
- * download and the verdict are cached once per endpoint pair.
+ * Reads the served bundle again for every scenario: another trunk can
+ * rewrite `origa_ui/dist` between scenarios of one run, so the first
+ * verdict never proves what the later frames were photographed from.
  */
-let cached: { key: string; value: BakedEndpoints } | null = null;
-
 export async function detectBakedEndpoints(
   baseURL: string,
   expected: ExpectedEndpoints,
 ): Promise<BakedEndpoints> {
-  const key = `${baseURL}|${expected.trailbaseUrl}|${expected.cdnBaseUrl}`;
-  if (cached?.key === key) return cached.value;
   const isComplete = (chunks: string[]): boolean =>
     findEndpoint(chunks, expected.trailbaseUrl) !== null &&
     findEndpoint(chunks, expected.cdnBaseUrl) !== null;
   const found = await readServedBundleChunks(baseURL, undefined, isComplete);
-  const value = bakedEndpoints(found, expected);
-  cached = { key, value };
-  return value;
+  return bakedEndpoints(found, expected);
 }

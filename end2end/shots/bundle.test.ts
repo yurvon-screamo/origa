@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 
 import {
   bakedEndpoints,
   chunksOf,
+  detectBakedEndpoints,
   scanBundle,
   verifyBakedUrls,
 } from "./bundle.ts";
@@ -102,9 +103,83 @@ test("an endpoint crossing a chunk boundary is still found", () => {
   assert.match(errors[0], /ORIGA_CDN_BASE_URL/u);
 });
 
+test("a longer port is not accepted as a prefix of the expected port", async () => {
+  const chunks = await mockBundle(
+    "http://localhost:40000",
+    "http://localhost:8080",
+  );
+
+  const errors = verifyBakedUrls(chunks, {
+    trailbaseUrl: "http://localhost:4000",
+    cdnBaseUrl: "http://localhost:8080",
+  });
+
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /TRAILBASE_URL/u);
+});
+
+test("a production URL in index.html does not satisfy the CDN arm", async () => {
+  const index =
+    '<link href="https://s3.origa.uwuwu.net/fonts/cormorant.woff2">' +
+    '<script src="origa_ui-abc123.js"></script>';
+  const chunks = await scanBundle(index, async () =>
+    Buffer.from("http://localhost:4000"),
+  );
+
+  const errors = verifyBakedUrls(chunks, {
+    trailbaseUrl: "http://localhost:4000",
+    cdnBaseUrl: "https://s3.origa.uwuwu.net",
+  });
+
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /ORIGA_CDN_BASE_URL/u);
+});
+
+test("an empty expected CDN URL fails with a readable reason", async () => {
+  const chunks = await mockBundle("http://localhost:4000");
+
+  assert.throws(
+    () =>
+      verifyBakedUrls(chunks, {
+        trailbaseUrl: "http://localhost:4000",
+        cdnBaseUrl: "",
+      }),
+    /некорректный ожидаемый URL/u,
+  );
+});
+
 test("a bundle without assets is loud instead of silently unverified", async () => {
   await assert.rejects(
     scanBundle("<html></html>", async () => Buffer.alloc(0)),
     /нет ассетов/u,
   );
+});
+
+test("the served bundle is re-read for every scenario", async () => {
+  const index = '<script src="origa_ui-abc123.js"></script>';
+  const fetchMock = mock.method(
+    globalThis,
+    "fetch",
+    async (input: string | URL | Request): Promise<Response> => {
+      const url = String(input);
+      return new Response(
+        url.endsWith(".js")
+          ? "http://localhost:4000 http://localhost:8080"
+          : index,
+        { status: 200 },
+      );
+    },
+  );
+  try {
+    const expected = {
+      trailbaseUrl: "http://localhost:4000",
+      cdnBaseUrl: "http://localhost:8080",
+    };
+    await detectBakedEndpoints("http://localhost:1420", expected);
+    await detectBakedEndpoints("http://localhost:1420", expected);
+
+    assert.equal(fetchMock.mock.callCount(), 4);
+  } finally {
+    fetchMock.mock.restore();
+  }
 });

@@ -160,3 +160,16 @@ export function resolveCdnSource(
     serveLocally: false,
   };
 }
+
+/**
+ * CDN endpoint a capture expects to be baked into the bundle.
+ *
+ * Every Playwright entry point uses it: an explicit override wins, and an
+ * unset one falls back to the same source the webServer injects. An empty
+ * string is never a valid expectation for the baked-URL check.
+ */
+export function expectedCdnBaseUrl(
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  return env.SHOT_CDN_BASE_URL || resolveCdnSource(env).baseUrl;
+}

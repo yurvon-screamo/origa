@@ -142,7 +142,10 @@ catalog:
   CI `e2e-matrix-guard` job does.
 
 The screenshots-spec files are thin wrappers around that catalog: they
-exist so a screen can also be captured by hand.
+exist so a screen can also be captured by hand. Each wrapper takes the
+expected CDN from `SHOT_CDN_BASE_URL` or the resolved corpus via
+`expectedCdnBaseUrl()` (`shots/config.ts`) — an empty string would break the
+baked-URL check before the first frame.
 
 ```bash
 npx playwright test --config=playwright.screenshots.config.ts home-insights
