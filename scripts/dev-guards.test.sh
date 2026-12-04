@@ -111,8 +111,18 @@ ko "e2e cdn stranger" listener_verdict e2e cdn stranger "-"
 ok "e2e cdn unknown" listener_verdict e2e cdn unknown "-"
 
 # ---- e2e ports: the guard reads the harness module, not a shell copy ----
-ok "harness ports resolve" harness_ports
-eq "harness ports: three values" "3" "$(harness_ports | wc -l | tr -d ' ')"
+# The module needs Node >= 22.18 (TS type stripping). This table also runs
+# in the python-tests CI job, which does not install Node; skip there with
+# an explicit marker instead of failing on a missing runtime.
+_node_version=$(node -p 'process.versions.node' 2>/dev/null || true)
+_node_major=$(printf '%s\n' "$_node_version" | cut -d. -f1)
+_node_minor=$(printf '%s\n' "$_node_version" | cut -d. -f2)
+if [ -n "$_node_major" ] && { [ "$_node_major" -gt 22 ] || { [ "$_node_major" -eq 22 ] && [ "$_node_minor" -ge 18 ]; }; }; then
+	ok "harness ports resolve" harness_ports
+	eq "harness ports: three values" "3" "$(harness_ports | wc -l | tr -d ' ')"
+else
+	printf 'SKIP harness ports: Node >=22.18 is needed to import .ts config\n'
+fi
 
 # GUARD_WHY carries a reason on refusals (NFT: remedy-bearing messages)
 listener_verdict e2e app own notlocal
