@@ -100,8 +100,6 @@ exclude_patterns = [
     "origa_landing/content/**",
     "**/package-lock.json",
     "origa_landing/style/landing.processed.css",
-    "docs/backups/**",
-    "docs/.factcheck/**",
     "tauri-plugin-aswebauth/permissions/**",
     "translator/calibration/judge_calibration.json",
     "tts/ref_pool_manifest.json",

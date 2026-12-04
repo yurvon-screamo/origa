@@ -19,7 +19,7 @@ pub const MAX_LESSON_SIZE: usize = 22;
 // Разбиение билдера урока на этапы пайплайна; фасад (паблик-функции ниже)
 // сохраняет прежние пути `lesson_builder::...` для внешних callers.
 // Дубль-механизм (multi-show expansion) удалён: закрепление провалов
-// переехало в добивания (docs/plans/ghost-relearning.md §3.5).
+// переехало в добивания (см. domain::memory::ghost).
 mod drop_new_cards;
 mod interleave;
 mod phrases;

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Origa uptime poller — the RF-side sentinel on the Aeza SPb VM.
 #
-# Runs every 15 minutes from cron (see docs/runbooks/uptime-monitoring.md):
+# Runs every 15 minutes from cron (runbook «Uptime Monitoring Runbook
+# (ADR-074)» in the project wiki):
 #   * DNS assertions against pinned resolvers (RU pair + world),
 #   * the pinned-IP HTTP probe of the RF branch of s3.origa.uwuwu.net,
 #   * the TSPU reachability probe of the Railway-served hosts from RF,

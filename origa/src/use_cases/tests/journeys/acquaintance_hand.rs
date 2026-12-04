@@ -1,4 +1,4 @@
-//! Journeys режима знакомства (docs/acquaintance-mode.md): закрытие руки,
+//! Journeys режима знакомства: закрытие руки,
 //! прерывание, «Уже знаю» и учёт дневного лимита.
 
 use crate::domain::RatingContext;
