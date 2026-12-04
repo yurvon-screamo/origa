@@ -2843,3 +2843,112 @@ fn same_seed_keeps_the_phrase_hand_whatever_the_insertion_order() {
         "fixture sanity: an anchored phrase is in the hand"
     );
 }
+
+/// A due core word no fixture phrase names, plus the phrase tokens as
+/// KNOWN vocabulary outside the lesson: the two fixture phrases have all
+/// their tokens known but no anchor on the lesson, so only the no-anchor
+/// (tail) pass can take them in — sorted by (date, card id).
+fn no_anchor_phrase_set(phrase_ids: [Ulid; 2], reversed: bool) -> (KnowledgeSet, Ulid) {
+    use crate::domain::memory::{Difficulty, MemoryState, Stability};
+
+    let mut ks = KnowledgeSet::new();
+    let due = Utc::now() - chrono::Duration::days(2);
+    let later = Utc::now() + chrono::Duration::days(30);
+
+    // Known words of the phrase tokens: a vocabulary pool, not a lesson
+    // core (not due) — the phrases must reach the lesson by the tail.
+    for (position, word) in ["test", "hello", "alpha", "beta"].iter().enumerate() {
+        let id = Ulid::from(3_000u128 + position as u128);
+        ks.study_cards.insert(id, StudyCard::new(vocab_card(word)));
+        ks.study_cards_mut_for_test()
+            .get_mut(&id)
+            .unwrap()
+            .seed_first_review(MemoryState::new(
+                Stability::new(30.0).unwrap(),
+                Difficulty::new(5.0).unwrap(),
+                later,
+            ));
+    }
+
+    let ordered = if reversed {
+        [phrase_ids[1], phrase_ids[0]]
+    } else {
+        phrase_ids
+    };
+    for id in ordered {
+        ks.study_cards.insert(id, StudyCard::new(phrase_card(id)));
+        ks.study_cards_mut_for_test()
+            .get_mut(&id)
+            .unwrap()
+            .seed_first_review(MemoryState::new(
+                Stability::new(5.0).unwrap(),
+                Difficulty::new(5.0).unwrap(),
+                due,
+            ));
+    }
+
+    let bye_id = Ulid::from(1_000u128);
+    ks.study_cards
+        .insert(bye_id, StudyCard::new(vocab_card("bye")));
+    for _ in 0..3 {
+        ks.rate_card(
+            bye_id,
+            Rating::Again,
+            RateMode::ShortTerm,
+            RatingContext::Explicit,
+        )
+        .expect("rate bye");
+    }
+    (ks, bye_id)
+}
+
+#[test]
+fn no_anchor_phrases_keep_their_slots_whatever_the_insertion_order() {
+    // Arrange: "test"/"hello" and "alpha"/"beta" — no shared word and no
+    // anchor in the lesson, one review date for both. Both must enter;
+    // otherwise the test would compare two absent slots and prove nothing.
+    ensure_test_phrase_index();
+    let phrase_ids = [
+        phrase_id_hello(),
+        Ulid::from_string("01KPJ5S3N1DRFFD236Z4EZ03HS").unwrap(),
+    ];
+    let (forward, bye_forward) = no_anchor_phrase_set(phrase_ids, false);
+    let (backward, bye_backward) = no_anchor_phrase_set(phrase_ids, true);
+
+    // Act
+    let lesson_of = |ks: &KnowledgeSet, bye_id: Ulid| {
+        let lesson = LessonData {
+            cards: vec![(bye_id, lesson_card_for(vocab_card("bye")))],
+            core_count: 1,
+        };
+        let mut budget = 5;
+        add_phrases(
+            lesson,
+            ks,
+            NativeLanguage::Russian,
+            &mut budget,
+            &mut LessonRandomizer::from_seed(7),
+        )
+    };
+    let first = lesson_of(&forward, bye_forward);
+    let second = lesson_of(&backward, bye_backward);
+
+    // Assert
+    for id in phrase_ids {
+        assert!(
+            phrase_slot(&first, id).is_some(),
+            "fixture sanity: the tail phrase {id} is in the hand"
+        );
+        assert_eq!(
+            phrase_slot(&first, id),
+            phrase_slot(&second, id),
+            "slot of {id}"
+        );
+        assert_eq!(phrase_view(&first, id), phrase_view(&second, id));
+    }
+    // Equal dates fall back to the card id: the earlier id goes first.
+    assert!(
+        phrase_slot(&first, phrase_ids[0]) < phrase_slot(&first, phrase_ids[1]),
+        "equal dates are ordered by the card id"
+    );
+}
