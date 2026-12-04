@@ -59,8 +59,9 @@ const PLAYER_SPINNER = '[data-testid="phrase-audio-player"] .animate-spin';
 /**
  * Brings the player to its idle face — the play button. The phrase audio
  * plays on mount; a headless browser may never start it, and then the
- * button stays a spinner. Pausing the element is what a listener does
- * with the button, and it settles the player the same way.
+ * button stays a spinner: a pause on audio that never started fires no
+ * event. The player also settles on a failed source, so the element is
+ * pointed at one — the frame needs the face of the player, not its sound.
  */
 async function settlePlayer(page: Page): Promise<void> {
   const spinner = page.locator(PLAYER_SPINNER);
@@ -69,7 +70,11 @@ async function settlePlayer(page: Page): Promise<void> {
     .catch(() => undefined);
   if (!(await spinner.isVisible().catch(() => false))) return;
   await page.evaluate(() =>
-    document.querySelectorAll("audio").forEach((audio) => audio.pause()),
+    document.querySelectorAll("audio").forEach((audio) => {
+      audio.pause();
+      audio.setAttribute("src", "data:,");
+      audio.load();
+    }),
   );
   await spinner
     .waitFor({ state: "detached", timeout: 5_000 })
