@@ -682,7 +682,9 @@ async fn i18n_locale_switch_renders_korean_and_vietnamese() {
 
 mod translator_popup_gate {
     use super::*;
-    use crate::test_support::{mount_with_router_and_stores, test_user};
+    use crate::test_support::{
+        mount_with_router_and_stores, require_dead_trailbase, require_tokenizer_or_skip, test_user,
+    };
 
     /// Offline precomputed entry: 魚 (Noun, vocabulary word) + が
     /// (Particle with a verified article) — the two sides of the popup
@@ -711,25 +713,6 @@ mod translator_popup_gate {
                 ],
             },
         );
-    }
-
-    /// The tokenizer corpus is always seeded in CI. A silent skip there
-    /// would turn the click proof into a green test that checks nothing;
-    /// locally, without the corpus, the skip stays legal (repo canon:
-    /// "пропуск вместо паники" applies to an unseeded machine).
-    async fn require_tokenizer_or_skip(label: &str) -> bool {
-        if crate::loaders::dictionary::ensure_tokenizer_loaded()
-            .await
-            .is_ok()
-        {
-            return true;
-        }
-        let message = format!("[skip] {label}: tokenizer dictionary unavailable");
-        web_sys::console::warn_1(&message.clone().into());
-        if option_env!("CI").is_some() {
-            panic!("CI must have the tokenizer corpus: {message}");
-        }
-        false
     }
 
     async fn wait_for_selector(wrapper: &web_sys::Element, selector: &str) {
@@ -1074,6 +1057,7 @@ mod translator_popup_gate {
 
         install_test_vocabulary();
         install_entry();
+        require_dead_trailbase().await;
         if !require_tokenizer_or_skip("wasm click test").await {
             return;
         }

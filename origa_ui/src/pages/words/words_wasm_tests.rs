@@ -17,7 +17,6 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen_test::*;
 
 use crate::i18n::Locale;
-use crate::loaders::dictionary::ensure_tokenizer_loaded;
 use crate::loaders::example_loader::WordExample;
 use crate::pages::words::WordsHeader;
 use crate::pages::words::add_words_preview_modal::PreviewStage;
@@ -26,8 +25,8 @@ use crate::pages::words::analyzed_word_item::AnalyzedWordItem;
 use crate::pages::words::vocabulary_card_item::VocabularyCardItem;
 use crate::pages::words::word_detail::ExampleCard;
 use crate::test_support::{
-    create_wrapper, mount_with_i18n, mount_with_router, mount_with_router_and_stores, shared_cell,
-    wait_until,
+    create_wrapper, mount_with_i18n, mount_with_router, mount_with_router_and_stores,
+    require_tokenizer_or_skip, shared_cell, wait_until,
 };
 
 wasm_bindgen_test_configure!(run_in_browser);
@@ -728,7 +727,7 @@ async fn example_card_with_wired_language_renders_translator_tokens() {
     // A runner that cannot provide the dictionary cannot observe the
     // language wiring at all — a plain render there is the legitimate
     // failed-load outcome, not the #845 regression; skip.
-    if ensure_tokenizer_loaded().await.is_err() {
+    if !require_tokenizer_or_skip("example card language wiring").await {
         return;
     }
 

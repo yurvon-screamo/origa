@@ -359,3 +359,57 @@ pub(crate) fn install_session_for_user(user: &origa::domain::User) -> SessionGua
     set_session(&session).expect("test session set");
     SessionGuard
 }
+
+// ─── Remote hermeticity ───────────────────────────────────────────────
+
+/// Pins the environment for wasm tests that call a repository method with
+/// remote side effects (`save_sync`, `delete`). A live backend at the baked
+/// address silently switches the use-case branch under test and writes into
+/// somebody else's database; a production address writes to production.
+/// Fail loudly instead — the invariant is intentional, not a flaky guard.
+pub(crate) async fn require_dead_trailbase() {
+    let baked = env!("TRAILBASE_URL");
+    assert!(
+        baked.starts_with("http://localhost:") || baked.starts_with("http://127.0.0.1:"),
+        "wasm tests must bake a loopback TrailBase, got {baked}; set TRAILBASE_URL before building"
+    );
+    // TrailBase answers its healthcheck with permissive CORS headers, so
+    // a resolved fetch means the port is live; a refused connection is the
+    // only expected rejection. The probe reads, never writes.
+    let probe = gloo_net::http::Request::get(&format!("{baked}/api/healthcheck"))
+        .send()
+        .await;
+    assert!(
+        probe.is_err(),
+        "wasm test requires no TrailBase listener at {baked}; a live backend \
+         switches the remote-write branch and hides the completion mutant"
+    );
+}
+
+// ─── Corpus gates ──────────────────────────────────────────────────────
+
+/// Emits the suite-wide skip marker. libtest swallows the stderr of green
+/// tests, so the marker goes to the browser console (visible under
+/// `--nocapture` and on failing runs).
+pub(crate) fn log_corpus_skip(label: &str) {
+    web_sys::console::warn_1(&format!("[skip] {label}").into());
+}
+
+/// Warms the tokenizer and reports whether the test can observe it.
+/// The dictionary corpus is seeded in CI: a failed load there must fail
+/// the test instead of turning it into a green no-op. On an unseeded local
+/// machine the skip stays legal (repo canon: skip instead of panic).
+pub(crate) async fn require_tokenizer_or_skip(label: &str) -> bool {
+    if crate::loaders::dictionary::ensure_tokenizer_loaded()
+        .await
+        .is_ok()
+    {
+        return true;
+    }
+    let message = format!("{label}: tokenizer dictionary unavailable");
+    log_corpus_skip(&message);
+    if option_env!("CI").is_some() {
+        panic!("CI must have the tokenizer corpus: {message}");
+    }
+    false
+}
