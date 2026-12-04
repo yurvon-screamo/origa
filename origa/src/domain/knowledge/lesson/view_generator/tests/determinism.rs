@@ -1,25 +1,45 @@
 //! Determinism of the unordered passes (UC-1854-2): a seeded hand must
-//! not depend on the map walk of the knowledge set.
+//! not depend on the map walk of the knowledge set. The checks below
+//! drive the observable views — not the private fields of the generator.
 
+use crate::corpus::real_dictionaries_or_skip;
 use crate::domain::knowledge::KnowledgeSet;
+use crate::domain::knowledge::LessonCardView;
 use crate::domain::memory::{Difficulty, MemoryState, Stability};
-use crate::domain::value_objects::NativeLanguage;
-use crate::domain::{Card, GrammarRuleCard, StudyCard};
+use crate::domain::value_objects::{NativeLanguage, Question};
+use crate::domain::{Card, GrammarRuleCard, StudyCard, VocabularyCard};
 use chrono::Utc;
+use rand::{SeedableRng, rngs::StdRng};
 use ulid::Ulid;
 
 use super::super::LessonViewGenerator;
 
-/// Four known grammar rules, inserted in the given order.
+/// Eight corpus rules that apply to a verb: the mutated view of a verb
+/// draws one of them, so the list order is visible in the drawn rule.
+const VERB_RULES: [&str; 8] = [
+    "01G00000000000000024000000",
+    "01G00000000000000028000000",
+    "01G0000000000000002C000000",
+    "01G0000000000000002G000000",
+    "01G0000000000000004M000000",
+    "01G0000000000000004R000000",
+    "01G0000000000000009C000000",
+    "01G0000000000000009W000000",
+];
+
+/// The eight known rules, inserted in the given order.
 fn grammar_set(reversed: bool) -> KnowledgeSet {
     let mut ks = KnowledgeSet::new();
-    let mut pairs: Vec<(Ulid, Ulid)> = (0u128..4)
-        .map(|i| (Ulid::from(7_100 + i), Ulid::from(7_000 + i)))
+    let mut pairs: Vec<(Ulid, &str)> = VERB_RULES
+        .iter()
+        .enumerate()
+        .map(|(position, rule)| (Ulid::from(7_100 + position as u128), *rule))
         .collect();
     if reversed {
         pairs.reverse();
     }
-    for (card_id, rule_id) in pairs {
+    for (card_id, rule) in pairs {
+        let rule_id = Ulid::from_string(rule).expect("fixture rule id");
         ks.study_cards.insert(
             card_id,
             StudyCard::new(Card::Grammar(GrammarRuleCard::new_test_with_id(rule_id))),
@@ -36,28 +56,51 @@ fn grammar_set(reversed: bool) -> KnowledgeSet {
     ks
 }
 
+/// An in-progress verb: the advanced branch of the review show includes
+/// the grammar-mutated view for it.
+fn in_progress_verb() -> StudyCard {
+    let card = Card::Vocabulary(VocabularyCard::new(
+        Question::new("食べる".to_string()).unwrap(),
+    ));
+    let mut study_card = StudyCard::new(card);
+    study_card.seed_first_review(MemoryState::new(
+        Stability::new(5.0).unwrap(),
+        Difficulty::new(5.0).unwrap(),
+        Utc::now(),
+    ));
+    study_card
+}
+
 #[test]
-fn known_grammars_keep_the_id_order_whatever_the_insertion_order() {
-    // Arrange: the same four rules in two insertion orders; the mutated
-    // word of a grammar-mutated view is drawn from this list.
+fn a_seeded_hand_draws_the_same_grammar_for_the_same_word() {
+    // Arrange: two sets of the same eight rules in two insertion orders;
+    // ten fresh pairs of sets — a map walk that breaks the order can
+    // coincide with the sorted one in one pair, not in ten.
+    real_dictionaries_or_skip!();
     let forward = grammar_set(false);
     let backward = grammar_set(true);
+    let card = in_progress_verb();
 
-    // Act
-    let rules = |ks: &KnowledgeSet| -> Vec<Ulid> {
-        let generator = LessonViewGenerator::new(ks, NativeLanguage::Russian);
-        generator
-            .known_grammars
-            .iter()
-            .map(|rule| *rule.rule_id())
-            .collect()
-    };
-    let first = rules(&forward);
-    let second = rules(&backward);
-
-    // Assert
-    assert_eq!(first.len(), 4, "fixture sanity: every rule is known");
-    assert_eq!(first, second, "the same rules whatever the map walk");
-    let sorted: Vec<Ulid> = (7_000u128..7_004).map(Ulid::from).collect();
-    assert_eq!(first, sorted, "known rules are ordered by card id");
+    // Act + Assert
+    let mut mutated = 0;
+    for round in 0..10 {
+        let mut first_generator = LessonViewGenerator::new(&forward, NativeLanguage::Russian);
+        let mut second_generator = LessonViewGenerator::new(&backward, NativeLanguage::Russian);
+        for seed in 0u64..32 {
+            let first = first_generator.apply_view(&card, false, &mut StdRng::seed_from_u64(seed));
+            let second =
+                second_generator.apply_view(&card, false, &mut StdRng::seed_from_u64(seed));
+            assert_eq!(
+                first, second,
+                "round {round}, seed {seed}: the drawn grammar follows the list order"
+            );
+            if matches!(first, LessonCardView::GrammarMutated { .. }) {
+                mutated += 1;
+            }
+        }
+    }
+    assert!(
+        mutated > 0,
+        "fixture sanity: a grammar-mutated view is drawn, saw none"
+    );
 }

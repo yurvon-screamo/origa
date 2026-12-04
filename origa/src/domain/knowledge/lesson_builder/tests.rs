@@ -3137,3 +3137,220 @@ fn due_example_cards_keep_the_same_order_whatever_the_insertion_order() {
         "equal dates fall back to the earliest card ids"
     );
 }
+
+// --- The randomizer of the whole build (UC-1854-1) ---
+//
+// "One randomizer per lesson build": every draw of a seeded build must
+// come from the passed randomizer. The fixture below reaches the draws
+// `hard_vocab_set` does not — a due kanji view, a due phrase view with
+// its details, a known grammar view, the audio flag of due examples —
+// so a build that samples `rand::rng()` somewhere shows a different hand
+// under the same seed.
+
+/// The two corpus phrases of the list view test index: both anchor on a
+/// "bye" core word.
+const MIXED_PHRASE_IDS: [&str; 2] = ["01KPJ5S3N1DRFFD236Z4EZ03HK", "01KPJ5S3N1DRFFD236Z4EZ03HX"];
+
+fn install_mixed_phrase_details() {
+    let json = format!(
+        r#"[{{"i":"{}","x":"テストの文","ru":"Первая фраза","en":"The first phrase"}},{{"i":"{}","x":"別の文","ru":"Вторая фраза","en":"The second phrase"}}]"#,
+        MIXED_PHRASE_IDS[0], MIXED_PHRASE_IDS[1]
+    );
+    crate::dictionary::phrase::cache_phrase_details(9_200, &json).expect("install phrase details");
+}
+
+fn seed_state(
+    ks: &mut KnowledgeSet,
+    id: Ulid,
+    stability: f64,
+    difficulty: f64,
+    date: DateTime<Utc>,
+) {
+    use crate::domain::memory::{Difficulty, MemoryState, Stability};
+
+    ks.study_cards_mut_for_test()
+        .get_mut(&id)
+        .unwrap()
+        .seed_first_review(MemoryState::new(
+            Stability::new(stability).unwrap(),
+            Difficulty::new(difficulty).unwrap(),
+            date,
+        ));
+}
+
+/// A hand with every draw of a review lesson: due vocabulary and kanji,
+/// a known grammar rule, due phrases with details, due examples, and an
+/// in-progress verb the grammar quiz draws its word from.
+fn mixed_hand_set(reversed: bool) -> KnowledgeSet {
+    let mut ks = KnowledgeSet::new();
+    let due = Utc::now() - chrono::Duration::days(2);
+
+    let mut cards: Vec<(u128, Card, f64, f64)> = Vec::new();
+    for (position, word) in ["今年", "夏", "海", "分かる", "読む", "bye"]
+        .iter()
+        .enumerate()
+    {
+        cards.push((10_000 + position as u128, vocab_card(word), 5.0, 7.5));
+    }
+    for (position, kanji) in ["年", "夏", "海", "分"].iter().enumerate() {
+        cards.push((
+            11_000 + position as u128,
+            Card::Kanji(KanjiCard::new_test(kanji.to_string())),
+            5.0,
+            7.5,
+        ));
+    }
+    cards.push((
+        12_000,
+        Card::Grammar(GrammarRuleCard::new_test_with_id(
+            Ulid::from_string("01G00000000000000024000000").unwrap(),
+        )),
+        30.0,
+        5.0,
+    ));
+    // The grammar quiz draws its word from known or in-progress vocabulary.
+    cards.push((13_000, vocab_card("食べる"), 5.0, 5.0));
+    for (position, phrase_id) in MIXED_PHRASE_IDS.iter().enumerate() {
+        cards.push((
+            14_000 + position as u128,
+            phrase_card(Ulid::from_string(phrase_id).unwrap()),
+            5.0,
+            5.0,
+        ));
+    }
+    for (position, word) in ["夏", "海"].iter().enumerate() {
+        cards.push((
+            15_000 + position as u128,
+            Card::Example(ExampleCard::new(*word, position as u32 + 1)),
+            5.0,
+            5.0,
+        ));
+    }
+
+    if reversed {
+        cards.reverse();
+    }
+    for (id, card, stability, difficulty) in cards {
+        let card_id = Ulid::from(id);
+        ks.study_cards.insert(card_id, StudyCard::new(card));
+        seed_state(&mut ks, card_id, stability, difficulty, due);
+    }
+    ks
+}
+
+/// The name of a view kind, for the fixture sanity line.
+fn view_name(view: &LessonCardView) -> &'static str {
+    match view {
+        LessonCardView::Normal(_) => "normal",
+        LessonCardView::Quiz(_) => "quiz",
+        LessonCardView::YesNo(_) => "yes-no",
+        LessonCardView::AudioRecall(_) => "audio-recall",
+        LessonCardView::Reversed(_) => "reversed",
+        LessonCardView::GrammarMutated { .. } => "grammar-mutated",
+        LessonCardView::Writing(_) => "writing",
+        LessonCardView::PhraseListen { .. } => "phrase-listen",
+        LessonCardView::Example { .. } => "example",
+        LessonCardView::CounterBindings { .. } => "counter-bindings",
+        LessonCardView::KanjiReadingQuiz(_) => "kanji-reading-quiz",
+        LessonCardView::GrammarQuiz(_) => "grammar-quiz",
+    }
+}
+
+#[test]
+fn a_mixed_seeded_hand_stays_the_same_for_the_same_seed() {
+    // Arrange: every review draw of the build is reachable here; the
+    // companion fixture (`hard_vocab_set`) keeps its kanji new, so their
+    // views are always Normal and no draw happens.
+    real_dictionaries_or_skip!();
+    ensure_test_phrase_index();
+    install_mixed_phrase_details();
+    let forward = mixed_hand_set(false);
+    let backward = mixed_hand_set(true);
+
+    // Act + Assert
+    let mut seen: HashSet<&'static str> = HashSet::new();
+    for seed in [1u64, 2, 3, 5, 8] {
+        let first = seeded_lesson(&forward, seed);
+        let again = seeded_lesson(&forward, seed);
+        assert_eq!(
+            hand_shape(&first),
+            hand_shape(&again),
+            "seed {seed}: the same set, the same hand"
+        );
+        let reordered = seeded_lesson(&backward, seed);
+        assert_eq!(
+            hand_shape(&first),
+            hand_shape(&reordered),
+            "seed {seed}: the insertion order must not change the hand"
+        );
+        for (_, card) in &first.cards {
+            seen.insert(view_name(card.view()));
+        }
+    }
+
+    // Fixture sanity: the draws under test are really reached.
+    for kind in ["kanji-reading-quiz", "grammar-quiz", "example"] {
+        assert!(
+            seen.contains(kind),
+            "fixture sanity: a {kind} view is drawn, saw {seen:?}"
+        );
+    }
+}
+
+/// Two new vocabulary cards and one new card of each minor type: the
+/// three slots leave one to the minor-priority tie (equal remainders of
+/// kanji and grammar), which the slot allocator breaks by a shuffle.
+fn new_cards_set(reversed: bool) -> KnowledgeSet {
+    let mut ks = KnowledgeSet::new();
+    let mut cards: Vec<(u128, Card)> = vec![
+        (20_000, vocab_card("今年")),
+        (20_001, vocab_card("夏")),
+        (21_000, Card::Kanji(KanjiCard::new_test("海".to_string()))),
+        (
+            22_000,
+            Card::Grammar(GrammarRuleCard::new_test_with_id(
+                Ulid::from_string("01G00000000000000024000000").unwrap(),
+            )),
+        ),
+    ];
+    if reversed {
+        cards.reverse();
+    }
+    for (id, card) in cards {
+        ks.study_cards.insert(Ulid::from(id), StudyCard::new(card));
+    }
+    ks
+}
+
+#[test]
+fn the_minor_slot_of_a_new_card_group_keeps_its_type_for_the_same_seed() {
+    // Arrange: three slots, two always go to vocabulary; the last one is
+    // a tie between kanji and grammar, broken by the passed randomizer.
+    // Ten seeds: a source that ignores the seed picks the tie afresh on
+    // every call, and one disagreement fails the test.
+    let forward = new_cards_set(false);
+    let backward = new_cards_set(true);
+
+    // Act + Assert
+    for seed in 0u64..10 {
+        let pick = |ks: &KnowledgeSet| -> Vec<Ulid> {
+            let all: Vec<(&Ulid, &StudyCard)> = ks.study_cards().iter().collect();
+            let mut picks: Vec<Ulid> = super::distribute_new_cards(
+                all,
+                &JlptContent::new(),
+                3,
+                &mut LessonRandomizer::from_seed(seed),
+            )
+            .into_iter()
+            .map(|(id, _)| *id)
+            .collect();
+            picks.sort();
+            picks
+        };
+        assert_eq!(
+            pick(&forward),
+            pick(&backward),
+            "seed {seed}: the insertion order must not change the slots"
+        );
+    }
+}
