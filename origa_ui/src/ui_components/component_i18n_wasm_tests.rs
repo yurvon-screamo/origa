@@ -826,6 +826,18 @@ mod translator_popup_gate {
                         .get_attribute("data-deck-state")
                         .unwrap_or_else(|| String::from("no-attribute"));
                     if settled == "true" {
+                        // The two attributes are batched in one reactive
+                        // write; re-read the state once to avoid a stale
+                        // DOM snapshot between attribute reads.
+                        for _ in 0..20 {
+                            observed = popup
+                                .get_attribute("data-deck-state")
+                                .unwrap_or_else(|| String::from("no-attribute"));
+                            if observed != "adding" {
+                                return observed;
+                            }
+                            tick().await;
+                        }
                         return observed;
                     }
                 },
