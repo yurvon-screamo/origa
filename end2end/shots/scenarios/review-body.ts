@@ -166,24 +166,6 @@ const QUESTION_SHOTS: Readonly<Partial<Record<LessonKind, string>>> = {
   normal: "lesson-show-answer-btn",
 };
 
-/**
- * Walks the review body: every card is revealed and advanced; the
- * question-side kinds (QUESTION_SHOTS) are also captured.
- *
- * The captures are named `review-body-<kind>-<card>` — the kind depends
- * on the lesson randomizer's draw, which is exactly the coverage the
- * semantic examiner grades (see the `review-body-*` wildcard in the
- * exam model).
- *
- * Returns the kinds whose question-side frames settled (the marker wait
- * rejects a frame whose row source is not on screen).
- *
- * `pin` is the order of a pinned scenario: the walk goes on until the
- * ordered kind and the scenario's goals are captured, and a hand that
- * dealt neither the order nor every goal fails as a drift — a fixed
- * hand has no rerolls.
- */
-/** Frames the question side of a card when its kind has a row proof; returns whether a frame landed. */
 async function frameQuestion(
   page: Page,
   sink: ShotSink,
@@ -243,6 +225,24 @@ async function advancePastReveal(
   return "stop";
 }
 
+/**
+ * Walks the review body: every card is revealed and advanced; the
+ * question-side kinds (QUESTION_SHOTS) are also captured.
+ *
+ * The captures are named `review-body-<kind>-<card>` — the kind depends
+ * on the lesson randomizer's draw, which is exactly the coverage the
+ * semantic examiner grades (see the `review-body-*` wildcard in the
+ * exam model).
+ *
+ * Returns the kinds whose question-side frames settled (the marker wait
+ * rejects a frame whose row source is not on screen).
+ *
+ * `pin` is the order of a pinned scenario: the walk goes on until the
+ * ordered kind and the scenario's goals are captured, and a hand that
+ * dealt neither the order nor every goal fails as a drift — a fixed
+ * hand has no rerolls.
+ */
+/** Frames the question side of a card when its kind has a row proof; returns whether a frame landed. */
 export async function captureReviewBody(
   page: Page,
   sink: ShotSink,
@@ -261,12 +261,8 @@ export async function captureReviewBody(
 
     const kind = await detectKind(page);
     // A pinned hand is fixed: a card no marker knows means the product
-    // changed shape. The walk stops; the checks at its end say what the
-    // hand lacked.
-    if (kind === "unknown" && pin !== undefined) {
-      expectPinnedHand(seenKinds, pin.expect);
-      break;
-    }
+    // changed shape — the checks at the end name what the hand lacked.
+    if (kind === "unknown" && pin !== undefined) break;
     seenKinds.push(kind);
     console.log(`[shots] card ${card}: kind ${kind}`);
     // The writing card reveals by DRAWING strokes — it has no reveal

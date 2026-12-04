@@ -8,6 +8,7 @@ import {
   type LessonKind,
 } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
+import type { ShotSink } from "../types.ts";
 import {
   ADVANCES,
   REVEALS,
@@ -84,41 +85,51 @@ export async function settlePlayer(page: Page): Promise<void> {
       audio.load();
     }),
   );
-  await spinner.waitFor({ state: "detached", timeout: 5_000 });
+  await spinner.waitFor({ state: "detached", timeout: 5_000 }).catch(() => {
+    throw new Error("the listen player never left its loading face");
+  });
+}
+
+/** The walk itself: the scenario calls it with its sink. */
+export async function captureListenHand(
+  page: Page,
+  sink: ShotSink,
+): Promise<void> {
+  const pin = requiredPin("lesson-phrase-listen");
+  await page.goto(pinnedLessonRoute(pin));
+  await page
+    .getByTestId("lesson-page")
+    .waitFor({ state: "visible", timeout: 90_000 });
+
+  const seen: LessonKind[] = [];
+  for (let card = 1; card <= pin.expect.withinCards; card += 1) {
+    if (await visible(page, '[data-testid="lesson-complete-screen"]')) break;
+    const kind = await settledKind(page);
+    seen.push(kind);
+    console.log(`[shots] card ${card}: kind ${kind}`);
+    if (kind === "phrase-listen") {
+      await settlePlayer(page);
+      await sink.shot("phrase-listen-question", {
+        marker: "phrase-audio-player",
+      });
+      break;
+    }
+    // The writing card reveals by drawing strokes — no walk gets past it.
+    if (kind === "writing") break;
+    const revealed = await clickFirstVisible(page, REVEALS, 3_000).catch(
+      () => null,
+    );
+    const advanced = revealed
+      ? await clickFirstVisible(page, ADVANCES, 3_000).catch(() => null)
+      : await clickFirstVisible(page, ADVANCES, 2_000).catch(() => null);
+    if (!advanced) break;
+  }
+  expectPinnedHand(seen, pin.expect);
 }
 
 export const lessonPhraseListenScenario: ShotScenario = {
   ...descriptors["lesson-phrase-listen"],
   async run({ page }, sink) {
-    const pin = requiredPin("lesson-phrase-listen");
-    await page.goto(pinnedLessonRoute(pin));
-    await page
-      .getByTestId("lesson-page")
-      .waitFor({ state: "visible", timeout: 90_000 });
-
-    const seen: LessonKind[] = [];
-    for (let card = 1; card <= pin.expect.withinCards; card += 1) {
-      if (await visible(page, '[data-testid="lesson-complete-screen"]')) break;
-      const kind = await settledKind(page);
-      seen.push(kind);
-      console.log(`[shots] card ${card}: kind ${kind}`);
-      if (kind === "phrase-listen") {
-        await settlePlayer(page);
-        await sink.shot("phrase-listen-question", {
-          marker: "phrase-audio-player",
-        });
-        break;
-      }
-      // The writing card reveals by drawing strokes — no walk gets past it.
-      if (kind === "writing") break;
-      const revealed = await clickFirstVisible(page, REVEALS, 3_000).catch(
-        () => null,
-      );
-      const advanced = revealed
-        ? await clickFirstVisible(page, ADVANCES, 3_000).catch(() => null)
-        : await clickFirstVisible(page, ADVANCES, 2_000).catch(() => null);
-      if (!advanced) break;
-    }
-    expectPinnedHand(seen, pin.expect);
+    await captureListenHand(page, sink);
   },
 };

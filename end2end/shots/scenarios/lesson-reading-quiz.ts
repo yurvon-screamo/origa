@@ -63,6 +63,48 @@ interface KanjiWalk {
   seen: LessonKind[];
 }
 
+/** Answers a card with one control, optionally a second on the answer side. */
+async function answerWith(
+  page: Page,
+  revealId: string,
+  advanceId = "lesson-card-next-btn",
+): Promise<boolean> {
+  await page
+    .getByTestId(revealId)
+    .click({ timeout: 4_000 })
+    .catch(() => undefined);
+  await page.waitForTimeout(600);
+  await page
+    .getByTestId(advanceId)
+    .click({ timeout: 4_000 })
+    .catch(() => undefined);
+  await page.waitForTimeout(400);
+  return false;
+}
+
+/** The markers of the other formats and the control on their answer side. */
+async function formatControl(
+  page: Page,
+): Promise<readonly [string, string] | null> {
+  const pairs = [
+    ["quiz-option-0", "lesson-card-next-btn"],
+    ["yesno-no-btn", "lesson-card-next-btn"],
+    ["audio-recall-reveal-btn", "audio-recall-know-btn"],
+    ["lesson-show-answer-btn", "lesson-rating-btn-again"],
+    ["lesson-card-next-btn", "lesson-card-next-btn"],
+  ] as const;
+  for (const pair of pairs) {
+    if (
+      await page
+        .getByTestId(pair[0])
+        .isVisible()
+        .catch(() => false)
+    )
+      return pair;
+  }
+  return null;
+}
+
 /**
  * Answers one card of the kanji hand. Returns true when the walk must
  * stop: the writing card has no advance, and the lesson is over.
@@ -123,67 +165,10 @@ async function walkStep(walk: KanjiWalk): Promise<boolean> {
   walk.seen.push(kind);
   console.log(`[shots] card: kind=${kind}`);
 
-  // Meaning quiz (single-select): answer, take the Next.
-  if (await visible("quiz-option-0")) {
-    await page
-      .getByTestId("quiz-option-0")
-      .click({ timeout: 4_000 })
-      .catch(() => undefined);
-    await page.waitForTimeout(600);
-    await page
-      .getByTestId("lesson-card-next-btn")
-      .click({ timeout: 4_000 })
-      .catch(() => undefined);
-    await page.waitForTimeout(400);
-    return false;
-  }
-
-  // Yes/no card.
-  if (await visible("yesno-no-btn")) {
-    await page
-      .getByTestId("yesno-no-btn")
-      .click({ timeout: 4_000 })
-      .catch(() => undefined);
-    await page.waitForTimeout(600);
-    await advance();
-    return false;
-  }
-
-  // Audio recall.
-  if (await visible("audio-recall-reveal-btn")) {
-    await page
-      .getByTestId("audio-recall-reveal-btn")
-      .click({ timeout: 4_000 })
-      .catch(() => undefined);
-    await page.waitForTimeout(600);
-    await page
-      .getByTestId("audio-recall-know-btn")
-      .click({ timeout: 4_000 })
-      .catch(() => undefined);
-    await page.waitForTimeout(400);
-    return false;
-  }
-
-  // Normal card: reveal, rate.
-  if (await visible("lesson-show-answer-btn")) {
-    await page
-      .getByTestId("lesson-show-answer-btn")
-      .click({ timeout: 4_000 })
-      .catch(() => undefined);
-    await page.waitForTimeout(600);
-    await page
-      .getByTestId("lesson-rating-btn-again")
-      .click({ timeout: 4_000 })
-      .catch(() => undefined);
-    await page.waitForTimeout(400);
-    return false;
-  }
-
-  // Held on the feedback card — advance.
-  if (await visible("lesson-card-next-btn")) {
-    await advance();
-    return false;
-  }
+  // Every other format is a pair of controls: a marker and the button
+  // that takes the walk past the card. One detector chooses the pair.
+  const control = await formatControl(page);
+  if (control) return answerWith(page, control[0], control[1]);
   await page.waitForTimeout(700);
   return false;
 }

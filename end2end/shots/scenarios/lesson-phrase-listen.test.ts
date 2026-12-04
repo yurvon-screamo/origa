@@ -3,7 +3,14 @@ import { test } from "node:test";
 
 import type { Page } from "@playwright/test";
 
-import { settledKind, settlePlayer } from "./lesson-phrase-listen.ts";
+import type { ShotEntry } from "../manifest.ts";
+import type { ShotSink } from "../types.ts";
+
+import {
+  captureListenHand,
+  settledKind,
+  settlePlayer,
+} from "./lesson-phrase-listen.ts";
 
 /**
  * A page that knows three things: whether the player spinner exists,
@@ -27,6 +34,15 @@ class FakePlayerPage {
   }
 
   async waitForTimeout(): Promise<void> {}
+
+  async goto(): Promise<void> {}
+
+  getByTestId(testid: string) {
+    return {
+      waitFor: async () => undefined,
+      isVisible: async () => testid === "lesson-page",
+    };
+  }
 }
 
 /** A locator of the fake page: exists while its selector is on screen. */
@@ -82,7 +98,9 @@ test("a player that never leaves the spinner fails the frame loudly", async () =
 
   await assert.rejects(
     settlePlayer(slowPage(page)),
-    (error: unknown) => error instanceof Error && error.message === "Timeout",
+    (error: unknown) =>
+      error instanceof Error &&
+      error.message === "the listen player never left its loading face",
   );
 });
 
@@ -98,4 +116,44 @@ test("a card that never mounts reads unknown after its probes", async () => {
   const page = new FakePlayerPage();
 
   assert.equal(await settledKind(slowPage(page)), "unknown");
+});
+
+/** A fake sink that records what the walk proved. */
+function fakeSink(): { names: string[]; sink: ShotSink } {
+  const names: string[] = [];
+  return {
+    names,
+    sink: {
+      entries: [],
+      shot: async (name: string) => {
+        names.push(name);
+        return { file: "fake.png", screen: name } as unknown as ShotEntry;
+      },
+    },
+  };
+}
+
+test("the walk captures the listen frame when the player settles", async () => {
+  const page = new FakePlayerPage();
+  page.markers.add("phrase-audio-player");
+  page.markers.add("quiz-option-");
+  const { names, sink } = fakeSink();
+
+  await captureListenHand(slowPage(page), sink);
+
+  assert.deepEqual(names, ["phrase-listen-question"]);
+});
+
+test("the walk fails before the frame when the player stays on its spinner", async () => {
+  const page = new FakePlayerPage();
+  page.markers.add("phrase-audio-player");
+  page.markers.add("quiz-option-");
+  page.spinner = true;
+  const { names, sink } = fakeSink();
+
+  await assert.rejects(
+    captureListenHand(slowPage(page), sink),
+    /the listen player never left its loading face/,
+  );
+  assert.deepEqual(names, []);
 });

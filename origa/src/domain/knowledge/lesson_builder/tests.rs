@@ -2798,9 +2798,14 @@ fn phrase_view(lesson: &LessonData, phrase_id: Ulid) -> Option<&LessonCardView> 
 
 #[test]
 fn same_seed_keeps_the_phrase_hand_whatever_the_insertion_order() {
-    // Arrange: both phrases due on the same date, anchored on "bye".
+    // Arrange: two phrases of the test index that anchor on "bye",
+    // both due on the same date — worth ordering, worth capping.
     ensure_test_phrase_index();
-    let phrase_ids = [phrase_id_hello(), phrase_id_bye()];
+    // Both fixture phrases carry the token "bye" — the anchor of the hand.
+    let phrase_ids = [
+        phrase_id_bye(),
+        Ulid::from_string("01KPJ5S3N1DRFFD236Z4EZ03HX").unwrap(),
+    ];
     let (forward, bye_forward) = phrase_anchor_set(phrase_ids);
     let (backward, bye_backward) = phrase_anchor_set([phrase_ids[1], phrase_ids[0]]);
 

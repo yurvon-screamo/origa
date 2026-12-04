@@ -107,3 +107,50 @@ mod tests {
         assert_eq!(parse_lesson_seed(query), None);
     }
 }
+
+#[cfg(test)]
+mod refresh_tests {
+    use super::refresh_phrase_views_after_details;
+    use origa::domain::{LessonData, LessonRandomizer, NativeLanguage, OrigaError, User};
+    use origa::traits::UserRepository;
+    use std::future::Future;
+    use ulid::Ulid;
+
+    /// A repository with no current user: the refresh has nothing to
+    /// rebuild from, and must leave the hand alone.
+    struct NoUser;
+
+    impl UserRepository for NoUser {
+        fn get_current_user(&self) -> impl Future<Output = Result<Option<User>, OrigaError>> {
+            std::future::ready(Ok(None))
+        }
+        fn save(&self, _user: &User) -> impl Future<Output = Result<(), OrigaError>> {
+            std::future::ready(Ok(()))
+        }
+        fn delete(&self, _user_id: Ulid) -> impl Future<Output = Result<(), OrigaError>> {
+            std::future::ready(Ok(()))
+        }
+    }
+
+    #[tokio::test]
+    async fn refresh_without_a_user_keeps_the_hand() {
+        // Arrange
+        let mut lesson = LessonData {
+            cards: vec![],
+            core_count: 0,
+        };
+        let mut randomizer = LessonRandomizer::from_seed(7);
+
+        // Act
+        refresh_phrase_views_after_details(
+            &NoUser,
+            &mut lesson,
+            NativeLanguage::Russian,
+            &mut randomizer,
+        )
+        .await;
+
+        // Assert
+        assert!(lesson.cards.is_empty(), "no user — no view to rebuild");
+    }
+}

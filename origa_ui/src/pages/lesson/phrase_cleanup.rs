@@ -170,4 +170,36 @@ mod tests {
         assert!(removed.is_empty());
         assert_eq!(cards.len(), 2);
     }
+
+    use super::drop_permanently_missing;
+    use origa::domain::{LessonCard, OrigaError, User};
+    use origa::traits::UserRepository;
+    use std::future::Future;
+    use ulid::Ulid;
+
+    struct NoUser;
+
+    impl UserRepository for NoUser {
+        fn get_current_user(&self) -> impl Future<Output = Result<Option<User>, OrigaError>> {
+            std::future::ready(Ok(None))
+        }
+        fn save(&self, _user: &User) -> impl Future<Output = Result<(), OrigaError>> {
+            std::future::ready(Ok(()))
+        }
+        fn delete(&self, _user_id: Ulid) -> impl Future<Output = Result<(), OrigaError>> {
+            std::future::ready(Ok(()))
+        }
+    }
+
+    #[tokio::test]
+    async fn no_failed_phrase_means_no_cleanup() {
+        // Arrange
+        let mut cards: Vec<(Ulid, LessonCard)> = vec![];
+
+        // Act
+        drop_permanently_missing(&NoUser, &[], &mut cards).await;
+
+        // Assert
+        assert!(cards.is_empty(), "nothing failed — nothing to drop");
+    }
 }
