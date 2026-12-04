@@ -13,7 +13,7 @@
 
 オリガ is an app for learning Japanese and preparing for the JLPT exam.
 
-Spaced repetition algorithms (FSRS), built-in OCR, text and audio recognition. OCR and audio-file transcription run on your device (except on macOS, which uses the system speech recognition service); live speech recognition uses your operating system's recognition service. An internet connection is needed for sign-in, content download and sync.
+Spaced repetition algorithms (FSRS), built-in OCR, text and audio recognition. OCR and audio-file transcription run on your device (except on macOS, which uses the system speech recognition service); live speech recognition uses the OS service on macOS/iOS/Android and Whisper WASM elsewhere. An internet connection is needed for sign-in, content download and sync.
 
 **Website:** <https://origa.uwuwu.net> · **Web app:** <https://app.origa.uwuwu.net>
 
@@ -25,7 +25,7 @@ Spaced repetition algorithms (FSRS), built-in OCR, text and audio recognition. O
 
 * **Learn from your own content:** you choose what to study. The app adapts to what you already know and what you're reading, watching, or listening to right now.
 * **Smart algorithms:** FSRS spaced repetition system (like Anki) optimizes review intervals for each word.
-* **Privacy:** the OCR model runs on your device — photos never leave it. Audio transcription also runs on-device, except on macOS where the system speech service is used. Live speech recognition uses your operating system's recognition service.
+* **Privacy:** the OCR model runs on your device — photos never leave it. Audio transcription also runs on-device, except on macOS where the system speech service is used. Live speech recognition uses the OS service on macOS/iOS/Android and Whisper WASM elsewhere.
 * **Offline-first:** reviews, dictionaries and card creation from photos work without internet.
 * **Cross-platform:** Web, Windows, Linux, macOS, Android, iOS.
 * **Learn in your language:** interface and dictionaries in Russian, English, Korean and Vietnamese (Indonesian and Spanish planned; Thai and Burmese under research).

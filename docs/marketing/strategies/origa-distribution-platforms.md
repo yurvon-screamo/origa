@@ -230,7 +230,7 @@ review:
 
 1. Local OCR (NDLOCR-Lite — the National Diet Library engine) for scanning
    manga panels and textbook pages into cards.
-2. Local STT (Whisper) for pronunciation feedback.
+2. Audio-file transcription for card creation (Whisper WASM on-device; macOS uses the system speech service).
 3. Native interfaces in Russian, Vietnamese and Korean — most JP apps are
    English-only, which leaves large learner populations underserved.
 
