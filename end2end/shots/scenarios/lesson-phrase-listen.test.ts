@@ -262,3 +262,18 @@ test("the listen view on the last card of the window is captured", async () => {
 
   assert.deepEqual(names, ["phrase-listen-question"]);
 });
+
+test("a listen view one card past the window is a drift, no frame", async () => {
+  // The window is 30 cards: a view dealt on the 31st is outside it, and
+  // a walk that reads one card more would keep a frame for a hand the
+  // pin does not cover.
+  const page = new QueuedPlayerPage();
+  page.cards = [...Array.from({ length: 30 }, () => NORMAL_CARD), LISTEN_CARD];
+  const { names, sink } = fakeSink();
+
+  await assert.rejects(
+    captureListenHand(page as unknown as Page, sink),
+    /pinned lesson drifted: expected phrase-listen within 30 cards/,
+  );
+  assert.deepEqual(names, []);
+});

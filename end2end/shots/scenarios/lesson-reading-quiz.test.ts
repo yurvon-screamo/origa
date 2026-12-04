@@ -161,3 +161,17 @@ test("a hand without the lenient quiz and the writing card fails its goals", asy
   );
   assert.deepEqual(names, []);
 });
+
+test("a quiz one card past the window is a drift, no frame", async () => {
+  // Ten cards is the window: a hand that would satisfy the order on the
+  // eleventh is outside the pin and must not produce a frame.
+  const page = new FakeQuizPage();
+  page.cards = [...Array.from({ length: 10 }, () => NORMAL_CARD), QUIZ_CARD];
+  const { names, sink } = fakeSink();
+
+  await assert.rejects(
+    lessonReadingQuizScenario.run(scenarioContext(page), sink),
+    /pinned lesson drifted: expected quiz within 10 cards/,
+  );
+  assert.deepEqual(names, []);
+});

@@ -122,7 +122,7 @@ test("due-corpus dates the due kanji by their text, not by the stored map", asyn
     "the page reloads",
   );
   assert.ok(
-    calls.some((call) => call.startsWith("url:")),
+    calls.some((call) => call.startsWith("url:/\\/home$/")),
     "the reload lands on home",
   );
   assert.equal(writes.length, 1);
