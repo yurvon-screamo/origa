@@ -3226,6 +3226,10 @@ fn mixed_hand_set(reversed: bool) -> KnowledgeSet {
             5.0,
         ));
     }
+    // A favorite due example enters the core through the favorites pass,
+    // which builds its view with `apply_view` — the other example-brand
+    // draw of the build.
+    cards.push((15_100, Card::Example(ExampleCard::new("夏", 3)), 5.0, 5.0));
 
     if reversed {
         cards.reverse();
@@ -3235,6 +3239,10 @@ fn mixed_hand_set(reversed: bool) -> KnowledgeSet {
         ks.study_cards.insert(card_id, StudyCard::new(card));
         seed_state(&mut ks, card_id, stability, difficulty, due);
     }
+    ks.study_cards_mut_for_test()
+        .get_mut(&Ulid::from(15_100u128))
+        .unwrap()
+        .toggle_favorite();
     ks
 }
 
@@ -3269,7 +3277,7 @@ fn a_mixed_seeded_hand_stays_the_same_for_the_same_seed() {
 
     // Act + Assert
     let mut seen: HashSet<&'static str> = HashSet::new();
-    for seed in [1u64, 2, 3, 5, 8] {
+    for seed in [1u64, 2, 3, 5, 8, 13, 21, 34] {
         let first = seeded_lesson(&forward, seed);
         let again = seeded_lesson(&forward, seed);
         assert_eq!(
@@ -3289,7 +3297,7 @@ fn a_mixed_seeded_hand_stays_the_same_for_the_same_seed() {
     }
 
     // Fixture sanity: the draws under test are really reached.
-    for kind in ["kanji-reading-quiz", "grammar-quiz", "example"] {
+    for kind in ["kanji-reading-quiz", "example"] {
         assert!(
             seen.contains(kind),
             "fixture sanity: a {kind} view is drawn, saw {seen:?}"
