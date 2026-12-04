@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# tg-photo — отправить фото в группу от имени маркетинг-бота.
+# Использование: tg-photo <файл> [подпись]
+# Токен и чат читаются из конфигов хаба — в контекст агента секреты не попадают.
+set -euo pipefail
+
+if [ $# -lt 1 ]; then
+  echo "usage: tg-photo <файл> [подпись]" >&2
+  exit 1
+fi
+
+FILE="$1"; CAPTION="${2:-}"
+HUB_DIR="$HOME/origa/marketing/.opencode"
+
+TOKEN=$(python3 - "$HUB_DIR/hub.json" <<'PY'
+import json, sys
+cfg = json.load(open(sys.argv[1]))
+agents = cfg.get("agents", {})
+agent = cfg.get("gateway") or (next(iter(agents), None))
+if not agent or agent not in agents or not agents[agent].get("token"):
+    sys.exit("в hub.json нет токена gateway-агента")
+print(agents[agent]["token"])
+PY
+)
+
+CHAT=$(python3 - "$HUB_DIR/hub/state.json" <<'PY'
+import json, sys
+chat = json.load(open(sys.argv[1])).get("chatID")
+if not chat:
+    sys.exit("чат не захвачен (state.json)")
+print(chat)
+PY
+)
+
+if [ ! -f "$FILE" ]; then
+  echo "файл не найден: $FILE" >&2
+  exit 1
+fi
+
+RESP=$(curl -sS -m 120 \
+  -F "chat_id=$CHAT" \
+  -F "photo=@$FILE" \
+  ${CAPTION:+-F "caption=$CAPTION"} \
+  "https://api.telegram.org/bot$TOKEN/sendPhoto") || { echo "✗ curl: транспортный сбой (сеть/таймаут)" >&2; exit 1; }
+
+# не-200 у TG-API несёт ok:false с description — его печатает парсер ниже
+python3 - "$RESP" <<'PY'
+import json, sys
+try:
+    r = json.loads(sys.argv[1])
+    if r.get("ok"):
+        print(f"✓ доставлено (message_id {r['result']['message_id']})")
+    else:
+        print(f"✗ TG: {r.get('description', r)}", file=sys.stderr)
+        sys.exit(1)
+except json.JSONDecodeError:
+    print(f"✗ не JSON: {sys.argv[1][:200]}", file=sys.stderr)
+    sys.exit(1)
+PY
