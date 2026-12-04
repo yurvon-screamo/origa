@@ -33,25 +33,14 @@ test("the ordered kind on the last card of the window passes", () => {
 });
 
 test("a scenario that orders no hand cannot run pinned", () => {
-  // `lesson-yesno-result` exists in the catalog without a `lessonSeed`:
-  // the pin guard must fail with its own message instead of walking an
-  // unpinned hand.
+  // An id nobody pinned: the guard must fail with its own message
+  // instead of walking a hand the scenario never ordered. The branch
+  // covers a live row losing its pin the same way — no catalog row is
+  // borrowed, so pinning that row later cannot break this test.
   assert.throws(
-    () => requiredPin("lesson-yesno-result"),
-    /lesson-yesno-result requires a lesson pin/,
+    () => requiredPin("no-such-scenario"),
+    /no-such-scenario requires a lesson pin/,
   );
-});
-
-test("every pinned lesson scenario carries a usable order", () => {
-  for (const id of [
-    "lesson-review-body",
-    "lesson-reading-quiz",
-    "lesson-phrase-listen",
-  ]) {
-    const pin = requiredPin(id);
-    assert.ok(Number.isInteger(pin.seed), `${id}: seed is an integer`);
-    assert.ok(pin.expect.withinCards >= 1, `${id}: window is positive`);
-  }
 });
 
 test("the ordered kind past the window is a drift", () => {

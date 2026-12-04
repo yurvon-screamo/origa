@@ -173,3 +173,92 @@ test("a hand that never deals the listen view fails as a drift", async () => {
   );
   assert.deepEqual(names, []);
 });
+
+/** Markers of a plain review card: revealed and passed in one step. */
+const NORMAL_CARD = new Set([
+  "lesson-show-answer-btn",
+  "lesson-rating-btn-again",
+]);
+/** Markers of the listen card: quiz options plus the player. */
+const LISTEN_CARD = new Set(["quiz-option-0", "phrase-audio-player"]);
+
+/** The only controls that open the next card of a hand. */
+const ADVANCE_IDS = new Set([
+  "lesson-card-next-btn",
+  "lesson-rating-btn-again",
+  "quiz-submit-btn",
+]);
+
+/**
+ * A hand of listed cards: a click on the card's advance control opens
+ * the next one. Lets a test put the wanted view on an exact card of the
+ * scenario's window.
+ */
+class QueuedPlayerPage {
+  cards: Set<string>[] = [];
+  index = 0;
+  chrome = new Set(["lesson-page"]);
+
+  current(): Set<string> {
+    return this.cards[this.index] ?? new Set<string>();
+  }
+
+  locator(selector: string) {
+    const exists = (): boolean => {
+      if (selector.includes("animate-spin")) return false;
+      const match = selector.match(/\[data-testid(\^?)="([^"]+)"\]/);
+      if (match === null) {
+        throw new Error(`fake page: unsupported selector "${selector}"`);
+      }
+      const [, caret, value] = match;
+      const ids = [...this.chrome, ...this.current()];
+      return caret === "^"
+        ? ids.some((id) => id.startsWith(value))
+        : ids.includes(value);
+    };
+    return {
+      first() {
+        return this;
+      },
+      async waitFor(): Promise<void> {
+        if (!exists()) throw new Error("fake: not visible");
+      },
+      async isVisible(): Promise<boolean> {
+        return exists();
+      },
+    };
+  }
+
+  getByTestId(testid: string) {
+    return {
+      waitFor: async () => {
+        if (!this.chrome.has(testid) && !this.current().has(testid)) {
+          throw new Error("fake: not visible");
+        }
+      },
+      isVisible: async () =>
+        this.chrome.has(testid) || this.current().has(testid),
+      click: async () => {
+        if (!ADVANCE_IDS.has(testid)) return;
+        if (!this.current().has(testid)) return;
+        if (this.index < this.cards.length - 1) this.index += 1;
+      },
+    };
+  }
+
+  async evaluate(): Promise<void> {}
+  async waitForTimeout(): Promise<void> {}
+  async goto(): Promise<void> {}
+}
+
+test("the listen view on the last card of the window is captured", async () => {
+  // The window is 30 cards: a view dealt exactly on the 30th must still
+  // be seen, or the pin is a window of 29 that happens to pass today.
+  const page = new QueuedPlayerPage();
+  page.cards = [...Array.from({ length: 29 }, () => NORMAL_CARD), LISTEN_CARD];
+  const { names, sink } = fakeSink();
+
+  await captureListenHand(page as unknown as Page, sink);
+
+  assert.deepEqual(names, ["phrase-listen-question"]);
+});
