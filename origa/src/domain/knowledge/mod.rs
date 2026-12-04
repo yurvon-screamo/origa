@@ -476,23 +476,6 @@ impl KnowledgeSet {
         Ok(())
     }
 
-    pub fn cards_to_lesson(
-        &self,
-        budget: DailyBudget,
-        jlpt_content: &JlptContent,
-        user_level: JapaneseLevel,
-        native_language: NativeLanguage,
-    ) -> LessonData {
-        self.cards_to_lesson_with_policy(
-            budget,
-            jlpt_content,
-            user_level,
-            native_language,
-            NewCardPolicy::Inject,
-            &mut LessonRandomizer::from_seed(42),
-        )
-    }
-
     /// Вариант с явной политикой новых карт (docs/acquaintance-mode.md §9.3
     /// S3): `Exclude` держит незнакомые карты вне урока независимо от пути
     /// попадания (впрыск/избранное/padding/companions); фразы освобождены.

@@ -540,9 +540,14 @@ fn favorited_unknown_card_never_enters_exclude_review_but_enters_inject() {
     let jlpt_content = JlptContent::new();
 
     // Act
-    let inject = user
-        .knowledge_set()
-        .cards_to_lesson(budget, &jlpt_content, level, lang);
+    let inject = user.knowledge_set().cards_to_lesson_with_policy(
+        budget,
+        &jlpt_content,
+        level,
+        lang,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
+    );
     let exclude = user.knowledge_set().cards_to_lesson_with_policy(
         budget,
         &jlpt_content,

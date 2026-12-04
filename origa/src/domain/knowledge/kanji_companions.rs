@@ -333,12 +333,12 @@ mod tests {
         card_ids: &[Ulid],
     ) -> LessonData {
         let mut generator = LessonViewGenerator::new(knowledge_set, NativeLanguage::Russian);
+        let mut randomizer = LessonRandomizer::from_seed(42);
         let cards: Vec<(Ulid, LessonCard)> = card_ids
             .iter()
             .map(|id| {
                 let sc = knowledge_set.get_card(*id).unwrap();
-                let view =
-                    generator.apply_view(sc, sc.is_new(), &mut LessonRandomizer::from_seed(42));
+                let view = generator.apply_view(sc, sc.is_new(), &mut randomizer);
                 (*id, LessonCard::new(*id, view, false))
             })
             .collect();
