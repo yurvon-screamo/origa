@@ -103,6 +103,15 @@ export const LOCAL_CDN_PORT = PORTS.cdn;
 /** Port the TrailBase fixture listens on (`E2E_TRAILBASE_PORT` overrides). */
 export const TRAILBASE_PORT = PORTS.trailbase;
 
+/**
+ * TrailBase endpoint the harness declares to the app build.
+ *
+ * The webServer recipes and the baked-URL check must derive it from one
+ * constant: an inline `localhost:${TRAILBASE_PORT}` in a config would let
+ * the declaration drift from what the capture verifies.
+ */
+export const TRAILBASE_BASE_URL = `http://localhost:${TRAILBASE_PORT}`;
+
 function parsePort(name: string, raw: string | number): number {
   const value = Number(raw);
   if (!Number.isInteger(value) || value <= 0 || value > 65535) {
@@ -187,4 +196,17 @@ export function resolveCdnSource(
     cacheDir: null,
     serveLocally: false,
   };
+}
+
+/**
+ * CDN endpoint a capture expects to be baked into the bundle.
+ *
+ * Every Playwright entry point uses it: an explicit override wins, and an
+ * unset one falls back to the same source the webServer injects. An empty
+ * string is never a valid expectation for the baked-URL check.
+ */
+export function expectedCdnBaseUrl(
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  return env.SHOT_CDN_BASE_URL || resolveCdnSource(env).baseUrl;
 }

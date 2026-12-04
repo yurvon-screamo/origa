@@ -223,6 +223,15 @@ jobs:
                           # for those pull requests too.
                           - Cargo.toml
                           - Cargo.lock
+                          # The privacy_declarations gate lives in the
+                          # landing SSR tests and pins both the Apple privacy
+                          # manifests and the four root READMEs, so PRs
+                          # touching either input must run them.
+                          - tauri/gen/apple/**
+                          - README.md
+                          - README.ru.md
+                          - README.ko.md
+                          - README.vi.md
                       tauri:
                           - tauri/**
                           - tauri-plugin-aswebauth/**

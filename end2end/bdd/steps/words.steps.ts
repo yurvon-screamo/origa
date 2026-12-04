@@ -177,6 +177,14 @@ When("открывает модальное окно добавления сло
   await wordsPage.openAddModal();
 });
 
+Then(
+  "подсказка японского примера набрана без верхнего регистра и скрывается при фокусе",
+  async ({ page }) => {
+    const wordsPage = new WordsPage(page);
+    await wordsPage.expectHintPlaceholder();
+  },
+);
+
 Then("отображается вкладка Anki", async ({ page }) => {
   await expect(
     page.getByTestId("drawer-tab-anki").or(page.getByText("Anki")),

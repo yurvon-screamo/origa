@@ -20,6 +20,14 @@ Then("отображается страница онбординга", async ({ 
   await onboardingPage.expectOnboardingVisible();
 });
 
+Then(
+  "подсказка имени набрана без верхнего регистра и скрывается при фокусе",
+  async ({ page }) => {
+    const onboardingPage = new OnboardingPage(page);
+    await onboardingPage.expectHintPlaceholder();
+  },
+);
+
 // ADR-054: e2e dist is compiled with UMAMI_DISABLED=1 — the guard asserts the
 // tracker never appears, so CI traffic cannot pollute production analytics.
 Then("трекер Umami отсутствует на странице", async ({ page }) => {

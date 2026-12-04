@@ -2,6 +2,12 @@ import { Page, Locator, expect } from "@playwright/test";
 import { BasePage } from "./base.page";
 import { parseShadowLayers } from "../helpers/box-shadow.ts";
 import { expectHeaderAxis as expectModalHeaderAxis } from "../helpers/modal-axis.ts";
+import {
+  colorAlpha,
+  expectPlaceholderPainted,
+  expectPlaceholderTransparent,
+  expectSentenceCasePlaceholder,
+} from "../helpers/placeholder.ts";
 
 /**
  * Reads the comment field's focus-relevant computed look. Kept
@@ -252,7 +258,7 @@ export class FeedbackPage extends BasePage {
       expect(probe, "backdrop element present").toBeTruthy();
       expect(probe!.opacity, "backdrop rests at full opacity").toBe("1");
       expect(
-        this.colorAlpha(probe!.background),
+        colorAlpha(probe!.background),
         `backdrop color is opaque, got ${probe!.background}`,
       ).toBe(1);
     }).toPass({ timeout: 5_000 });
@@ -308,62 +314,20 @@ export class FeedbackPage extends BasePage {
     }).toPass({ timeout: 5_000 });
   }
 
-  private placeholderColor(): Promise<string | null> {
-    return this.page.evaluate(() => {
-      const ta = document.querySelector(
-        '[data-testid="feedback-message-input"]',
-      ) as HTMLTextAreaElement | null;
-      return ta ? getComputedStyle(ta, "::placeholder").color : null;
-    });
-  }
-
-  private colorAlpha(color: string): number {
-    // `rgba(r, g, b, a)` — alpha is the last number; `oklch(...)` /
-    // `color(srgb ... / a)` — alpha follows the slash; no slash = opaque.
-    if (color.startsWith("rgba")) {
-      const nums = color.match(/[\d.]+/g);
-      return nums ? parseFloat(nums[nums.length - 1]) : NaN;
-    }
-    const afterSlash = color.split("/")[1];
-    if (afterSlash) {
-      const nums = afterSlash.match(/[\d.]+/g);
-      return nums ? parseFloat(nums[0]) : NaN;
-    }
-    return 1;
-  }
+  /** US-2 (uwuwu#1800): one shared placeholder probe for #1800 and #1874. */
+  private static readonly messageInputTestId = "feedback-message-input";
 
   /** US-2 (uwuwu#1800): the placeholder is sentence case — no CSS uppercasing. */
   async expectPlaceholderSentenceCase(): Promise<void> {
-    const probe = await this.page.evaluate(() => {
-      const ta = document.querySelector(
-        '[data-testid="feedback-message-input"]',
-      ) as HTMLTextAreaElement | null;
-      if (!ta) return null;
-      return {
-        placeholderTransform: getComputedStyle(ta, "::placeholder")
-          .textTransform,
-        placeholder: ta.placeholder,
-      };
-    });
-    expect(probe, "comment field present").toBeTruthy();
-    expect(
-      probe!.placeholderTransform,
-      "placeholder carries no text-transform",
-    ).toBe("none");
-    expect(probe!.placeholder.length, "placeholder present").toBeGreaterThan(0);
-    expect(probe!.placeholder, "placeholder copy is not shouty caps").not.toBe(
-      probe!.placeholder.toUpperCase(),
+    await expectSentenceCasePlaceholder(
+      this.page,
+      FeedbackPage.messageInputTestId,
     );
   }
 
   /** US-2 (uwuwu#1800): the placeholder is painted before the field takes focus. */
   async expectPlaceholderPainted(): Promise<void> {
-    const color = await this.placeholderColor();
-    expect(color, "placeholder has a computed color").toBeTruthy();
-    expect(
-      this.colorAlpha(color!),
-      "placeholder is painted before focus (alpha > 0)",
-    ).toBeGreaterThan(0);
+    await expectPlaceholderPainted(this.page, FeedbackPage.messageInputTestId);
   }
 
   /**
@@ -372,11 +336,9 @@ export class FeedbackPage extends BasePage {
    * belongs to the When step — this reads only the focused state.
    */
   async expectPlaceholderHidesOnFocus(): Promise<void> {
-    const color = await this.placeholderColor();
-    expect(color, "placeholder has a computed color").toBeTruthy();
-    expect(
-      this.colorAlpha(color!),
-      "placeholder is fully transparent while focused",
-    ).toBe(0);
+    await expectPlaceholderTransparent(
+      this.page,
+      FeedbackPage.messageInputTestId,
+    );
   }
 }

@@ -11,6 +11,7 @@
  */
 import { test } from "@playwright/test";
 
+import { expectedCdnBaseUrl } from "../shots/config.ts";
 import { runScenarioWithManifest } from "../shots/runner.ts";
 
 test("counter scoring card screenshots", async ({ browser }) => {
@@ -18,7 +19,7 @@ test("counter scoring card screenshots", async ({ browser }) => {
   await runScenarioWithManifest(browser, "counter-scoring", {
     outDir: process.env.SHOT_OUT_DIR ?? "/tmp/opencode/shots/counter-scoring",
     label: "counter-scoring",
-    cdnBaseUrl: process.env.SHOT_CDN_BASE_URL ?? "",
+    cdnBaseUrl: expectedCdnBaseUrl(),
     commit: process.env.SHOT_COMMIT ?? "unknown",
     baseURL: process.env.SHOT_BASE_URL || undefined,
   });
