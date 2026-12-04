@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "token-popup-add",
+  "screen": "token-popup-add-hidden",
+  "route": "/words/:word",
+  "viewport": "desktop",
+  "locale": "ru-RU",
+  "width": 1280,
+  "height": 800,
+  "fullPage": false,
+  "bytes": 654221,
+  "sha256": "b572f0cc34c5376af2b99a31307590db3ebe53cfb8abf016d2be7f259dea9ef9",
+  "capturedAt": "2026-12-04T10:37:44.026Z",
+  "commit": "2c3ef5f69793f36a1db515a6131af13231a53e0c",
+  "baseURL": "http://localhost:1432",
+  "cdnBaseUrl": "http://localhost:8092",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-hidden--desktop-b572f0cc.png",
+  "uploadedSha256": "b572f0cc34c5376af2b99a31307590db3ebe53cfb8abf016d2be7f259dea9ef9",
+  "uploadedAt": "2026-12-04T10:37:54.729Z"
+}

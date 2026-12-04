@@ -49,7 +49,7 @@ pub fn IntroStep(
                     id=Signal::derive(|| "intro-step-name-input".to_string())
                     name=Signal::derive(|| "display_name".to_string())
                     maxlength=Signal::derive(|| Some(origa::use_cases::USERNAME_MAX_CHARS))
-                    class=Signal::derive(|| "w-full".to_string())
+                    class=Signal::derive(|| "w-full input-hint".to_string())
                     test_id=Signal::derive(|| "intro-step-name-input".to_string())
                 />
             </div>

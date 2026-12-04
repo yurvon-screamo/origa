@@ -1,14 +1,20 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { listOllamaModels } from "./examiner/d3.ts";
+import {
+  readDistBundleChunks,
+  readServedBundleChunks,
+  verifyBakedUrls,
+} from "./bundle.ts";
 import {
   APP_PORT,
   LOCAL_CDN_PORT,
+  TRAILBASE_BASE_URL,
   TRAILBASE_PORT,
   type CdnSource,
   type ServeMode,
 } from "./config.ts";
+import { listOllamaModels } from "./examiner/d3.ts";
 import {
   hasAwsProfile,
   inspectFonts,
@@ -30,6 +36,10 @@ export interface PreflightFacts {
   dictPresent: boolean;
   /** Built bundle still carries the trunk live-reload bridge. */
   distPoisoned: boolean;
+  /** Bundle bytes the run will serve, chunked; null when not readable yet. */
+  bakedChunks: string[] | null;
+  /** TrailBase endpoint declared by the harness ports. */
+  expectedTrailbaseUrl: string;
   corpusProbe: CorpusProbe | null;
   listeners: ListenerInfo[];
   appBaseUrl: string;
@@ -97,8 +107,12 @@ function describe(facts: PreflightFacts): string[] {
   return [
     `Режим сборки: ${facts.serveMode === "dist" ? "готовый dist" : "сборка из исходников"}`,
     `Приложение: ${facts.appBaseUrl}`,
+    `TrailBase: ${facts.expectedTrailbaseUrl}`,
     `CDN: ${facts.cdnBaseUrl}`,
     `Корпус: ${facts.cdnCacheDir ?? "локального корпуса нет — контент с прод-CDN"}`,
+    ...(facts.bakedChunks
+      ? ["Бандл: прочитан, проверка портов выполнена"]
+      : []),
   ];
 }
 
@@ -126,6 +140,14 @@ function checkToolchain(facts: PreflightFacts): string[] {
  */
 function checkBundle(facts: PreflightFacts): string[] {
   const errors: string[] = [];
+  if (facts.bakedChunks !== null) {
+    errors.push(
+      ...verifyBakedUrls(facts.bakedChunks, {
+        trailbaseUrl: facts.expectedTrailbaseUrl,
+        cdnBaseUrl: facts.cdnBaseUrl,
+      }),
+    );
+  }
   if (facts.serveMode === "build") {
     if (!facts.fontsReady) {
       errors.push(
@@ -170,11 +192,10 @@ function checkCorpus(facts: PreflightFacts): string[] {
 /**
  * The servers of the run.
  *
- * A listener from another checkout is a stranger the run would reuse as
- * its own server (Playwright's `reuseExistingServer`; the same trap via
- * global-setup for TrailBase) — the capture would photograph the wrong
- * bundle or read the corpus from the stranger. That must fail the run
- * before it starts, not warn mid-run.
+ * A listener from another checkout is a stranger that would steal our
+ * derived port. The runners now refuse to reuse a foreign server and the
+ * harness fails the run before start — this probe reports who holds the
+ * port and gives the remedy instead of letting the failure be silent.
  *
  * The CDN port belongs to the run only with a local corpus: without one
  * the content comes from the production CDN and the port is never bound,
@@ -199,12 +220,15 @@ function checkPorts(facts: PreflightFacts): string[] {
     if (listener.port === LOCAL_CDN_PORT) {
       reason =
         "локальный корпус будет раздаваться чужим сервисом — приложение потянет контент у него. " +
-        "Задайте E2E_CDN_PORT=<свободный> или остановите процесс";
+        "Задайте E2E_CDN_PORT=<свободный> или остановите свой процесс";
     } else if (listener.port === APP_PORT) {
       reason =
-        "playwright «переиспользует» чужой сервер — снимок уйдёт не из того бандла. Остановите процесс";
+        "playwright упадёт до старта: чужой сервер не переиспользуется. " +
+        "Задайте E2E_APP_PORT=<свободный> или остановите свой процесс";
     } else {
-      reason = "TrailBase не сможет привязать свой порт. Остановите процесс";
+      reason =
+        "TrailBase не сможет привязать свой порт. " +
+        "Задайте E2E_TRAILBASE_PORT=<свободный> или остановите свой процесс";
     }
     errors.push(
       `порт ${listener.port} занят процессом из ${listener.cwd} — ${reason}`,
@@ -250,12 +274,36 @@ function checkExaminer(facts: PreflightFacts): string[] {
   return [];
 }
 
+/**
+ * Reads the endpoints baked into the bundle the run will serve.
+ *
+ * A dist run reads `origa_ui/dist` directly: the static server starts only
+ * inside Playwright, after this check. A build run asks the running server;
+ * when it is not up yet, the capture re-checks before the first pixel.
+ */
+async function probeBundleUrls(
+  options: PreflightOptions,
+): Promise<string[] | null> {
+  try {
+    if (options.serveMode === "dist") {
+      return await readDistBundleChunks(options.distDir);
+    }
+    return await readServedBundleChunks(
+      options.appBaseUrl,
+      AbortSignal.timeout(3000),
+    );
+  } catch {
+    return null;
+  }
+}
+
 /** Collects the facts and evaluates them. */
 export async function runPreflight(
   options: PreflightOptions,
 ): Promise<PreflightReport> {
   const { cdnSource } = options;
   const fonts = inspectFonts(process.env.ORIGA_CDN_DIR, options.distDir);
+  const bakedChunks = await probeBundleUrls(options);
   const corpusProbe =
     cdnSource.cacheDir === null
       ? null
@@ -287,6 +335,8 @@ export async function runPreflight(
       ),
     distPoisoned:
       options.serveMode === "dist" && isDistPoisoned(options.distDir),
+    bakedChunks,
+    expectedTrailbaseUrl: TRAILBASE_BASE_URL,
     corpusProbe,
     listeners,
     appBaseUrl: options.appBaseUrl,

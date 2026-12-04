@@ -4,7 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { APP_SERVER_TIMEOUT, DEFAULT_PROD_CDN_URL } from "./config.ts";
+import {
+  APP_SERVER_TIMEOUT,
+  DEFAULT_PROD_CDN_URL,
+  LOCAL_CDN_PORT,
+  TRAILBASE_BASE_URL,
+} from "./config.ts";
 
 /**
  * Wiring pins for the two Playwright runners.
@@ -36,6 +41,7 @@ type EnvSnapshot = Map<(typeof ENV_KEYS)[number], string | undefined>;
 const ENV_KEYS = [
   "ORIGA_CDN_CACHE_DIR",
   "E2E_CDN_PORT",
+  "E2E_TRAILBASE_PORT",
   "SHOT_CDN_BASE_URL",
   "E2E_APP_SERVER_TIMEOUT",
 ] as const;
@@ -47,6 +53,7 @@ function caseEnv(corpusDir: string | null): EnvSnapshot {
   process.env.ORIGA_CDN_CACHE_DIR =
     corpusDir ?? join(tmpdir(), "origa-no-such-corpus-pin");
   delete process.env.E2E_CDN_PORT;
+  delete process.env.E2E_TRAILBASE_PORT;
   delete process.env.SHOT_CDN_BASE_URL;
   delete process.env.E2E_APP_SERVER_TIMEOUT;
   return saved;
@@ -82,7 +89,7 @@ test("both runners serve the resolved corpus dir with the shared timeout", async
   const token = caseEnv(corpus);
   try {
     assert.ok(existsSync(corpus));
-    const expectedPort = 8080; // E2E_CDN_PORT removed — the documented default
+    const expectedPort = LOCAL_CDN_PORT; // E2E_CDN_PORT removed — the checkout default
 
     const bdd = (await load("../playwright.config.ts?pin-corpus-bdd"))
       .webServer;
@@ -97,6 +104,7 @@ test("both runners serve the resolved corpus dir with the shared timeout", async
       bddApp?.env?.ORIGA_CDN_BASE_URL,
       `http://localhost:${expectedPort}`,
     );
+    assert.equal(bddApp?.env?.TRAILBASE_URL, TRAILBASE_BASE_URL);
     assertNoHardcodedCdnPath(bdd);
 
     const shots = (
@@ -113,6 +121,7 @@ test("both runners serve the resolved corpus dir with the shared timeout", async
       shotsApp?.env?.ORIGA_CDN_BASE_URL,
       `http://localhost:${expectedPort}`,
     );
+    assert.equal(shotsApp?.env?.TRAILBASE_URL, TRAILBASE_BASE_URL);
     assertNoHardcodedCdnPath(shots);
   } finally {
     rmSync(corpus, { recursive: true, force: true });

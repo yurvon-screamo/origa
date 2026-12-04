@@ -78,6 +78,7 @@ pub fn AddWordModal() -> impl IntoView {
                     <Input
                         value=new_word
                         placeholder=Signal::derive(|| "例えば".to_string())
+                        class=Signal::derive(|| "input-hint".to_string())
                     />
                 </div>
                 <Text size=TextSize::Small variant=TypographyVariant::Muted>

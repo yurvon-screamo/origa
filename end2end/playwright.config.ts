@@ -5,7 +5,7 @@ import {
   APP_PORT,
   APP_SERVER_TIMEOUT,
   LOCAL_CDN_PORT,
-  TRAILBASE_PORT,
+  TRAILBASE_BASE_URL,
   resolveCdnSource,
 } from "./shots/config.ts";
 
@@ -95,7 +95,10 @@ export default defineConfig({
           {
             command: `npx serve "${cdnCacheDir}" -p ${LOCAL_CDN_PORT} --no-clipboard --cors`,
             port: LOCAL_CDN_PORT,
-            reuseExistingServer: !isCI,
+            // A listener on our derived port is never "our" server: a
+            // silent reuse would test a foreign bundle. The harness fails
+            // the run instead (the port trio is deterministic per checkout).
+            reuseExistingServer: false,
             timeout: 30000,
           },
         ]
@@ -105,7 +108,7 @@ export default defineConfig({
         ? `npx serve ../origa_ui/dist -s -p ${APP_PORT} --no-clipboard`
         : `cd ../origa_ui && trunk serve --port ${APP_PORT}`,
       port: APP_PORT,
-      reuseExistingServer: !isCI,
+      reuseExistingServer: false,
       // Cold-build aware budget (shots/config.ts), not a literal:
       // a fresh machine compiles the workspace for wasm32 beyond
       // the previous 10-minute default.
@@ -114,7 +117,7 @@ export default defineConfig({
       stderr: "pipe",
       env: {
         ORIGA_CDN_BASE_URL: cdnBaseUrl,
-        TRAILBASE_URL: `http://localhost:${TRAILBASE_PORT}`,
+        TRAILBASE_URL: TRAILBASE_BASE_URL,
       },
     },
   ],

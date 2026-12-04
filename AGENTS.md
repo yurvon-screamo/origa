@@ -27,7 +27,7 @@ end2end/     — Playwright E2E тесты
 utils/       — CLI утилиты
 packaging/   — Linux-упаковка: AUR-пакет (rpm-бандл собирает tauri-cli) (ADR-065)
 scripts/     — Python скрипты обработки данных
-docs/        — документация (decisions/, marketing/)
+docs/        — продуктовые доки (decisions/, marketing/, media/, ui-screenshots/, .factcheck/)
 models/      — ML модели
 ```
 
@@ -252,16 +252,16 @@ CD: 2 Docker images (GHCR) + Railway deploy (2 services).
 Targets: Windows x86_64, Linux x86_64, macOS aarch64. Релиз при push `master` + tag `v*.*.*`.
 Linux-каналы: `.deb` (Debian/Ubuntu) + `.rpm` (RHEL/Fedora) — оба с ин-апп self-updater (pkexec); Arch — AUR `origa-bin` (обновление через AUR helper, in-app check пропускается без dpkg/rpm). Flatpak убран (ADR-065, supersedes ADR-064), AppImage убран (ADR-064).
 
-**Path-based job filtering** (`ci.yml`, PR-only): джоба `changes` (dorny/paths-filter, SHA-pinned) превращает изменённые компоненты в per-job флаги `run_*`; джобы скипаются через `if: needs.changes.outputs.run_<job> == 'true'`. Компоненты: `core` (origa/**, Cargo.*, build_defaults.rs, .cargo/**, .dockerignore, .taurignore, lint-конфиги), `wasm` (origa_ui), `landing`, `tauri` (+tauri-plugin-aswebauth), `e2e` (end2end), `utils`, `tts` (tts/** → Lint), `python` (scripts/**, translator/**), `ci` (.github, .opencode, Makefile → полный прогон). `run_lint` покрывает все qlty-цели (доктрина ci.yml, инвариант #5): Lint = cargo fmt/clippy + qlty check (дельта, кросс-языковой линтер+форматтер гейт). Релизные теги и workflow_dispatch форсируют полный прогон. Docs-only PR скипает весь CI.
+**Path-based job filtering** (`ci.yml`, PR-only): джоба `changes` (dorny/paths-filter, SHA-pinned) превращает изменённые компоненты в per-job флаги `run_*`; джобы скипаются через `if: needs.changes.outputs.run_<job> == 'true'`. Компоненты: `core` (origa/**, Cargo.*, build_defaults.rs, .cargo/**, .dockerignore, .taurignore, lint-конфиги), `wasm` (origa_ui), `landing`, `tauri` (+tauri-plugin-aswebauth), `e2e` (end2end), `utils`, `tts` (tts/** → Lint), `python` (scripts/**, translator/**), `ci` (.github, .opencode, Makefile → полный прогон). `run_lint` покрывает все qlty-цели (доктрина ci.yml, инвариант #5): Lint = cargo fmt/clippy + qlty check (дельта, кросс-языковой линтер+форматтер гейт). Релизные теги и workflow_dispatch форсируют полный прогон. `docs-hygiene` — гейт процессного мусора вне path-фильтра (гвард всего дерева не фильтруется по путям, #791-класс): работает на каждом PR, docs-only PR гоняет ровно его из содержательных джоб. Сам запрет и его классы — в «🚫 НИКОГДА»; механические подписи — в джобе `docs-hygiene` ci.yml.
 
 Инварианты (нарушение = silent skip / дырявый gate; канон — доктрина в шапке ci.yml, номера совпадают):
 
 1. Gate: `skipped` легален ТОЛЬКО при `run_* == false` (path-skip); skip при `run=true` (каскадный отказ upstream) роняет CI Gate — единственный required check, fail-closed под auto-merge. `if: always()` на `check` не удалять.
 2. Условие джобы ⊆ объединение условий её фильтруемых needs (иначе skipped-dependency молча скипает джобу).
-3. `changes` и `version` не фильтруются: gate ассертит их success-only (упавший detection = красный PR, не зелёный).
+3. `changes` и `version` не фильтруются: gate ассертит их success-only (упавший detection = красный PR, не зелёный). То же для гвардов, проверяющих всё дерево (docs-hygiene): не фильтруются по путям (#791-класс) — фильтрованный триггер уже проверки по дереву (регистр, разделители). Гвард с фильтром легитимен, только если фильтр не уже входов его проверки (gate-completeness: `run_ci` покрывает `.github/**` — предмет его проверки).
 4. `e2e-report` без своего run-флага: следует за result'ом e2e, в gate ассертится через `run_e2e`.
 
-Новая джоба: `run_*` output в `changes`, `if`, строка в `check.needs` + `gate()`-ассерт. Гвард `gate-completeness` (python: `.github/scripts/check_gate_completeness.py`) ассертит полноту `check.needs` механически — новая джоба вне гейта красит PR самим CI.
+Новая джоба: `run_*` output в `changes`, `if`, строка в `check.needs` + `gate()`-ассерт; безусловный гвард, проверяющий всё дерево (docs-hygiene) — без `run_*`/`if`, те же `check.needs` + success-only ассерт (гвард с фильтром — только если фильтр не уже входов проверки, см. инвариант 3). Гвард `gate-completeness` (python: `.github/scripts/check_gate_completeness.py`) ассертит полноту `check.needs` механически — новая джоба вне гейта красит PR самим CI.
 
 ## Границы
 
@@ -280,6 +280,8 @@ Linux-каналы: `.deb` (Debian/Ubuntu) + `.rpm` (RHEL/Fedora) — оба с 
 - `println!` / `console.log` в production / удаление тестов
 - Sans-serif шрифты (только Cormorant Garamond + DM Mono)
 - `border-radius` на основных UI / `box-shadow` с blur (только жёсткие offset-тени)
+- Процессный мусор в репе: ворклоги, планы, хендоффы, выгрузки аудитов, stale-бэкапы,
+  разовые срезы — их дом тело задачи и вики (гейт `docs-hygiene` в ci.yml)
 
 ## Браузер-совместимость (Baseline)
 
@@ -297,8 +299,8 @@ Linux-каналы: `.deb` (Debian/Ubuntu) + `.rpm` (RHEL/Fedora) — оба с 
 
 ### Tone rules (наследуются от лендинга + дополнения)
 
-- Те же правила, что в `docs/landing-content-plan.md §10`: без pricing, open source, license, BSL,
-  без superlatives, без humor, прямое обращение "you"/"вы".
+- Без pricing, open source, license, BSL, без superlatives, без humor,
+  прямое обращение "you"/"вы".
 - **Без сравнений с конкурентами.** `/compare` уже это закрывает. docs = "как работает + как пользоваться",
   не "чем лучше".
 - **Без конкретных чисел**, которые могут меняться между релизами: cards/day, FSRS-параметры, размеры

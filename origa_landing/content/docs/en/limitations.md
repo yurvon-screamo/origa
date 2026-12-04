@@ -5,7 +5,7 @@ locale: en
 meta_title: "Known Limitations of Origa — Honest Boundaries"
 meta_description: "Where Origa falls short: STT format limits, OCR accuracy on stylized text, no guest mode, sync requires internet, and other current boundaries."
 target_keywords: ["origa limitations", "japanese learning app limits", "japanese ocr limits", "japanese stt wav only"]
-lastmod: 2026-09-23
+lastmod: 2026-12-04
 status: ready
 ---
 
@@ -31,7 +31,7 @@ You must sign in to use Origa. An account is required because progress is synced
 
 ## First run requires internet
 
-The first time you sign in, Origa downloads dictionaries and content. The first time you use OCR or speech recognition, the corresponding model downloads. After these one-time downloads, the app runs offline. See [Getting started](/docs/getting-started) for the full breakdown.
+The first time you sign in, Origa downloads dictionaries and content. The first time you use OCR or speech recognition, the corresponding model downloads (macOS speech recognition uses the system service instead). After these one-time downloads, the study loop works offline. See [Getting started](/docs/getting-started) for the full breakdown.
 
 ## Sync requires internet
 

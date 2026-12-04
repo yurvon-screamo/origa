@@ -49,7 +49,7 @@
 
 Порог сложности [HIGH_DIFFICULTY_THRESHOLD] — константа `7.0`. Карточка считается сложной, если difficulty ≥ порога И stability < `HIGH_DIFFICULTY_STABILITY_CAP` (7.0).
 
-Добивание [GhostState] — параллельная FSRS механика закрепления дважды подряд проваленной карточки (successive relearning, `docs/plans/ghost-relearning.md`): лестница распределённых показов до трёх успехов подряд. Value object рядом с `MemoryState`: `Active { rung, due_at, last_transition_at }` либо терминальный маркер `Resolved`/`Expired` (маркеры участвуют в LWW-мерже). FSRS-планировщик добиванием не модифицируется. В коде: `domain::memory::GhostState`.
+Добивание [GhostState] — параллельная FSRS механика закрепления дважды подряд проваленной карточки (successive relearning): лестница распределённых показов до трёх успехов подряд. Value object рядом с `MemoryState`: `Active { rung, due_at, last_transition_at }` либо терминальный маркер `Resolved`/`Expired` (маркеры участвуют в LWW-мерже). FSRS-планировщик добиванием не модифицируется. В коде: `domain::memory::GhostState`.
 
 Ступень [GhostRung] — шаг лестницы добивания: First (12ч) / Second (1д) / Third (3д). Позиция ступени кодирует накопленные успехи: First = 0, Second = 1, Third = 2; успех на Third — третий подряд — закрывает добивание. Отдельного поля «успехи» нет: ступень — единственный источник истины. В коде: `domain::memory::GhostRung`.
 

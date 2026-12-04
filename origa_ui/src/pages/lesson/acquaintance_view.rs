@@ -320,7 +320,7 @@ pub(crate) fn AcquaintanceHeaderStrip() -> impl IntoView {
             .collect()
     });
 
-    // Текстовое дублирование полосы (спека §8.4): позиция показа или число
+    // Текстовое дублирование полосы: позиция показа или число
     // карт, закрывших критерий.
     let strip_label = Signal::derive(move || {
         let ctx = ctx_stored.get_value();
@@ -360,7 +360,7 @@ pub(crate) fn AcquaintanceHeaderStrip() -> impl IntoView {
 
 /// Переходный экран «Знакомство завершено → к повторению»: одно понятное
 /// действие между тренировкой и ревью. Space — тот же хендл, что кнопка
-/// (спека §8.3), с kbd-хинтом на кнопке.
+/// с kbd-хинтом на кнопке.
 #[component]
 fn TransitionScreen(ctx: AcquaintanceContext) -> impl IntoView {
     let i18n = use_i18n();
@@ -623,7 +623,7 @@ fn KanjiSlide(
 ) -> impl IntoView {
     view! {
         <div class="text-center" data-testid="acquaintance-kanji-slide">
-            // Статичный знак рядом с анимацией черт (спека §8.2): на
+            // Статичный знак рядом с анимацией черт: на
             // сложных кандзи анимация не даёт зафиксировать форму —
             // статичная версия остаётся для фокуса, анимация показывает
             // порядок черт. Колонки не стекаются: глиф + анимация (109px)
@@ -694,7 +694,7 @@ fn GrammarSlide(
             // Определение (explanation) идёт сразу за коротким описанием:
             // таблицы образования и примеры до объяснения не давали
             // понять, что за конструкция (юзер-репорт). Порядок блоков —
-            // спека §8.2.
+            // фиксирован тестом.
             <Show when=move || !stored_explanation.get_value().is_empty()>
                 <div data-testid="acquaintance-grammar-explanation">
                     <MarkdownText
@@ -765,13 +765,13 @@ fn ActionBar(ctx: AcquaintanceContext) -> impl IntoView {
             ctx.state.update(|state| {
                 state.skipped_ids.insert(card_id);
                 // Карта выбывает из руки: критерий считается выполненным,
-                // тренировка и подфазы её больше не ждут (спека §Тренировка).
+                // тренировка и подфазы её больше не ждут.
                 if let Some(hand) = state.hand.as_mut() {
                     hand.retire_card(card_id);
                 }
                 if state.advance_presentation() {
                     // Активных карт не осталось — рука закрывается без тренировки:
-                    // сценарий спеки «все карты отмечены известными».
+                    // сценарий «все карты отмечены известными».
                     complete_now = !state.hand.as_ref().is_some_and(|hand| {
                         hand.presentation_order()
                             .iter()
@@ -822,7 +822,7 @@ fn ActionBar(ctx: AcquaintanceContext) -> impl IntoView {
             // disposed" when the task outlived the page.
             spawn_local(async move {
                 // «Уже знаю» идёт существующим механизмом mark-as-known и не
-                // тратит дневной лимит (docs/acquaintance-mode.md §4).
+                // тратит дневной лимит.
                 if let Err(e) = MarkCardAsKnownUseCase::new(&repo).execute(card_id).await {
                     tracing::error!("Mark-as-known failed for {card_id}: {e}");
                 }
@@ -834,7 +834,7 @@ fn ActionBar(ctx: AcquaintanceContext) -> impl IntoView {
                 }
 
                 // Замена: слот выбывшей карты занимает новая карта из пула —
-                // рука не уменьшается (docs/acquaintance-mode.md, «Уже знаю»).
+                // рука не уменьшается («Уже знаю»).
                 let exclude: Vec<Ulid> = ctx_for_replace
                     .state
                     .get_untracked()
@@ -918,7 +918,7 @@ fn ActionBar(ctx: AcquaintanceContext) -> impl IntoView {
         })
     };
 
-    // Space = «Дальше» в показе (спека §8.3).
+    // Space = «Дальше» в показе.
     let kb_ctx = StoredValue::new(ctx.clone());
     // Окно финиша (все карты выведены, рука закрывается): кнопки показа
     // скрыты, Space не листает — иначе advance при пустой активной руке

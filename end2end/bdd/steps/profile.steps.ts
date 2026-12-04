@@ -13,6 +13,14 @@ Then("страница профиля отображается", async ({ page }
   await expect(profilePage.profilePage).toBeVisible();
 });
 
+Then(
+  "подсказка имени в профиле набрана без верхнего регистра и скрывается при фокусе",
+  async ({ page }) => {
+    const profilePage = new ProfilePage(page);
+    await profilePage.expectHintPlaceholder();
+  },
+);
+
 Then("отображаются опции языка", async ({ page }) => {
   const profilePage = new ProfilePage(page);
   await expect(profilePage.profileSettings).toBeVisible();

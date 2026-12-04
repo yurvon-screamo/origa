@@ -10,7 +10,7 @@ pub(crate) fn presentation_fill(total: usize, slide_index: usize) -> Vec<u8> {
 
 /// Полоса прогресса руки: ячейка на карту, заполнение — видимый успех
 /// карты в активной подфазе (0..=3). Ячейки не исчезают: рука не «тает»
-/// (docs/acquaintance-mode.md, правило «Прогресс виден без таяния»).
+/// (правило «Прогресс виден без таяния»).
 #[component]
 pub fn HandProgressStrip(
     #[prop(into)] total: Signal<usize>,

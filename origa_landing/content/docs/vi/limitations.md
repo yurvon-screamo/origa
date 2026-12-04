@@ -5,7 +5,7 @@ locale: vi
 meta_title: "Các giới hạn đã biết của Origa — Ranh giới nói thẳng"
 meta_description: "Origa còn thiếu ở đâu: STT chỉ nhận WAV, OCR chưa chính xác trên chữ trang trí, không có chế độ khách, đồng bộ cần mạng, và các ranh giới hiện tại khác."
 target_keywords: ["giới hạn origa", "giới hạn ứng dụng học tiếng nhật", "giới hạn ocr tiếng nhật", "stt tiếng nhật chỉ wav"]
-lastmod: 2026-09-23
+lastmod: 2026-12-04
 status: ready
 ---
 
@@ -31,7 +31,7 @@ Bạn phải đăng nhập để dùng Origa. Tài khoản bắt buộc vì ti�
 
 ## Lần chạy đầu cần mạng
 
-Lần đầu đăng nhập, Origa tải từ điển và nội dung. Lần đầu dùng OCR hoặc nhận dạng giọng nói, mô hình tương ứng được tải. Sau những lần tải một-lần này, ứng dụng chạy ngoại tuyến. Xem bảng phân tích đầy đủ trong [Bắt đầu](/vi/docs/getting-started).
+Lần đầu đăng nhập, Origa tải từ điển và nội dung. Lần đầu dùng OCR hoặc nhận dạng giọng nói, mô hình tương ứng được tải (nhận dạng giọng nói trên macOS dùng dịch vụ của hệ điều hành thay thế). Sau những lần tải một-lần này, vòng học chạy ngoại tuyến. Xem bảng phân tích đầy đủ trong [Bắt đầu](/vi/docs/getting-started).
 
 ## Đồng bộ cần mạng
 

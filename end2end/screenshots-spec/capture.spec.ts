@@ -10,6 +10,7 @@
  */
 import { test } from "@playwright/test";
 
+import { TRAILBASE_BASE_URL, expectedCdnBaseUrl } from "../shots/config.ts";
 import { createExaminerFromEnv } from "../shots/examiner/examine.ts";
 import { runScenarioWithManifest } from "../shots/runner.ts";
 import type { ViewportTag } from "../shots/viewports.ts";
@@ -20,7 +21,8 @@ const requested = (process.env.SHOT_SCENARIOS ?? "")
   .filter(Boolean);
 const outDir = process.env.SHOT_OUT_DIR ?? "/tmp/opencode/shots";
 const label = process.env.SHOT_LABEL ?? "shots";
-const cdnBaseUrl = process.env.SHOT_CDN_BASE_URL ?? "";
+const cdnBaseUrl = expectedCdnBaseUrl();
+const trailbaseUrl = process.env.SHOT_TRAILBASE_URL || TRAILBASE_BASE_URL;
 const commit = process.env.SHOT_COMMIT ?? "unknown";
 const locale = process.env.SHOT_LOCALE ?? "";
 const baseUrl = process.env.SHOT_BASE_URL ?? "";
@@ -37,13 +39,19 @@ test.describe("screenshot scenarios", () => {
 
   for (const id of requested) {
     test(`shots: ${id}`, async ({ browser }) => {
-      // A capture drives the whole app: login, onboarding, navigation.
-      test.setTimeout(1_200_000);
+      // A capture drives the whole app: login, onboarding, navigation,
+      // cold tokenizer-dictionary loads from the CDN, and — for the
+      // quick-add proof chain — deck-grid sampling plus the in-flight
+      // sync push it waits out. Observed full chains run well past the
+      // old 20-minute budget on this machine, so every capture scenario
+      // gets one generous ceiling instead of per-scenario tuning.
+      test.setTimeout(3_600_000);
       const examiner = await createExaminerFromEnv(process.env, outDir);
       await runScenarioWithManifest(browser, id, {
         outDir,
         label,
         cdnBaseUrl,
+        trailbaseUrl,
         commit,
         viewports: viewports.length > 0 ? viewports : undefined,
         locale: locale || undefined,
