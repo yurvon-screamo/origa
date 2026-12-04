@@ -26,8 +26,9 @@ use rand::Rng;
 use rand::prelude::SliceRandom;
 
 use crate::dictionary::grammar::{FormatAction, FormatActionGroup, GrammarRule};
-use crate::domain::knowledge::KnowledgeSet;
+use crate::domain::knowledge::{KnowledgeSet, StudyCard};
 use crate::domain::{Card, OrigaError, PartOfSpeech};
+use ulid::Ulid;
 
 use super::near_miss::near_miss_candidates;
 use tail::composed_tail_candidates;
@@ -102,15 +103,23 @@ pub fn generate_grammar_practice_questions(
     Ok(questions)
 }
 
+/// The known (or in-progress) words of one part of speech, ordered by
+/// card id. The lesson's grammar quiz draws its word by index from this
+/// pool: the order of the map underneath must not decide it, a seeded
+/// build has to pick the same word whatever the insertion order.
 pub fn find_known_vocab_words_for_pos(
     knowledge_set: &KnowledgeSet,
     pos: &PartOfSpeech,
 ) -> Vec<String> {
-    knowledge_set
+    let mut cards: Vec<(&Ulid, &StudyCard)> = knowledge_set
         .study_cards()
-        .values()
-        .filter(|sc| sc.memory().is_known_card() || sc.memory().is_in_progress())
-        .filter_map(|sc| match sc.card() {
+        .iter()
+        .filter(|(_, sc)| sc.memory().is_known_card() || sc.memory().is_in_progress())
+        .collect();
+    cards.sort_by_key(|(id, _)| **id);
+    cards
+        .into_iter()
+        .filter_map(|(_, sc)| match sc.card() {
             Card::Vocabulary(v) => {
                 let word = v.word().text().to_string();
                 let vocab_pos = v.part_of_speech().ok()?;
