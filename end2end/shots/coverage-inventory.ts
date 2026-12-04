@@ -375,6 +375,26 @@ export const inventory: readonly CoverageRow[] = [
     status: "covered",
   },
   {
+    id: "variation:token-popup-add",
+    kind: "variation",
+    route: "/words/:word",
+    source: "token-popup",
+    scenario: "token-popup-add",
+    screens: [
+      "token-popup-add-hidden",
+      "token-popup-add-visible",
+      "token-popup-add-after",
+    ],
+    // The trio proves deck STATES (hidden / visible / after) — the same
+    // DOM gate on both viewports, covered at the component level by the
+    // wasm quick-add suite. The mobile popup layout itself is covered by
+    // variation:token-popup (report frame).
+    viewports: ["desktop"],
+    viewportsReason:
+      "state proof runs on desktop; mobile popup layout is covered by variation:token-popup",
+    status: "covered",
+  },
+  {
     id: "variation:phrase-dash",
     kind: "variation",
     route: "/phrases",
