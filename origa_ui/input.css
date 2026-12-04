@@ -4075,7 +4075,7 @@ rt {
   max-width: 480px;
   margin: 0 16px;
   padding: 24px;
-  background: var(--bg-cream);
+  background: var(--bg-paper);
   border: 1px solid var(--border-dark);
 }
 
