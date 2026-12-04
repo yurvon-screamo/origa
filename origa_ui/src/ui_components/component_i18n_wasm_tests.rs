@@ -713,6 +713,25 @@ mod translator_popup_gate {
         );
     }
 
+    /// The tokenizer corpus is always seeded in CI. A silent skip there
+    /// would turn the click proof into a green test that checks nothing;
+    /// locally, without the corpus, the skip stays legal (repo canon:
+    /// "пропуск вместо паники" applies to an unseeded machine).
+    async fn require_tokenizer_or_skip(label: &str) -> bool {
+        if crate::loaders::dictionary::ensure_tokenizer_loaded()
+            .await
+            .is_ok()
+        {
+            return true;
+        }
+        let message = format!("[skip] {label}: tokenizer dictionary unavailable");
+        web_sys::console::warn_1(&message.clone().into());
+        if option_env!("CI").is_some() {
+            panic!("CI must have the tokenizer corpus: {message}");
+        }
+        false
+    }
+
     async fn wait_for_selector(wrapper: &web_sys::Element, selector: &str) {
         for _ in 0..10 {
             tick().await;
@@ -961,6 +980,15 @@ mod translator_popup_gate {
             Some("visibility: hidden"),
             "the checking button must not flash before the deck read"
         );
+        let separator = popup
+            .query_selector(".token-popup-report-sep")
+            .unwrap()
+            .expect("the action row separator is reserved while checking");
+        assert_eq!(
+            separator.get_attribute("style").as_deref(),
+            Some("visibility: hidden"),
+            "the checking separator must not show before the deck read"
+        );
     }
 
     /// Vocabulary creation persists where the gate reads (uwuwu#1799
@@ -982,13 +1010,7 @@ mod translator_popup_gate {
         install_entry();
         // The creation path tokenizes on the domain side; a runner that
         // cannot provide the tokenizer dictionary cannot observe it.
-        if crate::loaders::dictionary::ensure_tokenizer_loaded()
-            .await
-            .is_err()
-        {
-            web_sys::console::warn_1(
-                &"[skip] wasm creation test: tokenizer dictionary unavailable".into(),
-            );
+        if !require_tokenizer_or_skip("wasm creation test").await {
             return;
         }
         let user = test_user("quick-add-create");
@@ -1052,13 +1074,7 @@ mod translator_popup_gate {
 
         install_test_vocabulary();
         install_entry();
-        if crate::loaders::dictionary::ensure_tokenizer_loaded()
-            .await
-            .is_err()
-        {
-            web_sys::console::warn_1(
-                &"[skip] wasm click test: tokenizer dictionary unavailable".into(),
-            );
+        if !require_tokenizer_or_skip("wasm click test").await {
             return;
         }
         let user = test_user("quick-add-click");

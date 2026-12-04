@@ -1,6 +1,9 @@
 import { expect, type Page, type Route } from "@playwright/test";
 
-import { waitForUserRecordWrite } from "../../helpers/syncwait.ts";
+import {
+  USER_RECORD_URL,
+  waitForUserRecordWrite,
+} from "../../helpers/syncwait.ts";
 import { descriptors } from "../catalog.ts";
 import type { ShotScenario } from "../scenario.ts";
 import type { ShotContext, ShotSink } from "../types.ts";
@@ -172,8 +175,6 @@ async function proveExactlyOneCard(ctx: {
   console.warn(`[shots:token-popup-add] counter proof: 1 card for ${stored}`);
 }
 
-const USER_RECORD_PATCH = /\/api\/records\/v1\/(user|domain_user)(\/|$)/;
-
 /**
  * Holds the first user-record PATCH after registration. Reopening the
  * popup while that response is held proves the button stays hidden for
@@ -201,7 +202,7 @@ async function holdUserRecordWrite(page: Page): Promise<{
     await released;
     await route.continue();
   };
-  await page.route(USER_RECORD_PATCH, handler);
+  await page.route(USER_RECORD_URL, handler);
   return {
     waitHeld: () => {
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -219,7 +220,7 @@ async function holdUserRecordWrite(page: Page): Promise<{
     },
     release: () => markReleased(),
     cleanup: async () => {
-      await page.unroute(USER_RECORD_PATCH, handler);
+      await page.unroute(USER_RECORD_URL, handler);
     },
   };
 }
