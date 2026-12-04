@@ -265,6 +265,39 @@ fn llms_txt_drops_the_fully_offline_promise() {
     }
 }
 
+#[test]
+fn marketing_docs_keep_the_platform_asr_scoping() {
+    let positioning = read_rel("../docs/marketing/product-positioning.md").to_lowercase();
+    assert!(
+        !positioning.contains("живой микрофон требует сервиса ос"),
+        "positioning must not claim an unconditional OS-service microphone"
+    );
+    assert!(
+        positioning.contains("macos/ios/android") && positioning.contains("локально"),
+        "positioning must scope the microphone path to platforms"
+    );
+
+    let objections = read_rel("../docs/marketing/playbooks/objections-handling.md").to_lowercase();
+    assert!(
+        !objections.contains("единственные сетевые вызовы"),
+        "objection answer must not claim CDN-only network traffic"
+    );
+    assert!(
+        objections.contains("trailbase") && objections.contains("sentry"),
+        "objection answer must keep the declared network paths"
+    );
+
+    let seo = read_rel("../docs/marketing/strategies/seo-authority-playbook.md").to_lowercase();
+    assert!(
+        !seo.contains("runs fully offline"),
+        "HN draft title must not promise full offline work"
+    );
+    assert!(
+        seo.contains("offline-first"),
+        "HN draft title must keep the scoped offline claim"
+    );
+}
+
 #[tokio::test]
 async fn rendered_articles_disclose_the_platform_asr_matrix() {
     for locale in LOCALES {
