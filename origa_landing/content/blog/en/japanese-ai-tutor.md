@@ -68,7 +68,7 @@ The pattern across most "AI tutor" apps is the same: they ship the conversation/
 
 Origa uses AI: local OCR (NDLOCR-Lite), audio-file transcription on-device on the web, Windows, Linux, iOS and Android (macOS uses the system speech service), furigana generation, automated vocabulary extraction. But it is **not an AI tutor in the conversational sense**. It does not have a chatbot. It does not explain grammar on demand.
 
-What Origa does is use AI as the entry point to a retention pipeline. You scan a page, the AI reads the words; you upload a recording, the AI transcribes it (on-device except on macOS); you paste text, the AI extracts vocabulary. Each captured item becomes a flashcard scheduled by FSRS. The AI is the input layer, not the teaching layer. (See [how Origa uses AI for OCR, STT, and vocabulary extraction](/docs/capture).)
+What Origa does is use AI as the entry point to a retention pipeline. You scan a page, the AI reads the words; you select a saved audio file, the AI transcribes it (on-device except on macOS); you paste text, the AI extracts vocabulary. Each captured item becomes a flashcard scheduled by FSRS. The AI is the input layer, not the teaching layer. (See [how Origa uses AI for OCR, STT, and vocabulary extraction](/docs/capture).)
 
 An AI tutor and Origa are not substitutes. An AI tutor explains a grammar point; Origa makes sure you remember the words in the example sentence. Most serious learners end up using both: a chatbot for one-off questions, an SRS for the things that matter.
 

@@ -25,7 +25,7 @@
 
 ## Angles for EN/tech communities
 
-1. Privacy/local-AI: OCR and audio-file transcription run on-device (on macOS, the system speech service handles audio; live microphone uses Apple or Google). Fit: r/LocalLLaMA-adjacent, HN privacy threads.
+1. Privacy/local-AI: OCR and audio-file transcription run on-device (on macOS, the system speech service handles audio; live microphone uses Apple or Google on macOS/iOS/Android and transcribes locally elsewhere). Fit: r/LocalLLaMA-adjacent, HN privacy threads.
 2. Rust engineering: Leptos 0.8 WASM app shipping to all 6 platforms — rare, r/rust + HN interest.
 3. FSRS power-user angle: FSRS scheduling + content-driven card creation vs Anki manual decks (r/Anki is sensitive — no bashing, honest trade-offs).
 4. Offline-first + JLPT analytics as the practical hook for learners.

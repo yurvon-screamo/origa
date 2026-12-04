@@ -419,7 +419,7 @@
       ]
     },
     {
-      "claim": "Origa OCR and audio-file transcription run on-device on the web, Windows, Linux, iOS and Android; on macOS, file transcription and live microphone recognition use the macOS speech service (Apple), and live microphone on iOS/Android uses the platform service (Apple or Google). Offline card creation covers the installed content contour and the on-device paths, not the live microphone.",
+      "claim": "Origa OCR and audio-file transcription run on-device on the web, Windows, Linux, iOS and Android; on macOS, file transcription and live microphone recognition use the macOS speech service (Apple), and live microphone on iOS/Android uses the platform service (Apple or Google). On web/Windows/Linux, live recording is transcribed locally with Whisper WASM. Offline card creation covers the installed content contour and the on-device paths, not the platform-service paths.",
       "confidence": 1.0,
       "status": "verified",
       "sources": [

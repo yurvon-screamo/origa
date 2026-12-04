@@ -34,8 +34,8 @@ Giúp tách biệt các lớp, vì ứng dụng trộn và khớp chúng:
 
 1. **Ôn ngoại tuyến.** Thẻ hiện có của bạn trên thiết bị. Bạn có thể ôn chúng không internet. Đây là tối thiểu.
 2. **Tra ngoại tuyến.** Từ điển trên thiết bị. Bạn có thể tìm một từ và nhận dịch không cần kết nối.
-3. **Tạo nội dung ngoại tuyến.** Bạn có thể thêm thẻ mới từ văn bản, ảnh (OCR) hoặc tệp âm thanh đã lưu (STT) mà không tải lên. Microphone trực tiếp dùng dịch vụ nhận dạng giọng nói của hệ điều hành.
-4. **AI ngoại tuyến.** Các mô hình OCR và phiên âm tệp âm thanh chạy trên thiết bị; microphone trực tiếp dùng dịch vụ nhận dạng giọng nói của hệ điều hành.
+3. **Tạo nội dung ngoại tuyến.** Bạn có thể thêm thẻ mới từ văn bản, ảnh (OCR) hoặc tệp âm thanh đã lưu (STT) mà không tải lên. Microphone trực tiếp trên macOS/iOS/Android dùng dịch vụ OS; trên các nền tảng khác, bản ghi được phiên âm cục bộ bằng Whisper WASM.
+4. **AI ngoại tuyến.** Các mô hình OCR và phiên âm tệp âm thanh chạy trên thiết bị; ghi âm trực tiếp đi theo cùng phân chia nền tảng.
 
 Một ứng dụng "ngoại tuyến" ở lớp 1 nhưng không ở lớp 3, trên thực tế, là ứng dụng ngừng phát triển ngay khi mất kết nối. Bạn có thể ôn thẻ hôm qua dưới tàu điện ngầm, nhưng không thể thêm thẻ mới từ manga bạn đang đọc. Đó là hạn chế thực, và là mức của đa số ứng dụng "ngoại tuyến".
 
@@ -77,11 +77,11 @@ Các ứng dụng này đi kèm từ điển trên thiết bị. Tra cứu làm 
 
 ### Ứng dụng học tích hợp với AI trên thiết bị (Origa thuộc nhóm này)
 
-**Lớp ngoại tuyến:** 1–4 cho ôn, tra, OCR và phiên âm tệp âm thanh (tệp trên macOS và microphone trực tiếp dùng dịch vụ OS, Apple hoặc Google).
+**Lớp ngoại tuyến:** 1–4 cho ôn, tra, OCR và phiên âm tệp âm thanh (tệp trên macOS và microphone trực tiếp trên macOS/iOS/Android dùng dịch vụ OS, Apple hoặc Google; nơi khác là cục bộ).
 
-Origa được dựng theo hướng ngoại tuyến ưu tiên. SRS hoạt động ngoại tuyến (lớp 1). Từ điển song ngữ trên thiết bị (lớp 2). Tạo thẻ từ ảnh hoặc ảnh chụp màn hình hoạt động ngoại tuyến (lớp 3, 4) vì OCR (NDLOCR-Lite) chạy cục bộ. Phiên âm tệp âm thanh chạy trên thiết bị trên web, Windows, Linux, iOS và Android; trên macOS dùng dịch vụ nhận dạng giọng nói của Apple. Microphone trực tiếp trên macOS/iOS/Android dùng dịch vụ của Apple hoặc Google. Ôn, tra và tạo thẻ trên thiết bị không gọi máy chủ.
+Origa được dựng theo hướng ngoại tuyến ưu tiên. SRS hoạt động ngoại tuyến (lớp 1). Từ điển song ngữ trên thiết bị (lớp 2). Tạo thẻ từ ảnh hoặc ảnh chụp màn hình hoạt động ngoại tuyến (lớp 3, 4) vì OCR (NDLOCR-Lite) chạy cục bộ. Phiên âm tệp âm thanh chạy trên thiết bị trên web, Windows, Linux, iOS và Android; trên macOS dùng dịch vụ nhận dạng giọng nói của Apple. Microphone trực tiếp trên macOS/iOS/Android dùng dịch vụ của Apple hoặc Google; trên các nền tảng khác, bản ghi được phiên âm cục bộ bằng Whisper WASM. Ôn, tra và tạo thẻ trên thiết bị không gọi máy chủ.
 
-Nói cách khác: nếu bạn muốn học tiếng Nhật trên chuyến bay 12 tiếng mà không phải trả tiền wifi, toàn bộ tính năng của Origa hoạt động. Cái khó nằm trong các hạn chế dưới đây.
+Trên chuyến bay 12 tiếng không có wifi, ôn, tra, OCR và phiên âm tệp âm thanh đã lưu vẫn hoạt động (trên macOS, tệp do dịch vụ của Apple xử lý). Ghi âm trực tiếp trên macOS/iOS/Android dùng dịch vụ OS. Các hạn chế ở bên dưới.
 
 ## Bảng điểm ngoại tuyến
 
@@ -119,7 +119,7 @@ Cụ thể, để mọi tuyên bố đều kiểm tra được:
 - **Phiên âm tệp âm thanh (Whisper).** Thêm thẻ từ tệp đã lưu mà không tải lên trên web, Windows, Linux, iOS và Android; trên macOS dịch vụ hệ thống của Apple xử lý tệp, còn microphone trực tiếp trên macOS/iOS/Android dùng Apple hoặc Google.
 - **Tạo furigana cục bộ.** Furigana trên hán tự được tạo bởi mô hình trên thiết bị và ẩn tự động trên các hán tự bạn đã học.
 
-Không có tính năng nào trong luồng bình thường của Origa đòi hỏi kết nối internet. Điều duy nhất cần kết nối là tải xuống ban đầu và đồng bộ đám mây tùy chọn.
+Ôn, tra, OCR và phiên âm trên thiết bị không cần internet. Kết nối cần cho lần tải nội dung đầu, đồng bộ tùy chọn và nhận dạng trực tiếp qua dịch vụ OS trên macOS/iOS/Android.
 
 ## Những hạn chế đã biết
 
@@ -151,7 +151,7 @@ Kích thước ứng dụng (hàng trăm MB cho mô hình AI), sử dụng pin k
 
 ### Tôi có thể đồng bộ Origa giữa các thiết bị không?
 
-Có, tùy chọn. Đồng bộ cần internet; mọi thứ khác hoạt động không cần.
+Có, tùy chọn. Đồng bộ cần internet; ghi âm trực tiếp trên macOS/iOS/Android dùng dịch vụ OS. Ôn, tra, OCR và phiên âm trên thiết bị hoạt động không cần kết nối.
 
 ### Anki có tốt hơn Origa cho ngoại tuyến không?
 

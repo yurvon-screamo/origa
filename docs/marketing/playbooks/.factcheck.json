@@ -30,7 +30,7 @@
       "confidence": 1.0,
       "status": "verified",
       "sources": ["AGENTS.md Key dependencies: ort + NDLOCR-Lite (OCR), ort + rustfft (Whisper STT)", "docs/decisions/ADR-035-device-ai-apis-primary-with-fallback.md", "origa_landing/content/docs/en/capture.md"],
-      "note": "OCR runs on-device. File ASR is on-device on the web, Windows, Linux, iOS and Android; macOS uses SFSpeechURLRecognitionRequest through the platform service. Live microphone always uses the platform recognizer (Apple/Google)."
+      "note": "OCR runs on-device. File ASR is on-device on the web, Windows, Linux, iOS and Android; macOS uses SFSpeechURLRecognitionRequest through the platform service. Live microphone uses the platform recognizer on macOS/iOS/Android; on web/Windows/Linux the recording is transcribed locally with Whisper WASM."
     },
     {
       "claim": "Origa uses lindera + UniDic for Japanese tokenization.",

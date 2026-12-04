@@ -34,8 +34,8 @@ It helps to separate the layers, because apps mix and match them:
 
 1. **Offline review.** Your existing flashcards are on the device. You can review them without internet. This is the minimum.
 2. **Offline lookup.** The dictionary is on the device. You can search a word and get a translation without a connection.
-3. **Offline content creation.** You can add new cards from text, from a photo (OCR), or from a saved audio file (speech-to-text) without uploading them. A live microphone uses the operating system's speech service.
-4. **Offline AI.** The OCR and audio-file transcription models run on the device; a live microphone uses the operating system's speech service.
+3. **Offline content creation.** You can add new cards from text, from a photo (OCR), or from a saved audio file (speech-to-text) without uploading them. Live microphone recognition uses the platform service on macOS/iOS/Android; elsewhere the recording is transcribed locally with Whisper WASM.
+4. **Offline AI.** The OCR and audio-file transcription models run on the device; live recording follows the same platform split as layer 3.
 
 An app that is "offline" in layer 1 but not in layer 3 is, in practice, an app that stops growing the moment you lose connectivity. You can review yesterday's cards on the subway, but you can't add new ones from a manga you're reading. That's a real limitation, and it's where most "offline" apps actually sit.
 
@@ -77,11 +77,11 @@ These apps ship their dictionary on-device. Lookup works without a connection. M
 
 ### Learning-integrated apps with on-device AI (where Origa sits)
 
-**Offline layers:** 1, 2, 3, and 4 for review, lookup, OCR and saved-audio transcription; a live microphone uses the platform speech service (Apple or Google; on macOS also for files).
+**Offline layers:** 1, 2, 3, and 4 for review, lookup, OCR and saved-audio transcription; live recognition uses the platform service on macOS/iOS/Android (Apple or Google; on macOS also for files), elsewhere it stays local.
 
-Origa is built offline-first. The SRS works offline (layer 1). The bilingual dictionary is on-device (layer 2). Card creation from a photo or screenshot works offline (layer 3) because the OCR (NDLOCR-Lite) runs locally (layer 4). Audio-file transcription runs on-device on the web, Windows, Linux, iOS and Android; on macOS it uses the system speech service of Apple. Live microphone recognition on macOS, iOS and Android uses the platform service (Apple or Google). Review, lookup and on-device capture need no server call.
+Origa is built offline-first. The SRS works offline (layer 1). The bilingual dictionary is on-device (layer 2). Card creation from a photo or screenshot works offline (layer 3) because the OCR (NDLOCR-Lite) runs locally (layer 4). Audio-file transcription runs on-device on the web, Windows, Linux, iOS and Android; on macOS it uses the system speech service of Apple. Live microphone recognition on macOS, iOS and Android uses the platform service (Apple or Google); elsewhere the recording is transcribed locally with Whisper WASM. Review, lookup and on-device capture need no server call.
 
-If you want to study Japanese on a 12-hour flight without paying for wifi, all of Origa works there. The catch is in the limitations below.
+On a 12-hour flight without wifi, review, lookup, OCR and transcription of saved audio work (on macOS, file transcription uses Apple's speech service). Live recording on macOS/iOS/Android uses the platform service. The limits are below.
 
 ## The offline scorecard
 
@@ -119,7 +119,7 @@ Specifics, so the claims are checkable:
 - **Audio-file STT (Whisper).** Add a card from a saved recording without uploading it on web, Windows, Linux, iOS and Android; on macOS the system speech service handles the file, and live microphone recognition on macOS/iOS/Android uses Apple or Google.
 - **Local furigana generation.** Furigana over kanji is generated on-device and hides automatically on kanji you've learned.
 
-There is no feature in Origa's normal flow that requires an internet connection. The only thing that needs connectivity is the initial download and optional cloud sync.
+Review, lookup, OCR and on-device transcription need no internet. Connectivity is needed for the initial content download, optional sync, and live recognition through the platform service on macOS/iOS/Android.
 
 ## Known limitations
 
@@ -151,7 +151,7 @@ App size (hundreds of MB for AI models), battery use during intensive OCR, and s
 
 ### Can I sync Origa across devices?
 
-Yes, optionally. Sync requires internet; everything else works without.
+Yes, optionally. Sync requires internet; live recording on macOS/iOS/Android uses the platform service. Review, lookup, OCR and on-device transcription work without a connection.
 
 ### Is Anki better for offline than Origa?
 

@@ -68,7 +68,7 @@ Mẫu hình trên đa số ứng dụng "gia sư AI" giống nhau: chúng cung c
 
 Origa dùng AI: OCR cục bộ (NDLOCR-Lite), phiên âm tệp âm thanh trên thiết bị trên web, Windows, Linux, iOS và Android (trên macOS dùng dịch vụ nhận dạng giọng nói của hệ thống), tạo furigana, trích từ vựng tự động. Nhưng nó **không phải gia sư AI theo nghĩa đàm thoại**. Nó không có chatbot. Nó không giải thích ngữ pháp theo yêu cầu.
 
-Điều Origa làm là dùng AI như điểm vào của đường ống ghi nhớ. Bạn quét một trang, AI đọc các từ; bạn tải tệp âm thanh lên, AI phiên âm (trên thiết bị, trừ macOS); bạn dán văn bản, AI trích từ vựng. Mỗi mục nắm được trở thành một thẻ được lên lịch bởi FSRS. AI là lớp đầu vào, không phải lớp dạy. ([Xem Origa dùng AI cho OCR, STT, và trích từ vựng thế nào](/vi/docs/capture).)
+Điều Origa làm là dùng AI như điểm vào của đường ống ghi nhớ. Bạn quét một trang, AI đọc các từ; bạn chọn tệp âm thanh đã lưu, AI phiên âm (trên thiết bị, trừ macOS); bạn dán văn bản, AI trích từ vựng. Mỗi mục nắm được trở thành một thẻ được lên lịch bởi FSRS. AI là lớp đầu vào, không phải lớp dạy. ([Xem Origa dùng AI cho OCR, STT, và trích từ vựng thế nào](/vi/docs/capture).)
 
 Nói cách khác, gia sư AI và Origa không phải sự thay thế. Gia sư AI giải thích một điểm ngữ pháp; Origa đảm bảo bạn nhớ các từ trong câu ví dụ. Đa số người học nghiêm túc kết thúc bằng việc dùng cả hai: chatbot cho câu hỏi một lần, SRS cho những thứ quan trọng.
 
