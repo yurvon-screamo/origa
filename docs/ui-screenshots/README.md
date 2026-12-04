@@ -8,11 +8,11 @@
 
 | Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| token-popup-add-after | token-popup-add | desktop | ru-RU | 1280×800 | 2026-12-04T10:37:49.572Z | 2c3ef5f6 | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-after--desktop-58be8831.png) |
+| token-popup-add-visible | token-popup-add | desktop | ru-RU | 1280×800 | 2026-12-04T10:37:47.396Z | 2c3ef5f6 | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-visible--desktop-ce6b7768.png) |
+| token-popup-add-hidden | token-popup-add | desktop | ru-RU | 1280×800 | 2026-12-04T10:37:44.026Z | 2c3ef5f6 | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-hidden--desktop-b572f0cc.png) |
+| token-popup-report | token-popup | desktop | ru-RU | 1280×800 | 2026-12-04T10:35:53.492Z | 2c3ef5f6 | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup--token-popup-report--desktop-12c0ff1c.png) |
 | token-popup-report | token-popup | mobile | ru-RU | 390×844 | 2026-12-04T02:58:36.556Z | a396a749 | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup--token-popup-report--mobile-171e0531.png) |
-| token-popup-add-after | token-popup-add | desktop | ru-RU | 1280×800 | 2026-12-04T02:33:19.435Z | a396a749 | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-after--desktop-1f25ad60.png) |
-| token-popup-add-visible | token-popup-add | desktop | ru-RU | 1280×800 | 2026-12-04T02:33:17.233Z | a396a749 | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-visible--desktop-3702b621.png) |
-| token-popup-add-hidden | token-popup-add | desktop | ru-RU | 1280×800 | 2026-12-04T02:33:14.513Z | a396a749 | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-hidden--desktop-b0393f6c.png) |
-| token-popup-report | token-popup | desktop | ru-RU | 1280×800 | 2026-12-04T02:31:26.078Z | a396a749 | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup--token-popup-report--desktop-d5eab77d.png) |
 | counters-add-drawer | counters | mobile | ru-RU | 390×844 | 2026-12-02T10:32:34.807Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/counters--counters-add-drawer--mobile-0b4c31fd.png) |
 | counters-list | counters | mobile | ru-RU | 390×844 | 2026-12-02T10:32:34.217Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/counters--counters-list--mobile-26ad82a4.png) |
 | counters-add-drawer | counters | desktop | ru-RU | 1280×800 | 2026-12-02T10:30:57.778Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/counters--counters-add-drawer--desktop-14bf37dd.png) |
