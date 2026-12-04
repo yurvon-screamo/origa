@@ -352,6 +352,16 @@ input[type="submit"],
   letter-spacing: 0.1em;
 }
 
+/* Content hints (uwuwu#1874): sentence case and no caret overlap. */
+.input-hint::placeholder {
+  text-transform: none;
+  letter-spacing: 0.05em;
+}
+
+.input-hint:focus::placeholder {
+  color: transparent;
+}
+
 .input-field:disabled {
   background: var(--bg-aged);
   color: var(--fg-muted);
