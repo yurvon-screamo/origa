@@ -123,6 +123,14 @@ Then("карточка суффикса в избранном", async ({ page })
   });
 });
 
+When("пользователь открывает модалку удаления суффикса", async ({ page }) => {
+  await page.getByTestId("counter-card-item-delete-btn").first().click();
+  await page.getByTestId("counter-delete-modal").waitFor({
+    state: "visible",
+    timeout: 10_000,
+  });
+});
+
 When("пользователь удаляет суффикс из карточки", async ({ page }) => {
   await page.getByTestId("counter-card-item-delete-btn").first().click();
   await page.getByTestId("counter-delete-modal").waitFor({

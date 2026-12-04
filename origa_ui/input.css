@@ -7008,27 +7008,24 @@ textarea.feedback-comment:focus::placeholder {
 /* Header axis for the remaining modal surfaces (uwuwu#1875): the X sits
    on the first title line, not on the centre of a wrapped title. Scoped
    per surface so the shared .modal-header rule stays untouched. */
-.confirm-modal-root .modal-header,
-.onboarding-confirm-modal .modal-header {
-  align-items: flex-start;
-}
-
 .confirm-modal-root .modal-header .drawer-header,
-.onboarding-confirm-modal .modal-header .drawer-header {
+.onboarding-confirm-modal .modal-header .drawer-header,
+.drawer-content .modal-header .drawer-header {
   margin-top: 0;
 }
 
 /* The close button is 24px against a 38.4px line box, so half the
    difference lifts its centre onto the first line. */
 .confirm-modal-root .modal-header .modal-close-btn,
-.onboarding-confirm-modal .modal-header .modal-close-btn {
+.onboarding-confirm-modal .modal-header .modal-close-btn,
+.drawer-content .modal-header .modal-close-btn {
   margin-top: 7px;
 }
 
-/* The drawer keeps its shared header group (action button + X): dropping
-   the title's own offset is enough to restore the first-line axis. */
-.drawer-content .modal-header .drawer-header {
-  margin-top: 0;
+/* A drawer header may carry an action button of varying height; the X
+   must not follow that group's centre. */
+.drawer-content .drawer-header-actions {
+  align-items: flex-start;
 }
 
 /* Confirm actions on mobile (uwuwu#1875): two thumb-sized 50/50 zones;
@@ -7038,7 +7035,6 @@ textarea.feedback-comment:focus::placeholder {
   .onboarding-confirm-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    justify-content: stretch;
   }
 
   .confirm-modal-actions .btn,
