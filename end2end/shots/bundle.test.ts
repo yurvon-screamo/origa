@@ -118,6 +118,24 @@ test("a longer port is not accepted as a prefix of the expected port", async () 
   assert.match(errors[0], /TRAILBASE_URL/u);
 });
 
+test("a port prefix is rejected even when the URL ends at a chunk edge", () => {
+  const url = "http://localhost:4000";
+  const boundary = chunksOf(Buffer.alloc(70_000, 0))[0].length;
+  const bytes = Buffer.concat([
+    Buffer.alloc(boundary - url.length, 0),
+    Buffer.from(url, "ascii"),
+    Buffer.from("0", "ascii"),
+  ]);
+
+  const errors = verifyBakedUrls(chunksOf(bytes), {
+    trailbaseUrl: url,
+    cdnBaseUrl: "https://s3.origa.uwuwu.net",
+  });
+
+  assert.equal(errors.length, 2);
+  assert.match(errors[0], /TRAILBASE_URL/u);
+});
+
 test("a production URL in index.html does not satisfy the CDN arm", async () => {
   const index =
     '<link href="https://s3.origa.uwuwu.net/fonts/cormorant.woff2">' +

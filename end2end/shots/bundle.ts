@@ -129,14 +129,27 @@ function findEndpoint(
   target: string,
 ): string | null {
   for (const variant of endpointVariants(target)) {
-    for (const chunk of chunks) {
+    for (const [chunkIndex, chunk] of chunks.entries()) {
       let from = 0;
       for (;;) {
         const index = chunk.indexOf(variant, from);
         if (index < 0) break;
         const next = chunk[index + variant.length];
+        if (next === undefined) {
+          // A full non-final chunk ends at the overlap edge; the next chunk
+          // repeats that region and carries the following byte. Short
+          // injected chunks (unit tests, preflight facts) are whole data.
+          const atChunkEdge =
+            chunk.length === CHUNK_BYTES + CHUNK_OVERLAP &&
+            chunkIndex < chunks.length - 1;
+          if (atChunkEdge) {
+            from = index + 1;
+            continue;
+          }
+          return variant;
+        }
         // A longer port (`4000` → `40000`) is a different endpoint.
-        if (next === undefined || !/[0-9]/u.test(next)) return variant;
+        if (!/[0-9]/u.test(next)) return variant;
         from = index + 1;
       }
     }
