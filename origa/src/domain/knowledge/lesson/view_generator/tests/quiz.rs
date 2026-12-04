@@ -596,3 +596,75 @@ mod generate_quiz_pos_filter_tests {
         }
     }
 }
+
+mod grammar_rule_pos_pin {
+    use super::*;
+    use crate::corpus::real_dictionaries_or_skip;
+    use crate::domain::PartOfSpeech;
+    use crate::domain::knowledge::{GrammarRuleCard, KnowledgeSet, VocabularyCard};
+    use crate::domain::memory::{Difficulty, MemoryState, Stability};
+    use crate::domain::{JapaneseLevel, Question};
+    use chrono::Utc;
+    use ulid::Ulid;
+
+    fn known_word(ks: &mut KnowledgeSet, word: &str, pos: PartOfSpeech) {
+        let card = VocabularyCard::new_with_pos(
+            Question::new(word.to_string()).expect("word"),
+            Some(pos),
+            None,
+        );
+        let study_card = ks.create_card(Card::Vocabulary(card)).expect("create");
+        ks.study_cards_mut_for_test()
+            .get_mut(study_card.card_id())
+            .expect("card")
+            .seed_first_review(MemoryState::new(
+                Stability::new(30.0).expect("stability"),
+                Difficulty::new(4.0).expect("difficulty"),
+                Utc::now(),
+            ));
+    }
+
+    #[test]
+    fn a_multi_pos_rule_takes_the_same_part_of_speech_on_every_run() {
+        real_dictionaries_or_skip!();
+
+        // Arrange: ～すぎる formats both verbs and adjectives.
+        let rule_id = Ulid::from_string("01G000000000000000WG000000").expect("rule id");
+        if crate::dictionary::grammar::get_rule_by_id(&rule_id).is_none() {
+            return;
+        }
+        let mut ks = KnowledgeSet::new();
+        for word in ["食べる", "飲む", "読む"] {
+            known_word(&mut ks, word, PartOfSpeech::Verb);
+        }
+        for word in ["大きい", "高い", "新しい"] {
+            known_word(&mut ks, word, PartOfSpeech::IAdjective);
+        }
+        let grammar_card = Card::Grammar(GrammarRuleCard::new_test_with_id(rule_id));
+        let _ = JapaneseLevel::N4;
+
+        // Act: two runs of one seed, each on its own process-wide state.
+        let word_of = |seed: u64| -> String {
+            match generation::generate_grammar_quiz(
+                grammar_card.clone(),
+                &ks,
+                &NativeLanguage::Russian,
+                &mut LessonRandomizer::from_seed(seed),
+            )
+            .expect("grammar quiz")
+            {
+                LessonCardView::GrammarQuiz(quiz) => quiz.word_text().to_string(),
+                other => format!("{other:?}"),
+            }
+        };
+        let first = word_of(7);
+        let second = word_of(7);
+
+        // Assert
+        assert_eq!(first, second, "one seed must pick one word");
+        assert!(
+            ["食べる", "飲む", "読む"].contains(&first.as_str()),
+            "the rule takes its first part of speech — the verb, got {first}"
+        );
+    }
+}

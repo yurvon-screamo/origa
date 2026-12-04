@@ -63,23 +63,28 @@ interface KanjiWalk {
   seen: LessonKind[];
 }
 
-/** Answers a card with one control, optionally a second on the answer side. */
+/**
+ * Answers a card with one control and, when they differ, a second on the
+ * answer side. A held feedback screen has one control only: clicking it
+ * twice would wait out the second click on a button that is not there.
+ */
 async function answerWith(
   page: Page,
   revealId: string,
   advanceId = "lesson-card-next-btn",
-): Promise<boolean> {
+): Promise<void> {
   await page
     .getByTestId(revealId)
     .click({ timeout: 4_000 })
     .catch(() => undefined);
   await page.waitForTimeout(600);
-  await page
-    .getByTestId(advanceId)
-    .click({ timeout: 4_000 })
-    .catch(() => undefined);
-  await page.waitForTimeout(400);
-  return false;
+  if (advanceId !== revealId) {
+    await page
+      .getByTestId(advanceId)
+      .click({ timeout: 4_000 })
+      .catch(() => undefined);
+    await page.waitForTimeout(400);
+  }
 }
 
 /** The markers of the other formats and the control on their answer side. */
@@ -168,7 +173,10 @@ async function walkStep(walk: KanjiWalk): Promise<boolean> {
   // Every other format is a pair of controls: a marker and the button
   // that takes the walk past the card. One detector chooses the pair.
   const control = await formatControl(page);
-  if (control) return answerWith(page, control[0], control[1]);
+  if (control) {
+    await answerWith(page, control[0], control[1]);
+    return false;
+  }
   await page.waitForTimeout(700);
   return false;
 }

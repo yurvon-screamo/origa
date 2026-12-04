@@ -132,8 +132,11 @@ mod refresh_tests {
         }
     }
 
+    /// Covers the early exit only: with no current user the refresh has
+    /// nothing to rebuild from. The branch with a user (the actual view
+    /// rebuild) needs the phrase cache and is not unit-tested here.
     #[tokio::test]
-    async fn refresh_without_a_user_keeps_the_hand() {
+    async fn refresh_without_a_user_returns_early() {
         // Arrange
         let mut lesson = LessonData {
             cards: vec![],

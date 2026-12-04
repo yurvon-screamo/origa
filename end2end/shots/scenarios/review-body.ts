@@ -166,6 +166,7 @@ const QUESTION_SHOTS: Readonly<Partial<Record<LessonKind, string>>> = {
   normal: "lesson-show-answer-btn",
 };
 
+/** Frames the question side of a card when its kind has a row proof; returns whether a frame landed. */
 async function frameQuestion(
   page: Page,
   sink: ShotSink,
@@ -242,7 +243,6 @@ async function advancePastReveal(
  * dealt neither the order nor every goal fails as a drift — a fixed
  * hand has no rerolls.
  */
-/** Frames the question side of a card when its kind has a row proof; returns whether a frame landed. */
 export async function captureReviewBody(
   page: Page,
   sink: ShotSink,

@@ -2841,12 +2841,12 @@ fn same_seed_keeps_the_phrase_hand_whatever_the_insertion_order() {
         );
         assert_eq!(phrase_view(&first, id), phrase_view(&second, id));
     }
-    assert!(
-        phrase_ids
-            .iter()
-            .any(|id| phrase_slot(&first, *id).is_some()),
-        "fixture sanity: an anchored phrase is in the hand"
-    );
+    for id in phrase_ids {
+        assert!(
+            phrase_slot(&first, id).is_some(),
+            "fixture sanity: both anchored phrases are in the hand"
+        );
+    }
 }
 
 /// A due core word no fixture phrase names, plus the phrase tokens as

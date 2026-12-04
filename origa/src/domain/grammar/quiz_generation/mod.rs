@@ -114,17 +114,19 @@ pub fn find_known_vocab_words_for_pos(
     let mut cards: Vec<(&Ulid, &StudyCard)> = knowledge_set
         .study_cards()
         .iter()
-        .filter(|(_, sc)| sc.memory().is_known_card() || sc.memory().is_in_progress())
+        .filter(|(_, sc)| match sc.card() {
+            Card::Vocabulary(v) => {
+                (sc.memory().is_known_card() || sc.memory().is_in_progress())
+                    && v.part_of_speech().ok().as_ref() == Some(pos)
+            },
+            _ => false,
+        })
         .collect();
     cards.sort_by_key(|(id, _)| **id);
     cards
         .into_iter()
         .filter_map(|(_, sc)| match sc.card() {
-            Card::Vocabulary(v) => {
-                let word = v.word().text().to_string();
-                let vocab_pos = v.part_of_speech().ok()?;
-                if vocab_pos == *pos { Some(word) } else { None }
-            },
+            Card::Vocabulary(v) => Some(v.word().text().to_string()),
             _ => None,
         })
         .collect()

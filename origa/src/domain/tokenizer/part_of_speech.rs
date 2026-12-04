@@ -7,6 +7,8 @@ use crate::domain::OrigaError;
     Clone,
     PartialEq,
     Eq,
+    PartialOrd,
+    Ord,
     Hash,
     Serialize,
     Deserialize,

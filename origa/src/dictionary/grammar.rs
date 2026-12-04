@@ -543,11 +543,19 @@ impl GrammarRule {
         self.content.get(lang).unwrap_or(&EMPTY_GRAMMAR_CONTENT)
     }
 
+    /// The parts of speech the rule formats, in a fixed order.
+    ///
+    /// The map underneath keeps no order worth reading: the lesson's
+    /// grammar quiz and the grammar practice take the FIRST applicable
+    /// part of speech, so an unsorted list would make the choice depend
+    /// on the hash layout of the process.
     pub fn apply_to(&self) -> Vec<PartOfSpeech> {
-        match &self.format_map {
+        let mut parts: Vec<PartOfSpeech> = match &self.format_map {
             Some(map) => map.keys().cloned().collect(),
             None => vec![],
-        }
+        };
+        parts.sort();
+        parts
     }
 
     pub(crate) fn format_map(&self) -> Option<&HashMap<PartOfSpeech, Vec<FormatAction>>> {
@@ -628,6 +636,35 @@ impl GrammarRuleContent {
 
     pub fn related_patterns(&self) -> &[RelatedPattern] {
         &self.related_patterns
+    }
+}
+
+#[cfg(test)]
+mod apply_to_order_tests {
+    use super::GrammarRule;
+    use crate::domain::PartOfSpeech;
+
+    #[test]
+    fn apply_to_is_ordered_whatever_the_map_order_of_the_entry() {
+        // Arrange: the same rule, the format map written with the keys
+        // in both orders — exactly the difference a hash layout makes.
+        let rule = |format_map: &str| -> GrammarRule {
+            serde_json::from_str(&format!(
+                r#"{{"rule_id":"01G000000000000000WG000000","level":"N4",
+                "content":{{}},"format_map":{format_map}}}"#
+            ))
+            .expect("valid rule")
+        };
+        let one = rule(r#"{"Verb":[],"IAdjective":[]}"#);
+        let other = rule(r#"{"IAdjective":[],"Verb":[]}"#);
+
+        // Act
+        let first = one.apply_to();
+        let second = other.apply_to();
+
+        // Assert
+        assert_eq!(first, second);
+        assert_eq!(first, vec![PartOfSpeech::Verb, PartOfSpeech::IAdjective]);
     }
 }
 

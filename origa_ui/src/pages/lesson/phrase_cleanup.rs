@@ -191,8 +191,10 @@ mod tests {
         }
     }
 
+    /// Covers the early exit only: an empty failure list never reaches
+    /// the retention and deletion branches below it.
     #[tokio::test]
-    async fn no_failed_phrase_means_no_cleanup() {
+    async fn an_empty_failure_list_returns_early() {
         // Arrange
         let mut cards: Vec<(Ulid, LessonCard)> = vec![];
 

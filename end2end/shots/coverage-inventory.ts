@@ -610,7 +610,7 @@ export const inventory: readonly CoverageRow[] = [
     }),
   ),
   {
-    // Pinned hand (uwuwu#1854): the scenario opens `/lesson?seed=1` — the
+    // Pinned hand (uwuwu#1854): the scenario opens `/lesson?seed=12` — the
     // lesson randomizer deals yesno first on every profile, so desktop
     // and mobile show the same hand. A hand without yesno is a drift.
     id: "variation:lesson-review-body-yesno",
