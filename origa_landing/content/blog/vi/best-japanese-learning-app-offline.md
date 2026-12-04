@@ -94,7 +94,7 @@ Bốn lớp ở trên, áp dụng vào các ứng dụng trong hướng dẫn n�
 | Duolingo | Bài đã tải | Không | Không | Không |
 | WaniKani / Bunpro | Không (chỉ online) | Không | Không | Không |
 | Akebi / Imiwa / Shirabe Jisho | Danh sách đánh dấu, không SRS | Có | Không | Một phần |
-| Origa | Có | Có | Có, kể cả OCR và tệp âm thanh | Có (trừ tệp macOS và microphone trực tiếp) |
+| Origa | Có | Có | Có, kể cả OCR và tệp âm thanh | Có (tệp macOS và microphone trực tiếp trên macOS/iOS/Android dùng dịch vụ OS) |
 
 Bảng điểm là toàn bộ câu hỏi "ứng dụng ngoại tuyến tốt nhất" trong một cái nhìn: các dòng khác nhau ít ở ngôn ngữ quảng cáo hơn là ở chỗ chúng dừng ở lớp nào.
 

@@ -94,7 +94,7 @@ The four layers from above, applied to the apps in this guide:
 | Duolingo | Downloaded lessons only | No | No | No |
 | WaniKani / Bunpro | No (online-only) | No | No | No |
 | Akebi / Imiwa / Shirabe Jisho | Starred list, no SRS | Yes | No | Partly |
-| Origa | Yes | Yes | Yes, incl. OCR and saved-audio capture | Yes, except macOS files and live mic |
+| Origa | Yes | Yes | Yes, incl. OCR and saved-audio capture | Yes; macOS files and live mic on macOS/iOS/Android use the OS service |
 
 The scorecard is the whole "best offline app" question in one view: rows differ less in marketing language than in which layer they stop at.
 

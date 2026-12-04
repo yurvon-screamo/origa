@@ -23,7 +23,7 @@
           "checked_at": "2026-12-05",
           "scope": "FAQ offline answer in all 5 locales scoped to the ADR-035 platform matrix",
           "verified": [
-            "Offline answer now limits card creation from audio to on-device file ASR paths; live microphone uses the OS service",
+            "Offline answer now limits card creation from audio to on-device file ASR paths; live microphone uses the OS service on macOS/iOS/Android and transcribes locally elsewhere",
             "Lastmod bumped in every locale; line count unchanged"
           ],
           "gate": "READY (audio claims scoped)"
@@ -81,7 +81,7 @@
           "checked_at": "2026-12-05",
           "scope": "FAQ offline answer in KO/VI scoped to the ADR-035 platform matrix (EN/RU link to the offline article)",
           "verified": [
-            "Offline answer now limits card creation from audio to on-device file ASR paths; live microphone uses the OS service",
+            "Offline answer now limits card creation from audio to on-device file ASR paths; live microphone uses the OS service on macOS/iOS/Android and transcribes locally elsewhere",
             "Lastmod bumped in KO/VI; line count unchanged"
           ],
           "gate": "READY (audio claims scoped)"
