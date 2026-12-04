@@ -8,7 +8,9 @@ use crate::domain::DailyBudget;
 use crate::domain::RateMode;
 use crate::domain::RatingContext;
 use crate::domain::knowledge::LessonCardView;
-use crate::domain::knowledge::{GrammarRuleCard, KanjiCard, PhraseCard, VocabularyCard};
+use crate::domain::knowledge::{
+    ExampleCard, GrammarRuleCard, KanjiCard, PhraseCard, VocabularyCard,
+};
 use crate::domain::memory::Rating;
 use crate::domain::value_objects::Question;
 use rand::SeedableRng;
@@ -2796,6 +2798,23 @@ fn phrase_view(lesson: &LessonData, phrase_id: Ulid) -> Option<&LessonCardView> 
         .map(|(_, card)| card.view())
 }
 
+/// The lesson both phrase tests start from: the "bye" core plus every
+/// phrase of the set, built on one seed.
+fn phrase_hand(ks: &KnowledgeSet, bye_id: Ulid) -> LessonData {
+    let lesson = LessonData {
+        cards: vec![(bye_id, lesson_card_for(vocab_card("bye")))],
+        core_count: 1,
+    };
+    let mut budget = 5;
+    add_phrases(
+        lesson,
+        ks,
+        NativeLanguage::Russian,
+        &mut budget,
+        &mut LessonRandomizer::from_seed(7),
+    )
+}
+
 #[test]
 fn same_seed_keeps_the_phrase_hand_whatever_the_insertion_order() {
     // Arrange: two phrases of the test index that anchor on "bye",
@@ -2810,22 +2829,8 @@ fn same_seed_keeps_the_phrase_hand_whatever_the_insertion_order() {
     let (backward, bye_backward) = phrase_anchor_set([phrase_ids[1], phrase_ids[0]]);
 
     // Act
-    let lesson_of = |ks: &KnowledgeSet, bye_id: Ulid| {
-        let lesson = LessonData {
-            cards: vec![(bye_id, lesson_card_for(vocab_card("bye")))],
-            core_count: 1,
-        };
-        let mut budget = 5;
-        add_phrases(
-            lesson,
-            ks,
-            NativeLanguage::Russian,
-            &mut budget,
-            &mut LessonRandomizer::from_seed(7),
-        )
-    };
-    let first = lesson_of(&forward, bye_forward);
-    let second = lesson_of(&backward, bye_backward);
+    let first = phrase_hand(&forward, bye_forward);
+    let second = phrase_hand(&backward, bye_backward);
 
     // Assert
     for id in phrase_ids {
@@ -2905,50 +2910,230 @@ fn no_anchor_phrase_set(phrase_ids: [Ulid; 2], reversed: bool) -> (KnowledgeSet,
 #[test]
 fn no_anchor_phrases_keep_their_slots_whatever_the_insertion_order() {
     // Arrange: "test"/"hello" and "alpha"/"beta" — no shared word and no
-    // anchor in the lesson, one review date for both. Both must enter;
-    // otherwise the test would compare two absent slots and prove nothing.
+    // anchor in the lesson, one review date for both. Every round builds
+    // fresh maps: without the id tie-break the tail follows the map walk,
+    // and one round would pass on a lucky walk (one chance in two) — the
+    // absolute order over independently built sets is what rejects it.
     ensure_test_phrase_index();
     let phrase_ids = [
         phrase_id_hello(),
         Ulid::from_string("01KPJ5S3N1DRFFD236Z4EZ03HS").unwrap(),
     ];
-    let (forward, bye_forward) = no_anchor_phrase_set(phrase_ids, false);
-    let (backward, bye_backward) = no_anchor_phrase_set(phrase_ids, true);
+
+    for round in 0..20 {
+        // Act
+        let (forward, bye_forward) = no_anchor_phrase_set(phrase_ids, false);
+        let (backward, bye_backward) = no_anchor_phrase_set(phrase_ids, true);
+        let first = phrase_hand(&forward, bye_forward);
+        let second = phrase_hand(&backward, bye_backward);
+
+        // Assert
+        for id in phrase_ids {
+            assert!(
+                phrase_slot(&first, id).is_some(),
+                "round {round}: the tail phrase {id} is in the hand"
+            );
+            assert_eq!(
+                phrase_slot(&first, id),
+                phrase_slot(&second, id),
+                "round {round}: slot of {id}"
+            );
+            assert_eq!(phrase_view(&first, id), phrase_view(&second, id));
+        }
+        // Equal dates fall back to the card id: the earlier id goes first.
+        assert!(
+            phrase_slot(&first, phrase_ids[0]) < phrase_slot(&first, phrase_ids[1]),
+            "round {round}: equal dates are ordered by the card id"
+        );
+    }
+}
+
+// --- Determinism of the unordered passes (UC-1854-2) ---
+//
+// Every pass that cuts a set by a key must not follow the map walk: the
+// fixtures below build one knowledge set twice, in two insertion orders,
+// and demand the same answer. A pass back on the map walk passes one
+// map only by luck, so the assertions name the expected cards outright.
+
+/// Twenty high-difficulty candidates with one review date.
+fn padding_candidates(reversed: bool) -> KnowledgeSet {
+    use crate::domain::memory::{Difficulty, MemoryState, Stability};
+
+    let mut ks = KnowledgeSet::new();
+    let date = Utc::now() - chrono::Duration::days(1);
+    let mut ids: Vec<u128> = (0..20u128).map(|i| 4_000 + i).collect();
+    if reversed {
+        ids.reverse();
+    }
+    for id in ids {
+        let card_id = Ulid::from(id);
+        ks.study_cards
+            .insert(card_id, StudyCard::new(vocab_card("word")));
+        ks.study_cards_mut_for_test()
+            .get_mut(&card_id)
+            .unwrap()
+            .seed_first_review(MemoryState::new(
+                Stability::new(5.0).unwrap(),
+                Difficulty::new(7.5).unwrap(),
+                date,
+            ));
+    }
+    ks
+}
+
+#[test]
+fn padding_candidates_keep_the_same_cards_whatever_the_insertion_order() {
+    // Arrange: thirteen cards are already picked, two padding slots open.
+    let now = Utc::now();
+    let selected: HashSet<Ulid> = (0..13u128).map(|i| Ulid::from(9_000 + i)).collect();
+    let forward = padding_candidates(false);
+    let backward = padding_candidates(true);
 
     // Act
-    let lesson_of = |ks: &KnowledgeSet, bye_id: Ulid| {
-        let lesson = LessonData {
-            cards: vec![(bye_id, lesson_card_for(vocab_card("bye")))],
-            core_count: 1,
-        };
-        let mut budget = 5;
-        add_phrases(
-            lesson,
-            ks,
-            NativeLanguage::Russian,
-            &mut budget,
-            &mut LessonRandomizer::from_seed(7),
-        )
+    let pick = |ks: &KnowledgeSet| -> Vec<Ulid> {
+        let all: Vec<(&Ulid, &StudyCard)> = ks.study_cards().iter().collect();
+        super::selection::collect_padding(&all, &selected, now)
+            .into_iter()
+            .map(|(id, _)| *id)
+            .collect()
     };
-    let first = lesson_of(&forward, bye_forward);
-    let second = lesson_of(&backward, bye_backward);
+    let first = pick(&forward);
+    let second = pick(&backward);
 
     // Assert
-    for id in phrase_ids {
-        assert!(
-            phrase_slot(&first, id).is_some(),
-            "fixture sanity: the tail phrase {id} is in the hand"
-        );
-        assert_eq!(
-            phrase_slot(&first, id),
-            phrase_slot(&second, id),
-            "slot of {id}"
-        );
-        assert_eq!(phrase_view(&first, id), phrase_view(&second, id));
+    assert_eq!(first.len(), 2, "two padding slots are open");
+    assert_eq!(first, second, "the same cards whatever the map walk");
+    assert_eq!(
+        first,
+        vec![Ulid::from(4_000u128), Ulid::from(4_001u128)],
+        "equal dates fall back to the earliest card ids"
+    );
+}
+
+/// Five active ghosts whose window opened at one instant.
+fn ghost_cards(reversed: bool) -> KnowledgeSet {
+    use crate::domain::memory::{Difficulty, GhostRung, GhostState, MemoryState, Stability};
+
+    let mut ks = KnowledgeSet::new();
+    let now = Utc::now();
+    let mut ids: Vec<u128> = (0..5u128).map(|i| 5_000 + i).collect();
+    if reversed {
+        ids.reverse();
     }
-    // Equal dates fall back to the card id: the earlier id goes first.
-    assert!(
-        phrase_slot(&first, phrase_ids[0]) < phrase_slot(&first, phrase_ids[1]),
-        "equal dates are ordered by the card id"
+    for id in ids {
+        let card_id = Ulid::from(id);
+        ks.study_cards
+            .insert(card_id, StudyCard::new(vocab_card("ghost")));
+        let card = ks.study_cards_mut_for_test().get_mut(&card_id).unwrap();
+        card.seed_first_review(MemoryState::new(
+            Stability::new(5.0).unwrap(),
+            Difficulty::new(5.0).unwrap(),
+            now - chrono::Duration::hours(1),
+        ));
+        card.memory_history_mut_for_test()
+            .set_ghost_for_test(Some(GhostState::active(
+                GhostRung::First,
+                now - chrono::Duration::hours(1),
+                now - chrono::Duration::hours(2),
+            )));
+    }
+    ks
+}
+
+#[test]
+fn ghost_hand_keeps_the_same_order_whatever_the_insertion_order() {
+    // Arrange
+    let now = Utc::now();
+    let forward = ghost_cards(false);
+    let backward = ghost_cards(true);
+
+    // Act
+    let pick = |ks: &KnowledgeSet| -> Vec<Ulid> {
+        let all: Vec<(&Ulid, &StudyCard)> = ks.study_cards().iter().collect();
+        super::selection::collect_ghost_hand(&all, &HashSet::new(), now)
+            .into_iter()
+            .map(|(id, _)| *id)
+            .collect()
+    };
+    let first = pick(&forward);
+    let second = pick(&backward);
+
+    // Assert
+    assert_eq!(first.len(), 5, "fixture sanity: every ghost is in the hand");
+    assert_eq!(first, second, "the same hand whatever the map walk");
+    let mut sorted = first.clone();
+    sorted.sort();
+    assert_eq!(first, sorted, "equal windows are ordered by the card id");
+}
+
+/// Three due example cards with one review date.
+fn due_examples(reversed: bool) -> KnowledgeSet {
+    use crate::domain::memory::{Difficulty, MemoryState, Stability};
+
+    let mut ks = KnowledgeSet::new();
+    let date = Utc::now() - chrono::Duration::days(1);
+    let mut items: Vec<(u128, &str, u32)> = vec![
+        (6_000, "祭り", 1),
+        (6_001, "祭", 2),
+        (6_002, "夏", 3),
+        (6_003, "秋", 4),
+        (6_004, "冬", 5),
+        (6_005, "春", 6),
+        (6_006, "空", 7),
+    ];
+    if reversed {
+        items.reverse();
+    }
+    for (id, word, sentence) in items {
+        let card_id = Ulid::from(id);
+        ks.study_cards.insert(
+            card_id,
+            StudyCard::new(Card::Example(ExampleCard::new(word, sentence))),
+        );
+        ks.study_cards_mut_for_test()
+            .get_mut(&card_id)
+            .unwrap()
+            .seed_first_review(MemoryState::new(
+                Stability::new(5.0).unwrap(),
+                Difficulty::new(5.0).unwrap(),
+                date,
+            ));
+    }
+    ks
+}
+
+#[test]
+fn due_example_cards_keep_the_same_order_whatever_the_insertion_order() {
+    // Arrange
+    let now = Utc::now();
+    let forward = due_examples(false);
+    let backward = due_examples(true);
+
+    // Act
+    let mix = |ks: &KnowledgeSet| -> Vec<Ulid> {
+        let core = Ulid::from(6_999u128);
+        let lesson = LessonData {
+            cards: vec![(core, lesson_card_for(vocab_card("bye")))],
+            core_count: 1,
+        };
+        let mixed = crate::domain::knowledge::example_companions::mix_due_example_cards(
+            lesson,
+            ks,
+            now,
+            &mut StdRng::seed_from_u64(7),
+        );
+        mixed.cards.iter().skip(1).map(|(id, _)| *id).collect()
+    };
+    let first = mix(&forward);
+    let second = mix(&backward);
+
+    // Assert: the cap keeps the five earliest ids, and each card is
+    // inserted at the core end — the result reads newest-inserted first.
+    assert_eq!(first.len(), 5, "the cap keeps five due examples");
+    assert_eq!(first, second, "the same mix whatever the map walk");
+    assert_eq!(
+        first,
+        (6_000u128..6_005).rev().map(Ulid::from).collect::<Vec<_>>(),
+        "equal dates fall back to the earliest card ids"
     );
 }

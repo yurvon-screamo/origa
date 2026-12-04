@@ -1031,4 +1031,75 @@ mod tests {
             "due card marked known today must still enter the lesson core"
         );
     }
+
+    // --- Determinism of the unordered passes (UC-1854-2) ---
+
+    use crate::domain::knowledge::LessonCardView;
+
+    /// A lesson over the given vocabulary cards, in the given order —
+    /// normal views only: the pass under test reads the words, not views.
+    fn lesson_of_words(ks: &KnowledgeSet, ids: &[Ulid]) -> LessonData {
+        let cards = ids
+            .iter()
+            .map(|id| {
+                let card = ks.get_card(*id).expect("fixture card").card().clone();
+                (
+                    *id,
+                    LessonCard::new(*id, LessonCardView::Normal(card), false),
+                )
+            })
+            .collect();
+        LessonData {
+            cards,
+            core_count: ids.len(),
+        }
+    }
+
+    #[test]
+    fn vocab_kanji_chars_are_sorted_whatever_the_lesson_order() {
+        // Arrange: two words, four different kanji; the reverse pass cuts
+        // its candidates by this order.
+        let mut ks = KnowledgeSet::new();
+        let first = ks.create_card(create_vocab_card("日本語")).unwrap();
+        let second = ks.create_card(create_vocab_card("学生")).unwrap();
+
+        // Act
+        let forward = collect_kanji_from_vocab(
+            &lesson_of_words(&ks, &[*first.card_id(), *second.card_id()]),
+            &ks,
+        );
+        let backward = collect_kanji_from_vocab(
+            &lesson_of_words(&ks, &[*second.card_id(), *first.card_id()]),
+            &ks,
+        );
+
+        // Assert
+        assert!(forward.len() >= 4, "fixture sanity: every kanji is found");
+        assert_eq!(forward, backward, "the same characters in any order");
+        let mut sorted = forward.clone();
+        sorted.sort_unstable();
+        assert_eq!(forward, sorted, "the characters are sorted");
+    }
+
+    #[test]
+    fn a_word_with_several_cards_picks_the_smallest_card_id() {
+        // Arrange: the same word under several card ids (an import may
+        // leave duplicates) — the companion must be one fixed card. Fresh
+        // maps give fresh walks: one lucky map must not pass for a rule.
+        for _ in 0..4 {
+            let mut ks = KnowledgeSet::new();
+            for id in (0u128..8).rev() {
+                ks.study_cards.insert(
+                    Ulid::from(8_000 + id),
+                    StudyCard::new(create_vocab_card("nami")),
+                );
+            }
+
+            // Act
+            let found = find_vocab_card(&ks, "nami").map(|(id, _)| *id);
+
+            // Assert
+            assert_eq!(found, Some(Ulid::from(8_000u128)));
+        }
+    }
 }
