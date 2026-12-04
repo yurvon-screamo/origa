@@ -55,7 +55,10 @@ permissions:
 #    silently skips the job even when its own flag is true.
 # 3. `changes` and `version` are never path-filtered: the gate asserts
 #    them success-only (a failed detection run must turn the PR red,
-#    not green).
+#    not green). The same applies to always-on guards (docs-hygiene):
+#    a guard check is never path-filtered (#791 class) — a filtered
+#    trigger is narrower than a tree-wide check (case, separators),
+#    and the gate asserts the guard success-only.
 # 4. e2e-report has no run flag of its own: it follows e2e's RESULT
 #    (`!= 'skipped'`) and is asserted in the gate through run_e2e.
 # 5. The qlty gate lives in the Lint job (`qlty check --upstream`):
@@ -66,7 +69,9 @@ permissions:
 #    misses it.
 #
 # Adding a job: add a run_* output to `changes`, wire the job's if, add
-# the job to check.needs AND a gate() assertion line. The gate-completeness
+# the job to check.needs AND a gate() assertion line. Always-on guards
+# (docs-hygiene) skip the run_*/if — check.needs plus a success-only
+# gate() line still apply. The gate-completeness
 # job asserts mechanically that no job escapes check.needs.
 
 jobs:
@@ -381,8 +386,8 @@ jobs:
         name: Docs hygiene
         permissions:
             contents: read
-        # Always on — like changes and version (doctrine: guard checks are
-        # never path-filtered, the #791 class). A paths-filter trigger would
+        # Always on — like changes and version (invariant 3: guard checks
+        # are never path-filtered, the #791 class). A paths-filter trigger would
         # be narrower than the check below: picomatch is case-sensitive and
         # separator-intolerant, so WORKLOG.md or work_log.md at the repo
         # root would legally skip a filtered job while the check itself
@@ -416,13 +421,30 @@ jobs:
               # names without these signatures (devlog.md, journal.md) are
               # the review layer, not this gate.
               run: |
+                  set -o pipefail
+                  set +e
                   offenders="$(git ls-files | grep -iP \
-                    '(^docs/(worklogs|plans|backups|audits|\.factcheck|runbooks)/|work[-_ ]?log|\.stale-|handoff[^/]*(/[^/]*)*\.(md|txt)$|plan[^/]*(/[^/]*)*\.(md|txt)$|[^/]*audit[^/]*\.json$|^docs/(?!marketing/).*20[0-9]{2}-[0-9]{2}(-[0-9]{2})?[^/]*\.[a-z0-9]+$)' || true)"
-                  if [ -n "$offenders" ]; then
+                    '(^docs/(worklogs|plans|backups|audits|\.factcheck|runbooks)/|work[-_ ]?log|\.stale-|handoff[^/]*(/[^/]*)*\.(md|txt)$|plan[^/]*(/[^/]*)*\.(md|txt)$|[^/]*audit[^/]*\.json$|^docs/(?!marketing/).*20[0-9]{2}-[0-9]{2}(-[0-9]{2})?[^/]*\.[a-z0-9]+$)')"
+                  code=$?
+                  set -e
+                  # 0 = offenders found; 1 = clean tree; >=2 = the checker
+                  # itself broke (bad pattern, missing PCRE support, git
+                  # failure) — that must fail the step, not read as a
+                  # clean tree (fail-open gate, round-4 review).
+                  case "$code" in
+                    0)
                       echo "::error::Process artifacts are banned from the repo — their home is the task body and the project wiki (AGENTS.md). Offenders:"
                       printf '%s\n' "$offenders"
                       exit 1
-                  fi
+                      ;;
+                    1)
+                      exit 0
+                      ;;
+                    *)
+                      echo "::error::docs-hygiene checker failed (pipeline exit code $code) — the gate cannot verify this tree. Fix the checker; do not skip it."
+                      exit 1
+                      ;;
+                  esac
 
     lint:
         name: Lint
