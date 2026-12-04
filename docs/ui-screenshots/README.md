@@ -8,10 +8,11 @@
 
 | Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| token-popup-add-after | token-popup-add | desktop | ru-RU | 1280×800 | 2026-12-03T17:40:03.009Z | c50c5c1f | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-after--desktop-239c3faf.png) |
-| token-popup-add-visible | token-popup-add | desktop | ru-RU | 1280×800 | 2026-12-03T17:39:59.802Z | c50c5c1f | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-visible--desktop-268e285c.png) |
-| token-popup-add-hidden | token-popup-add | desktop | ru-RU | 1280×800 | 2026-12-03T17:39:45.298Z | c50c5c1f | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-hidden--desktop-fb64dc0d.png) |
-| token-popup-report | token-popup | desktop | ru-RU | 1280×800 | 2026-12-03T17:37:54.908Z | c50c5c1f | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup--token-popup-report--desktop-4ccb877e.png) |
+| token-popup-report | token-popup | mobile | ru-RU | 390×844 | 2026-12-04T02:58:36.556Z | a396a749 | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup--token-popup-report--mobile-171e0531.png) |
+| token-popup-add-after | token-popup-add | desktop | ru-RU | 1280×800 | 2026-12-04T02:33:19.435Z | a396a749 | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-after--desktop-1f25ad60.png) |
+| token-popup-add-visible | token-popup-add | desktop | ru-RU | 1280×800 | 2026-12-04T02:33:17.233Z | a396a749 | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-visible--desktop-3702b621.png) |
+| token-popup-add-hidden | token-popup-add | desktop | ru-RU | 1280×800 | 2026-12-04T02:33:14.513Z | a396a749 | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-hidden--desktop-b0393f6c.png) |
+| token-popup-report | token-popup | desktop | ru-RU | 1280×800 | 2026-12-04T02:31:26.078Z | a396a749 | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup--token-popup-report--desktop-d5eab77d.png) |
 | counters-add-drawer | counters | mobile | ru-RU | 390×844 | 2026-12-02T10:32:34.807Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/counters--counters-add-drawer--mobile-0b4c31fd.png) |
 | counters-list | counters | mobile | ru-RU | 390×844 | 2026-12-02T10:32:34.217Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/counters--counters-list--mobile-26ad82a4.png) |
 | counters-add-drawer | counters | desktop | ru-RU | 1280×800 | 2026-12-02T10:30:57.778Z | 914b483b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/counters--counters-add-drawer--desktop-14bf37dd.png) |
@@ -92,7 +93,6 @@
 | words | words | mobile | ru-RU | 390×844 | 2026-12-01T10:12:07.159Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/words--words--mobile-03048ca1.png) |
 | words-full | words | desktop | ru-RU | 1280×800 | 2026-12-01T10:10:25.635Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/words--words-full--desktop-2c34ca57.png) |
 | words | words | desktop | ru-RU | 1280×800 | 2026-12-01T10:10:25.341Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/words--words--desktop-1365df09.png) |
-| token-popup-report | token-popup | mobile | ru-RU | 390×844 | 2026-12-01T04:39:29.471Z | 25ee8dc7 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/token-popup--token-popup-report--mobile-4b7908df.png) |
 | word-training-front | lesson-acquaintance-word | mobile | ru-RU | 390×844 | 2026-11-30T02:48:42.472Z | a0d215a8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-acquaintance-word--word-training-front--mobile-5709435c.png) |
 | word-training-audio-front | lesson-acquaintance-word | mobile | ru-RU | 390×844 | 2026-11-30T02:48:36.690Z | a0d215a8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-acquaintance-word--word-training-audio-front--mobile-d3ddeae5.png) |
 | word-training-answer | lesson-acquaintance-word | mobile | ru-RU | 390×844 | 2026-11-30T02:48:35.128Z | a0d215a8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-acquaintance-word--word-training-answer--mobile-95fbf745.png) |
