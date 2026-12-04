@@ -223,6 +223,10 @@ jobs:
                           # for those pull requests too.
                           - Cargo.toml
                           - Cargo.lock
+                          # The privacy_declarations gate lives in the
+                          # landing SSR tests and pins the Apple privacy
+                          # manifests, so a manifest-only PR must run them.
+                          - tauri/gen/apple/**
                       tauri:
                           - tauri/**
                           - tauri-plugin-aswebauth/**
