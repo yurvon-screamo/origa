@@ -7,6 +7,9 @@
 
 set -u
 
+GUARD_REPO_ROOT=$(cd "$(dirname -- "$0")/.." && pwd -P)
+export GUARD_REPO_ROOT
+
 # shellcheck source=scripts/dev-guards.sh disable=SC1091 # follow-mode off in the gate; the path is relative to this file
 . "$(dirname -- "$0")/dev-guards.sh"
 
@@ -106,6 +109,10 @@ ko "e2e trailbase stranger" listener_verdict e2e trailbase stranger "-"
 ok "e2e cdn own (read-only corpus)" listener_verdict e2e cdn own "-"
 ko "e2e cdn stranger" listener_verdict e2e cdn stranger "-"
 ok "e2e cdn unknown" listener_verdict e2e cdn unknown "-"
+
+# ---- e2e ports: the guard reads the harness module, not a shell copy ----
+ok "harness ports resolve" harness_ports
+eq "harness ports: three values" "3" "$(harness_ports | wc -l | tr -d ' ')"
 
 # GUARD_WHY carries a reason on refusals (NFT: remedy-bearing messages)
 listener_verdict e2e app own notlocal

@@ -11,8 +11,6 @@ import {
   TRAILBASE_PORT,
 } from "./shots/config.ts";
 
-const isCI = !!process.env.CI;
-
 // Where the app takes its CDN content from. The same module decides it for
 // the preflight (`shots/preflight.ts`), so the check and the served bundle
 // cannot disagree. The URL is compiled into the bundle (`build.rs` →
@@ -90,7 +88,7 @@ export default defineConfig({
           {
             command: `npx serve "${cdnCacheDir}" -p ${LOCAL_CDN_PORT} --no-clipboard --cors`,
             port: LOCAL_CDN_PORT,
-            reuseExistingServer: !isCI,
+            reuseExistingServer: false,
             timeout: 30_000,
           },
         ]
@@ -106,7 +104,7 @@ export default defineConfig({
           ? `npx serve ../origa_ui/dist -s -p ${APP_PORT} --no-clipboard`
           : `cd ../origa_ui && trunk serve --port ${APP_PORT}`,
       port: APP_PORT,
-      reuseExistingServer: !isCI,
+      reuseExistingServer: false,
       timeout: APP_SERVER_TIMEOUT,
       stdout: "pipe",
       stderr: "pipe",

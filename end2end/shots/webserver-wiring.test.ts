@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { APP_SERVER_TIMEOUT, DEFAULT_PROD_CDN_URL } from "./config.ts";
+import {
+  APP_SERVER_TIMEOUT,
+  DEFAULT_PROD_CDN_URL,
+  LOCAL_CDN_PORT,
+} from "./config.ts";
 
 /**
  * Wiring pins for the two Playwright runners.
@@ -82,7 +86,7 @@ test("both runners serve the resolved corpus dir with the shared timeout", async
   const token = caseEnv(corpus);
   try {
     assert.ok(existsSync(corpus));
-    const expectedPort = 8080; // E2E_CDN_PORT removed — the documented default
+    const expectedPort = LOCAL_CDN_PORT; // E2E_CDN_PORT removed — the checkout default
 
     const bdd = (await load("../playwright.config.ts?pin-corpus-bdd"))
       .webServer;
