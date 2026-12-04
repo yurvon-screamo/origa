@@ -128,18 +128,32 @@ async function completeQuickAddProof(ctx: {
   // the raw grid cannot be scanned for the new card — the words SEARCH
   // filters the whole deck, which is the counter to assert on. Grid rows
   // render furigana parens (迚(トテ)も) — match normalized. The filter is
-  // debounced: wait until the row count moves off the unfiltered count
-  // instead of sleeping a fixed number of milliseconds.
+  // debounced and the grid re-renders asynchronously, so every read
+  // waits until the row count holds steady for a second — a fixed sleep
+  // would race the render, and a single count would race the debounce.
   const items = ctx.page.getByTestId("words-card-item");
+  const settledCount = async (): Promise<number> => {
+    let stable = await items.count();
+    let stableSince = Date.now();
+    const deadline = Date.now() + 15_000;
+    while (Date.now() < deadline) {
+      await ctx.page.waitForTimeout(300);
+      const now = await items.count();
+      if (now !== stable) {
+        stable = now;
+        stableSince = Date.now();
+      } else if (Date.now() - stableSince >= 1_000) {
+        break;
+      }
+    }
+    return stable;
+  };
+  await settledCount();
   let stored: string | undefined;
   let count = 0;
   for (const form of ctx.forms) {
     await ctx.page.getByTestId("words-search-input").fill(form);
-    const before = await items.count();
-    await expect
-      .poll(async () => await items.count(), { timeout: 15_000 })
-      .not.toBe(before);
-    count = await items.count();
+    count = await settledCount();
     console.warn(`[shots:token-popup-add] search "${form}" -> ${count}`);
     if (count > 0) {
       stored = form;
