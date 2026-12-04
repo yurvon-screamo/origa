@@ -25,7 +25,7 @@
         {"claim": "Four card creation methods: Text, Image, Audio, Anki.", "confidence": 1.0, "sources": ["add_words_preview_modal.rs:72-92", "InputMode enum"]},
         {"claim": "Text mode: tokenize + dictionary lookup + preview.", "confidence": 1.0, "sources": ["add_words_preview_modal_state.rs:67-105", "vocabulary.rs:53-89"]},
         {"claim": "Image mode: on-device OCR, model downloads on first use.", "confidence": 1.0, "sources": ["ocr_model_loader.rs:48-60"]},
-        {"claim": "Audio mode: WAV-only, on-device STT, model downloads on first use.", "confidence": 1.0, "sources": ["audio_input_stage.rs:221-232", "whisper_model_loader.rs:44-58"]},
+        {"claim": "Audio mode: WAV-only, on-device STT on web/Windows/Linux/iOS/Android (macOS uses the system speech service), model downloads on first use.", "confidence": 1.0, "sources": ["audio_input_stage.rs:221-232", "whisper_model_loader.rs:44-58"]},
         {"claim": "Anki import: .apkg, auto-detect fields.", "confidence": 1.0, "sources": ["anki_import_stage.rs:327, 98-116"]},
         {"claim": "Auto-fill furigana, POS, JLPT level; duplicates skipped.", "confidence": 1.0, "sources": ["vocabulary.rs:42-44,76-78", "create_vocabulary_card.rs:68-71"]},
         {"claim": "Offline-bundle available via Profile.", "confidence": 1.0, "sources": ["profile/content.rs:207-209", "precache_loader.rs:25-75"]}
@@ -93,7 +93,7 @@
     "capture": {
       "file": "content/docs/{en,ru}/capture.md",
       "claims": [
-        {"claim": "OCR and STT run on-device; never upload user media.", "confidence": 1.0, "sources": ["ocr_processing.rs (thread_local cache)", "audio_input_stage.rs", "Privacy policy PR_BODY_EN"]},
+        {"claim": "OCR always runs on-device; audio-file transcription runs on-device on web/Windows/Linux/iOS/Android; on macOS file transcription and live recognition go through the Apple system speech service (ADR-035 routing matrix).", "confidence": 1.0, "sources": ["audio_transcribe.rs:150-160 (native file-ASR primary on macOS)", "tauri/src/lib.rs:138-139 (macos-only command)", "ADR-035 routing matrix", "Privacy policy PR_BODY_EN"], "note": "uwuwu#1902 round 2: scoped per ADR-035; was \"OCR and STT run on-device; never upload user media\"."},
         {"claim": "OCR supports PNG, JPEG, WebP with file size limit.", "confidence": 1.0, "sources": ["ocr_processing.rs:32", "image_input_stage.rs:236"]},
         {"claim": "OCR model downloads on first use, then runs offline.", "confidence": 1.0, "sources": ["ocr_model_loader.rs:48-60 (load_or_download_model)"]},
         {"claim": "OCR struggles with stylized fonts, low contrast, vertical layouts, small chars; no handwriting.", "confidence": 0.95, "sources": ["NDLOCR-Lite model capabilities"], "note": "Limitations inferred from model type; not benchmarked in repo."},
@@ -132,7 +132,7 @@
       "type": "readme-divergence",
       "claim": "README 'nothing sent to the cloud' inaccurate for first-run.",
       "severity": "info",
-      "note": "All docs state first-run requires internet. README needs separate reconciliation."
+      "note": "All docs state first-run requires internet. Reconciled in uwuwu#1902 (PR origa#1042): the claim was removed from README."
     },
     {
       "type": "structural-simplification",

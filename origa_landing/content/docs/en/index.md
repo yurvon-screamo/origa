@@ -5,7 +5,7 @@ locale: en
 meta_title: "Origa Documentation — How It Works and How to Use It"
 meta_description: "Guides on how Origa works: getting started, lessons, vocabulary, kanji, grammar, phrases, capture, and current limitations."
 target_keywords: ["origa documentation", "origa help", "origa guide", "how origa works", "japanese learning app docs"]
-lastmod: 2026-09-23
+lastmod: 2026-12-04
 status: ready
 ---
 
@@ -30,7 +30,7 @@ If you are new, start here. The guide covers install, sign-in, onboarding, your 
 - **[Kanji](/docs/kanji):** automatic furigana that hides as you learn, writing practice with stroke order, and JLPT-mapped kanji.
 - **[Grammar](/docs/grammar):** JLPT-organized reference with examples built from vocabulary you already know.
 - **[Phrases and listening](/docs/phrases):** native-speaker phrases with original audio, automatically selected for your level.
-- **[Capture](/docs/capture):** on-device OCR and speech recognition: how to use them, when models download, and known limits.
+- **[Capture](/docs/capture):** OCR and speech recognition: how to use them, when models download, and known limits.
 
 ## Reference
 
