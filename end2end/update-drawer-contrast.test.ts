@@ -1,70 +1,69 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { after, before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-
-import { chromium, type Browser, type Page } from "@playwright/test";
 
 /**
  * The update drawer sits on an opaque cream veil. Its own surface must
  * stay a different color, otherwise the dialog reads as a sheet of the
  * backdrop with only its hairline border to reveal it.
  *
- * The probe reads computed styles from the real stylesheet, not from a
- * copy of the declarations: a future rename of the surface token that
- * collides with the veil again is caught here. Unknown `@tailwind`
- * at-rules are ignored by the browser, so the raw input.css can be used
- * directly and no WASM bundle build is needed.
+ * The guard job runs unit tests without Playwright browsers, so this
+ * check resolves the stylesheet's custom properties directly instead of
+ * launching a browser. The path override replays the check against a
+ * pre-fix fixture. The browser-based computed-style probe that first
+ * reproduced the defect is recorded in the task body.
  */
-const stylesheet = readFileSync(
-  fileURLToPath(new URL("../origa_ui/input.css", import.meta.url)),
-  "utf8",
-);
+const stylesheetPath =
+  process.env.ORIGA_CSS_PATH ??
+  fileURLToPath(new URL("../origa_ui/input.css", import.meta.url));
+const stylesheet = readFileSync(stylesheetPath, "utf8");
 
-async function readSurfaceColors(page: Page): Promise<{
-  backdrop: string;
-  content: string;
-}> {
-  await page.setContent(`<style>${stylesheet}</style>
-    <div class="update-drawer-backdrop">
-      <div class="card update-drawer-content"></div>
-    </div>`);
-  return {
-    backdrop: await page
-      .locator(".update-drawer-backdrop")
-      .evaluate((element) => getComputedStyle(element).backgroundColor),
-    content: await page
-      .locator(".update-drawer-content")
-      .evaluate((element) => getComputedStyle(element).backgroundColor),
-  };
+function collectTokens(css: string): Map<string, string> {
+  const tokens = new Map<string, string>();
+  for (const [, name, value] of css.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
+    tokens.set(name, value.trim());
+  }
+  return tokens;
+}
+
+function declaredBackground(selector: string, css: string): string {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const rules = [
+    ...css.matchAll(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`, "g")),
+  ];
+  const rule = rules.at(-1);
+  assert.ok(rule, `missing rule ${selector}`);
+  const backgrounds = [...rule[1].matchAll(/background\s*:\s*([^;]+);/g)];
+  const background = backgrounds.at(-1);
+  assert.ok(background, `missing background in ${selector}`);
+  return background[1].trim();
+}
+
+function resolveColor(value: string, tokens: Map<string, string>): string {
+  const variable = value.match(/^var\((--[\w-]+)\)$/);
+  if (variable === null) return value;
+  const name = variable[1];
+  const resolved = tokens.get(name);
+  assert.ok(resolved !== undefined, `undefined CSS variable ${name}`);
+  return resolveColor(resolved, tokens);
 }
 
 describe("update drawer surface on the opaque backdrop", () => {
-  let browser: Browser;
-
-  before(async () => {
-    browser = await chromium.launch({
-      args: ["--disable-dev-shm-usage"],
-    });
-  });
-
-  after(async () => {
-    await browser.close();
-  });
-
-  it("keeps the drawer surface distinct from the veil color", async () => {
-    const page = await browser.newPage();
-    try {
-      const { backdrop, content } = await readSurfaceColors(page);
-      assert.match(backdrop, /^rgb\(/);
-      assert.match(content, /^rgb\(/);
-      assert.notEqual(
-        content,
-        backdrop,
-        `drawer surface ${content} must differ from backdrop ${backdrop}`,
-      );
-    } finally {
-      await page.close();
-    }
+  it("keeps the drawer surface distinct from the veil color", () => {
+    const tokens = collectTokens(stylesheet);
+    const backdrop = resolveColor(
+      declaredBackground(".update-drawer-backdrop", stylesheet),
+      tokens,
+    );
+    const content = resolveColor(
+      declaredBackground(".update-drawer-content", stylesheet),
+      tokens,
+    );
+    assert.notEqual(
+      content,
+      backdrop,
+      `drawer surface ${content} must differ from backdrop ${backdrop}`,
+    );
   });
 });
