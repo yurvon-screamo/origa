@@ -5,8 +5,50 @@
 
 use std::collections::HashSet;
 
+use crate::loaders::phrase_data_loader::load_phrase_details_batch;
 use origa::domain::{Card, LessonCard};
+use origa::traits::UserRepository;
+use origa::use_cases::{classify_orphaned_phrases, delete_phrase_cards_by_phrase_ids};
 use ulid::Ulid;
+
+/// Loads the details of the lesson's phrases and drops the cards whose
+/// loss is permanent; transient failures (a chunk not loaded yet — e.g.
+/// another batch holds it in flight, #540) keep the card in the lesson:
+/// rendering falls back until the details land, which is strictly better
+/// than silently shrinking the lesson for the rest of the session.
+pub(crate) async fn drop_permanently_missing<R: UserRepository>(
+    repository: &R,
+    phrase_ids: &[Ulid],
+    cards: &mut Vec<(Ulid, LessonCard)>,
+) {
+    let results = load_phrase_details_batch(phrase_ids).await;
+    let failed = failed_phrase_ids(phrase_ids, &results);
+    if failed.is_empty() {
+        return;
+    }
+    let (permanent, _transient) = classify_orphaned_phrases(&failed);
+    let deleted_from_lesson = retain_loaded_phrases(cards, &permanent);
+    if deleted_from_lesson.is_empty() {
+        tracing::warn!(
+            count = failed.len(),
+            "Kept transient-failed phrases in the lesson (details still arriving; nothing deleted)"
+        );
+        return;
+    }
+    if let Ok(Some(mut user)) = repository.get_current_user().await {
+        let deleted = delete_phrase_cards_by_phrase_ids(&mut user, &permanent);
+        if deleted > 0 {
+            if let Err(e) = repository.save(&user).await {
+                tracing::warn!("Failed to save user after phrase cleanup: {e}");
+            }
+        }
+    }
+    tracing::warn!(
+        deleted = deleted_from_lesson.len(),
+        phrase_ids = ?permanent.iter().take(5).collect::<Vec<_>>(),
+        "Removed permanently missing phrase cards from user deck"
+    );
+}
 
 /// Collects phrase ids whose batch load returned an error. `results` must be
 /// aligned with `phrase_ids` element-wise (the contract of

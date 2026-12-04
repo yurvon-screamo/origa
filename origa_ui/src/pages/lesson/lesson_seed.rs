@@ -1,4 +1,5 @@
-use origa::domain::LessonRandomizer;
+use origa::domain::{LessonData, LessonRandomizer, NativeLanguage, refresh_phrase_views};
+use origa::traits::UserRepository;
 
 /// The seed of this lesson's hand, when the URL names one: `/lesson?seed=7`
 /// builds the hand a test ordered. Without the parameter the seed is OS
@@ -28,9 +29,56 @@ pub(super) fn lesson_query() -> String {
         .unwrap_or_default()
 }
 
+/// Re-selects the review phrase views once their details are in the
+/// cache, before the lesson is published — on the lesson's own
+/// randomizer, so the seed still fixes the hand.
+pub(super) async fn refresh_phrase_views_after_details<R: UserRepository>(
+    repository: &R,
+    lesson_data: &mut LessonData,
+    native_language: NativeLanguage,
+    randomizer: &mut LessonRandomizer,
+) {
+    let refreshed = match repository.get_current_user().await {
+        Ok(Some(user)) => refresh_phrase_views(
+            lesson_data,
+            user.knowledge_set(),
+            native_language,
+            randomizer,
+        ),
+        _ => {
+            tracing::debug!("phrase view refresh skipped: user unavailable");
+            0
+        },
+    };
+    tracing::debug!(views = refreshed, "phrase views refreshed");
+}
+
 #[cfg(test)]
 mod tests {
-    use super::parse_lesson_seed;
+    use super::{lesson_randomizer, parse_lesson_seed};
+    use rand::RngCore;
+
+    #[test]
+    fn lesson_randomizer_follows_the_seed_of_the_query() {
+        // Arrange
+        let query = "?seed=42";
+
+        // Act
+        let first = lesson_randomizer(query).next_u64();
+        let second = lesson_randomizer(query).next_u64();
+
+        // Assert
+        assert_eq!(first, second);
+    }
+
+    #[test]
+    fn lesson_randomizer_without_a_seed_draws_entropy() {
+        // 64 random bits colliding is not a realistic outcome.
+        assert_ne!(
+            lesson_randomizer("").next_u64(),
+            lesson_randomizer("").next_u64()
+        );
+    }
 
     #[test]
     fn parse_lesson_seed_reads_a_decimal_seed() {
