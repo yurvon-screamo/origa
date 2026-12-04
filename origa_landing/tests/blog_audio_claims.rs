@@ -134,6 +134,17 @@ const ABSOLUTE_OFFLINE_CLAIMS: &[(&str, &[&str])] = &[
     ),
 ];
 
+const READMES: &[(&str, &str, &str)] = &[
+    ("../README.md", "live speech recognition", "whisper wasm"),
+    ("../README.ru.md", "живое распознавание", "локально"),
+    ("../README.ko.md", "실시간 음성 인식", "whisper wasm"),
+    (
+        "../README.vi.md",
+        "nhận dạng giọng nói trực tiếp",
+        "whisper wasm",
+    ),
+];
+
 const REQUIRED_MARKERS: &[(&str, &[&str])] = &[
     ("en", &["live microphone", "audio-file"]),
     ("ru", &["живой микрофон", "аудиофайл"]),
@@ -294,6 +305,11 @@ fn marketing_docs_keep_the_platform_asr_scoping() {
             "answer must declare {marker}: {answer}"
         );
     }
+    let whisper_answer = line_with(&objections, "cer whisper на японском");
+    assert!(
+        whisper_answer.contains("macos/ios/android") && whisper_answer.contains("локально"),
+        "Whisper answer must scope the live path: {whisper_answer}"
+    );
 
     let seo = read_rel("../docs/marketing/strategies/seo-authority-playbook.md").to_lowercase();
     let title = line_with(&seo, "черновик тайтла");
@@ -313,24 +329,46 @@ fn marketing_docs_keep_the_platform_asr_scoping() {
         !distribution.contains("local stt (whisper) for pronunciation feedback"),
         "pitch template must not declare unconditional local STT feedback"
     );
+    let listing = line_with(&distribution, "on-device, а живой микрофон");
+    assert!(
+        listing.contains("macos/ios/android") && listing.contains("whisper wasm"),
+        "listing template must scope the live path: {listing}"
+    );
+
+    let notes = read_rel("../marketing/en/product-notes.md").to_lowercase();
+    assert!(
+        !notes.contains("all ai on-device"),
+        "product facts must not promise all AI on-device"
+    );
+    let facts = line_with(&notes, "ocr and audio-file transcription on-device");
+    assert!(
+        facts.contains("macos/ios/android") && facts.contains("whisper wasm"),
+        "product facts must scope the live path: {facts}"
+    );
 }
 
 #[test]
 fn canonical_docs_match_the_live_asr_paths() {
-    let readme = read_rel("../README.md").to_lowercase();
-    for line in readme
-        .lines()
-        .filter(|line| line.contains("live speech recognition"))
-    {
+    for (path, marker, local) in READMES {
+        let readme = read_rel(path).to_lowercase();
+        let mut found = false;
+        for line in readme.lines().filter(|line| line.contains(marker)) {
+            found = true;
+            assert!(
+                line.contains("macos/ios/android"),
+                "{path} live-recognition line must scope platforms: {line}"
+            );
+        }
+        assert!(found, "{path} must contain {marker}");
         assert!(
-            line.contains("macos/ios/android") && line.contains("whisper wasm"),
-            "README live-recognition line must scope platforms: {line}"
+            readme.contains(local),
+            "{path} must keep the local path: {local}"
         );
     }
 
     let adr = read_rel("../docs/decisions/ADR-035-device-ai-apis-primary-with-fallback.md")
         .to_lowercase();
-    let web_row = line_with(&adr, "| web             |");
+    let web_row = line_with(&adr, "| web");
     assert!(
         web_row.contains("whisper wasm") && !web_row.contains("file only"),
         "ADR web live-ASR row must match the code: {web_row}"
