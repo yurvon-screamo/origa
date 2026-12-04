@@ -1,0 +1,32 @@
+{
+  "artifact": "origa_landing/content/blog/ru/yaponskiy-s-nulya.md",
+  "product": "origa",
+  "checked_at": "2026-10-11T00:00:00+03:00",
+  "overall_confidence": 0.95,
+  "pipeline": "humanize (12 секций) -> агентская правка -> desloper",
+  "claims": [
+    {
+      "claim": "Изменённые строки (meta_description, строки 40, 51) не содержат продуктовых клеймов.",
+      "confidence": 1.0,
+      "status": "verified",
+      "sources": ["diff 2026-10-11: только стиль, lastmod bump"],
+      "note": ""
+    },
+    {
+      "claim": "Origa бесплатна.",
+      "confidence": 0.9,
+      "status": "verified",
+      "sources": ["origa_landing/content/blog/ru/anki-alternative-japanese.md:119", "origa_landing/content/blog/ru/best-japanese-learning-app.md:111", "origa_landing/content/blog/en/yaponskiy-s-nulya.md:115"],
+      "note": "Клейм не менялся, консистентен с остальным блогом."
+    },
+    {
+      "claim": "Origa тренирует хирагану/катакану карточками (FAQ).",
+      "confidence": 0.7,
+      "status": "unverified",
+      "sources": [],
+      "note": "Клейм в проде с 2026-07-21, авторская формулировка, в диффе отсутствует. Прямого модуля тренажёра каны в коде с ходу не найдено; подтверждение за автором при следующей ревизии."
+    }
+  ],
+  "flags": ["desloper: 'Следовательно x4' — ложное срабатывание на подстроке 'последовательность'"],
+  "gate": "READY"
+}

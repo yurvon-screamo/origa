@@ -4,7 +4,7 @@
 > **Date:** 2026-06-26
 > **Stage:** Pre-launch, zero domain authority, foundational SEO
 > **Scope:** 4 markets (EN / RU / VI / KO), repo + README + landing content
-> **Sources:** `docs/marketing/research/2026-09-16-keyword-research.md`,, kana-dojo deep-dive, ADR-007/011/013/014, `docs/landing-content-plan.md`, landing source (`origa_landing/`)
+> **Sources:** `docs/marketing/research/2026-09-16-keyword-research.md`, kana-dojo deep-dive, ADR-007/011/013/014, landing source (`origa_landing/`)
 
 ---
 
@@ -112,7 +112,7 @@ Markets NOT covered (ID, ES) — explicit per user scope. Existing `README` ment
 
 ### Brand rules (content constraints)
 
-`docs/landing-content-plan.md` §10 forbids in landing copy: **pricing, open source, license, BSL**. `free` / `бесплатно` / `miễn phí` / `무료` is **permitted** — the app is currently free to use; plan §10 updated 2026-06-26 per product-owner decision. These "free" keywords are now used in home + download meta across all 4 locales (strong transactional/commercial-intent keywords per `keyword-research-report.md`: `japanese learning app free`, `изучение японского бесплатно`, `học tiếng nhật miễn phí`, `무료 일본어 공부 앱 추천`).
+Brand rules (content constraints): landing copy forbids **pricing, open source, license, BSL** — a product-owner rule formerly codified in `docs/landing-content-plan.md` §10 (the rules stay in force there). `free` / `бесплатно` / `miễn phí` / `무료` is **permitted** — the app is currently free to use; the rule was updated 2026-06-26 per product-owner decision ("free" removed from the forbidden list). These "free" keywords are now used in home + download meta across all 4 locales (strong transactional/commercial-intent keywords per `keyword-research-report.md`: `japanese learning app free`, `изучение японского бесплатно`, `học tiếng nhật miễn phí`, `무료 일본어 공부 앱 추천`).
 
 > README and GitHub repo description: "free" avoided there for consistency with the BSL license framing (README has a License section explaining BSL restrictions).
 
@@ -234,9 +234,9 @@ Beyond meta: every VI string referencing "Kanji"/"kanji" in feature names, insig
 
 ## 10. Brand Constraints & Red Lines (do not violate)
 
-From `docs/landing-content-plan.md` §10 + DESIGN.md + AGENTS.md:
+Product-owner decisions (formerly codified in `docs/landing-content-plan.md` §10 — the rules stay in force there) + DESIGN.md + AGENTS.md:
 
-1. **No mentions of:** pricing, free, open source, license, BSL (in landing copy).
+1. **No mentions of:** pricing, open source, license, BSL (in landing copy). `free` is permitted per product-owner decision 2026-06-26 (used in home + download meta across all locales).
 2. Respect competitors — never disparage (no "X is bad"; only "X is best for Y, Origa for Z").
 3. No exaggerations / superlatives / forbidden words (see `@marketer` brand voice: no "revolutionary", "seamless", "cutting-edge", etc.).
 4. No emoji in technical/release writing (README, release notes). README currently uses emoji headers — that is a pre-existing repo convention and is retained.
@@ -271,7 +271,7 @@ From `docs/landing-content-plan.md` §10 + DESIGN.md + AGENTS.md:
 
 ## 12. Factcheck status
 
-Claims in this doc are verified against: repo source (`content/*.rs`, `components/seo.rs`, `tests/`), ADR-007/011, `docs/landing-content-plan.md`, `docs/marketing/research/2026-09-16-keyword-research.md`,, and the kana-dojo GitHub API data. Detailed per-claim confidence in `.factcheck.json` (generated after content rewrites land).
+Claims in this doc are verified against: repo source (`content/*.rs`, `components/seo.rs`, `tests/`), ADR-007/011, `docs/marketing/research/2026-09-16-keyword-research.md`, and the kana-dojo GitHub API data. Detailed per-claim confidence in `.factcheck.json` (generated after content rewrites land).
 
 External/unverified signals (marked, not asserted as fact):
 
