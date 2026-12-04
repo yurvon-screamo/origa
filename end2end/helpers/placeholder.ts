@@ -6,8 +6,11 @@ interface PlaceholderLook {
   text: string;
 }
 
-/** Reads the painted placeholder, not the CSS source (uwuwu#1874). */
-async function readLook(page: Page, testId: string): Promise<PlaceholderLook> {
+/** Reads the painted placeholder, not the CSS source (uwuwu#1800/#1874). */
+export async function readPlaceholderLook(
+  page: Page,
+  testId: string,
+): Promise<PlaceholderLook> {
   const look = await page.evaluate((id) => {
     const field = document.querySelector(`[data-testid="${id}"]`) as
       | HTMLInputElement
@@ -25,7 +28,18 @@ async function readLook(page: Page, testId: string): Promise<PlaceholderLook> {
   return look!;
 }
 
-function colorAlpha(color: string): number {
+export async function placeholderColor(
+  page: Page,
+  testId: string,
+): Promise<string> {
+  const look = await readPlaceholderLook(page, testId);
+  expect(look.color, `${testId} placeholder has a computed color`).toBeTruthy();
+  return look.color;
+}
+
+export function colorAlpha(color: string): number {
+  // `rgba(r, g, b, a)` — alpha is the last number; `oklch(...)` /
+  // `color(srgb ... / a)` — alpha follows the slash; no slash = opaque.
   if (color.startsWith("rgba")) {
     const values = color.match(/[\d.]+/g);
     return values ? Number.parseFloat(values[values.length - 1]) : Number.NaN;
@@ -38,12 +52,12 @@ function colorAlpha(color: string): number {
   return 1;
 }
 
-/** A content hint is sentence case: no CSS uppercasing (uwuwu#1874). */
+/** A content hint is sentence case: no CSS uppercasing (uwuwu#1800/#1874). */
 export async function expectSentenceCasePlaceholder(
   page: Page,
   testId: string,
 ): Promise<void> {
-  const look = await readLook(page, testId);
+  const look = await readPlaceholderLook(page, testId);
   expect(look.transform, `${testId} placeholder is not uppercased`).toBe(
     "none",
   );
@@ -57,6 +71,30 @@ export async function expectSentenceCasePlaceholder(
   }
 }
 
+/** The hint is painted before focus: a readable placeholder is part of the contract. */
+export async function expectPlaceholderPainted(
+  page: Page,
+  testId: string,
+): Promise<void> {
+  const alpha = colorAlpha(await placeholderColor(page, testId));
+  expect(
+    alpha,
+    `${testId} placeholder is painted before focus (alpha > 0)`,
+  ).toBeGreaterThan(0);
+}
+
+/** Read-only probe: the focused field has a fully transparent hint. */
+export async function expectPlaceholderTransparent(
+  page: Page,
+  testId: string,
+): Promise<void> {
+  const alpha = colorAlpha(await placeholderColor(page, testId));
+  expect(
+    alpha,
+    `${testId} placeholder is fully transparent while focused`,
+  ).toBe(0);
+}
+
 /** The caret never overlaps a hint: the placeholder fades on focus. */
 export async function expectPlaceholderHiddenOnFocus(
   page: Page,
@@ -64,10 +102,6 @@ export async function expectPlaceholderHiddenOnFocus(
 ): Promise<void> {
   await page.getByTestId(testId).click();
   await expect(async () => {
-    const look = await readLook(page, testId);
-    expect(
-      colorAlpha(look.color),
-      `${testId} placeholder transparent on focus`,
-    ).toBe(0);
+    await expectPlaceholderTransparent(page, testId);
   }).toPass({ timeout: 5_000 });
 }
