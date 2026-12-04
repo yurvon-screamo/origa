@@ -574,6 +574,7 @@ fn InputStage(
             <Input
                 value=input_text
                 placeholder=Signal::derive(|| "例えば、本を読みます。".to_string())
+                class=Signal::derive(|| "input-hint".to_string())
                 rows=Signal::derive(|| Some(10))
                 test_id="words-drawer-textarea"
             />

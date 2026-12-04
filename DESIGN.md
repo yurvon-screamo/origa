@@ -506,7 +506,8 @@ Hover-эффект: псевдо-элемент `::before` с
 Placeholder всегда uppercase с letter-spacing — это фирменный паттерн.
 Исключение: многострочное поле комментария формы обратной связи
 (`.feedback-comment`) — sentence case, без `text-transform`, плейсхолдер
-скрывается при фокусе (uwuwu#1800, US-2).
+скрывается при фокусе (uwuwu#1800, US-2); содержательные подсказки
+(`.input-hint`) — тот же scoped-режим (uwuwu#1874).
 
 ### Tag
 

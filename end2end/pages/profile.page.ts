@@ -1,5 +1,9 @@
 import { Page, Locator, expect } from "@playwright/test";
 import { BasePage } from "./base.page";
+import {
+  expectPlaceholderHiddenOnFocus,
+  expectSentenceCasePlaceholder,
+} from "../helpers/placeholder.ts";
 
 export class ProfilePage extends BasePage {
   readonly profilePage: Locator;
@@ -127,6 +131,13 @@ export class ProfilePage extends BasePage {
     await this.page
       .getByTestId("profile-page")
       .waitFor({ state: "visible", timeout: 15_000 });
+  }
+
+  /** uwuwu#1874: the name prompt is a sentence hint, not a label. */
+  async expectHintPlaceholder(): Promise<void> {
+    await expect(this.usernameInput).toBeVisible();
+    await expectSentenceCasePlaceholder(this.page, "profile-username-input");
+    await expectPlaceholderHiddenOnFocus(this.page, "profile-username-input");
   }
 
   async waitForAutoSave(): Promise<void> {

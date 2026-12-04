@@ -1,5 +1,9 @@
 import { Page, Locator, expect } from "@playwright/test";
 import { BasePage } from "./base.page";
+import {
+  expectPlaceholderHiddenOnFocus,
+  expectSentenceCasePlaceholder,
+} from "../helpers/placeholder.ts";
 
 type WordsFilterType = "Все" | "Новые" | "Сложные" | "В процессе" | "Изученные";
 
@@ -520,5 +524,12 @@ export class WordsPage extends BasePage {
 
   async clickLoadMore(): Promise<void> {
     await this.loadMoreButton.click();
+  }
+
+  /** uwuwu#1874: the Japanese example is a content hint, not a label. */
+  async expectHintPlaceholder(): Promise<void> {
+    await expect(this.drawerTextarea).toBeVisible();
+    await expectSentenceCasePlaceholder(this.page, "words-drawer-textarea");
+    await expectPlaceholderHiddenOnFocus(this.page, "words-drawer-textarea");
   }
 }
