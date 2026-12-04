@@ -112,7 +112,7 @@ Markets NOT covered (ID, ES) — explicit per user scope. Existing `README` ment
 
 ### Brand rules (content constraints)
 
-Brand rules (content constraints): landing copy forbids **pricing, open source, license, BSL** — a product-owner rule formerly codified in `docs/landing-content-plan.md` §10 (the rules stay in force there). `free` / `бесплатно` / `miễn phí` / `무료` is **permitted** — the app is currently free to use; the rule was updated 2026-06-26 per product-owner decision ("free" removed from the forbidden list). These "free" keywords are now used in home + download meta across all 4 locales (strong transactional/commercial-intent keywords per `keyword-research-report.md`: `japanese learning app free`, `изучение японского бесплатно`, `học tiếng nhật miễn phí`, `무료 일본어 공부 앱 추천`).
+Brand rules (content constraints): landing copy forbids **pricing, open source, license, BSL** — a product-owner rule, documented in `docs/landing-content-plan.md` §10. `free` / `бесплатно` / `miễn phí` / `무료` is **permitted** — the app is currently free to use; the rule was updated 2026-06-26 per product-owner decision ("free" removed from the forbidden list). These "free" keywords are now used in home + download meta across all 4 locales (strong transactional/commercial-intent keywords per `keyword-research-report.md`: `japanese learning app free`, `изучение японского бесплатно`, `học tiếng nhật miễn phí`, `무료 일본어 공부 앱 추천`).
 
 > README and GitHub repo description: "free" avoided there for consistency with the BSL license framing (README has a License section explaining BSL restrictions).
 
@@ -234,7 +234,7 @@ Beyond meta: every VI string referencing "Kanji"/"kanji" in feature names, insig
 
 ## 10. Brand Constraints & Red Lines (do not violate)
 
-Product-owner decisions (formerly codified in `docs/landing-content-plan.md` §10 — the rules stay in force there) + DESIGN.md + AGENTS.md:
+Product-owner decisions (documented in `docs/landing-content-plan.md` §10) + DESIGN.md + AGENTS.md:
 
 1. **No mentions of:** pricing, open source, license, BSL (in landing copy). `free` is permitted per product-owner decision 2026-06-26 (used in home + download meta across all locales).
 2. Respect competitors — never disparage (no "X is bad"; only "X is best for Y, Origa for Z").
