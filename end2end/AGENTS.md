@@ -116,7 +116,9 @@ that disagree with the declared port trio, or an output directory inside the
 repository fail the run before a pixel is written. The capture repeats the
 baked-URL check against the served bundle (`shots/bundle.ts`) and writes the
 values it read into the manifest — an expected URL is never a substitute for
-the served one. Then the Playwright
+the served one. Port matching is anchored at the digit boundary, including
+the edge of a 64 KB scan chunk, so a longer port cannot pass as a prefix.
+Then the Playwright
 driver (`screenshots-spec/capture.spec.ts`) takes the screenshots, and the
 CLI writes the captures into the registry
 (`docs/ui-screenshots/shots/`) and prints the markdown block for a pull
