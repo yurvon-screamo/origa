@@ -1,6 +1,7 @@
 import { Page, Locator, expect } from "@playwright/test";
 import { BasePage } from "./base.page";
 import { parseShadowLayers } from "../helpers/box-shadow.ts";
+import { expectHeaderAxis as expectModalHeaderAxis } from "../helpers/modal-axis.ts";
 import {
   colorAlpha,
   expectPlaceholderPainted,
@@ -211,30 +212,11 @@ export class FeedbackPage extends BasePage {
     }).toPass({ timeout: 5_000 });
   }
 
-  /** US-2 (uwuwu#1800): the X shares the title's horizontal axis. */
+  /** US-2 (uwuwu#1800): the X shares the title's first-line axis.
+   *  Uses the same probe as every other modal (uwuwu#1875) so a wrapped
+   *  feedback title cannot pass with the X between the lines. */
   async expectHeaderAxis(): Promise<void> {
-    await expect(async () => {
-      const delta = await this.page.evaluate(() => {
-        const centerY = (selector: string) => {
-          const el = document.querySelector(selector);
-          if (!el) return null;
-          const r = el.getBoundingClientRect();
-          return r.y + r.height / 2;
-        };
-        // The title has no data-testid marker — the drawer-header class is
-        // the only handle.
-        const title = centerY(".feedback-modal h3.drawer-header");
-        const close = centerY('[data-testid="feedback-modal-close"]');
-        return title !== null && close !== null
-          ? Math.abs(title - close)
-          : null;
-      });
-      expect(delta, "axis probe found both nodes").not.toBeNull();
-      expect(
-        delta as number,
-        "the X sits on the title's horizontal axis",
-      ).toBeLessThanOrEqual(4);
-    }).toPass({ timeout: 5_000 });
+    await expectModalHeaderAxis(this.page, "feedback-modal");
   }
 
   private cancelOpacity(): Promise<string | null> {
