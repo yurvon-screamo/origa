@@ -172,7 +172,7 @@ mod tests {
     }
 
     use super::drop_permanently_missing;
-    use origa::domain::{LessonCard, OrigaError, User};
+    use origa::domain::{OrigaError, User};
     use origa::traits::UserRepository;
     use std::future::Future;
     use ulid::Ulid;
@@ -192,16 +192,17 @@ mod tests {
     }
 
     /// Covers the early exit only: an empty failure list never reaches
-    /// the retention and deletion branches below it.
+    /// the retention and deletion branches, and the hand comes through
+    /// untouched.
     #[tokio::test]
-    async fn an_empty_failure_list_returns_early() {
+    async fn an_empty_failure_list_keeps_the_cards() {
         // Arrange
-        let mut cards: Vec<(Ulid, LessonCard)> = vec![];
+        let mut cards = vec![phrase_slot(Ulid::new())];
 
         // Act
         drop_permanently_missing(&NoUser, &[], &mut cards).await;
 
         // Assert
-        assert!(cards.is_empty(), "nothing failed — nothing to drop");
+        assert_eq!(cards.len(), 1, "nothing failed — nothing to drop");
     }
 }

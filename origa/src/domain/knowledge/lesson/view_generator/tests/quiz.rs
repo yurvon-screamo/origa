@@ -601,9 +601,9 @@ mod grammar_rule_pos_pin {
     use super::*;
     use crate::corpus::real_dictionaries_or_skip;
     use crate::domain::PartOfSpeech;
+    use crate::domain::Question;
     use crate::domain::knowledge::{GrammarRuleCard, KnowledgeSet, VocabularyCard};
     use crate::domain::memory::{Difficulty, MemoryState, Stability};
-    use crate::domain::{JapaneseLevel, Question};
     use chrono::Utc;
     use ulid::Ulid;
 
@@ -624,15 +624,19 @@ mod grammar_rule_pos_pin {
             ));
     }
 
+    /// The rule formats both verbs and adjectives; the lesson takes the
+    /// FIRST part of speech of `apply_to()`, and that order is fixed by
+    /// the declaration order of `PartOfSpeech` — not by a hash layout.
     #[test]
-    fn a_multi_pos_rule_takes_the_same_part_of_speech_on_every_run() {
+    fn a_multi_pos_rule_takes_its_first_part_of_speech() {
         real_dictionaries_or_skip!();
 
         // Arrange: ～すぎる formats both verbs and adjectives.
         let rule_id = Ulid::from_string("01G000000000000000WG000000").expect("rule id");
-        if crate::dictionary::grammar::get_rule_by_id(&rule_id).is_none() {
-            return;
-        }
+        assert!(
+            crate::dictionary::grammar::get_rule_by_id(&rule_id).is_some(),
+            "the corpus rule ～すぎる must be in the pinned corpus",
+        );
         let mut ks = KnowledgeSet::new();
         for word in ["食べる", "飲む", "読む"] {
             known_word(&mut ks, word, PartOfSpeech::Verb);
@@ -641,9 +645,8 @@ mod grammar_rule_pos_pin {
             known_word(&mut ks, word, PartOfSpeech::IAdjective);
         }
         let grammar_card = Card::Grammar(GrammarRuleCard::new_test_with_id(rule_id));
-        let _ = JapaneseLevel::N4;
 
-        // Act: two runs of one seed, each on its own process-wide state.
+        // Act: the quiz of two seeds over the same hand.
         let word_of = |seed: u64| -> String {
             match generation::generate_grammar_quiz(
                 grammar_card.clone(),
@@ -658,13 +661,14 @@ mod grammar_rule_pos_pin {
             }
         };
         let first = word_of(7);
-        let second = word_of(7);
+        let second = word_of(8);
 
-        // Assert
-        assert_eq!(first, second, "one seed must pick one word");
-        assert!(
-            ["食べる", "飲む", "読む"].contains(&first.as_str()),
-            "the rule takes its first part of speech — the verb, got {first}"
-        );
+        // Assert: verbs — the first part of speech of the rule — both times.
+        for word in [&first, &second] {
+            assert!(
+                ["食べる", "飲む", "読む"].contains(&word.as_str()),
+                "the rule takes its first part of speech — the verb, got {word}"
+            );
+        }
     }
 }

@@ -71,7 +71,7 @@ interface KanjiWalk {
 async function answerWith(
   page: Page,
   revealId: string,
-  advanceId = "lesson-card-next-btn",
+  advanceId: string,
 ): Promise<void> {
   await page
     .getByTestId(revealId)

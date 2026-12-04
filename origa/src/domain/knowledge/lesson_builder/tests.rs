@@ -2697,6 +2697,11 @@ fn hand_shape(lesson: &LessonData) -> Vec<&LessonCardView> {
 fn same_seed_builds_the_same_hand_with_companions_and_quiz_options() {
     // Arrange
     real_dictionaries_or_skip!();
+    // The example index is process-wide; the mixed-hand test installs one
+    // with refs for words of this fixture.
+    let _example_index = crate::dictionary::example::EXAMPLE_INDEX_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let ks = hard_vocab_set(false);
 
     // Act

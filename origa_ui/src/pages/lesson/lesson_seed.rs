@@ -111,7 +111,10 @@ mod tests {
 #[cfg(test)]
 mod refresh_tests {
     use super::refresh_phrase_views_after_details;
-    use origa::domain::{LessonData, LessonRandomizer, NativeLanguage, OrigaError, User};
+    use origa::domain::{
+        Card, LessonCard, LessonCardView, LessonData, LessonRandomizer, NativeLanguage, OrigaError,
+        PhraseCard, User,
+    };
     use origa::traits::UserRepository;
     use std::future::Future;
     use ulid::Ulid;
@@ -133,14 +136,21 @@ mod refresh_tests {
     }
 
     /// Covers the early exit only: with no current user the refresh has
-    /// nothing to rebuild from. The branch with a user (the actual view
-    /// rebuild) needs the phrase cache and is not unit-tested here.
+    /// nothing to rebuild from, and the hand must come through untouched.
+    /// The branch with a user (the actual view rebuild) needs the phrase
+    /// cache and is not unit-tested here.
     #[tokio::test]
-    async fn refresh_without_a_user_returns_early() {
+    async fn refresh_without_a_user_keeps_the_hand() {
         // Arrange
+        let card_id = Ulid::new();
+        let hand = LessonCard::new(
+            card_id,
+            LessonCardView::Normal(Card::Phrase(PhraseCard::new(card_id))),
+            false,
+        );
         let mut lesson = LessonData {
-            cards: vec![],
-            core_count: 0,
+            cards: vec![(card_id, hand.clone())],
+            core_count: 1,
         };
         let mut randomizer = LessonRandomizer::from_seed(7);
 
@@ -154,6 +164,7 @@ mod refresh_tests {
         .await;
 
         // Assert
-        assert!(lesson.cards.is_empty(), "no user — no view to rebuild");
+        assert_eq!(lesson.cards.len(), 1, "no user — the hand stays");
+        assert_eq!(lesson.cards[0].1, hand, "no user — the card is untouched");
     }
 }
