@@ -5,10 +5,12 @@ path `.agents/skills/changelog-video` (upstream: repo-native skill), licensed
 Apache-2.0. A copy of the license accompanies this directory as `LICENSE`
 (§4(a)).
 
-Snapshot base: the package as vendored is byte-identical to upstream at commit
-`e8cbf0ca85` (2026-09-14). Current upstream HEAD has diverged since: it adds
-`await` to the player seek calls (`SKILL.md`, `references/build-spec.md`, later upstream commit `fc13420de8`) and a `skill-scripts` header comment —
-those differences come from the snapshot, not from edits here.
+Snapshot base: before local edits, the package was byte-identical to upstream
+at commit `e8cbf0ca85` (2026-09-14); two files have local changes since (below).
+Current upstream HEAD has diverged too: it adds `await` to the player seek
+calls (`SKILL.md`, `references/build-spec.md`, later upstream commit
+`fc13420de8`) and a `skill-scripts` header comment — those differences come
+from the snapshot, not from edits here.
 
 Local modifications (Apache-2.0 §4(b)):
 
