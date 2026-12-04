@@ -147,6 +147,14 @@ fn read_rel(rel: &str) -> String {
     fs::read_to_string(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
 }
 
+/// Assertions must land on the authoritative line, not on a neighbouring
+/// line that happens to mention the same platform or service.
+fn line_with<'a>(text: &'a str, marker: &str) -> &'a str {
+    text.lines()
+        .find(|line| line.contains(marker))
+        .unwrap_or_else(|| panic!("no line containing {marker}"))
+}
+
 fn forbidden_for(locale: &str) -> &'static [&'static str] {
     FORBIDDEN_CLAIMS
         .iter()
@@ -268,33 +276,69 @@ fn llms_txt_drops_the_fully_offline_promise() {
 #[test]
 fn marketing_docs_keep_the_platform_asr_scoping() {
     let positioning = read_rel("../docs/marketing/product-positioning.md").to_lowercase();
+    let autonomy = line_with(&positioning, "автономность:");
     assert!(
-        !positioning.contains("живой микрофон требует сервиса ос"),
-        "positioning must not claim an unconditional OS-service microphone"
-    );
-    assert!(
-        positioning.contains("macos/ios/android") && positioning.contains("локально"),
-        "positioning must scope the microphone path to platforms"
+        autonomy.contains("macos/ios/android") && autonomy.contains("локально"),
+        "autonomy line must scope the microphone path: {autonomy}"
     );
 
     let objections = read_rel("../docs/marketing/playbooks/objections-handling.md").to_lowercase();
+    let answer = line_with(&objections, "> исходный код на github под bsl");
     assert!(
-        !objections.contains("единственные сетевые вызовы"),
-        "objection answer must not claim CDN-only network traffic"
+        !answer.contains("единственные сетевые вызовы"),
+        "objection answer must not claim CDN-only network traffic: {answer}"
     );
-    assert!(
-        objections.contains("trailbase") && objections.contains("sentry"),
-        "objection answer must keep the declared network paths"
-    );
+    for marker in ["cdn", "trailbase", "sentry", "umami"] {
+        assert!(
+            answer.contains(marker),
+            "answer must declare {marker}: {answer}"
+        );
+    }
 
     let seo = read_rel("../docs/marketing/strategies/seo-authority-playbook.md").to_lowercase();
+    let title = line_with(&seo, "черновик тайтла");
     assert!(
-        !seo.contains("runs fully offline"),
-        "HN draft title must not promise full offline work"
+        title.contains("offline-first") && !title.contains("runs fully offline"),
+        "HN title must keep the scoped offline claim: {title}"
+    );
+
+    let distribution =
+        read_rel("../docs/marketing/strategies/origa-distribution-platforms.md").to_lowercase();
+    let pitch = line_with(&distribution, "2. audio-file transcription");
+    assert!(
+        pitch.contains("macos") && pitch.contains("whisper"),
+        "pitch must scope audio transcription: {pitch}"
     );
     assert!(
-        seo.contains("offline-first"),
-        "HN draft title must keep the scoped offline claim"
+        !distribution.contains("local stt (whisper) for pronunciation feedback"),
+        "pitch template must not declare unconditional local STT feedback"
+    );
+}
+
+#[test]
+fn canonical_docs_match_the_live_asr_paths() {
+    let readme = read_rel("../README.md").to_lowercase();
+    for line in readme
+        .lines()
+        .filter(|line| line.contains("live speech recognition"))
+    {
+        assert!(
+            line.contains("macos/ios/android") && line.contains("whisper wasm"),
+            "README live-recognition line must scope platforms: {line}"
+        );
+    }
+
+    let adr = read_rel("../docs/decisions/ADR-035-device-ai-apis-primary-with-fallback.md")
+        .to_lowercase();
+    let web_row = line_with(&adr, "| web             |");
+    assert!(
+        web_row.contains("whisper wasm") && !web_row.contains("file only"),
+        "ADR web live-ASR row must match the code: {web_row}"
+    );
+    let web_note = line_with(&adr, "web live-microphone asr runs locally");
+    assert!(
+        web_note.contains("whisper wasm"),
+        "ADR web note must keep the local path: {web_note}"
     );
 }
 
