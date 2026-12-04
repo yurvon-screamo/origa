@@ -33,6 +33,9 @@ const FORBIDDEN_CLAIMS: &[(&str, &[&str])] = &[
             "all run on-device",
             "speech-to-text models run locally",
             "speech recognition models run locally",
+            "a live microphone uses the operating system's speech service",
+            "a live microphone uses the platform speech service",
+            "live microphone always uses",
         ],
     ),
     (
@@ -44,6 +47,8 @@ const FORBIDDEN_CLAIMS: &[(&str, &[&str])] = &[
             "локальный speech-to-text",
             "локальный stt",
             "модели ocr и распознавания речи работают локально",
+            "живой микрофон использует сервис распознавания речи ос",
+            "живой микрофон использует сервис ос",
         ],
     ),
     (
@@ -54,6 +59,7 @@ const FORBIDDEN_CLAIMS: &[(&str, &[&str])] = &[
             "すべて端末上で動きます",
             "ローカル音声認識（whisper）",
             "ocrと音声認識モデルはローカルで動作する",
+            "ライブマイクはosの音声認識サービスを使用します",
         ],
     ),
     (
@@ -64,6 +70,7 @@ const FORBIDDEN_CLAIMS: &[(&str, &[&str])] = &[
             "모두 온디바이스에서 실행됩니다",
             "로컬 stt(whisper)",
             "ocr 및 음성 인식 모델이 로컬에서 실행",
+            "실시간 마이크는 os 음성 인식 서비스를 사용합니다",
         ],
     ),
     (
@@ -74,6 +81,55 @@ const FORBIDDEN_CLAIMS: &[(&str, &[&str])] = &[
             "đều chạy trên thiết bị",
             "stt cục bộ (whisper)",
             "các mô hình ocr và nhận dạng giọng nói chạy cục bộ",
+            "microphone trực tiếp dùng dịch vụ nhận dạng giọng nói của hệ điều hành",
+            "microphone trực tiếp dùng dịch vụ os",
+        ],
+    ),
+];
+
+/// Absolute offline promises contradict the platform-service paths disclosed
+/// in the same article. Each entry is a fragment from a promise that has
+/// actually shipped; the test holds the whole class, not one known instance.
+const ABSOLUTE_OFFLINE_CLAIMS: &[(&str, &[&str])] = &[
+    (
+        "en",
+        &[
+            "all of origa works",
+            "no feature in origa's normal flow",
+            "everything else works without",
+            "the whole feature set",
+        ],
+    ),
+    (
+        "ru",
+        &[
+            "весь функционал origa работает",
+            "нет функции, требующей интернет",
+            "всё остальное работает без",
+        ],
+    ),
+    (
+        "ja",
+        &[
+            "origaのすべてがそこで動きます",
+            "接続を必要とする機能はありません",
+            "それ以外はすべて接続なしで動きます",
+        ],
+    ),
+    (
+        "ko",
+        &[
+            "origa의 전체 기능 세트가 작동합니다",
+            "인터넷 연결을 요구하는 기능은 없습니다",
+            "나머지는 없이 작동합니다",
+        ],
+    ),
+    (
+        "vi",
+        &[
+            "toàn bộ tính năng của origa hoạt động",
+            "đòi hỏi kết nối internet",
+            "mọi thứ khác hoạt động không cần",
         ],
     ),
 ];
@@ -99,6 +155,14 @@ fn forbidden_for(locale: &str) -> &'static [&'static str] {
         .unwrap_or_else(|| panic!("no claim inventory for locale {locale}"))
 }
 
+fn absolute_for(locale: &str) -> &'static [&'static str] {
+    ABSOLUTE_OFFLINE_CLAIMS
+        .iter()
+        .find(|(code, _)| *code == locale)
+        .map(|(_, patterns)| *patterns)
+        .unwrap_or_else(|| panic!("no offline inventory for locale {locale}"))
+}
+
 #[test]
 fn articles_drop_false_offline_and_local_stt_promises() {
     for locale in LOCALES {
@@ -109,6 +173,22 @@ fn articles_drop_false_offline_and_local_stt_promises() {
                 assert!(
                     !article.contains(claim),
                     "{locale}/{slug} still promises: {claim}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn articles_drop_absolute_offline_promises() {
+    for locale in LOCALES {
+        let claims = absolute_for(locale);
+        for slug in SCOPED_SLUGS {
+            let article = read_rel(&format!("content/blog/{locale}/{slug}.md")).to_lowercase();
+            for claim in claims {
+                assert!(
+                    !article.contains(claim),
+                    "{locale}/{slug} still promises full offline capability: {claim}"
                 );
             }
         }
@@ -193,13 +273,40 @@ async fn rendered_articles_disclose_the_platform_asr_matrix() {
         } else {
             format!("/{locale}")
         };
+        // JA has no native blog articles: /ja/blog/<slug> serves the EN
+        // article as a noindex fallback, so its markers are the EN ones.
+        let marker_locale = if *locale == "ja" { "en" } else { *locale };
+        let markers = REQUIRED_MARKERS
+            .iter()
+            .find(|(code, _)| *code == marker_locale)
+            .map(|(_, values)| *values)
+            .unwrap_or_else(|| panic!("no marker inventory for locale {marker_locale}"));
         for slug in MAIN_SLUGS {
             let (status, body) = get(&format!("{prefix}/blog/{slug}")).await;
             assert_eq!(status, StatusCode::OK, "{locale}/{slug} must render");
-            for marker in ["macOS", "Apple"] {
+            if *locale == "ja" {
                 assert!(
-                    body.contains(marker),
+                    body.contains(r#"name="robots" content="noindex"#),
+                    "JA fallback must stay noindex"
+                );
+            }
+            let rendered = body.to_lowercase();
+            for marker in ["macos", "apple", "google"] {
+                assert!(
+                    rendered.contains(marker),
                     "rendered {locale}/{slug} must disclose {marker}"
+                );
+            }
+            for marker in markers {
+                assert!(
+                    rendered.contains(&marker.to_lowercase()),
+                    "rendered {locale}/{slug} must distinguish {marker}"
+                );
+            }
+            for claim in absolute_for(marker_locale) {
+                assert!(
+                    !rendered.contains(claim),
+                    "rendered {locale}/{slug} still promises full offline: {claim}"
                 );
             }
         }
