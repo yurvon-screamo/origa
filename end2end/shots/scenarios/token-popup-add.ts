@@ -9,7 +9,7 @@ import {
   captureHiddenState,
   expectOfferState,
   findSurfaceByText,
-} from "./token-popup-hidden.ts";
+} from "./token-popup-verify.ts";
 
 /**
  * The quick-add action of the token popup (uwuwu#1799): hidden for a word
@@ -76,21 +76,16 @@ async function openCandidateTokens(
 }
 
 /**
- * The proof tail of one token, in-page throughout. The use case is
- * complete when its sync push lands on the server (the network witness
- * works even while the page's main thread is busy deflating the
- * multi-megabyte push payload — in-page probes would stall with it).
- * Then the SAME page's token is reopened — no navigation between the
- * click and the hidden verdict — and the /words search counter proves
- * exactly one card. The breadcrumb walk to /words happens only after
- * the `after` frame: the SPA nav keeps the WASM instance alive, a full
- * reload here would drop the fresh card from the session.
+ * Captures the post-completion frame on the same page: the network
+ * witness proves the sync push landed, then the token reopened here
+ * must report `data-add-settled="true"` — a resolved use case, not an
+ * in-flight `Adding` — together with `in-deck`. The frame proves the
+ * no-reload step of the BDD scenario.
  */
-async function completeQuickAddProof(ctx: {
+async function capturePostCompletionFrame(ctx: {
   page: Page;
   sink: ShotSink;
   word: string;
-  forms: string[];
   remoteWrite: Promise<{ ok: () => boolean; status: () => number }>;
 }): Promise<void> {
   const write = await ctx.remoteWrite;
@@ -100,37 +95,45 @@ async function completeQuickAddProof(ctx: {
   ).toBe(true);
   console.warn("[shots:token-popup-add] sync push landed");
 
-  // Reopen in-page: the token surface from the click is still mounted,
-  // the gate performs a fresh repository read and the button is gone —
-  // this frame IS the no-reload post-completion state.
+  // The token surface from the click is still mounted; reopening the
+  // same element is what makes this a no-reload check.
   const reopened = await findSurfaceByText(ctx.page, ctx.word);
   if (reopened === null || !(await openToken(ctx.page, reopened, ctx.word))) {
     throw new Error("could not reopen the token after the click");
   }
+  await ctx.page
+    .locator('.token-popup[data-add-settled="true"][data-deck-state="in-deck"]')
+    .waitFor({ state: "attached", timeout: 60_000 });
   const settled = await settlePopup(ctx.page).catch(() => null);
   expect(
     settled?.verdict,
-    "reopen must settle hidden: the gate re-read the deck and saw the new card",
+    "reopen must settle hidden after the use case returned",
   ).toBe("hidden");
   await ctx.sink.shot("token-popup-add-after", {
     marker: "token-popup-report",
   });
   await closePopup(ctx.page);
+}
 
-  // The detail page's breadcrumb link SPA-navigates to the list. The
-  // breadcrumb anchor carries no test-id — the href is its only stable
-  // marker.
+/**
+ * Proves exactly one card exists. The breadcrumb link SPA-navigates to
+ * /words, keeping the same session as the frame; a reload was observed
+ * to preserve the card too, but is unnecessary here. The list renders
+ * a pagination window (ListUiStore.visible_count), so the counter must
+ * come from the words SEARCH, which filters the whole deck.
+ */
+async function proveExactlyOneCard(ctx: {
+  page: Page;
+  forms: string[];
+}): Promise<void> {
+  // The breadcrumb anchor carries no test-id — the href identifies it.
   await ctx.page.locator('a[href="/words"]').first().click();
   await ctx.page
     .getByTestId("words-grid")
     .waitFor({ state: "visible", timeout: 30_000 });
-  // The list renders a pagination window (ListUiStore.visible_count), so
-  // the raw grid cannot be scanned for the new card — the words SEARCH
-  // filters the whole deck, which is the counter to assert on. Grid rows
-  // render furigana parens (迚(トテ)も) — match normalized. The filter is
-  // debounced and the grid re-renders asynchronously, so every read
-  // waits until the row count holds steady for a second — a fixed sleep
-  // would race the render, and a single count would race the debounce.
+  // Row text renders furigana parens (迚(トテ)も) — try every observed
+  // spelling. The list re-renders reactively on input, so a single read
+  // can catch a stale count; wait until it holds steady.
   const items = ctx.page.getByTestId("words-card-item");
   const settledCount = async (): Promise<number> => {
     let stable = await items.count();
@@ -195,13 +198,13 @@ async function attemptToken(ctx: {
   await ctx.page
     .locator(".token-popup")
     .waitFor({ state: "hidden", timeout: 10_000 });
-  await completeQuickAddProof({
+  await capturePostCompletionFrame({
     page: ctx.page,
     sink: ctx.sink,
     word: ctx.word,
-    forms,
     remoteWrite,
   });
+  await proveExactlyOneCard({ page: ctx.page, forms });
 }
 
 async function captureVisibleAndAddedState(

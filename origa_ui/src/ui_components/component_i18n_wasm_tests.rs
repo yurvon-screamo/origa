@@ -747,15 +747,14 @@ mod translator_popup_gate {
         panic!("token surface not found: {surface}");
     }
 
-    /// Wait until the quick-add button settles while a popup is mounted.
+    /// Settles the quick-add button while a popup is mounted.
     /// `Some(true)` = the action is offered (enabled button);
-    /// `Some(false)` = the action is absent while the popup is mounted
-    /// (word in deck, non-candidate, or no repository);
-    /// `None` = inconclusive — either the popup never mounted or the
-    /// button never left the Checking row within the budget. The
-    /// caller is responsible for mounting the popup first: absence
-    /// without a popup is exactly the vacuous pass this helper's doc
-    /// once disguised.
+    /// `Some(false)` = the action is absent — word in deck (InDeck),
+    /// non-candidate, no repository, or a still-pending read (Adding);
+    /// `None` = inconclusive — the popup went away or the button never
+    /// left the Checking row within the budget. Callers that need the
+    /// deck-membership verdict must first settle the popup's
+    /// `data-deck-state` rather than read absence alone.
     async fn wait_add_button_offer(wrapper: &web_sys::Element) -> Option<bool> {
         // The absence verdict is only meaningful with the popup on screen:
         // without this gate "no button yet" reads as "no button ever".
@@ -773,6 +772,9 @@ mod translator_popup_gate {
         for _ in 0..40 {
             tick().await;
             crate::utils::yield_to_browser().await;
+            if wrapper.query_selector(".token-popup").unwrap().is_none() {
+                return None;
+            }
             let btn = wrapper
                 .query_selector("[data-testid=\"token-popup-add-word\"]")
                 .unwrap();
@@ -785,11 +787,8 @@ mod translator_popup_gate {
         None
     }
 
-    /// Reopen the popup on a token: close it first only if it is still
-    /// on screen (a blind toggle click turned "reopen" into
-    /// open→close), then open once and wait until it is mounted — the
-    /// offer verdicts below are meaningless without the popup on
-    /// screen, so a failed reopen panics instead of passing vacuously.
+    /// Reopens the popup on a token, closing it first only when it is
+    /// open, then verifies it is mounted before returning.
     async fn reopen_popup(wrapper: &web_sys::Element, surface: &str) {
         if wrapper.query_selector(".token-popup").unwrap().is_some() {
             open_popup(wrapper, surface).await;
@@ -809,6 +808,33 @@ mod translator_popup_gate {
             }
         }
         panic!("popup did not reopen on {surface}");
+    }
+
+    /// Waits until a quick-add use case started from this popup has
+    /// returned, then reports the popup's `data-deck-state`. A fresh
+    /// popup read can report InDeck while the click's push is still
+    /// pending — only `data-add-settled` marks the return (uwuwu#1799).
+    async fn settled_deck_state(wrapper: &web_sys::Element) -> String {
+        let mut observed = String::from("no-popup");
+        for _ in 0..400 {
+            tick().await;
+            crate::utils::yield_to_browser().await;
+            match wrapper.query_selector(".token-popup").unwrap() {
+                Some(popup) => {
+                    let settled = popup
+                        .get_attribute("data-add-settled")
+                        .unwrap_or_else(|| String::from("no-attribute"));
+                    observed = popup
+                        .get_attribute("data-deck-state")
+                        .unwrap_or_else(|| String::from("no-attribute"));
+                    if settled == "true" {
+                        return observed;
+                    }
+                },
+                None => observed = String::from("no-popup"),
+            }
+        }
+        observed
     }
 
     /// The reported bug (#1799): a word already in the deck still offers
@@ -1012,6 +1038,17 @@ mod translator_popup_gate {
             "the click must create the card in the repository the gate reads"
         );
         reopen_popup(&wrapper, "魚").await;
+        // Card readability proves the local write, not that the use case
+        // returned: save_sync writes locally before the push, and the
+        // deck state stays `Adding` until the whole flow settles. Only
+        // the resolved `in-deck` state proves the BDD step "use case
+        // returned success → no action", and it fails a mutant whose
+        // completion handler restores `OutOfDeck`.
+        assert_eq!(
+            settled_deck_state(&wrapper).await,
+            "in-deck",
+            "after the use case returns the reopened popup must show InDeck"
+        );
         assert_eq!(
             wait_add_button_offer(&wrapper).await,
             Some(false),

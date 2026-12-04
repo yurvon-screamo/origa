@@ -28,12 +28,11 @@ export async function findSurfaceByText(
 }
 
 /**
- * Reopen a token and prove its offer state. The verdict itself is the
- * proof: `visible` means an enabled button was observed, `hidden` means
- * the button stayed absent with the report rendered (the Checking row
- * always keeps a disabled button in the DOM, so absence is resolved
- * InDeck, never a still-reading popup). `checkingSeen` is logged
- * evidence, not a gate — on a fast read it resolves before first paint.
+ * Verifies the offer state of a token's popup: `visible` needs an
+ * enabled action button; `hidden` needs a resolved `in-deck` state and
+ * sustained button absence with the report rendered. `Adding` also
+ * hides the button, so the state attribute is part of the `hidden`
+ * contract — not just the DOM absence.
  */
 export async function expectOfferState(
   page: Page,
@@ -43,6 +42,11 @@ export async function expectOfferState(
   const surface = await findSurfaceByText(page, word);
   expect(surface, "token present").not.toBeNull();
   expect(await openToken(page, surface!, word)).toBe(true);
+  if (wanted === "hidden") {
+    await page
+      .locator('.token-popup[data-deck-state="in-deck"]')
+      .waitFor({ state: "attached", timeout: 15_000 });
+  }
   const settledState = await settlePopup(page);
   expect(settledState, "popup settled").not.toBeNull();
   expect(settledState!.verdict, `offer is ${wanted}`).toBe(wanted);
@@ -52,24 +56,21 @@ export async function expectOfferState(
 }
 
 /**
- * One deck word tried as the hidden proof: open its detail page and
- * settle its own token.
+ * One deck word as the hidden proof: its detail page is opened and the
+ * example token matching the card's dictionary form is settled.
  *
- * Candidacy control: the deck word equals its card's dictionary form,
- * and the accepted token is the example token whose normalized surface
- * is exactly that word — the popup's grammar-label block (rendered for
- * grammar tokens: particles, auxiliaries) rejects the word. A token
- * without the action row for candidacy reasons can never pose as
- * InDeck. What remains unverifiable from the DOM is whether a
- * same-surface vocabulary token is tagged otherwise in one exotic
- * sentence — the `visible` step of the same run fails loudly if the
- * action row never renders at all, and the `after` frame carries the
- * in-session candidacy proof (its button was observed before the
- * click).
+ * Candidacy control: the popup's grammar-label block identifies grammar
+ * tokens (particles, auxiliaries), whose action row never renders —
+ * such a hidden verdict would be vacuous. Boundary: `token_has_popup`
+ * also opens a verified particle carrying a translation but no grammar
+ * label; on a seeded deck that token could only be the particle card
+ * itself, so it is unreachable here. The `visible` step of the same
+ * run fails loudly if the row never renders at all; the `after` step
+ * proves hidden on a button previously observed in-session.
  *
  * Returns true when the hidden frame was captured.
  */
-export async function tryHiddenWord(
+async function tryHiddenWord(
   page: Page,
   sink: ShotSink,
   deckWord: string,
@@ -78,9 +79,8 @@ export async function tryHiddenWord(
   await page
     .getByTestId("word-detail")
     .waitFor({ state: "visible", timeout: 30_000 });
-  // Example tokens render only after the tokenizer dictionary settles
-  // (a cold CDN run can take a while) — wait instead of counting a
-  // not-yet-tokenized page as tokenless.
+  // Tokens render after the tokenizer dictionary settles — a cold CDN
+  // run may take a while.
   await page
     .locator(".token-word .token-surface")
     .first()
@@ -91,10 +91,6 @@ export async function tryHiddenWord(
     surface === null ? false : await openToken(page, surface, deckWord);
   const settled = opened ? await settlePopup(page).catch(() => null) : null;
   if (settled !== null) {
-    // Candidacy control: a grammar label in the popup means a grammar
-    // token (particle, auxiliary) — its action row never renders, so a
-    // hidden verdict on it would be vacuous. The verdict is accepted
-    // only for a popup without the grammar block.
     const grammar = await page
       .locator(".token-popup .token-popup-grammar")
       .count();
@@ -136,12 +132,9 @@ export async function tryHiddenWord(
   return false;
 }
 
-/** Word links of the deck grid — vocabulary words, in the deck by
- * construction. The href carries the clean word form. */
-export async function readDeckWords(
-  page: Page,
-  limit: number,
-): Promise<string[]> {
+/** Vocabulary word links of the deck grid — cards are in the deck by
+ * construction; the href carries the clean word form. */
+async function readDeckWords(page: Page, limit: number): Promise<string[]> {
   await gotoSoon(page, "/words");
   await page
     .getByTestId("words-grid")
@@ -161,6 +154,7 @@ export async function readDeckWords(
   return words;
 }
 
+/** Captures the hidden frame on the first deck word that settles. */
 export async function captureHiddenState(
   page: Page,
   sink: ShotSink,

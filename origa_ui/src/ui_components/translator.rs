@@ -121,6 +121,20 @@ enum DeckState {
     Adding,
 }
 
+impl DeckState {
+    /// Test-observable state on the popup root: `Adding` and `InDeck` both
+    /// hide the button, only this attribute distinguishes a finished use
+    /// case from one still in flight.
+    fn marker(self) -> &'static str {
+        match self {
+            Self::Checking => "checking",
+            Self::OutOfDeck => "out-of-deck",
+            Self::InDeck => "in-deck",
+            Self::Adding => "adding",
+        }
+    }
+}
+
 #[component]
 pub fn TranslatorText(
     #[prop(into)] text: String,
@@ -175,6 +189,10 @@ pub fn TranslatorText(
     // overwrite the current state. Starts `Checking` so the first open
     // never flashes a stale offer before the read.
     let deck_state: RwSignal<DeckState> = RwSignal::new(DeckState::Checking);
+    // Distinguishes a finished quick-add use case from one still in
+    // flight: a fresh popup read can report InDeck while the push that
+    // follows the click has not returned yet.
+    let add_settled: RwSignal<bool> = RwSignal::new(true);
     let deck_target = StoredValue::new(String::new());
     let deck_epoch = StoredValue::new(0_u64);
     let disposed = StoredValue::new(());
@@ -418,6 +436,7 @@ pub fn TranslatorText(
                                         deck_epoch.update_value(|epoch| *epoch += 1);
                                         let epoch = deck_epoch.get_value();
                                         deck_state.set(DeckState::Adding);
+                                        add_settled.set(false);
                                         let repository = repository.clone();
                                         let word = word.clone();
                                         // Close first (the report-button
@@ -458,6 +477,7 @@ pub fn TranslatorText(
                                                 && deck_epoch.get_value() == epoch
                                             {
                                                 deck_state.set(state);
+                                                add_settled.set(true);
                                             }
                                         });
                                     })
@@ -506,6 +526,7 @@ pub fn TranslatorText(
                                                     translation_text=Signal::derive(move || tt.clone())
                                                     on_add_word=on_add_word
                                                     deck_state=deck_state
+                                                    add_settled=add_settled
                                                     on_report=on_report
                                                 />
                                             }.into_any()
@@ -546,6 +567,11 @@ fn TokenPopup(
     /// states remove it from the DOM (uwuwu#1799).
     #[prop(into)]
     deck_state: Signal<DeckState>,
+    /// Whether a quick-add use case started from this popup has returned.
+    /// `Adding` and `InDeck` both hide the button, so the DOM alone cannot
+    /// tell a finished action from one still in flight.
+    #[prop(into)]
+    add_settled: Signal<bool>,
     on_report: Option<Callback<()>>,
 ) -> impl IntoView {
     let i18n = use_i18n();
@@ -580,6 +606,8 @@ fn TokenPopup(
         <div
             class="token-popup"
             node_ref=popup_ref
+            data-deck-state=move || deck_state.get().marker()
+            data-add-settled=move || if add_settled.get() { "true" } else { "false" }
             style=move || format!("--token-popup-shift: {}px", shift_x.get())
             on:click=move |ev: leptos::ev::MouseEvent| ev.stop_propagation()
         >
