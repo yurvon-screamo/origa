@@ -1,8 +1,8 @@
 # Origa
 
 Origa is a Japanese learning app: vocabulary, kanji, grammar, listening, and 200,000+
-native phrases in one place. It works fully offline with local AI (OCR, speech-to-text)
-and FSRS spaced repetition.
+native phrases in one place. Review, lookup and card creation from photos and saved audio work offline;
+on macOS audio transcription uses the system speech service, live microphone uses Apple or Google, and FSRS spaced repetition is built in.
 
 It is designed for learners who want to study in their own language. The interface
 is available in English, Russian, Korean and Vietnamese — no English required to start.

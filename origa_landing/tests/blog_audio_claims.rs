@@ -173,6 +173,21 @@ fn blog_ledger_matches_the_platform_asr_matrix() {
     }
 }
 
+#[test]
+fn llms_txt_drops_the_fully_offline_promise() {
+    let text = read_rel("public/llms.txt").to_lowercase();
+    assert!(
+        !text.contains("fully offline"),
+        "llms.txt must not promise full offline work"
+    );
+    for marker in ["macos", "apple", "google"] {
+        assert!(
+            text.contains(marker),
+            "llms.txt must disclose {marker}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn rendered_articles_disclose_the_platform_asr_matrix() {
     for locale in LOCALES {
