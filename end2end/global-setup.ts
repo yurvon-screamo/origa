@@ -7,8 +7,9 @@ import { execSync } from "child_process";
 import * as fs from "fs";
 import * as path from "path";
 import { getTrailBaseUrl } from "./config";
+import { waitForPortAvailable } from "./helpers/ports.ts";
 import { TRAILBASE_PORT } from "./shots/config.ts";
-import { winTrailKillCommand } from "./trail-kill.ts";
+import { killOwnTrailBase } from "./trail-kill.ts";
 
 // Add ~/.local/bin to PATH for trail CLI
 if (
@@ -111,33 +112,11 @@ function setAdminPassword(): void {
   }
 }
 
-function killExistingTrailBase(): void {
-  try {
-    if (process.platform === "win32") {
-      // Port-scoped via winTrailKillCommand() (trail-kill.ts): the
-      // command line carries the exact spawned address, so a parallel
-      // checkout's TrailBase on another E2E_TRAILBASE_PORT survives.
-      execSync(winTrailKillCommand(TRAILBASE_PORT), { stdio: "pipe" });
-    } else {
-      // Port-scoped pattern, anchored at the end of the address argument
-      // (ERE, ( |$)): a bare substring would let a configured 4000 match
-      // a stranger's 40000. A parallel checkout on a shared machine runs
-      // its own TrailBase on a different port (E2E_TRAILBASE_PORT); a
-      // bare `pkill -f 'trail run'` would take that stranger down too.
-      execSync(
-        `pkill -f 'trail run --dev --address 127\\.0\\.0\\.1:${TRAILBASE_PORT}( |$)'`,
-        { stdio: "pipe" },
-      );
-    }
-    console.log("[global-setup] ✓ Killed existing TrailBase process");
-  } catch {
-    // No process found — that's fine
-  }
-}
-
 async function startTrailBase(): Promise<void> {
   console.log("[global-setup] Starting local TrailBase...");
   console.log(`  - URL: ${getTrailBaseUrl()}`);
+
+  await waitForPortAvailable(TRAILBASE_PORT);
 
   const args = ["run", "--dev", "--address", `127.0.0.1:${TRAILBASE_PORT}`];
 
@@ -176,8 +155,17 @@ async function startTrailBase(): Promise<void> {
 export default async function globalSetup(_: FullConfig): Promise<void> {
   console.log("[global-setup] Starting E2E test setup...");
 
-  // Always kill existing TrailBase and start fresh to avoid stale state
-  killExistingTrailBase();
+  // Only this checkout's recorded TrailBase may be stopped. A stranger's
+  // harness keeps running even when the derived port slots collide.
+  if (
+    killOwnTrailBase(
+      TRAILBASE_PORT,
+      path.join(end2endRoot, ".trailbase.pid"),
+      path.join(end2endRoot, "trailbase-fixture"),
+    )
+  ) {
+    console.log("[global-setup] ✓ Stopped this checkout's stale TrailBase");
+  }
   setAdminPassword();
   await startTrailBase();
 
