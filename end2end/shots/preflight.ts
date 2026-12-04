@@ -170,11 +170,10 @@ function checkCorpus(facts: PreflightFacts): string[] {
 /**
  * The servers of the run.
  *
- * A listener from another checkout is a stranger the run would reuse as
- * its own server (Playwright's `reuseExistingServer`; the same trap via
- * global-setup for TrailBase) — the capture would photograph the wrong
- * bundle or read the corpus from the stranger. That must fail the run
- * before it starts, not warn mid-run.
+ * A listener from another checkout is a stranger that would steal our
+ * derived port. The runners now refuse to reuse a foreign server and the
+ * harness fails the run before start — this probe reports who holds the
+ * port and gives the remedy instead of letting the failure be silent.
  *
  * The CDN port belongs to the run only with a local corpus: without one
  * the content comes from the production CDN and the port is never bound,
@@ -199,12 +198,15 @@ function checkPorts(facts: PreflightFacts): string[] {
     if (listener.port === LOCAL_CDN_PORT) {
       reason =
         "локальный корпус будет раздаваться чужим сервисом — приложение потянет контент у него. " +
-        "Задайте E2E_CDN_PORT=<свободный> или остановите процесс";
+        "Задайте E2E_CDN_PORT=<свободный> или остановите свой процесс";
     } else if (listener.port === APP_PORT) {
       reason =
-        "playwright «переиспользует» чужой сервер — снимок уйдёт не из того бандла. Остановите процесс";
+        "playwright упадёт до старта: чужой сервер не переиспользуется. " +
+        "Задайте E2E_APP_PORT=<свободный> или остановите свой процесс";
     } else {
-      reason = "TrailBase не сможет привязать свой порт. Остановите процесс";
+      reason =
+        "TrailBase не сможет привязать свой порт. " +
+        "Задайте E2E_TRAILBASE_PORT=<свободный> или остановите свой процесс";
     }
     errors.push(
       `порт ${listener.port} занят процессом из ${listener.cwd} — ${reason}`,

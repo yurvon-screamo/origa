@@ -99,7 +99,7 @@ test("a listener from another checkout fails the capture", () => {
   );
 
   assert.equal(report.warnings.length, 0);
-  assert.match(report.errors[0], /не из того бандла/);
+  assert.match(report.errors[0], /чужой сервер не переиспользуется/);
 });
 
 test("a dual-stack listener produces one verdict for its port", () => {
@@ -113,7 +113,7 @@ test("a dual-stack listener produces one verdict for its port", () => {
   );
 
   assert.equal(report.errors.length, 1);
-  assert.match(report.errors[0], /не из того бандла/);
+  assert.match(report.errors[0], /чужой сервер не переиспользуется/);
 });
 
 test("an unreadable first record does not suppress the pair's verdict", () => {
@@ -129,7 +129,7 @@ test("an unreadable first record does not suppress the pair's verdict", () => {
   );
 
   assert.equal(report.errors.length, 1);
-  assert.match(report.errors[0], /не из того бандла/);
+  assert.match(report.errors[0], /чужой сервер не переиспользуется/);
   assert.match(report.errors[0], /worktree/);
 });
 
@@ -160,8 +160,8 @@ test("a stranger on the app and TrailBase ports keeps both verdicts", () => {
   );
 
   assert.equal(report.errors.length, 2);
-  assert.match(report.errors[0], /не из того бандла/);
-  assert.match(report.errors[1], /TrailBase не сможет/);
+  assert.match(report.errors[0], /чужой сервер не переиспользуется/);
+  assert.match(report.errors[1], /E2E_TRAILBASE_PORT=<свободный>/);
 });
 
 test("a stranger on the app and CDN ports keeps both verdicts", () => {
@@ -176,7 +176,7 @@ test("a stranger on the app and CDN ports keeps both verdicts", () => {
   );
 
   assert.equal(report.errors.length, 2);
-  assert.match(report.errors[0], /не из того бандла/);
+  assert.match(report.errors[0], /чужой сервер не переиспользуется/);
   assert.match(report.errors[1], /E2E_CDN_PORT/);
 });
 
@@ -187,7 +187,7 @@ test("a stranger on the TrailBase port fails the capture", () => {
     }),
   );
 
-  assert.match(report.errors[0], /TrailBase не сможет/);
+  assert.match(report.errors[0], /E2E_TRAILBASE_PORT=<свободный>/);
 });
 
 test("a stranger on the CDN port fails the capture and names the override", () => {

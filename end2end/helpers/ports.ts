@@ -6,7 +6,7 @@ export class PortInUseError extends Error {
 
   constructor(port: number) {
     super(
-      `порт ${port} уже занят — остановите процесс этого чекаута или задайте E2E_*_PORT явно; авто-подбор порта запрещён`,
+      `порт ${port} уже занят — остановите свой stale-процесс или задайте E2E_*_PORT явно; чужой процесс не трогайте; авто-подбор порта запрещён`,
     );
     this.name = "PortInUseError";
     this.port = port;
