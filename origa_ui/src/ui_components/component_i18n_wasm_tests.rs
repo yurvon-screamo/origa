@@ -772,9 +772,7 @@ mod translator_popup_gate {
         for _ in 0..40 {
             tick().await;
             crate::utils::yield_to_browser().await;
-            if wrapper.query_selector(".token-popup").unwrap().is_none() {
-                return None;
-            }
+            wrapper.query_selector(".token-popup").unwrap()?;
             let btn = wrapper
                 .query_selector("[data-testid=\"token-popup-add-word\"]")
                 .unwrap();
