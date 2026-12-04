@@ -1802,10 +1802,12 @@ jobs:
                   # result is legal ONLY when its run_* flag is false
                   # (path-filter skip). A skip with run_*=true means an
                   # upstream dependency failed or was cancelled — that
-                  # must fail the gate. `changes` and `version` are
-                  # never path-filtered, so for them skipped/failure are
-                  # always red. e2e-report follows e2e's result and is
-                  # asserted through run_e2e.
+                  # must fail the gate. `changes`, `version` and
+                  # always-on guards (docs-hygiene, asserted with a
+                  # constant-true run flag at the gate() call below)
+                  # are never path-filtered, so for them skipped/
+                  # failure are always red. e2e-report follows e2e's
+                  # result and is asserted through run_e2e.
                   gate() {
                     local job="$1" result="$2" run="$3"
                     if [[ "$result" == "success" ]]; then
