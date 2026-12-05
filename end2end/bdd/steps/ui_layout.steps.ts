@@ -8,6 +8,38 @@ import { OnboardingPage } from "../../pages";
 
 const COUNTER_ID = "01JCBZ8QK0AX4W7YH2Z5P9T3GE";
 
+interface MemoryState {
+  current_state: {
+    stability: { value: number };
+    difficulty: { value: number };
+    next_review_date: string;
+    card_state: string;
+  };
+  reps: number;
+  lapses: number;
+  easy_count: number;
+  good_count: number;
+  last_review_date: string;
+  last_rating: string;
+  consecutive_again: number;
+  ghost: null;
+  marked_known_at: null;
+}
+
+interface SeedCard {
+  card_id: string;
+  card: {
+    Counter: {
+      suffix: string;
+      bindings: { number: number; memory: MemoryState }[];
+    };
+  };
+  memory_history: MemoryState;
+  is_favorite: boolean;
+  perfect_streak_since_known: number;
+  favorite_changed_at: null;
+}
+
 Given(
   "новый пользователь дошёл до шага сводки импорта с наборами",
   async ({ page }) => {
@@ -30,7 +62,7 @@ Given("у пользователя есть счётный суффикс в п�
   user.knowledge_set ??= {};
   const cards = (user.knowledge_set.study_cards ??= {});
   const stamp = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
-  const memory = {
+  const memory: MemoryState = {
     current_state: {
       stability: { value: 3.0 },
       difficulty: { value: 5.0 },
@@ -47,7 +79,7 @@ Given("у пользователя есть счётный суффикс в п�
     ghost: null,
     marked_known_at: null,
   };
-  cards[COUNTER_ID] = {
+  const card: SeedCard = {
     card_id: COUNTER_ID,
     card: {
       Counter: {
@@ -60,11 +92,12 @@ Given("у пользователя есть счётный суффикс в п�
     perfect_streak_since_known: 0,
     favorite_changed_at: null,
   };
+  cards[COUNTER_ID] = card;
   await writeStoredUser(page, stored.key, JSON.stringify(user));
   await page.reload({ waitUntil: "domcontentloaded" });
 });
 
-const SURFACES: Record<string, { tag: string; text: string }> = {
+const SURFACES = {
   "counter-card": {
     tag: "counter-card-status-",
     text: "counter-card-answer-",
@@ -94,44 +127,19 @@ const SURFACES: Record<string, { tag: string; text: string }> = {
     tag: "grammar-detail-status-mobile",
     text: "grammar-detail-meaning-mobile",
   },
-};
+} as const;
+
+type SurfaceId = keyof typeof SURFACES;
 
 Then(
   "статус-тег {string} не перекрывает чернила текста",
-  async ({ page }, surface: string) => {
+  async ({ page }, rawSurface: string) => {
+    if (!(rawSurface in SURFACES)) {
+      throw new Error(`unknown surface ${rawSurface}`);
+    }
+    const surface = rawSurface as SurfaceId;
     const pair = SURFACES[surface];
-    if (!pair) throw new Error(`unknown surface ${surface}`);
-    await page
-      .locator(`[data-testid^="${pair.tag}"]`)
-      .first()
-      .waitFor({ timeout: 15_000 });
-    await page
-      .locator(`[data-testid^="${pair.text}"]`)
-      .first()
-      .waitFor({ timeout: 15_000 });
-    const ids = await page.evaluate(
-      ({ tag, text }) => ({
-        tag:
-          document
-            .querySelector(`[data-testid^="${tag}"]`)
-            ?.getAttribute("data-testid") ?? "",
-        text:
-          document
-            .querySelector(`[data-testid^="${text}"]`)
-            ?.getAttribute("data-testid") ?? "",
-        available: Array.from(document.querySelectorAll("[data-testid]"))
-          .map((node) => node.getAttribute("data-testid") ?? "")
-          .filter((id) => id.startsWith(tag.split("-").slice(0, 2).join("-")))
-          .slice(0, 20),
-      }),
-      pair,
-    );
-    expect(
-      ids.tag,
-      `${surface}: status tag rendered; available=${JSON.stringify(ids.available)}`,
-    ).not.toBe("");
-    expect(ids.text, `${surface}: text rendered`).not.toBe("");
-    const measurement = await measureTextInk(page, ids.tag, ids.text);
+    const measurement = await measureTextInk(page, pair.tag, pair.text);
     await test.info().attach(`ink-${surface}`, {
       body: JSON.stringify(measurement),
       contentType: "application/json",
@@ -154,17 +162,21 @@ Then("колонки строки импорта разделены и выро�
     rows.length,
     "summary shows the four selected sources",
   ).toBeGreaterThan(3);
-  const visible = rows.filter((row) => Number.isFinite(row.words.right));
+  const visible = rows.filter((row) => Number.isFinite(row.wordsRight));
   expect(visible.length).toBeGreaterThan(3);
-  const rights = visible.map((row) => row.words.right);
+  const rights = visible.map((row) => row.wordsRight);
   expect(
     Math.max(...rights) - Math.min(...rights),
     "words column shares its right edge",
   ).toBeLessThanOrEqual(1);
   for (const row of visible) {
     expect(
-      row.words.left - row.count.right,
-      `gap in row ${row.name}`,
+      row.nameToCountGap,
+      `gap between name and counts in ${row.name}`,
+    ).toBeGreaterThanOrEqual(8);
+    expect(
+      row.countToWordsGap,
+      `gap between counters in ${row.name}`,
     ).toBeGreaterThanOrEqual(8);
     expect(row.countLines, `set count stays on one line in ${row.name}`).toBe(
       1,

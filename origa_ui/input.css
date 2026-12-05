@@ -1456,7 +1456,7 @@ input[type="submit"],
 }
 
 .accordion-header {
-  padding: 12px 16px;
+  padding: 16px 20px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -1484,11 +1484,6 @@ input[type="submit"],
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.summary-step-count {
   white-space: nowrap;
 }
 
@@ -5389,7 +5384,6 @@ rt {
 .kanji-detail-hero-header {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
   gap: 16px;
   margin-bottom: 16px;
 }
