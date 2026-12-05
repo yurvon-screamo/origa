@@ -8,20 +8,20 @@
 
 | Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| kanji-writing-practice | kanji-writing-practice | mobile | ru-RU | 390×1026 | 2026-12-05T21:49:20.772Z | ca053403 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/kanji-writing-practice--kanji-writing-practice--mobile-cddfa4ca.png) |
+| kanji-writing-practice | kanji-writing-practice | desktop | ru-RU | 1280×1541 | 2026-12-05T21:47:43.274Z | ca053403 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/kanji-writing-practice--kanji-writing-practice--desktop-48dc7ce0.png) |
+| writing-card | lesson-reading-quiz | mobile | ru-RU | 390×844 | 2026-12-05T21:46:05.297Z | ca053403 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--writing-card--mobile-f2a03c4f.png) |
+| quiz-answer | lesson-reading-quiz | mobile | ru-RU | 390×844 | 2026-12-05T21:46:03.690Z | ca053403 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--quiz-answer--mobile-f4cb75ab.png) |
+| quiz-question | lesson-reading-quiz | mobile | ru-RU | 390×844 | 2026-12-05T21:46:02.864Z | ca053403 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--quiz-question--mobile-6b60c56c.png) |
+| writing-card | lesson-reading-quiz | desktop | ru-RU | 1280×800 | 2026-12-05T21:44:12.671Z | ca053403 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--writing-card--desktop-7b9041d4.png) |
+| quiz-answer | lesson-reading-quiz | desktop | ru-RU | 1280×800 | 2026-12-05T21:44:10.994Z | ca053403 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--quiz-answer--desktop-7fb7f2d2.png) |
+| quiz-question | lesson-reading-quiz | desktop | ru-RU | 1280×800 | 2026-12-05T21:44:10.085Z | ca053403 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--quiz-question--desktop-4c23aea3.png) |
 | grammar-details | lesson-acquaintance-grammar | mobile | ru-RU | 390×2557 | 2026-12-05T20:43:04.180Z | 06def7c4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-acquaintance-grammar--grammar-details--mobile-392a9aa4.png) |
 | grammar-answer | lesson-acquaintance-grammar | mobile | ru-RU | 390×844 | 2026-12-05T20:43:03.392Z | 06def7c4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-acquaintance-grammar--grammar-answer--mobile-6a090ce2.png) |
 | grammar-presentation | lesson-acquaintance-grammar | mobile | ru-RU | 390×1856 | 2026-12-05T20:43:01.491Z | 06def7c4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/lesson-acquaintance-grammar--grammar-presentation--mobile-5236b152.png) |
 | grammar-details | lesson-acquaintance-grammar | desktop | ru-RU | 1280×2081 | 2026-12-05T20:41:22.133Z | 06def7c4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/lesson-acquaintance-grammar--grammar-details--desktop-e1fe2b34.png) |
 | grammar-answer | lesson-acquaintance-grammar | desktop | ru-RU | 1280×800 | 2026-12-05T20:41:21.296Z | 06def7c4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/lesson-acquaintance-grammar--grammar-answer--desktop-1b46b299.png) |
 | grammar-presentation | lesson-acquaintance-grammar | desktop | ru-RU | 1280×1309 | 2026-12-05T20:41:19.123Z | 06def7c4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/lesson-acquaintance-grammar--grammar-presentation--desktop-cd4925f7.png) |
-| kanji-writing-practice | kanji-writing-practice | mobile | ru-RU | 390×1026 | 2026-12-05T20:39:39.497Z | 06def7c4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/kanji-writing-practice--kanji-writing-practice--mobile-cddfa4ca.png) |
-| kanji-writing-practice | kanji-writing-practice | desktop | ru-RU | 1280×1541 | 2026-12-05T20:38:02.139Z | 06def7c4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/kanji-writing-practice--kanji-writing-practice--desktop-48dc7ce0.png) |
-| writing-card | lesson-reading-quiz | mobile | ru-RU | 390×844 | 2026-12-05T20:36:24.200Z | 06def7c4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--writing-card--mobile-f2a03c4f.png) |
-| quiz-answer | lesson-reading-quiz | mobile | ru-RU | 390×844 | 2026-12-05T20:36:22.594Z | 06def7c4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--quiz-answer--mobile-f4cb75ab.png) |
-| quiz-question | lesson-reading-quiz | mobile | ru-RU | 390×844 | 2026-12-05T20:36:21.765Z | 06def7c4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--quiz-question--mobile-6b60c56c.png) |
-| writing-card | lesson-reading-quiz | desktop | ru-RU | 1280×800 | 2026-12-05T20:34:32.068Z | 06def7c4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--writing-card--desktop-7b9041d4.png) |
-| quiz-answer | lesson-reading-quiz | desktop | ru-RU | 1280×800 | 2026-12-05T20:34:30.413Z | 06def7c4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--quiz-answer--desktop-7fb7f2d2.png) |
-| quiz-question | lesson-reading-quiz | desktop | ru-RU | 1280×800 | 2026-12-05T20:34:29.549Z | 06def7c4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--quiz-question--desktop-4c23aea3.png) |
 | audio-recall-answer | lesson-audio-recall | mobile | ru-RU | 390×844 | 2026-12-05T20:32:40.557Z | 06def7c4 | не загружен |
 | audio-recall-question | lesson-audio-recall | mobile | ru-RU | 390×844 | 2026-12-05T20:32:40.444Z | 06def7c4 | не загружен |
 | audio-recall-answer | lesson-audio-recall | desktop | ru-RU | 1280×800 | 2026-12-05T20:26:25.026Z | 06def7c4 | не загружен |
