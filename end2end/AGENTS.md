@@ -41,32 +41,71 @@ end2end/
 
 Playwright auto-manages all infrastructure — no manual setup needed.
 
-| Service | Default port | Managed by | Config |
-|---------|--------------|-----------|--------|
-| TrailBase | 4000 | `global-setup.ts` | Spawns `trail run --dev` |
-| CDN (static files) | 8080 | `playwright.config.ts` webServer | `npx serve <resolved corpus dir>` ($ORIGA_CDN_DIR or ~/origa-cdn) |
+`shots/config.ts` resolves three ports from the checkout path: FNV-1a hash
+of the absolute path, 500 slots, step 3. TrailBase = 4000 + slot × 3, CDN =
+8080 + slot × 3, app = 1420 + slot × 3. CI keeps the canonical 4000 / 8080 /
+1420 because its jobs bake those URLs into builds and runners are isolated.
+These values are the canonical CI ports, not defaults on every machine.
+An explicit `E2E_*_PORT` value wins over the derived port.
+
+| Service | Canonical port (CI) | Managed by | Config |
+|---------|---------------------|-----------|--------|
+| TrailBase | 4000 | `global-setup.ts` | Spawns `trail run --dev` on the derived port |
+| CDN (static files) | 8080 | `playwright.config.ts` webServer | `npx serve <resolved corpus dir>` (`ORIGA_CDN_CACHE_DIR` → `ORIGA_CDN_DIR` → `~/origa-cdn`) |
 | App (trunk/wasm) | 1420 | `playwright.config.ts` webServer | `trunk serve` or `npx serve` |
 
 **Port overrides** — shell env, not `.env` (the ports resolve at config load, before the dotenv bootstrap runs); single source `shots/config.ts`:
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `E2E_TRAILBASE_PORT` | 4000 | TrailBase fixture: spawn, healthcheck, port-scoped stale-instance kill |
-| `E2E_CDN_PORT` | 8080 | local corpus server (started only when a corpus exists) |
-| `E2E_APP_PORT` | 1420 | app under test (trunk serve / dist) |
+| `E2E_TRAILBASE_PORT` | derived from checkout path | TrailBase fixture: spawn, healthcheck, stale-instance check |
+| `E2E_CDN_PORT` | derived from checkout path | local corpus server (started only when a corpus exists) |
+| `E2E_APP_PORT` | derived from checkout path | app under test (trunk serve / dist) |
 | `E2E_APP_SERVER_TIMEOUT` | 3600000 | app webServer startup budget, ms (cold wasm build) |
 
-Parallel checkouts on one machine each pick their own trio; the
-stale-instance kill before a run is scoped to the configured TrailBase
-port on both posix and Windows, so a stranger's TrailBase on another
-port survives.
+Parallel checkouts usually get different trios from the path hash. Only 500
+slots exist, so two checkouts can land in the same slot; the occupied-port
+refusal then stops one run. There is no automatic shift to another slot.
+Before a run, `global-setup.ts` stops a stale TrailBase only when the pid
+file belongs to this checkout: Linux checks procfs cwd and argv, macOS
+checks `ps` argv and `lsof` cwd, Windows checks the recorded pid plus the
+exact address (`trail-kill.ts`). A stranger's TrailBase is never touched.
 
-**Production boundary (web contour):** local web development and e2e never talk to the production TrailBase (`app.origa.uwuwu.net`) — `trunk serve`, e2e and shots are in scope. The production CDN (`s3.origa.uwuwu.net`) is read-only and remains the documented local content source. `make serve-ui` / `make e2e` (root `Makefile`, `scripts/dev-guards.sh`) enforce this mechanically before servers start; the harness itself keeps the stack off production by construction (derived URLs, webServer env injection), and the § Faster local boots warning below is the same rule scoped to that recipe. Incident uwuwu#1449: a manually started `trunk serve` without the env silently baked the production TrailBase into the bundle.
+An occupied port stops the run before tests start. Both Playwright configs
+set `reuseExistingServer: false`, so a listener on a CDN or app port is never
+reused. Playwright starts the webServers before `globalSetup`, so an occupied
+CDN or app port fails there — the CDN webServer may already be up. Then
+`global-setup.ts` calls `waitForPortAvailable(TRAILBASE_PORT)`; an occupied
+TrailBase port raises `PortInUseError` (`helpers/ports.ts`) after the
+webServers have started. There is no fallback to another port — the app
+bundle bakes service URLs at build time, so a silent shift would test a
+bundle the suite does not know about.
+
+**Production boundary (web contour):** local web development and e2e never talk to the production TrailBase (`app.origa.uwuwu.net`) — `trunk serve`, e2e and shots are in scope. The production CDN (`s3.origa.uwuwu.net`) is read-only and remains the documented local content source. `make serve-ui` / `make e2e` (root `Makefile`, `scripts/dev-guards.sh`) enforce this mechanically before servers start; the harness itself keeps the stack off production by construction (derived URLs, webServer env injection), and the manual `trunk serve` warning below covers a build started outside the harness. Incident uwuwu#1449: a manually started `trunk serve` without the env silently baked the production TrailBase into the bundle.
 
 **Just run:** `npx playwright test` — everything starts automatically.
 
-**Faster local boots:** start the app server yourself and the suite reuses it (`reuseExistingServer`):
-`TRAILBASE_URL=http://localhost:14000 ORIGA_CDN_BASE_URL=http://localhost:18080 trunk serve --cargo-profile wasm-dev --port 11420` (then, with the baked 14000/18080 ports, the full port trio `E2E_TRAILBASE_PORT=14000 E2E_CDN_PORT=18080 E2E_APP_PORT=11420 npx playwright test ...` — the harness defaults 4000/8080 would refuse connections against this build). The `wasm-dev` profile cuts the bundle ~410 MB → ~25 MB and boots shrink accordingly. **The env pair is mandatory**: without it the build bakes the production URLs (`app.origa.uwuwu.net`), and a local run silently talks to the production TrailBase — the config-level guard that keeps the harness off production does not cover a manually started `trunk serve`.
+**Faster local boots:** not available through server reuse. Both Playwright
+configs set `reuseExistingServer: false`, so the suite starts its own app
+server. An occupied harness port stops the run before tests start; auto-pick
+of another port is forbidden. Do not leave a manual `trunk serve` bound to a
+harness port.
+
+For a fixed trio, set all three ports explicitly and let the suite start the
+services, for example
+`E2E_TRAILBASE_PORT=14000 E2E_CDN_PORT=18080 E2E_APP_PORT=11420 npx playwright test ...`.
+The suite starts TrailBase on 14000 and the app on 11420; it starts the CDN on
+18080 only when a local corpus exists.
+
+**Manual `trunk serve`:** use it for shots and inspection, not to speed up a
+test run. Give it ports outside the harness trio and bake the endpoints you
+actually run. The `wasm-dev` profile cuts the bundle ~410 MB → ~25 MB.
+**The env pair is mandatory for a manual build**: without it the build bakes
+the production URLs (`app.origa.uwuwu.net`), and a local run silently talks to
+the production TrailBase — the config-level guard that keeps the harness off
+production does not cover a manually started `trunk serve`. Do not run a
+manual build and a harness build in one worktree — see "One trunk per
+worktree" below.
 
 **One trunk per worktree:** a manual `trunk serve` and a screenshots build (`trunk build` / the harness webServer) share `origa_ui/dist` (`Trunk.toml`, `[build] dist = "dist"`). A second build overwrites the WASM a running server hands out; the server stays up but serves the other build's ports. Do not run both in one worktree — use a separate worktree for the other build.
 
@@ -88,8 +127,8 @@ running instance.
 
 **Flow:**
 
-1. `playwright.config.ts` webServer starts CDN (8080) and app (1420)
-2. `global-setup.ts` kills the stale TrailBase on its port, sets admin password, starts fresh TrailBase (`E2E_TRAILBASE_PORT`, default 4000)
+1. `playwright.config.ts` webServer starts CDN and app on the derived ports (CI: 8080 and 1420)
+2. `global-setup.ts` stops this checkout's stale TrailBase by pid file, sets admin password, starts fresh TrailBase on its derived port (CI: 4000)
 3. Tests run against all three services
 4. `global-teardown.ts` kills TrailBase process
 
@@ -155,9 +194,9 @@ npx playwright test --config=playwright.screenshots.config.ts home-insights
 
 The runner shares the BDD infrastructure: `global-setup.ts` starts
 TrailBase in `end2end/trailbase-fixture` and sets the admin password, the
-CDN is served on 8080 (or the production CDN when there is no local
-corpus), the app on 1420 (`trunk serve` locally, the built
-`origa_ui/dist` when `CI=true`). The files land in
+CDN is served on its derived port (8080 in CI, or the production CDN when
+there is no local corpus), the app on its derived port (1420 in CI;
+`trunk serve` locally, the built `origa_ui/dist` when `CI=true`). The files land in
 `/tmp/opencode/shots/<label>/`; `shots -- store` copies the baseline PNGs
 into `docs/ui-screenshots/images/` for PR diffs (owner's word 26.11,
 uwuwu#1671 — supersedes issue #797 for those baselines).
