@@ -4,9 +4,13 @@ use crate::domain::JapaneseLevel;
 
 #[test]
 fn real_dictionaries_kanji_corpus_is_not_replaced_by_fixture() {
+    // Arrange
     real_dictionaries_or_skip!();
 
+    // Act
     let count = get_all_kanji().len();
+
+    // Assert
     assert!(
         count > 1,
         "Kanji dictionary was replaced by a test fixture: expected corpus entries, got {count}"
