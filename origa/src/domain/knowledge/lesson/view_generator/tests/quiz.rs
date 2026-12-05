@@ -636,6 +636,16 @@ mod grammar_rule_pos_pin {
         // The three rules of the pinned corpus with more than one part of
         // speech, and the words of their first part of speech in the
         // declaration order of `PartOfSpeech`.
+        // Every multi-POS rule of the pinned corpus is covered: a fourth
+        // one would slip past this pin.
+        let multi_pos = crate::dictionary::grammar::GRAMMAR_RULES
+            .get()
+            .expect("the grammar store is loaded by the lookups below")
+            .iter()
+            .filter(|rule| rule.apply_to().len() > 1)
+            .count();
+        assert_eq!(multi_pos, 3, "the corpus has three multi-POS rules");
+
         let cases: [(&str, &[&str]); 3] = [
             ("01G000000000000000SW000000", &["大きい", "高い", "新しい"]),
             ("01G000000000000000W0000000", &["食べる", "飲む", "読む"]),

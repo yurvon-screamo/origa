@@ -403,6 +403,7 @@ mod generate_grammar_practice_questions {
         let questions =
             generate_grammar_practice_questions(&rule, &ks, 5, &mut rand::rng()).unwrap();
 
+        assert_eq!(questions.len(), 5, "five known verbs — five questions");
         let words: HashSet<&str> = questions.iter().map(|q| q.word_text()).collect();
         assert_eq!(
             words.len(),
@@ -424,10 +425,10 @@ mod generate_grammar_practice_questions {
         let questions =
             generate_grammar_practice_questions(&rule, &ks, 10, &mut rand::rng()).unwrap();
 
-        assert!(
-            questions.len() <= 2,
-            "Expected at most 2 questions, got {}",
-            questions.len()
+        assert_eq!(
+            questions.len(),
+            2,
+            "two known verbs, ten requested — exactly two questions"
         );
     }
 
@@ -445,6 +446,7 @@ mod generate_grammar_practice_questions {
         let questions =
             generate_grammar_practice_questions(&rule, &ks, 3, &mut rand::rng()).unwrap();
 
+        assert_eq!(questions.len(), 3, "three known verbs — three questions");
         for q in &questions {
             let correct = &q.options[q.correct_index];
             let expected = rule.format(q.word_text(), &PartOfSpeech::Verb).unwrap();
@@ -469,6 +471,7 @@ mod generate_grammar_practice_questions {
         let questions =
             generate_grammar_practice_questions(&rule, &ks, 4, &mut rand::rng()).unwrap();
 
+        assert_eq!(questions.len(), 4, "four known verbs — four questions");
         for q in &questions {
             assert_eq!(
                 q.options.len(),
