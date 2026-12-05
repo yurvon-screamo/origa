@@ -77,6 +77,59 @@ async fn wait_for(predicate: impl Fn() -> bool) -> bool {
     predicate()
 }
 
+/// The drawing area must have a visible functional boundary: the card
+/// frame alone is too far away to show where to draw (uwuwu#1939).
+/// The wasm runner has no dist CSS, so inject the real stylesheet.
+#[wasm_bindgen_test]
+async fn drawing_canvas_has_a_visible_boundary() {
+    let doc = web_sys::window()
+        .expect("window")
+        .document()
+        .expect("document");
+    let head = doc.head().expect("head");
+    if head
+        .query_selector("style[data-drawing-css]")
+        .expect("querySelector")
+        .is_none()
+    {
+        let style = doc.create_element("style").expect("style element");
+        style
+            .set_attribute("data-drawing-css", "")
+            .expect("attribute set");
+        style.set_text_content(Some(include_str!("../../input.css")));
+        head.append_child(&style).expect("style appended");
+    }
+
+    let wrapper = crate::test_support::create_wrapper();
+    crate::test_support::mount_with_i18n(&wrapper, move || {
+        view! { <KanjiDrawingPractice kanji={KANJI.to_string()} test_id="drawing" /> }.into_any()
+    });
+    let mounted = wait_for(|| {
+        wrapper
+            .query_selector("canvas.kanji-drawing-canvas")
+            .is_ok_and(|el| el.is_some())
+    })
+    .await;
+    assert!(mounted, "the drawing canvas must mount");
+
+    let canvas = wrapper
+        .query_selector("canvas.kanji-drawing-canvas")
+        .unwrap()
+        .expect("canvas");
+    let style = web_sys::window()
+        .expect("window")
+        .get_computed_style(&canvas)
+        .expect("computed style")
+        .expect("style present");
+    let border = style
+        .get_property_value("border-top-width")
+        .expect("border width");
+    assert!(
+        border.trim_end_matches("px").parse::<f64>().unwrap_or(0.0) > 0.0,
+        "the canvas must show a functional boundary; border-top-width: {border}"
+    );
+}
+
 #[wasm_bindgen_test]
 async fn drawing_block_renders_no_stroke_progress_label() {
     reset_kanji_art_state();

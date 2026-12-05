@@ -26,14 +26,14 @@ fn generate_questions(rule: &GrammarRule, user: &User) -> Vec<GrammarPracticeQue
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum AnswerState {
     Idle,
     Answered { selected: usize, correct: bool },
 }
 
 fn option_classes(index: usize, state: AnswerState, correct_index: usize) -> String {
-    let base = "p-3 border text-left transition-all";
+    let base = "p-3 border text-left transition-all relative";
     let ptr = "pointer-events-none";
 
     match state {
@@ -466,5 +466,41 @@ pub fn GrammarPracticeSession(
                 </div>
             </Show>
         </div>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The verdict badge is an absolutely positioned `::after`. The
+    /// option button must own the positioning context, otherwise both
+    /// badges land in the top-right corner of the section card and
+    /// overlap (uwuwu#1939).
+    #[test]
+    fn every_answer_option_owns_its_badge_positioning_context() {
+        for (index, state) in [
+            (0, AnswerState::Idle),
+            (
+                0,
+                AnswerState::Answered {
+                    selected: 0,
+                    correct: true,
+                },
+            ),
+            (
+                1,
+                AnswerState::Answered {
+                    selected: 0,
+                    correct: false,
+                },
+            ),
+        ] {
+            let classes = option_classes(index, state, 0);
+            assert!(
+                classes.split_whitespace().any(|class| class == "relative"),
+                "option {index} in state {state:?} must be the badge anchor; got: {classes}"
+            );
+        }
     }
 }
