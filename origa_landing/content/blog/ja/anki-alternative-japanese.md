@@ -5,7 +5,7 @@ locale: ja
 meta_title: "日本語学習のAnki代替アプリ：切り替えの判断基準（2026年）"
 meta_description: "Ankiは強力ですが、セットアップに学習時間を取られます。日本語学習にAnkiが向く場合、代替が助かる場合、何に注目すべきかの実践ガイド。"
 target_keywords: ["anki alternative japanese", "日本語 flashcard アプリ", "間隔反復 アプリ 無料", "anki 代替 日本語"]
-lastmod: 2026-10-12
+lastmod: 2026-12-05
 published: 2026-10-13
 status: ready
 ---
@@ -120,7 +120,7 @@ Origaが唯一の選択肢ではありませんし、ボトルネックによっ
 
 ### オフラインで動きますか？
 
-はい。OCRと音声認識モデルはローカルで動作するので、カード作成と復習はインターネットなしで動きます。
+はい、復習・検索・写真と音声ファイルからのカード作成はローカルのパスでオフライン動きます。macOSの音声ファイル処理はシステムの音声認識サービス、ライブマイクはmacOS/iOS/AndroidでAppleまたはGoogleを使用します。
 
 ### iPhoneしか使わない場合は？
 

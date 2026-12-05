@@ -5,7 +5,7 @@ locale: vi
 meta_title: "App gia sư AI tiếng Nhật: so sánh trung thực (2026)"
 meta_description: "Gia sư AI giỏi giải thích ngữ pháp và sửa câu. Chúng không lên lịch ôn tập hay giúp bạn nhớ. Phân tích thực tế về nơi AI phù hợp trong học tiếng Nhật."
 target_keywords: ["ai gia sư tiếng nhật", "ai luyện giao tiếp tiếng nhật", "app ai học tiếng nhật", "ai tutor tiếng nhật miễn phí"]
-lastmod: 2026-10-12
+lastmod: 2026-12-05
 published: 2026-07-21
 status: ready
 ---
@@ -66,9 +66,9 @@ Mẫu hình trên đa số ứng dụng "gia sư AI" giống nhau: chúng cung c
 
 ### AI tích hợp học (Origa ở nhóm này, một phần)
 
-Origa dùng AI: OCR cục bộ (NDLOCR-Lite), STT cục bộ (Whisper), tạo furigana, trích từ vựng tự động. Nhưng nó **không phải gia sư AI theo nghĩa đàm thoại**. Nó không có chatbot. Nó không giải thích ngữ pháp theo yêu cầu.
+Origa dùng AI: OCR cục bộ (NDLOCR-Lite), phiên âm tệp âm thanh trên thiết bị trên web, Windows, Linux, iOS và Android (trên macOS dùng dịch vụ nhận dạng giọng nói của hệ thống), tạo furigana, trích từ vựng tự động. Nhưng nó **không phải gia sư AI theo nghĩa đàm thoại**. Nó không có chatbot. Nó không giải thích ngữ pháp theo yêu cầu.
 
-Điều Origa làm là dùng AI như điểm vào của đường ống ghi nhớ. Bạn quét một trang, AI đọc các từ; bạn ghi âm, AI phiên âm; bạn dán văn bản, AI trích từ vựng. Mỗi mục nắm được trở thành một thẻ được lên lịch bởi FSRS. AI là lớp đầu vào, không phải lớp dạy. ([Xem Origa dùng AI cho OCR, STT, và trích từ vựng thế nào](/vi/docs/capture).)
+Điều Origa làm là dùng AI như điểm vào của đường ống ghi nhớ. Bạn quét một trang, AI đọc các từ; bạn chọn tệp âm thanh đã lưu, AI phiên âm (trên thiết bị, trừ macOS); bạn dán văn bản, AI trích từ vựng. Mỗi mục nắm được trở thành một thẻ được lên lịch bởi FSRS. AI là lớp đầu vào, không phải lớp dạy. ([Xem Origa dùng AI cho OCR, STT, và trích từ vựng thế nào](/vi/docs/capture).)
 
 Nói cách khác, gia sư AI và Origa không phải sự thay thế. Gia sư AI giải thích một điểm ngữ pháp; Origa đảm bảo bạn nhớ các từ trong câu ví dụ. Đa số người học nghiêm túc kết thúc bằng việc dùng cả hai: chatbot cho câu hỏi một lần, SRS cho những thứ quan trọng.
 
@@ -87,7 +87,7 @@ Một danh sách kiểm tra thực sự phân tách giá trị từ hype:
 Cụ thể, AI của Origa nằm ở đâu:
 
 - **OCR cục bộ (NDLOCR-Lite).** Trên thiết bị. Quét ảnh và ảnh chụp màn hình để trích từ tiếng Nhật.
-- **STT cục bộ (Whisper).** Trên thiết bị. Phiên âm âm thanh bạn ghi để khai thác từ vựng.
+- **Phiên âm tệp âm thanh (Whisper).** Trên thiết bị trên web, Windows, Linux, iOS và Android; trên macOS dịch vụ hệ thống xử lý tệp. Microphone trực tiếp trên macOS/iOS/Android dùng Apple hoặc Google.
 - **Tạo furigana cục bộ.** Trên thiết bị. Tự động thêm âm đọc vào hán tự.
 - **Trích từ vựng.** Dán một câu; hệ thống xác định và phân tích từng từ.
 - **Không có AI đàm thoại.** Origa không trò chuyện với bạn. Nếu bạn muốn giải thích ngữ pháp theo yêu cầu, ghép nó với ChatGPT hoặc Claude.
@@ -97,7 +97,7 @@ Lựa chọn thiết kế rõ ràng: dùng AI nơi nó loại bỏ ma sát khỏ
 ## Những hạn chế đã biết
 
 - **Origa không thay thế gia sư AI.** Nếu nút thắt của bạn là "tôi cần ai đó giải thích ngữ pháp cho tôi", Origa không giúp. Dùng chatbot.
-- **AI cục bộ có giới hạn.** OCR và STT trên thiết bị tốt nhưng không chính xác như các dịch vụ đám mây tốt nhất trên đầu vào cách điệu hoặc nhiễu. Dự kiến sửa tay đôi khi.
+- **AI cục bộ có giới hạn.** OCR và phiên âm tệp âm thanh trên thiết bị (trên macOS, dịch vụ hệ thống xử lý tệp) tốt nhưng không chính xác như các dịch vụ đám mây tốt nhất trên đầu vào cách điệu hoặc nhiễu. Dự kiến sửa tay đôi khi.
 - **Chưa có chương trình học dẫn dắt bởi AI.** Cấu trúc của Origa đến từ các cấp JLPT và nhập sách giáo khoa, không phải từ AI tạo lộ trình học. Đây là lựa chọn có chủ đích; một chương trình AI sẽ đưa vào cùng vấn đề chững lại như gia sư AI.
 
 ## Quyết định thế nào
@@ -122,7 +122,7 @@ Không. Origa dùng AI cho OCR, STT, và trích từ vựng, phía đầu vào c
 
 ### AI cục bộ có tốt như AI đám mây không?
 
-Với OCR và STT trên đầu vào tiếng Nhật điển hình: gần, đôi khi bằng. Cho AI đàm thoại: không, các mô hình đám mây tốt hơn đáng kể. Đánh đổi là riêng tư và dùng ngoại tuyến vs. năng lực thô.
+Với OCR và phiên âm tệp âm thanh trên thiết bị (trên macOS, dịch vụ hệ thống xử lý tệp) với đầu vào tiếng Nhật điển hình: gần, đôi khi bằng. Cho AI đàm thoại: không, các mô hình đám mây tốt hơn đáng kể. Đánh đổi là riêng tư và dùng ngoại tuyến vs. năng lực thô.
 
 ### Thiết lập rẻ nhất hoạt động là gì?
 

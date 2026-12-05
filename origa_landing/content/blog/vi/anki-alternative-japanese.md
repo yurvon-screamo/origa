@@ -5,7 +5,7 @@ locale: vi
 meta_title: "Thay thế Anki cho tiếng Nhật (2026)"
 meta_description: "Anki mạnh nhưng cấu hình ngốn thời gian học của bạn. Hướng dẫn thực chiến: khi nào Anki phù hợp cho tiếng Nhật, khi nào cần thay thế, và cần tìm gì."
 target_keywords: ["thay thế anki tiếng nhật", "app flashcard tiếng nhật", "app lặp lại ngắt quãng tiếng nhật miễn phí", "hán tự n5", "từ vựng tiếng nhật n5"]
-lastmod: 2026-10-12
+lastmod: 2026-12-05
 published: 2026-07-19
 status: ready
 ---
@@ -122,7 +122,7 @@ Có, hiện tại miễn phí sử dụng trên tất cả các nền tảng.
 
 ### Có hoạt động ngoại tuyến không?
 
-Có. Các mô hình OCR và nhận dạng giọng nói chạy cục bộ, nên tạo thẻ và ôn tập không cần kết nối internet.
+Có, ôn, tra và tạo thẻ từ ảnh cùng tệp âm thanh hoạt động ngoại tuyến trên các đường cục bộ. Trên macOS, phiên âm tệp dùng dịch vụ nhận dạng giọng nói của hệ thống; microphone trực tiếp trên macOS/iOS/Android dùng Apple hoặc Google.
 
 ### Nếu tôi chỉ học trên iPhone thì sao?
 

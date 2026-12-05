@@ -26,11 +26,11 @@
       "note": "rs-fsrs is the Rust port of FSRS, the same algorithm Anki 24.x defaults to."
     },
     {
-      "claim": "Origa uses NDLOCR for OCR and Whisper for STT, both running locally.",
+      "claim": "Origa uses NDLOCR for OCR and Whisper for audio-file transcription on the web, Windows, Linux, iOS and Android; on macOS file and live transcription use the Apple speech service, and live recognition on iOS/Android uses the platform service.",
       "confidence": 1.0,
       "status": "verified",
-      "sources": ["AGENTS.md Key dependencies: ort + NDLOCR-Lite (OCR), ort + rustfft (Whisper STT)"],
-      "note": "Both ML models run on-device via ort (ONNX Runtime). No cloud calls for OCR/STT."
+      "sources": ["AGENTS.md Key dependencies: ort + NDLOCR-Lite (OCR), ort + rustfft (Whisper STT)", "docs/decisions/ADR-035-device-ai-apis-primary-with-fallback.md", "origa_landing/content/docs/en/capture.md"],
+      "note": "OCR runs on-device. File ASR is on-device on the web, Windows, Linux, iOS and Android; macOS uses SFSpeechURLRecognitionRequest through the platform service. Live microphone uses the platform recognizer on macOS/iOS/Android; on web/Windows/Linux the recording is transcribed locally with Whisper WASM."
     },
     {
       "claim": "Origa uses lindera + UniDic for Japanese tokenization.",

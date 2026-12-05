@@ -75,7 +75,7 @@ is always `unknown` there. Routing is therefore **runtime** via
 | iOS/Android     | Whisper WASM      | device-ai (JS)    | device-ai         | device-ai          |
 | Windows (Tauri) | Whisper WASM      | Whisper WASM      | NDLOCR WASM       | tauri-plugin-tts   |
 | Linux (Tauri)   | Whisper WASM      | Whisper WASM      | NDLOCR WASM       | tauri-plugin-tts   |
-| Web             | Whisper WASM      | — (file only)     | NDLOCR WASM       | speechSynthesis    |
+| Web             | Whisper WASM      | Whisper WASM      | NDLOCR WASM       | speechSynthesis    |
 
 Any device-ai failure (capability unavailable, invoke error, timeout) collapses
 to the matching fallback in the same row.
@@ -155,8 +155,8 @@ the fork.
   - **Mobile file-ASR falls back to Whisper WASM** — the plugin JS API accepts
     only live-microphone input, and the device-ai Rust speech backend has no
     iOS/Android implementation. Live-mic on mobile is native.
-  - **Web has no live-microphone ASR** — MediaRecorder→Whisper PCM resampling
-    is a separate enhancement.
+  - **Web live-microphone ASR runs locally through Whisper WASM** — the
+    long-record panel captures mic chunks and transcribes them on-device.
 - **Runtime quality on macOS/iOS/Android is not locally verifiable** (no such
   dev hardware). Compile-time verification: the `Build Tauri / Build Android`
   matrix job builds the mobile (Android) device-ai path, and the macOS/iOS
