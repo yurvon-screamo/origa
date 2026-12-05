@@ -640,7 +640,7 @@ mod grammar_rule_pos_pin {
         // one would slip past this pin.
         let multi_pos = crate::dictionary::grammar::GRAMMAR_RULES
             .get()
-            .expect("the grammar store is loaded by the lookups below")
+            .expect("the corpus is loaded by real_dictionaries_or_skip above")
             .iter()
             .filter(|rule| rule.apply_to().len() > 1)
             .count();
@@ -654,9 +654,11 @@ mod grammar_rule_pos_pin {
 
         for (rule, expected_words) in cases {
             let rule_id = Ulid::from_string(rule).expect("rule id");
+            let corpus_rule = crate::dictionary::grammar::get_rule_by_id(&rule_id)
+                .unwrap_or_else(|| panic!("the corpus rule {rule} must be in the pinned corpus"));
             assert!(
-                crate::dictionary::grammar::get_rule_by_id(&rule_id).is_some(),
-                "the corpus rule {rule} must be in the pinned corpus",
+                corpus_rule.apply_to().len() > 1,
+                "the listed rule {rule} must still have more than one part of speech",
             );
             let mut ks = KnowledgeSet::new();
             for word in ["食べる", "飲む", "読む"] {

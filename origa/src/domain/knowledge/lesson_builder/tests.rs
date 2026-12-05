@@ -2769,9 +2769,9 @@ fn card_insertion_order_does_not_change_a_seeded_hand() {
     assert_eq!(hand_shape(&first), hand_shape(&second));
 }
 
-/// A hard "bye" that anchors the fixture phrases, plus two phrase cards
-/// with one review date for both — inserted in the given order.
-fn phrase_anchor_set(phrase_ids: [Ulid; 2]) -> (KnowledgeSet, Ulid) {
+/// A hard core word that anchors the fixture phrases, plus two phrase
+/// cards with one review date for both — inserted in the given order.
+fn phrase_anchor_set(word: &str, phrase_ids: [Ulid; 2]) -> (KnowledgeSet, Ulid) {
     use crate::domain::memory::{Difficulty, MemoryState, Stability};
 
     let mut ks = KnowledgeSet::new();
@@ -2788,7 +2788,7 @@ fn phrase_anchor_set(phrase_ids: [Ulid; 2]) -> (KnowledgeSet, Ulid) {
             ));
     }
     ks.study_cards
-        .insert(bye_id, StudyCard::new(vocab_card("bye")));
+        .insert(bye_id, StudyCard::new(vocab_card(word)));
     for _ in 0..3 {
         ks.rate_card(
             bye_id,
@@ -2796,7 +2796,7 @@ fn phrase_anchor_set(phrase_ids: [Ulid; 2]) -> (KnowledgeSet, Ulid) {
             RateMode::ShortTerm,
             RatingContext::Explicit,
         )
-        .expect("rate bye");
+        .expect("rate the anchor");
     }
     (ks, bye_id)
 }
@@ -2812,11 +2812,11 @@ fn phrase_view(lesson: &LessonData, phrase_id: Ulid) -> Option<&LessonCardView> 
         .map(|(_, card)| card.view())
 }
 
-/// The lesson both phrase tests start from: the "bye" core plus every
+/// The lesson both phrase tests start from: the core word plus every
 /// phrase of the set, built on one seed.
-fn phrase_hand(ks: &KnowledgeSet, bye_id: Ulid) -> LessonData {
+fn phrase_hand(ks: &KnowledgeSet, core_id: Ulid, word: &str, seed: u64) -> LessonData {
     let lesson = LessonData {
-        cards: vec![(bye_id, lesson_card_for(vocab_card("bye")))],
+        cards: vec![(core_id, lesson_card_for(vocab_card(word)))],
         core_count: 1,
     };
     let mut budget = 5;
@@ -2825,7 +2825,7 @@ fn phrase_hand(ks: &KnowledgeSet, bye_id: Ulid) -> LessonData {
         ks,
         NativeLanguage::Russian,
         &mut budget,
-        &mut LessonRandomizer::from_seed(7),
+        &mut LessonRandomizer::from_seed(seed),
     )
 }
 
@@ -2835,55 +2835,64 @@ fn phrase_hand(ks: &KnowledgeSet, bye_id: Ulid) -> LessonData {
 /// writer wins, and identical bytes make the order irrelevant.
 fn install_anchored_phrase_details() {
     let json = r#"[
-        {"i":"01KPJ5S3N1DRFFD236Z4EZ03HK","x":"test bye","ru":"Do svidaniya mir","en":"Goodbye world"},
-        {"i":"01KPJ5S3N1DRFFD236Z4EZ03HX","x":"bye x4","ru":"Совсем другая фраза","en":"A different phrase"}
+        {"i":"01KPJ5S3N1DRFFD236Z4EZ03HJ","x":"test hello","ru":"Privet mir","en":"Hello world"},
+        {"i":"01KPJ5S3N1DRFFD236Z4EZ03HQ","x":"hello extra1"}
     ]"#;
     crate::dictionary::phrase::cache_phrase_details(9_300, json).expect("install phrase details");
 }
 
 #[test]
 fn same_seed_keeps_the_phrase_hand_whatever_the_insertion_order() {
-    // Arrange: two phrases of the test index that anchor on "bye",
-    // both due on the same date — worth ordering, worth capping.
+    // Arrange: two phrases that anchor on "hello", both due on the same
+    // date — worth ordering, worth capping. Both ids sit in BOTH test
+    // phrase indexes: the process-wide slot holds one index, and which
+    // one won must not decide whether this pin can run.
     ensure_test_phrase_index();
     install_anchored_phrase_details();
-    // Both fixture phrases carry the token "bye" — the anchor of the hand.
     let phrase_ids = [
-        phrase_id_bye(),
-        Ulid::from_string("01KPJ5S3N1DRFFD236Z4EZ03HX").unwrap(),
+        phrase_id_hello(),
+        Ulid::from_string("01KPJ5S3N1DRFFD236Z4EZ03HQ").unwrap(),
     ];
-    let (forward, bye_forward) = phrase_anchor_set(phrase_ids);
-    let (backward, bye_backward) = phrase_anchor_set([phrase_ids[1], phrase_ids[0]]);
+    let (forward, bye_forward) = phrase_anchor_set("hello", phrase_ids);
+    let (backward, bye_backward) = phrase_anchor_set("hello", [phrase_ids[1], phrase_ids[0]]);
 
-    // Act
-    let first = phrase_hand(&forward, bye_forward);
-    // A neighbour's write between the two builds: the shared ids carry
-    // the same bytes, so the hand must not change.
-    install_anchored_phrase_details();
-    let second = phrase_hand(&backward, bye_backward);
-
-    // Assert
-    for id in phrase_ids {
-        assert_eq!(
-            phrase_slot(&first, id),
-            phrase_slot(&second, id),
-            "slot of {id}"
-        );
-        assert_eq!(phrase_view(&first, id), phrase_view(&second, id));
+    // Act + Assert: every seed keeps its hand, and the two builds of a
+    // seed agree on the phrase views — an order-dependent view draw shows
+    // up on most seeds.
+    let mut listened = false;
+    for seed in [7u64, 11, 13, 17, 19, 23, 29, 31] {
+        let first = phrase_hand(&forward, bye_forward, "hello", seed);
+        // A neighbour's write between the two builds: the shared ids carry
+        // the same bytes, so the hand must not change.
+        install_anchored_phrase_details();
+        let second = phrase_hand(&backward, bye_backward, "hello", seed);
+        for id in phrase_ids {
+            assert_eq!(
+                phrase_slot(&first, id),
+                phrase_slot(&second, id),
+                "seed {seed}: slot of {id}"
+            );
+            assert_eq!(
+                phrase_view(&first, id),
+                phrase_view(&second, id),
+                "seed {seed}: view of {id}"
+            );
+            assert!(
+                phrase_slot(&first, id).is_some(),
+                "seed {seed}: fixture sanity — the anchored phrase {id} is in the hand"
+            );
+            if matches!(
+                phrase_view(&first, id),
+                Some(LessonCardView::PhraseListen { .. })
+            ) {
+                listened = true;
+            }
+        }
     }
-    for id in phrase_ids {
-        assert!(
-            phrase_slot(&first, id).is_some(),
-            "fixture sanity: both anchored phrases are in the hand"
-        );
-    }
-    // The compared view is a real one: with the details in place the seed
-    // deals the listen view to an anchored phrase.
+    // The compared view is a real one: with the details in place the seeds
+    // deal the listen view to an anchored phrase.
     assert!(
-        phrase_ids.iter().any(|id| matches!(
-            phrase_view(&first, *id),
-            Some(LessonCardView::PhraseListen { .. })
-        )),
+        listened,
         "fixture sanity: a seeded phrase deals the listen view"
     );
 }
@@ -2990,11 +2999,11 @@ fn no_anchor_phrases_keep_their_slots_whatever_the_insertion_order() {
         // Act
         let (forward, bye_forward) = no_anchor_phrase_set(phrase_ids, false);
         let (backward, bye_backward) = no_anchor_phrase_set(phrase_ids, true);
-        let first = phrase_hand(&forward, bye_forward);
+        let first = phrase_hand(&forward, bye_forward, "bye", 7);
         // A neighbour's write between the two builds (the shared ids
         // carry the same bytes) must change nothing.
         install_tail_phrase_details();
-        let second = phrase_hand(&backward, bye_backward);
+        let second = phrase_hand(&backward, bye_backward, "bye", 7);
 
         // Assert
         for id in phrase_ids {
