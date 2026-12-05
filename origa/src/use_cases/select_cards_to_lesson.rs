@@ -1,4 +1,6 @@
-use crate::domain::{DailyBudget, JlptContent, LessonData, NewCardPolicy, OrigaError};
+use crate::domain::{
+    DailyBudget, JlptContent, LessonData, LessonRandomizer, NewCardPolicy, OrigaError,
+};
 use crate::traits::UserRepository;
 use tracing::{debug, info};
 
@@ -12,10 +14,14 @@ impl<'a, R: UserRepository> SelectCardsToLessonUseCase<'a, R> {
         Self { repository }
     }
 
+    /// Builds the lesson on the caller's randomizer: the same instance
+    /// must reach every later pass of this build (the phrase view refresh
+    /// after the details load), so the hand stays fixed by its seed.
     pub async fn execute(
         &self,
         new_card_policy: NewCardPolicy,
         jlpt_content: &JlptContent,
+        randomizer: &mut LessonRandomizer,
     ) -> Result<LessonData, OrigaError> {
         let user = self
             .repository
@@ -34,6 +40,7 @@ impl<'a, R: UserRepository> SelectCardsToLessonUseCase<'a, R> {
             user_level,
             native_language,
             new_card_policy,
+            randomizer,
         );
 
         info!(user_id = %user.id(), count = lesson_data.total_count(), "Cards selected for lesson");

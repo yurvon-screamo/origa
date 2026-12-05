@@ -30,6 +30,13 @@ export type Cards = Record<string, SeedCard>;
 /** One memory rewrite applied to every due card of the slice. */
 export type MemoryPatch = (state: MemoryState) => void;
 
+/**
+ * The distance between the review dates of two due cards: the lesson
+ * orders cards by date, so distinct dates give every profile the same
+ * hand order whatever the ids of its cards.
+ */
+export const DUE_DATE_STEP_MS = 60 * 60 * 1000;
+
 function isVocabulary(card: SeedCard | undefined): boolean {
   return Object.keys(card?.card ?? {})[0] === "Vocabulary";
 }
@@ -54,20 +61,57 @@ export function makeHard(state: MemoryState): void {
 
 /** The shared inputs of one patch run: dates, stamp and memory rewrite. */
 interface PatchRun {
-  dueDate: string;
+  /** The review date of the due card at its position in the slice. */
+  dueDateAt: (position: number) => string;
   pushedDate: string;
   stamp: string;
   patch: MemoryPatch;
 }
 
 /** Returns true when this card was one of the due word cards. */
-function patchCard(card: SeedCard, isDue: boolean, run: PatchRun): boolean {
+function patchCard(
+  card: SeedCard,
+  isDueAt: number | undefined,
+  run: PatchRun,
+): boolean {
   const state = card.memory_history?.current_state;
   if (!state) return false;
-  state.next_review_date = isDue ? run.dueDate : run.pushedDate;
-  if (isDue) run.patch(state);
+  state.next_review_date =
+    isDueAt === undefined ? run.pushedDate : run.dueDateAt(isDueAt);
+  if (isDueAt !== undefined) run.patch(state);
   if (card.memory_history) card.memory_history.last_review_date = run.stamp;
-  return isDue;
+  return isDueAt !== undefined;
+}
+
+/**
+ * Orders strings by code points — the same order on every machine. The
+ * default `localeCompare` depends on the locale of the process, and a
+ * seed is worthless if the slice it orders is picked differently elsewhere.
+ */
+export function byCodePoint(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** The word of a vocabulary card in the wire shape, "" when there is none. */
+function wordOf(card: SeedCard): string {
+  return card.card?.Vocabulary?.word?.text ?? "";
+}
+
+/**
+ * The due slice: the vocabulary cards that have a word, by word text —
+ * the same cards on every profile, whatever the order of the stored map.
+ */
+export function selectDueSlice(
+  cards: Cards,
+  limit: number,
+): [string, SeedCard][] {
+  return Object.entries(cards)
+    .filter(([, card]) => isVocabulary(card) && wordOf(card) !== "")
+    .sort(
+      ([idA, a], [idB, b]) =>
+        byCodePoint(wordOf(a), wordOf(b)) || byCodePoint(idA, idB),
+    )
+    .slice(0, limit);
 }
 
 /**
@@ -92,20 +136,20 @@ export async function seedDueVocabulary(
   const cards = user.knowledge_set?.study_cards ?? {};
   const now = Date.now();
   const stamp = iso(now);
-  const due = new Set<string>();
-  for (const [id, card] of Object.entries(cards)) {
-    if (due.size >= DUE_LIMIT) break;
-    if (isVocabulary(card)) due.add(id);
-  }
+  const dueAt = new Map<string, number>();
+  selectDueSlice(cards, DUE_LIMIT).forEach(([id], position) =>
+    dueAt.set(id, position),
+  );
   let patched = 0;
   const run = {
-    dueDate: iso(now - day),
+    dueDateAt: (position: number) =>
+      iso(now - day - position * DUE_DATE_STEP_MS),
     pushedDate: iso(now + 30 * day),
     stamp,
     patch,
   };
   for (const [id, card] of Object.entries(cards)) {
-    if (patchCard(card, due.has(id), run)) patched += 1;
+    if (patchCard(card, dueAt.get(id), run)) patched += 1;
   }
   if (patched === 0) {
     throw new Error(`${name}: no Vocabulary card with memory state to patch`);

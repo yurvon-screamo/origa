@@ -20,6 +20,7 @@ export const PRESET_IDS = [
   "irodori-nyuumon",
   "onboarding-summary",
   "onboarding-start",
+  "phrase-listen",
   "phrase-dash-run",
   "with-word",
 ] as const;

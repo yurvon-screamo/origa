@@ -1,5 +1,12 @@
 import { type Locator, type Page } from "@playwright/test";
 
+import {
+  expectPinnedGoals,
+  expectPinnedHand,
+  shouldStopWalk,
+  type LessonKind,
+  type LessonPin,
+} from "../pin.ts";
 import type { ShotSink } from "../types.ts";
 
 /** Clicks the first of the given test ids that is on screen. */
@@ -19,7 +26,7 @@ export async function clickFirstVisible(
     if (visible) {
       // WASM can re-render the card between the visibility probe and
       // the click. A lost click is a miss, not a failed capture — the
-      // caller advances to the next control or rerolls the lesson.
+      // caller moves on to the next control.
       try {
         await locator.click({ timeout: 3_000 });
         return id;
@@ -31,8 +38,15 @@ export async function clickFirstVisible(
   return null;
 }
 
+/**
+ * The marker of the PhraseListen card. Checked inside an already matched
+ * `quiz` — the card carries quiz option buttons too, and a first-position
+ * probe would cost every other card the full miss timeout.
+ */
+const PHRASE_LISTEN_MARKER = '[data-testid="phrase-audio-player"]';
+
 /** The question kinds of the review body, in the order the walk checks them. */
-export const QUESTION_MARKERS: Array<[string, string]> = [
+export const QUESTION_MARKERS: ReadonlyArray<readonly [LessonKind, string]> = [
   ["quiz", 'button[data-testid^="quiz-option-"]'],
   ["yesno", '[data-testid="yesno-yes-btn"]'],
   ["audio-recall", '[data-testid="audio-recall-play-btn"]'],
@@ -96,14 +110,46 @@ async function firstVisible(
   return visible ? locator : null;
 }
 
-/** The question kind of the current card, "unknown" when no marker matches. */
-async function detectKind(page: Page): Promise<string> {
+/**
+ * The kind of a card by its markers — one rule for every detector: the
+ * first marker of `QUESTION_MARKERS` that matches names the kind, and a
+ * matched `quiz` is a `phrase-listen` when the listen player is on screen
+ * too (the card carries quiz option buttons).
+ */
+async function kindFromMarkers(
+  matches: (selector: string) => Promise<boolean>,
+): Promise<LessonKind> {
   for (const [name, selector] of QUESTION_MARKERS) {
-    if (await firstVisible(page, selector)) {
-      return name;
-    }
+    if (!(await matches(selector))) continue;
+    if (name !== "quiz") return name;
+    return (await matches(PHRASE_LISTEN_MARKER)) ? "phrase-listen" : "quiz";
   }
   return "unknown";
+}
+
+/**
+ * The kind of the current card, "unknown" when no marker matches. Waits
+ * out a missing marker (2 s each) — for a card known to be mounted.
+ */
+export async function detectKind(page: Page): Promise<LessonKind> {
+  return await kindFromMarkers(
+    async (selector) => (await firstVisible(page, selector)) !== null,
+  );
+}
+
+/**
+ * The kind on screen right now, "unknown" when nothing matched — no
+ * waiting: for walks that settle the card themselves and cannot afford
+ * a miss timeout per marker.
+ */
+export async function detectKindNow(page: Page): Promise<LessonKind> {
+  return await kindFromMarkers(async (selector) =>
+    page
+      .locator(selector)
+      .first()
+      .isVisible()
+      .catch(() => false),
+  );
 }
 
 /**
@@ -114,33 +160,97 @@ async function detectKind(page: Page): Promise<string> {
  * audio-recall is proven by its own scenario, and an unknown card has
  * no row to prove.
  */
-const QUESTION_SHOTS: Readonly<Record<string, string>> = {
+const QUESTION_SHOTS: Readonly<Partial<Record<LessonKind, string>>> = {
   quiz: "lesson-page",
   yesno: "yesno-yes-btn",
   normal: "lesson-show-answer-btn",
 };
+
+/** Frames the question side of a card when its kind has a row proof; returns whether a frame landed. */
+async function frameQuestion(
+  page: Page,
+  sink: ShotSink,
+  kind: LessonKind,
+  card: number,
+): Promise<boolean> {
+  // Kinds outside QUESTION_SHOTS carry no row proof — no frame.
+  const questionMarker = QUESTION_SHOTS[kind];
+  if (questionMarker === undefined) return false;
+  await page.waitForTimeout(700);
+  const entry = await sink.shot(`review-body-${kind}-${card}`, {
+    marker: questionMarker,
+  });
+  return entry.file !== "";
+}
+
+/**
+ * Takes the walk past the current card: reveal, then advance.
+ *
+ * - `advanced`: the hand went on to the next card;
+ * - `next`: nothing to reveal here (a quiz result screen) — the next
+ *   control moved the walk on;
+ * - `stop`: no control moved the walk — the hand ended or its controls
+ *   changed shape.
+ *
+ * A first card that cannot be revealed is a broken selector: it fails
+ * loudly instead of silently shrinking the coverage.
+ */
+async function advancePastReveal(
+  page: Page,
+  card: number,
+): Promise<"advanced" | "next" | "stop"> {
+  const revealed = await clickFirstVisible(page, REVEALS, 3_000).catch(
+    () => null,
+  );
+  if (revealed) {
+    // The answer side always carries an advance control while the hand
+    // goes on; reaching one without means the hand ended on the lesson
+    // complete screen or the controls changed shape.
+    const advanced = await clickFirstVisible(page, ADVANCES, 3_000).catch(
+      () => null,
+    );
+    return advanced ? "advanced" : "stop";
+  }
+  // A quiz result screen carries no reveal control — only the next
+  // button. Advancing here keeps the walk in the lesson instead of
+  // shedding the rest of the hand after every quiz.
+  const movedOn = await clickFirstVisible(page, ADVANCES, 2_000).catch(
+    () => null,
+  );
+  if (movedOn) return "next";
+  if (card === 1) {
+    throw new Error(
+      "the review body did not reveal its first card — the walk selectors are stale",
+    );
+  }
+  return "stop";
+}
 
 /**
  * Walks the review body: every card is revealed and advanced; the
  * question-side kinds (QUESTION_SHOTS) are also captured.
  *
  * The captures are named `review-body-<kind>-<card>` — the kind depends
- * on the scheduler's random pick, which is exactly the coverage the
+ * on the lesson randomizer's draw, which is exactly the coverage the
  * semantic examiner grades (see the `review-body-*` wildcard in the
  * exam model).
  *
  * Returns the kinds whose question-side frames settled (the marker wait
- * rejects a frame whose row source is not on screen) — the caller
- * rerolls until its target kinds are covered and exits honestly when
- * the budget is out.
+ * rejects a frame whose row source is not on screen).
+ *
+ * `pin` is the order of a pinned scenario: the walk goes on until the
+ * ordered kind and the scenario's goals are captured, and a hand that
+ * dealt neither the order nor every goal fails as a drift — a fixed
+ * hand has no rerolls.
  */
 export async function captureReviewBody(
   page: Page,
   sink: ShotSink,
   maxCards = 8,
-  stopKinds?: Set<string>,
+  pin?: { expect: LessonPin["expect"]; goals: ReadonlySet<string> },
 ): Promise<Set<string>> {
   const capturedKinds = new Set<string>();
+  const seenKinds: LessonKind[] = [];
   for (let card = 1; card <= maxCards; card++) {
     const completeShown = await page
       .getByTestId("lesson-complete-screen")
@@ -150,72 +260,38 @@ export async function captureReviewBody(
     if (completeShown) break;
 
     const kind = await detectKind(page);
+    // A pinned hand is fixed: a card no marker knows means the product
+    // changed shape — the checks at the end name what the hand lacked.
+    if (kind === "unknown" && pin !== undefined) break;
+    seenKinds.push(kind);
     console.log(`[shots] card ${card}: kind ${kind}`);
     // The writing card reveals by DRAWING strokes — it has no reveal
-    // control at all, so the reveal probe below can never pass and a
-    // walk cannot advance past it (lesson-reading-quiz rerolls for
-    // the same reason). Stop here BEFORE the probe: with the check
-    // buried in the no-reveal branch a first-screen writing card
-    // would burn ~18 s of pointless probing and then die on the
-    // stale-selector guard. No frame either: the exam model grades
-    // the review-body wildcard against reveal/rating controls a
-    // canvas screen does not show — an uncalibrated capture would
-    // read as a finding.
+    // control at all, so the reveal probe can never pass and a walk
+    // cannot advance past it. Stop here BEFORE the probe: with the check
+    // buried in the no-reveal branch a first-screen writing card would
+    // burn ~18 s of pointless probing and then die on the stale-selector
+    // guard. No frame either: the exam model grades the review-body
+    // wildcard against reveal/rating controls a canvas screen does not
+    // show — an uncalibrated capture would read as a finding.
     if (kind === "writing") {
       console.log(`[shots] card ${card}: writing card, the walk stops here`);
       break;
     }
-    // The review body is scheduler-randomized: a card kind whose
-    // controls this walk does not know must stop the walk, not fail
-    // the capture — the exam grades what was collected. A walk that
-    // cannot reveal even its FIRST card collected nothing at all —
-    // that is a broken selector, and it must fail loudly instead of
-    // silently shrinking the coverage.
-    const questionMarker = QUESTION_SHOTS[kind];
-    if (questionMarker !== undefined) {
-      await page.waitForTimeout(700);
-      const entry = await sink.shot(`review-body-${kind}-${card}`, {
-        marker: questionMarker,
-      });
-      if (entry.file !== "") capturedKinds.add(kind);
-    }
-    // Kinds outside QUESTION_SHOTS carry no row proof — reveal and
-    // advance past without a frame.
-    const revealed = await clickFirstVisible(page, REVEALS, 3_000).catch(
-      () => null,
-    );
-    if (!revealed) {
-      // A quiz result screen carries no reveal control — only the next
-      // button. Advancing here keeps the walk in the lesson instead of
-      // shedding the rest of the hand after every quiz (the reroll
-      // budget stays the same; each attempt just samples more cards).
-      const movedOn = await clickFirstVisible(page, ADVANCES, 2_000).catch(
-        () => null,
-      );
-      if (movedOn) continue;
-      if (card === 1) {
-        throw new Error(
-          "the review body did not reveal its first card — the walk selectors are stale",
-        );
-      }
-      break;
-    }
-    // The answer side always carries an advance control while the hand
-    // goes on; reaching one without means the hand ended on the lesson
-    // complete screen (caught above) or the controls changed shape.
-    const advanced = await clickFirstVisible(page, ADVANCES, 3_000).catch(
-      () => null,
-    );
-    if (!advanced) break;
-    // The target kinds are in — no need to sample the rest of the hand
-    // (a full-hand walk costs minutes per attempt against the spec's
-    // fixed timeout).
-    if (
-      stopKinds !== undefined &&
-      [...stopKinds].every((kind) => capturedKinds.has(kind))
-    ) {
-      break;
-    }
+    if (await frameQuestion(page, sink, kind, card)) capturedKinds.add(kind);
+    // A card kind whose controls this walk does not know stops the walk,
+    // not the capture — the exam grades what was collected (a pinned
+    // walk reports it as a drift below).
+    const step = await advancePastReveal(page, card);
+    if (step === "stop") break;
+    // The order and the goals are in — no need to sample the rest of
+    // the hand (a full-hand walk costs minutes per attempt against the
+    // spec's fixed timeout).
+    if (pin !== undefined && shouldStopWalk(capturedKinds, pin)) break;
   }
+  if (pin === undefined) return capturedKinds;
+  expectPinnedHand(seenKinds, pin.expect);
+  // Every early exit above ends here: a goal left without its frame on a
+  // fixed hand is a drift too, not a shorter walk.
+  expectPinnedGoals(capturedKinds, pin.goals, pin.expect.withinCards);
   return capturedKinds;
 }

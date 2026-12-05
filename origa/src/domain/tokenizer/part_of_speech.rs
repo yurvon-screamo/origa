@@ -7,6 +7,8 @@ use crate::domain::OrigaError;
     Clone,
     PartialEq,
     Eq,
+    PartialOrd,
+    Ord,
     Hash,
     Serialize,
     Deserialize,
@@ -14,6 +16,10 @@ use crate::domain::OrigaError;
     rkyv::Serialize,
     rkyv::Deserialize,
 )]
+/// The declaration order is meaningful: `GrammarRule::apply_to` sorts the
+/// parts of speech of a rule by it, and a rule that formats more than one
+/// part of speech builds its lesson quiz on the first one. Reordering the
+/// variants changes which quiz a rule gets (and moves seeded hands).
 pub enum PartOfSpeech {
     Verb,
     Noun,

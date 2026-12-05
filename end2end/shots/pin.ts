@@ -1,0 +1,91 @@
+import { descriptors } from "./catalog.ts";
+/**
+ * The kinds a walk can meet in a lesson hand — one source for the
+ * detectors (`scenarios/review-body.ts`) and for the orders of the
+ * scenarios.
+ */
+export type LessonKind =
+  | "phrase-listen"
+  | "quiz"
+  | "yesno"
+  | "audio-recall"
+  | "counter-bindings"
+  | "normal"
+  | "writing"
+  /** No marker matched — the walk cannot name the card. */
+  | "unknown";
+
+/** What a scenario orders from the hand it opens. */
+export interface LessonPin {
+  /** The seed of the lesson build: `/lesson?seed=<seed>`. */
+  seed: number;
+  /** The kind the hand must deal within `withinCards` walked cards. */
+  expect: { kind: LessonKind; withinCards: number };
+  /** Why this scenario needs a fixed hand. */
+  note: string;
+}
+
+/** The section of `end2end/AGENTS.md` the drift error points at. */
+const REPIN_PROCEDURE = "end2end/AGENTS.md, «Fixed lesson hands»";
+
+/** The scenario's pin from the catalog — a pinned scenario cannot run without one. */
+export function requiredPin(scenarioId: string): LessonPin {
+  const descriptor = descriptors[scenarioId];
+  if (descriptor?.lessonSeed === undefined) {
+    throw new Error(`${scenarioId} requires a lesson pin`);
+  }
+  return descriptor.lessonSeed;
+}
+
+/**
+ * The lesson route that builds the pinned hand.
+ */
+export function pinnedLessonRoute(pin: LessonPin): string {
+  return `/lesson?seed=${pin.seed}`;
+}
+
+/**
+ * Fails a walk that did not meet the ordered kind in time.
+ *
+ * A pinned hand is fixed; a miss means the product changed what it draws
+ * from its lesson randomizer — the seed must be re-picked, not rerolled.
+ */
+export function expectPinnedHand(
+  seenKinds: readonly LessonKind[],
+  expect: LessonPin["expect"],
+): void {
+  if (seenKinds.slice(0, expect.withinCards).includes(expect.kind)) return;
+  throw new Error(
+    `pinned lesson drifted: expected ${expect.kind} within ${expect.withinCards} cards, saw [${seenKinds.join(", ")}] — re-pin (${REPIN_PROCEDURE})`,
+  );
+}
+
+/**
+ * Fails a pinned walk that did not capture every goal of its scenario.
+ * Same meaning as `expectPinnedHand`: the hand is fixed, a miss is a
+ * re-pick of the seed.
+ */
+export function expectPinnedGoals(
+  captured: ReadonlySet<string>,
+  goals: ReadonlySet<string>,
+  withinCards: number,
+): void {
+  const missing = [...goals].filter((goal) => !captured.has(goal));
+  if (missing.length === 0) return;
+  throw new Error(
+    `pinned lesson drifted: scenario goals [${missing.join(", ")}] not captured within ${withinCards} cards — re-pin (${REPIN_PROCEDURE})`,
+  );
+}
+
+/**
+ * The rule of a pinned walk: it goes on until the order and the goals of
+ * the scenario are all captured, never past `withinCards`.
+ */
+export function shouldStopWalk(
+  captured: ReadonlySet<string>,
+  stop: { expect?: LessonPin["expect"]; goals: ReadonlySet<string> },
+): boolean {
+  const expectMet = stop.expect === undefined || captured.has(stop.expect.kind);
+  const goalsMet = [...stop.goals].every((goal) => captured.has(goal));
+  return expectMet && goalsMet;
+}

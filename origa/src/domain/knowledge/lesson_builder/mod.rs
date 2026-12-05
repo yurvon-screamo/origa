@@ -5,7 +5,7 @@ use chrono::{DateTime, Utc};
 use rand::seq::SliceRandom;
 use ulid::Ulid;
 
-use super::lesson::{LessonCard, LessonData, LessonViewGenerator};
+use super::lesson::{LessonCard, LessonData, LessonRandomizer, LessonViewGenerator};
 use super::{Card, CardType, KnowledgeSet, StudyCard};
 use crate::domain::{JapaneseLevel, JlptContent, NativeLanguage};
 
@@ -37,5 +37,7 @@ pub(crate) use selection::build_lesson_core;
 pub(crate) use slots::{distribute_new_cards, jlpt_sort_key};
 pub(crate) use spacing::redistribute_core_for_spacing;
 
+#[cfg(test)]
+mod determinism_tests;
 #[cfg(test)]
 mod tests;

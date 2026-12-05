@@ -1,3 +1,4 @@
+use crate::domain::LessonRandomizer;
 use ulid::Ulid;
 
 use crate::domain::RatingContext;
@@ -36,7 +37,11 @@ async fn select_cards_to_lesson_includes_high_difficulty_cards() {
     let use_case = SelectCardsToLessonUseCase::new(&repo);
 
     let cards = use_case
-        .execute(NewCardPolicy::Inject, &JlptContent::new())
+        .execute(
+            NewCardPolicy::Inject,
+            &JlptContent::new(),
+            &mut LessonRandomizer::from_seed(42),
+        )
         .await
         .unwrap();
 
@@ -50,7 +55,11 @@ async fn select_cards_to_lesson_includes_new_cards() {
     let use_case = SelectCardsToLessonUseCase::new(&repo);
 
     let cards = use_case
-        .execute(NewCardPolicy::Inject, &JlptContent::new())
+        .execute(
+            NewCardPolicy::Inject,
+            &JlptContent::new(),
+            &mut LessonRandomizer::from_seed(42),
+        )
         .await
         .unwrap();
 
@@ -67,7 +76,11 @@ async fn select_cards_to_lesson_returns_empty_for_empty_knowledge_set() {
     let use_case = SelectCardsToLessonUseCase::new(&repo);
 
     let cards = use_case
-        .execute(NewCardPolicy::Inject, &JlptContent::new())
+        .execute(
+            NewCardPolicy::Inject,
+            &JlptContent::new(),
+            &mut LessonRandomizer::from_seed(42),
+        )
         .await
         .unwrap();
 
@@ -124,7 +137,11 @@ async fn full_short_term_cycle_processes_all_cards() {
     let rate_use_case = RateCardUseCase::new(&repo);
 
     let cards = select_use_case
-        .execute(NewCardPolicy::Inject, &JlptContent::new())
+        .execute(
+            NewCardPolicy::Inject,
+            &JlptContent::new(),
+            &mut LessonRandomizer::from_seed(42),
+        )
         .await
         .unwrap();
     for (_, lc) in cards {
@@ -203,7 +220,11 @@ async fn padding_cards_are_marked_as_short_term() {
     let use_case = SelectCardsToLessonUseCase::new(&repo);
 
     let cards = use_case
-        .execute(NewCardPolicy::Inject, &JlptContent::new())
+        .execute(
+            NewCardPolicy::Inject,
+            &JlptContent::new(),
+            &mut LessonRandomizer::from_seed(42),
+        )
         .await
         .unwrap();
 

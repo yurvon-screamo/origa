@@ -253,6 +253,7 @@ async fn mark_known_silences_companion_same_day_returns_next_day() {
         .execute(
             crate::domain::NewCardPolicy::Inject,
             &crate::domain::JlptContent::new(),
+            &mut crate::domain::LessonRandomizer::from_seed(42),
         )
         .await
         .unwrap();
@@ -271,6 +272,7 @@ async fn mark_known_silences_companion_same_day_returns_next_day() {
         .execute(
             crate::domain::NewCardPolicy::Inject,
             &crate::domain::JlptContent::new(),
+            &mut crate::domain::LessonRandomizer::from_seed(42),
         )
         .await
         .unwrap();
@@ -298,6 +300,7 @@ async fn mark_known_silences_companion_same_day_returns_next_day() {
         .execute(
             crate::domain::NewCardPolicy::Inject,
             &crate::domain::JlptContent::new(),
+            &mut crate::domain::LessonRandomizer::from_seed(42),
         )
         .await
         .unwrap();

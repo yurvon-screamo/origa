@@ -3,6 +3,7 @@ use super::phrases::*;
 use super::slots::*;
 use super::spacing::*;
 use super::*;
+use crate::corpus::real_dictionaries_or_skip;
 use crate::domain::DailyBudget;
 use crate::domain::RateMode;
 use crate::domain::RatingContext;
@@ -14,13 +15,13 @@ use rand::SeedableRng;
 use rand::rngs::StdRng;
 use rstest::rstest;
 
-fn vocab_card(word: &str) -> Card {
+pub(super) fn vocab_card(word: &str) -> Card {
     Card::Vocabulary(VocabularyCard::new(
         Question::new(word.to_string()).unwrap(),
     ))
 }
 
-fn phrase_card(phrase_id: Ulid) -> Card {
+pub(super) fn phrase_card(phrase_id: Ulid) -> Card {
     Card::Phrase(PhraseCard::new_test_with_id(phrase_id))
 }
 
@@ -93,7 +94,7 @@ fn phrase_id_morning_anchor() -> Ulid {
     Ulid::from_string("01KPJ5S3N1DRFFD236Z4EZ03HY").expect("valid ULID")
 }
 
-fn ensure_test_phrase_index() {
+pub(super) fn ensure_test_phrase_index() {
     PHRASE_INDEX_INIT.get_or_init(|| {
             if crate::dictionary::phrase::is_phrases_loaded() {
                 return;
@@ -226,7 +227,13 @@ fn phrase_tail_eligible_uses_entire_knowledge_set() {
     };
 
     let mut budget = 5;
-    let result = add_phrases(lesson, &ks, NativeLanguage::Russian, &mut budget);
+    let result = add_phrases(
+        lesson,
+        &ks,
+        NativeLanguage::Russian,
+        &mut budget,
+        &mut LessonRandomizer::from_seed(42),
+    );
     let phrases = lesson_phrase_ids(&result);
 
     assert!(
@@ -292,7 +299,13 @@ fn no_anchor_phrases_ignore_new_phrase_budget() {
     };
 
     let mut zero_budget = 0;
-    let result = add_phrases(lesson, &ks, NativeLanguage::Russian, &mut zero_budget);
+    let result = add_phrases(
+        lesson,
+        &ks,
+        NativeLanguage::Russian,
+        &mut zero_budget,
+        &mut LessonRandomizer::from_seed(42),
+    );
     let count = lesson_phrase_ids(&result).len();
 
     assert_eq!(
@@ -353,7 +366,13 @@ fn interleaved_phrases_target_high_difficulty() {
     };
 
     let mut budget = 5;
-    let result = add_phrases(lesson, &ks, NativeLanguage::Russian, &mut budget);
+    let result = add_phrases(
+        lesson,
+        &ks,
+        NativeLanguage::Russian,
+        &mut budget,
+        &mut LessonRandomizer::from_seed(42),
+    );
     let phrases = lesson_phrase_ids(&result);
 
     assert!(
@@ -392,7 +411,13 @@ fn interleaved_phrases_no_total_cap_multi_anchor() {
     };
 
     let mut budget = 10;
-    let result = add_phrases(lesson, &ks, NativeLanguage::Russian, &mut budget);
+    let result = add_phrases(
+        lesson,
+        &ks,
+        NativeLanguage::Russian,
+        &mut budget,
+        &mut LessonRandomizer::from_seed(42),
+    );
     let phrases = lesson_phrase_ids(&result);
 
     assert!(
@@ -529,7 +554,7 @@ fn init_phrase_index_loads_entries() {
 // pipeline. Lower levels isolate a single invariant; the pipeline tests
 // guard the integration of the shared budget.
 
-fn lesson_card_for(card: Card) -> LessonCard {
+pub(super) fn lesson_card_for(card: Card) -> LessonCard {
     LessonCard::new(Ulid::new(), LessonCardView::Normal(card), false)
 }
 
@@ -792,7 +817,13 @@ fn interleaved_phrases_fallback_to_known() {
     };
 
     let mut budget = 5;
-    let result = add_phrases(lesson, &ks, NativeLanguage::Russian, &mut budget);
+    let result = add_phrases(
+        lesson,
+        &ks,
+        NativeLanguage::Russian,
+        &mut budget,
+        &mut LessonRandomizer::from_seed(42),
+    );
     let phrases = lesson_phrase_ids(&result);
 
     assert!(
@@ -825,11 +856,13 @@ fn phrases_never_duplicated_in_lesson() {
         ks.create_card(phrase_card(pid)).expect("create phrase");
     }
 
-    let lesson = ks.cards_to_lesson(
+    let lesson = ks.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(1),
         &JlptContent::new(),
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     let mut all_phrase_ids: Vec<Ulid> = lesson
@@ -874,11 +907,13 @@ fn phrases_merged_into_core_no_tail_zone() {
         ks.create_card(phrase_card(pid)).expect("create phrase");
     }
 
-    let lesson = ks.cards_to_lesson(
+    let lesson = ks.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(1),
         &JlptContent::new(),
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     let phrases_in_lesson: usize = lesson
@@ -962,11 +997,13 @@ fn new_phrases_respect_anchored_plus_tail_combined_ceiling() {
     let allowance = budget.new_phrases_per_lesson();
     assert_eq!(allowance, 2, "fixture sanity: PHRASES_PER_NEW_CARD=2");
 
-    let lesson = ks.cards_to_lesson(
+    let lesson = ks.cards_to_lesson_with_policy(
         budget,
         &JlptContent::new(),
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     let new_phrases_in_lesson = lesson
@@ -1040,11 +1077,13 @@ fn first_lesson_new_anchored_phrases_reach_daily_double_bound() {
     }
 
     let budget = DailyBudget::with_daily_cards(2);
-    let lesson = ks.cards_to_lesson(
+    let lesson = ks.cards_to_lesson_with_policy(
         budget,
         &JlptContent::new(),
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     let new_anchored = new_anchored_phrase_count(&ks, &lesson);
@@ -1088,11 +1127,13 @@ fn second_lesson_same_day_receives_fresh_phrase_allowance() {
     }
 
     let budget = DailyBudget::with_daily_cards(1);
-    let lesson1 = ks.cards_to_lesson(
+    let lesson1 = ks.cards_to_lesson_with_policy(
         budget,
         &JlptContent::new(),
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     let new_anchored_1 = new_anchored_phrase_count(&ks, &lesson1);
@@ -1129,11 +1170,13 @@ fn second_lesson_same_day_receives_fresh_phrase_allowance() {
         "fixture sanity: historical daily phrase budget fully spent"
     );
 
-    let lesson2 = ks.cards_to_lesson(
+    let lesson2 = ks.cards_to_lesson_with_policy(
         budget,
         &JlptContent::new(),
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     let lesson2_vocab: HashSet<String> = lesson2
@@ -1293,7 +1336,13 @@ fn phrase_appears_after_its_anchor_word_first_showing() {
     };
 
     let mut budget = 10;
-    let result = add_phrases(lesson, &ks, NativeLanguage::Russian, &mut budget);
+    let result = add_phrases(
+        lesson,
+        &ks,
+        NativeLanguage::Russian,
+        &mut budget,
+        &mut LessonRandomizer::from_seed(42),
+    );
 
     let phrase_ids = lesson_phrase_ids(&result);
     assert!(
@@ -1333,7 +1382,13 @@ fn constraint_holds_across_many_anchors_and_phrases() {
     };
 
     let mut budget = 20;
-    let result = add_phrases(lesson, &ks, NativeLanguage::Russian, &mut budget);
+    let result = add_phrases(
+        lesson,
+        &ks,
+        NativeLanguage::Russian,
+        &mut budget,
+        &mut LessonRandomizer::from_seed(42),
+    );
 
     let positions = first_showing_positions(&result);
     let anchor_vocab: Vec<(&Ulid, &str)> =
@@ -1373,7 +1428,13 @@ fn anchorless_phrases_are_distributed_not_clustered_at_end() {
     };
 
     let mut budget = 10;
-    let result = add_phrases(lesson, &ks, NativeLanguage::Russian, &mut budget);
+    let result = add_phrases(
+        lesson,
+        &ks,
+        NativeLanguage::Russian,
+        &mut budget,
+        &mut LessonRandomizer::from_seed(42),
+    );
 
     let phrase_indices: Vec<usize> = result
         .cards
@@ -1586,7 +1647,13 @@ fn new_no_anchor_phrase_appears_when_anchored_exhausts_budget() {
     // word, INTERLEAVED_PHRASES_PER_WORD=2) drain it to zero before the
     // no-anchor pass runs.
     let mut budget = 2;
-    let result = add_phrases(lesson, &ks, NativeLanguage::Russian, &mut budget);
+    let result = add_phrases(
+        lesson,
+        &ks,
+        NativeLanguage::Russian,
+        &mut budget,
+        &mut LessonRandomizer::from_seed(42),
+    );
     let phrases = lesson_phrase_ids(&result);
 
     assert!(
@@ -1903,11 +1970,13 @@ fn grammar_appears_in_lesson_at_medium_load() {
             .unwrap();
     }
 
-    let lesson = ks.cards_to_lesson(
+    let lesson = ks.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(9),
         &jlpt_content,
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     // Multi-show expansion may add an extra slot for the same grammar
@@ -1978,6 +2047,7 @@ fn build_lesson(ks: &KnowledgeSet, policy: NewCardPolicy) -> LessonData {
         JapaneseLevel::N5,
         NativeLanguage::Russian,
         policy,
+        &mut LessonRandomizer::from_seed(42),
     )
 }
 
@@ -2302,6 +2372,7 @@ fn counter_binds_slot_waits_for_the_seed_day_then_arrives() {
         crate::domain::JapaneseLevel::N5,
         crate::domain::NativeLanguage::Russian,
         crate::domain::NewCardPolicy::Exclude,
+        &mut LessonRandomizer::from_seed(42),
     );
     assert!(
         !lesson_today
@@ -2318,6 +2389,7 @@ fn counter_binds_slot_waits_for_the_seed_day_then_arrives() {
         crate::domain::JapaneseLevel::N5,
         crate::domain::NativeLanguage::Russian,
         crate::domain::NewCardPolicy::Exclude,
+        &mut LessonRandomizer::from_seed(42),
     );
     assert!(
         lesson_tomorrow
@@ -2333,7 +2405,7 @@ fn counter_binds_slot_waits_for_the_seed_day_then_arrives() {
         ks,
         crate::domain::NativeLanguage::Russian,
     );
-    let mut rng = rand::rng();
+    let mut rng = LessonRandomizer::from_seed(42);
     match view_gen.apply_view(&sc, false, &mut rng) {
         crate::domain::LessonCardView::CounterBindings { items, .. } => {
             assert!(
@@ -2366,6 +2438,7 @@ fn new_counter_goes_to_the_hand_not_the_review_pool() {
         crate::domain::JapaneseLevel::N5,
         crate::domain::NativeLanguage::Russian,
         crate::domain::NewCardPolicy::Exclude,
+        &mut LessonRandomizer::from_seed(42),
     );
     assert!(
         !lesson
@@ -2398,6 +2471,7 @@ fn known_counter_stays_out_of_the_lesson() {
         crate::domain::JapaneseLevel::N5,
         crate::domain::NativeLanguage::Russian,
         crate::domain::NewCardPolicy::Exclude,
+        &mut LessonRandomizer::from_seed(42),
     );
     assert!(
         !lesson
@@ -2431,6 +2505,7 @@ fn favorite_known_counter_does_not_return_as_semantic_show() {
         crate::domain::JapaneseLevel::N5,
         crate::domain::NativeLanguage::Russian,
         crate::domain::NewCardPolicy::Exclude,
+        &mut LessonRandomizer::from_seed(42),
     );
     assert!(
         !lesson
@@ -2467,7 +2542,7 @@ fn counter_cards_enter_the_acquaintance_distribution() {
 
     let pool: Vec<(&ulid::Ulid, &crate::domain::StudyCard)> =
         user.knowledge_set().study_cards().iter().collect();
-    let mut rng = rand::rng();
+    let mut rng = LessonRandomizer::from_seed(42);
     let selected = super::distribute_new_cards(pool, &content, 3, &mut rng);
 
     assert_eq!(selected.len(), 3, "все counter-карты распределены в руку");
@@ -2533,4 +2608,426 @@ fn interleave_spreads_counter_cards_across_vocab_gaps() {
         .position(|(id, _)| *id == vocab_ids[1])
         .expect("vocab survived");
     assert_eq!(vocab_tail, 2, "layout: counter, vocab, vocab");
+}
+
+// --- Seeded lesson build (uwuwu#1854) ---
+//
+// One `LessonRandomizer` per build: a seed fixes the hand — the order of
+// the cards, their views and the quiz options — whatever the iteration
+// order of the maps underneath.
+
+const HARD_WORDS: [&str; 10] = [
+    "今年",
+    "夏",
+    "海",
+    "分かる",
+    "読む",
+    "書く",
+    "見る",
+    "行く",
+    "食べる",
+    "飲む",
+];
+const KANJI_CHARACTERS: [&str; 10] = ["年", "夏", "海", "分", "読", "書", "見", "行", "食", "飲"];
+
+/// Hard (three «again»), due vocabulary written in kanji, plus kanji cards
+/// for the reverse companions. `insert_reversed` puts the same cards with
+/// the same ids into the set in the opposite order; the ratings always
+/// run by ascending id, so the review dates line up in both sets.
+fn hard_vocab_set(insert_reversed: bool) -> KnowledgeSet {
+    let mut ks = KnowledgeSet::new();
+    let mut ids: Vec<(Ulid, &str)> = HARD_WORDS
+        .iter()
+        .enumerate()
+        .map(|(i, word)| (Ulid::from(1_000 + i as u128), *word))
+        .collect();
+    if insert_reversed {
+        ids.reverse();
+    }
+    for (i, (id, word)) in ids.iter().enumerate() {
+        let kanji_id = Ulid::from(2_000 + (HARD_WORDS.len() - 1 - i) as u128);
+        ks.study_cards.insert(*id, StudyCard::new(vocab_card(word)));
+        ks.study_cards.insert(
+            kanji_id,
+            StudyCard::new(Card::Kanji(KanjiCard::new_test(
+                KANJI_CHARACTERS[HARD_WORDS.len() - 1 - i].to_string(),
+            ))),
+        );
+    }
+    let mut rated: Vec<(Ulid, &str)> = HARD_WORDS
+        .iter()
+        .enumerate()
+        .map(|(i, word)| (Ulid::from(1_000 + i as u128), *word))
+        .collect();
+    rated.sort_by_key(|(id, _)| *id);
+    for (id, _) in rated {
+        for _ in 0..3 {
+            ks.rate_card(
+                id,
+                Rating::Again,
+                RateMode::ShortTerm,
+                RatingContext::Explicit,
+            )
+            .expect("rate vocab");
+        }
+    }
+    ks
+}
+
+pub(super) fn seeded_lesson(ks: &KnowledgeSet, seed: u64) -> LessonData {
+    ks.cards_to_lesson_with_policy(
+        DailyBudget::with_daily_cards(22),
+        &JlptContent::new(),
+        JapaneseLevel::N5,
+        NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(seed),
+    )
+}
+
+/// The hand as card views: ids are fixed by the fixture, everything in
+/// the hand must follow from the seed.
+pub(super) fn hand_shape(lesson: &LessonData) -> Vec<&LessonCardView> {
+    lesson.cards.iter().map(|(_, card)| card.view()).collect()
+}
+
+#[test]
+fn same_seed_builds_the_same_hand_with_companions_and_quiz_options() {
+    // Arrange
+    real_dictionaries_or_skip!();
+    // The example index is process-wide; the mixed-hand test installs one
+    // with refs for words of this fixture.
+    let _example_index = crate::dictionary::example::EXAMPLE_INDEX_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let ks = hard_vocab_set(false);
+
+    // Act
+    let first = seeded_lesson(&ks, 7);
+    let second = seeded_lesson(&ks, 7);
+
+    // Assert
+    let kanji = first
+        .cards
+        .iter()
+        .filter(|(_, card)| matches!(card.card(), Card::Kanji(_)))
+        .count();
+    let optioned = first
+        .cards
+        .iter()
+        .filter(|(_, card)| {
+            matches!(
+                card.view(),
+                LessonCardView::Quiz(_) | LessonCardView::YesNo(_)
+            )
+        })
+        .count();
+    assert!(kanji >= 2, "fixture sanity: kanji companions, got {kanji}");
+    assert!(optioned >= 1, "fixture sanity: a quiz or a yes/no view");
+    assert_eq!(hand_shape(&first), hand_shape(&second));
+}
+
+#[test]
+fn different_seeds_build_different_hands() {
+    // Arrange
+    real_dictionaries_or_skip!();
+    // The example index is process-wide; another test installs one with
+    // refs for words of this fixture, and a companion between the two
+    // builds would separate the hands for a reason that is not the seed.
+    let _example_index = crate::dictionary::example::EXAMPLE_INDEX_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let ks = hard_vocab_set(false);
+
+    // Act
+    let first = seeded_lesson(&ks, 7);
+    let second = seeded_lesson(&ks, 8);
+
+    // Assert
+    assert_ne!(hand_shape(&first), hand_shape(&second));
+}
+
+#[test]
+fn card_insertion_order_does_not_change_a_seeded_hand() {
+    // Arrange: the same cards with the same ids, inserted in the opposite
+    // order — equal review dates must fall back to the card id, not to
+    // the map walk.
+    real_dictionaries_or_skip!();
+    // Same lock as above: the global example index must not slip between
+    // the two builds.
+    let _example_index = crate::dictionary::example::EXAMPLE_INDEX_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let forward = hard_vocab_set(false);
+    let backward = hard_vocab_set(true);
+
+    // Act
+    let first = seeded_lesson(&forward, 7);
+    let second = seeded_lesson(&backward, 7);
+
+    // Assert
+    assert_eq!(hand_shape(&first), hand_shape(&second));
+}
+
+/// A hard core word that anchors the fixture phrases, plus two phrase
+/// cards with one review date for both — inserted in the given order.
+fn phrase_anchor_set(word: &str, phrase_ids: [Ulid; 2]) -> (KnowledgeSet, Ulid) {
+    use crate::domain::memory::{Difficulty, MemoryState, Stability};
+
+    let mut ks = KnowledgeSet::new();
+    let core_id = Ulid::from(1_000u128);
+    for id in phrase_ids {
+        ks.study_cards.insert(id, StudyCard::new(phrase_card(id)));
+        ks.study_cards_mut_for_test()
+            .get_mut(&id)
+            .unwrap()
+            .seed_first_review(MemoryState::new(
+                Stability::new(5.0).unwrap(),
+                Difficulty::new(5.0).unwrap(),
+                Utc::now() - chrono::Duration::days(2),
+            ));
+    }
+    ks.study_cards
+        .insert(core_id, StudyCard::new(vocab_card(word)));
+    for _ in 0..3 {
+        ks.rate_card(
+            core_id,
+            Rating::Again,
+            RateMode::ShortTerm,
+            RatingContext::Explicit,
+        )
+        .expect("rate the anchor");
+    }
+    (ks, core_id)
+}
+
+fn phrase_slot(lesson: &LessonData, phrase_id: Ulid) -> Option<usize> {
+    lesson.cards.iter().position(|(id, _)| *id == phrase_id)
+}
+
+fn phrase_view(lesson: &LessonData, phrase_id: Ulid) -> Option<&LessonCardView> {
+    lesson
+        .iter()
+        .find(|entry| *entry.0 == phrase_id)
+        .map(|(_, card)| card.view())
+}
+
+/// The lesson both phrase tests start from: the core word plus every
+/// phrase of the set, built on one seed.
+fn phrase_hand(ks: &KnowledgeSet, core_id: Ulid, word: &str, seed: u64) -> LessonData {
+    let lesson = LessonData {
+        cards: vec![(core_id, lesson_card_for(vocab_card(word)))],
+        core_count: 1,
+    };
+    let mut budget = 5;
+    add_phrases(
+        lesson,
+        ks,
+        NativeLanguage::Russian,
+        &mut budget,
+        &mut LessonRandomizer::from_seed(seed),
+    )
+}
+
+/// The details of the anchored pin's phrases — the same texts the other
+/// fixtures install for these ids, so a neighbour that installs them
+/// between the two builds changes nothing. Process-wide cache: the last
+/// writer wins, and identical bytes make the order irrelevant.
+fn install_anchored_phrase_details() {
+    let json = r#"[
+        {"i":"01KPJ5S3N1DRFFD236Z4EZ03HJ","x":"test hello","ru":"Privet mir","en":"Hello world"},
+        {"i":"01KPJ5S3N1DRFFD236Z4EZ03HQ","x":"hello extra1"}
+    ]"#;
+    crate::dictionary::phrase::cache_phrase_details(9_300, json).expect("install phrase details");
+}
+
+#[test]
+fn same_seed_keeps_the_phrase_hand_whatever_the_insertion_order() {
+    // Arrange: two phrases that anchor on "hello", both due on the same
+    // date — worth ordering, worth capping. Both ids sit in BOTH test
+    // phrase indexes: the process-wide slot holds one index, and which
+    // one won must not decide whether this pin can run.
+    ensure_test_phrase_index();
+    install_anchored_phrase_details();
+    let phrase_ids = [phrase_id_hello(), phrase_id_extra1()];
+    let (forward, core_forward) = phrase_anchor_set("hello", phrase_ids);
+    let (backward, core_backward) = phrase_anchor_set("hello", [phrase_ids[1], phrase_ids[0]]);
+
+    // Act + Assert: every seed keeps its hand, and the two builds of a
+    // seed agree on the phrase views — an order-dependent view draw shows
+    // up on most seeds.
+    let mut listened = false;
+    for seed in [7u64, 11, 13, 17, 19, 23, 29, 31] {
+        let first = phrase_hand(&forward, core_forward, "hello", seed);
+        // A neighbour's write between the two builds: the shared ids carry
+        // the same bytes, so the hand must not change.
+        install_anchored_phrase_details();
+        let second = phrase_hand(&backward, core_backward, "hello", seed);
+        for id in phrase_ids {
+            assert_eq!(
+                phrase_slot(&first, id),
+                phrase_slot(&second, id),
+                "seed {seed}: slot of {id}"
+            );
+            assert_eq!(
+                phrase_view(&first, id),
+                phrase_view(&second, id),
+                "seed {seed}: view of {id}"
+            );
+            assert!(
+                phrase_slot(&first, id).is_some(),
+                "seed {seed}: fixture sanity — the anchored phrase {id} is in the hand"
+            );
+            if matches!(
+                phrase_view(&first, id),
+                Some(LessonCardView::PhraseListen { .. })
+            ) {
+                listened = true;
+            }
+        }
+    }
+    // The compared view is a real one: with the details in place the seeds
+    // deal the listen view to an anchored phrase.
+    assert!(
+        listened,
+        "fixture sanity: a seeded phrase deals the listen view"
+    );
+}
+
+/// The details of the tail pin's phrases, with the texts of the shared
+/// fixtures — a neighbour's later write carries the same bytes.
+fn install_tail_phrase_details() {
+    let json = r#"[
+        {"i":"01KPJ5S3N1DRFFD236Z4EZ03HJ","x":"test hello","ru":"Privet mir","en":"Hello world"},
+        {"i":"01KPJ5S3N1DRFFD236Z4EZ03HS","x":"alpha beta"},
+        {"i":"01KPJ5S3N1DRFFD236Z4EZ03HK","x":"test bye","ru":"Do svidaniya mir","en":"Goodbye world"}
+    ]"#;
+    crate::dictionary::phrase::cache_phrase_details(9_400, json).expect("install phrase details");
+}
+
+/// A due core word no fixture phrase names, plus the phrase tokens as
+/// KNOWN vocabulary outside the lesson: the two fixture phrases have all
+/// their tokens known but no anchor on the lesson, so only the no-anchor
+/// (tail) pass can take them in — sorted by (date, card id). A third
+/// phrase, anchored on the core word, carries the translation their
+/// listen quiz draws a distractor from.
+fn no_anchor_phrase_set(phrase_ids: [Ulid; 2], reversed: bool) -> (KnowledgeSet, Ulid) {
+    use crate::domain::memory::{Difficulty, MemoryState, Stability};
+
+    let mut ks = KnowledgeSet::new();
+    let due = Utc::now() - chrono::Duration::days(2);
+    let later = Utc::now() + chrono::Duration::days(30);
+
+    // Known words of the phrase tokens: a vocabulary pool, not a lesson
+    // core (not due) — the phrases must reach the lesson by the tail.
+    for (position, word) in ["test", "hello", "alpha", "beta"].iter().enumerate() {
+        let id = Ulid::from(3_000u128 + position as u128);
+        ks.study_cards.insert(id, StudyCard::new(vocab_card(word)));
+        ks.study_cards_mut_for_test()
+            .get_mut(&id)
+            .unwrap()
+            .seed_first_review(MemoryState::new(
+                Stability::new(30.0).unwrap(),
+                Difficulty::new(5.0).unwrap(),
+                later,
+            ));
+    }
+
+    let ordered = if reversed {
+        [phrase_ids[1], phrase_ids[0]]
+    } else {
+        phrase_ids
+    };
+    for id in ordered {
+        ks.study_cards.insert(id, StudyCard::new(phrase_card(id)));
+        ks.study_cards_mut_for_test()
+            .get_mut(&id)
+            .unwrap()
+            .seed_first_review(MemoryState::new(
+                Stability::new(5.0).unwrap(),
+                Difficulty::new(5.0).unwrap(),
+                due,
+            ));
+    }
+
+    let bye_id = Ulid::from(1_000u128);
+    ks.study_cards
+        .insert(bye_id, StudyCard::new(vocab_card("bye")));
+    for _ in 0..3 {
+        ks.rate_card(
+            bye_id,
+            Rating::Again,
+            RateMode::ShortTerm,
+            RatingContext::Explicit,
+        )
+        .expect("rate bye");
+    }
+    // A third phrase anchored on "bye": it is in the hand, and its
+    // translation is the distractor of the tail phrases' listen quiz.
+    let distractor_id = Ulid::from(1_100u128);
+    ks.study_cards
+        .insert(distractor_id, StudyCard::new(phrase_card(phrase_id_bye())));
+    ks.study_cards_mut_for_test()
+        .get_mut(&distractor_id)
+        .unwrap()
+        .seed_first_review(MemoryState::new(
+            Stability::new(5.0).unwrap(),
+            Difficulty::new(5.0).unwrap(),
+            due,
+        ));
+    (ks, bye_id)
+}
+
+#[test]
+fn no_anchor_phrases_keep_their_slots_whatever_the_insertion_order() {
+    // Arrange: "test"/"hello" and "alpha"/"beta" — no shared word and no
+    // anchor in the lesson, one review date for both. Every round builds
+    // fresh maps: without the id tie-break the tail follows the map walk,
+    // and one round would pass on a lucky walk (one chance in two) — the
+    // absolute order over independently built sets is what rejects it.
+    ensure_test_phrase_index();
+    install_tail_phrase_details();
+    let phrase_ids = [
+        phrase_id_hello(),
+        Ulid::from_string("01KPJ5S3N1DRFFD236Z4EZ03HS").unwrap(),
+    ];
+
+    for round in 0..20 {
+        // Act
+        let (forward, core_forward) = no_anchor_phrase_set(phrase_ids, false);
+        let (backward, core_backward) = no_anchor_phrase_set(phrase_ids, true);
+        let first = phrase_hand(&forward, core_forward, "bye", 7);
+        // A neighbour's write between the two builds (the shared ids
+        // carry the same bytes) must change nothing.
+        install_tail_phrase_details();
+        let second = phrase_hand(&backward, core_backward, "bye", 7);
+
+        // Assert
+        for id in phrase_ids {
+            assert!(
+                phrase_slot(&first, id).is_some(),
+                "round {round}: the tail phrase {id} is in the hand"
+            );
+            assert_eq!(
+                phrase_slot(&first, id),
+                phrase_slot(&second, id),
+                "round {round}: slot of {id}"
+            );
+            assert_eq!(phrase_view(&first, id), phrase_view(&second, id));
+        }
+        // Equal dates fall back to the card id: the earlier id goes first.
+        assert!(
+            phrase_slot(&first, phrase_ids[0]) < phrase_slot(&first, phrase_ids[1]),
+            "round {round}: equal dates are ordered by the card id"
+        );
+        // The compared view is a real one: the translated tail phrase
+        // deals the listen view, so the equality above is not Normal=Normal.
+        assert!(
+            phrase_ids.iter().any(|id| matches!(
+                phrase_view(&first, *id),
+                Some(LessonCardView::PhraseListen { .. })
+            )),
+            "round {round}: the tail hand deals a listen view"
+        );
+    }
 }

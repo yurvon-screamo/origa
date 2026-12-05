@@ -32,7 +32,7 @@ const TASK_ROW_OUTCOMES: Readonly<Record<string, CoverageStatus>> = {
   "variation:words-add-wizard": "covered",
   "variation:lesson-example": "covered",
   "variation:lesson-review-body-normal": "covered",
-  "variation:lesson-review-body-yesno": "gap",
+  "variation:lesson-review-body-yesno": "covered",
   "variation:lesson-review-body-audio-recall": "covered",
   "variation:lesson-review-body-counter-bindings": "covered",
   "variation:lesson-review-body-writing": "covered",
@@ -197,6 +197,6 @@ test("the fifteen rows of uwuwu#1768 keep their negotiated outcome", () => {
   assert.deepEqual(
     drifted,
     [],
-    "inventory outcomes drifted from the uwuwu#1768 verdict (14 covered, yesno gap with uwuwu#1854)",
+    "inventory outcomes drifted from the uwuwu#1768 verdict (yesno closed by the pinned hand of uwuwu#1854)",
   );
 });

@@ -95,11 +95,13 @@ fn cards_to_lesson_includes_favorite_cards() {
 
     knowledge_set.toggle_favorite(card_id).unwrap();
 
-    let result = knowledge_set.cards_to_lesson(
+    let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
         &JlptContent::new(),
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
     assert!(result.contains_key(&card_id));
 }
@@ -132,11 +134,13 @@ fn cards_to_lesson_includes_high_difficulty_cards() {
         )
         .unwrap();
 
-    let result = knowledge_set.cards_to_lesson(
+    let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
         &JlptContent::new(),
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     assert!(result.contains_key(study1.card_id()));
@@ -575,11 +579,13 @@ fn recalculate_daily_stats_preserves_new_cards_on_create_card() {
             .unwrap();
     }
 
-    let lesson_cards = knowledge_set.cards_to_lesson(
+    let lesson_cards = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
         &JlptContent::new(),
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
     let new_in_lesson = lesson_cards
         .iter()
@@ -654,11 +660,13 @@ fn new_cards_sorted_by_jlpt_level() {
         .create_card(create_vocab_card("走る"))
         .unwrap();
 
-    let result = knowledge_set.cards_to_lesson(
+    let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(2),
         &jlpt_content,
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     assert!(
@@ -691,11 +699,13 @@ fn new_cards_unknown_level_go_last() {
         .create_card(create_vocab_card("食べる"))
         .unwrap();
 
-    let result = knowledge_set.cards_to_lesson(
+    let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(1),
         &jlpt_content,
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     assert!(
@@ -746,11 +756,13 @@ fn new_cards_jlpt_sort_does_not_affect_other_categories() {
         .toggle_favorite(*study_nichi.card_id())
         .unwrap();
 
-    let result = knowledge_set.cards_to_lesson(
+    let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
         &jlpt_content,
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     assert!(
@@ -812,11 +824,13 @@ fn new_cards_interleaved_by_type_within_jlpt_level() {
         )))
         .unwrap();
 
-    let result = knowledge_set.cards_to_lesson(
+    let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(15),
         &jlpt_content,
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     let distinct_card_ids: HashSet<Ulid> = result.values().map(|lc| lc.card_id()).collect();
@@ -866,11 +880,13 @@ fn new_cards_interleave_handles_missing_type() {
         knowledge_set.create_card(create_vocab_card(word)).unwrap();
     }
 
-    let result = knowledge_set.cards_to_lesson(
+    let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(5),
         &jlpt_content,
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     assert_eq!(
@@ -920,11 +936,13 @@ fn new_cards_interleave_across_jlpt_levels() {
         .create_card(Card::Kanji(KanjiCard::new_test("n4k1".to_string())))
         .unwrap();
 
-    let result = knowledge_set.cards_to_lesson(
+    let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(4),
         &jlpt_content,
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     let distinct_card_ids: HashSet<Ulid> = result.values().map(|lc| lc.card_id()).collect();
@@ -991,11 +1009,13 @@ fn new_cards_interleave_preserves_jlpt_priority() {
         knowledge_set.create_card(create_vocab_card(word)).unwrap();
     }
 
-    let result = knowledge_set.cards_to_lesson(
+    let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(3),
         &jlpt_content,
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     assert!(
@@ -1051,11 +1071,13 @@ fn phrase_new_cards_limited() {
 
     // DailyBudget::with_daily_cards(1) -> per-lesson phrase cap = 1 * 2.
     // Four phrases are available, so the cap must be the binding constraint.
-    let result = knowledge_set.cards_to_lesson(
+    let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(1),
         &JlptContent::new(),
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     let (core_phrases, tail_phrases) = count_phrases(&result);
@@ -1117,11 +1139,13 @@ fn phrase_new_cards_zero_when_limit_below_ratio() {
     }
 
     // DailyBudget::with_daily_cards(0) → new_phrases_per_lesson = 0
-    let result = knowledge_set.cards_to_lesson(
+    let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(0),
         &JlptContent::new(),
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     let phrase_count = result
@@ -1193,11 +1217,13 @@ fn limited_types_still_respect_daily_limit() {
             .unwrap();
     }
 
-    let result = knowledge_set.cards_to_lesson(
+    let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(5),
         &JlptContent::new(),
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     // daily_new_limit bounds the count of distinct NEW cards introduced per
@@ -1234,11 +1260,13 @@ fn lesson_size_respects_max_limit() {
             .unwrap();
     }
 
-    let result = knowledge_set.cards_to_lesson(
+    let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(100),
         &JlptContent::new(),
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     assert!(
@@ -1267,11 +1295,13 @@ fn high_difficulty_cards_respect_max_lesson_size() {
             .unwrap();
     }
 
-    let result = knowledge_set.cards_to_lesson(
+    let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
         &JlptContent::new(),
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     // Every card shows at most once per lesson, so the lesson cap holds
@@ -1324,11 +1354,13 @@ fn phrases_added_after_core_cards_learning() {
             .unwrap();
     }
 
-    let result = knowledge_set.cards_to_lesson(
+    let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(5),
         &JlptContent::new(),
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     // Multi-show expansion adds extra SLOTS for the same card; counting
@@ -1374,11 +1406,13 @@ fn phrases_added_after_core_cards_review() {
             .unwrap();
     }
 
-    let result = knowledge_set.cards_to_lesson(
+    let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(5),
         &JlptContent::new(),
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     let core_count = result
@@ -1425,11 +1459,13 @@ fn onboarding_scoring_does_not_consume_daily_limit() {
         "OnboardingScoring should not increment new_cards_studied_today"
     );
 
-    let result = knowledge_set.cards_to_lesson(
+    let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(15),
         &JlptContent::new(),
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     let new_in_lesson = result
@@ -1461,11 +1497,13 @@ fn favorite_card_appears_once_when_due_high_difficulty() {
 
     knowledge_set.toggle_favorite(card_id).unwrap();
 
-    let result = knowledge_set.cards_to_lesson(
+    let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
         &JlptContent::new(),
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     let count = result
@@ -1495,11 +1533,13 @@ fn favorite_card_appears_once_when_new() {
 
     knowledge_set.toggle_favorite(card_id).unwrap();
 
-    let result = knowledge_set.cards_to_lesson(
+    let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
         &JlptContent::new(),
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     let count = result
@@ -1531,11 +1571,13 @@ fn favorite_card_appears_once_when_due_known() {
 
     knowledge_set.toggle_favorite(card_id).unwrap();
 
-    let result = knowledge_set.cards_to_lesson(
+    let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
         &JlptContent::new(),
         JapaneseLevel::N5,
         NativeLanguage::Russian,
+        NewCardPolicy::Inject,
+        &mut LessonRandomizer::from_seed(42),
     );
 
     let count = result
