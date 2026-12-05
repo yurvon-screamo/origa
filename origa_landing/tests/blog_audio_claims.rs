@@ -134,6 +134,14 @@ const ABSOLUTE_OFFLINE_CLAIMS: &[(&str, &[&str])] = &[
     ),
 ];
 
+const AI_LAYER_MARKERS: &[(&str, &str)] = &[
+    ("en", "4. **offline ai.**"),
+    ("ru", "4. **офлайн-ai.**"),
+    ("ja", "4. **オフラインai。**"),
+    ("ko", "4. **오프라인 ai.**"),
+    ("vi", "4. **ai ngoại tuyến.**"),
+];
+
 const READMES: &[(&str, &str, &str)] = &[
     ("../README.md", "live speech recognition", "whisper wasm"),
     ("../README.ru.md", "живое распознавание", "локально"),
@@ -182,6 +190,14 @@ fn absolute_for(locale: &str) -> &'static [&'static str] {
         .unwrap_or_else(|| panic!("no offline inventory for locale {locale}"))
 }
 
+fn ai_layer_marker(locale: &str) -> &'static str {
+    AI_LAYER_MARKERS
+        .iter()
+        .find(|(code, _)| *code == locale)
+        .map(|(_, marker)| *marker)
+        .unwrap_or_else(|| panic!("no offline-AI marker for locale {locale}"))
+}
+
 #[test]
 fn articles_drop_false_offline_and_local_stt_promises() {
     for locale in LOCALES {
@@ -223,6 +239,13 @@ fn articles_disclose_the_platform_asr_matrix() {
                 assert!(
                     article.contains(marker),
                     "{locale}/{slug} must disclose {marker}"
+                );
+            }
+            if *slug == "best-japanese-learning-app-offline" {
+                let ai_layer = line_with(&article, ai_layer_marker(locale));
+                assert!(
+                    ai_layer.contains("macos"),
+                    "{locale}/{slug} AI layer must scope file ASR: {ai_layer}"
                 );
             }
         }
@@ -329,10 +352,12 @@ fn marketing_docs_keep_the_platform_asr_scoping() {
         !distribution.contains("local stt (whisper) for pronunciation feedback"),
         "pitch template must not declare unconditional local STT feedback"
     );
-    let listing = line_with(&distribution, "on-device, а живой микрофон");
+    let listing = line_with(&distribution, "подходит под секцию offline-first tools");
     assert!(
-        listing.contains("macos/ios/android") && listing.contains("whisper wasm"),
-        "listing template must scope the live path: {listing}"
+        listing.contains("кроме macos")
+            && listing.contains("macos/ios/android")
+            && listing.contains("whisper wasm"),
+        "listing template must scope file and live paths: {listing}"
     );
 
     let notes = read_rel("../marketing/en/product-notes.md").to_lowercase();
@@ -340,10 +365,12 @@ fn marketing_docs_keep_the_platform_asr_scoping() {
         !notes.contains("all ai on-device"),
         "product facts must not promise all AI on-device"
     );
-    let facts = line_with(&notes, "ocr and audio-file transcription on-device");
+    let facts = line_with(&notes, "- ocr on-device;");
     assert!(
-        facts.contains("macos/ios/android") && facts.contains("whisper wasm"),
-        "product facts must scope the live path: {facts}"
+        facts.contains("macos")
+            && facts.contains("macos/ios/android")
+            && facts.contains("whisper wasm"),
+        "product facts must scope file and live paths: {facts}"
     );
 }
 
@@ -351,19 +378,25 @@ fn marketing_docs_keep_the_platform_asr_scoping() {
 fn canonical_docs_match_the_live_asr_paths() {
     for (path, marker, local) in READMES {
         let readme = read_rel(path).to_lowercase();
+        let lines: Vec<&str> = readme.lines().collect();
         let mut found = false;
-        for line in readme.lines().filter(|line| line.contains(marker)) {
+        for (index, line) in lines.iter().enumerate() {
+            if !line.contains(marker) {
+                continue;
+            }
             found = true;
             assert!(
                 line.contains("macos/ios/android"),
                 "{path} live-recognition line must scope platforms: {line}"
             );
+            // RU wraps the sentence; the local path may be on the next line.
+            let paragraph = format!("{} {}", line, lines.get(index + 1).copied().unwrap_or(""));
+            assert!(
+                paragraph.contains(local),
+                "{path} live-recognition paragraph must keep the local path: {paragraph}"
+            );
         }
         assert!(found, "{path} must contain {marker}");
-        assert!(
-            readme.contains(local),
-            "{path} must keep the local path: {local}"
-        );
     }
 
     let adr = read_rel("../docs/decisions/ADR-035-device-ai-apis-primary-with-fallback.md")
