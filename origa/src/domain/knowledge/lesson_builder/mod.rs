@@ -38,4 +38,6 @@ pub(crate) use slots::{distribute_new_cards, jlpt_sort_key};
 pub(crate) use spacing::redistribute_core_for_spacing;
 
 #[cfg(test)]
+mod determinism_tests;
+#[cfg(test)]
 mod tests;
