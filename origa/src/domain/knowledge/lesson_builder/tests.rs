@@ -2775,7 +2775,7 @@ fn phrase_anchor_set(word: &str, phrase_ids: [Ulid; 2]) -> (KnowledgeSet, Ulid) 
     use crate::domain::memory::{Difficulty, MemoryState, Stability};
 
     let mut ks = KnowledgeSet::new();
-    let bye_id = Ulid::from(1_000u128);
+    let core_id = Ulid::from(1_000u128);
     for id in phrase_ids {
         ks.study_cards.insert(id, StudyCard::new(phrase_card(id)));
         ks.study_cards_mut_for_test()
@@ -2788,17 +2788,17 @@ fn phrase_anchor_set(word: &str, phrase_ids: [Ulid; 2]) -> (KnowledgeSet, Ulid) 
             ));
     }
     ks.study_cards
-        .insert(bye_id, StudyCard::new(vocab_card(word)));
+        .insert(core_id, StudyCard::new(vocab_card(word)));
     for _ in 0..3 {
         ks.rate_card(
-            bye_id,
+            core_id,
             Rating::Again,
             RateMode::ShortTerm,
             RatingContext::Explicit,
         )
         .expect("rate the anchor");
     }
-    (ks, bye_id)
+    (ks, core_id)
 }
 
 fn phrase_slot(lesson: &LessonData, phrase_id: Ulid) -> Option<usize> {
@@ -2849,23 +2849,20 @@ fn same_seed_keeps_the_phrase_hand_whatever_the_insertion_order() {
     // one won must not decide whether this pin can run.
     ensure_test_phrase_index();
     install_anchored_phrase_details();
-    let phrase_ids = [
-        phrase_id_hello(),
-        Ulid::from_string("01KPJ5S3N1DRFFD236Z4EZ03HQ").unwrap(),
-    ];
-    let (forward, bye_forward) = phrase_anchor_set("hello", phrase_ids);
-    let (backward, bye_backward) = phrase_anchor_set("hello", [phrase_ids[1], phrase_ids[0]]);
+    let phrase_ids = [phrase_id_hello(), phrase_id_extra1()];
+    let (forward, core_forward) = phrase_anchor_set("hello", phrase_ids);
+    let (backward, core_backward) = phrase_anchor_set("hello", [phrase_ids[1], phrase_ids[0]]);
 
     // Act + Assert: every seed keeps its hand, and the two builds of a
     // seed agree on the phrase views — an order-dependent view draw shows
     // up on most seeds.
     let mut listened = false;
     for seed in [7u64, 11, 13, 17, 19, 23, 29, 31] {
-        let first = phrase_hand(&forward, bye_forward, "hello", seed);
+        let first = phrase_hand(&forward, core_forward, "hello", seed);
         // A neighbour's write between the two builds: the shared ids carry
         // the same bytes, so the hand must not change.
         install_anchored_phrase_details();
-        let second = phrase_hand(&backward, bye_backward, "hello", seed);
+        let second = phrase_hand(&backward, core_backward, "hello", seed);
         for id in phrase_ids {
             assert_eq!(
                 phrase_slot(&first, id),
@@ -2997,13 +2994,13 @@ fn no_anchor_phrases_keep_their_slots_whatever_the_insertion_order() {
 
     for round in 0..20 {
         // Act
-        let (forward, bye_forward) = no_anchor_phrase_set(phrase_ids, false);
-        let (backward, bye_backward) = no_anchor_phrase_set(phrase_ids, true);
-        let first = phrase_hand(&forward, bye_forward, "bye", 7);
+        let (forward, core_forward) = no_anchor_phrase_set(phrase_ids, false);
+        let (backward, core_backward) = no_anchor_phrase_set(phrase_ids, true);
+        let first = phrase_hand(&forward, core_forward, "bye", 7);
         // A neighbour's write between the two builds (the shared ids
         // carry the same bytes) must change nothing.
         install_tail_phrase_details();
-        let second = phrase_hand(&backward, bye_backward, "bye", 7);
+        let second = phrase_hand(&backward, core_backward, "bye", 7);
 
         // Assert
         for id in phrase_ids {
