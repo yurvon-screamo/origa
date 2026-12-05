@@ -12,6 +12,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+#[path = "pin_gate_depfile.rs"]
+mod pin_gate_depfile;
+
 pub(crate) struct CorpusBinary {
     pub(crate) path: PathBuf,
     pub(crate) depfile: PathBuf,
@@ -55,7 +58,7 @@ fn canonical_or_original(path: &Path) -> PathBuf {
 /// path: the ancestor before `build` (new layout) or `deps` (old layout).
 /// This also handles nested target dirs (coverage uses
 /// `target/llvm-cov-target/`) and `--target <triple>` dirs.
-fn artifact_base() -> PathBuf {
+fn profile_dir() -> PathBuf {
     let carrier = carrier_dir();
     let canonical_carrier = canonical_or_original(&carrier);
     let exe = std::env::current_exe().expect("test binary path");
@@ -102,7 +105,7 @@ fn scan_dir(dir: &Path, name: &str, best: &mut Option<CorpusBinary>) {
         let path = entry.path();
         let is_match = path
             .file_name()
-            .and_then(|name| name.to_str())
+            .and_then(|file_name| file_name.to_str())
             .is_some_and(|file_name| file_name.starts_with(&prefix));
         if !is_match || !path.is_file() || !is_executable_file(&path) {
             continue;
@@ -124,7 +127,7 @@ fn scan_dir(dir: &Path, name: &str, best: &mut Option<CorpusBinary>) {
 }
 
 pub(crate) fn find_corpus_binary(name: &str) -> CorpusBinary {
-    let base = artifact_base();
+    let base = profile_dir();
     let mut best = None;
     scan_dir(&base.join("deps"), name, &mut best);
     let builds = base.join("build").join("origa");
@@ -140,6 +143,7 @@ pub(crate) fn find_corpus_binary(name: &str) -> CorpusBinary {
             "corpus binary `{name}` not found under {} — searched \
              `<carrier>/<profile>/deps/{name}-<hash>` (old layout) and \
              `<carrier>/<profile>/build/origa/<hash>/out/{name}-<hash>` (new layout); \
+             build the corpus suites first with `cargo test -p origa` (full suite), then \
              check CARGO_BUILD_BUILD_DIR / CARGO_TARGET_DIR / .cargo/config.toml",
             base.display()
         )
@@ -148,36 +152,18 @@ pub(crate) fn find_corpus_binary(name: &str) -> CorpusBinary {
 
 /// Inputs are depfile right-hand sides; targets and `# env-dep:` trailers
 /// are not inputs. Cargo writes relative inputs from the workspace root.
-pub(crate) fn stale_inputs(binary: &CorpusBinary, workspace_root: &Path) -> Vec<StaleInput> {
+pub(crate) fn stale_inputs(binary: &CorpusBinary, workspace: &Path) -> Vec<StaleInput> {
     let source = fs::read_to_string(&binary.depfile).unwrap_or_else(|error| {
         panic!(
             "depfile {} is unreadable ({error}) — freshness cannot be checked",
             binary.depfile.display()
         )
     });
-    let joined = source.replace("\\\r\n", " ").replace("\\\n", " ");
     let mut stale: Vec<StaleInput> = Vec::new();
-    for line in joined.lines() {
-        let line = line.trim();
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let Some((_, inputs)) = line.split_once(": ") else {
-            continue;
-        };
-        for token in inputs.split_whitespace() {
-            let raw = PathBuf::from(token);
-            let path = if raw.is_absolute() {
-                raw
-            } else {
-                workspace_root.join(raw)
-            };
-            let modified = fs::metadata(&path).and_then(|meta| meta.modified()).ok();
-            if (modified.is_none() || modified.is_some_and(|time| time > binary.modified))
-                && !stale.iter().any(|entry| entry.path == path)
-            {
-                stale.push(StaleInput { path, modified });
-            }
+    for path in pin_gate_depfile::require_inputs(&source, workspace) {
+        let modified = fs::metadata(&path).and_then(|meta| meta.modified()).ok();
+        if modified.is_none() || modified.is_some_and(|time| time > binary.modified) {
+            stale.push(StaleInput { path, modified });
         }
     }
     stale
@@ -186,13 +172,18 @@ pub(crate) fn stale_inputs(binary: &CorpusBinary, workspace_root: &Path) -> Vec<
 #[cfg(test)]
 mod filename_predicate_tests {
     use super::is_executable_file;
+    use rstest::rstest;
     use std::path::Path;
 
-    #[test]
-    fn accepts_extensionless_and_exe_rejects_depfiles() {
-        assert!(is_executable_file(Path::new("suite-hash")));
-        assert!(is_executable_file(Path::new("suite-hash.exe")));
-        assert!(!is_executable_file(Path::new("suite-hash.d")));
-        assert!(!is_executable_file(Path::new("suite-hash.pdb")));
+    #[rstest]
+    #[case::extensionless("suite-hash", true)]
+    #[case::windows_exe("suite-hash.exe", true)]
+    #[case::depfile("suite-hash.d", false)]
+    #[case::pdb("suite-hash.pdb", false)]
+    fn executable_file_filter_classifies_artifact_names(
+        #[case] name: &str,
+        #[case] expected: bool,
+    ) {
+        assert_eq!(is_executable_file(Path::new(name)), expected);
     }
 }

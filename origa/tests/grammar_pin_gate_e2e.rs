@@ -18,10 +18,11 @@
 //! closes. Freshness is judged from the binary's cargo depfile — the
 //! inputs of the test target (the test file, `#[path]` modules and
 //! `include_str!` files). Library sources under `origa/src/**` are NOT
-//! listed there, so after editing them only a full `cargo test -p origa`
-//! rebuilds and validates the corpus binaries. Changing features or
-//! RUSTFLAGS has the same limitation: a binary of another configuration
-//! can be fresher in the same profile; use a full run after such changes.
+//! listed there, so after editing them a full `cargo test -p origa` rebuilds
+//! and validates the corpus binaries. Changing features or RUSTFLAGS is a
+//! different configuration: cargo may keep a fresher binary built with the
+//! old flags, and a full run alone does not relink it — rebuild with a clean
+//! target dir (or with the intended flags) for an authoritative check.
 //!
 //! Run: `cargo test -p origa --test grammar_pin_gate_e2e`.
 
@@ -34,30 +35,42 @@ use rstest::rstest;
 #[path = "common/pin_gate_artifacts.rs"]
 mod artifacts;
 
-use artifacts::{StaleInput, find_corpus_binary, stale_inputs, workspace_root};
+use artifacts::{CorpusBinary, StaleInput, find_corpus_binary, stale_inputs, workspace_root};
+
+fn format_time(time: SystemTime) -> String {
+    match time.duration_since(SystemTime::UNIX_EPOCH) {
+        Ok(elapsed) => format!(
+            "{}s {:03}ms since epoch",
+            elapsed.as_secs(),
+            elapsed.subsec_millis()
+        ),
+        Err(error) => format!("{}s before epoch", error.duration().as_secs()),
+    }
+}
 
 fn format_stale(inputs: &[StaleInput]) -> String {
     inputs
         .iter()
         .map(|input| match input.modified {
-            Some(time) => format!("{} ({time:?})", input.path.display()),
+            Some(time) => format!("{} ({})", input.path.display(), format_time(time)),
             None => format!("{} (missing)", input.path.display()),
         })
         .collect::<Vec<_>>()
         .join(", ")
 }
 
-fn assert_fresh(binary_name: &str, binary: &artifacts::CorpusBinary) {
+fn assert_fresh(binary_name: &str, binary: &CorpusBinary) {
     let stale = stale_inputs(binary, &workspace_root());
     assert!(
         stale.is_empty(),
-        "{binary_name} binary {} predates its inputs ({:?}); stale inputs: {}; \
+        "{binary_name} binary {} ({} since epoch) predates its inputs; stale inputs: {}; \
          run a full `cargo test -p origa` to rebuild the corpus suites. \
-         Inputs are the test target's depfile entries: edits under origa/src/** \
-         (or a change of features / RUSTFLAGS) are not detected here — a full \
-         run is the only authoritative check after such edits",
+         Inputs are the test target's depfile entries: edits under origa/src/** are \
+         not detected here — a full run is authoritative for source edits. After \
+         changing features or RUSTFLAGS, rebuild with a clean target dir: a full \
+         run alone does not relink a binary of the previous configuration",
         binary.path.display(),
-        binary.modified,
+        format_time(binary.modified),
         format_stale(&stale)
     );
 }

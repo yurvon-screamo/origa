@@ -49,7 +49,7 @@ fn canonical_or_original(path: &Path) -> PathBuf {
 /// Profile directory of the current run, derived from the test binary's own
 /// path: the ancestor before `build` (new layout) or `deps` (old layout).
 /// Nested target dirs and `--target <triple>` dirs are handled as prefixes.
-fn artifact_base() -> PathBuf {
+fn profile_dir() -> PathBuf {
     let carrier = carrier_dir();
     let canonical_carrier = canonical_or_original(&carrier);
     let exe = std::env::current_exe().expect("test binary path");
@@ -116,7 +116,7 @@ fn scan_dir(dir: &Path, best: &mut Option<(SystemTime, PathBuf)>) {
 /// profile directory. Host-only by construction: the base comes from this
 /// test binary's own path, so cross-compilation roots are never visited.
 pub(crate) fn script_output() -> PathBuf {
-    let base = artifact_base().join("build");
+    let base = profile_dir().join("build");
     let mut best = None;
     scan_dir(&base, &mut best);
     best.map(|(_, path)| path).unwrap_or_else(|| {
