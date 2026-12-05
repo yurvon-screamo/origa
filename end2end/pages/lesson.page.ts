@@ -8,6 +8,7 @@ export class LessonPage extends BasePage {
   readonly lessonPage: Locator;
   readonly lessonCard: Locator;
   readonly lessonHeader: Locator;
+  readonly lessonProgressText: Locator;
 
   // Navigation
   readonly backButton: Locator;
@@ -68,6 +69,7 @@ export class LessonPage extends BasePage {
     this.lessonPage = page.getByTestId("lesson-page");
     this.lessonCard = page.getByTestId("lesson-card");
     this.lessonHeader = page.getByTestId("lesson-header");
+    this.lessonProgressText = page.getByTestId("lesson-progress-text");
 
     // Navigation
     this.backButton = page.getByTestId("lesson-back-btn");
