@@ -103,7 +103,7 @@ The scorecard is the whole "best offline app" question in one view: rows differ 
 Offline-first is not free, and the trade-offs are worth knowing before committing.
 
 - **App size.** On-device AI models are large. On the paths where they are used, Origa ships with NDLOCR-Lite and a Whisper STT model. Together, these add hundreds of megabytes to the install. Cloud-based apps stay small because the heavy lifting happens on a server.
-- **Battery and CPU.** Local OCR and audio-file transcription use your device's processor. On older phones, scanning a manga page takes a couple of seconds and warms the device. Cloud OCR is faster on slow hardware.
+- **Battery and CPU.** Local OCR and audio-file transcription use your device's processor (on macOS, the system speech service handles files). On older phones, scanning a manga page takes a couple of seconds and warms the device. Cloud OCR is faster on slow hardware.
 - **Accuracy ceilings.** Cloud OCR and translation models are often more accurate than on-device ones, because they can be larger. NDLOCR-Lite is good; Google's server-side Vision API is sometimes better. The gap is narrowing, but it exists.
 - **Update lag.** Cloud apps improve silently on the server. Offline-first apps ship model updates as app updates. You have to update the app to get a better OCR model.
 

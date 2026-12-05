@@ -103,7 +103,7 @@ Bảng điểm là toàn bộ câu hỏi "ứng dụng ngoại tuyến tốt nh�
 Ngoại tuyến ưu tiên không miễn phí, và các đánh đổi đáng biết trước khi cam kết.
 
 - **Kích thước ứng dụng.** Các mô hình AI trên thiết bị lớn. Trên các đường dùng mô hình cục bộ, Origa phát hành với NDLOCR-Lite và mô hình STT Whisper. Cộng lại, chúng thêm hàng trăm megabyte vào bản cài đặt. Ứng dụng đám mây giữ nhỏ vì công việc nặng xảy ra trên máy chủ.
-- **Pin và CPU.** OCR và phiên âm tệp âm thanh cục bộ dùng bộ xử lý thiết bị. Trên điện thoại cũ, quét trang manga mất vài giây và làm ấm thiết bị. OCR đám mây nhanh hơn trên phần cứng chậm.
+- **Pin và CPU.** OCR và phiên âm tệp âm thanh cục bộ dùng bộ xử lý thiết bị (trên macOS, dịch vụ hệ thống xử lý tệp). Trên điện thoại cũ, quét trang manga mất vài giây và làm ấm thiết bị. OCR đám mây nhanh hơn trên phần cứng chậm.
 - **Trần độ chính xác.** Mô hình OCR và dịch đám mây thường chính xác hơn mô hình trên thiết bị, vì chúng có thể lớn hơn. NDLOCR-Lite là tốt; Vision API phía máy chủ của Google đôi khi tốt hơn. Khoảng cách đang hẹp lại, nhưng tồn tại.
 - **Cập nhật chậm hơn.** Ứng dụng đám mây cải thiện lặng lẽ trên máy chủ. Ứng dụng ngoại tuyến ưu tiên phát hành cập nhật mô hình như cập nhật ứng dụng. Bạn phải cập nhật ứng dụng để có mô hình OCR tốt hơn.
 

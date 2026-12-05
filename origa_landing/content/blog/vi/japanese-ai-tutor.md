@@ -97,7 +97,7 @@ Lựa chọn thiết kế rõ ràng: dùng AI nơi nó loại bỏ ma sát khỏ
 ## Những hạn chế đã biết
 
 - **Origa không thay thế gia sư AI.** Nếu nút thắt của bạn là "tôi cần ai đó giải thích ngữ pháp cho tôi", Origa không giúp. Dùng chatbot.
-- **AI cục bộ có giới hạn.** OCR và phiên âm tệp âm thanh trên thiết bị tốt nhưng không chính xác như các dịch vụ đám mây tốt nhất trên đầu vào cách điệu hoặc nhiễu. Dự kiến sửa tay đôi khi.
+- **AI cục bộ có giới hạn.** OCR và phiên âm tệp âm thanh trên thiết bị (trên macOS, dịch vụ hệ thống xử lý tệp) tốt nhưng không chính xác như các dịch vụ đám mây tốt nhất trên đầu vào cách điệu hoặc nhiễu. Dự kiến sửa tay đôi khi.
 - **Chưa có chương trình học dẫn dắt bởi AI.** Cấu trúc của Origa đến từ các cấp JLPT và nhập sách giáo khoa, không phải từ AI tạo lộ trình học. Đây là lựa chọn có chủ đích; một chương trình AI sẽ đưa vào cùng vấn đề chững lại như gia sư AI.
 
 ## Quyết định thế nào
@@ -122,7 +122,7 @@ Không. Origa dùng AI cho OCR, STT, và trích từ vựng, phía đầu vào c
 
 ### AI cục bộ có tốt như AI đám mây không?
 
-Với OCR và phiên âm tệp âm thanh trên thiết bị với đầu vào tiếng Nhật điển hình: gần, đôi khi bằng. Cho AI đàm thoại: không, các mô hình đám mây tốt hơn đáng kể. Đánh đổi là riêng tư và dùng ngoại tuyến vs. năng lực thô.
+Với OCR và phiên âm tệp âm thanh trên thiết bị (trên macOS, dịch vụ hệ thống xử lý tệp) với đầu vào tiếng Nhật điển hình: gần, đôi khi bằng. Cho AI đàm thoại: không, các mô hình đám mây tốt hơn đáng kể. Đánh đổi là riêng tư và dùng ngoại tuyến vs. năng lực thô.
 
 ### Thiết lập rẻ nhất hoạt động là gì?
 
