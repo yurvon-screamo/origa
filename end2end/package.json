@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "trailbase:start": "cd trailbase-fixture && trail run --dev --address 127.0.0.1:4000",
+    "trailbase:start": "node --input-type=module -e \"import { TRAILBASE_PORT } from './shots/config.ts'; import { startOwnTrailBase } from './trail-start.ts'; await startOwnTrailBase(TRAILBASE_PORT, '.trailbase.pid', 'trailbase-fixture')\"",
     "trailbase:stop": "node --input-type=module -e \"import { TRAILBASE_PORT } from './shots/config.ts'; import { killOwnTrailBase } from './trail-kill.ts'; killOwnTrailBase(TRAILBASE_PORT, '.trailbase.pid', 'trailbase-fixture')\"",
     "test": "playwright test",
     "pretest": "bddgen",
