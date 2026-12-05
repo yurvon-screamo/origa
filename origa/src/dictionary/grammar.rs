@@ -666,6 +666,32 @@ mod apply_to_order_tests {
         assert_eq!(first, second);
         assert_eq!(first, vec![PartOfSpeech::Verb, PartOfSpeech::IAdjective]);
     }
+
+    #[test]
+    fn apply_to_is_ordered_in_every_freshly_parsed_entry() {
+        // A fresh parse gives a fresh hash layout. The two-instance test
+        // above catches an unsorted list in about half the runs; thirty-two
+        // entries of the three-POS rule make a lucky layout a 6⁻³² event.
+        for _ in 0..32 {
+            let rule: GrammarRule = serde_json::from_str(
+                r#"{"rule_id":"01G000000000000000WG000000","level":"N4",
+                "content":{},"format_map":{"IAdjective":[],"NaAdjective":[],"Verb":[]}}"#,
+            )
+            .expect("valid rule");
+
+            let parts = rule.apply_to();
+
+            assert_eq!(
+                parts,
+                vec![
+                    PartOfSpeech::Verb,
+                    PartOfSpeech::IAdjective,
+                    PartOfSpeech::NaAdjective
+                ],
+                "the parts must not follow the hash layout of the entry"
+            );
+        }
+    }
 }
 
 #[cfg(test)]
