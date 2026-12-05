@@ -1110,10 +1110,8 @@ mod tests {
 mod tests_ko_vi_fallback {
     use super::*;
 
-    fn setup() {
-        if !is_kanji_loaded() {
-            let data = KanjiData {
-                kanji_json: r#"{
+    fn fixture_database() -> KanjiDatabase {
+        let kanji_json = r#"{
                     "kanji": [
                         {
                             "kanji": "日",
@@ -1127,11 +1125,9 @@ mod tests_ko_vi_fallback {
                             "kun_readings": ["ひ"]
                         }
                     ]
-                }"#
-                .to_string(),
-            };
-            init_kanji(data).expect("Failed to init kanji dictionary");
-        }
+                }"#;
+
+        KanjiDatabase::from_json(kanji_json).expect("fixture must parse")
     }
 
     #[test]
@@ -1190,8 +1186,10 @@ mod tests_ko_vi_fallback {
 
     #[test]
     fn korean_popular_words_fallback_is_english() {
-        setup();
-        let info = get_kanji_info("日").expect("日 must be in the test dictionary");
+        let db = fixture_database();
+        let info = db
+            .get_kanji_info("日")
+            .expect("日 must be in the test dictionary");
         let fallbacks = info.popular_words_with_translations(&NativeLanguage::Korean);
         assert!(!fallbacks.is_empty());
         assert!(
