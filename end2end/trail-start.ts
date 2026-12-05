@@ -48,7 +48,10 @@ function waitForListener(
  *
  * The pid file is the stop side's only handle. A start that binds nothing
  * must never overwrite it, so a stale instance is stopped first, an occupied
- * port is refused, and the pid is written only after the process listens.
+ * port is refused only after the port frees, and the pid is written after
+ * the process listens. The daemon inherits no pipes: a captured `start`
+ * must return. Bind failures surface through the readiness deadline and a
+ * non-zero exit, not through the child's output.
  */
 export async function startOwnTrailBase(
   port: number,
@@ -59,21 +62,21 @@ export async function startOwnTrailBase(
   const recordedPid = readOwnTrailPid(pidFile);
   if (!stopped && recordedPid !== null && isAlive(recordedPid)) {
     throw new Error(
-      `trailbase:start: .trailbase.pid records live pid ${recordedPid} on another port; stop it with the matching E2E_TRAILBASE_PORT first`,
+      `trailbase:start: .trailbase.pid records live pid ${recordedPid} that this checkout could not stop; stop that process or remove the stale pid file, then retry`,
     );
   }
-  rmSync(pidFile, { force: true });
   await waitForPortAvailable(port);
+  rmSync(pidFile, { force: true });
 
   const child = spawn(
     "trail",
     ["run", "--dev", "--address", `127.0.0.1:${port}`],
-    { cwd: fixtureDir, stdio: "inherit", detached: true },
+    { cwd: fixtureDir, stdio: "ignore", detached: true },
   );
   if (child.pid === undefined) throw new Error("trail spawn failed: no pid");
   child.unref();
 
-  if (!(await waitForListener(port, 50, 200))) {
+  if (!(await waitForListener(port, 30, 1000))) {
     try {
       process.kill(child.pid, "SIGKILL");
     } catch {

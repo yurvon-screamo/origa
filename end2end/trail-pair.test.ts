@@ -1,170 +1,29 @@
 import assert from "node:assert/strict";
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { connect, createServer } from "node:net";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 
-const end2endRoot = fileURLToPath(new URL(".", import.meta.url));
-const scripts = (
-  JSON.parse(
-    readFileSync(new URL("./package.json", import.meta.url), "utf8"),
-  ) as {
-    scripts: Record<string, string>;
-  }
-).scripts;
+import {
+  cleanup,
+  createSandbox,
+  freePort,
+  isAlive,
+  isListening,
+  pairEnv,
+  runScript,
+  scripts,
+  waitUntil,
+} from "./trail-pair-harness.ts";
 
-const MODULES = [
-  "shots/config.ts",
-  "shots/probe.ts",
-  "helpers/ports.ts",
-  "trail-start.ts",
-  "trail-kill.ts",
-];
-
-interface Sandbox {
-  readonly root: string;
-  readonly pidFile: string;
-  readonly bin: string;
-}
-
-function createSandbox(dir: string): Sandbox {
-  const root = join(dir, "checkout");
-  const bin = join(dir, "bin");
-  mkdirSync(root);
-  mkdirSync(bin);
-  mkdirSync(join(root, "shots"));
-  mkdirSync(join(root, "helpers"));
-  mkdirSync(join(root, "trailbase-fixture"));
-  for (const relative of MODULES) {
-    symlinkSync(join(end2endRoot, relative), join(root, relative));
-  }
-  writeFileSync(
-    join(root, "package.json"),
-    JSON.stringify({
-      type: "module",
-      scripts: {
-        "trailbase:start": scripts["trailbase:start"],
-        "trailbase:stop": scripts["trailbase:stop"],
-      },
-    }),
-  );
-  writeFileSync(
-    join(bin, "trail"),
-    [
-      "#!/usr/bin/env node",
-      "const args = process.argv.slice(2);",
-      'const address = args[args.indexOf("--address") + 1];',
-      "if (address !== process.env.TRAIL_STUB_ADDRESS) process.exit(2);",
-      'require("node:net").createServer((socket) => socket.end())',
-      '.listen(Number(address.slice(address.lastIndexOf(":") + 1)), "127.0.0.1");',
-      "",
-    ].join("\n"),
-    { mode: 0o755 },
-  );
-  return { root, pidFile: join(root, ".trailbase.pid"), bin };
-}
-
-function pairEnv(bin: string, port: number): NodeJS.ProcessEnv {
-  return {
-    ...process.env,
-    PATH: `${bin}${delimiter}${process.env.PATH ?? ""}`,
-    E2E_TRAILBASE_PORT: String(port),
-    TRAIL_STUB_ADDRESS: `127.0.0.1:${port}`,
-  };
-}
-
-function runScript(
-  name: "trailbase:start" | "trailbase:stop",
-  sandbox: Sandbox,
-  env: NodeJS.ProcessEnv,
-): Promise<number> {
-  return new Promise((resolve) => {
-    const child = spawn("/bin/sh", ["-c", scripts[name]], {
-      cwd: sandbox.root,
-      env,
-      stdio: "ignore",
-    });
-    child.once("error", () => resolve(-1));
-    child.once("exit", (code) => resolve(code ?? -1));
-  });
-}
-
-function isListening(port: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const socket = connect({ host: "127.0.0.1", port });
-    socket.once("connect", () => {
-      socket.destroy();
-      resolve(true);
-    });
-    socket.once("error", () => {
-      socket.destroy();
-      resolve(false);
-    });
-  });
-}
-
-async function waitUntil(
-  check: () => boolean | Promise<boolean>,
-  timeoutMs: number,
-): Promise<boolean> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (await check()) return true;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-  return false;
-}
-
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function freePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
-  const port =
-    typeof address === "object" && address !== null ? address.port : 0;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return port;
-}
-
-function cleanup(
-  dir: string,
-  ownPids: Array<number>,
-  foreign?: ChildProcess,
-): void {
-  for (const pid of ownPids) {
-    if (isAlive(pid)) {
-      try {
-        process.kill(pid, "SIGKILL");
-      } catch {
-        // Already gone.
-      }
-    }
-  }
-  if (foreign && foreign.exitCode === null && foreign.signalCode === null) {
-    foreign.kill("SIGKILL");
-  }
-  rmSync(dir, { recursive: true, force: true });
-}
+const skipOnWindows = (t: { skip: (reason: string) => void }): boolean => {
+  if (process.platform !== "win32") return false;
+  t.skip("the POSIX trail stub and process probing need a POSIX host");
+  return true;
+};
 
 test("both npm scripts pin the derived port and this checkout's pid file", () => {
   for (const name of ["trailbase:start", "trailbase:stop"]) {
@@ -189,10 +48,7 @@ test("both npm scripts pin the derived port and this checkout's pid file", () =>
 });
 
 test("the pair stops its own TrailBase and leaves another checkout alive", async (t) => {
-  if (process.platform === "win32") {
-    t.skip("the POSIX trail stub and process probing need a POSIX host");
-    return;
-  }
+  if (skipOnWindows(t)) return;
 
   const dir = mkdtempSync(join(tmpdir(), "origa-trail-pair-"));
   const sandbox = createSandbox(dir);
@@ -224,10 +80,7 @@ test("the pair stops its own TrailBase and leaves another checkout alive", async
 });
 
 test("a second start replaces the handle and leaves one listener", async (t) => {
-  if (process.platform === "win32") {
-    t.skip("the POSIX trail stub and process probing need a POSIX host");
-    return;
-  }
+  if (skipOnWindows(t)) return;
 
   const dir = mkdtempSync(join(tmpdir(), "origa-trail-restart-"));
   const sandbox = createSandbox(dir);
@@ -278,10 +131,7 @@ test("a second start replaces the handle and leaves one listener", async (t) => 
 });
 
 test("an occupied port is refused without writing a stale pid", async (t) => {
-  if (process.platform === "win32") {
-    t.skip("the POSIX trail stub and process probing need a POSIX host");
-    return;
-  }
+  if (skipOnWindows(t)) return;
 
   const dir = mkdtempSync(join(tmpdir(), "origa-trail-occupied-"));
   const sandbox = createSandbox(dir);
@@ -305,5 +155,66 @@ test("an occupied port is refused without writing a stale pid", async (t) => {
   } finally {
     await new Promise<void>((resolve) => occupier.close(() => resolve()));
     cleanup(dir, []);
+  }
+});
+
+test("a slow stale stop keeps the recorded handle", async (t) => {
+  if (skipOnWindows(t)) return;
+
+  const dir = mkdtempSync(join(tmpdir(), "origa-trail-slow-stop-"));
+  const sandbox = createSandbox(dir);
+  const port = await freePort();
+  const slowEnv = {
+    ...pairEnv(sandbox.bin, port),
+    TRAIL_STUB_IGNORE_TERM: "1",
+  };
+  const ownPids: Array<number> = [];
+
+  try {
+    assert.equal(await runScript("trailbase:start", sandbox, slowEnv), 0);
+    const pid = Number(readFileSync(sandbox.pidFile, "utf8").trim());
+    ownPids.push(pid);
+    assert.ok(await waitUntil(() => isListening(port), 5000));
+
+    assert.notEqual(
+      await runScript("trailbase:start", sandbox, pairEnv(sandbox.bin, port)),
+      0,
+      "a port held by a slow stale process must refuse the start",
+    );
+    assert.equal(
+      Number(readFileSync(sandbox.pidFile, "utf8").trim()),
+      pid,
+      "the live handle must survive a refused start",
+    );
+    assert.ok(await isListening(port), "the stale listener must survive");
+  } finally {
+    cleanup(dir, ownPids);
+  }
+});
+
+test("start returns under captured output", async (t) => {
+  if (skipOnWindows(t)) return;
+
+  const dir = mkdtempSync(join(tmpdir(), "origa-trail-captured-"));
+  const sandbox = createSandbox(dir);
+  const port = await freePort();
+  const env = pairEnv(sandbox.bin, port);
+  const ownPids: Array<number> = [];
+
+  try {
+    const output = execFileSync("/bin/sh", ["-c", scripts["trailbase:start"]], {
+      cwd: sandbox.root,
+      env,
+      encoding: "utf8",
+      timeout: 5000,
+    });
+    assert.match(output, /listening on 127\.0\.0\.1:\d+/);
+    ownPids.push(Number(readFileSync(sandbox.pidFile, "utf8").trim()));
+    assert.ok(await waitUntil(() => isListening(port), 5000));
+
+    assert.equal(await runScript("trailbase:stop", sandbox, env), 0);
+    assert.ok(await waitUntil(async () => !(await isListening(port)), 5000));
+  } finally {
+    cleanup(dir, ownPids);
   }
 });
