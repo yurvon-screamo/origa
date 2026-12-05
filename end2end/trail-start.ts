@@ -69,10 +69,10 @@ export async function startOwnTrailBase(
     await waitForPortAvailable(port);
   } catch (error) {
     if (error instanceof PortInUseError) {
-      throw new Error(
-        `trailbase:start: this checkout still holds port ${port}; retry in a moment. The pid file is intact — do not remove it while the process listens.`,
-        { cause: error },
-      );
+      const detail = stopped
+        ? `this checkout still holds port ${port}; retry in a moment. The pid file is intact — do not remove it while the process listens.`
+        : `port ${port} is held by another process; do not stop it. Set E2E_TRAILBASE_PORT to a free port for this checkout.`;
+      throw new Error(`trailbase:start: ${detail}`, { cause: error });
     }
     throw error;
   }

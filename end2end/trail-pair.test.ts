@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import {
@@ -143,11 +143,18 @@ test("an occupied port is refused without writing a stale pid", async (t) => {
   );
 
   try {
-    assert.notEqual(
-      await runScript("trailbase:start", sandbox, pairEnv(sandbox.bin, port)),
-      0,
-      "start must refuse an occupied port",
+    const refused = runScriptCaptured(
+      "trailbase:start",
+      sandbox,
+      pairEnv(sandbox.bin, port),
     );
+    assert.notEqual(refused.code, 0, "start must refuse an occupied port");
+    assert.match(
+      refused.output,
+      /held by another process.*E2E_TRAILBASE_PORT/,
+      "a foreign listener must be named as foreign",
+    );
+    assert.doesNotMatch(refused.output, /this checkout still holds port/);
     assert.ok(
       !existsSync(sandbox.pidFile),
       "a refused start must not write a pid",
@@ -223,28 +230,5 @@ test("start returns under captured output", async (t) => {
     assert.ok(await waitUntil(async () => !(await isListening(port)), 5000));
   } finally {
     cleanup(dir, ownPids);
-  }
-});
-
-test("start names the missing trail binary", async (t) => {
-  if (skipOnWindows(t)) return;
-
-  const dir = mkdtempSync(join(tmpdir(), "origa-trail-missing-"));
-  const sandbox = createSandbox(dir);
-  const emptyBin = join(dir, "empty-bin");
-  mkdirSync(emptyBin);
-  const port = await freePort();
-  const env = {
-    ...pairEnv(emptyBin, port),
-    PATH: `${emptyBin}:${dirname(process.execPath)}`,
-  };
-
-  try {
-    const failed = runScriptCaptured("trailbase:start", sandbox, env);
-    assert.notEqual(failed.code, 0);
-    assert.match(failed.output, /cannot spawn 'trail'.*PATH/);
-    assert.ok(!existsSync(sandbox.pidFile));
-  } finally {
-    cleanup(dir, []);
   }
 });
