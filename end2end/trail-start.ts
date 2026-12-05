@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 
-import { waitForPortAvailable } from "./helpers/ports.ts";
+import { PortInUseError, waitForPortAvailable } from "./helpers/ports.ts";
 import { killOwnTrailBase, readOwnTrailPid } from "./trail-kill.ts";
 
 function isAlive(pid: number): boolean {
@@ -65,7 +65,17 @@ export async function startOwnTrailBase(
       `trailbase:start: .trailbase.pid records live pid ${recordedPid} that this checkout could not stop; stop that process or remove the stale pid file, then retry`,
     );
   }
-  await waitForPortAvailable(port);
+  try {
+    await waitForPortAvailable(port);
+  } catch (error) {
+    if (error instanceof PortInUseError) {
+      throw new Error(
+        `trailbase:start: this checkout still holds port ${port}; retry in a moment. The pid file is intact — do not remove it while the process listens.`,
+        { cause: error },
+      );
+    }
+    throw error;
+  }
   rmSync(pidFile, { force: true });
 
   const child = spawn(
@@ -73,7 +83,12 @@ export async function startOwnTrailBase(
     ["run", "--dev", "--address", `127.0.0.1:${port}`],
     { cwd: fixtureDir, stdio: "ignore", detached: true },
   );
-  if (child.pid === undefined) throw new Error("trail spawn failed: no pid");
+  if (child.pid === undefined) {
+    child.once("error", () => {});
+    throw new Error(
+      "trailbase:start: cannot spawn 'trail' — check that the TrailBase CLI is on PATH (expected ~/.local/bin/trail)",
+    );
+  }
   child.unref();
 
   if (!(await waitForListener(port, 30, 1000))) {

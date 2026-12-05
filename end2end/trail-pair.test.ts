@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 
 import {
@@ -15,6 +15,7 @@ import {
   isListening,
   pairEnv,
   runScript,
+  runScriptCaptured,
   scripts,
   waitUntil,
 } from "./trail-pair-harness.ts";
@@ -176,10 +177,16 @@ test("a slow stale stop keeps the recorded handle", async (t) => {
     ownPids.push(pid);
     assert.ok(await waitUntil(() => isListening(port), 5000));
 
-    assert.notEqual(
-      await runScript("trailbase:start", sandbox, pairEnv(sandbox.bin, port)),
-      0,
-      "a port held by a slow stale process must refuse the start",
+    const refused = runScriptCaptured(
+      "trailbase:start",
+      sandbox,
+      pairEnv(sandbox.bin, port),
+    );
+    assert.notEqual(refused.code, 0, "a slow stale port must refuse the start");
+    assert.match(
+      refused.output,
+      /retry in a moment/,
+      "the refusal must tell the user to retry",
     );
     assert.equal(
       Number(readFileSync(sandbox.pidFile, "utf8").trim()),
@@ -216,5 +223,28 @@ test("start returns under captured output", async (t) => {
     assert.ok(await waitUntil(async () => !(await isListening(port)), 5000));
   } finally {
     cleanup(dir, ownPids);
+  }
+});
+
+test("start names the missing trail binary", async (t) => {
+  if (skipOnWindows(t)) return;
+
+  const dir = mkdtempSync(join(tmpdir(), "origa-trail-missing-"));
+  const sandbox = createSandbox(dir);
+  const emptyBin = join(dir, "empty-bin");
+  mkdirSync(emptyBin);
+  const port = await freePort();
+  const env = {
+    ...pairEnv(emptyBin, port),
+    PATH: `${emptyBin}:${dirname(process.execPath)}`,
+  };
+
+  try {
+    const failed = runScriptCaptured("trailbase:start", sandbox, env);
+    assert.notEqual(failed.code, 0);
+    assert.match(failed.output, /cannot spawn 'trail'.*PATH/);
+    assert.ok(!existsSync(sandbox.pidFile));
+  } finally {
+    cleanup(dir, []);
   }
 });

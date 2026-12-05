@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import {
   mkdirSync,
   readFileSync,
@@ -93,6 +93,33 @@ export function runScript(
     child.once("error", () => resolve(-1));
     child.once("exit", (code) => resolve(code ?? -1));
   });
+}
+
+export function runScriptCaptured(
+  name: "trailbase:start" | "trailbase:stop",
+  sandbox: Sandbox,
+  env: NodeJS.ProcessEnv,
+): { code: number; output: string } {
+  try {
+    const output = execFileSync("/bin/sh", ["-c", scripts[name]], {
+      cwd: sandbox.root,
+      env,
+      encoding: "utf8",
+      timeout: 15000,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    return { code: 0, output };
+  } catch (error) {
+    const failure = error as {
+      status?: number | null;
+      stdout?: string;
+      stderr?: string;
+    };
+    return {
+      code: failure.status ?? -1,
+      output: `${failure.stdout ?? ""}${failure.stderr ?? ""}`,
+    };
+  }
 }
 
 export function isListening(port: number): Promise<boolean> {
