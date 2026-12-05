@@ -494,4 +494,45 @@ mod tests {
             );
         }
     }
+
+    /// After a wrong answer the revealed correct option is the only
+    /// carrier of the right answer: the check stays on it while the
+    /// selected button gets the cross (uwuwu#1939).
+    #[test]
+    fn wrong_answer_keeps_the_check_on_the_revealed_option_only() {
+        let state = AnswerState::Answered {
+            selected: 0,
+            correct: false,
+        };
+        let has = |classes: &str, class: &str| classes.split_whitespace().any(|c| c == class);
+
+        let selected = option_classes(0, state, 1);
+        let revealed = option_classes(1, state, 1);
+        let distractor = option_classes(2, state, 1);
+
+        assert!(has(&selected, "quiz-option-wrong"));
+        assert!(!has(&selected, "quiz-option-correct"));
+        assert!(has(&revealed, "quiz-option-correct"));
+        assert!(has(&distractor, "quiz-option-dimmed"));
+    }
+
+    /// A correct answer must not leave a cross on any option and must
+    /// not dim the other buttons into an ambiguous state.
+    #[test]
+    fn correct_answer_marks_only_the_selected_option() {
+        let state = AnswerState::Answered {
+            selected: 1,
+            correct: true,
+        };
+        let has = |classes: &str, class: &str| classes.split_whitespace().any(|c| c == class);
+
+        let selected = option_classes(1, state, 1);
+        let other = option_classes(0, state, 1);
+
+        assert!(has(&selected, "quiz-option-correct"));
+        assert!(!has(&selected, "quiz-option-wrong"));
+        assert!(has(&other, "quiz-option-dimmed"));
+        assert!(!has(&other, "quiz-option-correct"));
+        assert!(!has(&other, "quiz-option-wrong"));
+    }
 }

@@ -282,6 +282,83 @@ Then("отображаются варианты ответа практики", 
   });
 });
 
+When("отвечает на первый вопрос практики", async ({ page }) => {
+  const grammarPage = new GrammarPage(page);
+  const first = grammarPage.practiceOptions[0];
+  await expect(first).toBeVisible({ timeout: 10_000 });
+  const classes = (await first.getAttribute("class")) ?? "";
+  expect(classes).not.toContain("pointer-events-none");
+  await first.click();
+  await expect(grammarPage.practiceNextBtn).toBeVisible({ timeout: 10_000 });
+});
+
+Then(
+  "каждая кнопка ответа создаёт контекст для знака вердикта",
+  async ({ page }) => {
+    const options = page.getByTestId(/^grammar-practice-option-/);
+    await expect(options).toHaveCount(4, { timeout: 10_000 });
+    // ✓/✕ are absolutely positioned ::after badges. Without a
+    // positioning context on the clicked button both badges land on
+    // the section card corner and overlap (uwuwu#1939).
+    await expect
+      .poll(
+        async () =>
+          options.evaluateAll((elements) =>
+            elements.every(
+              (element) => getComputedStyle(element).position === "relative",
+            ),
+          ),
+        { timeout: 10_000 },
+      )
+      .toBe(true);
+  },
+);
+
+Then(
+  "знак Success остаётся только на верном варианте ответа",
+  async ({ page }) => {
+    const options = page.getByTestId(/^grammar-practice-option-/);
+    const badges = await options.evaluateAll((elements) =>
+      elements.map((element) => ({
+        classes: element.className,
+        content: getComputedStyle(element, "::after").content,
+      })),
+    );
+    const marked = badges.filter((badge) =>
+      /quiz-option-(correct|wrong)/.test(badge.classes),
+    );
+    expect(
+      marked.length,
+      "the given answer and the revealed correct option must be marked",
+    ).toBeGreaterThanOrEqual(1);
+    for (const badge of marked) {
+      expect(badge.content, "the badge must render on its own button").toMatch(
+        /[✓✕]/,
+      );
+    }
+    for (const badge of badges.filter((item) =>
+      item.classes.includes("quiz-option-correct"),
+    )) {
+      expect(
+        badge.content,
+        "only the correct option carries the check",
+      ).toContain("✓");
+    }
+    const sectionFrame = await page
+      .getByTestId("grammar-detail-container")
+      .evaluate((element) => {
+        const card = element.querySelector(".grammar-detail-section-card");
+        return card === null
+          ? "none"
+          : getComputedStyle(card, "::after").content;
+      });
+    expect(
+      sectionFrame,
+      "no verdict badge may hang on the section frame",
+    ).not.toMatch(/[✓✕]/);
+  },
+);
+
 When("отвечает на все вопросы практики", async ({ page }) => {
   // Each question: pick the first option, then advance via Next. After an
   // option is clicked the practice session locks all options (pointer-
