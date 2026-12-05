@@ -1,114 +1,71 @@
 //! E2E guard: the deploy-window pin gate must stay WIRED into the corpus
-//! binaries' loaders (see ``common/grammar_corpus.rs``).
+//! binaries' loaders (see `common/grammar_corpus.rs`).
 //!
-//! The unit tests inside ``common/grammar_corpus.rs`` cover the gate logic
+//! The unit tests inside `common/grammar_corpus.rs` cover the gate logic
 //! itself, but nothing there proves the gate is still called by the three
-//! corpus binaries: delete the ``corpus_pin_drifted`` call from
-//! ``ensure_corpus_loaded`` / ``ensure_grammar_loaded`` /
-//! ``merge_twins_match_the_shipped_v3_corpus`` and the unit tests stay
+//! corpus binaries: delete the `corpus_pin_drifted` call from
+//! `ensure_corpus_loaded` / `ensure_grammar_loaded` /
+//! `merge_twins_match_the_shipped_v3_corpus` and the unit tests stay
 //! green while the red-on-foreign-diff deploy-window class returns. These
-//! tests spawn each compiled corpus binary with ``ORIGA_CDN_DIR`` — the
-//! override the gate's ``cdn_dir()`` resolves first — pointing at a drifted
+//! tests spawn each compiled corpus binary with `ORIGA_CDN_DIR` — the
+//! override the gate's `cdn_dir()` resolves first — pointing at a drifted
 //! corpus, and assert the binary stays green AND
-//! its shipped-corpus tests skipped via the ``[skip] … corpus drift``
-//! marker (visible because the harness runs with ``--nocapture``; without
-//! it the libtest capture swallows the markers).
+//! its shipped-corpus tests skipped via the `[skip] … corpus drift`
+//! marker (visible because the harness runs with `--nocapture`).
 //!
-//! Cargo only rebuilds the test targets of the suite it runs, so a selective
-//! run of just this file may see stale binaries from before recent edits —
-//! that would silently validate old code. When the test sources (or crate
-//! sources) are newer than the spawned binary, the check skips loudly
-//! instead; full-suite runs — including CI — rebuild everything first and
-//! never hit this.
+//! A missing corpus binary or a stale one is a loud failure, not a skip:
+//! a guard that goes green without checking is the defect this suite
+//! closes. Freshness is judged from the binary's cargo depfile — the
+//! inputs of the test target (the test file, `#[path]` modules and
+//! `include_str!` files). Library sources under `origa/src/**` are NOT
+//! listed there, so after editing them only a full `cargo test -p origa`
+//! rebuilds and validates the corpus binaries. Changing features or
+//! RUSTFLAGS has the same limitation: a binary of another configuration
+//! can be fresher in the same profile; use a full run after such changes.
 //!
-//! Run: ``cargo test -p origa --test grammar_pin_gate_e2e``.
+//! Run: `cargo test -p origa --test grammar_pin_gate_e2e`.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 use std::time::SystemTime;
 
 use rstest::rstest;
 
-fn modified_time(path: &Path) -> SystemTime {
-    path.metadata()
-        .and_then(|meta| meta.modified())
-        .unwrap_or(SystemTime::UNIX_EPOCH)
+#[path = "common/pin_gate_artifacts.rs"]
+mod artifacts;
+
+use artifacts::{StaleInput, find_corpus_binary, stale_inputs, workspace_root};
+
+fn format_stale(inputs: &[StaleInput]) -> String {
+    inputs
+        .iter()
+        .map(|input| match input.modified {
+            Some(time) => format!("{} ({time:?})", input.path.display()),
+            None => format!("{} (missing)", input.path.display()),
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
-/// Newest mtime under a source directory (recursive); UNIX_EPOCH when the
-/// directory is missing — a missing tree can never outrun a built binary.
-fn newest_source_time(root: &Path) -> SystemTime {
-    let Ok(entries) = std::fs::read_dir(root) else {
-        return SystemTime::UNIX_EPOCH;
-    };
-    let mut newest = SystemTime::UNIX_EPOCH;
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let candidate = if path.is_dir() {
-            newest_source_time(&path)
-        } else {
-            modified_time(&path)
-        };
-        if candidate > newest {
-            newest = candidate;
-        }
-    }
-    newest
-}
-
-/// True when the source tree changed after the binary was linked — cargo
-/// did not rebuild this target in the current invocation, so spawning it
-/// would validate stale code.
-fn binary_is_stale(binary: &Path, crate_root: &Path) -> bool {
-    let binary_time = modified_time(binary);
-    let tests_time = newest_source_time(&crate_root.join("tests"));
-    let src_time = newest_source_time(&crate_root.join("src"));
-    tests_time > binary_time || src_time > binary_time
-}
-
-/// Newest compiled test binary matching ``<target>/debug/deps/<name>-<hash>``
-/// (cargo may keep stale hashes around). Files with an extension (``.d``
-/// depfiles, ``.pdb``) are not executables — spawning one fails with
-/// ``PermissionDenied`` — so the search considers only extension-less files.
-fn find_corpus_binary(name: &str) -> Option<PathBuf> {
-    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let workspace_root = manifest_dir.parent().expect("crate lives in the workspace");
-    let mut target_dir = std::env::var_os("CARGO_TARGET_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| workspace_root.join("target"));
-    // A relative CARGO_TARGET_DIR resolves against the workspace root, not cwd.
-    if target_dir.is_relative() {
-        target_dir = workspace_root.join(target_dir);
-    }
-    let deps = target_dir.join("debug/deps");
-    let mut best: Option<(PathBuf, SystemTime)> = None;
-    let entries = std::fs::read_dir(&deps).ok()?;
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let is_match = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .is_some_and(|n| n.starts_with(&format!("{name}-")));
-        if !is_match || !path.is_file() {
-            continue;
-        }
-        let is_executable = path.extension().is_none();
-        if !is_executable {
-            continue;
-        }
-        let modified = modified_time(&path);
-        let is_newer = best.as_ref().is_none_or(|(_, time)| modified > *time);
-        if is_newer {
-            best = Some((path, modified));
-        }
-    }
-    best.map(|(path, _)| path)
+fn assert_fresh(binary_name: &str, binary: &artifacts::CorpusBinary) {
+    let stale = stale_inputs(binary, &workspace_root());
+    assert!(
+        stale.is_empty(),
+        "{binary_name} binary {} predates its inputs ({:?}); stale inputs: {}; \
+         run a full `cargo test -p origa` to rebuild the corpus suites. \
+         Inputs are the test target's depfile entries: edits under origa/src/** \
+         (or a change of features / RUSTFLAGS) are not detected here — a full \
+         run is the only authoritative check after such edits",
+        binary.path.display(),
+        binary.modified,
+        format_stale(&stale)
+    );
 }
 
 /// Sandbox with a drifted corpus: `<sandbox>/grammar/grammar_v3.json`
 /// exists but is not the pinned version (deploy window open). Returns the
-/// sandbox corpus dir — exactly the value the gate's ``cdn_dir()`` reads
-/// from the runtime ``ORIGA_CDN_DIR`` override.
+/// sandbox corpus dir — exactly the value the gate's `cdn_dir()` reads
+/// from the runtime `ORIGA_CDN_DIR` override.
 fn sandbox_with_drifted_corpus() -> PathBuf {
     let sandbox = std::env::temp_dir().join(format!(
         "origa-pin-gate-e2e-{}-{}",
@@ -132,25 +89,11 @@ fn sandbox_with_drifted_corpus() -> PathBuf {
 #[case::regression("grammar_regression_checks")]
 #[case::migration("grammar_migration")]
 fn drifted_corpus_skips_with_the_marker_and_stays_green(#[case] binary_name: &str) {
-    let Some(binary) = find_corpus_binary(binary_name) else {
-        eprintln!(
-            "[skip] {binary_name} binary is not built yet — run the corpus test suite once \
-             (cargo test -p origa) or build it explicitly, then rerun this file"
-        );
-        return;
-    };
-    let crate_root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    if binary_is_stale(&binary, crate_root) {
-        eprintln!(
-            "[skip] {binary_name} binary predates recent source edits — cargo did not rebuild \
-             it in this selective run; run the full corpus suite (cargo test -p origa) so the \
-             binary matches the sources, then rerun this file"
-        );
-        return;
-    }
+    let binary = find_corpus_binary(binary_name);
+    assert_fresh(binary_name, &binary);
 
     let sandbox_cdn = sandbox_with_drifted_corpus();
-    let output = Command::new(&binary)
+    let output = Command::new(&binary.path)
         .arg("--nocapture")
         .env("ORIGA_CDN_DIR", &sandbox_cdn)
         .output()
@@ -163,7 +106,9 @@ fn drifted_corpus_skips_with_the_marker_and_stays_green(#[case] binary_name: &st
     assert!(
         output.status.success(),
         "{binary_name} must stay green while the deploy window is open \
-         (exit {:?}); stderr:\n{stderr}",
+         (exit {:?}); a non-zero exit under a drifted corpus also means the \
+         pin gate may no longer be wired into its loader (the binary parsed \
+         the drift instead of skipping); stderr:\n{stderr}",
         output.status.code()
     );
     assert!(
