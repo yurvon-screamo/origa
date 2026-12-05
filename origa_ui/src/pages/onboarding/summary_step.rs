@@ -236,11 +236,11 @@ pub fn SummaryStep(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                                 format!("accordion-item {}", if is_expanded.get() { "active" } else { "" })
                             }>
                                 <div
-                                    class="accordion-header"
+                                    class="accordion-header summary-step-header"
                                     data-testid="summary-step-accordion-header"
                                     on:click=move |_| is_expanded.update(|v| *v = !*v)
                                 >
-                                    <div class="flex items-center gap-2">
+                                    <div class="summary-step-name">
                                         {move || {
                                             let icon = get_type_icon(&set_type_for_icon);
                                             if let Some(icon_path) = icon {
@@ -251,15 +251,15 @@ pub fn SummaryStep(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                                                 ().into_any()
                                             }
                                         }}
-                                        <Text size=TextSize::Default variant=TypographyVariant::Primary test_id=Signal::derive(move || format!("summary-step-type-{}", set_type_for_id_1.clone()))>
+                                        <Text size=TextSize::Default variant=TypographyVariant::Primary class=Signal::derive(|| "summary-step-name-text".to_string()) test_id=Signal::derive(move || format!("summary-step-type-{}", set_type_for_id_1.clone()))>
                                             {type_label}
                                         </Text>
-                                        <Text size=TextSize::Small variant=TypographyVariant::Muted test_id=Signal::derive(move || format!("summary-step-type-count-{}", set_type_for_id_2.clone()))>
+                                    </div>
+                                    <div class="summary-step-counts">
+                                        <Text size=TextSize::Small variant=TypographyVariant::Muted class=Signal::derive(|| "summary-step-count".to_string()) test_id=Signal::derive(move || format!("summary-step-type-count-{}", set_type_for_id_2.clone()))>
                                             {move || format!("({})", format_set_count(i18n, type_set_count.get()))}
                                         </Text>
-                                    </div>
-                                    <div class="flex items-center gap-3">
-                                        <Text size=TextSize::Small variant=TypographyVariant::Muted test_id=Signal::derive(move || format!("summary-step-words-{}", set_type_for_id_3.clone()))>
+                                        <Text size=TextSize::Small variant=TypographyVariant::Muted class=Signal::derive(|| "summary-step-count".to_string()) test_id=Signal::derive(move || format!("summary-step-words-{}", set_type_for_id_3.clone()))>
                                             {move || format_word_count(i18n, type_word_count.get())}
                                         </Text>
                                         <div class="accordion-icon"></div>
