@@ -82,23 +82,11 @@ async fn wait_for(predicate: impl Fn() -> bool) -> bool {
 /// The wasm runner has no dist CSS, so inject the real stylesheet.
 #[wasm_bindgen_test]
 async fn drawing_canvas_has_a_visible_boundary() {
-    let doc = web_sys::window()
-        .expect("window")
-        .document()
-        .expect("document");
-    let head = doc.head().expect("head");
-    if head
-        .query_selector("style[data-drawing-css]")
-        .expect("querySelector")
-        .is_none()
-    {
-        let style = doc.create_element("style").expect("style element");
-        style
-            .set_attribute("data-drawing-css", "")
-            .expect("attribute set");
-        style.set_text_content(Some(include_str!("../../input.css")));
-        head.append_child(&style).expect("style appended");
-    }
+    crate::test_support::inject_app_stylesheet();
+    reset_kanji_art_state();
+    clear_cdn_unreachable();
+    mark_cdn_unreachable("test");
+    let _guard = UnreachableGuard;
 
     let wrapper = crate::test_support::create_wrapper();
     crate::test_support::mount_with_i18n(&wrapper, move || {
@@ -127,6 +115,43 @@ async fn drawing_canvas_has_a_visible_boundary() {
     assert!(
         border.trim_end_matches("px").parse::<f64>().unwrap_or(0.0) > 0.0,
         "the canvas must show a functional boundary; border-top-width: {border}"
+    );
+
+    let root = web_sys::window()
+        .expect("window")
+        .document()
+        .expect("document")
+        .document_element()
+        .expect("html element");
+    let root_style = web_sys::window()
+        .expect("window")
+        .get_computed_style(&root)
+        .expect("root style")
+        .expect("style present");
+    let token = root_style
+        .get_property_value("--accent-terracotta")
+        .unwrap_or_default();
+    let hex = token.trim().trim_start_matches('#');
+    assert!(hex.len() >= 6, "token --accent-terracotta: {token:?}");
+    let channels = [0, 2, 4].map(|i| u8::from_str_radix(&hex[i..i + 2], 16).expect("hex channel"));
+    let expected = format!("rgb({}, {}, {})", channels[0], channels[1], channels[2]);
+    let actual = style
+        .get_property_value("border-top-color")
+        .unwrap_or_default();
+    assert_eq!(
+        actual.trim(),
+        expected,
+        "the boundary must use the drawing-guide token"
+    );
+
+    let canvas = canvas
+        .dyn_into::<web_sys::HtmlCanvasElement>()
+        .expect("canvas");
+    let rect = canvas.get_bounding_client_rect();
+    let drift = (rect.width() - canvas.client_width() as f64) / 2.0;
+    assert!(
+        drift.abs() <= 1.0,
+        "border-box may shift the drawing buffer by at most 1px; got {drift}"
     );
 }
 

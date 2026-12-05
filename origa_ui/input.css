@@ -2789,10 +2789,13 @@ rt {
    FUNCTIONAL boundary of the drawing field, not a second decorative
    card frame — no offset shadow. With global border-box the content
    box is 318px; extract_point reads the bounding rect without
-   clientLeft, so pointer coordinates can drift by at most 1px. */
+   clientLeft, so pointer coordinates can drift by at most 1px.
+   Terracotta matches the hint stroke and gives 4.77:1 against the
+   paper background (WCAG 1.4.11 for a meaningful boundary); the
+   light border token was only 1.5:1 and vanished on a phone. */
 .kanji-drawing-canvas {
   background: var(--bg-paper);
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--accent-terracotta);
   touch-action: none;
   cursor: crosshair;
   width: min(320px, 85vw);

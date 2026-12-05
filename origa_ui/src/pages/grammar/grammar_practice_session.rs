@@ -478,23 +478,14 @@ mod tests {
     /// badges land in the top-right corner of the section card and
     /// overlap (uwuwu#1939).
     #[test]
-    fn every_answer_option_owns_its_badge_positioning_context() {
+    fn every_option_state_shares_the_badge_anchor() {
+        let answered = |selected: usize, correct: bool| AnswerState::Answered { selected, correct };
         for (index, state) in [
             (0, AnswerState::Idle),
-            (
-                0,
-                AnswerState::Answered {
-                    selected: 0,
-                    correct: true,
-                },
-            ),
-            (
-                1,
-                AnswerState::Answered {
-                    selected: 0,
-                    correct: false,
-                },
-            ),
+            (0, answered(0, true)),  // selected, correct
+            (0, answered(0, false)), // selected, wrong
+            (1, answered(0, false)), // revealed correct option
+            (2, answered(0, false)), // dimmed distractor
         ] {
             let classes = option_classes(index, state, 0);
             assert!(

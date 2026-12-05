@@ -175,9 +175,6 @@ pub fn AudioRecallCardView(
                     known_kanji=known_kanji
                 />
 
-                // Self-assessment rates and advances immediately
-                // (ADR-050). Its buttons live in the shell's `footer`,
-                // below the card — see `footer_row`.
             </Show>
         </LessonCardShell>
     }

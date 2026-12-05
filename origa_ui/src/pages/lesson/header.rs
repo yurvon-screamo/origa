@@ -34,7 +34,7 @@ pub fn LessonHeader() -> impl IntoView {
     // hand, an empty queue shows neither the common counter nor an empty
     // hand strip (uwuwu#1939).
     let hand_is_active = move || hand_active.as_ref().is_some_and(|signal| signal.get());
-    let has_cards = move || !lesson_state.get().card_ids.is_empty();
+    let has_cards = move || lesson_state.with(|state| !state.card_ids.is_empty());
 
     // Muting is an explicit user intent for silence: whatever audio is
     // playing right now (registered element or an in-flight prefetch)

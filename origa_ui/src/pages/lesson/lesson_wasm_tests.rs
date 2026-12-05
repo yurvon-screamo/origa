@@ -513,17 +513,15 @@ mod header_progress_visibility {
     use origa::domain::{AcquaintanceHand, CardType, LessonCard, LessonCardView};
     use ulid::Ulid;
 
-    fn acq_context(hand_active: bool) -> AcquaintanceContext {
+    fn acq_context() -> AcquaintanceContext {
         let state = RwSignal::new(AcquaintanceState::default());
-        if hand_active {
-            state.update(|s| {
-                s.stage = AcquaintanceStage::Training;
-                s.hand = Some(
-                    AcquaintanceHand::new(vec![(Ulid::new(), CardType::Vocabulary)])
-                        .expect("one-card hand"),
-                );
-            });
-        }
+        state.update(|s| {
+            s.stage = AcquaintanceStage::Training;
+            s.hand = Some(
+                AcquaintanceHand::new(vec![(Ulid::new(), CardType::Vocabulary)])
+                    .expect("one-card hand"),
+            );
+        });
         AcquaintanceContext {
             repository: crate::repository::HybridUserRepository::new(),
             state,
@@ -607,7 +605,7 @@ mod header_progress_visibility {
 
     #[wasm_bindgen_test]
     async fn empty_queue_with_active_hand_keeps_the_hand_strip() {
-        let (wrapper, _mount) = mount_header(LessonState::default(), Some(acq_context(true))).await;
+        let (wrapper, _mount) = mount_header(LessonState::default(), Some(acq_context())).await;
         assert!(
             wrapper
                 .query_selector("[data-testid=\"acquaintance-strip\"]")
@@ -992,19 +990,7 @@ fn yesno_fixture(is_correct: bool) -> origa::domain::YesNoCard {
 /// The wasm harness mounts into bare HTML without the built stylesheet.
 /// Inject the real one so computed margins match the shipped app.
 fn inject_lesson_stylesheet() {
-    let doc = document();
-    let head = doc.head().expect("test page has a <head>");
-    if head
-        .query_selector("style[data-app-css]")
-        .expect("querySelector on <head>")
-        .is_some()
-    {
-        return;
-    }
-    let style = doc.create_element("style").expect("<style> creates");
-    style.set_attribute("data-app-css", "").expect("attr sets");
-    style.set_text_content(Some(include_str!("../../../input.css")));
-    head.append_child(&style).expect("<style> appends");
+    crate::test_support::inject_app_stylesheet();
 }
 
 fn computed_margin_top(element: &web_sys::Element) -> String {

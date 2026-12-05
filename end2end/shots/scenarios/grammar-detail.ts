@@ -156,7 +156,6 @@ export const grammarDetailScenario: ShotScenario = {
     const complete = page.getByTestId("grammar-practice-complete");
     let finishedWithWrongAnswer = false;
     for (let round = 0; round < MAX_ANSWERS; round += 1) {
-      if (captured.size === 2 && finishedWithWrongAnswer) break;
       await clickFirstVisible(page, OPTIONS);
       await optionsSettled(page);
       const verdict = await page
