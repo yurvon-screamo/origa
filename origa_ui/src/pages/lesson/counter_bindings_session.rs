@@ -322,7 +322,11 @@ pub fn CounterBindingsSession(
                         // (expand/collapse как у объёмных ответов урока);
                         // по умолчанию юзер видит только ответ.
                         <Show when=move || table_expanded.get()>
-                            <div data-testid="counter-binding-mutations">
+                            <div
+                                class="max-h-[36svh] overflow-y-auto"
+                                tabindex="0"
+                                data-testid="counter-binding-mutations"
+                            >
                                 <CounterReadingsTable
                                     rows=rows.get_value()
                                     suffix=suffix.with_value(String::clone)

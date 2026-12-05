@@ -1,0 +1,256 @@
+import { expect, type Page } from "@playwright/test";
+
+import { When, Then } from "../fixtures";
+
+/**
+ * Geometry of the mobile shell (uwuwu#1936): page width, the onboarding
+ * action bar and the counter tab label. All assertions read layout rects,
+ * not implementation state, so they stay red until the CSS actually fits.
+ */
+
+async function viewport(page: Page) {
+  const size = page.viewportSize();
+  if (!size) throw new Error("viewport is not set");
+  return size;
+}
+
+async function rect(page: Page, testId: string) {
+  const box = await page.getByTestId(testId).boundingBox();
+  expect(box, `${testId} must be rendered`).not.toBeNull();
+  return box!;
+}
+
+When(
+  "пользователь устанавливает десктопный размер 1280×800",
+  async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+  },
+);
+
+When("пользователь устанавливает размер 1023×768", async ({ page }) => {
+  await page.setViewportSize({ width: 1023, height: 768 });
+});
+
+When("пользователь открывает шаг темпа онбординга", async ({ page }) => {
+  await expect(page.getByTestId("onboarding-intro-step")).toBeVisible({
+    timeout: 60_000,
+  });
+  await page.getByTestId("onboarding-next").click();
+  await expect(page.getByTestId("onboarding-load-step")).toBeVisible({
+    timeout: 15_000,
+  });
+});
+
+When(
+  "пользователь выбирает все приложения и открывает шаг прогресса",
+  async ({ page }) => {
+    await expect(page.getByTestId("onboarding-apps-step")).toBeVisible({
+      timeout: 15_000,
+    });
+    // Click by stable app id: the list re-renders on each toggle, so index
+    // based iteration would hit different rows after the first click.
+    for (const id of [
+      "Anki",
+      "Migii",
+      "DuolingoRu",
+      "DuolingoEn",
+      "Irodori",
+      "MinnaNoNihongo",
+    ]) {
+      const card = page.getByTestId(`apps-step-app-${id}`);
+      if (await card.count()) await card.click();
+    }
+    await page.getByTestId("onboarding-next").click();
+    const progress = page.getByTestId("onboarding-progress-step");
+    await expect(progress).toBeVisible({ timeout: 15_000 });
+    await expect(progress).not.toContainText(
+      "Вы не выбрали ни одно приложение",
+    );
+  },
+);
+
+When("таблица чтений пачки раскрыта и остаётся открытой", async ({ page }) => {
+  await expect(page.getByTestId("counter-bindings-card")).toBeVisible({
+    timeout: 30_000,
+  });
+  if (
+    await page
+      .getByTestId("counter-binding-front")
+      .isVisible()
+      .catch(() => false)
+  ) {
+    await page.keyboard.press(" ");
+    await expect(page.getByTestId("counter-binding-answer")).toBeVisible({
+      timeout: 10_000,
+    });
+  }
+  await page.getByTestId("counter-binding-mutations-toggle").click();
+  await expect(page.getByTestId("counter-binding-mutations")).toBeVisible({
+    timeout: 10_000,
+  });
+});
+
+When("подменяется нижний inset 48px", async ({ page }) => {
+  // A short viewport guarantees the progress step scrolls; with a tall one
+  // the bar would sit in flow and the assertion would be vacuous.
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.evaluate(() =>
+    document.documentElement.style.setProperty("--safe-bottom", "48px"),
+  );
+});
+
+Then("ширина документа не превышает вьюпорт", async ({ page }) => {
+  const size = await viewport(page);
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  const offenders = await page.evaluate(() =>
+    Array.from(document.querySelectorAll("body *"))
+      .filter(
+        (el) => el.getBoundingClientRect().right > window.innerWidth + 0.5,
+      )
+      .slice(0, 12)
+      .map((el) => ({
+        tag: el.tagName,
+        cls: String(el.className).slice(0, 90),
+        id: el.getAttribute("data-testid"),
+        right: Math.round(el.getBoundingClientRect().right),
+      })),
+  );
+  expect(
+    width,
+    `document scrollWidth ${width} exceeds viewport ${size.width}; offenders: ${JSON.stringify(offenders)}`,
+  ).toBeLessThanOrEqual(size.width);
+});
+
+Then("крайнее действие детали не касается правого края", async ({ page }) => {
+  const size = await viewport(page);
+  const actions = await rect(page, "counters-detail-actions-delete-btn");
+  expect(actions.x + actions.width).toBeLessThanOrEqual(size.width - 16 + 2);
+});
+
+Then(
+  "шапка детали счётчика занимает две строки на мобильном",
+  async ({ page }) => {
+    const crumbs = await rect(page, "counters-detail-breadcrumbs");
+    const actions = await rect(page, "counters-detail-actions-delete-btn");
+    expect(crumbs.y + crumbs.height).toBeLessThanOrEqual(actions.y + 2);
+  },
+);
+
+Then(
+  "шапка детали счётчика остаётся в одной строке на десктопе",
+  async ({ page }) => {
+    const crumbs = await rect(page, "counters-detail-breadcrumbs");
+    const actions = await rect(page, "counters-detail-actions-delete-btn");
+    expect(crumbs.y).toBeLessThan(crumbs.y + crumbs.height);
+    expect(
+      Math.min(crumbs.y + crumbs.height, actions.y + actions.height),
+    ).toBeGreaterThan(Math.max(crumbs.y, actions.y) - 1);
+  },
+);
+
+Then("кнопки шага онбординга целиком внутри вьюпорта", async ({ page }) => {
+  const size = await viewport(page);
+  for (const id of ["onboarding-next", "onboarding-prev"]) {
+    const box = await rect(page, id);
+    expect(box.y, `${id} top`).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height, `${id} bottom`).toBeLessThanOrEqual(size.height);
+  }
+});
+
+Then("подсказка шага темпа видна после прокрутки в конец", async ({ page }) => {
+  await page.evaluate(() =>
+    window.scrollTo(0, document.documentElement.scrollHeight),
+  );
+  const hint = await rect(page, "load-step-footer");
+  const bar = await rect(page, "onboarding-actions");
+  const size = await viewport(page);
+  expect(hint.y).toBeGreaterThanOrEqual(0);
+  expect(hint.y + hint.height).toBeLessThanOrEqual(size.height);
+  expect(hint.y + hint.height).toBeLessThanOrEqual(bar.y + 2);
+});
+
+Then("полоса действий оценивания не оформлена", async ({ page }) => {
+  await expect(page.getByTestId("onboarding-scoring-step")).toBeVisible({
+    timeout: 30_000,
+  });
+  const style = await page.getByTestId("onboarding-actions").evaluate((el) => {
+    const css = getComputedStyle(el);
+    return {
+      position: css.position,
+      borderTop: parseFloat(css.borderTopWidth),
+      height: (el as HTMLElement).getBoundingClientRect().height,
+      background: css.backgroundColor,
+    };
+  });
+  expect(style.position).toBe("static");
+  expect(style.borderTop).toBe(0);
+  expect(style.height).toBeLessThanOrEqual(1);
+  expect(style.background).toBe("rgba(0, 0, 0, 0)");
+});
+
+Then("пункт счётчиков в таббаре не обрезан", async ({ page }) => {
+  const label = page.getByTestId("bottom-tab-tab-counters-label");
+  await expect(label).toBeVisible();
+  const clipped = await label.evaluate(
+    (el) =>
+      (el as HTMLElement).scrollWidth > (el as HTMLElement).clientWidth + 1,
+  );
+  expect(clipped, "counters tab label must not be ellipsized").toBe(false);
+  expect((await label.textContent())?.trim()).toBe("Счётные");
+});
+
+Then(
+  "пункт счётчиков в сайдбаре сохраняет полное название",
+  async ({ page }) => {
+    const label = page.getByTestId("sidebar-tab-counters");
+    await expect(label).toContainText(
+      "\u0421\u0447\u0451\u0442\u043d\u044b\u0435 \u0441\u0443\u0444\u0444\u0438\u043a\u0441\u044b",
+    );
+  },
+);
+
+Then(
+  "залипшая полоса онбординга держится над системной зоной",
+  async ({ page }) => {
+    const size = await viewport(page);
+    const scrollable = await page.evaluate(
+      () => document.documentElement.scrollHeight > window.innerHeight,
+    );
+    expect(
+      scrollable,
+      "the progress step must be taller than the viewport",
+    ).toBe(true);
+    const bar = page.getByTestId("onboarding-actions");
+    expect(await bar.evaluate((el) => getComputedStyle(el).position)).toBe(
+      "sticky",
+    );
+    const box = await bar.boundingBox();
+    expect(box, "onboarding action bar must be rendered").not.toBeNull();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(size.height - 48 + 2);
+    await page.evaluate(() =>
+      document.documentElement.style.removeProperty("--safe-bottom"),
+    );
+  },
+);
+
+Then("таблица пачки прокручивается внутри обёртки", async ({ page }) => {
+  const info = await page
+    .getByTestId("counter-binding-mutations")
+    .evaluate((el) => ({
+      scrollHeight: el.scrollHeight,
+      clientHeight: el.clientHeight,
+      rootScroll: (el.firstElementChild as HTMLElement)?.scrollHeight,
+      rootClient: (el.firstElementChild as HTMLElement)?.clientHeight,
+    }));
+  expect(info.scrollHeight).toBeGreaterThan(info.clientHeight);
+  expect(info.rootScroll).toBeLessThanOrEqual(info.rootClient! + 1);
+});
+
+Then("кнопки рейтинга пачки целиком внутри вьюпорта", async ({ page }) => {
+  const size = await viewport(page);
+  for (const id of ["lesson-rating-btn-again", "lesson-rating-btn-good"]) {
+    const box = await rect(page, id);
+    expect(box.y, `${id} top`).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height, `${id} bottom`).toBeLessThanOrEqual(size.height);
+  }
+});
