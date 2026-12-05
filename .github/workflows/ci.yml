@@ -948,6 +948,16 @@ jobs:
             # whose fetch+inflate spikes periodically SIGKILL the browser
             # page (rc27/rc31/rc33, PR #876 x4 flakes).
             ORIGA_CDN_BASE_URL: http://localhost:8080
+            # Same hermeticity rule for TrailBase: without this value
+            # build.rs bakes https://app.origa.uwuwu.net (ADR-020) and the
+            # quick-add click test's real save_sync pushes to production on
+            # every PR. The loopback address has no listener in this job,
+            # which also pins the click test's Err branch (ADR-020 incident
+            # uwuwu#1449). Canonical port matches the e2e jobs; no server
+            # starts here, so per-task e2e port isolation (uwuwu#1748) does
+            # not apply. A prod URL in the binary is rejected by the
+            # hermeticity test in origa_ui.
+            TRAILBASE_URL: http://localhost:4000
         steps:
             - name: Checkout repository
               uses: actions/checkout@v7

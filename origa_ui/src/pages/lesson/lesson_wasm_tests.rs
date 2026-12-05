@@ -5651,6 +5651,9 @@ mod know_confirm_dispose {
         use origa::domain::{Card, Question, VocabularyCard};
         use origa::traits::UserRepository;
 
+        // Cleanup below calls the repository's remote delete: pin the
+        // no-listener invariant so it cannot reach a live backend.
+        crate::test_support::require_dead_trailbase().await;
         let repo = HybridUserRepository::new();
 
         // The session-scoped current-user read (GH #634) resolves the seeded
@@ -6060,17 +6063,15 @@ async fn example_recall_autoplay_announces_with_generated_clip() {
         "precondition: clip not cached before mount"
     );
 
-    // Environment gate: the CI workflow composes ORIGA_CDN_BASE_URL from a
-    // repo variable that is not defined, so every CDN fetch on a runner
-    // fails — this test needs a reachable CDN (it asserts a real prefetch).
-    // Where the CDN is unreachable the card cannot even render its data,
-    // so the guard below is a soft skip, not a weakened assertion.
+    // The CDN corpus snapshot may lack this example's audio. Without the
+    // detail the card cannot render at all, so this is a soft skip (with a
+    // visible marker), not a weakened assertion.
     if crate::loaders::example_loader::load_example_detail(0)
         .await
         .is_err()
     {
-        tracing::warn!(
-            "CDN unreachable in this environment — skipping the autoplay regression test"
+        crate::test_support::log_corpus_skip(
+            "example autoplay: CDN corpus snapshot older than code (examples/audio unavailable)",
         );
         return;
     }
@@ -6181,13 +6182,15 @@ async fn example_recall_failed_load_is_not_a_dead_end() {
 /// sentence off-center (owner report: «текст прибивает к краям»).
 #[wasm_bindgen_test]
 async fn example_reveal_button_lives_inside_centered_group() {
-    // The reveal renders only once the example detail loads — same CDN
-    // gate as the autoplay test (a runner without CDN access soft-skips).
+    // The reveal renders only once the example detail loads — the same
+    // marked CDN gate as the autoplay test (a stale corpus soft-skips).
     if crate::loaders::example_loader::load_example_detail(0)
         .await
         .is_err()
     {
-        tracing::warn!("CDN unreachable — skipping the reveal placement guard");
+        crate::test_support::log_corpus_skip(
+            "example reveal placement: CDN corpus snapshot older than code (example detail unavailable)",
+        );
         return;
     }
 
@@ -6542,13 +6545,17 @@ mod counter_pack_contract {
 
         // A clip no other suite drives (本 × 1 is used by the key pin).
         let clip = binding_audio_path("つ", 5, "いつつ");
-        // Soft environment gate, like #528: the CI CDN corpus snapshot may
-        // predate counters/audio/. fetch_bytes only probes availability — it
-        // does not touch the blob-URL cache this test observes.
+        // The CDN corpus snapshot may predate counters/audio/ — a stale
+        // corpus, not a broken seed, so this skip stays legal under CI.
+        // Mark it visibly instead of a silent warn: fetch_bytes only probes
+        // availability, it does not touch the blob-URL cache this test
+        // observes.
         if fetch_text_verified("counters/counters.json").await.is_err()
             || cdn().fetch_bytes(&clip).await.is_err()
         {
-            tracing::warn!("counter clip unavailable on this CDN — skipping prefetch test");
+            crate::test_support::log_corpus_skip(
+                "counter clip prefetch: CDN corpus snapshot older than code (counters/audio unavailable)",
+            );
             return;
         }
         assert!(
