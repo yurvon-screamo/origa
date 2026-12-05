@@ -624,51 +624,63 @@ mod grammar_rule_pos_pin {
             ));
     }
 
-    /// The rule formats both verbs and adjectives; the lesson takes the
-    /// FIRST part of speech of `apply_to()`, and that order is fixed by
-    /// the declaration order of `PartOfSpeech` — not by a hash layout.
+    /// Every multi-POS rule of the corpus takes its FIRST part of speech
+    /// of `apply_to()` in the lesson quiz — an order fixed by the
+    /// declaration order of `PartOfSpeech`, not by a hash layout. One
+    /// rule catches a map-walk consumer in about half the processes;
+    /// three rules catch it in most.
     #[test]
     fn a_multi_pos_rule_takes_its_first_part_of_speech() {
         real_dictionaries_or_skip!();
 
-        // Arrange: ～すぎる formats both verbs and adjectives.
-        let rule_id = Ulid::from_string("01G000000000000000WG000000").expect("rule id");
-        assert!(
-            crate::dictionary::grammar::get_rule_by_id(&rule_id).is_some(),
-            "the corpus rule ～すぎる must be in the pinned corpus",
-        );
-        let mut ks = KnowledgeSet::new();
-        for word in ["食べる", "飲む", "読む"] {
-            known_word(&mut ks, word, PartOfSpeech::Verb);
-        }
-        for word in ["大きい", "高い", "新しい"] {
-            known_word(&mut ks, word, PartOfSpeech::IAdjective);
-        }
-        let grammar_card = Card::Grammar(GrammarRuleCard::new_test_with_id(rule_id));
+        // The three rules of the pinned corpus with more than one part of
+        // speech, and the words of their first part of speech in the
+        // declaration order of `PartOfSpeech`.
+        let cases: [(&str, &[&str]); 3] = [
+            ("01G000000000000000SW000000", &["大きい", "高い", "新しい"]),
+            ("01G000000000000000W0000000", &["食べる", "飲む", "読む"]),
+            ("01G000000000000000WG000000", &["食べる", "飲む", "読む"]),
+        ];
 
-        // Act: the quiz of two seeds over the same hand.
-        let word_of = |seed: u64| -> String {
-            match generation::generate_grammar_quiz(
-                grammar_card.clone(),
-                &ks,
-                &NativeLanguage::Russian,
-                &mut LessonRandomizer::from_seed(seed),
-            )
-            .expect("grammar quiz")
-            {
-                LessonCardView::GrammarQuiz(quiz) => quiz.word_text().to_string(),
-                other => format!("{other:?}"),
-            }
-        };
-        let first = word_of(7);
-        let second = word_of(8);
-
-        // Assert: verbs — the first part of speech of the rule — both times.
-        for word in [&first, &second] {
+        for (rule, expected_words) in cases {
+            let rule_id = Ulid::from_string(rule).expect("rule id");
             assert!(
-                ["食べる", "飲む", "読む"].contains(&word.as_str()),
-                "the rule takes its first part of speech — the verb, got {word}"
+                crate::dictionary::grammar::get_rule_by_id(&rule_id).is_some(),
+                "the corpus rule {rule} must be in the pinned corpus",
             );
+            let mut ks = KnowledgeSet::new();
+            for word in ["食べる", "飲む", "読む"] {
+                known_word(&mut ks, word, PartOfSpeech::Verb);
+            }
+            for word in ["大きい", "高い", "新しい"] {
+                known_word(&mut ks, word, PartOfSpeech::IAdjective);
+            }
+            let grammar_card = Card::Grammar(GrammarRuleCard::new_test_with_id(rule_id));
+
+            // Act: the quiz of two seeds over the same hand.
+            let word_of = |seed: u64| -> String {
+                match generation::generate_grammar_quiz(
+                    grammar_card.clone(),
+                    &ks,
+                    &NativeLanguage::Russian,
+                    &mut LessonRandomizer::from_seed(seed),
+                )
+                .expect("grammar quiz")
+                {
+                    LessonCardView::GrammarQuiz(quiz) => quiz.word_text().to_string(),
+                    other => format!("{other:?}"),
+                }
+            };
+            let first = word_of(7);
+            let second = word_of(8);
+
+            // Assert: the words of the FIRST part of speech, both times.
+            for word in [&first, &second] {
+                assert!(
+                    expected_words.contains(&word.as_str()),
+                    "rule {rule} takes its first part of speech, got {word}"
+                );
+            }
         }
     }
 }

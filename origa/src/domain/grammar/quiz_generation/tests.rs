@@ -287,14 +287,64 @@ mod generate_grammar_practice_questions {
     }
 
     fn add_known_vocab(ks: &mut KnowledgeSet, word: &str) {
-        let mut study_card = ks.create_card(create_known_vocab_card(word)).unwrap();
+        let study_card = ks.create_card(create_known_vocab_card(word)).unwrap();
 
         let memory = MemoryState::new(
             crate::domain::memory::Stability::new(15.0).unwrap(),
             crate::domain::memory::Difficulty::new(2.0).unwrap(),
             chrono::Utc::now(),
         );
-        study_card.apply_review(memory, Rating::Good);
+        // The card in the set, not the returned copy: a review on the
+        // copy left the fixture with new cards, and every "questions"
+        // assertion passed on an empty list.
+        ks.study_cards_mut_for_test()
+            .get_mut(study_card.card_id())
+            .expect("card in the set")
+            .apply_review(memory, Rating::Good);
+    }
+
+    /// The practice takes the FIRST part of speech of the rule, and that
+    /// order is the declaration order of `PartOfSpeech`, not the hash
+    /// layout of the parsed map. Thirty-two fresh parses make a lucky
+    /// layout a one-in-a-million event.
+    #[test]
+    fn a_multi_pos_rule_takes_its_first_part_of_speech_in_every_parse() {
+        crate::corpus::real_dictionaries_or_skip!();
+        use rand::SeedableRng;
+
+        // Arrange: ～すぎる formats both verbs and adjectives; the first
+        // part of speech by declaration order is the verb.
+        let rule_id = Ulid::from_string("01G000000000000000WG000000").expect("rule id");
+        let rule = crate::dictionary::grammar::get_rule_by_id(&rule_id)
+            .expect("the corpus rule ～すぎる must be in the pinned corpus");
+        let json = serde_json::to_string(rule).expect("rule json");
+        let mut ks = KnowledgeSet::new();
+        for word in ["食べる", "飲む", "読む"] {
+            add_known_vocab(&mut ks, word);
+        }
+        for word in ["大きい", "高い", "新しい"] {
+            add_known_vocab(&mut ks, word);
+        }
+
+        // Act + Assert
+        for round in 0u64..32 {
+            let fresh: GrammarRule = serde_json::from_str(&json).expect("parse the rule");
+            let mut rng = rand::rngs::StdRng::seed_from_u64(round);
+            let questions =
+                generate_grammar_practice_questions(&fresh, &ks, 3, &mut rng).expect("questions");
+
+            assert!(
+                !questions.is_empty(),
+                "round {round}: the practice has questions"
+            );
+            for question in &questions {
+                assert!(
+                    ["食べる", "飲む", "読む"].contains(&question.word_text()),
+                    "round {round}: the rule takes its verb, got {}",
+                    question.word_text()
+                );
+            }
+        }
     }
 
     #[test]
