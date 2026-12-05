@@ -142,6 +142,92 @@ const AI_LAYER_MARKERS: &[(&str, &str)] = &[
     ("vi", "4. **ai ngoại tuyến.**"),
 ];
 
+const CONTENT_LAYER_MARKERS: &[(&str, &str)] = &[
+    ("en", "3. **offline content creation.**"),
+    ("ru", "3. **офлайн-создание контента.**"),
+    ("ja", "3. **オフラインコンテンツ作成。**"),
+    ("ko", "3. **오프라인 콘텐츠 생성.**"),
+    ("vi", "3. **tạo nội dung ngoại tuyến.**"),
+];
+
+const SYSTEM_SERVICE_MARKERS: &[(&str, &[&str])] = &[
+    ("en", &["system service", "system speech service"]),
+    ("ru", &["системный сервис"]),
+    ("ja", &["システムサービス"]),
+    ("ko", &["시스템 서비스"]),
+    ("vi", &["dịch vụ hệ thống"]),
+];
+
+const SCOPED_FILE_ASR_LINES: &[(&str, &str, &str)] = &[
+    ("en", "- **local ai has limits.**", "japanese-ai-tutor"),
+    (
+        "en",
+        "for ocr and on-device audio-file stt",
+        "japanese-ai-tutor",
+    ),
+    (
+        "en",
+        "- **battery and cpu.**",
+        "best-japanese-learning-app-offline",
+    ),
+    (
+        "ru",
+        "- **у локального ai есть пределы.**",
+        "japanese-ai-tutor",
+    ),
+    (
+        "ru",
+        "для ocr и расшифровки аудиофайлов на устройстве",
+        "japanese-ai-tutor",
+    ),
+    (
+        "ru",
+        "- **батарея и cpu.**",
+        "best-japanese-learning-app-offline",
+    ),
+    (
+        "ja",
+        "- **ローカルaiには限界があります。**",
+        "japanese-ai-tutor",
+    ),
+    (
+        "ja",
+        "違います。端末上のocrと音声ファイルの文字起こし",
+        "japanese-ai-tutor",
+    ),
+    (
+        "ja",
+        "- **バッテリーとcpu。**",
+        "best-japanese-learning-app-offline",
+    ),
+    (
+        "ko",
+        "- **로컬 ai에는 한계가 있습니다.**",
+        "japanese-ai-tutor",
+    ),
+    (
+        "ko",
+        "전형적인 일본어 입력에 대한 ocr과 온디바이스 오디오 파일 받아쓰기",
+        "japanese-ai-tutor",
+    ),
+    (
+        "ko",
+        "- **배터리와 cpu.**",
+        "best-japanese-learning-app-offline",
+    ),
+    ("vi", "- **ai cục bộ có giới hạn.**", "japanese-ai-tutor"),
+    (
+        "vi",
+        "với ocr và phiên âm tệp âm thanh trên thiết bị",
+        "japanese-ai-tutor",
+    ),
+    (
+        "vi",
+        "- **pin và cpu.**",
+        "best-japanese-learning-app-offline",
+    ),
+];
+
 const READMES: &[(&str, &str, &str)] = &[
     ("../README.md", "live speech recognition", "whisper wasm"),
     ("../README.ru.md", "живое распознавание", "локально"),
@@ -198,6 +284,28 @@ fn ai_layer_marker(locale: &str) -> &'static str {
         .unwrap_or_else(|| panic!("no offline-AI marker for locale {locale}"))
 }
 
+fn content_layer_marker(locale: &str) -> &'static str {
+    CONTENT_LAYER_MARKERS
+        .iter()
+        .find(|(code, _)| *code == locale)
+        .map(|(_, marker)| *marker)
+        .unwrap_or_else(|| panic!("no content-layer marker for locale {locale}"))
+}
+
+fn system_service_markers(locale: &str) -> &'static [&'static str] {
+    SYSTEM_SERVICE_MARKERS
+        .iter()
+        .find(|(code, _)| *code == locale)
+        .map(|(_, markers)| *markers)
+        .unwrap_or_else(|| panic!("no system-service markers for locale {locale}"))
+}
+
+fn has_system_service(locale: &str, line: &str) -> bool {
+    system_service_markers(locale)
+        .iter()
+        .any(|marker| line.contains(marker))
+}
+
 #[test]
 fn articles_drop_false_offline_and_local_stt_promises() {
     for locale in LOCALES {
@@ -231,6 +339,18 @@ fn articles_drop_absolute_offline_promises() {
 }
 
 #[test]
+fn scoped_file_asr_lines_keep_the_macos_exception() {
+    for (locale, marker, slug) in SCOPED_FILE_ASR_LINES {
+        let article = read_rel(&format!("content/blog/{locale}/{slug}.md")).to_lowercase();
+        let line = line_with(&article, marker);
+        assert!(
+            line.contains("macos") && has_system_service(locale, line),
+            "{locale}/{slug} file-ASR line must keep the macOS exception: {line}"
+        );
+    }
+}
+
+#[test]
 fn articles_disclose_the_platform_asr_matrix() {
     for locale in LOCALES {
         for slug in MAIN_SLUGS {
@@ -242,9 +362,14 @@ fn articles_disclose_the_platform_asr_matrix() {
                 );
             }
             if *slug == "best-japanese-learning-app-offline" {
+                let layer3 = line_with(&article, content_layer_marker(locale));
+                assert!(
+                    layer3.contains("macos") && has_system_service(locale, layer3),
+                    "{locale}/{slug} content layer must scope file ASR: {layer3}"
+                );
                 let ai_layer = line_with(&article, ai_layer_marker(locale));
                 assert!(
-                    ai_layer.contains("macos"),
+                    ai_layer.contains("macos") && has_system_service(locale, ai_layer),
                     "{locale}/{slug} AI layer must scope file ASR: {ai_layer}"
                 );
             }
