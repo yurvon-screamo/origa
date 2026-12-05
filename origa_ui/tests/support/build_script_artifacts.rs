@@ -46,7 +46,10 @@ fn canonical_or_original(path: &Path) -> PathBuf {
     fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
-fn carrier_and_profile() -> (PathBuf, String) {
+/// Profile directory of the current run, derived from the test binary's own
+/// path: the ancestor before `build` (new layout) or `deps` (old layout).
+/// Nested target dirs and `--target <triple>` dirs are handled as prefixes.
+fn artifact_base() -> PathBuf {
     let carrier = carrier_dir();
     let canonical_carrier = canonical_or_original(&carrier);
     let exe = std::env::current_exe().expect("test binary path");
@@ -55,7 +58,7 @@ fn carrier_and_profile() -> (PathBuf, String) {
         .strip_prefix(&canonical_carrier)
         .unwrap_or_else(|_| {
             panic!(
-                "test binary {} is outside carrier {} — profile cannot be derived; \
+                "test binary {} is outside carrier {} — artifact dir cannot be derived; \
              check CARGO_BUILD_BUILD_DIR / CARGO_TARGET_DIR / .cargo/config.toml \
              (build.build-dir, [build] target-dir) and relative values",
                 canonical_exe.display(),
@@ -63,21 +66,16 @@ fn carrier_and_profile() -> (PathBuf, String) {
             )
         });
     let components: Vec<_> = relative.components().collect();
-    let profile = components
-        .first()
-        .expect("binary path has a component")
-        .as_os_str()
-        .to_string_lossy()
-        .into_owned();
-    assert!(
-        !(profile.contains('-')
-            && components
-                .get(1)
-                .is_some_and(|c| c.as_os_str() == "debug" || c.as_os_str() == "release")),
-        "path {relative:?} looks like `--target <triple>` — out of contract; \
-         profile must be the first component under the carrier"
-    );
-    (canonical_carrier, profile)
+    let anchor = components
+        .iter()
+        .rposition(|c| c.as_os_str() == "build" || c.as_os_str() == "deps")
+        .unwrap_or_else(|| {
+            panic!(
+                "no build/deps component in {} — artifact dir cannot be derived",
+                canonical_exe.display()
+            )
+        });
+    canonical_carrier.join(components[..anchor].iter().collect::<PathBuf>())
 }
 
 fn consider(candidate: PathBuf, best: &mut Option<(SystemTime, PathBuf)>) {
@@ -115,11 +113,10 @@ fn scan_dir(dir: &Path, best: &mut Option<(SystemTime, PathBuf)>) {
 }
 
 /// Freshest cached output of the `origa_ui` build script in the current
-/// profile. Host-only by construction: triple dirs are a different first
-/// component under the carrier and are never visited.
+/// profile directory. Host-only by construction: the base comes from this
+/// test binary's own path, so cross-compilation roots are never visited.
 pub(crate) fn script_output() -> PathBuf {
-    let (carrier, profile) = carrier_and_profile();
-    let base = carrier.join(&profile).join("build");
+    let base = artifact_base().join("build");
     let mut best = None;
     scan_dir(&base, &mut best);
     best.map(|(_, path)| path).unwrap_or_else(|| {

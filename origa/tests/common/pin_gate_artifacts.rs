@@ -51,7 +51,11 @@ fn canonical_or_original(path: &Path) -> PathBuf {
     fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
-fn carrier_and_profile() -> (PathBuf, String) {
+/// Profile directory of the current run, derived from the test binary's own
+/// path: the ancestor before `build` (new layout) or `deps` (old layout).
+/// This also handles nested target dirs (coverage uses
+/// `target/llvm-cov-target/`) and `--target <triple>` dirs.
+fn artifact_base() -> PathBuf {
     let carrier = carrier_dir();
     let canonical_carrier = canonical_or_original(&carrier);
     let exe = std::env::current_exe().expect("test binary path");
@@ -60,7 +64,7 @@ fn carrier_and_profile() -> (PathBuf, String) {
         .strip_prefix(&canonical_carrier)
         .unwrap_or_else(|_| {
             panic!(
-                "test binary {} is outside carrier {} — profile cannot be derived; \
+                "test binary {} is outside carrier {} — artifact dir cannot be derived; \
              check CARGO_BUILD_BUILD_DIR / CARGO_TARGET_DIR / .cargo/config.toml \
              (build.build-dir, [build] target-dir) and relative values",
                 canonical_exe.display(),
@@ -68,21 +72,16 @@ fn carrier_and_profile() -> (PathBuf, String) {
             )
         });
     let components: Vec<_> = relative.components().collect();
-    let profile = components
-        .first()
-        .expect("binary path has a component")
-        .as_os_str()
-        .to_string_lossy()
-        .into_owned();
-    assert!(
-        !(profile.contains('-')
-            && components
-                .get(1)
-                .is_some_and(|c| c.as_os_str() == "debug" || c.as_os_str() == "release")),
-        "path {relative:?} looks like `--target <triple>` — out of contract; \
-         profile must be the first component under the carrier"
-    );
-    (canonical_carrier, profile)
+    let anchor = components
+        .iter()
+        .rposition(|c| c.as_os_str() == "build" || c.as_os_str() == "deps")
+        .unwrap_or_else(|| {
+            panic!(
+                "no build/deps component in {} — artifact dir cannot be derived",
+                canonical_exe.display()
+            )
+        });
+    canonical_carrier.join(components[..anchor].iter().collect::<PathBuf>())
 }
 
 /// Cargo appends `.exe` to executables on Windows; `.d` depfiles and `.pdb`
@@ -125,8 +124,7 @@ fn scan_dir(dir: &Path, name: &str, best: &mut Option<CorpusBinary>) {
 }
 
 pub(crate) fn find_corpus_binary(name: &str) -> CorpusBinary {
-    let (carrier, profile) = carrier_and_profile();
-    let base = carrier.join(profile);
+    let base = artifact_base();
     let mut best = None;
     scan_dir(&base.join("deps"), name, &mut best);
     let builds = base.join("build").join("origa");
