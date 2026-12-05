@@ -335,7 +335,7 @@ guard_trailbase() {
 	guard_fail "TRAILBASE_URL $_gt_why.
   Remedy:
     export TRAILBASE_URL=http://127.0.0.1:4000
-    cd end2end && npm run trailbase:start   # поднять локальный TrailBase
+    cd end2end && E2E_TRAILBASE_PORT=4000 npm run trailbase:start   # поднять локальный TrailBase на 4000 (без оверрайда — порт чекаута)
   Норма: локальный контур не смотрит в прод-TrailBase (root AGENTS.md)."
 }
 
@@ -407,7 +407,7 @@ guard_tauri_trailbase() {
 	tauri_trailbase_value "${TRAILBASE_URL:-}" >/dev/null || guard_fail "TRAILBASE_URL указывает не на loopback-хост: десктопный рецепт не должен уходить в прод.
   Remedy:
     export TRAILBASE_URL=http://127.0.0.1:4000
-    cd end2end && npm run trailbase:start   # поднять локальный TrailBase
+    cd end2end && E2E_TRAILBASE_PORT=4000 npm run trailbase:start   # поднять локальный TrailBase на 4000 (без оверрайда — порт чекаута)
   Если переменная не задана, make tauri-dev подставит loopback сам."
 }
 
