@@ -34,8 +34,8 @@ Giúp tách biệt các lớp, vì ứng dụng trộn và khớp chúng:
 
 1. **Ôn ngoại tuyến.** Thẻ hiện có của bạn trên thiết bị. Bạn có thể ôn chúng không internet. Đây là tối thiểu.
 2. **Tra ngoại tuyến.** Từ điển trên thiết bị. Bạn có thể tìm một từ và nhận dịch không cần kết nối.
-3. **Tạo nội dung ngoại tuyến.** Bạn có thể thêm thẻ mới từ văn bản, ảnh (OCR) hoặc tệp âm thanh đã lưu (STT) mà không tải lên. Microphone trực tiếp trên macOS/iOS/Android dùng dịch vụ OS; trên các nền tảng khác, bản ghi được phiên âm cục bộ bằng Whisper WASM.
-4. **AI ngoại tuyến.** Các mô hình OCR và phiên âm tệp âm thanh chạy trên thiết bị; ghi âm trực tiếp đi theo cùng phân chia nền tảng.
+3. **Tạo nội dung ngoại tuyến.** Bạn có thể thêm thẻ mới từ văn bản, ảnh (OCR) hoặc tệp âm thanh đã lưu (STT) mà không tải lên trên các đường cục bộ (trên macOS, tệp do dịch vụ hệ thống xử lý). Microphone trực tiếp trên macOS/iOS/Android dùng dịch vụ OS; trên các nền tảng khác, bản ghi được phiên âm cục bộ bằng Whisper WASM.
+4. **AI ngoại tuyến.** Mô hình OCR chạy trên thiết bị; phiên âm tệp âm thanh chạy trên thiết bị trên web, Windows, Linux, iOS và Android, còn trên macOS dùng dịch vụ hệ thống. Ghi âm trực tiếp đi theo cùng phân chia nền tảng.
 
 Một ứng dụng "ngoại tuyến" ở lớp 1 nhưng không ở lớp 3, trên thực tế, là ứng dụng ngừng phát triển ngay khi mất kết nối. Bạn có thể ôn thẻ hôm qua dưới tàu điện ngầm, nhưng không thể thêm thẻ mới từ manga bạn đang đọc. Đó là hạn chế thực, và là mức của đa số ứng dụng "ngoại tuyến".
 

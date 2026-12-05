@@ -34,8 +34,8 @@ It helps to separate the layers, because apps mix and match them:
 
 1. **Offline review.** Your existing flashcards are on the device. You can review them without internet. This is the minimum.
 2. **Offline lookup.** The dictionary is on the device. You can search a word and get a translation without a connection.
-3. **Offline content creation.** You can add new cards from text, from a photo (OCR), or from a saved audio file (speech-to-text) without uploading them. Live microphone recognition uses the platform service on macOS/iOS/Android; elsewhere the recording is transcribed locally with Whisper WASM.
-4. **Offline AI.** The OCR and audio-file transcription models run on the device; live recording follows the same platform split as layer 3.
+3. **Offline content creation.** You can add new cards from text, from a photo (OCR), or from a saved audio file (speech-to-text) without uploading them on the on-device paths (on macOS, the system service handles the file). Live microphone recognition uses the platform service on macOS/iOS/Android; elsewhere the recording is transcribed locally with Whisper WASM.
+4. **Offline AI.** The OCR model runs on the device; audio-file transcription runs on-device on the web, Windows, Linux, iOS and Android, and uses the macOS system service there. Live recording follows the same platform split as layer 3.
 
 An app that is "offline" in layer 1 but not in layer 3 is, in practice, an app that stops growing the moment you lose connectivity. You can review yesterday's cards on the subway, but you can't add new ones from a manga you're reading. That's a real limitation, and it's where most "offline" apps actually sit.
 

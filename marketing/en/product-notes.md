@@ -6,7 +6,7 @@
 
 - Origa (オリガ) — Japanese learning + JLPT prep, "learn Japanese without an English middleman".
 - Core: FSRS (rs-fsrs), OCR = NDLOCR-Lite via `ort`, STT = Whisper via `ort` + `rustfft`, tokenization = lindera 6 + SudachiDict.
-- OCR and audio-file transcription on-device; live microphone uses the OS service on macOS/iOS/Android and Whisper WASM elsewhere; offline-first after first sign-in + content download.
+- OCR on-device; audio-file transcription on-device on the web, Windows, Linux, iOS and Android (macOS uses the system speech service); live microphone uses the OS service on macOS/iOS/Android and Whisper WASM elsewhere; offline-first after first sign-in + content download.
 - Stack: Rust 2024, Leptos 0.8 (WASM UI + SSR landing), Tauri v2 (desktop+mobile).
 - 200,000+ phrases from native content (visual novels, anime) with original voice acting; N+1 phrase selection.
 - Platforms: Web, Windows (exe/MSIX), Linux (deb/rpm/AUR `origa-bin`), macOS (MAS), iOS (App Store), Android (RuStore + apk).
