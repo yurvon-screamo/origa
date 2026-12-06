@@ -23,8 +23,9 @@ mod common;
 /// Canonical list of every published full-coverage blog slug. Each one is
 /// registered in five locales (EN/RU/KO/VI/JA), so hreflang expectations
 /// are uniform (see `article_hreflang_lists_exactly_its_translations`).
-/// Partial-coverage clusters (JFT EN/RU/KO/JA, three VI-only slugs) use
-/// their own cases. Locale-specific variants live in
+/// Partial-coverage clusters (JFT EN/RU/KO/JA, three VI-only slugs) are
+/// checked in `tests/sitemap.rs` and `tests/seo_meta.rs`, not here.
+/// Locale-specific variants live in
 /// `content/blog/<locale>/<slug>.md`. The const is shared by every
 /// script-consistency test and the parameterized JSON-LD/hreflang tests so
 /// that adding a new article is a one-line edit (append here + register in
@@ -1064,6 +1065,10 @@ async fn full_coverage_cluster_returns_200_with_h1(#[case] slug: &str, #[case] l
         body.contains(r#"<article class="blog-post">"#),
         "{uri}: article must render inside .blog-post; got first 600 chars: {}",
         body.chars().take(600).collect::<String>()
+    );
+    assert!(
+        !body.contains("Showing English article"),
+        "{uri}: full-coverage slug must render natively, not as an EN fallback"
     );
 }
 
