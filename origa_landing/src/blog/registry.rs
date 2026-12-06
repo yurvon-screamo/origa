@@ -187,9 +187,9 @@ const ARTICLES: &[(Locale, &str, &str)] = &[
         "yaponskiy-s-nulya",
         include_str!("../../content/blog/vi/yaponskiy-s-nulya.md"),
     ),
-    // Articles 8–12: SEO cluster expansion (2026-08) — now all 4 locales.
-    // KO/VI translations shipped, so `locales_for_slug` returns four
-    // locales and hreflang alternates are {en, ru, ko, vi, x-default}.
+    // Articles 8–12: SEO cluster expansion (2026-08) — now all 5 locales.
+    // KO/VI/JA translations shipped, so `locales_for_slug` returns five
+    // locales and hreflang alternates are {en, ru, ko, vi, ja, x-default}.
     // Article 8: "Learn Hiragana and Katakana".
     (
         Locale::En,
@@ -420,6 +420,93 @@ const ARTICLES: &[(Locale, &str, &str)] = &[
         "jft-basic-vs-jlpt-n4",
         include_str!("../../content/blog/vi/jft-basic-vs-jlpt-n4.md"),
     ),
+    // JA translations of the 17 core articles. Alternates are derived from
+    // this registry by `locales_for_slug`, never listed by hand.
+    (
+        Locale::Ja,
+        "anki-alternative-japanese",
+        include_str!("../../content/blog/ja/anki-alternative-japanese.md"),
+    ),
+    (
+        Locale::Ja,
+        "best-japanese-learning-app",
+        include_str!("../../content/blog/ja/best-japanese-learning-app.md"),
+    ),
+    (
+        Locale::Ja,
+        "learn-japanese-from-manga",
+        include_str!("../../content/blog/ja/learn-japanese-from-manga.md"),
+    ),
+    (
+        Locale::Ja,
+        "japanese-ocr-app",
+        include_str!("../../content/blog/ja/japanese-ocr-app.md"),
+    ),
+    (
+        Locale::Ja,
+        "best-japanese-learning-app-offline",
+        include_str!("../../content/blog/ja/best-japanese-learning-app-offline.md"),
+    ),
+    (
+        Locale::Ja,
+        "japanese-ai-tutor",
+        include_str!("../../content/blog/ja/japanese-ai-tutor.md"),
+    ),
+    (
+        Locale::Ja,
+        "yaponskiy-s-nulya",
+        include_str!("../../content/blog/ja/yaponskiy-s-nulya.md"),
+    ),
+    (
+        Locale::Ja,
+        "learn-hiragana-katakana",
+        include_str!("../../content/blog/ja/learn-hiragana-katakana.md"),
+    ),
+    (
+        Locale::Ja,
+        "jlpt-n5-preparation",
+        include_str!("../../content/blog/ja/jlpt-n5-preparation.md"),
+    ),
+    (
+        Locale::Ja,
+        "japanese-textbooks-beginners",
+        include_str!("../../content/blog/ja/japanese-textbooks-beginners.md"),
+    ),
+    (
+        Locale::Ja,
+        "how-many-kanji-to-learn",
+        include_str!("../../content/blog/ja/how-many-kanji-to-learn.md"),
+    ),
+    (
+        Locale::Ja,
+        "learn-japanese-from-anime",
+        include_str!("../../content/blog/ja/learn-japanese-from-anime.md"),
+    ),
+    (
+        Locale::Ja,
+        "jlpt-2026-dates",
+        include_str!("../../content/blog/ja/jlpt-2026-dates.md"),
+    ),
+    (
+        Locale::Ja,
+        "jlpt-n5-kanji-list",
+        include_str!("../../content/blog/ja/jlpt-n5-kanji-list.md"),
+    ),
+    (
+        Locale::Ja,
+        "is-kanji-hard-to-learn",
+        include_str!("../../content/blog/ja/is-kanji-hard-to-learn.md"),
+    ),
+    (
+        Locale::Ja,
+        "how-to-learn-japanese-by-yourself",
+        include_str!("../../content/blog/ja/how-to-learn-japanese-by-yourself.md"),
+    ),
+    (
+        Locale::Ja,
+        "jft-basic-ssw-japanese-test",
+        include_str!("../../content/blog/ja/jft-basic-ssw-japanese-test.md"),
+    ),
 ];
 
 static REGISTRY: OnceLock<Vec<BlogPost>> = OnceLock::new();
@@ -539,19 +626,20 @@ mod tests {
     }
 
     #[test]
-    fn locales_for_anki_slug_returns_all_four_locales() {
+    fn locales_for_anki_slug_returns_all_five_locales() {
         let locales = locales_for_slug("anki-alternative-japanese");
         assert!(locales.contains(&Locale::En), "missing EN: {locales:?}");
         assert!(locales.contains(&Locale::Ru), "missing RU: {locales:?}");
         assert!(locales.contains(&Locale::Ko), "missing KO: {locales:?}");
         assert!(locales.contains(&Locale::Vi), "missing VI: {locales:?}");
-        assert_eq!(locales.len(), 4, "expected exactly 4 locales: {locales:?}");
+        assert!(locales.contains(&Locale::Ja), "missing JA: {locales:?}");
+        assert_eq!(locales.len(), 5, "expected exactly 5 locales: {locales:?}");
     }
 
     #[test]
-    fn locales_for_best_app_slug_returns_all_four_locales() {
+    fn locales_for_best_app_slug_returns_all_five_locales() {
         let locales = locales_for_slug("best-japanese-learning-app");
-        assert_eq!(locales.len(), 4, "expected 4 locales: {locales:?}");
+        assert_eq!(locales.len(), 5, "expected 5 locales: {locales:?}");
     }
 
     #[test]

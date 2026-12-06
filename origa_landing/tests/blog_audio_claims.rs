@@ -546,23 +546,20 @@ async fn rendered_articles_disclose_the_platform_asr_matrix() {
         } else {
             format!("/{locale}")
         };
-        // JA has no native blog articles: /ja/blog/<slug> serves the EN
-        // article as a noindex fallback, so its markers are the EN ones.
-        let marker_locale = if *locale == "ja" { "en" } else { *locale };
+        // Every locale renders its own article: markers and absolute-claim
+        // inventory follow the requested locale, not the EN fallback.
         let markers = REQUIRED_MARKERS
             .iter()
-            .find(|(code, _)| *code == marker_locale)
+            .find(|(code, _)| *code == *locale)
             .map(|(_, values)| *values)
-            .unwrap_or_else(|| panic!("no marker inventory for locale {marker_locale}"));
+            .unwrap_or_else(|| panic!("no marker inventory for locale {locale}"));
         for slug in MAIN_SLUGS {
             let (status, body) = get(&format!("{prefix}/blog/{slug}")).await;
             assert_eq!(status, StatusCode::OK, "{locale}/{slug} must render");
-            if *locale == "ja" {
-                assert!(
-                    body.contains(r#"name="robots" content="noindex"#),
-                    "JA fallback must stay noindex"
-                );
-            }
+            assert!(
+                !body.contains(r#"name="robots" content="noindex"#),
+                "{locale}/{slug} must render natively without noindex"
+            );
             let rendered = body.to_lowercase();
             for marker in ["macos", "apple", "google"] {
                 assert!(
@@ -576,7 +573,7 @@ async fn rendered_articles_disclose_the_platform_asr_matrix() {
                     "rendered {locale}/{slug} must distinguish {marker}"
                 );
             }
-            for claim in absolute_for(marker_locale) {
+            for claim in absolute_for(locale) {
                 assert!(
                     !rendered.contains(claim),
                     "rendered {locale}/{slug} still promises full offline: {claim}"
