@@ -88,6 +88,30 @@
     "lesson-counter-pack:pack-front": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
+    "lesson-card-reversed:card-reversed-front": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "lesson-card-reversed:card-reversed-answer": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "lesson-grammar-mutated:grammar-mutated-front": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "lesson-grammar-mutated:grammar-mutated-answer": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "lesson-grammar-quiz:grammar-quiz-question": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "lesson-grammar-quiz:grammar-quiz-answer": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "lesson-review-body:review-body-example-*": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "lesson-review-body:review-body-grammar-quiz-*": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
     "lesson-example-recall:example-answer": {
       "questions": [
         "text-overlap",

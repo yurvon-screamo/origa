@@ -6,6 +6,8 @@ import { descriptors } from "./catalog.ts";
  */
 export type LessonKind =
   | "phrase-listen"
+  | "grammar-quiz"
+  | "example"
   | "quiz"
   | "yesno"
   | "audio-recall"

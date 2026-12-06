@@ -290,18 +290,68 @@ test("a control-less screen with a next button advances instead of breaking the 
   assert.deepEqual(sink.names, ["review-body-normal-2"]);
 });
 
-test("an unknown kind is revealed and advanced past without a frame", async () => {
-  // audio-recall is proven by its own scenario and an unknown card has
-  // no row — the walk reveals and advances both without capturing.
+test("an unknown kind is advanced past without a frame", async () => {
+  // A card no detector names but whose advance control the walk knows:
+  // the walk moves on, keeps no frame (there is no row to prove), and
+  // does not mistake the next card for a miss.
   const page = new FakePage([
-    [[el("lesson-example-reveal"), el("lesson-example-next")], completeScreen],
+    [[el("lesson-card-next-btn")], revealScreen, ratingScreen, completeScreen],
   ]);
   const sink = fakeSink();
 
   const kinds = await captureReviewBody(page as unknown as Page, sink, 6);
 
-  assert.deepEqual(kinds, new Set());
-  assert.deepEqual(sink.names, []);
+  assert.deepEqual(kinds, new Set(["normal"]));
+  assert.deepEqual(sink.names, ["review-body-normal-2"]);
+});
+
+test("an example card is named by the walk and framed on its question side", async () => {
+  const exampleScreen: FakeScreen = [
+    el("lesson-example-reveal"),
+    el("lesson-example-understood"),
+  ];
+  const page = new FakePage([[exampleScreen, ratingScreen, completeScreen]]);
+  const screensAtShot: string[][] = [];
+  const sink = fakeSink();
+  sink.shot = async (name: string) => {
+    screensAtShot.push(
+      page.currentScreen().map((element) => element.testid ?? ""),
+    );
+    sink.names.push(name);
+    return { screen: name, file: "fake.png" } as unknown as ShotEntry;
+  };
+
+  const kinds = await captureReviewBody(page as unknown as Page, sink, 6);
+
+  assert.deepEqual(kinds, new Set(["example"]));
+  assert.deepEqual(sink.names, ["review-body-example-1"]);
+  assert.ok(screensAtShot[0]?.includes("lesson-example-reveal"));
+});
+
+test("a grammar quiz is named grammar-quiz, not quiz", async () => {
+  const grammarQuizScreen: FakeScreen = [
+    el("lesson-grammar-base-word"),
+    { tag: "button", testid: "quiz-option-0" },
+    el("quiz-submit-btn"),
+  ];
+  const page = new FakePage([
+    [grammarQuizScreen, ratingScreen, completeScreen],
+  ]);
+  const screensAtShot: string[][] = [];
+  const sink = fakeSink();
+  sink.shot = async (name: string) => {
+    screensAtShot.push(
+      page.currentScreen().map((element) => element.testid ?? ""),
+    );
+    sink.names.push(name);
+    return { screen: name, file: "fake.png" } as unknown as ShotEntry;
+  };
+
+  const kinds = await captureReviewBody(page as unknown as Page, sink, 6);
+
+  assert.deepEqual(kinds, new Set(["grammar-quiz"]));
+  assert.deepEqual(sink.names, ["review-body-grammar-quiz-1"]);
+  assert.ok(screensAtShot[0]?.includes("lesson-grammar-base-word"));
 });
 
 test("no advance control after a frame ends the walk quietly, keeping the frame", async () => {

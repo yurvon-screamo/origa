@@ -227,14 +227,13 @@ test("scenario-less variations stay exclusions, never coverage", async () => {
   const input = await buildStaticInput();
   const registry = await readRegistry(registryDir);
 
-  // The five scenario-less rows of uwuwu#1691. Their exclusion code was
-  // changed in #1736, so filtering by code would iterate an empty list
-  // and assert nothing. Pin the rows by id instead: a scenario, an exam
-  // key or a delivered frame must force a fresh look at the exclusion.
+  // The two remaining scenario-less rows of uwuwu#1691. Their exclusion
+  // code was changed in #1736, so filtering by code would iterate an
+  // empty list and assert nothing. Pin the rows by id instead: a
+  // scenario, an exam key or a delivered frame must force a fresh look
+  // at the exclusion. The three lesson-card rows were promoted to
+  // covered by their own scenarios in uwuwu#2006.
   const scenarioLessIds = [
-    "variation:lesson-card-reversed",
-    "variation:lesson-card-grammar-mutated",
-    "variation:lesson-grammar-quiz",
     "variation:words-filters-inbox",
     "variation:sets-import-empty",
   ] as const;

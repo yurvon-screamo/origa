@@ -1,7 +1,14 @@
 import { expect } from "@playwright/test";
 
 import { descriptors } from "../catalog.ts";
+import {
+  expectPinnedHand,
+  pinnedLessonRoute,
+  requiredPin,
+  type LessonKind,
+} from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
+import { detectKind } from "./review-body.ts";
 
 /**
  * The example recall card (#528): the sentence question, the reveal and
@@ -18,7 +25,9 @@ import type { ShotScenario } from "../scenario.ts";
 export const lessonExampleRecallScenario: ShotScenario = {
   ...descriptors["lesson-example-recall"],
   async run({ page }, sink) {
-    await page.goto("/lesson");
+    const pin = requiredPin("lesson-example-recall");
+    const seen: LessonKind[] = [];
+    await page.goto(pinnedLessonRoute(pin));
     await page
       .getByTestId("lesson-page")
       .waitFor({ state: "visible", timeout: 90_000 });
@@ -47,6 +56,12 @@ export const lessonExampleRecallScenario: ShotScenario = {
         .catch(() => false);
       if (!sentence) continue;
 
+      // The walk's own detector names the card: the example reveal marker
+      // is the row source of the kind, not a borrowed `normal`/`quiz`.
+      const kind = await detectKind(page);
+      seen.push(kind);
+      console.log(`[shots] card ${card + 1}: kind ${kind}`);
+
       await page.waitForTimeout(900);
       await sink.shot("example-question", { marker: "lesson-example-reveal" });
 
@@ -64,6 +79,7 @@ export const lessonExampleRecallScenario: ShotScenario = {
       expect(questionShown, "the token-translated sentence must render").toBe(
         true,
       );
+      expectPinnedHand(seen, pin.expect);
       return;
     }
 

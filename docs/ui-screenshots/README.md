@@ -8,6 +8,18 @@
 
 | Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| grammar-quiz-answer | lesson-grammar-quiz | mobile | ru-RU | 390×844 | 2026-12-06T13:47:48.312Z | 5083bc61 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006-final/lesson-grammar-quiz--grammar-quiz-answer--mobile-8e28da2f.png) |
+| grammar-quiz-question | lesson-grammar-quiz | mobile | ru-RU | 390×844 | 2026-12-06T13:47:47.430Z | 5083bc61 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006-final/lesson-grammar-quiz--grammar-quiz-question--mobile-bfb6aa63.png) |
+| grammar-quiz-answer | lesson-grammar-quiz | desktop | ru-RU | 1280×800 | 2026-12-06T13:46:06.101Z | 5083bc61 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006-final/lesson-grammar-quiz--grammar-quiz-answer--desktop-527ca48d.png) |
+| grammar-quiz-question | lesson-grammar-quiz | desktop | ru-RU | 1280×800 | 2026-12-06T13:46:04.982Z | 5083bc61 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006-final/lesson-grammar-quiz--grammar-quiz-question--desktop-ac58c178.png) |
+| grammar-mutated-answer | lesson-grammar-mutated | mobile | ru-RU | 390×844 | 2026-12-06T13:44:22.880Z | 5083bc61 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006-final/lesson-grammar-mutated--grammar-mutated-answer--mobile-52ff41cc.png) |
+| grammar-mutated-front | lesson-grammar-mutated | mobile | ru-RU | 390×844 | 2026-12-06T13:44:22.037Z | 5083bc61 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006-final/lesson-grammar-mutated--grammar-mutated-front--mobile-5f2930be.png) |
+| grammar-mutated-answer | lesson-grammar-mutated | desktop | ru-RU | 1280×800 | 2026-12-06T13:42:42.500Z | 5083bc61 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006-final/lesson-grammar-mutated--grammar-mutated-answer--desktop-c0a0bd55.png) |
+| grammar-mutated-front | lesson-grammar-mutated | desktop | ru-RU | 1280×800 | 2026-12-06T13:42:41.579Z | 5083bc61 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006-final/lesson-grammar-mutated--grammar-mutated-front--desktop-f0088482.png) |
+| card-reversed-answer | lesson-card-reversed | mobile | ru-RU | 390×844 | 2026-12-06T13:41:01.081Z | 5083bc61 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006-final/lesson-card-reversed--card-reversed-answer--mobile-9389ede6.png) |
+| card-reversed-front | lesson-card-reversed | mobile | ru-RU | 390×844 | 2026-12-06T13:41:00.237Z | 5083bc61 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006-final/lesson-card-reversed--card-reversed-front--mobile-4442e4a9.png) |
+| card-reversed-answer | lesson-card-reversed | desktop | ru-RU | 1280×800 | 2026-12-06T13:39:15.887Z | 5083bc61 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006-final/lesson-card-reversed--card-reversed-answer--desktop-99e7c68f.png) |
+| card-reversed-front | lesson-card-reversed | desktop | ru-RU | 1280×800 | 2026-12-06T13:39:14.923Z | 5083bc61 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006-final/lesson-card-reversed--card-reversed-front--desktop-57465637.png) |
 | grammar-delete-modal | grammar-detail | mobile | ru-RU | 390×844 | 2026-12-06T13:13:02.435Z | eaa4866e | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-delete-modal--mobile-8d67b23e.png) |
 | grammar-practice-complete | grammar-detail | mobile | ru-RU | 390×844 | 2026-12-06T13:13:00.532Z | eaa4866e | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-practice-complete--mobile-b342be1f.png) |
 | grammar-practice-answer-correct | grammar-detail | mobile | ru-RU | 390×844 | 2026-12-06T13:12:59.342Z | eaa4866e | не загружен |

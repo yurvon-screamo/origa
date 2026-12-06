@@ -16,7 +16,10 @@ import { jftCardScenario } from "./jft-card.ts";
 import { kanjiScenario } from "./kanji.ts";
 import { kanjiWritingPracticeScenario } from "./kanji-writing-practice.ts";
 import { lessonAcquaintanceGrammarScenario } from "./lesson-acquaintance-grammar.ts";
+import { lessonCardReversedScenario } from "./lesson-card-reversed.ts";
 import { lessonEmptyScenario } from "./lesson-empty.ts";
+import { lessonGrammarMutatedScenario } from "./lesson-grammar-mutated.ts";
+import { lessonGrammarQuizScenario } from "./lesson-grammar-quiz.ts";
 import { lessonAcquaintanceKanjiScenario } from "./lesson-acquaintance-kanji.ts";
 import { lessonAcquaintanceWordScenario } from "./lesson-acquaintance-word.ts";
 import { lessonAudioRecallScenario } from "./lesson-audio-recall.ts";
@@ -95,6 +98,9 @@ export const implementations: Record<string, ShotScenario> = {
   [lessonPhraseListenScenario.id]: lessonPhraseListenScenario,
   [lessonAudioRecallScenario.id]: lessonAudioRecallScenario,
   [lessonQuizMultiScenario.id]: lessonQuizMultiScenario,
+  [lessonCardReversedScenario.id]: lessonCardReversedScenario,
+  [lessonGrammarMutatedScenario.id]: lessonGrammarMutatedScenario,
+  [lessonGrammarQuizScenario.id]: lessonGrammarQuizScenario,
 };
 
 export function getImplementation(id: string): ShotScenario {

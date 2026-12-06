@@ -95,6 +95,11 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     route: "/lesson",
     locale: "ru-RU",
     preset: "due-examples",
+    lessonSeed: {
+      seed: 1,
+      expect: { kind: "example", withinCards: 3 },
+      note: "the example recall card must be named by the walk's own detector; the due-examples hand is example-only, the seed fixes it",
+    },
   },
   "lesson-reading-quiz": {
     id: "lesson-reading-quiz",
@@ -357,6 +362,27 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     route: "/lesson",
     locale: "ru-RU",
     preset: "due-corpus",
+  },
+  "lesson-card-reversed": {
+    id: "lesson-card-reversed",
+    title: "Урок: обратная сторона карточки (Reversed)",
+    route: "/lesson",
+    locale: "ru-RU",
+    preset: "due-card-forms",
+  },
+  "lesson-grammar-mutated": {
+    id: "lesson-grammar-mutated",
+    title: "Урок: мутированное слово по правилу (GrammarMutated)",
+    route: "/lesson",
+    locale: "ru-RU",
+    preset: "due-card-forms",
+  },
+  "lesson-grammar-quiz": {
+    id: "lesson-grammar-quiz",
+    title: "Урок: квиз по грамматике (GrammarQuiz)",
+    route: "/lesson",
+    locale: "ru-RU",
+    preset: "due-grammar-quiz",
   },
 };
 
