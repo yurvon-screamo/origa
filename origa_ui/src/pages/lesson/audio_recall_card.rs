@@ -72,6 +72,28 @@ pub fn AudioRecallCardView(
         stop_current_audio();
     });
 
+    // ADR-029/031: the action row is a sibling below the card, not a
+    // child of its vertically centered body — otherwise the buttons
+    // hang in the middle of a tall card (uwuwu#1939).
+    let footer_row: ChildrenFn = std::sync::Arc::new(move || {
+        view! {
+            <Show when=move || show_result.get()>
+                <BinaryRatingButtons
+                    left_label=Signal::derive(move || t_string!(i18n, lesson.dont_know_rating).to_string())
+                    right_label=Signal::derive(move || t_string!(i18n, lesson.know).to_string())
+                    left_test_id="audio-recall-dont-know-btn"
+                    right_test_id="audio-recall-know-btn"
+                    left_hint="[1]"
+                    right_hint="[2]"
+                    disabled
+                    on_left=Callback::new(move |_| on_answer.run(false))
+                    on_right=Callback::new(move |_| on_answer.run(true))
+                />
+            </Show>
+        }
+        .into_any()
+    });
+
     let tags_row: ChildrenFn = std::sync::Arc::new(move || {
         view! {
             <LessonTagsRow>
@@ -102,6 +124,7 @@ pub fn AudioRecallCardView(
     view! {
         <LessonCardShell
             tags=tags_row
+            footer=footer_row
             test_id="audio-recall-card-root"
         >
         <Show when=move || !show_result.get()>
@@ -152,20 +175,6 @@ pub fn AudioRecallCardView(
                     known_kanji=known_kanji
                 />
 
-                // Self-assessment rates and advances immediately
-                // (ADR-050): the word and translation are already on
-                // screen, there is nothing else to hold the learner for.
-                <BinaryRatingButtons
-                    left_label=Signal::derive(move || t_string!(i18n, lesson.dont_know_rating).to_string())
-                    right_label=Signal::derive(move || t_string!(i18n, lesson.know).to_string())
-                    left_test_id="audio-recall-dont-know-btn"
-                    right_test_id="audio-recall-know-btn"
-                    left_hint="[1]"
-                    right_hint="[2]"
-                    disabled=disabled
-                    on_left=Callback::new(move |_| on_answer.run(false))
-                    on_right=Callback::new(move |_| on_answer.run(true))
-                />
             </Show>
         </LessonCardShell>
     }

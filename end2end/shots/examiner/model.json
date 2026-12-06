@@ -356,6 +356,9 @@
     "grammar-detail:grammar-practice-answer": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
+    "grammar-detail:grammar-practice-answer-correct": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
     "grammar-detail:grammar-practice-complete": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },

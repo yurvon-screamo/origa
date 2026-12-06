@@ -36,6 +36,10 @@ async function optionsSettled(page: Page): Promise<void> {
           .evaluateAll((elements) =>
             elements.every((element) => {
               const style = getComputedStyle(element);
+              // The badge is an absolutely positioned ::after: each
+              // option must own its positioning context, otherwise the
+              // badges pile up in the section-card corner.
+              if (style.position !== "relative") return false;
               if (element.classList.contains("quiz-option-dimmed")) {
                 return Math.abs(Number(style.opacity) - 0.5) < 0.01;
               }
@@ -142,25 +146,54 @@ export const grammarDetailScenario: ShotScenario = {
       marker: "grammar-practice-progress",
     });
 
-    await clickFirstVisible(page, OPTIONS);
-    await optionsSettled(page);
+    // The verdict of a practice question is random (the generator uses
+    // entropy), and the preset seeds one question only. Cycles through
+    // «Ответ → Следующий → Ещё раз» give each round a fresh draw; both
+    // verdicts are captured, and the last round is deliberately wrong
+    // so the completion frame reads deterministically (uwuwu#1939).
+    const captured = new Set<string>();
     const nextButton = page.getByTestId("grammar-practice-next-btn");
-    await expect(nextButton).toBeVisible({ timeout: 10_000 });
-    await framePractice(page, "grammar-practice-progress");
-    await sink.shot("grammar-practice-answer", {
-      marker: "grammar-practice-progress",
-    });
-
     const complete = page.getByTestId("grammar-practice-complete");
-    for (let answered = 0; answered < MAX_ANSWERS; answered++) {
-      if (await complete.isVisible()) break;
-      if (await nextButton.isVisible()) {
-        await nextButton.click({ timeout: 5_000 });
-      } else if (!(await clickFirstVisible(page, OPTIONS))) {
+    let finishedWithWrongAnswer = false;
+    for (let round = 0; round < MAX_ANSWERS; round += 1) {
+      await clickFirstVisible(page, OPTIONS);
+      await optionsSettled(page);
+      const verdict = await page
+        .locator('[data-testid^="grammar-practice-option-"]')
+        .evaluateAll((elements) =>
+          elements.some((element) =>
+            element.classList.contains("quiz-option-wrong"),
+          )
+            ? "wrong"
+            : "correct",
+        );
+      const screen =
+        verdict === "wrong"
+          ? "grammar-practice-answer"
+          : "grammar-practice-answer-correct";
+      if (!captured.has(screen)) {
         await expect(nextButton).toBeVisible({ timeout: 10_000 });
+        await framePractice(page, "grammar-practice-progress");
+        await sink.shot(screen, { marker: "grammar-practice-progress" });
+        captured.add(screen);
       }
+      await nextButton.click({ timeout: 5_000 });
+      await expect(complete).toBeVisible({ timeout: 10_000 });
+      if (verdict === "wrong" && captured.size === 2) {
+        finishedWithWrongAnswer = true;
+        break;
+      }
+      await page.getByTestId("grammar-practice-again-btn").click();
+      await expect(page.getByTestId("grammar-practice-progress")).toBeVisible({
+        timeout: 10_000,
+      });
     }
-    await expect(complete).toBeVisible({ timeout: 10_000 });
+    expect(
+      captured.has("grammar-practice-answer") &&
+        captured.has("grammar-practice-answer-correct") &&
+        finishedWithWrongAnswer,
+      "both verdict frames and a wrong-answer completion must be reached within the budget",
+    ).toBe(true);
     await framePractice(page, "grammar-practice-complete");
     await sink.shot("grammar-practice-complete", {
       marker: "grammar-practice-complete",

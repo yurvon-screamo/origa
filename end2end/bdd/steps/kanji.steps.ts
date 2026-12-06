@@ -183,6 +183,60 @@ Then("отображается содержимое деталей кандзи"
   });
 });
 
+/** WCAG 2.1 relative luminance; the canvas boundary is a meaningful
+ * component border, so it needs at least 3:1 against the paper. */
+function contrastAgainstPaper(border: string, paper: string): number {
+  const channels = (color: string): number[] => {
+    const match = color.match(/rgba?\(([^)]+)\)/);
+    if (!match) throw new Error(`unexpected computed color: ${color}`);
+    const parts = match[1].split(",").map((part) => Number(part.trim()));
+    if (parts.length > 3 && parts[3] < 1) {
+      throw new Error(`a translucent boundary is not a visible one: ${color}`);
+    }
+    return parts.slice(0, 3);
+  };
+  const luminance = (color: string): number => {
+    const linear = channels(color).map((value) => {
+      const channel = value / 255;
+      return channel <= 0.03928
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+  };
+  const [a, b] = [luminance(border), luminance(paper)];
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+Then("отображается поле написания кандзи", async ({ page }) => {
+  const kanjiPage = new KanjiPage(page);
+  // The BDD project is desktop Chrome: the writing column is inline.
+  // The phone's «НАПИСАНИЕ» tab is exercised by the kanji-writing-practice
+  // shot, not by this step.
+  await expect(kanjiPage.drawingCanvas).toBeVisible({ timeout: 120_000 });
+});
+
+Then("поле рисования имеет видимую границу", async ({ page }) => {
+  const kanjiPage = new KanjiPage(page);
+  await expect(kanjiPage.drawingCanvas).toBeVisible({ timeout: 10_000 });
+  const style = await kanjiPage.drawingCanvas.evaluate((element) => {
+    const computed = getComputedStyle(element);
+    return {
+      width: computed.borderTopWidth,
+      border: computed.borderTopColor,
+      paper: computed.backgroundColor,
+    };
+  });
+  expect(
+    Number.parseFloat(style.width),
+    "the drawing field must show a boundary, not blend into the card",
+  ).toBeGreaterThan(0);
+  expect(
+    contrastAgainstPaper(style.border, style.paper),
+    "the boundary must stay readable against the canvas paper",
+  ).toBeGreaterThanOrEqual(3);
+});
+
 Then("чтения кандзи отображаются отдельными тегами", async ({ page }) => {
   // Hero card renders readings via <ReadingGroup>, one .reading-tag span per
   // reading. At least one of the ON/KUN groups must surface a tag.
