@@ -8,8 +8,10 @@
 export const PRESET_IDS = [
   "acquaintance-hand",
   "counter-due",
+  "due-card-forms",
   "due-corpus",
   "due-examples",
+  "due-grammar-quiz",
   "due-hard-words",
   "due-words",
   "fresh",

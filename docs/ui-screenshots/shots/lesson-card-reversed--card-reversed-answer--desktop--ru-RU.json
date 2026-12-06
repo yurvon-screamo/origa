@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "lesson-card-reversed",
+  "screen": "card-reversed-answer",
+  "route": "/lesson",
+  "viewport": "desktop",
+  "locale": "ru-RU",
+  "width": 1280,
+  "height": 800,
+  "fullPage": false,
+  "bytes": 254657,
+  "sha256": "f05e52bb910c25bc328eb25ec468dca165526510d2ea362f57e44fdfb6c1e633",
+  "capturedAt": "2026-12-06T13:08:27.931Z",
+  "commit": "bb61cae80ef2d3bea3733ac8b95ab203dbaa7224",
+  "baseURL": "http://localhost:1654",
+  "cdnBaseUrl": "http://localhost:8314",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2006/lesson-card-reversed--card-reversed-answer--desktop-f05e52bb.png",
+  "uploadedSha256": "f05e52bb910c25bc328eb25ec468dca165526510d2ea362f57e44fdfb6c1e633",
+  "uploadedAt": "2026-12-06T13:16:51.851Z"
+}

@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "lesson-grammar-quiz",
+  "screen": "grammar-quiz-question",
+  "route": "/lesson",
+  "viewport": "mobile",
+  "locale": "ru-RU",
+  "width": 390,
+  "height": 844,
+  "fullPage": false,
+  "bytes": 215210,
+  "sha256": "692d69cd894fe7ad5dde0e2c0717499225194601ccce2afcc589ed45ef9e59ab",
+  "capturedAt": "2026-12-06T13:16:47.788Z",
+  "commit": "bb61cae80ef2d3bea3733ac8b95ab203dbaa7224",
+  "baseURL": "http://localhost:1654",
+  "cdnBaseUrl": "http://localhost:8314",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2006/lesson-grammar-quiz--grammar-quiz-question--mobile-692d69cd.png",
+  "uploadedSha256": "692d69cd894fe7ad5dde0e2c0717499225194601ccce2afcc589ed45ef9e59ab",
+  "uploadedAt": "2026-12-06T13:17:01.226Z"
+}

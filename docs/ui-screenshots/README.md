@@ -8,6 +8,18 @@
 
 | Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| grammar-quiz-answer | lesson-grammar-quiz | mobile | ru-RU | 390×844 | 2026-12-06T13:16:48.663Z | bb61cae8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006/lesson-grammar-quiz--grammar-quiz-answer--mobile-b5bdfcc0.png) |
+| grammar-quiz-question | lesson-grammar-quiz | mobile | ru-RU | 390×844 | 2026-12-06T13:16:47.788Z | bb61cae8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006/lesson-grammar-quiz--grammar-quiz-question--mobile-692d69cd.png) |
+| grammar-quiz-answer | lesson-grammar-quiz | desktop | ru-RU | 1280×800 | 2026-12-06T13:15:09.450Z | bb61cae8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006/lesson-grammar-quiz--grammar-quiz-answer--desktop-df8fc3c4.png) |
+| grammar-quiz-question | lesson-grammar-quiz | desktop | ru-RU | 1280×800 | 2026-12-06T13:15:08.474Z | bb61cae8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006/lesson-grammar-quiz--grammar-quiz-question--desktop-ad206512.png) |
+| grammar-mutated-answer | lesson-grammar-mutated | mobile | ru-RU | 390×844 | 2026-12-06T13:13:29.045Z | bb61cae8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006/lesson-grammar-mutated--grammar-mutated-answer--mobile-bc3100b1.png) |
+| grammar-mutated-front | lesson-grammar-mutated | mobile | ru-RU | 390×844 | 2026-12-06T13:13:28.117Z | bb61cae8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006/lesson-grammar-mutated--grammar-mutated-front--mobile-988b5e9a.png) |
+| grammar-mutated-answer | lesson-grammar-mutated | desktop | ru-RU | 1280×800 | 2026-12-06T13:11:47.823Z | bb61cae8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006/lesson-grammar-mutated--grammar-mutated-answer--desktop-3702823b.png) |
+| grammar-mutated-front | lesson-grammar-mutated | desktop | ru-RU | 1280×800 | 2026-12-06T13:11:46.229Z | bb61cae8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006/lesson-grammar-mutated--grammar-mutated-front--desktop-69d92c7b.png) |
+| card-reversed-answer | lesson-card-reversed | mobile | ru-RU | 390×844 | 2026-12-06T13:10:07.728Z | bb61cae8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006/lesson-card-reversed--card-reversed-answer--mobile-ba87674a.png) |
+| card-reversed-front | lesson-card-reversed | mobile | ru-RU | 390×844 | 2026-12-06T13:10:06.863Z | bb61cae8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006/lesson-card-reversed--card-reversed-front--mobile-cacd4570.png) |
+| card-reversed-answer | lesson-card-reversed | desktop | ru-RU | 1280×800 | 2026-12-06T13:08:27.931Z | bb61cae8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006/lesson-card-reversed--card-reversed-answer--desktop-f05e52bb.png) |
+| card-reversed-front | lesson-card-reversed | desktop | ru-RU | 1280×800 | 2026-12-06T13:08:26.948Z | bb61cae8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006/lesson-card-reversed--card-reversed-front--desktop-d04ced81.png) |
 | kanji-writing-practice | kanji-writing-practice | mobile | ru-RU | 390×1026 | 2026-12-05T21:49:20.772Z | ca053403 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/kanji-writing-practice--kanji-writing-practice--mobile-cddfa4ca.png) |
 | kanji-writing-practice | kanji-writing-practice | desktop | ru-RU | 1280×1541 | 2026-12-05T21:47:43.274Z | ca053403 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/kanji-writing-practice--kanji-writing-practice--desktop-48dc7ce0.png) |
 | writing-card | lesson-reading-quiz | mobile | ru-RU | 390×844 | 2026-12-05T21:46:05.297Z | ca053403 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--writing-card--mobile-f2a03c4f.png) |

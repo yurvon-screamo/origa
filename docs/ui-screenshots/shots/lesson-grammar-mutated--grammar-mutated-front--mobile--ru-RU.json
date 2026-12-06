@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "lesson-grammar-mutated",
+  "screen": "grammar-mutated-front",
+  "route": "/lesson",
+  "viewport": "mobile",
+  "locale": "ru-RU",
+  "width": 390,
+  "height": 844,
+  "fullPage": false,
+  "bytes": 168063,
+  "sha256": "988b5e9a264b17c2f9e6ecf9ee046994780d5eb19fbd71511b402e1b74a10be6",
+  "capturedAt": "2026-12-06T13:13:28.117Z",
+  "commit": "bb61cae80ef2d3bea3733ac8b95ab203dbaa7224",
+  "baseURL": "http://localhost:1654",
+  "cdnBaseUrl": "http://localhost:8314",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2006/lesson-grammar-mutated--grammar-mutated-front--mobile-988b5e9a.png",
+  "uploadedSha256": "988b5e9a264b17c2f9e6ecf9ee046994780d5eb19fbd71511b402e1b74a10be6",
+  "uploadedAt": "2026-12-06T13:16:56.900Z"
+}
