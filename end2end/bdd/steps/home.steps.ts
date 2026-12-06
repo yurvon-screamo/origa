@@ -102,6 +102,19 @@ Then("подписи осей графика не пересекаются", asy
 
   for (const chart of charts) {
     if (chart.empty) continue;
+    for (const x of chart.x) {
+      for (const y of chart.y) {
+        const overlaps =
+          x.left < y.right &&
+          y.left < x.right &&
+          x.top < y.bottom &&
+          y.top < x.bottom;
+        expect(
+          overlaps,
+          `X-подпись ${x.left} пересекает Y-подпись ${y.left}`,
+        ).toBe(false);
+      }
+    }
     for (const group of [chart.x, chart.y]) {
       group.forEach((box, index) => {
         expect(box.left).toBeGreaterThanOrEqual(0);
