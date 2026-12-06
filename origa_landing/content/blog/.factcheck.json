@@ -30,7 +30,7 @@
       "target_keyword": "anki alternative japanese",
       "gate": "READY_WITH_REVIEW_FLAG",
       "first_published": "2026-07-19",
-      "source": "human (EN+RU); LLM machine-translated (KO+VI)",
+      "source": "human (EN+RU); LLM machine-translated (KO+VI+JA)",
       "rechecks": [
         {
           "checked_at": "2026-12-05",
@@ -88,7 +88,7 @@
       "target_keyword": "best japanese learning app",
       "gate": "READY_WITH_REVIEW_FLAG",
       "first_published": "2026-07-19",
-      "source": "human (EN+RU); LLM machine-translated (KO+VI)",
+      "source": "human (EN+RU); LLM machine-translated (KO+VI+JA)",
       "rechecks": [
         {
           "checked_at": "2026-12-05",
@@ -135,7 +135,7 @@
       "target_keyword": "learn japanese from manga",
       "gate": "READY_WITH_REVIEW_FLAG",
       "first_published": "2026-07-21",
-      "source": "human (EN draft factcheck round-2); LLM machine-translated (RU/KO/VI from EN)",
+      "source": "human (EN draft factcheck round-2); LLM machine-translated (RU/KO/VI/JA from EN)",
       "rechecks": [
         {
           "checked_at": "2026-10-11",
@@ -173,7 +173,7 @@
       "target_keyword": "japanese ocr app",
       "gate": "READY_WITH_REVIEW_FLAG",
       "first_published": "2026-07-21",
-      "source": "human (EN draft factcheck round-2); LLM machine-translated (RU/KO/VI from EN)",
+      "source": "human (EN draft factcheck round-2); LLM machine-translated (RU/KO/VI/JA from EN)",
       "rechecks": [
         {
           "checked_at": "2026-10-12",
@@ -201,7 +201,7 @@
       "target_keyword": "learn japanese offline",
       "gate": "READY_WITH_REVIEW_FLAG",
       "first_published": "2026-07-21",
-      "source": "human (EN draft factcheck round-2); LLM machine-translated (RU/KO/VI from EN)",
+      "source": "human (EN draft factcheck round-2); LLM machine-translated (RU/KO/VI/JA from EN)",
       "rechecks": [
         {
           "checked_at": "2026-12-05",
@@ -259,7 +259,7 @@
       "target_keyword": "japanese ai tutor",
       "gate": "READY_WITH_REVIEW_FLAG",
       "first_published": "2026-07-21",
-      "source": "human (EN draft factcheck round-2); LLM machine-translated (RU/KO/VI from EN)",
+      "source": "human (EN draft factcheck round-2); LLM machine-translated (RU/KO/VI/JA from EN)",
       "rechecks": [
         {
           "checked_at": "2026-12-05",
@@ -306,7 +306,7 @@
       "target_keyword": "изучение японского языка с нуля",
       "gate": "READY_WITH_REVIEW_FLAG",
       "first_published": "2026-07-21",
-      "source": "human (RU draft factcheck round-2); LLM machine-translated (EN/KO/VI from RU)",
+      "source": "human (RU draft factcheck round-2); LLM machine-translated (EN/KO/VI/JA from RU)",
       "rechecks": [
         {
           "checked_at": "2026-10-11",
@@ -345,7 +345,7 @@
       "target_keyword": "japanese textbooks for beginners",
       "gate": "READY",
       "first_published": "2026-07-21",
-      "source": "human (EN+RU); LLM machine-translated (KO+VI)",
+      "source": "human (EN+RU); LLM machine-translated (KO+VI+JA)",
       "rechecks": [
         {
           "checked_at": "2026-10-11",

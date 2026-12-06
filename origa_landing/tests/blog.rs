@@ -211,6 +211,10 @@ async fn ko_article_hreflang_includes_all_5_locales() {
         body.contains(r#"hreflang="ja" href="https://"#),
         "KO article must advertise hreflang=ja"
     );
+    assert!(
+        body.contains(r#"hreflang="vi" href="https://"#),
+        "KO article must advertise hreflang=vi"
+    );
 }
 
 #[tokio::test]

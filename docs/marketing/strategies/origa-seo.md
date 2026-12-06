@@ -49,7 +49,7 @@ Markets NOT covered (ID, ES) — explicit per user scope. Existing `README` ment
 | URL canonicalization | ✅ Done | ADR-011: no trailing slash, 308 redirect, soft-404 with body |
 | Cache-Control | ✅ Done | ADR-011: HTML 5min, static immutable, robots/sitemap no-cache |
 | `<html lang>` per-locale | ✅ Done | `layout.rs`: `<Html lang=locale.as_str() />` via leptos_meta |
-| hreflang (head + sitemap) | ✅ Done | `seo.rs` + `sitemap.xml.tmpl`: 4 locales + x-default |
+| hreflang (head + sitemap) | ✅ Done | `seo.rs` + `sitemap.xml.tmpl`: landing/blog — 5 locales + x-default; docs — 4 locales + x-default |
 | Canonical per-locale | ✅ Done | `seo.rs`: `<link rel="canonical">` per page |
 | JSON-LD | ✅ Done | `SoftwareApplication` + `Organization` + `HowTo` (XSS-escaped) |
 | OG / Twitter | ✅ Done | `seo.rs`: og:locale + og:locale:alternate, twitter:card |

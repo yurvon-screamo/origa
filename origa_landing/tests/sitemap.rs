@@ -68,19 +68,92 @@ fn lastmod_appears_once_per_url() {
     assert_eq!(values.len(), 175, "expected one <lastmod> per <url>");
 }
 
+/// Read the value between `open` and the next `close` in `text`.
+fn between<'a>(text: &'a str, open: &str, close: &str) -> &'a str {
+    let start = text
+        .find(open)
+        .unwrap_or_else(|| panic!("no {open:?} in {text}"))
+        + open.len();
+    let rest = &text[start..];
+    let end = rest
+        .find(close)
+        .unwrap_or_else(|| panic!("no {close:?} in {rest}"));
+    &rest[..end]
+}
+
+/// Every `(hreflang, href)` pair declared in one `<url>` block.
+fn alternate_pairs(url_block: &str) -> Vec<(String, String)> {
+    let mut pairs = Vec::new();
+    let mut rest = url_block;
+    let tag = "<xhtml:link rel=\"alternate\"";
+    while let Some(start) = rest.find(tag) {
+        let from = &rest[start..];
+        let end = from
+            .find("/>")
+            .unwrap_or_else(|| panic!("unterminated alternate tag: {from}"));
+        let element = &from[..end];
+        pairs.push((
+            between(element, "hreflang=\"", "\"").to_string(),
+            between(element, "href=\"", "\"").to_string(),
+        ));
+        rest = &from[end + 2..];
+    }
+    pairs
+}
+
+/// Locale prefix shared by the sitemap template and the landing routes.
+fn locale_prefix(code: &str) -> &'static str {
+    match code {
+        "en" => "",
+        "ru" => "/ru",
+        "ko" => "/ko",
+        "vi" => "/vi",
+        "ja" => "/ja",
+        other => panic!("unknown hreflang code {other}"),
+    }
+}
+
+/// Strip the locale prefix from a `<loc>`, leaving the shared page path.
+fn page_path(loc: &str) -> &str {
+    let path = loc
+        .strip_prefix("https://origa.uwuwu.net")
+        .unwrap_or_else(|| panic!("unexpected sitemap origin: {loc}"));
+    let first = path.trim_start_matches('/').split('/').next().unwrap_or("");
+    if ["ru", "ko", "vi", "ja"].contains(&first) {
+        if path.len() == first.len() + 1 {
+            "/"
+        } else {
+            &path[first.len() + 1..]
+        }
+    } else {
+        path
+    }
+}
+
+fn alternate_href(code: &str, page: &str) -> String {
+    if page == "/" {
+        if code == "en" {
+            "https://origa.uwuwu.net/".to_string()
+        } else {
+            format!("https://origa.uwuwu.net{}", locale_prefix(code))
+        }
+    } else {
+        format!("https://origa.uwuwu.net{}{page}", locale_prefix(code))
+    }
+}
+
 #[test]
 fn every_url_block_has_full_hreflang_alternate_set() {
-    // Every URL carries the hreflang set for its locale coverage:
+    // Every URL carries the exact hreflang set for its locale coverage, and
+    // every alternate points at the matching URL of the same page:
     // - Static pages, blog index and the 16 core articles: all 5 locales
-    //   incl. JA → 6 entries (en/ru/ko/vi/ja + x-default). JA blocks are
-    //   detected by the /ja URL in their own alternates.
+    //   incl. JA → 6 entries (en/ru/ko/vi/ja + x-default).
     // - Docs ship in 4 locales → 5 entries (en/ru/ko/vi + x-default).
-    // - JFT-Basic cluster: ssw-japanese-test in EN/RU/KO/JA → 5,
-    //   the VI-only trio → 2 (vi + x-default).
+    // - JFT-Basic: ssw-japanese-test in EN/RU/KO/JA → 5; the VI-only trio
+    //   → 2 (vi + x-default), with x-default pointing at VI.
     let xml = sitemap_contents();
     for block in xml.split("<url>").skip(1) {
         let url_block = block.split("</url>").next().unwrap_or(block);
-        let alternate_count = url_block.matches("<xhtml:link rel=\"alternate\"").count();
         let is_ssw = url_block.contains("/blog/jft-basic-ssw-japanese-test");
         let is_vi_jft = [
             "jft-basic-preparation",
@@ -89,21 +162,35 @@ fn every_url_block_has_full_hreflang_alternate_set() {
         ]
         .iter()
         .any(|s| url_block.contains(s));
-        // Partial classes must be checked before the full-coverage /ja
-        // branch: the JFT cluster also advertises /ja since it has a JA
-        // translation, but it has no VI variant.
-        let expected = if is_vi_jft {
-            2
+        // Partial classes are checked before the full-coverage /ja branch:
+        // the JFT cluster also advertises /ja but has no VI variant.
+        let codes: &[&str] = if is_vi_jft {
+            &["vi"]
         } else if is_ssw {
-            5
+            &["en", "ru", "ko", "ja"]
         } else if url_block.contains("origa.uwuwu.net/ja") {
-            6
+            &["en", "ru", "ko", "vi", "ja"]
         } else {
-            5
+            &["en", "ru", "ko", "vi"]
         };
+        let page = page_path(between(url_block, "<loc>", "</loc>"));
+        let x_default = if is_vi_jft { "vi" } else { "en" };
+        let mut expected: Vec<(String, String)> = codes
+            .iter()
+            .map(|code| ((*code).to_string(), alternate_href(code, page)))
+            .collect();
+        expected.push(("x-default".to_string(), alternate_href(x_default, page)));
+        let actual = alternate_pairs(url_block);
+        let expected_set: std::collections::HashSet<_> = expected.iter().collect();
+        let actual_set: std::collections::HashSet<_> = actual.iter().collect();
         assert_eq!(
-            alternate_count, expected,
-            "expected {expected} hreflang alternates for this URL; got {alternate_count} in:\n{url_block}"
+            actual_set, expected_set,
+            "wrong hreflang codes or addresses in:\n{url_block}"
+        );
+        assert_eq!(
+            actual.len(),
+            expected.len(),
+            "duplicate hreflang alternates in:\n{url_block}"
         );
     }
 }
