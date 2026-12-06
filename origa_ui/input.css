@@ -3618,12 +3618,15 @@ rt {
   padding-bottom: 0;
 }
 
-/* The counter pack table is data, not decoration: keep a visible scroll
-   track when a long suffix is capped to 36svh on any viewport. */
-[data-testid="counter-binding-mutations"] {
-  scrollbar-gutter: stable;
-  scrollbar-width: thin;
-  scrollbar-color: var(--fg-muted) var(--bg-aged);
+/* Only the desktop card is capped (lg: on the wrapper): a 390px viewport
+   already shows the full table and its rating buttons, so capping it there
+   would hide irregular readings with no defect to fix. Style the track only
+   where a cap applies; overlay scrollbars on mobile need no reserved gutter. */
+@media (min-width: 1024px) {
+  .counter-bindings-mutations {
+    scrollbar-width: thin;
+    scrollbar-color: var(--fg-muted) var(--bg-aged);
+  }
 }
 
 .card-layout-content {

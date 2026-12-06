@@ -210,12 +210,6 @@ Then("пункт счётчиков в таббаре не обрезан", asyn
   expect(clipped, "counters tab label must not be ellipsized").toBe(false);
 });
 
-Then("подпись пункта счётчиков в таббаре короткая", async ({ page }) => {
-  await expect(page.getByTestId("bottom-tab-tab-counters-label")).toHaveText(
-    "Счётные",
-  );
-});
-
 Then(
   "пункт счётчиков в сайдбаре сохраняет полное название",
   async ({ page }) => {
@@ -298,6 +292,16 @@ Then("таблица пачки прокручивается внутри обё
     }));
   expect(info.scrollHeight).toBeGreaterThan(info.clientHeight);
   expect(info.rootScroll).toBeLessThanOrEqual(info.rootClient! + 1);
+});
+
+Then("таблица пачки не имеет внутренней прокрутки на мобильном", async ({ page }) => {
+  const info = await page
+    .getByTestId("counter-binding-mutations")
+    .evaluate((el) => ({
+      scrollHeight: el.scrollHeight,
+      clientHeight: el.clientHeight,
+    }));
+  expect(info.scrollHeight).toBeLessThanOrEqual(info.clientHeight + 1);
 });
 
 Then("последняя строка таблицы пачки достижима", async ({ page }) => {
