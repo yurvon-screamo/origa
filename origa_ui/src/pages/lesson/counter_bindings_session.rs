@@ -324,7 +324,11 @@ pub fn CounterBindingsSession(
                         <Show when=move || table_expanded.get()>
                             <div
                                 class="max-h-[36svh] overflow-y-auto"
+                                role="region"
                                 tabindex="0"
+                                attr:aria-label=move || {
+                                    i18n.get_keys().counters().readings_title().inner().to_string()
+                                }
                                 data-testid="counter-binding-mutations"
                             >
                                 <CounterReadingsTable

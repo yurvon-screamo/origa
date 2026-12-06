@@ -3595,17 +3595,19 @@ rt {
 
 /* The onboarding wizard scrolls the viewport itself (no inner scroll
    container). Pin the already-rendered action row to the viewport bottom
-   so long steps keep BACK/NEXT reachable. The floor matches the bottom
-   bar's ADR-026 §2 inset rule; --idle keeps the scoring step's empty
-   container invisible instead of drawing a stray second bar. */
+   so long steps keep BACK/NEXT reachable. Like .bottom-tab-bar, the bar
+   sits flush with the bottom and carries the device inset as INTERNAL
+   padding (ADR-026 §2): the opaque background covers the whole strip, so
+   no content shows through below the buttons. --idle keeps the scoring
+   step's empty container invisible instead of drawing a stray bar. */
 .onboarding-actions {
   position: sticky;
-  bottom: max(var(--safe-bottom), 8px);
+  bottom: 0;
   z-index: 10;
   background: var(--bg-cream);
   border-top: 1px solid var(--border-light);
   padding-top: 8px;
-  padding-bottom: 8px;
+  padding-bottom: max(var(--safe-bottom), 8px);
 }
 
 .onboarding-actions--idle {
@@ -3614,6 +3616,14 @@ rt {
   border-top: 0;
   padding-top: 0;
   padding-bottom: 0;
+}
+
+/* The counter pack table is data, not decoration: keep a visible scroll
+   track when a long suffix is capped to 36svh on any viewport. */
+[data-testid="counter-binding-mutations"] {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--fg-muted) var(--bg-aged);
 }
 
 .card-layout-content {

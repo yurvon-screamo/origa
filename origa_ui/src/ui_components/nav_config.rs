@@ -51,11 +51,10 @@ impl NavRoute {
     /// six tabs share 390px, while the desktop sidebar has room for the
     /// full counter name (and its baseline screenshots stay valid).
     pub fn tab_label(self, i18n: &leptos_i18n::I18nContext<crate::i18n::Locale>) -> String {
-        if self == Self::Counters {
-            let keys = i18n.get_keys();
-            keys.home().counters_tab().inner().to_string()
-        } else {
-            self.label(i18n)
+        let keys = i18n.get_keys();
+        match self {
+            Self::Counters => keys.home().counters_tab().inner().to_string(),
+            _ => self.label(i18n),
         }
     }
 

@@ -2,6 +2,11 @@ import { expect, type Page } from "@playwright/test";
 
 import { When, Then } from "../fixtures";
 
+const EDGE_TOLERANCE = 2;
+const ELLIPSIS_TOLERANCE = 1;
+const MIN_PAGE_PADDING = 16;
+const DEVICE_INSET = 48;
+
 /**
  * Geometry of the mobile shell (uwuwu#1936): page width, the onboarding
  * action bar and the counter tab label. All assertions read layout rects,
@@ -63,13 +68,16 @@ When(
     await page.getByTestId("onboarding-next").click();
     const progress = page.getByTestId("onboarding-progress-step");
     await expect(progress).toBeVisible({ timeout: 15_000 });
-    await expect(progress).not.toContainText(
-      "Вы не выбрали ни одно приложение",
-    );
   },
 );
 
-When("таблица чтений пачки раскрыта и остаётся открытой", async ({ page }) => {
+Then("шаг прогресса показывает выбранные приложения", async ({ page }) => {
+  await expect(page.getByTestId("onboarding-progress-step")).not.toContainText(
+    "Вы не выбрали ни одно приложение",
+  );
+});
+
+When("таблица чтений пачки раскрыта", async ({ page }) => {
   await expect(page.getByTestId("counter-bindings-card")).toBeVisible({
     timeout: 30_000,
   });
@@ -90,7 +98,7 @@ When("таблица чтений пачки раскрыта и остаётс�
   });
 });
 
-When("подменяется нижний inset 48px", async ({ page }) => {
+When("подменяется нижний inset 48px на экране 390×600", async ({ page }) => {
   // A short viewport guarantees the progress step scrolls; with a tall one
   // the bar would sit in flow and the assertion would be vacuous.
   await page.setViewportSize({ width: 390, height: 600 });
@@ -124,7 +132,9 @@ Then("ширина документа не превышает вьюпорт", a
 Then("крайнее действие детали не касается правого края", async ({ page }) => {
   const size = await viewport(page);
   const actions = await rect(page, "counters-detail-actions-delete-btn");
-  expect(actions.x + actions.width).toBeLessThanOrEqual(size.width - 16 + 2);
+  expect(actions.x + actions.width).toBeLessThanOrEqual(
+    size.width - MIN_PAGE_PADDING + EDGE_TOLERANCE,
+  );
 });
 
 Then(
@@ -132,7 +142,9 @@ Then(
   async ({ page }) => {
     const crumbs = await rect(page, "counters-detail-breadcrumbs");
     const actions = await rect(page, "counters-detail-actions-delete-btn");
-    expect(crumbs.y + crumbs.height).toBeLessThanOrEqual(actions.y + 2);
+    expect(crumbs.y + crumbs.height).toBeLessThanOrEqual(
+      actions.y + EDGE_TOLERANCE,
+    );
   },
 );
 
@@ -141,10 +153,8 @@ Then(
   async ({ page }) => {
     const crumbs = await rect(page, "counters-detail-breadcrumbs");
     const actions = await rect(page, "counters-detail-actions-delete-btn");
-    expect(crumbs.y).toBeLessThan(crumbs.y + crumbs.height);
-    expect(
-      Math.min(crumbs.y + crumbs.height, actions.y + actions.height),
-    ).toBeGreaterThan(Math.max(crumbs.y, actions.y) - 1);
+    expect(actions.y).toBeLessThan(crumbs.y + crumbs.height - EDGE_TOLERANCE);
+    expect(crumbs.y).toBeLessThan(actions.y + actions.height - EDGE_TOLERANCE);
   },
 );
 
@@ -192,11 +202,18 @@ Then("пункт счётчиков в таббаре не обрезан", asyn
   const label = page.getByTestId("bottom-tab-tab-counters-label");
   await expect(label).toBeVisible();
   const clipped = await label.evaluate(
-    (el) =>
-      (el as HTMLElement).scrollWidth > (el as HTMLElement).clientWidth + 1,
+    (el, tolerance) =>
+      (el as HTMLElement).scrollWidth >
+      (el as HTMLElement).clientWidth + tolerance,
+    ELLIPSIS_TOLERANCE,
   );
   expect(clipped, "counters tab label must not be ellipsized").toBe(false);
-  expect((await label.textContent())?.trim()).toBe("Счётные");
+});
+
+Then("подпись пункта счётчиков в таббаре короткая", async ({ page }) => {
+  await expect(page.getByTestId("bottom-tab-tab-counters-label")).toHaveText(
+    "Счётные",
+  );
 });
 
 Then(
@@ -212,26 +229,63 @@ Then(
 Then(
   "залипшая полоса онбординга держится над системной зоной",
   async ({ page }) => {
-    const size = await viewport(page);
-    const scrollable = await page.evaluate(
-      () => document.documentElement.scrollHeight > window.innerHeight,
-    );
-    expect(
-      scrollable,
-      "the progress step must be taller than the viewport",
-    ).toBe(true);
-    const bar = page.getByTestId("onboarding-actions");
-    expect(await bar.evaluate((el) => getComputedStyle(el).position)).toBe(
-      "sticky",
-    );
-    const box = await bar.boundingBox();
-    expect(box, "onboarding action bar must be rendered").not.toBeNull();
-    expect(box!.y + box!.height).toBeLessThanOrEqual(size.height - 48 + 2);
-    await page.evaluate(() =>
-      document.documentElement.style.removeProperty("--safe-bottom"),
-    );
+    try {
+      const size = await viewport(page);
+      const scrollable = await page.evaluate(
+        () => document.documentElement.scrollHeight > window.innerHeight,
+      );
+      expect(
+        scrollable,
+        "the progress step must be taller than the viewport",
+      ).toBe(true);
+      const bar = page.getByTestId("onboarding-actions");
+      expect(await bar.evaluate((el) => getComputedStyle(el).position)).toBe(
+        "sticky",
+      );
+      const box = await bar.boundingBox();
+      expect(box, "onboarding action bar must be rendered").not.toBeNull();
+      // The bar covers the strip down to the viewport edge; the device
+      // inset is its internal padding, so the buttons clear the zone.
+      expect(box!.y + box!.height).toBeGreaterThanOrEqual(
+        size.height - EDGE_TOLERANCE,
+      );
+      const next = await rect(page, "onboarding-next");
+      expect(next.y + next.height).toBeLessThanOrEqual(
+        size.height - DEVICE_INSET + EDGE_TOLERANCE,
+      );
+    } finally {
+      await page.evaluate(() =>
+        document.documentElement.style.removeProperty("--safe-bottom"),
+      );
+    }
   },
 );
+
+Then("под полосой онбординга нет контента", async ({ page }) => {
+  const size = await viewport(page);
+  // Measure while the bar is still pinned. At the very end of the page it
+  // returns to flow and the padding below it is intentional.
+  await page.evaluate(() => {
+    const maxScroll =
+      document.documentElement.scrollHeight - window.innerHeight;
+    window.scrollTo(0, Math.max(0, maxScroll - 120));
+  });
+  const below = await page.evaluate((y) => {
+    const bar = document.querySelector('[data-testid="onboarding-actions"]');
+    const el = document.elementFromPoint(window.innerWidth / 2, y);
+    return {
+      isBar: el === bar || bar?.contains(el) === true,
+      barBottom: bar?.getBoundingClientRect().bottom ?? null,
+      tag: el?.tagName ?? null,
+      cls: String(el?.className ?? "").slice(0, 120),
+      id: el?.getAttribute("data-testid"),
+    };
+  }, size.height - 2);
+  expect(
+    below.isBar,
+    `content shows below the sticky bar: ${JSON.stringify(below)}`,
+  ).toBe(true);
+});
 
 Then("таблица пачки прокручивается внутри обёртки", async ({ page }) => {
   const info = await page
@@ -244,6 +298,21 @@ Then("таблица пачки прокручивается внутри обё
     }));
   expect(info.scrollHeight).toBeGreaterThan(info.clientHeight);
   expect(info.rootScroll).toBeLessThanOrEqual(info.rootClient! + 1);
+});
+
+Then("последняя строка таблицы пачки достижима", async ({ page }) => {
+  const wrapper = page.getByTestId("counter-binding-mutations");
+  await wrapper.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  const last = page.getByText("何×本", { exact: true });
+  await expect(last).toBeVisible({ timeout: 5_000 });
+  const box = await last.boundingBox();
+  const wrapBox = await wrapper.boundingBox();
+  expect(box, "the last readings row must be rendered").not.toBeNull();
+  expect(wrapBox, "the scroll wrapper must be rendered").not.toBeNull();
+  expect(box!.y).toBeGreaterThanOrEqual(wrapBox!.y - EDGE_TOLERANCE);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(
+    wrapBox!.y + wrapBox!.height + EDGE_TOLERANCE,
+  );
 });
 
 Then("кнопки рейтинга пачки целиком внутри вьюпорта", async ({ page }) => {
