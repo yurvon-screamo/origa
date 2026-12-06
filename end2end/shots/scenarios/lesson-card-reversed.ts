@@ -35,9 +35,10 @@ export const lessonCardReversedScenario: ShotScenario = {
     const front = await page
       .locator('[data-testid="lesson-card-root"]')
       .innerText();
-    expect(front, "the reversed prompt is the translation, not Japanese").not.toMatch(
-      CJK,
-    );
+    expect(
+      front,
+      "the reversed prompt is the translation, not Japanese",
+    ).not.toMatch(CJK);
     await page.waitForTimeout(700);
     await sink.shot("card-reversed-front", {
       marker: "lesson-show-answer-btn",

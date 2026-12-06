@@ -74,10 +74,7 @@ export async function seedGrammarWordProfile(
         tokens: null,
       },
     },
-    memory_history: reviewMemory(
-      due === "word" ? dueDate : pushedDate,
-      stamp,
-    ),
+    memory_history: reviewMemory(due === "word" ? dueDate : pushedDate, stamp),
     is_favorite: false,
     perfect_streak_since_known: 0,
     favorite_changed_at: null,
