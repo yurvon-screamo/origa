@@ -262,6 +262,14 @@ Given("у пользователя есть много грамматическ�
   await grammarPage.addSelectedRules();
 });
 
+Then("подсказка хоткея практики локализована", async ({ page }) => {
+  const hint = page
+    .getByTestId("grammar-practice-next-btn")
+    .locator(".kbd-hint");
+  await expect(hint).toBeVisible({ timeout: 10_000 });
+  await expect(hint).toHaveText("[Пробел]");
+});
+
 Given("у пользователя есть грамматика нескольких уровней", async ({ page }) => {
   const grammarPage = new GrammarPage(page);
   await grammarPage.goto();
