@@ -58,7 +58,7 @@ fn profile_dir() -> PathBuf {
         .strip_prefix(&canonical_carrier)
         .unwrap_or_else(|_| {
             panic!(
-                "test binary {} is outside carrier {} — artifact dir cannot be derived; \
+                "test binary {} is outside carrier {} — profile dir cannot be derived; \
              check CARGO_BUILD_BUILD_DIR / CARGO_TARGET_DIR / .cargo/config.toml \
              (build.build-dir, [build] target-dir) and relative values",
                 canonical_exe.display(),
@@ -71,7 +71,7 @@ fn profile_dir() -> PathBuf {
         .rposition(|c| c.as_os_str() == "build" || c.as_os_str() == "deps")
         .unwrap_or_else(|| {
             panic!(
-                "no build/deps component in {} — artifact dir cannot be derived",
+                "no build/deps component in {} — profile dir cannot be derived",
                 canonical_exe.display()
             )
         });

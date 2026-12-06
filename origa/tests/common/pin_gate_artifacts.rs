@@ -67,7 +67,7 @@ fn profile_dir() -> PathBuf {
         .strip_prefix(&canonical_carrier)
         .unwrap_or_else(|_| {
             panic!(
-                "test binary {} is outside carrier {} — artifact dir cannot be derived; \
+                "test binary {} is outside carrier {} — profile dir cannot be derived; \
              check CARGO_BUILD_BUILD_DIR / CARGO_TARGET_DIR / .cargo/config.toml \
              (build.build-dir, [build] target-dir) and relative values",
                 canonical_exe.display(),
@@ -80,7 +80,7 @@ fn profile_dir() -> PathBuf {
         .rposition(|c| c.as_os_str() == "build" || c.as_os_str() == "deps")
         .unwrap_or_else(|| {
             panic!(
-                "no build/deps component in {} — artifact dir cannot be derived",
+                "no build/deps component in {} — profile dir cannot be derived",
                 canonical_exe.display()
             )
         });
@@ -159,8 +159,13 @@ pub(crate) fn stale_inputs(binary: &CorpusBinary, workspace: &Path) -> Vec<Stale
             binary.depfile.display()
         )
     });
+    let context = format!(
+        "binary {} depfile {}",
+        binary.path.display(),
+        binary.depfile.display()
+    );
     let mut stale: Vec<StaleInput> = Vec::new();
-    for path in pin_gate_depfile::require_inputs(&source, workspace) {
+    for path in pin_gate_depfile::require_inputs(&source, workspace, &context) {
         let modified = fs::metadata(&path).and_then(|meta| meta.modified()).ok();
         if modified.is_none() || modified.is_some_and(|time| time > binary.modified) {
             stale.push(StaleInput { path, modified });

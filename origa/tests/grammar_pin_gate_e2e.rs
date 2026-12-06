@@ -19,10 +19,10 @@
 //! inputs of the test target (the test file, `#[path]` modules and
 //! `include_str!` files). Library sources under `origa/src/**` are NOT
 //! listed there, so after editing them a full `cargo test -p origa` rebuilds
-//! and validates the corpus binaries. Changing features or RUSTFLAGS is a
-//! different configuration: cargo may keep a fresher binary built with the
-//! old flags, and a full run alone does not relink it — rebuild with a clean
-//! target dir (or with the intended flags) for an authoritative check.
+//! and validates the corpus binaries. Changing features, RUSTFLAGS or profile
+//! settings is a different configuration: cargo may keep a fresher binary
+//! built with the old settings, and a full run alone does not relink it —
+//! rebuild with a clean target dir for an authoritative check.
 //!
 //! Run: `cargo test -p origa --test grammar_pin_gate_e2e`.
 
@@ -63,12 +63,13 @@ fn assert_fresh(binary_name: &str, binary: &CorpusBinary) {
     let stale = stale_inputs(binary, &workspace_root());
     assert!(
         stale.is_empty(),
-        "{binary_name} binary {} ({} since epoch) predates its inputs; stale inputs: {}; \
+        "{binary_name} binary {} ({}) predates its inputs; stale inputs: {}; \
          run a full `cargo test -p origa` to rebuild the corpus suites. \
          Inputs are the test target's depfile entries: edits under origa/src/** are \
          not detected here — a full run is authoritative for source edits. After \
-         changing features or RUSTFLAGS, rebuild with a clean target dir: a full \
-         run alone does not relink a binary of the previous configuration",
+         changing features, RUSTFLAGS or profile settings, rebuild with a clean \
+         target dir: a full run alone does not relink a binary of the previous \
+         configuration",
         binary.path.display(),
         format_time(binary.modified),
         format_stale(&stale)
