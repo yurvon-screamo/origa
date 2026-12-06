@@ -83,15 +83,19 @@ Then("подписи осей графика не пересекаются", asy
           bottom: box.y + box.height,
         };
       });
-    return roots.map((root) => ({
-      x: boxes(root, "chart-x-label"),
-      y: boxes(root, "chart-y-label"),
-      empty: root.querySelector('[data-testid="chart-empty-text"]') !== null,
-      viewport: {
-        width: root.viewBox.baseVal.width,
-        height: root.viewBox.baseVal.height,
-      },
-    }));
+    return roots.map((root) => {
+      const svg = root.querySelector("svg");
+      const viewBox = svg?.viewBox;
+      return {
+        x: boxes(root, "chart-x-label"),
+        y: boxes(root, "chart-y-label"),
+        empty: root.querySelector('[data-testid="chart-empty-text"]') !== null,
+        viewport: {
+          width: viewBox?.baseVal.width ?? 0,
+          height: viewBox?.baseVal.height ?? 0,
+        },
+      };
+    });
   });
 
   for (const chart of charts) {
