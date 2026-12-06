@@ -74,7 +74,9 @@ Then("подписи осей графика не пересекаются", asy
       ),
     ];
     const boxes = (root: Element, testId: string) =>
-      [...root.querySelectorAll<SVGTextElement>(`[data-testid="${testId}"]`)].map((el) => {
+      [
+        ...root.querySelectorAll<SVGTextElement>(`[data-testid="${testId}"]`),
+      ].map((el) => {
         const box = el.getBBox();
         return {
           left: box.x,

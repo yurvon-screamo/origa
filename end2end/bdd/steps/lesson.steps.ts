@@ -194,9 +194,7 @@ Then("подписи кнопок оценки не обрезаются", async
         clipped: node.scrollWidth > node.clientWidth + 1,
       })),
     );
-  expect(labels, "кнопки оценки должны содержать подписи").not.toHaveLength(
-    0,
-  );
+  expect(labels, "кнопки оценки должны содержать подписи").not.toHaveLength(0);
   expect(
     labels.filter((label) => label.clipped),
     `подписи не должны обрезаться: ${JSON.stringify(labels)}`,
