@@ -66,6 +66,54 @@ Then("отображается график точности", async ({ page }) 
   await expect(homePage.accuracyChart).toBeVisible();
 });
 
+Then("подписи осей графика не пересекаются", async ({ page }) => {
+  const charts = await page.evaluate(() => {
+    const roots = [
+      ...document.querySelectorAll<SVGSVGElement>(
+        '[data-testid="home-accuracy-chart"], [data-testid="home-activity-chart"]',
+      ),
+    ];
+    const boxes = (root: Element, testId: string) =>
+      [...root.querySelectorAll<SVGTextElement>(`[data-testid="${testId}"]`)].map((el) => {
+        const box = el.getBBox();
+        return {
+          left: box.x,
+          top: box.y,
+          right: box.x + box.width,
+          bottom: box.y + box.height,
+        };
+      });
+    return roots.map((root) => ({
+      x: boxes(root, "chart-x-label"),
+      y: boxes(root, "chart-y-label"),
+      empty: root.querySelector('[data-testid="chart-empty-text"]') !== null,
+      viewport: {
+        width: root.viewBox.baseVal.width,
+        height: root.viewBox.baseVal.height,
+      },
+    }));
+  });
+
+  for (const chart of charts) {
+    if (chart.empty) continue;
+    for (const group of [chart.x, chart.y]) {
+      group.forEach((box, index) => {
+        expect(box.left).toBeGreaterThanOrEqual(0);
+        expect(box.right).toBeLessThanOrEqual(chart.viewport.width);
+        expect(box.bottom).toBeLessThanOrEqual(chart.viewport.height);
+        group.slice(index + 1).forEach((other) => {
+          const overlaps =
+            box.left < other.right &&
+            other.left < box.right &&
+            box.top < other.bottom &&
+            other.top < box.bottom;
+          expect(overlaps).toBe(false);
+        });
+      });
+    }
+  }
+});
+
 Then("отображается недавняя активность", async ({ page }) => {
   await expect(page.getByTestId("home-recent-study")).toBeVisible({
     timeout: 10_000,
