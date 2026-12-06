@@ -8,6 +8,18 @@
 
 | Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| grammar-delete-modal | grammar-detail | mobile | ru-RU | 390×844 | 2026-12-06T13:13:02.435Z | eaa4866e | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-delete-modal--mobile-8d67b23e.png) |
+| grammar-practice-complete | grammar-detail | mobile | ru-RU | 390×844 | 2026-12-06T13:13:00.532Z | eaa4866e | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-practice-complete--mobile-b342be1f.png) |
+| grammar-practice-answer-correct | grammar-detail | mobile | ru-RU | 390×844 | 2026-12-06T13:12:59.342Z | eaa4866e | не загружен |
+| grammar-practice-answer | grammar-detail | mobile | ru-RU | 390×844 | 2026-12-06T13:12:56.280Z | eaa4866e | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-practice-answer--mobile-a3e9ff25.png) |
+| grammar-practice-question | grammar-detail | mobile | ru-RU | 390×844 | 2026-12-06T13:12:55.730Z | eaa4866e | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-practice-question--mobile-be7fff5c.png) |
+| grammar-detail-overview | grammar-detail | mobile | ru-RU | 390×844 | 2026-12-06T13:12:55.087Z | eaa4866e | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-detail-overview--mobile-aa2d267a.png) |
+| grammar-delete-modal | grammar-detail | desktop | ru-RU | 1280×800 | 2026-12-06T13:11:14.146Z | eaa4866e | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-delete-modal--desktop-12a50ecd.png) |
+| grammar-practice-complete | grammar-detail | desktop | ru-RU | 1280×800 | 2026-12-06T13:11:13.643Z | eaa4866e | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-practice-complete--desktop-4a929f0d.png) |
+| grammar-practice-answer-correct | grammar-detail | desktop | ru-RU | 1280×800 | 2026-12-06T13:11:13.060Z | eaa4866e | не загружен |
+| grammar-practice-answer | grammar-detail | desktop | ru-RU | 1280×800 | 2026-12-06T13:11:12.509Z | eaa4866e | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-practice-answer--desktop-e26e80cc.png) |
+| grammar-practice-question | grammar-detail | desktop | ru-RU | 1280×800 | 2026-12-06T13:11:11.939Z | eaa4866e | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-practice-question--desktop-9e77226e.png) |
+| grammar-detail-overview | grammar-detail | desktop | ru-RU | 1280×800 | 2026-12-06T13:11:11.750Z | eaa4866e | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-detail-overview--desktop-81709481.png) |
 | feedback-modal-filled | feedback-form | mobile | ru-RU | 390×844 | 2026-12-06T08:57:38.952Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/feedback-form--feedback-modal-filled--mobile-c0e3c7f8.png) |
 | feedback-modal-focus | feedback-form | mobile | ru-RU | 390×844 | 2026-12-06T08:57:38.871Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/feedback-form--feedback-modal-focus--mobile-9d90a61b.png) |
 | feedback-modal-reasons | feedback-form | mobile | ru-RU | 390×844 | 2026-12-06T08:57:38.803Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/feedback-form--feedback-modal-reasons--mobile-ac869c9a.png) |
@@ -93,18 +105,6 @@
 | detail-full | counters-detail | desktop | ru-RU | 1280×1050 | 2026-12-06T07:44:10.434Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/counters-detail--detail-full--desktop-4f9851c1.png) |
 | kanji-writing-practice | kanji-writing-practice | mobile | ru-RU | 390×1026 | 2026-12-06T07:42:00.676Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/kanji-writing-practice--kanji-writing-practice--mobile-cddfa4ca.png) |
 | kanji-writing-practice | kanji-writing-practice | desktop | ru-RU | 1280×1541 | 2026-12-06T07:40:15.836Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/kanji-writing-practice--kanji-writing-practice--desktop-48dc7ce0.png) |
-| grammar-delete-modal | grammar-detail | mobile | ru-RU | 390×844 | 2026-12-06T07:38:34.156Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-delete-modal--mobile-8d67b23e.png) |
-| grammar-practice-complete | grammar-detail | mobile | ru-RU | 390×844 | 2026-12-06T07:38:32.156Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-practice-complete--mobile-b342be1f.png) |
-| grammar-practice-answer-correct | grammar-detail | mobile | ru-RU | 390×844 | 2026-12-06T07:38:31.540Z | 57005b9b | не загружен |
-| grammar-practice-answer | grammar-detail | mobile | ru-RU | 390×844 | 2026-12-06T07:38:30.956Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-practice-answer--mobile-a3e9ff25.png) |
-| grammar-practice-question | grammar-detail | mobile | ru-RU | 390×844 | 2026-12-06T07:38:30.442Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-practice-question--mobile-be7fff5c.png) |
-| grammar-detail-overview | grammar-detail | mobile | ru-RU | 390×844 | 2026-12-06T07:38:29.674Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-detail-overview--mobile-aa2d267a.png) |
-| grammar-delete-modal | grammar-detail | desktop | ru-RU | 1280×800 | 2026-12-06T07:36:50.482Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-delete-modal--desktop-12a50ecd.png) |
-| grammar-practice-complete | grammar-detail | desktop | ru-RU | 1280×800 | 2026-12-06T07:36:49.856Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-practice-complete--desktop-4a929f0d.png) |
-| grammar-practice-answer-correct | grammar-detail | desktop | ru-RU | 1280×800 | 2026-12-06T07:36:49.183Z | 57005b9b | не загружен |
-| grammar-practice-answer | grammar-detail | desktop | ru-RU | 1280×800 | 2026-12-06T07:36:48.046Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-practice-answer--desktop-e26e80cc.png) |
-| grammar-practice-question | grammar-detail | desktop | ru-RU | 1280×800 | 2026-12-06T07:36:47.438Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-practice-question--desktop-9e77226e.png) |
-| grammar-detail-overview | grammar-detail | desktop | ru-RU | 1280×800 | 2026-12-06T07:36:47.228Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-detail-overview--desktop-81709481.png) |
 | consent-screen | consent | mobile | ru-RU | 390×844 | 2026-12-06T07:35:06.683Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/consent--consent-screen--mobile-e4761d30.png) |
 | consent-screen | consent | desktop | ru-RU | 1280×800 | 2026-12-06T07:35:05.114Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/consent--consent-screen--desktop-ef1861fd.png) |
 | counter-training-answer | acquaintance-counter-slide | mobile | ru-RU | 390×844 | 2026-12-06T07:35:02.652Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/acquaintance-counter-slide--counter-training-answer--mobile-2d1f07c6.png) |
