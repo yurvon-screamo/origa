@@ -287,6 +287,11 @@ pub fn CountersDetail() -> impl IntoView {
 
                         // Hero: знак + глосса + сводка связок
                         <div class="counter-detail-hero-card" data-testid="counters-detail-hero">
+                            <div class="counter-detail-hero-badge" data-testid="counters-detail-status">
+                                <Tag variant=Signal::derive(move || status.tag_variant())>
+                                    {move || status.label(&i18n)}
+                                </Tag>
+                            </div>
                             <div class="counter-detail-hero-header">
                                 <div class={multi_class(
                                     "counter-detail-hero-char-box",
@@ -300,17 +305,12 @@ pub fn CountersDetail() -> impl IntoView {
                                     )}>{suffix.clone()}</span>
                                 </div>
                                 <div class="counter-detail-hero-info">
-                                    <div class="counter-detail-hero-meaning">
+                                    <div class="counter-detail-hero-meaning" data-testid="counters-detail-meaning">
                                         {move || answer_text.get()}
                                     </div>
                                     <div class="counter-detail-hero-bindings" data-testid="counters-detail-bindings">
                                         {move || bindings_label.get()}
                                     </div>
-                                </div>
-                                <div class="counter-detail-hero-badge">
-                                    <Tag variant=Signal::derive(move || status.tag_variant())>
-                                        {move || status.label(&i18n)}
-                                    </Tag>
                                 </div>
                             </div>
                         </div>

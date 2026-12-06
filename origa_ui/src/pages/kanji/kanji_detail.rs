@@ -433,6 +433,11 @@ pub fn KanjiDetail() -> impl IntoView {
                     // Mobile: hero card + tabs
                     <div class="kanji-detail-mobile">
                         <div class="kanji-detail-hero-card" style="margin-bottom:16px">
+                            <div class="kanji-detail-hero-badge" data-testid="kanji-detail-status-mobile">
+                                <Tag variant=Signal::derive(move || status.tag_variant())>
+                                    {move || status.label(&i18n)}
+                                </Tag>
+                            </div>
                             <div class="kanji-detail-hero-header">
                                 <div
                                     class="kanji-detail-hero-kanji"
@@ -441,7 +446,7 @@ pub fn KanjiDetail() -> impl IntoView {
                                     {kanji_stored.get_value()}
                                 </div>
                                 <div class="kanji-detail-hero-info">
-                                    <div class="kanji-detail-hero-meaning">
+                                    <div class="kanji-detail-hero-meaning" data-testid="kanji-detail-meaning-mobile">
                                         {answer_text}
                                     </div>
                                     <div class="kanji-detail-hero-readings">
@@ -458,11 +463,6 @@ pub fn KanjiDetail() -> impl IntoView {
                                             test_id=Signal::derive(|| "kanji-detail-kun-readings-mobile".to_string())
                                         />
                                     </div>
-                                </div>
-                                <div class="kanji-detail-hero-badge">
-                                    <Tag variant=Signal::derive(move || status.tag_variant())>
-                                        {move || status.label(&i18n)}
-                                    </Tag>
                                 </div>
                             </div>
                             <div class="kanji-detail-hero-actions">

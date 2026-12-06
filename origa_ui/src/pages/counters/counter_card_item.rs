@@ -86,14 +86,19 @@ pub fn CounterCardItem(
                     </span>
                 </div>
                 <div class="counter-card-content">
-                    <div class="flex items-start justify-between gap-2 w-full">
-                        <Show when=move || !answer_text.get().is_empty()>
-                            <span class="counter-card-answer flex-1 min-w-0">{move || answer_text.get()}</span>
-                        </Show>
-                        <Tag variant=Signal::derive(move || status.tag_variant())>
+                    <div class="card-status-row">
+                        <Tag
+                            variant=Signal::derive(move || status.tag_variant())
+                            test_id=Signal::derive(move || format!("counter-card-status-{card_id}"))
+                        >
                             {move || status.label(&i18n)}
                         </Tag>
                     </div>
+                    <Show when=move || !answer_text.get().is_empty()>
+                        <span class="counter-card-answer" data-testid=format!("counter-card-answer-{card_id}")>
+                            {move || answer_text.get()}
+                        </span>
+                    </Show>
                     <Show when=move || !bindings_summary.is_empty()>
                         <span class="counter-card-bindings" data-testid="counter-card-bindings">
                             {move || bindings_label.get()}
