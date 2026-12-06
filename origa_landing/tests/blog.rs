@@ -48,7 +48,7 @@ const ALL_SLUGS: &[&str] = &[
     "how-to-learn-japanese-by-yourself",
 ];
 // =========================================================================
-// Article pages — native rendering across all 4 locales
+// Article pages — native rendering across all 5 locales
 // =========================================================================
 
 #[tokio::test]
@@ -1048,7 +1048,7 @@ async fn article_returns_200_with_h1(#[case] slug: &str, #[case] locale: &str) {
 #[case("learn-japanese-from-anime", "ko")]
 #[case("learn-japanese-from-anime", "vi")]
 // Native-render smoke for the previously EN+RU-only cluster (now full
-// coverage): all four locales must render natively.
+// coverage): all five locales must render natively.
 #[tokio::test]
 async fn full_coverage_cluster_returns_200_with_h1(#[case] slug: &str, #[case] locale: &str) {
     let uri = format!("{}/blog/{slug}", locale_prefix(locale));
