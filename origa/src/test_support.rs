@@ -196,3 +196,5 @@ fn init_grammar_rules() {
         }
     });
 }
+
+mod tests;

@@ -29,7 +29,7 @@ use super::quiz_options_multi::QuizOptionsMulti;
 use super::yesno_card_view::YesNoCardView;
 use crate::test_support::{
     create_wrapper, mount_to_wrapper, mount_with_i18n, mount_with_router_and_stores, provide_i18n,
-    shared_cell, wait_until,
+    shared_cell, test_user, wait_until,
 };
 
 wasm_bindgen_test_configure!(run_in_browser);
@@ -500,6 +500,131 @@ async fn phrase_question_and_answer_render_the_same_reading() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════
+// LessonHeader: an empty queue must not report progress (uwuwu#1939)
+// ═══════════════════════════════════════════════════════════════════════
+
+mod header_progress_visibility {
+    use super::*;
+    use crate::pages::lesson::acquaintance_state::{
+        AcquaintanceContext, AcquaintanceStage, AcquaintanceState,
+    };
+    use crate::pages::lesson::header::LessonHeader;
+    use crate::pages::lesson::lesson_state::LessonState;
+    use origa::domain::{AcquaintanceHand, CardType, LessonCard, LessonCardView};
+    use ulid::Ulid;
+
+    fn acq_context() -> AcquaintanceContext {
+        let state = RwSignal::new(AcquaintanceState::default());
+        state.update(|s| {
+            s.stage = AcquaintanceStage::Training;
+            s.hand = Some(
+                AcquaintanceHand::new(vec![(Ulid::new(), CardType::Vocabulary)])
+                    .expect("one-card hand"),
+            );
+        });
+        AcquaintanceContext {
+            repository: crate::repository::HybridUserRepository::new(),
+            state,
+            slides: RwSignal::new(Vec::new()),
+            known_kanji: RwSignal::new(HashSet::new()),
+            native_language: RwSignal::new(origa::domain::NativeLanguage::Russian),
+            current_card: RwSignal::new(None),
+            showing_answer: RwSignal::new(false),
+            audio_front: RwSignal::new(false),
+        }
+    }
+
+    async fn mount_header(
+        state: LessonState,
+        hand: Option<AcquaintanceContext>,
+    ) -> (
+        web_sys::Element,
+        leptos::mount::UnmountHandle<leptos::tachys::view::any_view::AnyViewState>,
+    ) {
+        let wrapper = create_wrapper();
+        let lesson_ctx = crate::pages::lesson::LessonContext {
+            repository: crate::repository::HybridUserRepository::new(),
+            lesson_state: RwSignal::new(state),
+            is_completed: RwSignal::new(false),
+            reload_trigger: RwSignal::new(0),
+            is_muted: RwSignal::new(false),
+            known_kanji: RwSignal::new(HashSet::new()),
+            native_language: RwSignal::new(origa::domain::NativeLanguage::Russian),
+            audio_mode_active: Memo::new(|_| false),
+            counter_binding_step: RwSignal::new(None),
+        };
+        let mount =
+            mount_with_router_and_stores(&wrapper, Some(test_user("header-progress")), move || {
+                provide_context(lesson_ctx.clone());
+                if let Some(hand) = hand.clone() {
+                    provide_context(hand);
+                }
+                view! { <LessonHeader /> }.into_any()
+            });
+        tick().await;
+        (wrapper, mount)
+    }
+
+    #[wasm_bindgen_test]
+    async fn empty_lesson_hides_progress_and_the_hand_strip() {
+        let (wrapper, _mount) = mount_header(LessonState::default(), None).await;
+        for test_id in ["lesson-progress-text", "acquaintance-strip"] {
+            assert!(
+                wrapper
+                    .query_selector(&format!("[data-testid=\"{test_id}\"]"))
+                    .unwrap()
+                    .is_none(),
+                "{test_id} must not render for an empty queue without a hand"
+            );
+        }
+    }
+
+    #[wasm_bindgen_test]
+    async fn non_empty_lesson_keeps_the_common_counter() {
+        let mut state = LessonState::default();
+        let id = Ulid::new();
+        state.card_ids.push(id);
+        state.cards.insert(
+            id,
+            LessonCard::new(
+                id,
+                LessonCardView::Normal(vocab_card_fixture("温度")),
+                false,
+            ),
+        );
+        let (wrapper, _mount) = mount_header(state, None).await;
+        assert!(
+            wrapper
+                .query_selector("[data-testid=\"lesson-progress-text\"]")
+                .unwrap()
+                .is_some(),
+            "a non-empty lesson must keep the common counter; DOM: {}",
+            wrapper.inner_html()
+        );
+    }
+
+    #[wasm_bindgen_test]
+    async fn empty_queue_with_active_hand_keeps_the_hand_strip() {
+        let (wrapper, _mount) = mount_header(LessonState::default(), Some(acq_context())).await;
+        assert!(
+            wrapper
+                .query_selector("[data-testid=\"acquaintance-strip\"]")
+                .unwrap()
+                .is_some(),
+            "the hand strip owns the header while the hand is active, even with an empty queue; DOM: {}",
+            wrapper.inner_html()
+        );
+        assert!(
+            wrapper
+                .query_selector("[data-testid=\"lesson-progress-text\"]")
+                .unwrap()
+                .is_none(),
+            "the common counter must not compete with the hand strip"
+        );
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
 // LessonProgress
 // ═══════════════════════════════════════════════════════════════════════
 
@@ -865,19 +990,7 @@ fn yesno_fixture(is_correct: bool) -> origa::domain::YesNoCard {
 /// The wasm harness mounts into bare HTML without the built stylesheet.
 /// Inject the real one so computed margins match the shipped app.
 fn inject_lesson_stylesheet() {
-    let doc = document();
-    let head = doc.head().expect("test page has a <head>");
-    if head
-        .query_selector("style[data-app-css]")
-        .expect("querySelector on <head>")
-        .is_some()
-    {
-        return;
-    }
-    let style = doc.create_element("style").expect("<style> creates");
-    style.set_attribute("data-app-css", "").expect("attr sets");
-    style.set_text_content(Some(include_str!("../../../input.css")));
-    head.append_child(&style).expect("<style> appends");
+    crate::test_support::inject_app_stylesheet();
 }
 
 fn computed_margin_top(element: &web_sys::Element) -> String {
@@ -4709,6 +4822,45 @@ async fn audio_recall_revealed_answer_shows_word_and_rating_buttons() {
             .is_some(),
         "the tags-row replay must render on the answer side"
     );
+}
+
+/// ADR-029: the action row is a sibling of the card, never a child of
+/// its vertically centered body. A self-assessment row inside the card
+/// hangs in the middle and leaves empty paper below it (uwuwu#1939).
+#[wasm_bindgen_test]
+async fn audio_recall_answer_actions_are_siblings_of_the_card() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <AudioRecallCardView
+                card=vocab_card_fixture("温度")
+                show_result=Signal::from(true)
+                on_answer=Callback::new(|_: bool| {})
+                on_reveal=Callback::new(|()| {})
+                on_replay=Callback::new(|()| {})
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let card = wrapper
+        .query_selector("[data-testid=\"audio-recall-card-root\"]")
+        .unwrap()
+        .expect("audio recall card root must render");
+    for test_id in ["audio-recall-know-btn", "audio-recall-dont-know-btn"] {
+        let selector = format!("[data-testid=\"{test_id}\"]");
+        assert!(
+            wrapper.query_selector(&selector).unwrap().is_some(),
+            "{test_id} must remain on the answer side"
+        );
+        assert!(
+            card.query_selector(&selector).unwrap().is_none(),
+            "{test_id} must be a sibling of the card, not its child"
+        );
+    }
 }
 
 #[wasm_bindgen_test]

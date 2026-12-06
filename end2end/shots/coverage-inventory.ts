@@ -746,7 +746,11 @@ export const inventory: readonly CoverageRow[] = [
     route: "/grammar/:id",
     source: "grammar-practice-complete",
     scenario: "grammar-detail",
-    screens: ["grammar-practice-answer", "grammar-practice-complete"],
+    screens: [
+      "grammar-practice-answer",
+      "grammar-practice-answer-correct",
+      "grammar-practice-complete",
+    ],
     viewports: BOTH,
     status: "covered",
   },

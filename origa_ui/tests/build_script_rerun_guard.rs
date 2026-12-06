@@ -5,35 +5,32 @@
 //! origa_ui: the file ../cdn/fonts is missing`). The whole crate then
 //! recompiles on every build in any checkout without the seeded corpus —
 //! fresh worktrees, CI lint/test checkouts. The fix guards the font and
-//! well_known_set watch prints behind `is_dir` checks (the well_known_set
-//! corpus watches landed with task 20261109234301-dd6s9tv); this suite pins
-//! the emitted build script output against the resolved corpus state (the
-//! corpus-root mirror of build.rs `cdn_dir`: `$ORIGA_CDN_DIR` override, else
-//! `~/origa-cdn` — task 20261110041750-4bs23o3) so a regression
-//! (unconditional print, or a watch pointing at the wrong source) fails
-//! instead of silently costing ~30 s per build.
+//! well_known_set watch prints behind `is_dir` checks; this suite pins
+//! the emitted directives against the resolved corpus state (the corpus-root
+//! mirror of build.rs `cdn_dir`: `$ORIGA_CDN_DIR` override, else
+//! `~/origa-cdn`) so a regression fails instead of silently costing
+//! ~30 s per build.
 //!
-//! Reads the freshest cached build script output under the host profiles of
-//! `target/`: `cargo test` compiles `origa_ui` before running this suite, so
-//! that file always reflects the current `build.rs` source and the current
-//! env (`cargo` re-runs the script when `ORIGA_CDN_DIR` changes — the
-//! `rerun-if-env-changed` contract pinned by `env_watches_declared_for_read_env_vars`).
-//! Host profiles only (`debug`, `release`): triple dirs carry trunk/cross
-//! builds with their own env history — a stale wasm output must not outvote
-//! the current host run. A host suite without any fonts source pins the
-//! "missing dir -> no watch" branch; a suite with the seeded corpus pins
-//! the "source exists -> watch emitted" branch. The pins compare the output
-//! of the LAST build script run against the current corpus state: adding
-//! corpus files without a build in between leaves a stale output (appearance
-//! does not trigger a rerun by itself) — rebuild before judging a red pin in
-//! that situation.
+//! The directives are read from the freshest cached build-script output in
+//! the current cargo profile, in both build-dir layouts (cargo 1.100 changed
+//! the layout). A missing output is a loud failure, never a silent skip:
+//! `cargo test` compiles `origa_ui` before this suite runs, so the output
+//! must exist. Env switches re-run the script and rewrite the output, which
+//! the `env_watches_declared_for_read_env_vars` pin covers.
+//!
+//! The pins compare the LAST build script run against the current corpus
+//! state: adding corpus files without a build in between leaves a stale
+//! output — rebuild before judging a red pin in that situation.
 
 #![cfg(not(target_arch = "wasm32"))] // std::fs does not exist on wasm32 (wasm-pack compiles this suite too)
 
 use std::ffi::OsStr;
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::path::PathBuf;
+
+#[path = "support/build_script_artifacts.rs"]
+mod artifacts;
+
+use artifacts::script_output_content;
 
 /// Corpus root mirror of build.rs `cdn_dir` (the build script cannot import
 /// the crate): `$ORIGA_CDN_DIR` override first (empty counts as unset), then
@@ -57,69 +54,10 @@ fn cdn_well_known_set_dir() -> PathBuf {
     cdn_corpus_root().join("well_known_set")
 }
 
-/// Freshest cached output of the `origa_ui` build script under the host
-/// profiles of the workspace `target/`. Layout:
-/// `target/{profile}/build/origa_ui-<hash>/output`.
-///
-/// Host profiles only (`debug`, `release`): the triple dirs
-/// (`target/wasm32-unknown-unknown/...`) are trunk/cross builds with their
-/// own env history — a capture run hours ago must not outvote the current
-/// host run (task 20261110041750-4bs23o3 review). Within the host profile
-/// the invariant holds: every env switch dirties the script (`cargo` reports
-/// `the env variable ORIGA_CDN_DIR changed`) and rewrites the current
-/// fingerprint's output, so the freshest host output always reflects the
-/// env `cargo test` just ran with.
-fn freshest_script_output() -> Option<PathBuf> {
-    let target = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("target");
-    let mut best: Option<(SystemTime, PathBuf)> = None;
-    for profile in ["debug", "release"] {
-        for candidate in build_dirs_under(&target.join(profile)) {
-            let out = candidate.join("output");
-            let Ok(meta) = fs::metadata(&out) else {
-                continue;
-            };
-            let Ok(modified) = meta.modified() else {
-                continue;
-            };
-            let is_fresher = match &best {
-                Some((t, _)) => modified > *t,
-                None => true,
-            };
-            if is_fresher {
-                best = Some((modified, out));
-            }
-        }
-    }
-    best.map(|(_, path)| path)
-}
-
-/// All `build/origa_ui-<hash>` script dirs one level below the given
-/// profile dir.
-fn build_dirs_under(profile_dir: &Path) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    let build = profile_dir.join("build");
-    let Ok(scripts) = fs::read_dir(&build) else {
-        return found;
-    };
-    for script in scripts.flatten() {
-        let name = script.file_name();
-        if name.to_string_lossy().starts_with("origa_ui-") && script.path().is_dir() {
-            found.push(script.path());
-        }
-    }
-    found
-}
-
-fn freshest_output_content() -> Option<String> {
-    let output = freshest_script_output()?;
-    fs::read_to_string(output).ok()
-}
-
 /// The directive prefix of a `cargo:rerun-if-changed` line, as a path.
-fn watch_path(line: &str) -> Option<&Path> {
-    line.strip_prefix("cargo:rerun-if-changed=").map(Path::new)
+fn watch_path(line: &str) -> Option<&std::path::Path> {
+    line.strip_prefix("cargo:rerun-if-changed=")
+        .map(std::path::Path::new)
 }
 
 /// The font watch must point exactly at the resolved fonts source: emitted
@@ -132,13 +70,7 @@ fn watch_path(line: &str) -> Option<&Path> {
 /// does not even contain that substring (task 20261110041750-4bs23o3).
 #[test]
 fn font_watch_matches_fonts_source_state() {
-    let Some(content) = freshest_output_content() else {
-        eprintln!(
-            "skip: no origa_ui build script output under target/ — cargo test \
-             compiles origa_ui first, so this only happens outside a cargo test run"
-        );
-        return;
-    };
+    let content = script_output_content();
     // The font watch lines point at a path named `fonts` (registry + staging
     // print the same resolved dir); every other watch targets a file or a
     // different directory.
@@ -179,10 +111,7 @@ fn font_watch_matches_fonts_source_state() {
 /// watch (children present but nothing invalidates the cache).
 #[test]
 fn well_known_watch_matches_corpus_state() {
-    let Some(content) = freshest_output_content() else {
-        eprintln!("skip: no origa_ui build script output under target/");
-        return;
-    };
+    let content = script_output_content();
     let watch_count = content
         .lines()
         .map(str::trim)
@@ -196,7 +125,7 @@ fn well_known_watch_matches_corpus_state() {
         })
         .count();
     // Generated meta output lives inside the dir but is not a corpus child.
-    let child_count = fs::read_dir(cdn_well_known_set_dir())
+    let child_count = std::fs::read_dir(cdn_well_known_set_dir())
         .map(|entries| {
             entries
                 .flatten()
@@ -207,20 +136,18 @@ fn well_known_watch_matches_corpus_state() {
     if child_count > 0 {
         assert!(
             watch_count > 0,
-            "cdn/well_known_set has {} corpus children but the build script \
+            "cdn/well_known_set has {child_count} corpus children but the build script \
              output has no rerun-if-changed watch for them — corpus updates no longer \
              invalidate the origa_ui cache; see generate_well_known_meta in \
              origa_ui/build.rs",
-            child_count
         );
     } else {
         assert_eq!(
             watch_count, 0,
-            "build script output emits {} watch(es) for an absent or empty \
+            "build script output emits {watch_count} watch(es) for an absent or empty \
              cdn/well_known_set — cargo re-dirties the build script on every invocation \
              and origa_ui recompiles on every build; the watch prints must stay behind \
-             the existence checks (task 20261109234301-dd6s9tv)",
-            watch_count
+             the existence checks (task 20261109234301-dd6s9tv)"
         );
     }
 }
@@ -234,10 +161,7 @@ fn well_known_watch_matches_corpus_state() {
 /// directive silently bakes a stale font registry.
 #[test]
 fn env_watches_declared_for_read_env_vars() {
-    let Some(content) = freshest_output_content() else {
-        eprintln!("skip: no origa_ui build script output under target/");
-        return;
-    };
+    let content = script_output_content();
     for var in [
         "ORIGA_CDN_BASE_URL",
         "ORIGA_CDN_DIR",

@@ -13,6 +13,12 @@ Then("отображается пустое состояние урока", asyn
   await lessonPage.expectEmptyStateVisible();
 });
 
+Then("счётчик прогресса урока скрыт", async ({ page }) => {
+  const lessonPage = new LessonPage(page);
+  await expect(lessonPage.lessonProgressText).toBeHidden();
+  await expect(page.getByTestId("acquaintance-strip")).toBeHidden();
+});
+
 Then("отображается кнопка импорта наборов", async ({ page }) => {
   const lessonPage = new LessonPage(page);
   await expect(lessonPage.lessonEmptyImportBtn).toBeVisible();

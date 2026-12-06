@@ -298,6 +298,28 @@ where
     })
 }
 
+/// Injects the real application stylesheet once per browser document.
+/// Wasm tests run in bare HTML without the built CSS, so computed styles
+/// would otherwise be empty; the guard attribute keeps a full suite from
+/// installing the same sheet several times.
+pub(crate) fn inject_app_stylesheet() {
+    let doc = document();
+    let Some(head) = doc.head() else { return };
+    if head
+        .query_selector("style[data-app-css]")
+        .expect("querySelector on <head>")
+        .is_some()
+    {
+        return;
+    }
+    let style = doc.create_element("style").expect("<style> creates");
+    style
+        .set_attribute("data-app-css", "")
+        .expect("attribute set");
+    style.set_text_content(Some(include_str!("../input.css")));
+    head.append_child(&style).expect("<style> appends");
+}
+
 // ─── Domain fixtures ───────────────────────────────────────────────────
 
 use origa::domain::{Card, Question, StudyCard, VocabularyCard};

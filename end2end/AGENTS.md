@@ -14,6 +14,8 @@ npm run report               # HTML report (0.0.0.0:9323)
 npm run bdd:gen              # Generate Playwright tests from .feature files
 npm run test:bdd             # bddgen + run BDD project only
 npm run guard:matrix         # Verify the CI e2e matrix covers every scenario
+npm run trailbase:start      # Start TrailBase on this checkout's derived port; writes .trailbase.pid
+npm run trailbase:stop       # Stop only the TrailBase recorded in that pid file
 npm run typecheck            # TypeScript type check (tsc --noEmit)
 ```
 
