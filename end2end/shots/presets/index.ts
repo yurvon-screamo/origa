@@ -2,8 +2,10 @@ import type { Page } from "@playwright/test";
 
 import { acquaintanceHand } from "./acquaintance-hand.ts";
 import { counterDue } from "./counter-due.ts";
+import { dueCardForms } from "./due-card-forms.ts";
 import { dueCorpus } from "./due-corpus.ts";
 import { dueExamples } from "./due-examples.ts";
+import { dueGrammarQuiz } from "./due-grammar-quiz.ts";
 import { dueHardWords } from "./due-hard-words.ts";
 import { dueWords } from "./due-words.ts";
 import { fresh } from "./fresh.ts";
@@ -40,8 +42,10 @@ export const presets: Record<PresetId, Preset> = {
   "grammar-practice": grammarPractice,
   "acquaintance-hand": acquaintanceHand,
   "counter-due": counterDue,
+  "due-card-forms": dueCardForms,
   "due-corpus": dueCorpus,
   "due-examples": dueExamples,
+  "due-grammar-quiz": dueGrammarQuiz,
   "due-hard-words": dueHardWords,
   "due-words": dueWords,
   onboarded,

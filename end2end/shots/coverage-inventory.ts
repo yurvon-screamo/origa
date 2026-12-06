@@ -661,52 +661,41 @@ export const inventory: readonly CoverageRow[] = [
     status: "covered",
   },
   {
+    // The walk names this card `normal` (no own test id), so the pin of
+    // the seed plus the visible translation prompt/word pair prove the
+    // view — uwuwu#2006.
     id: "variation:lesson-card-reversed",
     kind: "variation",
     route: "/lesson",
     source: "LessonCardView::Reversed",
-    scenario: null,
+    scenario: "lesson-card-reversed",
     screens: ["card-reversed-front", "card-reversed-answer"],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "owner-question",
-      reason:
-        "вид Reversed не различается детектором (detectKind -> normal); DOM-маркера нет, кадр не доказал бы вид — исключено до появления сценария (uwuwu#1691)",
-      source: "LessonCardView::Reversed",
-    },
+    status: "covered",
   },
   {
+    // Same limitation as Reversed: the seed is pinned and the answer's
+    // rule disclosure is the visible discriminator — uwuwu#2006.
     id: "variation:lesson-card-grammar-mutated",
     kind: "variation",
     route: "/lesson",
     source: "LessonCardView::GrammarMutated",
-    scenario: null,
+    scenario: "lesson-grammar-mutated",
     screens: ["grammar-mutated-front", "grammar-mutated-answer"],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "owner-question",
-      reason:
-        "вид GrammarMutated не различается детектором (detectKind -> normal); DOM-маркера нет, кадр не доказал бы вид — исключено до появления сценария (uwuwu#1691)",
-      source: "LessonCardView::GrammarMutated",
-    },
+    status: "covered",
   },
   {
+    // The walk now names this view `grammar-quiz` by its base-word
+    // marker; the scenario pins the due-rule hand — uwuwu#2006.
     id: "variation:lesson-grammar-quiz",
     kind: "variation",
     route: "/lesson",
     source: "QuizVariant::Grammar",
-    scenario: null,
+    scenario: "lesson-grammar-quiz",
     screens: ["grammar-quiz-question", "grammar-quiz-answer"],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "owner-question",
-      reason:
-        "ни один сценарий каталога не испускает grammar-quiz-*; в lesson-reading-quiz снимается только reading-квиз — исключено до появления сценария (uwuwu#1691)",
-      source: "QuizVariant::Grammar",
-    },
+    status: "covered",
   },
   {
     id: "variation:words-filters-inbox",

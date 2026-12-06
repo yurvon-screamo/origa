@@ -227,8 +227,13 @@ fn collect_article_lastmods(manifest_dir: &str) -> std::collections::HashMap<Str
     use std::collections::HashMap;
     let mut map = HashMap::new();
     let base = std::path::Path::new(manifest_dir).join("content");
-    let locale_prefixes: &[(&str, &str)] =
-        &[("en", ""), ("ru", "/ru"), ("ko", "/ko"), ("vi", "/vi")];
+    let locale_prefixes: &[(&str, &str)] = &[
+        ("en", ""),
+        ("ru", "/ru"),
+        ("ko", "/ko"),
+        ("vi", "/vi"),
+        ("ja", "/ja"),
+    ];
     for dir in ["blog", "docs"] {
         for (code, prefix) in locale_prefixes {
             let dir_path = base.join(dir).join(code);

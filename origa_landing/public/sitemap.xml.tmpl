@@ -6,7 +6,10 @@
       (https://developers.google.com/search/docs/specialty/international/localized-versions):
       one url element per locale variant of each page, each containing the full set of
       xhtml:link rel="alternate" hreflang annotations for all variants (including self).
-      7 pages (/, /features, /compare, /content, /download, /privacy, /terms) × 5 locales (en/ru/ko/vi/ja) = 35 url entries. The /ja entries cover the static pages only — the JA blog/docs sections stay out until JA content ships (issue #772). -->
+      7 static pages (/, /features, /compare, /content, /download, /privacy, /terms) × 5 locales = 35 entries;
+      blog: 5 index URLs, 16 core articles × 5 locales, JFT-Basic × 4 locales and 3 VI-only articles = 92 entries;
+      docs: (1 index + 11 articles) × 4 locales = 48 entries. Total 175 url entries.
+      JA docs stay out until JA docs content ships (issue #772). -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:xhtml="http://www.w3.org/1999/xhtml">
 
@@ -388,8 +391,8 @@
   </url>
 
   <!-- ==================== /blog (index) ====================
-       Blog index pages exist in all 4 locales (they list locale-native
-       articles only — strict filter). Hreflang is the full set (5 entries)
+       Blog index pages exist in all 5 locales (they list locale-native
+       articles only — strict filter). Hreflang is the full set (6 entries)
        because the index page itself is a fully-translated hub. -->
   <url>
     <loc>https://origa.uwuwu.net/blog</loc>
@@ -398,6 +401,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog"/>
   </url>
   <url>
@@ -407,6 +411,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog"/>
   </url>
   <url>
@@ -416,6 +421,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog"/>
   </url>
   <url>
@@ -425,12 +431,13 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog"/>
   </url>
 
-  <!-- ==================== /blog/anki-alternative-japanese (4 locales) ====================
-       Article 1 is translated in all 4 locales under one slug. Hreflang is
-       the full 5-entry set (en/ru/ko/vi + x-default). Crawlers can discover
+  <!-- ==================== /blog/anki-alternative-japanese (5 locales) ====================
+       Article 1 is translated in all 5 locales under one slug. Hreflang is
+       the full 6-entry set (en/ru/ko/vi/ja + x-default). Crawlers can discover
        every variant from any entry. -->
   <url>
     <loc>https://origa.uwuwu.net/blog/anki-alternative-japanese</loc>
@@ -439,6 +446,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/anki-alternative-japanese"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/anki-alternative-japanese"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/anki-alternative-japanese"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/anki-alternative-japanese"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/anki-alternative-japanese"/>
   </url>
   <url>
@@ -448,6 +456,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/anki-alternative-japanese"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/anki-alternative-japanese"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/anki-alternative-japanese"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/anki-alternative-japanese"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/anki-alternative-japanese"/>
   </url>
   <url>
@@ -457,6 +466,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/anki-alternative-japanese"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/anki-alternative-japanese"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/anki-alternative-japanese"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/anki-alternative-japanese"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/anki-alternative-japanese"/>
   </url>
   <url>
@@ -466,11 +476,12 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/anki-alternative-japanese"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/anki-alternative-japanese"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/anki-alternative-japanese"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/anki-alternative-japanese"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/anki-alternative-japanese"/>
   </url>
 
-  <!-- ==================== /blog/best-japanese-learning-app (4 locales) ====================
-       Article 2 — same 5-entry hreflang pattern. The legacy RU slug
+  <!-- ==================== /blog/best-japanese-learning-app (5 locales) ====================
+       Article 2 — same 6-entry hreflang pattern. The legacy RU slug
        (/ru/blog/luchshee-prilozhenie-izucheniya-yaponskogo) is NOT listed:
        it is a 308 redirect to /ru/blog/best-japanese-learning-app, and
        Google policy requires the redirect-target (not the source) in
@@ -482,6 +493,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/best-japanese-learning-app"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/best-japanese-learning-app"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/best-japanese-learning-app"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/best-japanese-learning-app"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/best-japanese-learning-app"/>
   </url>
   <url>
@@ -491,6 +503,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/best-japanese-learning-app"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/best-japanese-learning-app"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/best-japanese-learning-app"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/best-japanese-learning-app"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/best-japanese-learning-app"/>
   </url>
   <url>
@@ -500,6 +513,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/best-japanese-learning-app"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/best-japanese-learning-app"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/best-japanese-learning-app"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/best-japanese-learning-app"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/best-japanese-learning-app"/>
   </url>
   <url>
@@ -509,12 +523,13 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/best-japanese-learning-app"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/best-japanese-learning-app"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/best-japanese-learning-app"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/best-japanese-learning-app"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/best-japanese-learning-app"/>
   </url>
 
-  <!-- ==================== /blog/learn-japanese-from-manga (4 locales) ====================
-       Article 3 — same 5-entry hreflang pattern. Published 2026-07-21 across
-       all 4 locales (KO/VI machine_translated, review_required per factcheck). -->
+  <!-- ==================== /blog/learn-japanese-from-manga (5 locales) ====================
+       Article 3 — same 6-entry hreflang pattern. Published 2026-07-21 across
+       all 5 locales (KO/VI/JA machine_translated, review_required per factcheck). -->
   <url>
     <loc>https://origa.uwuwu.net/blog/learn-japanese-from-manga</loc>
     <lastmod>{{LASTMOD}}</lastmod>
@@ -522,6 +537,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/learn-japanese-from-manga"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/learn-japanese-from-manga"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/learn-japanese-from-manga"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/learn-japanese-from-manga"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/learn-japanese-from-manga"/>
   </url>
   <url>
@@ -531,6 +547,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/learn-japanese-from-manga"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/learn-japanese-from-manga"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/learn-japanese-from-manga"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/learn-japanese-from-manga"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/learn-japanese-from-manga"/>
   </url>
   <url>
@@ -540,6 +557,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/learn-japanese-from-manga"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/learn-japanese-from-manga"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/learn-japanese-from-manga"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/learn-japanese-from-manga"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/learn-japanese-from-manga"/>
   </url>
   <url>
@@ -549,11 +567,12 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/learn-japanese-from-manga"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/learn-japanese-from-manga"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/learn-japanese-from-manga"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/learn-japanese-from-manga"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/learn-japanese-from-manga"/>
   </url>
 
-  <!-- ==================== /blog/japanese-ocr-app (4 locales) ====================
-       Article 4 — OCR tooling comparison. Same 5-entry hreflang pattern. -->
+  <!-- ==================== /blog/japanese-ocr-app (5 locales) ====================
+       Article 4 — OCR tooling comparison. Same 6-entry hreflang pattern. -->
   <url>
     <loc>https://origa.uwuwu.net/blog/japanese-ocr-app</loc>
     <lastmod>{{LASTMOD}}</lastmod>
@@ -561,6 +580,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/japanese-ocr-app"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/japanese-ocr-app"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/japanese-ocr-app"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/japanese-ocr-app"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/japanese-ocr-app"/>
   </url>
   <url>
@@ -570,6 +590,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/japanese-ocr-app"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/japanese-ocr-app"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/japanese-ocr-app"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/japanese-ocr-app"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/japanese-ocr-app"/>
   </url>
   <url>
@@ -579,6 +600,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/japanese-ocr-app"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/japanese-ocr-app"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/japanese-ocr-app"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/japanese-ocr-app"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/japanese-ocr-app"/>
   </url>
   <url>
@@ -588,10 +610,11 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/japanese-ocr-app"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/japanese-ocr-app"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/japanese-ocr-app"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/japanese-ocr-app"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/japanese-ocr-app"/>
   </url>
 
-  <!-- ==================== /blog/best-japanese-learning-app-offline (4 locales) ====================
+  <!-- ==================== /blog/best-japanese-learning-app-offline (5 locales) ====================
        Article 5 — Offline app comparison. Four-layer model of what "offline" means. -->
   <url>
     <loc>https://origa.uwuwu.net/blog/best-japanese-learning-app-offline</loc>
@@ -600,6 +623,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/best-japanese-learning-app-offline"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/best-japanese-learning-app-offline"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/best-japanese-learning-app-offline"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/best-japanese-learning-app-offline"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/best-japanese-learning-app-offline"/>
   </url>
   <url>
@@ -609,6 +633,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/best-japanese-learning-app-offline"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/best-japanese-learning-app-offline"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/best-japanese-learning-app-offline"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/best-japanese-learning-app-offline"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/best-japanese-learning-app-offline"/>
   </url>
   <url>
@@ -618,6 +643,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/best-japanese-learning-app-offline"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/best-japanese-learning-app-offline"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/best-japanese-learning-app-offline"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/best-japanese-learning-app-offline"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/best-japanese-learning-app-offline"/>
   </url>
   <url>
@@ -627,10 +653,11 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/best-japanese-learning-app-offline"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/best-japanese-learning-app-offline"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/best-japanese-learning-app-offline"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/best-japanese-learning-app-offline"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/best-japanese-learning-app-offline"/>
   </url>
 
-  <!-- ==================== /blog/japanese-ai-tutor (4 locales) ====================
+  <!-- ==================== /blog/japanese-ai-tutor (5 locales) ====================
        Article 6 — AI tutor comparison. Honest breakdown of what AI tutors
        are good at vs. what they leave out (retention, vocabulary capture). -->
   <url>
@@ -640,6 +667,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/japanese-ai-tutor"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/japanese-ai-tutor"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/japanese-ai-tutor"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/japanese-ai-tutor"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/japanese-ai-tutor"/>
   </url>
   <url>
@@ -649,6 +677,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/japanese-ai-tutor"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/japanese-ai-tutor"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/japanese-ai-tutor"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/japanese-ai-tutor"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/japanese-ai-tutor"/>
   </url>
   <url>
@@ -658,6 +687,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/japanese-ai-tutor"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/japanese-ai-tutor"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/japanese-ai-tutor"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/japanese-ai-tutor"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/japanese-ai-tutor"/>
   </url>
   <url>
@@ -667,12 +697,13 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/japanese-ai-tutor"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/japanese-ai-tutor"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/japanese-ai-tutor"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/japanese-ai-tutor"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/japanese-ai-tutor"/>
   </url>
 
-  <!-- ==================== /blog/yaponskiy-s-nulya (4 locales) ====================
+  <!-- ==================== /blog/yaponskiy-s-nulya (5 locales) ====================
        Article 7 — RU-source "Japanese from zero" self-study roadmap.
-       Translated to all 4 locales under the original RU slug. -->
+       Translated to all 5 locales under the original RU slug. -->
   <url>
     <loc>https://origa.uwuwu.net/blog/yaponskiy-s-nulya</loc>
     <lastmod>{{LASTMOD}}</lastmod>
@@ -680,6 +711,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/yaponskiy-s-nulya"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/yaponskiy-s-nulya"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/yaponskiy-s-nulya"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/yaponskiy-s-nulya"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/yaponskiy-s-nulya"/>
   </url>
   <url>
@@ -689,6 +721,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/yaponskiy-s-nulya"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/yaponskiy-s-nulya"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/yaponskiy-s-nulya"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/yaponskiy-s-nulya"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/yaponskiy-s-nulya"/>
   </url>
   <url>
@@ -698,6 +731,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/yaponskiy-s-nulya"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/yaponskiy-s-nulya"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/yaponskiy-s-nulya"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/yaponskiy-s-nulya"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/yaponskiy-s-nulya"/>
   </url>
   <url>
@@ -707,24 +741,26 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/yaponskiy-s-nulya"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/yaponskiy-s-nulya"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/yaponskiy-s-nulya"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/yaponskiy-s-nulya"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/yaponskiy-s-nulya"/>
   </url>
 
 
   <!-- ==================== JFT-Basic blog articles (#761/#765/#766/afb06dac) ====================
        Partial-coverage cluster registered in issue #772's registry fix.
-       jft-basic-ssw-japanese-test ships in EN/RU/KO (no VI): 4 alternates
-       (en/ru/ko + x-default). The three VI-native articles ship in VI only:
+       jft-basic-ssw-japanese-test ships in EN/RU/KO/JA (no VI): 5 alternates
+       (en/ru/ko/ja + x-default). The three VI-native articles ship in VI only:
        2 alternates (vi + x-default). Alternates must point only at
        translations that exist (see registry.rs `locales_for_slug`). -->
 
-  <!-- /blog/jft-basic-ssw-japanese-test (EN+RU+KO) -->
+  <!-- /blog/jft-basic-ssw-japanese-test (EN+RU+KO+JA) -->
   <url>
     <loc>https://origa.uwuwu.net/blog/jft-basic-ssw-japanese-test</loc>
     <lastmod>{{LASTMOD}}</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://origa.uwuwu.net/blog/jft-basic-ssw-japanese-test"/>
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/jft-basic-ssw-japanese-test"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/jft-basic-ssw-japanese-test"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/jft-basic-ssw-japanese-test"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/jft-basic-ssw-japanese-test"/>
   </url>
   <url>
@@ -733,6 +769,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://origa.uwuwu.net/blog/jft-basic-ssw-japanese-test"/>
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/jft-basic-ssw-japanese-test"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/jft-basic-ssw-japanese-test"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/jft-basic-ssw-japanese-test"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/jft-basic-ssw-japanese-test"/>
   </url>
   <url>
@@ -741,6 +778,7 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://origa.uwuwu.net/blog/jft-basic-ssw-japanese-test"/>
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/jft-basic-ssw-japanese-test"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/jft-basic-ssw-japanese-test"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/jft-basic-ssw-japanese-test"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/jft-basic-ssw-japanese-test"/>
   </url>
 
@@ -1226,12 +1264,12 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/docs/counters"/>
   </url>
 
-  <!-- ==================== Full-coverage blog articles (2026-08 cluster, KO/VI shipped) ====================
-       Five articles now ship in all 4 locales (EN/RU/KO/VI). Hreflang set is
-       5 entries (en/ru/ko/vi + x-default): alternates point only at
+  <!-- ==================== Full-coverage blog articles (2026-08 cluster, KO/VI/JA shipped) ====================
+       Five articles now ship in all 5 locales (EN/RU/KO/VI/JA). Hreflang set is
+       6 entries (en/ru/ko/vi/ja + x-default): alternates point only at
        translations that exist (see registry.rs `locales_for_slug`). -->
 
-  <!-- /blog/learn-hiragana-katakana (4 locales) -->
+  <!-- /blog/learn-hiragana-katakana (5 locales) -->
   <url>
     <loc>https://origa.uwuwu.net/blog/learn-hiragana-katakana</loc>
     <lastmod>{{LASTMOD}}</lastmod>
@@ -1239,6 +1277,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/learn-hiragana-katakana"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/learn-hiragana-katakana"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/learn-hiragana-katakana"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/learn-hiragana-katakana"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/learn-hiragana-katakana"/>
   </url>
   <url>
@@ -1248,6 +1287,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/learn-hiragana-katakana"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/learn-hiragana-katakana"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/learn-hiragana-katakana"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/learn-hiragana-katakana"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/learn-hiragana-katakana"/>
   </url>
   <url>
@@ -1257,6 +1297,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/learn-hiragana-katakana"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/learn-hiragana-katakana"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/learn-hiragana-katakana"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/learn-hiragana-katakana"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/learn-hiragana-katakana"/>
   </url>
   <url>
@@ -1266,10 +1307,11 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/learn-hiragana-katakana"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/learn-hiragana-katakana"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/learn-hiragana-katakana"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/learn-hiragana-katakana"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/learn-hiragana-katakana"/>
   </url>
 
-  <!-- /blog/jlpt-n5-preparation (4 locales) -->
+  <!-- /blog/jlpt-n5-preparation (5 locales) -->
   <url>
     <loc>https://origa.uwuwu.net/blog/jlpt-n5-preparation</loc>
     <lastmod>{{LASTMOD}}</lastmod>
@@ -1277,6 +1319,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/jlpt-n5-preparation"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/jlpt-n5-preparation"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/jlpt-n5-preparation"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/jlpt-n5-preparation"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/jlpt-n5-preparation"/>
   </url>
   <url>
@@ -1286,6 +1329,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/jlpt-n5-preparation"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/jlpt-n5-preparation"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/jlpt-n5-preparation"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/jlpt-n5-preparation"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/jlpt-n5-preparation"/>
   </url>
   <url>
@@ -1295,6 +1339,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/jlpt-n5-preparation"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/jlpt-n5-preparation"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/jlpt-n5-preparation"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/jlpt-n5-preparation"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/jlpt-n5-preparation"/>
   </url>
   <url>
@@ -1304,10 +1349,11 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/jlpt-n5-preparation"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/jlpt-n5-preparation"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/jlpt-n5-preparation"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/jlpt-n5-preparation"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/jlpt-n5-preparation"/>
   </url>
 
-  <!-- /blog/japanese-textbooks-beginners (4 locales) -->
+  <!-- /blog/japanese-textbooks-beginners (5 locales) -->
   <url>
     <loc>https://origa.uwuwu.net/blog/japanese-textbooks-beginners</loc>
     <lastmod>{{LASTMOD}}</lastmod>
@@ -1315,6 +1361,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/japanese-textbooks-beginners"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/japanese-textbooks-beginners"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/japanese-textbooks-beginners"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/japanese-textbooks-beginners"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/japanese-textbooks-beginners"/>
   </url>
   <url>
@@ -1324,6 +1371,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/japanese-textbooks-beginners"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/japanese-textbooks-beginners"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/japanese-textbooks-beginners"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/japanese-textbooks-beginners"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/japanese-textbooks-beginners"/>
   </url>
   <url>
@@ -1333,6 +1381,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/japanese-textbooks-beginners"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/japanese-textbooks-beginners"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/japanese-textbooks-beginners"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/japanese-textbooks-beginners"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/japanese-textbooks-beginners"/>
   </url>
   <url>
@@ -1342,10 +1391,11 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/japanese-textbooks-beginners"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/japanese-textbooks-beginners"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/japanese-textbooks-beginners"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/japanese-textbooks-beginners"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/japanese-textbooks-beginners"/>
   </url>
 
-  <!-- /blog/how-many-kanji-to-learn (4 locales) -->
+  <!-- /blog/how-many-kanji-to-learn (5 locales) -->
   <url>
     <loc>https://origa.uwuwu.net/blog/how-many-kanji-to-learn</loc>
     <lastmod>{{LASTMOD}}</lastmod>
@@ -1353,6 +1403,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/how-many-kanji-to-learn"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/how-many-kanji-to-learn"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/how-many-kanji-to-learn"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/how-many-kanji-to-learn"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/how-many-kanji-to-learn"/>
   </url>
   <url>
@@ -1362,6 +1413,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/how-many-kanji-to-learn"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/how-many-kanji-to-learn"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/how-many-kanji-to-learn"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/how-many-kanji-to-learn"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/how-many-kanji-to-learn"/>
   </url>
   <url>
@@ -1371,6 +1423,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/how-many-kanji-to-learn"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/how-many-kanji-to-learn"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/how-many-kanji-to-learn"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/how-many-kanji-to-learn"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/how-many-kanji-to-learn"/>
   </url>
   <url>
@@ -1380,10 +1433,11 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/how-many-kanji-to-learn"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/how-many-kanji-to-learn"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/how-many-kanji-to-learn"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/how-many-kanji-to-learn"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/how-many-kanji-to-learn"/>
   </url>
 
-  <!-- /blog/learn-japanese-from-anime (4 locales) -->
+  <!-- /blog/learn-japanese-from-anime (5 locales) -->
   <url>
     <loc>https://origa.uwuwu.net/blog/learn-japanese-from-anime</loc>
     <lastmod>{{LASTMOD}}</lastmod>
@@ -1391,6 +1445,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/learn-japanese-from-anime"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/learn-japanese-from-anime"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/learn-japanese-from-anime"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/learn-japanese-from-anime"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/learn-japanese-from-anime"/>
   </url>
   <url>
@@ -1400,6 +1455,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/learn-japanese-from-anime"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/learn-japanese-from-anime"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/learn-japanese-from-anime"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/learn-japanese-from-anime"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/learn-japanese-from-anime"/>
   </url>
   <url>
@@ -1409,6 +1465,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/learn-japanese-from-anime"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/learn-japanese-from-anime"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/learn-japanese-from-anime"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/learn-japanese-from-anime"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/learn-japanese-from-anime"/>
   </url>
   <url>
@@ -1418,14 +1475,15 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/learn-japanese-from-anime"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/learn-japanese-from-anime"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/learn-japanese-from-anime"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/learn-japanese-from-anime"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/learn-japanese-from-anime"/>
   </url>
 
   <!-- ==================== Full-coverage blog articles 13–16 (registry since 2026-09-18) ====================
        jlpt-2026-dates, jlpt-n5-kanji-list, is-kanji-hard-to-learn,
-       how-to-learn-japanese-by-yourself — all 4 locales. -->
+       how-to-learn-japanese-by-yourself — all 5 locales. -->
 
-  <!-- /blog/jlpt-2026-dates (4 locales) -->
+  <!-- /blog/jlpt-2026-dates (5 locales) -->
   <url>
     <loc>https://origa.uwuwu.net/blog/jlpt-2026-dates</loc>
     <lastmod>{{LASTMOD}}</lastmod>
@@ -1433,6 +1491,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/jlpt-2026-dates"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/jlpt-2026-dates"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/jlpt-2026-dates"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/jlpt-2026-dates"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/jlpt-2026-dates"/>
   </url>
   <url>
@@ -1442,6 +1501,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/jlpt-2026-dates"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/jlpt-2026-dates"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/jlpt-2026-dates"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/jlpt-2026-dates"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/jlpt-2026-dates"/>
   </url>
   <url>
@@ -1451,6 +1511,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/jlpt-2026-dates"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/jlpt-2026-dates"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/jlpt-2026-dates"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/jlpt-2026-dates"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/jlpt-2026-dates"/>
   </url>
   <url>
@@ -1460,10 +1521,11 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/jlpt-2026-dates"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/jlpt-2026-dates"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/jlpt-2026-dates"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/jlpt-2026-dates"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/jlpt-2026-dates"/>
   </url>
 
-  <!-- /blog/jlpt-n5-kanji-list (4 locales) -->
+  <!-- /blog/jlpt-n5-kanji-list (5 locales) -->
   <url>
     <loc>https://origa.uwuwu.net/blog/jlpt-n5-kanji-list</loc>
     <lastmod>{{LASTMOD}}</lastmod>
@@ -1471,6 +1533,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/jlpt-n5-kanji-list"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/jlpt-n5-kanji-list"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/jlpt-n5-kanji-list"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/jlpt-n5-kanji-list"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/jlpt-n5-kanji-list"/>
   </url>
   <url>
@@ -1480,6 +1543,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/jlpt-n5-kanji-list"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/jlpt-n5-kanji-list"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/jlpt-n5-kanji-list"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/jlpt-n5-kanji-list"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/jlpt-n5-kanji-list"/>
   </url>
   <url>
@@ -1489,6 +1553,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/jlpt-n5-kanji-list"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/jlpt-n5-kanji-list"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/jlpt-n5-kanji-list"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/jlpt-n5-kanji-list"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/jlpt-n5-kanji-list"/>
   </url>
   <url>
@@ -1498,10 +1563,11 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/jlpt-n5-kanji-list"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/jlpt-n5-kanji-list"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/jlpt-n5-kanji-list"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/jlpt-n5-kanji-list"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/jlpt-n5-kanji-list"/>
   </url>
 
-  <!-- /blog/is-kanji-hard-to-learn (4 locales) -->
+  <!-- /blog/is-kanji-hard-to-learn (5 locales) -->
   <url>
     <loc>https://origa.uwuwu.net/blog/is-kanji-hard-to-learn</loc>
     <lastmod>{{LASTMOD}}</lastmod>
@@ -1509,6 +1575,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/is-kanji-hard-to-learn"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/is-kanji-hard-to-learn"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/is-kanji-hard-to-learn"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/is-kanji-hard-to-learn"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/is-kanji-hard-to-learn"/>
   </url>
   <url>
@@ -1518,6 +1585,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/is-kanji-hard-to-learn"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/is-kanji-hard-to-learn"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/is-kanji-hard-to-learn"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/is-kanji-hard-to-learn"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/is-kanji-hard-to-learn"/>
   </url>
   <url>
@@ -1527,6 +1595,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/is-kanji-hard-to-learn"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/is-kanji-hard-to-learn"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/is-kanji-hard-to-learn"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/is-kanji-hard-to-learn"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/is-kanji-hard-to-learn"/>
   </url>
   <url>
@@ -1536,10 +1605,11 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/is-kanji-hard-to-learn"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/is-kanji-hard-to-learn"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/is-kanji-hard-to-learn"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/is-kanji-hard-to-learn"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/is-kanji-hard-to-learn"/>
   </url>
 
-  <!-- /blog/how-to-learn-japanese-by-yourself (4 locales) -->
+  <!-- /blog/how-to-learn-japanese-by-yourself (5 locales) -->
   <url>
     <loc>https://origa.uwuwu.net/blog/how-to-learn-japanese-by-yourself</loc>
     <lastmod>{{LASTMOD}}</lastmod>
@@ -1547,6 +1617,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/how-to-learn-japanese-by-yourself"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/how-to-learn-japanese-by-yourself"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/how-to-learn-japanese-by-yourself"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/how-to-learn-japanese-by-yourself"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/how-to-learn-japanese-by-yourself"/>
   </url>
   <url>
@@ -1556,6 +1627,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/how-to-learn-japanese-by-yourself"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/how-to-learn-japanese-by-yourself"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/how-to-learn-japanese-by-yourself"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/how-to-learn-japanese-by-yourself"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/how-to-learn-japanese-by-yourself"/>
   </url>
   <url>
@@ -1565,6 +1637,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/how-to-learn-japanese-by-yourself"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/how-to-learn-japanese-by-yourself"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/how-to-learn-japanese-by-yourself"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/how-to-learn-japanese-by-yourself"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/how-to-learn-japanese-by-yourself"/>
   </url>
   <url>
@@ -1574,7 +1647,192 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/how-to-learn-japanese-by-yourself"/>
     <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/how-to-learn-japanese-by-yourself"/>
     <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/how-to-learn-japanese-by-yourself"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/how-to-learn-japanese-by-yourself"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/how-to-learn-japanese-by-yourself"/>
+  </url>
+
+  <!-- ==================== JA blog (index + 17 articles) ====================
+       JA articles ship in all 17 core slugs. Alternates are the full set
+       (en/ru/ko/vi/ja + x-default), except JFT-Basic which has no VI
+       variant: en/ru/ko/ja + x-default. -->
+  <url>
+    <loc>https://origa.uwuwu.net/ja/blog</loc>
+    <lastmod>{{LASTMOD}}</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://origa.uwuwu.net/blog"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog"/>
+  </url>
+  <url>
+    <loc>https://origa.uwuwu.net/ja/blog/anki-alternative-japanese</loc>
+    <lastmod>{{LASTMOD}}</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://origa.uwuwu.net/blog/anki-alternative-japanese"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/anki-alternative-japanese"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/anki-alternative-japanese"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/anki-alternative-japanese"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/anki-alternative-japanese"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/anki-alternative-japanese"/>
+  </url>
+  <url>
+    <loc>https://origa.uwuwu.net/ja/blog/best-japanese-learning-app</loc>
+    <lastmod>{{LASTMOD}}</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://origa.uwuwu.net/blog/best-japanese-learning-app"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/best-japanese-learning-app"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/best-japanese-learning-app"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/best-japanese-learning-app"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/best-japanese-learning-app"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/best-japanese-learning-app"/>
+  </url>
+  <url>
+    <loc>https://origa.uwuwu.net/ja/blog/learn-japanese-from-manga</loc>
+    <lastmod>{{LASTMOD}}</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://origa.uwuwu.net/blog/learn-japanese-from-manga"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/learn-japanese-from-manga"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/learn-japanese-from-manga"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/learn-japanese-from-manga"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/learn-japanese-from-manga"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/learn-japanese-from-manga"/>
+  </url>
+  <url>
+    <loc>https://origa.uwuwu.net/ja/blog/japanese-ocr-app</loc>
+    <lastmod>{{LASTMOD}}</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://origa.uwuwu.net/blog/japanese-ocr-app"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/japanese-ocr-app"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/japanese-ocr-app"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/japanese-ocr-app"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/japanese-ocr-app"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/japanese-ocr-app"/>
+  </url>
+  <url>
+    <loc>https://origa.uwuwu.net/ja/blog/best-japanese-learning-app-offline</loc>
+    <lastmod>{{LASTMOD}}</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://origa.uwuwu.net/blog/best-japanese-learning-app-offline"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/best-japanese-learning-app-offline"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/best-japanese-learning-app-offline"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/best-japanese-learning-app-offline"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/best-japanese-learning-app-offline"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/best-japanese-learning-app-offline"/>
+  </url>
+  <url>
+    <loc>https://origa.uwuwu.net/ja/blog/japanese-ai-tutor</loc>
+    <lastmod>{{LASTMOD}}</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://origa.uwuwu.net/blog/japanese-ai-tutor"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/japanese-ai-tutor"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/japanese-ai-tutor"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/japanese-ai-tutor"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/japanese-ai-tutor"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/japanese-ai-tutor"/>
+  </url>
+  <url>
+    <loc>https://origa.uwuwu.net/ja/blog/yaponskiy-s-nulya</loc>
+    <lastmod>{{LASTMOD}}</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://origa.uwuwu.net/blog/yaponskiy-s-nulya"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/yaponskiy-s-nulya"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/yaponskiy-s-nulya"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/yaponskiy-s-nulya"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/yaponskiy-s-nulya"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/yaponskiy-s-nulya"/>
+  </url>
+  <url>
+    <loc>https://origa.uwuwu.net/ja/blog/learn-hiragana-katakana</loc>
+    <lastmod>{{LASTMOD}}</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://origa.uwuwu.net/blog/learn-hiragana-katakana"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/learn-hiragana-katakana"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/learn-hiragana-katakana"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/learn-hiragana-katakana"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/learn-hiragana-katakana"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/learn-hiragana-katakana"/>
+  </url>
+  <url>
+    <loc>https://origa.uwuwu.net/ja/blog/jlpt-n5-preparation</loc>
+    <lastmod>{{LASTMOD}}</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://origa.uwuwu.net/blog/jlpt-n5-preparation"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/jlpt-n5-preparation"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/jlpt-n5-preparation"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/jlpt-n5-preparation"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/jlpt-n5-preparation"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/jlpt-n5-preparation"/>
+  </url>
+  <url>
+    <loc>https://origa.uwuwu.net/ja/blog/japanese-textbooks-beginners</loc>
+    <lastmod>{{LASTMOD}}</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://origa.uwuwu.net/blog/japanese-textbooks-beginners"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/japanese-textbooks-beginners"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/japanese-textbooks-beginners"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/japanese-textbooks-beginners"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/japanese-textbooks-beginners"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/japanese-textbooks-beginners"/>
+  </url>
+  <url>
+    <loc>https://origa.uwuwu.net/ja/blog/how-many-kanji-to-learn</loc>
+    <lastmod>{{LASTMOD}}</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://origa.uwuwu.net/blog/how-many-kanji-to-learn"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/how-many-kanji-to-learn"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/how-many-kanji-to-learn"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/how-many-kanji-to-learn"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/how-many-kanji-to-learn"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/how-many-kanji-to-learn"/>
+  </url>
+  <url>
+    <loc>https://origa.uwuwu.net/ja/blog/learn-japanese-from-anime</loc>
+    <lastmod>{{LASTMOD}}</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://origa.uwuwu.net/blog/learn-japanese-from-anime"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/learn-japanese-from-anime"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/learn-japanese-from-anime"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/learn-japanese-from-anime"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/learn-japanese-from-anime"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/learn-japanese-from-anime"/>
+  </url>
+  <url>
+    <loc>https://origa.uwuwu.net/ja/blog/jlpt-2026-dates</loc>
+    <lastmod>{{LASTMOD}}</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://origa.uwuwu.net/blog/jlpt-2026-dates"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/jlpt-2026-dates"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/jlpt-2026-dates"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/jlpt-2026-dates"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/jlpt-2026-dates"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/jlpt-2026-dates"/>
+  </url>
+  <url>
+    <loc>https://origa.uwuwu.net/ja/blog/jlpt-n5-kanji-list</loc>
+    <lastmod>{{LASTMOD}}</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://origa.uwuwu.net/blog/jlpt-n5-kanji-list"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/jlpt-n5-kanji-list"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/jlpt-n5-kanji-list"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/jlpt-n5-kanji-list"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/jlpt-n5-kanji-list"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/jlpt-n5-kanji-list"/>
+  </url>
+  <url>
+    <loc>https://origa.uwuwu.net/ja/blog/is-kanji-hard-to-learn</loc>
+    <lastmod>{{LASTMOD}}</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://origa.uwuwu.net/blog/is-kanji-hard-to-learn"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/is-kanji-hard-to-learn"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/is-kanji-hard-to-learn"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/is-kanji-hard-to-learn"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/is-kanji-hard-to-learn"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/is-kanji-hard-to-learn"/>
+  </url>
+  <url>
+    <loc>https://origa.uwuwu.net/ja/blog/how-to-learn-japanese-by-yourself</loc>
+    <lastmod>{{LASTMOD}}</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://origa.uwuwu.net/blog/how-to-learn-japanese-by-yourself"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/how-to-learn-japanese-by-yourself"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/how-to-learn-japanese-by-yourself"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://origa.uwuwu.net/vi/blog/how-to-learn-japanese-by-yourself"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/how-to-learn-japanese-by-yourself"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/how-to-learn-japanese-by-yourself"/>
+  </url>
+  <url>
+    <loc>https://origa.uwuwu.net/ja/blog/jft-basic-ssw-japanese-test</loc>
+    <lastmod>{{LASTMOD}}</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://origa.uwuwu.net/blog/jft-basic-ssw-japanese-test"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://origa.uwuwu.net/ru/blog/jft-basic-ssw-japanese-test"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://origa.uwuwu.net/ko/blog/jft-basic-ssw-japanese-test"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://origa.uwuwu.net/ja/blog/jft-basic-ssw-japanese-test"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://origa.uwuwu.net/blog/jft-basic-ssw-japanese-test"/>
   </url>
 
 </urlset>

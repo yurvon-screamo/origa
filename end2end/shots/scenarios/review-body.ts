@@ -47,6 +47,12 @@ const PHRASE_LISTEN_MARKER = '[data-testid="phrase-audio-player"]';
 
 /** The question kinds of the review body, in the order the walk checks them. */
 export const QUESTION_MARKERS: ReadonlyArray<readonly [LessonKind, string]> = [
+  // A grammar quiz renders the same quiz option buttons as a plain quiz;
+  // its base-word line is the discriminator, so it must be probed first.
+  ["grammar-quiz", '[data-testid="lesson-grammar-base-word"]'],
+  // The example recall card owns its reveal control and advances with its
+  // own binary self-assessment — no other kind carries these markers.
+  ["example", '[data-testid="lesson-example-reveal"]'],
   ["quiz", 'button[data-testid^="quiz-option-"]'],
   ["yesno", '[data-testid="yesno-yes-btn"]'],
   ["audio-recall", '[data-testid="audio-recall-play-btn"]'],
@@ -54,7 +60,7 @@ export const QUESTION_MARKERS: ReadonlyArray<readonly [LessonKind, string]> = [
   ["normal", '[data-testid="lesson-show-answer-btn"]'],
   // Last: a known interactive kind must win when selectors overlap, so
   // every non-writing card pays no extra probe — a writing card alone
-  // waits out the five misses above (~10 s) before its own hit. Class
+  // waits out the seven misses above (~14 s) before its own hit. Class
   // selector: the drawing practice mounts without a test_id
   // (KanjiDrawingPractice defaults to an empty test_id and
   // WritingCard passes none), so the canvas carries no testid — the
@@ -161,6 +167,8 @@ export async function detectKindNow(page: Page): Promise<LessonKind> {
  * no row to prove.
  */
 const QUESTION_SHOTS: Readonly<Partial<Record<LessonKind, string>>> = {
+  "grammar-quiz": "lesson-grammar-base-word",
+  example: "lesson-example-reveal",
   quiz: "lesson-page",
   yesno: "yesno-yes-btn",
   normal: "lesson-show-answer-btn",
@@ -243,6 +251,54 @@ async function advancePastReveal(
  * dealt neither the order nor every goal fails as a drift — a fixed
  * hand has no rerolls.
  */
+interface CardStep {
+  kind: LessonKind;
+  framed: boolean;
+  stop: boolean;
+}
+
+/**
+ * Frames and advances one card. `null` means the hand ended or a pinned
+ * hand changed shape — both end the walk without a card to record.
+ */
+async function stepThroughCard(
+  page: Page,
+  sink: ShotSink,
+  card: number,
+  pin: { expect: LessonPin["expect"]; goals: ReadonlySet<string> } | undefined,
+): Promise<CardStep | null> {
+  const completeShown = await page
+    .getByTestId("lesson-complete-screen")
+    .waitFor({ state: "visible", timeout: 2_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (completeShown) return null;
+
+  const kind = await detectKind(page);
+  // A pinned hand is fixed: a card no marker knows means the product
+  // changed shape — the checks at the end name what the hand lacked.
+  if (kind === "unknown" && pin !== undefined) return null;
+  console.log(`[shots] card ${card}: kind ${kind}`);
+  // The writing card reveals by DRAWING strokes — it has no reveal
+  // control at all, so the reveal probe can never pass and a walk
+  // cannot advance past it. Stop here BEFORE the probe: with the check
+  // buried in the no-reveal branch a first-screen writing card would
+  // burn ~18 s of pointless probing and then die on the stale-selector
+  // guard. No frame either: the exam model grades the review-body
+  // wildcard against reveal/rating controls a canvas screen does not
+  // show — an uncalibrated capture would read as a finding.
+  if (kind === "writing") {
+    console.log(`[shots] card ${card}: writing card, the walk stops here`);
+    return { kind, framed: false, stop: true };
+  }
+  const framed = await frameQuestion(page, sink, kind, card);
+  // A card kind whose controls this walk does not know stops the walk,
+  // not the capture — the exam grades what was collected (a pinned
+  // walk reports it as a drift below).
+  const advanced = await advancePastReveal(page, card);
+  return { kind, framed, stop: advanced === "stop" };
+}
+
 export async function captureReviewBody(
   page: Page,
   sink: ShotSink,
@@ -252,37 +308,11 @@ export async function captureReviewBody(
   const capturedKinds = new Set<string>();
   const seenKinds: LessonKind[] = [];
   for (let card = 1; card <= maxCards; card++) {
-    const completeShown = await page
-      .getByTestId("lesson-complete-screen")
-      .waitFor({ state: "visible", timeout: 2_000 })
-      .then(() => true)
-      .catch(() => false);
-    if (completeShown) break;
-
-    const kind = await detectKind(page);
-    // A pinned hand is fixed: a card no marker knows means the product
-    // changed shape — the checks at the end name what the hand lacked.
-    if (kind === "unknown" && pin !== undefined) break;
-    seenKinds.push(kind);
-    console.log(`[shots] card ${card}: kind ${kind}`);
-    // The writing card reveals by DRAWING strokes — it has no reveal
-    // control at all, so the reveal probe can never pass and a walk
-    // cannot advance past it. Stop here BEFORE the probe: with the check
-    // buried in the no-reveal branch a first-screen writing card would
-    // burn ~18 s of pointless probing and then die on the stale-selector
-    // guard. No frame either: the exam model grades the review-body
-    // wildcard against reveal/rating controls a canvas screen does not
-    // show — an uncalibrated capture would read as a finding.
-    if (kind === "writing") {
-      console.log(`[shots] card ${card}: writing card, the walk stops here`);
-      break;
-    }
-    if (await frameQuestion(page, sink, kind, card)) capturedKinds.add(kind);
-    // A card kind whose controls this walk does not know stops the walk,
-    // not the capture — the exam grades what was collected (a pinned
-    // walk reports it as a drift below).
-    const step = await advancePastReveal(page, card);
-    if (step === "stop") break;
+    const step = await stepThroughCard(page, sink, card, pin);
+    if (step === null) break;
+    seenKinds.push(step.kind);
+    if (step.framed) capturedKinds.add(step.kind);
+    if (step.stop) break;
     // The order and the goals are in — no need to sample the rest of
     // the hand (a full-hand walk costs minutes per attempt against the
     // spec's fixed timeout).

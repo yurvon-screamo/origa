@@ -4,9 +4,9 @@
 //! router via `tower::ServiceExt::oneshot`, parse the resulting HTML with
 //! plain string assertions. `ALL_SLUGS` pins the full-coverage article
 //! cluster (every locale serves it natively) and is asserted across all 5
-//! locales (EN/RU/KO/VI/JA); partial-coverage clusters (EN+RU-only, JFT
-//! EN/RU/KO, VI-only) are covered by dedicated tests, plus the index page
-//! and the legacy-slug 308 redirect.
+//! locales (EN/RU/KO/VI/JA); partial-coverage clusters (JFT EN/RU/KO/JA,
+//! VI-only) are covered by dedicated tests, plus the index page and the
+//! legacy-slug 308 redirect.
 
 #![cfg(feature = "ssr")]
 
@@ -20,11 +20,12 @@ mod common;
 // Published article slugs
 // =========================================================================
 
-/// Canonical list of every published blog slug. Slugs with `en`/`ru` entries
-/// only (the 2026-08 cluster) are covered by the same tests as full-coverage
-/// slugs except where noted: hreflang expectations differ (see
-/// `article_hreflang_lists_exactly_its_translations`) and script-consistency
-/// checks skip EN-fallback renders. Locale-specific variants live in
+/// Canonical list of every published full-coverage blog slug. Each one is
+/// registered in five locales (EN/RU/KO/VI/JA), so hreflang expectations
+/// are uniform (see `article_hreflang_lists_exactly_its_translations`).
+/// Partial-coverage clusters (JFT EN/RU/KO/JA, three VI-only slugs) are
+/// checked in `tests/sitemap.rs` and `tests/seo_meta.rs`, not here.
+/// Locale-specific variants live in
 /// `content/blog/<locale>/<slug>.md`. The const is shared by every
 /// script-consistency test and the parameterized JSON-LD/hreflang tests so
 /// that adding a new article is a one-line edit (append here + register in
@@ -48,7 +49,7 @@ const ALL_SLUGS: &[&str] = &[
     "how-to-learn-japanese-by-yourself",
 ];
 // =========================================================================
-// Article pages — native rendering across all 4 locales
+// Article pages — native rendering across all 5 locales
 // =========================================================================
 
 #[tokio::test]
@@ -120,7 +121,7 @@ async fn all_article_urls_return_200() {
     // disk. The slug list is sourced from `ALL_SLUGS` so adding a new article
     // does not require touching this test.
     for slug in ALL_SLUGS {
-        for prefix in ["", "/ru", "/ko", "/vi"] {
+        for prefix in ["", "/ru", "/ko", "/vi", "/ja"] {
             let uri = format!("{prefix}/blog/{slug}");
             let (status, _) = get(&uri).await;
             assert_eq!(status, StatusCode::OK, "expected 200 for {uri}");
@@ -169,15 +170,15 @@ async fn seed_article_html_is_sanitized() {
 }
 
 // =========================================================================
-// hreflang — the full-coverage cluster carries a uniform 5-element set on
-// every article (en/ru/ko/vi + x-default); partial clusters (EN+RU-only,
-// JFT EN/RU/KO, VI-only) advertise only their own translations
+// hreflang — the full-coverage cluster carries a uniform 6-element set on
+// every article (en/ru/ko/vi/ja + x-default); partial clusters (JFT
+// EN/RU/KO/JA, VI-only) advertise only their own translations
 // =========================================================================
 
 #[tokio::test]
-async fn en_article_hreflang_lists_all_4_locales() {
+async fn en_article_hreflang_lists_all_5_locales() {
     let (_, body) = get("/blog/anki-alternative-japanese").await;
-    for locale in ["en", "ru", "ko", "vi"] {
+    for locale in ["en", "ru", "ko", "vi", "ja"] {
         let needle = format!(r#"hreflang="{locale}" href="https://"#);
         assert!(
             body.contains(&needle),
@@ -191,9 +192,9 @@ async fn en_article_hreflang_lists_all_4_locales() {
 }
 
 #[tokio::test]
-async fn ko_article_hreflang_includes_all_4_locales() {
-    // After Slice-2 the KO translation exists, so /ko/blog/<slug> is a
-    // native render (no fallback). Every translation must be advertised.
+async fn ko_article_hreflang_includes_all_5_locales() {
+    // The KO translation exists, so /ko/blog/<slug> is a native render
+    // (no fallback). Every translation must be advertised.
     let (_, body) = get("/ko/blog/anki-alternative-japanese").await;
     assert!(
         body.contains(r#"hreflang="ko" href="https://"#),
@@ -206,6 +207,14 @@ async fn ko_article_hreflang_includes_all_4_locales() {
     assert!(
         body.contains(r#"hreflang="ru" href="https://"#),
         "KO article must advertise hreflang=ru"
+    );
+    assert!(
+        body.contains(r#"hreflang="ja" href="https://"#),
+        "KO article must advertise hreflang=ja"
+    );
+    assert!(
+        body.contains(r#"hreflang="vi" href="https://"#),
+        "KO article must advertise hreflang=vi"
     );
 }
 
@@ -859,38 +868,43 @@ async fn all_blog_index_urls_return_200() {
 }
 
 #[tokio::test]
-async fn ja_blog_index_renders_empty_state_in_japanese() {
-    // JA ships no blog articles yet: the index must render the
-    // localized empty state rather than leaking EN articles into the JA URL
-    // space (list_by_locale is a strict locale filter).
+async fn ja_blog_index_lists_japanese_articles() {
+    // JA articles are published: the index lists all 17 native posts instead
+    // of the empty state (list_by_locale is a strict locale filter).
     let (status, body) = get("/ja/blog").await;
     assert_eq!(status, StatusCode::OK);
     assert!(
-        body.contains("公開された記事はまだありません"),
-        "JA blog index must show the Japanese empty state"
+        !body.contains("公開された記事はまだありません"),
+        "JA blog index must not show the empty state once JA articles ship"
     );
-    assert!(
-        !body.contains("blog-index__item-link"),
-        "JA blog index must not list EN articles"
+    assert_eq!(
+        body.matches("blog-index__item-link").count(),
+        17,
+        "JA blog index must list all 17 native articles"
     );
 }
 
 #[tokio::test]
-async fn ja_blog_article_falls_back_to_en_with_noindex_and_canonical() {
-    // /ja/blog/<existing-slug> has no JA translation: the EN article is
-    // served as a fallback with `noindex, follow` and a canonical pointing
-    // at the EN URL (same contract as every other non-native locale).
+async fn ja_blog_article_renders_native_without_noindex() {
+    // /ja/blog/<slug> now has a JA translation: the article renders natively
+    // with a JA canonical and hreflang alternates, no EN fallback signals.
     let (status, body) = get("/ja/blog/anki-alternative-japanese").await;
     assert_eq!(status, StatusCode::OK);
     assert!(
-        body.contains(r#"name="robots" content="noindex"#),
-        "JA fallback article must carry noindex"
+        !body.contains(r#"name="robots" content="noindex"#),
+        "JA native article must not carry noindex"
     );
     assert!(
         body.contains(
-            r#"rel="canonical" href="https://origa.uwuwu.net/blog/anki-alternative-japanese""#
+            r#"rel="canonical" href="https://origa.uwuwu.net/ja/blog/anki-alternative-japanese""#
         ),
-        "JA fallback article canonical must point at the EN URL"
+        "JA native article canonical must point at the JA URL"
+    );
+    assert!(
+        body.contains(
+            r#"hreflang="ja" href="https://origa.uwuwu.net/ja/blog/anki-alternative-japanese""#
+        ),
+        "JA native article must declare its own hreflang=ja alternate"
     );
 }
 
@@ -968,6 +982,7 @@ fn locale_prefix(locale: &str) -> &'static str {
         "ru" => "/ru",
         "ko" => "/ko",
         "vi" => "/vi",
+        "ja" => "/ja",
         other => panic!("unknown locale code {other:?}"),
     }
 }
@@ -1018,24 +1033,29 @@ async fn article_returns_200_with_h1(#[case] slug: &str, #[case] locale: &str) {
 #[case("learn-hiragana-katakana", "ru")]
 #[case("learn-hiragana-katakana", "ko")]
 #[case("learn-hiragana-katakana", "vi")]
+#[case("learn-hiragana-katakana", "ja")]
 #[case("jlpt-n5-preparation", "en")]
 #[case("jlpt-n5-preparation", "ru")]
 #[case("jlpt-n5-preparation", "ko")]
 #[case("jlpt-n5-preparation", "vi")]
+#[case("jlpt-n5-preparation", "ja")]
 #[case("japanese-textbooks-beginners", "en")]
 #[case("japanese-textbooks-beginners", "ru")]
 #[case("japanese-textbooks-beginners", "ko")]
 #[case("japanese-textbooks-beginners", "vi")]
+#[case("japanese-textbooks-beginners", "ja")]
 #[case("how-many-kanji-to-learn", "en")]
 #[case("how-many-kanji-to-learn", "ru")]
 #[case("how-many-kanji-to-learn", "ko")]
 #[case("how-many-kanji-to-learn", "vi")]
+#[case("how-many-kanji-to-learn", "ja")]
 #[case("learn-japanese-from-anime", "en")]
 #[case("learn-japanese-from-anime", "ru")]
 #[case("learn-japanese-from-anime", "ko")]
 #[case("learn-japanese-from-anime", "vi")]
-// Native-render smoke for the previously EN+RU-only cluster (now full
-// coverage): all four locales must render natively.
+#[case("learn-japanese-from-anime", "ja")]
+// Native-render smoke for the 2026-08 cluster, now full coverage: all five
+// locales must render natively (JA included).
 #[tokio::test]
 async fn full_coverage_cluster_returns_200_with_h1(#[case] slug: &str, #[case] locale: &str) {
     let uri = format!("{}/blog/{slug}", locale_prefix(locale));
@@ -1046,23 +1066,27 @@ async fn full_coverage_cluster_returns_200_with_h1(#[case] slug: &str, #[case] l
         "{uri}: article must render inside .blog-post; got first 600 chars: {}",
         body.chars().take(600).collect::<String>()
     );
+    assert!(
+        !body.contains("Showing English article"),
+        "{uri}: full-coverage slug must render natively, not as an EN fallback"
+    );
 }
 
-/// Full-coverage slugs advertise hreflang for all four locales plus
-/// x-default; partial (EN+RU) slugs advertise only {en, ru, x-default}.
+/// Full-coverage slugs advertise hreflang for all five locales plus
+/// x-default; partial clusters advertise only their own translations.
 #[rstest]
-#[case("anki-alternative-japanese", &["en", "ru", "ko", "vi"])]
-#[case("best-japanese-learning-app", &["en", "ru", "ko", "vi"])]
-#[case("learn-japanese-from-manga", &["en", "ru", "ko", "vi"])]
-#[case("japanese-ocr-app", &["en", "ru", "ko", "vi"])]
-#[case("best-japanese-learning-app-offline", &["en", "ru", "ko", "vi"])]
-#[case("japanese-ai-tutor", &["en", "ru", "ko", "vi"])]
-#[case("yaponskiy-s-nulya", &["en", "ru", "ko", "vi"])]
-#[case("learn-hiragana-katakana", &["en", "ru", "ko", "vi"])]
-#[case("jlpt-n5-preparation", &["en", "ru", "ko", "vi"])]
-#[case("japanese-textbooks-beginners", &["en", "ru", "ko", "vi"])]
-#[case("how-many-kanji-to-learn", &["en", "ru", "ko", "vi"])]
-#[case("learn-japanese-from-anime", &["en", "ru", "ko", "vi"])]
+#[case("anki-alternative-japanese", &["en", "ru", "ko", "vi", "ja"])]
+#[case("best-japanese-learning-app", &["en", "ru", "ko", "vi", "ja"])]
+#[case("learn-japanese-from-manga", &["en", "ru", "ko", "vi", "ja"])]
+#[case("japanese-ocr-app", &["en", "ru", "ko", "vi", "ja"])]
+#[case("best-japanese-learning-app-offline", &["en", "ru", "ko", "vi", "ja"])]
+#[case("japanese-ai-tutor", &["en", "ru", "ko", "vi", "ja"])]
+#[case("yaponskiy-s-nulya", &["en", "ru", "ko", "vi", "ja"])]
+#[case("learn-hiragana-katakana", &["en", "ru", "ko", "vi", "ja"])]
+#[case("jlpt-n5-preparation", &["en", "ru", "ko", "vi", "ja"])]
+#[case("japanese-textbooks-beginners", &["en", "ru", "ko", "vi", "ja"])]
+#[case("how-many-kanji-to-learn", &["en", "ru", "ko", "vi", "ja"])]
+#[case("learn-japanese-from-anime", &["en", "ru", "ko", "vi", "ja"])]
 #[tokio::test]
 async fn article_hreflang_lists_exactly_its_translations(
     #[case] slug: &str,
@@ -1081,7 +1105,7 @@ async fn article_hreflang_lists_exactly_its_translations(
         "EN article {slug} must declare hreflang=x-default"
     );
     // Alternates must point only at translations that exist: a full-coverage
-    // slug emits 4 locale alternates + x-default, a partial one 2 + x-default.
+    // slug emits 5 locale alternates + x-default, a partial one fewer.
     let expected = locales.len() + 1;
     let actual = body.matches(r#"rel="alternate" hreflang="#).count();
     assert_eq!(
@@ -1258,7 +1282,7 @@ async fn blog_article_emits_og_locale_alternates_for_translations() {
         body.contains(r#"property="og:locale" content="en_US""#),
         "EN article must declare og:locale=en_US"
     );
-    for alt in ["ru_RU", "ko_KR", "vi_VN"] {
+    for alt in ["ru_RU", "ko_KR", "vi_VN", "ja_JP"] {
         assert!(
             body.contains(&format!(
                 r#"property="og:locale:alternate" content="{alt}""#
@@ -1268,8 +1292,8 @@ async fn blog_article_emits_og_locale_alternates_for_translations() {
     }
     assert_eq!(
         body.matches(r#"property="og:locale:alternate""#).count(),
-        3,
-        "EN full-coverage article must emit exactly 3 alternates"
+        4,
+        "EN full-coverage article must emit exactly 4 alternates"
     );
 }
 
@@ -1280,7 +1304,7 @@ async fn ko_blog_article_og_alternates_exclude_self() {
         body.contains(r#"property="og:locale" content="ko_KR""#),
         "KO article must declare og:locale=ko_KR"
     );
-    for alt in ["en_US", "ru_RU", "vi_VN"] {
+    for alt in ["en_US", "ru_RU", "vi_VN", "ja_JP"] {
         assert!(
             body.contains(&format!(
                 r#"property="og:locale:alternate" content="{alt}""#
