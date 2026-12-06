@@ -3596,6 +3596,42 @@ rt {
   width: 100%;
 }
 
+/* The onboarding wizard scrolls the viewport itself (no inner scroll
+   container). Pin the already-rendered action row to the viewport bottom
+   so long steps keep BACK/NEXT reachable. Like .bottom-tab-bar, the bar
+   sits flush with the bottom and carries the device inset as INTERNAL
+   padding (ADR-026 §2): the opaque background covers the whole strip, so
+   no content shows through below the buttons. --idle keeps the scoring
+   step's empty container invisible instead of drawing a stray bar. */
+.onboarding-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  background: var(--bg-cream);
+  border-top: 1px solid var(--border-light);
+  padding-top: 8px;
+  padding-bottom: max(var(--safe-bottom), 8px);
+}
+
+.onboarding-actions--idle {
+  position: static;
+  background: transparent;
+  border-top: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* Only the desktop card is capped (lg: on the wrapper): a 390px viewport
+   already shows the full table and its rating buttons, so capping it there
+   would hide irregular readings with no defect to fix. Style the track only
+   where a cap applies; overlay scrollbars on mobile need no reserved gutter. */
+@media (min-width: 1024px) {
+  .counter-bindings-mutations {
+    scrollbar-width: thin;
+    scrollbar-color: var(--fg-muted) var(--bg-aged);
+  }
+}
+
 .card-layout-content {
   background: var(--bg-cream);
   padding: 16px;
@@ -6125,6 +6161,39 @@ rt {
   font-family: var(--font-serif);
   font-size: var(--text-sm, 16px);
   color: var(--fg-black);
+}
+
+/* Below 1024px the bottom tab bar is visible and the detail top bar no
+   longer fits on one line. Mirror the kanji/grammar detail mobile rule:
+   crumbs take their own row, desktop-only FSRS chrome goes away, actions
+   sit on the second row. The shell owns the bar clearance. */
+@media (max-width: 1023px) {
+  .counter-detail-container {
+    padding: 16px;
+  }
+
+  .counter-detail-top-bar {
+    flex-wrap: wrap;
+  }
+
+  .counter-detail-top-bar .counter-breadcrumbs {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .counter-detail-top-bar .fsrs-metrics {
+    display: none;
+  }
+
+  .counter-detail-top-bar .card-action-bar {
+    margin-left: auto;
+  }
+
+  /* Tooltips are hover-only affordances. Hidden ones still contribute to
+     document scrollWidth when their trigger sits near the right edge. */
+  .counter-detail-top-bar .tooltip {
+    display: none;
+  }
 }
 
 /* === Word Card Item — Redesigned === */
