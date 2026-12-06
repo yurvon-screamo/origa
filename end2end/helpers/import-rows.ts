@@ -8,6 +8,7 @@ export interface ImportRowMeasurement {
   countLines: number;
   wordLines: number;
   brokenNameWords: string[];
+  nameWordCount: number;
 }
 
 interface RowGeometry {
@@ -69,13 +70,20 @@ async function readGeometry(page: Page): Promise<RowGeometry[]> {
   });
 }
 
-async function readBrokenWords(page: Page): Promise<Record<string, string[]>> {
+interface WordIntegrity {
+  total: number;
+  broken: string[];
+}
+
+async function readWordIntegrity(
+  page: Page,
+): Promise<Record<string, WordIntegrity>> {
   return await page.evaluate(() => {
-    const result: Record<string, string[]> = {};
+    const result: Record<string, WordIntegrity> = {};
     document
       .querySelectorAll<HTMLElement>('[data-testid^="summary-step-name-"]')
       .forEach((name) => {
-        const broken: string[] = [];
+        const words: WordIntegrity = { total: 0, broken: [] };
         const walker = document.createTreeWalker(name, NodeFilter.SHOW_TEXT);
         let current: Node | null;
         while ((current = walker.nextNode())) {
@@ -86,11 +94,11 @@ async function readBrokenWords(page: Page): Promise<Record<string, string[]>> {
             const range = document.createRange();
             range.setStart(text, match.index);
             range.setEnd(text, match.index + match[0].length);
-            if (range.getClientRects().length > 1) broken.push(match[0]);
+            words.total += 1;
+            if (range.getClientRects().length > 1) words.broken.push(match[0]);
           }
         }
-        const id = name.getAttribute("data-testid") ?? "";
-        result[id] = broken;
+        result[name.getAttribute("data-testid") ?? ""] = words;
       });
     return result;
   });
@@ -101,14 +109,18 @@ export async function measureImportRows(
   page: Page,
 ): Promise<ImportRowMeasurement[]> {
   const geometry = await readGeometry(page);
-  const broken = await readBrokenWords(page);
-  return geometry.map((row) => ({
-    name: row.name,
-    nameToCountGap: row.nameToCountGap,
-    countToWordsGap: row.countToWordsGap,
-    wordsRight: row.wordsRight,
-    countLines: row.countLines,
-    wordLines: row.wordLines,
-    brokenNameWords: broken[row.nameId] ?? [],
-  }));
+  const integrity = await readWordIntegrity(page);
+  return geometry.map((row) => {
+    const words = integrity[row.nameId] ?? { total: 0, broken: [] };
+    return {
+      name: row.name,
+      nameToCountGap: row.nameToCountGap,
+      countToWordsGap: row.countToWordsGap,
+      wordsRight: row.wordsRight,
+      countLines: row.countLines,
+      wordLines: row.wordLines,
+      brokenNameWords: words.broken,
+      nameWordCount: words.total,
+    };
+  });
 }

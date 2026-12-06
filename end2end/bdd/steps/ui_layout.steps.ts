@@ -161,10 +161,13 @@ Then("имена строк импорта не рвутся посреди сл
   const broken = rows.flatMap((row) =>
     row.brokenNameWords.map((word) => `${row.name}: ${word}`),
   );
+  const measured = rows.reduce((total, row) => total + row.nameWordCount, 0);
   await test.info().attach("import-name-words", {
     body: JSON.stringify(rows),
     contentType: "application/json",
   });
+  expect(rows.length, "сводка показывает строки импорта").toBeGreaterThan(0);
+  expect(measured, "измерено хотя бы одно слово имени").toBeGreaterThan(0);
   expect(broken, `целые слова имён: ${JSON.stringify(broken)}`).toEqual([]);
 });
 
