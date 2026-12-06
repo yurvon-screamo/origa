@@ -304,7 +304,10 @@ Then("слова в таблице образования не рвутся", as
     };
   });
 
-  expect(table, "таблица «Как образовать» должна быть на детали").not.toBeNull();
+  expect(
+    table,
+    "таблица «Как образовать» должна быть на детали",
+  ).not.toBeNull();
   expect(table!.splitWords, "русские слова не рвутся").toBe(0);
   expect(table!.wordBreak).toBe("normal");
   expect(table!.overflowWrap).toBe("normal");
