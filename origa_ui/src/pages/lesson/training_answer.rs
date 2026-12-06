@@ -35,7 +35,7 @@ pub(super) fn TrainingAnswerSlide(
                     AcquaintanceSlideData::Vocabulary { word, translations, .. } => {
                         if reverse {
                             view! {
-                                <p class="font-serif text-5xl text-[var(--fg-black)] break-words">
+                                <p class="font-serif text-5xl text-[var(--fg-black)] word-presentation">
                                     <FuriganaText
                                         text=word
                                         known_kanji=known_kanji.get_untracked()
@@ -51,7 +51,7 @@ pub(super) fn TrainingAnswerSlide(
                             // текстовый фронт после раскрытия. Повтор
                             // доступен кнопкой в шапке (владелец, 2026-09-16).
                             view! {
-                                <p class="font-serif text-5xl text-[var(--fg-black)] break-words">
+                                <p class="font-serif text-5xl text-[var(--fg-black)] word-presentation">
                                     <FuriganaText
                                         text=word
                                         known_kanji=known_kanji.get_untracked()
