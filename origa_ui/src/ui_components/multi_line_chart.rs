@@ -172,10 +172,7 @@ mod tests {
         // Assert
         assert_eq!(
             selected,
-            vec![(
-                PADDING_LEFT as f64 + 240.0,
-                "25 ноя".to_string()
-            )]
+            vec![(PADDING_LEFT as f64 + 240.0, "25 ноя".to_string())]
         );
     }
 
@@ -232,7 +229,11 @@ pub fn MultiLineChart(
         let all_lines = lines.get();
         match all_lines.first() {
             Some(first) => select_x_labels(
-                &first.data.iter().map(|(label, _)| label.clone()).collect::<Vec<_>>(),
+                &first
+                    .data
+                    .iter()
+                    .map(|(label, _)| label.clone())
+                    .collect::<Vec<_>>(),
                 chart_width,
             ),
             None => Vec::new(),
