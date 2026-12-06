@@ -713,6 +713,7 @@ fn GrammarSlide(
                         content=Signal::derive(move || stored_how_to.get_value())
                         known_kanji=kk_for_how_to.clone()
                         variant=Signal::derive(|| MarkdownVariant::Compact)
+                        class=Signal::derive(|| "markdown-table-scroll".to_string())
                     />
                 </div>
             </Show>

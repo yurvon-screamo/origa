@@ -262,6 +262,55 @@ Given("у пользователя есть много грамматическ�
   await grammarPage.addSelectedRules();
 });
 
+Then("слова в таблице образования не рвутся", async ({ page }) => {
+  const table = await page.evaluate(() => {
+    const cards = [
+      ...document.querySelectorAll('[data-testid="grammar-how-to-form"]'),
+    ];
+    const card = cards.find(
+      (node) => node.getClientRects().length > 0 && node.querySelector("table"),
+    );
+    if (!card) return null;
+
+    const cells = [...card.querySelectorAll("td, th")];
+    const style = getComputedStyle(cells[0]!);
+    const wrapper = card.querySelector(".markdown-table-scroll > div");
+    const range = document.createRange();
+    let splitWords = 0;
+    for (const cell of cells) {
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        const text = node.textContent ?? "";
+        for (const match of text.matchAll(/[А-Яа-яЁё]{3,}/g)) {
+          const start = match.index ?? 0;
+          range.setStart(node, start);
+          range.setEnd(node, start + match[0].length);
+          const lines = new Set(
+            [...range.getClientRects()].map((rect) => Math.round(rect.top)),
+          );
+          if (lines.size > 1) splitWords++;
+        }
+      }
+    }
+    return {
+      splitWords,
+      wordBreak: style.wordBreak,
+      overflowWrap: style.overflowWrap,
+      lineBreak: style.lineBreak,
+      scrollable: wrapper
+        ? getComputedStyle(wrapper).overflowX === "auto"
+        : false,
+    };
+  });
+
+  expect(table, "таблица «Как образовать» должна быть на детали").not.toBeNull();
+  expect(table!.splitWords, "русские слова не рвутся").toBe(0);
+  expect(table!.wordBreak).toBe("normal");
+  expect(table!.overflowWrap).toBe("normal");
+  expect(table!.lineBreak).toBe("strict");
+  expect(table!.scrollable).toBe(true);
+});
 Then("подсказка хоткея практики локализована", async ({ page }) => {
   const hint = page
     .getByTestId("grammar-practice-next-btn")

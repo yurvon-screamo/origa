@@ -2474,6 +2474,18 @@ rt {
   border: 1px solid var(--border-light);
   padding: 0.5em;
   text-align: left;
+  /* The parent's emergency breakers split Russian words mid-token. Reset
+     them here; CJK wrapping stays legal, kinsoku forbids a leading small kana. */
+  word-break: normal;
+  overflow-wrap: normal;
+  line-break: strict;
+}
+
+/* Only the grammar "how to form" call sites opt in: the table scrolls inside
+   its card instead of widening the page. */
+.markdown-table-scroll > div {
+  overflow-x: auto;
+  min-width: 0;
 }
 
 .markdown-text th {

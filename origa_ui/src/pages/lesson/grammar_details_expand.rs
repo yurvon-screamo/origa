@@ -138,6 +138,7 @@ fn GrammarSection(title: String, content: String, known_kanji: HashSet<char>) ->
                     <MarkdownText
                         content=Signal::derive(move || content_stored.get_value())
                         known_kanji=kanji_stored.get_value()
+                        class=Signal::derive(|| "markdown-table-scroll".to_string())
                     />
                 </div>
             </div>
