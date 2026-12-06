@@ -246,7 +246,7 @@ pub fn SummaryStep(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                                             let icon = get_type_icon(&set_type_for_icon);
                                             if let Some(icon_path) = icon {
                                                 view! {
-                                                    <img src=icon_path class="w-6 h-6 object-contain" alt=type_label_for_img.clone() />
+                                                    <img src=icon_path class="w-5 h-5 object-contain" alt=type_label_for_img.clone() />
                                                 }.into_any()
                                             } else {
                                                 ().into_any()
@@ -257,10 +257,10 @@ pub fn SummaryStep(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                                         </Text>
                                     </div>
                                     <div class="summary-step-counts">
-                                        <Text size=TextSize::Small variant=TypographyVariant::Muted test_id=Signal::derive(move || format!("summary-step-type-count-{}", set_type_for_id_2.clone()))>
+                                        <Text size=TextSize::Small variant=TypographyVariant::Muted class=Signal::derive(|| "summary-step-count".to_string()) test_id=Signal::derive(move || format!("summary-step-type-count-{}", set_type_for_id_2.clone()))>
                                             {move || format!("({})", format_set_count(i18n, type_set_count.get()))}
                                         </Text>
-                                        <Text size=TextSize::Small variant=TypographyVariant::Muted test_id=Signal::derive(move || format!("summary-step-words-{}", set_type_for_id_3.clone()))>
+                                        <Text size=TextSize::Small variant=TypographyVariant::Muted class=Signal::derive(|| "summary-step-count".to_string()) test_id=Signal::derive(move || format!("summary-step-words-{}", set_type_for_id_3.clone()))>
                                             {move || format_word_count(i18n, type_word_count.get())}
                                         </Text>
                                         <div class="accordion-icon"></div>

@@ -1456,7 +1456,7 @@ input[type="submit"],
 }
 
 .accordion-header {
-  padding: 16px 20px;
+  padding: 8px 12px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -1470,12 +1470,13 @@ input[type="submit"],
 .summary-step-name {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   min-width: 0;
 }
 
 .summary-step-name-text {
   min-width: 0;
+  font-size: var(--text-label);
   overflow-wrap: anywhere;
 }
 
@@ -1485,6 +1486,10 @@ input[type="submit"],
   justify-content: flex-end;
   gap: 8px;
   white-space: nowrap;
+}
+
+.summary-step-counts .summary-step-count {
+  font-size: var(--text-2xs);
 }
 
 .accordion-header:hover {

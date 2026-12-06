@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { test, Given, Then } from "../fixtures";
+import { test, Given, When, Then } from "../fixtures";
 import { readStoredUser, writeStoredUser } from "../../shots/seed.ts";
 import { measureTextInk } from "../../helpers/text-ink.ts";
 import { measureImportRows } from "../../helpers/import-rows.ts";
@@ -151,6 +151,22 @@ Then(
     );
   },
 );
+
+When("пользователь устанавливает ширину 360px", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 844 });
+});
+
+Then("имена строк импорта не рвутся посреди слова", async ({ page }) => {
+  const rows = await measureImportRows(page);
+  const broken = rows.flatMap((row) =>
+    row.brokenNameWords.map((word) => `${row.name}: ${word}`),
+  );
+  await test.info().attach("import-name-words", {
+    body: JSON.stringify(rows),
+    contentType: "application/json",
+  });
+  expect(broken, `целые слова имён: ${JSON.stringify(broken)}`).toEqual([]);
+});
 
 Then("колонки строки импорта разделены и выровнены", async ({ page }) => {
   const rows = await measureImportRows(page);
