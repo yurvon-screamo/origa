@@ -409,7 +409,16 @@ pub fn Onboarding() -> impl IntoView {
                             </Show>
                         </div>
 
-                        <div class="onboarding-actions mt-8 flex justify-between">
+                        <div
+                            class=move || {
+                                let mut class = "onboarding-actions mt-8 flex justify-between".to_string();
+                                if matches!(state.get().current_step, OnboardingStep::Scoring) {
+                                    class.push_str(" onboarding-actions--idle");
+                                }
+                                class
+                            }
+                            data-testid="onboarding-actions"
+                        >
                             <div>
                                 <Show when=move || state.get().is_first_step()>
                                     <Button
