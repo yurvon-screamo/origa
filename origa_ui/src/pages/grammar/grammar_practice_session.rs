@@ -1,4 +1,4 @@
-use crate::i18n::use_i18n;
+use crate::i18n::{t, use_i18n};
 use crate::ui_components::{FuriganaText, Text, TextSize, TypographyVariant};
 use leptos::prelude::*;
 use leptos::wasm_bindgen::JsCast;
@@ -425,7 +425,7 @@ pub fn GrammarPracticeSession(
                             data-testid="grammar-practice-next-btn"
                             on:click=move |_| on_next()
                         >
-                            {next_text} <span class="kbd-hint">"[Space]"</span>
+                            {next_text} <span class="kbd-hint">{t!(i18n, lesson.space_key)}</span>
                         </button>
                     </div>
                 </Show>
@@ -460,7 +460,7 @@ pub fn GrammarPracticeSession(
                         >
                             {move || {
                                 i18n.get_keys().grammar_page().practice_again().inner().to_string()
-                            }} <span class="kbd-hint">"[Space]"</span>
+                            }} <span class="kbd-hint">{t!(i18n, lesson.space_key)}</span>
                         </button>
                     </div>
                 </div>

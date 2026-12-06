@@ -331,6 +331,14 @@ When("отвечает на все вопросы практики", async ({ pa
   }
 });
 
+Then("подсказка хоткея практики локализована", async ({ page }) => {
+  const hint = page
+    .getByTestId("grammar-practice-next-btn")
+    .locator(".kbd-hint");
+  await expect(hint).toBeVisible({ timeout: 10_000 });
+  await expect(hint).toHaveText("[Пробел]");
+});
+
 Then("отображается завершение практики", async ({ page }) => {
   await expect(page.getByTestId("grammar-practice-complete")).toBeVisible({
     timeout: 15_000,
