@@ -2,7 +2,8 @@
 //!
 //! Cargo parses `cargo:` directives (warnings, rerun triggers, rustc-env
 //! injection) from a build script's **stdout** only; stderr is diverted to
-//! the sidecar `target/{profile}/build/<pkg>-<hash>/stderr`, which no one
+//! the sidecar `target/{profile}/build/<pkg>-<hash>/stderr` before cargo 1.100
+//! and `target/{profile}/build/<pkg>/<hash>/run/stderr` after it, which no one
 //! reads in a default `cargo build`/CI run (it surfaces only under `-vv`).
 //! A `cargo:warning=...` line printed with `eprintln!` is therefore a
 //! **silent** warning: the build operator never sees it. That exact bug
@@ -103,8 +104,9 @@ fn no_build_script_prints_cargo_directives_to_stderr() {
             !prints_cargo_directive_to_stderr(&source),
             "{} prints a `cargo:` directive via eprintln! — cargo parses \
              directives from the build script's stdout only, so this warning \
-             is silently swallowed (stderr lands in target/*/build/*/stderr, \
-             invisible in a default build). Route it through println! like \
+             is silently swallowed (stderr lands in target/*/build/*/stderr \
+             or, on cargo 1.100, target/*/build/*/*/run/stderr — invisible in \
+             a default build). Route it through println! like \
              every other cargo: directive in the file (task #1483)",
             script.display()
         );
