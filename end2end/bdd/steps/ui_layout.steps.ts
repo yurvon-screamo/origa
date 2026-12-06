@@ -145,6 +145,10 @@ Then(
       contentType: "application/json",
     });
     expect(measurement, `${surface}: measured`).not.toBeNull();
+    expect(
+      measurement!.inkRects.length,
+      `${surface}: измерены чернила текста`,
+    ).toBeGreaterThan(0);
     expect(measurement!.overlaps, `${surface}: glyphs under the tag`).toBe(0);
     expect(measurement!.outside, `${surface}: glyphs outside their cell`).toBe(
       0,
