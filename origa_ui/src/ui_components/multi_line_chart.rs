@@ -12,7 +12,10 @@ const PADDING_TOP: u32 = 24;
 const LABEL_FONT_SIZE: u32 = 16;
 // IBM Plex Mono at 16 units advances ~0.6em per char. The longest date label
 // is six chars («30 ноя») ≈58 units; 8 units of air keeps neighbours apart.
-const X_LABEL_MIN_GAP: f64 = 66.0;
+// The first point sits on PADDING_LEFT, where a centered label would cover the
+// Y ticks, so it is never selected.
+const X_LABEL_HALF_WIDTH: f64 = 29.0;
+const X_LABEL_MIN_GAP: f64 = X_LABEL_HALF_WIDTH * 2.0 + 8.0;
 const MAX_LABEL_CANDIDATES: usize = 6;
 
 #[derive(Clone)]
@@ -80,7 +83,7 @@ fn select_x_labels(labels: &[String], chart_width: u32) -> Vec<(f64, String)> {
     let step_x = chart_width as f64 / (count - 1) as f64;
     let step = count.div_ceil(MAX_LABEL_CANDIDATES);
     let candidates: Vec<usize> = (0..count)
-        .filter(|i| *i == 0 || *i == count - 1 || i % step == 0)
+        .filter(|i| *i == count - 1 || (i % step == 0 && *i != 0))
         .collect();
 
     let mut kept: Vec<(f64, String)> = Vec::new();
@@ -173,6 +176,20 @@ mod tests {
         assert_eq!(
             selected,
             vec![(PADDING_LEFT as f64 + 240.0, "25 ноя".to_string())]
+        );
+    }
+
+    #[test]
+    fn first_x_tick_does_not_cover_y_axis_labels() {
+        // Arrange
+        let labels: Vec<String> = (0..18).map(|i| format!("{i} ноя")).collect();
+        // Act
+        let selected = select_x_labels(&labels, 480);
+        // Assert
+        let first_x = selected.first().unwrap().0;
+        assert!(
+            first_x - X_LABEL_HALF_WIDTH >= PADDING_LEFT as f64,
+            "first X label starts at {first_x}, overlapping the Y ticks"
         );
     }
 
