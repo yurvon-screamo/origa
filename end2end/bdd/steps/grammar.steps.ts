@@ -282,6 +282,15 @@ Then("отображаются варианты ответа практики", 
   });
 });
 
+When("отвечает на первый вопрос практики", async ({ page }) => {
+  const option = page.getByTestId("grammar-practice-option-0");
+  await expect(option).toBeVisible({ timeout: 10_000 });
+  await option.click();
+  await expect(page.getByTestId("grammar-practice-next-btn")).toBeVisible({
+    timeout: 10_000,
+  });
+});
+
 When("отвечает на все вопросы практики", async ({ page }) => {
   // Each question: pick the first option, then advance via Next. After an
   // option is clicked the practice session locks all options (pointer-
