@@ -1,7 +1,10 @@
 import { expect } from "@playwright/test";
 import { test, Given, When, Then } from "../fixtures";
 import { readStoredUser, writeStoredUser } from "../../shots/seed.ts";
-import { measureTextInk } from "../../helpers/text-ink.ts";
+import {
+  GRAMMAR_HERO_CARD_SELECTOR,
+  measureTextInk,
+} from "../../helpers/text-ink.ts";
 import { measureImportRows } from "../../helpers/import-rows.ts";
 import { completeOnboardingToScoring } from "../../helpers/onboarding.ts";
 import { OnboardingPage } from "../../pages";
@@ -128,7 +131,7 @@ const SURFACES = {
     text: "grammar-detail-meaning-mobile",
     // The JP rule form used to share the badge row and has no test id.
     // Measure every glyph of the hero card, not only the marked RU meaning.
-    cardSelector: ".grammar-detail-hero-card",
+    cardSelector: GRAMMAR_HERO_CARD_SELECTOR,
   },
 } as const;
 

@@ -1,17 +1,30 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { Given, When, Then } from "../fixtures";
 import { GrammarPage, WordsPage } from "../../pages";
+
+async function addGrammarRule(page: Page, title: string): Promise<void> {
+  const grammarPage = new GrammarPage(page);
+  await grammarPage.goto();
+  await expect(grammarPage.grammarPage).toBeVisible({ timeout: 15_000 });
+  await grammarPage.openAddModal();
+  await grammarPage.selectRule(title);
+  await grammarPage.addSelectedRules();
+  await expect(grammarPage.grammarGrid).toBeVisible({ timeout: 30_000 });
+}
 
 Given(
   "у пользователя есть добавленная грамматическая карточка",
   async ({ page }) => {
-    const grammarPage = new GrammarPage(page);
-    await grammarPage.goto();
-    await expect(grammarPage.grammarPage).toBeVisible({ timeout: 15_000 });
-    await grammarPage.openAddModal();
-    await grammarPage.selectRule("～ます");
-    await grammarPage.addSelectedRules();
-    await expect(grammarPage.grammarGrid).toBeVisible({ timeout: 30_000 });
+    await addGrammarRule(page, "～ます");
+  },
+);
+
+// The mobile hero badge used to sit in the JP form row. A three-character
+// rule never reaches the badge, so the guard needs a long N5 title here.
+Given(
+  "у пользователя есть добавленная грамматическая карточка с длинным названием",
+  async ({ page }) => {
+    await addGrammarRule(page, "～は～じゃありません");
   },
 );
 
