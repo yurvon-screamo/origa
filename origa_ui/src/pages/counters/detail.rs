@@ -258,7 +258,7 @@ pub fn CountersDetail() -> impl IntoView {
                     Some(view! {
                         // Breadcrumbs + Actions
                         <div class="counter-detail-top-bar">
-                            <div class="counter-breadcrumbs">
+                            <div class="counter-breadcrumbs" data-testid="counters-detail-breadcrumbs">
                                 <A href="/counters">{breadcrumbs_label}</A>
                                 <span class="counter-breadcrumbs-separator">"/"</span>
                                 <span class="counter-breadcrumbs-current">
