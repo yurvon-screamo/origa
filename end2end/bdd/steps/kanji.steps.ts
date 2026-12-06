@@ -189,10 +189,11 @@ function contrastAgainstPaper(border: string, paper: string): number {
   const channels = (color: string): number[] => {
     const match = color.match(/rgba?\(([^)]+)\)/);
     if (!match) throw new Error(`unexpected computed color: ${color}`);
-    return match[1]
-      .split(",")
-      .slice(0, 3)
-      .map((part) => Number(part.trim()));
+    const parts = match[1].split(",").map((part) => Number(part.trim()));
+    if (parts.length > 3 && parts[3] < 1) {
+      throw new Error(`a translucent boundary is not a visible one: ${color}`);
+    }
+    return parts.slice(0, 3);
   };
   const luminance = (color: string): number => {
     const linear = channels(color).map((value) => {
@@ -207,13 +208,11 @@ function contrastAgainstPaper(border: string, paper: string): number {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-When("пользователь открывает вкладку написания кандзи", async ({ page }) => {
+Then("отображается поле написания кандзи", async ({ page }) => {
   const kanjiPage = new KanjiPage(page);
-  // Desktop shows the writing column inline; the phone layout gates it
-  // behind the tab. Both branches must end with a visible canvas.
-  if (await kanjiPage.writingTab.isVisible().catch(() => false)) {
-    await kanjiPage.writingTab.click();
-  }
+  // The BDD project is desktop Chrome: the writing column is inline.
+  // The phone's «НАПИСАНИЕ» tab is exercised by the kanji-writing-practice
+  // shot, not by this step.
   await expect(kanjiPage.drawingCanvas).toBeVisible({ timeout: 120_000 });
 });
 

@@ -282,14 +282,29 @@ Then("отображаются варианты ответа практики", 
   });
 });
 
-When("отвечает на первый вопрос практики", async ({ page }) => {
+When("даёт неверный ответ в сессии практики", async ({ page }) => {
   const grammarPage = new GrammarPage(page);
   const first = grammarPage.practiceOptions[0];
-  await expect(first).toBeVisible({ timeout: 10_000 });
-  const classes = (await first.getAttribute("class")) ?? "";
-  expect(classes).not.toContain("pointer-events-none");
-  await first.click();
-  await expect(grammarPage.practiceNextBtn).toBeVisible({ timeout: 10_000 });
+  // The generator draws the correct index from entropy; one preset
+  // question gives a wrong answer with probability 3/4. Cycles through
+  // «Ответ → Следующий → Ещё раз» give each round a fresh draw.
+  const MAX_ROUNDS = 30;
+  for (let round = 0; round < MAX_ROUNDS; round += 1) {
+    await expect(first).toBeVisible({ timeout: 10_000 });
+    await first.click();
+    await expect(grammarPage.practiceNextBtn).toBeVisible({ timeout: 10_000 });
+    const classes = (await first.getAttribute("class")) ?? "";
+    if (classes.includes("quiz-option-wrong")) return;
+    await grammarPage.practiceNextBtn.click();
+    await expect(grammarPage.practiceComplete).toBeVisible({
+      timeout: 10_000,
+    });
+    await grammarPage.practiceAgainBtn.click();
+    await expect(grammarPage.practiceProgress).toBeVisible({
+      timeout: 10_000,
+    });
+  }
+  throw new Error("a wrong answer never appeared within 30 practice rounds");
 });
 
 Then(
@@ -314,50 +329,40 @@ Then(
   },
 );
 
-Then(
-  "знак Success остаётся только на верном варианте ответа",
-  async ({ page }) => {
-    const options = page.getByTestId(/^grammar-practice-option-/);
-    const badges = await options.evaluateAll((elements) =>
-      elements.map((element) => ({
-        classes: element.className,
-        content: getComputedStyle(element, "::after").content,
-      })),
-    );
-    const marked = badges.filter((badge) =>
-      /quiz-option-(correct|wrong)/.test(badge.classes),
-    );
-    expect(
-      marked.length,
-      "the given answer and the revealed correct option must be marked",
-    ).toBeGreaterThanOrEqual(1);
-    for (const badge of marked) {
-      expect(badge.content, "the badge must render on its own button").toMatch(
-        /[✓✕]/,
-      );
-    }
-    for (const badge of badges.filter((item) =>
-      item.classes.includes("quiz-option-correct"),
-    )) {
-      expect(
-        badge.content,
-        "only the correct option carries the check",
-      ).toContain("✓");
-    }
-    const sectionFrame = await page
-      .getByTestId("grammar-detail-container")
-      .evaluate((element) => {
-        const card = element.querySelector(".grammar-detail-section-card");
-        return card === null
-          ? "none"
-          : getComputedStyle(card, "::after").content;
-      });
-    expect(
-      sectionFrame,
-      "no verdict badge may hang on the section frame",
-    ).not.toMatch(/[✓✕]/);
-  },
-);
+Then("знаки вердикта соответствуют классу каждой опции", async ({ page }) => {
+  const options = page.getByTestId(/^grammar-practice-option-/);
+  await expect(options).toHaveCount(4, { timeout: 10_000 });
+  const badges = await options.evaluateAll((elements) =>
+    elements.map((element) => ({
+      classes: element.className,
+      content: getComputedStyle(element, "::after").content,
+    })),
+  );
+  const byClass = (name: string) =>
+    badges.filter((badge) => badge.classes.includes(name));
+
+  // The When-step guarantees a wrong answer: the selected button owns
+  // the cross, the revealed option keeps the check, the two distractors
+  // stay unmarked. The badge is the ::after of its own button.
+  expect(
+    byClass("quiz-option-wrong"),
+    "one selected wrong option",
+  ).toHaveLength(1);
+  expect(
+    byClass("quiz-option-correct"),
+    "one revealed correct option",
+  ).toHaveLength(1);
+  expect(byClass("quiz-option-dimmed"), "two dimmed distractors").toHaveLength(
+    2,
+  );
+  expect(byClass("quiz-option-wrong")[0].content).toContain("✕");
+  expect(byClass("quiz-option-wrong")[0].content).not.toContain("✓");
+  expect(byClass("quiz-option-correct")[0].content).toContain("✓");
+  expect(byClass("quiz-option-correct")[0].content).not.toContain("✕");
+  for (const dimmed of byClass("quiz-option-dimmed")) {
+    expect(dimmed.content).toBe("none");
+  }
+});
 
 When("отвечает на все вопросы практики", async ({ page }) => {
   // Each question: pick the first option, then advance via Next. After an
