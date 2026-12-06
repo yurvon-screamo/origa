@@ -8,9 +8,11 @@ const MIN_PAGE_PADDING = 16;
 const DEVICE_INSET = 48;
 
 /**
- * Geometry of the mobile shell (uwuwu#1936): page width, the onboarding
- * action bar and the counter tab label. All assertions read layout rects,
- * not implementation state, so they stay red until the CSS actually fits.
+ * Mobile shell regressions (uwuwu#1936): page width and the two-row detail
+ * header, the onboarding action bar and tab label, and the counter pack
+ * table wrapper. Most assertions read layout rects and stay red until the
+ * CSS actually fits; the scoring-bar guard also reads computed style to
+ * prove the empty container carries no bar decoration.
  */
 
 async function viewport(page: Page) {

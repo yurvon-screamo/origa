@@ -142,6 +142,14 @@ export const grammarDetailScenario: ShotScenario = {
       timeout: 15_000,
     });
     await framePractice(page, "grammar-practice-progress");
+    // The furigana dictionary is installed asynchronously after the profile
+    // loads. Without this wait the first desktop pass captured the practice
+    // frames before the ruby readings arrived (uwuwu#1936). The ruby has no
+    // test id; hidden rubies carry .furigana-hidden until the reading lands.
+    await page
+      .locator(".furigana-ruby:not(.furigana-hidden)")
+      .first()
+      .waitFor({ state: "visible", timeout: 120_000 });
     await sink.shot("grammar-practice-question", {
       marker: "grammar-practice-progress",
     });
