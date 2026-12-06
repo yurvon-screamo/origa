@@ -10,76 +10,105 @@ export interface ImportRowMeasurement {
   brokenNameWords: string[];
 }
 
-/**
- * Reads the visible accordion rows of the import summary using the test ids
- * the component exposes (`summary-step-name-*`, `summary-step-type-count-*`,
- * `summary-step-words-*`). The Range walks are inlined because page.evaluate
- * serialises its callback.
- */
-export async function measureImportRows(
-  page: Page,
-): Promise<ImportRowMeasurement[]> {
+interface RowGeometry {
+  name: string;
+  nameId: string;
+  nameToCountGap: number;
+  countToWordsGap: number;
+  wordsRight: number;
+  countLines: number;
+  wordLines: number;
+}
+
+async function readGeometry(page: Page): Promise<RowGeometry[]> {
   return await page.evaluate(() => {
-    const find = (header: HTMLElement, prefix: string) =>
+    const nodes = (node: Element) => {
+      const found: Text[] = [];
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+      let current: Node | null;
+      while ((current = walker.nextNode())) found.push(current as Text);
+      return found;
+    };
+    const lines = (node: Element | undefined) => {
+      if (!node) return 0;
+      const rows = nodes(node).flatMap((text) => {
+        if (!text.textContent?.trim()) return [];
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        return Array.from(range.getClientRects());
+      });
+      return new Set(rows.map((rect) => Math.round(rect.y))).size;
+    };
+    const find = (header: Element, prefix: string) =>
       Array.from(header.querySelectorAll<HTMLElement>("*")).find((node) =>
         node.dataset.testid?.startsWith(prefix),
       );
-    const lines = (node: HTMLElement | undefined) => {
-      if (!node) return 0;
-      const rows = new Set<number>();
-      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
-      let current: Node | null;
-      while ((current = walker.nextNode())) {
-        if (!(current.textContent ?? "").trim()) continue;
-        const range = document.createRange();
-        range.selectNodeContents(current);
-        for (const rect of Array.from(range.getClientRects())) {
-          rows.add(Math.round(rect.y));
-        }
-      }
-      return rows.size;
-    };
-    const brokenWords = (node: HTMLElement | undefined) => {
-      if (!node) return [];
-      const broken: string[] = [];
-      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
-      let current: Node | null;
-      while ((current = walker.nextNode())) {
-        const text = current.textContent ?? "";
-        const pattern = /\S+/g;
-        let match: RegExpExecArray | null;
-        while ((match = pattern.exec(text))) {
-          const range = document.createRange();
-          range.setStart(current, match.index);
-          range.setEnd(current, match.index + match[0].length);
-          if (range.getClientRects().length > 1) broken.push(match[0]);
-        }
-      }
-      return broken;
-    };
-    const headers = Array.from(
+    const gap = (left: Element | undefined, right: Element | undefined) =>
+      left && right
+        ? right.getBoundingClientRect().left -
+          left.getBoundingClientRect().right
+        : NaN;
+    return Array.from(
       document.querySelectorAll<HTMLElement>(
         '[data-testid="summary-step-accordion-header"]',
       ),
-    );
-    return headers.map((header) => {
+    ).map((header) => {
       const name = find(header, "summary-step-name-");
       const count = find(header, "summary-step-type-count-");
       const words = find(header, "summary-step-words-");
-      const nameBox = name?.getBoundingClientRect();
-      const countBox = count?.getBoundingClientRect();
-      const wordsBox = words?.getBoundingClientRect();
       return {
         name: name?.textContent?.trim().slice(0, 24) ?? "",
-        nameToCountGap:
-          nameBox && countBox ? countBox.left - nameBox.right : NaN,
-        countToWordsGap:
-          countBox && wordsBox ? wordsBox.left - countBox.right : NaN,
-        wordsRight: wordsBox?.right ?? NaN,
+        nameId: name?.getAttribute("data-testid") ?? "",
+        nameToCountGap: gap(name, count),
+        countToWordsGap: gap(count, words),
+        wordsRight: words?.getBoundingClientRect().right ?? NaN,
         countLines: lines(count),
         wordLines: lines(words),
-        brokenNameWords: brokenWords(name),
       };
     });
   });
+}
+
+async function readBrokenWords(page: Page): Promise<Record<string, string[]>> {
+  return await page.evaluate(() => {
+    const result: Record<string, string[]> = {};
+    document
+      .querySelectorAll<HTMLElement>('[data-testid^="summary-step-name-"]')
+      .forEach((name) => {
+        const broken: string[] = [];
+        const walker = document.createTreeWalker(name, NodeFilter.SHOW_TEXT);
+        let current: Node | null;
+        while ((current = walker.nextNode())) {
+          const text = current as Text;
+          const pattern = /\S+/g;
+          let match: RegExpExecArray | null;
+          while ((match = pattern.exec(text.textContent ?? ""))) {
+            const range = document.createRange();
+            range.setStart(text, match.index);
+            range.setEnd(text, match.index + match[0].length);
+            if (range.getClientRects().length > 1) broken.push(match[0]);
+          }
+        }
+        const id = name.getAttribute("data-testid") ?? "";
+        result[id] = broken;
+      });
+    return result;
+  });
+}
+
+/** Geometry and word integrity of the import summary rows. */
+export async function measureImportRows(
+  page: Page,
+): Promise<ImportRowMeasurement[]> {
+  const geometry = await readGeometry(page);
+  const broken = await readBrokenWords(page);
+  return geometry.map((row) => ({
+    name: row.name,
+    nameToCountGap: row.nameToCountGap,
+    countToWordsGap: row.countToWordsGap,
+    wordsRight: row.wordsRight,
+    countLines: row.countLines,
+    wordLines: row.wordLines,
+    brokenNameWords: broken[row.nameId] ?? [],
+  }));
 }
