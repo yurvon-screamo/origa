@@ -294,15 +294,18 @@ Then("таблица пачки прокручивается внутри обё
   expect(info.rootScroll).toBeLessThanOrEqual(info.rootClient! + 1);
 });
 
-Then("таблица пачки не имеет внутренней прокрутки на мобильном", async ({ page }) => {
-  const info = await page
-    .getByTestId("counter-binding-mutations")
-    .evaluate((el) => ({
-      scrollHeight: el.scrollHeight,
-      clientHeight: el.clientHeight,
-    }));
-  expect(info.scrollHeight).toBeLessThanOrEqual(info.clientHeight + 1);
-});
+Then(
+  "таблица пачки не имеет внутренней прокрутки на мобильном",
+  async ({ page }) => {
+    const info = await page
+      .getByTestId("counter-binding-mutations")
+      .evaluate((el) => ({
+        scrollHeight: el.scrollHeight,
+        clientHeight: el.clientHeight,
+      }));
+    expect(info.scrollHeight).toBeLessThanOrEqual(info.clientHeight + 1);
+  },
+);
 
 Then("последняя строка таблицы пачки достижима", async ({ page }) => {
   const wrapper = page.getByTestId("counter-binding-mutations");
