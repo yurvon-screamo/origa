@@ -126,10 +126,18 @@ const SURFACES = {
   "grammar-hero-mobile": {
     tag: "grammar-detail-status-mobile",
     text: "grammar-detail-meaning-mobile",
+    // The JP rule form used to share the badge row and has no test id.
+    // Measure every glyph of the hero card, not only the marked RU meaning.
+    cardSelector: ".grammar-detail-hero-card",
   },
 } as const;
 
 type SurfaceId = keyof typeof SURFACES;
+interface SurfaceSpec {
+  tag: string;
+  text: string;
+  cardSelector?: string;
+}
 
 Then(
   "статус-тег {string} не перекрывает чернила текста",
@@ -138,8 +146,10 @@ Then(
       throw new Error(`unknown surface ${rawSurface}`);
     }
     const surface = rawSurface as SurfaceId;
-    const pair = SURFACES[surface];
-    const measurement = await measureTextInk(page, pair.tag, pair.text);
+    const pair: SurfaceSpec = SURFACES[surface];
+    const measurement = await measureTextInk(page, pair.tag, pair.text, {
+      cardSelector: pair.cardSelector,
+    });
     await test.info().attach(`ink-${surface}`, {
       body: JSON.stringify(measurement),
       contentType: "application/json",
@@ -201,6 +211,12 @@ Then("колонки строки импорта разделены и выро�
       row.countToWordsGap,
       `gap between counters in ${row.name}`,
     ).toBeGreaterThanOrEqual(8);
+    // The set count and the word count are one right-aligned group: the
+    // old layout put the set count next to the name (gap in the hundreds).
+    expect(
+      row.countToWordsGap,
+      `counters stay in one right group in ${row.name}`,
+    ).toBeLessThanOrEqual(16);
     expect(row.countLines, `set count stays on one line in ${row.name}`).toBe(
       1,
     );
