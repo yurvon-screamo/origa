@@ -2580,6 +2580,22 @@ rt {
   max-width: 100%;
 }
 
+/* Long lesson labels with a kbd hint wrap on narrow windows instead of
+   ellipsing. Height stays at or above the existing ~40px mobile button. */
+@media (max-width: 639px) {
+  .btn.btn-multiline {
+    height: auto;
+    min-height: 40px;
+  }
+
+  .btn.btn-multiline .btn-text {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.4;
+  }
+}
+
 .btn-text-hidden {
   opacity: 0;
 }

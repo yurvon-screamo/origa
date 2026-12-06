@@ -184,6 +184,25 @@ Then("отображаются кнопки оценки тренировки", 
   await expect(page.getByTestId("acquaintance-rating-remember")).toBeVisible();
 });
 
+Then("подписи кнопок оценки не обрезаются", async ({ page }) => {
+  const labels = await page
+    .getByTestId(/acquaintance-rating-/)
+    .locator(".btn-text")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => ({
+        text: node.textContent?.trim() ?? "",
+        clipped: node.scrollWidth > node.clientWidth + 1,
+      })),
+    );
+  expect(labels, "кнопки оценки должны содержать подписи").not.toHaveLength(
+    0,
+  );
+  expect(
+    labels.filter((label) => label.clipped),
+    `подписи не должны обрезаться: ${JSON.stringify(labels)}`,
+  ).toEqual([]);
+});
+
 Then("отображается рука знакомства с карточкой", async ({ page }) => {
   await expect(page.getByTestId("acquaintance-view")).toBeVisible({
     timeout: 15_000,
