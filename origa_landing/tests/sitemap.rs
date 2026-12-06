@@ -101,9 +101,10 @@ fn alternate_pairs(url_block: &str) -> Vec<(String, String)> {
     pairs
 }
 
-/// Locale codes and URL prefixes, shared by the whole gate. A new locale
-/// must be added here once; both the href builder and the path parser read
-/// this list.
+/// Locale codes and URL prefixes for the sitemap gate: the href builder,
+/// the path parser and the blog content↔sitemap parity read this list. Docs
+/// keep their own four-locale list (JA docs still fall back to EN), and
+/// partial coverage classes are pinned separately in `expected_coverage`.
 const SITEMAP_LOCALES: &[(&str, &str)] = &[
     ("en", ""),
     ("ru", "/ru"),
@@ -357,16 +358,10 @@ fn lastmod_values_are_not_uniform_across_urls() {
     );
 }
 
-/// Locale directory → sitemap path prefix. Blog ships in five locales;
-/// docs ship in four (the JA docs files on disk still fall back to EN and
-/// stay out of the sitemap — issue #772).
-const BLOG_CONTENT_LOCALES: &[(&str, &str)] = &[
-    ("en", ""),
-    ("ru", "/ru"),
-    ("ko", "/ko"),
-    ("vi", "/vi"),
-    ("ja", "/ja"),
-];
+/// Locale directory → sitemap path prefix. Blog covers every locale the
+/// sitemap knows (derived from the single list); docs ship in four (the JA
+/// docs files on disk still fall back to EN and stay out — issue #772).
+const BLOG_CONTENT_LOCALES: &[(&str, &str)] = SITEMAP_LOCALES;
 const DOCS_CONTENT_LOCALES: &[(&str, &str)] =
     &[("en", ""), ("ru", "/ru"), ("ko", "/ko"), ("vi", "/vi")];
 

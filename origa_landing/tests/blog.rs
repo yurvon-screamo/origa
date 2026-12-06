@@ -4,9 +4,9 @@
 //! router via `tower::ServiceExt::oneshot`, parse the resulting HTML with
 //! plain string assertions. `ALL_SLUGS` pins the full-coverage article
 //! cluster (every locale serves it natively) and is asserted across all 5
-//! locales (EN/RU/KO/VI/JA); partial-coverage clusters (EN+RU-only, JFT
-//! EN/RU/KO, VI-only) are covered by dedicated tests, plus the index page
-//! and the legacy-slug 308 redirect.
+//! locales (EN/RU/KO/VI/JA); partial-coverage clusters (JFT EN/RU/KO/JA,
+//! VI-only) are covered by dedicated tests, plus the index page and the
+//! legacy-slug 308 redirect.
 
 #![cfg(feature = "ssr")]
 
@@ -120,7 +120,7 @@ async fn all_article_urls_return_200() {
     // disk. The slug list is sourced from `ALL_SLUGS` so adding a new article
     // does not require touching this test.
     for slug in ALL_SLUGS {
-        for prefix in ["", "/ru", "/ko", "/vi"] {
+        for prefix in ["", "/ru", "/ko", "/vi", "/ja"] {
             let uri = format!("{prefix}/blog/{slug}");
             let (status, _) = get(&uri).await;
             assert_eq!(status, StatusCode::OK, "expected 200 for {uri}");
