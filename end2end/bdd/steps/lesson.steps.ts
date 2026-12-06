@@ -203,6 +203,22 @@ Then("подписи кнопок оценки не обрезаются", async
   ).toEqual([]);
 });
 
+Then("крупное слово переносится по правилам kinsoku", async ({ page }) => {
+  const word = page.locator(".word-presentation").first();
+  await expect(word).toBeVisible({ timeout: 10_000 });
+  const style = await word.evaluate((node) => {
+    const computed = getComputedStyle(node);
+    return {
+      lineBreak: computed.lineBreak,
+      wordBreak: computed.wordBreak,
+      overflowWrap: computed.overflowWrap,
+    };
+  });
+  expect(style.lineBreak).toBe("strict");
+  expect(style.wordBreak).toBe("normal");
+  expect(style.overflowWrap).toBe("normal");
+});
+
 Then("отображается рука знакомства с карточкой", async ({ page }) => {
   await expect(page.getByTestId("acquaintance-view")).toBeVisible({
     timeout: 15_000,
