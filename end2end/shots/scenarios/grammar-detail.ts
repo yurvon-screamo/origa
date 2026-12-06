@@ -144,12 +144,20 @@ export const grammarDetailScenario: ShotScenario = {
     await framePractice(page, "grammar-practice-progress");
     // The furigana dictionary is installed asynchronously after the profile
     // loads. Without this wait the first desktop pass captured the practice
-    // frames before the ruby readings arrived (uwuwu#1936). The ruby has no
-    // test id; hidden rubies carry .furigana-hidden until the reading lands.
-    await page
-      .locator(".furigana-ruby:not(.furigana-hidden)")
-      .first()
-      .waitFor({ state: "visible", timeout: 120_000 });
+    // frames before the ruby readings arrived (uwuwu#1936). Check the text,
+    // not visibility: rubies of known kanji stay visually hidden by design,
+    // and the first ruby on the page may sit in an inactive tab.
+    await expect
+      .poll(
+        async () =>
+          page
+            .locator(".furigana-ruby .furigana-rt")
+            .evaluateAll((elements) =>
+              elements.some((el) => (el.textContent ?? "").trim().length > 0),
+            ),
+        { timeout: 120_000 },
+      )
+      .toBe(true);
     await sink.shot("grammar-practice-question", {
       marker: "grammar-practice-progress",
     });
