@@ -73,7 +73,7 @@ const ARTICLES: &[(Locale, &str, &str)] = &[
         "best-japanese-learning-app",
         include_str!("../../content/blog/vi/best-japanese-learning-app.md"),
     ),
-    // Article 3: "How to Learn Japanese from Manga" — published in all 4
+    // Article 3: "How to Learn Japanese from Manga" — published in all 5
     // locales under one slug. Manga-mining workflow with tooling landscape
     // (manga-ocr, YomiNinja, Yomitan, KanjiSnap, Origa).
     (

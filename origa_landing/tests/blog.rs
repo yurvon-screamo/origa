@@ -20,11 +20,11 @@ mod common;
 // Published article slugs
 // =========================================================================
 
-/// Canonical list of every published blog slug. Slugs with `en`/`ru` entries
-/// only (the 2026-08 cluster) are covered by the same tests as full-coverage
-/// slugs except where noted: hreflang expectations differ (see
-/// `article_hreflang_lists_exactly_its_translations`) and script-consistency
-/// checks skip EN-fallback renders. Locale-specific variants live in
+/// Canonical list of every published full-coverage blog slug. Each one is
+/// registered in five locales (EN/RU/KO/VI/JA), so hreflang expectations
+/// are uniform (see `article_hreflang_lists_exactly_its_translations`).
+/// Partial-coverage clusters (JFT EN/RU/KO/JA, three VI-only slugs) use
+/// their own cases. Locale-specific variants live in
 /// `content/blog/<locale>/<slug>.md`. The const is shared by every
 /// script-consistency test and the parameterized JSON-LD/hreflang tests so
 /// that adding a new article is a one-line edit (append here + register in
@@ -981,6 +981,7 @@ fn locale_prefix(locale: &str) -> &'static str {
         "ru" => "/ru",
         "ko" => "/ko",
         "vi" => "/vi",
+        "ja" => "/ja",
         other => panic!("unknown locale code {other:?}"),
     }
 }
@@ -1031,24 +1032,29 @@ async fn article_returns_200_with_h1(#[case] slug: &str, #[case] locale: &str) {
 #[case("learn-hiragana-katakana", "ru")]
 #[case("learn-hiragana-katakana", "ko")]
 #[case("learn-hiragana-katakana", "vi")]
+#[case("learn-hiragana-katakana", "ja")]
 #[case("jlpt-n5-preparation", "en")]
 #[case("jlpt-n5-preparation", "ru")]
 #[case("jlpt-n5-preparation", "ko")]
 #[case("jlpt-n5-preparation", "vi")]
+#[case("jlpt-n5-preparation", "ja")]
 #[case("japanese-textbooks-beginners", "en")]
 #[case("japanese-textbooks-beginners", "ru")]
 #[case("japanese-textbooks-beginners", "ko")]
 #[case("japanese-textbooks-beginners", "vi")]
+#[case("japanese-textbooks-beginners", "ja")]
 #[case("how-many-kanji-to-learn", "en")]
 #[case("how-many-kanji-to-learn", "ru")]
 #[case("how-many-kanji-to-learn", "ko")]
 #[case("how-many-kanji-to-learn", "vi")]
+#[case("how-many-kanji-to-learn", "ja")]
 #[case("learn-japanese-from-anime", "en")]
 #[case("learn-japanese-from-anime", "ru")]
 #[case("learn-japanese-from-anime", "ko")]
 #[case("learn-japanese-from-anime", "vi")]
-// Native-render smoke for the previously EN+RU-only cluster (now full
-// coverage): all five locales must render natively.
+#[case("learn-japanese-from-anime", "ja")]
+// Native-render smoke for the 2026-08 cluster, now full coverage: all five
+// locales must render natively (JA included).
 #[tokio::test]
 async fn full_coverage_cluster_returns_200_with_h1(#[case] slug: &str, #[case] locale: &str) {
     let uri = format!("{}/blog/{slug}", locale_prefix(locale));
