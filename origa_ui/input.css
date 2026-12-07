@@ -2490,8 +2490,9 @@ rt {
   line-break: strict;
 }
 
-/* Only the grammar "how to form" call sites opt in: the table scrolls inside
-   its card instead of widening the page. */
+/* Only the "how to form" call sites opt in (the other three expanded-grammar
+   sections stay plain): a wide table scrolls inside its own card instead of
+   widening the page. */
 .markdown-table-scroll > div {
   overflow-x: auto;
   min-width: 0;

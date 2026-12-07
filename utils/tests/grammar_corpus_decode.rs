@@ -4,7 +4,7 @@
 //! the deploy window. This test deliberately has no pin gate: both the old
 //! and the new corpus bytes must decode with the same production decoder.
 
-use origa::corpus::cdn_dir;
+use origa::corpus::{cdn_dir, corpus_available};
 use origa::dictionary::cdn_blob::SCHEMA_VERSION;
 use origa::dictionary::precompute_blob::access_precompute_deflated;
 use std::fs;
@@ -12,10 +12,10 @@ use std::fs;
 #[test]
 fn delivered_grammar_precompute_decodes_without_a_pin_gate() {
     let path = cdn_dir().join("grammar/grammar_precompute_v3.rkyv");
-    let Ok(bytes) = fs::read(&path) else {
-        eprintln!("[skip] corpus not found at {}", path.display());
+    if !corpus_available("delivered grammar precompute decode probe", &path) {
         return;
-    };
+    }
+    let bytes = fs::read(&path).unwrap_or_else(|error| panic!("{}: read: {error}", path.display()));
 
     let (view, header) = access_precompute_deflated(&bytes)
         .unwrap_or_else(|error| panic!("{}: decode: {error:?}", path.display()));

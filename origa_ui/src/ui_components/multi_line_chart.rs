@@ -65,8 +65,9 @@ fn format_axis_value(v: f64) -> String {
     }
 }
 
-/// Select X-axis ticks by gap, not by count. The last point always stays;
-/// earlier candidates too close to a kept label are dropped.
+/// Select X-axis ticks: cap the candidates by count, then thin them by gap.
+/// The last point always stays; the first is never labelled unless it is the
+/// only point, because a centered label at `PADDING_LEFT` covers the Y ticks.
 fn select_x_labels(labels: &[String], chart_width: u32) -> Vec<(f64, String)> {
     let count = labels.len();
     match count {
@@ -147,11 +148,13 @@ mod tests {
         // Arrange
         let labels: Vec<String> = (0..12).map(|i| format!("{i} ноя")).collect();
         // Act
-        let selected = select_x_labels(&labels, 480);
-        // Assert
-        let xs: Vec<f64> = selected.iter().map(|(x, _)| *x).collect();
-        assert!(xs.windows(2).all(|w| w[1] - w[0] >= X_LABEL_MIN_GAP));
-        assert_eq!(selected.last().unwrap().1, "11 ноя");
+        // Assert: both the narrow (400) and wide (600) chart widths.
+        for chart_width in [400, 600] {
+            let selected = select_x_labels(&labels, chart_width);
+            let xs: Vec<f64> = selected.iter().map(|(x, _)| *x).collect();
+            assert!(xs.windows(2).all(|w| w[1] - w[0] >= X_LABEL_MIN_GAP));
+            assert_eq!(selected.last().unwrap().1, "11 ноя");
+        }
     }
 
     #[test]
@@ -159,11 +162,13 @@ mod tests {
         // Arrange
         let labels: Vec<String> = (0..18).map(|i| format!("{i} ноя")).collect();
         // Act
-        let selected = select_x_labels(&labels, 480);
-        // Assert
-        let xs: Vec<f64> = selected.iter().map(|(x, _)| *x).collect();
-        assert!(xs.windows(2).all(|w| w[1] - w[0] >= X_LABEL_MIN_GAP));
-        assert_eq!(selected.last().unwrap().1, "17 ноя");
+        // Assert: both the narrow (400) and wide (600) chart widths.
+        for chart_width in [400, 600] {
+            let selected = select_x_labels(&labels, chart_width);
+            let xs: Vec<f64> = selected.iter().map(|(x, _)| *x).collect();
+            assert!(xs.windows(2).all(|w| w[1] - w[0] >= X_LABEL_MIN_GAP));
+            assert_eq!(selected.last().unwrap().1, "17 ноя");
+        }
     }
 
     #[test]
@@ -184,13 +189,15 @@ mod tests {
         // Arrange
         let labels: Vec<String> = (0..18).map(|i| format!("{i} ноя")).collect();
         // Act
-        let selected = select_x_labels(&labels, 480);
-        // Assert
-        let first_x = selected.first().unwrap().0;
-        assert!(
-            first_x - X_LABEL_HALF_WIDTH >= PADDING_LEFT as f64,
-            "first X label starts at {first_x}, overlapping the Y ticks"
-        );
+        // Assert: both chart widths, the first labelled tick clears Y ticks.
+        for chart_width in [400, 600] {
+            let selected = select_x_labels(&labels, chart_width);
+            let first_x = selected.first().unwrap().0;
+            assert!(
+                first_x - X_LABEL_HALF_WIDTH >= PADDING_LEFT as f64,
+                "first X label starts at {first_x}, overlapping the Y ticks"
+            );
+        }
     }
 
     #[test]
