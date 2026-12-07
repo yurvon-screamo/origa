@@ -7,7 +7,7 @@ import type { Locator } from "@playwright/test";
  * by rounded `top` recovers the lines the browser actually drew, including
  * furigana (the `<rt>`/`<rp>` annotations are rejected so only the surface
  * text counts). Shared by the large-word and table-cell checks so the two
- * cannot drift apart (uwuwu#1938 review round 2, C3).
+ * cannot drift apart when one of the call sites changes.
  */
 
 export const SMALL_KANA =
@@ -21,8 +21,8 @@ export interface LineGlyph {
   top: number;
   left: number;
   right: number;
-  /** Cell index for per-cell grouping; `"root"` for a whole element. */
-  group: string;
+  /** Cell index for per-cell grouping; 0 for a whole element. */
+  group: number;
 }
 
 export interface LineGeometry {
@@ -30,10 +30,9 @@ export interface LineGeometry {
   lines: LineGlyph[];
 }
 
-/** Returns one entry per visual line, ordered top-to-bottom, left-to-right. */
-export async function measureLines(
+async function collectLines(
   root: Locator,
-  groupByCell: boolean,
+  byCell: boolean,
 ): Promise<LineGeometry> {
   return root.evaluate((node, byCell) => {
     const groups: Element[] = byCell
@@ -47,7 +46,7 @@ export async function measureLines(
       top: number;
       left: number;
       right: number;
-      group: string;
+      group: number;
     }> = [];
 
     groups.forEach((group, groupIndex) => {
@@ -73,7 +72,7 @@ export async function measureLines(
             top: Math.round(rect.top),
             left: rect.left,
             right: rect.right,
-            group: byCell ? String(groupIndex) : "root",
+            group: byCell ? groupIndex : 0,
           });
         }
       }
@@ -89,7 +88,11 @@ export async function measureLines(
     return {
       container: { left: box.left, right: box.right },
       lines: [...byLine.entries()]
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .sort(([a], [b]) => {
+          const [groupA, topA] = a.split(":").map(Number);
+          const [groupB, topB] = b.split(":").map(Number);
+          return groupA - groupB || topA - topB;
+        })
         .map(([, line]) => {
           const sorted = line.sort((a, b) => a.left - b.left);
           const first = sorted[0]!;
@@ -103,7 +106,17 @@ export async function measureLines(
           };
         }),
     };
-  }, groupByCell);
+  }, byCell);
+}
+
+/** One entry per visual line of a whole element, in draw order. */
+export async function measureWordLines(root: Locator): Promise<LineGeometry> {
+  return collectLines(root, false);
+}
+
+/** One entry per visual line of every table cell, cell by cell. */
+export async function measureCellLines(root: Locator): Promise<LineGeometry> {
+  return collectLines(root, true);
 }
 
 /** Small kana that starts a line inside a chain, not a token after a space. */

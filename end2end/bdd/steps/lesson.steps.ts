@@ -11,7 +11,7 @@ import {
   runAcquaintancePresentation,
 } from "../../helpers/lesson";
 import { readStoredUser, writeStoredUser } from "../../shots/seed.ts";
-import { measureLines, SMALL_KANA } from "../../helpers/kinsoku.ts";
+import { measureWordLines, SMALL_KANA } from "../../helpers/kinsoku.ts";
 
 When(
   "пользователь добавил слово из текста {string}",
@@ -247,7 +247,7 @@ Then("крупное слово переносится по правилам kin
     `ожидалось длинное слово, получено "${surface}"`,
   ).toBe(true);
 
-  const geometry = await measureLines(word, false);
+  const geometry = await measureWordLines(word);
   expect(
     geometry.lines.length,
     "слово должно реально переноситься",

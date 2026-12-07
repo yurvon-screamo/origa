@@ -5,7 +5,7 @@ import { readStoredUser, writeStoredUser } from "../../shots/seed.ts";
 import {
   brokenKinsokuLines,
   countSplitWords,
-  measureLines,
+  measureCellLines,
 } from "../../helpers/kinsoku.ts";
 
 async function addGrammarRule(page: Page, title: string): Promise<void> {
@@ -293,7 +293,7 @@ Given(
   "у пользователя есть правило с широкой таблицей образования",
   async ({ page }) => {
     // The ~ます preset fits every container. Seed a wide rule instead so the
-    // scroll container is actually exercised (review round 1, C3).
+    // scroll container is actually exercised.
     await seedGrammarRule(page, "01KV2C261V6FFAJNQRWK0WAE63");
   },
 );
@@ -302,7 +302,7 @@ Given(
   "у пользователя есть правило с малой каной в таблице",
   async ({ page }) => {
     // The wide ~ながら rule has no small kana at all. This N5 preset breaks a
-    // chain before ゃ / ー when `strict` is absent (review round 2, C2).
+    // chain before ゃ / ー when `strict` is absent.
     await seedGrammarRule(page, "01G00000000000000004000000");
   },
 );
@@ -385,7 +385,7 @@ Then("kinsoku в ячейках таблицы не ломает слова", as
     await page.reload({ waitUntil: "domcontentloaded" });
     const card = visibleHowToForm(page);
     await expect(card).toBeVisible({ timeout: 15_000 });
-    const { lines } = await measureLines(card, true);
+    const { lines } = await measureCellLines(card);
     expect(
       brokenKinsokuLines(lines),
       `строка начинается с малой каны при ${size.width}px`,
