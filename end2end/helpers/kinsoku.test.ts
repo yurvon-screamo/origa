@@ -35,11 +35,7 @@ describe("kinsoku line oracle (uwuwu#1938)", () => {
     // space (って, った, ったら, っけ, っぱなしにする, ってことだ), not an
     // orphaned mora. Dropping this guard would make the BDD checks red on a
     // correct page.
-    const lines = [
-      glyph("ッ", " "),
-      glyph("ゃ", "\u00a0"),
-      glyph("ょ", "\t"),
-    ];
+    const lines = [glyph("ッ", " "), glyph("ゃ", "\u00a0"), glyph("ょ", "\t")];
     assert.deepEqual(brokenKinsokuLines(lines), []);
   });
 
