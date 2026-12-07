@@ -329,7 +329,7 @@ mod generate_grammar_practice_questions {
 
         // Act
         let questions =
-            generate_grammar_practice_questions(&rule, &ks, 3, &mut rng).expect("questions");
+            generate_grammar_practice_questions(rule, &ks, 3, &mut rng).expect("questions");
 
         // Assert
         assert!(!questions.is_empty(), "the practice has questions");
