@@ -70,6 +70,17 @@ permissions:
 #    touching only a qlty-target path (end2end TS, scripts/translator
 #    Python) must run Lint, or the formatter/linter gate silently
 #    misses it.
+# 6. Lightweight deltas (`tests_only`, `docs_only`): the `delta_class`
+#    step compares the count of ALL changed files with the count of
+#    files matching a class filter. Equality means every file is in
+#    the class — never use "some file is a test" (incident #791).
+#    Only run_* flags carry the class exclusion. Lint and
+#    e2e-matrix-guard always run; Download CDN, Test and WASM-test
+#    stop on docs_only.
+#    `e2e-matrix-guard` reads agent docs through env-docs-contract,
+#    so docs_only must not exclude it. Lint stays as the stable gate:
+#    qlty excludes **/*.md, so on a docs-only delta it checks unchanged
+#    code — the price of keeping one matrix for every PR.
 #
 # Adding a job: add a run_* output to `changes`, wire the job's if, add
 # the job to check.needs AND a gate() assertion line. Always-on guards
@@ -100,49 +111,65 @@ jobs:
               steps.components.outputs.e2e == 'true' ||
               steps.components.outputs.python == 'true' ||
               steps.components.outputs.ci == 'true' }}
+            # A lightweight delta cannot change the release artifacts: the
+            # class filters below compare the count of all changed files with
+            # the count of files matching a test or agent-doc pattern. Any
+            # other file in the diff keeps the full matrix. Skip decisions
+            # stay in run_* outputs — jobs and gate assertions read one flag.
+            tests_only: ${{ steps.delta_class.outputs.tests_only }}
+            docs_only: ${{ steps.delta_class.outputs.docs_only }}
             run_macos_check: >-
               ${{ (github.event_name != 'pull_request' ||
               steps.components.outputs.core == 'true' ||
               steps.components.outputs.tauri == 'true' ||
               steps.components.outputs.ci == 'true') &&
-              github.actor != 'dependabot[bot]' }}
+              github.actor != 'dependabot[bot]' &&
+              steps.delta_class.outputs.tests_only != 'true' &&
+              steps.delta_class.outputs.docs_only != 'true' }}
             run_ios_check: >-
               ${{ (github.event_name != 'pull_request' ||
               steps.components.outputs.core == 'true' ||
               steps.components.outputs.tauri == 'true' ||
               steps.components.outputs.ci == 'true') &&
-              github.actor != 'dependabot[bot]' }}
+              github.actor != 'dependabot[bot]' &&
+              steps.delta_class.outputs.tests_only != 'true' &&
+              steps.delta_class.outputs.docs_only != 'true' }}
             run_cdn_download: >-
               ${{ github.event_name != 'pull_request' ||
-              steps.components.outputs.core == 'true' ||
+              (steps.components.outputs.core == 'true' ||
               steps.components.outputs.wasm == 'true' ||
               steps.components.outputs.tauri == 'true' ||
               steps.components.outputs.e2e == 'true' ||
               steps.components.outputs.utils == 'true' ||
-              steps.components.outputs.ci == 'true' }}
+              steps.components.outputs.ci == 'true') &&
+              steps.delta_class.outputs.docs_only != 'true' }}
             run_test: >-
               ${{ github.event_name != 'pull_request' ||
-              steps.components.outputs.core == 'true' ||
+              (steps.components.outputs.core == 'true' ||
               steps.components.outputs.wasm == 'true' ||
               steps.components.outputs.tauri == 'true' ||
               steps.components.outputs.utils == 'true' ||
-              steps.components.outputs.ci == 'true' }}
+              steps.components.outputs.ci == 'true') &&
+              steps.delta_class.outputs.docs_only != 'true' }}
             run_landing_test: >-
               ${{ github.event_name != 'pull_request' ||
               steps.components.outputs.landing == 'true' ||
               steps.components.outputs.ci == 'true' }}
             run_wasm_test: >-
               ${{ github.event_name != 'pull_request' ||
-              steps.components.outputs.core == 'true' ||
+              (steps.components.outputs.core == 'true' ||
               steps.components.outputs.wasm == 'true' ||
-              steps.components.outputs.ci == 'true' }}
+              steps.components.outputs.ci == 'true') &&
+              steps.delta_class.outputs.docs_only != 'true' }}
             run_e2e_build: >-
               ${{ github.event_name != 'pull_request' ||
-              steps.components.outputs.core == 'true' ||
+              (steps.components.outputs.core == 'true' ||
               steps.components.outputs.wasm == 'true' ||
               steps.components.outputs.tauri == 'true' ||
               steps.components.outputs.e2e == 'true' ||
-              steps.components.outputs.ci == 'true' }}
+              steps.components.outputs.ci == 'true') &&
+              steps.delta_class.outputs.tests_only != 'true' &&
+              steps.delta_class.outputs.docs_only != 'true' }}
             run_e2e_matrix_guard: >-
               ${{ github.event_name != 'pull_request' ||
               steps.components.outputs.core == 'true' ||
@@ -151,35 +178,47 @@ jobs:
               steps.components.outputs.ci == 'true' }}
             run_e2e: >-
               ${{ github.event_name != 'pull_request' ||
-              steps.components.outputs.core == 'true' ||
+              (steps.components.outputs.core == 'true' ||
               steps.components.outputs.wasm == 'true' ||
               steps.components.outputs.e2e == 'true' ||
-              steps.components.outputs.ci == 'true' }}
+              steps.components.outputs.ci == 'true') &&
+              steps.delta_class.outputs.tests_only != 'true' &&
+              steps.delta_class.outputs.docs_only != 'true' }}
             run_build_tauri: >-
               ${{ github.event_name != 'pull_request' ||
-              steps.components.outputs.core == 'true' ||
+              (steps.components.outputs.core == 'true' ||
               steps.components.outputs.tauri == 'true' ||
-              steps.components.outputs.ci == 'true' }}
+              steps.components.outputs.ci == 'true') &&
+              steps.delta_class.outputs.tests_only != 'true' &&
+              steps.delta_class.outputs.docs_only != 'true' }}
             run_build_macos: >-
               ${{ github.event_name != 'pull_request' ||
-              steps.components.outputs.core == 'true' ||
+              (steps.components.outputs.core == 'true' ||
               steps.components.outputs.tauri == 'true' ||
-              steps.components.outputs.ci == 'true' }}
+              steps.components.outputs.ci == 'true') &&
+              steps.delta_class.outputs.tests_only != 'true' &&
+              steps.delta_class.outputs.docs_only != 'true' }}
             run_android_smoke: >-
               ${{ github.event_name != 'pull_request' ||
-              steps.components.outputs.core == 'true' ||
+              (steps.components.outputs.core == 'true' ||
               steps.components.outputs.tauri == 'true' ||
-              steps.components.outputs.ci == 'true' }}
+              steps.components.outputs.ci == 'true') &&
+              steps.delta_class.outputs.tests_only != 'true' &&
+              steps.delta_class.outputs.docs_only != 'true' }}
             run_docker_landing: >-
               ${{ github.event_name != 'pull_request' ||
-              steps.components.outputs.core == 'true' ||
+              (steps.components.outputs.core == 'true' ||
               steps.components.outputs.landing == 'true' ||
-              steps.components.outputs.ci == 'true' }}
+              steps.components.outputs.ci == 'true') &&
+              steps.delta_class.outputs.tests_only != 'true' &&
+              steps.delta_class.outputs.docs_only != 'true' }}
             run_docker_ui: >-
               ${{ github.event_name != 'pull_request' ||
-              steps.components.outputs.core == 'true' ||
+              (steps.components.outputs.core == 'true' ||
               steps.components.outputs.wasm == 'true' ||
-              steps.components.outputs.ci == 'true' }}
+              steps.components.outputs.ci == 'true') &&
+              steps.delta_class.outputs.tests_only != 'true' &&
+              steps.delta_class.outputs.docs_only != 'true' }}
             run_python_tests: >-
               ${{ github.event_name != 'pull_request' ||
               steps.components.outputs.python == 'true' ||
@@ -202,6 +241,36 @@ jobs:
               uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
               with:
                   filters: |
+                      # Denominator of both lightweight classes: every file
+                      # in the PR diff, including dotfiles and .github/**.
+                      # The class is true only when its count equals this one.
+                      changed:
+                          - '**'
+                      # Files that change no release artifact and no product
+                      # behavior. `mod.rs` and other test wiring stay outside
+                      # the class: production code lives there too.
+                      tests:
+                          - 'origa/src/tests.rs'
+                          - 'origa/src/*_tests.rs'
+                          - 'origa/src/**/tests.rs'
+                          - 'origa/src/**/*_tests.rs'
+                          - 'origa/src/**/tests/**'
+                          - 'origa/tests/**'
+                          - 'origa_ui/src/*_tests.rs'
+                          - 'origa_ui/src/**/*_tests.rs'
+                          - 'origa_ui/tests/**'
+                          - 'end2end/*.test.ts'
+                          - 'end2end/**/*.test.ts'
+                      # Agent docs under component trees: not bundled, not
+                      # spec input. Root READMEs and origa_landing/** are
+                      # excluded — the landing SSR tests pin those files.
+                      docs_md:
+                          - 'origa/*.md'
+                          - 'origa/**/*.md'
+                          - 'origa_ui/*.md'
+                          - 'origa_ui/**/*.md'
+                          - 'end2end/*.md'
+                          - 'end2end/**/*.md'
                       core:
                           - origa/**
                           - Cargo.toml
@@ -270,6 +339,26 @@ jobs:
                           # (scripts/tests/test_dev_guards.py), Lint runs
                           # shellcheck/shfmt over it.
                           - Makefile
+            # Class counts are compared here, not in a dozen job conditions:
+            # a mixed diff matches no class and keeps the full matrix.
+            - name: Classify lightweight delta
+              id: delta_class
+              if: github.event_name == 'pull_request'
+              env:
+                  CHANGED_COUNT: ${{ steps.components.outputs.changed_count }}
+                  TESTS_COUNT: ${{ steps.components.outputs.tests_count }}
+                  DOCS_MD_COUNT: ${{ steps.components.outputs.docs_md_count }}
+              run: |
+                  tests_only=false
+                  docs_only=false
+                  if [ "$CHANGED_COUNT" != "0" ] && [ "$CHANGED_COUNT" = "$TESTS_COUNT" ]; then
+                    tests_only=true
+                  fi
+                  if [ "$CHANGED_COUNT" != "0" ] && [ "$CHANGED_COUNT" = "$DOCS_MD_COUNT" ]; then
+                    docs_only=true
+                  fi
+                  echo "tests_only=$tests_only" >> "$GITHUB_OUTPUT"
+                  echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
 
     version:
         name: Version
@@ -501,6 +590,11 @@ jobs:
               # not block). Pure-routing-table files (platform_routing.rs
               # pattern) satisfy it by carrying a test module.
               run: python3 .github/scripts/platform_cfg_guard.py
+
+            - name: Lightweight delta filter contract
+              # The class predicate must stay a conjunction, and the job
+              # flags and gate assertions must keep reading one source.
+              run: python3 .github/scripts/check_lightweight_delta.py
 
             - name: Refresh APT indexes
               run: sudo apt-get update
