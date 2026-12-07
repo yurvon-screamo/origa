@@ -314,6 +314,7 @@ Then("слова в таблице образования не рвутся", as
   expect(table!.lineBreak).toBe("strict");
   expect(table!.scrollable).toBe(true);
 });
+
 Then("подсказка хоткея практики локализована", async ({ page }) => {
   const hint = page
     .getByTestId("grammar-practice-next-btn")
