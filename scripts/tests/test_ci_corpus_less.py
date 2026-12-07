@@ -1,37 +1,21 @@
-"""Regression pins for the corpus-less half of the skip contract (ADR-083, PR #944).
+"""Regression pins for the corpus fail-loud contract in CI (ADR-083/080).
 
-The skip contract ("corpus absent -> graceful skip with a marker, corpus
-broken -> loud panic") is only half-machine without the corpus-less CI step:
-the Test job's later suites always run corpus-present (artifact unpack), so
-the absent branch — fixtures probing and bailing out — is exercised exactly
-once per run, by the "Run tests (corpus-less)" step. If that step quietly
-disappears, or loses its empty ``ORIGA_CDN_DIR`` override, CI stays green and
-the known ADR-083 hole ("a regression back to unwrap()/expect() on a corpus
-fixture is invisible in CI") reopens with no red anywhere.
+CI unpacks ``cdn-data`` before every test suite: a missing corpus or a drifted
+pin is a hard failure in ``origa::corpus::corpus_available`` /
+``corpus_pin_matches``, never a green skip. The former corpus-less step only
+exercised the local skip branch; that branch is now covered by mode-injected
+unit tests and the two-mode guard in ``grammar_pin_gate_e2e.rs``, so an
+intentionally unverified CI step would contradict the contract.
 
-The step's behavior lives in the workflow runner, so the workflow text is the
-only executable statement the repo makes about it — same doctrine as the
---no-fail-fast pins (test_ci_no_fail_fast.py). These pins read ci.yml and
-assert, per pin:
+The workflow text is the only executable statement the repo makes about the
+wiring (same doctrine as ``test_ci_no_fail_fast.py``). These pins assert:
 
-1. The step exists in the ``test`` job — the absent branch stays on every
-   PR run, not only on the one PR that introduced it.
-2. The step env sets ``ORIGA_CDN_DIR`` to the empty string — the canonical
-   unset (ADR-024, unit-pinned in origa/src/corpus.rs). The override is what
-   makes the step deterministic: resolution falls back to ``~/origa-cdn``,
-   which never exists on a fresh runner, regardless of step order or cache
-   state. A deleted key would make the corpus state order-dependent
-   (fail-open on reorder); a non-empty value pointing at an existing path
-   would silently turn the step corpus-present.
-3. The step runs the lib suite (``cargo test -p origa --lib``) — the
-   contract scope: all skip-macro call-sites live in the lib target.
-   (--no-fail-fast on the same command is pinned by test_ci_no_fail_fast.py;
-   that file also pins the flag for this step — no duplication here.)
-4. The step sits BEFORE "Download CDN artifact" — absent-by-construction:
-   the corpus seeding of this job happens at the unpack, so anything running
-   before it sees no corpus even without the override. Losing both the
-   override and the position at once is the only way to make the step
-   corpus-present; this pin keeps the second half loud.
+1. ``python-tests`` waits for ``cdn-download`` and unpacks the artifact before
+   pytest — the corpus anchor test resolves ``$ORIGA_CDN_DIR``.
+2. ``run_cdn_download`` includes the python component, so the dependency is a
+   subset relation and cannot cause an illegal skipped-dependency cascade.
+3. the ``test`` job has no corpus-less step and no empty ``ORIGA_CDN_DIR``
+   override — no CI suite may run the unverified branch.
 
 Pure file reads, no network.
 """
@@ -46,10 +30,11 @@ import yaml
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 CI_FILE = _REPO_ROOT / ".github" / "workflows" / "ci.yml"
 
-JOB = "test"
-CORPUS_LESS_STEP = "Run tests (corpus-less)"
+PARENT_JOB = "python-tests"
 ARTIFACT_UNPACK_STEP = "Download CDN artifact"
-LIB_SUITE_COMMAND = "cargo test -p origa --lib"
+PYTEST_STEP = "Run pytest"
+CORPUS_LESS_STEP = "Run tests (corpus-less)"
+TEST_JOB = "test"
 
 
 def _workflow() -> dict:
@@ -74,53 +59,42 @@ def _step_index(job_name: str, step_name: str) -> int:
     return matches[0]
 
 
-def test_corpus_less_step_exists():
-    """The absent branch of the skip contract runs on every PR."""
-    _step_index(JOB, CORPUS_LESS_STEP)  # raises with a fail-loud message
-
-
-def test_corpus_less_step_overrides_cdn_dir_to_empty():
-    """The step's corpus state must not depend on step order or runner state.
-
-    The empty string is the canonical unset (ADR-024): resolution falls back
-    to ~/origa-cdn, which a fresh runner never has. A missing key makes the
-    step's behavior order-dependent (fail-open on a reorder); a non-empty
-    value pointing at a seeded path turns the step corpus-present — both
-    silently reopen the ADR-083 hole this step exists to close.
-    """
-    step = _steps_of(JOB)[_step_index(JOB, CORPUS_LESS_STEP)]
-    env = step.get("env") or {}
-    assert env.get("ORIGA_CDN_DIR") == "", (
-        'the corpus-less step lost its ORIGA_CDN_DIR="" override: without '
-        "the canonical empty-unset its corpus state depends on step order and "
-        "runner state, and an absent-branch regression can hide again"
+def test_python_tests_waits_for_the_corpus_artifact():
+    """The anchor test must never run on a runner without the corpus."""
+    needs = _workflow()["jobs"][PARENT_JOB].get("needs") or []
+    assert "cdn-download" in needs, (
+        "python-tests lost its cdn-download dependency: the corpus anchor test "
+        "would fail on every python PR for lack of corpus"
+    )
+    unpack = _step_index(PARENT_JOB, ARTIFACT_UNPACK_STEP)
+    pytest = _step_index(PARENT_JOB, PYTEST_STEP)
+    assert unpack < pytest, (
+        "the CDN artifact must be unpacked before pytest: $ORIGA_CDN_DIR "
+        "points at <workspace>/cdn, so a later unpack leaves the anchor test "
+        "failing or, worse, skipping"
     )
 
 
-def test_corpus_less_step_runs_the_lib_suite():
-    """The step keeps the declared contract scope (all skip call-sites are lib)."""
-    run = _steps_of(JOB)[_step_index(JOB, CORPUS_LESS_STEP)].get("run") or ""
-    assert run, f"step {CORPUS_LESS_STEP!r} in job {JOB!r} lost its run command"
-    assert LIB_SUITE_COMMAND in run, (
-        f"the corpus-less step no longer runs {LIB_SUITE_COMMAND!r}: the "
-        "absent branch must exercise the lib suite where every skip-macro "
-        "call-site lives"
+def test_python_delta_triggers_corpus_download():
+    """The dependency is legal only when a python delta also seeds the corpus."""
+    changes = _workflow()["jobs"]["changes"]["outputs"]["run_cdn_download"]
+    assert "steps.components.outputs.python == 'true'" in changes, (
+        "run_cdn_download no longer includes the python component: a "
+        "python-only PR would skip cdn-download while python-tests waits on it "
+        "(CI gate invariant #2 — illegal skipped-dependency cascade)"
     )
 
 
-def test_corpus_less_step_runs_before_cdn_artifact_unpack():
-    """Absent-by-construction: the job seeds its corpus at the unpack.
-
-    With the override this position is redundant by design — the pin keeps
-    it that way (belt and suspenders against the override being dropped in
-    the same edit that moves the step).
-    """
-    corpus_less = _step_index(JOB, CORPUS_LESS_STEP)
-    unpack = _step_index(JOB, ARTIFACT_UNPACK_STEP)
-    assert corpus_less < unpack, (
-        f"step {CORPUS_LESS_STEP!r} must run before {ARTIFACT_UNPACK_STEP!r}: "
-        "the unpack is this job's corpus seeding — a step after it only sees "
-        "the absent corpus thanks to the env override, not by construction"
+def test_test_job_has_no_corpus_less_step():
+    """No CI suite may execute the unverified local-skip branch."""
+    steps = _steps_of(TEST_JOB)
+    assert not any(s.get("name") == CORPUS_LESS_STEP for s in steps), (
+        f"step {CORPUS_LESS_STEP!r} returned: a green corpus-less CI run is "
+        "not proof that any invariant was checked"
+    )
+    assert not any((s.get("env") or {}).get("ORIGA_CDN_DIR") == "" for s in steps), (
+        "a test step overrides ORIGA_CDN_DIR to the empty unset: CI must "
+        "resolve the corpus from the artifact, not simulate an unseeded machine"
     )
 
 
@@ -130,7 +104,7 @@ def test_corpus_less_step_runs_before_cdn_artifact_unpack():
 def test_missing_unpack_step_fails_loud():
     """The position pin cannot silently pass when the reference step dies."""
     with pytest.raises(AssertionError, match="exactly one step named"):
-        _step_index(JOB, "Nonexistent Step")
+        _step_index(PARENT_JOB, "Nonexistent Step")
 
 
 def test_job_missing_fails_loud():
