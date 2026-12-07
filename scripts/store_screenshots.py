@@ -160,7 +160,9 @@ def main(argv: list[str] | None = None) -> int:
     prepare_parser = commands.add_parser(
         "prepare", help="lay out frames and write the manifest"
     )
-    prepare_parser.add_argument("--run", help="shots run directory with manifest.*.json")
+    prepare_parser.add_argument(
+        "--run", help="shots run directory with manifest.*.json"
+    )
 
     commands.add_parser("validate", help="check the carrier against the catalog")
 

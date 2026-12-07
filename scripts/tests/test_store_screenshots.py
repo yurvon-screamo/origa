@@ -23,12 +23,7 @@ def _png(width: int, height: int) -> bytes:
     signature = b"\x89PNG\r\n\x1a\n"
 
     def chunk(kind: bytes, data: bytes) -> bytes:
-        return (
-            struct.pack(">I", len(data))
-            + kind
-            + data
-            + struct.pack(">I", 0)
-        )
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", 0)
 
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
     return signature + chunk(b"IHDR", ihdr) + chunk(b"IEND", b"")
@@ -61,9 +56,7 @@ def _fixture(tmp_path: Path) -> tuple[Path, dict, bytes]:
         "capturedAt": "2026-12-07T00:00:00Z",
         "commit": "a" * 40,
     }
-    registry = {
-        "assets": [{"channel": "app-store-iphone-ru", "sha256": "b" * 64}]
-    }
+    registry = {"assets": [{"channel": "app-store-iphone-ru", "sha256": "b" * 64}]}
 
     ss.write_json(root / ss.CATALOG_RELPATH, catalog)
     ss.write_json(root / ss.SHOT_REGISTRY_RELPATH / f"{frame}.json", shot)
@@ -126,7 +119,9 @@ def test_shot_registry_drift_is_found(tmp_path: Path) -> None:
     shot = ss.read_json(path)
     shot["sha256"] = "c" * 64
     ss.write_json(path, shot)
-    assert any("drifted from the shots registry" in issue for issue in ss.validate(root))
+    assert any(
+        "drifted from the shots registry" in issue for issue in ss.validate(root)
+    )
 
 
 def test_legacy_asset_reuse_is_refused(tmp_path: Path) -> None:
