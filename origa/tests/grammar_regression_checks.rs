@@ -8,10 +8,11 @@
 //!
 //! The ``cdn/`` directory is gitignored (cannot be restored from version
 //! control). On a fresh clone without the grammar store the tests
-//! **gracefully skip** (pass with a stderr note) rather than panic, so
-//! ``cargo test --workspace`` stays green in CI environments that do not
-//! have access to the CDN artifacts. Once the store is present (local dev,
-//! release CI), every regression check runs for real.
+//! **gracefully skip** (pass with a stderr note) on an unseeded local
+//! machine. CI, where the corpus arrives through the ``cdn-download``
+//! artifact, fails loudly on a missing store instead of staying green on
+//! unchecked checks. Once the store is present, every regression check
+//! runs for real.
 //!
 //! A downloaded corpus newer than the committed pin (corpus deploy window
 //! open, see ``common/grammar_corpus.rs``) skips the same way — a fresh
@@ -58,9 +59,9 @@ fn ensure_grammar_loaded() -> bool {
     }
     GRAMMAR_INIT.call_once(|| {
         let path = cdn_grammar_path();
-        if !path.exists() {
+        if !origa::corpus::corpus_available("grammar_regression_checks", &path) {
             // Leave the OnceLock unset; is_grammar_loaded() stays false and
-            // callers skip gracefully rather than panic.
+            // callers skip locally, while CI fails on the missing artifact.
             return;
         }
         let grammar_json = std::fs::read_to_string(&path).unwrap_or_else(|err| {

@@ -25,11 +25,7 @@ fn corpus_available() -> bool {
     if ensure_all_dictionaries() {
         return true;
     }
-    eprintln!(
-        "[skip] dictionary_data_audit: local corpus not found at {}",
-        cdn_path(&["dictionary"]).display()
-    );
-    false
+    origa::corpus::corpus_available("dictionary_data_audit", &cdn_path(&["dictionary"]))
 }
 
 /// さて must tokenize as a conjunction whose base form is the ateji key 扠 —

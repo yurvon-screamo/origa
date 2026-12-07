@@ -15,7 +15,8 @@
 //!
 //! Both follow the repo's corpus skip contract: absent corpus (or a
 //! corpus drifted from the version pin) -> `[skip]` marker and early
-//! return; present-but-corrupt -> loud failure.
+//! return locally; in CI the same conditions fail loudly because the
+//! artifact supplies both corpus and pin. Present-but-corrupt -> loud failure.
 
 mod common;
 
@@ -70,7 +71,7 @@ fn corpus_entry(relative: &str, what: &str) -> Option<PathBuf> {
             .first()
             .expect("at least one corpus root")
             .join(relative);
-        origa::corpus::print_corpus_skip_marker(what, &probe);
+        let _ = origa::corpus::corpus_available(what, &probe);
     }
     path
 }
@@ -92,15 +93,7 @@ fn corpus_pin_drifted(root: &Path, label: &str) -> bool {
         .split_whitespace()
         .next()
         .expect("pin file carries a hash token");
-    if seen == pinned {
-        return false;
-    }
-    eprintln!(
-        "[skip] {label}: corpus drift — {} sha256 {seen} != pinned {pinned}; \
-         skip while the content deploy window is open",
-        root.join(GRAMMAR_SOURCE).display()
-    );
-    true
+    !origa::corpus::corpus_pin_matches(label, &root.join(GRAMMAR_SOURCE), &seen, pinned)
 }
 
 fn assert_anchor_readings(deflated: &[u8], source: &str) {
@@ -234,10 +227,8 @@ fn forced_rebuild_uses_hiragana_for_dictionary_words() {
             .expect("at least one corpus root")
             .join("dictionaries")
             .join(SUDACHIDICT_DIR);
-        origa::corpus::print_corpus_skip_marker(
-            "SudachiDict for grammar precompute rebuild",
-            &probe,
-        );
+        let _ =
+            origa::corpus::corpus_available("SudachiDict for grammar precompute rebuild", &probe);
         return;
     };
 

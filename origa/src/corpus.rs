@@ -6,12 +6,14 @@
 //! falling back to `~/origa-cdn` (`HOME`, then `USERPROFILE`). Nothing in
 //! the workspace reads repo-root `cdn/` anymore.
 //!
-//! Skip contract shared by every corpus-reading fixture: when the corpus
-//! (or a corpus entry) is absent, the loader does not panic — it emits the
-//! skip marker once per test process and leaves its dictionary unloaded,
-//! so the calling test can bail out with a skip. A present-but-broken
-//! corpus stays a loud loader panic: a real seed bug must not be masked.
-//! Seeding recipe: AGENTS.md → «Local corpus».
+//! Corpus gate shared by every corpus-reading fixture: locally, when the
+//! corpus (or a corpus entry) is absent or drifts from its pin, the loader
+//! emits the skip marker and the calling test bails out — an unseeded
+//! machine stays green. In CI the corpus and its pin arrive through the
+//! `cdn-download` artifact, so the same condition is a loud failure: a
+//! green CI job must mean the invariant was checked. A present-but-broken
+//! corpus stays a loud loader panic in both modes: a real seed bug must
+//! not be masked. Seeding recipe: AGENTS.md → «Local corpus».
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -51,9 +53,9 @@ fn resolve_cdn_dir(
 /// libtest captures the test thread's output, so in a default `cargo test`
 /// run the marker surfaces only under `--nocapture` or in the report of a
 /// failing test; the always-visible signal for an unseeded corpus is the
-/// `cargo:warning` from `origa/build.rs`. Public so integration tests
-/// (outside the crate, under the same capture) share one marker form.
-pub fn print_corpus_skip_marker(what: &str, path: &Path) {
+/// `cargo:warning` from `origa/build.rs`. Integration tests reach it through
+/// [`corpus_available`], which adds the CI fail-loud decision.
+fn print_corpus_skip_marker(what: &str, path: &Path) {
     if CORPUS_SKIP_REPORTED.swap(true, Ordering::SeqCst) {
         return;
     }
@@ -65,17 +67,71 @@ pub fn print_corpus_skip_marker(what: &str, path: &Path) {
     );
 }
 
+/// Availability gate for corpus-dependent tests: `true` only when the entry
+/// is present. Absent under CI is a hard failure — the artifact guarantees
+/// the corpus, so a skip would hide an unverified invariant. Absent locally
+/// emits the marker once and returns `false` so the caller can bail out.
+pub fn corpus_available(what: &str, path: &Path) -> bool {
+    corpus_available_with_ci(what, path, std::env::var_os("CI").is_some())
+}
+
+/// Mode-injected core of [`corpus_available`] — keeps both branches testable
+/// without mutating process-wide environment variables.
+pub fn corpus_available_with_ci(what: &str, path: &Path, ci: bool) -> bool {
+    if path.exists() {
+        return true;
+    }
+    if ci {
+        panic!(
+            "[fail] {what}: corpus not found at {} — CI seeds it from the cdn-download artifact; check the artifact unpack and $ORIGA_CDN_DIR (AGENTS.md -> \"Local corpus\")",
+            path.display()
+        );
+    }
+    print_corpus_skip_marker(what, path);
+    false
+}
+
+/// Pin gate for a present corpus entry: `true` when `seen` equals `pinned`.
+/// A drift under CI is a hard failure (the pin travels with the artifact in
+/// the commit and must be bumped in the fixtures PR); locally it emits a
+/// marker and returns `false` so the deploy window stays a legal skip.
+pub fn corpus_pin_matches(what: &str, path: &Path, seen: &str, pinned: &str) -> bool {
+    corpus_pin_matches_with_ci(what, path, seen, pinned, std::env::var_os("CI").is_some())
+}
+
+/// Mode-injected core of [`corpus_pin_matches`].
+pub fn corpus_pin_matches_with_ci(
+    what: &str,
+    path: &Path,
+    seen: &str,
+    pinned: &str,
+    ci: bool,
+) -> bool {
+    if seen == pinned {
+        return true;
+    }
+    let drift = format!(
+        "{what}: corpus drift — {} sha256 {seen} != pinned {pinned}",
+        path.display()
+    );
+    if ci {
+        panic!(
+            "[fail] {drift} — CI downloads the pinned corpus via cdn-download; bump the pin in the fixtures PR or fix the artifact"
+        );
+    }
+    eprintln!(
+        "[skip] {drift}; if the corpus deploy window is open, update the pin in the fixtures PR, otherwise refresh the local corpus"
+    );
+    false
+}
+
 /// Skip probe shared by every corpus-reading fixture: when the corpus entry
-/// is absent, emit the marker once and tell the caller to bail out. A
+/// is absent, gate on CI and tell the caller to bail out locally. A
 /// present-but-broken corpus falls through to the loader — its panic names
 /// the corrupt path (seed bugs are loud, not masked as skips).
 #[cfg(test)]
 pub(crate) fn corpus_absent(path: &Path, what: &str) -> bool {
-    if path.exists() {
-        return false;
-    }
-    print_corpus_skip_marker(what, path);
-    true
+    !corpus_available(what, path)
 }
 
 /// Install the five-dictionary fixture family, or early-return the calling
@@ -159,13 +215,25 @@ mod tests {
     }
 
     #[test]
-    fn absent_corpus_entry_probes_as_skip() {
+    fn absent_corpus_entry_probes_as_skip_locally() {
         // Arrange: a corpus entry that does not exist (fresh machine, no seed).
         let missing =
             std::env::temp_dir().join(format!("origa-corpus-absent-probe-{}", std::process::id()));
 
         // Act + Assert: the probe reports absence so the caller bails out green.
-        assert!(corpus_absent(&missing, "unit probe"));
+        assert!(!corpus_available_with_ci("unit probe", &missing, false));
+    }
+
+    #[test]
+    #[should_panic(expected = "[fail] unit probe: corpus not found at ")]
+    fn absent_corpus_entry_fails_loud_in_ci() {
+        // Arrange + Act + Assert: CI seeds the corpus through the artifact,
+        // so a missing entry is a broken gate, not a green skip.
+        let missing = std::env::temp_dir().join(format!(
+            "origa-corpus-ci-absent-probe-{}",
+            std::process::id()
+        ));
+        let _ = corpus_available_with_ci("unit probe", &missing, true);
     }
 
     #[test]
@@ -177,6 +245,44 @@ mod tests {
 
         // Act + Assert: the loader proceeds — a present-but-broken entry stays
         // a loud loader panic instead of being masked as a skip.
-        assert!(!corpus_absent(&present, "unit probe"));
+        assert!(corpus_available_with_ci("unit probe", &present, true));
+    }
+
+    #[test]
+    fn matching_corpus_pin_passes_in_both_modes() {
+        // Arrange: the pin matches the hash a corpus loader observed.
+        let dir = tempfile::tempdir().expect("sandbox corpus dir");
+        let corpus = dir.path().join("grammar.json");
+
+        // Act + Assert: both the local skip window and the CI gate accept it.
+        assert!(corpus_pin_matches_with_ci(
+            "probe", &corpus, "abc", "abc", false
+        ));
+        assert!(corpus_pin_matches_with_ci(
+            "probe", &corpus, "abc", "abc", true
+        ));
+    }
+
+    #[test]
+    fn drifted_corpus_pin_skips_locally_and_fails_in_ci() {
+        // Arrange: a corpus hash that differs from the committed pin.
+        let dir = tempfile::tempdir().expect("sandbox corpus dir");
+        let corpus = dir.path().join("grammar.json");
+
+        // Act + Assert: the deploy window stays a local skip; CI must not
+        // hide the drift behind a green result.
+        assert!(!corpus_pin_matches_with_ci(
+            "probe", &corpus, "def", "abc", false
+        ));
+        let panic = std::panic::catch_unwind(|| {
+            corpus_pin_matches_with_ci("probe", &corpus, "def", "abc", true)
+        })
+        .expect_err("CI drift must be fatal");
+        let message = panic
+            .downcast_ref::<String>()
+            .expect("panic payload is a String");
+        assert!(message.contains("[fail] probe: corpus drift"));
+        assert!(message.contains("def"));
+        assert!(message.contains("abc"));
     }
 }

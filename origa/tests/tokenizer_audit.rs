@@ -60,10 +60,13 @@ fn load_words() -> BTreeMap<String, usize> {
 #[test]
 fn audit_well_known_sets_whole_word_rate() {
     if !bootstrap::ensure_all_dictionaries() {
-        origa::corpus::print_corpus_skip_marker(
-            "tokenizer audit",
-            &origa::corpus::cdn_dir().join("dictionaries"),
-        );
+        let dictionaries = origa::corpus::cdn_dir().join("dictionaries");
+        if origa::corpus::corpus_available("tokenizer audit", &dictionaries) {
+            panic!(
+                "tokenizer audit: dictionaries at {} are present but did not load",
+                dictionaries.display()
+            );
+        }
         return;
     }
     let words = load_words();

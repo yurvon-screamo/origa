@@ -48,11 +48,7 @@ fn load_meta() -> Option<Vec<SetMeta>> {
     let path = cdn_dir()
         .join("well_known_set")
         .join("well_known_sets_meta.json");
-    if !path.exists() {
-        eprintln!(
-            "[skip] well_known_sets_audit: {} is absent (cdn/ gitignored on fresh clones)",
-            path.display()
-        );
+    if !origa::corpus::corpus_available("well_known_sets_audit", &path) {
         return None;
     }
     let raw = fs::read_to_string(&path)
@@ -67,11 +63,7 @@ fn load_meta() -> Option<Vec<SetMeta>> {
 /// content directory is absent (fresh clone without CDN seeding).
 fn duolingo_content_levels() -> Option<Vec<(String, String)>> {
     let root = cdn_dir().join("well_known_set").join("duolingo");
-    if !root.exists() {
-        eprintln!(
-            "[skip] well_known_sets_audit: {} is absent (cdn/ gitignored on fresh clones)",
-            root.display()
-        );
+    if !origa::corpus::corpus_available("well_known_sets_audit", &root) {
         return None;
     }
     let mut records = Vec::new();

@@ -89,10 +89,8 @@ impl Corpus {
             let probe = origa::corpus::cdn_dir()
                 .join("dictionaries")
                 .join(SUDACHIDICT_DIR);
-            origa::corpus::print_corpus_skip_marker(
-                "SudachiDict for precompute regeneration",
-                &probe,
-            );
+            let _ =
+                origa::corpus::corpus_available("SudachiDict for precompute regeneration", &probe);
             return false;
         };
         symlink(&dict, &self.root.join("dictionaries").join(SUDACHIDICT_DIR));

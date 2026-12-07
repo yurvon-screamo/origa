@@ -9,9 +9,11 @@
 //! green while the red-on-foreign-diff deploy-window class returns. These
 //! tests spawn each compiled corpus binary with `ORIGA_CDN_DIR` — the
 //! override the gate's `cdn_dir()` resolves first — pointing at a drifted
-//! corpus, and assert the binary stays green AND
-//! its shipped-corpus tests skipped via the `[skip] … corpus drift`
-//! marker (visible because the harness runs with `--nocapture`).
+//! corpus (or none at all), and check BOTH modes: without `CI` the binary
+//! stays green with its shipped-corpus tests skipped via the `[skip] …`
+//! marker (the legal local deploy window / unseeded machine), with `CI` it
+//! fails loudly instead — a green CI job must mean the corpus invariant was
+//! checked. Every harness runs with `--nocapture` so markers are visible.
 //!
 //! A missing corpus binary or a stale one is a loud failure, not a skip:
 //! a guard that goes green without checking is the defect this suite
@@ -76,19 +78,23 @@ fn assert_fresh(binary_name: &str, binary: &CorpusBinary) {
     );
 }
 
-/// Sandbox with a drifted corpus: `<sandbox>/grammar/grammar_v3.json`
-/// exists but is not the pinned version (deploy window open). Returns the
-/// sandbox corpus dir — exactly the value the gate's `cdn_dir()` reads
-/// from the runtime `ORIGA_CDN_DIR` override.
-fn sandbox_with_drifted_corpus() -> PathBuf {
-    let sandbox = std::env::temp_dir().join(format!(
-        "origa-pin-gate-e2e-{}-{}",
+/// Unique sandbox corpus dir — exactly the value the gate's `cdn_dir()`
+/// reads from the runtime `ORIGA_CDN_DIR` override.
+fn sandbox_dir(kind: &str) -> PathBuf {
+    std::env::temp_dir().join(format!(
+        "origa-pin-gate-e2e-{kind}-{}-{}",
         std::process::id(),
         SystemTime::now()
             .duration_since(SystemTime::UNIX_EPOCH)
             .expect("clock is after epoch")
             .as_nanos()
-    ));
+    ))
+}
+
+/// Sandbox with a drifted corpus: the file exists but is not the pinned
+/// version (deploy window open).
+fn sandbox_with_drifted_corpus() -> PathBuf {
+    let sandbox = sandbox_dir("drifted");
     std::fs::create_dir_all(sandbox.join("grammar")).expect("sandbox must be creatable");
     std::fs::write(
         sandbox.join("grammar/grammar_v3.json"),
@@ -98,32 +104,64 @@ fn sandbox_with_drifted_corpus() -> PathBuf {
     sandbox
 }
 
+/// Sandbox without any corpus — the unseeded-machine branch.
+fn sandbox_without_corpus() -> PathBuf {
+    let sandbox = sandbox_dir("absent");
+    std::fs::create_dir_all(&sandbox).expect("sandbox must be creatable");
+    sandbox
+}
+
+fn run_with_sandbox(
+    binary_name: &str,
+    sandbox_cdn: PathBuf,
+    ci: bool,
+) -> (String, String, std::process::ExitStatus) {
+    let binary = find_corpus_binary(binary_name);
+    assert_fresh(binary_name, &binary);
+
+    let mut command = Command::new(&binary.path);
+    command
+        .arg("--nocapture")
+        .env("ORIGA_CDN_DIR", &sandbox_cdn);
+    if ci {
+        command.env("CI", "true");
+    } else {
+        command.env_remove("CI");
+    }
+    let output = command.output().expect("corpus binary must spawn");
+
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    let _ = std::fs::remove_dir_all(&sandbox_cdn);
+
+    (stdout, stderr, output.status)
+}
+
+fn run_with_drifted_corpus(
+    binary_name: &str,
+    ci: bool,
+) -> (String, String, std::process::ExitStatus) {
+    run_with_sandbox(binary_name, sandbox_with_drifted_corpus(), ci)
+}
+
+fn run_without_corpus(binary_name: &str, ci: bool) -> (String, String, std::process::ExitStatus) {
+    run_with_sandbox(binary_name, sandbox_without_corpus(), ci)
+}
+
 #[rstest]
 #[case::near_miss("near_miss_coverage")]
 #[case::regression("grammar_regression_checks")]
 #[case::migration("grammar_migration")]
-fn drifted_corpus_skips_with_the_marker_and_stays_green(#[case] binary_name: &str) {
-    let binary = find_corpus_binary(binary_name);
-    assert_fresh(binary_name, &binary);
-
-    let sandbox_cdn = sandbox_with_drifted_corpus();
-    let output = Command::new(&binary.path)
-        .arg("--nocapture")
-        .env("ORIGA_CDN_DIR", &sandbox_cdn)
-        .output()
-        .expect("corpus binary must spawn");
-
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let _ = std::fs::remove_dir_all(&sandbox_cdn);
+fn drifted_corpus_skips_with_the_marker_and_stays_green_locally(#[case] binary_name: &str) {
+    let (stdout, stderr, status) = run_with_drifted_corpus(binary_name, false);
 
     assert!(
-        output.status.success(),
+        status.success(),
         "{binary_name} must stay green while the deploy window is open \
          (exit {:?}); a non-zero exit under a drifted corpus also means the \
          pin gate may no longer be wired into its loader (the binary parsed \
          the drift instead of skipping); stderr:\n{stderr}",
-        output.status.code()
+        status.code()
     );
     assert!(
         stdout.contains("test result: ok"),
@@ -134,5 +172,77 @@ fn drifted_corpus_skips_with_the_marker_and_stays_green(#[case] binary_name: &st
         "{binary_name} executed shipped-corpus tests against a drifted corpus without \
          printing the [skip] corpus drift marker — the pin gate is no longer wired into \
          its loader (red-on-foreign-diff class); stderr:\n{stderr}"
+    );
+}
+
+#[rstest]
+#[case::near_miss("near_miss_coverage")]
+#[case::regression("grammar_regression_checks")]
+#[case::migration("grammar_migration")]
+fn drifted_corpus_fails_loud_in_ci(#[case] binary_name: &str) {
+    let (stdout, stderr, status) = run_with_drifted_corpus(binary_name, true);
+
+    assert!(
+        !status.success(),
+        "{binary_name} stayed green with a drifted corpus under CI — the \
+         pin gate would let an unverified invariant pass; stdout:\n{stdout}\nstderr:\n{stderr}"
+    );
+    assert!(
+        stderr.contains(&format!("[fail] {binary_name}: corpus drift")),
+        "{binary_name} failed under CI for a reason other than the pin gate; \
+         stderr:\n{stderr}"
+    );
+    assert!(
+        !stderr.contains(&format!("[skip] {binary_name}: corpus drift")),
+        "{binary_name} printed a skip marker under CI instead of failing loud; \
+         stderr:\n{stderr}"
+    );
+}
+
+#[rstest]
+#[case::near_miss("near_miss_coverage")]
+#[case::regression("grammar_regression_checks")]
+#[case::migration("grammar_migration")]
+fn absent_corpus_skips_with_the_marker_and_stays_green_locally(#[case] binary_name: &str) {
+    let (stdout, stderr, status) = run_without_corpus(binary_name, false);
+
+    assert!(
+        status.success(),
+        "{binary_name} must stay green on an unseeded local machine \
+         (exit {:?}); stderr:\n{stderr}",
+        status.code()
+    );
+    assert!(
+        stdout.contains("test result: ok"),
+        "{binary_name} did not report a green test summary; stdout:\n{stdout}"
+    );
+    assert!(
+        stderr.contains(&format!("[skip] {binary_name}: local corpus not found at ")),
+        "{binary_name} skipped corpus tests without the shared absence marker; \
+         stderr:\n{stderr}"
+    );
+}
+
+#[rstest]
+#[case::near_miss("near_miss_coverage")]
+#[case::regression("grammar_regression_checks")]
+#[case::migration("grammar_migration")]
+fn absent_corpus_fails_loud_in_ci(#[case] binary_name: &str) {
+    let (stdout, stderr, status) = run_without_corpus(binary_name, true);
+
+    assert!(
+        !status.success(),
+        "{binary_name} stayed green without a corpus under CI — the artifact \
+         unpack must be loud, not a skip; stdout:\n{stdout}\nstderr:\n{stderr}"
+    );
+    assert!(
+        stderr.contains(&format!("[fail] {binary_name}: corpus not found at ")),
+        "{binary_name} failed under CI for a reason other than the missing corpus; \
+         stderr:\n{stderr}"
+    );
+    assert!(
+        !stderr.contains(&format!("[skip] {binary_name}: local corpus not found at ")),
+        "{binary_name} printed a skip marker under CI instead of failing loud; \
+         stderr:\n{stderr}"
     );
 }

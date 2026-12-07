@@ -9,7 +9,8 @@
 //! grammar store the test **gracefully skips** (pass with a stderr note)
 //! — same convention as `grammar_regression_checks.rs`. The pinned
 //! coverage numbers are therefore only truly enforced in environments
-//! that have the CDN artifacts (local dev, release CI).
+//! that have the CDN artifacts (local dev, release CI); CI fails loudly on
+//! a missing corpus instead of turning this check into a green no-op.
 //!
 //! A downloaded corpus that is newer than the committed pin (corpus
 //! deploy window open, see `common/grammar_corpus.rs`) skips the same way
@@ -43,6 +44,7 @@ fn ensure_corpus_loaded() -> bool {
             .join("grammar")
             .join("grammar_v3.json");
         let Ok(grammar_json) = std::fs::read_to_string(&path) else {
+            let _ = origa::corpus::corpus_available("near_miss_coverage", &path);
             return;
         };
         init_grammar(GrammarData { grammar_json }).expect("grammar store must initialize");
