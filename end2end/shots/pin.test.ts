@@ -32,6 +32,32 @@ test("the ordered kind on the last card of the window passes", () => {
   expectPinnedHand(seen, yesnoOrder);
 });
 
+test("the ordered kind on its measured card passes", () => {
+  const order: LessonPin["expect"] = {
+    kind: "yesno",
+    withinCards: 10,
+    atCard: 3,
+  };
+  expectPinnedHand(["normal", "quiz", "yesno", "yesno"], order);
+});
+
+test("the ordered kind on another card is a drift, even inside the window", () => {
+  const order: LessonPin["expect"] = {
+    kind: "yesno",
+    withinCards: 10,
+    atCard: 3,
+  };
+  assert.throws(
+    () => expectPinnedHand(["normal", "yesno", "quiz"], order),
+    (error: unknown) =>
+      error instanceof Error &&
+      error.message.startsWith(
+        "pinned lesson drifted: expected yesno on card 3",
+      ) &&
+      error.message.includes("re-pin"),
+  );
+});
+
 test("a scenario that orders no hand cannot run pinned", () => {
   // An id nobody pinned: the guard must fail with its own message
   // instead of walking a hand the scenario never ordered. The branch
