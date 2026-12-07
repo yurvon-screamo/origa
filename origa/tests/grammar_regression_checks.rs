@@ -342,6 +342,26 @@ fn you_ni_suru_uses_dictionary_form() {
 /// (降りそう, 美味しそう, 元気そう). The hearsay readings (降るそうだ,
 /// 美味しいそうだ) live in the rule content, not in quiz form generation —
 /// the schema expresses one format chain per word class.
+#[test]
+fn sou_da_combined_rule_formats_all_word_classes() {
+    assert_rule_formats(
+        "01G000000000000000W0000000",
+        PartOfSpeech::Verb,
+        &[("降る", "降りそう"), ("書く", "書きそう")],
+    );
+    // Adjective classes go through the same stem+そう generation.
+    assert_rule_formats(
+        "01G000000000000000W0000000",
+        PartOfSpeech::IAdjective,
+        &[("美味しい", "美味しそう")],
+    );
+    assert_rule_formats(
+        "01G000000000000000W0000000",
+        PartOfSpeech::NaAdjective,
+        &[("元気", "元気そう")],
+    );
+}
+
 /// uwuwu#1938, finding 17: the Russian warning for ～は shipped the English
 /// word "notable" inside a running RU sentence. The fix is delivered as
 /// corpus bytes (no code path touches that string), so the canonical
@@ -370,25 +390,5 @@ fn wa_warning_ru_is_translated() {
             .iter()
             .all(|warning| !warning.to_ascii_lowercase().contains("notable")),
         "{rule_id}: RU warning must not carry English 'notable', got {warnings:?}"
-    );
-}
-
-#[test]
-fn sou_da_combined_rule_formats_all_word_classes() {
-    assert_rule_formats(
-        "01G000000000000000W0000000",
-        PartOfSpeech::Verb,
-        &[("降る", "降りそう"), ("書く", "書きそう")],
-    );
-    // Adjective classes go through the same stem+そう generation.
-    assert_rule_formats(
-        "01G000000000000000W0000000",
-        PartOfSpeech::IAdjective,
-        &[("美味しい", "美味しそう")],
-    );
-    assert_rule_formats(
-        "01G000000000000000W0000000",
-        PartOfSpeech::NaAdjective,
-        &[("元気", "元気そう")],
     );
 }

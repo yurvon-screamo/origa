@@ -1,32 +1,20 @@
 import { expect } from "@playwright/test";
 
 import { test, Then } from "../fixtures";
-import {
-  brokenKinsokuLines,
-  countSplitWords,
-  measureCellLines,
-  measureWordLines,
-} from "../../helpers/kinsoku.ts";
-
-/** Optional live frame of the measured surface, for the test report. */
-async function evidence(page: import("@playwright/test").Page, name: string) {
-  const dir = process.env.T1938_SHOT_DIR;
-  if (dir) {
-    await page
-      .screenshot({ path: `${dir}/${name}.png`, fullPage: true })
-      .catch(() => undefined);
-  }
-}
+import { brokenKinsokuLines, measureWordLines } from "../../helpers/kinsoku.ts";
+import { captureEvidence } from "../../helpers/evidence.ts";
+import { walkLessonGrammarTables } from "../../helpers/lesson_grammar_tables.ts";
 
 interface ButtonLabel {
   id: string;
   text: string;
   clipped: boolean;
+  overflow: string;
   glyphsOutsideButton: number;
   buttonOverflows: boolean;
 }
 
-/** Completion buttons: measure the real glyphs, not only scrollWidth. */
+/** Completion buttons: measure the real glyphs and the label's overflow. */
 async function completionLabels(page: import("@playwright/test").Page) {
   return page.evaluate(() => {
     const ids = ["lesson-next-btn", "lesson-home-btn"];
@@ -56,6 +44,7 @@ async function completionLabels(page: import("@playwright/test").Page) {
         id,
         text: (text.textContent ?? "").trim(),
         clipped: text.scrollWidth > text.clientWidth + 1,
+        overflow: getComputedStyle(text).overflow,
         glyphsOutsideButton: outside,
         buttonOverflows: button.scrollWidth > button.clientWidth + 1,
       });
@@ -70,15 +59,21 @@ Then("подписи кнопок завершения урока не обре�
     body: JSON.stringify(labels),
     contentType: "application/json",
   });
-  await evidence(page, `lesson-complete-labels-${page.viewportSize()?.width}`);
+  await captureEvidence(
+    page,
+    `lesson-complete-labels-${page.viewportSize()?.width}`,
+  );
   expect(missing, "обе кнопки завершения на экране").toEqual([]);
-  expect(labels.length, " измерены обе подписи").toBe(2);
+  expect(labels.length, "измерены обе подписи").toBe(2);
+  // A Ghost button can be wider than its .btn-text span: scrollWidth alone
+  // flags a correct 320px label. The defect is glyphs outside the button, an
+  // overflowing button, or a hidden span that actually cut the text (C5).
   expect(
-    // A Ghost button can be wider than its .btn-text span: scrollWidth of
-    // the span alone flags a correct 320px label. The real defect is glyphs
-    // outside the button, or a label that overflows the button itself.
     labels.filter(
-      (label) => label.glyphsOutsideButton > 0 || label.buttonOverflows,
+      (label) =>
+        label.glyphsOutsideButton > 0 ||
+        label.buttonOverflows ||
+        (label.overflow === "hidden" && label.clipped),
     ),
     `подписи завершения обрезаны: ${JSON.stringify(labels)}`,
   ).toEqual([]);
@@ -96,127 +91,15 @@ Then("подсказка кнопки повтора практики локал
   );
 });
 
-interface LessonTable {
-  scope: string;
-  hasScrollWrapper: boolean;
-  tableWidth: number;
-  wrapperWidth: number | null;
-  wrapperScrollWidth: number | null;
-  cardWidth: number;
-  overflowsCard: boolean;
-  documentWidth: number;
-  viewportWidth: number;
-  splitWords: number;
-  kinsoku: string[];
-}
-
-async function lessonTables(
-  page: import("@playwright/test").Page,
-  scope: string,
-) {
-  return page.evaluate((scope) => {
-    const root = document.querySelector<HTMLElement>(
-      `[data-testid="${scope}"]`,
-    );
-    if (!root) return [];
-    const card = root.getBoundingClientRect();
-    return [...root.querySelectorAll("table")].map((table) => {
-      let wrapper: HTMLElement | null = table.parentElement;
-      while (
-        wrapper &&
-        !wrapper.parentElement?.classList.contains("markdown-table-scroll")
-      ) {
-        wrapper = wrapper.parentElement;
-      }
-      const box = (wrapper ?? table).getBoundingClientRect();
-      return {
-        scope,
-        hasScrollWrapper: wrapper !== null,
-        tableWidth: Math.round(table.getBoundingClientRect().width),
-        wrapperWidth: wrapper ? wrapper.clientWidth : null,
-        wrapperScrollWidth: wrapper ? wrapper.scrollWidth : null,
-        cardWidth: Math.round(card.width),
-        overflowsCard: box.right > card.right + 1 || box.left < card.left - 1,
-        documentWidth: document.documentElement.scrollWidth,
-        viewportWidth: document.documentElement.clientWidth,
-      } satisfies Omit<LessonTable, "splitWords" | "kinsoku">;
-    });
-  }, scope);
-}
-
 Then(
   "таблица слайдов грамматики урока не выходит за карточку",
   async ({ page }) => {
-    const slide = page.getByTestId("acquaintance-grammar-slide");
-    const details = page.getByTestId("acquaintance-grammar-details");
-    const next = page.getByTestId("acquaintance-next-btn");
-    const reveal = page.getByTestId("acquaintance-reveal-btn");
-    const done = page
-      .getByTestId("acquaintance-completed")
-      .or(page.getByTestId("lesson-complete-screen"));
-    const seen: string[] = [];
-    const found: LessonTable[] = [];
-    const surfaces: string[] = [];
-
-    for (let i = 0; i < 60 && surfaces.length < 2; i++) {
-      if (await done.isVisible().catch(() => false)) break;
-      for (const [id, root] of [
-        ["presentation", slide],
-        ["details", details],
-      ] as const) {
-        if (seen.includes(id) || !(await root.isVisible().catch(() => false))) {
-          continue;
-        }
-        // The corpus loads asynchronously; a visible card without a table
-        // is not the measured surface yet.
-        const table = root.locator("table").first();
-        if ((await root.locator("table").count()) === 0 && id === "details") {
-          await root
-            .locator("button")
-            .first()
-            .click({ timeout: 2_000 })
-            .catch(() => undefined);
-        }
-        // The corpus loads asynchronously. Wait for the table itself, not
-        // for a fixed pause, before deciding the surface has no table.
-        await table
-          .waitFor({ state: "visible", timeout: 8_000 })
-          .then(() => true)
-          .catch(() => false);
-        console.log(
-          `T1938 surface ${id}: tables=${await root.locator("table").count()} visible=${await table
-            .isVisible()
-            .catch(() => false)}`,
-        );
-        if (!(await table.isVisible().catch(() => false))) continue;
-        const scopeId = (await root.getAttribute("data-testid")) ?? id;
-        seen.push(id);
-        surfaces.push(scopeId);
-        // Measure while the surface is mounted: after the walk moves on,
-        // the earlier slide is detached and its locator can no longer run.
-        const { lines } = await measureCellLines(root);
-        const splitWords = await countSplitWords(root);
-        const kinsoku = brokenKinsokuLines(lines);
-        for (const table of await lessonTables(page, scopeId)) {
-          found.push({ ...table, splitWords, kinsoku });
-        }
-        break;
-      }
-      if (surfaces.length >= 2) break;
-      if (await reveal.isVisible().catch(() => false)) {
-        await reveal.click({ timeout: 2_000 }).catch(() => undefined);
-        continue;
-      }
-      await next.click({ timeout: 2_000 }).catch(() => undefined);
-      await page.waitForTimeout(500);
-    }
-
-    console.log(`T1938 tables ${JSON.stringify({ seen, found })}`);
+    const { seen, found } = await walkLessonGrammarTables(page);
     await test.info().attach("lesson-grammar-tables", {
       body: JSON.stringify({ seen, found }),
       contentType: "application/json",
     });
-    await evidence(page, "lesson-grammar-tables-390");
+    await captureEvidence(page, "lesson-grammar-tables-390");
     expect(seen, `слайд показа и детали: ${JSON.stringify(seen)}`).toEqual(
       expect.arrayContaining(["presentation", "details"]),
     );
@@ -224,6 +107,19 @@ Then(
     expect(
       found.filter((table) => !table.hasScrollWrapper),
       "таблица обёрнута в контейнер прокрутки",
+    ).toEqual([]);
+    expect(
+      found.filter(
+        (table) => !["auto", "scroll"].includes(table.wrapperOverflowX ?? ""),
+      ),
+      "обёртка действительно прокручивается",
+    ).toEqual([]);
+    expect(
+      found.filter(
+        (table) =>
+          table.wrapperWidth === null || table.tableWidth <= table.wrapperWidth,
+      ),
+      "таблица шире обёртки и прокручивается в ней",
     ).toEqual([]);
     expect(
       found.filter((table) => table.overflowsCard),
@@ -280,11 +176,10 @@ Then(
     const training = page.getByTestId("acquaintance-training");
     const next = page.getByTestId("acquaintance-next-btn");
     const reveal = page.getByTestId("acquaintance-reveal-btn");
-    const dontKnow = page.getByTestId("acquaintance-rating-dont-know");
+    const remember = page.getByTestId("acquaintance-rating-remember");
     const done = page
       .getByTestId("acquaintance-completed")
       .or(page.getByTestId("lesson-complete-screen"));
-    const sides: TrainingSide[] = [];
 
     for (
       let i = 0;
@@ -301,39 +196,49 @@ Then(
       timeout: 15_000,
     });
 
-    // The hand is random: walk the training cards until the long word is
-    // dealt, measuring both the front and the revealed answer of each card.
-    for (let card = 0; card < 12; card++) {
+    // The coin decides which side carries the word; walk the whole training
+    // with «Помню» and measure both sides of every card. The answer is
+    // measured in every run, the front only when a text front is dealt.
+    const sides: TrainingSide[] = [];
+    let cards = 0;
+    for (let i = 0; i < 80; i++) {
       if (await done.isVisible().catch(() => false)) break;
+      if (!(await reveal.isVisible().catch(() => false))) {
+        await reveal
+          .waitFor({ state: "visible", timeout: 5_000 })
+          .catch(() => undefined);
+        if (await done.isVisible().catch(() => false)) break;
+      }
+      cards++;
       const front = await measureTrainingSide(
         page,
         "acquaintance-training-front",
       );
       if (front) sides.push(front);
-      if (await reveal.isVisible().catch(() => false)) {
-        await reveal.click({ timeout: 3_000 }).catch(() => undefined);
-      }
+      await reveal.click({ timeout: 3_000 }).catch(() => undefined);
       const answer = await measureTrainingSide(
         page,
         "acquaintance-training-answer",
       );
       if (answer) sides.push(answer);
-      if (sides.some((side) => side.word.includes("国際オリンピック委員会"))) {
-        break;
-      }
-      if (await dontKnow.isVisible().catch(() => false)) {
-        await dontKnow.click({ timeout: 3_000 }).catch(() => undefined);
-      } else {
-        await next.click({ timeout: 2_000 }).catch(() => undefined);
-      }
+      await remember
+        .waitFor({ state: "visible", timeout: 5_000 })
+        .catch(() => undefined);
+      await remember.click({ timeout: 3_000 }).catch(() => undefined);
+      await remember
+        .waitFor({ state: "hidden", timeout: 5_000 })
+        .catch(() => undefined);
     }
 
-    console.log(`T1938 training sides ${JSON.stringify(sides)}`);
     await test.info().attach("training-kinsoku", {
-      body: JSON.stringify(sides),
+      body: JSON.stringify({ cards, sides }),
       contentType: "application/json",
     });
-    await evidence(page, "training-kinsoku-390");
+    await captureEvidence(page, "training-kinsoku-390");
+    expect(
+      sides.filter((side) => side.id === "acquaintance-training-answer").length,
+      "ответ тренировки измерен в этом прогоне",
+    ).toBeGreaterThan(0);
     const carrying = sides.filter((side) =>
       side.word.includes("国際オリンピック委員会"),
     );
