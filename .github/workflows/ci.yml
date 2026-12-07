@@ -74,8 +74,9 @@ permissions:
 #    step compares the count of ALL changed files with the count of
 #    files matching a class filter. Equality means every file is in
 #    the class — never use "some file is a test" (incident #791).
-#    Only heavy run_* flags carry the class exclusion; lint, test,
-#    wasm-test and e2e-matrix-guard keep running.
+#    Only run_* flags carry the class exclusion. Lint and
+#    e2e-matrix-guard always run; Download CDN, Test and WASM-test
+#    stop on docs_only.
 #    `e2e-matrix-guard` reads agent docs through env-docs-contract,
 #    so docs_only must not exclude it. Lint stays as the stable gate:
 #    qlty excludes **/*.md, so on a docs-only delta it checks unchanged
