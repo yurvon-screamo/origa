@@ -8,10 +8,10 @@ then simulates files -> components -> counts -> run_* -> job result.
 
 from __future__ import annotations
 
-import ast
 import re
 import subprocess
 import sys
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Sequence
 
@@ -22,6 +22,12 @@ CI_FILE = REPO_ROOT / ".github" / "workflows" / "ci.yml"
 GATE_COMPLETENESS = REPO_ROOT / ".github" / "scripts" / "check_gate_completeness.py"
 
 CLASS_FILTERS = ("changed", "tests", "docs_md")
+PUSH_CLASS_GUARD = "steps.push_class.outputs.tests_only != 'true'"
+PUSH_IF_TOKENS = (
+    "github.event_name == 'pull_request'",
+    "github.event.action == 'synchronize'",
+    "github.run_attempt == 1",
+)
 HEAVY_FLAGS = (
     "run_macos_check",
     "run_ios_check",
@@ -51,7 +57,9 @@ def job_for(flag: str) -> str:
 
 
 COMPONENT = re.compile(r"steps\.components\.outputs\.([a-z0-9_]+) == 'true'")
-CLASS_GUARD = re.compile(r"steps\.delta_class\.outputs\.([a-z_]+) != 'true'")
+CLASS_GUARD = re.compile(
+    r"steps\.(?:delta_class|push_class)\.outputs\.([a-z_]+) != 'true'"
+)
 
 
 def workflow() -> dict:
@@ -145,46 +153,80 @@ def check_census(all_filters: dict[str, list[str]]) -> None:
         assert docs == is_doc_like(path), f"docs class wrong for {path}"
 
 
-def eval_bool(expression: str) -> bool:
-    tree = ast.parse(expression, mode="eval")
+def split_top(expr: str, sep: str) -> list[str]:
+    """Split at top-level operators; parentheses stay inside the parts."""
+    parts: list[str] = []
+    depth = 0
+    current: list[str] = []
+    for char in expr:
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+        if char == sep and depth == 0:
+            parts.append("".join(current))
+            current = []
+        else:
+            current.append(char)
+    parts.append("".join(current))
+    return parts
 
-    def visit(node: ast.AST) -> bool:
-        if isinstance(node, ast.Expression):
-            return visit(node.body)
-        if isinstance(node, ast.Constant):
-            return bool(node.value)
-        if isinstance(node, ast.BoolOp):
-            values = [visit(value) for value in node.values]
-            return all(values) if isinstance(node.op, ast.And) else any(values)
-        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
-            return not visit(node.operand)
-        raise AssertionError(f"unsupported expression node: {node!r}")
 
-    return visit(tree)
+def eval_bool(expr: str) -> bool:
+    """Evaluate the literal True/False expression left after substitution."""
+    text = expr.strip()
+    if text.startswith("(") and text.endswith(")"):
+        text = text[1:-1].strip()
+    ors = split_top(text, "|")
+    if len(ors) > 1:
+        return any(eval_bool(part) for part in ors)
+    ands = split_top(text, "&")
+    if len(ands) > 1:
+        return all(eval_bool(part) for part in ands)
+    assert text in ("True", "False"), f"unparsed atom: {text}"
+    return text == "True"
+
+
+@dataclass(frozen=True)
+class Case:
+    """One simulated event: files in the PR diff, expected classes and guards."""
+
+    name: str
+    files: tuple[str, ...]
+    classes: dict[str, bool] = field(default_factory=dict)
+    push_light: bool = False
+    is_sync: bool = True
+    first_attempt: bool = True
+    is_pr: bool = True
 
 
 def evaluate(
-    expr: str, components: set[str], classes: dict[str, bool], is_pr: bool
+    expr: str, components: set[str], classes: dict[str, bool], case: Case
 ) -> bool:
     text = str(expr).strip()
     if text.startswith("${{") and text.endswith("}}"):
         text = text[3:-2].strip()
     text = re.sub(
         r"github\.event_name != 'pull_request'",
-        "False" if is_pr else "True",
+        "False" if case.is_pr else "True",
         text,
     )
+    text = re.sub(r"github\.event\.action == 'synchronize'", str(case.is_sync), text)
+    text = re.sub(r"github\.run_attempt == 1", str(case.first_attempt), text)
     text = COMPONENT.sub(lambda m: str(m.group(1) in components), text)
     text = CLASS_GUARD.sub(lambda m: str(not classes.get(m.group(1), False)), text)
     text = re.sub(r"github\.actor != 'dependabot\[bot\]'", "True", text)
     unknown = re.sub(r"[\s()&|]|True|False", "", text)
     assert not unknown, f"unparsed expression tokens: {unknown}"
-    return eval_bool(text.replace("&&", " and ").replace("||", " or "))
+    return eval_bool(text.replace("&&", "&").replace("||", "|"))
 
 
 def check_contract(wf: dict) -> None:
     outputs = wf["jobs"]["changes"]["outputs"]
     assert "tests_only" in outputs and "docs_only" in outputs
+    assert wf["jobs"]["changes"]["permissions"].get("checks") == "read", (
+        "push classifier cannot read CI Gate without checks: read"
+    )
     steps = wf["jobs"]["changes"]["steps"]
     classifiers = [s for s in steps if s.get("id") == "delta_class"]
     assert len(classifiers) == 1, "the delta_class step must be the class source"
@@ -196,6 +238,61 @@ def check_contract(wf: dict) -> None:
         '>> "$GITHUB_OUTPUT"',
     ):
         assert token in script, f"classifier lost its predicate: {token}"
+
+    assert (
+        outputs.get("push_tests_only") == "${{ steps.push_class.outputs.tests_only }}"
+    ), "push_tests_only must come from the push classifier"
+    push_steps = [s for s in steps if s.get("id") == "push_files"]
+    assert len(push_steps) == 1, "the push_files step must be the delta source"
+    push = push_steps[0]
+    push_with = push.get("with", {})
+    assert push_with.get("token") == "", "push delta must use git diff, not the PR API"
+    assert push_with.get("base") == "${{ github.event.before }}", (
+        "push delta must start at the previous head"
+    )
+    assert "ref" not in push_with, (
+        "ref is ignored on PR events; checkout the head instead"
+    )
+    components_step = next(s for s in steps if s.get("id") == "components")
+    full_filters = yaml.safe_load(components_step["with"]["filters"])
+    push_filters = yaml.safe_load(str(push_with.get("filters") or ""))
+    assert set(push_filters) == {"changed", "tests"}, (
+        "push delta only needs the denominator and the test filter"
+    )
+    for name in ("changed", "tests"):
+        assert push_filters[name] == full_filters[name], (
+            f"push delta {name} filter drifted from components"
+        )
+    for step_id in ("push_head", "push_files", "push_class"):
+        matched = [s for s in steps if s.get("id") == step_id]
+        assert len(matched) == 1, f"expected one {step_id} step"
+        step_if = str(matched[0].get("if") or "")
+        for token in PUSH_IF_TOKENS:
+            assert token in step_if, f"{step_id}: missing guard {token}"
+    head_with = next(s for s in steps if s.get("id") == "push_head")["with"]
+    assert head_with.get("ref") == "${{ github.event.after }}", (
+        "checkout must land on the pushed head; PR GITHUB_SHA is the merge commit"
+    )
+    push_script = str(
+        next(s for s in steps if s.get("id") == "push_class").get("run") or ""
+    )
+    for token in (
+        '"$PUSH_CHANGED_COUNT" = "0"',
+        '"$PUSH_CHANGED_COUNT" != "$PUSH_TESTS_COUNT"',
+        "compare/$BEFORE...$AFTER",
+        "compare/$BASE_SHA...$BEFORE",
+        'select(.name == "CI Gate" and .status == "completed")',
+        '"$gate" != "success"',
+        '>> "$GITHUB_OUTPUT"',
+    ):
+        assert token in push_script, f"push classifier lost its predicate: {token}"
+
+    for flag, expr in outputs.items():
+        if flag.startswith("run_"):
+            has_guard = PUSH_CLASS_GUARD in str(expr)
+            assert has_guard == (flag in HEAVY_FLAGS), (
+                f"{flag}: push guard must be present only on heavy flags"
+            )
     gate = "\n".join(str(s.get("run") or "") for s in wf["jobs"]["check"]["steps"])
     assert '== "skipped" && "$run" == "false"' in gate, (
         "the gate must accept skipped only with run=false"
@@ -203,35 +300,31 @@ def check_contract(wf: dict) -> None:
     assert "always()" in str(wf["jobs"]["check"].get("if")), "gate lost if: always()"
 
 
-def check_scenario(
-    wf: dict,
-    all_filters: dict[str, list[str]],
-    name: str,
-    files: Sequence[str],
-    expected_classes: dict[str, bool],
-) -> None:
-    components = components_for(files, all_filters)
+def check_scenario(wf: dict, all_filters: dict[str, list[str]], case: Case) -> None:
+    files = case.files
     classes = classes_for(files, all_filters)
-    assert classes == expected_classes, f"{name}: class mismatch: {classes}"
+    assert classes == case.classes, f"{case.name}: class mismatch: {classes}"
     denominator = sum(matches_any(path, all_filters["changed"]) for path in files)
-    assert denominator == len(files), f"{name}: denominator filter misses a file"
+    assert denominator == len(files), f"{case.name}: denominator filter misses a file"
+    # The push class is an additional way to reach the tests_only state.
+    effective = dict(classes)
+    effective["tests_only"] = classes["tests_only"] or case.push_light
     outputs = wf["jobs"]["changes"]["outputs"]
-    if classes["tests_only"]:
-        skipped = set(HEAVY_FLAGS)
-    elif classes["docs_only"]:
-        skipped = set(HEAVY_FLAGS + DOCS_EXTRA_FLAGS)
-    else:
-        skipped = set()
+    skipped = set()
+    if effective["tests_only"]:
+        skipped.update(HEAVY_FLAGS)
+    if effective["docs_only"]:
+        skipped.update(HEAVY_FLAGS + DOCS_EXTRA_FLAGS)
+    components = components_for(files, all_filters)
     for flag in HEAVY_FLAGS + DOCS_EXTRA_FLAGS + KEEP_RUNNING:
         base = evaluate(
-            outputs[flag],
-            components,
-            {"tests_only": False, "docs_only": False},
-            is_pr=True,
+            outputs[flag], components, {"tests_only": False, "docs_only": False}, case
         )
-        actual = evaluate(outputs[flag], components, classes, is_pr=True)
+        actual = evaluate(outputs[flag], components, effective, case)
         expected = False if flag in skipped else base
-        assert actual is expected, f"{name}: {flag} = {actual}, expected {expected}"
+        assert actual is expected, (
+            f"{case.name}: {flag} = {actual}, expected {expected}"
+        )
 
 
 def check_wiring(wf: dict) -> None:
@@ -245,13 +338,14 @@ def check_wiring(wf: dict) -> None:
             f"{job}: gate assertion must use {flag}"
         )
     outputs = wf["jobs"]["changes"]["outputs"]
+    non_pr = Case("non-PR", (), is_pr=False)
     for flag in outputs:
         if flag.startswith("run_"):
             assert evaluate(
                 outputs[flag],
                 ALL_COMPONENTS,
                 {"tests_only": False, "docs_only": False},
-                is_pr=False,
+                non_pr,
             ), f"{flag}: non-PR events must force a full run"
 
 
@@ -268,20 +362,45 @@ def main() -> None:
     docs_class = {"tests_only": False, "docs_only": True}
     plain_class = {"tests_only": False, "docs_only": False}
     scenarios = (
-        ("rust tests", [rust_test], test_class),
-        ("wasm tests", ["origa_ui/src/loaders/example_loader_tests.rs"], test_class),
-        ("e2e unit tests", ["end2end/shots/capture.test.ts"], test_class),
-        ("mixed diff", [rust_test, prod_file], plain_class),
-        ("e2e docs", ["end2end/AGENTS.md", "end2end/README.md"], docs_class),
-        ("core docs", ["origa/docs/glossary.md"], docs_class),
-        ("wasm docs", ["origa_ui/AGENTS.md"], docs_class),
-        ("screenshot spec", ["end2end/screenshots-spec/capture.spec.ts"], plain_class),
-        ("root README", ["README.md"], plain_class),
-        ("ci change", [".github/workflows/ci.yml"], plain_class),
-        ("empty diff", [], plain_class),
+        Case("rust tests", (rust_test,), test_class),
+        Case(
+            "wasm tests", ("origa_ui/src/loaders/example_loader_tests.rs",), test_class
+        ),
+        Case("e2e unit tests", ("end2end/shots/capture.test.ts",), test_class),
+        Case("mixed diff", (rust_test, prod_file), plain_class),
+        Case("e2e docs", ("end2end/AGENTS.md", "end2end/README.md"), docs_class),
+        Case("core docs", ("origa/docs/glossary.md",), docs_class),
+        Case("wasm docs", ("origa_ui/AGENTS.md",), docs_class),
+        Case(
+            "screenshot spec",
+            ("end2end/screenshots-spec/capture.spec.ts",),
+            plain_class,
+        ),
+        Case("root README", ("README.md",), plain_class),
+        Case("ci change", (".github/workflows/ci.yml",), plain_class),
+        Case("empty diff", (), plain_class),
     )
-    for name, files, expected in scenarios:
-        check_scenario(wf, all_filters, name, files, expected)
+
+    # Push-delta scenarios on a mixed PR. `push_light` is the expected
+    # outcome of the four guards in the push_class step: a test-only push
+    # after a green head is light, every fallback keeps the full matrix.
+    mixed = (rust_test, prod_file)
+    step_wiring = ("end2end/bdd/steps/editing.ts",)
+    push_scenarios = (
+        Case("green head, test push", mixed, plain_class, push_light=True),
+        Case("red head, test push", mixed, plain_class),
+        Case(
+            "non-test push",
+            step_wiring,
+            classes_for(step_wiring, all_filters),
+        ),
+        Case("base moved", mixed, plain_class),
+        Case("rewritten history", mixed, plain_class),
+        Case("rerun", mixed, plain_class, first_attempt=False),
+        Case("first push of PR", mixed, plain_class, is_sync=False),
+    )
+    for case in scenarios + push_scenarios:
+        check_scenario(wf, all_filters, case)
 
     check_wiring(wf)
     result = subprocess.run(

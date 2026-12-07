@@ -81,6 +81,12 @@ permissions:
 #    so docs_only must not exclude it. Lint stays as the stable gate:
 #    qlty excludes **/*.md, so on a docs-only delta it checks unchanged
 #    code — the price of keeping one matrix for every PR.
+# 7. Push-delta class (PR `synchronize` only): `push_files` repeats the two
+#    class filters to diff event.before..after (equality asserted in Lint);
+#    `push_class` additionally requires a green CI Gate on before, an unmoved
+#    base and an unrewritten history. Reruns and non-PR events keep the full
+#    matrix.
+#    Only run_* flags carry the exclusion; never an `if` on a job.
 #
 # Adding a job: add a run_* output to `changes`, wire the job's if, add
 # the job to check.needs AND a gate() assertion line. Always-on guards
@@ -94,6 +100,8 @@ jobs:
         permissions:
             contents: read
             pull-requests: read
+            # Read CI Gate on the previous PR head for the push-delta class.
+            checks: read
         runs-on: ubuntu-latest
         timeout-minutes: 10
         outputs:
@@ -118,6 +126,9 @@ jobs:
             # stay in run_* outputs — jobs and gate assertions read one flag.
             tests_only: ${{ steps.delta_class.outputs.tests_only }}
             docs_only: ${{ steps.delta_class.outputs.docs_only }}
+            # Push-delta class: test-only diff since the last green head of
+            # the same PR. Excludes only the heavy run_* flags below.
+            push_tests_only: ${{ steps.push_class.outputs.tests_only }}
             run_macos_check: >-
               ${{ (github.event_name != 'pull_request' ||
               steps.components.outputs.core == 'true' ||
@@ -125,6 +136,7 @@ jobs:
               steps.components.outputs.ci == 'true') &&
               github.actor != 'dependabot[bot]' &&
               steps.delta_class.outputs.tests_only != 'true' &&
+              steps.push_class.outputs.tests_only != 'true' &&
               steps.delta_class.outputs.docs_only != 'true' }}
             run_ios_check: >-
               ${{ (github.event_name != 'pull_request' ||
@@ -133,6 +145,7 @@ jobs:
               steps.components.outputs.ci == 'true') &&
               github.actor != 'dependabot[bot]' &&
               steps.delta_class.outputs.tests_only != 'true' &&
+              steps.push_class.outputs.tests_only != 'true' &&
               steps.delta_class.outputs.docs_only != 'true' }}
             run_cdn_download: >-
               ${{ github.event_name != 'pull_request' ||
@@ -169,6 +182,7 @@ jobs:
               steps.components.outputs.e2e == 'true' ||
               steps.components.outputs.ci == 'true') &&
               steps.delta_class.outputs.tests_only != 'true' &&
+              steps.push_class.outputs.tests_only != 'true' &&
               steps.delta_class.outputs.docs_only != 'true' }}
             run_e2e_matrix_guard: >-
               ${{ github.event_name != 'pull_request' ||
@@ -183,6 +197,7 @@ jobs:
               steps.components.outputs.e2e == 'true' ||
               steps.components.outputs.ci == 'true') &&
               steps.delta_class.outputs.tests_only != 'true' &&
+              steps.push_class.outputs.tests_only != 'true' &&
               steps.delta_class.outputs.docs_only != 'true' }}
             run_build_tauri: >-
               ${{ github.event_name != 'pull_request' ||
@@ -190,6 +205,7 @@ jobs:
               steps.components.outputs.tauri == 'true' ||
               steps.components.outputs.ci == 'true') &&
               steps.delta_class.outputs.tests_only != 'true' &&
+              steps.push_class.outputs.tests_only != 'true' &&
               steps.delta_class.outputs.docs_only != 'true' }}
             run_build_macos: >-
               ${{ github.event_name != 'pull_request' ||
@@ -197,6 +213,7 @@ jobs:
               steps.components.outputs.tauri == 'true' ||
               steps.components.outputs.ci == 'true') &&
               steps.delta_class.outputs.tests_only != 'true' &&
+              steps.push_class.outputs.tests_only != 'true' &&
               steps.delta_class.outputs.docs_only != 'true' }}
             run_android_smoke: >-
               ${{ github.event_name != 'pull_request' ||
@@ -204,6 +221,7 @@ jobs:
               steps.components.outputs.tauri == 'true' ||
               steps.components.outputs.ci == 'true') &&
               steps.delta_class.outputs.tests_only != 'true' &&
+              steps.push_class.outputs.tests_only != 'true' &&
               steps.delta_class.outputs.docs_only != 'true' }}
             run_docker_landing: >-
               ${{ github.event_name != 'pull_request' ||
@@ -211,6 +229,7 @@ jobs:
               steps.components.outputs.landing == 'true' ||
               steps.components.outputs.ci == 'true') &&
               steps.delta_class.outputs.tests_only != 'true' &&
+              steps.push_class.outputs.tests_only != 'true' &&
               steps.delta_class.outputs.docs_only != 'true' }}
             run_docker_ui: >-
               ${{ github.event_name != 'pull_request' ||
@@ -218,6 +237,7 @@ jobs:
               steps.components.outputs.wasm == 'true' ||
               steps.components.outputs.ci == 'true') &&
               steps.delta_class.outputs.tests_only != 'true' &&
+              steps.push_class.outputs.tests_only != 'true' &&
               steps.delta_class.outputs.docs_only != 'true' }}
             run_python_tests: >-
               ${{ github.event_name != 'pull_request' ||
@@ -240,6 +260,8 @@ jobs:
               if: github.event_name == 'pull_request'
               uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
               with:
+                  # The push-delta step repeats the two class filters below;
+                  # check_lightweight_delta.py asserts they stay identical.
                   filters: |
                       # Denominator of both lightweight classes: every file
                       # in the PR diff, including dotfiles and .github/**.
@@ -359,6 +381,101 @@ jobs:
                   fi
                   echo "tests_only=$tests_only" >> "$GITHUB_OUTPUT"
                   echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+
+            # Push-delta class: the two class filters are repeated from the
+            # components step (the structural check asserts equality), and
+            # applied to the SHAs from the synchronize payload. `token: ''`
+            # makes the action fall back to git diff on PR events, where
+            # `base` overrides the PR base; `ref` is ignored there, so check
+            # out the head SHA.
+            - name: Checkout pushed head
+              id: push_head
+              if: >-
+                github.event_name == 'pull_request' &&
+                github.event.action == 'synchronize' &&
+                github.run_attempt == 1
+              uses: actions/checkout@v7
+              with:
+                  ref: ${{ github.event.after }}
+                  fetch-depth: 1
+
+            - name: Detect files changed by the push
+              id: push_files
+              if: >-
+                github.event_name == 'pull_request' &&
+                github.event.action == 'synchronize' &&
+                github.run_attempt == 1
+              uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+              with:
+                  token: ''
+                  base: ${{ github.event.before }}
+                  filters: |
+                      changed:
+                          - '**'
+                      tests:
+                          - 'origa/src/tests.rs'
+                          - 'origa/src/*_tests.rs'
+                          - 'origa/src/**/tests.rs'
+                          - 'origa/src/**/*_tests.rs'
+                          - 'origa/src/**/tests/**'
+                          - 'origa/tests/**'
+                          - 'origa_ui/src/*_tests.rs'
+                          - 'origa_ui/src/**/*_tests.rs'
+                          - 'origa_ui/tests/**'
+                          - 'end2end/*.test.ts'
+                          - 'end2end/**/*.test.ts'
+
+            # All four guards must hold. Any unreadable API answer is a full
+            # matrix — never a silent skip. `before..after` must be a fast
+            # forward (behind_by=0), and the PR base must not have moved
+            # since the green run on before.
+            - name: Classify push delta against last green head
+              id: push_class
+              if: >-
+                github.event_name == 'pull_request' &&
+                github.event.action == 'synchronize' &&
+                github.run_attempt == 1
+              env:
+                  PUSH_CHANGED_COUNT: ${{ steps.push_files.outputs.changed_count }}
+                  PUSH_TESTS_COUNT: ${{ steps.push_files.outputs.tests_count }}
+                  BEFORE: ${{ github.event.before }}
+                  AFTER: ${{ github.event.after }}
+                  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  emit() { echo "tests_only=$1" >> "$GITHUB_OUTPUT"; }
+                  sha40='^[0-9a-f]{40}$'
+                  if [[ ! "$BEFORE" =~ $sha40 || ! "$AFTER" =~ $sha40 || ! "$BASE_SHA" =~ $sha40 ]]; then
+                    echo "push delta: event sha is missing or malformed"
+                    emit false
+                    exit 0
+                  fi
+                  if [ "$PUSH_CHANGED_COUNT" = "0" ] || [ "$PUSH_CHANGED_COUNT" != "$PUSH_TESTS_COUNT" ]; then
+                    echo "push delta: files are empty or not all tests"
+                    emit false
+                    exit 0
+                  fi
+                  history_behind="$(gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$AFTER" --jq '.behind_by' 2>/dev/null)" || history_behind=""
+                  if [ "$history_behind" != "0" ]; then
+                    echo "push delta: rewritten history or compare unavailable"
+                    emit false
+                    exit 0
+                  fi
+                  base_behind="$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE_SHA...$BEFORE" --jq '.behind_by' 2>/dev/null)" || base_behind=""
+                  if [ "$base_behind" != "0" ]; then
+                    echo "push delta: base moved since the green head"
+                    emit false
+                    exit 0
+                  fi
+                  gate="$(gh api "repos/$GITHUB_REPOSITORY/commits/$BEFORE/check-runs?per_page=100" \
+                    --jq '[.check_runs[] | select(.name == "CI Gate" and .status == "completed")] | sort_by(.completed_at) | last | .conclusion // ""' \
+                    2>/dev/null)" || gate=""
+                  if [ "$gate" != "success" ]; then
+                    echo "push delta: CI Gate on before is not green"
+                    emit false
+                    exit 0
+                  fi
+                  emit true
 
     version:
         name: Version
