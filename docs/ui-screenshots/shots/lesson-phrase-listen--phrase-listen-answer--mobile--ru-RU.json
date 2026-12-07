@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "lesson-phrase-listen",
+  "screen": "phrase-listen-answer",
+  "route": "/lesson",
+  "viewport": "mobile",
+  "locale": "ru-RU",
+  "width": 390,
+  "height": 844,
+  "fullPage": false,
+  "bytes": 145376,
+  "sha256": "cea833d1a4be1a3d9b1b278f0f7c2b57f97a158cbf96a8e2168f871a123aba4e",
+  "capturedAt": "2026-12-07T20:03:33.711Z",
+  "commit": "4096c76372d7fa4d71094aad14d0faaa44f29b18",
+  "baseURL": "http://localhost:1468",
+  "cdnBaseUrl": "http://localhost:8128",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2005-final2/lesson-phrase-listen--phrase-listen-answer--mobile-cea833d1.png",
+  "uploadedSha256": "cea833d1a4be1a3d9b1b278f0f7c2b57f97a158cbf96a8e2168f871a123aba4e",
+  "uploadedAt": "2026-12-07T20:03:36.972Z"
+}

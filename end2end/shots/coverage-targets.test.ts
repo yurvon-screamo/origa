@@ -51,7 +51,10 @@ test("the listen view is proved by the pinned phrase-listen scenario", () => {
   assert.equal(entry.status, "covered");
   assert.equal(entry.exclusion, undefined);
   assert.equal(entry.scenario, "lesson-phrase-listen");
-  assert.deepEqual([...entry.screens], ["phrase-listen-question"]);
+  assert.deepEqual(
+    [...entry.screens],
+    ["phrase-listen-question", "phrase-listen-answer"],
+  );
   assert.equal(descriptors["lesson-phrase-listen"].preset, "phrase-listen");
   assert.ok(
     descriptors["lesson-phrase-listen"].lessonSeed,
