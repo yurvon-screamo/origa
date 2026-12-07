@@ -1,51 +1,81 @@
 import type { Page } from "@playwright/test";
 
-import { ADVANCES, REVEALS, clickFirstVisible } from "./review-body.ts";
+import {
+  expectPinnedGoals,
+  expectPinnedHand,
+  shouldStopWalk,
+  type LessonKind,
+  type LessonPin,
+} from "../pin.ts";
+import {
+  advancePastReveal,
+  settledKind,
+  waitForNextCard,
+} from "./review-body.ts";
+
+/** What the scenario contributes to a pinned walk. */
+export interface PinnedWalk {
+  /** Frame names the walk must capture — a miss is a drift. */
+  goals: ReadonlySet<string>;
+  /**
+   * Controls that move the hand on. Required, not defaulted: `phrase-dash-run`
+   * rates the anchor word Good on purpose (the shared list clicks Again and
+   * re-queues it).
+   */
+  advances: readonly string[];
+  /**
+   * Acts on and frames the current card — never advances it; the walk owns
+   * the advance, so the next card is never skipped blindly. Returns the goal
+   * names the visit actually captured (a frame whose marker did not settle
+   * is not a goal).
+   */
+  visit(page: Page): Promise<readonly string[]>;
+}
 
 /**
- * Walks the real review body until `visit` finds its DOM discriminator.
+ * Walks the pinned hand until the order and every goal of the scenario are
+ * captured, never past the pin's window; a hand that dealt neither fails as
+ * a drift — a fixed hand has no rerolls.
  *
- * The lesson mixes card views at random. A blind reload reroll spends 30
- * seconds on every miss and never proves that the wanted view is
- * reachable through the app. This walk advances the actual card controls
- * instead, so each miss costs one card, not one page load.
- *
- * `visit` may capture the frames of the matched view. Returning true ends
- * the walk. A writing card (no reveal control) or the completion screen
- * ends it honestly; the caller rerolls the lesson.
+ * The scenario opens the route and waits for the lesson page; the walk waits
+ * out the corpus splash before the first card. A step is the question screen
+ * of one card together with its reveal and advance; the answer side does not
+ * take a step, while a screen without a kind but with an advance control
+ * (a quiz result, an unavailable example) takes one and is not a drift — the
+ * walk must get past it. A writing card reveals by drawing strokes and has
+ * no advance control: the walk stops there.
  */
-export async function walkLessonCards(
+export async function walkPinnedHand(
   page: Page,
-  visit: (page: Page) => Promise<boolean>,
-  maxCards = 8,
-  controlTimeout = 1_500,
-): Promise<boolean> {
-  // The corpus boot can outlast the ten-second helper on a busy
-  // machine; a walk that starts on the splash sees no cards at all.
+  pin: LessonPin,
+  walk: PinnedWalk,
+): Promise<void> {
+  // The corpus boot can outlast the ten-second helper on a busy machine;
+  // a walk that starts on the splash sees no cards at all.
   await page
     .locator("#origa-boot-splash")
     .waitFor({ state: "detached", timeout: 180_000 })
     .catch(() => undefined);
-  for (let card = 0; card < maxCards; card++) {
-    if (await visit(page)) return true;
+  const seen: LessonKind[] = [];
+  const captured = new Set<string>();
+  for (let card = 1; card <= pin.expect.withinCards; card++) {
     const complete = await page
       .getByTestId("lesson-complete-screen")
-      .waitFor({ state: "visible", timeout: 500 })
-      .then(() => true)
+      .isVisible()
       .catch(() => false);
-    if (complete) return false;
-    const revealed = await clickFirstVisible(
-      page,
-      REVEALS,
-      controlTimeout,
-    ).catch(() => null);
-    if (!revealed) return false;
-    const advanced = await clickFirstVisible(
-      page,
-      ADVANCES,
-      controlTimeout,
-    ).catch(() => null);
-    if (!advanced) return false;
+    if (complete) break;
+    const kind = await settledKind(page);
+    if (kind !== "unknown") seen.push(kind);
+    for (const goal of await walk.visit(page)) captured.add(goal);
+    const passed = new Set<string>([...seen, ...captured]);
+    if (shouldStopWalk(passed, { expect: pin.expect, goals: walk.goals })) {
+      break;
+    }
+    if (kind === "writing") break;
+    const advanced = await advancePastReveal(page, card, walk.advances);
+    if (advanced === "stop") break;
+    if (!(await waitForNextCard(page))) break;
   }
-  return false;
+  expectPinnedHand(seen, pin.expect);
+  expectPinnedGoals(captured, walk.goals, pin.expect.withinCards);
 }

@@ -1,6 +1,6 @@
 import { descriptors } from "../catalog.ts";
 import type { ShotScenario } from "../scenario.ts";
-import { captureReviewBody, clickFirstVisible } from "./review-body.ts";
+import { clickFirstVisible } from "./review-body.ts";
 
 /**
  * The unified lesson surfaces: the acquaintance presentation, the
@@ -80,23 +80,20 @@ export const lessonUnificationScenario: ShotScenario = {
       if (!rated) await page.waitForTimeout(500);
     }
 
-    // The hand closes into the lesson complete screen (a fresh user has
-    // no due review cards yet) or the review body — capture whichever
-    // appears. The walk's writing stop is silent for this scenario on
-    // purpose: with-word builds on fresh, due cards are rare, and the
-    // acquaintance shots already carry the manifest — a reroll here
-    // would restart the hand, losing the captured frames above.
+    // The acquaintance hand closes into the lesson complete screen: a fresh
+    // user has no due review cards, so a review body has no row of its own
+    // here — `lesson-review-body` holds that proof on a due profile.
     const complete = page.getByTestId("lesson-complete-screen");
     const completeShown = await complete
       .waitFor({ state: "visible", timeout: 20_000 })
       .then(() => true)
       .catch(() => false);
-    if (completeShown) {
-      await page.waitForTimeout(700);
-      await sink.shot("lesson-complete", { marker: "lesson-complete-screen" });
-      return;
+    if (!completeShown) {
+      throw new Error(
+        "lesson-unification: the acquaintance hand must close into the completion screen",
+      );
     }
-
-    await captureReviewBody(page, sink);
+    await page.waitForTimeout(700);
+    await sink.shot("lesson-complete", { marker: "lesson-complete-screen" });
   },
 };

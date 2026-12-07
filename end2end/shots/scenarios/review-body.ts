@@ -12,7 +12,7 @@ import type { ShotSink } from "../types.ts";
 /** Clicks the first of the given test ids that is on screen. */
 export async function clickFirstVisible(
   page: Page,
-  testIds: string[],
+  testIds: readonly string[],
   timeout = 1_500,
 ): Promise<string | null> {
   for (const id of testIds) {
@@ -158,6 +158,41 @@ export async function detectKindNow(page: Page): Promise<LessonKind> {
   );
 }
 
+/** The settle time before a fresh card is probed: it mounts a moment after the advance click. */
+export const CARD_SETTLE_MS = 700;
+/** Probes for a card that has not named itself yet: an unmounted card reads "unknown". */
+const UNKNOWN_PROBES = 3;
+
+/**
+ * The kind of the mounted card; "unknown" only after the card had time to
+ * mount. The shared detector of every pinned walk — a card that mounts a
+ * moment after the advance click reads "unknown" for the first probe.
+ */
+export async function settledKind(page: Page): Promise<LessonKind> {
+  for (let probe = 0; probe < UNKNOWN_PROBES; probe += 1) {
+    await page.waitForTimeout(CARD_SETTLE_MS);
+    const kind = await detectKindNow(page);
+    if (kind !== "unknown") return kind;
+  }
+  return "unknown";
+}
+
+/**
+ * Web-first wait for the next card's controls instead of a blind timeout:
+ * the hand either moved on or ended on the completion screen.
+ */
+export async function waitForNextCard(page: Page): Promise<boolean> {
+  for (const id of [...REVEALS, "lesson-complete-screen"]) {
+    const visible = await page
+      .getByTestId(id)
+      .waitFor({ state: "visible", timeout: 800 })
+      .then(() => true)
+      .catch(() => false);
+    if (visible) return true;
+  }
+  return false;
+}
+
 /**
  * The kinds framed on the question side, before the reveal click, with
  * the marker that must be on screen: a quiz reveals itself by clicking
@@ -203,9 +238,10 @@ async function frameQuestion(
  * A first card that cannot be revealed is a broken selector: it fails
  * loudly instead of silently shrinking the coverage.
  */
-async function advancePastReveal(
+export async function advancePastReveal(
   page: Page,
   card: number,
+  advances: readonly string[] = ADVANCES,
 ): Promise<"advanced" | "next" | "stop"> {
   const revealed = await clickFirstVisible(page, REVEALS, 3_000).catch(
     () => null,
@@ -214,7 +250,7 @@ async function advancePastReveal(
     // The answer side always carries an advance control while the hand
     // goes on; reaching one without means the hand ended on the lesson
     // complete screen or the controls changed shape.
-    const advanced = await clickFirstVisible(page, ADVANCES, 3_000).catch(
+    const advanced = await clickFirstVisible(page, advances, 3_000).catch(
       () => null,
     );
     return advanced ? "advanced" : "stop";
@@ -222,7 +258,7 @@ async function advancePastReveal(
   // A quiz result screen carries no reveal control — only the next
   // button. Advancing here keeps the walk in the lesson instead of
   // shedding the rest of the hand after every quiz.
-  const movedOn = await clickFirstVisible(page, ADVANCES, 2_000).catch(
+  const movedOn = await clickFirstVisible(page, advances, 2_000).catch(
     () => null,
   );
   if (movedOn) return "next";
@@ -234,23 +270,6 @@ async function advancePastReveal(
   return "stop";
 }
 
-/**
- * Walks the review body: every card is revealed and advanced; the
- * question-side kinds (QUESTION_SHOTS) are also captured.
- *
- * The captures are named `review-body-<kind>-<card>` — the kind depends
- * on the lesson randomizer's draw, which is exactly the coverage the
- * semantic examiner grades (see the `review-body-*` wildcard in the
- * exam model).
- *
- * Returns the kinds whose question-side frames settled (the marker wait
- * rejects a frame whose row source is not on screen).
- *
- * `pin` is the order of a pinned scenario: the walk goes on until the
- * ordered kind and the scenario's goals are captured, and a hand that
- * dealt neither the order nor every goal fails as a drift — a fixed
- * hand has no rerolls.
- */
 interface CardStep {
   kind: LessonKind;
   framed: boolean;
@@ -258,14 +277,18 @@ interface CardStep {
 }
 
 /**
- * Frames and advances one card. `null` means the hand ended or a pinned
- * hand changed shape — both end the walk without a card to record.
+ * Frames and advances one card. `null` means the hand ended — the walk
+ * stops without a card to record.
+ *
+ * A screen without a kind but with an advance control (a quiz result, an
+ * unavailable example card) takes a step and is not a drift: the walk must
+ * get past it. A screen without a kind and without a control ends the walk,
+ * and a first card in that shape fails loudly inside `advancePastReveal`.
  */
 async function stepThroughCard(
   page: Page,
   sink: ShotSink,
   card: number,
-  pin: { expect: LessonPin["expect"]; goals: ReadonlySet<string> } | undefined,
 ): Promise<CardStep | null> {
   const completeShown = await page
     .getByTestId("lesson-complete-screen")
@@ -275,9 +298,6 @@ async function stepThroughCard(
   if (completeShown) return null;
 
   const kind = await detectKind(page);
-  // A pinned hand is fixed: a card no marker knows means the product
-  // changed shape — the checks at the end name what the hand lacked.
-  if (kind === "unknown" && pin !== undefined) return null;
   console.log(`[shots] card ${card}: kind ${kind}`);
   // The writing card reveals by DRAWING strokes — it has no reveal
   // control at all, so the reveal probe can never pass and a walk
@@ -299,29 +319,49 @@ async function stepThroughCard(
   return { kind, framed, stop: advanced === "stop" };
 }
 
+/** What a pinned walk must meet: the ordered kind and the scenario's frames. */
+export interface WalkTarget {
+  expect: LessonPin["expect"];
+  goals: ReadonlySet<string>;
+}
+
+/**
+ * Walks the review body of a pinned scenario: every card is revealed and
+ * advanced; the question-side kinds (QUESTION_SHOTS) are also captured.
+ *
+ * The captures are named `review-body-<kind>-<card>` — the kind depends on
+ * the lesson randomizer's draw, which is exactly the coverage the semantic
+ * examiner grades (see the `review-body-*` wildcard in the exam model).
+ *
+ * Returns the kinds whose question-side frames settled (the marker wait
+ * rejects a frame whose row source is not on screen).
+ *
+ * The walk goes on until the ordered kind and the scenario's goals are
+ * captured, and a hand that dealt neither the order nor every goal fails as
+ * a drift — a fixed hand has no rerolls. The pin is a required argument: a
+ * scenario without one does not compile.
+ */
 export async function captureReviewBody(
   page: Page,
   sink: ShotSink,
-  maxCards = 8,
-  pin?: { expect: LessonPin["expect"]; goals: ReadonlySet<string> },
+  target: WalkTarget,
 ): Promise<Set<string>> {
   const capturedKinds = new Set<string>();
   const seenKinds: LessonKind[] = [];
-  for (let card = 1; card <= maxCards; card++) {
-    const step = await stepThroughCard(page, sink, card, pin);
+  for (let card = 1; card <= target.expect.withinCards; card++) {
+    const step = await stepThroughCard(page, sink, card);
     if (step === null) break;
     seenKinds.push(step.kind);
     if (step.framed) capturedKinds.add(step.kind);
     if (step.stop) break;
-    // The order and the goals are in — no need to sample the rest of
-    // the hand (a full-hand walk costs minutes per attempt against the
-    // spec's fixed timeout).
-    if (pin !== undefined && shouldStopWalk(capturedKinds, pin)) break;
+    // The frames are the stop rule here: a kind named on screen but not
+    // framed (an unsettled marker) must keep the walk open, or the frame
+    // would be missing while the goal counted as met.
+    if (shouldStopWalk(capturedKinds, target)) break;
   }
-  if (pin === undefined) return capturedKinds;
-  expectPinnedHand(seenKinds, pin.expect);
+  expectPinnedHand(seenKinds, target.expect);
   // Every early exit above ends here: a goal left without its frame on a
   // fixed hand is a drift too, not a shorter walk.
-  expectPinnedGoals(capturedKinds, pin.goals, pin.expect.withinCards);
+  expectPinnedGoals(capturedKinds, target.goals, target.expect.withinCards);
   return capturedKinds;
 }

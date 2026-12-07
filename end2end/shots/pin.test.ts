@@ -117,10 +117,18 @@ test("the walk stops only when the order and every goal are captured", () => {
   assert.equal(shouldStopWalk(new Set(["yesno", "normal"]), stop), true);
 });
 
-test("a walk without an order stops on its goals alone", () => {
+test("the order is part of the stop rule — the goals-only walk is gone", () => {
+  // Both walks carry a pin; a goal met without the order keeps the walk open.
   assert.equal(
-    shouldStopWalk(new Set(["normal"]), { goals: normalGoal }),
-    true,
+    shouldStopWalk(new Set(["normal"]), {
+      expect: yesnoOrder,
+      goals: normalGoal,
+    }),
+    false,
   );
-  assert.equal(shouldStopWalk(new Set(), { goals: new Set() }), true);
+  assert.throws(
+    // @ts-expect-error — a stop rule without the order does not typecheck.
+    () => shouldStopWalk(new Set(["normal"]), { goals: normalGoal }),
+    TypeError,
+  );
 });
