@@ -315,6 +315,15 @@ Then("слова в таблице образования не рвутся", as
   expect(table!.scrollable).toBe(true);
 });
 
+When("отвечает на первый вопрос практики", async ({ page }) => {
+  const option = page.getByTestId("grammar-practice-option-0");
+  await expect(option).toBeVisible({ timeout: 10_000 });
+  await option.click();
+  await expect(page.getByTestId("grammar-practice-next-btn")).toBeVisible({
+    timeout: 10_000,
+  });
+});
+
 Then("подсказка хоткея практики локализована", async ({ page }) => {
   const hint = page
     .getByTestId("grammar-practice-next-btn")
