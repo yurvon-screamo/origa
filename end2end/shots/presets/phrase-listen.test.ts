@@ -39,10 +39,13 @@ let calls: string[] = [];
 
 mock.module("../seed.ts", {
   namedExports: {
-    readStoredUser: async () => ({
-      key: USER_KEY,
-      value: JSON.stringify(store),
-    }),
+    readStoredUser: async () => {
+      calls.push("read");
+      return {
+        key: USER_KEY,
+        value: JSON.stringify(store),
+      };
+    },
     writeStoredUser: async (_page: Page, key: string, value: string) => {
       writes.push({ key, value: JSON.parse(value) as SeedStore });
       calls.push(`write:${key}`);
@@ -119,11 +122,15 @@ test("phrase-listen moves every corpus phrase out of the new and due tails", asy
 
   await phraseListen(context());
 
+  // The guard reads the record AFTER the final reload and /home wait,
+  // not the preset's own memory before them.
   assert.deepEqual(calls, [
     "due-words",
+    "read",
     "write:user:TEST",
     "reload:domcontentloaded",
     "url:/\\/home$/:120000",
+    "read",
   ]);
   assert.equal(writes.length, 1);
 

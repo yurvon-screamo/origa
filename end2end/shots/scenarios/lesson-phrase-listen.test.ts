@@ -9,10 +9,14 @@ import type { ShotSink } from "../types.ts";
 
 // The scenario calls the seed guard, whose preset also imports the
 // onboarding chain (a directory import Node cannot resolve in a unit
-// test). The guard itself is checked in presets/phrase-listen.test.ts.
+// test). The guard's own read is checked in presets/phrase-listen.test.ts;
+// here its position relative to `goto` is what matters.
+let calls: string[] = [];
 mock.module("../presets/phrase-listen.ts", {
   namedExports: {
-    assertNoLoosePhraseCards: async () => undefined,
+    assertNoLoosePhraseCards: async () => {
+      calls.push("guard");
+    },
   },
 });
 
@@ -26,9 +30,10 @@ const PIN = requiredPin("lesson-phrase-listen");
 const AT_CARD = PIN.expect.atCard ?? 1;
 
 /**
- * A sentence block with ruby-cut kanji in its first line. The clone
- * drops `rt`/`rp` nodes the same way the browser does; the remaining
- * text must be the full phrase text of the seeded pair.
+ * A flat token list for the answer block: `textContent` concatenates
+ * its lines with no separators, so one list reproduces the base text.
+ * The first kanji characters carry ruby nodes; the clone drops `rt`/`rp`
+ * the same way the browser does and the remaining text is compared.
  */
 function fakeAnswerElement(base: string): unknown {
   const chars = [...base];
@@ -70,15 +75,14 @@ function fakeAnswerElement(base: string): unknown {
 }
 
 /**
- * A page that knows four things: whether the player spinner exists,
- * which card markers are on screen, the answer text of the listen card,
- * and whether the audio elements were reset. Every wait resolves at
- * once — the timeouts under test are the rejections.
+ * A minimal page for the standalone waits: whether the player spinner
+ * exists, which card markers are on screen, and whether the audio was
+ * reset. Every wait resolves at once — the timeouts under test are the
+ * rejections. The full walk uses `QueuedPlayerPage` below.
  */
 class FakePlayerPage {
   spinner = false;
   markers = new Set<string>();
-  answerText = SEEDED_TEXT;
   audioResets = 0;
   waits = 0;
 
@@ -86,57 +90,28 @@ class FakePlayerPage {
     return fakeLocator(this, selector);
   }
 
-  /** Counts the resets; the page script itself needs a real DOM. Also
-   * answers the IndexedDB read that proves the seed before the walk. */
-  async evaluate(): Promise<unknown> {
+  /** Counts the resets; the page script itself needs a real DOM. */
+  async evaluate(): Promise<void> {
     this.audioResets += 1;
-    return {
-      key: "user:TEST",
-      value: JSON.stringify({ knowledge_set: { study_cards: {} } }),
-    };
   }
 
   async waitForTimeout(): Promise<void> {}
 
-  async goto(): Promise<void> {}
+  async goto(): Promise<void> {
+    calls.push("goto");
+  }
 
   getByTestId(testid: string) {
     return {
       waitFor: async () => undefined,
       isVisible: async () => testid === "lesson-page",
       click: async () => undefined,
-      scrollIntoViewIfNeeded: async () => undefined,
     };
   }
 }
 
 /** A locator of the fake page: exists while its selector is on screen. */
 function fakeLocator(page: FakePlayerPage, selector: string) {
-  if (selector.includes("gap-1")) {
-    return {
-      first() {
-        return this;
-      },
-      async waitFor(): Promise<void> {},
-      async isVisible(): Promise<boolean> {
-        return true;
-      },
-      async evaluate(callback: (element: unknown) => string): Promise<string> {
-        return callback(fakeAnswerElement(page.answerText));
-      },
-    };
-  }
-  if (selector.includes("translator-dict-loading")) {
-    return {
-      first() {
-        return this;
-      },
-      async waitFor(): Promise<void> {},
-      async isVisible(): Promise<boolean> {
-        return false;
-      },
-    };
-  }
   const exists = (): boolean =>
     selector.includes("animate-spin")
       ? page.spinner
@@ -234,6 +209,20 @@ test("the walk captures the listen frames when the player settles", async () => 
   await captureListenHand(page as unknown as Page, sink);
 
   assert.deepEqual(names, ["phrase-listen-question", "phrase-listen-answer"]);
+});
+
+test("the seed guard reads the stored hand before the lesson route", async () => {
+  calls = [];
+  const page = new QueuedPlayerPage();
+  page.cards = [
+    ...Array.from({ length: AT_CARD - 1 }, () => NORMAL_CARD),
+    LISTEN_CARD,
+  ];
+  const { sink } = fakeSink();
+
+  await captureListenHand(page as unknown as Page, sink);
+
+  assert.deepEqual(calls.slice(0, 2), ["guard", "goto"]);
 });
 
 test("the walk fails before the frames when the player stays on its spinner", async () => {
@@ -373,25 +362,23 @@ class QueuedPlayerPage {
         if (!this.current().has(testid)) return;
         if (this.index < this.cards.length - 1) this.index += 1;
       },
-      scrollIntoViewIfNeeded: async () => undefined,
+      evaluate: async () => undefined,
     };
   }
 
-  async evaluate(): Promise<unknown> {
+  async evaluate(): Promise<void> {
     this.audioResets += 1;
     if (this.clearSpinnerOnEvaluate) this.spinner = false;
-    return {
-      key: "user:TEST",
-      value: JSON.stringify({ knowledge_set: { study_cards: {} } }),
-    };
   }
   async waitForTimeout(): Promise<void> {}
-  async goto(): Promise<void> {}
+  async goto(): Promise<void> {
+    calls.push("goto");
+  }
 }
 
 test("the listen view on its measured card is captured", async () => {
-  // The pin names the exact card: a view dealt one earlier still meets
-  // the wide window, but the catalog would be lying about the hand.
+  // The pin names the exact card: the listen view must be dealt on that
+  // number, not merely somewhere inside the wide window.
   const page = new QueuedPlayerPage();
   page.cards = [
     ...Array.from({ length: AT_CARD - 1 }, () => NORMAL_CARD),

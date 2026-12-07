@@ -111,7 +111,7 @@ export async function settlePlayer(page: Page): Promise<void> {
  * button mounts, so its spinner is waited out first — otherwise a
  * healthy card reads as a drift.
  */
-export async function phraseAnswerBaseText(page: Page): Promise<string> {
+async function phraseAnswerBaseText(page: Page): Promise<string> {
   await page
     .locator(DICT_LOADING)
     .waitFor({ state: "detached", timeout: 30_000 })
@@ -133,13 +133,17 @@ export async function phraseAnswerBaseText(page: Page): Promise<string> {
  */
 async function capturePairedAnswer(page: Page, sink: ShotSink): Promise<void> {
   await page.getByTestId("quiz-dont-know-btn").click();
+  // The player keeps its loading face after the reveal if the headless
+  // browser never started the audio: a frame with a spinner proves
+  // loading, not listening. Settle it again on the answer side.
+  await settlePlayer(page);
   const next = page.getByTestId("lesson-card-next-btn");
   await next.waitFor({ state: "visible", timeout: 30_000 });
-  // The answer side is taller than the question side: on a short
-  // desktop viewport the next button sits below the fold, and a frame
-  // whose marker is offscreen proves nothing. Bring the marker into
-  // view before the sink settles it.
-  await next.scrollIntoViewIfNeeded();
+  // The answer side is taller than the viewport: center the marker so
+  // its whole control is in the frame. The progress strip may stay
+  // above the fold on short desktop viewports — that is product layout,
+  // not a marker problem.
+  await next.evaluate((element) => element.scrollIntoView({ block: "center" }));
   const answerText = await phraseAnswerBaseText(page);
   if (!(PAIRED_TEXTS as readonly string[]).includes(answerText)) {
     throw new Error(
