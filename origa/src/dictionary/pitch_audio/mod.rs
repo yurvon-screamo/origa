@@ -87,7 +87,7 @@ mod tests {
     use super::*;
 
     /// Parsing happens before the global slot write, so a broken payload
-    /// errors deterministically regardless of which test won the slot.
+    /// errors deterministically without touching the slot.
     #[test]
     fn init_rejects_broken_json_before_touching_the_slot() {
         let Err(OrigaError::PitchAudioParseError { reason }) = init_pitch_audio_index("not json")
