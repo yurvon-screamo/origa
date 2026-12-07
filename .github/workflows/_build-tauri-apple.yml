@@ -215,6 +215,13 @@ jobs:
               with:
                   targets: aarch64-apple-ios
 
+            - name: Install llvm-tools for the Xcode 27 Swift bridge
+              # swift-rs 1.0.9 externalizes @_cdecl exports with llvm-objcopy
+              # on Xcode 27. Without the component the iOS link fails with
+              # undefined _init_plugin_* / _log_stdout symbols.
+              run: rustup component add llvm-tools
+              shell: bash
+
             - name: Setup frontend tools
               uses: ./.github/actions/setup-frontend
               with:
