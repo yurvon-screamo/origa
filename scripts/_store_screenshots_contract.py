@@ -1,17 +1,20 @@
 """Contracts and validation for the store screenshot folder (task #1778).
 
-This module owns the carrier facts: the slot catalog, the manifest and the
-comparison against the shots registry and the ADR-068 media registry. The CLI
-in ``store_screenshots.py`` uses it for both preparation and validation.
+This module owns the carrier facts: the slot catalog, the manifest, the
+comparison against the shots registry and the ADR-068 media registry, and the
+checks that bind a frame to the tree it was captured from. The CLI in
+``store_screenshots.py`` uses it for preparation and validation.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
-import struct
 from pathlib import Path
 from typing import Final
+
+from _store_screenshots_git import git_show_json, is_ancestor
+from _store_screenshots_png import png_size, read_proof
 
 SCHEMA: Final[int] = 1
 STORE_DIR: Final[str] = "docs/store-screenshots"
@@ -20,7 +23,13 @@ MANIFEST_RELPATH: Final[str] = f"{STORE_DIR}/manifest.json"
 BASE_IMAGES_RELPATH: Final[str] = "docs/ui-screenshots/images"
 SHOT_REGISTRY_RELPATH: Final[str] = "docs/ui-screenshots/shots"
 STORE_ASSETS_RELPATH: Final[str] = "docs/media/store-assets.json"
-UI_PREFIX: Final[str] = "origa_ui/src/"
+UI_PATHS: Final[tuple[str, ...]] = (
+    "origa_ui/src/",
+    "origa_ui/locales/",
+    "origa_ui/input.css",
+    "origa_ui/tailwind.config.js",
+    "origa_ui/index.html",
+)
 EXPECTED_STORES: Final[tuple[str, ...]] = (
     "app-store",
     "google-play",
@@ -49,15 +58,6 @@ def sha256_of(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1 << 20), b""):
             digest.update(chunk)
     return digest.hexdigest()
-
-
-def png_size(path: Path) -> tuple[int, int]:
-    """Pixel dimensions from the PNG header, not from a label."""
-    with path.open("rb") as handle:
-        header = handle.read(24)
-    if header[:8] != b"\x89PNG\r\n\x1a\n":
-        raise ValueError(f"not a PNG file: {path}")
-    return struct.unpack(">II", header[16:24])
 
 
 def load_catalog(root: Path) -> dict:
@@ -112,8 +112,13 @@ def entry_issues(root: Path, slot_id: str, slot: dict, entry: dict) -> list[str]
         issues.append(f"slot {slot_id}: manifest frame drifted from the catalog")
     if entry.get("channel") != slot["channel"]:
         issues.append(f"slot {slot_id}: manifest channel drifted from the catalog")
-    if not entry.get("commit") or not entry.get("capturedAt"):
+    commit = str(entry.get("commit", ""))
+    if not commit or not entry.get("capturedAt"):
         issues.append(f"slot {slot_id}: no provenance in the manifest")
+    elif not is_ancestor(root, commit):
+        issues.append(f"slot {slot_id}: capture commit is not in this tree's history")
+    if entry.get("source") != "harness":
+        issues.append(f"slot {slot_id}: frame is not marked as a harness capture")
 
     frame_key = str(slot["frame"])
     shot_path = root / SHOT_REGISTRY_RELPATH / f"{frame_key}.json"
@@ -127,10 +132,21 @@ def entry_issues(root: Path, slot_id: str, slot: dict, entry: dict) -> list[str]
     digest = sha256_of(target)
     if digest != entry["sha256"]:
         issues.append(f"slot {slot_id}: frame sha256 differs from the manifest")
+    if entry.get("bytes") != target.stat().st_size:
+        issues.append(f"slot {slot_id}: frame size in bytes differs from the file")
     if digest != shot["sha256"]:
         issues.append(f"slot {slot_id}: frame drifted from the shots registry")
     if png_size(target) != (shot["width"], shot["height"]):
         issues.append(f"slot {slot_id}: frame size differs from the shot")
+
+    proof = read_proof(target)
+    if proof is None:
+        if entry.get("proof") != "registry-only":
+            issues.append(f"slot {slot_id}: undecided proof status")
+    elif entry.get("proof") != "stamped":
+        issues.append(f"slot {slot_id}: proof stamp not declared in the manifest")
+    elif proof["commit"] != commit or proof["screen"] != shot.get("screen"):
+        issues.append(f"slot {slot_id}: proof stamp disagrees with the provenance")
     return issues
 
 
@@ -166,3 +182,21 @@ def validate(root: Path) -> list[str]:
     if manifest.get("schema") != SCHEMA:
         issues.append(f"manifest schema is {manifest.get('schema')!r}")
     return issues + manifest_issues(root, manifest, slots)
+
+
+def refresh_issues(root: Path, base: str, ui_changed: bool) -> list[str]:
+    """A UI change refreshes every store slot, not just one convenient frame."""
+    if not ui_changed:
+        return []
+    before = git_show_json(root, base, MANIFEST_RELPATH)
+    if before is None:
+        return []
+    old = {str(entry["id"]): entry for entry in before.get("entries", [])}
+    current = read_json(root / MANIFEST_RELPATH)
+    issues: list[str] = []
+    for entry in current.get("entries", []):
+        slot_id = str(entry["id"])
+        previous = old.get(slot_id)
+        if previous and previous.get("commit") == entry.get("commit"):
+            issues.append(f"slot {slot_id}: capture commit not refreshed in this PR")
+    return issues

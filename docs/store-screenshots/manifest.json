@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-07T14:31:06.475466+00:00",
+  "generatedAt": "2026-12-07T23:07:11.672152+00:00",
   "source": "repo-baseline",
   "label": "repo-baseline",
   "entries": [
@@ -16,6 +16,8 @@
       "viewport": "desktop",
       "locale": "ru-RU",
       "channel": "app-store-ipad",
+      "source": "harness",
+      "proof": "stamped",
       "capturedAt": "2026-12-06T07:54:30.909Z",
       "commit": "57005b9ba188557ecd07f041290863fdb95d1f9e"
     },
@@ -31,6 +33,8 @@
       "viewport": "mobile",
       "locale": "ru-RU",
       "channel": "app-store-iphone-ru",
+      "source": "harness",
+      "proof": "stamped",
       "capturedAt": "2026-12-06T14:43:46.492Z",
       "commit": "a4c82dcf493de209adfa5c205de404701e489041"
     },
@@ -46,6 +50,8 @@
       "viewport": "mobile",
       "locale": "ru-RU",
       "channel": "app-store-iphone-ru",
+      "source": "harness",
+      "proof": "stamped",
       "capturedAt": "2026-12-06T07:52:47.069Z",
       "commit": "57005b9ba188557ecd07f041290863fdb95d1f9e"
     },
@@ -61,6 +67,8 @@
       "viewport": "mobile",
       "locale": "ru-RU",
       "channel": "app-store-iphone-ru",
+      "source": "harness",
+      "proof": "stamped",
       "capturedAt": "2026-12-06T14:33:40.459Z",
       "commit": "a4c82dcf493de209adfa5c205de404701e489041"
     },
@@ -76,6 +84,8 @@
       "viewport": "mobile",
       "locale": "ru-RU",
       "channel": "app-store-iphone-ru",
+      "source": "harness",
+      "proof": "stamped",
       "capturedAt": "2026-12-01T10:34:28.840Z",
       "commit": "bc6e56ae6e96af753a9ef602c76e43c4a2dffd80"
     },
@@ -91,6 +101,8 @@
       "viewport": "mobile",
       "locale": "en-US",
       "channel": "app-store-iphone-en",
+      "source": "harness",
+      "proof": "registry-only",
       "capturedAt": "2026-11-28T16:37:24.595Z",
       "commit": "b8b559f798fb733e3ae4fe962040b7bdc74857d1"
     },
@@ -106,6 +118,8 @@
       "viewport": "mobile",
       "locale": "ru-RU",
       "channel": "app-store-iphone-ru",
+      "source": "harness",
+      "proof": "stamped",
       "capturedAt": "2026-12-06T07:56:14.693Z",
       "commit": "57005b9ba188557ecd07f041290863fdb95d1f9e"
     },
@@ -121,6 +135,8 @@
       "viewport": "desktop",
       "locale": "ru-RU",
       "channel": null,
+      "source": "harness",
+      "proof": "stamped",
       "capturedAt": "2026-12-06T07:51:02.520Z",
       "commit": "57005b9ba188557ecd07f041290863fdb95d1f9e"
     },
@@ -136,6 +152,8 @@
       "viewport": "desktop",
       "locale": "ru-RU",
       "channel": "play",
+      "source": "harness",
+      "proof": "stamped",
       "capturedAt": "2026-12-06T14:42:05.565Z",
       "commit": "a4c82dcf493de209adfa5c205de404701e489041"
     },
@@ -151,6 +169,8 @@
       "viewport": "mobile",
       "locale": "ru-RU",
       "channel": "play",
+      "source": "harness",
+      "proof": "stamped",
       "capturedAt": "2026-12-06T14:33:40.459Z",
       "commit": "a4c82dcf493de209adfa5c205de404701e489041"
     },
@@ -166,6 +186,8 @@
       "viewport": "mobile",
       "locale": "en-US",
       "channel": "play",
+      "source": "harness",
+      "proof": "registry-only",
       "capturedAt": "2026-11-28T16:37:24.708Z",
       "commit": "b8b559f798fb733e3ae4fe962040b7bdc74857d1"
     },
@@ -181,6 +203,8 @@
       "viewport": "desktop",
       "locale": "ru-RU",
       "channel": null,
+      "source": "harness",
+      "proof": "stamped",
       "capturedAt": "2026-12-06T14:42:05.565Z",
       "commit": "a4c82dcf493de209adfa5c205de404701e489041"
     },
@@ -196,6 +220,8 @@
       "viewport": "desktop",
       "locale": "ru-RU",
       "channel": null,
+      "source": "harness",
+      "proof": "stamped",
       "capturedAt": "2026-12-06T07:51:02.520Z",
       "commit": "57005b9ba188557ecd07f041290863fdb95d1f9e"
     },
@@ -211,6 +237,8 @@
       "viewport": "desktop",
       "locale": "ru-RU",
       "channel": null,
+      "source": "harness",
+      "proof": "stamped",
       "capturedAt": "2026-12-06T14:32:01.444Z",
       "commit": "a4c82dcf493de209adfa5c205de404701e489041"
     },
@@ -226,6 +254,8 @@
       "viewport": "mobile",
       "locale": "ru-RU",
       "channel": null,
+      "source": "harness",
+      "proof": "stamped",
       "capturedAt": "2026-12-06T14:50:44.665Z",
       "commit": "a4c82dcf493de209adfa5c205de404701e489041"
     },
@@ -241,6 +271,8 @@
       "viewport": "mobile",
       "locale": "ru-RU",
       "channel": null,
+      "source": "harness",
+      "proof": "stamped",
       "capturedAt": "2026-12-06T07:52:47.069Z",
       "commit": "57005b9ba188557ecd07f041290863fdb95d1f9e"
     },
@@ -256,6 +288,8 @@
       "viewport": "mobile",
       "locale": "ru-RU",
       "channel": null,
+      "source": "harness",
+      "proof": "stamped",
       "capturedAt": "2026-12-06T08:14:31.573Z",
       "commit": "57005b9ba188557ecd07f041290863fdb95d1f9e"
     }

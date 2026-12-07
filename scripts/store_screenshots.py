@@ -19,6 +19,7 @@ the same change set.
 from __future__ import annotations
 
 import argparse
+import json
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -32,14 +33,17 @@ from _store_screenshots_contract import (
     SCHEMA,
     SHOT_REGISTRY_RELPATH,
     STORE_DIR,
-    UI_PREFIX,
+    UI_PATHS,
     load_catalog,
     png_size,
     read_json,
+    refresh_issues,
     sha256_of,
     validate,
     write_json,
 )
+from _store_screenshots_git import head_commit
+from _store_screenshots_png import read_proof
 
 
 def repo_root() -> Path:
@@ -65,6 +69,7 @@ def run_entries(run_dir: Path) -> tuple[dict[str, tuple[dict, Path]], str]:
 def prepare(root: Path, run_dir: Path | None) -> int:
     """Lay out one baseline frame per catalog slot and write the manifest."""
     catalog = load_catalog(root)
+    head = head_commit(root)
     run, label = run_entries(run_dir) if run_dir is not None else ({}, "repo-baseline")
     records: list[dict] = []
     for slot in catalog["slots"]:
@@ -75,6 +80,10 @@ def prepare(root: Path, run_dir: Path | None) -> int:
             entry, source = run[key]
             captured_at = str(entry.get("capturedAt", ""))
             commit = str(entry.get("commit", ""))
+            if commit != head:
+                raise ValueError(
+                    f"the run of {key} is from {commit[:8]}, not HEAD {head[:8]}: recapture"
+                )
         else:
             source = root / BASE_IMAGES_RELPATH / f"{key}.png"
             shot = read_json(root / SHOT_REGISTRY_RELPATH / f"{key}.json")
@@ -84,6 +93,7 @@ def prepare(root: Path, run_dir: Path | None) -> int:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(source.read_bytes())
         width, height = png_size(target)
+        stamp = read_proof(target)
         records.append(
             {
                 "id": slot["id"],
@@ -97,6 +107,8 @@ def prepare(root: Path, run_dir: Path | None) -> int:
                 "viewport": slot["viewport"],
                 "locale": slot["locale"],
                 "channel": slot["channel"],
+                "source": "harness",
+                "proof": "stamped" if stamp is not None else "registry-only",
                 "capturedAt": captured_at,
                 "commit": commit,
             }
@@ -116,7 +128,11 @@ def prepare(root: Path, run_dir: Path | None) -> int:
 def gate_issues(changed: Iterable[str]) -> list[str]:
     """Pure PR verdict: a UI change must refresh both frames and manifest."""
     paths = [path.replace("\\", "/") for path in changed]
-    ui_changed = any(path.startswith(UI_PREFIX) for path in paths)
+    ui_changed = any(
+        path.startswith(prefix) or path == prefix
+        for path in paths
+        for prefix in UI_PATHS
+    )
     manifest_changed = MANIFEST_RELPATH in paths
     frames_changed = any(
         path.startswith(f"{STORE_DIR}/") and path.endswith(".png") for path in paths
@@ -150,7 +166,15 @@ def changed_since(root: Path, base: str) -> list[str]:
 
 def check(root: Path, base: str) -> list[str]:
     """Validate the carrier and apply the PR gate to the change set."""
-    return validate(root) + gate_issues(changed_since(root, base))
+    changed = changed_since(root, base)
+    ui_changed = any(
+        path.startswith(prefix) or path == prefix
+        for path in changed
+        for prefix in UI_PATHS
+    )
+    return (
+        validate(root) + gate_issues(changed) + refresh_issues(root, base, ui_changed)
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -171,10 +195,15 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     root = repo_root()
-    if args.command == "prepare":
-        return prepare(root, Path(args.run) if args.run else None)
-
-    issues = validate(root) if args.command == "validate" else check(root, args.base)
+    try:
+        if args.command == "prepare":
+            return prepare(root, Path(args.run) if args.run else None)
+        issues = (
+            validate(root) if args.command == "validate" else check(root, args.base)
+        )
+    except (OSError, ValueError, KeyError, json.JSONDecodeError) as error:
+        print(f"store-screenshots: {error}", file=sys.stderr)
+        return 1
     for issue in issues:
         print(f"store-screenshots: {issue}", file=sys.stderr)
     if issues:

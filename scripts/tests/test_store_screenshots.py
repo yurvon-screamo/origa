@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import struct
+import zlib
 from pathlib import Path
 
 import pytest
@@ -18,12 +19,20 @@ import _store_screenshots_contract as contract
 import store_screenshots as ss
 
 
+@pytest.fixture(autouse=True)
+def _git_facts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A tmp fixture is not a git tree: pin the two tree-dependent facts."""
+    monkeypatch.setattr(ss, "head_commit", lambda root: "a" * 40)
+    monkeypatch.setattr(contract, "is_ancestor", lambda root, commit: True)
+
+
 def _png(width: int, height: int) -> bytes:
     """A minimal PNG with a real IHDR — enough for the size contract."""
     signature = b"\x89PNG\r\n\x1a\n"
 
     def chunk(kind: bytes, data: bytes) -> bytes:
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", 0)
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
 
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
     return signature + chunk(b"IHDR", ihdr) + chunk(b"IEND", b"")
@@ -55,6 +64,7 @@ def _fixture(tmp_path: Path) -> tuple[Path, dict, bytes]:
         "height": 844,
         "capturedAt": "2026-12-07T00:00:00Z",
         "commit": "a" * 40,
+        "screen": "one",
     }
     registry = {"assets": [{"channel": "app-store-iphone-ru", "sha256": "b" * 64}]}
 
@@ -94,7 +104,7 @@ def test_prepare_accepts_a_shots_run(tmp_path: Path) -> None:
                     "locale": "ru-RU",
                     "file": "frame.png",
                     "capturedAt": "2026-12-07T01:00:00Z",
-                    "commit": "d" * 40,
+                    "commit": "a" * 40,
                 }
             ],
         },
@@ -104,7 +114,43 @@ def test_prepare_accepts_a_shots_run(tmp_path: Path) -> None:
     assert manifest["source"] == "harness-run"
     assert manifest["label"] == "store-refresh"
     assert (root / ss.STORE_DIR / slot["file"]).read_bytes() == picture
-    assert manifest["entries"][0]["commit"] == "d" * 40
+    assert manifest["entries"][0]["commit"] == "a" * 40
+
+
+def test_a_run_from_another_commit_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, _, _ = _fixture(tmp_path)
+    run_dir = tmp_path / "old-run"
+    run_dir.mkdir()
+    (run_dir / "frame.png").write_bytes(_png(390, 844))
+    ss.write_json(
+        run_dir / "manifest.home.json",
+        {
+            "label": "old",
+            "entries": [
+                {
+                    "scenario": "one",
+                    "screen": "one",
+                    "viewport": "mobile",
+                    "locale": "ru-RU",
+                    "file": "frame.png",
+                    "capturedAt": "2026-11-01T00:00:00Z",
+                    "commit": "e" * 40,
+                }
+            ],
+        },
+    )
+    with pytest.raises(ValueError, match="not HEAD"):
+        ss.prepare(root, run_dir)
+
+
+def test_a_commit_outside_the_tree_is_found(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, _, _ = _fixture(tmp_path)
+    monkeypatch.setattr(contract, "is_ancestor", lambda root_, commit: False)
+    assert any("not in this tree" in issue for issue in ss.validate(root))
 
 
 def test_frame_drift_is_found(tmp_path: Path) -> None:
@@ -159,6 +205,20 @@ def test_unknown_channel_is_found(tmp_path: Path) -> None:
             ],
         ),
         (
+            ["origa_ui/locales/ru.json"],
+            [
+                "UI code changed without a store manifest refresh",
+                "UI code changed without refreshed store frames",
+            ],
+        ),
+        (
+            ["origa_ui/input.css"],
+            [
+                "UI code changed without a store manifest refresh",
+                "UI code changed without refreshed store frames",
+            ],
+        ),
+        (
             ["origa_ui/src/pages/home.rs", ss.MANIFEST_RELPATH],
             [
                 "UI code changed without refreshed store frames",
@@ -189,6 +249,18 @@ def test_unknown_channel_is_found(tmp_path: Path) -> None:
 )
 def test_pr_gate_decision_table(changed: list[str], expected: list[str]) -> None:
     assert ss.gate_issues(changed) == expected
+
+
+def test_a_ui_change_refreshes_every_slot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, slot, _ = _fixture(tmp_path)
+    base = ss.read_json(root / ss.MANIFEST_RELPATH)
+    monkeypatch.setattr(contract, "git_show_json", lambda root_, ref, path: base)
+    assert contract.refresh_issues(root, "origin/master", True) == [
+        f"slot {slot['id']}: capture commit not refreshed in this PR"
+    ]
+    assert contract.refresh_issues(root, "origin/master", False) == []
 
 
 def test_the_tracked_store_folder_is_valid() -> None:
