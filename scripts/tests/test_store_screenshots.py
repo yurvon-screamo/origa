@@ -1,0 +1,201 @@
+"""Guards for the store screenshot folder (task #1778).
+
+The folder is a local carrier of baseline frames. A frame without a manifest
+row is not proof, and a frame copied from a legacy CDN asset is not a fresh
+capture. The PR gate is a pure decision table over changed paths; it is
+tested here without running git.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import struct
+from pathlib import Path
+
+import pytest
+
+import _store_screenshots_contract as contract
+import store_screenshots as ss
+
+
+def _png(width: int, height: int) -> bytes:
+    """A minimal PNG with a real IHDR — enough for the size contract."""
+    signature = b"\x89PNG\r\n\x1a\n"
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return (
+            struct.pack(">I", len(data))
+            + kind
+            + data
+            + struct.pack(">I", 0)
+        )
+
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return signature + chunk(b"IHDR", ihdr) + chunk(b"IEND", b"")
+
+
+def _fixture(tmp_path: Path) -> tuple[Path, dict, bytes]:
+    """A one-slot repository with a prepared store frame."""
+    root = tmp_path
+    frame = "one--one--mobile--ru-RU"
+    picture = _png(390, 844)
+    digest = hashlib.sha256(picture).hexdigest()
+    slot = {
+        "id": "app-store/one",
+        "store": "app-store",
+        "file": "app-store/one--ru.png",
+        "frame": frame,
+        "viewport": "mobile",
+        "locale": "ru-RU",
+        "channel": "app-store-iphone-ru",
+    }
+    catalog = {
+        "schema": 1,
+        "stores": [{"id": store, "title": store} for store in contract.EXPECTED_STORES],
+        "slots": [slot],
+    }
+    shot = {
+        "sha256": digest,
+        "width": 390,
+        "height": 844,
+        "capturedAt": "2026-12-07T00:00:00Z",
+        "commit": "a" * 40,
+    }
+    registry = {
+        "assets": [{"channel": "app-store-iphone-ru", "sha256": "b" * 64}]
+    }
+
+    ss.write_json(root / ss.CATALOG_RELPATH, catalog)
+    ss.write_json(root / ss.SHOT_REGISTRY_RELPATH / f"{frame}.json", shot)
+    ss.write_json(root / contract.STORE_ASSETS_RELPATH, registry)
+    base = root / ss.BASE_IMAGES_RELPATH / f"{frame}.png"
+    base.parent.mkdir(parents=True, exist_ok=True)
+    base.write_bytes(picture)
+    ss.prepare(root, None)
+    return root, slot, picture
+
+
+def test_prepare_writes_the_manifest_and_validate_passes(tmp_path: Path) -> None:
+    root, slot, _ = _fixture(tmp_path)
+    manifest = ss.read_json(root / ss.MANIFEST_RELPATH)
+    assert manifest["source"] == "repo-baseline"
+    assert [entry["id"] for entry in manifest["entries"]] == [slot["id"]]
+    assert ss.validate(root) == []
+
+
+def test_prepare_accepts_a_shots_run(tmp_path: Path) -> None:
+    root, slot, _ = _fixture(tmp_path)
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    picture = _png(400, 900)
+    (run_dir / "frame.png").write_bytes(picture)
+    ss.write_json(
+        run_dir / "manifest.home.json",
+        {
+            "label": "store-refresh",
+            "entries": [
+                {
+                    "scenario": "one",
+                    "screen": "one",
+                    "viewport": "mobile",
+                    "locale": "ru-RU",
+                    "file": "frame.png",
+                    "capturedAt": "2026-12-07T01:00:00Z",
+                    "commit": "d" * 40,
+                }
+            ],
+        },
+    )
+    assert ss.prepare(root, run_dir) == 0
+    manifest = ss.read_json(root / ss.MANIFEST_RELPATH)
+    assert manifest["source"] == "harness-run"
+    assert manifest["label"] == "store-refresh"
+    assert (root / ss.STORE_DIR / slot["file"]).read_bytes() == picture
+    assert manifest["entries"][0]["commit"] == "d" * 40
+
+
+def test_frame_drift_is_found(tmp_path: Path) -> None:
+    root, slot, _ = _fixture(tmp_path)
+    (root / ss.STORE_DIR / slot["file"]).write_bytes(_png(1280, 800))
+    assert any("sha256 differs" in issue for issue in ss.validate(root))
+
+
+def test_shot_registry_drift_is_found(tmp_path: Path) -> None:
+    root, slot, _ = _fixture(tmp_path)
+    path = root / ss.SHOT_REGISTRY_RELPATH / f"{slot['frame']}.json"
+    shot = ss.read_json(path)
+    shot["sha256"] = "c" * 64
+    ss.write_json(path, shot)
+    assert any("drifted from the shots registry" in issue for issue in ss.validate(root))
+
+
+def test_legacy_asset_reuse_is_refused(tmp_path: Path) -> None:
+    root, slot, picture = _fixture(tmp_path)
+    registry = ss.read_json(root / contract.STORE_ASSETS_RELPATH)
+    registry["assets"][0]["sha256"] = hashlib.sha256(picture).hexdigest()
+    ss.write_json(root / contract.STORE_ASSETS_RELPATH, registry)
+    assert any("legacy CDN asset" in issue for issue in ss.validate(root))
+
+
+def test_absent_frame_is_found(tmp_path: Path) -> None:
+    root, slot, _ = _fixture(tmp_path)
+    (root / ss.STORE_DIR / slot["file"]).unlink()
+    assert any("frame file is absent" in issue for issue in ss.validate(root))
+
+
+def test_unknown_channel_is_found(tmp_path: Path) -> None:
+    root, slot, _ = _fixture(tmp_path)
+    catalog = ss.read_json(root / ss.CATALOG_RELPATH)
+    catalog["slots"][0]["channel"] = "rustore"
+    ss.write_json(root / ss.CATALOG_RELPATH, catalog)
+    assert any("unknown registry channel" in issue for issue in ss.validate(root))
+
+
+@pytest.mark.parametrize(
+    ("changed", "expected"),
+    [
+        ([], []),
+        (["docs/media/README.md"], []),
+        (
+            ["origa_ui/src/pages/home.rs"],
+            [
+                "UI code changed without a store manifest refresh",
+                "UI code changed without refreshed store frames",
+            ],
+        ),
+        (
+            ["origa_ui/src/pages/home.rs", ss.MANIFEST_RELPATH],
+            [
+                "UI code changed without refreshed store frames",
+                "manifest changed without refreshed store frames",
+            ],
+        ),
+        (
+            ["docs/store-screenshots/app-store/one--ru.png"],
+            ["store frames changed without a refreshed manifest"],
+        ),
+        (
+            [ss.MANIFEST_RELPATH],
+            ["manifest changed without refreshed store frames"],
+        ),
+        (
+            [ss.CATALOG_RELPATH],
+            ["catalog changed without a refreshed manifest"],
+        ),
+        (
+            [
+                "origa_ui/src/pages/home.rs",
+                ss.MANIFEST_RELPATH,
+                "docs/store-screenshots/app-store/one--ru.png",
+            ],
+            [],
+        ),
+    ],
+)
+def test_pr_gate_decision_table(changed: list[str], expected: list[str]) -> None:
+    assert ss.gate_issues(changed) == expected
+
+
+def test_the_tracked_store_folder_is_valid() -> None:
+    """The real carrier must stay consistent after any merge."""
+    assert ss.validate(ss.repo_root()) == []
