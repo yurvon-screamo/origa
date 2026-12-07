@@ -105,6 +105,7 @@ class FakePlayerPage {
       waitFor: async () => undefined,
       isVisible: async () => testid === "lesson-page",
       click: async () => undefined,
+      scrollIntoViewIfNeeded: async () => undefined,
     };
   }
 }
@@ -372,6 +373,7 @@ class QueuedPlayerPage {
         if (!this.current().has(testid)) return;
         if (this.index < this.cards.length - 1) this.index += 1;
       },
+      scrollIntoViewIfNeeded: async () => undefined,
     };
   }
 

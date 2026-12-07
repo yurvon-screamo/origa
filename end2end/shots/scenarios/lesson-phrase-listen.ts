@@ -135,6 +135,11 @@ async function capturePairedAnswer(page: Page, sink: ShotSink): Promise<void> {
   await page.getByTestId("quiz-dont-know-btn").click();
   const next = page.getByTestId("lesson-card-next-btn");
   await next.waitFor({ state: "visible", timeout: 30_000 });
+  // The answer side is taller than the question side: on a short
+  // desktop viewport the next button sits below the fold, and a frame
+  // whose marker is offscreen proves nothing. Bring the marker into
+  // view before the sink settles it.
+  await next.scrollIntoViewIfNeeded();
   const answerText = await phraseAnswerBaseText(page);
   if (!(PAIRED_TEXTS as readonly string[]).includes(answerText)) {
     throw new Error(
