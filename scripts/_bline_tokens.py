@@ -47,14 +47,19 @@ def bline_ruby(line: str) -> list[list[str]]:
 
 
 def _locate_token(ja: str, surfaces: list[str], cursor: int) -> tuple[int, int] | None:
-    """First surface occurrence in the sentence: from the cursor, then from zero.
+    """Braced actual surface first, searched from the cursor and then from zero.
 
-    A retry from zero can locate a token behind the cursor; the cursor then
-    follows it back so that later tokens still align to the real surfaces.
+    A dictionary base can be a prefix of the braced surface (一段 inside 一段と)
+    or occur elsewhere in the sentence (輝く before 輝き). Checking the base first
+    would truncate or misplace the span. A retry from zero can locate a token
+    behind the cursor; the cursor then follows it back.
     """
-    for start in (cursor, 0):
-        for surface in surfaces:
-            if surface and (idx := ja.find(surface, start)) != -1:
+    for surface in reversed(surfaces):
+        if not surface:
+            continue
+        for start in (cursor, 0):
+            idx = ja.find(surface, start)
+            if idx != -1:
                 return idx, idx + len(surface)
     return None
 
@@ -63,7 +68,9 @@ def bline_token_spans(ja: str, line: str) -> list[tuple[int, int]]:
     """Character spans of token surfaces in the A-line sentence.
 
     A token that is not found gets no span. Bases carry a trailing ``~`` when
-    Tanaka marks them as non-headwords; it is stripped before lookup.
+    Tanaka marks them as non-headwords; it is stripped before lookup. When the
+    dictionary base occurs inside the full surface (多数 inside 多数の), both
+    spans are returned so a shorter word at that position stays aligned.
     """
     spans: list[tuple[int, int]] = []
     cursor = 0
@@ -73,6 +80,12 @@ def bline_token_spans(ja: str, line: str) -> list[tuple[int, int]]:
         found = _locate_token(ja, surfaces, cursor)
         if found is not None:
             spans.append(found)
+            # A dictionary base inside the full surface is a legitimate shorter
+            # word (多数 inside 多数の); keep both endpoints available.
+            if base and base != ja[found[0] : found[1]]:
+                base_at = ja.find(base, found[0], found[1])
+                if base_at != -1:
+                    spans.append((base_at, base_at + len(base)))
             cursor = found[1]
     return spans
 
