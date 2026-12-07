@@ -182,6 +182,7 @@ Then(
         for (const group of [chart.x, chart.y]) {
           for (const box of group) {
             expect(box.left).toBeGreaterThanOrEqual(0);
+            expect(box.top).toBeGreaterThanOrEqual(0);
             expect(box.right).toBeLessThanOrEqual(chart.width);
             expect(box.bottom).toBeLessThanOrEqual(chart.height);
           }
@@ -207,7 +208,7 @@ Then("пустое состояние графика сохраняет пояс
     expect(
       chart.emptyText ?? chart.text,
       "пустое состояние объясняет отсутствие данных",
-    ).toBeTruthy();
+    ).toMatch(/появится после первых повторений|нет данных/i);
   }
 });
 

@@ -11,6 +11,7 @@ import {
   runAcquaintancePresentation,
 } from "../../helpers/lesson";
 import { readStoredUser, writeStoredUser } from "../../shots/seed.ts";
+import { measureLines, SMALL_KANA } from "../../helpers/kinsoku.ts";
 
 When(
   "пользователь добавил слово из текста {string}",
@@ -225,13 +226,14 @@ Given("в карточке слова длинное японское слово
 Then("крупное слово переносится по правилам kinsoku", async ({ page }) => {
   const slide = page.getByTestId("acquaintance-word-slide");
   const next = page.getByTestId("acquaintance-next-btn");
-  for (
-    let i = 0;
-    i < 12 && !(await slide.isVisible().catch(() => false));
-    i++
-  ) {
+  for (let i = 0; i < 12; i++) {
+    if (await slide.isVisible().catch(() => false)) break;
     await next.click({ timeout: 2_000 }).catch(() => undefined);
-    await page.waitForTimeout(250);
+    // Bounded wait for the re-render instead of a fixed sleep.
+    await slide
+      .waitFor({ state: "visible", timeout: 700 })
+      .then(() => true)
+      .catch(() => false);
   }
   await expect(slide, "сценарий должен дойти до слайда слова").toBeVisible({
     timeout: 10_000,
@@ -244,68 +246,15 @@ Then("крупное слово переносится по правилам kin
     surface.includes("国際オリンピック委員会"),
     `ожидалось длинное слово, получено "${surface}"`,
   ).toBe(true);
-  const geometry = await word.evaluate((node) => {
-    const box = node.getBoundingClientRect();
-    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, {
-      acceptNode: (text) => {
-        const tag = text.parentElement?.tagName ?? "";
-        return /^(RT|RP)$/.test(tag)
-          ? NodeFilter.FILTER_REJECT
-          : NodeFilter.FILTER_ACCEPT;
-      },
-    });
-    const range = document.createRange();
-    const glyphs: Array<{
-      ch: string;
-      top: number;
-      left: number;
-      right: number;
-    }> = [];
-    while (walker.nextNode()) {
-      const text = walker.currentNode.textContent ?? "";
-      for (let i = 0; i < text.length; i++) {
-        range.setStart(walker.currentNode, i);
-        range.setEnd(walker.currentNode, i + 1);
-        for (const rect of range.getClientRects()) {
-          if (rect.width === 0 || rect.height === 0) continue;
-          glyphs.push({
-            ch: text[i] ?? "",
-            top: Math.round(rect.top),
-            left: rect.left,
-            right: rect.right,
-          });
-        }
-      }
-    }
-    const lines = new Map<number, typeof glyphs>();
-    for (const glyph of glyphs) {
-      const line = lines.get(glyph.top) ?? [];
-      line.push(glyph);
-      lines.set(glyph.top, line);
-    }
-    return {
-      container: { left: box.left, right: box.right },
-      lines: [...lines.entries()]
-        .sort(([a], [b]) => a - b)
-        .map(([, line]) => {
-          const sorted = line.sort((a, b) => a.left - b.left);
-          return {
-            first: sorted[0]?.ch ?? "",
-            left: Math.min(...sorted.map((g) => g.left)),
-            right: Math.max(...sorted.map((g) => g.right)),
-          };
-        }),
-    };
-  });
 
+  const geometry = await measureLines(word, false);
   expect(
     geometry.lines.length,
     "слово должно реально переноситься",
   ).toBeGreaterThan(1);
-  const smallKana = /^[ぁぃぅぇぉっゃゅょゎゐゑーァィゥェォッャュョヮー]$/u;
   for (const line of geometry.lines) {
     expect(
-      smallKana.test(line.first),
+      SMALL_KANA.test(line.first),
       `строка начинается с "${line.first}"`,
     ).toBe(false);
     expect(line.left).toBeGreaterThanOrEqual(geometry.container.left - 2);

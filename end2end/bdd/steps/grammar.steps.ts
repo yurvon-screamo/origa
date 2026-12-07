@@ -2,6 +2,11 @@ import { expect, type Page } from "@playwright/test";
 import { Given, When, Then } from "../fixtures";
 import { GrammarPage, WordsPage } from "../../pages";
 import { readStoredUser, writeStoredUser } from "../../shots/seed.ts";
+import {
+  brokenKinsokuLines,
+  countSplitWords,
+  measureLines,
+} from "../../helpers/kinsoku.ts";
 
 async function addGrammarRule(page: Page, title: string): Promise<void> {
   const grammarPage = new GrammarPage(page);
@@ -263,31 +268,49 @@ Given("у пользователя есть много грамматическ�
   await grammarPage.addSelectedRules();
 });
 
+async function seedGrammarRule(page: Page, ruleId: string): Promise<void> {
+  const stored = await readStoredUser(page);
+  const user = JSON.parse(stored.value) as {
+    knowledge_set?: { study_cards?: Record<string, unknown> };
+  };
+  user.knowledge_set ??= {};
+  const cardId = "01JCAHGP8PDPMSG05VZE3S45EN";
+  user.knowledge_set.study_cards = {
+    [cardId]: {
+      card_id: cardId,
+      card: { Grammar: { rule_id: ruleId } },
+      memory_history: {},
+      is_favorite: false,
+      perfect_streak_since_known: 0,
+      favorite_changed_at: null,
+    },
+  };
+  await writeStoredUser(page, stored.key, JSON.stringify(user));
+  await page.reload({ waitUntil: "domcontentloaded" });
+}
+
 Given(
   "у пользователя есть правило с широкой таблицей образования",
   async ({ page }) => {
     // The ~ます preset fits every container. Seed a wide rule instead so the
     // scroll container is actually exercised (review round 1, C3).
-    const stored = await readStoredUser(page);
-    const user = JSON.parse(stored.value) as {
-      knowledge_set?: { study_cards?: Record<string, unknown> };
-    };
-    user.knowledge_set ??= {};
-    const cardId = "01JCAHGP8PDPMSG05VZE3S45EN";
-    user.knowledge_set.study_cards = {
-      [cardId]: {
-        card_id: cardId,
-        card: { Grammar: { rule_id: "01KV2C261V6FFAJNQRWK0WAE63" } },
-        memory_history: {},
-        is_favorite: false,
-        perfect_streak_since_known: 0,
-        favorite_changed_at: null,
-      },
-    };
-    await writeStoredUser(page, stored.key, JSON.stringify(user));
-    await page.reload({ waitUntil: "domcontentloaded" });
+    await seedGrammarRule(page, "01KV2C261V6FFAJNQRWK0WAE63");
   },
 );
+
+Given(
+  "у пользователя есть правило с малой каной в таблице",
+  async ({ page }) => {
+    // The wide ~ながら rule has no small kana at all. This N5 preset breaks a
+    // chain before ゃ / ー when `strict` is absent (review round 2, C2).
+    await seedGrammarRule(page, "01G00000000000000004000000");
+  },
+);
+
+function visibleHowToForm(page: Page) {
+  // Desktop and mobile detail components both mount; only one is visible.
+  return page.locator('[data-testid="grammar-how-to-form"]:visible').first();
+}
 
 Then(
   "таблица образования не ломает вёрстку на мобильном и десктопе",
@@ -298,10 +321,7 @@ Then(
     ]) {
       await page.setViewportSize(size);
       await page.reload({ waitUntil: "domcontentloaded" });
-      // Desktop and mobile detail components both mount; only one is visible.
-      const card = page
-        .locator('[data-testid="grammar-how-to-form"]:visible')
-        .first();
+      const card = visibleHowToForm(page);
       await expect(card).toBeVisible({ timeout: 15_000 });
 
       const geometry = await card.evaluate((node) => {
@@ -310,72 +330,8 @@ Then(
         );
         const table = node.querySelector("table");
         if (!wrapper || !table) return null;
-        const range = document.createRange();
-        let splitWords = 0;
-        const smallKanaStarts: string[] = [];
-        const smallKana =
-          /^[ぁぃぅぇぉっゃゅょゎゐゑーァィゥェォッャュョヮー]$/u;
-        for (const cell of node.querySelectorAll("td, th")) {
-          const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT, {
-            acceptNode: (text) =>
-              /^(RT|RP)$/.test(text.parentElement?.tagName ?? "")
-                ? NodeFilter.FILTER_REJECT
-                : NodeFilter.FILTER_ACCEPT,
-          });
-          while (walker.nextNode()) {
-            const textNode = walker.currentNode;
-            const text = textNode.textContent ?? "";
-            for (const match of text.matchAll(/[А-Яа-яЁё]{3,}/g)) {
-              const start = match.index ?? 0;
-              range.setStart(textNode, start);
-              range.setEnd(textNode, start + match[0].length);
-              const lines = new Set(
-                [...range.getClientRects()].map((rect) => Math.round(rect.top)),
-              );
-              if (lines.size > 1) splitWords++;
-            }
-            // First glyph of every visual line: a small kana after a space is a
-            // token, not a broken kinsoku chain.
-            const glyphs: Array<{
-              ch: string;
-              top: number;
-              left: number;
-              previous: string;
-            }> = [];
-            for (let i = 0; i < text.length; i++) {
-              range.setStart(textNode, i);
-              range.setEnd(textNode, i + 1);
-              const rect = range.getClientRects()[0];
-              if (!rect || rect.width === 0 || rect.height === 0) continue;
-              glyphs.push({
-                ch: text[i] ?? "",
-                top: Math.round(rect.top),
-                left: rect.left,
-                previous: i > 0 ? (text[i - 1] ?? "") : "",
-              });
-            }
-            const byLine = new Map<number, typeof glyphs>();
-            for (const glyph of glyphs) {
-              const line = byLine.get(glyph.top) ?? [];
-              line.push(glyph);
-              byLine.set(glyph.top, line);
-            }
-            for (const line of byLine.values()) {
-              const first = line.sort((a, b) => a.left - b.left)[0];
-              if (
-                first &&
-                smallKana.test(first.ch) &&
-                !/\s/.test(first.previous)
-              ) {
-                smallKanaStarts.push(first.ch);
-              }
-            }
-          }
-        }
         const style = getComputedStyle(table.querySelector("td, th")!);
         return {
-          splitWords,
-          smallKanaStarts,
           tableWidth: table.getBoundingClientRect().width,
           wrapperWidth: wrapper.clientWidth,
           wrapperScrollWidth: wrapper.scrollWidth,
@@ -393,11 +349,7 @@ Then(
         "таблица «Как образовать» должна быть на детали",
       ).not.toBeNull();
       const g = geometry!;
-      expect(g.splitWords, "русские слова не рвутся").toBe(0);
-      expect(
-        g.smallKanaStarts,
-        "строка не начинается с малой каны внутри цепочки",
-      ).toEqual([]);
+      expect(await countSplitWords(card), "русские слова не рвутся").toBe(0);
       expect(g.wordBreak).toBe("normal");
       expect(g.overflowWrap).toBe("normal");
       expect(g.lineBreak).toBe("strict");
@@ -423,6 +375,24 @@ Then(
     }
   },
 );
+
+Then("kinsoku в ячейках таблицы не ломает слова", async ({ page }) => {
+  for (const size of [
+    { width: 390, height: 844 },
+    { width: 1280, height: 800 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    const card = visibleHowToForm(page);
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    const { lines } = await measureLines(card, true);
+    expect(
+      brokenKinsokuLines(lines),
+      `строка начинается с малой каны при ${size.width}px`,
+    ).toEqual([]);
+    expect(await countSplitWords(card), "русские слова не рвутся").toBe(0);
+  }
+});
 
 When("отвечает на первый вопрос практики", async ({ page }) => {
   const option = page.getByTestId("grammar-practice-option-0");

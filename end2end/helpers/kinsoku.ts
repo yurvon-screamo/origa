@@ -1,0 +1,139 @@
+import type { Locator } from "@playwright/test";
+
+/**
+ * Visual line measurement for kinsoku assertions.
+ *
+ * A Range over a single glyph gives its real client rect; grouping the glyphs
+ * by rounded `top` recovers the lines the browser actually drew, including
+ * furigana (the `<rt>`/`<rp>` annotations are rejected so only the surface
+ * text counts). Shared by the large-word and table-cell checks so the two
+ * cannot drift apart (uwuwu#1938 review round 2, C3).
+ */
+
+export const SMALL_KANA =
+  /^[ぁぃぅぇぉっゃゅょゎゐゑーァィゥェォッャュョヮー]$/u;
+
+export interface LineGlyph {
+  /** First visible glyph of the line. */
+  first: string;
+  /** Glyph immediately before it in its text node (a space means a new token). */
+  previous: string;
+  top: number;
+  left: number;
+  right: number;
+  /** Cell index for per-cell grouping; `"root"` for a whole element. */
+  group: string;
+}
+
+export interface LineGeometry {
+  container: { left: number; right: number };
+  lines: LineGlyph[];
+}
+
+/** Returns one entry per visual line, ordered top-to-bottom, left-to-right. */
+export async function measureLines(
+  root: Locator,
+  groupByCell: boolean,
+): Promise<LineGeometry> {
+  return root.evaluate((node, byCell) => {
+    const groups: Element[] = byCell
+      ? [...node.querySelectorAll("td, th")]
+      : [node];
+    const box = node.getBoundingClientRect();
+    const range = document.createRange();
+    const glyphs: Array<{
+      ch: string;
+      previous: string;
+      top: number;
+      left: number;
+      right: number;
+      group: string;
+    }> = [];
+
+    groups.forEach((group, groupIndex) => {
+      const walker = document.createTreeWalker(group, NodeFilter.SHOW_TEXT, {
+        acceptNode: (text) => {
+          const tag = text.parentElement?.tagName ?? "";
+          return /^(RT|RP)$/.test(tag)
+            ? NodeFilter.FILTER_REJECT
+            : NodeFilter.FILTER_ACCEPT;
+        },
+      });
+      while (walker.nextNode()) {
+        const textNode = walker.currentNode;
+        const text = textNode.textContent ?? "";
+        for (let i = 0; i < text.length; i++) {
+          range.setStart(textNode, i);
+          range.setEnd(textNode, i + 1);
+          const rect = range.getClientRects()[0];
+          if (!rect || rect.width === 0 || rect.height === 0) continue;
+          glyphs.push({
+            ch: text[i] ?? "",
+            previous: i > 0 ? (text[i - 1] ?? "") : "",
+            top: Math.round(rect.top),
+            left: rect.left,
+            right: rect.right,
+            group: byCell ? String(groupIndex) : "root",
+          });
+        }
+      }
+    });
+
+    const byLine = new Map<string, (typeof glyphs)[number][]>();
+    for (const glyph of glyphs) {
+      const key = `${glyph.group}:${glyph.top}`;
+      const line = byLine.get(key) ?? [];
+      line.push(glyph);
+      byLine.set(key, line);
+    }
+    return {
+      container: { left: box.left, right: box.right },
+      lines: [...byLine.entries()]
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([, line]) => {
+          const sorted = line.sort((a, b) => a.left - b.left);
+          const first = sorted[0]!;
+          return {
+            first: first.ch,
+            previous: first.previous,
+            top: first.top,
+            left: Math.min(...sorted.map((g) => g.left)),
+            right: Math.max(...sorted.map((g) => g.right)),
+            group: first.group,
+          };
+        }),
+    };
+  }, groupByCell);
+}
+
+/** Small kana that starts a line inside a chain, not a token after a space. */
+export function brokenKinsokuLines(lines: LineGlyph[]): string[] {
+  return lines
+    .filter((line) => SMALL_KANA.test(line.first) && !/\s/.test(line.previous))
+    .map((line) => line.first);
+}
+
+/** Counts Russian words split across more than one visual line in cells. */
+export async function countSplitWords(root: Locator): Promise<number> {
+  return root.evaluate((node) => {
+    const range = document.createRange();
+    let split = 0;
+    for (const cell of node.querySelectorAll("td, th")) {
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const textNode = walker.currentNode;
+        const text = textNode.textContent ?? "";
+        for (const match of text.matchAll(/[А-Яа-яЁё]{3,}/g)) {
+          const start = match.index ?? 0;
+          range.setStart(textNode, start);
+          range.setEnd(textNode, start + match[0].length);
+          const tops = new Set(
+            [...range.getClientRects()].map((rect) => Math.round(rect.top)),
+          );
+          if (tops.size > 1) split++;
+        }
+      }
+    }
+    return split;
+  });
+}
