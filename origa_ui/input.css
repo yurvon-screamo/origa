@@ -712,6 +712,14 @@ input[type="submit"],
   min-width: 20px;
 }
 
+/* Status tags own a row above the card text. The text keeps the full
+   card width instead of sharing a zero-basis flex cell with the tag. */
+.card-status-row {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+}
+
 .label-frame {
   border: 1px solid var(--border-dark);
   padding: 20px;
@@ -1448,14 +1456,39 @@ input[type="submit"],
 }
 
 .accordion-header {
-  padding: 16px 20px;
-  display: flex;
-  justify-content: space-between;
+  padding: 8px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
+  gap: 8px;
   cursor: pointer;
   background: var(--bg-paper);
   transition: background-color var(--anima-duration-normal)
     var(--anima-ease-paper);
+}
+
+.summary-step-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.summary-step-name-text {
+  min-width: 0;
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}
+
+.summary-step-counts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.summary-step-counts .summary-step-count {
+  font-size: var(--text-2xs);
 }
 
 .accordion-header:hover {
@@ -5026,10 +5059,9 @@ rt {
 }
 
 .grammar-detail-hero-badge {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  flex-shrink: 0;
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
 }
 
 .grammar-detail-hero-badge .tag {
@@ -5392,7 +5424,6 @@ rt {
 .kanji-detail-hero-header {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
   gap: 16px;
   margin-bottom: 16px;
 }
@@ -5442,7 +5473,9 @@ rt {
 }
 
 .kanji-detail-hero-badge {
-  flex-shrink: 0;
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
 }
 
 .kanji-detail-hero-badge .tag {
@@ -6094,7 +6127,14 @@ rt {
 }
 
 .counter-detail-hero-badge {
-  flex-shrink: 0;
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.counter-detail-hero-badge .tag {
+  font-size: 10px;
+  padding: 4px 8px;
 }
 
 .counter-detail-hero-actions {

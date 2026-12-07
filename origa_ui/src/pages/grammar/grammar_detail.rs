@@ -494,6 +494,11 @@ pub fn GrammarDetail() -> impl IntoView {
                         // Mobile layout
                         <div class="grammar-detail-mobile">
                             <div class="grammar-detail-hero-card" style="margin-bottom:16px">
+                                <div class="grammar-detail-hero-badge" data-testid="grammar-detail-status-mobile">
+                                    <Tag variant=Signal::derive(move || status.tag_variant())>
+                                        {move || status.label(&i18n)}
+                                    </Tag>
+                                </div>
                                 <div class="grammar-detail-hero-header">
                                     <div class="grammar-detail-hero-form" style="font-size:28px">
                                         <FuriganaText
@@ -502,13 +507,8 @@ pub fn GrammarDetail() -> impl IntoView {
                                         />
                                     </div>
                                     <Show when=move || !short_description.get().is_empty()>
-                                        <div class="grammar-detail-hero-meaning">{short_description}</div>
+                                        <div class="grammar-detail-hero-meaning" data-testid="grammar-detail-meaning-mobile">{short_description}</div>
                                     </Show>
-                                    <div class="grammar-detail-hero-badge">
-                                        <Tag variant=Signal::derive(move || status.tag_variant())>
-                                            {move || status.label(&i18n)}
-                                        </Tag>
-                                    </div>
                                 </div>
                                 <div class="grammar-detail-hero-actions">
                                     <FsrsMetrics

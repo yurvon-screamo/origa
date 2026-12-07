@@ -67,12 +67,17 @@ pub fn GrammarCardItem(
         <div class="grammar-card anima-lift" data-testid="grammar-card-item">
             <A href=format!("/grammar/{}", card_id) attr:class="grammar-card-link">
                 <div class="grammar-card-content">
-                    <div class="flex items-start justify-between gap-2 w-full">
-                        <p class="grammar-card-heading flex-1 min-w-0">{move || short_description.get()}</p>
-                        <Tag variant=Signal::derive(move || status.tag_variant())>
+                    <div class="card-status-row">
+                        <Tag
+                            variant=Signal::derive(move || status.tag_variant())
+                            test_id=Signal::derive(move || format!("grammar-card-status-{card_id}"))
+                        >
                             {move || status.label(&i18n)}
                         </Tag>
                     </div>
+                    <p class="grammar-card-heading" data-testid=format!("grammar-card-heading-{card_id}")>
+                        {move || short_description.get()}
+                    </p>
                 </div>
             </A>
             <div class="grammar-card-rule-box">
