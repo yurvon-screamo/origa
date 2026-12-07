@@ -412,7 +412,7 @@ jobs:
             contents: read
         needs: [changes]
         if: needs.changes.outputs.run_macos_check == 'true'
-        runs-on: macos-15
+        runs-on: xcode-27
         timeout-minutes: 30
         env:
             ORIGA_CDN_BASE_URL: "https://${{ vars.ORIGA_CDN_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}"
@@ -453,7 +453,7 @@ jobs:
             contents: read
         needs: [changes]
         if: needs.changes.outputs.run_ios_check == 'true'
-        runs-on: macos-15
+        runs-on: xcode-27
         timeout-minutes: 30
         env:
             ORIGA_CDN_BASE_URL: "https://${{ vars.ORIGA_CDN_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}"
@@ -472,6 +472,13 @@ jobs:
               uses: ./.github/actions/setup-rust
               with:
                   targets: aarch64-apple-ios
+
+            - name: Install llvm-tools for the Xcode 27 Swift bridge
+              # swift-rs 1.0.9 externalizes @_cdecl exports with llvm-objcopy
+              # on Xcode 27. Without the component the iOS link fails with
+              # undefined _init_plugin_* / _log_stdout symbols.
+              run: rustup component add llvm-tools
+              shell: bash
 
             - name: Check tauri app + aswebauth plugin (iOS)
               run: |
@@ -675,7 +682,7 @@ jobs:
               # not propagate; both store packaging paths (macOS, MSIX)
               # currently ship with devtools enabled (see ADR-042). Without
               # this check, regressions in the gated code path surface only
-              # at tag-push on macos-15 (~30 min, blocks release).
+              # at tag-push on xcode-27 (~30 min, blocks release).
               run: ORIGA_APP_STORE=1 cargo check -p origa-app
 
             - name: Cache qlty plugins
