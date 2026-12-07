@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { When, Then } from "../fixtures";
+import { Given, When, Then } from "../fixtures";
 import { HomePage, LessonPage, WordsPage } from "../../pages";
 import {
   answerTrainingForgot,
@@ -10,6 +10,7 @@ import {
   completeTrainingUntilCriterion,
   runAcquaintancePresentation,
 } from "../../helpers/lesson";
+import { readStoredUser, writeStoredUser } from "../../shots/seed.ts";
 
 When(
   "пользователь добавил слово из текста {string}",
@@ -201,20 +202,115 @@ Then("подписи кнопок оценки не обрезаются", async
   ).toEqual([]);
 });
 
+Given("в карточке слова длинное японское слово", async ({ page }) => {
+  // Rewrite the seeded Vocabulary card before the lesson builds its hand:
+  // a one-character word can never wrap, so it cannot falsify kinsoku.
+  const stored = await readStoredUser(page);
+  const user = JSON.parse(stored.value) as {
+    knowledge_set?: {
+      study_cards?: Record<
+        string,
+        { card?: Record<string, { word?: { text?: string } }> }
+      >;
+    };
+  };
+  const cards = Object.values(user.knowledge_set?.study_cards ?? {});
+  const card = cards.find((entry) => entry.card?.Vocabulary?.word);
+  if (!card) throw new Error("seeded vocabulary card is missing");
+  card.card!.Vocabulary!.word!.text = "国際オリンピック委員会";
+  await writeStoredUser(page, stored.key, JSON.stringify(user));
+  await page.reload({ waitUntil: "domcontentloaded" });
+});
+
 Then("крупное слово переносится по правилам kinsoku", async ({ page }) => {
-  const word = page.locator(".word-presentation").first();
-  await expect(word).toBeVisible({ timeout: 10_000 });
-  const style = await word.evaluate((node) => {
-    const computed = getComputedStyle(node);
+  const slide = page.getByTestId("acquaintance-word-slide");
+  const next = page.getByTestId("acquaintance-next-btn");
+  for (
+    let i = 0;
+    i < 12 && !(await slide.isVisible().catch(() => false));
+    i++
+  ) {
+    await next.click({ timeout: 2_000 }).catch(() => undefined);
+    await page.waitForTimeout(250);
+  }
+  await expect(slide, "сценарий должен дойти до слайда слова").toBeVisible({
+    timeout: 10_000,
+  });
+
+  const word = slide.locator(".word-presentation").first();
+  // <rp> parentheses carry furigana; strip them before matching the surface.
+  const surface = (await word.textContent())?.replace(/\([^)]*\)/g, "") ?? "";
+  expect(
+    surface.includes("国際オリンピック委員会"),
+    `ожидалось длинное слово, получено "${surface}"`,
+  ).toBe(true);
+  const geometry = await word.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, {
+      acceptNode: (text) => {
+        const tag = text.parentElement?.tagName ?? "";
+        return /^(RT|RP)$/.test(tag)
+          ? NodeFilter.FILTER_REJECT
+          : NodeFilter.FILTER_ACCEPT;
+      },
+    });
+    const range = document.createRange();
+    const glyphs: Array<{
+      ch: string;
+      top: number;
+      left: number;
+      right: number;
+    }> = [];
+    while (walker.nextNode()) {
+      const text = walker.currentNode.textContent ?? "";
+      for (let i = 0; i < text.length; i++) {
+        range.setStart(walker.currentNode, i);
+        range.setEnd(walker.currentNode, i + 1);
+        for (const rect of range.getClientRects()) {
+          if (rect.width === 0 || rect.height === 0) continue;
+          glyphs.push({
+            ch: text[i] ?? "",
+            top: Math.round(rect.top),
+            left: rect.left,
+            right: rect.right,
+          });
+        }
+      }
+    }
+    const lines = new Map<number, typeof glyphs>();
+    for (const glyph of glyphs) {
+      const line = lines.get(glyph.top) ?? [];
+      line.push(glyph);
+      lines.set(glyph.top, line);
+    }
     return {
-      lineBreak: computed.lineBreak,
-      wordBreak: computed.wordBreak,
-      overflowWrap: computed.overflowWrap,
+      container: { left: box.left, right: box.right },
+      lines: [...lines.entries()]
+        .sort(([a], [b]) => a - b)
+        .map(([, line]) => {
+          const sorted = line.sort((a, b) => a.left - b.left);
+          return {
+            first: sorted[0]?.ch ?? "",
+            left: Math.min(...sorted.map((g) => g.left)),
+            right: Math.max(...sorted.map((g) => g.right)),
+          };
+        }),
     };
   });
-  expect(style.lineBreak).toBe("strict");
-  expect(style.wordBreak).toBe("normal");
-  expect(style.overflowWrap).toBe("normal");
+
+  expect(
+    geometry.lines.length,
+    "слово должно реально переноситься",
+  ).toBeGreaterThan(1);
+  const smallKana = /^[ぁぃぅぇぉっゃゅょゎゐゑーァィゥェォッャュョヮー]$/u;
+  for (const line of geometry.lines) {
+    expect(
+      smallKana.test(line.first),
+      `строка начинается с "${line.first}"`,
+    ).toBe(false);
+    expect(line.left).toBeGreaterThanOrEqual(geometry.container.left - 2);
+    expect(line.right).toBeLessThanOrEqual(geometry.container.right + 2);
+  }
 });
 
 Then("отображается рука знакомства с карточкой", async ({ page }) => {
