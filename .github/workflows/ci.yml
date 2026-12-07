@@ -134,6 +134,9 @@ jobs:
               github.actor != 'dependabot[bot]' &&
               steps.delta_class.outputs.tests_only != 'true' &&
               steps.delta_class.outputs.docs_only != 'true' }}
+            # The corpus anchor test lives in scripts/tests and resolves
+            # $ORIGA_CDN_DIR: a python delta needs the artifact too, or
+            # that gate goes red for lack of corpus (skip-free CI).
             run_cdn_download: >-
               ${{ github.event_name != 'pull_request' ||
               (steps.components.outputs.core == 'true' ||
@@ -141,9 +144,6 @@ jobs:
               steps.components.outputs.tauri == 'true' ||
               steps.components.outputs.e2e == 'true' ||
               steps.components.outputs.utils == 'true' ||
-              # The corpus anchor test lives in scripts/tests and resolves
-              # $ORIGA_CDN_DIR: a python delta needs the artifact too, or
-              # that gate goes red for lack of corpus (skip-free CI).
               steps.components.outputs.python == 'true' ||
               steps.components.outputs.ci == 'true') &&
               steps.delta_class.outputs.docs_only != 'true' }}
