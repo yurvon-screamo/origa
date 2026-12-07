@@ -85,6 +85,26 @@ def test_python_delta_triggers_corpus_download():
     )
 
 
+def test_coverage_job_resolves_the_unpacked_corpus():
+    """Another workflow unpacks cdn/ too — it needs the same resolver override."""
+    coverage = yaml.safe_load(
+        (_REPO_ROOT / ".github" / "workflows" / "weekly-quality.yml").read_text(
+            encoding="utf-8"
+        )
+    )["jobs"]["coverage"]
+    env = coverage.get("env") or {}
+    assert env.get("ORIGA_CDN_DIR") == "${{ github.workspace }}/cdn", (
+        "the coverage job unpacks cdn-data but does not point $ORIGA_CDN_DIR at it: "
+        "corpus tests would fail as an unseeded machine instead of checking content"
+    )
+    steps = coverage.get("steps") or []
+    unpack = [i for i, s in enumerate(steps) if "download-cdn" in str(s.get("uses"))]
+    collect = [i for i, s in enumerate(steps) if "cargo llvm-cov" in str(s.get("run"))]
+    assert unpack and collect and unpack[0] < collect[0], (
+        "the coverage job must unpack the corpus before collecting coverage"
+    )
+
+
 def test_test_job_has_no_corpus_less_step():
     """No CI suite may execute the unverified local-skip branch."""
     steps = _steps_of(TEST_JOB)
