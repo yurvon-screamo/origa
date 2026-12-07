@@ -328,8 +328,8 @@ mod generate_grammar_practice_questions {
         let mut rng = rand::rngs::StdRng::seed_from_u64(0);
 
         // Act
-        let questions = generate_grammar_practice_questions(&rule, &ks, 3, &mut rng)
-            .expect("questions");
+        let questions =
+            generate_grammar_practice_questions(&rule, &ks, 3, &mut rng).expect("questions");
 
         // Assert
         assert!(!questions.is_empty(), "the practice has questions");
