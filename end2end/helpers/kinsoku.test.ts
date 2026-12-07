@@ -45,11 +45,15 @@ describe("kinsoku line oracle (uwuwu#1938)", () => {
       glyph("ヤ", " Pat"),
       glyph("本", "译"),
       glyph("A", "-"),
-      glyph("ッ", ""),
     ];
-    // An empty previous glyph is still a break inside a chain (no space
-    // precedes it), so only that one is reported.
-    assert.deepEqual(brokenKinsokuLines(lines), ["ッ"]);
+    assert.deepEqual(brokenKinsokuLines(lines), []);
+  });
+
+  it("records the first-glyph edge of a measured group", () => {
+    // The first glyph collected for a cell or element has previous === "".
+    // The oracle reads line breaks, not word boundaries, so it is reported;
+    // corpus cells never start with small kana (documented in kinsoku.ts).
+    assert.deepEqual(brokenKinsokuLines([glyph("ッ", "")]), ["ッ"]);
   });
 
   it("recognises every small kana and the prolonged sound mark", () => {

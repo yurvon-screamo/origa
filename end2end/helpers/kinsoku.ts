@@ -119,7 +119,14 @@ export async function measureCellLines(root: Locator): Promise<LineGeometry> {
   return collectLines(root, true);
 }
 
-/** Small kana that starts a line inside a chain, not a token after a space. */
+/**
+ * Small kana that starts a line inside a chain, not a token after a space.
+ *
+ * Edge: the first glyph collected for a cell or element has an empty
+ * `previous`, so it is treated as a break there too. Corpus cells never
+ * start with small kana; this is recorded so the caller knows the oracle
+ * measures line breaks, not word boundaries.
+ */
 export function brokenKinsokuLines(lines: LineGlyph[]): string[] {
   return lines
     .filter((line) => SMALL_KANA.test(line.first) && !/\s/.test(line.previous))
