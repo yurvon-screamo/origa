@@ -9,11 +9,10 @@ then simulates files -> components -> counts -> run_* -> job result.
 from __future__ import annotations
 
 import ast
-import fnmatch
 import re
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Sequence
 
 import yaml
@@ -36,22 +35,21 @@ HEAVY_FLAGS = (
 )
 DOCS_EXTRA_FLAGS = ("run_cdn_download", "run_test", "run_wasm_test")
 KEEP_RUNNING = ("run_lint", "run_e2e_matrix_guard")
-JOB_BY_FLAG = {
+JOB_OVERRIDES = {
     "run_macos_check": "macos-check",
     "run_ios_check": "ios-check",
-    "run_cdn_download": "cdn-download",
-    "run_test": "test",
-    "run_wasm_test": "wasm-test",
-    "run_e2e_build": "e2e-build",
     "run_e2e": "e2e",
-    "run_build_tauri": "build-tauri",
-    "run_build_macos": "build-macos",
-    "run_android_smoke": "android-smoke",
     "run_docker_landing": "docker-build-landing",
     "run_docker_ui": "docker-build-ui",
-    "run_lint": "lint",
-    "run_e2e_matrix_guard": "e2e-matrix-guard",
 }
+ALL_COMPONENTS = set("core wasm e2e tauri landing utils tts python ci".split())
+COMPONENT_ROOTS = {"origa", "origa_ui", "end2end"}
+
+
+def job_for(flag: str) -> str:
+    return JOB_OVERRIDES.get(flag, flag.removeprefix("run_").replace("_", "-"))
+
+
 COMPONENT = re.compile(r"steps\.components\.outputs\.([a-z0-9_]+) == 'true'")
 CLASS_GUARD = re.compile(r"steps\.delta_class\.outputs\.([a-z_]+) != 'true'")
 
@@ -67,28 +65,84 @@ def filters() -> dict[str, list[str]]:
     return yaml.safe_load(detectors[0]["with"]["filters"])
 
 
-def matches(path: str, patterns: Sequence[str]) -> bool:
-    return any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns)
+def matches_pattern(path: str, pattern: str) -> bool:
+    """Picomatch semantics for the patterns used here: * stays in a segment, ** crosses segments."""
+    if pattern == "**":
+        return True
+    segments = pattern.split("/")
+
+    def part(segment: str, terminal: bool = False) -> str:
+        if segment == "**":
+            return ".*" if terminal else "(?:[^/]+/)*"
+        return re.escape(segment).replace(r"\*", "[^/]*")
+
+    regex = ""
+    for segment in segments[:-1]:
+        regex += part(segment) if segment == "**" else part(segment) + "/"
+    return re.fullmatch(regex + part(segments[-1], terminal=True), path) is not None
+
+
+def matches_any(path: str, patterns: Sequence[str]) -> bool:
+    return any(matches_pattern(path, pattern) for pattern in patterns)
 
 
 def components_for(files: Sequence[str], all_filters: dict[str, list[str]]) -> set[str]:
     return {
         name
         for name, patterns in all_filters.items()
-        if name not in CLASS_FILTERS and any(matches(path, patterns) for path in files)
+        if name not in CLASS_FILTERS
+        and any(matches_any(path, patterns) for path in files)
     }
 
 
 def classes_for(
     files: Sequence[str], all_filters: dict[str, list[str]]
 ) -> dict[str, bool]:
-    changed = len(files)
+    changed = sum(matches_any(path, all_filters["changed"]) for path in files)
     return {
         "tests_only": changed != 0
-        and changed == sum(matches(p, all_filters["tests"]) for p in files),
+        and changed == sum(matches_any(p, all_filters["tests"]) for p in files),
         "docs_only": changed != 0
-        and changed == sum(matches(p, all_filters["docs_md"]) for p in files),
+        and changed == sum(matches_any(p, all_filters["docs_md"]) for p in files),
     }
+
+
+def tracked_files() -> list[str]:
+    result = subprocess.run(
+        ["git", "ls-files"], cwd=REPO_ROOT, capture_output=True, text=True, check=True
+    )
+    return result.stdout.splitlines()
+
+
+def is_test_like(path: str) -> bool:
+    parts = PurePosixPath(path).parts
+    if not parts or parts[0] not in COMPONENT_ROOTS:
+        return False
+    name = parts[-1]
+    return (
+        name == "tests.rs"
+        or name.endswith("_tests.rs")
+        or name.endswith(".test.ts")
+        or "tests" in parts
+    )
+
+
+def is_doc_like(path: str) -> bool:
+    parts = PurePosixPath(path).parts
+    return len(parts) > 1 and parts[0] in COMPONENT_ROOTS and parts[-1].endswith(".md")
+
+
+def check_census(all_filters: dict[str, list[str]]) -> None:
+    files = tracked_files()
+    assert matches_any(".github/workflows/ci.yml", all_filters["changed"]), (
+        "the denominator filter must cover dot paths"
+    )
+    for path in files:
+        assert matches_any(path, all_filters["changed"]), f"denominator misses {path}"
+        tests = matches_any(path, all_filters["tests"])
+        docs = matches_any(path, all_filters["docs_md"])
+        assert tests == is_test_like(path), f"test class wrong for {path}"
+        assert docs == is_doc_like(path), f"docs class wrong for {path}"
 
 
 def eval_bool(expression: str) -> bool:
@@ -159,6 +213,8 @@ def check_scenario(
     components = components_for(files, all_filters)
     classes = classes_for(files, all_filters)
     assert classes == expected_classes, f"{name}: class mismatch: {classes}"
+    denominator = sum(matches_any(path, all_filters["changed"]) for path in files)
+    assert denominator == len(files), f"{name}: denominator filter misses a file"
     outputs = wf["jobs"]["changes"]["outputs"]
     if classes["tests_only"]:
         skipped = set(HEAVY_FLAGS)
@@ -181,7 +237,7 @@ def check_scenario(
 def check_wiring(wf: dict) -> None:
     gate = "\n".join(str(s.get("run") or "") for s in wf["jobs"]["check"]["steps"])
     for flag in HEAVY_FLAGS + DOCS_EXTRA_FLAGS + KEEP_RUNNING:
-        job = JOB_BY_FLAG[flag]
+        job = job_for(flag)
         assert job in wf["jobs"], f"no job for {flag}"
         if_wf = str(wf["jobs"][job].get("if"))
         assert if_wf.count(flag) == 1, f"{job} must read only its own flag"
@@ -193,17 +249,7 @@ def check_wiring(wf: dict) -> None:
         if flag.startswith("run_"):
             assert evaluate(
                 outputs[flag],
-                {
-                    "core",
-                    "wasm",
-                    "e2e",
-                    "tauri",
-                    "landing",
-                    "utils",
-                    "tts",
-                    "python",
-                    "ci",
-                },
+                ALL_COMPONENTS,
                 {"tests_only": False, "docs_only": False},
                 is_pr=False,
             ), f"{flag}: non-PR events must force a full run"
@@ -214,6 +260,7 @@ def main() -> None:
     all_filters = filters()
     assert set(CLASS_FILTERS).issubset(all_filters), "class filters disappeared"
     check_contract(wf)
+    check_census(all_filters)
 
     rust_test = "origa/src/domain/knowledge/lesson_builder/tests.rs"
     prod_file = "origa/src/domain/knowledge/lesson_builder/mod.rs"

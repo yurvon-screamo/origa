@@ -75,9 +75,11 @@ permissions:
 #    files matching a class filter. Equality means every file is in
 #    the class — never use "some file is a test" (incident #791).
 #    Only heavy run_* flags carry the class exclusion; lint, test,
-#    wasm-test and e2e-matrix-guard keep checking the delta itself.
+#    wasm-test and e2e-matrix-guard keep running.
 #    `e2e-matrix-guard` reads agent docs through env-docs-contract,
-#    so docs_only must not exclude it.
+#    so docs_only must not exclude it. Lint stays as the stable gate:
+#    qlty excludes **/*.md, so on a docs-only delta it checks unchanged
+#    code — the price of keeping one matrix for every PR.
 #
 # Adding a job: add a run_* output to `changes`, wire the job's if, add
 # the job to check.needs AND a gate() assertion line. Always-on guards
