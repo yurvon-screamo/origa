@@ -635,3 +635,45 @@ def test_cross_token_substring_is_not_registered(tmp_path, furigana):
 
     # Assert
     assert matches.get("中立", {}) == {}
+
+
+# ---------------------------------------------------------------------------
+# Reading collisions in the index path (uwuwu#1999)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def reading_collision_furigana(monkeypatch):
+    # 値 and 寝 share the reading ね; the B-line below also carries 値段.
+    monkeypatch.setattr(
+        gen,
+        "load_furigana",
+        lambda: ({"値": {"ね"}, "寝": {"ね"}}, {"ね": {"値", "寝"}}),
+    )
+
+
+def test_index_hit_on_misaligned_reading_loses_positive_offset(
+    tmp_path, reading_collision_furigana
+):
+    # Arrange: the ね reading of the 寝 token hits 値, whose surface occurs
+    # inside the 値段 token — the raw find() span [0,1) is not token-aligned.
+    pairs = [("値段を見て寝た。", "値段(ねだん) を 見(み) て 寝(ね) た")]
+
+    # Act
+    _, matches = _parse(tmp_path, pairs, {"値": "N4", "寝": "N5"})
+
+    # Assert: no offset points at a token that does not carry this word.
+    assert matches["値"][0] == [-1, -1]
+
+
+def test_index_hit_on_aligned_reading_keeps_positive_offset(
+    tmp_path, reading_collision_furigana
+):
+    # Arrange: here the ね reading belongs to the surfaced 値 token itself.
+    pairs = [("値が上がった。", "値(ね) が 上がっ(あがっ) た")]
+
+    # Act
+    _, matches = _parse(tmp_path, pairs, {"値": "N4", "寝": "N5"})
+
+    # Assert: legitimate reading hits still carry an example sentence.
+    assert matches["値"][0] == [0, 1]
