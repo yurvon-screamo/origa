@@ -222,6 +222,9 @@ jobs:
             run_python_tests: >-
               ${{ github.event_name != 'pull_request' ||
               steps.components.outputs.python == 'true' ||
+              steps.components.outputs.store_shots == 'true' ||
+              steps.components.outputs.wasm == 'true' ||
+              steps.components.outputs.e2e == 'true' ||
               steps.components.outputs.ci == 'true' }}
             # The production shell scripts are exercised by the Python geoip
             # contract suite: a shell-only edit (wasm) and a test-only edit
@@ -317,6 +320,18 @@ jobs:
                           # (judge calibration). The pytest job runs both.
                           - scripts/**
                           - translator/**
+                      store_shots:
+                          # Both sides of store-screenshot drift: a PR that
+                          # recaptures frames and a PR that changes the UI
+                          # must run the same gate (task #1778). Without this
+                          # component the guard would skip on a capture-only
+                          # PR — the #791 class of a guard narrower than its
+                          # own input.
+                          - docs/store-screenshots/**
+                          - docs/ui-screenshots/**
+                          - scripts/store_screenshots.py
+                          - scripts/_store_screenshots_contract.py
+                          - scripts/tests/test_store_screenshots.py
                       ci:
                           - .github/**
                           # The toolchain pin: a bump-PR touching only this
@@ -412,7 +427,7 @@ jobs:
             contents: read
         needs: [changes]
         if: needs.changes.outputs.run_macos_check == 'true'
-        runs-on: macos-15
+        runs-on: xcode-27
         timeout-minutes: 30
         env:
             ORIGA_CDN_BASE_URL: "https://${{ vars.ORIGA_CDN_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}"
@@ -453,7 +468,7 @@ jobs:
             contents: read
         needs: [changes]
         if: needs.changes.outputs.run_ios_check == 'true'
-        runs-on: macos-15
+        runs-on: xcode-27
         timeout-minutes: 30
         env:
             ORIGA_CDN_BASE_URL: "https://${{ vars.ORIGA_CDN_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}"
@@ -472,6 +487,13 @@ jobs:
               uses: ./.github/actions/setup-rust
               with:
                   targets: aarch64-apple-ios
+
+            - name: Install llvm-tools for the Xcode 27 Swift bridge
+              # swift-rs 1.0.9 externalizes @_cdecl exports with llvm-objcopy
+              # on Xcode 27. Without the component the iOS link fails with
+              # undefined _init_plugin_* / _log_stdout symbols.
+              run: rustup component add llvm-tools
+              shell: bash
 
             - name: Check tauri app + aswebauth plugin (iOS)
               run: |
@@ -675,7 +697,7 @@ jobs:
               # not propagate; both store packaging paths (macOS, MSIX)
               # currently ship with devtools enabled (see ADR-042). Without
               # this check, regressions in the gated code path surface only
-              # at tag-push on macos-15 (~30 min, blocks release).
+              # at tag-push on xcode-27 (~30 min, blocks release).
               run: ORIGA_APP_STORE=1 cargo check -p origa-app
 
             - name: Cache qlty plugins
@@ -750,6 +772,13 @@ jobs:
               # (local LLM server, machine-specific data paths — #847) that
               # crash collection on a runner and must not be picked up.
               run: uv run --project scripts pytest scripts/tests translator/scripts/test_judge_calibration.py
+
+            - name: Store screenshots gate
+              # Task #1778. The check reads UI sources, capture tooling and
+              # the carrier files; run_python_tests covers all of those
+              # paths, so a capture-only or UI-only PR cannot skip it.
+              # Full history is fetched in this job for the merge-base diff.
+              run: uv run --project scripts python scripts/store_screenshots.py check --base origin/master
 
     # The geoip contract suite runs under the GNU coreutils of the ubuntu
     # runner (python-tests), while production runs the same script under

@@ -1,0 +1,4 @@
+# actionlint's built-in label list does not include GitHub's Xcode 27 image.
+self-hosted-runner:
+    labels:
+        - xcode-27

@@ -97,7 +97,7 @@ jobs:
     build-ios:
         name: Build iOS
         if: github.actor != 'dependabot[bot]' && inputs.skip_apple != true && inputs.skip_ios != true
-        runs-on: macos-15
+        runs-on: xcode-27
         timeout-minutes: 60
         permissions:
             contents: read
@@ -112,6 +112,8 @@ jobs:
             # Empty/unset = Sentry disabled (dev, Dependabot).
             SENTRY_DSN: ${{ vars.SENTRY_DSN }}
             SENTRY_ENVIRONMENT: ${{ inputs.version_type == 'stable' && 'production' || inputs.version_type == 'prerelease' && 'staging' || 'development' }}
+            # ITMS-90725: iOS builds need the iOS 27 SDK from Xcode 27.
+            IOS_SDK_MIN: "27"
 
         steps:
             - name: Checkout repository
@@ -138,26 +140,51 @@ jobs:
                   done
                   echo "✅ manual signing secrets present"
 
-            - name: Select latest Xcode with iOS 26 SDK
+            - name: Select Xcode with iOS SDK >= 27
               shell: bash
               run: |
-                  # deploymentTarget.iOS: 26.0 requires Xcode 26 with iOS 26 SDK.
-                  # GitHub macos-15 runner ships multiple Xcode versions; pick the
-                  # newest one and verify it has iphoneos26 SDK before continuing.
-                  LATEST_XCODE=$(find /Applications -maxdepth 1 -name 'Xcode*.app' | sort -V | tail -1)
-                  if [ -z "$LATEST_XCODE" ]; then
-                    echo "::error::No Xcode found in /Applications"
+                  # ITMS-90725: ASC needs the iOS 27 SDK. The xcode-27 image
+                  # exposes the GA Xcode 27 through this symlink; picking the
+                  # newest Xcode.app can select a different minor than the
+                  # macOS job uses.
+                  XCODE_APP=/Applications/Xcode.app
+                  if [ ! -d "$XCODE_APP" ]; then
+                    echo "::error::Default Xcode not found at $XCODE_APP"
                     exit 1
                   fi
-                  echo "Selected Xcode: $LATEST_XCODE"
-                  sudo xcode-select -s "$LATEST_XCODE"
-                  if ! xcodebuild -showsdks | grep -q "iphoneos26"; then
-                    echo "::error::iOS 26 SDK not found in $LATEST_XCODE"
-                    echo "--- Available SDKs ---"
-                    xcodebuild -showsdks
+                  echo "Selected Xcode: $XCODE_APP"
+                  sudo xcode-select -s "$XCODE_APP"
+
+                  SDK_LIST=$(xcodebuild -showsdks)
+                  echo "--- Available SDKs ---"
+                  printf '%s\n' "$SDK_LIST"
+
+                  ios_sdk_major() {
+                    printf '%s\n' "$1" \
+                      | sed -n 's/.*iphoneos\([0-9][0-9]*\).*/\1/p' \
+                      | sort -n \
+                      | tail -1
+                  }
+                  has_required_sdk() {
+                    local major
+                    major=$(ios_sdk_major "$1")
+                    [ -n "$major" ] && [ "$major" -ge "$2" ]
+                  }
+
+                  if ! has_required_sdk "$SDK_LIST" "$IOS_SDK_MIN"; then
+                    echo "::error::iOS SDK >= $IOS_SDK_MIN not found in $XCODE_APP"
                     exit 1
                   fi
-                  echo "iOS 26 SDK verified"
+                  echo "iOS SDK >= $IOS_SDK_MIN verified (highest: $(ios_sdk_major "$SDK_LIST"))"
+
+                  # Prove the guard can fail. Same function, impossible
+                  # threshold; the step stays green and job env is untouched.
+                  PROBE_MIN=$((IOS_SDK_MIN + 100))
+                  if has_required_sdk "$SDK_LIST" "$PROBE_MIN"; then
+                    echo "::error::SDK guard accepted threshold $PROBE_MIN"
+                    exit 1
+                  fi
+                  echo "SDK guard negative probe rejected threshold $PROBE_MIN"
 
             - name: Download WASM artifact
               uses: actions/download-artifact@v8
@@ -187,6 +214,13 @@ jobs:
               uses: ./.github/actions/setup-rust
               with:
                   targets: aarch64-apple-ios
+
+            - name: Install llvm-tools for the Xcode 27 Swift bridge
+              # swift-rs 1.0.9 externalizes @_cdecl exports with llvm-objcopy
+              # on Xcode 27. Without the component the iOS link fails with
+              # undefined _init_plugin_* / _log_stdout symbols.
+              run: rustup component add llvm-tools
+              shell: bash
 
             - name: Setup frontend tools
               uses: ./.github/actions/setup-frontend
@@ -519,7 +553,7 @@ jobs:
     build-macos:
         name: Build macOS (Universal Binary)
         if: github.actor != 'dependabot[bot]' && inputs.skip_apple != true
-        runs-on: macos-15
+        runs-on: xcode-27
         timeout-minutes: 60
         permissions:
             contents: read
@@ -539,18 +573,20 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@v7
 
-            - name: Select latest Xcode with macOS SDK
+            - name: Select Xcode with macOS SDK
               shell: bash
               run: |
-                  LATEST_XCODE=$(find /Applications -maxdepth 1 -name 'Xcode*.app' | sort -V | tail -1)
-                  if [ -z "$LATEST_XCODE" ]; then
-                    echo "::error::No Xcode found in /Applications"
+                  # Same Xcode as the iOS job: on xcode-27 the newest app
+                  # would be a different minor than the default in Xcode.app.
+                  XCODE_APP=/Applications/Xcode.app
+                  if [ ! -d "$XCODE_APP" ]; then
+                    echo "::error::Default Xcode not found at $XCODE_APP"
                     exit 1
                   fi
-                  echo "Selected Xcode: $LATEST_XCODE"
-                  sudo xcode-select -s "$LATEST_XCODE"
+                  echo "Selected Xcode: $XCODE_APP"
+                  sudo xcode-select -s "$XCODE_APP"
                   if ! xcodebuild -showsdks | grep -q "macosx"; then
-                    echo "::error::macOS SDK not found in $LATEST_XCODE"
+                    echo "::error::macOS SDK not found in $XCODE_APP"
                     xcodebuild -showsdks
                     exit 1
                   fi
