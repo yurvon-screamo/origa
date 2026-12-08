@@ -18,7 +18,17 @@ use crate::repository::cdn_provider;
 /// `examples/audio/` (see `tts/` in the repo for the pipeline). The
 /// `{id:06d}` padding matches the batch filenames exactly.
 pub fn example_audio_path(sentence_id: u32) -> String {
-    format!("examples/audio/{sentence_id:06}.opus")
+    // #1981: the original recording of それは実際君の所為である speaks the
+    // dictionary reading しょい while that example renders the contextual
+    // せい (ADR-084). The regenerated clip says せい and ships under a NEW
+    // immutable key — overwriting the published key would poison the
+    // year-long edge cache (PR #182 class).
+    let file = if sentence_id == 14743 {
+        "014743-v2".to_string()
+    } else {
+        format!("{sentence_id:06}")
+    };
+    format!("examples/audio/{file}.opus")
 }
 
 const EXAMPLES_INDEX_PATH: &str = "examples/index.json";
