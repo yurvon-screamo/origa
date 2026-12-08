@@ -28,6 +28,7 @@ import json
 import os
 import sys
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 os.environ.setdefault("HF_HOME", os.path.expanduser("~/.cache/huggingface"))
@@ -204,15 +205,22 @@ def release_xpu() -> None:
             pass
 
 
-def generate(
-    model: IndexTTS2,
-    ref_pool: list[str],
-    out_dir: Path,
-    row: dict,
-    config: dict,
-    synth_mode: str,
-    voice_mode: str,
-) -> bool:
+@dataclass(frozen=True)
+class GenContext:
+    """Pinned generation inputs passed through the retry loop."""
+
+    model: IndexTTS2
+    ref_pool: list[str]
+    out_dir: Path
+    config: dict
+    synth_mode: str
+    voice_mode: str
+
+
+def generate(ctx: GenContext, row: dict) -> bool:
+    model, ref_pool = ctx.model, ctx.ref_pool
+    out_dir, config = ctx.out_dir, ctx.config
+    synth_mode, voice_mode = ctx.synth_mode, ctx.voice_mode
     path = out_dir / f"{row['id']}.wav"
     text = synth_text(row, synth_mode)
     seed = clip_seed(str(row["id"]), int(row["attempt"]))
@@ -245,22 +253,14 @@ def generate(
         return False
 
 
-def first_pass(
-    model: IndexTTS2,
-    ref_pool: list[str],
-    out_dir: Path,
-    rows: list[dict],
-    gc_every: int,
-    config: dict,
-    synth_mode: str,
-    voice_mode: str,
-) -> tuple[int, int]:
+def first_pass(ctx: GenContext, rows: list[dict], gc_every: int) -> tuple[int, int]:
+    model, ref_pool, out_dir = ctx.model, ctx.ref_pool, ctx.out_dir
     done = fail = consecutive = 0
     started = time.perf_counter()
     for row in rows:
         if is_valid_clip(out_dir / f"{row['id']}.wav"):
             continue
-        if generate(model, ref_pool, out_dir, row, config, synth_mode, voice_mode):
+        if generate(ctx, row):
             done += 1
             consecutive = 0
         else:
@@ -279,21 +279,14 @@ def first_pass(
     return done, fail
 
 
-def retry_pass(
-    model: IndexTTS2,
-    ref_pool: list[str],
-    out_dir: Path,
-    rows: list[dict],
-    config: dict,
-    synth_mode: str,
-    voice_mode: str,
-) -> int:
+def retry_pass(ctx: GenContext, rows: list[dict]) -> int:
+    model, ref_pool, out_dir = ctx.model, ctx.ref_pool, ctx.out_dir
     fail = consecutive = 0
     for row in rows:
         path = out_dir / f"{row['id']}.wav"
         if is_valid_clip(path):
             continue
-        if generate(model, ref_pool, out_dir, row, config, synth_mode, voice_mode):
+        if generate(ctx, row):
             consecutive = 0
         else:
             fail += 1
@@ -337,9 +330,10 @@ def main() -> None:
     print(f"{len(rows)} readings, pool={len(ref_pool)} refs", flush=True)
 
     model = build_model(args.checkpoints)
-    _done, fail = first_pass(model, ref_pool, out_dir, rows, args.gc_every, config, args.synth_mode, args.voice_mode)
+    ctx = GenContext(model, ref_pool, out_dir, config, args.synth_mode, args.voice_mode)
+    _done, fail = first_pass(ctx, rows, args.gc_every)
     if fail:
-        fail = retry_pass(model, ref_pool, out_dir, rows, config, args.synth_mode, args.voice_mode)
+        fail = retry_pass(ctx, rows)
     if fail:
         sys.exit(1)
 
