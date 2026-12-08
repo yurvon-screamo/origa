@@ -75,7 +75,15 @@ fn corpus_drifted(root: &Path) -> bool {
         };
         let path = root.join(relative.trim());
         match sha256(&path) {
-            None => return !origa::corpus::corpus_available("word identity table", &path),
+            None => {
+                if origa::corpus::corpus_available("word identity table", &path) {
+                    panic!(
+                        "word identity table: {} is readable but could not be hashed",
+                        path.display()
+                    );
+                }
+                return true;
+            },
             Some(seen) => {
                 if !origa::corpus::corpus_pin_matches("word identity table", &path, &seen, pinned) {
                     return true;

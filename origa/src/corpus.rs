@@ -67,23 +67,45 @@ fn print_corpus_skip_marker(what: &str, path: &Path) {
     );
 }
 
+/// CI mode: the empty string counts as unset (ADR-024), so the corpus-less
+/// regression step can neutralize the gate with `CI: ""` while CI proper
+/// still fails loud on a missing corpus.
+fn ci_mode() -> bool {
+    ci_mode_from(std::env::var_os("CI").as_deref())
+}
+
+fn ci_mode_from(value: Option<&OsStr>) -> bool {
+    value.is_some_and(|v| !v.is_empty())
+}
+
+/// A corpus entry is available only when it is a readable file or a
+/// directory. A directory where a file is expected (EISDIR) or a file with
+/// denied permissions must not pass as "present" — present-but-broken is a
+/// loud failure in both modes.
+fn corpus_entry_available(path: &Path) -> bool {
+    if path.is_dir() {
+        return true;
+    }
+    path.is_file() && std::fs::File::open(path).is_ok()
+}
+
 /// Availability gate for corpus-dependent tests: `true` only when the entry
-/// is present. Absent under CI is a hard failure — the artifact guarantees
+/// is readable. Absent under CI is a hard failure — the artifact guarantees
 /// the corpus, so a skip would hide an unverified invariant. Absent locally
 /// emits the marker once and returns `false` so the caller can bail out.
 pub fn corpus_available(what: &str, path: &Path) -> bool {
-    corpus_available_with_ci(what, path, std::env::var_os("CI").is_some())
+    corpus_available_with_ci(what, path, ci_mode())
 }
 
 /// Mode-injected core of [`corpus_available`] — keeps both branches testable
 /// without mutating process-wide environment variables.
 pub fn corpus_available_with_ci(what: &str, path: &Path, ci: bool) -> bool {
-    if path.exists() {
+    if corpus_entry_available(path) {
         return true;
     }
     if ci {
         panic!(
-            "[fail] {what}: corpus not found at {} — CI seeds it from the cdn-download artifact; check the artifact unpack and $ORIGA_CDN_DIR (AGENTS.md -> \"Local corpus\")",
+            "[fail] {what}: corpus not found or unreadable at {} — CI seeds it from the cdn-download artifact; check the artifact unpack and $ORIGA_CDN_DIR (AGENTS.md -> \"Local corpus\")",
             path.display()
         );
     }
@@ -96,7 +118,7 @@ pub fn corpus_available_with_ci(what: &str, path: &Path, ci: bool) -> bool {
 /// the commit and must be bumped in the fixtures PR); locally it emits a
 /// marker and returns `false` so the deploy window stays a legal skip.
 pub fn corpus_pin_matches(what: &str, path: &Path, seen: &str, pinned: &str) -> bool {
-    corpus_pin_matches_with_ci(what, path, seen, pinned, std::env::var_os("CI").is_some())
+    corpus_pin_matches_with_ci(what, path, seen, pinned, ci_mode())
 }
 
 /// Mode-injected core of [`corpus_pin_matches`].
@@ -178,6 +200,23 @@ mod tests {
     }
 
     #[test]
+    fn empty_ci_value_counts_as_unset() {
+        assert!(!ci_mode_from(None));
+        assert!(!ci_mode_from(Some(OsStr::new(""))));
+        assert!(ci_mode_from(Some(OsStr::new("true"))));
+    }
+
+    #[test]
+    fn seeded_directory_is_an_available_corpus_probe() {
+        // Arrange: several fixtures probe a corpus directory, not a file.
+        let dir = tempfile::tempdir().expect("sandbox corpus dir");
+
+        // Act + Assert: a readable directory stays a valid probe in both modes.
+        assert!(corpus_available_with_ci("probe", dir.path(), false));
+        assert!(corpus_available_with_ci("probe", dir.path(), true));
+    }
+
+    #[test]
     fn explicit_env_override_wins_over_home() {
         assert_eq!(
             resolve(Some("/data/origa-cdn"), Some("/home/tester"), None),
@@ -225,7 +264,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "[fail] unit probe: corpus not found at ")]
+    #[should_panic(expected = "[fail] unit probe: corpus not found or unreadable at ")]
     fn absent_corpus_entry_fails_loud_in_ci() {
         // Arrange + Act + Assert: CI seeds the corpus through the artifact,
         // so a missing entry is a broken gate, not a green skip.

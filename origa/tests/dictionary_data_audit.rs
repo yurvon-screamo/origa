@@ -14,7 +14,7 @@
 //!   `cargo test -p origa --test dictionary_data_audit`
 
 use origa::dictionary::vocabulary::get_translations;
-use origa::domain::{NativeLanguage, PartOfSpeech, tokenize_text};
+use origa::domain::{NativeLanguage, PartOfSpeech, SUDACHIDICT_DIR, tokenize_text};
 
 #[path = "translation_smoke/bootstrap.rs"]
 mod bootstrap;
@@ -25,7 +25,27 @@ fn corpus_available() -> bool {
     if ensure_all_dictionaries() {
         return true;
     }
-    origa::corpus::corpus_available("dictionary_data_audit", &cdn_path(&["dictionary"]))
+    // ensure_all_dictionaries needs all three stores; probing only the
+    // vocabulary dir would blame a partial local seed on a missing entry.
+    for (what, path) in [
+        (
+            "dictionary_data_audit vocabulary",
+            cdn_path(&["dictionary", "chunk_01.json"]),
+        ),
+        (
+            "dictionary_data_audit tokenizer",
+            cdn_path(&["dictionaries", SUDACHIDICT_DIR]),
+        ),
+        (
+            "dictionary_data_audit grammar",
+            cdn_path(&["grammar", "grammar_v3.json"]),
+        ),
+    ] {
+        if !origa::corpus::corpus_available(what, &path) {
+            return false;
+        }
+    }
+    panic!("dictionary_data_audit: corpus ingredients are readable but dictionaries did not load");
 }
 
 /// さて must tokenize as a conjunction whose base form is the ateji key 扠 —

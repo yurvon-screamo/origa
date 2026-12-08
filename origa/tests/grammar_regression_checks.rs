@@ -14,10 +14,10 @@
 //! unchecked checks. Once the store is present, every regression check
 //! runs for real.
 //!
-//! A downloaded corpus newer than the committed pin (corpus deploy window
-//! open, see ``common/grammar_corpus.rs``) skips the same way — a fresh
-//! corpus against stale pins is a fixtures-PR concern, not a red Test job
-//! on branches that never touched the grammar.
+//! A corpus that drifts from the committed pin (corpus deploy window open,
+//! see ``common/grammar_corpus.rs``) skips locally with a marker; in CI it
+//! fails loudly until the fixtures PR bumps the pin — a green Test must
+//! mean the regression checks actually ran.
 //!
 //! Run: ``cargo test -p origa --test grammar_regression_checks``.
 
@@ -46,9 +46,9 @@ fn cdn_grammar_path() -> PathBuf {
 
 /// Try once to load the grammar store. Returns ``true`` when the store is
 /// available and loaded (either by this call or a prior one), ``false`` when
-/// the gitignored ``cdn/grammar/grammar_v3.json`` is absent so the caller can
-/// skip gracefully. A malformed store still panics — a corrupt grammar_v3.json
-/// is a real error, not a missing-environment condition.
+/// the grammar store is absent locally so the caller can skip gracefully;
+/// CI fails loudly on the same absence. A malformed store still panics — a
+/// corrupt grammar_v3.json is a real error, not a missing-environment one.
 ///
 /// A downloaded corpus newer than the committed pin (corpus deploy window
 /// open, see ``common/grammar_corpus.rs``) also reports ``false`` — a fresh

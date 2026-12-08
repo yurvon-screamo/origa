@@ -111,6 +111,15 @@ fn sandbox_without_corpus() -> PathBuf {
     sandbox
 }
 
+/// Sandbox where a directory occupies the grammar file path (EISDIR) —
+/// present-but-broken must panic in both modes.
+fn sandbox_with_eisdir_corpus() -> PathBuf {
+    let sandbox = sandbox_dir("eisdir");
+    std::fs::create_dir_all(sandbox.join("grammar/grammar_v3.json"))
+        .expect("sandbox EISDIR probe must be creatable");
+    sandbox
+}
+
 fn run_with_sandbox(
     binary_name: &str,
     sandbox_cdn: PathBuf,
@@ -146,6 +155,13 @@ fn run_with_drifted_corpus(
 
 fn run_without_corpus(binary_name: &str, ci: bool) -> (String, String, std::process::ExitStatus) {
     run_with_sandbox(binary_name, sandbox_without_corpus(), ci)
+}
+
+fn run_with_eisdir_corpus(
+    binary_name: &str,
+    ci: bool,
+) -> (String, String, std::process::ExitStatus) {
+    run_with_sandbox(binary_name, sandbox_with_eisdir_corpus(), ci)
 }
 
 #[rstest]
@@ -236,7 +252,9 @@ fn absent_corpus_fails_loud_in_ci(#[case] binary_name: &str) {
          unpack must be loud, not a skip; stdout:\n{stdout}\nstderr:\n{stderr}"
     );
     assert!(
-        stderr.contains(&format!("[fail] {binary_name}: corpus not found at ")),
+        stderr.contains(&format!(
+            "[fail] {binary_name}: corpus not found or unreadable at "
+        )),
         "{binary_name} failed under CI for a reason other than the missing corpus; \
          stderr:\n{stderr}"
     );
@@ -245,4 +263,27 @@ fn absent_corpus_fails_loud_in_ci(#[case] binary_name: &str) {
         "{binary_name} printed a skip marker under CI instead of failing loud; \
          stderr:\n{stderr}"
     );
+}
+
+#[rstest]
+#[case::near_miss("near_miss_coverage")]
+#[case::regression("grammar_regression_checks")]
+#[case::migration("grammar_migration")]
+fn unreadable_corpus_fails_loud_in_both_modes(#[case] binary_name: &str) {
+    // A directory at grammar_v3.json is present but unreadable — a seed bug
+    // must never degrade into a green run, locally or in CI.
+    for ci in [false, true] {
+        let (stdout, stderr, status) = run_with_eisdir_corpus(binary_name, ci);
+
+        assert!(
+            !status.success(),
+            "{binary_name} stayed green with an unreadable corpus (ci={ci}); \
+             stdout:\n{stdout}\nstderr:\n{stderr}"
+        );
+        assert!(
+            stderr.contains("cannot read grammar store at "),
+            "{binary_name} failed for a reason other than the unreadable corpus \
+             (ci={ci}); stderr:\n{stderr}"
+        );
+    }
 }

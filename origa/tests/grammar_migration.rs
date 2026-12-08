@@ -255,10 +255,15 @@ fn merge_twins_match_the_shipped_v3_corpus() {
     let path = origa::corpus::cdn_dir()
         .join("grammar")
         .join("grammar_v3.json");
-    let Ok(raw) = std::fs::read_to_string(&path) else {
-        let _ = origa::corpus::corpus_available("grammar_migration", &path);
+    if !origa::corpus::corpus_available("grammar_migration", &path) {
         return;
-    };
+    }
+    let raw = std::fs::read_to_string(&path).unwrap_or_else(|err| {
+        panic!(
+            "cannot read grammar store at {}: {err} — a present-but-broken corpus is a seed bug",
+            path.display()
+        )
+    });
     let corpus: serde_json::Value = serde_json::from_str(&raw).expect("v3 corpus parses");
     let live: std::collections::HashSet<String> = corpus["grammar"]
         .as_array()

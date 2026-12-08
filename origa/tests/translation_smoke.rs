@@ -31,22 +31,19 @@ use data::load_phrase_texts_from_chunk;
 #[test]
 fn should_load_phrase_chunk_and_tokenize_first_phrase() {
     if !ensure_all_dictionaries() {
-        eprintln!(
-            "skip: cdn/ artifacts absent \
-             (cdn/ is gitignored; restore via scripts/deploy_cdn.py)"
-        );
         return;
     }
 
+    let phrase_chunk = bootstrap::cdn_path(&["phrases", "data", "p0000.json"]);
+    if !origa::corpus::corpus_available("translation_smoke phrase chunk", &phrase_chunk) {
+        return;
+    }
     let phrases = match load_phrase_texts_from_chunk("p0000.json") {
         Some(texts) => texts,
-        None => {
-            eprintln!(
-                "skip: cdn/phrases/data/p0000.json absent \
-                 (cdn/ is gitignored; restore via scripts/deploy_cdn.py)"
-            );
-            return;
-        },
+        None => panic!(
+            "translation_smoke phrase chunk at {} is readable but did not parse",
+            phrase_chunk.display()
+        ),
     };
 
     assert!(
@@ -90,10 +87,6 @@ fn should_resolve_grammar_label_for_hiragana_phrase_with_kanji_base(
          otherwise the new fallback path is not exercised"
     );
     if !ensure_all_dictionaries() {
-        eprintln!(
-            "skip: cdn/ artifacts absent \
-             (cdn/ is gitignored; restore via scripts/deploy_cdn.py)"
-        );
         return;
     }
 

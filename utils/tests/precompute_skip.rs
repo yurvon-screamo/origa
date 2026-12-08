@@ -89,9 +89,13 @@ impl Corpus {
             let probe = origa::corpus::cdn_dir()
                 .join("dictionaries")
                 .join(SUDACHIDICT_DIR);
-            let _ =
-                origa::corpus::corpus_available("SudachiDict for precompute regeneration", &probe);
-            return false;
+            if !origa::corpus::corpus_available("SudachiDict for precompute regeneration", &probe) {
+                return false;
+            }
+            panic!(
+                "SudachiDict for precompute regeneration: {} is present but not seeded",
+                probe.display()
+            );
         };
         symlink(&dict, &self.root.join("dictionaries").join(SUDACHIDICT_DIR));
         true
