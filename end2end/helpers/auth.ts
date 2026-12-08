@@ -2,9 +2,11 @@ import { type BrowserContext, type Page } from "@playwright/test";
 import { getAppBaseUrl } from "../config";
 import {
   hasStoredSession,
+  loginSnapshot,
   waitForLoginComplete,
   type LoginCompletionOptions,
   type LoginCompletionResult,
+  type LoginTerminal,
 } from "./login-completion.ts";
 import {
   getAdminToken,
@@ -143,11 +145,14 @@ export async function setupTestUser(options?: {
  * The write is guarded because a cross-origin document (an OAuth provider)
  * can throw a SecurityError on localStorage access.
  */
-function addDownloadConsentInitScript(
+async function addDownloadConsentInitScript(
   context: BrowserContext,
   appOrigin: string,
-): void {
-  void context.addInitScript((origin: string) => {
+): Promise<void> {
+  // Playwright installs init scripts in a separate async call. Registration
+  // must finish before goto: a navigation started earlier never receives
+  // the script, and ProtectedRoute reads the flag once on boot.
+  await context.addInitScript((origin: string) => {
     if (window.location.origin !== origin) return;
     try {
       window.localStorage.setItem("origa_resource_download_consented", "true");
@@ -220,8 +225,9 @@ function decodeJwtPayload(token: string): SeededJwtClaims {
  * navigation and the settle wait stay with the caller
  * (`waitForLoginComplete` is the marker). The login form itself remains
  * under test where it is the behaviour being verified — those callers
- * keep `uiLogin` (auth.feature, the relay scenario of onboarding_scoring)
- * and the manual tools (shots).
+ * keep `uiLogin` (the relay scenario of onboarding_scoring,
+ * `secondDevicePage` in bdd/fixtures, `openShotSession` in shots and the
+ * n1 sentinel diagnostic). auth.feature drives the form through LoginPage.
  */
 export async function apiLogin(
   context: BrowserContext,
@@ -272,15 +278,17 @@ export async function apiLogin(
 
 /**
  * A failed login is reported where it happened: the last step, the page
- * address and whether a session is present. A blind retry used to hide the
- * real step behind "Login failed after 3 attempts"; the explicit waits below
- * already cover the WASM cold load, so no other retry is needed.
+ * address, the session flag and the observed app state. A blind retry used
+ * to hide the real step behind "Login failed after 3 attempts". The consent
+ * init script is awaited before goto and the explicit waits cover the WASM
+ * cold load, so no retry is needed in this helper.
  */
 async function loginFailure(
   page: Page,
   step: string,
   email: string,
   error: unknown,
+  expected: LoginTerminal,
 ): Promise<Error> {
   let url = "unavailable";
   try {
@@ -294,9 +302,15 @@ async function loginFailure(
   } catch {
     // the page may be gone already
   }
+  let state = "state=unavailable";
+  try {
+    state = await loginSnapshot(page, expected);
+  } catch {
+    // the page may be gone already
+  }
   const reason = error instanceof Error ? error.message : String(error);
   return new Error(
-    `uiLogin failed at step "${step}" for user ${email}: ${reason} (url=${url} session=${session})`,
+    `uiLogin failed at step "${step}" for user ${email}: ${reason} (url=${url} session=${session}) ${state}`,
     { cause: error },
   );
 }
@@ -316,34 +330,39 @@ export async function uiLogin(
     settleTimeout: options.settleTimeout,
   };
 
-  // The consent seed is shared with apiLogin (the App Review 4.2.3(ii)
-  // rationale and the origin guard live on the helper).
-  if (options.consent !== false) {
-    addDownloadConsentInitScript(page.context(), new URL(baseURL).origin);
-  }
-
-  let step = "page load";
+  let step = "consent init script";
   try {
+    // The consent seed is shared with apiLogin (the App Review 4.2.3(ii)
+    // rationale and the origin guard live on the helper).
+    if (options.consent !== false) {
+      await addDownloadConsentInitScript(
+        page.context(),
+        new URL(baseURL).origin,
+      );
+    }
+
+    step = "page load";
     await page.goto(baseURL, {
       waitUntil: "domcontentloaded",
     });
 
-    // The form never mounts when a session is already stored (a previous
-    // submit, a seeded context). Wait for the terminal state once instead
-    // of burning the toggle budget on a page that has no login form.
-    step = "stored session check";
-    if (await hasStoredSession(page)) {
-      step = "stored session completion";
-      return await waitForLoginComplete(page, completion);
-    }
-
     // The email/password form is collapsed behind a "Sign in with
     // password" toggle by default (mobile viewport fit). Wait for the
     // toggle to mount (races with WASM load) then expand it before
-    // waiting for the inputs.
+    // waiting for the inputs. A stored session means the form never
+    // mounts; take the terminal path only after this wait fails. An
+    // outdated session that the app clears on boot still reaches the form.
     step = "password toggle";
     const passwordToggle = page.getByTestId("login-password-toggle");
-    await passwordToggle.waitFor({ state: "visible", timeout: 60_000 });
+    try {
+      await passwordToggle.waitFor({ state: "visible", timeout: 60_000 });
+    } catch (error) {
+      if (await hasStoredSession(page)) {
+        step = "stored session completion";
+        return await waitForLoginComplete(page, completion);
+      }
+      throw error;
+    }
     // Explicit action timeouts: Playwright's default actionTimeout is
     // 0 (unbounded) — a stability-blocked click would hang the whole
     // test budget.
@@ -385,6 +404,12 @@ export async function uiLogin(
     step = "login completion";
     return await waitForLoginComplete(page, completion);
   } catch (error) {
-    throw await loginFailure(page, step, email, error);
+    throw await loginFailure(
+      page,
+      step,
+      email,
+      error,
+      completion.expected ?? "app",
+    );
   }
 }

@@ -44,6 +44,8 @@ class FakePage {
   formWaits = 0;
   urlWaits = 0;
   waits: string[] = [];
+  events: string[] = [];
+  onInitScript?: () => Promise<void>;
   failAt: "toggle" | "fill" | "submit" | null = null;
 
   asPage(): Page {
@@ -55,10 +57,17 @@ class FakePage {
   }
 
   context(): { addInitScript(): Promise<void> } {
-    return { addInitScript: async () => undefined };
+    return {
+      addInitScript: async () => {
+        this.events.push("init-script-start");
+        if (this.onInitScript) await this.onInitScript();
+        this.events.push("init-script-done");
+      },
+    };
   }
 
   async goto(): Promise<void> {
+    this.events.push("goto");
     this.gotoCalls += 1;
   }
 
@@ -190,7 +199,7 @@ test("uiLogin takes the stored-session path after one page load", async () => {
   assert.equal(result.elapsedMs >= 0, true);
 });
 
-test("a stalled login reports elapsed time, page loads and overlay state", async () => {
+test("a stalled login reports elapsed time and overlay state", async () => {
   const { waitForLoginComplete } = await import("./helpers/auth.ts");
   const page = new FakePage();
   page.state.session = true;
@@ -199,11 +208,10 @@ test("a stalled login reports elapsed time, page loads and overlay state", async
     waitForLoginComplete(page.asPage(), {
       expected: "app",
       settleTimeout: 5,
-      navigations: 2,
     }),
     (error: unknown) => {
       const message = error instanceof Error ? error.message : String(error);
-      assert.match(message, /in \d+ ms after 2 page load\(s\)/);
+      assert.match(message, /in \d+ ms: terminal=app/);
       assert.match(message, /session=true/);
       assert.match(message, /loading=false loadError=false/);
       return true;
@@ -256,6 +264,52 @@ test("a clean start submits the form once and settles on the app marker", async 
   assert.equal(result.elapsedMs >= 0, true);
 });
 
+test("uiLogin waits for the consent init script before it loads the page", async () => {
+  const { uiLogin } = await import("./helpers/auth.ts");
+  const page = new FakePage();
+  let release!: () => void;
+  const registration = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  page.onInitScript = () => registration;
+
+  const login = uiLogin(page.asPage(), "fresh@origa.local", "secret", {
+    baseURL: "http://localhost:1421",
+    expected: "app",
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(page.events, ["init-script-start"]);
+
+  release();
+  await login;
+  assert.deepEqual(page.events.slice(0, 3), [
+    "init-script-start",
+    "init-script-done",
+    "goto",
+  ]);
+});
+
+test("uiLogin reports a failed input fill with the failing step", async () => {
+  const { uiLogin } = await import("./helpers/auth.ts");
+  const page = new FakePage();
+  page.failAt = "fill";
+
+  await assert.rejects(
+    uiLogin(page.asPage(), "fresh@origa.local", "secret", {
+      baseURL: "http://localhost:1421",
+      expected: "app",
+    }),
+    (error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      assert.match(message, /uiLogin failed at step "fill email"/);
+      assert.match(message, /input not editable/);
+      return true;
+    },
+  );
+
+  assert.equal(page.gotoCalls, 1);
+});
+
 test("a stored session that never settles fails after one wait", async () => {
   const { uiLogin } = await import("./helpers/auth.ts");
   const page = new FakePage();
@@ -300,6 +354,7 @@ test("uiLogin reports the failing step, page URL and session without retrying", 
       assert.match(message, /uiLogin failed at step "password toggle"/);
       assert.match(message, /password toggle never mounted/);
       assert.match(message, /url=http:\/\/localhost:1421\/ session=false/);
+      assert.match(message, /consent=false.*loading=false loadError=false/);
       assert.doesNotMatch(message, /3 attempts/);
       return true;
     },

@@ -7,8 +7,6 @@ export interface LoginCompletionOptions {
   expected?: LoginTerminal;
   /** Budget for the terminal state after a submit. */
   settleTimeout?: number;
-  /** Number of page loads already made in this login attempt. */
-  navigations?: number;
 }
 
 export interface LoginCompletionResult {
@@ -35,7 +33,10 @@ async function waitTerminal(
   await terminalLocator(page, expected).waitFor({ state: "visible", timeout });
 }
 
-async function snapshot(page: Page, expected: LoginTerminal): Promise<string> {
+export async function loginSnapshot(
+  page: Page,
+  expected: LoginTerminal,
+): Promise<string> {
   const state = await page.evaluate(() => ({
     url: location.pathname,
     session: Boolean(localStorage.getItem("trailbase_session")),
@@ -106,7 +107,7 @@ export async function waitForLoginComplete(
     await waitTerminal(page, expected, settleTimeout);
   } catch (error) {
     throw new Error(
-      `Login did not reach ${expected} terminal in ${Date.now() - startedAt} ms after ${options.navigations ?? 1} page load(s): ${await snapshot(page, expected)}`,
+      `Login did not reach ${expected} terminal in ${Date.now() - startedAt} ms: ${await loginSnapshot(page, expected)}`,
       { cause: error },
     );
   }
