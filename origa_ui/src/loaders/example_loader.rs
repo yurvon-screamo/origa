@@ -16,7 +16,9 @@ use crate::repository::cdn_provider;
 ///
 /// IndexTTS-2.5 batch output, shipped as immutable opus under
 /// `examples/audio/` (see `tts/` in the repo for the pipeline). The
-/// `{id:06d}` padding matches the batch filenames exactly.
+/// `{id:06d}` padding matches the batch filenames, with one pinned
+/// exception: a corrected recording may ship under a suffixed name
+/// (`014743-v2`) instead of overwriting the published immutable key.
 pub fn example_audio_path(sentence_id: u32) -> String {
     // #1981: the original recording of それは実際君の所為である speaks the
     // dictionary reading しょい while that example renders the contextual
