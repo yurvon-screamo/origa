@@ -36,9 +36,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: isCI,
   // No retries: the suite waits for states, not for clocks, so a failure
-  // is a real failure. The CI matrix still runs with `--retries=1` on the
-  // command line (the CLI flag wins over this config) — that safety net
-  // stays until the workflow is allowed to drop it.
+  // is a real failure. The CI matrix uses this config unchanged — one
+  // attempt per scenario, no CLI override.
   retries: 0,
   workers: isCI ? 2 : 2,
   reporter: isCI
