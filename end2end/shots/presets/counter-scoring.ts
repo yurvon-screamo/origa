@@ -29,10 +29,6 @@ const RESUMED_SET_ID = "__counter_scoring_preset__";
  * invalidate the whole user record.
  */
 export async function counterScoring(context: PresetContext): Promise<void> {
-  // withSeededUser reads, writes and reloads so the mount sync merges the
-  // local record with the (empty) server snapshot and the seeded cards
-  // survive. The scenario then opens /onboarding, which resumes at the
-  // scoring step because a set is marked imported.
   await withSeededUser(context, (stored) => {
     const user = JSON.parse(stored) as {
       imported_sets?: string[];
