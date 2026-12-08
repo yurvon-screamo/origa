@@ -151,10 +151,10 @@ async function main(): Promise<void> {
   // Neutralize the trunk live-reload script — see device 1 comment.
   await blockTrunkReload(context2);
 
-  // uiLogin already retries internally, but its plain goto can race the
-  // app's own redirects on this slow-restore device ("navigation
-  // interrupted") — wrap it in an outer retry with a reload between
-  // attempts.
+  // uiLogin reports the failing step on the first attempt and does not
+  // retry: its plain goto can still race the app's own redirects on this
+  // slow-restore device ("navigation interrupted"), so this diagnostic
+  // keeps its own outer retry with a reload between attempts.
   let loggedIn = false;
   for (let attempt = 1; attempt <= 3 && !loggedIn; attempt++) {
     try {

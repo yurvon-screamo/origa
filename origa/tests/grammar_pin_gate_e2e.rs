@@ -16,27 +16,33 @@
 //! checked. The other five corpus consumers (radicals, translation,
 //! dictionary, tokenizer, well-known sets) get the same two-mode absence
 //! proof here — the corpus-less CI step only covers the lib suite. The
-//! three `utils` corpus consumers (`word_identity_table_contract`,
-//! `grammar_precompute_readings`, `precompute_skip`) are outside this
-//! guard by scope: `find_corpus_binary` resolves binaries through the
-//! `origa` package build tree, and their suites are not in the case list.
-//! Their gate wiring has no test protection — removing a `corpus_available`
-//! call there goes green. Covering them requires extending the lookup as
-//! well as adding cases. Every harness runs with `--nocapture` so markers
-//! are visible.
+//! three `utils` consumers (`word_identity_table_contract`,
+//! `grammar_precompute_readings`, `precompute_skip`) stay outside this guard
+//! by construction: it runs in profiles that build only `origa` (the
+//! `cargo llvm-cov -p origa` coverage job does not build utils binaries), and
+//! the precompute suites additionally resolve a second corpus root
+//! (`<workspace>/cdn`) that is seeded in CI, so a sandbox override cannot
+//! force their absence branch. Their gate wiring is exercised by their own
+//! suites, not here; covering them would require extending the coverage job
+//! as well as the lookup. Their drift pins are different files, so the
+//! grammar-drift and EISDIR cases stay scoped to the three grammar binaries.
+//! Every harness runs with `--nocapture` so markers are visible.
 //!
 //! A missing corpus binary or a stale one is a loud failure, not a skip:
 //! a guard that goes green without checking is the defect this suite
-//! closes. Freshness is judged from the binary's cargo depfile — the
-//! inputs of the test target (the test file, `#[path]` modules and
-//! `include_str!` files). Library sources under `origa/src/**` are NOT
-//! listed there, so after editing them a full `cargo test -p origa` rebuilds
-//! and validates the corpus binaries. Changing features, RUSTFLAGS or profile
-//! settings is a different configuration: cargo may keep a fresher binary
-//! built with the old settings, and a full run alone does not relink it —
-//! rebuild with a clean target dir for an authoritative check.
+//! closes. Freshness is judged from the whole compiled artifact chain:
+//! the test target's depfile (the test file, `#[path]` modules and
+//! `include_str!` files) plus the freshest `liboriga` depfile, whose inputs
+//! are the library sources under `origa/src/**`. A binary built before an
+//! edit to either input is red, including an edit to the gate wiring itself.
+//! Changing features, RUSTFLAGS or profile settings is a different
+//! configuration: cargo may keep a fresher binary built with the old
+//! settings, and a full run alone does not relink it — rebuild with a clean
+//! target dir for an authoritative check.
 //!
-//! Run: `cargo test -p origa --test grammar_pin_gate_e2e`.
+//! Run: `cargo test --workspace --exclude origa_landing` (the corpus
+//! binaries must exist), or `cargo test -p origa --test grammar_pin_gate_e2e`
+//! in a profile that already has them.
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -75,13 +81,12 @@ fn assert_fresh(binary_name: &str, binary: &CorpusBinary) {
     let stale = stale_inputs(binary, &workspace_root());
     assert!(
         stale.is_empty(),
-        "{binary_name} binary {} ({}) predates its inputs; stale inputs: {}; \
-         run a full `cargo test -p origa` to rebuild the corpus suites. \
-         Inputs are the test target's depfile entries: edits under origa/src/** are \
-         not detected here — a full run is authoritative for source edits. After \
-         changing features, RUSTFLAGS or profile settings, rebuild with a clean \
-         target dir: a full run alone does not relink a binary of the previous \
-         configuration",
+        "{binary_name} binary {} ({}) predates its artifact inputs; stale inputs: {}; \
+         run a full `cargo test --workspace --exclude origa_landing` to rebuild the \
+         corpus suites. Inputs come from the test target's depfile and the linked \
+         `liboriga` depfile, so edits under origa/src/** are covered. After changing \
+         features, RUSTFLAGS or profile settings, rebuild with a clean target dir: \
+         a full run alone does not relink a binary of the previous configuration",
         binary.path.display(),
         format_time(binary.modified),
         format_stale(&stale)
