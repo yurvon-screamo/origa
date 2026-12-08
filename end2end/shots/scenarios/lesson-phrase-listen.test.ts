@@ -15,6 +15,8 @@ let calls: string[] = [];
 mock.module("../presets/phrase-listen.ts", {
   namedExports: {
     assertNoLoosePhraseCards: async () => {
+      // A microtask boundary: without `await`, `goto` wins the order.
+      await Promise.resolve();
       calls.push("guard");
     },
   },
@@ -38,14 +40,7 @@ const AT_CARD = PIN.expect.atCard ?? 1;
 function fakeAnswerElement(base: string): unknown {
   const chars = [...base];
   const nodes = chars.flatMap((char, index) => {
-    const node = () => ({
-      tag: "",
-      text: char,
-      removed: false,
-      remove() {
-        this.removed = true;
-      },
-    });
+    const node = () => ({ tag: "", text: char, removed: false });
     return index < 2
       ? [node(), { ...node(), tag: "rt", text: "reading" }]
       : [node()];
@@ -97,9 +92,7 @@ class FakePlayerPage {
 
   async waitForTimeout(): Promise<void> {}
 
-  async goto(): Promise<void> {
-    calls.push("goto");
-  }
+  async goto(): Promise<void> {}
 
   getByTestId(testid: string) {
     return {
@@ -184,14 +177,21 @@ test("a card that never mounts reads unknown after its probes", async () => {
 });
 
 /** A fake sink that records what the walk proved. */
-function fakeSink(): { names: string[]; sink: ShotSink } {
+function fakeSink(page?: { spinner: boolean }): {
+  names: string[];
+  spinners: boolean[];
+  sink: ShotSink;
+} {
   const names: string[] = [];
+  const spinners: boolean[] = [];
   return {
     names,
+    spinners,
     sink: {
       entries: [],
       shot: async (name: string) => {
         names.push(name);
+        if (page !== undefined) spinners.push(page.spinner);
         return { file: "fake.png", screen: name } as unknown as ShotEntry;
       },
     },
@@ -298,27 +298,13 @@ class QueuedPlayerPage {
   locator(selector: string) {
     if (selector.includes("gap-1")) {
       return {
-        first() {
-          return this;
-        },
         async waitFor(): Promise<void> {},
-        async isVisible(): Promise<boolean> {
-          return true;
-        },
         evaluate: async (callback: (element: unknown) => string) =>
           callback(fakeAnswerElement(this.answerText)),
       };
     }
     if (selector.includes("translator-dict-loading")) {
-      return {
-        first() {
-          return this;
-        },
-        async waitFor(): Promise<void> {},
-        async isVisible(): Promise<boolean> {
-          return false;
-        },
-      };
+      return { async waitFor(): Promise<void> {} };
     }
     const exists = (): boolean => {
       if (selector.includes("animate-spin")) return this.spinner;
@@ -358,8 +344,11 @@ class QueuedPlayerPage {
       isVisible: async () =>
         this.chrome.has(testid) || this.current().has(testid),
       click: async () => {
-        if (!ADVANCE_IDS.has(testid)) return;
         if (!this.current().has(testid)) return;
+        // The answer side re-mounts the player; a headless browser may
+        // leave it on its spinner, so the answer step must settle it.
+        if (testid === "quiz-dont-know-btn") this.spinner = true;
+        if (!ADVANCE_IDS.has(testid)) return;
         if (this.index < this.cards.length - 1) this.index += 1;
       },
       evaluate: async () => undefined,
@@ -384,11 +373,14 @@ test("the listen view on its measured card is captured", async () => {
     ...Array.from({ length: AT_CARD - 1 }, () => NORMAL_CARD),
     LISTEN_CARD,
   ];
-  const { names, sink } = fakeSink();
+  const { names, spinners, sink } = fakeSink(page);
 
   await captureListenHand(page as unknown as Page, sink);
 
   assert.deepEqual(names, ["phrase-listen-question", "phrase-listen-answer"]);
+  // The player re-mounts with a spinner on reveal; the answer frame is
+  // taken only after the second settlement.
+  assert.deepEqual(spinners, [false, false]);
 });
 
 test("a listen view one card past the measured position is a drift", async () => {
