@@ -8,13 +8,13 @@
   "width": 390,
   "height": 844,
   "fullPage": false,
-  "bytes": 145376,
-  "sha256": "cea833d1a4be1a3d9b1b278f0f7c2b57f97a158cbf96a8e2168f871a123aba4e",
-  "capturedAt": "2026-12-07T20:03:33.711Z",
-  "commit": "4096c76372d7fa4d71094aad14d0faaa44f29b18",
+  "bytes": 145373,
+  "sha256": "625765fb2a2fb54e3da0fcf2193d9c95f2fea699e553be6033946d78373eeee4",
+  "capturedAt": "2026-12-08T00:11:41.106Z",
+  "commit": "7af2a03fa92b4a42155b1dd6a039e12f234d4e6c",
   "baseURL": "http://localhost:1468",
   "cdnBaseUrl": "http://localhost:8128",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2005-final2/lesson-phrase-listen--phrase-listen-answer--mobile-cea833d1.png",
-  "uploadedSha256": "cea833d1a4be1a3d9b1b278f0f7c2b57f97a158cbf96a8e2168f871a123aba4e",
-  "uploadedAt": "2026-12-07T20:03:36.972Z"
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2005-final3/lesson-phrase-listen--phrase-listen-answer--mobile-625765fb.png",
+  "uploadedSha256": "625765fb2a2fb54e3da0fcf2193d9c95f2fea699e553be6033946d78373eeee4",
+  "uploadedAt": "2026-12-08T00:11:45.250Z"
 }
