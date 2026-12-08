@@ -28,11 +28,10 @@ import {
  * seed and `atCard` pins the position of the listen view — a hand that
  * deals it on another card fails as a drift (no rerolls).
  *
- * The player gets the real corpus clips, served as fixtures for the two
- * seeded phrase ids: the local corpus has no `phrases/audio/`, so an
- * unrouted request would leave the player on its spinner. The frame must
- * show the face a user sees with a working source, not one forced by an
- * empty `data:` URL.
+ * The player gets a real corpus clip served as a fixture: the local
+ * corpus has no `phrases/audio/`, so an unrouted request would leave the
+ * player on its spinner. The frame must show the face a user sees with a
+ * working source, not one forced by an empty `data:` URL.
  */
 
 /** The settle time before a fresh card is probed: it mounts a moment after the advance click. */
@@ -67,38 +66,20 @@ const PAIRED_TEXTS = [
 /** The player's CDN request; the local corpus does not carry phrase audio. */
 const AUDIO_PATTERN = "**/phrases/audio/*.opus";
 /**
- * The two real corpus clips the seeded phrases play (`<phrase_id>.opus`).
- * Bytes come from the production CDN, so the frame shows a working source
- * without depending on the network during capture. An id outside this
- * table is a drift, not a clip to fake.
+ * A real corpus clip (the first seeded phrase's audio, copied from the
+ * production CDN). The lesson also asks for clips of cards outside the
+ * pair, so the route answers every phrase-audio key with this one file:
+ * the screen under test is the player's face, not the audio content.
  */
-const AUDIO_FIXTURES: Record<string, string> = Object.fromEntries(
-  [
-    "00000000000011FR8YW9DXRPTJ",
-    "0000000000003TJXKAQM1NCC1C",
-  ].map((id) => [
-    id,
-    fileURLToPath(new URL(`../fixtures/audio/${id}.opus`, import.meta.url)),
-  ]),
+const AUDIO_FIXTURE = fileURLToPath(
+  new URL("../fixtures/audio/phrase-listen.opus", import.meta.url),
 );
 
-/** Serves the real clips through the app's own prefetch → blob → play path. */
+/** Serves real audio through the app's own prefetch → blob → play path. */
 export async function installPhraseAudio(page: Page): Promise<void> {
-  await page.route(AUDIO_PATTERN, async (route) => {
-    const key = route
-      .request()
-      .url()
-      .split("/")
-      .pop()
-      ?.replace(/\.opus$/, "");
-    const fixture = key === undefined ? undefined : AUDIO_FIXTURES[key];
-    if (fixture === undefined) {
-      throw new Error(
-        `phrase-listen: unknown audio key "${key ?? ""}" — re-pin (end2end/AGENTS.md, «Fixed lesson hands»)`,
-      );
-    }
-    await route.fulfill({ path: fixture, contentType: "audio/ogg" });
-  });
+  await page.route(AUDIO_PATTERN, (route) =>
+    route.fulfill({ path: AUDIO_FIXTURE, contentType: "audio/ogg" }),
+  );
 }
 
 async function visible(page: Page, selector: string): Promise<boolean> {

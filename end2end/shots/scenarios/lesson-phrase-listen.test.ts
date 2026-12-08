@@ -226,15 +226,17 @@ test("the seed guard and the real audio route run before the lesson navigation",
   assert.equal(page.audioHandlers.length, 1);
 });
 
-test("the audio route serves the seeded clips from real files", async () => {
+test("every phrase audio request is answered with a real clip file", async () => {
   const page = new FakePlayerPage();
   await installPhraseAudio(slowPage(page));
   const handler = page.audioHandlers[0];
   if (handler === undefined) throw new Error("no audio route installed");
 
+  // The lesson asks for clips of cards outside the seeded pair too: the
+  // player's face must not depend on which phrase id the hand drew.
   for (const id of [
     "00000000000011FR8YW9DXRPTJ",
-    "0000000000003TJXKAQM1NCC1C",
+    "000000000000HYDFHQ4CPQBA7G",
   ]) {
     let fulfilled: { path?: string; contentType?: string } = {};
     await handler({
@@ -243,25 +245,10 @@ test("the audio route serves the seeded clips from real files", async () => {
         fulfilled = options;
       },
     });
-    assert.equal(basename(fulfilled.path ?? ""), `${id}.opus`);
+    assert.equal(basename(fulfilled.path ?? ""), "phrase-listen.opus");
     assert.ok(existsSync(fulfilled.path ?? ""));
     assert.equal(fulfilled.contentType, "audio/ogg");
   }
-});
-
-test("an audio key outside the seeded pair fails as a drift", async () => {
-  const page = new FakePlayerPage();
-  await installPhraseAudio(slowPage(page));
-  const handler = page.audioHandlers[0];
-  if (handler === undefined) throw new Error("no audio route installed");
-
-  await assert.rejects(
-    handler({
-      request: () => ({ url: () => "http://cdn/phrases/audio/unknown.opus" }),
-      fulfill: async () => undefined,
-    }),
-    /phrase-listen: unknown audio key "unknown"/,
-  );
 });
 
 test("the walk fails before the frames when the player stays on its spinner", async () => {
