@@ -12,7 +12,9 @@ import type { ShotContext, ShotSink } from "../types.ts";
  * timeout (the uwuwu#1761 hang). The pinned behaviour: the tab order,
  * the fill before the analyze click, and the five frames with their own
  * markers — each frame settles on its stage element, not the drawer
- * shell, so a wrong stage cannot pass.
+ * shell, so a wrong stage cannot pass. The preview input is the
+ * identity pair 青/青い (uwuwu#1865): the frame is gated on the
+ * duplicate badge and settles on the preview container.
  */
 const calls: string[] = [];
 
@@ -93,7 +95,7 @@ test("the text is filled before the analyze click", async () => {
 
   await wordsAddScenario.run(context(), sink());
 
-  const fill = calls.indexOf("fill:words-drawer-textarea:本");
+  const fill = calls.indexOf("fill:words-drawer-textarea:青 青い");
   const analyze = calls.indexOf("click:words-drawer-analyze-btn");
   assert.ok(fill >= 0, "the textarea fill is missing");
   assert.ok(fill < analyze, "the fill must precede the analyze click");
@@ -111,7 +113,7 @@ test("the five frames settle on their own stage markers", async () => {
       "shot:words-add-anki:words-drawer-anki",
       'shot:words-add-image:css=[data-testid="words-add-drawer"] div.border-dashed:has(input[type="file"][accept^="image"])',
       'shot:words-add-audio:css=[data-testid="words-add-drawer"] div.border-dashed:has(input[type="file"][accept="audio/*"])',
-      "shot:words-add-preview:words-drawer-item",
+      "shot:words-add-preview:words-drawer-preview",
     ],
     "the drawer frames must match the stage markers in order",
   );
@@ -136,8 +138,8 @@ test("every drawer frame is gated on its own stage marker", async () => {
       "shot:words-add-anki:words-drawer-anki",
     ],
     [
-      "visible:id:words-drawer-item:30000",
-      "shot:words-add-preview:words-drawer-item",
+      "visible:id:analyzed-duplicate-badge:30000",
+      "shot:words-add-preview:words-drawer-preview",
     ],
   ];
   for (const [gate, frame] of stages) {
