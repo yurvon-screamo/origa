@@ -8,6 +8,10 @@
 
 | Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| example-answer | lesson-example-recall | mobile | ru-RU | 390×844 | 2026-12-08T18:50:14.317Z | 23086eec | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-example-recall--example-answer--mobile-b1d9f946.png) |
+| example-question | lesson-example-recall | mobile | ru-RU | 390×844 | 2026-12-08T18:50:12.180Z | 23086eec | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-example-recall--example-question--mobile-2cf5c13c.png) |
+| example-answer | lesson-example-recall | desktop | ru-RU | 1280×800 | 2026-12-08T18:48:29.664Z | 23086eec | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-example-recall--example-answer--desktop-c81a7e8f.png) |
+| example-question | lesson-example-recall | desktop | ru-RU | 1280×800 | 2026-12-08T18:48:27.434Z | 23086eec | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-example-recall--example-question--desktop-e0dfd521.png) |
 | phrase-listen-answer | lesson-phrase-listen | mobile | ru-RU | 390×844 | 2026-12-08T00:11:41.106Z | 7af2a03f | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2005-final3/lesson-phrase-listen--phrase-listen-answer--mobile-625765fb.png) |
 | phrase-listen-question | lesson-phrase-listen | mobile | ru-RU | 390×844 | 2026-12-08T00:11:20.804Z | 7af2a03f | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2005-final3/lesson-phrase-listen--phrase-listen-question--mobile-f02000b8.png) |
 | phrase-listen-answer | lesson-phrase-listen | desktop | ru-RU | 1280×800 | 2026-12-08T00:06:18.060Z | 7af2a03f | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2005-final3/lesson-phrase-listen--phrase-listen-answer--desktop-4ed5555a.png) |
@@ -191,10 +195,6 @@
 | review-body-quiz-6 | lesson-review-body | mobile | ru-RU | 390×844 | 2026-12-01T10:54:18.704Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-6--mobile-7a6e9a82.png) |
 | review-body-quiz-4 | lesson-review-body | mobile | ru-RU | 390×844 | 2026-12-01T10:54:01.663Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-4--mobile-d5b9ca9a.png) |
 | review-body-normal-2 | lesson-review-body | mobile | ru-RU | 390×844 | 2026-12-01T10:53:41.619Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-2--mobile-fbd9b732.png) |
-| example-answer | lesson-example-recall | mobile | ru-RU | 390×844 | 2026-12-01T10:37:56.648Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-example-recall--example-answer--mobile-b1d9f946.png) |
-| example-question | lesson-example-recall | mobile | ru-RU | 390×844 | 2026-12-01T10:37:54.382Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-example-recall--example-question--mobile-2cf5c13c.png) |
-| example-answer | lesson-example-recall | desktop | ru-RU | 1280×800 | 2026-12-01T10:36:13.193Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-example-recall--example-answer--desktop-c81a7e8f.png) |
-| example-question | lesson-example-recall | desktop | ru-RU | 1280×800 | 2026-12-01T10:36:10.857Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-example-recall--example-question--desktop-e0dfd521.png) |
 | acquaintance-example | lesson-example | mobile | ru-RU | 390×844 | 2026-12-01T10:34:28.840Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-example--acquaintance-example--mobile-a01568f9.png) |
 | acquaintance-example | lesson-example | desktop | ru-RU | 1280×800 | 2026-12-01T10:32:44.305Z | bc6e56ae | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-example--acquaintance-example--desktop-52e03709.png) |
 | word-training-front | lesson-acquaintance-word | mobile | ru-RU | 390×844 | 2026-11-30T02:48:42.472Z | a0d215a8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-acquaintance-word--word-training-front--mobile-5709435c.png) |
