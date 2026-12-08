@@ -1,15 +1,12 @@
+use super::selection_duplicates::mark_selection_duplicates;
 use super::writing_forms::{hiragana_reading, lemma_forms, verb_forms};
 use super::writing_list::is_writing_list_mode;
 use crate::{
     domain::tokenizer::TokenInfo,
-    domain::{
-        JapaneseChar, JapaneseText, OrigaError, PartOfSpeech, User, canonical_surface,
-        tokenize_text,
-    },
+    domain::{JapaneseChar, JapaneseText, OrigaError, PartOfSpeech, User, tokenize_text},
     traits::UserRepository,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
 use tracing::{debug, info};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -295,44 +292,6 @@ impl<'a, R: UserRepository> AnalyzeTextForCardsUseCase<'a, R> {
             known_count,
             new_count,
         })
-    }
-}
-
-/// Двухфазная сверка ввода по проверенному ключу: представитель семьи —
-/// каноническая поверхность, если она есть во вводе, иначе первая по вводу
-/// строка; остальные строки семьи помечаются дублем. Счётные строки в
-/// проход не входят. Одиночная основа остаётся собой (схлопывать некуда).
-fn mark_selection_duplicates(words: &mut [AnalyzedWord]) {
-    let batch: HashSet<String> = words
-        .iter()
-        .filter(|word| !word.is_counter)
-        .map(|word| word.base_form.clone())
-        .collect();
-    let mut first_index: HashMap<String, usize> = HashMap::new();
-    let mut canonical_index: HashMap<String, usize> = HashMap::new();
-    for (index, word) in words.iter().enumerate() {
-        if word.is_counter {
-            continue;
-        }
-        let key = canonical_surface(&word.base_form).to_string();
-        first_index.entry(key.clone()).or_insert(index);
-        if key == word.base_form {
-            canonical_index.insert(key, index);
-        }
-    }
-    for (index, word) in words.iter_mut().enumerate() {
-        if word.is_counter {
-            continue;
-        }
-        let key = canonical_surface(&word.base_form).to_string();
-        if !batch.contains(&key) {
-            continue;
-        }
-        let representative = canonical_index
-            .get(&key)
-            .copied()
-            .or_else(|| first_index.get(&key).copied());
-        word.duplicate_in_selection = representative != Some(index);
     }
 }
 

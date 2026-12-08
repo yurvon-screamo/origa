@@ -10,6 +10,7 @@ use crate::domain::japanese::JapaneseChar;
 use crate::domain::value_objects::{JapaneseLevel, NativeLanguage};
 
 const MAX_COMPANION_CARDS_PER_LESSON: usize = 15;
+
 const MAX_REVERSE_COMPANION_CARDS_PER_LESSON: usize = 10;
 
 pub(crate) fn add_kanji_companions(
