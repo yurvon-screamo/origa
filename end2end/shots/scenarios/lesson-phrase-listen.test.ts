@@ -28,6 +28,8 @@ const { captureListenHand, settledKind, settlePlayer } = await import(
 
 /** The first seeded phrase — a two-line answer block with kanji in line one. */
 const SEEDED_TEXT = "今年の夏は！海！";
+/** The second seeded phrase — the other half of the pair the randomizer may deal. */
+const OTHER_SEEDED_TEXT = "分かんないの、分かんないんだよ";
 const PIN = requiredPin("lesson-phrase-listen");
 const AT_CARD = PIN.expect.atCard ?? 1;
 
@@ -381,6 +383,23 @@ test("the listen view on its measured card is captured", async () => {
   // The player re-mounts with a spinner on reveal; the answer frame is
   // taken only after the second settlement.
   assert.deepEqual(spinners, [false, false]);
+});
+
+test("the other seeded phrase also proves the paired answer", async () => {
+  // The randomizer may deal either card of the pair. Dropping one marker
+  // from the answer check would pass a hand that deals the other phrase
+  // only in the live capture, not in this suite.
+  const page = new QueuedPlayerPage();
+  page.cards = [
+    ...Array.from({ length: AT_CARD - 1 }, () => NORMAL_CARD),
+    LISTEN_CARD,
+  ];
+  page.answerText = OTHER_SEEDED_TEXT;
+  const { names, sink } = fakeSink();
+
+  await captureListenHand(page as unknown as Page, sink);
+
+  assert.deepEqual(names, ["phrase-listen-question", "phrase-listen-answer"]);
 });
 
 test("a listen view one card past the measured position is a drift", async () => {

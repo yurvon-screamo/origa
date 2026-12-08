@@ -178,3 +178,16 @@ test("a phrase left new or due is named by the guard", async () => {
     /phrase-listen: 1 phrase card\(s\) outside the pair are new or due: p-stray/,
   );
 });
+
+test("a due phrase with a review state is named by the guard", async () => {
+  // `new` alone is not the loose case: a card with a stale next_review_date
+  // still enters the lesson tail and moves the seeded pair.
+  reset();
+  await phraseListen(context());
+  store.knowledge_set!.study_cards!["p-due"] = phraseCard("due", true);
+
+  await assert.rejects(
+    assertNoLoosePhraseCards(context().page),
+    /phrase-listen: 1 phrase card\(s\) outside the pair are new or due: p-due/,
+  );
+});
