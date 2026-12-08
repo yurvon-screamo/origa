@@ -6,6 +6,7 @@ import type { Page } from "@playwright/test";
 import type { ShotEntry } from "../manifest.ts";
 import { requiredPin } from "../pin.ts";
 import type { ShotSink } from "../types.ts";
+import { settledKind } from "./review-body.ts";
 
 // The scenario calls the seed guard, whose preset also imports the
 // onboarding chain (a directory import Node cannot resolve in a unit
@@ -22,7 +23,7 @@ mock.module("../presets/phrase-listen.ts", {
   },
 });
 
-const { captureListenHand, settledKind, settlePlayer } = await import(
+const { captureListenHand, settlePlayer } = await import(
   "./lesson-phrase-listen.ts"
 );
 
