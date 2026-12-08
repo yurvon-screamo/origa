@@ -25,6 +25,7 @@ import { hasStoredSession } from "./login-completion.ts";
 const DEFAULT_VISIBLE_TIMEOUT_MS = 60_000;
 const DEFAULT_RETRY_TIMEOUT_MS = 90_000;
 const DEFAULT_FONTS_TIMEOUT_MS = 30_000;
+const DEFAULT_RELOAD_TIMEOUT_MS = 30_000;
 
 /** Options of {@link waitForVisible}. */
 export interface VisibleWaitOptions {
@@ -100,7 +101,12 @@ export async function waitForColdBoot(
     }
   }
 
-  await page.reload({ waitUntil: "domcontentloaded" });
+  // The runner sets no action/navigation timeout, so `reload` would wait
+  // forever on an app server that never answers. This is a hang guard.
+  await page.reload({
+    waitUntil: "domcontentloaded",
+    timeout: DEFAULT_RELOAD_TIMEOUT_MS,
+  });
   await waitForVisible(ready, {
     label: options.label,
     timeoutMs: options.retryTimeoutMs ?? DEFAULT_RETRY_TIMEOUT_MS,

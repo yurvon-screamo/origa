@@ -55,7 +55,8 @@ async function captureWordPresentation(
     }
     const cardIdBefore = await page
       .getByTestId("acquaintance-slide")
-      .getAttribute("data-card-id")
+      // No action timeout in the shots runner: bound the read explicitly.
+      .getAttribute("data-card-id", { timeout: 500 })
       .catch(() => null);
     await next.click({ timeout: 2_000 }).catch(() => undefined);
     // State wait: the slide advanced, not merely a fixed pause.
