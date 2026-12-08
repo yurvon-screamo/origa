@@ -335,11 +335,11 @@ async fn preview_stage_counts_a_family_once_and_leaves_the_duplicate_unchecked()
     });
     tick().await;
 
-    let counter = wrapper
-        .query_selector("p, span, div")
-        .expect("query selector must be valid");
-    assert!(counter.is_some(), "the modal renders its summary line");
-    let text = wrapper.text_content().unwrap_or_default();
+    let summary = wrapper
+        .query_selector("[data-testid=\"words-drawer-preview\"]")
+        .expect("query selector must be valid")
+        .expect("the preview container must render");
+    let text = summary.text_content().unwrap_or_default();
     assert!(
         text.contains("Found 1 words (1 new)"),
         "the summary must count the family once, got: {text}"

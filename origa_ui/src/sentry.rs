@@ -234,9 +234,10 @@ pub fn capture_exception(msg: &str) {
 }
 
 /// Send a non-exception message event (a metric-style breadcrumb: counters
-/// of a startup migration). No-op while Sentry is disabled or the loader
-/// has not produced `window.Sentry` yet.
-pub fn capture_message(msg: &str) {
+/// of a startup migration). Tags keep one event name as one issue — the
+/// counters are the tag values, not the message text. No-op while Sentry is
+/// disabled or the loader has not produced `window.Sentry` yet.
+pub fn capture_message(msg: &str, tags: &[(&str, &str)]) {
     let Ok(sentry_obj) = sentry_global() else {
         return;
     };
@@ -249,7 +250,17 @@ pub fn capture_message(msg: &str) {
     let Some(capture_fn) = capture.dyn_ref::<js_sys::Function>() else {
         return;
     };
-    let _ = capture_fn.call1(&sentry_obj, &JsValue::from_str(msg));
+    let options = js_sys::Object::new();
+    let tag_object = js_sys::Object::new();
+    for (key, value) in tags {
+        let _ = Reflect::set(
+            &tag_object,
+            &JsValue::from_str(key),
+            &JsValue::from_str(value),
+        );
+    }
+    let _ = Reflect::set(&options, &JsValue::from_str("tags"), &tag_object);
+    let _ = capture_fn.call2(&sentry_obj, &JsValue::from_str(msg), &options);
 }
 
 /// Read `window.Sentry`. Returns `Err` only if `window` itself is missing;
