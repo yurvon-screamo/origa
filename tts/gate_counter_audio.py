@@ -38,12 +38,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--simulate-postprocess", action="store_true")
     parser.add_argument("--report-only", action="store_true", help="exit 0 even with failures")
     parser.add_argument("--limit", type=int, default=0, help="0 = full corpus")
+    parser.add_argument("--sample", type=Path, help="JSON list of [suffix, number] pairs")
     return parser.parse_args()
 
 
 def main() -> None:
     args = parse_args()
     rows = load_readings(args.cdn_dir.expanduser(), args.version)
+    if args.sample:
+        wanted = {(str(pair[0]), int(pair[1])) for pair in json.loads(args.sample.read_text(encoding="utf-8"))}
+        rows = [row for row in rows if (row["suffix"], row["number"]) in wanted]
     if args.limit > 0:
         rows = rows[: args.limit]
     report: list[dict[str, object]] = []

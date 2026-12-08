@@ -131,6 +131,55 @@ cd /path/to/repo && scripts/.venv/bin/python scripts/deploy_cdn.py
 `_cdn_cache.py` / `deploy_cdn.py`; the converter's completeness gate rejects a
 partial corpus before anything reaches the immutable CDN prefix.
 
+### v2 rewrite (uwuwu#2035)
+
+The v1 clips had wrong readings. The v2 run writes new immutable keys only.
+The payload is `suffix|number|reading|v2`. Rust and Python derive the same key.
+Do not overwrite v1 objects.
+
+Pin the code at commit `d9e41aac89` (index-tts) and the weights at revision
+`c39ce5ba`. Keep transformers 4.52.1, tokenizers 0.21.0, huggingface_hub 0.36.2
+and descript-audiotools 0.7.2 in `pylib/`. Use the XPU torch from the existing
+translator environment.
+
+Write `generation.json` with `config_id`, `code_commit`, `model_revision`,
+`emo_vector`, `duration_factor`, the sampling settings, the seed policy and the
+G1b thresholds. The generator reads this file. It also reads `--synth-mode`
+(`kana` or `kanji`), `--voice-mode` (`per_reading`, `per_suffix`, `fixed_1`),
+`--sample`, and `--attempt`. Each manifest row stores `voice_index`,
+`synth_text`, `duration`, `attempt`, `seed` and `config_id`. The manifest keeps
+the accumulated `attempt` values on a supervisor restart.
+
+Run each candidate in its own directory:
+
+```bash
+PYTHONPATH=$PWD/pylib /path/to/venv/bin/python /path/to/repo/tts/gen_counter_audio.py \
+  --cdn-dir ~/origa-cdn --pool ref_pool --checkpoints index-tts/checkpoints \
+  --out out/candidate-a --config generation.json --synth-mode kana \
+  --voice-mode per_reading --sample /path/to/sample30.json
+python3 /path/to/repo/tts/postprocess_counter_audio.py \
+  --cdn-dir ~/origa-cdn --version v2 --src-dir out/candidate-a \
+  --out-dir out/candidate-a-processed --report post-a.json --sample /path/to/sample30.json
+bash /path/to/repo/tts/convert_opus.sh out/candidate-a-processed/manifest.json \
+  out/candidate-a-processed opus-a
+python3 /path/to/repo/tts/gate_counter_audio.py \
+  --cdn-dir ~/origa-cdn --version v2 --opus-dir opus-a --report gate-a.json
+python3 /path/to/repo/tts/asr_gate.py \
+  --cdn-dir ~/origa-cdn --version v2 --opus-dir opus-a \
+  --furigana ~/origa-cdn/dictionaries/JmdictFurigana.txt --report asr-a.json
+```
+
+The post-processor raises the level to -20 dBFS, caps the pre-codec peak at
+-1 dBFS, then fixes the fields. It sends a saturated take to a retry. It never
+lowers that take. The gate decodes the final opus with ffmpeg. The ASR control
+uses Ollama `ibm/granite5-speech:2b` at `/v1/audio/transcriptions`. It reports
+readings, not a hard verdict: on native controls it misses 5 of 40 clips.
+
+Delete a failed opus before the next conversion. The shared converter skips an
+existing opus and would measure the old take again. Keep the last failed take
+as a decoded opus for the owner's list. Record each measurement in
+`gate_report.json`, not in the manifest.
+
 ## Failure model (root-caused via `leak_diag.py`)
 
 - **OOM cascade**: exception unwinding does NOT free tensors a failed
