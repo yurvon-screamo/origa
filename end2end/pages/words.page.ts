@@ -227,9 +227,11 @@ export class WordsPage extends BasePage {
 
   async analyzeText(): Promise<void> {
     await this.drawerAnalyzeBtn.click();
-    // Wait for analysis results - the "Найдено" text indicates completion
+    // The result line is localized: "Найдено" in ru, "Found" in en.
+    // Both mean the analysis finished; the shots harness captures the
+    // en-US store frames through this same preset (uwuwu#2104).
     await this.drawer
-      .getByText(/Найдено/)
+      .getByText(/Найдено|Found/)
       .waitFor({ state: "visible", timeout: 10_000 });
   }
 
