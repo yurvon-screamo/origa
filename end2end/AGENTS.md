@@ -216,7 +216,11 @@ budget can guarantee. A scenario that needs a view orders the hand: its
 catalog descriptor carries
 
 ```ts
-lessonSeed: { seed: <n>, expect: { kind: "<LessonKind>", withinCards: <n> }, note: "…" }
+lessonSeed: {
+  seed: <n>,
+  expect: { kind: "<LessonKind>", withinCards: <n>, atCard?: <n> },
+  note: "…",
+}
 ```
 
 and the scenario opens `/lesson?seed=<n>` (`pinnedLessonRoute`) — the
@@ -241,14 +245,19 @@ there are no rerolls for a pinned scenario.
   goals is the new pin. An entry in `/lesson?seed=` costs about twenty
   seconds on a ready profile. Twenty candidates without a hit is a
   product change to look at, not a seed problem — report it on the task.
+  `expect.atCard` is the measured 1-based number of the first card of the
+  ordered kind, not a guess from the seed: keep that number when the new
+  seed deals the same position, otherwise measure it again on both
+  profiles and update the catalog in the same commit.
 - **What a seed fixes.** The hand of one knowledge set. Two profiles
   hold the same hand under one seed only when their cards differ in
   review dates (`due-words`, `due-hard-words`, `due-corpus` see to it).
-  `phrase-listen` is the known exception: the corpus phrases that are
-  still new cards enter as no-anchor phrases by their card ids, which
-  differ per profile, and the size of that tail moves the due pair — the
-  listen view came 8th on one profile and 12th on another. That scenario
-  pins the kind by its window, not by the seed.
+  `phrase-listen` has no exception: its preset puts every corpus phrase
+  outside the seeded pair into a future review state, so no new or due
+  phrase enters the lesson tail from a profile's loaded chunks. The pair
+  is the only phrase hand the builder can deal, and the scenario pins its
+  position with `atCard`; the answer frame proves the pair by the full
+  text of one of its two phrases.
 - **`LessonKind`** lives in `shots/pin.ts`; the markers are
   `QUESTION_MARKERS` of `scenarios/review-body.ts`. A `phrase-listen`
   card carries `quiz-option-*` buttons too, so the shared detector checks
