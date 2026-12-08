@@ -234,6 +234,7 @@ mod tests {
 
     #[test]
     fn iform_pair_in_reverse_order_labels_the_canonical_as_representative() {
+        crate::corpus::real_dictionaries_or_skip!();
         let user = user_without_cards();
         let previews = user.preview_word_imports(&["青い".to_string(), "青".to_string()]);
         assert_eq!(previews[0].outcome, WordImportOutcome::New);
@@ -242,6 +243,7 @@ mod tests {
 
     #[test]
     fn existing_family_keeps_the_canonical_as_already_exists() {
+        crate::corpus::real_dictionaries_or_skip!();
         let user = user_with_card_for("青い");
         let previews = user.preview_word_imports(&["青".to_string(), "青い".to_string()]);
         assert_eq!(previews[0].outcome, WordImportOutcome::DuplicateInSelection);
