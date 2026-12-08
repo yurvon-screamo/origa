@@ -39,7 +39,11 @@ export function setAdminPassword(): void {
           password,
           "[redacted]",
         )
-      : `trail exited with ${String(result.status)}`;
+      : result.signal
+        ? `trail was killed by signal ${result.signal}`
+        : result.status === null
+          ? "trail did not report an exit status"
+          : `trail exited with ${result.status}`;
     throw new Error(
       `Failed to change admin password for ${email}: ${reason}${stderr ? `: ${stderr}` : ""}. E2E run aborted.`,
     );

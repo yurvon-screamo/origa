@@ -29,6 +29,7 @@ let failure: {
   status: number | null;
   stderr: string;
   error?: Error;
+  signal?: NodeJS.Signals | null;
 } | null = null;
 
 mock.module("node:child_process", {
@@ -40,6 +41,7 @@ mock.module("node:child_process", {
           status: failure.status,
           stderr: failure.stderr,
           error: failure.error,
+          signal: failure.signal ?? null,
         };
       }
       return { status: 0, stderr: "" };
@@ -119,6 +121,26 @@ test("setAdminPassword reports a CLI timeout", () => {
   };
 
   assert.throws(() => setAdminPassword(), /Error: spawnSync trail ETIMEDOUT/);
+});
+
+test("setAdminPassword names the signal when the CLI is killed", () => {
+  setupEnv("s3cr3t");
+  failure = {
+    status: null,
+    stderr: "probe: killed mid-run",
+    signal: "SIGKILL",
+  };
+
+  assert.throws(
+    () => setAdminPassword(),
+    (error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      assert.match(message, /trail was killed by signal SIGKILL/);
+      assert.match(message, /probe: killed mid-run/);
+      assert.doesNotMatch(message, /exited with null/);
+      return true;
+    },
+  );
 });
 
 test("setAdminPassword redacts the password from stderr", () => {

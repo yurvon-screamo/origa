@@ -226,8 +226,9 @@ function decodeJwtPayload(token: string): SeededJwtClaims {
  * (`waitForLoginComplete` is the marker). The login form itself remains
  * under test where it is the behaviour being verified — those callers
  * keep `uiLogin` (the relay scenario of onboarding_scoring,
- * `secondDevicePage` in bdd/fixtures, `openShotSession` in shots and the
- * n1 sentinel diagnostic). auth.feature drives the form through LoginPage.
+ * `secondDevicePage` in bdd/fixtures, `openShotSession` in shots,
+ * `screenshots-spec/issue-823-ui.spec.ts` and the n1 sentinel diagnostic).
+ * auth.feature drives the form through LoginPage.
  */
 export async function apiLogin(
   context: BrowserContext,
@@ -309,8 +310,11 @@ async function loginFailure(
     // the page may be gone already
   }
   const reason = error instanceof Error ? error.message : String(error);
+  // waitForLoginComplete already embeds the snapshot in its own message.
+  // Adding it again would print the same state line twice.
+  const snapshotText = reason.includes("terminal=") ? "" : ` ${state}`;
   return new Error(
-    `uiLogin failed at step "${step}" for user ${email}: ${reason} (url=${url} session=${session}) ${state}`,
+    `uiLogin failed at step "${step}" for user ${email}: ${reason} (url=${url} session=${session})${snapshotText}`,
     { cause: error },
   );
 }

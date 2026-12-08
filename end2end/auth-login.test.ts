@@ -326,6 +326,7 @@ test("a stored session that never settles fails after one wait", async () => {
       const message = error instanceof Error ? error.message : String(error);
       assert.match(message, /Login did not reach app terminal/);
       assert.match(message, /session=true/);
+      assert.equal(message.match(/terminal=app/g)?.length, 1);
       return true;
     },
   );
