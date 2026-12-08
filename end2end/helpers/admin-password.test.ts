@@ -86,9 +86,6 @@ test("setAdminPassword is fatal on a CLI failure and does not print the password
 test("setAdminPassword refuses to run without a password", () => {
   setupEnv();
 
-  assert.throws(
-    () => setAdminPassword(),
-    /ORIGA_ADMIN_PASSWORD is not set/,
-  );
+  assert.throws(() => setAdminPassword(), /ORIGA_ADMIN_PASSWORD is not set/);
   assert.equal(calls.length, 0);
 });

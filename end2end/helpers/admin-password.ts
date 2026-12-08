@@ -20,11 +20,15 @@ export function setAdminPassword(): void {
   // Argument list, not a shell string: the password must not become part
   // of an error message or a shell command line. spawnSync reports the exit
   // status without throwing an error whose message embeds the arguments.
-  const result = spawnSync("trail", ["user", "change-password", email, password], {
-    cwd: `${end2endRoot}/trailbase-fixture`,
-    encoding: "utf8",
-    timeout: 10_000,
-  });
+  const result = spawnSync(
+    "trail",
+    ["user", "change-password", email, password],
+    {
+      cwd: `${end2endRoot}/trailbase-fixture`,
+      encoding: "utf8",
+      timeout: 10_000,
+    },
+  );
 
   if (result.error || result.status !== 0) {
     const status = result.status ?? "unknown";
