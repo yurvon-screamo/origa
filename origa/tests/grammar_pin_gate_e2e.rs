@@ -17,26 +17,29 @@
 //! dictionary, tokenizer, well-known sets) get the same two-mode absence
 //! proof here — the corpus-less CI step only covers the lib suite. The
 //! three `utils` corpus consumers (`word_identity_table_contract`,
-//! `grammar_precompute_readings`, `precompute_skip`) are outside this
-//! guard by scope: `find_corpus_binary` resolves binaries through the
-//! `origa` package build tree, and their suites are not in the case list.
-//! Their gate wiring has no test protection — removing a `corpus_available`
-//! call there goes green. Covering them requires extending the lookup as
-//! well as adding cases. Every harness runs with `--nocapture` so markers
-//! are visible.
+//! `grammar_precompute_readings`, `precompute_skip`) are covered too: the
+//! artifact lookup includes the `utils` build tree, and the generic absence
+//! case spawns all eight binaries in both modes. Their drift pins are
+//! different files (word-identity chunks, precompute blobs, SudachiDict),
+//! so the grammar-drift and EISDIR cases stay scoped to the three grammar
+//! binaries; each utils suite asserts its own pin. Every harness runs with
+//! `--nocapture` so markers are visible.
 //!
 //! A missing corpus binary or a stale one is a loud failure, not a skip:
 //! a guard that goes green without checking is the defect this suite
-//! closes. Freshness is judged from the binary's cargo depfile — the
-//! inputs of the test target (the test file, `#[path]` modules and
-//! `include_str!` files). Library sources under `origa/src/**` are NOT
-//! listed there, so after editing them a full `cargo test -p origa` rebuilds
-//! and validates the corpus binaries. Changing features, RUSTFLAGS or profile
-//! settings is a different configuration: cargo may keep a fresher binary
-//! built with the old settings, and a full run alone does not relink it —
-//! rebuild with a clean target dir for an authoritative check.
+//! closes. Freshness is judged from the whole compiled artifact chain:
+//! the test target's depfile (the test file, `#[path]` modules and
+//! `include_str!` files) plus the freshest `liboriga` depfile, whose inputs
+//! are the library sources under `origa/src/**`. A binary built before an
+//! edit to either input is red, including an edit to the gate wiring itself.
+//! Changing features, RUSTFLAGS or profile settings is a different
+//! configuration: cargo may keep a fresher binary built with the old
+//! settings, and a full run alone does not relink it — rebuild with a clean
+//! target dir for an authoritative check.
 //!
-//! Run: `cargo test -p origa --test grammar_pin_gate_e2e`.
+//! Run: `cargo test --workspace --exclude origa_landing` (the corpus
+//! binaries must exist), or `cargo test -p origa --test grammar_pin_gate_e2e`
+//! in a profile that already has them.
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -75,13 +78,12 @@ fn assert_fresh(binary_name: &str, binary: &CorpusBinary) {
     let stale = stale_inputs(binary, &workspace_root());
     assert!(
         stale.is_empty(),
-        "{binary_name} binary {} ({}) predates its inputs; stale inputs: {}; \
-         run a full `cargo test -p origa` to rebuild the corpus suites. \
-         Inputs are the test target's depfile entries: edits under origa/src/** are \
-         not detected here — a full run is authoritative for source edits. After \
-         changing features, RUSTFLAGS or profile settings, rebuild with a clean \
-         target dir: a full run alone does not relink a binary of the previous \
-         configuration",
+        "{binary_name} binary {} ({}) predates its artifact inputs; stale inputs: {}; \
+         run a full `cargo test --workspace --exclude origa_landing` to rebuild the \
+         corpus suites. Inputs come from the test target's depfile and the linked \
+         `liboriga` depfile, so edits under origa/src/** are covered. After changing \
+         features, RUSTFLAGS or profile settings, rebuild with a clean target dir: \
+         a full run alone does not relink a binary of the previous configuration",
         binary.path.display(),
         format_time(binary.modified),
         format_stale(&stale)
@@ -283,6 +285,9 @@ fn absent_corpus_fails_loud_in_ci(#[case] binary_name: &str) {
 #[case::dictionary("dictionary_data_audit")]
 #[case::tokenizer("tokenizer_audit")]
 #[case::well_known("well_known_sets_audit")]
+#[case::word_identity("word_identity_table_contract")]
+#[case::grammar_precompute("grammar_precompute_readings")]
+#[case::precompute_skip("precompute_skip")]
 fn other_corpus_consumers_skip_locally_and_fail_in_ci(#[case] binary_name: &str) {
     let (stdout, stderr, status) = run_without_corpus(binary_name, false);
     assert!(
