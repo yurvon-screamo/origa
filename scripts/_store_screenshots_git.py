@@ -28,17 +28,20 @@ def git_show_json(root: Path, ref: str, relpath: str) -> dict | None:
     Any other git failure (bad ref, broken object database) must fail the
     gate instead of silently disabling the refresh check.
     """
-    command = ["git", "-C", str(root), "show", f"{ref}:{relpath}"]
-    result = subprocess.run(command, capture_output=True, text=True)
-    if result.returncode != 0:
-        absent = (
-            "does not exist" in result.stderr
-            or "exists on disk" in result.stderr
-            or "fatal: invalid object name" in result.stderr
-        )
-        if absent:
-            return None
+    probe = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--verify", ref],
+        capture_output=True,
+    )
+    if probe.returncode != 0:
         raise subprocess.CalledProcessError(
-            result.returncode, command, stderr=result.stderr
+            probe.returncode, ["git", "rev-parse", "--verify", ref]
         )
+    present = subprocess.run(
+        ["git", "-C", str(root), "cat-file", "-e", f"{ref}:{relpath}"],
+        capture_output=True,
+    )
+    if present.returncode != 0:
+        return None
+    command = ["git", "-C", str(root), "show", f"{ref}:{relpath}"]
+    result = subprocess.run(command, capture_output=True, text=True, check=True)
     return json.loads(result.stdout)

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import struct
+import subprocess
 import zlib
 from pathlib import Path
 
@@ -153,6 +154,26 @@ def test_a_malformed_commit_is_found(tmp_path: Path) -> None:
     assert any("malformed capture commit" in issue for issue in ss.validate(root))
 
 
+def test_a_commit_outside_the_shot_registry_is_found(tmp_path: Path) -> None:
+    root, slot, _ = _fixture(tmp_path)
+    path = root / ss.MANIFEST_RELPATH
+    manifest = ss.read_json(path)
+    manifest["entries"][0]["commit"] = "f" * 40
+    ss.write_json(path, manifest)
+    assert any(
+        "capture commit differs from the shot registry" in issue
+        for issue in ss.validate(root)
+    )
+
+
+def test_an_empty_run_is_refused(tmp_path: Path) -> None:
+    root, _, _ = _fixture(tmp_path)
+    empty = tmp_path / "empty-run"
+    empty.mkdir()
+    with pytest.raises(ValueError, match="at least one manifest"):
+        ss.prepare(root, [empty])
+
+
 def test_frame_drift_is_found(tmp_path: Path) -> None:
     root, slot, _ = _fixture(tmp_path)
     (root / ss.STORE_DIR / slot["file"]).write_bytes(_png(1280, 800))
@@ -241,6 +262,9 @@ def test_unknown_channel_is_found(tmp_path: Path) -> None:
         ),
         (["origa_ui/tests/some_test.rs"], []),
         (["origa_ui/AGENTS.md"], []),
+        (["origa_ui/build_config.rs"], []),
+        (["origa_ui/.stylelintrc.json"], []),
+        (["origa_ui/.gitignore"], []),
         (
             ["origa_ui/src/pages/home.rs", ss.MANIFEST_RELPATH],
             [
@@ -299,6 +323,13 @@ def test_a_git_failure_is_not_read_as_an_absent_base(
     monkeypatch.setattr(sgit.subprocess, "run", fail)
     with pytest.raises(subprocess.CalledProcessError):
         sgit.git_show_json(Path("/tmp"), "bad-ref", ss.MANIFEST_RELPATH)
+
+
+def test_a_bad_ref_is_a_git_error_not_an_absent_file(tmp_path: Path) -> None:
+    import _store_screenshots_git as sgit
+
+    with pytest.raises(subprocess.CalledProcessError):
+        sgit.git_show_json(tmp_path, "origin/master", ss.MANIFEST_RELPATH)
 
 
 def test_the_tracked_store_folder_is_valid() -> None:

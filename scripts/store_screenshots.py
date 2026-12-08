@@ -12,9 +12,9 @@ Published assets keep living in the CDN under ``docs/media/store-assets.json``
 tracked baseline frames) into ``docs/store-screenshots/<store>/`` and writes
 the manifest. ``validate`` checks that files, manifest and registry agree and
 that no frame is a copy of a legacy CDN asset. ``check`` adds the PR gate:
-a change to ``origa_ui/src/**`` must refresh the frames and the manifest in
-the same change set. Any path under ``origa_ui/`` that can alter pixels is a
-UI change; non-visual files are listed explicitly in the contract module.
+a change to the UI must refresh the frames and the manifest in the same
+change set. Any path under ``origa_ui/`` that can alter pixels is a UI
+change; non-visual files are listed explicitly in the contract module.
 """
 
 from __future__ import annotations
@@ -56,12 +56,12 @@ def repo_root() -> Path:
 def run_entries(run_dirs: Sequence[Path]) -> tuple[dict[str, tuple[dict, Path]], str]:
     """Index one or more shots runs by frame key, plus the run label."""
     entries: dict[str, tuple[dict, Path]] = {}
-    label = ""
+    labels: set[str] = set()
     for run_dir in run_dirs:
-        label = label or run_dir.name
         for manifest in sorted(run_dir.glob("manifest.*.json")):
             data = read_json(manifest)
-            label = str(data.get("label") or label)
+            label = str(data.get("label") or "")
+            labels.add(label or run_dir.name)
             for entry in data.get("entries", []):
                 key = "{}--{}--{}--{}".format(
                     entry["scenario"],
@@ -70,7 +70,7 @@ def run_entries(run_dirs: Sequence[Path]) -> tuple[dict[str, tuple[dict, Path]],
                     entry["locale"],
                 )
                 entries[key] = (entry, manifest.parent / entry["file"])
-    return entries, label
+    return entries, ",".join(sorted(labels))
 
 
 def prepare(root: Path, run_dirs: Sequence[Path] | None) -> int:
@@ -78,6 +78,10 @@ def prepare(root: Path, run_dirs: Sequence[Path] | None) -> int:
     catalog = load_catalog(root)
     head = head_commit(root)
     run, label = run_entries(run_dirs) if run_dirs else ({}, "repo-baseline")
+    if run_dirs and not run:
+        raise ValueError(
+            "--run needs at least one manifest.*.json in the given directories"
+        )
     records: list[dict] = []
     for slot in catalog["slots"]:
         key = slot["frame"]

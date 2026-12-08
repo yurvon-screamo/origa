@@ -32,6 +32,10 @@ NON_VISUAL: Final[tuple[str, ...]] = (
     "origa_ui/AGENTS.md",
     "origa_ui/crontab",
     "origa_ui/Dockerfile",
+    "origa_ui/.gitignore",
+    "origa_ui/.dockerignore",
+    "origa_ui/.stylelintrc.json",
+    "origa_ui/build_config.rs",
 )
 EXPECTED_STORES: Final[tuple[str, ...]] = (
     "app-store",
@@ -141,6 +145,8 @@ def entry_issues(root: Path, slot_id: str, slot: dict, entry: dict) -> list[str]
     if not shot_path.is_file():
         return issues + [f"slot {slot_id}: no shot registry entry {frame_key}"]
     shot = read_json(shot_path)
+    if commit != shot.get("commit"):
+        issues.append(f"slot {slot_id}: capture commit differs from the shot registry")
     target = root / STORE_DIR / slot["file"]
     if not target.is_file():
         return issues + [f"slot {slot_id}: frame file is absent: {slot['file']}"]
