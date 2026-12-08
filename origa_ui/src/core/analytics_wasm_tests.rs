@@ -196,10 +196,39 @@ fn track_event_without_tracker_is_silent_no_op() {
     let window = web_sys::window().expect("window in browser test");
     reset_umami_global(&window);
 
-    // No `umami` global (tracker not loaded / compiled out): the call must
-    // neither panic nor throw — the event is queued (and eventually
-    // discarded by the flusher's give-up bound).
+    // Нет трекера: вызов не должен ни паниковать, ни бросить исключение,
+    // а событие обязано уйти в bounded-очередь. Раньше тест ассертил только
+    // отсутствие паники неявно и проходил даже при пустом no-op.
     track_event("orphan_event", &[("locale", "en")]);
+
+    let pending =
+        js_sys::Reflect::get(&window, &wasm_bindgen::JsValue::from_str("__umami_pending"))
+            .expect("pending queue installed by the no-tracker path");
+    let pending: js_sys::Array = pending.dyn_into().expect("pending queue is an array");
+    assert_eq!(
+        pending.length(),
+        1,
+        "a tracker-less event must be queued exactly once"
+    );
+    let queued = pending.get(0);
+    let name = js_sys::Reflect::get(&queued, &wasm_bindgen::JsValue::from_str("name"))
+        .expect("queued name")
+        .as_string()
+        .expect("queued name is a string");
+    assert_eq!(name, "orphan_event");
+    let data = js_sys::Reflect::get(&queued, &wasm_bindgen::JsValue::from_str("data"))
+        .expect("queued data");
+    let locale = js_sys::Reflect::get(&data, &wasm_bindgen::JsValue::from_str("locale"))
+        .expect("queued locale")
+        .as_string()
+        .expect("queued locale is a string");
+    assert_eq!(locale, "en");
+    let umami = js_sys::Reflect::get(&window, &wasm_bindgen::JsValue::from_str("umami"))
+        .expect("umami global probe");
+    assert!(
+        umami.is_undefined(),
+        "track_event must not install a tracker when none was loaded"
+    );
 
     reset_umami_global(&window);
 }

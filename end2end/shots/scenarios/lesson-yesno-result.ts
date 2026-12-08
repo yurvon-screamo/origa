@@ -31,10 +31,12 @@ async function expectYesnoActionGap(page: Page): Promise<void> {
   expect(actionGap.dontKnow, "кнопка «Не знаю»: margin-top").toBe(
     actionGap.noRow,
   );
+  // Контракт — mt-4 (16 px): тот же отступ, что у кнопки «Не знаю».
+  // Допуск ≥12 пропускал и 12, и 20 px — половинная регрессия верстки.
   expect(
     actionGap.gap,
-    "зазор между рамкой карточки и рядом НЕТ/ДА",
-  ).toBeGreaterThanOrEqual(12);
+    "зазор между рамкой карточки и рядом НЕТ/ДА: ровно 16 px",
+  ).toBeCloseTo(16, 0);
 }
 
 /**
