@@ -44,9 +44,14 @@ class FakePage {
   formWaits = 0;
   urlWaits = 0;
   waits: string[] = [];
+  failAt: "toggle" | "fill" | "submit" | null = null;
 
   asPage(): Page {
     return this as unknown as Page;
+  }
+
+  url(): string {
+    return "http://localhost:1421/";
   }
 
   context(): { addInitScript(): Promise<void> } {
@@ -64,7 +69,11 @@ class FakePage {
 
   async waitForTimeout(): Promise<void> {}
 
-  async evaluate(): Promise<Record<string, boolean | string>> {
+  async evaluate(fn?: (...args: unknown[]) => unknown): Promise<unknown> {
+    const source = fn ? String(fn) : "";
+    if (source.includes("trailbase_session") && !source.includes("loadError")) {
+      return this.state.session;
+    }
     return {
       url: "/",
       session: this.state.session,
@@ -85,10 +94,13 @@ class FakePage {
     return new FakeLocator(this, ["email-input", "password-input"]);
   }
 
-  async fill(): Promise<void> {}
+  async fill(): Promise<void> {
+    if (this.failAt === "fill") throw new Error("input not editable");
+  }
 
   async click(selector?: string): Promise<void> {
     if (selector?.includes("submit")) {
+      if (this.failAt === "submit") throw new Error("submit intercepted");
       this.state.session = true;
       this.state.settled = true;
     }
@@ -110,6 +122,12 @@ class FakeLocator {
 
   async waitFor(options: WaitOptions): Promise<void> {
     this.page.waits.push(`${options.state}:${this.testIds.join("/")}`);
+    if (
+      this.page.failAt === "toggle" &&
+      this.testIds.includes("login-password-toggle")
+    ) {
+      throw new Error("password toggle never mounted");
+    }
     const visible = this.testIds.some((id) => this.isVisible(id));
     if (options.state === "hidden") {
       if (visible) throw new Error(`${this.testIds.join("/")} still visible`);
@@ -156,7 +174,7 @@ test("shots accepts a settled home marker on root with an explicit budget", asyn
   assert.equal(page.formWaits, 0);
 });
 
-test("uiLogin waits once for a stored session instead of retrying the form", async () => {
+test("uiLogin takes the stored-session path after one page load", async () => {
   const { uiLogin } = await import("./helpers/auth.ts");
   const page = new FakePage();
   page.state.session = true;
@@ -167,7 +185,7 @@ test("uiLogin waits once for a stored session instead of retrying the form", asy
     expected: "app",
   });
 
-  assert.equal(page.gotoCalls, 2);
+  assert.equal(page.gotoCalls, 1);
   assert.equal(page.formWaits, 0);
   assert.equal(result.elapsedMs >= 0, true);
 });
@@ -238,7 +256,7 @@ test("a clean start submits the form once and settles on the app marker", async 
   assert.equal(result.elapsedMs >= 0, true);
 });
 
-test("a stored session that never settles fails after one wait, not three retries", async () => {
+test("a stored session that never settles fails after one wait", async () => {
   const { uiLogin } = await import("./helpers/auth.ts");
   const page = new FakePage();
   page.state.session = true;
@@ -258,11 +276,58 @@ test("a stored session that never settles fails after one wait, not three retrie
     },
   );
 
-  assert.equal(page.gotoCalls, 2);
+  assert.equal(page.gotoCalls, 1);
   assert.equal(page.formWaits, 0);
   assert.equal(
     page.waits.filter((entry) => entry.startsWith("visible:home-content"))
       .length,
     1,
   );
+});
+
+test("uiLogin reports the failing step, page URL and session without retrying", async () => {
+  const { uiLogin } = await import("./helpers/auth.ts");
+  const page = new FakePage();
+  page.failAt = "toggle";
+
+  await assert.rejects(
+    uiLogin(page.asPage(), "fresh@origa.local", "secret", {
+      baseURL: "http://localhost:1421",
+      expected: "app",
+    }),
+    (error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      assert.match(message, /uiLogin failed at step "password toggle"/);
+      assert.match(message, /password toggle never mounted/);
+      assert.match(message, /url=http:\/\/localhost:1421\/ session=false/);
+      assert.doesNotMatch(message, /3 attempts/);
+      return true;
+    },
+  );
+
+  assert.equal(page.gotoCalls, 1);
+  assert.equal(page.waits.length, 1);
+});
+
+test("uiLogin reports a failed submit with the session state at that step", async () => {
+  const { uiLogin } = await import("./helpers/auth.ts");
+  const page = new FakePage();
+  page.failAt = "submit";
+
+  await assert.rejects(
+    uiLogin(page.asPage(), "fresh@origa.local", "secret", {
+      baseURL: "http://localhost:1421",
+      expected: "app",
+    }),
+    (error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      assert.match(message, /uiLogin failed at step "submit"/);
+      assert.match(message, /submit intercepted/);
+      assert.match(message, /session=false/);
+      return true;
+    },
+  );
+
+  assert.equal(page.gotoCalls, 1);
+  assert.equal(page.formWaits, 1);
 });

@@ -270,6 +270,37 @@ export async function apiLogin(
   }
 }
 
+/**
+ * A failed login is reported where it happened: the last step, the page
+ * address and whether a session is present. A blind retry used to hide the
+ * real step behind "Login failed after 3 attempts"; the explicit waits below
+ * already cover the WASM cold load, so no other retry is needed.
+ */
+async function loginFailure(
+  page: Page,
+  step: string,
+  email: string,
+  error: unknown,
+): Promise<Error> {
+  let url = "unavailable";
+  try {
+    url = page.url();
+  } catch {
+    // the page may be gone already
+  }
+  let session = "unknown";
+  try {
+    session = String(await hasStoredSession(page));
+  } catch {
+    // the page may be gone already
+  }
+  const reason = error instanceof Error ? error.message : String(error);
+  return new Error(
+    `uiLogin failed at step "${step}" for user ${email}: ${reason} (url=${url} session=${session})`,
+    { cause: error },
+  );
+}
+
 export async function uiLogin(
   page: Page,
   email: string,
@@ -279,7 +310,6 @@ export async function uiLogin(
     consent?: boolean;
   } & LoginCompletionOptions = {},
 ): Promise<LoginCompletionResult> {
-  const maxRetries = 3;
   const baseURL = options.baseURL ?? getAppBaseUrl();
   const completion: LoginCompletionOptions = {
     expected: options.expected,
@@ -292,83 +322,69 @@ export async function uiLogin(
     addDownloadConsentInitScript(page.context(), new URL(baseURL).origin);
   }
 
-  for (let attempt = 1; attempt <= maxRetries; attempt++) {
-    // The whole login flow is retried, not just waitForURL: the password
-    // toggle and the inputs race the WASM cold load too, and a toggle
-    // miss used to escape the retry loop as an immediate failure.
-    let sessionRetry = false;
-    try {
-      await page.goto(baseURL, {
-        waitUntil: "domcontentloaded",
-      });
+  let step = "page load";
+  try {
+    await page.goto(baseURL, {
+      waitUntil: "domcontentloaded",
+    });
 
-      // A retried goto boots the app with the session already stored.
-      // The login form never mounts there — wait for the terminal state
-      // instead of burning another 60 s on the password toggle.
-      sessionRetry = attempt > 1 && (await hasStoredSession(page));
-      if (sessionRetry) {
-        return await waitForLoginComplete(page, {
-          ...completion,
-          navigations: attempt,
-        });
-      }
-
-      // The email/password form is collapsed behind a "Sign in with
-      // password" toggle by default (mobile viewport fit). Wait for the
-      // toggle to mount (races with WASM load) then expand it before
-      // waiting for the inputs.
-      const passwordToggle = page.getByTestId("login-password-toggle");
-      await passwordToggle.waitFor({ state: "visible", timeout: 60_000 });
-      // Explicit action timeouts: Playwright's default actionTimeout is
-      // 0 (unbounded) — a stability-blocked click would hang the whole
-      // test budget instead of feeding the retry loop below.
-      await passwordToggle.click({ timeout: 30_000 });
-
-      await page
-        .locator('input[type="email"], input[data-testid="email-input"]')
-        .waitFor({ state: "visible", timeout: 30_000 });
-
-      await page.fill(
-        'input[type="email"], input[data-testid="email-input"]',
-        email,
-      );
-      await page.fill(
-        'input[type="password"], input[data-testid="password-input"]',
-        password,
-      );
-      await page.click(
-        'button[type="submit"], button[data-testid="login-submit"]',
-        { timeout: 30_000 },
-      );
-
-      // The login is complete only when the app navigates to its
-      // terminal route: /home (existing onboarded user) or /onboarding
-      // (fresh user — the wizard). A "form detached" shortcut proved
-      // WRONG: the form unmounts transiently while auth is still in
-      // flight, and callers then clicked step buttons on a page that
-      // was still the login screen (the 42-minute onboarding-lesson
-      // run). One legitimate exception needs handling: the full-corpus
-      // restore (#492) settles on the ROOT route ("/" renders Home)
-      // without ever matching the terminal URL — for that case accept
-      // the root only with explicit CONTENT markers (no login form +
-      // home/wizard mounted).
+    // The form never mounts when a session is already stored (a previous
+    // submit, a seeded context). Wait for the terminal state once instead
+    // of burning the toggle budget on a page that has no login form.
+    step = "stored session check";
+    if (await hasStoredSession(page)) {
+      step = "stored session completion";
       return await waitForLoginComplete(page, completion);
-    } catch (e) {
-      // An authenticated page has one terminal wait, not three. Surface
-      // its diagnostics at once instead of retrying the same dead path.
-      if (sessionRetry) {
-        throw e;
-      }
-      if (attempt === maxRetries) {
-        throw new Error(
-          `Login failed after ${maxRetries} attempts for user ${email}: ${e}`,
-          { cause: e },
-        );
-      }
-      // brief cooldown before the retry — WASM may still be loading
-      await page.waitForTimeout(3_000);
     }
-  }
 
-  throw new Error("uiLogin: retry loop finished without a login result");
+    // The email/password form is collapsed behind a "Sign in with
+    // password" toggle by default (mobile viewport fit). Wait for the
+    // toggle to mount (races with WASM load) then expand it before
+    // waiting for the inputs.
+    step = "password toggle";
+    const passwordToggle = page.getByTestId("login-password-toggle");
+    await passwordToggle.waitFor({ state: "visible", timeout: 60_000 });
+    // Explicit action timeouts: Playwright's default actionTimeout is
+    // 0 (unbounded) — a stability-blocked click would hang the whole
+    // test budget.
+    step = "password toggle click";
+    await passwordToggle.click({ timeout: 30_000 });
+
+    step = "login inputs";
+    await page
+      .locator('input[type="email"], input[data-testid="email-input"]')
+      .waitFor({ state: "visible", timeout: 30_000 });
+
+    step = "fill email";
+    await page.fill(
+      'input[type="email"], input[data-testid="email-input"]',
+      email,
+    );
+    step = "fill password";
+    await page.fill(
+      'input[type="password"], input[data-testid="password-input"]',
+      password,
+    );
+    step = "submit";
+    await page.click(
+      'button[type="submit"], button[data-testid="login-submit"]',
+      { timeout: 30_000 },
+    );
+
+    // The login is complete only when the app navigates to its
+    // terminal route: /home (existing onboarded user) or /onboarding
+    // (fresh user — the wizard). A "form detached" shortcut proved
+    // WRONG: the form unmounts transiently while auth is still in
+    // flight, and callers then clicked step buttons on a page that
+    // was still the login screen (the 42-minute onboarding-lesson
+    // run). One legitimate exception needs handling: the full-corpus
+    // restore (#492) settles on the ROOT route ("/" renders Home)
+    // without ever matching the terminal URL — for that case accept
+    // the root only with explicit CONTENT markers (no login form +
+    // home/wizard mounted).
+    step = "login completion";
+    return await waitForLoginComplete(page, completion);
+  } catch (error) {
+    throw await loginFailure(page, step, email, error);
+  }
 }
