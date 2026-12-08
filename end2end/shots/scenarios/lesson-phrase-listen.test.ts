@@ -367,10 +367,12 @@ class QueuedPlayerPage {
   }
 }
 
-test("the listen view on its measured card is captured", async () => {
+test("the measured card frames the listen view and the answer after the player settles", async () => {
   // The pin names the exact card: the listen view must be dealt on that
   // number, not merely somewhere inside the wide window.
   const page = new QueuedPlayerPage();
+  // The player mounts on its spinner, as it does on a headless browser.
+  page.spinner = true;
   page.cards = [
     ...Array.from({ length: AT_CARD - 1 }, () => NORMAL_CARD),
     LISTEN_CARD,
@@ -431,4 +433,35 @@ test("a listen card showing a different phrase fails before its answer frame", a
     /phrase-listen: answer text .* is not one of the seeded phrases/,
   );
   assert.deepEqual(names, ["phrase-listen-question"]);
+});
+
+test("an answer block carrying more than the seeded phrase fails before its answer frame", async () => {
+  const page = new QueuedPlayerPage();
+  page.cards = [
+    ...Array.from({ length: AT_CARD - 1 }, () => NORMAL_CARD),
+    LISTEN_CARD,
+  ];
+  page.answerText = `${SEEDED_TEXT}別の文`;
+  const { names, sink } = fakeSink();
+
+  await assert.rejects(
+    captureListenHand(page as unknown as Page, sink),
+    /phrase-listen: answer text .* is not one of the seeded phrases/,
+  );
+  assert.deepEqual(names, ["phrase-listen-question"]);
+});
+
+test("a listen view one card before the measured position is a drift", async () => {
+  const page = new QueuedPlayerPage();
+  page.cards = [
+    ...Array.from({ length: AT_CARD - 2 }, () => NORMAL_CARD),
+    LISTEN_CARD,
+  ];
+  const { names, sink } = fakeSink();
+
+  await assert.rejects(
+    captureListenHand(page as unknown as Page, sink),
+    /pinned lesson drifted: expected phrase-listen on card /,
+  );
+  assert.deepEqual(names, []);
 });

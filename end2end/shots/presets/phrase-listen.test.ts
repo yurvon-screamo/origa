@@ -191,3 +191,33 @@ test("a due phrase with a review state is named by the guard", async () => {
     /phrase-listen: 1 phrase card\(s\) outside the pair are new or due: p-due/,
   );
 });
+
+test("the preset itself rejects when the stored hand turned loose after the reload", async () => {
+  reset();
+  const ctx = context();
+  const reload = ctx.page.reload.bind(ctx.page);
+  ctx.page.reload = async (options) => {
+    const response = await reload(options);
+    // A writer after the preset's write re-introduces a loose phrase.
+    store.knowledge_set!.study_cards!["p-stray"] = phraseCard("stray", false);
+    return response;
+  };
+
+  await assert.rejects(
+    phraseListen(ctx),
+    /phrase-listen: 1 phrase card\(s\) outside the pair are new or due: p-stray/,
+  );
+});
+
+test("a phrase whose state carries no review date is named by the guard", async () => {
+  reset();
+  await phraseListen(context());
+  const undated = phraseCard("undated", true);
+  delete undated.memory_history!.current_state!.next_review_date;
+  store.knowledge_set!.study_cards!["p-undated"] = undated;
+
+  await assert.rejects(
+    assertNoLoosePhraseCards(context().page),
+    /phrase-listen: 1 phrase card\(s\) outside the pair are new or due: p-undated/,
+  );
+});
