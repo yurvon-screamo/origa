@@ -510,11 +510,12 @@ export const inventory: readonly CoverageRow[] = [
     route: "/lesson",
     source: "phrase-audio-player",
     scenario: "lesson-phrase-listen",
-    screens: ["phrase-listen-question"],
+    screens: ["phrase-listen-question", "phrase-listen-answer"],
     viewports: BOTH,
-    // Pinned hand (uwuwu#1854) on the `phrase-listen` preset: the lesson
-    // rebuilds the review phrase views once their details load, and the
-    // seeded hand deals the listen view on every profile.
+    // Pinned hand (uwuwu#1854, #2005) on the `phrase-listen` preset: the
+    // lesson rebuilds the review phrase views once their details load,
+    // and the seeded pair is the only phrase hand on every profile. The
+    // answer frame proves the pair by the full text of its question.
     status: "covered",
   },
   {

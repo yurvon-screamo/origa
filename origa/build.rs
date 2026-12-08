@@ -2,10 +2,11 @@
 //!
 //! The local CDN corpus is machine state outside the repository
 //! (`$ORIGA_CDN_DIR` or `~/origa-cdn` — the resolution contract lives in
-//! `src/corpus.rs`, which is the single source of truth). When the corpus
-//! is not seeded, corpus-dependent tests skip green — and libtest captures
+//! `src/corpus.rs`, which is the single source of truth). On an unseeded
+//! local machine corpus-dependent tests skip green — and libtest captures
 //! the in-test skip markers, so a default `cargo test` run would look
-//! silently green. This probe surfaces the state where cargo can see it:
+//! silently green. In CI the same absence fails loudly. This probe surfaces
+//! the local state where cargo can see it:
 //! a `cargo:warning` printed on every build while the corpus is absent.
 //! `manifest.json` is the sentinel every seeded corpus carries (the CDN
 //! freshness manifest) — once the corpus appears, the rerun trigger
@@ -38,7 +39,8 @@ fn main() {
     if !corpus_dir.join("manifest.json").exists() {
         println!(
             "cargo:warning=local corpus not seeded at {} (manifest.json missing) — \
-             corpus-dependent tests will SKIP. Seed it once (see AGENTS.md -> \"Local corpus\")",
+             corpus-dependent tests will SKIP locally and FAIL in CI. \
+             Seed it once (see AGENTS.md -> \"Local corpus\")",
             corpus_dir.display()
         );
     }

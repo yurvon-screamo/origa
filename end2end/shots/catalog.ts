@@ -97,8 +97,8 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     preset: "due-examples",
     lessonSeed: {
       seed: 1,
-      expect: { kind: "example", withinCards: 3 },
-      note: "the example recall card must be named by the walk's own detector; the due-examples hand is example-only, the seed fixes it",
+      expect: { kind: "example", withinCards: 3, atCard: 1 },
+      note: "the due-examples hand is example-only; card 1 is the example recall screen and the first card captures the chunk single-flight fix",
     },
   },
   "lesson-reading-quiz": {
@@ -345,8 +345,8 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     preset: "phrase-listen",
     lessonSeed: {
       seed: 1,
-      expect: { kind: "phrase-listen", withinCards: 30 },
-      note: "the listen view is rare in the draw; the window is wide because the listen card is not at the same place on two profiles (see the phrase-listen preset)",
+      expect: { kind: "phrase-listen", withinCards: 30, atCard: 15 },
+      note: "the seeded pair is the only phrase hand; the listen view is dealt on card 15 on both profiles (measured, uwuwu#2005)",
     },
   },
   "lesson-audio-recall": {

@@ -11,8 +11,8 @@ import { waitForSyncToastToDisappear } from "./simple-page.ts";
  * view: the shot frames the chart with the tail of the status card above
  * it. (A full-page shot is useless here — the seeded profile marks the
  * whole corpus studied today, so StudiedTodayList alone is tens of
- * thousands of pixels tall.) On a narrow viewport the fixed tab bar
- * covers the bottom of the frame — it is hidden for the capture.
+ * thousands of pixels tall.) The mobile frame keeps the fixed tab bar:
+ * the shot shows the screen as the user sees it, with no injected CSS.
  *
  * The profile behind the screen is a seeded typical user (see the
  * `onboarded-history` preset) — its daily history draws the line.
@@ -35,13 +35,9 @@ export const homeAccuracyChartScenario: ShotScenario = {
 
     await waitForSyncToastToDisappear(page);
 
-    const viewport = page.viewportSize();
-    if (viewport && viewport.width < 500) {
-      await page.addStyleTag({
-        content: ".bottom-tab-bar { display: none !important; }",
-      });
-      await page.waitForTimeout(300);
-    }
+    // No style injection here: the mobile tab bar is part of the screen
+    // the user sees. The chart is centered, so the bar does not cover the
+    // marker; hiding it would make the frame a state no user has.
     await sink.shot("accuracy-chart", { marker: "home-accuracy-chart" });
   },
 };
