@@ -50,9 +50,9 @@ fn cdn_grammar_path() -> PathBuf {
 /// CI fails loudly on the same absence. A malformed store still panics — a
 /// corrupt grammar_v3.json is a real error, not a missing-environment one.
 ///
-/// A downloaded corpus newer than the committed pin (corpus deploy window
-/// open, see ``common/grammar_corpus.rs``) also reports ``false`` — a fresh
-/// corpus against stale pins is a fixtures-PR concern, not a red Test job.
+/// A corpus that drifted from the committed pin (corpus deploy window open,
+/// see ``common/grammar_corpus.rs``) also reports ``false`` locally; in CI
+/// the same drift is a loud failure until the fixtures PR bumps the pin.
 fn ensure_grammar_loaded() -> bool {
     if grammar_corpus::corpus_pin_drifted("grammar_regression_checks") {
         return false;

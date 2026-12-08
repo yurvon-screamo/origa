@@ -18,12 +18,11 @@
 //!
 //! Spy x Family content files all carry `level: "N3"` in their own metadata.
 //!
-//! The `cdn/` directory is gitignored. On a fresh clone without the content
-//! files the tests **gracefully skip** (pass with a stderr note) rather than
-//! panic, so `cargo test --workspace` stays green in CI environments that do
-//! not have the CDN artifacts. CI seeds `cdn/` from production S3 and
-//! `cargo build -p origa_ui` regenerates the meta deterministically from the
-//! seeded content before the audit runs.
+//! On a fresh local machine without the content files the tests **gracefully
+//! skip** (pass with a stderr note). CI seeds the corpus from production S3,
+//! so a missing file there fails loudly instead of leaving an unchecked green
+//! audit. `cargo build -p origa_ui` regenerates the meta deterministically
+//! from the seeded content before the audit runs.
 //!
 //! Run: `cargo test -p origa --test well_known_sets_audit`
 //! (after `cargo build -p origa_ui` to regenerate a fresh local meta).

@@ -78,21 +78,34 @@ fn ci_mode_from(value: Option<&OsStr>) -> bool {
     value.is_some_and(|v| !v.is_empty())
 }
 
-/// A corpus entry is available only when it is a readable file or a
-/// directory. A directory where a file is expected (EISDIR) or a file with
-/// denied permissions must not pass as "present" — present-but-broken is a
-/// loud failure in both modes.
-fn corpus_entry_available(path: &Path) -> bool {
+enum CorpusEntryState {
+    Available,
+    Missing,
+    Unreadable,
+}
+
+/// Directory probes are legal (several fixtures name a corpus directory);
+/// a loader that expects a file panics on EISDIR after this gate. A file
+/// that exists but cannot be opened is a seed bug, not an unseeded machine.
+fn corpus_entry_state(path: &Path) -> CorpusEntryState {
     if path.is_dir() {
-        return true;
+        return CorpusEntryState::Available;
     }
-    path.is_file() && std::fs::File::open(path).is_ok()
+    if !path.exists() {
+        return CorpusEntryState::Missing;
+    }
+    if std::fs::File::open(path).is_ok() {
+        CorpusEntryState::Available
+    } else {
+        CorpusEntryState::Unreadable
+    }
 }
 
 /// Availability gate for corpus-dependent tests: `true` only when the entry
 /// is readable. Absent under CI is a hard failure — the artifact guarantees
 /// the corpus, so a skip would hide an unverified invariant. Absent locally
-/// emits the marker once and returns `false` so the caller can bail out.
+/// emits the marker once and returns `false`. Present-but-unreadable panics
+/// in both modes — a real seed bug must never degrade into a green skip.
 pub fn corpus_available(what: &str, path: &Path) -> bool {
     corpus_available_with_ci(what, path, ci_mode())
 }
@@ -100,17 +113,23 @@ pub fn corpus_available(what: &str, path: &Path) -> bool {
 /// Mode-injected core of [`corpus_available`] — keeps both branches testable
 /// without mutating process-wide environment variables.
 pub fn corpus_available_with_ci(what: &str, path: &Path, ci: bool) -> bool {
-    if corpus_entry_available(path) {
-        return true;
-    }
-    if ci {
-        panic!(
-            "[fail] {what}: corpus not found or unreadable at {} — CI seeds it from the cdn-download artifact; check the artifact unpack and $ORIGA_CDN_DIR (AGENTS.md -> \"Local corpus\")",
+    match corpus_entry_state(path) {
+        CorpusEntryState::Available => true,
+        CorpusEntryState::Unreadable => panic!(
+            "[fail] {what}: corpus entry is present but unreadable at {} — restore read permissions or reseed the corpus",
             path.display()
-        );
+        ),
+        CorpusEntryState::Missing => {
+            if ci {
+                panic!(
+                    "[fail] {what}: corpus not found at {} — CI seeds it from the cdn-download artifact; check the artifact unpack and $ORIGA_CDN_DIR (AGENTS.md -> \"Local corpus\")",
+                    path.display()
+                );
+            }
+            print_corpus_skip_marker(what, path);
+            false
+        },
     }
-    print_corpus_skip_marker(what, path);
-    false
 }
 
 /// Pin gate for a present corpus entry: `true` when `seen` equals `pinned`.
@@ -206,6 +225,47 @@ mod tests {
         assert!(ci_mode_from(Some(OsStr::new("true"))));
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn unreadable_corpus_file_panics_in_both_modes() {
+        use std::os::unix::fs::PermissionsExt;
+
+        // Root can open a mode-000 file, so the probe is meaningless there.
+        let root = std::fs::read_to_string("/proc/self/status")
+            .ok()
+            .and_then(|status| {
+                status
+                    .lines()
+                    .find(|line| line.starts_with("Uid:"))
+                    .and_then(|line| line.split_whitespace().nth(1))
+                    .and_then(|uid| uid.parse::<u32>().ok())
+            })
+            .is_some_and(|uid| uid == 0);
+        if root {
+            return;
+        }
+
+        // Arrange: a corpus file exists but cannot be opened.
+        let dir = tempfile::tempdir().expect("sandbox corpus dir");
+        let path = dir.path().join("grammar_v3.json");
+        std::fs::write(&path, b"{}").expect("sandbox corpus file");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000))
+            .expect("mode change must succeed");
+
+        // Act + Assert: both the local skip mode and CI must fail loudly.
+        for ci in [false, true] {
+            let panic = std::panic::catch_unwind(|| corpus_available_with_ci("probe", &path, ci))
+                .expect_err("present-but-unreadable corpus must panic");
+            let message = panic
+                .downcast_ref::<String>()
+                .expect("panic payload is a String");
+            assert!(message.contains("[fail] probe: corpus entry is present but unreadable at "));
+            assert!(message.contains(&path.display().to_string()));
+        }
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644))
+            .expect("permission restore must succeed");
+    }
+
     #[test]
     fn seeded_directory_is_an_available_corpus_probe() {
         // Arrange: several fixtures probe a corpus directory, not a file.
@@ -264,7 +324,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "[fail] unit probe: corpus not found or unreadable at ")]
+    #[should_panic(expected = "[fail] unit probe: corpus not found at ")]
     fn absent_corpus_entry_fails_loud_in_ci() {
         // Arrange + Act + Assert: CI seeds the corpus through the artifact,
         // so a missing entry is a broken gate, not a green skip.

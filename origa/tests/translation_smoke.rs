@@ -30,7 +30,7 @@ use data::load_phrase_texts_from_chunk;
 
 #[test]
 fn should_load_phrase_chunk_and_tokenize_first_phrase() {
-    if !ensure_all_dictionaries() {
+    if !ensure_all_dictionaries("translation_smoke") {
         return;
     }
 
@@ -86,7 +86,7 @@ fn should_resolve_grammar_label_for_hiragana_phrase_with_kanji_base(
         "test fixture '{phrase}' must be pure hiragana, \
          otherwise the new fallback path is not exercised"
     );
-    if !ensure_all_dictionaries() {
+    if !ensure_all_dictionaries("translation_smoke") {
         return;
     }
 

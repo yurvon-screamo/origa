@@ -35,7 +35,7 @@ pub fn cdn_path(components: &[&str]) -> PathBuf {
 /// artifact guarantees all three, so absence is a hard failure — a green
 /// suite must mean the translation pipeline was exercised. A malformed store
 /// still panics — corrupt data is a real error, not a missing-environment.
-pub fn ensure_all_dictionaries() -> bool {
+pub fn ensure_all_dictionaries(what: &str) -> bool {
     if is_dictionary_loaded() && is_vocabulary_loaded() && is_grammar_loaded() {
         return true;
     }
@@ -52,24 +52,27 @@ pub fn ensure_all_dictionaries() -> bool {
 
     let ingredients = [
         (
-            "translation_smoke SudachiDict",
+            format!("{what} SudachiDict"),
             cdn_path(&["dictionaries", origa::domain::SUDACHIDICT_DIR]),
         ),
         (
-            "translation_smoke vocabulary",
+            format!("{what} vocabulary"),
             cdn_path(&["dictionary", "chunk_01.json"]),
         ),
         (
-            "translation_smoke grammar",
+            format!("{what} grammar"),
             cdn_path(&["grammar", "grammar_v3.json"]),
         ),
     ];
-    for (what, path) in &ingredients {
-        if !origa::corpus::corpus_available(what, path) {
+    for (label, path) in &ingredients {
+        if !origa::corpus::corpus_available(label, path) {
             return false;
         }
     }
-    panic!("translation_smoke: corpus ingredients are readable but dictionaries did not load");
+    panic!(
+        "{what}: corpus ingredients under {} are readable but dictionaries did not load",
+        cdn_dir().display()
+    );
 }
 
 fn try_load_tokenizer_dictionary() -> bool {

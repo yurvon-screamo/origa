@@ -9,43 +9,22 @@
 //! under the ateji key is the only lookup path.
 //!
 //! Corpus-dependent: every test skips with a `[skip]` marker when the local
-//! CDN corpus is absent (mirrors well_known_sets_audit / corpus_audit
-//! policy). Run explicitly with:
+//! CDN corpus is absent; in CI the same absence fails loudly (mirrors
+//! well_known_sets_audit). Run explicitly with:
 //!   `cargo test -p origa --test dictionary_data_audit`
 
 use origa::dictionary::vocabulary::get_translations;
-use origa::domain::{NativeLanguage, PartOfSpeech, SUDACHIDICT_DIR, tokenize_text};
+use origa::domain::{NativeLanguage, PartOfSpeech, tokenize_text};
 
 #[path = "translation_smoke/bootstrap.rs"]
 mod bootstrap;
 
-use bootstrap::{cdn_path, ensure_all_dictionaries};
+use bootstrap::ensure_all_dictionaries;
 
 fn corpus_available() -> bool {
-    if ensure_all_dictionaries() {
-        return true;
-    }
-    // ensure_all_dictionaries needs all three stores; probing only the
-    // vocabulary dir would blame a partial local seed on a missing entry.
-    for (what, path) in [
-        (
-            "dictionary_data_audit vocabulary",
-            cdn_path(&["dictionary", "chunk_01.json"]),
-        ),
-        (
-            "dictionary_data_audit tokenizer",
-            cdn_path(&["dictionaries", SUDACHIDICT_DIR]),
-        ),
-        (
-            "dictionary_data_audit grammar",
-            cdn_path(&["grammar", "grammar_v3.json"]),
-        ),
-    ] {
-        if !origa::corpus::corpus_available(what, &path) {
-            return false;
-        }
-    }
-    panic!("dictionary_data_audit: corpus ingredients are readable but dictionaries did not load");
+    // The shared bootstrap probes all three ingredients and names this
+    // binary in its markers; no second probe list is needed here.
+    ensure_all_dictionaries("dictionary_data_audit")
 }
 
 /// さて must tokenize as a conjunction whose base form is the ateji key 扠 —

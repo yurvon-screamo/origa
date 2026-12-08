@@ -32,9 +32,9 @@ mod grammar_corpus;
 static CORPUS_INIT: Once = Once::new();
 
 fn ensure_corpus_loaded() -> bool {
-    // Deploy-window gate: a downloaded corpus newer than the committed pin
-    // must skip like an absent one (see common/grammar_corpus.rs) instead
-    // of failing every branch on pins they never touched.
+    // Deploy-window gate: a corpus that drifted from the committed pin
+    // skips locally with a marker; in CI it fails loudly until the fixtures
+    // PR bumps the pin (see common/grammar_corpus.rs).
     if grammar_corpus::corpus_pin_drifted("near_miss_coverage") {
         return false;
     }

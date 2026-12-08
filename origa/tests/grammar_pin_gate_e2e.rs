@@ -13,7 +13,10 @@
 //! stays green with its shipped-corpus tests skipped via the `[skip] …`
 //! marker (the legal local deploy window / unseeded machine), with `CI` it
 //! fails loudly instead — a green CI job must mean the corpus invariant was
-//! checked. Every harness runs with `--nocapture` so markers are visible.
+//! checked. The other five corpus consumers (radicals, translation,
+//! dictionary, tokenizer, well-known sets) get the same two-mode absence
+//! proof here — the corpus-less CI step only covers the lib suite. Every
+//! harness runs with `--nocapture` so markers are visible.
 //!
 //! A missing corpus binary or a stale one is a loud failure, not a skip:
 //! a guard that goes green without checking is the defect this suite
@@ -252,15 +255,48 @@ fn absent_corpus_fails_loud_in_ci(#[case] binary_name: &str) {
          unpack must be loud, not a skip; stdout:\n{stdout}\nstderr:\n{stderr}"
     );
     assert!(
-        stderr.contains(&format!(
-            "[fail] {binary_name}: corpus not found or unreadable at "
-        )),
+        stderr.contains(&format!("[fail] {binary_name}: corpus not found at ")),
         "{binary_name} failed under CI for a reason other than the missing corpus; \
          stderr:\n{stderr}"
     );
     assert!(
         !stderr.contains(&format!("[skip] {binary_name}: local corpus not found at ")),
         "{binary_name} printed a skip marker under CI instead of failing loud; \
+         stderr:\n{stderr}"
+    );
+}
+
+#[rstest]
+#[case::near_miss("near_miss_coverage")]
+#[case::regression("grammar_regression_checks")]
+#[case::migration("grammar_migration")]
+#[rstest]
+#[case::radicals("radicals_en_audit")]
+#[case::translation("translation_smoke")]
+#[case::dictionary("dictionary_data_audit")]
+#[case::tokenizer("tokenizer_audit")]
+#[case::well_known("well_known_sets_audit")]
+fn other_corpus_consumers_skip_locally_and_fail_in_ci(#[case] binary_name: &str) {
+    let (stdout, stderr, status) = run_without_corpus(binary_name, false);
+    assert!(
+        status.success() && stdout.contains("test result: ok"),
+        "{binary_name} must stay green on an unseeded local machine; \
+         stdout:\n{stdout}\nstderr:\n{stderr}"
+    );
+    assert!(
+        stderr.contains("[skip]"),
+        "{binary_name} produced no corpus skip marker locally; stderr:\n{stderr}"
+    );
+
+    let (stdout, stderr, status) = run_without_corpus(binary_name, true);
+    assert!(
+        !status.success(),
+        "{binary_name} stayed green without a corpus under CI; \
+         stdout:\n{stdout}\nstderr:\n{stderr}"
+    );
+    assert!(
+        stderr.contains("[fail]") && stderr.contains("corpus not found at "),
+        "{binary_name} failed under CI for a reason other than the missing corpus; \
          stderr:\n{stderr}"
     );
 }
