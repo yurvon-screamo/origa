@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 from typing import Sequence
@@ -19,7 +20,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ci_expr import eval_bool  # noqa: E402
-from classify_push_delta import PushFacts, collect, decide  # noqa: E402
+from classify_push_delta import PushFacts, collect, decide, run  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CI_FILE = REPO_ROOT / ".github" / "workflows" / "ci.yml"
@@ -55,12 +56,20 @@ AFTER = "2" * 40
 BASE_START = "3" * 40
 BASE_NOW = "4" * 40
 GATE_AT = "2026-12-08T01:45:41Z"
-RUN_START = "2026-12-08T01:32:11Z"
+CREATED_AT = "2026-12-08T01:32:11Z"
+RERUN_AT = "2026-12-08T01:58:57Z"
+
+
+def commits_path(at: str) -> str:
+    return f"/repos/{REPO}/commits?sha=master&until={at}&per_page=1"
+
+
 PATHS = {
     "gate": f"/repos/{REPO}/commits/{BEFORE}/check-runs?per_page=100",
     "run": f"/repos/{REPO}/actions/runs/100",
-    "start": f"/repos/{REPO}/commits?sha=master&until={RUN_START}&per_page=1",
-    "completion": f"/repos/{REPO}/commits?sha=master&until={GATE_AT}&per_page=1",
+    "start": commits_path(CREATED_AT),
+    "rerun": commits_path(RERUN_AT),
+    "completion": commits_path(GATE_AT),
     "ref": f"/repos/{REPO}/git/ref/heads/master",
     "compare": f"/repos/{REPO}/compare/{BEFORE}...{AFTER}",
 }
@@ -184,7 +193,7 @@ class Case:
     push: PushFacts = field(default_factory=PushFacts)
     api: dict[str, object] | None = None
     expected_light: bool = False
-    push_steps_skip: bool = False
+    counts: tuple[str, str] = ("1", "1")
     is_sync: bool = True
     first_attempt: bool = True
     is_pr: bool = True
@@ -269,6 +278,14 @@ def check_contract(wf: dict) -> None:
     classifier_env = classifier.get("env", {})
     assert classifier_env.get("BASE_REF") == "${{ github.event.pull_request.base.ref }}"
     assert classifier_env.get("GH_TOKEN") == "${{ github.token }}"
+    expected_env = {
+        "PUSH_CHANGED_COUNT": "${{ steps.push_files.outputs.changed_count }}",
+        "PUSH_TESTS_COUNT": "${{ steps.push_files.outputs.tests_count }}",
+        "BEFORE": "${{ github.event.before }}",
+        "AFTER": "${{ github.event.after }}",
+    }
+    for key, value in expected_env.items():
+        assert classifier_env.get(key) == value, f"{key}: wrong source in workflow"
     assert "BASE_SHA" not in classifier_env, (
         "event base.sha is stale on synchronize; use the branch ref instead"
     )
@@ -307,13 +324,16 @@ def gate_stub(conclusion: str, at: str) -> dict[str, str]:
 
 def api_fixture(options: dict | None = None) -> dict[str, object]:
     opts = options or {}
+    created_at = opts.get("created_at", CREATED_AT)
+    rerun_at = opts.get("rerun_at", CREATED_AT)
     api: dict[str, object] = {
         PATHS["gate"]: {
             "check_runs": opts.get("gates") or [gate_stub("success", GATE_AT)]
         },
-        PATHS["run"]: {"run_started_at": RUN_START, "created_at": RUN_START},
-        PATHS["start"]: [{"sha": opts.get("start_sha", BASE_START)}],
-        PATHS["completion"]: [{"sha": opts.get("completion_sha", "5" * 40)}],
+        PATHS["run"]: {"created_at": created_at, "run_started_at": rerun_at},
+        commits_path(created_at): [{"sha": opts.get("created_sha", BASE_START)}],
+        commits_path(rerun_at): [{"sha": opts.get("rerun_sha", BASE_START)}],
+        commits_path(GATE_AT): [{"sha": opts.get("completion_sha", "5" * 40)}],
         PATHS["ref"]: {"object": {"sha": opts.get("now_sha", BASE_NOW)}},
         PATHS["compare"]: {"behind_by": opts.get("behind", 0)},
     }
@@ -330,7 +350,7 @@ def check_scenario(wf: dict, all_filters: dict[str, list[str]], case: Case) -> N
     assert denominator == len(files), f"{case.name}: denominator filter misses a file"
     # Execute the real guard logic; skipped steps leave the output empty,
     # which is the full-matrix default.
-    if case.is_pr and case.is_sync and case.first_attempt and not case.push_steps_skip:
+    if case.is_pr and case.is_sync and case.first_attempt:
         if case.api is None:
             light, _ = decide(case.push)
         else:
@@ -339,8 +359,8 @@ def check_scenario(wf: dict, all_filters: dict[str, list[str]], case: Case) -> N
                 "base_ref": "master",
                 "before": BEFORE,
                 "after": AFTER,
-                "changed_count": "1",
-                "tests_count": "1",
+                "changed_count": case.counts[0],
+                "tests_count": case.counts[1],
             }
             facts, _ = collect(inputs, fake_fetch(case.api))
             light, _ = decide(facts)
@@ -391,6 +411,36 @@ def check_wiring(wf: dict) -> None:
             ), f"{flag}: non-PR events must force a full run"
 
 
+def check_runner() -> None:
+    """Execute the env/output/log path, not just the pure decision."""
+    inputs = {
+        "repo": REPO,
+        "base_ref": "master",
+        "before": BEFORE,
+        "after": AFTER,
+        "changed_count": "1",
+        "tests_count": "1",
+    }
+    with tempfile.TemporaryDirectory() as directory:
+        output = str(Path(directory) / "output")
+        logs: list[str] = []
+        assert run(
+            inputs,
+            output,
+            fake_fetch(api_fixture({"now_sha": BASE_START})),
+            logs.append,
+        )
+        assert Path(output).read_text() == "tests_only=true\n"
+        assert logs[-1] == "push delta: test-only delta after a green head"
+
+        broken = api_fixture({"fail": (PATHS["compare"],), "now_sha": BASE_START})
+        failed_output = str(Path(directory) / "failed")
+        failed_logs: list[str] = []
+        assert not run(inputs, failed_output, fake_fetch(broken), failed_logs.append)
+        assert Path(failed_output).read_text() == "tests_only=false\n"
+        assert any("::warning::" in line for line in failed_logs)
+
+
 def main() -> None:
     wf = workflow()
     all_filters = filters()
@@ -431,7 +481,6 @@ def main() -> None:
         changed_count="1",
         tests_count="1",
         gate_conclusion="success",
-        gate_at=GATE_AT,
         base_at_start=BASE_START,
         base_now=BASE_START,
         history_behind="0",
@@ -487,7 +536,6 @@ def main() -> None:
             mixed,
             plain_class,
             green,
-            push_steps_skip=True,
             first_attempt=False,
         ),
         Case(
@@ -495,12 +543,11 @@ def main() -> None:
             mixed,
             plain_class,
             green,
-            push_steps_skip=True,
             is_sync=False,
         ),
     )
     # Glue scenarios inject API answers: current base comes from the branch
-    # ref, "then" from the green run's start, not the gate completion.
+    # ref, "then" from the run's creation, not rerun start or gate completion.
     glue_scenarios = (
         Case(
             "base moved only before run",
@@ -513,15 +560,49 @@ def main() -> None:
             "base moved after green run",
             mixed,
             plain_class,
-            api=api_fixture({"completion_sha": BASE_NOW}),
+            api=api_fixture({"completion_sha": BASE_START, "now_sha": BASE_NOW}),
             expected_light=False,
         ),
         Case(
             "base moved during green run",
             mixed,
             plain_class,
-            api=api_fixture({"start_sha": BASE_START, "completion_sha": BASE_NOW}),
+            api=api_fixture({"completion_sha": BASE_NOW, "now_sha": BASE_NOW}),
             expected_light=False,
+        ),
+        Case(
+            "attempt 2 gate, base moved in rerun window",
+            mixed,
+            plain_class,
+            api=api_fixture(
+                {
+                    "rerun_at": RERUN_AT,
+                    "created_sha": BASE_START,
+                    "rerun_sha": BASE_NOW,
+                    "now_sha": BASE_NOW,
+                }
+            ),
+            expected_light=False,
+        ),
+        Case(
+            "attempt 2 gate, base stable",
+            mixed,
+            plain_class,
+            api=api_fixture(
+                {
+                    "rerun_at": RERUN_AT,
+                    "rerun_sha": BASE_START,
+                    "now_sha": BASE_START,
+                }
+            ),
+            expected_light=True,
+        ),
+        Case(
+            "two changed files, one test",
+            mixed,
+            plain_class,
+            api=api_fixture({"now_sha": BASE_START}),
+            counts=("2", "1"),
         ),
         Case(
             "gate API unreadable",
@@ -566,6 +647,7 @@ def main() -> None:
         check_scenario(wf, all_filters, case)
 
     check_wiring(wf)
+    check_runner()
     result = subprocess.run(
         [sys.executable, str(GATE_COMPLETENESS)],
         cwd=REPO_ROOT,

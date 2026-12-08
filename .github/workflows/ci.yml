@@ -84,9 +84,9 @@ permissions:
 # 7. Push-delta class (PR `synchronize` only): `push_files` repeats the two
 #    class filters to diff event.before..after (equality asserted in Lint);
 #    `push_class` additionally requires a green CI Gate on before, a base tip
-#    unchanged from the green run's start to now (branch ref, not the stale
-#    event sha), and an unrewritten history. Reruns and non-PR events keep
-#    the full matrix.
+#    unchanged from the green run's creation to now (branch ref, not the
+#    stale event sha; created_at, not rerun start), and an unrewritten
+#    history. Reruns and non-PR events keep the full matrix.
 #    Only run_* flags carry the exclusion; never an `if` on a job.
 #
 # Adding a job: add a run_* output to `changes`, wire the job's if, add

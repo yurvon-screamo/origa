@@ -31,7 +31,6 @@ class PushFacts:
     changed_count: str = ""
     tests_count: str = ""
     gate_conclusion: str = ""
-    gate_at: str = ""
     base_at_start: str = ""
     base_now: str = ""
     history_behind: str = ""
@@ -53,7 +52,6 @@ def decide(f: PushFacts) -> tuple[bool, str]:
         ),
         (f.gate_error, "CI Gate read failed"),
         (f.gate_conclusion != "success", "CI Gate on before is not green"),
-        (not f.gate_at, "green CI Gate has no completion time"),
         (f.base_error, "base tip read failed"),
         (not f.base_at_start, "base tip at the run start is missing"),
         (not f.base_now, "current base tip is missing"),
@@ -98,7 +96,6 @@ def collect(
     if gate_error:
         errors.append("no completed CI Gate on before")
     conclusion = str(gate.get("conclusion") or "")
-    gate_at = str(gate.get("completed_at") or "")
     match = RUN_ID.search(str(gate.get("details_url") or ""))
     run_id = match.group(1) if match else ""
 
@@ -106,7 +103,9 @@ def collect(
     if run_id:
         run = call(f"/repos/{repo}/actions/runs/{run_id}")
         if isinstance(run, Mapping):
-            started = str(run.get("run_started_at") or run.get("created_at") or "")
+            # On rerun run_started_at moves, while the merge commit was
+            # built at creation time — created_at is the base moment.
+            started = str(run.get("created_at") or run.get("run_started_at") or "")
     base_at_start = ""
     if started:
         commits = call(
@@ -136,7 +135,6 @@ def collect(
         changed_count=inputs["changed_count"],
         tests_count=inputs["tests_count"],
         gate_conclusion=conclusion,
-        gate_at=gate_at,
         base_at_start=base_at_start,
         base_now=base_now,
         history_behind=behind,
@@ -161,6 +159,23 @@ def api_get(path: str) -> object:
         return json.load(response)
 
 
+def run(
+    inputs: Mapping[str, str],
+    output: str,
+    fetch: Callable[[str], object],
+    log: Callable[[str], None],
+) -> bool:
+    facts, errors = collect(inputs, fetch)
+    for error in errors:
+        log(f"::warning::push delta: {error}")
+    light, reason = decide(facts)
+    if output:
+        with Path(output).open("a", encoding="utf-8") as stream:
+            stream.write(f"tests_only={'true' if light else 'false'}\n")
+    log(f"push delta: {reason}")
+    return light
+
+
 def main() -> int:
     inputs = {
         "repo": os.getenv("GITHUB_REPOSITORY", ""),
@@ -170,15 +185,11 @@ def main() -> int:
         "changed_count": os.getenv("PUSH_CHANGED_COUNT", ""),
         "tests_count": os.getenv("PUSH_TESTS_COUNT", ""),
     }
-    facts, errors = collect(inputs, api_get)
-    for error in errors:
-        print(f"::warning::push delta: {error}", file=sys.stderr)
-    light, reason = decide(facts)
-    output = os.getenv("GITHUB_OUTPUT")
-    if output:
-        with Path(output).open("a", encoding="utf-8") as stream:
-            stream.write(f"tests_only={'true' if light else 'false'}\n")
-    print(f"push delta: {reason}", file=sys.stderr)
+
+    def log(message: str) -> None:
+        print(message, file=sys.stderr)
+
+    run(inputs, os.getenv("GITHUB_OUTPUT", ""), api_get, log)
     return 0
 
 
