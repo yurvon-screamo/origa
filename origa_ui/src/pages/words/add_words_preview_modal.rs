@@ -509,7 +509,7 @@ pub(super) fn PreviewStage(
     let addable_forms = addable_base_forms(&analyzed_words);
 
     view! {
-        <div>
+        <div data-testid="words-drawer-preview">
             <Text size=TextSize::Small variant=TypographyVariant::Muted>
                 {move || {
                     i18n.get_keys().words().found_words().inner().to_string()

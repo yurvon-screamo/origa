@@ -107,6 +107,7 @@ pub fn AnalyzedWordItem(
                     <Show when=move || !status_icon_stored.get_value().is_empty() && !is_known>
                         <Tooltip text=Signal::derive(move || tooltip_stored.get_value()) placement_mode=TooltipPlacementMode::ForceBottom>
                             <span class=format!("{} opacity-60 group-hover:opacity-100 transition-opacity", icon_class_stored.get_value())
+                                  data-testid=move || if is_duplicate { "analyzed-duplicate-badge" } else { "analyzed-new-badge" }
                                   inner_html=status_icon_stored.get_value()
                             />
                         </Tooltip>
