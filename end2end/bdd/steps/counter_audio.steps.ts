@@ -43,14 +43,19 @@ Given(
     await page.route("**/counters/audio/*.opus", (route) =>
       route.fulfill({ status: 404, body: "" }),
     );
-    await page.evaluate(async () => {
-      const cache = await caches.open(CDN_CACHE_NAME);
-      for (const request of await cache.keys()) {
-        if (request.url.endsWith(PRECACHE_MARKER)) {
-          await cache.delete(request);
+    // The callback is serialized into the page: module constants must be
+    // passed as an argument, not closed over.
+    await page.evaluate(
+      async ({ cacheName, marker }) => {
+        const cache = await caches.open(cacheName);
+        for (const request of await cache.keys()) {
+          if (request.url.endsWith(marker)) {
+            await cache.delete(request);
+          }
         }
-      }
-    });
+      },
+      { cacheName: CDN_CACHE_NAME, marker: PRECACHE_MARKER },
+    );
     await page.reload({ waitUntil: "domcontentloaded" });
     await page
       .getByTestId("counter-bindings-card")
@@ -61,25 +66,31 @@ Given(
     await expect
       .poll(
         () =>
-          page.evaluate(async () => {
-            const cache = await caches.open(CDN_CACHE_NAME);
-            const keys = await cache.keys();
-            return keys.some((r) => r.url.endsWith(PRECACHE_MARKER));
-          }),
+          page.evaluate(
+            async ({ cacheName, marker }) => {
+              const cache = await caches.open(cacheName);
+              const keys = await cache.keys();
+              return keys.some((r) => r.url.endsWith(marker));
+            },
+            { cacheName: CDN_CACHE_NAME, marker: PRECACHE_MARKER },
+          ),
         { timeout: 30_000, intervals: [500] },
       )
       .toBe(true);
     // Precache of the first load may have filled the Cache API before the
     // 404 route was installed. Drop those entries explicitly: timing of
     // the reload must not decide whether playback goes to the network.
-    await page.evaluate(async () => {
-      const cache = await caches.open(CDN_CACHE_NAME);
-      for (const request of await cache.keys()) {
-        if (request.url.includes("/counters/audio/")) {
-          await cache.delete(request);
+    await page.evaluate(
+      async ({ cacheName }) => {
+        const cache = await caches.open(cacheName);
+        for (const request of await cache.keys()) {
+          if (request.url.includes("/counters/audio/")) {
+            await cache.delete(request);
+          }
         }
-      }
-    });
+      },
+      { cacheName: CDN_CACHE_NAME },
+    );
     cdnRequestLog.length = 0;
     page.on("request", (request) => cdnRequestLog.push(request.url()));
   },
