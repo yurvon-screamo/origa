@@ -61,7 +61,10 @@ async function expectYesnoActionGap(page: Page): Promise<void> {
  * The visit never advances the card: the walk owns the reveal/advance split,
  * so a multi quiz, a normal card or a writing card costs one step and no
  * goal. The multi quiz is left to the walk (the submit button is its
- * discriminator — quiz options exist on both variants).
+ * discriminator — quiz options exist on both variants): the walk submits it
+ * and passes the result screen as a kindless step, and the goal it owes
+ * (`quiz`) stays open — a hand that deals the multi quiz first is a
+ * rejected candidate of the pin, not a shorter walk.
  */
 export async function visitCard(
   page: Page,

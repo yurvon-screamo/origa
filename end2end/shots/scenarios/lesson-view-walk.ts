@@ -11,7 +11,6 @@ import {
   REVEALS,
   advanceStep,
   settledKind,
-  waitForNextCard,
   type StepControls,
 } from "./review-body.ts";
 
@@ -51,8 +50,8 @@ const REVEAL_BY_KIND: Readonly<Partial<Record<LessonKind, string>>> = {
 
 /**
  * The advance controls a known kind owns. `normal` is absent on purpose: its
- * rating belongs to the scenario (Good vs Again), so the walk passes the
- * scenario's own list through.
+ * rating order belongs to the scenario (Good vs Again), so the walk passes
+ * the scenario's own rating controls through — see `advanceControls`.
  */
 const ADVANCES_BY_KIND: Readonly<
   Partial<Record<LessonKind, readonly string[]>>
@@ -75,8 +74,27 @@ const KINDLESS: StepControls = {
   advances: ["lesson-card-next-btn", "lesson-example-next"],
 };
 
-/** A step's probe budget: the card is already settled, a miss means the control is absent. */
-const STEP_TIMEOUT = 900;
+/**
+ * A step's wait for the answer side, which mounts after the reveal click: the
+ * card itself is already settled, so a miss means the control is absent.
+ */
+const STEP_TIMEOUT = 1_500;
+
+/** The rating controls of the scenario's advance list, in its own order. */
+const RATINGS = ["lesson-rating-btn-good", "lesson-rating-btn-again"] as const;
+
+function advanceControls(
+  kind: LessonKind,
+  advances: readonly string[],
+): readonly string[] {
+  if (kind !== "normal") return ADVANCES_BY_KIND[kind] ?? advances;
+  // A normal card advances by its rating; which rating (Good vs Again) is
+  // the scenario's call, so its own list decides the order.
+  const chosen = advances.filter((id) =>
+    RATINGS.some((rating) => rating === id),
+  );
+  return chosen.length > 0 ? chosen : RATINGS;
+}
 
 function stepControls(
   kind: LessonKind,
@@ -84,10 +102,9 @@ function stepControls(
 ): StepControls {
   if (kind === "unknown") return KINDLESS;
   const reveal = REVEAL_BY_KIND[kind];
-  const own = ADVANCES_BY_KIND[kind];
   return {
     reveals: reveal === undefined ? REVEALS : [reveal],
-    advances: own ?? advances,
+    advances: advanceControls(kind, advances),
   };
 }
 
@@ -124,8 +141,13 @@ export async function walkPinnedHand(
       .isVisible()
       .catch(() => false);
     if (complete) break;
+    // The settle wait of the next card lives here, not after the advance
+    // click: a probe of every control after each click costs its absence
+    // on every step, and this loop needs the kind anyway.
     const kind = await settledKind(page);
     if (kind !== "unknown") seen.push(kind);
+    // The re-pin procedure reads this log: a drift names the goals, only
+    // the log names the kinds the hand actually dealt.
     console.log(`[shots] card ${card}: kind ${kind}`);
     for (const goal of await walk.visit(page)) captured.add(goal);
     const passed = new Set<string>([...seen, ...captured]);
@@ -140,7 +162,6 @@ export async function walkPinnedHand(
       STEP_TIMEOUT,
     );
     if (advanced === "stop") break;
-    if (!(await waitForNextCard(page))) break;
   }
   expectPinnedHand(seen, pin.expect);
   expectPinnedGoals(captured, walk.goals, pin.expect.withinCards);

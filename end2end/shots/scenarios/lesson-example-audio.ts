@@ -66,14 +66,15 @@ export const lessonExampleAudioScenario: ShotScenario = {
         ) {
           return [];
         }
-        if (
-          await isVisible(
-            current.getByTestId("lesson-example-unavailable"),
-            2_000,
-          )
-        ) {
-          return [];
-        }
+        // An unavailable card mounts its notice with the card itself
+        // (`example_recall_card.rs`, the `load_failed` branch), and the
+        // card above is already waited for: the state is read as it is
+        // instead of paying a miss timeout on every example card.
+        const unavailable = await current
+          .getByTestId("lesson-example-unavailable")
+          .isVisible()
+          .catch(() => false);
+        if (unavailable) return [];
         if (
           !(await isVisible(
             current.getByTestId("lesson-example-audio"),

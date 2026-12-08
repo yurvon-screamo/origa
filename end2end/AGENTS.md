@@ -275,11 +275,13 @@ there are no rerolls for a pinned scenario.
   re-queues the word) is passed as `advances`, not baked into a walk.
 - **The window counts steps.** A step is the question side of a card
   together with its reveal and advance; the answer side takes no step. A
-  screen without a kind but with an advance control (a quiz result, an
-  unavailable example card) takes a step and is not a drift — the walk
-  must get past it. A writing card reveals by drawing strokes, has no
-  advance control, and ends the walk. Scenarios that drive their own loop
-  (`lesson-phrase-listen`, `lesson-example-recall`) count cards, not
+  screen without a kind but with an advance control takes a step and is
+  not a drift — the walk must get past it. That includes the result screen
+  the walk's own advance click produced (a multi quiz: submit unmounts the
+  options, the result keeps `quiz-feedback-strip` and the next button) and
+  an unavailable example card. A writing card reveals by drawing strokes,
+  has no advance control, and ends the walk. Scenarios that drive their own
+  loop (`lesson-phrase-listen`, `lesson-example-recall`) count cards, not
   steps: `atCard` is a 1-based card number.
 - **Drift, not reroll.** Every frame a pinned scenario promises is a goal:
   a frame whose marker does not settle leaves the goal open, and the run

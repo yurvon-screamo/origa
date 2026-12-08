@@ -75,13 +75,15 @@ test("the completion screen ends the walk without a click and the miss is a drif
 test("a card without controls ends the walk and the goal miss is a drift", async () => {
   // The hand went on after the first card but the next screen carries no
   // control at all: the walk ends there and the missing goal is a drift.
+  // The screen still takes a visit — its controls are what proves the hand
+  // ended, and the visit is harmless on a screen with no action.
   const hand = cards({ kind: "normal" }, { kind: "unknown" });
 
   await assert.rejects(
     walk(hand, () => [], { kind: "normal" }),
     /scenario goals \[hit\] not captured within 5 cards/,
   );
-  assert.deepEqual(hand.visited, ["normal"]);
+  assert.deepEqual(hand.visited, ["normal", "unknown"]);
   assert.deepEqual(hand.clicked, [
     "reveal:lesson-show-answer-btn",
     "advance:lesson-rating-btn-again",
@@ -136,7 +138,8 @@ test("the walk passes the result screen its own submit produced", async () => {
 
 test("a step probes its own controls, not the whole reveal list", async () => {
   // A blind scan of six reveal ids and seven advance ids is 18-37 s of
-  // timeouts on one card; the step knows its kind, so it probes that kind.
+  // timeouts on one card; the step knows its kind, so it reads that kind's
+  // own reveal without waiting and probes only its own advance control.
   const hand = cards({ kind: "yesno" }, { kind: "yesno" });
   let visits = 0;
 
@@ -149,22 +152,10 @@ test("a step probes its own controls, not the whole reveal list", async () => {
     { kind: "yesno" },
   );
 
-  // The step probes the kind's own pair first; the rest of the list is the
-  // next-card wait, not a reveal scan.
-  assert.deepEqual(hand.probed.slice(0, 2), [
-    "yesno-no-btn",
-    "lesson-card-next-btn",
-  ]);
-  for (const foreign of [
-    "audio-recall-reveal-btn",
-    "lesson-example-reveal",
-    "counter-binding-show-answer-btn",
-  ]) {
-    assert.ok(
-      !hand.probed.includes(foreign),
-      `probed a foreign control: ${foreign}`,
-    );
-  }
+  // One wait for the whole walk: the answer side of the first card, which
+  // mounts after the reveal. The second card is the goal, so the walk stops
+  // on the visit without advancing it.
+  assert.deepEqual(hand.probed, ["lesson-card-next-btn"]);
 });
 
 test("an exhausted window is a drift naming the kinds it saw", async () => {
