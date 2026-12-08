@@ -17,7 +17,7 @@ export const PRESET_IDS = [
   "fresh",
   "grammar-practice",
   "onboarded",
-  "scoring-n5",
+  "counter-scoring",
   "onboarded-history",
   "irodori-nyuumon",
   "onboarding-summary",

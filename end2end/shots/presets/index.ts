@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { acquaintanceHand } from "./acquaintance-hand.ts";
+import { counterScoring } from "./counter-scoring.ts";
 import { counterDue } from "./counter-due.ts";
 import { dueCardForms } from "./due-card-forms.ts";
 import { dueCorpus } from "./due-corpus.ts";
@@ -18,7 +19,6 @@ import { onboardingSummary } from "./onboarding-summary.ts";
 import { phraseDashRun } from "./phrase-dash-run.ts";
 import { phraseListen } from "./phrase-listen.ts";
 import type { PresetId } from "./registry.ts";
-import { scoringN5 } from "./scoring-n5.ts";
 import { withWord } from "./with-word.ts";
 
 /** What a preset works with. */
@@ -49,7 +49,7 @@ export const presets: Record<PresetId, Preset> = {
   "due-hard-words": dueHardWords,
   "due-words": dueWords,
   onboarded,
-  "scoring-n5": scoringN5,
+  "counter-scoring": counterScoring,
   "onboarded-history": onboardedHistory,
   "irodori-nyuumon": irodoriNyuumon,
   "onboarding-summary": onboardingSummary,

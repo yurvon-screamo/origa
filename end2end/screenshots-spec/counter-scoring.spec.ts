@@ -2,9 +2,9 @@
  * Screenshots for #808: the counter-suffix card in the onboarding scoring.
  *
  * The screen itself lives in `end2end/shots/scenarios/counter-scoring.ts`
- * — this file is the Playwright entry point for it. The scenario walks the
- * N5 scoring queue to the counter card; `SHOT_LABEL=before` captures the
- * earlier build (served on another port through SHOT_BASE_URL).
+ * — this file is the Playwright entry point for it. The preset seeds one
+ * new counter card, so the scoring queue opens on it; `SHOT_LABEL=before`
+ * captures the earlier build (served on another port through SHOT_BASE_URL).
  *
  * Run: bunx playwright test screenshots-spec/counter-scoring.spec.ts -c playwright.screenshots.config.ts
  * Env: SHOT_LABEL=after|before, SHOT_OUT_DIR=/tmp/opencode/screens-808

@@ -1,16 +1,19 @@
 import { expect } from "@playwright/test";
 
+import { waitForScoringReady } from "../../helpers/onboarding.ts";
 import { descriptors } from "../catalog.ts";
 import type { ShotScenario } from "../scenario.ts";
+import { waitForSyncToastToDisappear } from "./simple-page.ts";
 
 const COUNTER_TAG = "Счётный суффикс";
 
 /**
  * The counter card in the interactive assessment.
  *
- * The counters are the LAST section of the queue (sort order 4), so the
- * walk dismisses every preceding card with «Не знаю» — the per-click skip
- * is persisted, so the walk is resumable in principle.
+ * The `counter-scoring` preset seeds one new counter card, so the scoring
+ * queue opens on it: no walk through the imported corpus is needed. The
+ * tag check below is the guard — a scoring queue without the counter
+ * card completes the step instead and fails this scenario.
  */
 export const counterScoringScenario: ShotScenario = {
   ...descriptors["counter-scoring"],
@@ -21,25 +24,21 @@ export const counterScoringScenario: ShotScenario = {
     const variant = process.env.SHOT_COUNTER_VARIANT ?? "after";
     const isBefore = variant === "before";
 
+    await page.goto("/onboarding");
+    await expect(page.getByTestId("onboarding-scoring-step")).toBeVisible({
+      timeout: 60_000,
+    });
+    await waitForScoringReady(page, 60_000);
+    await waitForSyncToastToDisappear(page);
+
     const step = page.getByTestId("onboarding-scoring-step");
-    const tag = step.locator("span.tag").first();
-    const dontKnow = page.getByTestId("scoring-step-dont-know");
-    let reachedCounter = false;
-    for (let index = 0; index < 2500; index++) {
-      const cardTag = (
-        (await tag.textContent().catch(() => null)) ?? ""
-      ).trim();
-      if (!cardTag) break; // queue exhausted — the counter was not reached
-      if (cardTag === COUNTER_TAG) {
-        reachedCounter = true;
-        break;
-      }
-      await dontKnow.click();
-      await expect(dontKnow).toBeEnabled({ timeout: 10_000 });
-    }
+    const cardTag = (
+      (await step.locator("span.tag").first().textContent()) ?? ""
+    ).trim();
+    const reachedCounter = cardTag === COUNTER_TAG;
     expect(
       reachedCounter,
-      "counter card must appear in the N5 scoring queue",
+      "counter card must appear in the seeded scoring queue",
     ).toBe(true);
 
     // The fix's DOM contract: the counter question is plain text (no
