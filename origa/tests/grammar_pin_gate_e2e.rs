@@ -16,17 +16,17 @@
 //! checked. The other five corpus consumers (radicals, translation,
 //! dictionary, tokenizer, well-known sets) get the same two-mode absence
 //! proof here — the corpus-less CI step only covers the lib suite. The
-//! the `utils` consumer `word_identity_table_contract` is covered too: the
-//! artifact lookup includes the `utils` build tree, and the generic absence
-//! case spawns it in both modes. The two precompute consumers
-//! (`grammar_precompute_readings`, `precompute_skip`) resolve corpus roots
-//! as `$ORIGA_CDN_DIR` plus a `<workspace>/cdn` fallback; in CI that fallback
-//! is seeded, so a sandboxed override cannot force their absence branch and
-//! the generic skip-marker assertion would be false there. Their gate wiring
-//! is exercised by their own suites, not by this guard. Their drift pins are
-//! different files (word-identity chunks, precompute blobs, SudachiDict), so
-//! the grammar-drift and EISDIR cases stay scoped to the three grammar
-//! binaries. Every harness runs with `--nocapture` so markers are visible.
+//! the three `utils` consumers (`word_identity_table_contract`,
+//! `grammar_precompute_readings`, `precompute_skip`) stay outside this guard
+//! by construction: it runs in profiles that build only `origa` (the
+//! `cargo llvm-cov -p origa` coverage job does not build utils binaries), and
+//! the precompute suites additionally resolve a second corpus root
+//! (`<workspace>/cdn`) that is seeded in CI, so a sandbox override cannot
+//! force their absence branch. Their gate wiring is exercised by their own
+//! suites, not here; covering them would require extending the coverage job
+//! as well as the lookup. Their drift pins are different files, so the
+//! grammar-drift and EISDIR cases stay scoped to the three grammar binaries.
+//! Every harness runs with `--nocapture` so markers are visible.
 //!
 //! A missing corpus binary or a stale one is a loud failure, not a skip:
 //! a guard that goes green without checking is the defect this suite
@@ -288,7 +288,6 @@ fn absent_corpus_fails_loud_in_ci(#[case] binary_name: &str) {
 #[case::dictionary("dictionary_data_audit")]
 #[case::tokenizer("tokenizer_audit")]
 #[case::well_known("well_known_sets_audit")]
-#[case::word_identity("word_identity_table_contract")]
 fn other_corpus_consumers_skip_locally_and_fail_in_ci(#[case] binary_name: &str) {
     let (stdout, stderr, status) = run_without_corpus(binary_name, false);
     assert!(

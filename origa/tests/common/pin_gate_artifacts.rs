@@ -128,22 +128,19 @@ fn scan_dir(dir: &Path, name: &str, best: &mut Option<CorpusBinary>) {
 
 /// Binary lookup for the corpus guard: the shared `<profile>/deps/` tree
 /// (the older cargo layout, common to all packages) and the package-scoped
-/// `build/origa` and `build/utils` branches (cargo 1.100 layout). The
-/// `origa` corpus suites and the `utils` consumer
-/// `word_identity_table_contract` are covered by name in the guard's case
-/// lists; the two precompute consumers have a two-root corpus contract that
-/// cannot be forced absent from this guard (see the guard's header).
+/// `build/origa` branch (cargo 1.100 layout). Only the eight `origa`
+/// binaries in the guard's case lists are covered. The three `utils`
+/// consumers stay outside: the coverage job builds only `origa`, so their
+/// binaries do not exist in that profile (see the guard's header).
 pub(crate) fn find_corpus_binary(name: &str) -> CorpusBinary {
     let base = profile_dir();
     let mut best = None;
     scan_dir(&base.join("deps"), name, &mut best);
-    for package in ["origa", "utils"] {
-        let builds = base.join("build").join(package);
-        if let Ok(entries) = fs::read_dir(&builds) {
-            for entry in entries.flatten() {
-                if entry.path().is_dir() {
-                    scan_dir(&entry.path().join("out"), name, &mut best);
-                }
+    let builds = base.join("build").join("origa");
+    if let Ok(entries) = fs::read_dir(&builds) {
+        for entry in entries.flatten() {
+            if entry.path().is_dir() {
+                scan_dir(&entry.path().join("out"), name, &mut best);
             }
         }
     }
@@ -151,10 +148,9 @@ pub(crate) fn find_corpus_binary(name: &str) -> CorpusBinary {
         panic!(
             "corpus binary `{name}` not found under {} — searched \
              `<carrier>/<profile>/deps/{name}-<hash>` (old layout) and \
-             `<carrier>/<profile>/build/{{origa,utils}}/<hash>/out/{name}-<hash>` (new layout); \
-             build the corpus suites first with `cargo test --workspace --exclude \
-             origa_landing` (full suite), then check CARGO_BUILD_BUILD_DIR / \
-             CARGO_TARGET_DIR / .cargo/config.toml",
+             `<carrier>/<profile>/build/origa/<hash>/out/{name}-<hash>` (new layout); \
+             build the corpus suites first with `cargo test -p origa` (full suite), then \
+             check CARGO_BUILD_BUILD_DIR / CARGO_TARGET_DIR / .cargo/config.toml",
             base.display()
         )
     })
