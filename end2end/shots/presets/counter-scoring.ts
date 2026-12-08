@@ -14,7 +14,7 @@ const COUNTER_CARD_ID = "01JCBZ8QK0AX4W7YH2Z5P9T3GE";
 const RESUMED_SET_ID = "__counter_scoring_preset__";
 
 /**
- * The scoring step with one new counter card (本) in the queue.
+ * The scoring step with one new counter card (つ) in the queue.
  *
  * The scoring queue is built from the new cards of the knowledge set and
  * sorted by `CardType::sort_order` (Counter is last). Importing the whole
@@ -41,7 +41,7 @@ export async function counterScoring(context: PresetContext): Promise<void> {
       card_id: COUNTER_CARD_ID,
       card: {
         Counter: {
-          suffix: "本",
+          suffix: "つ",
           bindings: [],
         },
       },

@@ -85,7 +85,7 @@ test("seeds exactly one new counter card ahead of scoring", async () => {
     memory_history: Record<string, unknown>;
   };
   assert.equal(card.card_id, COUNTER_CARD_ID);
-  assert.equal(card.card.Counter.suffix, "本");
+  assert.equal(card.card.Counter.suffix, "つ");
   assert.deepEqual(card.card.Counter.bindings, []);
   assert.deepEqual(card.memory_history, {});
 });
