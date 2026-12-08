@@ -31,12 +31,17 @@ export function setAdminPassword(): void {
   );
 
   if (result.error || result.status !== 0) {
-    const status = result.status ?? "unknown";
     const stderr = String(result.stderr ?? "")
       .trim()
       .replaceAll(password, "[redacted]");
+    const reason = result.error
+      ? `${result.error.name}: ${result.error.message}`.replaceAll(
+          password,
+          "[redacted]",
+        )
+      : `trail exited with ${String(result.status)}`;
     throw new Error(
-      `Failed to change admin password for ${email}: trail exited with ${status}${stderr ? `: ${stderr}` : ""}. E2E run aborted.`,
+      `Failed to change admin password for ${email}: ${reason}${stderr ? `: ${stderr}` : ""}. E2E run aborted.`,
     );
   }
 }

@@ -25,14 +25,22 @@ interface Call {
 }
 
 let calls: Call[] = [];
-let failure: { status: number; stderr: string } | null = null;
+let failure: {
+  status: number | null;
+  stderr: string;
+  error?: Error;
+} | null = null;
 
 mock.module("node:child_process", {
   namedExports: {
     spawnSync: (command: string, args: string[], options: unknown) => {
       calls.push({ command, args, options });
       if (failure) {
-        return { status: failure.status, stderr: failure.stderr };
+        return {
+          status: failure.status,
+          stderr: failure.stderr,
+          error: failure.error,
+        };
       }
       return { status: 0, stderr: "" };
     },
@@ -77,6 +85,51 @@ test("setAdminPassword is fatal on a CLI failure and does not print the password
       const message = error instanceof Error ? error.message : String(error);
       assert.match(message, /admin@localhost/);
       assert.match(message, /trail exited with 1: permission denied/);
+      assert.doesNotMatch(message, /s3cr3t/);
+      return true;
+    },
+  );
+});
+
+test("setAdminPassword reports why the CLI could not start", () => {
+  setupEnv("s3cr3t");
+  failure = {
+    status: null,
+    stderr: "",
+    error: new Error("spawnSync trail ENOENT"),
+  };
+
+  assert.throws(
+    () => setAdminPassword(),
+    (error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      assert.match(message, /Error: spawnSync trail ENOENT/);
+      assert.doesNotMatch(message, /unknown/);
+      return true;
+    },
+  );
+});
+
+test("setAdminPassword reports a CLI timeout", () => {
+  setupEnv("s3cr3t");
+  failure = {
+    status: null,
+    stderr: "",
+    error: new Error("spawnSync trail ETIMEDOUT"),
+  };
+
+  assert.throws(() => setAdminPassword(), /Error: spawnSync trail ETIMEDOUT/);
+});
+
+test("setAdminPassword redacts the password from stderr", () => {
+  setupEnv("s3cr3t");
+  failure = { status: 1, stderr: "trail used s3cr3t and failed" };
+
+  assert.throws(
+    () => setAdminPassword(),
+    (error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      assert.match(message, /\[redacted\] and failed/);
       assert.doesNotMatch(message, /s3cr3t/);
       return true;
     },
