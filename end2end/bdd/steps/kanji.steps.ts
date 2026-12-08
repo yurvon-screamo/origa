@@ -321,7 +321,11 @@ Then("редкие чтения кандзи отображаются пригл
   }
   const gate = enrichedContentGate(READING_FREQUENCIES_PINNED, rareCount > 0);
   if (gate === "pinned-skip") {
-    return; // Explicitly pinned pre-deploy window — a decision, not a silence.
+    console.warn(
+      "READING_FREQUENCIES_PINNED is false: rare-readings assertion skipped " +
+        "by an explicit fixtures PR for the pre-deploy window",
+    );
+    return;
   }
   if (gate === "fail") {
     throw new Error(
@@ -336,9 +340,8 @@ Then("редкие чтения кандзи отображаются пригл
 });
 
 Then("частые чтения кандзи отображаются обычным стилем", async ({ page }) => {
-  // Same back-compat path as 'редкие чтения': if no rare tags exist (pre-deploy
-  // CDN), normal tags still render with data-rare="false". This step always
-  // requires normal tags to be present.
+  // Normal tags render regardless of the reading-frequency pin: this step
+  // always requires them and never takes the pinned-skip branch.
   const detail = page.getByTestId("kanji-detail");
   const normalTags = detail.locator('[data-rare="false"]');
   await expect(normalTags.first()).toBeVisible({ timeout: 10_000 });
