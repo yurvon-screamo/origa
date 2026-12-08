@@ -134,6 +134,9 @@ jobs:
               github.actor != 'dependabot[bot]' &&
               steps.delta_class.outputs.tests_only != 'true' &&
               steps.delta_class.outputs.docs_only != 'true' }}
+            # The corpus anchor test lives in scripts/tests and resolves
+            # $ORIGA_CDN_DIR: a python delta needs the artifact too, or
+            # that gate goes red for lack of corpus (skip-free CI).
             run_cdn_download: >-
               ${{ github.event_name != 'pull_request' ||
               (steps.components.outputs.core == 'true' ||
@@ -141,6 +144,7 @@ jobs:
               steps.components.outputs.tauri == 'true' ||
               steps.components.outputs.e2e == 'true' ||
               steps.components.outputs.utils == 'true' ||
+              steps.components.outputs.python == 'true' ||
               steps.components.outputs.ci == 'true') &&
               steps.delta_class.outputs.docs_only != 'true' }}
             run_test: >-
@@ -734,7 +738,11 @@ jobs:
         name: Python tests
         permissions:
             contents: read
-        needs: [changes]
+        # The corpus anchor test resolves $ORIGA_CDN_DIR; without the artifact
+        # it would fail on every python PR. run_python_tests is a subset of
+        # run_cdn_download (python/ci components were added there), so the
+        # dependency never creates an illegal skipped-dependency cascade.
+        needs: [changes, cdn-download]
         if: needs.changes.outputs.run_python_tests == 'true'
         runs-on: ubuntu-24.04
         timeout-minutes: 15
@@ -759,6 +767,15 @@ jobs:
 
             - name: Install dependencies
               run: uv sync --frozen --project scripts
+
+            - name: Download CDN artifact
+              # Same corpus root as the Rust suites: workflow env points
+              # $ORIGA_CDN_DIR at <workspace>/cdn. The anchor test fails
+              # loudly with this path if the unpack is missing.
+              uses: actions/download-artifact@v8
+              with:
+                  name: cdn-data
+                  path: cdn/
 
             - name: Run pytest
               # scripts/tests — the CDN tooling suites (including the media
@@ -910,25 +927,18 @@ jobs:
               with:
                   targets: wasm32-unknown-unknown
 
-            # Corpus-less half of the skip contract (ADR-083): this job's only
-            # corpus seeding is the artifact unpack below, so this step always
-            # runs the absent branch — fixtures probe, skip, early-return. A
-            # regression back to unwrap()/expect() on a corpus fixture turns
-            # it red. The empty override is the canonical unset (ADR-024,
-            # unit-pinned in corpus.rs), so resolution falls back to
-            # ~/origa-cdn, which never exists on a fresh runner —
-            # deterministic regardless of step order. Exit code is the whole
-            # assert: skip markers are deliberately not grepped (ADR-083:
-            # markers are visibility, not gates).
+            # Local-skip contract (ADR-083): the lib suite must stay green on
+            # an unseeded machine — every corpus fixture probes and bails out
+            # instead of unwrapping a missing path (PR #944 guard). `CI: ""`
+            # is the canonical unset (ADR-024), so the shared gate prints its
+            # marker instead of failing; the artifact unpack below seeds the
+            # later corpus-present suites. The corpus is absent here by
+            # construction regardless of step order; the step itself runs.
             - name: Run tests (corpus-less)
               env:
                   ORIGA_CDN_DIR: ""
+                  CI: ""
               # --no-fail-fast per the #933 pin: uniform with both suites.
-              # With a single lib test binary it cannot hide a second suite —
-              # the flag is inert here, but the no-fail-fast meta-test pins
-              # every cargo test step to either the flag or the per-job
-              # allowlist (test must not be allowlisted: it also hosts the
-              # multi-binary workspace suite).
               run: cargo test -p origa --lib --no-fail-fast
 
             - name: Download CDN artifact

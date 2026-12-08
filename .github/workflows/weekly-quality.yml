@@ -50,6 +50,11 @@ jobs:
         runs-on: ubuntu-24.04
         timeout-minutes: 60
         env:
+            # The corpus lands in <workspace>/cdn via the step below;
+            # origa::corpus resolves $ORIGA_CDN_DIR first, so without this
+            # override CI would look at ~/origa-cdn and fail every
+            # corpus-dependent test as an unseeded machine.
+            ORIGA_CDN_DIR: ${{ github.workspace }}/cdn
             ORIGA_CDN_BASE_URL: "https://${{ vars.ORIGA_CDN_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}"
             # Read by the Qlty publish step below. Empty (no secret
             # configured) = publishing stays off and the trend lives in

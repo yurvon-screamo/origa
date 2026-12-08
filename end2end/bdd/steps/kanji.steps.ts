@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { Given, When, Then } from "../fixtures";
 import { KanjiPage } from "../../pages";
+import { enrichedContentGate } from "../../helpers/corpus_pin";
 import { waitUntilStable } from "../../helpers/wait";
 
 /**
@@ -9,6 +10,15 @@ import { waitUntilStable } from "../../helpers/wait";
  * requested once the manifest is in the e2e mirror.
  */
 let reloadRequestLog: string[] = [];
+
+/**
+ * Deploy-window pin for rare readings. While pinned, a kanji.json without
+ * `reading_frequencies` fails the step: a green BDD run must mean the
+ * assertion was executed. Flip to `false` only in an explicit fixtures PR
+ * that documents the pre-deploy window, then flip it back after the
+ * enriched corpus is deployed.
+ */
+const READING_FREQUENCIES_PINNED = true;
 
 /** N5-set kanji that have no kanji_frames/kanji_animations art on the
  * CDN (verified against the deployed kanji_art_manifest.json). */
@@ -295,10 +305,10 @@ Then("редкие чтения кандзи отображаются пригл
   // the dictionary load and misreported "ReadingGroup is broken" on
   // slow cold loads.
   //
-  // Back-compat: when kanji.json lacks reading_frequencies (pre-deploy),
-  // NO reading is rare → data-rare="true" never appears → this step
-  // would fail. Detect that case and skip with an informative message
-  // rather than blocking the PR on data-not-yet-deployed.
+  // When kanji.json lacks reading_frequencies (pre-deploy), NO reading is
+  // rare → data-rare="true" never appears. That is not a passing assertion:
+  // fail with the remedy, or return only when the pin explicitly marks the
+  // deploy window as an accepted state.
   const detail = page.getByTestId("kanji-detail");
   const rareTags = detail.locator('[data-rare="true"]');
   const normalTags = detail.locator('[data-rare="false"]');
@@ -306,27 +316,32 @@ Then("редкие чтения кандзи отображаются пригл
     timeout: 15_000,
   });
   const rareCount = await rareTags.count();
-  if (rareCount === 0) {
-    const total = await normalTags.count();
-    if (total === 0) {
-      throw new Error(
-        "No reading tags rendered at all — ReadingGroup is broken",
-      );
-    }
+  if (rareCount === 0 && (await normalTags.count()) === 0) {
+    throw new Error("No reading tags rendered at all — ReadingGroup is broken");
+  }
+  const gate = enrichedContentGate(READING_FREQUENCIES_PINNED, rareCount > 0);
+  if (gate === "pinned-skip") {
     console.warn(
-      "Skipping 'rare readings' assertion: kanji.json on CDN lacks " +
-        "reading_frequencies. Deploy via scripts/enrich_kanji_reading_frequencies.py " +
-        "--apply && python scripts/deploy_cdn.py to enable.",
+      "READING_FREQUENCIES_PINNED is false: rare-readings assertion skipped " +
+        "by an explicit fixtures PR for the pre-deploy window",
     );
     return;
+  }
+  if (gate === "fail") {
+    throw new Error(
+      "Rare readings assertion not executed: kanji.json on CDN lacks " +
+        "reading_frequencies while the pin expects it. Deploy via " +
+        "scripts/enrich_kanji_reading_frequencies.py --apply && python " +
+        "scripts/deploy_cdn.py, or flip READING_FREQUENCIES_PINNED in an " +
+        "explicit fixtures PR for the pre-deploy window.",
+    );
   }
   expect(rareCount).toBeGreaterThanOrEqual(1);
 });
 
 Then("частые чтения кандзи отображаются обычным стилем", async ({ page }) => {
-  // Same back-compat path as 'редкие чтения': if no rare tags exist (pre-deploy
-  // CDN), normal tags still render with data-rare="false". This step always
-  // requires normal tags to be present.
+  // Normal tags render regardless of the reading-frequency pin: this step
+  // always requires them and never takes the pinned-skip branch.
   const detail = page.getByTestId("kanji-detail");
   const normalTags = detail.locator('[data-rare="false"]');
   await expect(normalTags.first()).toBeVisible({ timeout: 10_000 });

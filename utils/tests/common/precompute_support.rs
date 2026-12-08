@@ -20,14 +20,16 @@ pub fn output_text(output: &Output) -> String {
     )
 }
 
-/// Corpus roots in the same order the production scripts resolve them:
-/// the CI artifact unpack (`<workspace>/cdn`) first, then the machine seed
-/// (`$ORIGA_CDN_DIR` / `~/origa-cdn`, ADR-083).
+/// Corpus roots in contract order: the canonical resolver
+/// (`$ORIGA_CDN_DIR` / `~/origa-cdn`, ADR-083) first, then the legacy
+/// CI artifact unpack (`<workspace>/cdn`) as a fallback. The first root is
+/// the path named in corpus markers, so it must be the one everything else
+/// reads — a repo-local copy must not shadow the machine seed.
 pub fn corpus_roots() -> Vec<PathBuf> {
     let project_root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .expect("utils crate lives in the workspace root");
-    let mut roots = vec![project_root.join("cdn"), origa::corpus::cdn_dir()];
+    let mut roots = vec![origa::corpus::cdn_dir(), project_root.join("cdn")];
     roots.dedup();
     roots
 }

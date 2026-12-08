@@ -104,7 +104,7 @@ pub struct ProblemReport {
 /// Runs the full phrase corpus through the pipeline and collects every
 /// anomaly. F1 errors short-circuit per-phrase (no token classification).
 fn analyze_corpus(lang: NativeLanguage) -> Vec<ProblemReport> {
-    let loaded = ensure_all_dictionaries();
+    let loaded = ensure_all_dictionaries("translation_smoke discovery");
     let phrases = match load_phrase_texts_from_chunk("p0000.json") {
         Some(texts) if loaded => texts,
         _ => {
