@@ -20,7 +20,13 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ci_expr import eval_bool  # noqa: E402
-from classify_push_delta import PushFacts, collect, decide, run  # noqa: E402
+from classify_push_delta import (  # noqa: E402
+    PushFacts,
+    collect,
+    decide,
+    inputs_from_env,
+    run,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CI_FILE = REPO_ROOT / ".github" / "workflows" / "ci.yml"
@@ -226,7 +232,7 @@ def check_contract(wf: dict) -> None:
         "push classifier cannot read CI Gate without checks: read"
     )
     assert permissions.get("actions") == "read", (
-        "push classifier cannot read the green run start without actions: read"
+        "push classifier cannot read the green run creation without actions: read"
     )
     steps = wf["jobs"]["changes"]["steps"]
     classifiers = [s for s in steps if s.get("id") == "delta_class"]
@@ -289,6 +295,9 @@ def check_contract(wf: dict) -> None:
     assert "BASE_SHA" not in classifier_env, (
         "event base.sha is stale on synchronize; use the branch ref instead"
     )
+    assert classifier.get("continue-on-error") is not True, (
+        "push_class failures must be red, never a silent full matrix"
+    )
 
     for flag, expr in outputs.items():
         if flag.startswith("run_"):
@@ -332,11 +341,12 @@ def api_fixture(options: dict | None = None) -> dict[str, object]:
         },
         PATHS["run"]: {"created_at": created_at, "run_started_at": rerun_at},
         commits_path(created_at): [{"sha": opts.get("created_sha", BASE_START)}],
-        commits_path(rerun_at): [{"sha": opts.get("rerun_sha", BASE_START)}],
         commits_path(GATE_AT): [{"sha": opts.get("completion_sha", "5" * 40)}],
         PATHS["ref"]: {"object": {"sha": opts.get("now_sha", BASE_NOW)}},
         PATHS["compare"]: {"behind_by": opts.get("behind", 0)},
     }
+    if rerun_at != created_at:
+        api[commits_path(rerun_at)] = [{"sha": opts.get("rerun_sha", BASE_START)}]
     for path in opts.get("fail", ()):
         api.pop(path)
     return api
@@ -412,7 +422,23 @@ def check_wiring(wf: dict) -> None:
 
 
 def check_runner() -> None:
-    """Execute the env/output/log path, not just the pure decision."""
+    """Execute the env mapping, output and log paths, not just the decision."""
+    env = {
+        "GITHUB_REPOSITORY": REPO,
+        "BASE_REF": "master",
+        "BEFORE": BEFORE,
+        "AFTER": AFTER,
+        "PUSH_CHANGED_COUNT": "1",
+        "PUSH_TESTS_COUNT": "2",
+    }
+    assert inputs_from_env(env) == {
+        "repo": REPO,
+        "base_ref": "master",
+        "before": BEFORE,
+        "after": AFTER,
+        "changed_count": "1",
+        "tests_count": "2",
+    }
     inputs = {
         "repo": REPO,
         "base_ref": "master",
@@ -625,7 +651,7 @@ def main() -> None:
             ),
         ),
         Case(
-            "run start unreadable",
+            "run creation unreadable",
             mixed,
             plain_class,
             api=api_fixture({"fail": (PATHS["run"],), "now_sha": BASE_START}),

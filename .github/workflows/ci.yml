@@ -101,7 +101,7 @@ jobs:
         permissions:
             contents: read
             pull-requests: read
-            # Read CI Gate on the previous PR head and the green run's start.
+            # Read CI Gate on the previous PR head and the green run's creation.
             checks: read
             actions: read
         runs-on: ubuntu-latest
@@ -425,7 +425,7 @@ jobs:
                           - 'end2end/**/*.test.ts'
 
             # The classifier reads the API itself: current base tip from the
-            # branch ref, "then" from the start of the green workflow run.
+            # branch ref, "then" from the creation of the green workflow run.
             # Event base.sha is stale on synchronize and is never used here.
             - name: Classify push delta against last green head
               id: push_class

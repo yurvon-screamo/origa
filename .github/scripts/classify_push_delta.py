@@ -3,9 +3,9 @@
 
 The API answers are collected here, not in the workflow: scenarios inject a
 `fetch` callable and execute both the glue and the decision. "Now" is the
-current tip of the PR base branch, "then" is the base tip at the start of the
-green workflow run — not the stale base.sha from the event payload and not the
-gate completion time.
+current tip of the PR base branch, "then" is the base tip at the creation of
+the green workflow run — not the stale base.sha from the event payload, the
+gate completion time or a rerun start.
 """
 
 from __future__ import annotations
@@ -53,9 +53,9 @@ def decide(f: PushFacts) -> tuple[bool, str]:
         (f.gate_error, "CI Gate read failed"),
         (f.gate_conclusion != "success", "CI Gate on before is not green"),
         (f.base_error, "base tip read failed"),
-        (not f.base_at_start, "base tip at the run start is missing"),
+        (not f.base_at_start, "base tip at the run creation is missing"),
         (not f.base_now, "current base tip is missing"),
-        (f.base_at_start != f.base_now, "base moved during or after the green run"),
+        (f.base_at_start != f.base_now, "base moved after the green run creation"),
         (f.history_error, "history compare failed"),
         (f.history_behind != "0", "history rewritten"),
     )
@@ -75,7 +75,7 @@ def latest_gate(check_runs: Mapping) -> Mapping:
 def collect(
     inputs: Mapping[str, str], fetch: Callable[[str], object]
 ) -> tuple[PushFacts, list[str]]:
-    """Fetch the four answers and turn them into facts; never guess on error."""
+    """Fetch the five answers and turn them into facts; never guess on error."""
     repo = inputs["repo"]
     base_ref = inputs["base_ref"]
     before = inputs["before"]
@@ -119,7 +119,7 @@ def collect(
         base_now = str((ref.get("object") or {}).get("sha") or "")
     if not (started and base_at_start and base_now):
         base_error = True
-        errors.append("base tip at run start or current base tip unreadable")
+        errors.append("base tip at run creation or current base tip unreadable")
 
     comparison = call(f"/repos/{repo}/compare/{before}...{after}")
     behind = ""
@@ -176,15 +176,19 @@ def run(
     return light
 
 
-def main() -> int:
-    inputs = {
-        "repo": os.getenv("GITHUB_REPOSITORY", ""),
-        "base_ref": os.getenv("BASE_REF", ""),
-        "before": os.getenv("BEFORE", ""),
-        "after": os.getenv("AFTER", ""),
-        "changed_count": os.getenv("PUSH_CHANGED_COUNT", ""),
-        "tests_count": os.getenv("PUSH_TESTS_COUNT", ""),
+def inputs_from_env(env: Mapping[str, str]) -> dict[str, str]:
+    return {
+        "repo": env.get("GITHUB_REPOSITORY", ""),
+        "base_ref": env.get("BASE_REF", ""),
+        "before": env.get("BEFORE", ""),
+        "after": env.get("AFTER", ""),
+        "changed_count": env.get("PUSH_CHANGED_COUNT", ""),
+        "tests_count": env.get("PUSH_TESTS_COUNT", ""),
     }
+
+
+def main() -> int:
+    inputs = inputs_from_env(os.environ)
 
     def log(message: str) -> None:
         print(message, file=sys.stderr)
