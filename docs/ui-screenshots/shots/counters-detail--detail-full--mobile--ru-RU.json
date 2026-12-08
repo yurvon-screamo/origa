@@ -14,7 +14,7 @@
   "commit": "a4c82dcf493de209adfa5c205de404701e489041",
   "baseURL": "http://localhost:1843",
   "cdnBaseUrl": "http://localhost:8503",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/counters-detail--detail-full--mobile-6c00034a.png",
-  "uploadedSha256": "6c00034aeebc466711a27129d9b5aa9405581f2e655c8baba1c45a3b0df9ad98",
-  "uploadedAt": "2026-11-28T02:28:16.092Z"
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }
