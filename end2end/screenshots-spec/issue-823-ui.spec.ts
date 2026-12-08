@@ -5,7 +5,6 @@
  * mobile viewports.
  */
 import { test, expect } from "@playwright/test";
-import { LoginPage } from "../pages/login.page";
 import { getAdminToken, createTestUser } from "../fixtures/admin";
 import { APP_PORT } from "../shots/config.ts";
 import {
@@ -15,8 +14,7 @@ import {
 import {
   generateUniqueEmail,
   DEFAULT_TEST_PASSWORD,
-  waitForLoginComplete,
-  restoreDownloadConsent,
+  uiLogin,
 } from "../helpers/auth";
 
 const DESKTOP = { width: 1280, height: 800 };
@@ -29,39 +27,13 @@ test("words header + examples page screenshots", async ({ page }) => {
   const email = generateUniqueEmail();
   await createTestUser(token, csrfToken, email, DEFAULT_TEST_PASSWORD);
 
-  // Pre-approve the one-time resource download before any app script
-  // runs — otherwise the consent overlay intercepts every click on a
-  // fresh browser context. The app origin is passed in: addInitScript
-  // runs in every frame, and the served port is not a literal.
+  // uiLogin registers the consent init script before its goto and reports
+  // the failing step. Clear storage first so a fresh profile is exercised.
   const appOrigin = `http://localhost:${APP_PORT}`;
-  await page.context().addInitScript((origin: string) => {
-    if (window.location.origin === origin) {
-      window.localStorage.setItem("origa_resource_download_consented", "true");
-    }
-  }, appOrigin);
-
-  // Cold-start flake: the resource-loading overlay can intercept the
-  // first form interaction while bundles download — full retries, like
-  // helpers/auth uiLogin.
-  const login = new LoginPage(page);
-  let loggedIn = false;
-  for (let attempt = 1; attempt <= 3 && !loggedIn; attempt++) {
-    await page.setViewportSize(DESKTOP);
-    await page.goto("/", { waitUntil: "domcontentloaded" });
-    await page.evaluate(() => localStorage.clear());
-    await restoreDownloadConsent(page);
-    try {
-      await login.expandPasswordForm();
-      await login.fillEmail(email);
-      await login.fillPassword(DEFAULT_TEST_PASSWORD);
-      await login.submit();
-      await waitForLoginComplete(page);
-      loggedIn = true;
-    } catch {
-      loggedIn = false;
-    }
-  }
-  expect(loggedIn, "login must succeed within 3 attempts").toBe(true);
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => localStorage.clear());
+  await uiLogin(page, email, DEFAULT_TEST_PASSWORD, { baseURL: appOrigin });
   if (await isOnboardingShown(page)) {
     await completeOnboardingToScoring(page, { level: "N4" });
     const markAll = page.getByTestId("onboarding-mark-all-known");
