@@ -36,9 +36,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--opus-dir", required=True, type=Path)
     parser.add_argument("--report", required=True, type=Path)
     parser.add_argument("--simulate-postprocess", action="store_true")
-    parser.add_argument("--report-only", action="store_true", help="exit 0 even with failures")
+    parser.add_argument(
+        "--report-only", action="store_true", help="exit 0 even with failures"
+    )
     parser.add_argument("--limit", type=int, default=0, help="0 = full corpus")
-    parser.add_argument("--sample", type=Path, help="JSON list of [suffix, number] pairs")
+    parser.add_argument(
+        "--sample", type=Path, help="JSON list of [suffix, number] pairs"
+    )
     return parser.parse_args()
 
 
@@ -46,7 +50,10 @@ def main() -> None:
     args = parse_args()
     rows = load_readings(args.cdn_dir.expanduser(), args.version)
     if args.sample:
-        wanted = {(str(pair[0]), int(pair[1])) for pair in json.loads(args.sample.read_text(encoding="utf-8"))}
+        wanted = {
+            (str(pair[0]), int(pair[1]))
+            for pair in json.loads(args.sample.read_text(encoding="utf-8"))
+        }
         rows = [row for row in rows if (row["suffix"], row["number"]) in wanted]
     if args.limit > 0:
         rows = rows[: args.limit]
@@ -86,7 +93,9 @@ def main() -> None:
         flush=True,
     )
     args.report.parent.mkdir(parents=True, exist_ok=True)
-    args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    args.report.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     if passed != len(report) and not args.report_only:
         raise SystemExit(f"{len(report) - passed} clips failed G1b — do not deploy")
 

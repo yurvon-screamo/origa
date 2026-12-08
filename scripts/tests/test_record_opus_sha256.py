@@ -36,10 +36,19 @@ def test_records_the_digest_of_each_opus(tmp_path: Path, module: ModuleType) -> 
     import sys
 
     argv = sys.argv
-    sys.argv = ["record_opus_sha256", "--manifest", str(manifest), "--opus-dir", str(opus_dir)]
+    sys.argv = [
+        "record_opus_sha256",
+        "--manifest",
+        str(manifest),
+        "--opus-dir",
+        str(opus_dir),
+    ]
     try:
         module.main()
     finally:
         sys.argv = argv
     # Assert
-    assert json.loads(manifest.read_text())[0]["sha256"] == hashlib.sha256(b"opus-bytes").hexdigest()
+    assert (
+        json.loads(manifest.read_text())[0]["sha256"]
+        == hashlib.sha256(b"opus-bytes").hexdigest()
+    )

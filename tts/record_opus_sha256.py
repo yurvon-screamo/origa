@@ -29,7 +29,9 @@ def main() -> None:
         if not opus.is_file():
             raise SystemExit(f"missing opus for {row['id']}: {opus}")
         row["sha256"] = hashlib.sha256(opus.read_bytes()).hexdigest()
-    args.manifest.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
+    args.manifest.write_text(
+        json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     print(f"recorded sha256 for {len(rows)} opus objects", flush=True)
 
 

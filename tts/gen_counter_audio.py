@@ -151,11 +151,19 @@ def number_kanji(number: int) -> str:
         return KANJI_NUMBERS[number]
     if number < 20:
         return "十" + (KANJI_NUMBERS[number % 10] if number % 10 else "")
-    return KANJI_NUMBERS[number // 10] + "十" + (KANJI_NUMBERS[number % 10] if number % 10 else "")
+    return (
+        KANJI_NUMBERS[number // 10]
+        + "十"
+        + (KANJI_NUMBERS[number % 10] if number % 10 else "")
+    )
 
 
 def synth_text(row: dict, mode: str) -> str:
-    return f"{number_kanji(int(row['number']))}{row['suffix']}" if mode == "kanji" else str(row["reading"])
+    return (
+        f"{number_kanji(int(row['number']))}{row['suffix']}"
+        if mode == "kanji"
+        else str(row["reading"])
+    )
 
 
 def load_config(path: str) -> dict:
@@ -176,11 +184,19 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--total-shards", type=int, default=1)
     parser.add_argument("--gc-every", type=int, default=5)
     parser.add_argument("--limit", type=int, default=0, help="0 = full corpus")
-    parser.add_argument("--config", required=True, help="generation.json with pinned settings")
+    parser.add_argument(
+        "--config", required=True, help="generation.json with pinned settings"
+    )
     parser.add_argument("--synth-mode", choices=("kana", "kanji"), default="kana")
-    parser.add_argument("--voice-mode", choices=("per_reading", "per_suffix", "fixed_1"), default="per_reading")
+    parser.add_argument(
+        "--voice-mode",
+        choices=("per_reading", "per_suffix", "fixed_1"),
+        default="per_reading",
+    )
     parser.add_argument("--attempt", type=int, default=1)
-    parser.add_argument("--sample", type=Path, help="JSON list of [suffix, number] pairs")
+    parser.add_argument(
+        "--sample", type=Path, help="JSON list of [suffix, number] pairs"
+    )
     return parser.parse_args()
 
 
@@ -227,7 +243,11 @@ def generate(ctx: GenContext, row: dict) -> bool:
     voice = voice_index(row, len(ref_pool), voice_mode)
     random.seed(seed)
     torch.manual_seed(seed)
-    kwargs = {key: config[key] for key in ("do_sample", "temperature", "top_p", "top_k", "num_beams") if key in config}
+    kwargs = {
+        key: config[key]
+        for key in ("do_sample", "temperature", "top_p", "top_k", "num_beams")
+        if key in config
+    }
     try:
         model.infer(
             spk_audio_prompt=ref_pool[voice],
@@ -301,7 +321,10 @@ def main() -> None:
     full_rows = load_readings(Path(args.cdn_dir).expanduser())
     rows = full_rows[args.shard :: args.total_shards]
     if args.sample:
-        wanted = {(str(pair[0]), int(pair[1])) for pair in json.loads(args.sample.read_text(encoding="utf-8"))}
+        wanted = {
+            (str(pair[0]), int(pair[1]))
+            for pair in json.loads(args.sample.read_text(encoding="utf-8"))
+        }
         rows = [row for row in rows if (row["suffix"], row["number"]) in wanted]
         full_rows = rows
     if args.limit > 0:

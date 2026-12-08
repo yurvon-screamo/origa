@@ -13,6 +13,7 @@ import hashlib
 import json
 import math
 import subprocess
+import wave
 from array import array
 from pathlib import Path
 
@@ -40,14 +41,18 @@ def audio_id(suffix: str, number: int, reading: str, version: str) -> str:
         payload += "|v2"
     elif version != "v1":
         raise ValueError(f"unknown audio key version: {version}")
-    random_80 = int.from_bytes(hashlib.sha256(payload.encode("utf-8")).digest()[:10], "big")
+    random_80 = int.from_bytes(
+        hashlib.sha256(payload.encode("utf-8")).digest()[:10], "big"
+    )
     encoded = "".join(CROCKFORD[(random_80 >> (5 * i)) & 31] for i in range(15, -1, -1))
     return f"0000000000{encoded[:13]}TTS"
 
 
 def load_readings(cdn_dir: Path, version: str) -> list[dict[str, object]]:
     """Flatten ``counters/counters.json`` into rows with the requested key."""
-    data = json.loads((cdn_dir / "counters" / "counters.json").read_text(encoding="utf-8"))
+    data = json.loads(
+        (cdn_dir / "counters" / "counters.json").read_text(encoding="utf-8")
+    )
     rows: list[dict[str, object]] = []
     for entry in data["counters"]:
         suffix = str(entry["suffix"])
@@ -127,7 +132,10 @@ def verdict(measured: dict[str, object]) -> list[str]:
     per_mora = float(measured["sounding"]) / int(measured["moras"])
     if not SPM_MIN <= per_mora <= SPM_MAX:
         failures.append("spm")
-    for name, key in (("leading_field", "leading_field"), ("trailing_field", "trailing_field")):
+    for name, key in (
+        ("leading_field", "leading_field"),
+        ("trailing_field", "trailing_field"),
+    ):
         if not FIELD_MIN <= float(measured[key]) <= FIELD_MAX:
             failures.append(name)
     if not RMS_MIN <= float(measured["rms"]) <= RMS_MAX:
@@ -137,7 +145,9 @@ def verdict(measured: dict[str, object]) -> list[str]:
     return failures
 
 
-def postprocess(pcm: array[float]) -> tuple[array[float] | None, str | None, dict[str, float]]:
+def postprocess(
+    pcm: array[float],
+) -> tuple[array[float] | None, str | None, dict[str, float]]:
     """Level to -20 dBFS, then fix the fields; saturation goes to a retry.
 
     The gain is capped so the pre-codec peak stays at or below -1 dBFS. Fields
@@ -163,8 +173,12 @@ def postprocess(pcm: array[float]) -> tuple[array[float] | None, str | None, dic
     cut_right = max(0, int(round((trailing - want_tail) * SAMPLE_RATE)))
     end = len(normalised) - cut_right if cut_right else len(normalised)
     body = normalised[cut_left:end]
-    pad_left = array("f", [0.0]) * max(0, int(round((want_lead - leading) * SAMPLE_RATE)))
-    pad_right = array("f", [0.0]) * max(0, int(round((want_tail - trailing) * SAMPLE_RATE)))
+    pad_left = array("f", [0.0]) * max(
+        0, int(round((want_lead - leading) * SAMPLE_RATE))
+    )
+    pad_right = array("f", [0.0]) * max(
+        0, int(round((want_tail - trailing) * SAMPLE_RATE))
+    )
     result = array("f", pad_left + body + pad_right)
     info = {
         "pre_peak": pre_peak,
@@ -175,6 +189,19 @@ def postprocess(pcm: array[float]) -> tuple[array[float] | None, str | None, dic
         "want_trailing": want_tail,
     }
     return result, None, info
+
+
+def quantize_pcm16(pcm: array[float]) -> array[int]:
+    """Quantise float samples to the 16-bit carrier used by ``convert_opus.sh``."""
+    return array(
+        "h",
+        (max(-32768, min(32767, int(round(sample * 32767.0)))) for sample in pcm),
+    )
+
+
+def dequantize_pcm16(samples: array[int]) -> array[float]:
+    """Inverse of the carrier quantisation; used by the codec-stability test."""
+    return array("f", (sample / 32767.0 for sample in samples))
 
 
 def decode_opus(data: bytes) -> array[float]:
@@ -208,7 +235,9 @@ def decode_opus(data: bytes) -> array[float]:
 
 def encode_opus(pcm: array[float]) -> bytes:
     """Mirror ``convert_opus.sh``: 16-bit carrier, libopus 24k mono."""
-    samples = array("h", (max(-32768, min(32767, int(round(s * 32767.0)))) for s in pcm))
+    samples = array(
+        "h", (max(-32768, min(32767, int(round(s * 32767.0)))) for s in pcm)
+    )
     proc = subprocess.run(
         [
             "ffmpeg",
@@ -243,7 +272,16 @@ def encode_opus(pcm: array[float]) -> bytes:
 
 
 def read_pcm16_wav(path: Path) -> array[float]:
-    """Read a WAV through ffmpeg as float32 mono 24 kHz."""
+    """Read a 24 kHz mono 16-bit WAV without ffmpeg; other formats use ffmpeg."""
+    try:
+        with wave.open(str(path), "rb") as wav:
+            if wav.getnchannels() == 1 and wav.getsampwidth() == 2:
+                if wav.getframerate() == SAMPLE_RATE:
+                    samples = array("h")
+                    samples.frombytes(wav.readframes(wav.getnframes()))
+                    return dequantize_pcm16(samples)
+    except (wave.Error, OSError):
+        pass
     proc = subprocess.run(
         [
             "ffmpeg",
@@ -272,7 +310,9 @@ def write_pcm16_wav(path: Path, pcm: array[float]) -> None:
     """Write a 24 kHz mono 16-bit WAV — the carrier ``convert_opus.sh`` encodes."""
     import wave
 
-    samples = array("h", (max(-32768, min(32767, int(round(s * 32767.0)))) for s in pcm))
+    samples = array(
+        "h", (max(-32768, min(32767, int(round(s * 32767.0)))) for s in pcm)
+    )
     with wave.open(str(path), "wb") as wav:
         wav.setnchannels(1)
         wav.setsampwidth(2)

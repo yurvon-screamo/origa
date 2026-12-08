@@ -21,7 +21,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 @pytest.fixture(scope="module")
 def gate() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("asr_gate", REPO_ROOT / "tts" / "asr_gate.py")
+    spec = importlib.util.spec_from_file_location(
+        "asr_gate", REPO_ROOT / "tts" / "asr_gate.py"
+    )
     if spec is None or spec.loader is None:
         raise RuntimeError("cannot load tts/asr_gate.py")
     module = importlib.util.module_from_spec(spec)
@@ -66,7 +68,9 @@ def test_homophone_kanji_transcript_matches_by_reading(
     assert matched is True
 
 
-def test_kana_transcript_matches_directly(gate: ModuleType, furigana: dict[str, set[str]]) -> None:
+def test_kana_transcript_matches_directly(
+    gate: ModuleType, furigana: dict[str, set[str]]
+) -> None:
     # Arrange
     transcript = "いくつ"
     # Act
@@ -75,7 +79,9 @@ def test_kana_transcript_matches_directly(gate: ModuleType, furigana: dict[str, 
     assert matched is True
 
 
-def test_wrong_number_is_rejected(gate: ModuleType, furigana: dict[str, set[str]]) -> None:
+def test_wrong_number_is_rejected(
+    gate: ModuleType, furigana: dict[str, set[str]]
+) -> None:
     # Arrange
     transcript = "8日"
     # Act
@@ -84,7 +90,9 @@ def test_wrong_number_is_rejected(gate: ModuleType, furigana: dict[str, set[str]
     assert matched is False
 
 
-def test_empty_transcript_is_rejected(gate: ModuleType, furigana: dict[str, set[str]]) -> None:
+def test_empty_transcript_is_rejected(
+    gate: ModuleType, furigana: dict[str, set[str]]
+) -> None:
     # Arrange
     transcript = ""
     # Act
@@ -93,7 +101,9 @@ def test_empty_transcript_is_rejected(gate: ModuleType, furigana: dict[str, set[
     assert matched is False
 
 
-def test_transcribe_posts_multipart_to_the_ollama_route(gate: ModuleType, tmp_path: Path) -> None:
+def test_transcribe_posts_multipart_to_the_ollama_route(
+    gate: ModuleType, tmp_path: Path
+) -> None:
     # Arrange
     seen: dict[str, object] = {}
 
@@ -119,7 +129,9 @@ def test_transcribe_posts_multipart_to_the_ollama_route(gate: ModuleType, tmp_pa
     wav.write_bytes(b"RIFFfake-wav")
     try:
         # Act
-        text = gate.transcribe(wav, f"http://127.0.0.1:{server.server_port}", "asr-test:1", "Japanese")
+        text = gate.transcribe(
+            wav, f"http://127.0.0.1:{server.server_port}", "asr-test:1", "Japanese"
+        )
     finally:
         server.shutdown()
         server.server_close()

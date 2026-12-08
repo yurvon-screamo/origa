@@ -7,16 +7,16 @@ import { Given, Then } from "../fixtures";
 /// either call site mints a key absent from this table.
 const COUNTER_BINDING_CLIPS: Record<string, string> = {
   いっぽん: "counters/audio/0000000000A1A7DK2DEYD7YTTS.opus",
-  にほん: "counters/audio/0000000000FJV2468B2QPCETTS.opus",
-  さんぼん: "counters/audio/0000000000D8QPJDGHXVDPGTTS.opus",
-  よんほん: "counters/audio/0000000000QDVE23TQEZC5ATTS.opus",
-  ごほん: "counters/audio/00000000002SWG67WQ284SPTTS.opus",
-  ろっぽん: "counters/audio/0000000000X4MEVKAN2NZ2VTTS.opus",
-  ななほん: "counters/audio/00000000005958N4Y077JQRTTS.opus",
-  はっぽん: "counters/audio/0000000000JE5MCDZ56JFQPTTS.opus",
-  きゅうほん: "counters/audio/0000000000YYJT5K9NQFYJDTTS.opus",
-  じゅっぽん: "counters/audio/00000000006C3TCCWBBEB3VTTS.opus",
-  なんぼん: "counters/audio/000000000015N7MPPP57NX5TTS.opus",
+  にほん: "counters/audio/0000000000NY2JAECSZRTJVTTS.opus",
+  さんぼん: "counters/audio/0000000000F9CGKPQQW7HY5TTS.opus",
+  よんほん: "counters/audio/00000000000STMZ151TX2YNTTS.opus",
+  ごほん: "counters/audio/0000000000YHC19TEY472HQTTS.opus",
+  ろっぽん: "counters/audio/000000000001F4RDXDG41VRTTS.opus",
+  ななほん: "counters/audio/00000000005ZCZSM7T13B1DTTS.opus",
+  はっぽん: "counters/audio/0000000000DYC6GMNVNGAJ5TTS.opus",
+  きゅうほん: "counters/audio/0000000000KVQMQSJXMF6GATTS.opus",
+  じゅっぽん: "counters/audio/0000000000TFT01DY9R5GZCTTS.opus",
+  なんぼん: "counters/audio/0000000000DKHYW7M3E6RG9TTS.opus",
 };
 
 async function shownClip(page: Page): Promise<string> {

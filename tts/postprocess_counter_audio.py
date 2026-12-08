@@ -18,7 +18,12 @@ import argparse
 import json
 from pathlib import Path
 
-from counter_audio_signal import load_readings, postprocess, read_pcm16_wav, write_pcm16_wav
+from counter_audio_signal import (
+    load_readings,
+    postprocess,
+    read_pcm16_wav,
+    write_pcm16_wav,
+)
 
 
 def parse_args() -> argparse.Namespace:
@@ -29,7 +34,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--out-dir", required=True, type=Path)
     parser.add_argument("--report", type=Path)
     parser.add_argument("--limit", type=int, default=0, help="0 = full corpus")
-    parser.add_argument("--sample", type=Path, help="JSON list of [suffix, number] pairs")
+    parser.add_argument(
+        "--sample", type=Path, help="JSON list of [suffix, number] pairs"
+    )
     return parser.parse_args()
 
 
@@ -37,7 +44,10 @@ def main() -> None:
     args = parse_args()
     rows = load_readings(args.cdn_dir.expanduser(), args.version)
     if args.sample:
-        wanted = {(str(pair[0]), int(pair[1])) for pair in json.loads(args.sample.read_text(encoding="utf-8"))}
+        wanted = {
+            (str(pair[0]), int(pair[1]))
+            for pair in json.loads(args.sample.read_text(encoding="utf-8"))
+        }
         rows = [row for row in rows if (row["suffix"], row["number"]) in wanted]
     if args.limit > 0:
         rows = rows[: args.limit]
@@ -72,7 +82,9 @@ def main() -> None:
     print(f"postprocessed: {len(report)} rows, {counts}", flush=True)
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
-        args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        args.report.write_text(
+            json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
     broken = counts.get("missing", 0) + counts.get("silent", 0)
     if broken:
         raise SystemExit(f"{broken} rows are missing or silent — do not convert")

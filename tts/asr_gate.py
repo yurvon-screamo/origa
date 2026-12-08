@@ -28,8 +28,16 @@ from pathlib import Path
 SMALL_KANA = frozenset("ゃゅょゎぁぃぅぇぉ")
 DIGITS = "零一二三四五六七八九"
 KATA_START, KATA_END = 0x30A1, 0x30F6
-VOICING = (("ほ", "ぼ"), ("ひ", "び"), ("は", "ば"), ("こ", "ご"), ("た", "だ"),
-           ("き", "ぎ"), ("し", "じ"), ("す", "ず"))
+VOICING = (
+    ("ほ", "ぼ"),
+    ("ひ", "び"),
+    ("は", "ば"),
+    ("こ", "ご"),
+    ("た", "だ"),
+    ("き", "ぎ"),
+    ("し", "じ"),
+    ("す", "ず"),
+)
 MAX_CANDIDATES = 20_000
 
 
@@ -95,7 +103,9 @@ def token_readings(token: str, furigana: dict[str, set[str]]) -> set[str]:
     return readings
 
 
-def matches_reading(expected: str, transcript: str, furigana: dict[str, set[str]]) -> bool:
+def matches_reading(
+    expected: str, transcript: str, furigana: dict[str, set[str]]
+) -> bool:
     """True when the transcript is a written form of the expected kana reading.
 
     Whole-word, two-token and per-character dictionary lookups are tried;
@@ -133,8 +143,21 @@ def matches_reading(expected: str, transcript: str, furigana: dict[str, set[str]
 
 def decode_wav(opus: Path, target: Path) -> None:
     subprocess.run(
-        ["ffmpeg", "-v", "error", "-y", "-i", str(opus), "-ar", "16000",
-         "-ac", "1", "-c:a", "pcm_s16le", str(target)],
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-y",
+            "-i",
+            str(opus),
+            "-ar",
+            "16000",
+            "-ac",
+            "1",
+            "-c:a",
+            "pcm_s16le",
+            str(target),
+        ],
         check=True,
     )
 
@@ -143,9 +166,9 @@ def transcribe(wav: Path, endpoint: str, model: str, language: str) -> str:
     """POST the OpenAI-compatible transcription route; returns the transcript."""
     boundary = "----origa-asr-control"
     head = (
-        f"--{boundary}\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\n{model}\r\n"
-        f"--{boundary}\r\nContent-Disposition: form-data; name=\"language\"\r\n\r\n{language}\r\n"
-        f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"clip.wav\"\r\n"
+        f'--{boundary}\r\nContent-Disposition: form-data; name="model"\r\n\r\n{model}\r\n'
+        f'--{boundary}\r\nContent-Disposition: form-data; name="language"\r\n\r\n{language}\r\n'
+        f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="clip.wav"\r\n'
         "Content-Type: audio/wav\r\n\r\n"
     )
     body = head.encode() + wav.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
@@ -168,10 +191,22 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--model", default="ibm/granite5-speech:2b")
     parser.add_argument("--endpoint", default="http://127.0.0.1:11434")
     parser.add_argument("--language", default="Japanese")
-    parser.add_argument("--work-dir", type=Path, default=Path("/tmp/opencode/asr-control"))
-    parser.add_argument("--sample", type=Path, help="JSON list of [suffix, number] pairs")
-    parser.add_argument("--native-map", type=Path, help="JSON map of native .opus stem -> expected reading")
-    parser.add_argument("--swap", action="store_true", help="negative control: pair audio with another reading")
+    parser.add_argument(
+        "--work-dir", type=Path, default=Path("/tmp/opencode/asr-control")
+    )
+    parser.add_argument(
+        "--sample", type=Path, help="JSON list of [suffix, number] pairs"
+    )
+    parser.add_argument(
+        "--native-map",
+        type=Path,
+        help="JSON map of native .opus stem -> expected reading",
+    )
+    parser.add_argument(
+        "--swap",
+        action="store_true",
+        help="negative control: pair audio with another reading",
+    )
     parser.add_argument("--limit", type=int, default=0)
     return parser.parse_args()
 
@@ -183,9 +218,15 @@ def main() -> None:
     rows = load_readings(args.cdn_dir.expanduser(), args.version)
     if args.native_map:
         native = json.loads(args.native_map.read_text(encoding="utf-8"))
-        rows = [{"id": key, "suffix": "", "number": 0, "reading": reading} for key, reading in native.items()]
+        rows = [
+            {"id": key, "suffix": "", "number": 0, "reading": reading}
+            for key, reading in native.items()
+        ]
     if args.sample:
-        wanted = {(str(s), int(n)) for s, n in json.loads(args.sample.read_text(encoding="utf-8"))}
+        wanted = {
+            (str(s), int(n))
+            for s, n in json.loads(args.sample.read_text(encoding="utf-8"))
+        }
         rows = [r for r in rows if (r["suffix"], r["number"]) in wanted]
     if args.limit > 0:
         rows = rows[: args.limit]
@@ -199,7 +240,9 @@ def main() -> None:
         clip_id = str(row["id"])
         source = args.opus_dir / f"{clip_id}.opus"
         if not source.is_file():
-            report.append({"id": clip_id, "expected": row["reading"], "match": False, "asr": None})
+            report.append(
+                {"id": clip_id, "expected": row["reading"], "match": False, "asr": None}
+            )
             continue
         wav = args.work_dir / f"{clip_id}.wav"
         if not wav.is_file():
@@ -215,11 +258,16 @@ def main() -> None:
                 "match": matches_reading(str(row["reading"]), transcript, furigana),
             }
         )
-        print(f"{clip_id} {row['reading']} <- {transcript!r} {report[-1]['match']}", flush=True)
+        print(
+            f"{clip_id} {row['reading']} <- {transcript!r} {report[-1]['match']}",
+            flush=True,
+        )
     hits = sum(1 for row in report if row["match"])
     print(f"ASR {args.model}: {hits}/{len(report)} matched", flush=True)
     args.report.parent.mkdir(parents=True, exist_ok=True)
-    args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    args.report.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 """Contracts of the counter-suffix post-processor and G1b gate.
 
-Pure standard-library helpers plus ffmpeg; the ``python-tests`` job installs
+Pure standard-library signal helpers; the ``python-tests`` job installs
 only ``scripts/pyproject.toml`` (no numpy/soundfile), and the clips that these
 scripts decide to ship are immutable, so the definitions are pinned here.
 """
@@ -29,11 +29,16 @@ def signal() -> ModuleType:
     return module
 
 
-def tone(seconds: float, amplitude: float = 0.17, lead: float = 0.0, tail: float = 0.0) -> array[float]:
+def tone(
+    seconds: float, amplitude: float = 0.17, lead: float = 0.0, tail: float = 0.0
+) -> array[float]:
     """440 Hz tone with silent fields, 24 kHz mono."""
     rate = 24_000
     samples = [0.0] * int(round(lead * rate))
-    samples += [amplitude * math.sin(2 * math.pi * 440 * i / rate) for i in range(int(round(seconds * rate)))]
+    samples += [
+        amplitude * math.sin(2 * math.pi * 440 * i / rate)
+        for i in range(int(round(seconds * rate)))
+    ]
     samples += [0.0] * int(round(tail * rate))
     return array("f", samples)
 
@@ -58,7 +63,9 @@ def test_v2_key_differs_from_v1_and_keeps_the_tts_marker(signal: ModuleType) -> 
     assert len(v2) == 26 and v2.endswith("TTS")
 
 
-def test_postprocess_levels_a_quiet_take_and_pads_short_fields(signal: ModuleType) -> None:
+def test_postprocess_levels_a_quiet_take_and_pads_short_fields(
+    signal: ModuleType,
+) -> None:
     # Arrange
     pcm = tone(0.25, amplitude=0.005, lead=0.01, tail=0.01)
     # Act
@@ -112,7 +119,9 @@ def test_gate_rejects_a_clip_above_the_pace_boundary(signal: ModuleType) -> None
     assert result == ["spm"]
 
 
-def test_wav_roundtrip_keeps_the_gate_verdict(signal: ModuleType, tmp_path: Path) -> None:
+def test_wav_roundtrip_keeps_the_gate_verdict(
+    signal: ModuleType, tmp_path: Path
+) -> None:
     # Arrange
     pcm = tone(0.25, lead=0.05, tail=0.05)
     path = tmp_path / "clip.wav"
@@ -123,10 +132,10 @@ def test_wav_roundtrip_keeps_the_gate_verdict(signal: ModuleType, tmp_path: Path
     assert signal.verdict(signal.measure(decoded, "ひと")) == []
 
 
-def test_opus_roundtrip_keeps_the_gate_verdict(signal: ModuleType) -> None:
-    # Arrange
+def test_pcm16_carrier_keeps_the_gate_verdict(signal: ModuleType) -> None:
+    # Arrange: the same carrier as convert_opus.sh, without an ffmpeg dependency.
     pcm = tone(0.25, lead=0.05, tail=0.05)
     # Act
-    decoded = signal.decode_opus(signal.encode_opus(pcm))
+    decoded = signal.dequantize_pcm16(signal.quantize_pcm16(pcm))
     # Assert
     assert signal.verdict(signal.measure(decoded, "ひと")) == []

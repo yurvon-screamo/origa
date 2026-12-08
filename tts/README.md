@@ -138,7 +138,12 @@ The payload is `suffix|number|reading|v2`. Rust and Python derive the same key.
 Do not overwrite v1 objects.
 
 Pin the code at commit `d9e41aac89` (index-tts) and the weights at revision
-`c39ce5ba`. Keep transformers 4.52.1, tokenizers 0.21.0, huggingface_hub 0.36.2
+`c39ce5ba`. On first initialisation IndexTTS2 also downloads auxiliary models
+into `checkpoints/hf_cache`: `w2v-bert-2.0`, `campplus_cn_common.bin` and
+`bigvgan`. Pre-download them before the supervisor run. They are not covered
+by the weights revision pin.
+
+Keep transformers 4.52.1, tokenizers 0.21.0, huggingface_hub 0.36.2
 and descript-audiotools 0.7.2 in `pylib/`. Use the XPU torch from the existing
 translator environment.
 
