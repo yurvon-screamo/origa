@@ -30,6 +30,8 @@ const { captureListenHand, settledKind, settlePlayer } = await import(
 const SEEDED_TEXT = "今年の夏は！海！";
 /** The second seeded phrase — the other half of the pair the randomizer may deal. */
 const OTHER_SEEDED_TEXT = "分かんないの、分かんないんだよ";
+/** The caption the answer block shows while the dictionary warms up. */
+const DICT_LOADING_CAPTION = "Загрузка словарей…";
 const PIN = requiredPin("lesson-phrase-listen");
 const AT_CARD = PIN.expect.atCard ?? 1;
 
@@ -201,11 +203,7 @@ function fakeSink(page?: { spinner: boolean }): {
 }
 
 test("the walk captures the listen frames when the player settles", async () => {
-  const page = new QueuedPlayerPage();
-  page.cards = [
-    ...Array.from({ length: AT_CARD - 1 }, () => NORMAL_CARD),
-    LISTEN_CARD,
-  ];
+  const page = handWithListenAt(0);
   const { names, sink } = fakeSink();
 
   await captureListenHand(page as unknown as Page, sink);
@@ -215,11 +213,7 @@ test("the walk captures the listen frames when the player settles", async () => 
 
 test("the seed guard reads the stored hand before the lesson route", async () => {
   calls = [];
-  const page = new QueuedPlayerPage();
-  page.cards = [
-    ...Array.from({ length: AT_CARD - 1 }, () => NORMAL_CARD),
-    LISTEN_CARD,
-  ];
+  const page = handWithListenAt(0);
   const { sink } = fakeSink();
 
   await captureListenHand(page as unknown as Page, sink);
@@ -228,11 +222,7 @@ test("the seed guard reads the stored hand before the lesson route", async () =>
 });
 
 test("the walk fails before the frames when the player stays on its spinner", async () => {
-  const page = new QueuedPlayerPage();
-  page.cards = [
-    ...Array.from({ length: AT_CARD - 1 }, () => NORMAL_CARD),
-    LISTEN_CARD,
-  ];
+  const page = handWithListenAt(0);
   page.spinner = true;
   page.clearSpinnerOnEvaluate = false;
   const { names, sink } = fakeSink();
@@ -289,6 +279,8 @@ class QueuedPlayerPage {
   index = 0;
   chrome = new Set(["lesson-page"]);
   answerText = SEEDED_TEXT;
+  /** The dictionary caption stands in the sentence block until it is waited out. */
+  dictLoading = false;
   spinner = false;
   audioResets = 0;
   clearSpinnerOnEvaluate = true;
@@ -302,11 +294,20 @@ class QueuedPlayerPage {
       return {
         async waitFor(): Promise<void> {},
         evaluate: async (callback: (element: unknown) => string) =>
-          callback(fakeAnswerElement(this.answerText)),
+          callback(
+            fakeAnswerElement(
+              this.dictLoading ? DICT_LOADING_CAPTION : this.answerText,
+            ),
+          ),
       };
     }
     if (selector.includes("translator-dict-loading")) {
-      return { async waitFor(): Promise<void> {} };
+      return {
+        waitFor: async (): Promise<void> => {
+          // The caption is gone once the scenario has waited for it.
+          this.dictLoading = false;
+        },
+      };
     }
     const exists = (): boolean => {
       if (selector.includes("animate-spin")) return this.spinner;
@@ -367,16 +368,25 @@ class QueuedPlayerPage {
   }
 }
 
+/**
+ * A hand whose listen view opens `offset` cards away from the measured
+ * position: 0 is the pinned card, −1 and +1 are the two drifts.
+ */
+function handWithListenAt(offset: number): QueuedPlayerPage {
+  const page = new QueuedPlayerPage();
+  page.cards = [
+    ...Array.from({ length: AT_CARD - 1 + offset }, () => NORMAL_CARD),
+    LISTEN_CARD,
+  ];
+  return page;
+}
+
 test("the measured card frames the listen view and the answer after the player settles", async () => {
   // The pin names the exact card: the listen view must be dealt on that
   // number, not merely somewhere inside the wide window.
-  const page = new QueuedPlayerPage();
+  const page = handWithListenAt(0);
   // The player mounts on its spinner, as it does on a headless browser.
   page.spinner = true;
-  page.cards = [
-    ...Array.from({ length: AT_CARD - 1 }, () => NORMAL_CARD),
-    LISTEN_CARD,
-  ];
   const { names, spinners, sink } = fakeSink(page);
 
   await captureListenHand(page as unknown as Page, sink);
@@ -391,11 +401,7 @@ test("the other seeded phrase also proves the paired answer", async () => {
   // The randomizer may deal either card of the pair. Dropping one marker
   // from the answer check would pass a hand that deals the other phrase
   // only in the live capture, not in this suite.
-  const page = new QueuedPlayerPage();
-  page.cards = [
-    ...Array.from({ length: AT_CARD - 1 }, () => NORMAL_CARD),
-    LISTEN_CARD,
-  ];
+  const page = handWithListenAt(0);
   page.answerText = OTHER_SEEDED_TEXT;
   const { names, sink } = fakeSink();
 
@@ -405,11 +411,7 @@ test("the other seeded phrase also proves the paired answer", async () => {
 });
 
 test("a listen view one card past the measured position is a drift", async () => {
-  const page = new QueuedPlayerPage();
-  page.cards = [
-    ...Array.from({ length: AT_CARD }, () => NORMAL_CARD),
-    LISTEN_CARD,
-  ];
+  const page = handWithListenAt(1);
   const { names, sink } = fakeSink();
 
   await assert.rejects(
@@ -420,11 +422,7 @@ test("a listen view one card past the measured position is a drift", async () =>
 });
 
 test("a listen card showing a different phrase fails before its answer frame", async () => {
-  const page = new QueuedPlayerPage();
-  page.cards = [
-    ...Array.from({ length: AT_CARD - 1 }, () => NORMAL_CARD),
-    LISTEN_CARD,
-  ];
+  const page = handWithListenAt(0);
   page.answerText = "違うphrase";
   const { names, sink } = fakeSink();
 
@@ -436,11 +434,7 @@ test("a listen card showing a different phrase fails before its answer frame", a
 });
 
 test("an answer block carrying more than the seeded phrase fails before its answer frame", async () => {
-  const page = new QueuedPlayerPage();
-  page.cards = [
-    ...Array.from({ length: AT_CARD - 1 }, () => NORMAL_CARD),
-    LISTEN_CARD,
-  ];
+  const page = handWithListenAt(0);
   page.answerText = `${SEEDED_TEXT}別の文`;
   const { names, sink } = fakeSink();
 
@@ -452,11 +446,7 @@ test("an answer block carrying more than the seeded phrase fails before its answ
 });
 
 test("a listen view one card before the measured position is a drift", async () => {
-  const page = new QueuedPlayerPage();
-  page.cards = [
-    ...Array.from({ length: AT_CARD - 2 }, () => NORMAL_CARD),
-    LISTEN_CARD,
-  ];
+  const page = handWithListenAt(-1);
   const { names, sink } = fakeSink();
 
   await assert.rejects(
@@ -464,4 +454,18 @@ test("a listen view one card before the measured position is a drift", async () 
     /pinned lesson drifted: expected phrase-listen on card /,
   );
   assert.deepEqual(names, []);
+});
+
+test("the answer text is read only after the dictionary caption is gone", async () => {
+  // The dictionary mounts in phases: while it warms up, the sentence
+  // block shows a loading caption instead of the phrase. A read inside
+  // that window fails a healthy hand as a drift.
+  const page = handWithListenAt(0);
+  page.spinner = true;
+  page.dictLoading = true;
+  const { names, sink } = fakeSink();
+
+  await captureListenHand(page as unknown as Page, sink);
+
+  assert.deepEqual(names, ["phrase-listen-question", "phrase-listen-answer"]);
 });
