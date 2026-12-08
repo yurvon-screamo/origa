@@ -192,13 +192,13 @@ async fn sleep_ms(window: &web_sys::Window, ms: i32) {
 }
 
 #[wasm_bindgen_test]
-fn track_event_without_tracker_is_silent_no_op() {
+fn track_event_without_tracker_queues_event_without_installing_tracker() {
     let window = web_sys::window().expect("window in browser test");
     reset_umami_global(&window);
 
-    // Нет трекера: вызов не должен ни паниковать, ни бросить исключение,
-    // а событие обязано уйти в bounded-очередь. Раньше тест ассертил только
-    // отсутствие паники неявно и проходил даже при пустом no-op.
+    // With no tracker installed the event must be buffered exactly once,
+    // with its name and props intact, and the call must not install a
+    // tracker as a side effect. Delivery or give-up belongs to the flusher.
     track_event("orphan_event", &[("locale", "en")]);
 
     let pending =

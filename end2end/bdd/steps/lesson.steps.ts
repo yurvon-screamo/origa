@@ -101,37 +101,39 @@ Then("фронт тренировки показывает слово или а�
   const japanese = /[\u3040-\u30ff\u4e00-\u9faf]/;
   const audioButton = front.getByTestId("acquaintance-audio-front-play");
 
-  // У аудио-пробы три исхода, у каждого — своё ожидание:
+  // Текстовый фронт на Forward даёт и проигрыш монеты при доступном
+  // аудио, и недоступность аудио. Три исхода пробы:
   //   звук    — кнопка повтора видна, текст слова спрятан;
-  //   тишина  — аудио недоступно, монета дала текстовый фронт со словом;
-  //   ошибка  — сбой самого DOM-опроса: исключение НЕ глотается, шаг краснеет.
-  // Дизъюнкция `showsWord || showsAudio` и пустой catch делали все три
-  // состояния неразличимыми и пропускали сломанный аудио-фронт.
-  let audioCount: number;
-  let text: string;
+  //   тишина  — текстовый фронт со словом, кнопки нет;
+  //   ошибка  — сбой DOM-опроса: исключение падает шаг с причиной.
+  const state = { audioCount: 0, text: "" };
   try {
-    const deadline = Date.now() + 1_000;
-    do {
-      audioCount = await audioButton.count();
-      text = (await front.textContent()) ?? "";
-      if (audioCount > 0 || japanese.test(text)) break;
-      await page.waitForTimeout(50);
-    } while (Date.now() < deadline);
+    await expect
+      .poll(
+        async () => {
+          state.audioCount = await audioButton.count();
+          state.text = (await front.textContent()) ?? "";
+          return state.audioCount > 0 || japanese.test(state.text);
+        },
+        { timeout: 1_000, intervals: [50, 100, 200] },
+      )
+      .toBe(true);
   } catch (error) {
     throw new Error(`аудио-проба фронта тренировки упала: ${String(error)}`, {
       cause: error,
     });
   }
 
-  if (audioCount > 0) {
-    expect(audioCount, "аудио-фронт: ровно одна кнопка повтора").toBe(1);
-    expect(await audioButton.isVisible(), "аудио-фронт: кнопка видима").toBe(
-      true,
+  if (state.audioCount > 0) {
+    expect(state.audioCount, "аудио-фронт: ровно одна кнопка повтора").toBe(1);
+    await expect(audioButton, "аудио-фронт: кнопка видима").toBeVisible();
+    expect(state.text, "аудио-фронт прячет японское слово").not.toMatch(
+      japanese,
     );
-    expect(text, "аудио-фронт прячет японское слово").not.toMatch(japanese);
   } else {
-    expect(audioCount, "текстовый фронт: кнопки аудио нет").toBe(0);
-    expect(text, "текстовый фронт яп→рус показывает слово").toMatch(japanese);
+    expect(state.text, "текстовый фронт яп→рус показывает слово").toMatch(
+      japanese,
+    );
   }
 });
 

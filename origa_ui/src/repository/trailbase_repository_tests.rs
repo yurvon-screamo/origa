@@ -185,9 +185,11 @@ fn user_to_json_bumps_updated_at_on_the_wire() {
         .expect("RFC3339 stamp")
         .with_timezone(&chrono::Utc);
 
-    // Двусторонний контракт: штамп — это момент сборки wire-тела. Нижняя
-    // граница ловит устаревший штамп, верхняя — штамп из будущего; старое
-    // сравнение с `now() - 5s` пропускало оба случая.
+    // The wire stamp is the serialization instant: both bounds matter.
+    // A past stamp breaks the delta probe's freshness contract, a future
+    // stamp is not a real push moment. The old `now() - 5s` check caught
+    // only staleness beyond five seconds — it missed a future stamp and
+    // a stale-but-recent one.
     assert!(
         parsed >= before && parsed <= after,
         "the wire stamp must fall inside the serialization window [{before}, {after}], got: {wire_stamp}"
