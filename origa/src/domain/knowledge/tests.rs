@@ -1621,6 +1621,25 @@ mod companion_vocab_cards {
         }
     }
 
+    /// Редкая い-форма позже в списке не вытесняет существительное из
+    /// топ-3: у 煙 [煙突, 煙, 禁煙, 煙い] картой остаётся 煙, а не 煙い.
+    #[test]
+    fn rare_iform_does_not_displace_the_noun_from_the_top_three() {
+        real_dictionaries_or_skip!();
+
+        let mut knowledge_set = KnowledgeSet::new();
+        let created = knowledge_set.create_companion_vocab_cards("煙", &NativeLanguage::Russian);
+        let words: Vec<&str> = created
+            .iter()
+            .filter_map(|card| match card.card() {
+                Card::Vocabulary(vocab) => Some(vocab.word().text()),
+                _ => None,
+            })
+            .collect();
+
+        assert_eq!(words, vec!["煙突", "煙", "禁煙"]);
+    }
+
     #[test]
     fn create_companion_vocab_cards_returns_empty_for_unknown_kanji() {
         real_dictionaries_or_skip!();
@@ -2704,9 +2723,15 @@ fn merge_transfers_loser_memory_when_winner_arrives_with_the_tombstone() {
 }
 
 #[test]
-fn cleanup_rebases_a_single_example_card_and_counts_it() {
-    // Arrange
+fn cleanup_rebases_an_example_card_next_to_its_vocabulary_card() {
+    // Arrange: the vocabulary card 祭 exists, so the example 祭り follows it.
     let mut set = KnowledgeSet::new();
+    set.study_cards.insert(
+        ulid::Ulid::new(),
+        StudyCard::new(Card::Vocabulary(VocabularyCard::new(
+            Question::new("祭".to_string()).unwrap(),
+        ))),
+    );
     set.study_cards.insert(
         ulid::Ulid::new(),
         StudyCard::new(Card::Example(ExampleCard::new("祭り", 7))),
@@ -2718,16 +2743,49 @@ fn cleanup_rebases_a_single_example_card_and_counts_it() {
     // Assert
     assert_eq!(report.groups_merged, 0);
     assert_eq!(report.examples_rebased, 1);
-    let example = set.study_cards().values().next().unwrap();
+    let example = set
+        .study_cards()
+        .values()
+        .find(|sc| matches!(sc.card(), Card::Example(_)))
+        .unwrap();
     assert!(
         matches!(example.card(), Card::Example(card) if card.word() == "祭" && card.sentence_id() == 7)
     );
 }
 
+/// Без словарной карты под каноном пример не ребазируется: иначе он
+/// прицепился бы к слову, которого в колоде нет.
 #[test]
-fn cleanup_resolves_duplicate_example_cards_by_key_and_sentence_id() {
+fn cleanup_keeps_a_lone_example_card_as_typed() {
     // Arrange
     let mut set = KnowledgeSet::new();
+    set.study_cards.insert(
+        ulid::Ulid::new(),
+        StudyCard::new(Card::Example(ExampleCard::new("祭り", 7))),
+    );
+
+    // Act
+    let report = set.cleanup_word_identity();
+
+    // Assert
+    assert_eq!(report.examples_rebased, 0);
+    assert!(report.removed.is_empty());
+    let example = set.study_cards().values().next().unwrap();
+    assert!(
+        matches!(example.card(), Card::Example(card) if card.word() == "祭り" && card.sentence_id() == 7)
+    );
+}
+
+#[test]
+fn cleanup_resolves_duplicate_example_cards_by_key_and_sentence_id() {
+    // Arrange: the family vocabulary card makes the examples merge.
+    let mut set = KnowledgeSet::new();
+    set.study_cards.insert(
+        ulid::Ulid::new(),
+        StudyCard::new(Card::Vocabulary(VocabularyCard::new(
+            Question::new("祭".to_string()).unwrap(),
+        ))),
+    );
     let first = ulid::Ulid::new();
     let second = ulid::Ulid::new();
     set.study_cards.insert(
@@ -2742,13 +2800,23 @@ fn cleanup_resolves_duplicate_example_cards_by_key_and_sentence_id() {
     // Act
     let report = set.cleanup_word_identity();
 
-    // Assert
-    let winner = first.min(second);
-    let loser = first.max(second);
-    assert_eq!(report.removed, vec![loser]);
-    assert!(set.deleted_cards().contains(&loser));
-    assert!(set.study_cards().contains_key(&winner));
-    assert_eq!(set.study_cards().len(), 1);
+    // Assert: the example under the family card's surface wins.
+    assert_eq!(report.removed.len(), 1);
+    let survivor = if set.study_cards().contains_key(&first) {
+        first
+    } else {
+        second
+    };
+    assert!(set.deleted_cards().contains(&report.removed[0]));
+    assert_eq!(
+        set.study_cards().len(),
+        2,
+        "vocabulary card plus one example"
+    );
+    let example = set.study_cards().get(&survivor).unwrap();
+    assert!(
+        matches!(example.card(), Card::Example(card) if card.word() == "祭" && card.sentence_id() == 7)
+    );
 }
 
 #[test]

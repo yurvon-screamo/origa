@@ -1,5 +1,7 @@
+use crate::domain::keeps_in_batch;
 use crate::domain::{Card, OrigaError, StudyCard, VocabularyCard};
 use crate::traits::UserRepository;
+use std::collections::HashSet;
 use tracing::{debug, info, warn};
 
 #[derive(Debug, Clone)]
@@ -56,7 +58,20 @@ impl<'a, R: UserRepository> CreateCardsFromAnalysisUseCase<'a, R> {
         let mut skipped_words = Vec::new();
         let mut failed_words = Vec::new();
 
+        // Batch-level identity collapse: when the same family arrives as
+        // both the base and the い-form, only the canonical spelling is
+        // created. A lone base form keeps its typed spelling.
+        let batch: HashSet<String> = words
+            .iter()
+            .filter(|word| !is_counter_word(word))
+            .map(|word| word.base_form.clone())
+            .collect();
+
         for word in words {
+            if !is_counter_word(&word) && !keeps_in_batch(&word.base_form, &batch) {
+                skipped_words.push(word.base_form);
+                continue;
+            }
             match self.create_card(&mut user, &word).await {
                 Ok(card) => created_cards.push(card),
                 Err(OrigaError::DuplicateCard { .. }) => {
@@ -95,9 +110,7 @@ impl<'a, R: UserRepository> CreateCardsFromAnalysisUseCase<'a, R> {
     ) -> Result<StudyCard, OrigaError> {
         // Счётный суффикс из текста (POS Suffix из анализа + реестр):
         // словарная карта не нужна — контент живёт в реестре.
-        if word.part_of_speech == Some(crate::domain::PartOfSpeech::Suffix)
-            && crate::dictionary::counters::get_counter(&word.base_form).is_some()
-        {
+        if is_counter_word(word) {
             let mut counter = crate::domain::CounterCard::new(&word.base_form);
             counter.ensure_registry_bindings();
             return user.create_card(Card::Counter(counter));
@@ -121,6 +134,12 @@ impl<'a, R: UserRepository> CreateCardsFromAnalysisUseCase<'a, R> {
         let card = Card::Vocabulary(vocab_card);
         user.create_card(card)
     }
+}
+
+/// Счётный суффикс из текста: POS Suffix и запись в реестре счётчиков.
+fn is_counter_word(word: &WordToCreate) -> bool {
+    word.part_of_speech == Some(crate::domain::PartOfSpeech::Suffix)
+        && crate::dictionary::counters::get_counter(&word.base_form).is_some()
 }
 
 #[cfg(test)]

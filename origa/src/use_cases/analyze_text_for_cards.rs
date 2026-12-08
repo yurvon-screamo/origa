@@ -2,10 +2,14 @@ use super::writing_forms::{hiragana_reading, lemma_forms, verb_forms};
 use super::writing_list::is_writing_list_mode;
 use crate::{
     domain::tokenizer::TokenInfo,
-    domain::{JapaneseChar, JapaneseText, OrigaError, PartOfSpeech, User, tokenize_text},
+    domain::{
+        JapaneseChar, JapaneseText, OrigaError, PartOfSpeech, User, canonical_surface,
+        tokenize_text,
+    },
     traits::UserRepository,
 };
 use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
 use tracing::{debug, info};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -19,6 +23,11 @@ pub struct AnalyzedWord {
     /// не словарным словом. UI маркирует строку бейджем типа.
     #[serde(default)]
     pub is_counter: bool,
+    /// Строка — не представитель своей семьи в этом вводе: семейство уже
+    /// заведено другой строкой (青 при 青い). Счётные строки в проход не
+    /// входят — суффикс 人 и слово 人 живут разными картами.
+    #[serde(default)]
+    pub duplicate_in_selection: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -224,6 +233,7 @@ impl<'a, R: UserRepository> AnalyzeTextForCardsUseCase<'a, R> {
                 is_known: knowledge.is_known,
                 meaning: knowledge.meaning,
                 is_counter: false,
+                duplicate_in_selection: false,
             });
         }
 
@@ -267,8 +277,11 @@ impl<'a, R: UserRepository> AnalyzeTextForCardsUseCase<'a, R> {
                 is_known: user_knows_counter(&user, &suffix),
                 meaning: Some(meaning),
                 is_counter: true,
+                duplicate_in_selection: false,
             });
         }
+
+        mark_selection_duplicates(&mut words);
 
         let total_found = words.len();
         let known_count = words.iter().filter(|w| w.is_known).count();
@@ -285,11 +298,89 @@ impl<'a, R: UserRepository> AnalyzeTextForCardsUseCase<'a, R> {
     }
 }
 
+/// Двухфазная сверка ввода по проверенному ключу: представитель семьи —
+/// каноническая поверхность, если она есть во вводе, иначе первая по вводу
+/// строка; остальные строки семьи помечаются дублем. Счётные строки в
+/// проход не входят. Одиночная основа остаётся собой (схлопывать некуда).
+fn mark_selection_duplicates(words: &mut [AnalyzedWord]) {
+    let batch: HashSet<String> = words
+        .iter()
+        .filter(|word| !word.is_counter)
+        .map(|word| word.base_form.clone())
+        .collect();
+    let mut first_index: HashMap<String, usize> = HashMap::new();
+    let mut canonical_index: HashMap<String, usize> = HashMap::new();
+    for (index, word) in words.iter().enumerate() {
+        if word.is_counter {
+            continue;
+        }
+        let key = canonical_surface(&word.base_form).to_string();
+        first_index.entry(key.clone()).or_insert(index);
+        if key == word.base_form {
+            canonical_index.insert(key, index);
+        }
+    }
+    for (index, word) in words.iter_mut().enumerate() {
+        if word.is_counter {
+            continue;
+        }
+        let key = canonical_surface(&word.base_form).to_string();
+        if !batch.contains(&key) {
+            continue;
+        }
+        let representative = canonical_index
+            .get(&key)
+            .copied()
+            .or_else(|| first_index.get(&key).copied());
+        word.duplicate_in_selection = representative != Some(index);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::domain::tokenizer::TokenInfo;
     use crate::use_cases::writing_forms::is_writing_list;
+
+    fn analyzed_word(base: &str, is_counter: bool) -> AnalyzedWord {
+        AnalyzedWord {
+            base_form: base.to_string(),
+            reading: String::new(),
+            part_of_speech: PartOfSpeech::Noun,
+            is_known: false,
+            meaning: None,
+            is_counter,
+            duplicate_in_selection: false,
+        }
+    }
+
+    /// Пара «основа + い-форма» в одном вводе: представитель — канон, даже
+    /// когда основа набрана первой.
+    #[test]
+    fn selection_marks_the_base_form_as_a_duplicate_of_its_iform() {
+        let mut words = vec![analyzed_word("青", false), analyzed_word("青い", false)];
+        mark_selection_duplicates(&mut words);
+        assert!(words[0].duplicate_in_selection, "base yields to 青い");
+        assert!(!words[1].duplicate_in_selection);
+    }
+
+    /// Одиночная основа остаётся собой: схлопывать некуда.
+    #[test]
+    fn selection_keeps_a_lone_base_form() {
+        let mut words = vec![analyzed_word("高", false)];
+        mark_selection_duplicates(&mut words);
+        assert!(!words[0].duplicate_in_selection);
+    }
+
+    /// Счётная строка суффикса не входит в проход: суффикс 人 и слово 人
+    /// живут разными картами.
+    #[test]
+    fn selection_does_not_mark_a_counter_row_from_a_vocabulary_family() {
+        let mut words = vec![analyzed_word("人", false), analyzed_word("人", true)];
+        mark_selection_duplicates(&mut words);
+        assert!(!words[0].duplicate_in_selection);
+        assert!(!words[1].duplicate_in_selection, "counter rows stay out");
+    }
 
     /// Пары «числительное → суффикс» детектятся только по реестру:
     /// суффикс вне реестра или не-числительный сосед игнорируются.

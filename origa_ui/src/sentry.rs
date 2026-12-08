@@ -233,6 +233,25 @@ pub fn capture_exception(msg: &str) {
     }
 }
 
+/// Send a non-exception message event (a metric-style breadcrumb: counters
+/// of a startup migration). No-op while Sentry is disabled or the loader
+/// has not produced `window.Sentry` yet.
+pub fn capture_message(msg: &str) {
+    let Ok(sentry_obj) = sentry_global() else {
+        return;
+    };
+    if sentry_obj.is_undefined() || sentry_obj.is_null() {
+        return;
+    }
+    let Ok(capture) = Reflect::get(&sentry_obj, &"captureMessage".into()) else {
+        return;
+    };
+    let Some(capture_fn) = capture.dyn_ref::<js_sys::Function>() else {
+        return;
+    };
+    let _ = capture_fn.call1(&sentry_obj, &JsValue::from_str(msg));
+}
+
 /// Read `window.Sentry`. Returns `Err` only if `window` itself is missing;
 /// the returned value may still be `undefined` when the loader has not yet
 /// loaded (or was never injected).

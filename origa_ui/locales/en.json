@@ -32,6 +32,7 @@
     "processing": "Processing...",
     "tooltip_known": "Already in dictionary",
     "tooltip_new": "New word",
+    "tooltip_duplicate_in_input": "Another form of this word is already in the input",
     "language_aria_label": "Select language",
     "more_details": "More details",
     "username_placeholder": "How should we call you?",

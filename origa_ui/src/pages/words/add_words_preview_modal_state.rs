@@ -48,9 +48,11 @@ pub fn analysis_stage(words_count: usize, is_analyzing: bool) -> AnalysisStage {
     }
 }
 
-/// Whether a previewed candidate can become a new card.
+/// Whether a previewed candidate can become a new card. A selection
+/// duplicate (another form of the same word is in the input) is not
+/// addable: the batch keeps one canonical card per family.
 pub fn is_addable(word: &AnalyzedWord) -> bool {
-    !word.is_known && word.meaning.is_some()
+    !word.is_known && word.meaning.is_some() && !word.duplicate_in_selection
 }
 
 /// Base forms that may be selected for creation.
@@ -255,6 +257,7 @@ mod tests {
             is_known,
             meaning: meaning.map(str::to_string),
             is_counter: false,
+            duplicate_in_selection: false,
         }
     }
 
@@ -298,6 +301,17 @@ mod tests {
         assert_eq!(
             addable_base_forms(&words),
             HashSet::from(["食べる".to_string()])
+        );
+    }
+
+    #[test]
+    fn selection_duplicate_is_not_addable() {
+        let mut duplicate = analyzed("青", false, Some("blue"));
+        duplicate.duplicate_in_selection = true;
+        assert!(!is_addable(&duplicate));
+        assert!(
+            addable_base_forms(&[duplicate]).is_empty(),
+            "the duplicate row never enters the selection"
         );
     }
 

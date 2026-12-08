@@ -21,7 +21,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::dictionary::vocabulary::get_translation;
-use crate::domain::{User, VocabularyCard};
+use crate::domain::{User, VocabularyCard, canonical_surface};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WordImportOutcome {
@@ -44,6 +44,9 @@ pub struct WordImportPreview {
     pub word: String,
     pub outcome: WordImportOutcome,
     pub meaning: Option<String>,
+    /// Dictionary lemma the word resolves to (`from_text`); `None` when the
+    /// word has no card. Used by the second phase of the preview collapse.
+    pub lemma: Option<String>,
 }
 
 /// Incremental variant of [`User::preview_word_imports`] for callers that
@@ -85,6 +88,7 @@ impl<'a> WordImportClassifier<'a> {
             word: word.to_string(),
             outcome,
             meaning,
+            lemma,
         };
         self.seen_words.insert(word.to_string(), preview.clone());
         preview
@@ -111,7 +115,50 @@ impl User {
     /// the first is created, the second skipped as a duplicate.
     pub fn preview_word_imports(&self, words: &[String]) -> Vec<WordImportPreview> {
         let mut classifier = self.word_import_classifier();
-        words.iter().map(|word| classifier.classify(word)).collect()
+        let mut previews: Vec<WordImportPreview> =
+            words.iter().map(|word| classifier.classify(word)).collect();
+        resolve_selection_duplicates(&mut previews);
+        previews
+    }
+}
+
+/// Second phase of the preview collapse: within one checked word family the
+/// row under the canonical surface is the representative (a `New` or
+/// `AlreadyExists` outcome), otherwise the first typed word; every other
+/// distinct surface of the family becomes `DuplicateInSelection`, whatever
+/// the input order. Identical words are one row and keep one outcome.
+pub fn resolve_selection_duplicates(previews: &mut [WordImportPreview]) {
+    let mut family_of: HashMap<String, String> = HashMap::new();
+    let mut canonical_word: HashMap<String, String> = HashMap::new();
+    for preview in previews.iter() {
+        let Some(lemma) = &preview.lemma else {
+            continue;
+        };
+        let key = canonical_surface(lemma).to_string();
+        family_of.insert(preview.word.clone(), key.clone());
+        if key == *lemma {
+            canonical_word
+                .entry(key)
+                .or_insert_with(|| preview.word.clone());
+        }
+    }
+    let mut first_word: HashMap<String, String> = HashMap::new();
+    for preview in previews.iter() {
+        let Some(key) = family_of.get(&preview.word) else {
+            continue;
+        };
+        first_word
+            .entry(key.clone())
+            .or_insert_with(|| preview.word.clone());
+    }
+    for preview in previews.iter_mut() {
+        let Some(key) = family_of.get(&preview.word) else {
+            continue;
+        };
+        let representative = canonical_word.get(key).or_else(|| first_word.get(key));
+        if representative != Some(&preview.word) {
+            preview.outcome = WordImportOutcome::DuplicateInSelection;
+        }
     }
 }
 
@@ -183,6 +230,22 @@ mod tests {
 
         assert_eq!(previews[0].outcome, WordImportOutcome::New);
         assert_eq!(previews[1].outcome, WordImportOutcome::DuplicateInSelection);
+    }
+
+    #[test]
+    fn iform_pair_in_reverse_order_labels_the_canonical_as_representative() {
+        let user = user_without_cards();
+        let previews = user.preview_word_imports(&["青い".to_string(), "青".to_string()]);
+        assert_eq!(previews[0].outcome, WordImportOutcome::New);
+        assert_eq!(previews[1].outcome, WordImportOutcome::DuplicateInSelection);
+    }
+
+    #[test]
+    fn existing_family_keeps_the_canonical_as_already_exists() {
+        let user = user_with_card_for("青い");
+        let previews = user.preview_word_imports(&["青".to_string(), "青い".to_string()]);
+        assert_eq!(previews[0].outcome, WordImportOutcome::DuplicateInSelection);
+        assert_eq!(previews[1].outcome, WordImportOutcome::AlreadyExists);
     }
 
     #[test]

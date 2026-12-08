@@ -26,12 +26,21 @@ pub fn AnalyzedWordItem(
     let has_meaning = analyzed_word.meaning.is_some();
 
     let is_known = analyzed_word.is_known;
+    // Another form of this word is already in the input: the row is not
+    // addable and shows the duplicate hint instead of the plus badge.
+    let is_duplicate = analyzed_word.duplicate_in_selection;
 
     let (status_icon, icon_class, tooltip_text) = if is_known {
         (
             CHECK_CIRCLE_ICON,
             ICON_CLASS_KNOWN,
             td_string!(i18n.get_locale(), common.tooltip_known).to_string(),
+        )
+    } else if is_duplicate {
+        (
+            CHECK_CIRCLE_ICON,
+            ICON_CLASS_KNOWN,
+            td_string!(i18n.get_locale(), common.tooltip_duplicate_in_input).to_string(),
         )
     } else if !has_meaning {
         (

@@ -46,7 +46,10 @@ pub use vocabulary::{VocabularyCard, install_precompute_for_cards};
 pub use word_identity::{
     WordIdentityCleanupReport, WordIdentityScanGroup, WordIdentityScanReport, scan_duplicate_cards,
 };
-pub use word_identity_key::{WORD_ALIASES, WORD_CANDIDATES, WordKey, word_key};
+pub use word_identity_key::{
+    WORD_ALIASES, WORD_CANDIDATES, WordKey, canonical_surface, keeps_in_batch, variants_of,
+    word_key,
+};
 
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -645,7 +648,21 @@ impl KnowledgeSet {
         };
 
         let mut created = Vec::new();
-        for word in kanji_info.popular_words().iter().take(MAX_COMPANION_WORDS) {
+        // First surface of a family wins, then the take cuts the list: a
+        // rare い-form later in `popular_words` must not displace the noun
+        // that stands earlier (煙 must not lose its slot to 煙い).
+        let mut seen_keys: HashSet<String> = HashSet::new();
+        let mut candidates: Vec<&String> = Vec::new();
+        for word in kanji_info.popular_words() {
+            if !seen_keys.insert(word_key(word).as_str().to_string()) {
+                continue;
+            }
+            candidates.push(word);
+            if candidates.len() == MAX_COMPANION_WORDS {
+                break;
+            }
+        }
+        for word in candidates {
             // Guard: removed-слова аудита словаря компаньонами
             // не создаются ни в одном пайплайне.
             if is_removed_companion_word(word) {
