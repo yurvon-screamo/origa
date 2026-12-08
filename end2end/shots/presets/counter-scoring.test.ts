@@ -91,11 +91,16 @@ test("seeds exactly one new counter card ahead of scoring", async () => {
 });
 
 test("the marker never uses an onboarding terminal sentinel", async () => {
+  // The two terminal values are defined in `origa/src/domain/user.rs`.
+  // Naming them here pins the contract instead of guessing a prefix:
+  // either one sends /onboarding straight to /home.
+  const terminal = ["__onboarding_completed__", "__onboarding_skipped__"];
+
   reset();
 
   await counterScoring(context());
 
   const written = writes[0].value;
   assert.equal(written.imported_sets?.length, 1);
-  assert.equal(written.imported_sets?.[0].startsWith("__onboarding_"), false);
+  assert.equal(terminal.includes(written.imported_sets?.[0] ?? ""), false);
 });

@@ -32,8 +32,14 @@ export const counterScoringScenario: ShotScenario = {
     await waitForSyncToastToDisappear(page);
 
     const step = page.getByTestId("onboarding-scoring-step");
+    // Raw CSS selector: the card tag has no test id in the scoring card
+    // markup. A missing tag means the queue has no card to show — the step
+    // renders its completion screen instead. Bound the read so an empty
+    // queue reaches the named assert below in seconds, not at the test
+    // deadline (an hour in the capture driver).
+    const tag = step.locator("span.tag").first();
     const cardTag = (
-      (await step.locator("span.tag").first().textContent()) ?? ""
+      (await tag.textContent({ timeout: 5_000 }).catch(() => null)) ?? ""
     ).trim();
     const reachedCounter = cardTag === COUNTER_TAG;
     expect(

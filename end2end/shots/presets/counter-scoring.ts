@@ -1,5 +1,5 @@
-import { readStoredUser, writeStoredUser } from "../seed.ts";
 import type { PresetContext } from "./index.ts";
+import { withSeededUser } from "./seeded.ts";
 
 /** A valid ULID — the key and `card_id` of the seeded counter card. */
 const COUNTER_CARD_ID = "01JCBZ8QK0AX4W7YH2Z5P9T3GE";
@@ -29,34 +29,33 @@ const RESUMED_SET_ID = "__counter_scoring_preset__";
  * invalidate the whole user record.
  */
 export async function counterScoring(context: PresetContext): Promise<void> {
-  const stored = await readStoredUser(context.page);
-  const user = JSON.parse(stored.value) as {
-    imported_sets?: string[];
-    knowledge_set?: { study_cards?: Record<string, unknown> };
-  };
-  user.imported_sets = [RESUMED_SET_ID];
-  user.knowledge_set ??= {};
-  user.knowledge_set.study_cards = {
-    [COUNTER_CARD_ID]: {
-      card_id: COUNTER_CARD_ID,
-      card: {
-        Counter: {
-          suffix: "つ",
-          bindings: [],
+  // withSeededUser reads, writes and reloads so the mount sync merges the
+  // local record with the (empty) server snapshot and the seeded cards
+  // survive. The scenario then opens /onboarding, which resumes at the
+  // scoring step because a set is marked imported.
+  await withSeededUser(context, (stored) => {
+    const user = JSON.parse(stored) as {
+      imported_sets?: string[];
+      knowledge_set?: { study_cards?: Record<string, unknown> };
+    };
+    user.imported_sets = [RESUMED_SET_ID];
+    user.knowledge_set ??= {};
+    user.knowledge_set.study_cards = {
+      [COUNTER_CARD_ID]: {
+        card_id: COUNTER_CARD_ID,
+        card: {
+          Counter: {
+            suffix: "つ",
+            bindings: [],
+          },
         },
+        memory_history: {},
+        is_favorite: false,
+        perfect_streak_since_known: 0,
+        favorite_changed_at: null,
       },
-      memory_history: {},
-      is_favorite: false,
-      perfect_streak_since_known: 0,
-      favorite_changed_at: null,
-    },
-  };
-
-  await writeStoredUser(context.page, stored.key, JSON.stringify(user));
-  // The reload re-reads the local record: the mount sync merges it with
-  // the (empty) server snapshot and the seeded cards survive. The
-  // scenario then opens /onboarding, which resumes at the scoring step
-  // because a set is marked imported.
-  await context.page.reload({ waitUntil: "domcontentloaded" });
+    };
+    return JSON.stringify(user);
+  });
   await context.page.waitForURL(/\/onboarding$/, { timeout: 120_000 });
 }

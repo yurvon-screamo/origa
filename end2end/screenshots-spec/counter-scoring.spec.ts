@@ -3,11 +3,12 @@
  *
  * The screen itself lives in `end2end/shots/scenarios/counter-scoring.ts`
  * — this file is the Playwright entry point for it. The preset seeds one
- * new counter card, so the scoring queue opens on it; `SHOT_LABEL=before`
+ * new counter card, so the scoring queue opens on it; `SHOT_COUNTER_VARIANT=before`
  * captures the earlier build (served on another port through SHOT_BASE_URL).
+ * `SHOT_LABEL` is only the capture run label.
  *
  * Run: bunx playwright test screenshots-spec/counter-scoring.spec.ts -c playwright.screenshots.config.ts
- * Env: SHOT_LABEL=after|before, SHOT_OUT_DIR=/tmp/opencode/screens-808
+ * Env: SHOT_COUNTER_VARIANT=after|before, SHOT_OUT_DIR=/tmp/opencode/screens-808
  */
 import { test } from "@playwright/test";
 
