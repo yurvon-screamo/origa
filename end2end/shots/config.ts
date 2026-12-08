@@ -125,22 +125,23 @@ function parsePort(name: string, raw: string | number): number {
 /**
  * Startup budget of the app webServer, milliseconds.
  *
- * The hour is a hang guard for a start that neither answers nor dies:
- * locally it covers a cold wasm32 build (the previous 10-minute
- * default killed a fresh machine, commit 0fb13d75f), while in CI the
- * webServer only serves the prebuilt dist. Playwright gives webServer
- * no default timeout there, so CI needs the same ceiling — the job's
- * `timeout-minutes` is the outer bound. A server process that exits is
- * reported immediately regardless of this budget.
+ * The hour is a hang guard for a start that neither answers nor dies.
+ * Both playwright configs pass it explicitly: locally it covers a cold
+ * wasm32 build (the previous 10-minute default killed a fresh machine,
+ * commit 0fb13d75f); in CI the webServer only serves the prebuilt dist
+ * and the hour comes from the config, not from Playwright — its own
+ * webServer default is 60 s. The job's `timeout-minutes` stays the
+ * outer bound. A server process that exits is reported immediately
+ * regardless of this budget.
  *
  * Overridable (`E2E_APP_SERVER_TIMEOUT`): machines slower than the
  * default hour can set a higher ceiling.
  */
-const COLD_BUILD_SERVER_TIMEOUT_MS = 3_600_000;
+const SERVER_STARTUP_TIMEOUT_MS = 3_600_000;
 
 export const APP_SERVER_TIMEOUT = parseTimeout(
   "E2E_APP_SERVER_TIMEOUT",
-  process.env.E2E_APP_SERVER_TIMEOUT ?? COLD_BUILD_SERVER_TIMEOUT_MS,
+  process.env.E2E_APP_SERVER_TIMEOUT ?? SERVER_STARTUP_TIMEOUT_MS,
 );
 
 export function parseTimeout(name: string, raw: string | number): number {

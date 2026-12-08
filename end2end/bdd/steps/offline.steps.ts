@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Before, Given, When, Then, test } from "../fixtures";
 import { getAppBaseUrl, getTrailBaseUrl } from "../../config";
 import { LOCAL_CDN_PORT } from "../../shots/config.ts";
+import { CDN_CACHE_NAME } from "../../helpers/cache_contract.ts";
 
 /**
  * Offline startup scenarios (ADR-053): the app must open from cache or
@@ -130,7 +131,7 @@ Given("кэш словарей пуст", async ({ page }) => {
 
 Given("кэш словаря слов очищен полностью", async ({ page }) => {
   await page.evaluate(
-    ([hints, rkyvStore]) => {
+    ([hints, rkyvStore, cacheName]) => {
       return (async () => {
         const keys = await caches.keys();
         for (const key of keys) {
@@ -138,7 +139,7 @@ Given("кэш словаря слов очищен полностью", async ({
             await caches.delete(key);
             continue;
           }
-          if (key !== "origa-cdn-v1") continue;
+          if (key !== cacheName) continue;
           const cache = await caches.open(key);
           const requests = await cache.keys();
           for (const request of requests) {
@@ -149,7 +150,7 @@ Given("кэш словаря слов очищен полностью", async ({
         }
       })();
     },
-    [VOCABULARY_CACHE_HINTS, VOCABULARY_RKYV_STORE] as const,
+    [VOCABULARY_CACHE_HINTS, VOCABULARY_RKYV_STORE, CDN_CACHE_NAME] as const,
   );
 });
 
