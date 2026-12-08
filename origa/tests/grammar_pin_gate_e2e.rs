@@ -16,7 +16,7 @@
 //! checked. The other five corpus consumers (radicals, translation,
 //! dictionary, tokenizer, well-known sets) get the same two-mode absence
 //! proof here — the corpus-less CI step only covers the lib suite. The
-//! the three `utils` consumers (`word_identity_table_contract`,
+//! three `utils` consumers (`word_identity_table_contract`,
 //! `grammar_precompute_readings`, `precompute_skip`) stay outside this guard
 //! by construction: it runs in profiles that build only `origa` (the
 //! `cargo llvm-cov -p origa` coverage job does not build utils binaries), and
