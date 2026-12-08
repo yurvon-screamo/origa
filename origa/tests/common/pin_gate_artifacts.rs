@@ -126,6 +126,13 @@ fn scan_dir(dir: &Path, name: &str, best: &mut Option<CorpusBinary>) {
     }
 }
 
+/// Binary lookup for the corpus guard. The package-scoped `build/origa`
+/// branch covers only the eight `origa` binaries named in the guard; the
+/// three `utils` corpus consumers (`word_identity_table_contract`,
+/// `grammar_precompute_readings`, `precompute_skip`) are deliberately out
+/// of scope here — they have their own pin-gate unit tests and run with a
+/// seeded corpus in CI. Do not extend this lookup by guessing paths: add
+/// the binary to the guard's explicit case list with its own two-mode proof.
 pub(crate) fn find_corpus_binary(name: &str) -> CorpusBinary {
     let base = profile_dir();
     let mut best = None;

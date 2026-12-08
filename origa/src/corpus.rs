@@ -167,9 +167,10 @@ pub fn corpus_pin_matches_with_ci(
 }
 
 /// Skip probe shared by every corpus-reading fixture: when the corpus entry
-/// is absent, gate on CI and tell the caller to bail out locally. A
-/// present-but-broken corpus falls through to the loader — its panic names
-/// the corrupt path (seed bugs are loud, not masked as skips).
+/// is absent, gate on CI and tell the caller to bail out locally. A file
+/// that exists but cannot be opened panics here with its path; a directory
+/// occupying a file path falls through to the loader, whose read panics with
+/// the same path. Seed bugs are loud in both modes, never masked as skips.
 #[cfg(test)]
 pub(crate) fn corpus_absent(path: &Path, what: &str) -> bool {
     !corpus_available(what, path)
