@@ -254,7 +254,7 @@ def generate(ctx: GenContext, row: dict) -> bool:
 
 
 def first_pass(ctx: GenContext, rows: list[dict], gc_every: int) -> tuple[int, int]:
-    model, ref_pool, out_dir = ctx.model, ctx.ref_pool, ctx.out_dir
+    out_dir = ctx.out_dir
     done = fail = consecutive = 0
     started = time.perf_counter()
     for row in rows:
@@ -280,7 +280,7 @@ def first_pass(ctx: GenContext, rows: list[dict], gc_every: int) -> tuple[int, i
 
 
 def retry_pass(ctx: GenContext, rows: list[dict]) -> int:
-    model, ref_pool, out_dir = ctx.model, ctx.ref_pool, ctx.out_dir
+    out_dir = ctx.out_dir
     fail = consecutive = 0
     for row in rows:
         path = out_dir / f"{row['id']}.wav"
