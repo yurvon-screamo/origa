@@ -905,13 +905,19 @@ jobs:
               with:
                   targets: wasm32-unknown-unknown
 
-            # No corpus-less step: in CI the corpus and its pin arrive with
-            # the artifact below, so an absent corpus is a hard failure in
-            # every fixture (origa::corpus::corpus_available). Running the
-            # suite corpus-less here would only prove the local skip branch
-            # and leave green jobs that verified nothing. The local skip is
-            # covered by the mode-injected unit tests in origa/src/corpus.rs
-            # and the two-mode guard in grammar_pin_gate_e2e.rs.
+            # Local-skip contract (ADR-083): the lib suite must stay green on
+            # an unseeded machine — every corpus fixture probes and bails out
+            # instead of unwrapping a missing path (PR #944 guard). `CI: ""`
+            # is the canonical unset (ADR-024), so the shared gate prints its
+            # marker instead of failing; the artifact unpack below seeds the
+            # later corpus-present suites. This step is absent by
+            # construction regardless of step order.
+            - name: Run tests (corpus-less)
+              env:
+                  ORIGA_CDN_DIR: ""
+                  CI: ""
+              # --no-fail-fast per the #933 pin: uniform with both suites.
+              run: cargo test -p origa --lib --no-fail-fast
 
             - name: Download CDN artifact
               uses: actions/download-artifact@v8
