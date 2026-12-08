@@ -138,3 +138,42 @@ async fn preview_word_imports_counts_a_word_duplicated_across_sets_once() {
     assert_eq!(result.created_cards.len(), 1);
     assert!(result.skipped_words.is_empty());
 }
+
+/// Семья «основа + い-форма»: представитель — канон, второй член пары —
+/// дубль в выборке, независимо от порядка ввода; импорт заводит одну
+/// карточку канона.
+#[tokio::test]
+async fn preview_and_import_agree_on_a_base_plus_iform_pair() {
+    real_dictionaries_or_skip!();
+    let repo = {
+        crate::test_support::init_real_dictionaries();
+        InMemoryUserRepository::with_user(User::new(
+            "test@example.com".to_string(),
+            NativeLanguage::Russian,
+            None,
+        ))
+    };
+    let user = repo.get_current_user().await.unwrap().unwrap();
+    let words = vec!["青".to_string(), "青い".to_string()];
+
+    // Act
+    let previews = user.preview_word_imports(&words);
+    let use_case = CreateCardsFromAnalysisUseCase::new(&repo);
+    let result = use_case
+        .execute(
+            words
+                .iter()
+                .map(|w| WordToCreate::word(w.clone()))
+                .collect(),
+            None,
+        )
+        .await
+        .unwrap();
+
+    // Assert
+    assert_eq!(previews[0].outcome, WordImportOutcome::DuplicateInSelection);
+    assert_eq!(previews[1].outcome, WordImportOutcome::New);
+    assert_eq!(result.created_cards.len(), 1);
+    assert_eq!(result.created_cards[0].card().content_key(), "青い");
+    assert_eq!(result.skipped_words, vec!["青".to_string()]);
+}

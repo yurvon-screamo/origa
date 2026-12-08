@@ -421,9 +421,10 @@ impl User {
         for study_card in self.knowledge_set.study_cards().values() {
             let memory = study_card.memory();
             let card = study_card.card();
-            let Some(level) = content.find_level(&card.content_key(), CardType::from(card)) else {
+            let levels = Self::card_levels(content, card);
+            if levels.is_empty() {
                 continue;
-            };
+            }
 
             // `learned` counts cards stabilized past the known-card threshold.
             // `projected` counts cards in flight — `hard` or `in-progress`, but
@@ -462,16 +463,18 @@ impl User {
                 Card::Counter(_) => (&mut learned.counters, &mut projected.counters),
             };
 
-            if is_learned {
-                *learned_map.entry(level).or_insert(0) += 1;
-            } else {
-                *projected_map.entry(level).or_insert(0) += 1;
+            for level in levels {
+                if is_learned {
+                    *learned_map.entry(level).or_insert(0) += 1;
+                } else {
+                    *projected_map.entry(level).or_insert(0) += 1;
+                }
             }
         }
 
         let total = CategoryCounts {
             kanji: Self::build_totals(&content.kanji_by_level),
-            words: Self::build_totals(&content.words_by_level),
+            words: Self::build_word_totals(&content.words_by_level),
             grammar: Self::build_totals(&content.grammar_by_level),
             counters: Self::build_totals(&content.counters_by_level),
         };
@@ -490,6 +493,52 @@ impl User {
             .iter()
             .map(|(level, set)| (*level, set.len()))
             .collect()
+    }
+
+    /// Word totals count checked identities, not surfaces: 青 and 青い are
+    /// one word and one slot of the level list.
+    fn build_word_totals(
+        content: &HashMap<JapaneseLevel, std::collections::HashSet<String>>,
+    ) -> HashMap<JapaneseLevel, usize> {
+        content
+            .iter()
+            .map(|(level, set)| {
+                let distinct: std::collections::HashSet<&str> = set
+                    .iter()
+                    .map(|word| crate::domain::canonical_surface(word))
+                    .collect();
+                (*level, distinct.len())
+            })
+            .collect()
+    }
+
+    /// Levels a card counts in. A vocabulary card is counted in the first
+    /// level of its own surface and in the first level of every other
+    /// surface of its checked family; a surface that lies in several
+    /// levels still contributes only its first one. `find_level` itself is
+    /// unchanged: badges, sort keys and the lesson builder keep the old
+    /// single-level lookup.
+    fn card_levels(content: &JlptContent, card: &Card) -> Vec<JapaneseLevel> {
+        let card_type = CardType::from(card);
+        let content_key = card.content_key();
+        let mut levels: Vec<JapaneseLevel> = Vec::new();
+        if let Some(level) = content.find_level(&content_key, card_type) {
+            levels.push(level);
+        }
+        if matches!(card, Card::Vocabulary(_)) {
+            let key = crate::domain::word_key(&content_key);
+            if let Some(level) = content.find_level(key.as_str(), CardType::Vocabulary) {
+                levels.push(level);
+            }
+            for variant in crate::domain::variants_of(key.as_str()) {
+                if let Some(level) = content.find_level(variant, CardType::Vocabulary) {
+                    levels.push(level);
+                }
+            }
+        }
+        levels.sort_unstable();
+        levels.dedup();
+        levels
     }
 }
 
@@ -1532,5 +1581,205 @@ mod tests {
 
         // Assert
         assert!(known.is_known, "checked key must make the alias known");
+    }
+
+    /// Узкое правило прогресса: карта под канонической поверхностью
+    /// засчитывается и в уровень основы семейства.
+    #[test]
+    fn card_under_a_canonical_surface_counts_in_every_family_level() {
+        // Arrange
+        let mut user = User::new(
+            "test@example.com".to_string(),
+            NativeLanguage::Russian,
+            None,
+        );
+        let study_card = user.create_card(create_test_vocab_card("弱い")).unwrap();
+        user.knowledge_set_mut()
+            .mark_card_as_known(*study_card.card_id())
+            .unwrap();
+        let content = create_test_content_with_words(&[
+            ("弱い", JapaneseLevel::N5),
+            ("弱", JapaneseLevel::N1),
+        ]);
+
+        // Act
+        user.recalculate_jlpt_progress(&content);
+
+        // Assert
+        let n5 = user
+            .jlpt_progress()
+            .level_progress(JapaneseLevel::N5)
+            .unwrap();
+        let n1 = user
+            .jlpt_progress()
+            .level_progress(JapaneseLevel::N1)
+            .unwrap();
+        assert_eq!(n5.words.learned, 1, "canonical surface level");
+        assert_eq!(n1.words.learned, 1, "base surface level of the family");
+    }
+
+    /// Поверхность, лежащая в двух уровнях, даёт только первый: 一 в N5 и
+    /// N3 считается один раз, в N5.
+
+    /// Основа, заведённая «как набрано», засчитывается и в уровень канона.
+    #[test]
+    fn card_under_a_base_surface_counts_in_the_canonical_level() {
+        // Arrange
+        let mut user = User::new(
+            "test@example.com".to_string(),
+            NativeLanguage::Russian,
+            None,
+        );
+        let study_card = user.create_card(create_test_vocab_card("高")).unwrap();
+        user.knowledge_set_mut()
+            .mark_card_as_known(*study_card.card_id())
+            .unwrap();
+        let content = create_test_content_with_words(&[
+            ("高", JapaneseLevel::N1),
+            ("高い", JapaneseLevel::N5),
+        ]);
+
+        // Act
+        user.recalculate_jlpt_progress(&content);
+
+        // Assert
+        let n5 = user
+            .jlpt_progress()
+            .level_progress(JapaneseLevel::N5)
+            .unwrap();
+        let n1 = user
+            .jlpt_progress()
+            .level_progress(JapaneseLevel::N1)
+            .unwrap();
+        assert_eq!(n5.words.learned, 1, "canonical level of the family");
+        assert_eq!(n1.words.learned, 1, "own surface level");
+    }
+
+    /// Вариант из старой таблицы (唄 → 歌) считается в уровне канона, хотя
+    /// собственной поверхности в списках нет.
+
+    /// Вариант из старой таблицы (唄 → 歌) считается в уровне канона, хотя
+    /// собственной поверхности в списках нет.
+    #[test]
+    fn card_under_a_legacy_variant_counts_in_the_canonical_level() {
+        // Arrange
+        let mut user = User::new(
+            "test@example.com".to_string(),
+            NativeLanguage::Russian,
+            None,
+        );
+        let study_card = user.create_card(create_test_vocab_card("唄")).unwrap();
+        user.knowledge_set_mut()
+            .mark_card_as_known(*study_card.card_id())
+            .unwrap();
+        let content = create_test_content_with_words(&[("歌", JapaneseLevel::N5)]);
+
+        // Act
+        user.recalculate_jlpt_progress(&content);
+
+        // Assert
+        let n5 = user
+            .jlpt_progress()
+            .level_progress(JapaneseLevel::N5)
+            .unwrap();
+        assert_eq!(n5.words.learned, 1);
+    }
+
+    /// `projected` считает те же уровни, что и `learned`.
+
+    /// Поверхность, лежащая в двух уровнях, даёт только первый: 一 в N5 и
+    /// N3 считается один раз, в N5.
+    #[test]
+    fn card_surface_in_several_levels_counts_in_the_first_level_only() {
+        // Arrange
+        let mut user = User::new(
+            "test@example.com".to_string(),
+            NativeLanguage::Russian,
+            None,
+        );
+        let study_card = user.create_card(create_test_vocab_card("一")).unwrap();
+        user.knowledge_set_mut()
+            .mark_card_as_known(*study_card.card_id())
+            .unwrap();
+        let content =
+            create_test_content_with_words(&[("一", JapaneseLevel::N5), ("一", JapaneseLevel::N3)]);
+
+        // Act
+        user.recalculate_jlpt_progress(&content);
+
+        // Assert
+        let n5 = user
+            .jlpt_progress()
+            .level_progress(JapaneseLevel::N5)
+            .unwrap();
+        let n3 = user
+            .jlpt_progress()
+            .level_progress(JapaneseLevel::N3)
+            .unwrap();
+        assert_eq!(n5.words.learned, 1);
+        assert_eq!(n3.words.learned, 0, "later level of the same surface");
+    }
+
+    /// Основа, заведённая «как набрано», засчитывается и в уровень канона.
+
+    /// `projected` считает те же уровни, что и `learned`.
+    #[test]
+    fn projected_counts_the_same_family_levels() {
+        // Arrange
+        let mut user = User::new(
+            "test@example.com".to_string(),
+            NativeLanguage::Russian,
+            None,
+        );
+        let study_card = user.create_card(create_test_vocab_card("酸い")).unwrap();
+        user.rate_card(
+            *study_card.card_id(),
+            Rating::Good,
+            RateMode::StandardLesson,
+            RatingContext::Explicit,
+        )
+        .unwrap();
+        let content = create_test_content_with_words(&[("酸", JapaneseLevel::N1)]);
+
+        // Act
+        user.recalculate_jlpt_progress(&content);
+
+        // Assert
+        let n1 = user
+            .jlpt_progress()
+            .level_progress(JapaneseLevel::N1)
+            .unwrap();
+        assert_eq!(n1.words.projected, 1);
+        assert_eq!(n1.words.learned, 0);
+    }
+
+    /// Тотал уровня считает идентичности, а не поверхности: 青 и 青い —
+    /// один слот списка.
+
+    /// Тотал уровня считает идентичности, а не поверхности: 青 и 青い —
+    /// один слот списка.
+    #[test]
+    fn word_totals_count_checked_identities() {
+        // Arrange
+        let mut user = User::new(
+            "test@example.com".to_string(),
+            NativeLanguage::Russian,
+            None,
+        );
+        let content = create_test_content_with_words(&[
+            ("青", JapaneseLevel::N5),
+            ("青い", JapaneseLevel::N5),
+            ("犬", JapaneseLevel::N5),
+        ]);
+
+        // Act
+        user.recalculate_jlpt_progress(&content);
+
+        // Assert
+        let n5 = user
+            .jlpt_progress()
+            .level_progress(JapaneseLevel::N5)
+            .unwrap();
+        assert_eq!(n5.words.total, 2);
     }
 }

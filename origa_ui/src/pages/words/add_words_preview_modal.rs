@@ -498,8 +498,14 @@ pub(super) fn PreviewStage(
     on_create: Callback<()>,
 ) -> impl IntoView {
     let i18n = use_i18n();
-    let analyzed_words_count = analyzed_words.len();
-    let new_words_count = analyzed_words.iter().filter(|w| !w.is_known).count();
+    // Counters describe distinct words: a row that duplicates another form
+    // of the same word in this input is not a second find.
+    let distinct_words: Vec<&AnalyzedWord> = analyzed_words
+        .iter()
+        .filter(|word| !word.duplicate_in_selection)
+        .collect();
+    let analyzed_words_count = distinct_words.len();
+    let new_words_count = distinct_words.iter().filter(|w| !w.is_known).count();
     let addable_forms = addable_base_forms(&analyzed_words);
 
     view! {

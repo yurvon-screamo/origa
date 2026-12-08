@@ -5,7 +5,7 @@ use crate::repository::HybridUserRepository;
 use crate::utils::yield_to_browser;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use origa::domain::{User, WordImportOutcome, WordImportPreview};
+use origa::domain::{User, WordImportOutcome, WordImportPreview, resolve_selection_duplicates};
 use origa::traits::UserRepository;
 use origa::use_cases::{
     CreateCardsFromAnalysisResult, CreateCardsFromAnalysisUseCase, WordToCreate,
@@ -360,6 +360,18 @@ async fn build_set_preview_words(
                 return Vec::new();
             }
         }
+    }
+
+    // Second phase of the collapse: within one checked word family the
+    // canonical surface is the representative, the other form is a
+    // selection duplicate — whatever the input order.
+    let mut ordered: Vec<WordImportPreview> = flat
+        .iter()
+        .filter_map(|word| classified.get(*word).cloned())
+        .collect();
+    resolve_selection_duplicates(&mut ordered);
+    for preview in ordered {
+        classified.insert(preview.word.clone(), preview);
     }
 
     let mut words_preview = Vec::with_capacity(flat.len());
