@@ -35,12 +35,12 @@ export const lessonExampleRecallScenario: ShotScenario = {
     // The prefetch and the card render can resolve one chunk at the same
     // time. The loader waits out the winner's fetch, so the FIRST card
     // shows its sentence — no walk past an «unavailable» card (uwuwu#2083).
-    await expect(page.getByTestId("lesson-example-unavailable")).toBeHidden({
-      timeout: 15_000,
-    });
+    // Wait for the card first: an absent notice means nothing until the
+    // card has actually rendered.
     await page
       .getByTestId("lesson-example-ja")
       .waitFor({ state: "visible", timeout: 45_000 });
+    await expect(page.getByTestId("lesson-example-unavailable")).toBeHidden();
 
     // The walk's own detector names the card: the example reveal marker
     // is the row source of the kind, not a borrowed `normal`/`quiz`.

@@ -228,6 +228,64 @@ async fn concurrent_consumers_of_one_chunk_share_the_fetch() {
     clippy::await_holding_lock,
     reason = "the std lock serializes tests over the process-global example stores; the awaited loads run on the test's single-threaded runtime, so no cross-task deadlock is possible"
 )]
+async fn waiting_consumer_does_not_refetch_after_a_failed_winner() {
+    // Arrange: one delayed fetch that fails, so the second consumer is
+    // scheduled while the winner is in flight and inherits its failure.
+    let _guard = EXAMPLE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    reset_example_data_for_test();
+    let cdn = mock_cdn();
+    cdn.delay_once("examples/data/s0000");
+    cdn.fail_once("examples/data/s0000");
+
+    // Act
+    let (first, second) = futures::future::join(
+        load_example_detail_via(&cdn, 0),
+        load_example_detail_via(&cdn, 1),
+    )
+    .await;
+
+    // Assert: one request per wave, one incident, no chain of refetches.
+    assert!(first.is_err(), "the winner's failed fetch propagates");
+    assert!(
+        second.is_err(),
+        "a waiter inherits the failed wave instead of starting a new fetch"
+    );
+    assert_eq!(cdn.fetch_count("examples/data/s0000"), 1);
+}
+
+#[tokio::test]
+#[expect(
+    clippy::await_holding_lock,
+    reason = "the std lock serializes tests over the process-global example stores; the awaited loads run on the test's single-threaded runtime, so no cross-task deadlock is possible"
+)]
+async fn stuck_chunk_mark_returns_timeout_without_fetching() {
+    // Arrange: a mark left set with no owner, e.g. after a dropped task.
+    let _guard = EXAMPLE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    reset_example_data_for_test();
+    let chunk_id = chunk_id_for_sentence(9000);
+    super::try_mark_chunk_inflight(chunk_id);
+    let cdn = mock_cdn();
+
+    // Act
+    let result = load_example_detail_via(&cdn, 9000).await;
+
+    // Release before assertions: a panic must not leak the global mark.
+    super::unmark_chunk_inflight(chunk_id);
+
+    // Assert: the caller fails loudly instead of hanging, and it never
+    // starts a fetch while the mark is owned by nobody.
+    assert!(
+        matches!(&result, Err(OrigaError::ExampleParseError { reason }) if reason.contains("did not finish in time")),
+        "timeout must surface as an error: {result:?}"
+    );
+    assert_eq!(cdn.fetch_count("examples/data/"), 0);
+}
+
+#[tokio::test]
+#[expect(
+    clippy::await_holding_lock,
+    reason = "the std lock serializes tests over the process-global example stores; the awaited loads run on the test's single-threaded runtime, so no cross-task deadlock is possible"
+)]
 async fn word_examples_resolve_all_refs() {
     let _guard = EXAMPLE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     reset_example_index_for_test();

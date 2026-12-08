@@ -3,8 +3,6 @@
 //! JSON-only — the index is small enough not to need an rkyv twin yet).
 
 use futures::future::join_all;
-use std::future::Future;
-use std::pin::Pin;
 
 use origa::dictionary::example::{
     ExampleDetail, cache_example_details, chunk_id_for_sentence, get_cached_example_detail,
@@ -14,6 +12,7 @@ use origa::domain::OrigaError;
 use origa::traits::CdnProvider;
 
 use crate::repository::cdn_provider;
+use crate::repository::trailbase_session::gate_sleep;
 
 /// CDN path of the generated TTS clip for an example sentence (#528).
 ///
@@ -51,10 +50,9 @@ fn try_mark_chunk_inflight(chunk_id: u32) -> bool {
 }
 
 fn unmark_chunk_inflight(chunk_id: u32) {
-    if let Ok(mut guard) = INFLIGHT_CHUNKS.write() {
-        if let Some(set) = guard.as_mut() {
-            set.remove(&chunk_id);
-        }
+    let mut guard = INFLIGHT_CHUNKS.write().unwrap_or_else(|e| e.into_inner());
+    if let Some(set) = guard.as_mut() {
+        set.remove(&chunk_id);
     }
 }
 
@@ -66,45 +64,29 @@ fn is_chunk_inflight(chunk_id: u32) -> bool {
         .is_some_and(|set| set.contains(&chunk_id))
 }
 
-/// Wait budget for a competing fetch: 100 ms polls, up to 30 s. Mirrors
-/// the session single-flight gate (`trailbase_session::RefreshGate`).
+/// Wait budget for a competing fetch: 100 ms polls, up to 30 s on WASM.
+/// Native tests use the shared `gate_sleep`, which yields cooperatively
+/// instead of sleeping — the wall-clock budget applies only in the app.
 const CHUNK_WAIT_POLL_MS: u32 = 100;
 const CHUNK_WAIT_POLLS: usize = 300;
 
-/// Yield one poll slice so the winner can progress. WASM drives a real
-/// timer; native uses a self-waking poll — a blocking sleep would stall
-/// the single-threaded test executor together with the winner.
-fn chunk_wait_sleep(ms: u32) -> Pin<Box<dyn Future<Output = ()>>> {
-    #[cfg(target_arch = "wasm32")]
-    {
-        Box::pin(gloo_timers::future::TimeoutFuture::new(ms))
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let _ = ms;
-        let mut yielded = false;
-        Box::pin(futures::future::poll_fn(move |cx| {
-            if yielded {
-                std::task::Poll::Ready(())
-            } else {
-                yielded = true;
-                cx.waker().wake_by_ref();
-                std::task::Poll::Pending
-            }
-        }))
-    }
-}
-
-/// Waits out a competing fetch of the same chunk. Returns `false` only
-/// when the budget runs out before the winner drops the inflight mark.
-async fn wait_for_chunk_fetch(chunk_id: u32) -> bool {
+/// Waits out a competing fetch of the same chunk. `Ok(true)` means this
+/// caller actually waited; `Ok(false)` means no fetch was in flight.
+/// A stuck mark ends in `chunk_wait_timeout` instead of an endless wait.
+async fn wait_for_chunk_fetch(chunk_id: u32) -> Result<bool, OrigaError> {
+    let mut waited = false;
     for _ in 0..CHUNK_WAIT_POLLS {
         if !is_chunk_inflight(chunk_id) {
-            return true;
+            return Ok(waited);
         }
-        chunk_wait_sleep(CHUNK_WAIT_POLL_MS).await;
+        waited = true;
+        gate_sleep(CHUNK_WAIT_POLL_MS).await;
     }
-    !is_chunk_inflight(chunk_id)
+    if is_chunk_inflight(chunk_id) {
+        Err(chunk_wait_timeout(chunk_id))
+    } else {
+        Ok(waited)
+    }
 }
 
 fn chunk_wait_timeout(chunk_id: u32) -> OrigaError {
@@ -209,21 +191,18 @@ pub async fn load_example_detail_via<P: CdnProvider>(
     // single-flight race must wait for the winner to install the chunk:
     // reading the cache while the fetch is still in flight is the race
     // that produced a false «unavailable» card.
-    if !wait_for_chunk_fetch(chunk_id).await {
-        return Err(chunk_wait_timeout(chunk_id));
-    }
+    let waited = wait_for_chunk_fetch(chunk_id).await?;
     if let Some(detail) = get_cached_example_detail(sentence_id) {
         return Ok(detail);
     }
-    if !is_example_chunk_loaded(chunk_id) {
-        if try_mark_chunk_inflight(chunk_id) {
-            let fetched = fetch_chunk_via(provider, chunk_id).await;
-            unmark_chunk_inflight(chunk_id);
-            fetched?;
-        } else if !wait_for_chunk_fetch(chunk_id).await {
-            // Another consumer took the mark after our first wait.
-            return Err(chunk_wait_timeout(chunk_id));
-        }
+    // The winner owns this wave's outcome. A caller that waited must not
+    // start a second fetch when the winner fails: that would turn one
+    // request into N sequential requests and N incident events. The next
+    // call, which does not wait, owns the retry.
+    if !waited && !is_example_chunk_loaded(chunk_id) && try_mark_chunk_inflight(chunk_id) {
+        let fetched = fetch_chunk_via(provider, chunk_id).await;
+        unmark_chunk_inflight(chunk_id);
+        fetched?;
     }
     get_cached_example_detail(sentence_id).ok_or(OrigaError::ExampleParseError {
         reason: format!("sentence {sentence_id} not present in chunk {chunk_id}"),
