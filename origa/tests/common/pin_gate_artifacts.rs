@@ -128,10 +128,11 @@ fn scan_dir(dir: &Path, name: &str, best: &mut Option<CorpusBinary>) {
 
 /// Binary lookup for the corpus guard: the shared `<profile>/deps/` tree
 /// (the older cargo layout, common to all packages) and the package-scoped
-/// `build/origa` and `build/utils` branches (cargo 1.100 layout). Both
-/// `origa` corpus suites and the three `utils` consumers
-/// (`word_identity_table_contract`, `grammar_precompute_readings`,
-/// `precompute_skip`) are covered by name in the guard's case lists.
+/// `build/origa` and `build/utils` branches (cargo 1.100 layout). The
+/// `origa` corpus suites and the `utils` consumer
+/// `word_identity_table_contract` are covered by name in the guard's case
+/// lists; the two precompute consumers have a two-root corpus contract that
+/// cannot be forced absent from this guard (see the guard's header).
 pub(crate) fn find_corpus_binary(name: &str) -> CorpusBinary {
     let base = profile_dir();
     let mut best = None;
