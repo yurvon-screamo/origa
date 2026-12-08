@@ -119,19 +119,17 @@ Then("фронт тренировки показывает слово или а�
       )
       .toBe(true);
   } catch (error) {
-    throw new Error(`аудио-проба фронта тренировки упала: ${String(error)}`, {
-      cause: error,
-    });
+    throw new Error(
+      `фронт тренировки: сбой DOM-опроса или за 1 с не показаны слово и кнопка аудио: ${String(error)}`,
+      { cause: error },
+    );
   }
 
+  // Текстовую ветку доказал poll: слово видно, кнопки аудио нет.
   if (state.audioCount > 0) {
     expect(state.audioCount, "аудио-фронт: ровно одна кнопка повтора").toBe(1);
     await expect(audioButton, "аудио-фронт: кнопка видима").toBeVisible();
     expect(state.text, "аудио-фронт прячет японское слово").not.toMatch(
-      japanese,
-    );
-  } else {
-    expect(state.text, "текстовый фронт яп→рус показывает слово").toMatch(
       japanese,
     );
   }
