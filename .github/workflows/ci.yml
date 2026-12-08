@@ -126,9 +126,6 @@ jobs:
             # stay in run_* outputs — jobs and gate assertions read one flag.
             tests_only: ${{ steps.delta_class.outputs.tests_only }}
             docs_only: ${{ steps.delta_class.outputs.docs_only }}
-            # Push-delta class: test-only diff since the last green head of
-            # the same PR. Excludes only the heavy run_* flags below.
-            push_tests_only: ${{ steps.push_class.outputs.tests_only }}
             run_macos_check: >-
               ${{ (github.event_name != 'pull_request' ||
               steps.components.outputs.core == 'true' ||
@@ -425,10 +422,10 @@ jobs:
                           - 'end2end/*.test.ts'
                           - 'end2end/**/*.test.ts'
 
-            # All four guards must hold. Any unreadable API answer is a full
-            # matrix — never a silent skip. `before..after` must be a fast
-            # forward (behind_by=0), and the PR base must not have moved
-            # since the green run on before.
+            # API answers are collected here; the decision lives in
+            # classify_push_delta.py so the structural check can execute
+            # every guard. The base guard compares the base tip at the
+            # green run with the base tip now, not "head contains master".
             - name: Classify push delta against last green head
               id: push_class
               if: >-
@@ -441,41 +438,42 @@ jobs:
                   BEFORE: ${{ github.event.before }}
                   AFTER: ${{ github.event.after }}
                   BASE_SHA: ${{ github.event.pull_request.base.sha }}
+                  BASE_REF: ${{ github.event.pull_request.base.ref }}
                   GH_TOKEN: ${{ github.token }}
               run: |
-                  emit() { echo "tests_only=$1" >> "$GITHUB_OUTPUT"; }
-                  sha40='^[0-9a-f]{40}$'
-                  if [[ ! "$BEFORE" =~ $sha40 || ! "$AFTER" =~ $sha40 || ! "$BASE_SHA" =~ $sha40 ]]; then
-                    echo "push delta: event sha is missing or malformed"
-                    emit false
-                    exit 0
-                  fi
-                  if [ "$PUSH_CHANGED_COUNT" = "0" ] || [ "$PUSH_CHANGED_COUNT" != "$PUSH_TESTS_COUNT" ]; then
-                    echo "push delta: files are empty or not all tests"
-                    emit false
-                    exit 0
-                  fi
-                  history_behind="$(gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$AFTER" --jq '.behind_by' 2>/dev/null)" || history_behind=""
-                  if [ "$history_behind" != "0" ]; then
-                    echo "push delta: rewritten history or compare unavailable"
-                    emit false
-                    exit 0
-                  fi
-                  base_behind="$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE_SHA...$BEFORE" --jq '.behind_by' 2>/dev/null)" || base_behind=""
-                  if [ "$base_behind" != "0" ]; then
-                    echo "push delta: base moved since the green head"
-                    emit false
-                    exit 0
-                  fi
                   gate="$(gh api "repos/$GITHUB_REPOSITORY/commits/$BEFORE/check-runs?per_page=100" \
-                    --jq '[.check_runs[] | select(.name == "CI Gate" and .status == "completed")] | sort_by(.completed_at) | last | .conclusion // ""' \
+                    --jq '([.check_runs[] | select(.name == "CI Gate" and .status == "completed")] | sort_by(.completed_at) | last // {}) | [(.conclusion // ""), (.completed_at // "")] | @tsv' \
                     2>/dev/null)" || gate=""
-                  if [ "$gate" != "success" ]; then
-                    echo "push delta: CI Gate on before is not green"
-                    emit false
-                    exit 0
+                  if [ -z "$gate" ]; then
+                    echo "::warning::CI Gate check-runs on before are unreadable" >&2
+                    export GATE_ERROR=true GATE_CONCLUSION="" GATE_AT=""
+                  else
+                    IFS=$'\t' read -r GATE_CONCLUSION GATE_AT <<< "$gate"
+                    export GATE_CONCLUSION GATE_AT GATE_ERROR=false
                   fi
-                  emit true
+                  if [ -n "$GATE_AT" ]; then
+                    BASE_AT_GATE="$(gh api "repos/$GITHUB_REPOSITORY/commits?sha=$BASE_REF&until=$GATE_AT&per_page=1" \
+                      --jq '.[0].sha // ""' 2>/dev/null)" || BASE_AT_GATE=""
+                    if [ -z "$BASE_AT_GATE" ]; then
+                      echo "::warning::base tip at the green run is unreadable" >&2
+                      export BASE_ERROR=true
+                    else
+                      export BASE_ERROR=false
+                    fi
+                  else
+                    BASE_AT_GATE=""
+                    export BASE_ERROR=true
+                  fi
+                  HISTORY_BEHIND="$(gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$AFTER" \
+                    --jq '.behind_by // empty' 2>/dev/null)" || HISTORY_BEHIND=""
+                  if [ -z "$HISTORY_BEHIND" ]; then
+                    echo "::warning::compare before..after is unreadable" >&2
+                    export HISTORY_ERROR=true
+                  else
+                    export HISTORY_ERROR=false
+                  fi
+                  export BASE_AT_GATE HISTORY_BEHIND
+                  python3 .github/scripts/classify_push_delta.py
 
     version:
         name: Version

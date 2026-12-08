@@ -11,11 +11,15 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 from typing import Sequence
 
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ci_expr import eval_bool  # noqa: E402
+from classify_push_delta import PushFacts, decide  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CI_FILE = REPO_ROOT / ".github" / "workflows" / "ci.yml"
@@ -153,40 +157,6 @@ def check_census(all_filters: dict[str, list[str]]) -> None:
         assert docs == is_doc_like(path), f"docs class wrong for {path}"
 
 
-def split_top(expr: str, sep: str) -> list[str]:
-    """Split at top-level operators; parentheses stay inside the parts."""
-    parts: list[str] = []
-    depth = 0
-    current: list[str] = []
-    for char in expr:
-        if char == "(":
-            depth += 1
-        elif char == ")":
-            depth -= 1
-        if char == sep and depth == 0:
-            parts.append("".join(current))
-            current = []
-        else:
-            current.append(char)
-    parts.append("".join(current))
-    return parts
-
-
-def eval_bool(expr: str) -> bool:
-    """Evaluate the literal True/False expression left after substitution."""
-    text = expr.strip()
-    if text.startswith("(") and text.endswith(")"):
-        text = text[1:-1].strip()
-    ors = split_top(text, "|")
-    if len(ors) > 1:
-        return any(eval_bool(part) for part in ors)
-    ands = split_top(text, "&")
-    if len(ands) > 1:
-        return all(eval_bool(part) for part in ands)
-    assert text in ("True", "False"), f"unparsed atom: {text}"
-    return text == "True"
-
-
 @dataclass(frozen=True)
 class Case:
     """One simulated event: files in the PR diff, expected classes and guards."""
@@ -194,7 +164,9 @@ class Case:
     name: str
     files: tuple[str, ...]
     classes: dict[str, bool] = field(default_factory=dict)
-    push_light: bool = False
+    push: PushFacts = field(default_factory=PushFacts)
+    expected_light: bool = False
+    push_steps_skip: bool = False
     is_sync: bool = True
     first_attempt: bool = True
     is_pr: bool = True
@@ -218,7 +190,7 @@ def evaluate(
     text = re.sub(r"github\.actor != 'dependabot\[bot\]'", "True", text)
     unknown = re.sub(r"[\s()&|]|True|False", "", text)
     assert not unknown, f"unparsed expression tokens: {unknown}"
-    return eval_bool(text.replace("&&", "&").replace("||", "|"))
+    return eval_bool(text.replace("&&", " and ").replace("||", " or "))
 
 
 def check_contract(wf: dict) -> None:
@@ -239,9 +211,7 @@ def check_contract(wf: dict) -> None:
     ):
         assert token in script, f"classifier lost its predicate: {token}"
 
-    assert (
-        outputs.get("push_tests_only") == "${{ steps.push_class.outputs.tests_only }}"
-    ), "push_tests_only must come from the push classifier"
+    assert "push_tests_only" not in outputs, "unused job output must not be exported"
     push_steps = [s for s in steps if s.get("id") == "push_files"]
     assert len(push_steps) == 1, "the push_files step must be the delta source"
     push = push_steps[0]
@@ -277,15 +247,19 @@ def check_contract(wf: dict) -> None:
         next(s for s in steps if s.get("id") == "push_class").get("run") or ""
     )
     for token in (
-        '"$PUSH_CHANGED_COUNT" = "0"',
-        '"$PUSH_CHANGED_COUNT" != "$PUSH_TESTS_COUNT"',
+        "python3 .github/scripts/classify_push_delta.py",
+        "commits?sha=$BASE_REF&until=$GATE_AT&per_page=1",
         "compare/$BEFORE...$AFTER",
-        "compare/$BASE_SHA...$BEFORE",
+        "check-runs?per_page=100",
         'select(.name == "CI Gate" and .status == "completed")',
-        '"$gate" != "success"',
-        '>> "$GITHUB_OUTPUT"',
+        "GATE_ERROR=true",
+        "BASE_ERROR=true",
+        "HISTORY_ERROR=true",
     ):
-        assert token in push_script, f"push classifier lost its predicate: {token}"
+        assert token in push_script, f"push classifier lost its wiring: {token}"
+    assert "compare/$BASE_SHA...$BEFORE" not in push_script, (
+        "base guard must compare the base tip at the green run, not contain current master"
+    )
 
     for flag, expr in outputs.items():
         if flag.startswith("run_"):
@@ -306,9 +280,17 @@ def check_scenario(wf: dict, all_filters: dict[str, list[str]], case: Case) -> N
     assert classes == case.classes, f"{case.name}: class mismatch: {classes}"
     denominator = sum(matches_any(path, all_filters["changed"]) for path in files)
     assert denominator == len(files), f"{case.name}: denominator filter misses a file"
-    # The push class is an additional way to reach the tests_only state.
+    # Execute the real guard logic; skipped steps leave the output empty,
+    # which is the full-matrix default.
+    if case.is_pr and case.is_sync and case.first_attempt and not case.push_steps_skip:
+        light, _ = decide(case.push)
+    else:
+        light = False
+    assert light is case.expected_light, (
+        f"{case.name}: push decision {light} != expected {case.expected_light}"
+    )
     effective = dict(classes)
-    effective["tests_only"] = classes["tests_only"] or case.push_light
+    effective["tests_only"] = classes["tests_only"] or light
     outputs = wf["jobs"]["changes"]["outputs"]
     skipped = set()
     if effective["tests_only"]:
@@ -381,23 +363,83 @@ def main() -> None:
         Case("empty diff", (), plain_class),
     )
 
-    # Push-delta scenarios on a mixed PR. `push_light` is the expected
-    # outcome of the four guards in the push_class step: a test-only push
-    # after a green head is light, every fallback keeps the full matrix.
+    # Push scenarios execute classify_push_delta.decide with injected API
+    # answers; every full-matrix fallback is its own case.
+    before = "1" * 40
+    after = "2" * 40
+    base = "3" * 40
+    green = PushFacts(
+        before=before,
+        after=after,
+        base_sha=base,
+        changed_count="1",
+        tests_count="1",
+        gate_conclusion="success",
+        gate_at="2026-12-07T07:21:48Z",
+        base_at_gate=base,
+        history_behind="0",
+    )
     mixed = (rust_test, prod_file)
     step_wiring = ("end2end/bdd/steps/editing.ts",)
     push_scenarios = (
-        Case("green head, test push", mixed, plain_class, push_light=True),
-        Case("red head, test push", mixed, plain_class),
+        Case("green head, test push", mixed, plain_class, green, True),
+        Case("red head", mixed, plain_class, replace(green, gate_conclusion="failure")),
+        Case(
+            "neutral gate",
+            mixed,
+            plain_class,
+            replace(green, gate_conclusion="neutral"),
+        ),
         Case(
             "non-test push",
             step_wiring,
             classes_for(step_wiring, all_filters),
+            replace(green, tests_count="0"),
         ),
-        Case("base moved", mixed, plain_class),
-        Case("rewritten history", mixed, plain_class),
-        Case("rerun", mixed, plain_class, first_attempt=False),
-        Case("first push of PR", mixed, plain_class, is_sync=False),
+        Case(
+            "empty delta",
+            mixed,
+            plain_class,
+            replace(green, changed_count="0", tests_count="0"),
+        ),
+        Case("base moved", mixed, plain_class, replace(green, base_at_gate="4" * 40)),
+        Case(
+            "rewritten history", mixed, plain_class, replace(green, history_behind="2")
+        ),
+        Case(
+            "gate unreadable",
+            mixed,
+            plain_class,
+            replace(green, gate_error=True, gate_conclusion=""),
+        ),
+        Case(
+            "base unreadable",
+            mixed,
+            plain_class,
+            replace(green, base_error=True, base_at_gate=""),
+        ),
+        Case(
+            "compare unreadable",
+            mixed,
+            plain_class,
+            replace(green, history_error=True, history_behind=""),
+        ),
+        Case(
+            "rerun",
+            mixed,
+            plain_class,
+            green,
+            push_steps_skip=True,
+            first_attempt=False,
+        ),
+        Case(
+            "first push of PR",
+            mixed,
+            plain_class,
+            green,
+            push_steps_skip=True,
+            is_sync=False,
+        ),
     )
     for case in scenarios + push_scenarios:
         check_scenario(wf, all_filters, case)
