@@ -152,15 +152,29 @@ pub(crate) fn tokenize(source: &str) -> Vec<Token> {
             }
         }
         if c == '\'' {
-            // Char literal or lifetime; neither carries a directive string.
-            i += 1;
-            while i < chars.len() && chars[i] != '\'' && chars[i] != '\n' {
+            // A char literal consumes through its closing quote; a lifetime
+            // (`'static`, `'a`) must NOT: swallowing from `'` to the next
+            // quote hides the rest of the statement, including a canonical
+            // `eprintln!("cargo:…")` after a typed binding. Emit the quote
+            // as punctuation and let the normal ident/string paths handle
+            // what follows when there is no closing quote after the name.
+            let mut end = i + 1;
+            if chars.get(end) == Some(&'\\') {
+                end += 2;
+            } else if chars.get(end).is_some_and(|next| is_ident_start(*next)) {
+                while chars.get(end).is_some_and(|next| is_ident_continue(*next)) {
+                    end += 1;
+                }
+            } else {
+                end += 1;
+            }
+            if chars.get(end) == Some(&'\'') {
+                tokens.push(Token::Opaque);
+                i = end + 1;
+            } else {
+                tokens.push(Token::Punct('\''));
                 i += 1;
             }
-            if i < chars.len() {
-                i += 1;
-            }
-            tokens.push(Token::Opaque);
             continue;
         }
         if is_ident_start(c) {
@@ -352,6 +366,13 @@ mod tests {
     #[case::rustfmt_wrapped("eprintln!(\n    \"cargo:warning=Skipping set: {:?}\",\n    level\n);")]
     #[case::variable(r#"let msg = "cargo:warning=skipped"; eprintln!("{}", msg);"#)]
     #[case::typed_variable(r#"let msg: &str = "cargo:warning=skipped"; eprintln!("{}", msg);"#)]
+    #[case::typed_static_variable(
+        r#"let msg: &'static str = "cargo:warning=skipped"; eprintln!("{}", msg);"#
+    )]
+    #[case::typed_static_const(
+        r#"const W: &'static str = "cargo:warning=skipped"; eprintln!("{}", W);"#
+    )]
+    #[case::literal_after_lifetime(r#"let s: &'static str = "x"; eprintln!("cargo:warning=z");"#)]
     #[case::format_variable(
         r#"let msg = format!("cargo:warning={}", name); eprintln!("{}", msg);"#
     )]
