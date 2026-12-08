@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import { answerTrainingForgot } from "../../helpers/lesson.ts";
 import { waitForFontsReady } from "../../helpers/wait.ts";
@@ -8,10 +8,24 @@ import { readStoredUser, writeStoredUser } from "../seed.ts";
 import type { ShotSink } from "../types.ts";
 import { waitForAppReady } from "./simple-page.ts";
 
-/** One bounded step of a card walk: the target appears or the loop retries. */
-async function waitForStepTarget(target: Locator): Promise<void> {
-  await target
-    .waitFor({ state: "visible", timeout: 1_000 })
+/**
+ * One step of a card walk: wait until the slide's `data-card-id` changes.
+ * Waiting for the eventual target instead would burn the whole ceiling on
+ * intermediate slides, where that target legitimately does not exist yet.
+ */
+async function waitForStepChange(
+  page: Page,
+  previousCardId: string | null,
+): Promise<void> {
+  await page
+    .waitForFunction(
+      (before: string | null) =>
+        document
+          .querySelector('[data-testid="acquaintance-slide"]')
+          ?.getAttribute("data-card-id") !== before,
+      previousCardId,
+      { timeout: 1_000 },
+    )
     .catch(() => undefined);
 }
 
@@ -39,10 +53,13 @@ async function captureWordPresentation(
       presentationShot = true;
       break;
     }
+    const cardIdBefore = await page
+      .getByTestId("acquaintance-slide")
+      .getAttribute("data-card-id")
+      .catch(() => null);
     await next.click({ timeout: 2_000 }).catch(() => undefined);
-    // A bounded state wait after the click, not a sleep: the loop leaves
-    // as soon as the wanted slide is actually on screen.
-    await waitForStepTarget(page.getByTestId("acquaintance-word-slide"));
+    // State wait: the slide advanced, not merely a fixed pause.
+    await waitForStepChange(page, cardIdBefore);
   }
   expect(
     presentationShot,
@@ -100,8 +117,12 @@ export const lessonAcquaintanceWordScenario: ShotScenario = {
         .isVisible()
         .catch(() => false);
       if (training) break;
+      const cardIdBefore = await page
+        .getByTestId("acquaintance-slide")
+        .getAttribute("data-card-id")
+        .catch(() => null);
       await next.click({ timeout: 2_000 }).catch(() => undefined);
-      await waitForStepTarget(page.getByTestId("acquaintance-training"));
+      await waitForStepChange(page, cardIdBefore);
     }
     await expect(page.getByTestId("acquaintance-training")).toBeVisible({
       timeout: 30_000,

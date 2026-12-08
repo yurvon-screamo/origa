@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { waitForFontsReady } from "../../helpers/wait.ts";
 import { descriptors } from "../catalog.ts";
 import type { ShotScenario } from "../scenario.ts";
 import type { ShotContext } from "../types.ts";
@@ -33,6 +34,8 @@ export const tokenPopupScenario: ShotScenario = {
     await page
       .getByTestId("token-popup-report")
       .waitFor({ state: "visible", timeout: 10_000 });
+    // The old 3 s pause also covered webfonts; wait for the real state.
+    await waitForFontsReady(page);
     await sink.shot("token-popup-report", { marker: "token-popup-report" });
     console.warn("[shots:token-popup] report captured");
     await closePopup(page);

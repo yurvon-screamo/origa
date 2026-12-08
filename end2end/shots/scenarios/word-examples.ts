@@ -1,4 +1,4 @@
-import { waitForVisible } from "../../helpers/wait.ts";
+import { waitForFontsReady, waitForVisible } from "../../helpers/wait.ts";
 import { gotoWordsRoute } from "../words-route.ts";
 
 import { descriptors } from "../catalog.ts";
@@ -24,6 +24,7 @@ export const wordExamplesScenario: ShotScenario = {
       label: "word detail examples chunk",
       timeoutMs: 30_000,
     });
+    await waitForFontsReady(page);
     await sink.shot("detail-full", {
       fullPage: true,
       marker: "word-detail-word",
