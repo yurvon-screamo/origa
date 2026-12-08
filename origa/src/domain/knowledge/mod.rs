@@ -65,6 +65,25 @@ use crate::domain::{
 
 pub(crate) const MAX_COMPANION_WORDS: usize = 3;
 
+/// Companion candidates of a kanji: the first surface of each identity
+/// family in `popular_words`, capped by [`MAX_COMPANION_WORDS`]. A rare
+/// い-form later in the list must not displace the noun that stands
+/// earlier (煙 must not lose its slot to 煙い).
+fn companion_candidates(popular_words: &[String]) -> Vec<&String> {
+    let mut seen_keys: HashSet<String> = HashSet::new();
+    let mut candidates = Vec::new();
+    for word in popular_words {
+        if !seen_keys.insert(word_key(word).as_str().to_string()) {
+            continue;
+        }
+        candidates.push(word);
+        if candidates.len() == MAX_COMPANION_WORDS {
+            break;
+        }
+    }
+    candidates
+}
+
 /// Collects the surface form of every vocabulary card whose memory state
 /// qualifies as known. `include_in_progress` widens the predicate to also
 /// accept in-progress cards (soft filter used by tail-phrase eligibility and
@@ -648,21 +667,7 @@ impl KnowledgeSet {
         };
 
         let mut created = Vec::new();
-        // First surface of a family wins, then the take cuts the list: a
-        // rare い-form later in `popular_words` must not displace the noun
-        // that stands earlier (煙 must not lose its slot to 煙い).
-        let mut seen_keys: HashSet<String> = HashSet::new();
-        let mut candidates: Vec<&String> = Vec::new();
-        for word in kanji_info.popular_words() {
-            if !seen_keys.insert(word_key(word).as_str().to_string()) {
-                continue;
-            }
-            candidates.push(word);
-            if candidates.len() == MAX_COMPANION_WORDS {
-                break;
-            }
-        }
-        for word in candidates {
+        for word in companion_candidates(kanji_info.popular_words()) {
             // Guard: removed-слова аудита словаря компаньонами
             // не создаются ни в одном пайплайне.
             if is_removed_companion_word(word) {
