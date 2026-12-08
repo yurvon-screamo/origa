@@ -31,8 +31,8 @@
 //!
 //! Service words of the gloss gate (`B` and `T`):
 //! `a, an, the, of, to, in, with, or, and, for, be, is, it, on, by`.
-//! The stop list carries weight: without `like` the pair 擬い/擬 fails the
-//! gate (34 pairs instead of 35).
+//! The stop list carries weight: adding `like` to it would drop the pair
+//! 擬い/擬 (34 pairs instead of 35).
 
 pub static WORD_ALIASES: &[(&str, &str)] = &[
     ("あり塚", "蟻塚"),

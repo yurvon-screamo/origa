@@ -12,6 +12,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 static ALIAS_INDEX: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+/// Canonical spelling → its variants. Built once from the frozen table:
+/// the progress pass asks this per vocabulary card, and a linear scan of
+/// 240 rows on every card does not fit the startup budget on WASM.
+static VARIANT_INDEX: OnceLock<HashMap<&'static str, Vec<&'static str>>> = OnceLock::new();
 
 /// Canonical identity of a word surface. `as_str()` is the group key.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -47,11 +51,17 @@ pub fn canonical_surface(text: &str) -> &str {
 
 /// Variants that resolve to `canonical` in the frozen table. The canonical
 /// spelling itself is not repeated. Pure table scan, no I/O.
-pub fn variants_of(canonical: &str) -> impl Iterator<Item = &'static str> + '_ {
-    WORD_ALIASES
-        .iter()
-        .filter(move |(variant, target)| *target == canonical && *variant != canonical)
-        .map(|(variant, _)| *variant)
+pub fn variants_of(canonical: &str) -> impl Iterator<Item = &'static str> {
+    let index = VARIANT_INDEX.get_or_init(|| {
+        let mut map: HashMap<&'static str, Vec<&'static str>> = HashMap::new();
+        for (variant, target) in WORD_ALIASES {
+            if variant != target {
+                map.entry(*target).or_default().push(*variant);
+            }
+        }
+        map
+    });
+    index.get(canonical).into_iter().flatten().copied()
 }
 
 /// Batch-level collapse straight from the frozen table: a surface stays
