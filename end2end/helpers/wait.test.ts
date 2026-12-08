@@ -56,8 +56,8 @@ function fake(options: FakeOptions = {}) {
       }
       throw new Error(`unexpected evaluate: ${source}`);
     },
-    reload: async (options: { waitUntil: string }) => {
-      calls.push(`reload:${options.waitUntil}`);
+    reload: async (options: { waitUntil: string; timeout: number }) => {
+      calls.push(`reload:${options.waitUntil}:${options.timeout}`);
     },
     waitForTimeout: async (ms: number) => {
       calls.push(`timeout:${ms}`);
@@ -91,7 +91,7 @@ test("the cold-boot race reloads once after observing a stored session", async (
   assert.deepEqual(calls, [
     "visible:60000",
     "session",
-    "reload:domcontentloaded",
+    "reload:domcontentloaded:30000",
     "visible:90000",
   ]);
   assert.ok(
@@ -121,7 +121,7 @@ test("a screen that never mounts after reload fails with the second ceiling", as
   assert.deepEqual(calls, [
     "visible:60000",
     "session",
-    "reload:domcontentloaded",
+    "reload:domcontentloaded:30000",
     "visible:90000",
   ]);
 });

@@ -120,7 +120,9 @@ export const lessonAcquaintanceWordScenario: ShotScenario = {
       if (training) break;
       const cardIdBefore = await page
         .getByTestId("acquaintance-slide")
-        .getAttribute("data-card-id")
+        // The slide unmounts on the way to training; bound the read here
+        // too, since the runner has no default action timeout.
+        .getAttribute("data-card-id", { timeout: 500 })
         .catch(() => null);
       await next.click({ timeout: 2_000 }).catch(() => undefined);
       await waitForStepChange(page, cardIdBefore);

@@ -78,8 +78,9 @@ export async function waitForVisible(
  * and reload once. Without a stored session the failure is a login problem,
  * not a cold boot, so it is rethrown instead of being hidden by a retry.
  *
- * Both timeouts are ceilings against a hung app. Nothing here sleeps for a
- * guessed number of milliseconds.
+ * All three budgets (first marker, reload, second marker) are ceilings
+ * against a hung app. Nothing here sleeps for a guessed number of
+ * milliseconds.
  */
 export async function waitForColdBoot(
   page: Page,
