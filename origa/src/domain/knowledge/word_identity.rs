@@ -159,20 +159,19 @@ pub(super) fn resolve_example_groups(
         // rebasing would attach it to a word the deck does not own, and the
         // companion pass would then create a second example.
         let can_rebase = has_vocabulary_card(set, &key);
-        // When rebasing, the winner is the example under a surface the
-        // family card owns; duplicates of the same sentence merge always.
-        let winner = if can_rebase {
-            ids.iter()
-                .copied()
-                .find(|id| {
-                    set.get_card(*id).is_some_and(|sc| {
-                        matches!(sc.card(), Card::Example(example) if has_vocabulary_card(set, example.word()))
-                    })
+        // The winner is the example under a surface the family card owns,
+        // whatever the rebase verdict: with a lone variant card the own
+        // example must survive, otherwise the competitors rebase into an
+        // orphan and the companion pass creates a second example.
+        let winner = ids
+            .iter()
+            .copied()
+            .find(|id| {
+                set.get_card(*id).is_some_and(|sc| {
+                    matches!(sc.card(), Card::Example(example) if has_vocabulary_card(set, example.word()))
                 })
-                .unwrap_or(ids[0])
-        } else {
-            ids[0]
-        };
+            })
+            .unwrap_or(ids[0]);
         for loser in ids.iter().copied().filter(|id| *id != winner) {
             remove_into_winner(set, winner, loser, report);
         }
