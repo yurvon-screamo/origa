@@ -31,6 +31,40 @@ export interface RegistryShot {
   uploadedAt: string | null;
 }
 
+/**
+ * Drops upload facts that describe a picture the capture has replaced.
+ *
+ * The registry keeps a published link alive while the new capture is not
+ * published — the marketing team can still reach the old picture. Once the
+ * index is rebuilt, a link whose hash no longer matches the capture would
+ * point at a different frame, so the index rebuild clears it instead of
+ * advertising the wrong picture.
+ */
+export function purgeStaleUploads(entry: RegistryShot): RegistryShot {
+  if (entry.uploadedSha256 === null || entry.uploadedSha256 === entry.sha256) {
+    return entry;
+  }
+  return { ...entry, url: null, uploadedSha256: null, uploadedAt: null };
+}
+
+/** Clears stale upload facts across the registry; returns how many entries
+ * changed. Called by the index rebuild. */
+export async function purgeStaleUploadsInDir(dir: string): Promise<number> {
+  const entries = await readRegistry(dir);
+  let purged = 0;
+  for (const entry of entries) {
+    const clean = purgeStaleUploads(entry);
+    if (clean === entry) continue;
+    await writeFile(
+      join(dir, registryFileName(entry)),
+      `${JSON.stringify(clean, null, 2)}\n`,
+      "utf-8",
+    );
+    purged += 1;
+  }
+  return purged;
+}
+
 /** A published capture. */
 export interface UploadInfo {
   url: string;

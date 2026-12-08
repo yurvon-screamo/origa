@@ -49,6 +49,7 @@ import { runPreflight } from "../shots/preflight.ts";
 import {
   mergeEntry,
   readRegistry,
+  purgeStaleUploadsInDir,
   registryDir,
   type RegistryShot,
   type UploadInfo,
@@ -575,9 +576,11 @@ async function fileFindings(
 /** Regenerates the human-readable index from the registry. */
 async function indexCommand(): Promise<number> {
   const directory = registryDir(repoRoot);
+  const purged = await purgeStaleUploadsInDir(directory);
   const entries = await readRegistry(directory);
   await writeIndex(directory, entries);
-  console.log(`Индекс обновлён: ${entries.length} записей`);
+  const suffix = purged > 0 ? `; устаревших заливок сброшено: ${purged}` : "";
+  console.log(`Индекс обновлён: ${entries.length} записей${suffix}`);
   return 0;
 }
 

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 
 import type { ShotEntry } from "./manifest.ts";
-import { mergeEntry, readRegistry } from "./registry.ts";
+import { mergeEntry, purgeStaleUploads, readRegistry } from "./registry.ts";
 
 let directory: string;
 
@@ -104,4 +104,61 @@ test("a capture that was not published keeps the link of the previous upload", a
     published?.url,
     "https://s3.origa.uwuwu.net/pr-screenshots/x/home.png",
   );
+});
+
+test("a stale upload is dropped when the index is rebuilt", () => {
+  const stale = {
+    schema: 1 as const,
+    scenario: "home",
+    screen: "home",
+    route: "/home",
+    viewport: "desktop",
+    locale: "ru-RU",
+    width: 1280,
+    height: 800,
+    fullPage: false,
+    bytes: 1000,
+    sha256: "d".repeat(64),
+    capturedAt: "2026-10-24T10:00:00.000Z",
+    commit: "abcdef1234567890",
+    baseURL: "http://localhost:1420",
+    cdnBaseUrl: "http://localhost:8080",
+    url: "https://s3.origa.uwuwu.net/pr-screenshots/x/home.png",
+    uploadedSha256: "a".repeat(64),
+    uploadedAt: "2026-10-21T10:00:05.000Z",
+  };
+
+  const cleaned = purgeStaleUploads(stale);
+
+  assert.equal(cleaned.url, null);
+  assert.equal(cleaned.uploadedSha256, null);
+  assert.equal(cleaned.uploadedAt, null);
+  assert.equal(cleaned.sha256, "d".repeat(64));
+});
+
+test("an upload that matches the capture survives the index rebuild", () => {
+  const fresh = {
+    schema: 1 as const,
+    scenario: "home",
+    screen: "home",
+    route: "/home",
+    viewport: "desktop",
+    locale: "ru-RU",
+    width: 1280,
+    height: 800,
+    fullPage: false,
+    bytes: 1000,
+    sha256: "e".repeat(64),
+    capturedAt: "2026-10-24T10:00:00.000Z",
+    commit: "abcdef1234567890",
+    baseURL: "http://localhost:1420",
+    cdnBaseUrl: "http://localhost:8080",
+    url: "https://s3.origa.uwuwu.net/pr-screenshots/x/home-e.png",
+    uploadedSha256: "e".repeat(64),
+    uploadedAt: "2026-10-24T10:00:05.000Z",
+  };
+
+  const cleaned = purgeStaleUploads(fresh);
+
+  assert.equal(cleaned.url, fresh.url);
 });
