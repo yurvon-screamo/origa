@@ -126,6 +126,15 @@ fn scan_dir(dir: &Path, name: &str, best: &mut Option<CorpusBinary>) {
     }
 }
 
+/// Binary lookup for the corpus guard: the shared `<profile>/deps/` tree
+/// (the older cargo layout, common to all packages) and the package-scoped
+/// `build/origa` branch. Only the eight `origa` binaries named in the guard
+/// are covered. The three `utils` corpus consumers
+/// (`word_identity_table_contract`, `grammar_precompute_readings`,
+/// `precompute_skip`) are outside by that scope decision, not because they
+/// are protected — their suites have no unit tests for the gate wiring, so
+/// a removed `corpus_available` call there goes green. Covering one needs
+/// BOTH this lookup and the guard's explicit case list extended.
 pub(crate) fn find_corpus_binary(name: &str) -> CorpusBinary {
     let base = profile_dir();
     let mut best = None;

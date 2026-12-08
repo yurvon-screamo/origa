@@ -12,6 +12,7 @@
 import { chromium } from "@playwright/test";
 
 import { setupTestUser, uiLogin } from "../helpers/auth";
+import { waitForVisible } from "../helpers/wait.ts";
 import { completeN1StressSeed } from "../helpers/onboarding";
 import { getAppBaseUrl } from "../config";
 
@@ -109,6 +110,9 @@ async function main(): Promise<void> {
 
   await uiLogin(page, userCtx.email, userCtx.password);
   await completeN1StressSeed(page);
+  // Deliberate sampling window: this diagnostic records the remote record
+  // AS IT IS after the seed, so waiting for a sentinel would mask the very
+  // persistence bug it is written to expose. No state wait is correct here.
   console.log("[diag] seed complete, waiting 5s for trailing writes…");
   await page.waitForTimeout(5_000);
   const before = await fetchRemoteRecord(userCtx.email);
@@ -166,9 +170,26 @@ async function main(): Promise<void> {
   if (!loggedIn) {
     throw new Error("device2 login never succeeded");
   }
-  console.log("[diag] device2 login submitted, settling…");
+  console.log("[diag] device2 login submitted, waiting for home-page…");
 
-  await page2.waitForTimeout(240_000);
+  // The heavy restore ends when Home actually mounts; the 300 s budget is
+  // only a hang guard, not a pause. A timeout names the marker that never
+  // appeared, but the samples are still taken — a ceiling case is exactly
+  // when this diagnostic needs its AFTER record.
+  const settleStartedAt = Date.now();
+  let settleError: unknown;
+  try {
+    await waitForVisible(page2.getByTestId("home-page"), {
+      label: "device2 home-page after restore",
+      timeoutMs: 300_000,
+    });
+  } catch (error) {
+    settleError = error;
+    console.log(`[diag] device2 home-page did not settle: ${String(error)}`);
+  }
+  console.log(
+    `[diag] device2 settle elapsed: ${Date.now() - settleStartedAt} ms`,
+  );
   console.log(`[diag] device2 url after settle: ${page2.url()}`);
   const homeVisible = await page2
     .getByTestId("home-page")
@@ -181,6 +202,7 @@ async function main(): Promise<void> {
 
   await browser.close();
   await userCtx.cleanup();
+  if (settleError !== undefined) throw settleError;
 }
 
 main().catch((error) => {

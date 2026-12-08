@@ -6,8 +6,9 @@
 //! carry them for every radical — an English user otherwise sees empty
 //! radical copy in kanji lessons.
 //!
-//! The `cdn/` directory is gitignored; on a fresh clone the test gracefully
-//! skips (same policy as `well_known_sets_audit.rs`).
+//! On a fresh local machine without the corpus the audit gracefully skips;
+//! in CI the artifact guarantees the file, so absence is a hard failure
+//! (same policy as `well_known_sets_audit.rs`).
 //!
 //! Run: `cargo test -p origa --test radicals_en_audit`.
 
@@ -25,8 +26,7 @@ fn radicals_path() -> PathBuf {
 
 fn load_database() -> Option<RadicalDatabase> {
     let path = radicals_path();
-    if !path.exists() {
-        eprintln!("radicals.json not found (cdn/ is gitignored), skipping audit");
+    if !origa::corpus::corpus_available("radicals_en_audit", &path) {
         return None;
     }
     let json = fs::read_to_string(&path).expect("radicals.json must be readable");

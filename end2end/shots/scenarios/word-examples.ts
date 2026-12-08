@@ -1,3 +1,4 @@
+import { waitForFontsReady, waitForVisible } from "../../helpers/wait.ts";
 import { gotoWordsRoute } from "../words-route.ts";
 
 import { descriptors } from "../catalog.ts";
@@ -17,7 +18,13 @@ export const wordExamplesScenario: ShotScenario = {
       `/words/${encodeURIComponent(process.env.SHOT_WORD ?? "あさ")}`,
       "word-detail-word",
     );
-    await page.waitForTimeout(3_000); // examples chunk fetch
+    // The section renders nothing while the examples chunk is in flight;
+    // its container appearing is the proof the chunk arrived.
+    await waitForVisible(page.getByTestId("word-detail-examples"), {
+      label: "word detail examples chunk",
+      timeoutMs: 30_000,
+    });
+    await waitForFontsReady(page);
     await sink.shot("detail-full", {
       fullPage: true,
       marker: "word-detail-word",
