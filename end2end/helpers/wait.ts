@@ -15,6 +15,90 @@
  * pause — and then it carries a comment saying why.
  */
 
+import type { Locator, Page } from "@playwright/test";
+
+const DEFAULT_VISIBLE_TIMEOUT_MS = 60_000;
+const DEFAULT_RETRY_TIMEOUT_MS = 90_000;
+
+/** Options of {@link waitForVisible} / {@link waitForColdBoot}. */
+export interface VisibleWaitOptions {
+  /** Screen marker named in the error when the ceiling is hit. */
+  label: string;
+  /** Hang guard, not a delay: the wait ends as soon as the state is there. */
+  timeoutMs?: number;
+  /** Budget of the second attempt in {@link waitForColdBoot}. */
+  retryTimeoutMs?: number;
+}
+
+/**
+ * Waits until a locator is visible. No sleep: Playwright polls the DOM and
+ * returns on the first frame where the marker is present.
+ */
+export async function waitForVisible(
+  ready: Locator,
+  options: VisibleWaitOptions,
+): Promise<void> {
+  const timeoutMs = options.timeoutMs ?? DEFAULT_VISIBLE_TIMEOUT_MS;
+  try {
+    await ready.waitFor({ state: "visible", timeout: timeoutMs });
+  } catch (error) {
+    throw new Error(
+      `waitForVisible(${options.label}): marker still hidden after ${timeoutMs} ms`,
+      { cause: error },
+    );
+  }
+}
+
+/**
+ * Brings a protected screen up through the session-migration cold-boot race.
+ *
+ * A cold load can render the login screen while the stored session is still
+ * being migrated. The marker wait ends on the screen itself; only when that
+ * fails do we look at an observable sign — a stored session with no screen —
+ * and reload once. Without a stored session the failure is a login problem,
+ * not a cold boot, so it is rethrown instead of being hidden by a retry.
+ *
+ * Both timeouts are ceilings against a hung app. Nothing here sleeps for a
+ * guessed number of milliseconds.
+ */
+export async function waitForColdBoot(
+  page: Page,
+  ready: Locator,
+  options: VisibleWaitOptions,
+): Promise<void> {
+  try {
+    await waitForVisible(ready, options);
+    return;
+  } catch (firstError) {
+    const session = await page.evaluate(() =>
+      Boolean(localStorage.getItem("trailbase_session")),
+    );
+    if (!session) {
+      throw new Error(
+        `waitForColdBoot(${options.label}): no stored session after ` +
+          `${options.timeoutMs ?? DEFAULT_VISIBLE_TIMEOUT_MS} ms — not a ` +
+          `session-migration race; refusing a blind reload`,
+        { cause: firstError },
+      );
+    }
+  }
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForVisible(ready, {
+    ...options,
+    timeoutMs: options.retryTimeoutMs ?? DEFAULT_RETRY_TIMEOUT_MS,
+  });
+}
+
+/**
+ * Waits for the browser's font set to finish loading. A fixed "fonts settle"
+ * sleep either wastes time on a fast machine or shoots before the webfonts
+ * land on a slow one; `document.fonts.ready` marks the state directly.
+ */
+export async function waitForFontsReady(page: Page): Promise<void> {
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+}
+
 /** Options of {@link waitUntilStable}. */
 export interface StableWaitOptions {
   /** Name of the observed counter — it appears in the error message. */

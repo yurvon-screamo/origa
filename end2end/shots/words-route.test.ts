@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mock, test } from "node:test";
+import { test } from "node:test";
 
 import type { Page } from "@playwright/test";
 
@@ -7,34 +7,20 @@ import type { Page } from "@playwright/test";
  * The words-family routes boot the WASM app from scratch; while the
  * session migration is in flight a protected route shows the login
  * screen even for an authenticated user (the cold-boot flake). The
- * helper's contract: one patient first wait, then exactly one
- * reload-and-wait-again — not a blind retry loop. The fake `expect`
- * fails a controlled number of attempts and records every attempt with
- * its timeout, so the 60s / 25s / 90s rhythm is pinned, not guessed.
+ * contract: one patient marker wait, then exactly one reload decided
+ * by a stored session — no blind 25 s sleep and no fonts timer.
  */
 const calls: string[] = [];
 let failingAttempts = 0;
 let attempts = 0;
+let hasSession = true;
 
-function reset(failures = 0): void {
+function reset(failures = 0, session = true): void {
   calls.length = 0;
   failingAttempts = failures;
   attempts = 0;
+  hasSession = session;
 }
-
-mock.module("@playwright/test", {
-  namedExports: {
-    expect: (target: { label: string }) => ({
-      toBeVisible: async (options: { timeout: number }): Promise<void> => {
-        attempts += 1;
-        calls.push(`visible:${target.label}:${options.timeout}`);
-        if (attempts <= failingAttempts) {
-          throw new Error("login screen: session migration in flight");
-        }
-      },
-    }),
-  },
-});
 
 const { gotoWordsRoute, gotoWordsWithCard } = await import("./words-route.ts");
 
@@ -50,8 +36,36 @@ function fakePage(url: string): Page {
     waitForTimeout: async (ms: number) => {
       calls.push(`timeout:${ms}`);
     },
+    evaluate: async (fn: () => unknown) => {
+      const source = fn.toString();
+      if (source.includes("localStorage")) {
+        calls.push("session");
+        return hasSession;
+      }
+      if (source.includes("fonts")) {
+        calls.push("fonts-ready");
+        return undefined;
+      }
+      throw new Error(`unexpected evaluate: ${source}`);
+    },
     getByTestId: (id: string) => {
-      const locator = { label: `id:${id}` };
+      const locator = {
+        label: `id:${id}`,
+        waitFor: async ({
+          state,
+          timeout,
+        }: {
+          state: string;
+          timeout: number;
+        }) => {
+          assert.equal(state, "visible");
+          calls.push(`visible:${locator.label}:${timeout}`);
+          attempts += 1;
+          if (attempts <= failingAttempts) {
+            throw new Error("login screen: session migration in flight");
+          }
+        },
+      };
       return { ...locator, first: () => locator };
     },
   } as unknown as Page;
@@ -63,21 +77,21 @@ test("a healthy page passes the first wait without a reload", async () => {
   await gotoWordsRoute(fakePage("/words"), "/words");
 
   assert.deepEqual(calls, ["goto:/words", "visible:id:words-header:60000"]);
+  assert.ok(!calls.some((call) => call.startsWith("timeout:")));
 });
 
-test("the cold-boot flake waits out exactly one reload and waits again", async () => {
+test("the cold-boot flake reloads once after observing the session", async () => {
   reset(1);
 
   await gotoWordsRoute(fakePage("/words"), "/words");
 
-  const first = calls.indexOf("visible:id:words-header:60000");
-  const settle = calls.indexOf("timeout:25000");
-  const reload = calls.indexOf("reload");
-  const second = calls.indexOf("visible:id:words-header:90000");
-  assert.ok(first >= 0, "the first (patient) wait is missing");
-  assert.ok(settle > first, "the flake wait must follow the failed attempt");
-  assert.ok(reload > settle, "the reload must follow the flake wait");
-  assert.ok(second > reload, "the second wait must follow the reload");
+  assert.deepEqual(calls, [
+    "goto:/words",
+    "visible:id:words-header:60000",
+    "session",
+    "reload",
+    "visible:id:words-header:90000",
+  ]);
   assert.equal(
     calls.filter((call) => call.startsWith("visible:")).length,
     2,
@@ -85,12 +99,26 @@ test("the cold-boot flake waits out exactly one reload and waits again", async (
   );
 });
 
+test("a hidden marker without a session fails loudly instead of reloading", async () => {
+  reset(1, false);
+
+  await assert.rejects(
+    gotoWordsRoute(fakePage("/words"), "/words"),
+    /no stored session .* refusing a blind reload/,
+  );
+  assert.deepEqual(calls, [
+    "goto:/words",
+    "visible:id:words-header:60000",
+    "session",
+  ]);
+});
+
 test("a page that never mounts rejects after the reload wait", async () => {
   reset(2);
 
   await assert.rejects(
     gotoWordsRoute(fakePage("/words"), "/words"),
-    /session migration in flight/,
+    /marker still hidden after 90000 ms/,
   );
   assert.ok(calls.includes("reload"), "the reload was attempted");
 });
@@ -121,7 +149,11 @@ test("a preset that already landed on /words is not booted again", async () => {
     // so the mounted page is kept as is. A visible first card is the
     // proof the list is non-empty — waiting on the header here would
     // pass on an empty list and shoot a no-proof frame.
-    ["visible:id:words-card-item:60000", "timeout:2000"],
+    ["visible:id:words-card-item:60000", "fonts-ready"],
+  );
+  assert.ok(
+    !calls.some((call) => call.startsWith("timeout:")),
+    "fonts settle on document.fonts.ready, not on a 2 s timer",
   );
 });
 

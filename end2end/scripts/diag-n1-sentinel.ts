@@ -12,6 +12,7 @@
 import { chromium } from "@playwright/test";
 
 import { setupTestUser, uiLogin } from "../helpers/auth";
+import { waitForVisible } from "../helpers/wait.ts";
 import { completeN1StressSeed } from "../helpers/onboarding";
 import { getAppBaseUrl } from "../config";
 
@@ -109,6 +110,9 @@ async function main(): Promise<void> {
 
   await uiLogin(page, userCtx.email, userCtx.password);
   await completeN1StressSeed(page);
+  // Deliberate sampling window: this diagnostic records the remote record
+  // AS IT IS after the seed, so waiting for a sentinel would mask the very
+  // persistence bug it is written to expose. No state wait is correct here.
   console.log("[diag] seed complete, waiting 5s for trailing writes…");
   await page.waitForTimeout(5_000);
   const before = await fetchRemoteRecord(userCtx.email);
@@ -166,15 +170,17 @@ async function main(): Promise<void> {
   if (!loggedIn) {
     throw new Error("device2 login never succeeded");
   }
-  console.log("[diag] device2 login submitted, settling…");
+  console.log("[diag] device2 login submitted, waiting for home-page…");
 
-  await page2.waitForTimeout(240_000);
+  // The heavy restore ends when Home actually mounts; the 300 s budget is
+  // only a hang guard, not a pause. A timeout names the marker that never
+  // appeared instead of silently sampling an unfinished app after 4 min.
+  await waitForVisible(page2.getByTestId("home-page"), {
+    label: "device2 home-page after restore",
+    timeoutMs: 300_000,
+  });
   console.log(`[diag] device2 url after settle: ${page2.url()}`);
-  const homeVisible = await page2
-    .getByTestId("home-page")
-    .isVisible()
-    .catch(() => false);
-  console.log(`[diag] device2 home-page visible: ${homeVisible}`);
+  console.log("[diag] device2 home-page visible: true");
 
   const after = await fetchRemoteRecord(userCtx.email);
   console.log("[diag] remote AFTER device2:", JSON.stringify(after, null, 2));
