@@ -58,15 +58,22 @@ CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 MIN_VALID_SECONDS = 0.5
 
 
-def audio_id(suffix: str, number: int, reading: str) -> str:
+def audio_id(suffix: str, number: int, reading: str, version: str = "v2") -> str:
     """26-char Crockford ULID with a fixed ``TTS`` marker and zero timestamp.
 
     The randomness is the low 80 bits of SHA-256 over the three content
-    fields, encoded exactly like ``ulid::Ulid::from_parts(0, u128)`` does in
-    Rust; the last three chars are replaced by the marker. ``origa`` derives
-    the same key at render time (``dictionary::counters::counter_audio_path``).
+    fields (plus the ``v2`` namespace marker for rewritten clips), encoded
+    exactly like ``ulid::Ulid::from_parts(0, u128)`` does in Rust; the last
+    three chars are replaced by the marker. ``origa`` derives the same key at
+    render time (``dictionary::counters::counter_audio_path``). v1 objects
+    stay immutable and are never overwritten.
     """
-    payload = f"{suffix}|{number}|{reading}".encode("utf-8")
+    payload = f"{suffix}|{number}|{reading}"
+    if version == "v2":
+        payload += "|v2"
+    elif version != "v1":
+        raise ValueError(f"unknown audio key version: {version}")
+    payload = payload.encode("utf-8")
     random_80 = int.from_bytes(hashlib.sha256(payload).digest()[:10], "big")
     encoded = "".join(CROCKFORD[(random_80 >> (5 * i)) & 31] for i in range(15, -1, -1))
     return f"0000000000{encoded[:13]}TTS"

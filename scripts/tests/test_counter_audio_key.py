@@ -61,10 +61,15 @@ def test_generator_key_matches_runtime_contract_vectors():
     # Same vectors as origa/src/dictionary/counters.rs::
     # counter_audio_path_matches_the_generator_contract and the wasm pin
     # counter_binding_path_matches_the_generator_key.
-    assert audio_id("本", 1, "いっぽん") == "0000000000VM1C06BD9N2EDTTS"
-    assert audio_id("つ", 1, "ひとつ") == "0000000000989EWKQEH7BYBTTS"
-    assert audio_id("つ", 2, "ふたつ") == "00000000004PWZTACYD5TWYTTS"
-    assert audio_id("つ", 3, "みっつ") == "00000000008G5KW6KQ8BPHNTTS"
+    assert audio_id("本", 1, "いっぽん") == "0000000000A1A7DK2DEYD7YTTS"
+    assert audio_id("つ", 1, "ひとつ") == "0000000000CH1MVSS6SMHETTTS"
+    assert audio_id("つ", 2, "ふたつ") == "0000000000AA87VE35N1RVXTTS"
+    assert audio_id("つ", 3, "みっつ") == "0000000000P9H49YC5SKMQTTTS"
+
+
+def test_v2_key_differs_from_v1():
+    # uwuwu#2035: the rewritten clip mints a new immutable object; v1 is kept.
+    assert audio_id("本", 1, "いっぽん") != audio_id("本", 1, "いっぽん", "v1")
 
 
 def test_every_content_field_changes_the_key():
@@ -109,7 +114,7 @@ def test_load_readings_uses_the_pinned_key_for_every_binding(tmp_path):
     )
     assert load_readings(tmp_path) == [
         {
-            "id": "0000000000VM1C06BD9N2EDTTS",
+            "id": "0000000000A1A7DK2DEYD7YTTS",
             "suffix": "本",
             "number": 1,
             "reading": "いっぽん",

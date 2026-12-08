@@ -590,7 +590,7 @@ fn counter_card_precaches_every_binding_clip() {
     assert_eq!(resources, expected);
     assert!(resources.iter().all(|p| p.starts_with("counters/audio/")));
     assert!(
-        resources.contains(&"counters/audio/0000000000VM1C06BD9N2EDTTS.opus".to_string()),
+        resources.contains(&"counters/audio/0000000000A1A7DK2DEYD7YTTS.opus".to_string()),
         "本 × 1 keeps the generator's exact key"
     );
 }

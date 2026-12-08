@@ -190,7 +190,7 @@ pub fn is_counters_loaded() -> bool {
 /// CDN-путь неизменяемого TTS-клипа чтения связки.
 ///
 /// Ключ — 26 Crockford-символов: нулевая timestamp-часть, 13 символов
-/// SHA-256 от «suffix|number|reading» и маркер `TTS` в конце. У прецедента
+/// SHA-256 от «suffix|number|reading|v2» и маркер `TTS` в конце (пространство имён v2, uwuwu#2035). У прецедента
 /// `phrases/audio/00000000000TTS07BJMC8B63D4.opus` маркер стоит сразу после
 /// таймстампа — позиция не парсится ни здесь, ни в генераторе, поэтому это
 /// соглашение о нейминге, а не байт-в-байт формат фраз. Генератор `tts/gen_counter_audio.py`
@@ -198,7 +198,7 @@ pub fn is_counters_loaded() -> bool {
 /// чтение входят в хеш: правка чтения рождает новый ключ, а не перезапись
 /// неизменяемого CDN-объекта.
 pub fn counter_audio_path(suffix: &str, number: u8, reading: &str) -> String {
-    let digest = Sha256::digest(format!("{suffix}|{number}|{reading}"));
+    let digest = Sha256::digest(format!("{suffix}|{number}|{reading}|v2"));
     let mut random = [0u8; 16];
     random[6..].copy_from_slice(&digest[..10]);
     let encoded = Ulid::from_parts(0, u128::from_be_bytes(random)).to_string();
@@ -529,9 +529,9 @@ pub mod tests {
     // Векторы сгенерированы tts/gen_counter_audio.py — контракт имени
     // между генератором и рантаймом, а не просто формат строки.
     #[rstest::rstest]
-    #[case::ichi("つ", 1, "ひとつ", "0000000000989EWKQEH7BYBTTS")]
-    #[case::ni("つ", 2, "ふたつ", "00000000004PWZTACYD5TWYTTS")]
-    #[case::san("つ", 3, "みっつ", "00000000008G5KW6KQ8BPHNTTS")]
+    #[case::ichi("つ", 1, "ひとつ", "0000000000CH1MVSS6SMHETTTS")]
+    #[case::ni("つ", 2, "ふたつ", "0000000000AA87VE35N1RVXTTS")]
+    #[case::san("つ", 3, "みっつ", "0000000000P9H49YC5SKMQTTTS")]
     fn counter_audio_path_matches_the_generator_contract(
         #[case] suffix: &str,
         #[case] number: u8,
@@ -542,6 +542,14 @@ pub mod tests {
             counter_audio_path(suffix, number, reading),
             format!("counters/audio/{expected}.opus")
         );
+    }
+
+    #[test]
+    fn counter_audio_path_v1_and_v2_differ() {
+        // uwuwu#2035: the rewritten corpus uses fresh immutable keys.
+        let v2 = counter_audio_path("本", 1, "いっぽん");
+        let v1 = format!("counters/audio/{}.opus", "0000000000VM1C06BD9N2EDTTS");
+        assert_ne!(v2, v1);
     }
 
     #[test]
