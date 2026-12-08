@@ -1,4 +1,4 @@
-import type { BrowserContext } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 
 /**
  * Transport mock for the Tauri WebView boundary, built to the exact surface
@@ -6,17 +6,19 @@ import type { BrowserContext } from "@playwright/test";
  *
  * - `__TAURI__.event.listen(name, handler)` — oauth listener registers on the
  *   host re-emit channel `deep-link-received` (plain string payload);
- * - `__TAURI__.core.invoke(cmd, args)` — `get_current_deep_link` (cold poll +
- *   resume poll) and the `auth_store_*` session/verifier store commands;
+ * - `__TAURI__.core.invoke(cmd, args)` — the explicit command table below
+ *   (oauth store, deep link, updater and share-intake probes);
  * - `__TAURI__.opener.openUrl(url)` — external browser hand-off (OAuth start).
  *
- * Everything else resolves `null` (never rejects) so the app boots cleanly
- * in "Tauri mode" inside a plain chromium: no session, no auth — the exact
- * state the #1482 bug needs (unauthenticated user on /login).
+ * The app boots in "Tauri mode" inside a plain chromium with no session and
+ * no auth — the exact state the #1482 bug needs (unauthenticated user on
+ * /login).
  *
- * The mock handle is exposed as `window.__tauriMock` for steps to dispatch
- * events and read state. Unknown invoke commands resolve `null` — a new
- * app-side command must not crash the harness.
+ * An invoke outside the table is a harness failure, not a silent `null`: it
+ * rejects with `unknown invoke: <cmd>` and is recorded on the mock handle so
+ * `assertNoUnknownInvokes` fails the run with the command name. A new app
+ * command must be added here explicitly — otherwise a frame would show a
+ * state no user has (a command that silently returned `null`).
  */
 export interface TauriMockWindow {
   __tauriMock: {
@@ -24,8 +26,23 @@ export interface TauriMockWindow {
     store: Map<string, string>;
     events: Map<string, Array<(event: { payload: unknown }) => void>>;
     openedUrls: string[];
+    unknownInvokes: string[];
   };
 }
+
+/** The complete invoke surface this mock stands in for. */
+export const KNOWN_INVOKES = [
+  "get_current_deep_link",
+  "auth_store_get",
+  "auth_store_set",
+  "auth_store_delete",
+  // Updater and share-intake probe on every boot (app.rs, share_intake.rs).
+  // `null` is their real "nothing pending" value, not a missing mock.
+  "is_store_build",
+  "check_for_update",
+  "share_listener_ready",
+  "get_pending_share",
+] as const;
 
 export interface TauriMockOptions {
   /** Value the plugin reports through `get_current_deep_link` (cold-poll input). */
@@ -39,36 +56,53 @@ export async function installTauriMock(
   options: TauriMockOptions = {},
 ): Promise<void> {
   await context.addInitScript(
-    ({ currentDeepLink, pkceVerifier }) => {
+    ({ currentDeepLink, pkceVerifier, knownInvokes }) => {
       const mock = {
         currentDeepLink,
         store: new Map<string, string>(),
         events: new Map<string, Array<(event: { payload: unknown }) => void>>(),
         openedUrls: [] as string[],
+        unknownInvokes: [] as string[],
       };
       if (pkceVerifier !== undefined) {
         // Key mirrors PKCE_VERIFIER_KEY in origa_ui/src/repository/session.rs.
         mock.store.set("pkce_verifier", pkceVerifier);
       }
       (window as unknown as { __tauriMock: unknown }).__tauriMock = mock;
+      // One handler per command: adding a name to KNOWN_INVOKES without a
+      // handler is an unknown invoke, never an implicit `null` fall-through.
+      const handlers: Record<
+        string,
+        (args?: { key?: string; value?: string }) => unknown
+      > = {
+        get_current_deep_link: () => mock.currentDeepLink,
+        auth_store_get: (args) => mock.store.get(args?.key ?? "") ?? null,
+        auth_store_set: (args) => {
+          mock.store.set(args?.key ?? "", args?.value ?? "");
+          return null;
+        },
+        auth_store_delete: (args) => {
+          mock.store.delete(args?.key ?? "");
+          return null;
+        },
+        // A plain chromium is not a Store WebView (updater.rs).
+        is_store_build: () => false,
+        // No update, no share, listener ack: the real clean-boot values.
+        check_for_update: () => null,
+        get_pending_share: () => null,
+        share_listener_ready: () => null,
+      };
       (window as unknown as { __TAURI__: unknown }).__TAURI__ = {
         core: {
           invoke: (cmd: string, args?: { key?: string; value?: string }) => {
-            if (cmd === "get_current_deep_link") {
-              return Promise.resolve(mock.currentDeepLink);
+            const handler = knownInvokes.includes(cmd)
+              ? handlers[cmd]
+              : undefined;
+            if (handler === undefined) {
+              mock.unknownInvokes.push(cmd);
+              return Promise.reject(new Error(`unknown invoke: ${cmd}`));
             }
-            if (cmd === "auth_store_get") {
-              return Promise.resolve(mock.store.get(args?.key ?? "") ?? null);
-            }
-            if (cmd === "auth_store_set") {
-              mock.store.set(args?.key ?? "", args?.value ?? "");
-              return Promise.resolve(null);
-            }
-            if (cmd === "auth_store_delete") {
-              mock.store.delete(args?.key ?? "");
-              return Promise.resolve(null);
-            }
-            return Promise.resolve(null);
+            return Promise.resolve(handler(args));
           },
         },
         event: {
@@ -92,6 +126,7 @@ export async function installTauriMock(
     {
       currentDeepLink: options.currentDeepLink ?? "",
       pkceVerifier: options.pkceVerifier,
+      knownInvokes: KNOWN_INVOKES as readonly string[],
     },
   );
 }
@@ -128,4 +163,22 @@ export async function dispatchDeepLink(
       handler({ payload: u });
     }
   }, url);
+}
+
+/**
+ * Fails the run when the app invoked a command the mock does not model.
+ *
+ * The rejection alone only shows up as an app-side error string in the
+ * console; a scenario could still pass with a command that silently
+ * returned a value no user ever sees. Calling this at the end of a mocked
+ * session turns the recorded command into a loud run failure.
+ */
+export async function assertNoUnknownInvokes(page: Page): Promise<void> {
+  const unknown = await page.evaluate(() => {
+    const mock = (window as unknown as TauriMockWindow).__tauriMock;
+    return mock?.unknownInvokes ?? [];
+  });
+  if (unknown.length > 0) {
+    throw new Error(`unknown invoke: ${unknown.join(", ")}`);
+  }
 }
