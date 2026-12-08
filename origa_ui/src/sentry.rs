@@ -173,9 +173,20 @@ pub(crate) fn build_init_js(dsn: &str, release: &str, environment: &str) -> Stri
                     beforeSend: {before_send}
                 }});
                 Sentry.setTag("layer", "ui");
+                try {{
+                    // Messages queued before the loader landed (the startup
+                    // migration counters run on the first tick): the event
+                    // must not be lost because `window.Sentry` was absent.
+                    var pending = window.{pending_key} || [];
+                    window.{pending_key} = [];
+                    for (var i = 0; i < pending.length; i++) {{
+                        Sentry.captureMessage(pending[i].msg, {{ tags: pending[i].tags }});
+                    }}
+                }} catch (e) {{ /* a queued message must never break init */ }}
             }};
         }})();"#,
-        before_send = BEFORE_SEND_FN
+        before_send = BEFORE_SEND_FN,
+        pending_key = PENDING_MESSAGES_KEY
     )
 }
 
@@ -242,6 +253,9 @@ pub fn capture_message(msg: &str, tags: &[(&str, &str)]) {
         return;
     };
     if sentry_obj.is_undefined() || sentry_obj.is_null() {
+        // The loader is injected asynchronously; a startup migration can
+        // fire first. Queue the event and let `sentryOnLoad` deliver it.
+        queue_message(msg, tags);
         return;
     }
     let Ok(capture) = Reflect::get(&sentry_obj, &"captureMessage".into()) else {
@@ -251,6 +265,12 @@ pub fn capture_message(msg: &str, tags: &[(&str, &str)]) {
         return;
     };
     let options = js_sys::Object::new();
+    let _ = Reflect::set(&options, &JsValue::from_str("tags"), &tags_object(tags));
+    let _ = capture_fn.call2(&sentry_obj, &JsValue::from_str(msg), &options);
+}
+
+/// Builds the JS tags object shared by a direct capture and a queued one.
+fn tags_object(tags: &[(&str, &str)]) -> js_sys::Object {
     let tag_object = js_sys::Object::new();
     for (key, value) in tags {
         let _ = Reflect::set(
@@ -259,9 +279,37 @@ pub fn capture_message(msg: &str, tags: &[(&str, &str)]) {
             &JsValue::from_str(value),
         );
     }
-    let _ = Reflect::set(&options, &JsValue::from_str("tags"), &tag_object);
-    let _ = capture_fn.call2(&sentry_obj, &JsValue::from_str(msg), &options);
+    tag_object
 }
+
+/// Keeps an event until the Sentry loader finishes; `sentryOnLoad` drains
+/// [`PENDING_MESSAGES_KEY`]. A missing window (SSR, tests) drops it.
+fn queue_message(msg: &str, tags: &[(&str, &str)]) {
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let key = JsValue::from_str(PENDING_MESSAGES_KEY);
+    let queue = match Reflect::get(&window, &key) {
+        Ok(value) if value.is_array() => value,
+        _ => {
+            let array = js_sys::Array::new();
+            if Reflect::set(&window, &key, &array).is_err() {
+                return;
+            }
+            array.into()
+        },
+    };
+    let Some(array) = queue.dyn_ref::<js_sys::Array>() else {
+        return;
+    };
+    let entry = js_sys::Object::new();
+    let _ = Reflect::set(&entry, &JsValue::from_str("msg"), &JsValue::from_str(msg));
+    let _ = Reflect::set(&entry, &JsValue::from_str("tags"), &tags_object(tags));
+    array.push(&entry);
+}
+
+/// Window field holding events captured before the SDK is ready.
+const PENDING_MESSAGES_KEY: &str = "__pendingSentryMessages";
 
 /// Read `window.Sentry`. Returns `Err` only if `window` itself is missing;
 /// the returned value may still be `undefined` when the loader has not yet
@@ -386,6 +434,26 @@ mod tests {
         );
     }
 
+    /// A message captured before the loader switched the SDK on must wait
+    /// in the queue and leave from `sentryOnLoad` — the startup migration
+    /// counters run on the first tick, before the async loader lands.
+    #[test]
+    fn init_js_drains_messages_queued_before_the_loader() {
+        let js = build_init_js(
+            "https://abc123def456@o789.ingest.sentry.io/42",
+            "1.0.0",
+            "test",
+        );
+        assert!(
+            js.contains("window.__pendingSentryMessages || []"),
+            "the bootstrap must read the pre-loader queue"
+        );
+        assert!(
+            js.contains("Sentry.captureMessage(pending[i].msg, { tags: pending[i].tags })"),
+            "queued messages must be delivered with their tags"
+        );
+    }
+
     /// DSN/release/environment interpolate into the bootstrap config.
     #[test]
     fn init_js_interpolates_config() {
@@ -468,6 +536,35 @@ mod wasm_tests {
         );
         // No exception block → untouched.
         assert_eq!(fingerprint_of(r#"{"message":"plain"}"#), None);
+    }
+
+    /// Without `window.Sentry` the event is queued, not dropped.
+    #[wasm_bindgen_test]
+    fn capture_message_queues_until_the_loader_arrives() {
+        let window = web_sys::window().expect("window");
+        let _ = Reflect::set(
+            &window,
+            &JsValue::from_str(PENDING_MESSAGES_KEY),
+            &js_sys::Array::new(),
+        );
+        let _ = Reflect::set(&window, &JsValue::from_str("Sentry"), &JsValue::UNDEFINED);
+
+        capture_message("word_identity_cleanup", &[("removed", "2")]);
+
+        let queue = Reflect::get(&window, &JsValue::from_str(PENDING_MESSAGES_KEY))
+            .expect("queue must be readable");
+        let queue = queue
+            .dyn_into::<js_sys::Array>()
+            .expect("queue is an array");
+        assert_eq!(queue.length(), 1, "one event must wait for the loader");
+        let entry = queue
+            .get(0)
+            .dyn_into::<js_sys::Object>()
+            .expect("entry is an object");
+        let msg = Reflect::get(&entry, &JsValue::from_str("msg"))
+            .expect("entry message")
+            .as_string();
+        assert_eq!(msg.as_deref(), Some("word_identity_cleanup"));
     }
 
     /// A valid DSN must inject exactly one `<script>` with the expected
