@@ -19,7 +19,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ci_expr import eval_bool  # noqa: E402
-from classify_push_delta import PushFacts, decide  # noqa: E402
+from classify_push_delta import PushFacts, collect, decide  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CI_FILE = REPO_ROOT / ".github" / "workflows" / "ci.yml"
@@ -27,11 +27,6 @@ GATE_COMPLETENESS = REPO_ROOT / ".github" / "scripts" / "check_gate_completeness
 
 CLASS_FILTERS = ("changed", "tests", "docs_md")
 PUSH_CLASS_GUARD = "steps.push_class.outputs.tests_only != 'true'"
-PUSH_IF_TOKENS = (
-    "github.event_name == 'pull_request'",
-    "github.event.action == 'synchronize'",
-    "github.run_attempt == 1",
-)
 HEAVY_FLAGS = (
     "run_macos_check",
     "run_ios_check",
@@ -54,6 +49,28 @@ JOB_OVERRIDES = {
 }
 ALL_COMPONENTS = set("core wasm e2e tauri landing utils tts python ci".split())
 COMPONENT_ROOTS = {"origa", "origa_ui", "end2end"}
+REPO = "yurvon-screamo/origa"
+BEFORE = "1" * 40
+AFTER = "2" * 40
+BASE_START = "3" * 40
+BASE_NOW = "4" * 40
+GATE_AT = "2026-12-08T01:45:41Z"
+RUN_START = "2026-12-08T01:32:11Z"
+PATHS = {
+    "gate": f"/repos/{REPO}/commits/{BEFORE}/check-runs?per_page=100",
+    "run": f"/repos/{REPO}/actions/runs/100",
+    "start": f"/repos/{REPO}/commits?sha=master&until={RUN_START}&per_page=1",
+    "completion": f"/repos/{REPO}/commits?sha=master&until={GATE_AT}&per_page=1",
+    "ref": f"/repos/{REPO}/git/ref/heads/master",
+    "compare": f"/repos/{REPO}/compare/{BEFORE}...{AFTER}",
+}
+PUSH_IF = " ".join(
+    (
+        "github.event_name == 'pull_request' &&",
+        "github.event.action == 'synchronize' &&",
+        "github.run_attempt == 1",
+    )
+)
 
 
 def job_for(flag: str) -> str:
@@ -165,6 +182,7 @@ class Case:
     files: tuple[str, ...]
     classes: dict[str, bool] = field(default_factory=dict)
     push: PushFacts = field(default_factory=PushFacts)
+    api: dict[str, object] | None = None
     expected_light: bool = False
     push_steps_skip: bool = False
     is_sync: bool = True
@@ -183,8 +201,6 @@ def evaluate(
         "False" if case.is_pr else "True",
         text,
     )
-    text = re.sub(r"github\.event\.action == 'synchronize'", str(case.is_sync), text)
-    text = re.sub(r"github\.run_attempt == 1", str(case.first_attempt), text)
     text = COMPONENT.sub(lambda m: str(m.group(1) in components), text)
     text = CLASS_GUARD.sub(lambda m: str(not classes.get(m.group(1), False)), text)
     text = re.sub(r"github\.actor != 'dependabot\[bot\]'", "True", text)
@@ -196,8 +212,12 @@ def evaluate(
 def check_contract(wf: dict) -> None:
     outputs = wf["jobs"]["changes"]["outputs"]
     assert "tests_only" in outputs and "docs_only" in outputs
-    assert wf["jobs"]["changes"]["permissions"].get("checks") == "read", (
+    permissions = wf["jobs"]["changes"]["permissions"]
+    assert permissions.get("checks") == "read", (
         "push classifier cannot read CI Gate without checks: read"
+    )
+    assert permissions.get("actions") == "read", (
+        "push classifier cannot read the green run start without actions: read"
     )
     steps = wf["jobs"]["changes"]["steps"]
     classifiers = [s for s in steps if s.get("id") == "delta_class"]
@@ -236,29 +256,21 @@ def check_contract(wf: dict) -> None:
     for step_id in ("push_head", "push_files", "push_class"):
         matched = [s for s in steps if s.get("id") == step_id]
         assert len(matched) == 1, f"expected one {step_id} step"
-        step_if = str(matched[0].get("if") or "")
-        for token in PUSH_IF_TOKENS:
-            assert token in step_if, f"{step_id}: missing guard {token}"
+        step_if = " ".join(str(matched[0].get("if") or "").split())
+        assert step_if == PUSH_IF, f"{step_id}: unexpected step guard: {step_if}"
     head_with = next(s for s in steps if s.get("id") == "push_head")["with"]
     assert head_with.get("ref") == "${{ github.event.after }}", (
         "checkout must land on the pushed head; PR GITHUB_SHA is the merge commit"
     )
-    push_script = str(
-        next(s for s in steps if s.get("id") == "push_class").get("run") or ""
+    classifier = next(s for s in steps if s.get("id") == "push_class")
+    assert classifier.get("run") == "python3 .github/scripts/classify_push_delta.py", (
+        "all API collection must live in the classifier, not in shell glue"
     )
-    for token in (
-        "python3 .github/scripts/classify_push_delta.py",
-        "commits?sha=$BASE_REF&until=$GATE_AT&per_page=1",
-        "compare/$BEFORE...$AFTER",
-        "check-runs?per_page=100",
-        'select(.name == "CI Gate" and .status == "completed")',
-        "GATE_ERROR=true",
-        "BASE_ERROR=true",
-        "HISTORY_ERROR=true",
-    ):
-        assert token in push_script, f"push classifier lost its wiring: {token}"
-    assert "compare/$BASE_SHA...$BEFORE" not in push_script, (
-        "base guard must compare the base tip at the green run, not contain current master"
+    classifier_env = classifier.get("env", {})
+    assert classifier_env.get("BASE_REF") == "${{ github.event.pull_request.base.ref }}"
+    assert classifier_env.get("GH_TOKEN") == "${{ github.token }}"
+    assert "BASE_SHA" not in classifier_env, (
+        "event base.sha is stale on synchronize; use the branch ref instead"
     )
 
     for flag, expr in outputs.items():
@@ -274,6 +286,42 @@ def check_contract(wf: dict) -> None:
     assert "always()" in str(wf["jobs"]["check"].get("if")), "gate lost if: always()"
 
 
+def fake_fetch(api: dict[str, object]):
+    def fetch(path: str) -> object:
+        if path not in api:
+            raise AssertionError(f"unexpected API call: {path}")
+        return api[path]
+
+    return fetch
+
+
+def gate_stub(conclusion: str, at: str) -> dict[str, str]:
+    return {
+        "name": "CI Gate",
+        "status": "completed",
+        "conclusion": conclusion,
+        "completed_at": at,
+        "details_url": f"https://github.com/{REPO}/actions/runs/100/job/1",
+    }
+
+
+def api_fixture(options: dict | None = None) -> dict[str, object]:
+    opts = options or {}
+    api: dict[str, object] = {
+        PATHS["gate"]: {
+            "check_runs": opts.get("gates") or [gate_stub("success", GATE_AT)]
+        },
+        PATHS["run"]: {"run_started_at": RUN_START, "created_at": RUN_START},
+        PATHS["start"]: [{"sha": opts.get("start_sha", BASE_START)}],
+        PATHS["completion"]: [{"sha": opts.get("completion_sha", "5" * 40)}],
+        PATHS["ref"]: {"object": {"sha": opts.get("now_sha", BASE_NOW)}},
+        PATHS["compare"]: {"behind_by": opts.get("behind", 0)},
+    }
+    for path in opts.get("fail", ()):
+        api.pop(path)
+    return api
+
+
 def check_scenario(wf: dict, all_filters: dict[str, list[str]], case: Case) -> None:
     files = case.files
     classes = classes_for(files, all_filters)
@@ -283,7 +331,19 @@ def check_scenario(wf: dict, all_filters: dict[str, list[str]], case: Case) -> N
     # Execute the real guard logic; skipped steps leave the output empty,
     # which is the full-matrix default.
     if case.is_pr and case.is_sync and case.first_attempt and not case.push_steps_skip:
-        light, _ = decide(case.push)
+        if case.api is None:
+            light, _ = decide(case.push)
+        else:
+            inputs = {
+                "repo": REPO,
+                "base_ref": "master",
+                "before": BEFORE,
+                "after": AFTER,
+                "changed_count": "1",
+                "tests_count": "1",
+            }
+            facts, _ = collect(inputs, fake_fetch(case.api))
+            light, _ = decide(facts)
     else:
         light = False
     assert light is case.expected_light, (
@@ -363,26 +423,24 @@ def main() -> None:
         Case("empty diff", (), plain_class),
     )
 
-    # Push scenarios execute classify_push_delta.decide with injected API
-    # answers; every full-matrix fallback is its own case.
-    before = "1" * 40
-    after = "2" * 40
-    base = "3" * 40
+    # Push scenarios execute classify_push_delta.decide with injected facts;
+    # glue scenarios below exercise collect() with injected API answers.
     green = PushFacts(
-        before=before,
-        after=after,
-        base_sha=base,
+        before=BEFORE,
+        after=AFTER,
         changed_count="1",
         tests_count="1",
         gate_conclusion="success",
-        gate_at="2026-12-07T07:21:48Z",
-        base_at_gate=base,
+        gate_at=GATE_AT,
+        base_at_start=BASE_START,
+        base_now=BASE_START,
         history_behind="0",
     )
     mixed = (rust_test, prod_file)
     step_wiring = ("end2end/bdd/steps/editing.ts",)
     push_scenarios = (
         Case("green head, test push", mixed, plain_class, green, True),
+        Case("malformed sha", mixed, plain_class, replace(green, before="deadbeef")),
         Case("red head", mixed, plain_class, replace(green, gate_conclusion="failure")),
         Case(
             "neutral gate",
@@ -402,7 +460,7 @@ def main() -> None:
             plain_class,
             replace(green, changed_count="0", tests_count="0"),
         ),
-        Case("base moved", mixed, plain_class, replace(green, base_at_gate="4" * 40)),
+        Case("base moved", mixed, plain_class, replace(green, base_now=BASE_NOW)),
         Case(
             "rewritten history", mixed, plain_class, replace(green, history_behind="2")
         ),
@@ -416,7 +474,7 @@ def main() -> None:
             "base unreadable",
             mixed,
             plain_class,
-            replace(green, base_error=True, base_at_gate=""),
+            replace(green, base_error=True, base_at_start=""),
         ),
         Case(
             "compare unreadable",
@@ -441,7 +499,70 @@ def main() -> None:
             is_sync=False,
         ),
     )
-    for case in scenarios + push_scenarios:
+    # Glue scenarios inject API answers: current base comes from the branch
+    # ref, "then" from the green run's start, not the gate completion.
+    glue_scenarios = (
+        Case(
+            "base moved only before run",
+            mixed,
+            plain_class,
+            api=api_fixture({"now_sha": BASE_START}),
+            expected_light=True,
+        ),
+        Case(
+            "base moved after green run",
+            mixed,
+            plain_class,
+            api=api_fixture({"completion_sha": BASE_NOW}),
+            expected_light=False,
+        ),
+        Case(
+            "base moved during green run",
+            mixed,
+            plain_class,
+            api=api_fixture({"start_sha": BASE_START, "completion_sha": BASE_NOW}),
+            expected_light=False,
+        ),
+        Case(
+            "gate API unreadable",
+            mixed,
+            plain_class,
+            api=api_fixture({"fail": (PATHS["gate"],), "now_sha": BASE_START}),
+        ),
+        Case(
+            "oldest gate instead of latest",
+            mixed,
+            plain_class,
+            api=api_fixture(
+                {
+                    "gates": [
+                        gate_stub("success", "2026-12-08T01:00:00Z"),
+                        gate_stub("failure", GATE_AT),
+                    ],
+                    "now_sha": BASE_START,
+                }
+            ),
+        ),
+        Case(
+            "run start unreadable",
+            mixed,
+            plain_class,
+            api=api_fixture({"fail": (PATHS["run"],), "now_sha": BASE_START}),
+        ),
+        Case(
+            "base ref unreadable",
+            mixed,
+            plain_class,
+            api=api_fixture({"fail": (PATHS["ref"],), "now_sha": BASE_START}),
+        ),
+        Case(
+            "compare unreadable",
+            mixed,
+            plain_class,
+            api=api_fixture({"fail": (PATHS["compare"],), "now_sha": BASE_START}),
+        ),
+    )
+    for case in scenarios + push_scenarios + glue_scenarios:
         check_scenario(wf, all_filters, case)
 
     check_wiring(wf)

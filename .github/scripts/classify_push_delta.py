@@ -1,32 +1,39 @@
 #!/usr/bin/env python3
 """Decide whether a push delta is light; every unreadable input is full matrix.
 
-The workflow collects the API answers into env vars, this module owns the
-decision. Keeping the predicates here makes them executable in the
-structural check instead of a string-matching contract over a bash script.
+The API answers are collected here, not in the workflow: scenarios inject a
+`fetch` callable and execute both the glue and the decision. "Now" is the
+current tip of the PR base branch, "then" is the base tip at the start of the
+green workflow run — not the stale base.sha from the event payload and not the
+gate completion time.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable, Mapping
+from urllib.request import Request, urlopen
 
 SHA40 = re.compile(r"^[0-9a-f]{40}$")
+RUN_ID = re.compile(r"/actions/runs/(\d+)")
+GATE_NAME = "CI Gate"
 
 
 @dataclass(frozen=True)
 class PushFacts:
     before: str = ""
     after: str = ""
-    base_sha: str = ""
     changed_count: str = ""
     tests_count: str = ""
     gate_conclusion: str = ""
     gate_at: str = ""
-    base_at_gate: str = ""
+    base_at_start: str = ""
+    base_now: str = ""
     history_behind: str = ""
     gate_error: bool = False
     base_error: bool = False
@@ -37,7 +44,7 @@ def decide(f: PushFacts) -> tuple[bool, str]:
     """Return (light, reason); the first failed guard wins, empty = light."""
     checks = (
         (
-            not all(SHA40.match(value) for value in (f.before, f.after, f.base_sha)),
+            not all(SHA40.match(value) for value in (f.before, f.after)),
             "event sha is missing or malformed",
         ),
         (
@@ -47,9 +54,10 @@ def decide(f: PushFacts) -> tuple[bool, str]:
         (f.gate_error, "CI Gate read failed"),
         (f.gate_conclusion != "success", "CI Gate on before is not green"),
         (not f.gate_at, "green CI Gate has no completion time"),
-        (f.base_error, "base tip at the green run is unreadable"),
-        (not f.base_at_gate, "base tip at the green run is missing"),
-        (f.base_at_gate != f.base_sha, "base moved since the green run"),
+        (f.base_error, "base tip read failed"),
+        (not f.base_at_start, "base tip at the run start is missing"),
+        (not f.base_now, "current base tip is missing"),
+        (f.base_at_start != f.base_now, "base moved during or after the green run"),
         (f.history_error, "history compare failed"),
         (f.history_behind != "0", "history rewritten"),
     )
@@ -57,25 +65,115 @@ def decide(f: PushFacts) -> tuple[bool, str]:
     return not reason, reason or "test-only delta after a green head"
 
 
-def from_env() -> PushFacts:
-    return PushFacts(
-        before=os.getenv("BEFORE", ""),
-        after=os.getenv("AFTER", ""),
-        base_sha=os.getenv("BASE_SHA", ""),
-        changed_count=os.getenv("PUSH_CHANGED_COUNT", ""),
-        tests_count=os.getenv("PUSH_TESTS_COUNT", ""),
-        gate_conclusion=os.getenv("GATE_CONCLUSION", ""),
-        gate_at=os.getenv("GATE_AT", ""),
-        base_at_gate=os.getenv("BASE_AT_GATE", ""),
-        history_behind=os.getenv("HISTORY_BEHIND", ""),
-        gate_error=os.getenv("GATE_ERROR", "") == "true",
-        base_error=os.getenv("BASE_ERROR", "") == "true",
-        history_error=os.getenv("HISTORY_ERROR", "") == "true",
+def latest_gate(check_runs: Mapping) -> Mapping:
+    gates = [
+        run
+        for run in check_runs.get("check_runs", [])
+        if run.get("name") == GATE_NAME and run.get("status") == "completed"
+    ]
+    return max(gates, key=lambda run: run.get("completed_at") or "", default={})
+
+
+def collect(
+    inputs: Mapping[str, str], fetch: Callable[[str], object]
+) -> tuple[PushFacts, list[str]]:
+    """Fetch the four answers and turn them into facts; never guess on error."""
+    repo = inputs["repo"]
+    base_ref = inputs["base_ref"]
+    before = inputs["before"]
+    after = inputs["after"]
+    errors: list[str] = []
+    gate_error = base_error = history_error = False
+
+    def call(path: str) -> object | None:
+        try:
+            return fetch(path)
+        except Exception as exc:  # unreadable answer is a full matrix, never a skip
+            errors.append(f"{path}: {exc}")
+            return None
+
+    runs = call(f"/repos/{repo}/commits/{before}/check-runs?per_page=100")
+    gate = latest_gate(runs) if isinstance(runs, Mapping) else {}
+    gate_error = not gate
+    if gate_error:
+        errors.append("no completed CI Gate on before")
+    conclusion = str(gate.get("conclusion") or "")
+    gate_at = str(gate.get("completed_at") or "")
+    match = RUN_ID.search(str(gate.get("details_url") or ""))
+    run_id = match.group(1) if match else ""
+
+    started = ""
+    if run_id:
+        run = call(f"/repos/{repo}/actions/runs/{run_id}")
+        if isinstance(run, Mapping):
+            started = str(run.get("run_started_at") or run.get("created_at") or "")
+    base_at_start = ""
+    if started:
+        commits = call(
+            f"/repos/{repo}/commits?sha={base_ref}&until={started}&per_page=1"
+        )
+        if isinstance(commits, list) and commits:
+            base_at_start = str(commits[0].get("sha") or "")
+    ref = call(f"/repos/{repo}/git/ref/heads/{base_ref}")
+    base_now = ""
+    if isinstance(ref, Mapping):
+        base_now = str((ref.get("object") or {}).get("sha") or "")
+    if not (started and base_at_start and base_now):
+        base_error = True
+        errors.append("base tip at run start or current base tip unreadable")
+
+    comparison = call(f"/repos/{repo}/compare/{before}...{after}")
+    behind = ""
+    if isinstance(comparison, Mapping):
+        behind = str(comparison.get("behind_by", ""))
+    history_error = not behind
+    if history_error:
+        errors.append("history compare unreadable")
+
+    facts = PushFacts(
+        before=before,
+        after=after,
+        changed_count=inputs["changed_count"],
+        tests_count=inputs["tests_count"],
+        gate_conclusion=conclusion,
+        gate_at=gate_at,
+        base_at_start=base_at_start,
+        base_now=base_now,
+        history_behind=behind,
+        gate_error=gate_error,
+        base_error=base_error,
+        history_error=history_error,
     )
+    return facts, errors
+
+
+def api_get(path: str) -> object:
+    token = os.environ.get("GH_TOKEN", "")
+    request = Request(
+        f"https://api.github.com{path}",
+        headers={
+            "Accept": "application/vnd.github+json",
+            "Authorization": f"Bearer {token}",
+            "User-Agent": "origa-ci-push-delta",
+        },
+    )
+    with urlopen(request, timeout=30) as response:
+        return json.load(response)
 
 
 def main() -> int:
-    light, reason = decide(from_env())
+    inputs = {
+        "repo": os.getenv("GITHUB_REPOSITORY", ""),
+        "base_ref": os.getenv("BASE_REF", ""),
+        "before": os.getenv("BEFORE", ""),
+        "after": os.getenv("AFTER", ""),
+        "changed_count": os.getenv("PUSH_CHANGED_COUNT", ""),
+        "tests_count": os.getenv("PUSH_TESTS_COUNT", ""),
+    }
+    facts, errors = collect(inputs, api_get)
+    for error in errors:
+        print(f"::warning::push delta: {error}", file=sys.stderr)
+    light, reason = decide(facts)
     output = os.getenv("GITHUB_OUTPUT")
     if output:
         with Path(output).open("a", encoding="utf-8") as stream:

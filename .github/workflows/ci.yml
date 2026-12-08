@@ -83,9 +83,10 @@ permissions:
 #    code — the price of keeping one matrix for every PR.
 # 7. Push-delta class (PR `synchronize` only): `push_files` repeats the two
 #    class filters to diff event.before..after (equality asserted in Lint);
-#    `push_class` additionally requires a green CI Gate on before, an unmoved
-#    base and an unrewritten history. Reruns and non-PR events keep the full
-#    matrix.
+#    `push_class` additionally requires a green CI Gate on before, a base tip
+#    unchanged from the green run's start to now (branch ref, not the stale
+#    event sha), and an unrewritten history. Reruns and non-PR events keep
+#    the full matrix.
 #    Only run_* flags carry the exclusion; never an `if` on a job.
 #
 # Adding a job: add a run_* output to `changes`, wire the job's if, add
@@ -100,8 +101,9 @@ jobs:
         permissions:
             contents: read
             pull-requests: read
-            # Read CI Gate on the previous PR head for the push-delta class.
+            # Read CI Gate on the previous PR head and the green run's start.
             checks: read
+            actions: read
         runs-on: ubuntu-latest
         timeout-minutes: 10
         outputs:
@@ -422,10 +424,9 @@ jobs:
                           - 'end2end/*.test.ts'
                           - 'end2end/**/*.test.ts'
 
-            # API answers are collected here; the decision lives in
-            # classify_push_delta.py so the structural check can execute
-            # every guard. The base guard compares the base tip at the
-            # green run with the base tip now, not "head contains master".
+            # The classifier reads the API itself: current base tip from the
+            # branch ref, "then" from the start of the green workflow run.
+            # Event base.sha is stale on synchronize and is never used here.
             - name: Classify push delta against last green head
               id: push_class
               if: >-
@@ -437,43 +438,9 @@ jobs:
                   PUSH_TESTS_COUNT: ${{ steps.push_files.outputs.tests_count }}
                   BEFORE: ${{ github.event.before }}
                   AFTER: ${{ github.event.after }}
-                  BASE_SHA: ${{ github.event.pull_request.base.sha }}
                   BASE_REF: ${{ github.event.pull_request.base.ref }}
                   GH_TOKEN: ${{ github.token }}
-              run: |
-                  gate="$(gh api "repos/$GITHUB_REPOSITORY/commits/$BEFORE/check-runs?per_page=100" \
-                    --jq '([.check_runs[] | select(.name == "CI Gate" and .status == "completed")] | sort_by(.completed_at) | last // {}) | [(.conclusion // ""), (.completed_at // "")] | @tsv' \
-                    2>/dev/null)" || gate=""
-                  if [ -z "$gate" ]; then
-                    echo "::warning::CI Gate check-runs on before are unreadable" >&2
-                    export GATE_ERROR=true GATE_CONCLUSION="" GATE_AT=""
-                  else
-                    IFS=$'\t' read -r GATE_CONCLUSION GATE_AT <<< "$gate"
-                    export GATE_CONCLUSION GATE_AT GATE_ERROR=false
-                  fi
-                  if [ -n "$GATE_AT" ]; then
-                    BASE_AT_GATE="$(gh api "repos/$GITHUB_REPOSITORY/commits?sha=$BASE_REF&until=$GATE_AT&per_page=1" \
-                      --jq '.[0].sha // ""' 2>/dev/null)" || BASE_AT_GATE=""
-                    if [ -z "$BASE_AT_GATE" ]; then
-                      echo "::warning::base tip at the green run is unreadable" >&2
-                      export BASE_ERROR=true
-                    else
-                      export BASE_ERROR=false
-                    fi
-                  else
-                    BASE_AT_GATE=""
-                    export BASE_ERROR=true
-                  fi
-                  HISTORY_BEHIND="$(gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$AFTER" \
-                    --jq '.behind_by // empty' 2>/dev/null)" || HISTORY_BEHIND=""
-                  if [ -z "$HISTORY_BEHIND" ]; then
-                    echo "::warning::compare before..after is unreadable" >&2
-                    export HISTORY_ERROR=true
-                  else
-                    export HISTORY_ERROR=false
-                  fi
-                  export BASE_AT_GATE HISTORY_BEHIND
-                  python3 .github/scripts/classify_push_delta.py
+              run: python3 .github/scripts/classify_push_delta.py
 
     version:
         name: Version
