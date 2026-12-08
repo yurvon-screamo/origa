@@ -18,9 +18,12 @@
 //! proof here — the corpus-less CI step only covers the lib suite. The
 //! three `utils` corpus consumers (`word_identity_table_contract`,
 //! `grammar_precompute_readings`, `precompute_skip`) are outside this
-//! guard: `find_corpus_binary` searches the `origa` build tree only, and
-//! those suites carry their own pin-gate unit tests. Every harness runs
-//! with `--nocapture` so markers are visible.
+//! guard by scope: `find_corpus_binary` resolves binaries through the
+//! `origa` package build tree, and their suites are not in the case list.
+//! Their gate wiring has no test protection — removing a `corpus_available`
+//! call there goes green. Covering them requires extending the lookup as
+//! well as adding cases. Every harness runs with `--nocapture` so markers
+//! are visible.
 //!
 //! A missing corpus binary or a stale one is a loud failure, not a skip:
 //! a guard that goes green without checking is the defect this suite
