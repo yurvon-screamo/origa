@@ -107,6 +107,8 @@ class FakePlayerPage {
 
   async waitForTimeout(): Promise<void> {}
 
+  async waitForFunction(): Promise<void> {}
+
   async goto(): Promise<void> {}
 
   getByTestId(testid: string) {
@@ -398,6 +400,7 @@ class QueuedPlayerPage {
     this.evaluates += 1;
   }
   async waitForTimeout(): Promise<void> {}
+  async waitForFunction(): Promise<void> {}
   async goto(): Promise<void> {
     calls.push("goto");
   }

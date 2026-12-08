@@ -69,39 +69,40 @@ export async function installTauriMock(
         mock.store.set("pkce_verifier", pkceVerifier);
       }
       (window as unknown as { __tauriMock: unknown }).__tauriMock = mock;
+      // One handler per command: adding a name to KNOWN_INVOKES without a
+      // handler is an unknown invoke, never an implicit `null` fall-through.
+      const handlers: Record<
+        string,
+        (args?: { key?: string; value?: string }) => unknown
+      > = {
+        get_current_deep_link: () => mock.currentDeepLink,
+        auth_store_get: (args) => mock.store.get(args?.key ?? "") ?? null,
+        auth_store_set: (args) => {
+          mock.store.set(args?.key ?? "", args?.value ?? "");
+          return null;
+        },
+        auth_store_delete: (args) => {
+          mock.store.delete(args?.key ?? "");
+          return null;
+        },
+        // A plain chromium is not a Store WebView (updater.rs).
+        is_store_build: () => false,
+        // No update, no share, listener ack: the real clean-boot values.
+        check_for_update: () => null,
+        get_pending_share: () => null,
+        share_listener_ready: () => null,
+      };
       (window as unknown as { __TAURI__: unknown }).__TAURI__ = {
         core: {
           invoke: (cmd: string, args?: { key?: string; value?: string }) => {
-            if (!knownInvokes.includes(cmd)) {
+            const handler = knownInvokes.includes(cmd)
+              ? handlers[cmd]
+              : undefined;
+            if (handler === undefined) {
               mock.unknownInvokes.push(cmd);
               return Promise.reject(new Error(`unknown invoke: ${cmd}`));
             }
-            if (cmd === "get_current_deep_link") {
-              return Promise.resolve(mock.currentDeepLink);
-            }
-            if (cmd === "is_store_build") {
-              // A plain chromium is not a Store WebView (updater.rs).
-              return Promise.resolve(false);
-            }
-            if (
-              cmd === "check_for_update" ||
-              cmd === "get_pending_share" ||
-              cmd === "share_listener_ready"
-            ) {
-              // No update, no share, listener ack accepted: the real
-              // commands return these exact values on a clean boot.
-              return Promise.resolve(null);
-            }
-            if (cmd === "auth_store_get") {
-              return Promise.resolve(mock.store.get(args?.key ?? "") ?? null);
-            }
-            if (cmd === "auth_store_set") {
-              mock.store.set(args?.key ?? "", args?.value ?? "");
-              return Promise.resolve(null);
-            }
-            // auth_store_delete — the last entry of KNOWN_INVOKES.
-            mock.store.delete(args?.key ?? "");
-            return Promise.resolve(null);
+            return Promise.resolve(handler(args));
           },
         },
         event: {

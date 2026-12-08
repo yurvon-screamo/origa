@@ -118,6 +118,22 @@ export async function settlePlayer(page: Page): Promise<void> {
   if (await spinner.isVisible().catch(() => false)) {
     throw new Error("the listen player never left its loading face");
   }
+  // The clip is short but real: wait for playback to finish so the frame
+  // always shows the idle play button, not a timing-dependent pause icon.
+  await page
+    .waitForFunction(
+      () =>
+        Array.from(
+          document.querySelectorAll(
+            '[data-testid="phrase-audio-player"] audio',
+          ),
+        ).every((audio) => (audio as HTMLAudioElement).paused),
+      null,
+      { timeout: 20_000 },
+    )
+    .catch(() => {
+      throw new Error("the listen player never settled into its idle face");
+    });
 }
 
 /**
@@ -149,9 +165,8 @@ async function phraseAnswerBaseText(page: Page): Promise<string> {
  */
 async function capturePairedAnswer(page: Page, sink: ShotSink): Promise<void> {
   await page.getByTestId("quiz-dont-know-btn").click();
-  // The player keeps its loading face after the reveal if the headless
-  // browser never started the audio: a frame with a spinner proves
-  // loading, not listening. Settle it again on the answer side.
+  // The answer side remounts the player: settle it on the real source
+  // again, so the answer frame has the same idle face as the question.
   await settlePlayer(page);
   const next = page.getByTestId("lesson-card-next-btn");
   await next.waitFor({ state: "visible", timeout: 30_000 });

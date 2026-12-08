@@ -137,7 +137,15 @@ Then("запрос обмена кода уходит в TrailBase", async ({ oa
 After(async ({ oauthTauriSession }) => {
   const { page, context } = oauthTauriSession;
   try {
-    if (page !== null) await assertNoUnknownInvokes(page);
+    if (page !== null && !page.isClosed()) {
+      try {
+        await assertNoUnknownInvokes(page);
+      } catch (error) {
+        // A crashed page must report its original failure, not be
+        // replaced by "page closed" from this diagnostic check.
+        if (!page.isClosed()) throw error;
+      }
+    }
   } finally {
     // A failure above must not leak the browser context.
     await context?.close();

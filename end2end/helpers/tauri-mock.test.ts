@@ -118,6 +118,9 @@ test("known commands resolve with their modeled values", async () => {
   ]) {
     assert.equal(await invoke(cmd), null);
   }
+  // Every name in the table must have its own handler: a name without one
+  // is an unknown invoke, never a silent null.
+  for (const cmd of KNOWN_INVOKES) await invoke(cmd);
   assert.deepEqual(win.__tauriMock.unknownInvokes, []);
 });
 
