@@ -118,7 +118,7 @@ test("a page that never mounts rejects after the reload wait", async () => {
 
   await assert.rejects(
     gotoWordsRoute(fakePage("/words"), "/words"),
-    /marker still hidden after 90000 ms/,
+    /marker did not become visible \(budget 90000 ms\)/,
   );
   assert.ok(calls.includes("reload"), "the reload was attempted");
 });

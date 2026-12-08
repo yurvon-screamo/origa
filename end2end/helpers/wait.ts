@@ -5,7 +5,10 @@
  *
  *   1) The expected state is observable (a DOM node, a value in the local
  *      store) → `expect.poll` / `expect(...)`: Playwright retries until the
- *      state appears, no sleep involved.
+ *      state appears, no sleep involved. A protected screen on a cold boot
+ *      goes through `waitForColdBoot` below — do not write a private
+ *      catch/reload in a scenario; an app ready to shoot also awaits
+ *      `waitForFontsReady`.
  *   2) A counter has to SETTLE (a request stream, a rendered progress) →
  *      `waitUntilStable`: the wait ends when the counter stops changing.
  *   3) Nothing marks the end (network silence) → `waitUntilStable` with an
@@ -17,17 +20,30 @@
 
 import type { Locator, Page } from "@playwright/test";
 
+import { hasStoredSession } from "./login-completion.ts";
+
 const DEFAULT_VISIBLE_TIMEOUT_MS = 60_000;
 const DEFAULT_RETRY_TIMEOUT_MS = 90_000;
+const DEFAULT_FONTS_TIMEOUT_MS = 30_000;
 
-/** Options of {@link waitForVisible} / {@link waitForColdBoot}. */
+/** Options of {@link waitForVisible}. */
 export interface VisibleWaitOptions {
   /** Screen marker named in the error when the ceiling is hit. */
   label: string;
   /** Hang guard, not a delay: the wait ends as soon as the state is there. */
   timeoutMs?: number;
-  /** Budget of the second attempt in {@link waitForColdBoot}. */
+}
+
+/** Options of {@link waitForColdBoot}; the retry has its own budget. */
+export interface ColdBootWaitOptions extends VisibleWaitOptions {
+  /** Budget of the second attempt, after the reload. */
   retryTimeoutMs?: number;
+}
+
+/** Options of {@link waitForFontsReady}. */
+export interface FontsWaitOptions {
+  /** Hang guard for a font request that never answers. */
+  timeoutMs?: number;
 }
 
 /**
@@ -42,8 +58,11 @@ export async function waitForVisible(
   try {
     await ready.waitFor({ state: "visible", timeout: timeoutMs });
   } catch (error) {
+    // Covers every refusal (closed page, destroyed context, navigation),
+    // not just a timeout; the original error stays in `cause`.
     throw new Error(
-      `waitForVisible(${options.label}): marker still hidden after ${timeoutMs} ms`,
+      `waitForVisible(${options.label}): marker did not become visible ` +
+        `(budget ${timeoutMs} ms): ${String(error)}`,
       { cause: error },
     );
   }
@@ -64,20 +83,18 @@ export async function waitForVisible(
 export async function waitForColdBoot(
   page: Page,
   ready: Locator,
-  options: VisibleWaitOptions,
+  options: ColdBootWaitOptions,
 ): Promise<void> {
+  const timeoutMs = options.timeoutMs ?? DEFAULT_VISIBLE_TIMEOUT_MS;
   try {
-    await waitForVisible(ready, options);
+    await waitForVisible(ready, { ...options, timeoutMs });
     return;
   } catch (firstError) {
-    const session = await page.evaluate(() =>
-      Boolean(localStorage.getItem("trailbase_session")),
-    );
-    if (!session) {
+    if (!(await hasStoredSession(page))) {
       throw new Error(
         `waitForColdBoot(${options.label}): no stored session after ` +
-          `${options.timeoutMs ?? DEFAULT_VISIBLE_TIMEOUT_MS} ms — not a ` +
-          `session-migration race; refusing a blind reload`,
+          `${timeoutMs} ms — not a session-migration race; ` +
+          `refusing a blind reload`,
         { cause: firstError },
       );
     }
@@ -85,7 +102,7 @@ export async function waitForColdBoot(
 
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForVisible(ready, {
-    ...options,
+    label: options.label,
     timeoutMs: options.retryTimeoutMs ?? DEFAULT_RETRY_TIMEOUT_MS,
   });
 }
@@ -94,9 +111,36 @@ export async function waitForColdBoot(
  * Waits for the browser's font set to finish loading. A fixed "fonts settle"
  * sleep either wastes time on a fast machine or shoots before the webfonts
  * land on a slow one; `document.fonts.ready` marks the state directly.
+ *
+ * Call it AFTER the screen marker is visible: `fonts.ready` covers the
+ * loads started so far, not a webfont introduced 300 ms later. The ceiling
+ * is a hang guard for a font request that never answers — `page.evaluate`
+ * has no default timeout.
  */
-export async function waitForFontsReady(page: Page): Promise<void> {
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+export async function waitForFontsReady(
+  page: Page,
+  options: FontsWaitOptions = {},
+): Promise<void> {
+  const timeoutMs = options.timeoutMs ?? DEFAULT_FONTS_TIMEOUT_MS;
+  let guard: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      page.evaluate(() => document.fonts.ready.then(() => undefined)),
+      new Promise<never>((_resolve, reject) => {
+        guard = setTimeout(
+          () =>
+            reject(
+              new Error(
+                `waitForFontsReady: document.fonts.ready did not settle within ${timeoutMs} ms`,
+              ),
+            ),
+          timeoutMs,
+        );
+      }),
+    ]);
+  } finally {
+    if (guard !== undefined) clearTimeout(guard);
+  }
 }
 
 /** Options of {@link waitUntilStable}. */

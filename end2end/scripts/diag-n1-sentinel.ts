@@ -174,19 +174,35 @@ async function main(): Promise<void> {
 
   // The heavy restore ends when Home actually mounts; the 300 s budget is
   // only a hang guard, not a pause. A timeout names the marker that never
-  // appeared instead of silently sampling an unfinished app after 4 min.
-  await waitForVisible(page2.getByTestId("home-page"), {
-    label: "device2 home-page after restore",
-    timeoutMs: 300_000,
-  });
+  // appeared, but the samples are still taken — a ceiling case is exactly
+  // when this diagnostic needs its AFTER record.
+  const settleStartedAt = Date.now();
+  let settleError: unknown;
+  try {
+    await waitForVisible(page2.getByTestId("home-page"), {
+      label: "device2 home-page after restore",
+      timeoutMs: 300_000,
+    });
+  } catch (error) {
+    settleError = error;
+    console.log(`[diag] device2 home-page did not settle: ${String(error)}`);
+  }
+  console.log(
+    `[diag] device2 settle elapsed: ${Date.now() - settleStartedAt} ms`,
+  );
   console.log(`[diag] device2 url after settle: ${page2.url()}`);
-  console.log("[diag] device2 home-page visible: true");
+  const homeVisible = await page2
+    .getByTestId("home-page")
+    .isVisible()
+    .catch(() => false);
+  console.log(`[diag] device2 home-page visible: ${homeVisible}`);
 
   const after = await fetchRemoteRecord(userCtx.email);
   console.log("[diag] remote AFTER device2:", JSON.stringify(after, null, 2));
 
   await browser.close();
   await userCtx.cleanup();
+  if (settleError !== undefined) throw settleError;
 }
 
 main().catch((error) => {
