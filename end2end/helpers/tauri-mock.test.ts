@@ -80,6 +80,10 @@ test("the explicit command table covers every invoke the mock models", () => {
       "auth_store_get",
       "auth_store_set",
       "auth_store_delete",
+      "is_store_build",
+      "check_for_update",
+      "share_listener_ready",
+      "get_pending_share",
     ],
   );
 });
@@ -104,6 +108,16 @@ test("known commands resolve with their modeled values", async () => {
   assert.equal(await invoke("auth_store_get", { key: "session" }), "s");
   await invoke("auth_store_delete", { key: "session" });
   assert.equal(await invoke("auth_store_get", { key: "session" }), null);
+  // Boot probes of the updater and share-intake are modeled too: CI caught
+  // these four commands silently returning null before the strict gate.
+  assert.equal(await invoke("is_store_build"), false);
+  for (const cmd of [
+    "check_for_update",
+    "share_listener_ready",
+    "get_pending_share",
+  ]) {
+    assert.equal(await invoke(cmd), null);
+  }
   assert.deepEqual(win.__tauriMock.unknownInvokes, []);
 });
 

@@ -6,7 +6,8 @@ import type { BrowserContext, Page } from "@playwright/test";
  *
  * - `__TAURI__.event.listen(name, handler)` — oauth listener registers on the
  *   host re-emit channel `deep-link-received` (plain string payload);
- * - `__TAURI__.core.invoke(cmd, args)` — the explicit command table below;
+ * - `__TAURI__.core.invoke(cmd, args)` — the explicit command table below
+ *   (oauth store, deep link, updater and share-intake probes);
  * - `__TAURI__.opener.openUrl(url)` — external browser hand-off (OAuth start).
  *
  * The app boots in "Tauri mode" inside a plain chromium with no session and
@@ -35,6 +36,12 @@ export const KNOWN_INVOKES = [
   "auth_store_get",
   "auth_store_set",
   "auth_store_delete",
+  // Updater and share-intake probe on every boot (app.rs, share_intake.rs).
+  // `null` is their real "nothing pending" value, not a missing mock.
+  "is_store_build",
+  "check_for_update",
+  "share_listener_ready",
+  "get_pending_share",
 ] as const;
 
 export interface TauriMockOptions {
@@ -71,6 +78,19 @@ export async function installTauriMock(
             }
             if (cmd === "get_current_deep_link") {
               return Promise.resolve(mock.currentDeepLink);
+            }
+            if (cmd === "is_store_build") {
+              // A plain chromium is not a Store WebView (updater.rs).
+              return Promise.resolve(false);
+            }
+            if (
+              cmd === "check_for_update" ||
+              cmd === "get_pending_share" ||
+              cmd === "share_listener_ready"
+            ) {
+              // No update, no share, listener ack accepted: the real
+              // commands return these exact values on a clean boot.
+              return Promise.resolve(null);
             }
             if (cmd === "auth_store_get") {
               return Promise.resolve(mock.store.get(args?.key ?? "") ?? null);
