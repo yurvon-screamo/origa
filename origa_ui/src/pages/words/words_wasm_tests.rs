@@ -341,15 +341,15 @@ async fn preview_stage_counts_a_family_once_and_leaves_the_duplicate_unchecked()
     assert!(counter.is_some(), "the modal renders its summary line");
     let text = wrapper.text_content().unwrap_or_default();
     assert!(
-        text.contains("Найдено 1 слов (1 новых)"),
+        text.contains("Found 1 words (1 new)"),
         "the summary must count the family once, got: {text}"
     );
-    let checkboxes: Vec<web_sys::HtmlInputElement> = wrapper
+    let nodes = wrapper
         .query_selector_all("[data-testid=\"words-drawer-item\"] input[type=\"checkbox\"]")
-        .expect("query selector must be valid")
-        .dyn_into::<web_sys::NodeList>()
-        .expect("node list")
-        .into_iter()
+        .expect("query selector must be valid");
+    assert_eq!(nodes.length(), 2, "two rows render a checkbox");
+    let checkboxes: Vec<web_sys::HtmlInputElement> = (0..nodes.length())
+        .filter_map(|index| nodes.item(index))
         .map(|node| node.unchecked_into::<web_sys::HtmlInputElement>())
         .collect();
     assert_eq!(checkboxes.len(), 2);
