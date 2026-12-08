@@ -32,7 +32,9 @@ export const lessonQuizMultiScenario: ShotScenario = {
       goals: GOALS,
       advances: ADVANCES,
       visit: async (current) => {
-        if (done.has("multi-quiz")) return [];
+        // The two frames are separate goals: a result frame that did not
+        // settle keeps the next multi card in play.
+        if (done.has("multi-quiz") && done.has("multi-quiz-result")) return [];
         const submit = current.getByTestId("quiz-submit-btn");
         if (!(await isVisible(submit, 1_500))) return [];
         const first = current.getByTestId("quiz-option-0");
@@ -42,10 +44,12 @@ export const lessonQuizMultiScenario: ShotScenario = {
         if ((await selectedOptions(current)) < 2) return [];
         await current.waitForTimeout(700);
         const captured: string[] = [];
-        const question = await sink.shot("multi-quiz-question", {
-          marker: "quiz-option-1",
-        });
-        if (question.file !== "") captured.push("multi-quiz");
+        if (!done.has("multi-quiz")) {
+          const question = await sink.shot("multi-quiz-question", {
+            marker: "quiz-option-1",
+          });
+          if (question.file !== "") captured.push("multi-quiz");
+        }
         await submit.click({ timeout: 4_000 }).catch(() => undefined);
         await expect(current.getByTestId("quiz-feedback-strip")).toBeVisible({
           timeout: 10_000,

@@ -178,11 +178,13 @@ export async function settledKind(page: Page): Promise<LessonKind> {
 }
 
 /**
- * Web-first wait for the next card's controls instead of a blind timeout:
- * the hand either moved on or ended on the completion screen.
+ * Web-first wait for the screen after an advance click: the next card's
+ * controls, a screen without a kind but with an advance control (a quiz
+ * result carries `quiz-feedback-strip` and `lesson-card-next-btn`, no
+ * reveal marker), or the completion screen.
  */
 export async function waitForNextCard(page: Page): Promise<boolean> {
-  for (const id of [...REVEALS, "lesson-complete-screen"]) {
+  for (const id of [...REVEALS, ...ADVANCES, "lesson-complete-screen"]) {
     const visible = await page
       .getByTestId(id)
       .waitFor({ state: "visible", timeout: 800 })
@@ -226,8 +228,15 @@ async function frameQuestion(
   return entry.file !== "";
 }
 
+/** The control lists one step probes: the reveal side and the advance side. */
+export interface StepControls {
+  reveals: readonly string[];
+  advances: readonly string[];
+}
+
 /**
- * Takes the walk past the current card: reveal, then advance.
+ * Takes one step past the current card: reveal with the first live control
+ * of `reveals`, then advance with the first live control of `advances`.
  *
  * - `advanced`: the hand went on to the next card;
  * - `next`: nothing to reveal here (a quiz result screen) — the next
@@ -235,32 +244,41 @@ async function frameQuestion(
  * - `stop`: no control moved the walk — the hand ended or its controls
  *   changed shape.
  *
- * A first card that cannot be revealed is a broken selector: it fails
- * loudly instead of silently shrinking the coverage.
+ * A caller that knows the step's kind passes that kind's own controls and
+ * a short timeout; the sampling walk keeps the full lists. A first card
+ * that cannot be revealed is a broken selector: it fails loudly instead
+ * of silently shrinking the coverage.
  */
-export async function advancePastReveal(
+export async function advanceStep(
   page: Page,
   card: number,
-  advances: readonly string[] = ADVANCES,
+  controls: StepControls,
+  timeout = 3_000,
 ): Promise<"advanced" | "next" | "stop"> {
-  const revealed = await clickFirstVisible(page, REVEALS, 3_000).catch(
-    () => null,
-  );
+  const revealed = await clickFirstVisible(
+    page,
+    controls.reveals,
+    timeout,
+  ).catch(() => null);
   if (revealed) {
     // The answer side always carries an advance control while the hand
     // goes on; reaching one without means the hand ended on the lesson
     // complete screen or the controls changed shape.
-    const advanced = await clickFirstVisible(page, advances, 3_000).catch(
-      () => null,
-    );
+    const advanced = await clickFirstVisible(
+      page,
+      controls.advances,
+      timeout,
+    ).catch(() => null);
     return advanced ? "advanced" : "stop";
   }
   // A quiz result screen carries no reveal control — only the next
   // button. Advancing here keeps the walk in the lesson instead of
   // shedding the rest of the hand after every quiz.
-  const movedOn = await clickFirstVisible(page, advances, 2_000).catch(
-    () => null,
-  );
+  const movedOn = await clickFirstVisible(
+    page,
+    controls.advances,
+    timeout,
+  ).catch(() => null);
   if (movedOn) return "next";
   if (card === 1) {
     throw new Error(
@@ -268,6 +286,19 @@ export async function advancePastReveal(
     );
   }
   return "stop";
+}
+
+/** The sampling walk's step: every known control, the long probe budget. */
+async function advancePastReveal(
+  page: Page,
+  card: number,
+): Promise<"advanced" | "next" | "stop"> {
+  return await advanceStep(
+    page,
+    card,
+    { reveals: REVEALS, advances: ADVANCES },
+    3_000,
+  );
 }
 
 interface CardStep {

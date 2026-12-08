@@ -1,128 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import type { Page } from "@playwright/test";
-
 import type { LessonKind, LessonPin } from "../pin.ts";
+import { FakeHand, asPage, type FakeCard } from "./fake-hand.ts";
 import { walkPinnedHand } from "./lesson-view-walk.ts";
-import { QUESTION_MARKERS } from "./review-body.ts";
-
-/** One card of the fake hand. */
-interface FakeCard {
-  kind: LessonKind | "complete";
-  /** The reveal control is absent: the card holds only a next control. */
-  nextOnly?: boolean;
-  /** The reveal click detaches — a lost click, not a failed capture. */
-  lostReveal?: boolean;
-}
-
-/** The reveal and advance controls a known kind carries once it is open. */
-const CONTROLS: Partial<
-  Record<LessonKind, { reveal: string; advance: string }>
-> = {
-  normal: {
-    reveal: "lesson-show-answer-btn",
-    advance: "lesson-rating-btn-again",
-  },
-  yesno: { reveal: "yesno-no-btn", advance: "lesson-card-next-btn" },
-  quiz: { reveal: "quiz-option-0", advance: "quiz-submit-btn" },
-  example: {
-    reveal: "lesson-example-reveal",
-    advance: "lesson-example-understood",
-  },
-};
-
-class FakeHand {
-  private cards: FakeCard[];
-  private index = 0;
-  private revealed = false;
-
-  /** Every control the walk pressed, in order. */
-  clicked: string[] = [];
-  /** The kinds the walk stood on, in visit order. */
-  visited: Array<LessonKind | "complete"> = [];
-
-  constructor(cards: FakeCard[]) {
-    this.cards = cards;
-  }
-
-  current(): FakeCard {
-    return (
-      this.cards[Math.min(this.index, this.cards.length - 1)] ?? {
-        kind: "complete",
-      }
-    );
-  }
-
-  advance(): void {
-    this.index += 1;
-    this.revealed = false;
-  }
-
-  locator(selector: string) {
-    const marker = QUESTION_MARKERS.find(
-      ([name]) => name === this.current().kind,
-    )?.[1];
-    // The boot-splash wait of the walk resolves at once.
-    const visible = selector === marker;
-    return {
-      first: () => ({
-        isVisible: async () => visible,
-      }),
-      waitFor: async () => undefined,
-    };
-  }
-
-  getByTestId(id: string) {
-    const card = this.current();
-    let visible = false;
-    let onClick: (() => void) | null = null;
-    if (id === "lesson-complete-screen") {
-      visible = card.kind === "complete";
-    } else if (card.kind !== "complete") {
-      const controls = CONTROLS[card.kind];
-      if (card.nextOnly) {
-        if (id === "lesson-card-next-btn") {
-          visible = true;
-          onClick = () => {
-            this.clicked.push(`advance:${id}`);
-            this.advance();
-          };
-        }
-      } else if (controls?.reveal === id && !this.revealed) {
-        visible = true;
-        onClick = () => {
-          if (card.lostReveal) throw new Error("detached element");
-          this.clicked.push(`reveal:${id}`);
-          this.revealed = true;
-        };
-      } else if (controls?.advance === id && this.revealed) {
-        visible = true;
-        onClick = () => {
-          this.clicked.push(`advance:${id}`);
-          this.advance();
-        };
-      }
-    }
-    return {
-      waitFor: async () => {
-        if (!visible) throw new Error(`fake hand: ${id} is not visible`);
-        return undefined;
-      },
-      isVisible: async () => visible,
-      click: async () => {
-        if (!visible || onClick === null) {
-          throw new Error(`fake hand: ${id} is not clickable`);
-        }
-        onClick();
-      },
-    };
-  }
-
-  waitForTimeout(_ms: number): Promise<void> {
-    return Promise.resolve();
-  }
-}
 
 const PIN: LessonPin = {
   seed: 42,
@@ -130,21 +11,23 @@ const PIN: LessonPin = {
   note: "test pin",
 };
 
+const ADVANCES = [
+  "lesson-card-next-btn",
+  "lesson-rating-btn-again",
+  "quiz-submit-btn",
+];
+
 function walk(
   hand: FakeHand,
   visit: (card: LessonKind | "complete") => readonly string[],
   overrides: Partial<LessonPin["expect"]> = {},
 ): Promise<void> {
   return walkPinnedHand(
-    hand as unknown as Page,
+    asPage(hand),
     { ...PIN, expect: { ...PIN.expect, ...overrides } },
     {
       goals: new Set(["hit"]),
-      advances: [
-        "lesson-card-next-btn",
-        "lesson-rating-btn-again",
-        "quiz-submit-btn",
-      ],
+      advances: ADVANCES,
       visit: async () => {
         const card = hand.current();
         hand.visited.push(card.kind);
@@ -154,8 +37,10 @@ function walk(
   );
 }
 
+const cards = (...entries: FakeCard[]): FakeHand => new FakeHand(entries);
+
 test("the walk stops as soon as the ordered kind and the goals are captured", async () => {
-  const hand = new FakeHand([{ kind: "yesno" }]);
+  const hand = cards({ kind: "yesno" });
 
   await walk(hand, () => ["hit"]);
 
@@ -164,11 +49,7 @@ test("the walk stops as soon as the ordered kind and the goals are captured", as
 });
 
 test("the walk reveals and advances between visits", async () => {
-  const hand = new FakeHand([
-    { kind: "normal" },
-    { kind: "normal" },
-    { kind: "yesno" },
-  ]);
+  const hand = cards({ kind: "normal" }, { kind: "normal" }, { kind: "yesno" });
 
   await walk(hand, (kind) => (kind === "yesno" ? ["hit"] : []));
 
@@ -182,7 +63,7 @@ test("the walk reveals and advances between visits", async () => {
 });
 
 test("the completion screen ends the walk without a click and the miss is a drift", async () => {
-  const hand = new FakeHand([{ kind: "complete" }]);
+  const hand = cards({ kind: "complete" });
 
   await assert.rejects(
     walk(hand, () => []),
@@ -194,7 +75,7 @@ test("the completion screen ends the walk without a click and the miss is a drif
 test("a card without controls ends the walk and the goal miss is a drift", async () => {
   // The hand went on after the first card but the next screen carries no
   // control at all: the walk ends there and the missing goal is a drift.
-  const hand = new FakeHand([{ kind: "normal" }, { kind: "unknown" }]);
+  const hand = cards({ kind: "normal" }, { kind: "unknown" });
 
   await assert.rejects(
     walk(hand, () => [], { kind: "normal" }),
@@ -210,10 +91,7 @@ test("a card without controls ends the walk and the goal miss is a drift", async
 test("a lost reveal click leaves no advance — the miss is a drift", async () => {
   // The reveal of the second card detaches: no rating follows, the hand
   // ends, and the goal it owed is a drift (a lost click is not a reroll).
-  const hand = new FakeHand([
-    { kind: "normal" },
-    { kind: "normal", lostReveal: true },
-  ]);
+  const hand = cards({ kind: "normal" }, { kind: "normal", lostReveal: true });
 
   await assert.rejects(
     walk(hand, () => [], { kind: "normal" }),
@@ -227,10 +105,7 @@ test("a lost reveal click leaves no advance — the miss is a drift", async () =
 });
 
 test("a screen without a kind but with an advance control takes a step and is not a drift", async () => {
-  const hand = new FakeHand([
-    { kind: "unknown", nextOnly: true },
-    { kind: "yesno" },
-  ]);
+  const hand = cards({ kind: "unknown", nextOnly: true }, { kind: "yesno" });
 
   await walk(hand, (kind) => (kind === "yesno" ? ["hit"] : []), {});
 
@@ -238,12 +113,66 @@ test("a screen without a kind but with an advance control takes a step and is no
   assert.deepEqual(hand.clicked, ["advance:lesson-card-next-btn"]);
 });
 
-test("an exhausted window is a drift naming the kinds it saw", async () => {
-  const hand = new FakeHand([
-    { kind: "normal" },
-    { kind: "normal" },
-    { kind: "normal" },
+test("the walk passes the result screen its own submit produced", async () => {
+  // The product unmounts the quiz options on submit and holds the learner on
+  // the result screen (`quiz-feedback-strip` + `lesson-card-next-btn`): no
+  // reveal marker, one advance control. That screen takes a step instead of
+  // ending the walk with a false drift.
+  const hand = cards(
+    { kind: "quiz", multi: true },
+    { kind: "unknown", nextOnly: true },
+    { kind: "yesno" },
+  );
+
+  await walk(hand, (kind) => (kind === "yesno" ? ["hit"] : []));
+
+  assert.deepEqual(hand.visited, ["quiz", "unknown", "yesno"]);
+  assert.deepEqual(hand.clicked, [
+    "reveal:quiz-option-0",
+    "advance:quiz-submit-btn",
+    "advance:lesson-card-next-btn",
   ]);
+});
+
+test("a step probes its own controls, not the whole reveal list", async () => {
+  // A blind scan of six reveal ids and seven advance ids is 18-37 s of
+  // timeouts on one card; the step knows its kind, so it probes that kind.
+  const hand = cards({ kind: "yesno" }, { kind: "yesno" });
+  let visits = 0;
+
+  await walk(
+    hand,
+    () => {
+      visits += 1;
+      return visits === 2 ? ["hit"] : [];
+    },
+    { kind: "yesno" },
+  );
+
+  // The step probes the kind's own pair first; the rest of the list is the
+  // next-card wait, not a reveal scan.
+  assert.deepEqual(hand.probed.slice(0, 2), [
+    "yesno-no-btn",
+    "lesson-card-next-btn",
+  ]);
+  for (const foreign of [
+    "audio-recall-reveal-btn",
+    "lesson-example-reveal",
+    "counter-binding-show-answer-btn",
+  ]) {
+    assert.ok(
+      !hand.probed.includes(foreign),
+      `probed a foreign control: ${foreign}`,
+    );
+  }
+});
+
+test("an exhausted window is a drift naming the kinds it saw", async () => {
+  const hand = cards(
+    { kind: "normal" },
+    { kind: "normal" },
+    { kind: "normal" },
+  );
 
   await assert.rejects(
     walk(hand, () => [], { kind: "yesno", withinCards: 3 }),
