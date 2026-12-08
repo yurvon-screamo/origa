@@ -119,7 +119,7 @@ Then(
         (table) =>
           table.wrapperWidth === null || table.tableWidth <= table.wrapperWidth,
       ),
-      "таблица шире обёртки и прокручивается в ней",
+      "фикстура: таблица шире обёртки — сменился корпус?",
     ).toEqual([]);
     expect(
       found.filter((table) => table.overflowsCard),
@@ -180,6 +180,8 @@ Then(
     const done = page
       .getByTestId("acquaintance-completed")
       .or(page.getByTestId("lesson-complete-screen"));
+    const width = page.viewportSize()?.width ?? 0;
+    const captured = new Set<string>();
 
     for (
       let i = 0;
@@ -189,38 +191,59 @@ Then(
       await next.click({ timeout: 2_000 }).catch(() => undefined);
       await slide
         .waitFor({ state: "hidden", timeout: 700 })
-        .then(() => true)
-        .catch(() => false);
+        .catch(() => undefined);
     }
     await expect(training, "тренировка после показа слова").toBeVisible({
       timeout: 15_000,
     });
 
     // The coin decides which side carries the word; walk the whole training
-    // with «Помню» and measure both sides of every card. The answer is
-    // measured in every run, the front only when a text front is dealt.
+    // with «Помню» and measure both sides of every card. The frame belongs
+    // to the surface that actually carries the word, not to the final screen.
     const sides: TrainingSide[] = [];
     let cards = 0;
+    let reachedEnd = false;
     for (let i = 0; i < 80; i++) {
-      if (await done.isVisible().catch(() => false)) break;
+      if (await done.isVisible().catch(() => false)) {
+        reachedEnd = true;
+        break;
+      }
       if (!(await reveal.isVisible().catch(() => false))) {
         await reveal
           .waitFor({ state: "visible", timeout: 5_000 })
           .catch(() => undefined);
-        if (await done.isVisible().catch(() => false)) break;
+        if (await done.isVisible().catch(() => false)) {
+          reachedEnd = true;
+          break;
+        }
       }
       cards++;
-      const front = await measureTrainingSide(
-        page,
-        "acquaintance-training-front",
-      );
-      if (front) sides.push(front);
-      await reveal.click({ timeout: 3_000 }).catch(() => undefined);
-      const answer = await measureTrainingSide(
-        page,
-        "acquaintance-training-answer",
-      );
-      if (answer) sides.push(answer);
+      for (const [id, kind] of [
+        ["acquaintance-training-front", "front"],
+        ["acquaintance-training-answer", "answer"],
+      ] as const) {
+        if (
+          kind === "answer" &&
+          (await reveal.isVisible().catch(() => false))
+        ) {
+          await reveal.click({ timeout: 3_000 }).catch(() => undefined);
+        }
+        const side = await measureTrainingSide(page, id);
+        if (!side) continue;
+        sides.push(side);
+        if (
+          side.word.includes("国際オリンピック委員会") &&
+          !captured.has(kind)
+        ) {
+          const word = page
+            .getByTestId(id)
+            .locator("p.font-serif.text-5xl")
+            .first();
+          await expect(word, "слово видимо перед кадром").toBeVisible();
+          await captureEvidence(page, `training-kinsoku-${kind}-${width}`);
+          captured.add(kind);
+        }
+      }
       await remember
         .waitFor({ state: "visible", timeout: 5_000 })
         .catch(() => undefined);
@@ -231,10 +254,20 @@ Then(
     }
 
     await test.info().attach("training-kinsoku", {
-      body: JSON.stringify({ cards, sides }),
+      body: JSON.stringify({
+        cards,
+        reachedEnd,
+        closed: page.isClosed(),
+        sides,
+      }),
       contentType: "application/json",
     });
-    await captureEvidence(page, "training-kinsoku-390");
+    expect(
+      reachedEnd,
+      `тренировка не дошла до конца: cards=${cards}, сторон=${sides.length}, страница ${
+        page.isClosed() ? "закрыта" : "жива"
+      }`,
+    ).toBe(true);
     expect(
       sides.filter((side) => side.id === "acquaintance-training-answer").length,
       "ответ тренировки измерен в этом прогоне",

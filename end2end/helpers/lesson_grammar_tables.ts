@@ -86,8 +86,7 @@ export async function walkLessonGrammarTables(
       }
       await table
         .waitFor({ state: "visible", timeout: 8_000 })
-        .then(() => true)
-        .catch(() => false);
+        .catch(() => undefined);
       if (!(await table.isVisible().catch(() => false))) continue;
       const scopeId = (await root.getAttribute("data-testid")) ?? id;
       seen.push(id);
