@@ -124,9 +124,11 @@ let phrasesRequestLog: string[] = [];
 
 /**
  * The chunk stream has no terminal marker, so the quiet window stays.
- * Its ceiling comes from the CI blob of run 48089934202: the whole
- * assertion step took 1.0 s on the release bundle. 5 s leaves 5×
- * headroom and still fails in seconds instead of sitting at 10 s.
+ * Run 48089934202 put the assertion step at 1.0 s; the PR's rerun
+ * (48125910709) put it at 1.5 s because one late sample adds three
+ * 500 ms intervals — 5 s keeps 3.3× headroom over that run. The
+ * ceiling bounds the wait, but a timeout is caught below and folded
+ * into the assertion text; the negative assertion decides the verdict.
  */
 const PHRASE_CHUNK_TIMEOUT_MS = 5_000;
 

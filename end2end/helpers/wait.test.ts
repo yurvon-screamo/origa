@@ -231,6 +231,6 @@ test("a read that never answers on the first sample names the missing value", as
       quietMs: 50,
       timeoutMs: 100,
     }),
-    /waitUntilStable\(hung first read\): .*last value no value/,
+    /waitUntilStable\(hung first read\): .*last value no sample read/,
   );
 });

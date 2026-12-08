@@ -125,13 +125,13 @@ function parsePort(name: string, raw: string | number): number {
 /**
  * Startup budget of the app webServer, milliseconds.
  *
- * One hour stays ONLY for the cold build: an empty cargo cache compiles
- * the whole workspace for wasm32 and the previous 10-minute default
- * killed the run on a fresh machine (commit 0fb13d75f). CI never pays
- * that cost — it serves the prebuilt dist — and a warm local trunk
- * answers within seconds. A server process that exits is reported
- * immediately regardless of this budget; the hour is a hang guard for
- * a start that neither answers nor dies.
+ * The hour is a hang guard for a start that neither answers nor dies:
+ * locally it covers a cold wasm32 build (the previous 10-minute
+ * default killed a fresh machine, commit 0fb13d75f), while in CI the
+ * webServer only serves the prebuilt dist. Playwright gives webServer
+ * no default timeout there, so CI needs the same ceiling — the job's
+ * `timeout-minutes` is the outer bound. A server process that exits is
+ * reported immediately regardless of this budget.
  *
  * Overridable (`E2E_APP_SERVER_TIMEOUT`): machines slower than the
  * default hour can set a higher ceiling.

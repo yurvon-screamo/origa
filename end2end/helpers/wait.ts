@@ -203,7 +203,7 @@ export async function waitUntilStable(
   try {
     last = await readWithinBudget(read, deadline);
   } catch (error) {
-    throw fail("no value", error);
+    throw fail("no sample read", error);
   }
   let lastChangeAt = Date.now();
 

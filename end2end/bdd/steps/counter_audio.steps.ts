@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { Given, Then } from "../fixtures";
+import { CDN_CACHE_NAME, PRECACHE_MARKER } from "../../helpers/cache_contract";
 
 /// uwuwu#1038: contract keys for every 本 reading, the same literals as in
 /// counters.rs and scripts/tests/test_counter_audio_key.py. Not a
@@ -43,9 +44,9 @@ Given(
       route.fulfill({ status: 404, body: "" }),
     );
     await page.evaluate(async () => {
-      const cache = await caches.open("origa-cdn-v1");
+      const cache = await caches.open(CDN_CACHE_NAME);
       for (const request of await cache.keys()) {
-        if (request.url.endsWith("/__origa_card_cache_complete__")) {
+        if (request.url.endsWith(PRECACHE_MARKER)) {
           await cache.delete(request);
         }
       }
@@ -61,11 +62,9 @@ Given(
       .poll(
         () =>
           page.evaluate(async () => {
-            const cache = await caches.open("origa-cdn-v1");
+            const cache = await caches.open(CDN_CACHE_NAME);
             const keys = await cache.keys();
-            return keys.some((r) =>
-              r.url.endsWith("/__origa_card_cache_complete__"),
-            );
+            return keys.some((r) => r.url.endsWith(PRECACHE_MARKER));
           }),
         { timeout: 30_000, intervals: [500] },
       )
@@ -74,7 +73,7 @@ Given(
     // 404 route was installed. Drop those entries explicitly: timing of
     // the reload must not decide whether playback goes to the network.
     await page.evaluate(async () => {
-      const cache = await caches.open("origa-cdn-v1");
+      const cache = await caches.open(CDN_CACHE_NAME);
       for (const request of await cache.keys()) {
         if (request.url.includes("/counters/audio/")) {
           await cache.delete(request);

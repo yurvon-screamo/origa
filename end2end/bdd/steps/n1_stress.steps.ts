@@ -35,12 +35,12 @@ const STRESS_TEST_TIMEOUT_MS = 600_000;
 
 /**
  * Quiet-window ceilings for the two network-silence steps of the sync
- * scenario. The scenario is `@fixme` and does not run in CI, so these
- * come from the neighbouring full-corpus scenario of run 48089934202
- * (88.5 s for the whole test, including the seed): 60 s after the home
- * marker and 30 s after the sync GET are ceilings for a hung stream,
- * not a guess at the normal duration. The quiet windows themselves are
- * unchanged — they are the observation window, not a hang budget.
+ * scenario. The scenario is `@fixme` and has never run in CI, so these
+ * are NOT measured ceilings: they are bounded by the neighbouring
+ * full-corpus scenario of run 48089934202 (88.5 s for the whole test,
+ * including the seed) and wait for #492 to be measured for real. The
+ * quiet windows themselves are unchanged — they are the observation
+ * window, not a hang budget.
  */
 const SYNC_PRE_MEASUREMENT_TIMEOUT_MS = 60_000;
 const SYNC_POST_GET_TIMEOUT_MS = 30_000;
