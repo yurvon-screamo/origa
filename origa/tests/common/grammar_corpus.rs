@@ -9,9 +9,11 @@
 //! `tests/fixtures/cdn_grammar_v3.sha256` — the fixtures PR bumps the pin
 //! alongside the content pins it re-derives from the new corpus.
 //!
-//! An absent corpus keeps the existing graceful-skip convention (fresh
-//! clones, `cdn/` gitignored); only a hash mismatch skips with the drift
-//! marker, which carries seen/expected hashes and the fix path.
+//! An absent corpus or a hash mismatch keeps the graceful-skip convention
+//! only locally (fresh clones, machine-local corpus). CI receives the corpus
+//! and the pin through the `cdn-download` artifact, so both conditions fail
+//! loudly there — a green CI job must mean the invariants were checked. The
+//! drift message carries seen/expected hashes and the fix path in both modes.
 
 use std::path::{Path, PathBuf};
 
@@ -62,11 +64,12 @@ pub fn is_corpus_drift(seen: Option<&str>, pinned: &str) -> bool {
     matches!(seen, Some(hash) if hash != pinned)
 }
 
-/// True when the downloaded corpus is present but NOT the pinned version —
-/// the corpus deploy window is open (CI) or the local `cdn/` copy is stale
-/// (both directions print the same marker: without a network probe the
-/// direction is not distinguishable). Callers then skip their corpus tests
-/// silently.
+/// True when the downloaded corpus is present but NOT the pinned version.
+/// Locally the deploy window (or a stale machine-local copy) prints the skip
+/// marker and callers skip; in CI the same drift panics with the seen and
+/// expected hashes — the pin travels with the artifact and must be bumped in
+/// the fixtures PR. Without a network probe the drift direction is not
+/// distinguishable, so both directions get the same message.
 pub fn corpus_pin_drifted(test_label: &str) -> bool {
     corpus_pin_drifted_at(&cdn_dir(), test_label)
 }
@@ -78,14 +81,12 @@ pub fn corpus_pin_drifted_at(cdn_root: &Path, test_label: &str) -> bool {
     if !is_corpus_drift(seen.as_deref(), pinned) {
         return false;
     }
-    eprintln!(
-        "[skip] {test_label}: corpus drift — cdn/{GRAMMAR_CORPUS_REL_PATH} sha256 \
-         {} != pinned {pinned}; if the corpus deploy window is open, update \
-         origa/tests/fixtures/cdn_grammar_v3.sha256 in the fixtures PR, \
-         otherwise refresh your local cdn/ via scripts/deploy_cdn.py",
-        seen.expect("drift implies a seen hash")
-    );
-    true
+    !origa::corpus::corpus_pin_matches(
+        test_label,
+        &cdn_root.join(GRAMMAR_CORPUS_REL_PATH),
+        seen.expect("drift implies a seen hash").as_str(),
+        pinned,
+    )
 }
 
 #[cfg(test)]

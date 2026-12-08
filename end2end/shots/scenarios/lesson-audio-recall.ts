@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 
+import { waitForVisible } from "../../helpers/wait.ts";
 import { descriptors } from "../catalog.ts";
 import { pinnedLessonRoute, requiredPin } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
@@ -50,13 +51,19 @@ export const lessonAudioRecallScenario: ShotScenario = {
         ) {
           return [];
         }
-        await current.waitForTimeout(700);
+        // The question side is framed when its reveal control is there —
+        // wait for that marker instead of guessing a settle duration.
+        await waitForVisible(current.getByTestId("audio-recall-reveal-btn"), {
+          label: "audio-recall question reveal",
+          timeoutMs: 10_000,
+        });
         const captured: string[] = [];
         // The question side carries the row source marker, not the page
         // shell: a settled root proves the framed screen.
         const question = await sink.shot("audio-recall-question", {
           marker: "audio-recall-card-root",
         });
+        if (question.file !== "") captured.push("audio-recall-question");
         if (question.file !== "") captured.push("audio-recall-question");
         await current
           .getByTestId("audio-recall-reveal-btn")

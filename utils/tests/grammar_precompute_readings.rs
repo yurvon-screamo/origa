@@ -15,7 +15,8 @@
 //!
 //! Both follow the repo's corpus skip contract: absent corpus (or a
 //! corpus drifted from the version pin) -> `[skip]` marker and early
-//! return; present-but-corrupt -> loud failure.
+//! return locally; in CI the same conditions fail loudly because the
+//! artifact supplies both corpus and pin. Present-but-corrupt -> loud failure.
 
 mod common;
 
@@ -70,7 +71,13 @@ fn corpus_entry(relative: &str, what: &str) -> Option<PathBuf> {
             .first()
             .expect("at least one corpus root")
             .join(relative);
-        origa::corpus::print_corpus_skip_marker(what, &probe);
+        if origa::corpus::corpus_available(what, &probe) {
+            panic!(
+                "{what}: {} is readable but was not selected — corpus roots disagree",
+                probe.display()
+            );
+        }
+        return None;
     }
     path
 }
@@ -79,9 +86,16 @@ fn corpus_entry(relative: &str, what: &str) -> Option<PathBuf> {
 /// grammar pin is not a stable base for content assertions. Mirrors
 /// `origa/tests/common/grammar_corpus.rs` (shared module is crate-local).
 fn corpus_pin_drifted(root: &Path, label: &str) -> bool {
-    let Some(bytes) = fs::read(root.join(GRAMMAR_SOURCE)).ok() else {
+    let source = root.join(GRAMMAR_SOURCE);
+    if !origa::corpus::corpus_available(label, &source) {
         return false; // absence is the caller's skip, not drift
-    };
+    }
+    let bytes = fs::read(&source).unwrap_or_else(|err| {
+        panic!(
+            "cannot read {}: {err} — a present-but-broken corpus is a seed bug",
+            source.display()
+        )
+    });
     let seen = sha256_bytes(&bytes)
         .iter()
         .fold(String::with_capacity(64), |mut out, byte| {
@@ -92,15 +106,7 @@ fn corpus_pin_drifted(root: &Path, label: &str) -> bool {
         .split_whitespace()
         .next()
         .expect("pin file carries a hash token");
-    if seen == pinned {
-        return false;
-    }
-    eprintln!(
-        "[skip] {label}: corpus drift — {} sha256 {seen} != pinned {pinned}; \
-         skip while the content deploy window is open",
-        root.join(GRAMMAR_SOURCE).display()
-    );
-    true
+    !origa::corpus::corpus_pin_matches(label, &source, &seen, pinned)
 }
 
 fn assert_anchor_readings(deflated: &[u8], source: &str) {
@@ -234,11 +240,13 @@ fn forced_rebuild_uses_hiragana_for_dictionary_words() {
             .expect("at least one corpus root")
             .join("dictionaries")
             .join(SUDACHIDICT_DIR);
-        origa::corpus::print_corpus_skip_marker(
-            "SudachiDict for grammar precompute rebuild",
-            &probe,
+        if !origa::corpus::corpus_available("SudachiDict for grammar precompute rebuild", &probe) {
+            return;
+        }
+        panic!(
+            "SudachiDict for grammar precompute rebuild: {} is present but not seeded",
+            probe.display()
         );
-        return;
     };
 
     let corpus = StagedCorpus::new(&furigana, &dict);

@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { fileURLToPath } from "node:url";
 
 import { descriptors } from "../catalog.ts";
 import { assertNoLoosePhraseCards } from "../presets/phrase-listen.ts";
@@ -26,6 +27,11 @@ import {
  * hand the lesson builder can deal. The hand is opened on the scenario's
  * seed and `atCard` pins the position of the listen view — a hand that
  * deals it on another card fails as a drift (no rerolls).
+ *
+ * The player gets a real corpus clip served as a fixture: the local
+ * corpus has no `phrases/audio/`, so an unrouted request would leave the
+ * player on its spinner. The frame must show the face a user sees with a
+ * working source, not one forced by an empty `data:` URL.
  */
 
 /**
@@ -53,6 +59,25 @@ const PAIRED_TEXTS = [
   "分かんないの、分かんないんだよ",
 ] as const;
 
+/** The player's CDN request; the local corpus does not carry phrase audio. */
+const AUDIO_PATTERN = "**/phrases/audio/*.opus";
+/**
+ * A real corpus clip (the first seeded phrase's audio, copied from the
+ * production CDN). The lesson also asks for clips of cards outside the
+ * pair, so the route answers every phrase-audio key with this one file:
+ * the screen under test is the player's face, not the audio content.
+ */
+const AUDIO_FIXTURE = fileURLToPath(
+  new URL("../fixtures/audio/phrase-listen.opus", import.meta.url),
+);
+
+/** Serves real audio through the app's own prefetch → blob → play path. */
+export async function installPhraseAudio(page: Page): Promise<void> {
+  await page.route(AUDIO_PATTERN, (route) =>
+    route.fulfill({ path: AUDIO_FIXTURE, contentType: "audio/ogg" }),
+  );
+}
+
 async function visible(page: Page, selector: string): Promise<boolean> {
   return await page
     .locator(selector)
@@ -62,32 +87,39 @@ async function visible(page: Page, selector: string): Promise<boolean> {
 }
 
 /**
- * Brings the player to its idle face — the play button. The phrase audio
- * plays on mount; a headless browser may never start it, and then the
- * button stays a spinner: a pause on audio that never started fires no
- * event. The player also settles on a failed source, so the element is
- * pointed at one (`audio` is a raw tag selector: the player exposes no
- * test id on it) — the frame needs the face of the player, not its sound.
+ * Waits for the player's own idle face — the play button. The real clip is
+ * routed in before navigation, so the player settles through the same
+ * prefetch → `blob:` → play path the user takes: autoplay is either played
+ * out or refused, and both end in the idle face. No `src` is rewritten —
+ * an empty `data:` URL would show a state no user has.
  *
  * Fails when the face never comes: a frame with a spinner proves loading,
- * not listening.
+ * not listening, and the real source is what failed.
  */
 export async function settlePlayer(page: Page): Promise<void> {
   const spinner = page.locator(PLAYER_SPINNER);
   await spinner
     .waitFor({ state: "detached", timeout: 20_000 })
     .catch(() => undefined);
-  if (!(await spinner.isVisible().catch(() => false))) return;
-  await page.evaluate(() =>
-    document.querySelectorAll("audio").forEach((audio) => {
-      audio.pause();
-      audio.setAttribute("src", "data:,");
-      audio.load();
-    }),
-  );
-  await spinner.waitFor({ state: "detached", timeout: 5_000 }).catch(() => {
+  if (await spinner.isVisible().catch(() => false)) {
     throw new Error("the listen player never left its loading face");
-  });
+  }
+  // The clip is short but real: wait for playback to finish so the frame
+  // always shows the idle play button, not a timing-dependent pause icon.
+  await page
+    .waitForFunction(
+      () =>
+        Array.from(
+          document.querySelectorAll(
+            '[data-testid="phrase-audio-player"] audio',
+          ),
+        ).every((audio) => (audio as HTMLAudioElement).paused),
+      null,
+      { timeout: 20_000 },
+    )
+    .catch(() => {
+      throw new Error("the listen player never settled into its idle face");
+    });
 }
 
 /**
@@ -119,9 +151,8 @@ async function phraseAnswerBaseText(page: Page): Promise<string> {
  */
 async function capturePairedAnswer(page: Page, sink: ShotSink): Promise<void> {
   await page.getByTestId("quiz-dont-know-btn").click();
-  // The player keeps its loading face after the reveal if the headless
-  // browser never started the audio: a frame with a spinner proves
-  // loading, not listening. Settle it again on the answer side.
+  // The answer side remounts the player: settle it on the real source
+  // again, so the answer frame has the same idle face as the question.
   await settlePlayer(page);
   const next = page.getByTestId("lesson-card-next-btn");
   await next.waitFor({ state: "visible", timeout: 30_000 });
@@ -177,6 +208,9 @@ export async function captureListenHand(
   // The seed is proved from the stored record, not from what the preset
   // believes it wrote — a stale or partial seed fails before any frame.
   await assertNoLoosePhraseCards(page);
+  // The route must be installed before the first navigation: the player
+  // prefetches its clip on mount, so a late route leaves a spinner behind.
+  await installPhraseAudio(page);
   const entered = Date.now();
   await page.goto(pinnedLessonRoute(pin));
   await page

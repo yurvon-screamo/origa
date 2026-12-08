@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { basename } from "node:path";
 import { mock, test } from "node:test";
 
 import type { Page } from "@playwright/test";
@@ -23,7 +25,7 @@ mock.module("../presets/phrase-listen.ts", {
   },
 });
 
-const { captureListenHand, settlePlayer } = await import(
+const { captureListenHand, installPhraseAudio, settlePlayer } = await import(
   "./lesson-phrase-listen.ts"
 );
 
@@ -83,19 +85,31 @@ function fakeAnswerElement(base: string): unknown {
 class FakePlayerPage {
   spinner = false;
   markers = new Set<string>();
-  audioResets = 0;
+  evaluates = 0;
   waits = 0;
+  audioHandlers: Array<(route: unknown) => Promise<void>> = [];
 
   locator(selector: string) {
     return fakeLocator(this, selector);
   }
 
-  /** Counts the resets; the page script itself needs a real DOM. */
+  /** Counts page-script writes: a real player face needs none of them. */
   async evaluate(): Promise<void> {
-    this.audioResets += 1;
+    this.evaluates += 1;
+  }
+
+  async route(
+    pattern: string,
+    handler: (route: unknown) => Promise<void>,
+  ): Promise<void> {
+    assert.equal(pattern, "**/phrases/audio/*.opus");
+    this.audioHandlers.push(handler);
+    calls.push("route");
   }
 
   async waitForTimeout(): Promise<void> {}
+
+  async waitForFunction(): Promise<void> {}
 
   async goto(): Promise<void> {}
 
@@ -138,26 +152,18 @@ test("a player already showing its face is left alone", async () => {
 
   await settlePlayer(slowPage(page));
 
-  assert.equal(page.audioResets, 0);
+  assert.equal(page.evaluates, 0);
 });
 
-test("a player stuck on the spinner is settled through its source", async () => {
+test("a stuck player is never rewritten with an empty source", async () => {
   const page = new FakePlayerPage();
   page.spinner = true;
-  // The failed source does its job: the second wait finds no spinner.
+  // Even a page script that would clear the spinner must not be called:
+  // the frame may only show the face the real clip produced.
   page.evaluate = async () => {
-    page.audioResets += 1;
+    page.evaluates += 1;
     page.spinner = false;
   };
-
-  await settlePlayer(slowPage(page));
-
-  assert.equal(page.audioResets, 1);
-});
-
-test("a player that never leaves the spinner fails the frame loudly", async () => {
-  const page = new FakePlayerPage();
-  page.spinner = true;
 
   await assert.rejects(
     settlePlayer(slowPage(page)),
@@ -165,6 +171,7 @@ test("a player that never leaves the spinner fails the frame loudly", async () =
       error instanceof Error &&
       error.message === "the listen player never left its loading face",
   );
+  assert.equal(page.evaluates, 0);
 });
 
 test("a card that names itself is reported on the first probe", async () => {
@@ -212,20 +219,46 @@ test("the walk captures the listen frames when the player settles", async () => 
   assert.deepEqual(names, ["phrase-listen-question", "phrase-listen-answer"]);
 });
 
-test("the seed guard reads the stored hand before the lesson route", async () => {
+test("the seed guard and the real audio route run before the lesson navigation", async () => {
   calls = [];
   const page = handWithListenAt(0);
   const { sink } = fakeSink();
 
   await captureListenHand(page as unknown as Page, sink);
 
-  assert.deepEqual(calls.slice(0, 2), ["guard", "goto"]);
+  assert.deepEqual(calls.slice(0, 3), ["guard", "route", "goto"]);
+  assert.equal(page.audioHandlers.length, 1);
+});
+
+test("every phrase audio request is answered with a real clip file", async () => {
+  const page = new FakePlayerPage();
+  await installPhraseAudio(slowPage(page));
+  const handler = page.audioHandlers[0];
+  if (handler === undefined) throw new Error("no audio route installed");
+
+  // The lesson asks for clips of cards outside the seeded pair too: the
+  // player's face must not depend on which phrase id the hand drew.
+  for (const id of [
+    "00000000000011FR8YW9DXRPTJ",
+    "000000000000HYDFHQ4CPQBA7G",
+  ]) {
+    let fulfilled: { path?: string; contentType?: string } = {};
+    await handler({
+      request: () => ({ url: () => `http://cdn/phrases/audio/${id}.opus` }),
+      fulfill: async (options: { path: string; contentType: string }) => {
+        fulfilled = options;
+      },
+    });
+    assert.equal(basename(fulfilled.path ?? ""), "phrase-listen.opus");
+    assert.ok(existsSync(fulfilled.path ?? ""));
+    assert.equal(fulfilled.contentType, "audio/ogg");
+  }
 });
 
 test("the walk fails before the frames when the player stays on its spinner", async () => {
   const page = handWithListenAt(0);
+  // The real clip never settles: no frame may be taken on a loading face.
   page.spinner = true;
-  page.clearSpinnerOnEvaluate = false;
   const { names, sink } = fakeSink();
 
   await assert.rejects(
@@ -283,8 +316,8 @@ class QueuedPlayerPage {
   /** The dictionary caption stands in the sentence block until it is waited out. */
   dictLoading = false;
   spinner = false;
-  audioResets = 0;
-  clearSpinnerOnEvaluate = true;
+  evaluates = 0;
+  audioHandlers: Array<(route: unknown) => Promise<void>> = [];
 
   current(): Set<string> {
     return this.cards[this.index] ?? new Set<string>();
@@ -349,9 +382,6 @@ class QueuedPlayerPage {
         this.chrome.has(testid) || this.current().has(testid),
       click: async () => {
         if (!this.current().has(testid)) return;
-        // The answer side re-mounts the player; a headless browser may
-        // leave it on its spinner, so the answer step must settle it.
-        if (testid === "quiz-dont-know-btn") this.spinner = true;
         if (!ADVANCE_IDS.has(testid)) return;
         if (this.index < this.cards.length - 1) this.index += 1;
       },
@@ -359,11 +389,20 @@ class QueuedPlayerPage {
     };
   }
 
+  async route(
+    pattern: string,
+    handler: (route: unknown) => Promise<void>,
+  ): Promise<void> {
+    assert.equal(pattern, "**/phrases/audio/*.opus");
+    this.audioHandlers.push(handler);
+    calls.push("route");
+  }
+
   async evaluate(): Promise<void> {
-    this.audioResets += 1;
-    if (this.clearSpinnerOnEvaluate) this.spinner = false;
+    this.evaluates += 1;
   }
   async waitForTimeout(): Promise<void> {}
+  async waitForFunction(): Promise<void> {}
   async goto(): Promise<void> {
     calls.push("goto");
   }
@@ -382,20 +421,19 @@ function handWithListenAt(offset: number): QueuedPlayerPage {
   return page;
 }
 
-test("the measured card frames the listen view and the answer after the player settles", async () => {
+test("the measured card frames the listen view and the answer with the player's own face", async () => {
   // The pin names the exact card: the listen view must be dealt on that
   // number, not merely somewhere inside the wide window.
   const page = handWithListenAt(0);
-  // The player mounts on its spinner, as it does on a headless browser.
-  page.spinner = true;
+  // The real clip settles the player through its own lifecycle; no test
+  // hook or page script clears the spinner.
   const { names, spinners, sink } = fakeSink(page);
 
   await captureListenHand(page as unknown as Page, sink);
 
   assert.deepEqual(names, ["phrase-listen-question", "phrase-listen-answer"]);
-  // The player re-mounts with a spinner on reveal; the answer frame is
-  // taken only after the second settlement.
   assert.deepEqual(spinners, [false, false]);
+  assert.equal(page.evaluates, 0);
 });
 
 test("the other seeded phrase also proves the paired answer", async () => {
@@ -462,7 +500,6 @@ test("the answer text is read only after the dictionary caption is gone", async 
   // block shows a loading caption instead of the phrase. A read inside
   // that window fails a healthy hand as a drift.
   const page = handWithListenAt(0);
-  page.spinner = true;
   page.dictLoading = true;
   const { names, sink } = fakeSink();
 
