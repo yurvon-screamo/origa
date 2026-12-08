@@ -1,7 +1,11 @@
 import { expect } from "@playwright/test";
 import type { BrowserContext, Page } from "@playwright/test";
 import { After, Given, Then, When } from "../fixtures";
-import { dispatchDeepLink, installTauriMock } from "../../helpers/tauri-mock";
+import {
+  assertNoUnknownInvokes,
+  dispatchDeepLink,
+  installTauriMock,
+} from "../../helpers/tauri-mock";
 import { getAppBaseUrl } from "../../config";
 
 /**
@@ -131,5 +135,11 @@ Then("запрос обмена кода уходит в TrailBase", async ({ oa
 });
 
 After(async ({ oauthTauriSession }) => {
-  await oauthTauriSession.context?.close();
+  const { page, context } = oauthTauriSession;
+  try {
+    if (page !== null) await assertNoUnknownInvokes(page);
+  } finally {
+    // A failure above must not leak the browser context.
+    await context?.close();
+  }
 });
