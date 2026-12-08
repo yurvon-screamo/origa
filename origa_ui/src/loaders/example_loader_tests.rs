@@ -262,6 +262,16 @@ fn example_audio_path_matches_batch_pipeline_format() {
     assert_eq!(example_audio_path(22412), "examples/audio/022412.opus");
 }
 
+/// #1981: the original clip for 所為 speaks the dictionary reading しょい
+/// where the example renders the contextual せい. The corrected recording
+/// ships under a fresh immutable key — the old key must never be overwritten
+/// (PR #182 cache-poisoning class).
+#[test]
+fn example_audio_path_uses_corrected_clip_for_showi_card() {
+    use crate::loaders::example_loader::example_audio_path;
+    assert_eq!(example_audio_path(14743), "examples/audio/014743-v2.opus");
+}
+
 /// Severity routing of chunk fetch failures pinned live (uwuwu#1454
 /// review round 2, High-2 fix): online = `error!` (a Sentry event via the
 /// capture bridge — the consumers swallow the `Err`, so without the log
