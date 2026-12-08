@@ -23,7 +23,6 @@ import store_screenshots as ss
 def _git_facts(monkeypatch: pytest.MonkeyPatch) -> None:
     """A tmp fixture is not a git tree: pin the two tree-dependent facts."""
     monkeypatch.setattr(ss, "head_commit", lambda root: "a" * 40)
-    monkeypatch.setattr(contract, "is_ancestor", lambda root, commit: True)
 
 
 def _png(width: int, height: int) -> bytes:
@@ -109,7 +108,7 @@ def test_prepare_accepts_a_shots_run(tmp_path: Path) -> None:
             ],
         },
     )
-    assert ss.prepare(root, run_dir) == 0
+    assert ss.prepare(root, [run_dir]) == 0
     manifest = ss.read_json(root / ss.MANIFEST_RELPATH)
     assert manifest["source"] == "harness-run"
     assert manifest["label"] == "store-refresh"
@@ -142,15 +141,16 @@ def test_a_run_from_another_commit_is_refused(
         },
     )
     with pytest.raises(ValueError, match="not HEAD"):
-        ss.prepare(root, run_dir)
+        ss.prepare(root, [run_dir])
 
 
-def test_a_commit_outside_the_tree_is_found(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_malformed_commit_is_found(tmp_path: Path) -> None:
     root, _, _ = _fixture(tmp_path)
-    monkeypatch.setattr(contract, "is_ancestor", lambda root_, commit: False)
-    assert any("not in this tree" in issue for issue in ss.validate(root))
+    path = root / ss.MANIFEST_RELPATH
+    manifest = ss.read_json(path)
+    manifest["entries"][0]["commit"] = "short"
+    ss.write_json(path, manifest)
+    assert any("malformed capture commit" in issue for issue in ss.validate(root))
 
 
 def test_frame_drift_is_found(tmp_path: Path) -> None:
@@ -219,6 +219,29 @@ def test_unknown_channel_is_found(tmp_path: Path) -> None:
             ],
         ),
         (
+            ["origa_ui/public/logo-32.png"],
+            [
+                "UI code changed without a store manifest refresh",
+                "UI code changed without refreshed store frames",
+            ],
+        ),
+        (
+            ["origa_ui/build.rs"],
+            [
+                "UI code changed without a store manifest refresh",
+                "UI code changed without refreshed store frames",
+            ],
+        ),
+        (
+            ["origa_ui/public/fonts/origa.woff2"],
+            [
+                "UI code changed without a store manifest refresh",
+                "UI code changed without refreshed store frames",
+            ],
+        ),
+        (["origa_ui/tests/some_test.rs"], []),
+        (["origa_ui/AGENTS.md"], []),
+        (
             ["origa_ui/src/pages/home.rs", ss.MANIFEST_RELPATH],
             [
                 "UI code changed without refreshed store frames",
@@ -257,10 +280,25 @@ def test_a_ui_change_refreshes_every_slot(
     root, slot, _ = _fixture(tmp_path)
     base = ss.read_json(root / ss.MANIFEST_RELPATH)
     monkeypatch.setattr(contract, "git_show_json", lambda root_, ref, path: base)
-    assert contract.refresh_issues(root, "origin/master", True) == [
+    assert contract.refresh_issues(root, "origin/master", ["origa_ui/src/a.rs"]) == [
         f"slot {slot['id']}: capture commit not refreshed in this PR"
     ]
-    assert contract.refresh_issues(root, "origin/master", False) == []
+    assert contract.refresh_issues(root, "origin/master", []) == []
+
+
+def test_a_git_failure_is_not_read_as_an_absent_base(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import subprocess
+
+    import _store_screenshots_git as sgit
+
+    def fail(*args: object, **kwargs: object) -> object:
+        raise subprocess.CalledProcessError(128, "git show", stderr="fatal: bad object")
+
+    monkeypatch.setattr(sgit.subprocess, "run", fail)
+    with pytest.raises(subprocess.CalledProcessError):
+        sgit.git_show_json(Path("/tmp"), "bad-ref", ss.MANIFEST_RELPATH)
 
 
 def test_the_tracked_store_folder_is_valid() -> None:

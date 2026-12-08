@@ -26,18 +26,23 @@ ADR-068 остаётся в силе: опубликованные ассеты 
 
 ## Как обновить
 
-1. Снимите нужные сценарии единым инструментом:
-   `cd end2end && node scripts/shots.ts capture --scenario home,words --label store-refresh`.
-2. Сохраните базовые кадры в репо:
-   `node scripts/shots.ts store --run /tmp/opencode/shots/store-refresh`.
+1. Снимите **все** сценарии каталога в RU-сете. Список сценариев:
+   `python scripts/store_screenshots.py scenarios` — сейчас это home, words,
+   kanji, grammar-page, lesson-example, onboarding-steps, sets.
+   `cd end2end && node scripts/shots.ts capture --scenario home,words,kanji,grammar-page,lesson-example,onboarding-steps,sets --label store-refresh`.
+2. Снимите EN-кадры (`words` для слотов iphone-words-en и phone-words-full-en):
+   `node scripts/shots.ts capture --scenario words --locale en-US --label store-refresh-en`.
 3. Разложите кадры по слотам и перепишите манифест:
-   `python scripts/store_screenshots.py prepare --run /tmp/opencode/shots/store-refresh`.
+   `python scripts/store_screenshots.py prepare --run /tmp/opencode/shots/store-refresh --run /tmp/opencode/shots/store-refresh-en`.
+   Флаг `--run` повторяется: каталог требует кадры обеих локаль.
 4. Проверьте результат:
    `python scripts/store_screenshots.py validate`.
 5. Зафиксируйте кадры и манифест в том же PR, что меняет экран.
 
-`prepare --run` принимает только прогон с коммитом HEAD. Прогон с другой
-ветки или старый прогон отвергается.
+`prepare --run` принимает только прогоны с коммитом HEAD. Прогон с другой
+ветки или старый прогон отвергается. Базовый кадр (`prepare` без `--run`)
+читается из `docs/ui-screenshots/images/`; если вы обновили кадры в репо,
+сначала выполните `node scripts/shots.ts store --run <каталог-прогона>`.
 
 Без живого прогона допустим `prepare` без `--run`: он берёт уже
 отслеживаемые базовые кадры. Такой манифест помечает `source:
@@ -50,12 +55,17 @@ repo-baseline`.
 
 - каждый слот каталога имеет файл, запись в манифесте и provenance;
 - sha256, число байт и размер файла совпадают с манифестом и записью прогона;
-- коммит съёмки лежит в истории дерева, штамп `origa-proof` совпадает с
-  коммитом и экраном, если кадр его несёт;
+- коммит съёмки — 16 шестнадцатеричных знаков, штамп `origa-proof` совпадает
+  с коммитом и экраном, если кадр его несёт;
 - ни один кадр не копия ассета из `store-assets.json`;
-- PR, меняющий интерфейс (`origa_ui/src/`, `origa_ui/locales/`,
-  `input.css`, `tailwind.config.js`, `index.html`), обновляет все слоты:
-  и кадры, и манифест.
+- PR, меняющий **`origa_ui/**`**, обновляет все слоты: и кадры, и манифест.
+  Невизуальные файлы перечислены в `NON_VISUAL` (`tests/`, `test-fixtures/`,
+  Docs, `crontab`, `Dockerfile`, shell/C-файлы) и не считаются правкой экрана.
+  Логотипы, иконки, шрифты и `build.rs` считаются визуальными входами.
+
+Родство коммита с HEAD не проверяется: в репо разрешены squash и rebase,
+поэтому коммит съёмки может быть недостижим из истории. Свежесть доказывает
+смена коммита в манифесте в PR, а не ancestry.
 
 Гейт вызывается в CI: джоба `Python tests` запускается на PR с изменениями
 интерфейса, инструмента съёмки или самой папки. Если PR меняет только кадры,

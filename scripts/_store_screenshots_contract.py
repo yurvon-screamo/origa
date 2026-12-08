@@ -11,9 +11,9 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import Final
+from typing import Final, Iterable
 
-from _store_screenshots_git import git_show_json, is_ancestor
+from _store_screenshots_git import git_show_json
 from _store_screenshots_png import png_size, read_proof
 
 SCHEMA: Final[int] = 1
@@ -23,12 +23,15 @@ MANIFEST_RELPATH: Final[str] = f"{STORE_DIR}/manifest.json"
 BASE_IMAGES_RELPATH: Final[str] = "docs/ui-screenshots/images"
 SHOT_REGISTRY_RELPATH: Final[str] = "docs/ui-screenshots/shots"
 STORE_ASSETS_RELPATH: Final[str] = "docs/media/store-assets.json"
-UI_PATHS: Final[tuple[str, ...]] = (
-    "origa_ui/src/",
-    "origa_ui/locales/",
-    "origa_ui/input.css",
-    "origa_ui/tailwind.config.js",
-    "origa_ui/index.html",
+UI_ROOT: Final[str] = "origa_ui/"
+# Non-visual inputs under the UI root. Everything else — public/ logos,
+# fonts, build.rs, Cargo.toml, Trunk.toml — can change the pixels.
+NON_VISUAL: Final[tuple[str, ...]] = (
+    "origa_ui/tests/",
+    "origa_ui/test-fixtures/",
+    "origa_ui/AGENTS.md",
+    "origa_ui/crontab",
+    "origa_ui/Dockerfile",
 )
 EXPECTED_STORES: Final[tuple[str, ...]] = (
     "app-store",
@@ -36,6 +39,18 @@ EXPECTED_STORES: Final[tuple[str, ...]] = (
     "rustore",
     "microsoft-store",
 )
+
+
+def is_ui_change(path: str) -> bool:
+    """Whether a changed path can alter a rendered screen."""
+    name = path.replace("\\", "/")
+    if not name.startswith(UI_ROOT):
+        return False
+    if any(name.startswith(prefix) for prefix in NON_VISUAL):
+        return False
+    if name.endswith(("_test.rs", "_tests.rs", ".md", ".sh", ".c")):
+        return False
+    return True
 
 
 def read_json(path: Path) -> dict:
@@ -112,13 +127,14 @@ def entry_issues(root: Path, slot_id: str, slot: dict, entry: dict) -> list[str]
         issues.append(f"slot {slot_id}: manifest frame drifted from the catalog")
     if entry.get("channel") != slot["channel"]:
         issues.append(f"slot {slot_id}: manifest channel drifted from the catalog")
+    # Squash and rebase merges are enabled in this repository, so a capture
+    # commit need not be reachable from HEAD. Freshness is proved by the PR
+    # gate (a new capture commit per slot), not by ancestry.
     commit = str(entry.get("commit", ""))
-    if not commit or not entry.get("capturedAt"):
-        issues.append(f"slot {slot_id}: no provenance in the manifest")
-    elif not is_ancestor(root, commit):
-        issues.append(f"slot {slot_id}: capture commit is not in this tree's history")
-    if entry.get("source") != "harness":
-        issues.append(f"slot {slot_id}: frame is not marked as a harness capture")
+    if len(commit) != 40 or any(char not in "0123456789abcdef" for char in commit):
+        issues.append(f"slot {slot_id}: malformed capture commit")
+    if not entry.get("capturedAt"):
+        issues.append(f"slot {slot_id}: no capture time in the manifest")
 
     frame_key = str(slot["frame"])
     shot_path = root / SHOT_REGISTRY_RELPATH / f"{frame_key}.json"
@@ -184,9 +200,9 @@ def validate(root: Path) -> list[str]:
     return issues + manifest_issues(root, manifest, slots)
 
 
-def refresh_issues(root: Path, base: str, ui_changed: bool) -> list[str]:
+def refresh_issues(root: Path, base: str, changed: Iterable[str]) -> list[str]:
     """A UI change refreshes every store slot, not just one convenient frame."""
-    if not ui_changed:
+    if not any(is_ui_change(path) for path in changed):
         return []
     before = git_show_json(root, base, MANIFEST_RELPATH)
     if before is None:

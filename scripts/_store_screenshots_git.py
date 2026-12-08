@@ -22,22 +22,23 @@ def head_commit(root: Path) -> str:
     return git(root, "rev-parse", "HEAD")
 
 
-def is_ancestor(root: Path, commit: str) -> bool:
-    """Whether a captured commit belongs to this tree's history."""
-    result = subprocess.run(
-        ["git", "-C", str(root), "merge-base", "--is-ancestor", commit, "HEAD"],
-        capture_output=True,
-    )
-    return result.returncode == 0
-
-
 def git_show_json(root: Path, ref: str, relpath: str) -> dict | None:
-    """Read a JSON file from a ref; absent file is None."""
-    result = subprocess.run(
-        ["git", "-C", str(root), "show", f"{ref}:{relpath}"],
-        capture_output=True,
-        text=True,
-    )
+    """Read a JSON file from a ref; only an absent file is None.
+
+    Any other git failure (bad ref, broken object database) must fail the
+    gate instead of silently disabling the refresh check.
+    """
+    command = ["git", "-C", str(root), "show", f"{ref}:{relpath}"]
+    result = subprocess.run(command, capture_output=True, text=True)
     if result.returncode != 0:
-        return None
+        absent = (
+            "does not exist" in result.stderr
+            or "exists on disk" in result.stderr
+            or "fatal: invalid object name" in result.stderr
+        )
+        if absent:
+            return None
+        raise subprocess.CalledProcessError(
+            result.returncode, command, stderr=result.stderr
+        )
     return json.loads(result.stdout)

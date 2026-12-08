@@ -13,18 +13,20 @@ tracked baseline frames) into ``docs/store-screenshots/<store>/`` and writes
 the manifest. ``validate`` checks that files, manifest and registry agree and
 that no frame is a copy of a legacy CDN asset. ``check`` adds the PR gate:
 a change to ``origa_ui/src/**`` must refresh the frames and the manifest in
-the same change set.
+the same change set. Any path under ``origa_ui/`` that can alter pixels is a
+UI change; non-visual files are listed explicitly in the contract module.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import struct
 import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, Sequence
 
 from _store_screenshots_contract import (
     BASE_IMAGES_RELPATH,
@@ -33,7 +35,7 @@ from _store_screenshots_contract import (
     SCHEMA,
     SHOT_REGISTRY_RELPATH,
     STORE_DIR,
-    UI_PATHS,
+    is_ui_change,
     load_catalog,
     png_size,
     read_json,
@@ -51,26 +53,31 @@ def repo_root() -> Path:
     return Path(__file__).resolve().parents[1]
 
 
-def run_entries(run_dir: Path) -> tuple[dict[str, tuple[dict, Path]], str]:
-    """Index a shots run by its frame key, plus the run label."""
+def run_entries(run_dirs: Sequence[Path]) -> tuple[dict[str, tuple[dict, Path]], str]:
+    """Index one or more shots runs by frame key, plus the run label."""
     entries: dict[str, tuple[dict, Path]] = {}
-    label = run_dir.name
-    for manifest in sorted(run_dir.glob("manifest.*.json")):
-        data = read_json(manifest)
-        label = str(data.get("label") or label)
-        for entry in data.get("entries", []):
-            key = "{}--{}--{}--{}".format(
-                entry["scenario"], entry["screen"], entry["viewport"], entry["locale"]
-            )
-            entries[key] = (entry, manifest.parent / entry["file"])
+    label = ""
+    for run_dir in run_dirs:
+        label = label or run_dir.name
+        for manifest in sorted(run_dir.glob("manifest.*.json")):
+            data = read_json(manifest)
+            label = str(data.get("label") or label)
+            for entry in data.get("entries", []):
+                key = "{}--{}--{}--{}".format(
+                    entry["scenario"],
+                    entry["screen"],
+                    entry["viewport"],
+                    entry["locale"],
+                )
+                entries[key] = (entry, manifest.parent / entry["file"])
     return entries, label
 
 
-def prepare(root: Path, run_dir: Path | None) -> int:
+def prepare(root: Path, run_dirs: Sequence[Path] | None) -> int:
     """Lay out one baseline frame per catalog slot and write the manifest."""
     catalog = load_catalog(root)
     head = head_commit(root)
-    run, label = run_entries(run_dir) if run_dir is not None else ({}, "repo-baseline")
+    run, label = run_entries(run_dirs) if run_dirs else ({}, "repo-baseline")
     records: list[dict] = []
     for slot in catalog["slots"]:
         key = slot["frame"]
@@ -107,18 +114,31 @@ def prepare(root: Path, run_dir: Path | None) -> int:
                 "viewport": slot["viewport"],
                 "locale": slot["locale"],
                 "channel": slot["channel"],
-                "source": "harness",
                 "proof": "stamped" if stamp is not None else "registry-only",
                 "capturedAt": captured_at,
                 "commit": commit,
             }
         )
+    entries = sorted(records, key=lambda record: record["id"])
+    source = "harness-run" if run else "repo-baseline"
+    path = root / MANIFEST_RELPATH
+    previous = read_json(path) if path.is_file() else {}
+    unchanged = (
+        previous.get("entries") == entries
+        and previous.get("source") == source
+        and previous.get("label") == label
+    )
+    generated_at = (
+        previous.get("generatedAt")
+        if unchanged
+        else datetime.now(timezone.utc).isoformat()
+    )
     manifest = {
         "schema": SCHEMA,
-        "generatedAt": datetime.now(timezone.utc).isoformat(),
-        "source": "harness-run" if run else "repo-baseline",
+        "generatedAt": generated_at,
+        "source": source,
         "label": label,
-        "entries": sorted(records, key=lambda record: record["id"]),
+        "entries": entries,
     }
     write_json(root / MANIFEST_RELPATH, manifest)
     print(f"Prepared {len(records)} store frames from {manifest['source']}")
@@ -128,11 +148,7 @@ def prepare(root: Path, run_dir: Path | None) -> int:
 def gate_issues(changed: Iterable[str]) -> list[str]:
     """Pure PR verdict: a UI change must refresh both frames and manifest."""
     paths = [path.replace("\\", "/") for path in changed]
-    ui_changed = any(
-        path.startswith(prefix) or path == prefix
-        for path in paths
-        for prefix in UI_PATHS
-    )
+    ui_changed = any(is_ui_change(path) for path in paths)
     manifest_changed = MANIFEST_RELPATH in paths
     frames_changed = any(
         path.startswith(f"{STORE_DIR}/") and path.endswith(".png") for path in paths
@@ -167,14 +183,7 @@ def changed_since(root: Path, base: str) -> list[str]:
 def check(root: Path, base: str) -> list[str]:
     """Validate the carrier and apply the PR gate to the change set."""
     changed = changed_since(root, base)
-    ui_changed = any(
-        path.startswith(prefix) or path == prefix
-        for path in changed
-        for prefix in UI_PATHS
-    )
-    return (
-        validate(root) + gate_issues(changed) + refresh_issues(root, base, ui_changed)
-    )
+    return validate(root) + gate_issues(changed) + refresh_issues(root, base, changed)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -185,23 +194,42 @@ def main(argv: list[str] | None = None) -> int:
         "prepare", help="lay out frames and write the manifest"
     )
     prepare_parser.add_argument(
-        "--run", help="shots run directory with manifest.*.json"
+        "--run",
+        action="append",
+        help="shots run directory with manifest.*.json (repeat for several locales)",
     )
 
     commands.add_parser("validate", help="check the carrier against the catalog")
+
+    commands.add_parser("scenarios", help="list scenario ids needed by the catalog")
 
     check_parser = commands.add_parser("check", help="validate and apply the PR gate")
     check_parser.add_argument("--base", required=True, help="git ref of the PR base")
 
     args = parser.parse_args(argv)
     root = repo_root()
+    if args.command == "scenarios":
+        catalog = load_catalog(root)
+        print(
+            ",".join(
+                sorted({slot["frame"].split("--", 1)[0] for slot in catalog["slots"]})
+            )
+        )
+        return 0
     try:
         if args.command == "prepare":
-            return prepare(root, Path(args.run) if args.run else None)
+            return prepare(root, [Path(run) for run in args.run] if args.run else None)
         issues = (
             validate(root) if args.command == "validate" else check(root, args.base)
         )
-    except (OSError, ValueError, KeyError, json.JSONDecodeError) as error:
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        struct.error,
+        subprocess.CalledProcessError,
+        json.JSONDecodeError,
+    ) as error:
         print(f"store-screenshots: {error}", file=sys.stderr)
         return 1
     for issue in issues:
