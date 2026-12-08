@@ -29,11 +29,17 @@ type MockWindow = TauriMockWindow & {
 
 interface BootedMock {
   win: MockWindow;
-  arg: { currentDeepLink: string; pkceVerifier?: string; knownInvokes: readonly string[] };
+  arg: {
+    currentDeepLink: string;
+    pkceVerifier?: string;
+    knownInvokes: readonly string[];
+  };
 }
 
 /** Runs the browser-side init script against a fake window in Node. */
-async function boot(options: Parameters<typeof installTauriMock>[1] = {}): Promise<BootedMock> {
+async function boot(
+  options: Parameters<typeof installTauriMock>[1] = {},
+): Promise<BootedMock> {
   let script: InitScript | null = null;
   let arg: BootedMock["arg"] | null = null;
   const context = {
@@ -67,12 +73,15 @@ function fakePage(win: TauriMockWindow): Page {
 }
 
 test("the explicit command table covers every invoke the mock models", () => {
-  assert.deepEqual([...KNOWN_INVOKES], [
-    "get_current_deep_link",
-    "auth_store_get",
-    "auth_store_set",
-    "auth_store_delete",
-  ]);
+  assert.deepEqual(
+    [...KNOWN_INVOKES],
+    [
+      "get_current_deep_link",
+      "auth_store_get",
+      "auth_store_set",
+      "auth_store_delete",
+    ],
+  );
 });
 
 test("known commands resolve with their modeled values", async () => {
@@ -83,8 +92,14 @@ test("known commands resolve with their modeled values", async () => {
   const invoke = win.__TAURI__.core.invoke;
 
   assert.deepEqual(arg.knownInvokes, KNOWN_INVOKES);
-  assert.equal(await invoke("get_current_deep_link"), "origa://auth/callback?code=x");
-  assert.equal(await invoke("auth_store_get", { key: "pkce_verifier" }), "verifier");
+  assert.equal(
+    await invoke("get_current_deep_link"),
+    "origa://auth/callback?code=x",
+  );
+  assert.equal(
+    await invoke("auth_store_get", { key: "pkce_verifier" }),
+    "verifier",
+  );
   await invoke("auth_store_set", { key: "session", value: "s" });
   assert.equal(await invoke("auth_store_get", { key: "session" }), "s");
   await invoke("auth_store_delete", { key: "session" });
