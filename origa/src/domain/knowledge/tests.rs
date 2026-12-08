@@ -1591,6 +1591,8 @@ fn favorite_card_appears_once_when_due_known() {
     );
 }
 
+mod identity_tests;
+
 mod companion_vocab_cards {
     use super::*;
     use crate::corpus::real_dictionaries_or_skip;
@@ -1619,25 +1621,6 @@ mod companion_vocab_cards {
                 "All companion cards should be vocabulary cards"
             );
         }
-    }
-
-    /// Редкая い-форма позже в списке не вытесняет существительное из
-    /// топ-3: у 煙 [煙突, 煙, 禁煙, 煙い] картой остаётся 煙, а не 煙い.
-    #[test]
-    fn rare_iform_does_not_displace_the_noun_from_the_top_three() {
-        real_dictionaries_or_skip!();
-
-        let mut knowledge_set = KnowledgeSet::new();
-        let created = knowledge_set.create_companion_vocab_cards("煙", &NativeLanguage::Russian);
-        let words: Vec<&str> = created
-            .iter()
-            .filter_map(|card| match card.card() {
-                Card::Vocabulary(vocab) => Some(vocab.word().text()),
-                _ => None,
-            })
-            .collect();
-
-        assert_eq!(words, vec!["煙突", "煙", "禁煙"]);
     }
 
     #[test]
@@ -1723,27 +1706,6 @@ mod companion_vocab_cards {
             .filter(|study| matches!(study.card(), Card::Vocabulary(card) if card.word().text() == "食べる"))
             .count();
         assert_eq!(matching, 1);
-    }
-
-    #[test]
-    fn create_card_accepts_canonical_next_to_historical_variant() {
-        // Arrange
-        let mut knowledge_set = KnowledgeSet::new();
-        knowledge_set
-            .study_cards
-            .insert(ulid::Ulid::new(), StudyCard::new(create_vocab_card("祭り")));
-
-        // Act
-        let canonical = create_vocab_card("祭");
-        let added = knowledge_set.create_card(canonical.clone());
-        let variant = knowledge_set.create_card(create_vocab_card("祭り"));
-
-        // Assert
-        assert!(
-            added.is_ok(),
-            "canonical word must not be blocked by a variant"
-        );
-        assert!(matches!(variant, Err(OrigaError::DuplicateCard { .. })));
     }
 
     #[test]
@@ -2753,29 +2715,6 @@ fn cleanup_rebases_an_example_card_next_to_its_vocabulary_card() {
     );
 }
 
-/// Без словарной карты под каноном пример не ребазируется: иначе он
-/// прицепился бы к слову, которого в колоде нет.
-#[test]
-fn cleanup_keeps_a_lone_example_card_as_typed() {
-    // Arrange
-    let mut set = KnowledgeSet::new();
-    set.study_cards.insert(
-        ulid::Ulid::new(),
-        StudyCard::new(Card::Example(ExampleCard::new("祭り", 7))),
-    );
-
-    // Act
-    let report = set.cleanup_word_identity();
-
-    // Assert
-    assert_eq!(report.examples_rebased, 0);
-    assert!(report.removed.is_empty());
-    let example = set.study_cards().values().next().unwrap();
-    assert!(
-        matches!(example.card(), Card::Example(card) if card.word() == "祭り" && card.sentence_id() == 7)
-    );
-}
-
 #[test]
 fn cleanup_resolves_duplicate_example_cards_by_key_and_sentence_id() {
     // Arrange: the family vocabulary card makes the examples merge.
@@ -2866,7 +2805,7 @@ fn bulk_import_rejects_variant_when_canonical_exists() {
 }
 
 #[test]
-fn bulk_import_accepts_canonical_when_only_a_variant_exists() {
+fn bulk_import_rejects_the_canonical_when_only_a_variant_exists() {
     // Arrange
     let mut set = KnowledgeSet::new();
     set.study_cards
@@ -2877,9 +2816,9 @@ fn bulk_import_accepts_canonical_when_only_a_variant_exists() {
     let added = set.create_card(create_vocab_card("祭"));
 
     // Assert
-    assert!(added.is_ok());
+    assert!(matches!(added, Err(OrigaError::DuplicateCard { .. })));
     set.end_bulk_import();
-    assert_eq!(set.study_cards().len(), 2);
+    assert_eq!(set.study_cards().len(), 1);
 }
 
 #[test]

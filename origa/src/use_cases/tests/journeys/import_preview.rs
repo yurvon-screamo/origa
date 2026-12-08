@@ -1,3 +1,4 @@
+use crate::domain::value_objects::Question;
 use crate::domain::{Card, NativeLanguage, User, VocabularyCard, WordImportOutcome};
 use crate::traits::UserRepository;
 use crate::use_cases::tests::fixtures::{InMemoryUserRepository, real_dictionaries_or_skip};
@@ -176,4 +177,47 @@ async fn preview_and_import_agree_on_a_base_plus_iform_pair() {
     assert_eq!(result.created_cards.len(), 1);
     assert_eq!(result.created_cards[0].card().content_key(), "青い");
     assert_eq!(result.skipped_words, vec!["青".to_string()]);
+}
+
+/// Колода уже держит одиночную основу 青: превью предсказывает пропуск
+/// обоих слов семьи, импорт создаёт ноль. До uwuwu#1865 канон 青い проходил
+/// исключением #1759 и пара появлялась.
+#[tokio::test]
+async fn preview_and_import_agree_when_a_lone_base_is_already_in_the_deck() {
+    real_dictionaries_or_skip!();
+    let repo = {
+        crate::test_support::init_real_dictionaries();
+        let mut user = User::new(
+            "test@example.com".to_string(),
+            NativeLanguage::Russian,
+            None,
+        );
+        user.create_card(Card::Vocabulary(VocabularyCard::new(
+            Question::new("青".to_string()).unwrap(),
+        )))
+        .expect("seed card creation must succeed");
+        InMemoryUserRepository::with_user(user)
+    };
+    let user = repo.get_current_user().await.unwrap().unwrap();
+    let words = vec!["青".to_string(), "青い".to_string()];
+
+    // Act
+    let previews = user.preview_word_imports(&words);
+    let use_case = CreateCardsFromAnalysisUseCase::new(&repo);
+    let result = use_case
+        .execute(
+            words
+                .iter()
+                .map(|w| WordToCreate::word(w.clone()))
+                .collect(),
+            None,
+        )
+        .await
+        .unwrap();
+
+    // Assert
+    assert_eq!(previews[0].outcome, WordImportOutcome::DuplicateInSelection);
+    assert_eq!(previews[1].outcome, WordImportOutcome::AlreadyExists);
+    assert!(result.created_cards.is_empty());
+    assert_eq!(result.skipped_words.len(), 2);
 }

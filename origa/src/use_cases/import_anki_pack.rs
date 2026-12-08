@@ -1,8 +1,8 @@
-use crate::domain::{Card, OrigaError, VocabularyCard, keeps_in_batch};
+use crate::domain::{Card, OrigaError, VocabularyCard};
 use crate::traits::UserRepository;
+use crate::use_cases::anki_identity::collapse_pending_cards;
 use rusqlite::Connection;
 use serde_json::Value;
-use std::collections::HashSet;
 use std::io::{Cursor, Read};
 use tracing::{debug, info, warn};
 use zip::ZipArchive;
@@ -141,15 +141,9 @@ impl<'a, R: UserRepository> ImportAnkiPackUseCase<'a, R> {
 
         // Whole-pack identity collapse: a pack that carries both the base
         // and the い-form of one word yields one canonical card.
-        let batch: HashSet<String> = pending
-            .iter()
-            .map(|card| card.word().text().to_string())
-            .collect();
+        let (pending, dropped) = collapse_pending_cards(pending);
+        skipped.extend(dropped);
         for vocab_card in pending {
-            if !keeps_in_batch(vocab_card.word().text(), &batch) {
-                skipped.push(vocab_card.word().text().to_string());
-                continue;
-            }
             match user.create_card(Card::Vocabulary(vocab_card)) {
                 Ok(_) => total_created += 1,
                 Err(OrigaError::DuplicateCard { question: q }) => {

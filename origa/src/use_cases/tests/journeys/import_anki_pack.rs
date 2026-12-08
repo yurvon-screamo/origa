@@ -426,3 +426,37 @@ async fn execute_handles_empty_cards_list() {
     assert_eq!(import_result.total_created_count, 0);
     assert!(import_result.skipped_words.is_empty());
 }
+
+/// Пакет Anki несёт обе формы семьи: заводится одна карта канона, вариант
+/// отбрасывается предпроходом (uwuwu#1865).
+#[tokio::test]
+async fn anki_pack_with_a_base_and_iform_pair_creates_one_canonical_card() {
+    real_dictionaries_or_skip!();
+    let repo = InMemoryUserRepository::with_user(User::new(
+        "test@example.com".to_string(),
+        NativeLanguage::Russian,
+        None,
+    ));
+    let use_case = ImportAnkiPackUseCase::new(&repo);
+    let cards = vec![
+        AnkiCard {
+            word: "青".to_string(),
+            translation: Some("blue".to_string()),
+        },
+        AnkiCard {
+            word: "青い".to_string(),
+            translation: Some("blue".to_string()),
+        },
+    ];
+
+    let result = use_case.execute(cards).await.unwrap();
+
+    assert_eq!(result.total_created_count, 1);
+    assert_eq!(result.skipped_words, vec!["青".to_string()]);
+    let user = repo.get_current_user().await.unwrap().unwrap();
+    let cards = user.knowledge_set().study_cards();
+    assert_eq!(cards.len(), 1);
+    assert!(cards.values().any(
+        |card| matches!(card.card(), crate::domain::Card::Vocabulary(vocab) if vocab.word().text() == "青い")
+    ));
+}
