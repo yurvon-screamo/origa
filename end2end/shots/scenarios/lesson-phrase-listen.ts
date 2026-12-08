@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { fileURLToPath } from "node:url";
 
 import { descriptors } from "../catalog.ts";
 import { assertNoLoosePhraseCards } from "../presets/phrase-listen.ts";
@@ -26,6 +27,12 @@ import {
  * hand the lesson builder can deal. The hand is opened on the scenario's
  * seed and `atCard` pins the position of the listen view — a hand that
  * deals it on another card fails as a drift (no rerolls).
+ *
+ * The player gets the real corpus clips, served as fixtures for the two
+ * seeded phrase ids: the local corpus has no `phrases/audio/`, so an
+ * unrouted request would leave the player on its spinner. The frame must
+ * show the face a user sees with a working source, not one forced by an
+ * empty `data:` URL.
  */
 
 /** The settle time before a fresh card is probed: it mounts a moment after the advance click. */
@@ -57,6 +64,43 @@ const PAIRED_TEXTS = [
   "分かんないの、分かんないんだよ",
 ] as const;
 
+/** The player's CDN request; the local corpus does not carry phrase audio. */
+const AUDIO_PATTERN = "**/phrases/audio/*.opus";
+/**
+ * The two real corpus clips the seeded phrases play (`<phrase_id>.opus`).
+ * Bytes come from the production CDN, so the frame shows a working source
+ * without depending on the network during capture. An id outside this
+ * table is a drift, not a clip to fake.
+ */
+const AUDIO_FIXTURES: Record<string, string> = Object.fromEntries(
+  [
+    "00000000000011FR8YW9DXRPTJ",
+    "0000000000003TJXKAQM1NCC1C",
+  ].map((id) => [
+    id,
+    fileURLToPath(new URL(`../fixtures/audio/${id}.opus`, import.meta.url)),
+  ]),
+);
+
+/** Serves the real clips through the app's own prefetch → blob → play path. */
+export async function installPhraseAudio(page: Page): Promise<void> {
+  await page.route(AUDIO_PATTERN, async (route) => {
+    const key = route
+      .request()
+      .url()
+      .split("/")
+      .pop()
+      ?.replace(/\.opus$/, "");
+    const fixture = key === undefined ? undefined : AUDIO_FIXTURES[key];
+    if (fixture === undefined) {
+      throw new Error(
+        `phrase-listen: unknown audio key "${key ?? ""}" — re-pin (end2end/AGENTS.md, «Fixed lesson hands»)`,
+      );
+    }
+    await route.fulfill({ path: fixture, contentType: "audio/ogg" });
+  });
+}
+
 async function visible(page: Page, selector: string): Promise<boolean> {
   return await page
     .locator(selector)
@@ -76,32 +120,23 @@ export async function settledKind(page: Page): Promise<LessonKind> {
 }
 
 /**
- * Brings the player to its idle face — the play button. The phrase audio
- * plays on mount; a headless browser may never start it, and then the
- * button stays a spinner: a pause on audio that never started fires no
- * event. The player also settles on a failed source, so the element is
- * pointed at one (`audio` is a raw tag selector: the player exposes no
- * test id on it) — the frame needs the face of the player, not its sound.
+ * Waits for the player's own idle face — the play button. The real clip is
+ * routed in before navigation, so the player settles through the same
+ * prefetch → `blob:` → play path the user takes: autoplay is either played
+ * out or refused, and both end in the idle face. No `src` is rewritten —
+ * an empty `data:` URL would show a state no user has.
  *
  * Fails when the face never comes: a frame with a spinner proves loading,
- * not listening.
+ * not listening, and the real source is what failed.
  */
 export async function settlePlayer(page: Page): Promise<void> {
   const spinner = page.locator(PLAYER_SPINNER);
   await spinner
     .waitFor({ state: "detached", timeout: 20_000 })
     .catch(() => undefined);
-  if (!(await spinner.isVisible().catch(() => false))) return;
-  await page.evaluate(() =>
-    document.querySelectorAll("audio").forEach((audio) => {
-      audio.pause();
-      audio.setAttribute("src", "data:,");
-      audio.load();
-    }),
-  );
-  await spinner.waitFor({ state: "detached", timeout: 5_000 }).catch(() => {
+  if (await spinner.isVisible().catch(() => false)) {
     throw new Error("the listen player never left its loading face");
-  });
+  }
 }
 
 /**
@@ -191,6 +226,9 @@ export async function captureListenHand(
   // The seed is proved from the stored record, not from what the preset
   // believes it wrote — a stale or partial seed fails before any frame.
   await assertNoLoosePhraseCards(page);
+  // The route must be installed before the first navigation: the player
+  // prefetches its clip on mount, so a late route leaves a spinner behind.
+  await installPhraseAudio(page);
   const entered = Date.now();
   await page.goto(pinnedLessonRoute(pin));
   await page
