@@ -125,20 +125,22 @@ function parsePort(name: string, raw: string | number): number {
 /**
  * Startup budget of the app webServer, milliseconds.
  *
- * A warm trunk build answers the port within seconds; the budget only
- * bounds the cold case — an empty cargo cache compiles the whole
- * workspace for wasm32, which does not fit the previous 10-minute
- * default and killed the run on a fresh machine. A server process that
- * exits is reported immediately regardless of this budget, so a
- * generous default costs nothing except a longer hang for a start that
- * neither answers nor dies.
+ * One hour stays ONLY for the cold build: an empty cargo cache compiles
+ * the whole workspace for wasm32 and the previous 10-minute default
+ * killed the run on a fresh machine (commit 0fb13d75f). CI never pays
+ * that cost — it serves the prebuilt dist — and a warm local trunk
+ * answers within seconds. A server process that exits is reported
+ * immediately regardless of this budget; the hour is a hang guard for
+ * a start that neither answers nor dies.
  *
  * Overridable (`E2E_APP_SERVER_TIMEOUT`): machines slower than the
  * default hour can set a higher ceiling.
  */
+const COLD_BUILD_SERVER_TIMEOUT_MS = 3_600_000;
+
 export const APP_SERVER_TIMEOUT = parseTimeout(
   "E2E_APP_SERVER_TIMEOUT",
-  process.env.E2E_APP_SERVER_TIMEOUT ?? 3_600_000,
+  process.env.E2E_APP_SERVER_TIMEOUT ?? COLD_BUILD_SERVER_TIMEOUT_MS,
 );
 
 export function parseTimeout(name: string, raw: string | number): number {

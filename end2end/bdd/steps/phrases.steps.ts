@@ -122,6 +122,14 @@ Then("на странице фраз нет карточек", async ({ page }) 
  */
 let phrasesRequestLog: string[] = [];
 
+/**
+ * The chunk stream has no terminal marker, so the quiet window stays.
+ * Its ceiling comes from the CI blob of run 48089934202: the whole
+ * assertion step took 1.0 s on the release bundle. 5 s leaves 5×
+ * headroom and still fails in seconds instead of sitting at 10 s.
+ */
+const PHRASE_CHUNK_TIMEOUT_MS = 5_000;
+
 When(
   "пользователь открывает страницу фраз с записью сетевых запросов",
   async ({ page }) => {
@@ -149,7 +157,7 @@ Then(
     await waitUntilStable(countNow, {
       label: "phrase data chunk requests",
       quietMs: 1_000,
-      timeoutMs: 10_000,
+      timeoutMs: PHRASE_CHUNK_TIMEOUT_MS,
       pollMs: 500,
     }).catch((error: unknown) => {
       // Поток не устоялся — уходим к проверке ниже: она сообщает

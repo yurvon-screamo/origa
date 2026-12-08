@@ -33,6 +33,18 @@ import { waitUntilStable } from "../../helpers/wait";
 // to CI.
 const STRESS_TEST_TIMEOUT_MS = 600_000;
 
+/**
+ * Quiet-window ceilings for the two network-silence steps of the sync
+ * scenario. The scenario is `@fixme` and does not run in CI, so these
+ * come from the neighbouring full-corpus scenario of run 48089934202
+ * (88.5 s for the whole test, including the seed): 60 s after the home
+ * marker and 30 s after the sync GET are ceilings for a hung stream,
+ * not a guess at the normal duration. The quiet windows themselves are
+ * unchanged — they are the observation window, not a hang budget.
+ */
+const SYNC_PRE_MEASUREMENT_TIMEOUT_MS = 60_000;
+const SYNC_POST_GET_TIMEOUT_MS = 30_000;
+
 function applyStressTimeout(): void {
   test.setTimeout(STRESS_TEST_TIMEOUT_MS);
 }
@@ -259,7 +271,7 @@ When(
     await waitUntilStable(() => apiRequestLog.length, {
       label: "domain_user requests (pre-measurement)",
       quietMs: 10_000,
-      timeoutMs: 300_000,
+      timeoutMs: SYNC_PRE_MEASUREMENT_TIMEOUT_MS,
       pollMs: 500,
     });
     apiRequestLog.length = 0;
@@ -291,7 +303,7 @@ When(
     await waitUntilStable(() => apiRequestLog.length, {
       label: "domain_user requests (post-GET settle)",
       quietMs: 15_000,
-      timeoutMs: 60_000,
+      timeoutMs: SYNC_POST_GET_TIMEOUT_MS,
       pollMs: 500,
     });
   },
