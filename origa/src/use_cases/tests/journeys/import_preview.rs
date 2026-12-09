@@ -1,9 +1,8 @@
 use std::collections::HashSet;
 
+use crate::domain::import_preview::resolve_selection_duplicates;
 use crate::domain::value_objects::Question;
-use crate::domain::{
-    Card, NativeLanguage, User, VocabularyCard, WordImportOutcome, resolve_selection_duplicates,
-};
+use crate::domain::{Card, NativeLanguage, User, VocabularyCard, WordImportOutcome};
 use crate::traits::UserRepository;
 use crate::use_cases::tests::fixtures::{InMemoryUserRepository, real_dictionaries_or_skip};
 use crate::use_cases::{CreateCardsFromAnalysisUseCase, WordToCreate};

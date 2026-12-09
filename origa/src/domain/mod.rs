@@ -5,7 +5,7 @@ mod furigana_annotator;
 pub mod furigana_context;
 mod furigana_tokens;
 pub(crate) mod grammar;
-mod import_preview;
+pub(crate) mod import_preview;
 pub mod insights;
 mod japanese;
 mod jft_cando;
@@ -40,7 +40,6 @@ pub use grammar::quiz_generation::{
     generate_grammar_practice_questions,
 };
 pub use grammar::{detect_format_map_rules, detect_grammar_rules_in_text, detect_keyword_rules};
-pub(crate) use import_preview::resolve_selection_duplicates;
 pub use import_preview::{
     WordImportClassifier, WordImportOutcome, WordImportPreview, resolve_selection_outcomes,
 };
