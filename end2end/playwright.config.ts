@@ -109,9 +109,9 @@ export default defineConfig({
         : `cd ../origa_ui && trunk serve --port ${APP_PORT}`,
       port: APP_PORT,
       reuseExistingServer: false,
-      // Cold-build aware budget (shots/config.ts), not a literal:
-      // a fresh machine compiles the workspace for wasm32 beyond
-      // the previous 10-minute default.
+      // Shared startup ceiling (shots/config.ts): local trunk serve may
+      // compile wasm32 from scratch; in CI the same constant bounds the
+      // prebuilt dist server.
       timeout: APP_SERVER_TIMEOUT,
       stdout: "pipe",
       stderr: "pipe",

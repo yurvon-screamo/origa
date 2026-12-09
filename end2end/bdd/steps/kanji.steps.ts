@@ -1,8 +1,34 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { Given, When, Then } from "../fixtures";
 import { KanjiPage } from "../../pages";
 import { enrichedContentGate } from "../../helpers/corpus_pin";
-import { waitUntilStable } from "../../helpers/wait";
+import {
+  CARD_CACHE_STATE_KEY,
+  CDN_CACHE_NAME,
+  PRECACHE_MARKER,
+} from "../../helpers/cache_contract";
+
+/**
+ * Ceilings from two measurements of this step. In CI (run 48125910709)
+ * the positive control took 5.9 s and the marker arrived 12.9 s later;
+ * master's older quiet-window step took 11.4 s in run 48089934202. The
+ * local debug-WASM run of the same scenario needed 31 s for the marker.
+ * 30 s / 60 s give 4.3–5.1× / 4.7× headroom in CI and 1.9× locally —
+ * a hung pre-cache fails in about a minute instead of the old 90 s.
+ */
+const KANJI_ART_REQUEST_TIMEOUT_MS = 30_000;
+const KANJI_PRECACHE_TIMEOUT_MS = 60_000;
+
+async function precacheMarkerPresent(page: Page): Promise<boolean> {
+  return page.evaluate(
+    async ({ cacheName, marker }) => {
+      const cache = await caches.open(cacheName);
+      const keys = await cache.keys();
+      return keys.some((request) => request.url.endsWith(marker));
+    },
+    { cacheName: CDN_CACHE_NAME, marker: PRECACHE_MARKER },
+  );
+}
 
 /**
  * Network log across the app-reload When-step of the art-manifest
@@ -38,6 +64,28 @@ When(
   "пользователь перезагружает приложение с записью сетевых запросов",
   async ({ page }) => {
     reloadRequestLog = [];
+    // Both halves of the pre-cache gate must be fresh: a marker left by
+    // the earlier run would close the window before this reload's
+    // requests start, and a `Running` state left by an unfinished
+    // onboarding pass makes the startup skip pre-cache entirely
+    // (routes.rs, card_precache_loader.rs). The marker reset alone is
+    // not enough — the second run of this scenario proved it.
+    await page.evaluate(
+      async ({ cacheName, marker, stateKey }) => {
+        // gloo-storage keeps the value as JSON; a raw "Idle" would only
+        // load through the app's error fallback.
+        localStorage.setItem(stateKey, JSON.stringify("Idle"));
+        const cache = await caches.open(cacheName);
+        for (const request of await cache.keys()) {
+          if (request.url.endsWith(marker)) await cache.delete(request);
+        }
+      },
+      {
+        cacheName: CDN_CACHE_NAME,
+        marker: PRECACHE_MARKER,
+        stateKey: CARD_CACHE_STATE_KEY,
+      },
+    );
     page.on("request", (request) => reloadRequestLog.push(request.url()));
     await page.reload({ waitUntil: "domcontentloaded" });
     // The startup pipeline (incl. the card pre-cache trigger in Phase E)
@@ -48,7 +96,7 @@ When(
   },
 );
 
-When("дождавшись запросов кандзи-арта", async () => {
+When("дождавшись запросов кандзи-арта", async ({ page }) => {
   // Positive control: the pre-cache must reach the kanji art stage —
   // at least one covered kanji produces a request. Without this the
   // negative assertion below could pass vacuously.
@@ -62,20 +110,31 @@ When("дождавшись запросов кандзи-арта", async () => 
   // (ноль запросов не меняется), и контроль прошёл бы вхолостую.
   await expect
     .poll(artRequestCount, {
-      timeout: 90_000,
+      timeout: KANJI_ART_REQUEST_TIMEOUT_MS,
       message:
         "Positive control failed: no kanji art requests observed — the pre-cache never reached the art stage",
     })
     .toBeGreaterThan(0);
 
-  // Затем тихое окно: дать пре-кэшу дописать пачку, чтобы поздний
-  // запрос без арта не проскочил мимо проверки ниже.
-  await waitUntilStable(artRequestCount, {
-    label: "kanji art requests",
-    quietMs: 2_000,
-    timeoutMs: 90_000,
-    pollMs: 500,
-  });
+  // Терминальный признак: маркер пишется после того, как все запросы
+  // прекэша завершились. Тишина счётчика здесь была бы прокси конца —
+  // остановленный на середине поток ушёл бы по ней в зелёный.
+  try {
+    await expect
+      .poll(() => precacheMarkerPresent(page), {
+        timeout: KANJI_PRECACHE_TIMEOUT_MS,
+        intervals: [250],
+        message: `${PRECACHE_MARKER} in the ${CDN_CACHE_NAME} cache was not written`,
+      })
+      .toBe(true);
+  } catch (error) {
+    throw new Error(
+      `kanji art pre-cache marker ${PRECACHE_MARKER} in cache ` +
+        `${CDN_CACHE_NAME} did not appear within ` +
+        `${KANJI_PRECACHE_TIMEOUT_MS} ms — last art request count ${artRequestCount()}`,
+      { cause: error },
+    );
+  }
 });
 
 Then("кандзи без арта на CDN не запрашиваются", async () => {

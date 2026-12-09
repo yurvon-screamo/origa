@@ -11,8 +11,10 @@
  *      `waitForFontsReady`.
  *   2) A counter has to SETTLE (a request stream, a rendered progress) →
  *      `waitUntilStable`: the wait ends when the counter stops changing.
- *   3) Nothing marks the end (network silence) → `waitUntilStable` with an
- *      explicit quiet window.
+ *   3) Nothing marks the end (network silence) → an observable terminal
+ *      sign first (a completion marker in the CDN Cache API, a load event).
+ *      Only where no such sign exists, `waitUntilStable` with a quiet
+ *      window whose ceiling comes from a measured run, not from a guess.
  *
  * A blind `waitForTimeout` is only allowed for an intentional animation
  * pause — and then it carries a comment saying why.
@@ -171,12 +173,15 @@ function sleep(ms: number): Promise<void> {
 /**
  * Waits until the observed counter stops changing for `quietMs`.
  *
- * Use it when the end of an operation is not marked by a single state but
- * by the absence of further changes: a chunk stream that stopped asking
- * for data, a request log that went quiet, a rendered list that settled.
+ * Use it only when the end of an operation has NO observable terminal
+ * sign: silence is a proxy for completion, so callers first look for a
+ * marker or a load event (see the decision tree above). Where silence is
+ * unavoidable, the ceiling must come from a measured run.
  *
- * The wait fails loudly with the last observed value — a silent fallback
- * would move the failure into a later, less readable assertion.
+ * The wait fails loudly with the counter name and its last observed
+ * value — a silent fallback would move the failure into a later, less
+ * readable assertion. A `read` that never answers is bounded by the same
+ * ceiling: browser calls here have no default timeout of their own.
  */
 export async function waitUntilStable(
   read: () => number | Promise<number>,
@@ -184,12 +189,32 @@ export async function waitUntilStable(
 ): Promise<void> {
   const pollMs = options.pollMs ?? DEFAULT_POLL_MS;
   const deadline = Date.now() + options.timeoutMs;
-  let last = await read();
+  const fail = (last: number | string, cause?: unknown): Error => {
+    const message =
+      `waitUntilStable(${options.label}): the counter did not settle within ` +
+      `${options.timeoutMs} ms — last value ${last}, required quiet window ` +
+      `${options.quietMs} ms`;
+    return cause === undefined
+      ? new Error(message)
+      : new Error(message, { cause });
+  };
+
+  let last: number;
+  try {
+    last = await readWithinBudget(read, deadline);
+  } catch (error) {
+    throw fail("no sample read", error);
+  }
   let lastChangeAt = Date.now();
 
   while (Date.now() < deadline) {
-    await sleep(pollMs);
-    const current = await read();
+    await sleep(Math.max(0, Math.min(pollMs, deadline - Date.now())));
+    let current: number;
+    try {
+      current = await readWithinBudget(read, deadline);
+    } catch (error) {
+      throw fail(last, error);
+    }
     if (current !== last) {
       last = current;
       lastChangeAt = Date.now();
@@ -200,9 +225,30 @@ export async function waitUntilStable(
     }
   }
 
-  throw new Error(
-    `waitUntilStable(${options.label}): the counter did not settle within ` +
-      `${options.timeoutMs} ms — last value ${last}, required quiet window ` +
-      `${options.quietMs} ms`,
-  );
+  throw fail(last);
+}
+
+/** Bounds one counter read by the wait's remaining budget. */
+async function readWithinBudget(
+  read: () => number | Promise<number>,
+  deadline: number,
+): Promise<number> {
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) {
+    throw new Error("counter read started after the wait's deadline");
+  }
+  let guard: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      Promise.resolve().then(read),
+      new Promise<never>((_resolve, reject) => {
+        guard = setTimeout(
+          () => reject(new Error("counter read exceeded the remaining budget")),
+          remaining,
+        );
+      }),
+    ]);
+  } finally {
+    if (guard !== undefined) clearTimeout(guard);
+  }
 }

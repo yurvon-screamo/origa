@@ -100,29 +100,41 @@ Then(
 Then("фронт тренировки показывает слово или аудио", async ({ page }) => {
   const front = page.getByTestId("acquaintance-training-front");
   await front.waitFor({ state: "visible", timeout: 10_000 });
-  // J-итерация: монета 50/50 аудио/текст живёт на фронте яп→рус. В
-  // e2e-среде аудио может быть недоступно — монета тогда даёт текстовый
-  // фронт. Сильный ассерт «ещё не реверсед»: Forward показывает
-  // японское слово ИЛИ кнопку прослушивания; Reverse показал бы
-  // только перевод.
-  const text = (await front.textContent()) ?? "";
-  const showsWord = /[\u3040-\u30ff\u4e00-\u9faf]/.test(text);
-  let showsAudio = false;
+  const japanese = /[\u3040-\u30ff\u4e00-\u9faf]/;
+  const audioButton = front.getByTestId("acquaintance-audio-front-play");
+
+  // Текстовый фронт на Forward даёт и проигрыш монеты при доступном
+  // аудио, и недоступность аудио. Три исхода пробы:
+  //   звук    — кнопка повтора видна, текст слова спрятан;
+  //   тишина  — текстовый фронт со словом, кнопки нет;
+  //   ошибка  — сбой DOM-опроса: исключение падает шаг с причиной.
+  const state = { audioCount: 0, text: "" };
   try {
-    await expect(
-      front.getByTestId("acquaintance-audio-front-play"),
-    ).toBeVisible({
-      timeout: 500,
-    });
-    showsAudio = true;
-  } catch {
-    // Аудио в e2e-среде может быть недоступно — тогда фронт текстовый,
-    // и начальное значение showsAudio остаётся в силе.
+    await expect
+      .poll(
+        async () => {
+          state.audioCount = await audioButton.count();
+          state.text = (await front.textContent()) ?? "";
+          return state.audioCount > 0 || japanese.test(state.text);
+        },
+        { timeout: 1_000, intervals: [50, 100, 200] },
+      )
+      .toBe(true);
+  } catch (error) {
+    throw new Error(
+      `фронт тренировки: сбой DOM-опроса или за 1 с не показаны слово и кнопка аудио: ${String(error)}`,
+      { cause: error },
+    );
   }
-  expect(
-    showsWord || showsAudio,
-    `фронт яп→рус показывает слово или аудио-кнопку, got: ${text}`,
-  ).toBe(true);
+
+  // Текстовую ветку доказал poll: слово видно, кнопки аудио нет.
+  if (state.audioCount > 0) {
+    expect(state.audioCount, "аудио-фронт: ровно одна кнопка повтора").toBe(1);
+    await expect(audioButton, "аудио-фронт: кнопка видима").toBeVisible();
+    expect(state.text, "аудио-фронт прячет японское слово").not.toMatch(
+      japanese,
+    );
+  }
 });
 
 Then("фронт тренировки показывает перевод", async ({ page }) => {

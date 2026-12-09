@@ -31,6 +31,15 @@ const viewports = (process.env.SHOT_VIEWPORTS ?? "")
   .map((value) => value.trim())
   .filter(Boolean) as ViewportTag[];
 
+/**
+ * One hour stays because this is the cold-build path: a capture drives
+ * login, onboarding, cold tokenizer-dictionary loads and a sync push,
+ * and full chains ran past 20 minutes before the ceiling was raised
+ * (commit d94cc6b66). A warm run is far shorter — the ceiling is a hang
+ * guard, not a wait.
+ */
+const COLD_CAPTURE_TIMEOUT_MS = 3_600_000;
+
 test.describe("screenshot scenarios", () => {
   if (requested.length === 0) {
     test.skip("SHOT_SCENARIOS is empty — nothing to capture", () => {});
@@ -39,13 +48,9 @@ test.describe("screenshot scenarios", () => {
 
   for (const id of requested) {
     test(`shots: ${id}`, async ({ browser }) => {
-      // A capture drives the whole app: login, onboarding, navigation,
-      // cold tokenizer-dictionary loads from the CDN, and — for the
-      // quick-add proof chain — deck-grid sampling plus the in-flight
-      // sync push it waits out. Observed full chains run well past the
-      // old 20-minute budget on this machine, so every capture scenario
-      // gets one generous ceiling instead of per-scenario tuning.
-      test.setTimeout(3_600_000);
+      // Cold-build ceiling only (see COLD_CAPTURE_TIMEOUT_MS); a warm
+      // capture is far shorter and never waits out this budget.
+      test.setTimeout(COLD_CAPTURE_TIMEOUT_MS);
       const examiner = await createExaminerFromEnv(process.env, outDir);
       await runScenarioWithManifest(browser, id, {
         outDir,

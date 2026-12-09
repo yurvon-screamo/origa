@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { When, Then } from "../fixtures";
 import { LOCAL_CDN_PORT } from "../../shots/config";
+import { CDN_CACHE_NAME } from "../../helpers/cache_contract";
 
 /**
  * Offline bundle precache scenarios (#1451): the consent-gated profile
@@ -12,9 +13,6 @@ import { LOCAL_CDN_PORT } from "../../shots/config";
  * A second open of the profile must restore the downloaded state from the
  * cache marker without refetching anything (idempotent precache).
  */
-
-/** Cache API store owned by the dictionary layer (cdn_provider.rs). */
-const CDN_CACHE_NAME = "origa-cdn-v1";
 
 /** Marker key written after a successful pass (precache_loader.rs,
  * BUNDLE_DOWNLOADED_KEY v4 — keep in sync; #1484 bumped v3→v4 with the

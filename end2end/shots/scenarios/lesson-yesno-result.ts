@@ -31,10 +31,12 @@ async function expectYesnoActionGap(page: Page): Promise<void> {
   expect(actionGap.dontKnow, "кнопка «Не знаю»: margin-top").toBe(
     actionGap.noRow,
   );
+  // Контракт — mt-4 (16 px), как у кнопки «Не знаю». Допуск ±0,5 px
+  // покрывает субпиксельное округление границ, но не 12 или 20 px.
   expect(
     actionGap.gap,
-    "зазор между рамкой карточки и рядом НЕТ/ДА",
-  ).toBeGreaterThanOrEqual(12);
+    "зазор между рамкой карточки и рядом НЕТ/ДА: 16 px ±0,5",
+  ).toBeCloseTo(16, 0);
 }
 
 /**
