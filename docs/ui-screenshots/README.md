@@ -57,6 +57,8 @@
 | phrase-listen-question | lesson-phrase-listen | desktop | ru-RU | 1280×800 | 2026-12-08T20:08:10.257Z | 202921f9 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2098-final/lesson-phrase-listen--phrase-listen-question--desktop-e0bcbc88.png) |
 | accuracy-chart | home-accuracy-chart | mobile | ru-RU | 390×844 | 2026-12-08T20:02:51.260Z | 202921f9 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2098-final/home-accuracy-chart--accuracy-chart--mobile-2153fa5b.png) |
 | accuracy-chart | home-accuracy-chart | desktop | ru-RU | 1280×800 | 2026-12-08T20:00:48.159Z | 202921f9 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2098-final/home-accuracy-chart--accuracy-chart--desktop-b34b3aaf.png) |
+| card-after | counter-scoring | mobile | ru-RU | 390×844 | 2026-12-08T19:14:58.870Z | 1a32fcb4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2108-final/counter-scoring--card-after--mobile-a4855460.png) |
+| card-after | counter-scoring | desktop | ru-RU | 1280×800 | 2026-12-08T19:13:17.066Z | 1a32fcb4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2108-final/counter-scoring--card-after--desktop-79f34795.png) |
 | scoring | onboarding-import-progress | mobile | ru-RU | 390×844 | 2026-12-06T14:47:29.067Z | a4c82dcf | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/onboarding-import-progress--scoring--mobile-b87fc364.png) |
 | progress | onboarding-import-progress | mobile | ru-RU | 390×844 | 2026-12-06T14:47:21.580Z | a4c82dcf | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/onboarding-import-progress--progress--mobile-b8a208c4.png) |
 | scoring | onboarding-import-progress | desktop | ru-RU | 1280×800 | 2026-12-06T14:45:37.240Z | a4c82dcf | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/onboarding-import-progress--scoring--desktop-1872ffbb.png) |
@@ -236,8 +238,6 @@
 | example-audio-question | lesson-example-audio | desktop | ru-RU | 1280×800 | 2026-11-30T00:58:21.912Z | a0d215a8 | не загружен |
 | kanji-presentation | lesson-acquaintance-kanji | mobile | ru-RU | 390×1496 | 2026-11-30T00:23:10.312Z | a0d215a8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-acquaintance-kanji--kanji-presentation--mobile-dbe6b285.png) |
 | kanji-presentation | lesson-acquaintance-kanji | desktop | ru-RU | 1280×1243 | 2026-11-30T00:21:28.049Z | a0d215a8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/lesson-acquaintance-kanji--kanji-presentation--desktop-5b312cc3.png) |
-| card-after | counter-scoring | mobile | ru-RU | 390×844 | 2026-11-29T23:32:00.374Z | a0d215a8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/counter-scoring--card-after--mobile-9bc29920.png) |
-| card-after | counter-scoring | desktop | ru-RU | 1280×800 | 2026-11-29T23:24:56.214Z | a0d215a8 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/counter-scoring--card-after--desktop-3c220db2.png) |
 | review-body-quiz-3 | lesson-review-body | desktop | ru-RU | 1280×800 | 2026-11-29T15:01:14.545Z | 3fd36207 | не загружен |
 | words-full | words | mobile | vi-VN | 390×844 | 2026-11-28T16:34:10.751Z | b8b559f7 | не загружен |
 | words | words | mobile | vi-VN | 390×844 | 2026-11-28T16:34:10.639Z | b8b559f7 | не загружен |
