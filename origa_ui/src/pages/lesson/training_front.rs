@@ -17,7 +17,7 @@ fn WordTrainingFront(
     native_language: NativeLanguage,
 ) -> impl IntoView {
     view! {
-        <p class="font-serif text-5xl text-[var(--fg-black)] break-words">
+        <p class="font-serif text-5xl text-[var(--fg-black)] word-presentation">
             <FuriganaText
                 text=word
                 known_kanji

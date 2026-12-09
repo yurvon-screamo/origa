@@ -25,7 +25,7 @@ use std::path::PathBuf;
 use std::sync::Once;
 
 use origa::dictionary::grammar::{GrammarData, get_rule_by_id, init_grammar, is_grammar_loaded};
-use origa::domain::PartOfSpeech;
+use origa::domain::{NativeLanguage, PartOfSpeech};
 use ulid::Ulid;
 
 // Parallel tests share the process-wide ``GRAMMAR_RULES`` OnceLock, so the
@@ -359,5 +359,36 @@ fn sou_da_combined_rule_formats_all_word_classes() {
         "01G000000000000000W0000000",
         PartOfSpeech::NaAdjective,
         &[("元気", "元気そう")],
+    );
+}
+
+/// uwuwu#1938, finding 17: the Russian warning for ～は shipped the English
+/// word "notable" inside a running RU sentence. The fix is delivered as
+/// corpus bytes (no code path touches that string), so the canonical
+/// per-rule regression pattern pins the delivered text under the corpus pin
+/// gate rather than adding a new Latin-scanner gate.
+#[test]
+fn wa_warning_ru_is_translated() {
+    if !ensure_grammar_loaded() {
+        eprintln!(
+            "skip RU warning regression for wa: grammar store unavailable \
+             (absent, or corpus drift — see the [skip] corpus drift marker)"
+        );
+        return;
+    }
+    let rule_id = "01KJ9AVWBGC2BT0DMFPDYYFEWB";
+    let id = Ulid::from_string(rule_id).expect("rule_id must be a valid ULID");
+    let rule = get_rule_by_id(&id)
+        .unwrap_or_else(|| panic!("rule {rule_id} not found in grammar_v3.json — stale fixture?"));
+    let warnings = rule.content(&NativeLanguage::Russian).warnings();
+    assert!(
+        warnings.iter().any(|warning| warning.contains("заметное")),
+        "{rule_id}: RU warning must carry the translated gloss, got {warnings:?}"
+    );
+    assert!(
+        warnings
+            .iter()
+            .all(|warning| !warning.to_ascii_lowercase().contains("notable")),
+        "{rule_id}: RU warning must not carry English 'notable', got {warnings:?}"
     );
 }

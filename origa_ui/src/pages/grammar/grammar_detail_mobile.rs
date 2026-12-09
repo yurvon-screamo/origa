@@ -53,11 +53,12 @@ pub fn GrammarMobileOverview(
 
         <Show when=move || how_to_form.get().is_some_and(|s| !s.is_empty())>
             <div class="grammar-detail-section">
-                <div class="grammar-detail-section-card">
+                <div class="grammar-detail-section-card" data-testid="grammar-how-to-form">
                     <div class="grammar-detail-section-title">{how_to_form_title}</div>
                     <MarkdownText
                         content=Signal::derive(move || how_to_form.get().unwrap_or_default())
                         known_kanji=known_kanji_stored.get_value()
+                        class=Signal::derive(|| "markdown-table-scroll".to_string())
                     />
                 </div>
             </div>
