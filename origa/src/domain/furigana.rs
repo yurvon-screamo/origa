@@ -805,11 +805,10 @@ mod tests {
 
     #[test]
     fn furiganize_segments_uses_annotator_when_dict_loaded() {
-        // The precomputed fast path sits ABOVE the dict paths: without this
-        // lock (and a clean store) a parallel precomputed_* test's `食べ物`
-        // entry answers first and the annotator assertions race on a
-        // stranger's entry — the CI failure that looked like corpus drift
-        // (task 20261110041750-4bs23o3, merge blocker of PR #918).
+        // Historically (PR #918) a parallel precomputed_* test's `食べ物`
+        // entry answered above the dict paths and turned CI red. The lock and
+        // reset stay as a second line of defence: today's card writers install
+        // entries without spans, which cannot shadow the annotator path.
         let _guard = crate::domain::tokenizer::precomputed::STORE_TEST_LOCK
             .lock()
             .unwrap_or_else(|e| e.into_inner());
@@ -838,10 +837,10 @@ mod tests {
 
     #[test]
     fn furiganize_segments_annotator_known_kanji() {
-        // Same precomputed-interference window as
-        // furiganize_segments_uses_annotator_when_dict_loaded above: a
-        // parallel precomputed_* test's `食べ物` entry would collapse the
-        // segmentation and the `find("食")` would panic.
+        // Same historical interference window as the test above. The lock
+        // keeps a neighbour's no-span card entry from landing between setup
+        // and assertions, even though such an entry no longer shadows the
+        // annotator path.
         let _guard = crate::domain::tokenizer::precomputed::STORE_TEST_LOCK
             .lock()
             .unwrap_or_else(|e| e.into_inner());
