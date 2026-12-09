@@ -58,10 +58,3 @@ def read_proof_file(path: Path) -> dict | None:
         ):
             raise ValueError(f"invalid proof frame {key}: {path}")
     return payload
-
-
-def proof_frame_key(entry: dict) -> str:
-    """Frame key shared with the shots registry and the TS proof writer."""
-    return "{}--{}--{}--{}".format(
-        entry["scenario"], entry["screen"], entry["viewport"], entry["locale"]
-    )

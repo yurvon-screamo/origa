@@ -26,6 +26,14 @@ import { VIEWPORTS, type ViewportTag } from "./viewports.ts";
 export const SHOT_HOST_HOURS = 12;
 export const SHOT_HOST_NAME = "origa";
 
+/** Body of the init script; exported so a unit test can execute it. */
+export function pinGreetingHours(hours: number): void {
+  Object.defineProperty(Date.prototype, "getHours", {
+    configurable: true,
+    value: () => hours,
+  });
+}
+
 export interface ShotSessionOptions {
   browser: Browser;
   baseURL: string;
@@ -75,12 +83,7 @@ export async function openShotSession(
     locale: options.locale,
     viewport: { width: viewport.width, height: viewport.height },
   });
-  await context.addInitScript((hours: number) => {
-    Object.defineProperty(Date.prototype, "getHours", {
-      configurable: true,
-      value: () => hours,
-    });
-  }, SHOT_HOST_HOURS);
+  await context.addInitScript(pinGreetingHours, SHOT_HOST_HOURS);
   const page = await context.newPage();
 
   if (options.auth === "none") {

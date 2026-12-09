@@ -8,13 +8,14 @@ Published assets keep living in the CDN under ``docs/media/store-assets.json``
     python scripts/store_screenshots.py validate
     python scripts/store_screenshots.py check --base origin/master
 
-``prepare`` copies one frame per catalog slot from a shots run (or from the
-tracked baseline frames) into ``docs/store-screenshots/<store>/`` and writes
-the manifest. ``validate`` checks that files, manifest and registry agree and
-that no frame is a copy of a legacy CDN asset. ``check`` adds the PR gate:
-a change to the UI must refresh the frames and the manifest in the same
-change set. Any path under ``origa_ui/`` that can alter pixels is a UI
-change; non-visual files are listed explicitly in the contract module.
+``prepare`` copies one frame per catalog slot from a shots run, from a proof
+or from the tracked baseline frames into ``docs/store-screenshots/<store>/``
+and writes the manifest. ``validate`` checks that files, manifest and registry
+agree and that no frame is a copy of a legacy CDN asset. ``check`` adds the PR
+gate: a UI change needs a full proof, and the committed frames, registry rows
+and manifest are compared with that proof's verdicts instead of requiring a
+fresh commit for every slot. Any path under ``origa_ui/`` that can alter
+pixels is a UI change; non-visual files are listed in the contract module.
 """
 
 from __future__ import annotations
@@ -76,6 +77,37 @@ def run_entries(run_dirs: Sequence[Path]) -> tuple[dict[str, tuple[dict, Path]],
     return entries, ",".join(sorted(labels))
 
 
+def manifest_record(root: Path, slot: dict, facts: dict) -> dict:
+    """Manifest row of a frame written from a source path."""
+    target = root / STORE_DIR / slot["file"]
+    width, height = png_size(target)
+    stamp = read_proof(target)
+    return {
+        "id": slot["id"],
+        "store": slot["store"],
+        "file": slot["file"],
+        "sha256": sha256_of(target),
+        "bytes": target.stat().st_size,
+        "width": width,
+        "height": height,
+        "frame": facts["key"],
+        "viewport": slot["viewport"],
+        "locale": slot["locale"],
+        "channel": slot["channel"],
+        "proof": "stamped" if stamp is not None else "registry-only",
+        "capturedAt": facts["capturedAt"],
+        "commit": facts["commit"],
+    }
+
+
+def write_frame(root: Path, slot: dict, data: bytes) -> Path:
+    """Write one catalog slot, creating its store folder when needed."""
+    target = root / STORE_DIR / slot["file"]
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(data)
+    return target
+
+
 def prepare(root: Path, run_dirs: Sequence[Path] | None) -> int:
     """Lay out one baseline frame per catalog slot and write the manifest."""
     catalog = load_catalog(root)
@@ -103,28 +135,13 @@ def prepare(root: Path, run_dirs: Sequence[Path] | None) -> int:
             shot = read_json(root / SHOT_REGISTRY_RELPATH / f"{key}.json")
             captured_at = str(shot.get("capturedAt", ""))
             commit = str(shot.get("commit", ""))
-        target = root / STORE_DIR / slot["file"]
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(source.read_bytes())
-        width, height = png_size(target)
-        stamp = read_proof(target)
+        write_frame(root, slot, source.read_bytes())
         records.append(
-            {
-                "id": slot["id"],
-                "store": slot["store"],
-                "file": slot["file"],
-                "sha256": sha256_of(target),
-                "bytes": target.stat().st_size,
-                "width": width,
-                "height": height,
-                "frame": key,
-                "viewport": slot["viewport"],
-                "locale": slot["locale"],
-                "channel": slot["channel"],
-                "proof": "stamped" if stamp is not None else "registry-only",
-                "capturedAt": captured_at,
-                "commit": commit,
-            }
+            manifest_record(
+                root,
+                slot,
+                {"key": key, "capturedAt": captured_at, "commit": commit},
+            )
         )
     entries = sorted(records, key=lambda record: record["id"])
     source = "harness-run" if run else "repo-baseline"
@@ -152,6 +169,52 @@ def prepare(root: Path, run_dirs: Sequence[Path] | None) -> int:
     return 0
 
 
+def proof_slot_record(root: Path, slot: dict, proof: dict, ctx: dict) -> dict:
+    """One manifest row: changed frames from the run, the rest from the base."""
+    base = ctx["base"]
+    run = ctx["run"]
+    base_entries = ctx["base_entries"]
+    key = str(slot["frame"])
+    verdict = proof["frames"].get(key)
+    if verdict is not None and verdict["changed"]:
+        if key in run:
+            entry, source = run[key]
+            if str(entry.get("commit", "")) != proof["captureCommit"]:
+                raise ValueError(
+                    f"the run of {key} is not from the proof capture commit: recapture"
+                )
+            captured_at = str(entry.get("capturedAt", ""))
+        else:
+            source = root / BASE_IMAGES_RELPATH / f"{key}.png"
+            shot = read_json(root / SHOT_REGISTRY_RELPATH / f"{key}.json")
+            if str(shot.get("commit", "")) != proof["captureCommit"]:
+                raise ValueError(
+                    f"the tracked frame {key} is not from the proof capture commit"
+                )
+            captured_at = str(shot.get("capturedAt", ""))
+        write_frame(root, slot, source.read_bytes())
+        if pixel_digest(root / STORE_DIR / slot["file"]) != verdict["pixelDigest"]:
+            raise ValueError(f"frame {key} differs from its proof pixelDigest")
+        return manifest_record(
+            root,
+            slot,
+            {"key": key, "capturedAt": captured_at, "commit": proof["captureCommit"]},
+        )
+
+    # An unchanged verdict, or a slot outside a partial proof, is restored
+    # from the base byte-for-byte — including its manifest row.
+    data = git_show_bytes(root, base, f"{STORE_DIR}/{slot['file']}")
+    if data is None:
+        raise ValueError(f"base has no unchanged frame {slot['file']}")
+    write_frame(root, slot, data)
+    previous = base_entries.get(str(slot["id"]))
+    if previous is None:
+        raise ValueError(f"base manifest has no entry for {slot['id']}")
+    if previous.get("frame") != key:
+        raise ValueError(f"base entry for {slot['id']} drifted from the catalog")
+    return deepcopy(previous)
+
+
 def prepare_with_proof(
     root: Path,
     run_dirs: Sequence[Path] | None,
@@ -167,68 +230,16 @@ def prepare_with_proof(
         raise ValueError(f"base has no store manifest: {base}:{MANIFEST_RELPATH}")
     base_entries = {str(entry["id"]): entry for entry in baseline.get("entries", [])}
     run, _ = run_entries(run_dirs) if run_dirs else ({}, "")
+    if run_dirs and not run:
+        raise ValueError(
+            "--run needs at least one manifest.*.json in the given directories"
+        )
 
-    records: list[dict] = []
-    for slot in load_catalog(root)["slots"]:
-        key = str(slot["frame"])
-        verdict = proof["frames"].get(key)
-        if verdict is None:
-            raise ValueError(f"proof has no verdict for frame {key}")
-        target = root / STORE_DIR / slot["file"]
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if verdict["changed"]:
-            if key in run:
-                entry, source = run[key]
-                if str(entry.get("commit", "")) != proof["captureCommit"]:
-                    raise ValueError(
-                        f"the run of {key} is not from the proof capture commit: recapture"
-                    )
-                captured_at = str(entry.get("capturedAt", ""))
-            else:
-                source = root / BASE_IMAGES_RELPATH / f"{key}.png"
-                shot = read_json(root / SHOT_REGISTRY_RELPATH / f"{key}.json")
-                if str(shot.get("commit", "")) != proof["captureCommit"]:
-                    raise ValueError(
-                        f"the tracked frame {key} is not from the proof capture commit"
-                    )
-                captured_at = str(shot.get("capturedAt", ""))
-            target.write_bytes(source.read_bytes())
-            if pixel_digest(target) != verdict["pixelDigest"]:
-                raise ValueError(f"frame {key} differs from its proof pixelDigest")
-            width, height = png_size(target)
-            stamp = read_proof(target)
-            records.append(
-                {
-                    "id": slot["id"],
-                    "store": slot["store"],
-                    "file": slot["file"],
-                    "sha256": sha256_of(target),
-                    "bytes": target.stat().st_size,
-                    "width": width,
-                    "height": height,
-                    "frame": key,
-                    "viewport": slot["viewport"],
-                    "locale": slot["locale"],
-                    "channel": slot["channel"],
-                    "proof": "stamped" if stamp is not None else "registry-only",
-                    "capturedAt": captured_at,
-                    "commit": proof["captureCommit"],
-                }
-            )
-        else:
-            data = git_show_bytes(root, base, f"{STORE_DIR}/{slot['file']}")
-            if data is None:
-                raise ValueError(f"base has no unchanged frame {slot['file']}")
-            target.write_bytes(data)
-            previous = base_entries.get(str(slot["id"]))
-            if previous is None:
-                raise ValueError(f"base manifest has no entry for {slot['id']}")
-            if previous.get("frame") != key:
-                raise ValueError(
-                    f"base entry for {slot['id']} drifted from the catalog"
-                )
-            records.append(deepcopy(previous))
-
+    ctx = {"base": base, "run": run, "base_entries": base_entries}
+    records = [
+        proof_slot_record(root, slot, proof, ctx)
+        for slot in load_catalog(root)["slots"]
+    ]
     manifest = {
         "schema": SCHEMA,
         "generatedAt": baseline.get("generatedAt"),

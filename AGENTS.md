@@ -234,7 +234,7 @@ npm run shots -- index                                         # пересоб�
 npm run shots -- coverage                                      # построчный инвентарь: покрыто/дыра/исключено
 npm run shots -- coverage --run /tmp/opencode/shots/<label>     # сверка кадров, печати proof и вьюпортов с манифестом
 
-npm run shots -- store --out /tmp/opencode/shots/<label>        # скопировать PNG в docs/ui-screenshots/images/
+npm run shots -- store --out /tmp/opencode/shots/<label>        # разовый локальный прогон; в гейт-PR не вызывать
 ```
 
 Проверка доказательства читает печать `origa-proof` из байтов PNG (commit/screen) и сверяет commit с HEAD гейта по родству и между кадрами; поле `commit` манифеста/реестра информационное. Кадр снимается только после того, как маркер экрана установился; пересъёмка на новом коммите меняет sha256 и CDN-ключ даже при той же картинке. Печать не защищает от перепечатки PNG; `--base-url`/dist печатают HEAD чекаута, а не снятый бандл.

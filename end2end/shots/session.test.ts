@@ -84,9 +84,8 @@ mock.module("./presets/index.ts", {
   },
 });
 
-const { openShotSession, SHOT_HOST_HOURS, SHOT_HOST_NAME } = await import(
-  "./session.ts"
-);
+const { openShotSession, pinGreetingHours, SHOT_HOST_HOURS, SHOT_HOST_NAME } =
+  await import("./session.ts");
 
 const fakeBrowser = {
   newContext: async (): Promise<BrowserContext> =>
@@ -162,6 +161,20 @@ test("a generated account name is pinned to the stable display name", async () =
 
   assert.equal(storedName, SHOT_HOST_NAME);
   assert.deepEqual(observed.storedNames, ["user:1"]);
+});
+
+test("the init script body really fixes the greeting hour", () => {
+  const original = Object.getOwnPropertyDescriptor(Date.prototype, "getHours");
+  try {
+    pinGreetingHours(SHOT_HOST_HOURS);
+    assert.equal(new Date().getHours(), SHOT_HOST_HOURS);
+    // A different value must be observable — otherwise the test cannot
+    // detect an init script that silently does nothing.
+    pinGreetingHours(SHOT_HOST_HOURS + 1);
+    assert.equal(new Date().getHours(), SHOT_HOST_HOURS + 1);
+  } finally {
+    if (original) Object.defineProperty(Date.prototype, "getHours", original);
+  }
 });
 
 test("an anonymous scenario never calls the login helper", async () => {

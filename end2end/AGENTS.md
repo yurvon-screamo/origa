@@ -146,7 +146,7 @@ npm run shots -- index                                   # rebuild the registry 
 npm run shots -- coverage                                # inventory rows: covered / gap / excluded
 npm run shots -- coverage --run /tmp/opencode/shots/<label>  # compare frames with the manifest
 
-npm run shots -- store --out /tmp/opencode/shots/<label>  # keep baseline PNGs for review diffs
+npm run shots -- store --out /tmp/opencode/shots/<label>  # local one-off only; not in a proof PR
 ```
 
 A PR that changes the interface captures against a base and writes a proof:
@@ -203,9 +203,10 @@ TrailBase in `end2end/trailbase-fixture` and sets the admin password, the
 CDN is served on its derived port (8080 in CI, or the production CDN when
 there is no local corpus), the app on its derived port (1420 in CI;
 `trunk serve` locally, the built `origa_ui/dist` when `CI=true`). The files land in
-`/tmp/opencode/shots/<label>/`; `shots -- store` copies the baseline PNGs
-into `docs/ui-screenshots/images/` for PR diffs (owner's word 26.11,
-uwuwu#1671 — supersedes issue #797 for those baselines).
+`/tmp/opencode/shots/<label>/`; `shots -- store` copies the whole run into
+`docs/ui-screenshots/images/` and is a local one-off command only — a proof PR
+uses `capture --base` instead, which rewrites only changed frames. Baseline
+PNGs stay in git (owner's word 26.11, uwuwu#1671 — supersedes issue #797).
 
 The suite is run by hand for now: its infrastructure no longer depends
 on the developer's machine, but the onboarding flow of a fresh profile is

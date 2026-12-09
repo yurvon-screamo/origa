@@ -25,6 +25,12 @@ test("--proof without --base is refused before a browser starts", () => {
   assert.match(result.output, /--proof требует --base/);
 });
 
+test("--base without --proof is refused", () => {
+  const result = cli("--scenario", "home", "--base", "HEAD");
+  assert.equal(result.status, 1);
+  assert.match(result.output, /--base требует --proof/);
+});
+
 test("--scope outside a proof is refused", () => {
   const result = cli("--scenario", "home", "--scope", "partial");
   assert.equal(result.status, 1);

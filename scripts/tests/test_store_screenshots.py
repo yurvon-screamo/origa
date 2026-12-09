@@ -71,6 +71,9 @@ def _fixture(tmp_path: Path) -> tuple[Path, dict, bytes]:
     ss.write_json(root / ss.CATALOG_RELPATH, catalog)
     ss.write_json(root / ss.SHOT_REGISTRY_RELPATH / f"{frame}.json", shot)
     ss.write_json(root / contract.STORE_ASSETS_RELPATH, registry)
+    (root / contract.SHOT_INDEX_RELPATH).write_text(
+        contract.render_index([shot]), encoding="utf-8"
+    )
     base = root / ss.BASE_IMAGES_RELPATH / f"{frame}.png"
     base.parent.mkdir(parents=True, exist_ok=True)
     base.write_bytes(picture)
@@ -505,6 +508,268 @@ def test_an_old_proof_in_the_tree_is_ignored(tmp_path: Path) -> None:
     assert contract.proof_issues(root, "HEAD", ["origa_ui/src/a.rs"], []) == [
         "UI or store carrier changed without exactly one proof file (found 0)"
     ]
+
+
+def test_partial_proof_does_not_cover_a_ui_change(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    relpath = _write_proof(root, base, {})
+    _commit_all(root, "partial proof")
+    issues = contract.proof_issues(root, "HEAD", [relpath, "origa_ui/src/a.rs"], [])
+    assert any("scope=full" in issue for issue in issues)
+
+
+def test_an_unverified_changed_slot_is_red(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    relpath = _write_proof(root, base, {})
+    _commit_all(root, "partial proof")
+    (root / ss.STORE_DIR / "app-store/one--ru.png").write_bytes(_png(500, 900))
+    issues = contract.proof_issues(root, "HEAD", [relpath, ss.MANIFEST_RELPATH], [])
+    assert any("changed without a verdict" in issue for issue in issues)
+
+
+def test_a_registry_only_pr_is_green(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    issues = contract.proof_issues(root, "HEAD", ["docs/ui-screenshots/README.md"], [])
+    assert issues == []
+
+
+def test_a_tool_only_pr_is_green(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    assert (
+        contract.proof_issues(
+            root, "HEAD", ["end2end/shots/proof.ts", "scripts/store_screenshots.py"], []
+        )
+        == []
+    )
+
+
+def test_a_changed_registry_png_of_an_unchanged_frame_is_red(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    key = "one--one--mobile--ru-RU"
+    relpath = _write_proof(
+        root, base, {key: {"changed": False, "pixelDigest": "d" * 64}}, scope="full"
+    )
+    _commit_all(root, "proof")
+    (root / ss.BASE_IMAGES_RELPATH / f"{key}.png").write_bytes(_png(500, 900))
+    issues = contract.proof_issues(root, "HEAD", [relpath], [])
+    assert any("images/" in issue for issue in issues)
+
+
+def test_an_incomplete_full_proof_is_red(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    relpath = _write_proof(root, base, {}, scope="full")
+    _commit_all(root, "proof")
+    issues = contract.proof_issues(root, "HEAD", [relpath], [])
+    assert any("no verdict for frame" in issue for issue in issues)
+
+
+def test_a_capture_at_the_base_commit_is_red(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    relpath = "docs/store-screenshots/proofs/issue-2182.json"
+    ss.write_json(
+        root / relpath,
+        {
+            "schema": 1,
+            "scope": "full",
+            "captureCommit": base,
+            "baseCommit": base,
+            "capturedAt": "2026-12-10T00:00:00Z",
+            "frames": {},
+        },
+    )
+    _commit_all(root, "proof")
+    issues = contract.proof_issues(root, "HEAD", [relpath], [])
+    assert any("no new capture" in issue for issue in issues)
+
+
+def test_the_store_readme_can_be_edited(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    assert (
+        contract.proof_issues(root, "HEAD", [contract.STORE_README_RELPATH], []) == []
+    )
+
+
+def test_an_old_proof_can_be_deleted(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    issues = contract.proof_issues(
+        root, "HEAD", [], ["docs/store-screenshots/proofs/issue-2108.json"]
+    )
+    assert issues == []
+
+
+def test_a_merged_base_with_a_moved_unchanged_frame_is_green(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    verdicts = {
+        frame: {"changed": False, "pixelDigest": "d" * 64}
+        for frame in ("one--one--mobile--ru-RU", "two--two--mobile--ru-RU")
+    }
+    relpath = _write_proof(root, base, verdicts, scope="full")
+    _commit_all(root, "proof")
+    # Master moves a frame; the branch has already merged it.
+    (root / ss.STORE_DIR / "app-store/one--ru.png").write_bytes(_png(500, 900))
+    _commit_all(root, "master moved")
+    assert contract.proof_issues(root, "HEAD", [relpath], []) == []
+
+
+def test_prepare_with_a_partial_proof_restores_slots_without_verdicts(
+    tmp_path: Path,
+) -> None:
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    baseline = ss.read_json(root / ss.MANIFEST_RELPATH)
+    key = "one--one--mobile--ru-RU"
+    relpath = _write_proof(
+        root, base, {key: {"changed": False, "pixelDigest": "d" * 64}}
+    )
+    assert ss.prepare_with_proof(root, [], relpath, "HEAD") == 0
+    current = ss.read_json(root / ss.MANIFEST_RELPATH)
+    assert current["entries"] == baseline["entries"]
+    assert (root / ss.STORE_DIR / "app-store/one--ru.png").read_bytes() == (
+        root / ss.BASE_IMAGES_RELPATH / f"{key}.png"
+    ).read_bytes()
+
+
+def test_prepare_with_an_empty_run_directory_is_refused(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    relpath = _write_proof(root, base, {})
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    with pytest.raises(ValueError, match="at least one manifest"):
+        ss.prepare_with_proof(root, [empty], relpath, "HEAD")
+
+
+def test_index_drift_is_found(tmp_path: Path) -> None:
+    root, _, _ = _fixture(tmp_path)
+    (root / contract.SHOT_INDEX_RELPATH).write_text("broken", encoding="utf-8")
+    assert any("index differs" in issue for issue in ss.validate(root))
+
+
+def test_a_new_frame_without_a_base_file_is_allowed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from _store_screenshots_png import pixel_digest as png_digest
+
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    capture = "c" * 40
+    new_key = "new--new--desktop--ru-RU"
+    catalog = ss.read_json(root / ss.CATALOG_RELPATH)
+    catalog["slots"].append(
+        {
+            "id": "app-store/new",
+            "store": "app-store",
+            "file": "app-store/new--ru.png",
+            "frame": new_key,
+            "viewport": "desktop",
+            "locale": "ru-RU",
+            "channel": "app-store-iphone-ru",
+        }
+    )
+    ss.write_json(root / ss.CATALOG_RELPATH, catalog)
+    png = _png(1280, 800)
+    ss.write_json(
+        root / ss.SHOT_REGISTRY_RELPATH / f"{new_key}.json",
+        {
+            "commit": capture,
+            "screen": "new",
+            "sha256": hashlib.sha256(png).hexdigest(),
+            "width": 1280,
+            "height": 800,
+            "capturedAt": "2026-12-10T00:00:00Z",
+        },
+    )
+    target = root / ss.STORE_DIR / "app-store/new--ru.png"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(png)
+    image = root / ss.BASE_IMAGES_RELPATH / f"{new_key}.png"
+    image.parent.mkdir(parents=True, exist_ok=True)
+    image.write_bytes(png)
+    manifest = ss.read_json(root / ss.MANIFEST_RELPATH)
+    manifest["entries"].append(
+        {
+            "id": "app-store/new",
+            "store": "app-store",
+            "file": "app-store/new--ru.png",
+            "sha256": hashlib.sha256(png).hexdigest(),
+            "bytes": len(png),
+            "width": 1280,
+            "height": 800,
+            "frame": new_key,
+            "viewport": "desktop",
+            "locale": "ru-RU",
+            "channel": "app-store-iphone-ru",
+            "proof": "stamped",
+            "capturedAt": "2026-12-10T00:00:00Z",
+            "commit": capture,
+        }
+    )
+    ss.write_json(root / ss.MANIFEST_RELPATH, manifest)
+    relpath = _write_proof(
+        root,
+        base,
+        {
+            "one--one--mobile--ru-RU": {"changed": False, "pixelDigest": "d" * 64},
+            "two--two--mobile--ru-RU": {"changed": False, "pixelDigest": "d" * 64},
+            new_key: {"changed": True, "pixelDigest": png_digest(target)},
+        },
+        scope="full",
+    )
+    monkeypatch.setattr(
+        contract, "read_proof", lambda path: {"commit": capture, "screen": "new"}
+    )
+    assert contract.proof_issues(root, "HEAD", [relpath], []) == []
 
 
 def test_a_deleted_frame_is_loud(tmp_path: Path) -> None:

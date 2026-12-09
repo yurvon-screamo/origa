@@ -24,7 +24,7 @@ export function renderIndex(entries: RegistryShot[]): string {
     "",
     "Реестр захватов интерфейса: что снято, когда, из какого коммита и по какой ссылке.",
     "Источник данных — `docs/ui-screenshots/shots/*.json`.",
-    "Базовые PNG для diffs в PR: `docs/ui-screenshots/images/` (команда `shots -- store`).",
+    "Базовые PNG для diffs в PR: `docs/ui-screenshots/images/` (в гейт-PR их пишет `capture --base`; `shots -- store` — разовый локальный прогон).",
     "",
     "| Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |",
     "| --- | --- | --- | --- | --- | --- | --- | --- |",

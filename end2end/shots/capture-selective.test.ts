@@ -45,6 +45,58 @@ function entry(screen: string, file: string): ShotEntry {
   };
 }
 
+test("run entries from another commit are refused before any write", async () => {
+  const root = await mkdtemp(join(tmpdir(), "selective-stale-"));
+  const out = await mkdtemp(join(tmpdir(), "selective-stale-run-"));
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", root, ...args], { encoding: "utf-8" }).trim();
+  try {
+    git("init", "-q", "-b", "master");
+    git("config", "user.name", "Capture Test");
+    git("config", "user.email", "capture@test.local");
+    const key = "home--home--desktop--ru-RU";
+    const frameDir = join(root, "docs", "ui-screenshots", "images");
+    await mkdir(frameDir, { recursive: true });
+    await writeFile(join(frameDir, `${key}.png`), minimalPng(1, 1));
+    git("add", "docs");
+    git("commit", "-q", "-m", "base");
+    const png = stampProof(minimalPng(1, 1), {
+      schema: 1,
+      commit: CAPTURE,
+      screen: "home",
+    });
+    const file = join(out, "other.png");
+    await writeFile(file, png);
+    const stale = { ...entry("home", file), commit: "d".repeat(40) };
+
+    await assert.rejects(
+      applySelectiveCapture({
+        repoRoot: root,
+        baseRef: "HEAD",
+        baseCommit: git("rev-parse", "HEAD"),
+        captureCommit: CAPTURE,
+        proofPath: "docs/store-screenshots/proofs/issue-2182.json",
+        scope: "full",
+        entries: [stale],
+      }),
+      /another commit/,
+    );
+    assert.deepEqual(
+      await readFile(join(frameDir, `${key}.png`)),
+      minimalPng(1, 1),
+    );
+    assert.equal(
+      await readFile(
+        join(root, "docs/store-screenshots/proofs/issue-2182.json"),
+      ).catch(() => null),
+      null,
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await rm(out, { recursive: true, force: true });
+  }
+});
+
 test("capture against a base rewrites only the changed frame and proof", async () => {
   const root = await mkdtemp(join(tmpdir(), "selective-capture-"));
   const out = await mkdtemp(join(tmpdir(), "selective-run-"));

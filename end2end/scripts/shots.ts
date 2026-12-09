@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 import { config as loadDotenv } from "dotenv";
 
 import { applySelectiveCapture } from "../shots/capture-selective.ts";
-import type { ProofScope } from "../shots/proof.ts";
+import { readStoreProof, type ProofScope } from "../shots/proof.ts";
 import { assertCaptureFlags } from "./shots-flags.ts";
 import { localProofContext, runCoverage, runStore } from "./shots-commands.ts";
 import { listDescriptors } from "../shots/catalog.ts";
@@ -201,42 +201,33 @@ async function storeCommand(options: Options): Promise<number> {
   return await runStore(options, readManifestEntries);
 }
 
-async function captureCommand(options: Options): Promise<number> {
+function validateCaptureOptions(options: Options): string | null {
   const known = new Set(listDescriptors().map((descriptor) => descriptor.id));
   const unknown = options.scenario.filter((id) => !known.has(id));
   if (options.scenario.length === 0) {
-    console.error("Укажите сценарий: --scenario <id>[,<id>]");
-    return 1;
+    return "Укажите сценарий: --scenario <id>[,<id>]";
   }
   if (unknown.length > 0) {
-    console.error(
-      `Неизвестные сценарии: ${unknown.join(", ")}. Известные: ${[...known].join(", ")}`,
-    );
-    return 1;
+    return `Неизвестные сценарии: ${unknown.join(", ")}. Известные: ${[...known].join(", ")}`;
   }
   if (options.fileIssues && !options.upload) {
-    console.error(
-      "--file-issues требует --upload: ишью нужна публичная ссылка на скрин из CDN",
-    );
-    return 1;
+    return "--file-issues требует --upload: ишью нужна публичная ссылка на скрин из CDN";
   }
   if (options.proof && !options.base) {
-    console.error(
-      "--proof требует --base: proof сравнивает кадры с базовым ref",
-    );
-    return 1;
+    return "--proof требует --base: proof сравнивает кадры с базовым ref";
+  }
+  if (options.base && !options.proof) {
+    return "--base требует --proof: сравнение без proof не пишется в PR";
   }
   if (options.scope && !options.proof) {
-    console.error("--scope требует --proof");
-    return 1;
+    return "--scope требует --proof";
   }
   if (
     options.scope &&
     options.scope !== "full" &&
     options.scope !== "partial"
   ) {
-    console.error("--scope принимает full или partial");
-    return 1;
+    return "--scope принимает full или partial";
   }
   if (
     options.proof &&
@@ -244,18 +235,21 @@ async function captureCommand(options: Options): Promise<number> {
       options.proof,
     )
   ) {
-    console.error(
-      "--proof должен быть docs/store-screenshots/proofs/issue-<номер задачи>[-<n>].json",
-    );
-    return 1;
+    return "--proof должен быть docs/store-screenshots/proofs/issue-<номер задачи>[-<n>].json";
   }
   if (options.proof && !options.registry) {
-    console.error(
-      "--proof несовместим с --no-registry: proof требует реестра кадров",
-    );
-    return 1;
+    return "--proof несовместим с --no-registry: proof требует реестра кадров";
   }
+  return null;
+}
 
+interface ProofCommits {
+  baseCommit: string;
+  captureCommit: string;
+}
+
+/** Resolves both commits and refuses a proof left over from another capture. */
+async function proofCommits(options: Options): Promise<ProofCommits> {
   let baseCommit = "";
   if (options.base) {
     try {
@@ -265,17 +259,96 @@ async function captureCommand(options: Options): Promise<number> {
         { encoding: "utf-8" },
       ).trim();
     } catch {
-      console.error(`--base: неизвестный ref ${options.base}`);
-      return 1;
+      throw new Error(`--base: неизвестный ref ${options.base}`);
     }
   }
   const captureCommit = headCommit();
   if (options.base && !/^[0-9a-f]{40}$/.test(baseCommit)) {
-    console.error(`--base: не удалось получить коммит ref ${options.base}`);
-    return 1;
+    throw new Error(`--base: не удалось получить коммит ref ${options.base}`);
   }
   if (options.proof && !/^[0-9a-f]{40}$/.test(captureCommit)) {
-    console.error("--proof требует чекаута с известным HEAD");
+    throw new Error("--proof требует чекаута с известным HEAD");
+  }
+  if (options.proof) {
+    const previous = await readStoreProof(join(repoRoot, options.proof));
+    if (
+      previous &&
+      (previous.captureCommit !== captureCommit ||
+        previous.baseCommit !== baseCommit ||
+        previous.scope !== (options.scope ?? "full"))
+    ) {
+      throw new Error(
+        `Proof ${options.proof} is from another capture, base or scope. ` +
+          "Delete it before recapturing, or use a new task number.",
+      );
+    }
+  }
+  return { baseCommit, captureCommit };
+}
+
+/** Writes either a proof-selected or a full registry, never both. */
+async function writeCaptureEntries(
+  options: Options,
+  entries: ShotEntry[],
+  uploads: Map<string, UploadInfo>,
+  commits: ProofCommits,
+): Promise<void> {
+  if (options.proof && options.base) {
+    const result = await applySelectiveCapture({
+      repoRoot,
+      baseRef: options.base,
+      ...commits,
+      proofPath: options.proof,
+      scope: options.scope ?? "full",
+      entries,
+      uploadFor: (entry) => uploads.get(entry.file),
+    });
+    console.log(
+      `\nProof: ${options.proof} — изменено кадров ${result.changed.length}, без изменений ${result.unchanged.length}`,
+    );
+    for (const key of result.changed) console.log(`  + ${key}`);
+    return;
+  }
+  if (!options.registry) return;
+  const directory = registryDir(repoRoot);
+  for (const entry of entries) {
+    await mergeEntry(directory, entry, uploads.get(entry.file));
+  }
+  await writeIndex(directory, await readRegistry(directory));
+  console.log(`\nРеестр обновлён: ${join(repoRoot, "docs", "ui-screenshots")}`);
+}
+
+function reportCaptureEntries(
+  entries: ShotEntry[],
+  uploads: Map<string, UploadInfo>,
+): void {
+  console.log(`\nСнимки (${entries.length}):`);
+  for (const entry of entries) {
+    console.log(
+      `  ${entry.scenario}/${entry.screen} [${entry.viewport}] ${entry.width}×${entry.height} ${entry.sha256.slice(0, 8)}`,
+    );
+  }
+  if (uploads.size === entries.length && entries.length > 0) {
+    console.log(`\n${renderMarkdown(entries, uploads)}`);
+    return;
+  }
+  // Without an upload there is no link to paste into a pull request —
+  // a markdown image with a local path would break there.
+  console.log("\nЛокальные файлы (без --upload вставить в PR нельзя):");
+  for (const entry of entries) console.log(`  ${entry.file}`);
+}
+
+async function captureCommand(options: Options): Promise<number> {
+  const flagError = validateCaptureOptions(options);
+  if (flagError) {
+    console.error(flagError);
+    return 1;
+  }
+  let commits: ProofCommits;
+  try {
+    commits = await proofCommits(options);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
     return 1;
   }
 
@@ -342,49 +415,8 @@ async function captureCommand(options: Options): Promise<number> {
       uploads.set(entry.file, info);
     }
   }
-
-  if (options.proof && options.base) {
-    const result = await applySelectiveCapture({
-      repoRoot,
-      baseRef: options.base,
-      baseCommit,
-      captureCommit,
-      proofPath: options.proof,
-      scope: options.scope ?? "full",
-      entries,
-      uploadFor: (entry) => uploads.get(entry.file),
-    });
-    console.log(
-      `\nProof: ${options.proof} — изменено кадров ${result.changed.length}, без изменений ${result.unchanged.length}`,
-    );
-    for (const key of result.changed) console.log(`  + ${key}`);
-  } else if (options.registry) {
-    const directory = registryDir(repoRoot);
-    for (const entry of entries) {
-      await mergeEntry(directory, entry, uploads.get(entry.file));
-    }
-    await writeIndex(directory, await readRegistry(directory));
-    console.log(
-      `\nРеестр обновлён: ${join(repoRoot, "docs", "ui-screenshots")}`,
-    );
-  }
-
-  console.log(`\nСнимки (${entries.length}):`);
-  for (const entry of entries) {
-    console.log(
-      `  ${entry.scenario}/${entry.screen} [${entry.viewport}] ${entry.width}×${entry.height} ${entry.sha256.slice(0, 8)}`,
-    );
-  }
-  if (uploads.size === entries.length && entries.length > 0) {
-    console.log(`\n${renderMarkdown(entries, uploads)}`);
-  } else {
-    // Without an upload there is no link to paste into a pull request —
-    // a markdown image with a local path would break there.
-    console.log("\nЛокальные файлы (без --upload вставить в PR нельзя):");
-    for (const entry of entries) {
-      console.log(`  ${entry.file}`);
-    }
-  }
+  await writeCaptureEntries(options, entries, uploads, commits);
+  reportCaptureEntries(entries, uploads);
 
   if (options.examine) {
     const examExit = await examReportCommand(options, uploads, entries);

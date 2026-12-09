@@ -68,6 +68,14 @@ function baseFrame(repoRoot: string, ref: string, key: string): Buffer | null {
 export async function applySelectiveCapture(
   options: SelectiveCaptureOptions,
 ): Promise<SelectiveCaptureResult> {
+  const stale = options.entries.filter(
+    (entry) => entry.commit !== options.captureCommit,
+  );
+  if (stale.length > 0) {
+    throw new Error(
+      `run entries are from another commit (${stale[0]?.commit?.slice(0, 8)}): use a fresh --out directory`,
+    );
+  }
   const directory = registryDir(options.repoRoot);
   const images = join(options.repoRoot, IMAGE_DIR);
   await mkdir(images, { recursive: true });
