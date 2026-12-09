@@ -246,8 +246,9 @@ pub fn capture_exception(msg: &str) {
 
 /// Send a non-exception message event (a metric-style breadcrumb: counters
 /// of a startup migration). Tags keep one event name as one issue — the
-/// counters are the tag values, not the message text. No-op while Sentry is
-/// disabled or the loader has not produced `window.Sentry` yet.
+/// counters are the tag values, not the message text. While the loader has
+/// not produced `window.Sentry` yet, the event is queued and delivered from
+/// `sentryOnLoad`; only a disabled Sentry drops it.
 pub fn capture_message(msg: &str, tags: &[(&str, &str)]) {
     let Ok(sentry_obj) = sentry_global() else {
         return;

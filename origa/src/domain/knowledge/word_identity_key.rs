@@ -50,7 +50,8 @@ pub fn canonical_surface(text: &str) -> &str {
 }
 
 /// Variants that resolve to `canonical` in the frozen table. The canonical
-/// spelling itself is not repeated. Pure table scan, no I/O.
+/// spelling itself is not repeated. Reverse index over the frozen table, no
+/// I/O; built once.
 pub fn variants_of(canonical: &str) -> impl Iterator<Item = &'static str> {
     let index = VARIANT_INDEX.get_or_init(|| {
         let mut map: HashMap<&'static str, Vec<&'static str>> = HashMap::new();
