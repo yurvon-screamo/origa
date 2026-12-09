@@ -1052,7 +1052,12 @@ async fn yesno_action_rows_share_one_gap_below_the_card() {
         no_margin, dont_know_margin,
         "both action rows must share the same gap below the card"
     );
-    assert!(gap >= 12.0, "the action rows must clear the card border");
+    // Контракт mt-4 (16 px), как у кнопки «Не знаю». Допуск ±0,5 px
+    // покрывает субпиксельное округление границ, но не 12 или 20 px.
+    assert!(
+        (gap - 16.0).abs() < 0.5,
+        "the gap below the card is 16px ±0.5, got {gap}"
+    );
 }
 
 #[wasm_bindgen_test]
