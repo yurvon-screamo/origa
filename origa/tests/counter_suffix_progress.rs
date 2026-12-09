@@ -240,7 +240,7 @@ fn one_rated_binding_moves_suffix_into_in_flight_not_into_learned() {
 
 #[test]
 fn every_binding_rated_once_stays_out_of_learned_until_known_threshold() {
-    // Arrange — новая карта суффикс N4 с одиннадцатью новыми связками.
+    // Arrange — новая карта суффикса N4 с одиннадцатью новыми связками.
     init_fixture();
     let mut user = User::new(
         "tester@example.com".to_string(),
@@ -278,7 +278,7 @@ fn every_binding_rated_once_stays_out_of_learned_until_known_threshold() {
     }
     user.recalculate_jlpt_progress(&n4_content());
 
-    // Assert — оцененость всех связок не равна изученности:
+    // Assert — все связки оценены, но порог не пройден:
     // числитель не растёт, суффикс в «работе».
     assert_eq!(counters_at_n4(&user), (0, 1, 14));
 }
@@ -306,7 +306,7 @@ fn mark_as_known_keeps_growing_counter_learned() {
 
 #[test]
 fn repeated_home_visits_do_not_double_count_the_counter() {
-    // Arrange — четыре суффикса, три из которых полностью пройдены.
+    // Arrange — четыре полностью пройденных суффикса.
     init_fixture();
     let mut user = User::new(
         "tester@example.com".to_string(),
