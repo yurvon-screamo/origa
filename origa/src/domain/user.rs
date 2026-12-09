@@ -518,6 +518,11 @@ impl User {
     /// levels still contributes only its first one. `find_level` itself is
     /// unchanged: badges, sort keys and the lesson builder keep the old
     /// single-level lookup.
+    ///
+    /// Example cards are not counted here (master behaviour): one example
+    /// per sentence would add its word to the level again, and `learned`
+    /// would overtake the level total. The word slot belongs to the
+    /// vocabulary card; the family gives it one slot, not one per example.
     fn card_levels(content: &JlptContent, card: &Card) -> Vec<JapaneseLevel> {
         let card_type = CardType::from(card);
         let content_key = card.content_key();
@@ -527,11 +532,11 @@ impl User {
         }
         if matches!(card, Card::Vocabulary(_)) {
             let key = crate::domain::word_key(&content_key);
-            if let Some(level) = content.find_level(key.as_str(), CardType::Vocabulary) {
+            if let Some(level) = content.find_level(key.as_str(), card_type) {
                 levels.push(level);
             }
             for variant in crate::domain::variants_of(key.as_str()) {
-                if let Some(level) = content.find_level(variant, CardType::Vocabulary) {
+                if let Some(level) = content.find_level(variant, card_type) {
                     levels.push(level);
                 }
             }
@@ -1781,5 +1786,83 @@ mod tests {
             .level_progress(JapaneseLevel::N5)
             .unwrap();
         assert_eq!(n5.words.total, 2);
+    }
+
+    /// Пример-карты не дают слову уровень: несколько примеров одного
+    /// слова не должны накачивать `learned` выше тотала уровня.
+    #[test]
+    fn example_cards_do_not_add_word_levels() {
+        // Arrange
+        let mut user = User::new(
+            "test@example.com".to_string(),
+            NativeLanguage::Russian,
+            None,
+        );
+        for sentence_id in 1..=3 {
+            let study_card = user
+                .create_card(Card::Example(crate::domain::ExampleCard::new(
+                    "猫",
+                    sentence_id,
+                )))
+                .unwrap();
+            user.knowledge_set_mut()
+                .mark_card_as_known(*study_card.card_id())
+                .unwrap();
+        }
+        let content = create_test_content_with_words(&[("猫", JapaneseLevel::N5)]);
+
+        // Act
+        user.recalculate_jlpt_progress(&content);
+
+        // Assert
+        let n5 = user
+            .jlpt_progress()
+            .level_progress(JapaneseLevel::N5)
+            .unwrap();
+        assert_eq!(n5.words.learned, 0, "examples are not word slots");
+        assert_eq!(n5.words.total, 1);
+    }
+
+    /// Словарная карта семьи и её пример дают уровню одну единицу: пример
+    /// не второй счёт, семья — один слот в каждом своём уровне.
+    #[test]
+    fn family_word_and_its_example_count_once_in_a_level() {
+        // Arrange
+        let mut user = User::new(
+            "test@example.com".to_string(),
+            NativeLanguage::Russian,
+            None,
+        );
+        let vocab = user.create_card(create_test_vocab_card("弱い")).unwrap();
+        user.knowledge_set_mut()
+            .mark_card_as_known(*vocab.card_id())
+            .unwrap();
+        let example = user
+            .create_card(Card::Example(crate::domain::ExampleCard::new("弱い", 7)))
+            .unwrap();
+        user.knowledge_set_mut()
+            .mark_card_as_known(*example.card_id())
+            .unwrap();
+        let content = create_test_content_with_words(&[
+            ("弱い", JapaneseLevel::N5),
+            ("弱", JapaneseLevel::N1),
+        ]);
+
+        // Act
+        user.recalculate_jlpt_progress(&content);
+
+        // Assert
+        let n5 = user
+            .jlpt_progress()
+            .level_progress(JapaneseLevel::N5)
+            .unwrap();
+        let n1 = user
+            .jlpt_progress()
+            .level_progress(JapaneseLevel::N1)
+            .unwrap();
+        assert_eq!(n5.words.learned, 1, "the family has one slot in N5");
+        assert_eq!(n5.words.total, 1);
+        assert_eq!(n1.words.learned, 1, "and one slot in N1");
+        assert_eq!(n1.words.total, 1);
     }
 }
