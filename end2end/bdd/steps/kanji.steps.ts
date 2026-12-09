@@ -61,20 +61,20 @@ const ARTLESS_N5_KANJI_URL_ENCODED = [
 ];
 
 When(
-  "пользователь перезагружает приложение с записью сетевых запросов",
+  "пользователь перезагружает приложение с залипшим Running и записью сетевых запросов",
   async ({ page }) => {
     reloadRequestLog = [];
-    // Both halves of the pre-cache gate must be fresh: a marker left by
-    // the earlier run would close the window before this reload's
-    // requests start, and a `Running` state left by an unfinished
-    // onboarding pass makes the startup skip pre-cache entirely
-    // (routes.rs, card_precache_loader.rs). The marker reset alone is
-    // not enough — the second run of this scenario proved it.
+    // The reload left a `Running` state from the unfinished onboarding
+    // pass: the store used to keep it and the startup skipped pre-cache.
+    // Seed that stale state deliberately so the scenario fails until the
+    // store treats `Running` from a previous page context as idle.
+    // The marker is cleared: a marker left by the earlier run would close
+    // the window before this reload's requests start.
     await page.evaluate(
       async ({ cacheName, marker, stateKey }) => {
-        // gloo-storage keeps the value as JSON; a raw "Idle" would only
+        // gloo-storage keeps the value as JSON; a raw value would only
         // load through the app's error fallback.
-        localStorage.setItem(stateKey, JSON.stringify("Idle"));
+        localStorage.setItem(stateKey, JSON.stringify("Running"));
         const cache = await caches.open(cacheName);
         for (const request of await cache.keys()) {
           if (request.url.endsWith(marker)) await cache.delete(request);

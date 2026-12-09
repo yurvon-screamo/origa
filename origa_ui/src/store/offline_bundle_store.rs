@@ -63,7 +63,14 @@ impl OfflineBundleStore {
     }
 
     pub fn new() -> Self {
-        let initial_state = Self::load_state();
+        let mut initial_state = Self::load_state();
+        // A `Running` state from a previous page context cannot have a live
+        // task behind it: reloads and closed tabs kill `spawn_local` work.
+        if initial_state == CardCacheState::Running {
+            tracing::warn!("Stale Running card cache state found, resetting to Idle");
+            initial_state = CardCacheState::Idle;
+            Self::save_state(initial_state);
+        }
         Self {
             card_cache_state: RwSignal::new(initial_state),
             card_cache_progress: RwSignal::new(PreCacheProgress::default()),
@@ -103,5 +110,66 @@ mod tests {
         );
 
         assert_eq!("invalid".parse::<CardCacheState>(), Err(()));
+    }
+}
+
+#[cfg(all(test, target_arch = "wasm32"))]
+mod wasm_tests {
+    use super::*;
+    use wasm_bindgen_test::*;
+
+    wasm_bindgen_test_configure!(run_in_browser);
+
+    fn clear_state() {
+        LocalStorage::delete(CARD_CACHE_STATE_KEY);
+    }
+
+    fn stored_state() -> Option<String> {
+        LocalStorage::get::<String>(CARD_CACHE_STATE_KEY).ok()
+    }
+
+    #[wasm_bindgen_test]
+    fn stale_running_state_is_reset_to_idle_on_creation() {
+        // Arrange
+        clear_state();
+        LocalStorage::set(CARD_CACHE_STATE_KEY, "Running").expect("seed stale Running");
+
+        // Act
+        let store = OfflineBundleStore::new();
+
+        // Assert
+        assert_eq!(store.card_cache_state.get(), CardCacheState::Idle);
+        assert_eq!(stored_state().as_deref(), Some("Idle"));
+        clear_state();
+    }
+
+    #[wasm_bindgen_test]
+    fn complete_state_survives_store_creation() {
+        // Arrange
+        clear_state();
+        LocalStorage::set(CARD_CACHE_STATE_KEY, "Complete").expect("seed Complete");
+
+        // Act
+        let store = OfflineBundleStore::new();
+
+        // Assert
+        assert_eq!(store.card_cache_state.get(), CardCacheState::Complete);
+        assert_eq!(stored_state().as_deref(), Some("Complete"));
+        clear_state();
+    }
+
+    #[wasm_bindgen_test]
+    fn idle_state_survives_store_creation() {
+        // Arrange
+        clear_state();
+        LocalStorage::set(CARD_CACHE_STATE_KEY, "Idle").expect("seed Idle");
+
+        // Act
+        let store = OfflineBundleStore::new();
+
+        // Assert
+        assert_eq!(store.card_cache_state.get(), CardCacheState::Idle);
+        assert_eq!(stored_state().as_deref(), Some("Idle"));
+        clear_state();
     }
 }
