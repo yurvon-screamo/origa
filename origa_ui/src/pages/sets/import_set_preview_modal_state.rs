@@ -5,7 +5,7 @@ use crate::repository::HybridUserRepository;
 use crate::utils::yield_to_browser;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use origa::domain::{User, WordImportOutcome, WordImportPreview, resolve_selection_duplicates};
+use origa::domain::{User, WordImportOutcome, WordImportPreview, resolve_selection_outcomes};
 use origa::traits::UserRepository;
 use origa::use_cases::{
     CreateCardsFromAnalysisResult, CreateCardsFromAnalysisUseCase, WordToCreate,
@@ -217,6 +217,9 @@ impl ImportPreviewModalState {
                 selected.insert(word);
             }
         });
+        let selected = self.selected_words.get();
+        self.preview_words
+            .update(|words| apply_selection_outcomes(words, &selected));
     }
 
     pub fn import_selected(
@@ -307,7 +310,7 @@ async fn load_current_user(
 }
 
 fn finalize_preview(
-    words_preview: Vec<PreviewWord>,
+    mut words_preview: Vec<PreviewWord>,
     preview_words: RwSignal<Vec<PreviewWord>>,
     selected_words: RwSignal<HashSet<String>>,
     is_loading_preview: RwSignal<bool>,
@@ -320,12 +323,28 @@ fn finalize_preview(
     // would fail them), so they start unselected.
     let words_to_select: HashSet<String> = words_preview
         .iter()
-        .filter(|w| w.outcome != WordImportOutcome::NoDictionaryEntry)
+        .filter(|w| w.base_outcome != WordImportOutcome::NoDictionaryEntry)
         .map(|w| w.word.clone())
         .collect();
+    apply_selection_outcomes(&mut words_preview, &words_to_select);
     preview_words.set(words_preview);
     selected_words.set(words_to_select);
     is_loading_preview.set(false);
+}
+
+/// Re-labels the rows after a selection change: the import collapses a family
+/// among the CHECKED rows, so the duplicate label must follow the selection.
+fn apply_selection_outcomes(words: &mut [PreviewWord], selected: &HashSet<String>) {
+    let outcomes = {
+        let rows: Vec<(&str, WordImportOutcome, Option<&str>)> = words
+            .iter()
+            .map(|word| (word.word.as_str(), word.base_outcome, word.lemma.as_deref()))
+            .collect();
+        resolve_selection_outcomes(&rows, selected)
+    };
+    for (word, outcome) in words.iter_mut().zip(outcomes) {
+        word.outcome = outcome;
+    }
 }
 
 /// Classifies every word through the domain import classifier
@@ -362,18 +381,6 @@ async fn build_set_preview_words(
         }
     }
 
-    // Second phase of the collapse: within one checked word family the
-    // canonical surface is the representative, the other form is a
-    // selection duplicate — whatever the input order.
-    let mut ordered: Vec<WordImportPreview> = flat
-        .iter()
-        .filter_map(|word| classified.get(*word).cloned())
-        .collect();
-    resolve_selection_duplicates(&mut ordered);
-    for preview in ordered {
-        classified.insert(preview.word.clone(), preview);
-    }
-
     let mut words_preview = Vec::with_capacity(flat.len());
     for (set_id, set_title, words) in groups {
         for word in words {
@@ -388,6 +395,8 @@ async fn build_set_preview_words(
                 word: word.clone(),
                 meaning: preview.meaning,
                 outcome: preview.outcome,
+                base_outcome: preview.base_outcome,
+                lemma: preview.lemma,
                 set_id: set_id.clone(),
                 set_title: set_title.clone(),
             });
@@ -402,5 +411,54 @@ fn performance_now_ms() -> impl Fn() -> f64 {
             .and_then(|w| w.performance())
             .map(|p| p.now())
             .unwrap_or(0.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn word(word: &str, lemma: Option<&str>) -> PreviewWord {
+        PreviewWord {
+            word: word.to_string(),
+            meaning: None,
+            outcome: WordImportOutcome::New,
+            base_outcome: WordImportOutcome::New,
+            lemma: lemma.map(str::to_string),
+            set_id: "set".to_string(),
+            set_title: "set".to_string(),
+        }
+    }
+
+    fn selected(words: &[&str]) -> HashSet<String> {
+        words.iter().map(|word| word.to_string()).collect()
+    }
+
+    /// Сняв 青い, пользователь импортирует 青 «как набрано» — строка больше
+    /// не может оставаться помеченной дублем.
+    #[test]
+    fn unchecking_the_iform_releases_the_base_row() {
+        let mut words = vec![word("青", Some("青")), word("青い", Some("青い"))];
+        apply_selection_outcomes(&mut words, &selected(&["青"]));
+        assert_eq!(words[0].outcome, WordImportOutcome::New);
+    }
+
+    /// Сняв канон, пользователь импортирует 青и-form — её метка тоже
+    /// снимается.
+    #[test]
+    fn unchecking_the_canonical_releases_the_variant_row() {
+        let mut words = vec![word("青", Some("青")), word("青い", Some("青い"))];
+        apply_selection_outcomes(&mut words, &selected(&["青い"]));
+        assert_eq!(words[1].outcome, WordImportOutcome::New);
+    }
+
+    /// Дефолтная пара: канон выбран вторым, но слот семьи его — основа
+    /// помечена дублем, как и предсказывает импорт.
+    #[test]
+    fn the_checked_pair_marks_the_base_as_duplicate() {
+        let mut words = vec![word("青", Some("青")), word("青い", Some("青い"))];
+        apply_selection_outcomes(&mut words, &selected(&["青", "青い"]));
+        assert_eq!(words[0].outcome, WordImportOutcome::DuplicateInSelection);
+        assert_eq!(words[1].outcome, WordImportOutcome::New);
     }
 }

@@ -377,6 +377,8 @@ mod tests {
             word: format!("{set}-{idx}"),
             meaning: None,
             outcome: origa::domain::WordImportOutcome::New,
+            base_outcome: origa::domain::WordImportOutcome::New,
+            lemma: None,
             set_id: set.to_string(),
             set_title: set.to_string(),
         }
