@@ -2685,37 +2685,6 @@ fn merge_transfers_loser_memory_when_winner_arrives_with_the_tombstone() {
 }
 
 #[test]
-fn cleanup_rebases_an_example_card_next_to_its_vocabulary_card() {
-    // Arrange: the vocabulary card 祭 exists, so the example 祭り follows it.
-    let mut set = KnowledgeSet::new();
-    set.study_cards.insert(
-        ulid::Ulid::new(),
-        StudyCard::new(Card::Vocabulary(VocabularyCard::new(
-            Question::new("祭".to_string()).unwrap(),
-        ))),
-    );
-    set.study_cards.insert(
-        ulid::Ulid::new(),
-        StudyCard::new(Card::Example(ExampleCard::new("祭り", 7))),
-    );
-
-    // Act
-    let report = set.cleanup_word_identity();
-
-    // Assert
-    assert_eq!(report.groups_merged, 0);
-    assert_eq!(report.examples_rebased, 1);
-    let example = set
-        .study_cards()
-        .values()
-        .find(|sc| matches!(sc.card(), Card::Example(_)))
-        .unwrap();
-    assert!(
-        matches!(example.card(), Card::Example(card) if card.word() == "祭" && card.sentence_id() == 7)
-    );
-}
-
-#[test]
 fn cleanup_resolves_duplicate_example_cards_by_key_and_sentence_id() {
     // Arrange: the family vocabulary card makes the examples merge.
     let mut set = KnowledgeSet::new();

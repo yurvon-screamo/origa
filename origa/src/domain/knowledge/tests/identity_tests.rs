@@ -118,6 +118,39 @@ mod companion_family {
 mod cleanup_examples {
     use super::*;
 
+    /// Словарная карта канона есть — пример под вариантом перебазируется
+    /// на поверхность канона (вторая ветка правила: ребейс разрешён).
+    #[test]
+    fn cleanup_rebases_an_example_card_next_to_its_vocabulary_card() {
+        // Arrange: the vocabulary card 祭 exists, so the example 祭り follows it.
+        let mut set = KnowledgeSet::new();
+        set.study_cards.insert(
+            ulid::Ulid::new(),
+            StudyCard::new(Card::Vocabulary(VocabularyCard::new(
+                Question::new("祭".to_string()).unwrap(),
+            ))),
+        );
+        set.study_cards.insert(
+            ulid::Ulid::new(),
+            StudyCard::new(Card::Example(ExampleCard::new("祭り", 7))),
+        );
+
+        // Act
+        let report = set.cleanup_word_identity();
+
+        // Assert
+        assert_eq!(report.groups_merged, 0);
+        assert_eq!(report.examples_rebased, 1);
+        let example = set
+            .study_cards()
+            .values()
+            .find(|sc| matches!(sc.card(), Card::Example(_)))
+            .unwrap();
+        assert!(
+            matches!(example.card(), Card::Example(card) if card.word() == "祭" && card.sentence_id() == 7)
+        );
+    }
+
     /// При карте-варианте 祭り и без канона выживает пример под поверхностью
     /// самой карты, а не пример под каноном с меньшим Ulid: иначе свой пример
     /// теряется, а сирота под 祭 остаётся.
