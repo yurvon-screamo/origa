@@ -362,7 +362,7 @@ def _s3_upload_client() -> BaseClient:
     """Return the shared boto3 S3 client used by every upload path.
 
     Credential-source contract: explicit environment credentials
-    (``AWS_ACCESS_KEY_ID`` set) take precedence over the local ``[origa]``
+    (``AWS_ACCESS_KEY_ID`` set) take precedence over the local ``[origa-t3]``
     profile for ALL scripts built on this transport (``deploy_cdn.py``).
     CI exports scoped keys through the environment; operator machines keep
     the profile in ~/.aws/credentials and export nothing, so each side gets

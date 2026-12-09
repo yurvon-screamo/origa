@@ -6,6 +6,10 @@ import { captureSimplePage } from "./simple-page.ts";
 export const loginScenario: ShotScenario = {
   ...descriptors["login"],
   async run({ page }, sink) {
-    await captureSimplePage(page, sink, "/login", "login-page", "login");
+    await captureSimplePage(page, sink, {
+      route: "/login",
+      marker: "login-page",
+      screen: "login",
+    });
   },
 };

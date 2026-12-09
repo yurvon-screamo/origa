@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 209281,
-  "sha256": "396fe9adaa12eaed0e478f3c492c2cb835776a6e17cdf2b53d578e22601bd62e",
-  "capturedAt": "2026-11-27T16:18:59.120Z",
-  "commit": "0cb1efaa8b8bb42addc661107550646f8ff27190",
-  "baseURL": "http://localhost:1421",
-  "cdnBaseUrl": "http://localhost:8082",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691/jft-card--home-jft--desktop-396fe9ad.png",
-  "uploadedSha256": "396fe9adaa12eaed0e478f3c492c2cb835776a6e17cdf2b53d578e22601bd62e",
-  "uploadedAt": "2026-11-27T16:22:32.561Z"
+  "bytes": 209056,
+  "sha256": "b13f6d6c825cfdc2e7c852f393901620926f4523cb78baece1c86bec498d6089",
+  "capturedAt": "2026-12-06T08:39:46.440Z",
+  "commit": "57005b9ba188557ecd07f041290863fdb95d1f9e",
+  "baseURL": "http://localhost:2302",
+  "cdnBaseUrl": "http://localhost:8962",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/jft-card--home-jft--desktop-f84c0b37.png",
+  "uploadedSha256": "f84c0b37902f9454e22b277f84317c3cdee1e10d4a3378fc3422810ad6b2d241",
+  "uploadedAt": "2026-11-28T12:38:55.977Z"
 }

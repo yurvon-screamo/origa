@@ -1110,28 +1110,24 @@ mod tests {
 mod tests_ko_vi_fallback {
     use super::*;
 
-    fn setup() {
-        if !is_kanji_loaded() {
-            let data = KanjiData {
-                kanji_json: r#"{
-                    "kanji": [
-                        {
-                            "kanji": "日",
-                            "jlpt": "N5",
-                            "used_in": 100,
-                            "description_ru": ["день", "солнце"],
-                            "description_en": ["day", "sun"],
-                            "radicals": ["一", "口"],
-                            "popular_words": ["日本"],
-                            "on_readings": ["NICHI"],
-                            "kun_readings": ["ひ"]
-                        }
-                    ]
-                }"#
-                .to_string(),
-            };
-            init_kanji(data).expect("Failed to init kanji dictionary");
-        }
+    fn fixture_database() -> KanjiDatabase {
+        let kanji_json = r#"{
+            "kanji": [
+                {
+                    "kanji": "日",
+                    "jlpt": "N5",
+                    "used_in": 100,
+                    "description_ru": ["день", "солнце"],
+                    "description_en": ["day", "sun"],
+                    "radicals": ["一", "口"],
+                    "popular_words": ["日本"],
+                    "on_readings": ["NICHI"],
+                    "kun_readings": ["ひ"]
+                }
+            ]
+        }"#;
+
+        KanjiDatabase::from_json(kanji_json).expect("fixture must parse")
     }
 
     #[test]
@@ -1190,8 +1186,8 @@ mod tests_ko_vi_fallback {
 
     #[test]
     fn korean_popular_words_fallback_is_english() {
-        setup();
-        let info = get_kanji_info("日").expect("日 must be in the test dictionary");
+        let db = fixture_database();
+        let info = db.get_kanji_info("日").expect("fixture kanji");
         let fallbacks = info.popular_words_with_translations(&NativeLanguage::Korean);
         assert!(!fallbacks.is_empty());
         assert!(

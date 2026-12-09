@@ -70,7 +70,7 @@ pub fn HomePage() -> impl IntoView {
                     >
                         {c.home_cta_primary}
                     </A>
-                    <a href=app_url class="btn" attr:data-umami-event="open_webapp">
+                    <a href=app_url class="btn" data-umami-event="open_webapp">
                         {c.home_cta_secondary}
                     </a>
                 </div>

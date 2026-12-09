@@ -1,4 +1,4 @@
-//! Read-only duplicate scan for existing decks (uwuwu#1463).
+//! Read-only duplicate scan for existing decks by checked key (uwuwu#1463/#1759).
 //!
 //! Word creation already collapses script and inflection variants through
 //! `from_text`. Re-tokenizing a stored word is not equivalent and was shown to
@@ -88,7 +88,7 @@ mod tests {
         // Assert
         assert_eq!(report.group_count(), 1);
         assert_eq!(report.duplicate_cards(), 1);
-        assert_eq!(report.groups[0].word, "食べる");
+        assert_eq!(report.groups[0].key, "食べる");
         assert_eq!(repository.saves.get(), 0);
     }
 }

@@ -2,7 +2,8 @@
 //!
 //! Cargo parses `cargo:` directives (warnings, rerun triggers, rustc-env
 //! injection) from a build script's **stdout** only; stderr is diverted to
-//! the sidecar `target/{profile}/build/<pkg>-<hash>/stderr`, which no one
+//! the sidecar `target/{profile}/build/<pkg>-<hash>/stderr` before cargo 1.100
+//! and `target/{profile}/build/<pkg>/<hash>/run/stderr` after it, which no one
 //! reads in a default `cargo build`/CI run (it surfaces only under `-vv`).
 //! A `cargo:warning=...` line printed with `eprintln!` is therefore a
 //! **silent** warning: the build operator never sees it. That exact bug
@@ -12,17 +13,22 @@
 //! nobody could tell (task #1483, PR #964).
 //!
 //! This suite pins the contract mechanically: no build script in the
-//! workspace may print a `cargo:` directive through `eprintln!`. It scans
-//! every crate-root `build.rs` for the literal pattern `eprintln!(` +
-//! (whitespace) + `"cargo:` — the bug shape, in both its single-line and
-//! rustfmt-wrapped forms. Genuine stderr diagnostics (messages that do not
-//! start with `cargo:`) stay legal: only the directive channel is guarded,
-//! not `eprintln!` itself.
+//! workspace may print a `cargo:` directive through a stderr write. The
+//! detector reads expressions, not one literal spelling: a directive held
+//! in a local binding, wrapped in `format!`, sent through `writeln!`
+//! on a stderr handle or written with `.write_all()` is the same bug.
+//! Genuine stderr diagnostics (messages that do not start with `cargo:`)
+//! stay legal: only the directive channel is guarded, not stderr itself.
 
 #![cfg(not(target_arch = "wasm32"))] // std::fs path walking (wasm-pack compiles this suite too)
 
 use std::fs;
 use std::path::{Path, PathBuf};
+
+#[path = "support/cargo_directive_scan.rs"]
+mod cargo_directive_scan;
+
+use cargo_directive_scan::prints_cargo_directive_to_stderr;
 
 /// Workspace root: the parent of this crate's directory (origa_ui sits
 /// directly under it). Fails loudly if the layout ever changes instead of
@@ -69,25 +75,6 @@ fn workspace_build_scripts() -> Vec<PathBuf> {
     scripts
 }
 
-/// True when the source text contains `eprintln!(` whose first string
-/// literal argument starts with `cargo:` — a directive routed to stderr.
-/// Handles both `eprintln!("cargo:...` and the rustfmt-wrapped
-/// `eprintln!(\n    "cargo:...` form; whitespace between the paren and the
-/// literal is insignificant.
-fn prints_cargo_directive_to_stderr(source: &str) -> bool {
-    let mut rest = source;
-    while let Some(pos) = rest.find("eprintln!(") {
-        let after = rest[pos + "eprintln!(".len()..]
-            .trim_start()
-            .trim_start_matches(['\n', '\r', ' ', '\t']);
-        if after.starts_with("\"cargo:") {
-            return true;
-        }
-        rest = &rest[pos + "eprintln!(".len()..];
-    }
-    false
-}
-
 #[test]
 fn no_build_script_prints_cargo_directives_to_stderr() {
     let scripts = workspace_build_scripts();
@@ -101,10 +88,11 @@ fn no_build_script_prints_cargo_directives_to_stderr() {
             fs::read_to_string(script).unwrap_or_else(|e| panic!("read {}: {e}", script.display()));
         assert!(
             !prints_cargo_directive_to_stderr(&source),
-            "{} prints a `cargo:` directive via eprintln! — cargo parses \
+            "{} prints a `cargo:` directive to stderr — cargo parses \
              directives from the build script's stdout only, so this warning \
-             is silently swallowed (stderr lands in target/*/build/*/stderr, \
-             invisible in a default build). Route it through println! like \
+             is silently swallowed (stderr lands in target/*/build/*/stderr \
+             or, on cargo 1.100, target/*/build/*/*/run/stderr — invisible in \
+             a default build). Route it through println! like \
              every other cargo: directive in the file (task #1483)",
             script.display()
         );
@@ -112,37 +100,52 @@ fn no_build_script_prints_cargo_directives_to_stderr() {
 }
 
 #[cfg(test)]
-mod detector_tests {
+mod scanner_tests {
     use super::prints_cargo_directive_to_stderr;
 
     #[test]
-    fn detects_single_line_form() {
-        assert!(prints_cargo_directive_to_stderr(
-            r#"eprintln!("cargo:warning=skipped");"#
-        ));
+    fn build_script_with_a_binding_directive_is_rejected() {
+        // Arrange
+        let source = r#"fn main() {
+    let warning = "cargo:warning=skipped set";
+    eprintln!("{}", warning);
+}"#;
+
+        // Act
+        let detected = prints_cargo_directive_to_stderr(source);
+
+        // Assert
+        assert!(detected);
     }
 
     #[test]
-    fn detects_rustfmt_wrapped_form() {
-        assert!(prints_cargo_directive_to_stderr(
-            "eprintln!(\n                \"cargo:warning=Skipping duolingo set: invalid level {:?}\",\n                level\n            );"
-        ));
+    fn build_script_with_a_writeln_to_stderr_is_rejected() {
+        // Arrange
+        let source = r#"use std::io;
+fn main() {
+    writeln!(io::stderr(), "cargo:rerun-if-changed={}", path).ok();
+}"#;
+
+        // Act
+        let detected = prints_cargo_directive_to_stderr(source);
+
+        // Assert
+        assert!(detected);
     }
 
     #[test]
-    fn ignores_plain_stderr_diagnostics() {
-        assert!(!prints_cargo_directive_to_stderr(
-            r#"eprintln!("progress: {} items done", n);"#
-        ));
-        assert!(!prints_cargo_directive_to_stderr(
-            r#"eprintln!("cargo not found in PATH");"#
-        ));
-    }
+    fn build_script_with_stdout_directives_is_accepted() {
+        // Arrange
+        let source = r#"fn main() {
+    let warning = "cargo:warning=ok";
+    println!("{}", warning);
+    eprintln!("progress: done");
+}"#;
 
-    #[test]
-    fn ignores_stdout_directives() {
-        assert!(!prints_cargo_directive_to_stderr(
-            r#"println!("cargo:warning=ok");"#
-        ));
+        // Act
+        let detected = prints_cargo_directive_to_stderr(source);
+
+        // Assert
+        assert!(!detected);
     }
 }

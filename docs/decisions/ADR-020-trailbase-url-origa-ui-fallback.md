@@ -192,12 +192,20 @@ test.
 ### A5: `.cargo/config.toml [env]` with `force = true`
 
 - **Pros:** Declarative; no build-script code.
-- **Cons:** The repo's `.cargo/config.toml` has no `[env]` section by design
-  (env vars come from the shell or build scripts). Adding `force = true` for
-  `TRAILBASE_URL` would silently override a developer's local backend, and is
-  inconsistent with how every other build-time var (`ORIGA_CDN_BASE_URL`, etc.)
-  is handled — via build scripts. Also does not solve the empty-string case
-  without `force`.
+- **Cons:** At the time of this decision (2026-07-02), the repo's `.cargo/config.toml`
+  had no `[env]` section by design (env vars come from the shell or build scripts).
+  A tauri-local `[env]` section (`IPHONEOS_DEPLOYMENT_TARGET`) existed then and
+  remains local to the tauri crate. Adding `force = true` for `TRAILBASE_URL`
+  would silently override a developer's local backend, and is inconsistent with
+  how every other build-time var (`ORIGA_CDN_BASE_URL`, etc.) is handled — via
+  build scripts. Also does not solve the empty-string case without `force`.
+- **Update (2026-11-29):** [uwuwu#1762](https://github.com/yurvon-screamo/uwuwu-hub/issues/1762)
+  / [origa#1004](https://github.com/yurvon-screamo/origa/pull/1004), merged
+  2026-11-29, added an `[env]` section to the root `.cargo/config.toml`:
+  `WASM_BINDGEN_TEST_TIMEOUT = { value = "180", force = true }`. The entry pins
+  the WASM test runner budget. It is not a `TRAILBASE_URL` fallback. The
+  tauri-local `[env]` is unchanged. The original objection stands: `force = true`
+  for `TRAILBASE_URL` would silently override a developer's local backend.
 - **Rejected.**
 
 ## Consequences

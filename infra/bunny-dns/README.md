@@ -132,8 +132,8 @@ curl -fsS -H "AccessKey: $BUNNY_API_KEY" https://api.bunny.net/compute/script \
 
 - **Right after a deploy:** run the probe and record `CurrentReleaseId` +
   `LastModified` (+ the source commit SHA/branch) in the task body — the
-  deploy record. Once the uptime poller is live (runbook
-  `docs/runbooks/uptime-monitoring.md`, uwuwu #421), every deploy also
+  deploy record. Once the uptime poller is live (runbook «Uptime Monitoring
+  Runbook (ADR-074)» in the project wiki, uwuwu #421), every deploy also
   produces exactly one CHANGED Telegram alert: your own CHANGED is the
   post-deploy confirmation, an unexplained one means someone overwrote you.
 - **Before closing the task:** re-run the probe — the pair must be unchanged

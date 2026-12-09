@@ -5,7 +5,7 @@ locale: ko
 meta_title: "Origa 시작하기 — 일본어 학습 앱"
 meta_description: "Origa를 설치하고, 로그인하고, 페이스와 수준을 고르고, 어휘를 가져오고, 첫 레슨을 끝내세요. 첫 설정 이후에는 오프라인으로 작동합니다."
 target_keywords: ["일본어 학습 앱 시작하기", "origa 사용법", "일본어 앱 설정", "origa 첫 레슨", "일본어 앱 온보딩"]
-lastmod: 2026-09-26
+lastmod: 2026-12-04
 status: ready
 ---
 
@@ -64,7 +64,7 @@ Origa는 iOS와 iPadOS(App Store), macOS(Mac App Store), Windows, Linux, Android
 
 - **텍스트.** 일본어 단어나 문장을 입력하거나 붙여 넣으세요. Origa가 토큰화하고 번역을 찾아, 만들 수 있는 카드의 미리보기를 보여줍니다. 남길 것을 고르세요.
 - **이미지.** 사진을 끌어다 놓거나 붙여 넣거나 파일을 고르세요. Origa가 기기에서 문자 인식(OCR)을 실행해 일본어 텍스트를 추출하고, 검토해서 추가합니다. 인식 모델은 이 기능을 처음 쓸 때 내려받습니다.
-- **오디오.** `.wav` 녹음을 올리세요. Origa가 기기에서 음성 인식 모델로 전사하고 인식된 단어를 추가합니다. OCR과 마찬가지로 모델은 첫 사용 때 내려받습니다.
+- **오디오.** `.wav` 녹음을 올리세요. Origa가 음성 인식으로 전사하고(대부분 플랫폼에서는 기기에서, macOS에서는 시스템 음성 인식 서비스로) 인식된 단어를 추가합니다. OCR과 마찬가지로 모델은 해당 플랫폼에서 첫 사용 때 내려받습니다.
 - **Anki 덱.** 기존 `.apkg` 파일을 가져오세요. Origa가 단어 필드와 번역 필드를 자동으로 찾아 카드를 들여옵니다.
 
 네 방법 모두에서 Origa가 가능한 범위에서 발음(후리가나), 품사, JLPT 수준을 채웁니다. 중복 단어는 건너뜁니다.
@@ -94,4 +94,4 @@ Origa는 iOS와 iPadOS(App Store), macOS(Mac App Store), Windows, Linux, Android
 
 - [레슨 작동 방식](/ko/docs/lesson): 복습 주기, 카드 유형, Origa가 복습 일정을 세우는 원리
 - [어휘](/ko/docs/vocabulary): 사전, 오디오, 단어 세트 가져오기
-- [캡처(OCR과 음성)](/ko/docs/capture): 기기 내 인식의 작동 방식과 한계
+- [캡처(OCR과 음성)](/ko/docs/capture): 인식의 작동 방식과 한계

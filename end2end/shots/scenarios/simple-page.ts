@@ -6,17 +6,19 @@ import type { ShotSink } from "../types.ts";
 export async function waitForAppReady(page: Page): Promise<void> {
   await page
     .locator("#origa-boot-splash")
-    .waitFor({ state: "detached", timeout: 10_000 })
-    .catch(() => undefined);
+    .waitFor({ state: "detached", timeout: 15_000 });
 }
 
 /**
- * The home mount sync is asynchronous: give the toast a short window to
- * appear before asserting it has gone. One wait for every home screenshot —
- * a toast caught mid-fade is a false diff on the next PR.
+ * The home mount sync is asynchronous: first give the toast a window to
+ * mount, then wait until it is gone. A toast caught mid-fade is a false
+ * diff on the next PR. One wait for every home screenshot.
  */
-export async function waitForSyncToast(page: Page): Promise<void> {
-  await page.waitForTimeout(300);
+export async function waitForSyncToastToDisappear(page: Page): Promise<void> {
+  const toast = page.locator('[data-testid^="toast-"]').first();
+  await toast
+    .waitFor({ state: "visible", timeout: 2_000 })
+    .catch(() => undefined);
   await expect(page.locator('[data-testid^="toast-"]')).toHaveCount(0, {
     timeout: 15_000,
   });
@@ -26,12 +28,19 @@ export async function waitForSyncToast(page: Page): Promise<void> {
 export async function captureSimplePage(
   page: Page,
   sink: ShotSink,
-  route: string,
-  marker: string,
-  screen: string,
+  capture: {
+    route: string;
+    marker: string;
+    screen: string;
+    /** An extra proof gate checked after the marker settles, before the shot. */
+    beforeShot?: () => Promise<void>;
+  },
 ): Promise<void> {
-  await page.goto(route);
-  await expect(page.getByTestId(marker)).toBeVisible({ timeout: 60_000 });
+  await page.goto(capture.route);
+  await expect(page.getByTestId(capture.marker)).toBeVisible({
+    timeout: 60_000,
+  });
   await waitForAppReady(page);
-  await sink.shot(screen);
+  await capture.beforeShot?.();
+  await sink.shot(capture.screen, { marker: capture.marker });
 }

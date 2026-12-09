@@ -13,7 +13,7 @@
 
 オリガ is an app for learning Japanese and preparing for the JLPT exam.
 
-Spaced repetition algorithms (FSRS), built-in OCR, text and audio recognition. AI processing runs locally on your device. An internet connection is needed only for the first sign-in and the initial content download.
+Spaced repetition algorithms (FSRS), built-in OCR, text and audio recognition. OCR and audio-file transcription run on your device (except on macOS, which uses the system speech recognition service); live speech recognition uses the OS service on macOS/iOS/Android and Whisper WASM elsewhere. An internet connection is needed for sign-in, content download and sync.
 
 **Website:** <https://origa.uwuwu.net> · **Web app:** <https://app.origa.uwuwu.net>
 
@@ -25,8 +25,8 @@ Spaced repetition algorithms (FSRS), built-in OCR, text and audio recognition. A
 
 * **Learn from your own content:** you choose what to study. The app adapts to what you already know and what you're reading, watching, or listening to right now.
 * **Smart algorithms:** FSRS spaced repetition system (like Anki) optimizes review intervals for each word.
-* **Privacy:** all AI models run locally on your device. Your photos, audio, and study activity are processed on-device and never uploaded.
-* **Offline-first:** full functionality without internet after the initial setup.
+* **Privacy:** the OCR model runs on your device — photos never leave it. Audio transcription also runs on-device, except on macOS where the system speech service is used. Live speech recognition uses the OS service on macOS/iOS/Android and Whisper WASM elsewhere.
+* **Offline-first:** reviews, dictionaries and card creation from photos work without internet.
 * **Cross-platform:** Web, Windows, Linux, macOS, Android, iOS.
 * **Learn in your language:** interface and dictionaries in Russian, English, Korean and Vietnamese (Indonesian and Spanish planned; Thai and Burmese under research).
 * **JLPT analytics:** track your current level and forecast your progress.

@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "kanji",
+  "screen": "kanji-detail-tabs",
+  "route": "/kanji",
+  "viewport": "mobile",
+  "locale": "ru-RU",
+  "width": 390,
+  "height": 844,
+  "fullPage": false,
+  "bytes": 236821,
+  "sha256": "6a8c49e5ba8db2d9dd1309ef6c4b30c4a6c2445e657a40f39f0ab368f10d17cc",
+  "capturedAt": "2026-12-09T09:42:10.900Z",
+  "commit": "04f3d76306d2bcf537312d1ebc0905220cb09d16",
+  "baseURL": "http://localhost:1420",
+  "cdnBaseUrl": "http://localhost:8080",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/kanji--kanji-detail-tabs--mobile-cf27fcd4.png",
+  "uploadedSha256": "cf27fcd4b28905bbb0b38f172f5721edfc251b552c3c00c8fd63f814c1d1ac9e",
+  "uploadedAt": "2026-12-08T03:42:43.262Z"
+}

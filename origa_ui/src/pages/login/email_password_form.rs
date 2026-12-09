@@ -94,6 +94,7 @@ pub fn EmailPasswordForm(
                     id=Signal::derive(|| "email".to_string())
                     name=Signal::derive(|| "email".to_string())
                     placeholder=Signal::derive(|| "example@mail.com".to_string())
+                    class=Signal::derive(|| "input-hint".to_string())
                     test_id=Signal::derive(|| "email-input".to_string())
                 />
             </div>

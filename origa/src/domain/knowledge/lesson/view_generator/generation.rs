@@ -23,6 +23,7 @@ pub(crate) fn generate_quiz(
     original_card: Card,
     same_type_cards: &[Card],
     lang: &NativeLanguage,
+    rng: &mut impl Rng,
 ) -> Result<LessonCardView, OrigaError> {
     match &original_card {
         Card::Vocabulary(_) | Card::Kanji(_) | Card::Grammar(_) | Card::Phrase(_) => {},
@@ -36,14 +37,13 @@ pub(crate) fn generate_quiz(
     let correct_text = answer_display_text(&correct_answer);
 
     let needed_distractors = QUIZ_OPTIONS_COUNT.saturating_sub(1);
-    let mut rng = rand::rng();
     let selected_distractors = collect_pos_filtered_distractors(
         &original_card,
         same_type_cards,
         &correct_text,
         lang,
         needed_distractors,
-        &mut rng,
+        rng,
     );
 
     if selected_distractors.len() < needed_distractors {
@@ -56,7 +56,7 @@ pub(crate) fn generate_quiz(
         .collect();
 
     options.push(QuizOption::new_simple(correct_text, true));
-    options.shuffle(&mut rand::rng());
+    options.shuffle(rng);
 
     let quiz = QuizCard::new(original_card, options, QuizMode::Single);
     Ok(LessonCardView::Quiz(quiz))
@@ -161,6 +161,7 @@ pub(crate) fn generate_phrase_quiz(
     original_card: Card,
     same_type_cards: &[Card],
     lang: &NativeLanguage,
+    rng: &mut impl Rng,
 ) -> Option<LessonCardView> {
     let phrase_card = match &original_card {
         Card::Phrase(pc) => pc,
@@ -191,7 +192,7 @@ pub(crate) fn generate_phrase_quiz(
         return None;
     }
 
-    distractors.shuffle(&mut rand::rng());
+    distractors.shuffle(rng);
 
     let max_distractors = QUIZ_OPTIONS_COUNT.saturating_sub(1);
     let selected: Vec<String> = distractors.into_iter().take(max_distractors).collect();
@@ -202,7 +203,7 @@ pub(crate) fn generate_phrase_quiz(
         .collect();
 
     options.push(QuizOption::new_simple(correct_text, true));
-    options.shuffle(&mut rand::rng());
+    options.shuffle(rng);
 
     Some(LessonCardView::PhraseListen {
         card: original_card,
@@ -215,6 +216,7 @@ pub(crate) fn generate_kanji_reading_quiz(
     original_card: Card,
     same_type_cards: &[Card],
     kanji_cache: &mut HashMap<String, &'static KanjiInfo>,
+    rng: &mut impl Rng,
 ) -> Result<LessonCardView, OrigaError> {
     let kanji_card = match &original_card {
         Card::Kanji(kc) => kc,
@@ -280,7 +282,7 @@ pub(crate) fn generate_kanji_reading_quiz(
     let correct_count = options.len();
 
     let mut distractors: Vec<String> =
-        collect_distractors(same_type_cards, &target_readings, kanji_cache);
+        collect_distractors(same_type_cards, &target_readings, kanji_cache, rng);
 
     if distractors.len() < 2 {
         return Ok(LessonCardView::Normal(original_card));
@@ -295,7 +297,7 @@ pub(crate) fn generate_kanji_reading_quiz(
         .collect();
 
     options.extend(distractor_options);
-    options.shuffle(&mut rand::rng());
+    options.shuffle(rng);
 
     let quiz = QuizCard::new(original_card, options, QuizMode::Multi);
     Ok(LessonCardView::KanjiReadingQuiz(quiz))
@@ -305,6 +307,7 @@ fn collect_distractors(
     same_type_cards: &[Card],
     target_readings: &[String],
     kanji_cache: &mut HashMap<String, &'static KanjiInfo>,
+    rng: &mut impl Rng,
 ) -> Vec<String> {
     let mut distractors: Vec<String> = same_type_cards
         .iter()
@@ -338,7 +341,7 @@ fn collect_distractors(
 
     let mut seen = std::collections::HashSet::new();
     distractors.retain(|r| seen.insert(r.clone()));
-    distractors.shuffle(&mut rand::rng());
+    distractors.shuffle(rng);
 
     distractors
 }
@@ -358,6 +361,7 @@ pub(crate) fn generate_grammar_quiz(
     original_card: Card,
     knowledge_set: &KnowledgeSet,
     lang: &NativeLanguage,
+    rng: &mut impl Rng,
 ) -> Result<LessonCardView, OrigaError> {
     let grammar_rule_card = match &original_card {
         Card::Grammar(grc) => grc,
@@ -395,9 +399,8 @@ pub(crate) fn generate_grammar_quiz(
         return Ok(LessonCardView::Normal(original_card));
     }
 
-    let mut rng = rand::rng();
     let word_text = matching_vocab
-        .choose(&mut rng)
+        .choose(rng)
         .unwrap_or(&matching_vocab[0])
         .clone();
 
@@ -425,7 +428,7 @@ pub(crate) fn generate_grammar_quiz(
         .map(|text| QuizOption::new_simple(text, false))
         .collect();
     options.push(QuizOption::new_simple(correct_text, true));
-    options.shuffle(&mut rng);
+    options.shuffle(rng);
 
     let quiz = QuizCard::new(original_card.clone(), options, QuizMode::Single);
 

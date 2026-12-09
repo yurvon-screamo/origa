@@ -1,7 +1,7 @@
 //! Furigana render for sentence EXAMPLES: the chunk's context ruby pairs
 //! (Tanaka B-line readings) take priority over the dictionary, so 頭 in
-//! 「頭を冷やせ。」 shows あたま instead of the lemma's first dictionary
-//! entry とう. Sits on [`furiganize_segments_with_ruby`] (domain), falls
+//! 「頭を冷やせ。」 shows アタマ instead of the lemma's first dictionary
+//! entry トウ. Sits on [`furiganize_segments_with_ruby`] (domain), falls
 //! back to the plain dictionary path when the sentence has no usable pairs.
 
 use std::collections::HashSet;

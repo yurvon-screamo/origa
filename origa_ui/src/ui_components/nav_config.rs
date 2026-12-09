@@ -47,6 +47,17 @@ impl NavRoute {
         }
     }
 
+    /// Short label for the mobile tab bar. The sidebar keeps `label()`:
+    /// six tabs share 390px, while the desktop sidebar has room for the
+    /// full counter name (and its baseline screenshots stay valid).
+    pub fn tab_label(self, i18n: &leptos_i18n::I18nContext<crate::i18n::Locale>) -> String {
+        let keys = i18n.get_keys();
+        match self {
+            Self::Counters => keys.home().counters_tab().inner().to_string(),
+            _ => self.label(i18n),
+        }
+    }
+
     pub fn is_active(self, path: &str) -> bool {
         match self {
             Self::Home => path.starts_with("/home") || path == "/" || path.is_empty(),

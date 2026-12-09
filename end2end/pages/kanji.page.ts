@@ -31,6 +31,8 @@ export class KanjiPage extends BasePage {
 
   readonly detailDeleteModal: Locator;
   readonly detailDeleteConfirmBtn: Locator;
+  // The canvas carries no data-testid; its class is the only stable marker.
+  readonly drawingCanvas: Locator;
 
   constructor(page: Page) {
     super(page);
@@ -63,6 +65,7 @@ export class KanjiPage extends BasePage {
     this.detailDeleteConfirmBtn = page.getByTestId(
       "kanji-detail-delete-modal-confirm",
     );
+    this.drawingCanvas = page.locator("canvas.kanji-drawing-canvas");
   }
 
   async goto(): Promise<void> {

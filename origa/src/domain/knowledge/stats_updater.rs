@@ -147,7 +147,7 @@ pub(crate) fn update_history(
     }
 }
 
-/// Учёт закрытия руки знакомства (docs/acquaintance-mode.md §4): дневной
+/// Учёт закрытия руки знакомства: дневной
 /// лимит тратится одной операцией на все карты руки; рейтинговый путь
 /// (`update_history`) для этих карт не вызывается.
 pub(crate) fn register_new_cards_without_rating(

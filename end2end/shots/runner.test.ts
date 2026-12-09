@@ -60,7 +60,10 @@ mock.module("./capture.ts", {
 
 mock.module("./bundle.ts", {
   namedExports: {
-    detectCdnBaseUrl: async () => "http://cdn.test:8080",
+    detectBakedEndpoints: async () => ({
+      trailbaseUrl: "http://localhost:4000",
+      cdnBaseUrl: "http://cdn.test:8080",
+    }),
   },
 });
 
@@ -73,7 +76,7 @@ mock.module("./scenarios/index.ts", {
       locale: "ru-RU" as const,
       preset: "fresh" as const,
       run: async (_context: ShotContext, sink: ShotSink) => {
-        await sink.shot("screen");
+        await sink.shot("screen", { marker: "screen-root" });
       },
     }),
   },
@@ -87,6 +90,7 @@ function runOptions(overrides: Partial<RunOptions> = {}): RunOptions {
   return {
     outDir: "/tmp/opencode/shots-runner-test",
     cdnBaseUrl: "http://cdn.test:8080",
+    trailbaseUrl: "http://localhost:4000",
     commit: "test",
     ...overrides,
   };
@@ -94,7 +98,7 @@ function runOptions(overrides: Partial<RunOptions> = {}): RunOptions {
 
 test("a scenario walks the desktop+mobile pair by default", async () => {
   walkedViewports.length = 0;
-  const entries = await runScenario(browser, "runner-mock", runOptions());
+  const { entries } = await runScenario(browser, "runner-mock", runOptions());
 
   assert.deepEqual(walkedViewports, ["desktop", "mobile"]);
   assert.deepEqual(
@@ -105,7 +109,7 @@ test("a scenario walks the desktop+mobile pair by default", async () => {
 
 test("an explicit viewports override narrows the walk", async () => {
   walkedViewports.length = 0;
-  const entries = await runScenario(
+  const { entries } = await runScenario(
     browser,
     "runner-mock",
     runOptions({ viewports: ["mobile"] }),

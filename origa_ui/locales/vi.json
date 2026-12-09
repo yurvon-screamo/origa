@@ -387,6 +387,7 @@
     "badge_words": "Từ",
     "badge_grammar": "Ngữ pháp",
     "counters_label": "Từ đếm",
+    "counters_tab": "Từ đếm",
     "statistics": "Thống kê",
     "learned": "Đã học",
     "in_progress": "Đang học",
@@ -695,7 +696,7 @@
   "feedback": {
     "title": "Báo cáo sự cố",
     "message_label": "Có gì sai?",
-    "message_placeholder": "MÔ TẢ VẤN ĐỀ",
+    "message_placeholder": "Mô tả vấn đề",
     "submit": "Gửi",
     "cancel": "Hủy",
     "sent": "Đã gửi",
@@ -705,7 +706,11 @@
     "release_only": "Gửi báo cáo có sẵn trong bản phát hành chính thức",
     "offline_hint": "Cần kết nối mạng",
     "translator_report": "Bản dịch sai?",
-    "lesson_report_aria": "Báo cáo sự cố với thẻ này"
+    "lesson_report_aria": "Báo cáo sự cố với thẻ này",
+    "comment_label": "Nhận xét (không bắt buộc)",
+    "reason_typo": "Lỗi chính tả",
+    "reason_translation": "Bản dịch sai",
+    "reason_no_audio": "Không có âm thanh"
   },
   "ui": {
     "card_not_studied": "Thẻ này chưa được học",

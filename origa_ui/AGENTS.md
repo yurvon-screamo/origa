@@ -213,3 +213,22 @@ cargo test -p origa_ui -- --nocapture  # with output
 ```
 
 Uses `rstest` for parameterized tests.
+
+### WASM component tests (full suite)
+
+The runner budget is pinned in the root `.cargo/config.toml`: `WASM_BINDGEN_TEST_TIMEOUT = 180 s`. The toolchain default of 20 s cuts a full suite short on a slow runner. Cargo passes `[env]` to the runner it spawns through `CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER`; no manual export is needed. In CI the job log must show the runner reporting that budget; the exact string depends on the wasm-bindgen version (`Set timeout to 180 seconds...` in 0.2.114).
+
+Start the hermetic CDN mirror first. Use the canonical corpus path (`$ORIGA_CDN_DIR`, otherwise `~/origa-cdn`). The script takes two arguments: root directory and port.
+
+```bash
+nohup python3 .github/scripts/serve-cdn-cors.py ~/origa-cdn 8080 > /tmp/cdn-mirror-access.log 2>&1 &
+curl -fsS -o /dev/null http://127.0.0.1:8080/manifest.json   # mirror ready
+TRAILBASE_URL=http://127.0.0.1:4000 ORIGA_CDN_BASE_URL=http://localhost:8080 \
+  wasm-pack test --headless --chrome origa_ui --features csr
+```
+
+Both env values are required. Without them the build bakes production defaults (ADR-020/023) and the run stops being hermetic. Ensure no TrailBase listener runs at the baked address. A live e2e harness on that port makes remote-write tests fail by design: it switches the use-case branch and hides the completion mutant. Stop the harness or bake another loopback port with no listener (ADR-092).
+
+CI does not run the suite in one session: the WASM job splits it into sequential groups by test-path filter (uwuwu#1800, variant В) — the full single session never finishes on CI runners (180 s budget hit, zero result lines; the hanging test is not established, known class in #1770). Reproduce the CI partition locally by appending the group's filter, e.g. `... --features csr -- pages::lesson`. A single full-session run remains a valid local check, not the CI contract.
+
+On a corpus without example clips `example_recall_autoplay_announces_with_generated_clip` fails deterministically (no `examples/audio/000000.opus` in the local corpus). The panic-hook cascade after it is unstable: the same test tree has produced one and two failed tests across runs (cause not established as of 29.11), so expect one or two until PR origa#999 lands. The pass count changes with suite size; do not pin it. This is not a regression of the 180 s budget; without the budget the same run stops at 20 s.

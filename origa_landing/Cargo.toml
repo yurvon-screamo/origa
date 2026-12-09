@@ -34,6 +34,7 @@ thiserror.workspace = true
 rstest = { workspace = true }
 tower = { workspace = true, features = ["util"] }
 http-body-util.workspace = true
+scraper.workspace = true
 
 [[test]]
 name = "redirect"
@@ -85,6 +86,11 @@ path = "tests/assets.rs"
 [[test]]
 name = "blog"
 path = "tests/blog.rs"
+required-features = ["ssr"]
+
+[[test]]
+name = "blog_audio_claims"
+path = "tests/blog_audio_claims.rs"
 required-features = ["ssr"]
 
 [features]

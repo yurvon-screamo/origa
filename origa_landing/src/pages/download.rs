@@ -60,7 +60,7 @@ pub fn DownloadPage() -> impl IntoView {
         <section class="download-hero">
             <h1 class="download-hero__title">{c.download_h1}</h1>
             <p class="download-hero__subtitle">{c.download_subtitle}</p>
-            <a class="download-hero__web" href=WEB_APP_URL attr:data-umami-event="open_webapp">
+            <a class="download-hero__web" href=WEB_APP_URL data-umami-event="open_webapp">
                 {c.download_web_link}
                 " →"
             </a>
@@ -178,7 +178,7 @@ fn DownloadCard(
 ) -> impl IntoView {
     let badge: AnyView = match (badge_href, badge_img, badge_alt) {
         (Some(href), Some(img), Some(alt)) => view! {
-            <a href=href class="download-appstore" attr:data-umami-event=badge_event>
+            <a href=href class="download-appstore" data-umami-event=badge_event>
                 <img src=img alt=alt loading="lazy"/>
             </a>
         }
@@ -195,7 +195,7 @@ fn DownloadCard(
                 "btn"
             };
             view! {
-                <a href=action.href class=class attr:data-umami-event=action.event>
+                <a href=action.href class=class data-umami-event=action.event>
                     {action.text}" →"
                 </a>
             }

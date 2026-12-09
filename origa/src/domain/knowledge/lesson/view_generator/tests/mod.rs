@@ -8,6 +8,7 @@ use ulid::Ulid;
 
 mod card_views;
 mod counter_views;
+mod determinism;
 mod filtering;
 mod kanji_reading_quiz;
 mod quiz;

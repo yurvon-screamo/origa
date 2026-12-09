@@ -5,7 +5,7 @@ locale: vi
 meta_title: "Ứng dụng học tiếng Nhật tốt nhất (2026)"
 meta_description: "Không có ứng dụng tiếng Nhật 'tốt nhất' duy nhất. Chỉ có bộ tốt nhất cho mục tiêu của bạn. Phân tích theo danh mục: từ vựng, hán tự, ngữ pháp, nghe, JLPT — hướng dẫn cho người mới bắt đầu học tiếng Nhật."
 target_keywords: ["ứng dụng học tiếng nhật tốt nhất", "app học tiếng nhật", "học tiếng nhật cho người mới bắt đầu", "app học tiếng nhật offline", "hán tự n5"]
-lastmod: 2026-10-12
+lastmod: 2026-12-05
 published: 2026-07-19
 status: ready
 ---
@@ -116,7 +116,7 @@ Có, hiện ứng dụng miễn phí trên mọi nền tảng.
 
 ### Có hoạt động ngoại tuyến không?
 
-Có. Các mô hình OCR và nhận dạng giọng nói chạy cục bộ, do đó tạo thẻ và ôn tập không cần internet.
+Có, ôn, tra và tạo thẻ từ ảnh cùng tệp âm thanh hoạt động ngoại tuyến trên các đường cục bộ. Trên macOS, phiên âm tệp dùng dịch vụ nhận dạng giọng nói của hệ thống; microphone trực tiếp trên macOS/iOS/Android dùng Apple hoặc Google.
 
 ### Nếu tôi chỉ học trên iPhone thì sao?
 

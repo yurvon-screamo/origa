@@ -5,7 +5,7 @@ locale: vi
 meta_title: "App học tiếng Nhật offline: 'ngoại tuyến' nghĩa là gì (2026)"
 meta_description: "'Ngoại tuyến' trong các ứng dụng khác nhau có nghĩa khác nhau: ôn ngoại tuyến, tra ngoại tuyến, AI ngoại tuyến. App học tiếng Nhật miễn phí offline nào thực sự hoạt động không cần internet và bạn đánh đổi gì."
 target_keywords: ["học tiếng nhật ngoại tuyến", "app học tiếng nhật offline", "app học tiếng nhật miễn phí offline", "app flashcard tiếng nhật offline"]
-lastmod: 2026-10-12
+lastmod: 2026-12-05
 published: 2026-07-21
 status: ready
 ---
@@ -14,7 +14,7 @@ status: ready
 
 # Ứng dụng tốt nhất học tiếng Nhật ngoại tuyến: "ngoại tuyến" thực sự có nghĩa gì
 
-"Ngoại tuyến" là một trong những từ có nghĩa là bất cứ điều gì bộ phận marketing cần. Một số ứng dụng tự gọi mình là "ngoại tuyến" vì thẻ của chúng hoạt động không cần kết nối. Những cái khác thì nghĩa là "từ điển được lưu sẵn cục bộ". Vài cái nghĩa là "mọi tính năng, kể cả OCR và nhận dạng giọng nói, chạy trên thiết bị". Khi bạn tìm ứng dụng tốt nhất để học tiếng Nhật ngoại tuyến, câu hỏi đầu tiên hữu ích là: ngoại tuyến *cái gì*?
+"Ngoại tuyến" là một trong những từ có nghĩa là bất cứ điều gì bộ phận marketing cần. Một số ứng dụng tự gọi mình là "ngoại tuyến" vì thẻ của chúng hoạt động không cần kết nối. Những cái khác thì nghĩa là "từ điển được lưu sẵn cục bộ". Vài cái nghĩa là "OCR và phiên âm tệp âm thanh chạy trên thiết bị". Khi bạn tìm ứng dụng tốt nhất để học tiếng Nhật ngoại tuyến, câu hỏi đầu tiên hữu ích là: ngoại tuyến *cái gì*?
 
 Đây là phân tích về việc ngoại tuyến có nghĩa gì trong các danh mục chính của ứng dụng học tiếng Nhật, bạn thực sự nhận được gì không có kết nối, và bạn từ bỏ gì. Bao gồm Origa, ứng dụng tôi đang phát triển, với giới hạn được nêu thẳng. Origa được dựng cho ngoại tuyến ưu tiên, nhưng ngoại tuyến ưu tiên không phải ngoại tuyến hoàn hảo.
 
@@ -34,8 +34,8 @@ Giúp tách biệt các lớp, vì ứng dụng trộn và khớp chúng:
 
 1. **Ôn ngoại tuyến.** Thẻ hiện có của bạn trên thiết bị. Bạn có thể ôn chúng không internet. Đây là tối thiểu.
 2. **Tra ngoại tuyến.** Từ điển trên thiết bị. Bạn có thể tìm một từ và nhận dịch không cần kết nối.
-3. **Tạo nội dung ngoại tuyến.** Bạn có thể thêm thẻ mới từ văn bản, từ ảnh (OCR), hoặc từ âm thanh (STT) mà không gửi dữ liệu đi đâu.
-4. **AI ngoại tuyến.** Các mô hình ngôn ngữ điều khiển OCR, nhận dạng giọng nói, tạo furigana, v.v., chạy trên thiết bị.
+3. **Tạo nội dung ngoại tuyến.** Bạn có thể thêm thẻ mới từ văn bản, ảnh (OCR) hoặc tệp âm thanh đã lưu (STT) mà không tải lên trên các đường cục bộ (trên macOS, tệp do dịch vụ hệ thống xử lý). Microphone trực tiếp trên macOS/iOS/Android dùng dịch vụ OS; trên các nền tảng khác, bản ghi được phiên âm cục bộ bằng Whisper WASM.
+4. **AI ngoại tuyến.** Mô hình OCR chạy trên thiết bị; phiên âm tệp âm thanh chạy trên thiết bị trên web, Windows, Linux, iOS và Android, còn trên macOS dùng dịch vụ hệ thống. Ghi âm trực tiếp đi theo cùng phân chia nền tảng.
 
 Một ứng dụng "ngoại tuyến" ở lớp 1 nhưng không ở lớp 3, trên thực tế, là ứng dụng ngừng phát triển ngay khi mất kết nối. Bạn có thể ôn thẻ hôm qua dưới tàu điện ngầm, nhưng không thể thêm thẻ mới từ manga bạn đang đọc. Đó là hạn chế thực, và là mức của đa số ứng dụng "ngoại tuyến".
 
@@ -77,11 +77,11 @@ Các ứng dụng này đi kèm từ điển trên thiết bị. Tra cứu làm 
 
 ### Ứng dụng học tích hợp với AI trên thiết bị (Origa thuộc nhóm này)
 
-**Lớp ngoại tuyến:** 1, 2, 3, và 4, theo thiết kế.
+**Lớp ngoại tuyến:** 1–4 cho ôn, tra, OCR và phiên âm tệp âm thanh (tệp trên macOS và microphone trực tiếp trên macOS/iOS/Android dùng dịch vụ OS, Apple hoặc Google; nơi khác là cục bộ).
 
-Origa được dựng để chạy ngoại tuyến từ đầu đến cuối. SRS hoạt động ngoại tuyến (lớp 1). Từ điển song ngữ trên thiết bị (lớp 2). Tạo thẻ từ ảnh hoặc ảnh chụp màn hình hoạt động ngoại tuyến (lớp 3) vì OCR (NDLOCR-Lite) chạy cục bộ (lớp 4). STT để thêm thẻ từ âm thanh cũng chạy cục bộ. Không có yêu cầu nào tới máy chủ trong luồng học bình thường.
+Origa được dựng theo hướng ngoại tuyến ưu tiên. SRS hoạt động ngoại tuyến (lớp 1). Từ điển song ngữ trên thiết bị (lớp 2). Tạo thẻ từ ảnh hoặc ảnh chụp màn hình hoạt động ngoại tuyến (lớp 3, 4) vì OCR (NDLOCR-Lite) chạy cục bộ. Phiên âm tệp âm thanh chạy trên thiết bị trên web, Windows, Linux, iOS và Android; trên macOS dùng dịch vụ nhận dạng giọng nói của Apple. Microphone trực tiếp trên macOS/iOS/Android dùng dịch vụ của Apple hoặc Google; trên các nền tảng khác, bản ghi được phiên âm cục bộ bằng Whisper WASM. Ôn, tra và tạo thẻ trên thiết bị không gọi máy chủ.
 
-Nói cách khác: nếu bạn muốn học tiếng Nhật trên chuyến bay 12 tiếng mà không phải trả tiền wifi, toàn bộ tính năng của Origa hoạt động. Cái khó nằm trong các hạn chế dưới đây.
+Trên chuyến bay 12 tiếng không có wifi, ôn, tra, OCR và phiên âm tệp âm thanh đã lưu vẫn hoạt động (trên macOS, tệp do dịch vụ của Apple xử lý). Ghi âm trực tiếp trên macOS/iOS/Android dùng dịch vụ OS. Các hạn chế ở bên dưới.
 
 ## Bảng điểm ngoại tuyến
 
@@ -94,7 +94,7 @@ Bốn lớp ở trên, áp dụng vào các ứng dụng trong hướng dẫn n�
 | Duolingo | Bài đã tải | Không | Không | Không |
 | WaniKani / Bunpro | Không (chỉ online) | Không | Không | Không |
 | Akebi / Imiwa / Shirabe Jisho | Danh sách đánh dấu, không SRS | Có | Không | Một phần |
-| Origa | Có | Có | Có, kể cả quét OCR | Có |
+| Origa | Có | Có | Có, kể cả OCR và tệp âm thanh | Có (tệp macOS và microphone trực tiếp trên macOS/iOS/Android dùng dịch vụ OS) |
 
 Bảng điểm là toàn bộ câu hỏi "ứng dụng ngoại tuyến tốt nhất" trong một cái nhìn: các dòng khác nhau ít ở ngôn ngữ quảng cáo hơn là ở chỗ chúng dừng ở lớp nào.
 
@@ -102,8 +102,8 @@ Bảng điểm là toàn bộ câu hỏi "ứng dụng ngoại tuyến tốt nh�
 
 Ngoại tuyến ưu tiên không miễn phí, và các đánh đổi đáng biết trước khi cam kết.
 
-- **Kích thước ứng dụng.** Các mô hình AI trên thiết bị lớn. Origa phát hành với NDLOCR-Lite và mô hình STT Whisper. Cộng lại, chúng thêm hàng trăm megabyte vào bản cài đặt. Ứng dụng đám mây giữ nhỏ vì công việc nặng xảy ra trên máy chủ.
-- **Pin và CPU.** OCR và STT cục bộ dùng bộ xử lý thiết bị. Trên điện thoại cũ, quét trang manga mất vài giây và làm ấm thiết bị. OCR đám mây nhanh hơn trên phần cứng chậm.
+- **Kích thước ứng dụng.** Các mô hình AI trên thiết bị lớn. Trên các đường dùng mô hình cục bộ, Origa phát hành với NDLOCR-Lite và mô hình STT Whisper. Cộng lại, chúng thêm hàng trăm megabyte vào bản cài đặt. Ứng dụng đám mây giữ nhỏ vì công việc nặng xảy ra trên máy chủ.
+- **Pin và CPU.** OCR và phiên âm tệp âm thanh cục bộ dùng bộ xử lý thiết bị (trên macOS, dịch vụ hệ thống xử lý tệp). Trên điện thoại cũ, quét trang manga mất vài giây và làm ấm thiết bị. OCR đám mây nhanh hơn trên phần cứng chậm.
 - **Trần độ chính xác.** Mô hình OCR và dịch đám mây thường chính xác hơn mô hình trên thiết bị, vì chúng có thể lớn hơn. NDLOCR-Lite là tốt; Vision API phía máy chủ của Google đôi khi tốt hơn. Khoảng cách đang hẹp lại, nhưng tồn tại.
 - **Cập nhật chậm hơn.** Ứng dụng đám mây cải thiện lặng lẽ trên máy chủ. Ứng dụng ngoại tuyến ưu tiên phát hành cập nhật mô hình như cập nhật ứng dụng. Bạn phải cập nhật ứng dụng để có mô hình OCR tốt hơn.
 
@@ -116,10 +116,10 @@ Cụ thể, để mọi tuyên bố đều kiểm tra được:
 - **SRS cục bộ.** FSRS chạy trên thiết bị. Ôn hoạt động trong chế độ máy bay.
 - **Từ điển cục bộ.** Từ điển song ngữ (tiếng Anh, tiếng Nga, tiếng Hàn và tiếng Việt kết hợp với tiếng Nhật) được đóng gói với ứng dụng.
 - **OCR cục bộ (NDLOCR-Lite).** Quét ảnh hoặc dán ảnh chụp màn hình, từ được nhận dạng trên thiết bị.
-- **STT cục bộ (Whisper).** Thêm thẻ từ âm thanh mà không gửi âm thanh đến máy chủ.
+- **Phiên âm tệp âm thanh (Whisper).** Thêm thẻ từ tệp đã lưu mà không tải lên trên web, Windows, Linux, iOS và Android; trên macOS dịch vụ hệ thống của Apple xử lý tệp, còn microphone trực tiếp trên macOS/iOS/Android dùng Apple hoặc Google.
 - **Tạo furigana cục bộ.** Furigana trên hán tự được tạo bởi mô hình trên thiết bị và ẩn tự động trên các hán tự bạn đã học.
 
-Không có tính năng nào trong luồng bình thường của Origa đòi hỏi kết nối internet. Điều duy nhất cần kết nối là tải xuống ban đầu và đồng bộ đám mây tùy chọn.
+Ôn, tra, OCR và phiên âm trên thiết bị không cần internet. Kết nối cần cho lần tải nội dung đầu, đồng bộ tùy chọn và nhận dạng trực tiếp qua dịch vụ OS trên macOS/iOS/Android.
 
 ## Những hạn chế đã biết
 
@@ -139,7 +139,7 @@ Nếu bạn thực sự không cần ngoại tuyến (bạn học ở nhà trên
 
 ### Origa có hoạt động hoàn toàn ngoại tuyến không?
 
-Có. OCR, STT, SRS, từ điển, và furigana đều chạy trên thiết bị. Bạn có thể học từ đầu đến cuối mà không cần internet sau khi cài đặt ban đầu.
+Sau lần tải nội dung ban đầu, ôn, tra và tạo thẻ từ ảnh cùng tệp âm thanh hoạt động ngoại tuyến trên các đường cục bộ. Trên macOS, phiên âm tệp dùng dịch vụ của Apple; microphone trực tiếp trên macOS/iOS/Android dùng dịch vụ của Apple hoặc Google. SRS, từ điển và furigana vẫn nằm trên thiết bị.
 
 ### Tại sao tôi muốn OCR ngoại tuyến?
 
@@ -151,7 +151,7 @@ Kích thước ứng dụng (hàng trăm MB cho mô hình AI), sử dụng pin k
 
 ### Tôi có thể đồng bộ Origa giữa các thiết bị không?
 
-Có, tùy chọn. Đồng bộ cần internet; mọi thứ khác hoạt động không cần.
+Có, tùy chọn. Đồng bộ cần internet; ghi âm trực tiếp trên macOS/iOS/Android dùng dịch vụ OS. Ôn, tra, OCR và phiên âm trên thiết bị hoạt động không cần kết nối.
 
 ### Anki có tốt hơn Origa cho ngoại tuyến không?
 

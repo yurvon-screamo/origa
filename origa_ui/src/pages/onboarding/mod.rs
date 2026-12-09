@@ -409,7 +409,16 @@ pub fn Onboarding() -> impl IntoView {
                             </Show>
                         </div>
 
-                        <div class="onboarding-actions mt-8 flex justify-between">
+                        <div
+                            class=move || {
+                                let mut class = "onboarding-actions mt-8 flex justify-between".to_string();
+                                if matches!(state.get().current_step, OnboardingStep::Scoring) {
+                                    class.push_str(" onboarding-actions--idle");
+                                }
+                                class
+                            }
+                            data-testid="onboarding-actions"
+                        >
                             <div>
                                 <Show when=move || state.get().is_first_step()>
                                     <Button
@@ -553,6 +562,7 @@ pub fn Onboarding() -> impl IntoView {
                                     }
                                 })
                                 test_id=Signal::derive(|| "onboarding-confirm".to_string())
+                                class=Signal::derive(|| "onboarding-confirm-modal".to_string())
                             >
                                 <div class="flex flex-col gap-4">
                                     <Text size=TextSize::Small variant=TypographyVariant::Muted>
@@ -572,7 +582,7 @@ pub fn Onboarding() -> impl IntoView {
                                             }
                                         }}
                                     </Text>
-                                    <div class="flex justify-end gap-3">
+                                    <div class="flex justify-end gap-3 onboarding-confirm-actions">
                                         <Button
                                             variant=ButtonVariant::Ghost
                                             on_click=Callback::new(move |_: leptos::ev::MouseEvent| {

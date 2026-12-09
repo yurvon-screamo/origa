@@ -3,6 +3,7 @@
 //! JSON-only — the index is small enough not to need an rkyv twin yet).
 
 use futures::future::join_all;
+
 use origa::dictionary::example::{
     ExampleDetail, cache_example_details, chunk_id_for_sentence, get_cached_example_detail,
     get_word_example_refs, init_example_index, is_example_chunk_loaded, is_examples_loaded,
@@ -11,14 +12,27 @@ use origa::domain::OrigaError;
 use origa::traits::CdnProvider;
 
 use crate::repository::cdn_provider;
+use crate::repository::trailbase_session::gate_sleep;
 
 /// CDN path of the generated TTS clip for an example sentence (#528).
 ///
 /// IndexTTS-2.5 batch output, shipped as immutable opus under
 /// `examples/audio/` (see `tts/` in the repo for the pipeline). The
-/// `{id:06d}` padding matches the batch filenames exactly.
+/// `{id:06d}` padding matches the batch filenames, with one pinned
+/// exception: a corrected recording may ship under a suffixed name
+/// (`014743-v2`) instead of overwriting the published immutable key.
 pub fn example_audio_path(sentence_id: u32) -> String {
-    format!("examples/audio/{sentence_id:06}.opus")
+    // #1981: the original recording of それは実際君の所為である speaks the
+    // dictionary reading しょい while that example renders the contextual
+    // せい (ADR-084). The regenerated clip says せい and ships under a NEW
+    // immutable key — overwriting the published key would poison the
+    // year-long edge cache (PR #182 class).
+    let file = if sentence_id == 14743 {
+        "014743-v2".to_string()
+    } else {
+        format!("{sentence_id:06}")
+    };
+    format!("examples/audio/{file}.opus")
 }
 
 const EXAMPLES_INDEX_PATH: &str = "examples/index.json";
@@ -36,10 +50,49 @@ fn try_mark_chunk_inflight(chunk_id: u32) -> bool {
 }
 
 fn unmark_chunk_inflight(chunk_id: u32) {
-    if let Ok(mut guard) = INFLIGHT_CHUNKS.write() {
-        if let Some(set) = guard.as_mut() {
-            set.remove(&chunk_id);
+    let mut guard = INFLIGHT_CHUNKS.write().unwrap_or_else(|e| e.into_inner());
+    if let Some(set) = guard.as_mut() {
+        set.remove(&chunk_id);
+    }
+}
+
+fn is_chunk_inflight(chunk_id: u32) -> bool {
+    INFLIGHT_CHUNKS
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .is_some_and(|set| set.contains(&chunk_id))
+}
+
+/// Wait budget for a competing fetch: 100 ms polls, up to 30 s on WASM.
+/// Native tests use the shared `gate_sleep`, which yields cooperatively
+/// instead of sleeping — the wall-clock budget applies only in the app.
+const CHUNK_WAIT_POLL_MS: u32 = 100;
+const CHUNK_WAIT_POLLS: usize = 300;
+
+/// Waits out a competing fetch of the same chunk. `Ok(true)` means this
+/// caller actually waited; `Ok(false)` means no fetch was in flight.
+/// A stuck mark ends in `chunk_wait_timeout` instead of an endless wait.
+async fn wait_for_chunk_fetch(chunk_id: u32) -> Result<bool, OrigaError> {
+    let mut waited = false;
+    for _ in 0..CHUNK_WAIT_POLLS {
+        if !is_chunk_inflight(chunk_id) {
+            return Ok(waited);
         }
+        waited = true;
+        gate_sleep(CHUNK_WAIT_POLL_MS).await;
+    }
+    if is_chunk_inflight(chunk_id) {
+        Err(chunk_wait_timeout(chunk_id))
+    } else {
+        Ok(waited)
+    }
+}
+
+fn chunk_wait_timeout(chunk_id: u32) -> OrigaError {
+    tracing::error!(chunk_id, "Example chunk fetch coordination timeout");
+    OrigaError::ExampleParseError {
+        reason: format!("chunk {chunk_id} fetch did not finish in time"),
     }
 }
 
@@ -66,8 +119,25 @@ pub async fn load_examples_via<P: CdnProvider>(provider: &P) -> Result<(), Origa
     if is_examples_loaded() {
         return Ok(());
     }
-    let json = provider.fetch_text(EXAMPLES_INDEX_PATH).await?;
-    init_example_index(&json)?;
+    // The index gates the whole examples family: its online failure (a
+    // 404 / broken deploy) kills examples for the session, so it follows
+    // the same severity gate as the chunks — and it is the most
+    // flood-safe point of the family (one fetch per startup). A payload
+    // that arrived but does not parse is a content bug and reports as
+    // `error!` regardless of connectivity.
+    let json = match provider.fetch_text(EXAMPLES_INDEX_PATH).await {
+        Ok(json) => json,
+        Err(e) => {
+            crate::tracing_console::report_network_failure(&format!(
+                "Examples index fetch failed: {e:?}"
+            ));
+            return Err(e);
+        },
+    };
+    if let Err(e) = init_example_index(&json) {
+        tracing::error!(error = ?e, "Examples index payload failed to parse");
+        return Err(e);
+    }
     tracing::info!(
         "Examples index loaded: {} words / {} sentences",
         origa::dictionary::example::example_word_count(),
@@ -76,31 +146,64 @@ pub async fn load_examples_via<P: CdnProvider>(provider: &P) -> Result<(), Origa
     Ok(())
 }
 
+async fn fetch_chunk_via<P: CdnProvider>(provider: &P, chunk_id: u32) -> Result<(), OrigaError> {
+    let path = format!("examples/data/s{chunk_id:04}.json");
+    match provider.fetch_text(&path).await {
+        Ok(json) => {
+            if let Err(e) = cache_example_details(&json) {
+                // The fetch succeeded, the payload did not parse/cache
+                // — a content bug regardless of connectivity (the same
+                // rule the JLPT loader pins). The fetch branch above
+                // carries the per-word bound note.
+                tracing::error!(
+                    chunk_id = chunk_id,
+                    error = ?e,
+                    "Example chunk payload failed to parse/cache"
+                );
+                return Err(e);
+            }
+        },
+        Err(e) => {
+            // Bounded per word view: `load_word_examples_via` may
+            // fetch up to three distinct chunks for one word, so a
+            // dead CDN costs up to three events per view (uwuwu#1454
+            // round 4 — the honest bound; single-flight dedups
+            // concurrent callers of the same chunk). Online failure
+            // of a load-bearing fetch is an incident, offline is
+            // expected degradation. Callers drop the `Err`, so
+            // without this the failure is fully silent.
+            crate::tracing_console::report_network_failure(&format!(
+                "Example chunk fetch failed: chunk {chunk_id}, {e:?}"
+            ));
+            return Err(e);
+        },
+    }
+    Ok(())
+}
+
 pub async fn load_example_detail_via<P: CdnProvider>(
     provider: &P,
     sentence_id: u32,
 ) -> Result<ExampleDetail, OrigaError> {
+    let chunk_id = chunk_id_for_sentence(sentence_id);
+    // The lesson prefetch and the card render resolve the same slot, and
+    // the examples page loads a batch with `join_all`. A loser of the
+    // single-flight race must wait for the winner to install the chunk:
+    // reading the cache while the fetch is still in flight is the race
+    // that produced a false «unavailable» card.
+    let waited = wait_for_chunk_fetch(chunk_id).await?;
     if let Some(detail) = get_cached_example_detail(sentence_id) {
         return Ok(detail);
     }
-    let chunk_id = chunk_id_for_sentence(sentence_id);
-    if !is_example_chunk_loaded(chunk_id) && try_mark_chunk_inflight(chunk_id) {
-        let path = format!("examples/data/s{chunk_id:04}.json");
-        match provider.fetch_text(&path).await {
-            Ok(json) => {
-                if let Err(e) = cache_example_details(&json) {
-                    unmark_chunk_inflight(chunk_id);
-                    return Err(e);
-                }
-            },
-            Err(e) => {
-                unmark_chunk_inflight(chunk_id);
-                return Err(e);
-            },
-        }
+    // The winner owns this wave's outcome. A caller that waited must not
+    // start a second fetch when the winner fails: that would turn one
+    // request into N sequential requests and N incident events. The next
+    // call, which does not wait, owns the retry.
+    if !waited && !is_example_chunk_loaded(chunk_id) && try_mark_chunk_inflight(chunk_id) {
+        let fetched = fetch_chunk_via(provider, chunk_id).await;
         unmark_chunk_inflight(chunk_id);
+        fetched?;
     }
-    // Another task's fetch may still be in flight; the cache may lag.
     get_cached_example_detail(sentence_id).ok_or(OrigaError::ExampleParseError {
         reason: format!("sentence {sentence_id} not present in chunk {chunk_id}"),
     })

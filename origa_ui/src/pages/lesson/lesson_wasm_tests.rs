@@ -9,7 +9,7 @@ use std::collections::HashSet;
 
 use leptos::prelude::*;
 use leptos::task::tick;
-use wasm_bindgen::JsCast;
+use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_test::*;
 
 use super::answer_display::CardAnswerDisplay;
@@ -29,7 +29,7 @@ use super::quiz_options_multi::QuizOptionsMulti;
 use super::yesno_card_view::YesNoCardView;
 use crate::test_support::{
     create_wrapper, mount_to_wrapper, mount_with_i18n, mount_with_router_and_stores, provide_i18n,
-    shared_cell, wait_until,
+    shared_cell, test_user, wait_until,
 };
 
 wasm_bindgen_test_configure!(run_in_browser);
@@ -468,8 +468,8 @@ async fn phrase_question_and_answer_render_the_same_reading() {
         .text_content()
         .unwrap();
 
-    assert_eq!(question_reading, "ひどく");
-    assert_eq!(answer_reading, "ひどく");
+    assert_eq!(question_reading, "ヒドク");
+    assert_eq!(answer_reading, "ヒドク");
 
     // Control: without the opt-in prop the spans-first path is unchanged.
     let plain = create_wrapper();
@@ -494,9 +494,134 @@ async fn phrase_question_and_answer_render_the_same_reading() {
             .unwrap()
             .text_content()
             .unwrap(),
-        "むご"
+        "ムゴ"
     );
     reset_precomputed_store();
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// LessonHeader: an empty queue must not report progress (uwuwu#1939)
+// ═══════════════════════════════════════════════════════════════════════
+
+mod header_progress_visibility {
+    use super::*;
+    use crate::pages::lesson::acquaintance_state::{
+        AcquaintanceContext, AcquaintanceStage, AcquaintanceState,
+    };
+    use crate::pages::lesson::header::LessonHeader;
+    use crate::pages::lesson::lesson_state::LessonState;
+    use origa::domain::{AcquaintanceHand, CardType, LessonCard, LessonCardView};
+    use ulid::Ulid;
+
+    fn acq_context() -> AcquaintanceContext {
+        let state = RwSignal::new(AcquaintanceState::default());
+        state.update(|s| {
+            s.stage = AcquaintanceStage::Training;
+            s.hand = Some(
+                AcquaintanceHand::new(vec![(Ulid::new(), CardType::Vocabulary)])
+                    .expect("one-card hand"),
+            );
+        });
+        AcquaintanceContext {
+            repository: crate::repository::HybridUserRepository::new(),
+            state,
+            slides: RwSignal::new(Vec::new()),
+            known_kanji: RwSignal::new(HashSet::new()),
+            native_language: RwSignal::new(origa::domain::NativeLanguage::Russian),
+            current_card: RwSignal::new(None),
+            showing_answer: RwSignal::new(false),
+            audio_front: RwSignal::new(false),
+        }
+    }
+
+    async fn mount_header(
+        state: LessonState,
+        hand: Option<AcquaintanceContext>,
+    ) -> (
+        web_sys::Element,
+        leptos::mount::UnmountHandle<leptos::tachys::view::any_view::AnyViewState>,
+    ) {
+        let wrapper = create_wrapper();
+        let lesson_ctx = crate::pages::lesson::LessonContext {
+            repository: crate::repository::HybridUserRepository::new(),
+            lesson_state: RwSignal::new(state),
+            is_completed: RwSignal::new(false),
+            reload_trigger: RwSignal::new(0),
+            is_muted: RwSignal::new(false),
+            known_kanji: RwSignal::new(HashSet::new()),
+            native_language: RwSignal::new(origa::domain::NativeLanguage::Russian),
+            audio_mode_active: Memo::new(|_| false),
+            counter_binding_step: RwSignal::new(None),
+        };
+        let mount =
+            mount_with_router_and_stores(&wrapper, Some(test_user("header-progress")), move || {
+                provide_context(lesson_ctx.clone());
+                if let Some(hand) = hand.clone() {
+                    provide_context(hand);
+                }
+                view! { <LessonHeader /> }.into_any()
+            });
+        tick().await;
+        (wrapper, mount)
+    }
+
+    #[wasm_bindgen_test]
+    async fn empty_lesson_hides_progress_and_the_hand_strip() {
+        let (wrapper, _mount) = mount_header(LessonState::default(), None).await;
+        for test_id in ["lesson-progress-text", "acquaintance-strip"] {
+            assert!(
+                wrapper
+                    .query_selector(&format!("[data-testid=\"{test_id}\"]"))
+                    .unwrap()
+                    .is_none(),
+                "{test_id} must not render for an empty queue without a hand"
+            );
+        }
+    }
+
+    #[wasm_bindgen_test]
+    async fn non_empty_lesson_keeps_the_common_counter() {
+        let mut state = LessonState::default();
+        let id = Ulid::new();
+        state.card_ids.push(id);
+        state.cards.insert(
+            id,
+            LessonCard::new(
+                id,
+                LessonCardView::Normal(vocab_card_fixture("温度")),
+                false,
+            ),
+        );
+        let (wrapper, _mount) = mount_header(state, None).await;
+        assert!(
+            wrapper
+                .query_selector("[data-testid=\"lesson-progress-text\"]")
+                .unwrap()
+                .is_some(),
+            "a non-empty lesson must keep the common counter; DOM: {}",
+            wrapper.inner_html()
+        );
+    }
+
+    #[wasm_bindgen_test]
+    async fn empty_queue_with_active_hand_keeps_the_hand_strip() {
+        let (wrapper, _mount) = mount_header(LessonState::default(), Some(acq_context())).await;
+        assert!(
+            wrapper
+                .query_selector("[data-testid=\"acquaintance-strip\"]")
+                .unwrap()
+                .is_some(),
+            "the hand strip owns the header while the hand is active, even with an empty queue; DOM: {}",
+            wrapper.inner_html()
+        );
+        assert!(
+            wrapper
+                .query_selector("[data-testid=\"lesson-progress-text\"]")
+                .unwrap()
+                .is_none(),
+            "the common counter must not compete with the hand strip"
+        );
+    }
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -860,6 +985,79 @@ fn yesno_fixture(is_correct: bool) -> origa::domain::YesNoCard {
         "ねこです。".to_string(),
         is_correct,
     )
+}
+
+/// The wasm harness mounts into bare HTML without the built stylesheet.
+/// Inject the real one so computed margins match the shipped app.
+fn inject_lesson_stylesheet() {
+    crate::test_support::inject_app_stylesheet();
+}
+
+fn computed_margin_top(element: &web_sys::Element) -> String {
+    web_sys::window()
+        .expect("window in browser test")
+        .get_computed_style(element)
+        .expect("getComputedStyle resolves")
+        .expect("element has a computed style")
+        .get_property_value("margin-top")
+        .expect("margin-top is a string")
+}
+
+#[wasm_bindgen_test]
+async fn yesno_action_rows_share_one_gap_below_the_card() {
+    // Arrange
+    inject_lesson_stylesheet();
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <YesNoCardView
+                yesno_card=yesno_fixture(true)
+                show_result=Signal::from(false)
+                selected_answer=None
+                on_answer=Callback::new(|_: bool| {})
+                on_dont_know=Callback::new(|()| {})
+                dont_know_selected=Signal::from(false)
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    // Act
+    let no_button = wrapper
+        .query_selector("[data-testid=\"yesno-no-btn\"]")
+        .unwrap()
+        .expect("НЕТ button renders");
+    let no_row = no_button.parent_element().expect("row has a parent");
+    let dont_know = wrapper
+        .query_selector("[data-testid=\"yesno-dont-know-btn\"]")
+        .unwrap()
+        .expect("«Не знаю» button renders");
+    let card = wrapper
+        .query_selector("[data-testid=\"lesson-card-root\"]")
+        .unwrap()
+        .expect("lesson card renders");
+    let no_margin = computed_margin_top(&no_row);
+    let dont_know_margin = computed_margin_top(&dont_know);
+    let gap = no_row.get_bounding_client_rect().top() - card.get_bounding_client_rect().bottom();
+
+    // Assert
+    assert_eq!(
+        dont_know_margin, "16px",
+        "the fallback row keeps its 16px gap"
+    );
+    assert_eq!(
+        no_margin, dont_know_margin,
+        "both action rows must share the same gap below the card"
+    );
+    // Контракт mt-4 (16 px), как у кнопки «Не знаю». Допуск ±0,5 px
+    // покрывает субпиксельное округление границ, но не 12 или 20 px.
+    assert!(
+        (gap - 16.0).abs() < 0.5,
+        "the gap below the card is 16px ±0.5, got {gap}"
+    );
 }
 
 #[wasm_bindgen_test]
@@ -4163,7 +4361,7 @@ mod acquaintance_presentation {
         assert!(html.contains("свет"), "значение остаётся на слайде");
     }
 
-    // Статичная версия знака рядом с анимацией (спека §8.2): на сложных
+    // Статичная версия знака рядом с анимацией: на сложных
     // кандзи одна анимация не даёт зафиксировать форму. Оба элемента —
     // сиблинги одного flex-контейнера (двухколоночная раскладка).
     #[wasm_bindgen_test]
@@ -4446,7 +4644,7 @@ mod acquaintance_presentation {
         );
     }
 
-    // Порядок контент-блоков грам-слайда (спека §8.2): определение
+    // Порядок контент-блоков грам-слайда: определение
     // (explanation) идёт сразу за коротким описанием — ДО таблиц
     // образования и примеров (юзер-репорт: «тяжело понять, что это
     // вообще такое»).
@@ -4629,6 +4827,45 @@ async fn audio_recall_revealed_answer_shows_word_and_rating_buttons() {
             .is_some(),
         "the tags-row replay must render on the answer side"
     );
+}
+
+/// ADR-029: the action row is a sibling of the card, never a child of
+/// its vertically centered body. A self-assessment row inside the card
+/// hangs in the middle and leaves empty paper below it (uwuwu#1939).
+#[wasm_bindgen_test]
+async fn audio_recall_answer_actions_are_siblings_of_the_card() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <AudioRecallCardView
+                card=vocab_card_fixture("温度")
+                show_result=Signal::from(true)
+                on_answer=Callback::new(|_: bool| {})
+                on_reveal=Callback::new(|()| {})
+                on_replay=Callback::new(|()| {})
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let card = wrapper
+        .query_selector("[data-testid=\"audio-recall-card-root\"]")
+        .unwrap()
+        .expect("audio recall card root must render");
+    for test_id in ["audio-recall-know-btn", "audio-recall-dont-know-btn"] {
+        let selector = format!("[data-testid=\"{test_id}\"]");
+        assert!(
+            wrapper.query_selector(&selector).unwrap().is_some(),
+            "{test_id} must remain on the answer side"
+        );
+        assert!(
+            card.query_selector(&selector).unwrap().is_none(),
+            "{test_id} must be a sibling of the card, not its child"
+        );
+    }
 }
 
 #[wasm_bindgen_test]
@@ -5395,18 +5632,51 @@ mod know_confirm_dispose {
         /// spawned task even when the test runner itself does not fail
         /// the test on it (dev profile uses unwinding).
         static TASK_PANIC_SEEN: Cell<bool> = const { Cell::new(false) };
+        static HOOK_ARMED: Cell<bool> = const { Cell::new(false) };
     }
 
-    fn arm_task_panic_detector() {
+    /// Arming tolerates a foreign panic unwinding on the single wasm
+    /// thread: std refuses `set_hook` while any panic is in flight, and
+    /// the suite order is a codegen-unit artifact that reshuffles on any
+    /// source change (uwuwu#1454 fix round) — a predecessor test's late
+    /// disposal panic can be mid-unwind exactly when this test arms.
+    /// Retry across ticks; if the thread never quiets (a real earlier
+    /// panic leaves the thread's panic counter non-zero for the rest of
+    /// the page — std refuses hook modification forever after), degrade
+    /// to an unarmed run instead of amplifying the foreign cascade into
+    /// this test's failure (uwuwu#1454 round 6 review: the cascade
+    /// itself has no owner; this test only refuses to add to it).
+    async fn arm_task_panic_detector() {
         TASK_PANIC_SEEN.with(|flag| flag.set(false));
-        static INSTALL: std::sync::Once = std::sync::Once::new();
-        INSTALL.call_once(|| {
+        if HOOK_ARMED.with(Cell::get) {
+            return;
+        }
+        let install = || {
             let previous = std::panic::take_hook();
             std::panic::set_hook(Box::new(move |info| {
                 TASK_PANIC_SEEN.with(|flag| flag.set(true));
                 previous(info);
             }));
-        });
+        };
+        for _ in 0..50 {
+            let attempt = std::panic::catch_unwind(std::panic::AssertUnwindSafe(install));
+            if attempt.is_ok() {
+                HOOK_ARMED.set(true);
+                return;
+            }
+            // A foreign panic is mid-unwind; let it drain, then retry.
+            gloo_timers::future::TimeoutFuture::new(10).await;
+        }
+        // Unarmed run: late task panics go undetected by THIS test (the
+        // runner still fails the test that owns the panic). The detector
+        // must not become a second failure on top of a foreign one — but
+        // the silent green would guarantee nothing, so leave a trace on
+        // the browser console (captured by the test runner; the
+        // `tracing` subscribers of the test binary buffer without
+        // printing, so the console API is the reachable channel here).
+        web_sys::console::warn_1(&JsValue::from_str(
+            "task-panic detector unarmed: a foreign panic kept the thread's panic counter non-zero; late-panic detection is off for this run",
+        ));
     }
 
     fn assert_no_task_panic(context: &str) {
@@ -5490,7 +5760,7 @@ mod know_confirm_dispose {
     /// into a spawned task — that fail-loud behavior is intentional.
     #[wasm_bindgen_test]
     async fn know_confirm_survives_page_disposal_without_panic() {
-        arm_task_panic_detector();
+        arm_task_panic_detector().await;
         let card_id = Ulid::new();
         let wrapper = create_wrapper();
         let handle = mount_disposable(&wrapper, move || {
@@ -5538,6 +5808,9 @@ mod know_confirm_dispose {
         use origa::domain::{Card, Question, VocabularyCard};
         use origa::traits::UserRepository;
 
+        // Cleanup below calls the repository's remote delete: pin the
+        // no-listener invariant so it cannot reach a live backend.
+        crate::test_support::require_dead_trailbase().await;
         let repo = HybridUserRepository::new();
 
         // The session-scoped current-user read (GH #634) resolves the seeded
@@ -5947,17 +6220,15 @@ async fn example_recall_autoplay_announces_with_generated_clip() {
         "precondition: clip not cached before mount"
     );
 
-    // Environment gate: the CI workflow composes ORIGA_CDN_BASE_URL from a
-    // repo variable that is not defined, so every CDN fetch on a runner
-    // fails — this test needs a reachable CDN (it asserts a real prefetch).
-    // Where the CDN is unreachable the card cannot even render its data,
-    // so the guard below is a soft skip, not a weakened assertion.
+    // The CDN corpus snapshot may lack this example's audio. Without the
+    // detail the card cannot render at all, so this is a soft skip (with a
+    // visible marker), not a weakened assertion.
     if crate::loaders::example_loader::load_example_detail(0)
         .await
         .is_err()
     {
-        tracing::warn!(
-            "CDN unreachable in this environment — skipping the autoplay regression test"
+        crate::test_support::log_corpus_skip(
+            "example autoplay: CDN corpus snapshot older than code (examples/audio unavailable)",
         );
         return;
     }
@@ -6068,13 +6339,15 @@ async fn example_recall_failed_load_is_not_a_dead_end() {
 /// sentence off-center (owner report: «текст прибивает к краям»).
 #[wasm_bindgen_test]
 async fn example_reveal_button_lives_inside_centered_group() {
-    // The reveal renders only once the example detail loads — same CDN
-    // gate as the autoplay test (a runner without CDN access soft-skips).
+    // The reveal renders only once the example detail loads — the same
+    // marked CDN gate as the autoplay test (a stale corpus soft-skips).
     if crate::loaders::example_loader::load_example_detail(0)
         .await
         .is_err()
     {
-        tracing::warn!("CDN unreachable — skipping the reveal placement guard");
+        crate::test_support::log_corpus_skip(
+            "example reveal placement: CDN corpus snapshot older than code (example detail unavailable)",
+        );
         return;
     }
 
@@ -6393,6 +6666,105 @@ mod counter_pack_contract {
                 .unwrap(),
             "Some(1)",
             "the common counter step follows the pack"
+        );
+    }
+
+    /// uwuwu#1038: the shared path resolver must emit the generator's exact
+    /// key — a swapped suffix/number/reading here means a silent 404 that
+    /// only users without TTS would notice. Pure: independent of the global
+    /// registry that earlier suites seed with fixture readings.
+    #[wasm_bindgen_test]
+    fn counter_binding_path_matches_the_generator_key() {
+        use crate::pages::lesson::counter_bindings_session::binding_audio_path;
+
+        assert_eq!(
+            binding_audio_path("本", 1, "いっぽん"),
+            "counters/audio/0000000000VM1C06BD9N2EDTTS.opus"
+        );
+        assert_ne!(
+            binding_audio_path("本", 1, "いっぽん"),
+            binding_audio_path("本", 2, "いっぽん"),
+            "number is part of the key"
+        );
+    }
+
+    /// uwuwu#1038: the reveal channel prefetches the recorded clip from the
+    /// CDN (blob-URL cache is the deterministic discriminator, like #528).
+    /// The global counter registry is fixture-seeded by other suites, so
+    /// this drives the same helper the reveal calls with a real clip key.
+    #[wasm_bindgen_test]
+    async fn counter_binding_clip_is_prefetched_cdn_first() {
+        use crate::pages::lesson::counter_bindings_session::{
+            binding_audio_path, play_binding_audio,
+        };
+        use crate::repository::cdn_provider::{cdn, fetch_text_verified, get_cached_blob_url};
+        use origa::traits::CdnProvider;
+
+        // A clip no other suite drives (本 × 1 is used by the key pin).
+        let clip = binding_audio_path("つ", 5, "いつつ");
+        // The CDN corpus snapshot may predate counters/audio/ — a stale
+        // corpus, not a broken seed, so this skip stays legal under CI.
+        // Mark it visibly instead of a silent warn: fetch_bytes only probes
+        // availability, it does not touch the blob-URL cache this test
+        // observes.
+        if fetch_text_verified("counters/counters.json").await.is_err()
+            || cdn().fetch_bytes(&clip).await.is_err()
+        {
+            crate::test_support::log_corpus_skip(
+                "counter clip prefetch: CDN corpus snapshot older than code (counters/audio unavailable)",
+            );
+            return;
+        }
+        assert!(
+            get_cached_blob_url(&clip).is_none(),
+            "precondition: clip not cached before playback"
+        );
+
+        play_binding_audio(&clip, "いつつ");
+
+        let announced = wait_until(|| get_cached_blob_url(&clip).is_some(), 80, 250).await;
+        assert!(
+            announced,
+            "the reveal channel prefetched the recorded clip (CDN-first, TTS only degrades)"
+        );
+    }
+
+    /// uwuwu#1038: a binding number missing from the registry has no
+    /// reading, hence no clip and no replay button — a dead button would
+    /// 404 and have no TTS text to fall back to.
+    #[wasm_bindgen_test]
+    async fn counter_pack_orphan_binding_hides_replay_button() {
+        let on_rate = Callback::new(|_: (u8, origa::domain::Rating, bool)| ());
+        let wrapper = create_wrapper();
+        mount_with_i18n(&wrapper, move || {
+            view! {
+                <CounterBindingsSession
+                    card=origa::domain::Card::Counter(CounterCard::new("虚"))
+                    items=vec![origa::domain::CounterBindingItem::new(1)]
+                    on_rate_binding=on_rate
+                    is_muted=Signal::derive(|| false)
+                    test_id=Signal::derive(|| "counter-bindings-card".to_string())
+                />
+            }
+            .into_any()
+        });
+        tick().await;
+
+        wrapper
+            .query_selector("[data-testid=\"counter-binding-show-answer-btn\"]")
+            .unwrap()
+            .expect("reveal button")
+            .dyn_into::<web_sys::HtmlElement>()
+            .unwrap()
+            .click();
+        tick().await;
+
+        assert!(
+            wrapper
+                .query_selector("[data-testid=\"counter-binding-audio-btn\"]")
+                .unwrap()
+                .is_none(),
+            "a suffix absent from the registry must not render a dead replay button"
         );
     }
 }

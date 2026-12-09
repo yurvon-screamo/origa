@@ -48,6 +48,20 @@ pub fn analysis_stage(words_count: usize, is_analyzing: bool) -> AnalysisStage {
     }
 }
 
+/// Whether a previewed candidate can become a new card.
+pub fn is_addable(word: &AnalyzedWord) -> bool {
+    !word.is_known && word.meaning.is_some()
+}
+
+/// Base forms that may be selected for creation.
+pub fn addable_base_forms(words: &[AnalyzedWord]) -> HashSet<String> {
+    words
+        .iter()
+        .filter(|word| is_addable(word))
+        .map(|word| word.base_form.clone())
+        .collect()
+}
+
 #[derive(Clone)]
 pub struct PreviewModalState {
     pub input_mode: RwSignal<InputMode>,
@@ -132,12 +146,7 @@ impl PreviewModalState {
                     if disposed.is_disposed() {
                         return;
                     }
-                    let words_to_select: HashSet<String> = result
-                        .words
-                        .iter()
-                        .filter(|w| w.meaning.is_some())
-                        .map(|w| w.base_form.clone())
-                        .collect();
+                    let words_to_select = addable_base_forms(&result.words);
                     analyzed_words.set(result.words);
                     selected_words.set(words_to_select);
                     is_analyzing.set(false);
@@ -235,7 +244,19 @@ impl PreviewModalState {
 mod tests {
     use super::*;
 
+    use origa::domain::PartOfSpeech;
     use rstest::rstest;
+
+    fn analyzed(base_form: &str, is_known: bool, meaning: Option<&str>) -> AnalyzedWord {
+        AnalyzedWord {
+            base_form: base_form.to_string(),
+            reading: String::new(),
+            part_of_speech: PartOfSpeech::Noun,
+            is_known,
+            meaning: meaning.map(str::to_string),
+            is_counter: false,
+        }
+    }
 
     #[rstest]
     #[case::initial_input(0, false, AnalysisStage::Input)]
@@ -249,5 +270,43 @@ mod tests {
         #[case] expected: AnalysisStage,
     ) {
         assert_eq!(analysis_stage(words_count, is_analyzing), expected);
+    }
+
+    #[test]
+    fn known_word_with_meaning_is_not_addable() {
+        assert!(!is_addable(&analyzed("手", true, Some("hand"))));
+    }
+
+    #[test]
+    fn word_without_meaning_is_not_addable() {
+        assert!(!is_addable(&analyzed("入れる", false, None)));
+    }
+
+    #[test]
+    fn new_word_with_meaning_is_addable() {
+        assert!(is_addable(&analyzed("食べる", false, Some("eat"))));
+    }
+
+    #[test]
+    fn addable_forms_exclude_known_words_and_words_without_meaning() {
+        let words = vec![
+            analyzed("手", true, Some("hand")),
+            analyzed("入れる", false, None),
+            analyzed("食べる", false, Some("eat")),
+        ];
+
+        assert_eq!(
+            addable_base_forms(&words),
+            HashSet::from(["食べる".to_string()])
+        );
+    }
+
+    #[test]
+    fn counter_candidate_with_gloss_is_addable() {
+        let mut counter = analyzed("本", false, Some("long objects"));
+        counter.is_counter = true;
+        counter.part_of_speech = PartOfSpeech::Suffix;
+
+        assert!(is_addable(&counter));
     }
 }

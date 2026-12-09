@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "kanji",
+  "screen": "kanji-list",
+  "route": "/kanji",
+  "viewport": "mobile",
+  "locale": "ru-RU",
+  "width": 390,
+  "height": 844,
+  "fullPage": false,
+  "bytes": 218594,
+  "sha256": "16e38382453fabb5df083e0ad2027d112ceac02216a3c0d57b37787ff3baaf33",
+  "capturedAt": "2026-12-09T09:42:09.723Z",
+  "commit": "04f3d76306d2bcf537312d1ebc0905220cb09d16",
+  "baseURL": "http://localhost:1420",
+  "cdnBaseUrl": "http://localhost:8080",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/kanji--kanji-list--mobile-36d5d149.png",
+  "uploadedSha256": "36d5d1493c4ed3ed25001bff38f0ffc980288a92cf08a9a3b9bf1c455227e190",
+  "uploadedAt": "2026-12-08T03:42:42.228Z"
+}

@@ -27,18 +27,39 @@ use super::counter_readings_table::{CounterReadingsTable, number_label, rows_for
 use super::lesson_card_header::LessonTagsRow;
 use super::reveal_answer_button::RevealAnswerButton;
 use crate::i18n::*;
-use crate::ui_components::{AudioButtons, Button, ButtonVariant, Card, Tag, speak_word};
+use crate::ui_components::{AudioButtons, Button, ButtonVariant, Card, Tag};
 use leptos::prelude::*;
+use leptos::task::spawn_local;
 use leptos_use::use_event_listener;
+use origa::dictionary::counters::counter_audio_path;
 use origa::domain::{Card, CounterBindingItem, Rating};
 
-/// Гейт озвучки чтения связки при раскрытии (#808): мьют урока главнее,
-/// пустое чтение (число вне реестра — защитный случай) молчит. Гейта
-/// TTS-доступности нет сознательно: `speak_word` деградирует безопасно
-/// (pitch-индекс → TTS-каны → подавленный `Err`), pitch-only среды
-/// сохраняют CDN-звук.
+/// Гейт озвучки чтения связки при раскрытии (#808, uwuwu#1038): мьют
+/// урока главнее, пустое чтение (число вне реестра — защитный случай)
+/// молчит. Гейта TTS-доступности нет сознательно: записанный CDN-клип
+/// звучит и в pitch-only средах, а его деградация — платформенный TTS —
+/// безопасна (подавленный `Err`).
 fn should_speak_binding_reading(is_muted: bool, reading: &str) -> bool {
     !is_muted && !reading.is_empty()
+}
+
+/// Тонкая обёртка над контрактом ключа: reveal и кнопка повтора берут
+/// путь отсюда, но порядок аргументов на местах вызова тестом не защищён —
+/// пинывает только сам контракт (`counter_binding_path_matches_the_generator_key`).
+pub(super) fn binding_audio_path(suffix: &str, number: u8, reading: &str) -> String {
+    counter_audio_path(suffix, number, reading)
+}
+
+/// Один канал звука связки: записанный клип и TTS-деградация (общая
+/// механика урока `lesson_card`). Хелпер доступен тесту префетча, чтобы
+/// тот проверял момент CDN-first вне замыкания компонента.
+pub(super) fn play_binding_audio(path: &str, reading: &str) {
+    let path = path.to_string();
+    let reading = reading.to_string();
+    crate::ui_components::stop_current_audio();
+    spawn_local(async move {
+        super::lesson_card::play_cdn_audio_with_tts_fallback(&path, &reading).await;
+    });
 }
 
 #[component]
@@ -130,10 +151,13 @@ pub fn CounterBindingsSession(
     // Единственный резолв «текущая связка → чтение реестра»: ответ,
     // кнопка озвучки в строке тегов и озвучка reveal читают один сигнал
     // (рассинхрон трёх копий озвучил бы не то чтение, что на экране).
-    let current_reading = Signal::derive(move || {
-        let number = items
+    let current_number = Signal::derive(move || {
+        items
             .with_value(|i| i.get(current.get()).map(|it| it.number()))
-            .unwrap_or(u8::MAX);
+            .unwrap_or(u8::MAX)
+    });
+    let current_reading = Signal::derive(move || {
+        let number = current_number.get();
         readings
             .with_value(|rs| {
                 rs.iter()
@@ -178,19 +202,18 @@ pub fn CounterBindingsSession(
         if revealed.get_untracked() || finished.get_untracked() {
             return;
         }
-        let number = items
-            .with_value(|i| i.get(current.get_untracked()).map(|item| item.number()))
-            .unwrap_or(u8::MAX);
+        let number = current_number.get_untracked();
         revealed.set(true);
         highlighted_number.set(number);
-        // Озвучка канонического чтения связки (#808): чтение из реестра —
-        // чистая кана, поэтому speak_word резолвит его корректно (pitch-
-        // индекс по возможности, иначе TTS читает кану как есть). Кнопка и
-        // Space/Enter ведут в этот же reveal — один канал звука. Фронт
-        // связки НЕ озвучивается: звучащее чтение выдало бы ответ.
+        // Озвучка канонического чтения связки (#808, uwuwu#1038): основой
+        // стал записанный TTS-клип из counters/audio/ (immutable opus),
+        // платформенный TTS — только деградация при отсутствии сети/ключа.
+        // Кнопка и Space/Enter ведут в этот же reveal — один канал звука.
+        // Фронт связки НЕ озвучивается: звучащее чтение выдало бы ответ.
         let reading = current_reading.get_untracked();
         if should_speak_binding_reading(is_muted.get_untracked(), &reading) {
-            speak_word(&reading, 1.0);
+            let path = binding_audio_path(&suffix.get_value(), number, &reading);
+            play_binding_audio(&path, &reading);
         }
     };
 
@@ -235,11 +258,14 @@ pub fn CounterBindingsSession(
                     // AudioButtons не берёт реактивный text — компонент
                     // пересоздаётся замыканием на каждой смене связки.
                     let reading = current_reading.get();
+                    let path = (!reading.is_empty()).then(|| {
+                        binding_audio_path(&suffix.get_value(), current_number.get(), &reading)
+                    });
                     view! {
                         <div class="ml-auto">
                             <AudioButtons
                                 text=reading
-                                audio_path=None
+                                audio_path=path
                                 test_id=Signal::derive(|| "counter-binding-audio-btn".to_string())
                             />
                         </div>
@@ -283,7 +309,7 @@ pub fn CounterBindingsSession(
                         // (10本 → «じゅうほん» вместо «じゅっぽん») — только
                         // реестр.
                         <p
-                            class="font-serif text-6xl text-[var(--fg-black)] break-words"
+                            class="font-serif text-6xl text-[var(--fg-black)] word-presentation"
                             data-testid="counter-binding-answer"
                         >
                             <span data-testid="counter-binding-answer-reading">
@@ -296,7 +322,15 @@ pub fn CounterBindingsSession(
                         // (expand/collapse как у объёмных ответов урока);
                         // по умолчанию юзер видит только ответ.
                         <Show when=move || table_expanded.get()>
-                            <div data-testid="counter-binding-mutations">
+                            <div
+                                class="counter-bindings-mutations lg:max-h-[36svh] lg:overflow-y-auto"
+                                role="region"
+                                tabindex="0"
+                                attr:aria-label=move || {
+                                    i18n.get_keys().counters().readings_title().inner().to_string()
+                                }
+                                data-testid="counter-binding-mutations"
+                            >
                                 <CounterReadingsTable
                                     rows=rows.get_value()
                                     suffix=suffix.with_value(String::clone)

@@ -1,0 +1,46 @@
+{
+  "artifact": "origa_landing/content/blog/ru/anki-alternative-japanese.md",
+  "product": "origa",
+  "checked_at": "2026-10-11T00:00:00+03:00",
+  "overall_confidence": 0.95,
+  "pipeline": "desloper -> agent edits (humanize not needed: text is alive, no monotone blocks)",
+  "claims": [
+    {
+      "claim": "Изменённая строка :46 не содержит продуктовых клеймов.",
+      "confidence": 1.0,
+      "status": "verified",
+      "sources": ["diff 2026-10-11: только стиль, lastmod bump"],
+      "note": ""
+    },
+    {
+      "claim": "FSRS в Origa настраивается по режиму занятия, не по колодам (таблица :71).",
+      "confidence": 1.0,
+      "status": "verified",
+      "sources": ["origa/src/domain/srs.rs:38-110 (7 RateMode, свой движок на каждый; lead FIX 2026-10-11)"],
+      "note": "Исправлено из 'по колодам' в 7ad30f48."
+    },
+    {
+      "claim": "Origa импортирует .anki2/.anki21 (таблица; FAQ добавляет .anki21b).",
+      "confidence": 1.0,
+      "status": "verified",
+      "sources": ["tauri import_anki_pack.rs:10-12 (verified by lead in EN verdict)"],
+      "note": "Таблица — сокращение, FAQ полный. Не менялось."
+    },
+    {
+      "claim": "Anki: FSRS в 23.10, по умолчанию с 24.10.",
+      "confidence": 0.9,
+      "status": "verified",
+      "sources": ["https://docs.ankiweb.net/deck-options.html#fsrs (ссылка в статье)"],
+      "note": "External-клейм, не менялся, ссылка на официальный docs."
+    },
+    {
+      "claim": "Origa бесплатна (FAQ).",
+      "confidence": 0.7,
+      "status": "unverified",
+      "sources": [],
+      "note": "Известное вне-канонное наблюдение lead'а; не трогаем, в логе на ревизию."
+    }
+  ],
+  "flags": ["desloper: 'проявляется' — подстрочный FP на 'является'"],
+  "gate": "READY"
+}

@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "feedback-form",
+  "screen": "feedback-modal-filled",
+  "route": "/lesson",
+  "viewport": "mobile",
+  "locale": "ru-RU",
+  "width": 390,
+  "height": 844,
+  "fullPage": false,
+  "bytes": 17782,
+  "sha256": "8cfe1b62f267bb70dfd0299fa00aa435fcbe5a48e1729048a3fb6504bcd43ca1",
+  "capturedAt": "2026-12-06T08:57:38.952Z",
+  "commit": "57005b9ba188557ecd07f041290863fdb95d1f9e",
+  "baseURL": "http://localhost:2302",
+  "cdnBaseUrl": "http://localhost:8962",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/feedback-form--feedback-modal-filled--mobile-c0e3c7f8.png",
+  "uploadedSha256": "c0e3c7f89bdb125c5961901311ef7b9eb6027407b1bce472a189752e82dc4a85",
+  "uploadedAt": "2026-12-02T10:32:47.085Z"
+}

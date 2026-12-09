@@ -1,13 +1,15 @@
 import { expect, type Page } from "@playwright/test";
 import { Before, Given, When, Then, test } from "../fixtures";
 import { getAppBaseUrl, getTrailBaseUrl } from "../../config";
+import { LOCAL_CDN_PORT } from "../../shots/config.ts";
+import { CDN_CACHE_NAME } from "../../helpers/cache_contract.ts";
 
 /**
  * Offline startup scenarios (ADR-053): the app must open from cache or
  * show an actionable error — never spin forever on the loading overlay.
  *
  * "Интернет недоступен" is emulated by aborting every request EXCEPT the
- * app origin: the page itself (localhost:1420) keeps loading, while the
+ * app origin: the page itself (the derived app port) keeps loading, while the
  * CDN and TrailBase are dead. That models the real-world "connected
  * Wi-Fi, no uplink" grey zone — and, unlike context.setOffline, works
  * across reloads.
@@ -20,7 +22,8 @@ Before("@slow-startup", () => {
   test.info().setTimeout(420_000);
 });
 
-const CDN_URL = "http://localhost:8080/**";
+const CDN_ORIGIN = `http://localhost:${LOCAL_CDN_PORT}`;
+const CDN_URL = `${CDN_ORIGIN}/**`;
 const APP_ORIGIN = getAppBaseUrl();
 
 /** Same-origin path used to "freeze" the page before the profile-store
@@ -128,7 +131,7 @@ Given("кэш словарей пуст", async ({ page }) => {
 
 Given("кэш словаря слов очищен полностью", async ({ page }) => {
   await page.evaluate(
-    ([hints, rkyvStore]) => {
+    ([hints, rkyvStore, cacheName]) => {
       return (async () => {
         const keys = await caches.keys();
         for (const key of keys) {
@@ -136,7 +139,7 @@ Given("кэш словаря слов очищен полностью", async ({
             await caches.delete(key);
             continue;
           }
-          if (key !== "origa-cdn-v1") continue;
+          if (key !== cacheName) continue;
           const cache = await caches.open(key);
           const requests = await cache.keys();
           for (const request of requests) {
@@ -147,7 +150,7 @@ Given("кэш словаря слов очищен полностью", async ({
         }
       })();
     },
-    [VOCABULARY_CACHE_HINTS, VOCABULARY_RKYV_STORE] as const,
+    [VOCABULARY_CACHE_HINTS, VOCABULARY_RKYV_STORE, CDN_CACHE_NAME] as const,
   );
 });
 
@@ -197,15 +200,12 @@ When("пользователь открывает приложение", async (
   await page.unroute(APP_BUNDLE_PATTERN);
 
   page.on("request", (request) => {
-    if (request.url().startsWith("http://localhost:8080")) {
+    if (request.url().startsWith(CDN_ORIGIN)) {
       offlineNetLog.requests.push(request.url());
     }
   });
   page.on("response", (response) => {
-    if (
-      response.url().startsWith("http://localhost:8080") &&
-      response.status() < 400
-    ) {
+    if (response.url().startsWith(CDN_ORIGIN) && response.status() < 400) {
       offlineNetLog.okResponses.push(response.url());
     }
   });

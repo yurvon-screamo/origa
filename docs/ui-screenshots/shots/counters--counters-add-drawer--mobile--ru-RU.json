@@ -8,13 +8,13 @@
   "width": 390,
   "height": 844,
   "fullPage": false,
-  "bytes": 183972,
-  "sha256": "3a8e252e65a5f05f12aa3c9413b90ebdcb17592dacfb5c0fd36d1e92e136ae22",
-  "capturedAt": "2026-11-27T10:17:42.661Z",
-  "commit": "0cb1efaa8b8bb42addc661107550646f8ff27190",
-  "baseURL": "http://localhost:1421",
-  "cdnBaseUrl": "http://localhost:8082",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691/counters--counters-add-drawer--mobile-3a8e252e.png",
-  "uploadedSha256": "3a8e252e65a5f05f12aa3c9413b90ebdcb17592dacfb5c0fd36d1e92e136ae22",
-  "uploadedAt": "2026-11-27T16:22:12.184Z"
+  "bytes": 26792,
+  "sha256": "660d5eeee8eb6c94c3c12477d44234c5e7925455157388cdf84a55586114d70d",
+  "capturedAt": "2026-12-06T14:27:00.228Z",
+  "commit": "a4c82dcf493de209adfa5c205de404701e489041",
+  "baseURL": "http://localhost:1843",
+  "cdnBaseUrl": "http://localhost:8503",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/counters--counters-add-drawer--mobile-0b4c31fd.png",
+  "uploadedSha256": "0b4c31fd331a94ff0942384bb82f876b3094d0b24d77028aa743a1d235bab52f",
+  "uploadedAt": "2026-12-02T10:32:39.201Z"
 }

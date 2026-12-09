@@ -3,12 +3,13 @@ import { end2endRoot } from "./helpers/paths";
 import type { FullConfig } from "@playwright/test";
 import { fetchWithTimeout } from "./helpers/http";
 import { cleanupOrphanedAccountsWithToken } from "./helpers/cleanup";
-import { execSync } from "child_process";
+import { setAdminPassword } from "./helpers/admin-password.ts";
 import * as fs from "fs";
 import * as path from "path";
 import { getTrailBaseUrl } from "./config";
+import { waitForPortAvailable } from "./helpers/ports.ts";
 import { TRAILBASE_PORT } from "./shots/config.ts";
-import { winTrailKillCommand } from "./trail-kill.ts";
+import { killOwnTrailBase } from "./trail-kill.ts";
 
 // Add ~/.local/bin to PATH for trail CLI
 if (
@@ -95,49 +96,11 @@ async function getAdminToken(): Promise<{ token: string; csrfToken: string }> {
   return { token: data.auth_token, csrfToken: data.csrf_token };
 }
 
-function setAdminPassword(): void {
-  try {
-    execSync(
-      `trail user change-password ${process.env.ORIGA_ADMIN_EMAIL || "admin@localhost"} ${process.env.ORIGA_ADMIN_PASSWORD}`,
-      {
-        cwd: `${end2endRoot}/trailbase-fixture`,
-        stdio: "pipe",
-        timeout: 10000,
-      },
-    );
-    console.log("[global-setup] ✓ Admin password set to known value");
-  } catch (error) {
-    console.error("[global-setup] ⚠ Failed to change admin password:", error);
-  }
-}
-
-function killExistingTrailBase(): void {
-  try {
-    if (process.platform === "win32") {
-      // Port-scoped via winTrailKillCommand() (trail-kill.ts): the
-      // command line carries the exact spawned address, so a parallel
-      // checkout's TrailBase on another E2E_TRAILBASE_PORT survives.
-      execSync(winTrailKillCommand(TRAILBASE_PORT), { stdio: "pipe" });
-    } else {
-      // Port-scoped pattern, anchored at the end of the address argument
-      // (ERE, ( |$)): a bare substring would let a configured 4000 match
-      // a stranger's 40000. A parallel checkout on a shared machine runs
-      // its own TrailBase on a different port (E2E_TRAILBASE_PORT); a
-      // bare `pkill -f 'trail run'` would take that stranger down too.
-      execSync(
-        `pkill -f 'trail run --dev --address 127\\.0\\.0\\.1:${TRAILBASE_PORT}( |$)'`,
-        { stdio: "pipe" },
-      );
-    }
-    console.log("[global-setup] ✓ Killed existing TrailBase process");
-  } catch {
-    // No process found — that's fine
-  }
-}
-
 async function startTrailBase(): Promise<void> {
   console.log("[global-setup] Starting local TrailBase...");
   console.log(`  - URL: ${getTrailBaseUrl()}`);
+
+  await waitForPortAvailable(TRAILBASE_PORT);
 
   const args = ["run", "--dev", "--address", `127.0.0.1:${TRAILBASE_PORT}`];
 
@@ -176,9 +139,19 @@ async function startTrailBase(): Promise<void> {
 export default async function globalSetup(_: FullConfig): Promise<void> {
   console.log("[global-setup] Starting E2E test setup...");
 
-  // Always kill existing TrailBase and start fresh to avoid stale state
-  killExistingTrailBase();
+  // Only this checkout's recorded TrailBase may be stopped. A stranger's
+  // harness keeps running even when the derived port slots collide.
+  if (
+    killOwnTrailBase(
+      TRAILBASE_PORT,
+      path.join(end2endRoot, ".trailbase.pid"),
+      path.join(end2endRoot, "trailbase-fixture"),
+    )
+  ) {
+    console.log("[global-setup] ✓ Stopped this checkout's stale TrailBase");
+  }
   setAdminPassword();
+  console.log("[global-setup] ✓ Admin password set to known value");
   await startTrailBase();
 
   // Login as admin — single login reused for verification + cleanup
@@ -186,17 +159,15 @@ export default async function globalSetup(_: FullConfig): Promise<void> {
   const adminAuth = await getAdminToken();
   console.log("[global-setup] ✓ Admin credentials verified");
 
-  // Cleanup orphaned test accounts — reuse admin token (no second login)
+  // Cleanup orphaned test accounts — reuse admin token (no second login).
+  // Its failures are fatal: a polluted fixture must not be inherited by
+  // the run, and the error has to surface where the accounts are deleted.
   console.log("[global-setup] Cleaning up orphaned test accounts...");
-  try {
-    await cleanupOrphanedAccountsWithToken(
-      "global-setup",
-      adminAuth.token,
-      adminAuth.csrfToken,
-    );
-  } catch (error) {
-    console.error("[global-setup] ⚠ Cleanup failed (non-fatal):", error);
-  }
+  await cleanupOrphanedAccountsWithToken(
+    "global-setup",
+    adminAuth.token,
+    adminAuth.csrfToken,
+  );
 
   console.log("[global-setup] Setup complete.");
 }

@@ -168,7 +168,7 @@ mod tests {
     fn context_pair_overrides_dictionary_reading_for_the_word() {
         crate::corpus::real_dictionaries_or_skip!();
         ensure_furigana_dictionary();
-        // The screenshot case: 頭 must render あたま (context), not とう
+        // The screenshot case: 頭 must render アタマ (context), not トウ
         // (dictionary first entry) — the gap を。 is kana-only, no
         // dictionary needed for it.
         let ruby = vec![pair("頭", "あたま")];
@@ -179,7 +179,7 @@ mod tests {
             .iter()
             .find(|s| s.text() == "頭")
             .expect("頭 segment");
-        assert_eq!(head.reading(), Some("あたま"));
+        assert_eq!(head.reading(), Some("アタマ"));
     }
 
     #[test]
@@ -194,13 +194,13 @@ mod tests {
             .iter()
             .find(|s| s.text() == "今日")
             .expect("first 今日");
-        assert_eq!(first.reading(), Some("きょう"));
+        assert_eq!(first.reading(), Some("キョウ"));
         let second = segments
             .iter()
             .filter(|s| s.text() == "今日")
             .nth(1)
             .expect("second 今日");
-        assert_eq!(second.reading(), Some("こんにち"));
+        assert_eq!(second.reading(), Some("コンニチ"));
     }
 
     #[test]
@@ -214,7 +214,7 @@ mod tests {
         let segments = furiganize_segments_with_ruby("坂を下った。", &ruby, &known);
 
         assert!(
-            segments.iter().all(|s| s.reading() != Some("くだる")),
+            segments.iter().all(|s| s.reading() != Some("クダル")),
             "non-matching pair must not attach anywhere: {segments:?}"
         );
     }

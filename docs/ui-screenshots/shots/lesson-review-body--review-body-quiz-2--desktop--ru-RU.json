@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 358981,
-  "sha256": "9162abb4e8044602daf0c68789fa33955903f43a1c75d089736e6f1cdda59cd5",
-  "capturedAt": "2026-10-30T18:18:18.516Z",
-  "commit": "d727af7bcdc24779f9be05244d1482ad115a1cdc",
-  "baseURL": "http://localhost:1420",
-  "cdnBaseUrl": "http://localhost:8081",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/lesson-card-polish/lesson-review-body--review-body-quiz-2--desktop-9162abb4.png",
-  "uploadedSha256": "9162abb4e8044602daf0c68789fa33955903f43a1c75d089736e6f1cdda59cd5",
-  "uploadedAt": "2026-10-30T18:56:35.916Z"
+  "bytes": 395399,
+  "sha256": "7b0f67e684e2b02a35229759fcea7834d7276099dcf70ab6c7ced96f5210d227",
+  "capturedAt": "2026-12-01T17:36:12.136Z",
+  "commit": "ca604b58ac4ccc05cfc89372cf5d35eb4583a85f",
+  "baseURL": "http://localhost:11420",
+  "cdnBaseUrl": "http://localhost:18080",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-2--desktop-7b0f67e6.png",
+  "uploadedSha256": "7b0f67e684e2b02a35229759fcea7834d7276099dcf70ab6c7ced96f5210d227",
+  "uploadedAt": "2026-12-01T17:39:21.943Z"
 }

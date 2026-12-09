@@ -1,5 +1,10 @@
 import { Page, Locator, expect } from "@playwright/test";
 import { BasePage } from "./base.page";
+import {
+  expectPlaceholderHiddenOnFocus,
+  expectPlaceholderPainted,
+  expectSentenceCasePlaceholder,
+} from "../helpers/placeholder.ts";
 
 export class ProfilePage extends BasePage {
   readonly profilePage: Locator;
@@ -67,15 +72,18 @@ export class ProfilePage extends BasePage {
     await expect(this.profileContent).toBeVisible();
   }
 
-  async selectLanguage(lang: "english" | "russian"): Promise<void> {
+  async selectLanguage(
+    lang: "english" | "russian" | "vietnamese",
+  ): Promise<void> {
     // Scope to the profile language toggle to avoid matching the same
     // testid on other mounted language toggles (login, onboarding).
     const toggle = this.profileContent.getByTestId("profile-lang-toggle");
-    const btn =
-      lang === "english"
-        ? toggle.getByTestId("lang-toggle-en")
-        : toggle.getByTestId("lang-toggle-ru");
-    await btn.click();
+    const slugs = {
+      english: "en",
+      russian: "ru",
+      vietnamese: "vi",
+    } as const;
+    await toggle.getByTestId(`lang-toggle-${slugs[lang]}`).click();
   }
 
   async selectDailyLoad(
@@ -124,6 +132,14 @@ export class ProfilePage extends BasePage {
     await this.page
       .getByTestId("profile-page")
       .waitFor({ state: "visible", timeout: 15_000 });
+  }
+
+  /** uwuwu#1874: the name prompt is a sentence hint, not a label. */
+  async expectHintPlaceholder(): Promise<void> {
+    await expect(this.usernameInput).toBeVisible();
+    await expectPlaceholderPainted(this.page, "profile-username-input");
+    await expectSentenceCasePlaceholder(this.page, "profile-username-input");
+    await expectPlaceholderHiddenOnFocus(this.page, "profile-username-input");
   }
 
   async waitForAutoSave(): Promise<void> {

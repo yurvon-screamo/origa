@@ -10,6 +10,7 @@
  */
 import { test } from "@playwright/test";
 
+import { TRAILBASE_BASE_URL, expectedCdnBaseUrl } from "../shots/config.ts";
 import { createExaminerFromEnv } from "../shots/examiner/examine.ts";
 import { runScenarioWithManifest } from "../shots/runner.ts";
 import type { ViewportTag } from "../shots/viewports.ts";
@@ -20,7 +21,8 @@ const requested = (process.env.SHOT_SCENARIOS ?? "")
   .filter(Boolean);
 const outDir = process.env.SHOT_OUT_DIR ?? "/tmp/opencode/shots";
 const label = process.env.SHOT_LABEL ?? "shots";
-const cdnBaseUrl = process.env.SHOT_CDN_BASE_URL ?? "";
+const cdnBaseUrl = expectedCdnBaseUrl();
+const trailbaseUrl = process.env.SHOT_TRAILBASE_URL || TRAILBASE_BASE_URL;
 const commit = process.env.SHOT_COMMIT ?? "unknown";
 const locale = process.env.SHOT_LOCALE ?? "";
 const baseUrl = process.env.SHOT_BASE_URL ?? "";
@@ -28,6 +30,15 @@ const viewports = (process.env.SHOT_VIEWPORTS ?? "")
   .split(",")
   .map((value) => value.trim())
   .filter(Boolean) as ViewportTag[];
+
+/**
+ * One hour stays because this is the cold-build path: a capture drives
+ * login, onboarding, cold tokenizer-dictionary loads and a sync push,
+ * and full chains ran past 20 minutes before the ceiling was raised
+ * (commit d94cc6b66). A warm run is far shorter — the ceiling is a hang
+ * guard, not a wait.
+ */
+const COLD_CAPTURE_TIMEOUT_MS = 3_600_000;
 
 test.describe("screenshot scenarios", () => {
   if (requested.length === 0) {
@@ -37,13 +48,15 @@ test.describe("screenshot scenarios", () => {
 
   for (const id of requested) {
     test(`shots: ${id}`, async ({ browser }) => {
-      // A capture drives the whole app: login, onboarding, navigation.
-      test.setTimeout(1_200_000);
+      // Cold-build ceiling only (see COLD_CAPTURE_TIMEOUT_MS); a warm
+      // capture is far shorter and never waits out this budget.
+      test.setTimeout(COLD_CAPTURE_TIMEOUT_MS);
       const examiner = await createExaminerFromEnv(process.env, outDir);
       await runScenarioWithManifest(browser, id, {
         outDir,
         label,
         cdnBaseUrl,
+        trailbaseUrl,
         commit,
         viewports: viewports.length > 0 ? viewports : undefined,
         locale: locale || undefined,

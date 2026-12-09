@@ -52,7 +52,7 @@ pub fn BottomTabBar(#[prop(optional, into)] test_id: Signal<String>) -> impl Int
                     children=move |route: &NavRoute| {
                         let i18n = use_i18n();
                         let location = use_location();
-                        let label = Signal::derive(move || route.label(&i18n));
+                        let label = Signal::derive(move || route.tab_label(&i18n));
                         let is_active =
                             Signal::derive(move || route.is_active(&location.pathname.get()));
                         let test_id = derive_test_id(test_id, route.test_id_suffix());
@@ -95,6 +95,7 @@ fn BottomTabItem(
             "bottom-tab-item".to_string()
         }
     });
+    let label_test_id = move || format!("{}-label", test_id.get());
 
     view! {
         <A href=href attr:class=class attr:data-testid=test_id_val attr:aria-current=move || if is_active.get() { "page" } else { "false" }>
@@ -107,7 +108,7 @@ fn BottomTabItem(
             } else {
                 view! { <Icon icon=icon width="26" height="26" /> }.into_any()
             }}
-            <span class="bottom-tab-item-label">{label}</span>
+            <span class="bottom-tab-item-label" data-testid=label_test_id>{label}</span>
         </A>
     }
 }

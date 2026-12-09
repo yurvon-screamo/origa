@@ -153,7 +153,7 @@ pub(crate) fn mix_due_example_cards(
         })
         .map(|(id, sc)| (*id, sc))
         .collect();
-    due.sort_by_key(|(_, sc)| sc.memory().next_review_date());
+    due.sort_by_key(|(id, sc)| (sc.memory().next_review_date(), *id));
     due.truncate(MAX_DUE_EXAMPLES_PER_LESSON);
 
     let inserted = due.len();

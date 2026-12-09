@@ -230,7 +230,7 @@ review:
 
 1. Local OCR (NDLOCR-Lite — the National Diet Library engine) for scanning
    manga panels and textbook pages into cards.
-2. Local STT (Whisper) for pronunciation feedback.
+2. Audio-file transcription for card creation (Whisper WASM on-device; macOS uses the system speech service).
 3. Native interfaces in Russian, Vietnamese and Korean — most JP apps are
    English-only, which leaves large learner populations underserved.
 
@@ -266,8 +266,7 @@ native UI на RU/VI/KO (большинство JP-apps EN-only), локальн
 - Free for personal use
 
 [предложение о том, почему оно подходит под конкретный list — например,
-"подходит под секцию offline-first tools, потому что весь OCR/STT работает
-on-device"]
+"подходит под секцию offline-first tools, потому что OCR работает на устройстве, а файловый STT — на устройстве, кроме macOS (там системный сервис); живой микрофон на macOS/iOS/Android использует сервис ОС, на остальных — Whisper WASM"]
 
 Готов предоставить доп. информацию.
 
@@ -325,7 +324,7 @@ Best,
 которые ваше комьюнити уже использует]:
 
 - Native [RU/VI/KO] UI (большинство JP-apps англоязычные)
-- Локальный OCR + STT (работает полностью офлайн)
+- Локальный OCR + файловый STT (на macOS — системный сервис; живой микрофон на macOS/iOS/Android — сервис ОС, на остальных платформах локально)
 - FSRS-6 spaced repetition
 - 200K+ нативных фраз с аудио
 

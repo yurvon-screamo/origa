@@ -94,14 +94,19 @@ pub fn KanjiCardItem(
                     <span class="kanji-card-kanji-char">{kanji_char}</span>
                 </div>
                 <div class="kanji-card-content">
-                    <div class="flex items-start justify-between gap-2 w-full">
-                        <Show when=move || !answer_text.get().is_empty()>
-                            <span class="kanji-card-answer flex-1 min-w-0">{move || answer_text.get()}</span>
-                        </Show>
-                        <Tag variant=Signal::derive(move || status.tag_variant())>
+                    <div class="card-status-row">
+                        <Tag
+                            variant=Signal::derive(move || status.tag_variant())
+                            test_id=Signal::derive(move || format!("kanji-card-status-{card_id}"))
+                        >
                             {move || status.label(&i18n)}
                         </Tag>
                     </div>
+                    <Show when=move || !answer_text.get().is_empty()>
+                        <span class="kanji-card-answer" data-testid=format!("kanji-card-answer-{card_id}")>
+                            {move || answer_text.get()}
+                        </span>
+                    </Show>
                     <Show when=move || !compact_readings_stored.get_value().is_empty()>
                         <span
                             class="kanji-card-compact-readings"

@@ -10,7 +10,6 @@ use super::lesson_card_container::LessonCardContainer;
 use super::lesson_state::{LessonContext, LessonMode, LessonState};
 use super::phrase_cleanup;
 use crate::i18n::*;
-use crate::loaders::phrase_data_loader::load_phrase_details_batch;
 use crate::repository::HybridUserRepository;
 use crate::store::auth_store::AuthStore;
 use crate::ui_components::{Spinner, Text, TextSize, TypographyVariant};
@@ -20,7 +19,6 @@ use origa::domain::{Card, LessonEmptyDiagnosis, diagnose_empty_lesson};
 use origa::traits::UserRepository;
 use origa::use_cases::SelectAcquaintanceHandUseCase;
 use origa::use_cases::SelectCardsToLessonUseCase;
-use origa::use_cases::{classify_orphaned_phrases, delete_phrase_cards_by_phrase_ids};
 use std::collections::HashSet;
 use ulid::Ulid;
 
@@ -66,6 +64,8 @@ pub fn LessonContent() -> impl IntoView {
     let resolved_mode: LessonMode = LessonMode::default();
 
     let resolved_mode = StoredValue::new(resolved_mode);
+
+    let lesson_query = StoredValue::new(super::lesson_seed::lesson_query());
 
     let lesson_state = RwSignal::new(LessonState::default());
     let is_loading = RwSignal::new(true);
@@ -294,7 +294,13 @@ pub fn LessonContent() -> impl IntoView {
 
             let use_case = SelectCardsToLessonUseCase::new(&repo);
             let new_card_policy = origa::domain::NewCardPolicy::Exclude;
-            let cards_result = use_case.execute(new_card_policy, jlpt_content).await;
+            // One randomizer for the whole build: the use case and the
+            // phrase view refresh below draw from the same stream.
+            let mut lesson_randomizer =
+                lesson_query.with_value(|query| super::lesson_seed::lesson_randomizer(query));
+            let cards_result = use_case
+                .execute(new_card_policy, jlpt_content, &mut lesson_randomizer)
+                .await;
 
             if is_disposed.is_disposed() {
                 return;
@@ -324,54 +330,30 @@ pub fn LessonContent() -> impl IntoView {
                         .collect();
 
                     if !phrase_ids.is_empty() {
-                        let results = load_phrase_details_batch(&phrase_ids).await;
-                        let failed_phrase_ids =
-                            phrase_cleanup::failed_phrase_ids(&phrase_ids, &results);
-
-                        if !failed_phrase_ids.is_empty() {
-                            let (permanent, _transient) =
-                                classify_orphaned_phrases(&failed_phrase_ids);
-
-                            // Only PERMANENT losses drop the phrase from the
-                            // lesson. Transient failures (chunk not loaded
-                            // yet — e.g. another batch holds it in flight,
-                            // #540) keep the card in the lesson: rendering
-                            // falls back until the details land, which is
-                            // strictly better than silently shrinking the
-                            // lesson for the rest of the session.
-                            let cards_to_delete = phrase_cleanup::retain_loaded_phrases(
-                                &mut lesson_data.cards,
-                                &permanent,
-                            );
-
-                            if !cards_to_delete.is_empty() {
-                                if let Ok(Some(mut user)) = repo.get_current_user().await {
-                                    let deleted =
-                                        delete_phrase_cards_by_phrase_ids(&mut user, &permanent);
-                                    if deleted > 0 {
-                                        if let Err(e) = repo.save(&user).await {
-                                            tracing::warn!(
-                                                "Failed to save user after phrase cleanup: {e}"
-                                            );
-                                        }
-                                    }
-                                }
-                                tracing::warn!(
-                                    deleted = cards_to_delete.len(),
-                                    phrase_ids = ?permanent.iter().take(5).collect::<Vec<_>>(),
-                                    "Removed permanently missing phrase cards from user deck"
-                                );
-                            } else {
-                                tracing::warn!(
-                                    count = failed_phrase_ids.len(),
-                                    "Kept transient-failed phrases in the lesson (details still arriving; nothing deleted)"
-                                );
-                            }
-                        }
+                        phrase_cleanup::drop_permanently_missing(
+                            &repo,
+                            &phrase_ids,
+                            &mut lesson_data.cards,
+                        )
+                        .await;
                     }
 
                     // The phrase-cleanup awaits above precede the
                     // resolved_mode reads below — fence the window.
+                    if is_disposed.is_disposed() {
+                        return;
+                    }
+
+                    // Lesson views were chosen before the phrase detail
+                    // cache was filled.
+                    super::lesson_seed::refresh_phrase_views_after_details(
+                        &repo,
+                        &mut lesson_data,
+                        native_language.get_untracked(),
+                        &mut lesson_randomizer,
+                    )
+                    .await;
+
                     if is_disposed.is_disposed() {
                         return;
                     }

@@ -1,7 +1,34 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { Given, When, Then } from "../fixtures";
 import { KanjiPage } from "../../pages";
-import { waitUntilStable } from "../../helpers/wait";
+import { enrichedContentGate } from "../../helpers/corpus_pin";
+import {
+  CARD_CACHE_STATE_KEY,
+  CDN_CACHE_NAME,
+  PRECACHE_MARKER,
+} from "../../helpers/cache_contract";
+
+/**
+ * Ceilings from two measurements of this step. In CI (run 48125910709)
+ * the positive control took 5.9 s and the marker arrived 12.9 s later;
+ * master's older quiet-window step took 11.4 s in run 48089934202. The
+ * local debug-WASM run of the same scenario needed 31 s for the marker.
+ * 30 s / 60 s give 4.3–5.1× / 4.7× headroom in CI and 1.9× locally —
+ * a hung pre-cache fails in about a minute instead of the old 90 s.
+ */
+const KANJI_ART_REQUEST_TIMEOUT_MS = 30_000;
+const KANJI_PRECACHE_TIMEOUT_MS = 60_000;
+
+async function precacheMarkerPresent(page: Page): Promise<boolean> {
+  return page.evaluate(
+    async ({ cacheName, marker }) => {
+      const cache = await caches.open(cacheName);
+      const keys = await cache.keys();
+      return keys.some((request) => request.url.endsWith(marker));
+    },
+    { cacheName: CDN_CACHE_NAME, marker: PRECACHE_MARKER },
+  );
+}
 
 /**
  * Network log across the app-reload When-step of the art-manifest
@@ -9,6 +36,15 @@ import { waitUntilStable } from "../../helpers/wait";
  * requested once the manifest is in the e2e mirror.
  */
 let reloadRequestLog: string[] = [];
+
+/**
+ * Deploy-window pin for rare readings. While pinned, a kanji.json without
+ * `reading_frequencies` fails the step: a green BDD run must mean the
+ * assertion was executed. Flip to `false` only in an explicit fixtures PR
+ * that documents the pre-deploy window, then flip it back after the
+ * enriched corpus is deployed.
+ */
+const READING_FREQUENCIES_PINNED = true;
 
 /** N5-set kanji that have no kanji_frames/kanji_animations art on the
  * CDN (verified against the deployed kanji_art_manifest.json). */
@@ -28,6 +64,28 @@ When(
   "пользователь перезагружает приложение с записью сетевых запросов",
   async ({ page }) => {
     reloadRequestLog = [];
+    // Both halves of the pre-cache gate must be fresh: a marker left by
+    // the earlier run would close the window before this reload's
+    // requests start, and a `Running` state left by an unfinished
+    // onboarding pass makes the startup skip pre-cache entirely
+    // (routes.rs, card_precache_loader.rs). The marker reset alone is
+    // not enough — the second run of this scenario proved it.
+    await page.evaluate(
+      async ({ cacheName, marker, stateKey }) => {
+        // gloo-storage keeps the value as JSON; a raw "Idle" would only
+        // load through the app's error fallback.
+        localStorage.setItem(stateKey, JSON.stringify("Idle"));
+        const cache = await caches.open(cacheName);
+        for (const request of await cache.keys()) {
+          if (request.url.endsWith(marker)) await cache.delete(request);
+        }
+      },
+      {
+        cacheName: CDN_CACHE_NAME,
+        marker: PRECACHE_MARKER,
+        stateKey: CARD_CACHE_STATE_KEY,
+      },
+    );
     page.on("request", (request) => reloadRequestLog.push(request.url()));
     await page.reload({ waitUntil: "domcontentloaded" });
     // The startup pipeline (incl. the card pre-cache trigger in Phase E)
@@ -38,7 +96,7 @@ When(
   },
 );
 
-When("дождавшись запросов кандзи-арта", async () => {
+When("дождавшись запросов кандзи-арта", async ({ page }) => {
   // Positive control: the pre-cache must reach the kanji art stage —
   // at least one covered kanji produces a request. Without this the
   // negative assertion below could pass vacuously.
@@ -52,20 +110,31 @@ When("дождавшись запросов кандзи-арта", async () => 
   // (ноль запросов не меняется), и контроль прошёл бы вхолостую.
   await expect
     .poll(artRequestCount, {
-      timeout: 90_000,
+      timeout: KANJI_ART_REQUEST_TIMEOUT_MS,
       message:
         "Positive control failed: no kanji art requests observed — the pre-cache never reached the art stage",
     })
     .toBeGreaterThan(0);
 
-  // Затем тихое окно: дать пре-кэшу дописать пачку, чтобы поздний
-  // запрос без арта не проскочил мимо проверки ниже.
-  await waitUntilStable(artRequestCount, {
-    label: "kanji art requests",
-    quietMs: 2_000,
-    timeoutMs: 90_000,
-    pollMs: 500,
-  });
+  // Терминальный признак: маркер пишется после того, как все запросы
+  // прекэша завершились. Тишина счётчика здесь была бы прокси конца —
+  // остановленный на середине поток ушёл бы по ней в зелёный.
+  try {
+    await expect
+      .poll(() => precacheMarkerPresent(page), {
+        timeout: KANJI_PRECACHE_TIMEOUT_MS,
+        intervals: [250],
+        message: `${PRECACHE_MARKER} in the ${CDN_CACHE_NAME} cache was not written`,
+      })
+      .toBe(true);
+  } catch (error) {
+    throw new Error(
+      `kanji art pre-cache marker ${PRECACHE_MARKER} in cache ` +
+        `${CDN_CACHE_NAME} did not appear within ` +
+        `${KANJI_PRECACHE_TIMEOUT_MS} ms — last art request count ${artRequestCount()}`,
+      { cause: error },
+    );
+  }
 });
 
 Then("кандзи без арта на CDN не запрашиваются", async () => {
@@ -183,6 +252,60 @@ Then("отображается содержимое деталей кандзи"
   });
 });
 
+/** WCAG 2.1 relative luminance; the canvas boundary is a meaningful
+ * component border, so it needs at least 3:1 against the paper. */
+function contrastAgainstPaper(border: string, paper: string): number {
+  const channels = (color: string): number[] => {
+    const match = color.match(/rgba?\(([^)]+)\)/);
+    if (!match) throw new Error(`unexpected computed color: ${color}`);
+    const parts = match[1].split(",").map((part) => Number(part.trim()));
+    if (parts.length > 3 && parts[3] < 1) {
+      throw new Error(`a translucent boundary is not a visible one: ${color}`);
+    }
+    return parts.slice(0, 3);
+  };
+  const luminance = (color: string): number => {
+    const linear = channels(color).map((value) => {
+      const channel = value / 255;
+      return channel <= 0.03928
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+  };
+  const [a, b] = [luminance(border), luminance(paper)];
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+Then("отображается поле написания кандзи", async ({ page }) => {
+  const kanjiPage = new KanjiPage(page);
+  // The BDD project is desktop Chrome: the writing column is inline.
+  // The phone's «НАПИСАНИЕ» tab is exercised by the kanji-writing-practice
+  // shot, not by this step.
+  await expect(kanjiPage.drawingCanvas).toBeVisible({ timeout: 120_000 });
+});
+
+Then("поле рисования имеет видимую границу", async ({ page }) => {
+  const kanjiPage = new KanjiPage(page);
+  await expect(kanjiPage.drawingCanvas).toBeVisible({ timeout: 10_000 });
+  const style = await kanjiPage.drawingCanvas.evaluate((element) => {
+    const computed = getComputedStyle(element);
+    return {
+      width: computed.borderTopWidth,
+      border: computed.borderTopColor,
+      paper: computed.backgroundColor,
+    };
+  });
+  expect(
+    Number.parseFloat(style.width),
+    "the drawing field must show a boundary, not blend into the card",
+  ).toBeGreaterThan(0);
+  expect(
+    contrastAgainstPaper(style.border, style.paper),
+    "the boundary must stay readable against the canvas paper",
+  ).toBeGreaterThanOrEqual(3);
+});
+
 Then("чтения кандзи отображаются отдельными тегами", async ({ page }) => {
   // Hero card renders readings via <ReadingGroup>, one .reading-tag span per
   // reading. At least one of the ON/KUN groups must surface a tag.
@@ -241,10 +364,10 @@ Then("редкие чтения кандзи отображаются пригл
   // the dictionary load and misreported "ReadingGroup is broken" on
   // slow cold loads.
   //
-  // Back-compat: when kanji.json lacks reading_frequencies (pre-deploy),
-  // NO reading is rare → data-rare="true" never appears → this step
-  // would fail. Detect that case and skip with an informative message
-  // rather than blocking the PR on data-not-yet-deployed.
+  // When kanji.json lacks reading_frequencies (pre-deploy), NO reading is
+  // rare → data-rare="true" never appears. That is not a passing assertion:
+  // fail with the remedy, or return only when the pin explicitly marks the
+  // deploy window as an accepted state.
   const detail = page.getByTestId("kanji-detail");
   const rareTags = detail.locator('[data-rare="true"]');
   const normalTags = detail.locator('[data-rare="false"]');
@@ -252,27 +375,32 @@ Then("редкие чтения кандзи отображаются пригл
     timeout: 15_000,
   });
   const rareCount = await rareTags.count();
-  if (rareCount === 0) {
-    const total = await normalTags.count();
-    if (total === 0) {
-      throw new Error(
-        "No reading tags rendered at all — ReadingGroup is broken",
-      );
-    }
+  if (rareCount === 0 && (await normalTags.count()) === 0) {
+    throw new Error("No reading tags rendered at all — ReadingGroup is broken");
+  }
+  const gate = enrichedContentGate(READING_FREQUENCIES_PINNED, rareCount > 0);
+  if (gate === "pinned-skip") {
     console.warn(
-      "Skipping 'rare readings' assertion: kanji.json on CDN lacks " +
-        "reading_frequencies. Deploy via scripts/enrich_kanji_reading_frequencies.py " +
-        "--apply && python scripts/deploy_cdn.py to enable.",
+      "READING_FREQUENCIES_PINNED is false: rare-readings assertion skipped " +
+        "by an explicit fixtures PR for the pre-deploy window",
     );
     return;
+  }
+  if (gate === "fail") {
+    throw new Error(
+      "Rare readings assertion not executed: kanji.json on CDN lacks " +
+        "reading_frequencies while the pin expects it. Deploy via " +
+        "scripts/enrich_kanji_reading_frequencies.py --apply && python " +
+        "scripts/deploy_cdn.py, or flip READING_FREQUENCIES_PINNED in an " +
+        "explicit fixtures PR for the pre-deploy window.",
+    );
   }
   expect(rareCount).toBeGreaterThanOrEqual(1);
 });
 
 Then("частые чтения кандзи отображаются обычным стилем", async ({ page }) => {
-  // Same back-compat path as 'редкие чтения': if no rare tags exist (pre-deploy
-  // CDN), normal tags still render with data-rare="false". This step always
-  // requires normal tags to be present.
+  // Normal tags render regardless of the reading-frequency pin: this step
+  // always requires them and never takes the pinned-skip branch.
   const detail = page.getByTestId("kanji-detail");
   const normalTags = detail.locator('[data-rare="false"]');
   await expect(normalTags.first()).toBeVisible({ timeout: 10_000 });

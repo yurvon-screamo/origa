@@ -1,4 +1,4 @@
-use crate::i18n::use_i18n;
+use crate::i18n::{t, use_i18n};
 use crate::ui_components::{FuriganaText, Text, TextSize, TypographyVariant};
 use leptos::prelude::*;
 use leptos::wasm_bindgen::JsCast;
@@ -26,14 +26,14 @@ fn generate_questions(rule: &GrammarRule, user: &User) -> Vec<GrammarPracticeQue
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum AnswerState {
     Idle,
     Answered { selected: usize, correct: bool },
 }
 
 fn option_classes(index: usize, state: AnswerState, correct_index: usize) -> String {
-    let base = "p-3 border text-left transition-all";
+    let base = "p-3 border text-left transition-all relative";
     let ptr = "pointer-events-none";
 
     match state {
@@ -425,7 +425,7 @@ pub fn GrammarPracticeSession(
                             data-testid="grammar-practice-next-btn"
                             on:click=move |_| on_next()
                         >
-                            {next_text} <span class="kbd-hint">"[Space]"</span>
+                            {next_text} <span class="kbd-hint">{t!(i18n, lesson.space_key)}</span>
                         </button>
                     </div>
                 </Show>
@@ -460,11 +460,79 @@ pub fn GrammarPracticeSession(
                         >
                             {move || {
                                 i18n.get_keys().grammar_page().practice_again().inner().to_string()
-                            }} <span class="kbd-hint">"[Space]"</span>
+                            }} <span class="kbd-hint">{t!(i18n, lesson.space_key)}</span>
                         </button>
                     </div>
                 </div>
             </Show>
         </div>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The verdict badge is an absolutely positioned `::after`. The
+    /// option button must own the positioning context, otherwise both
+    /// badges land in the top-right corner of the section card and
+    /// overlap (uwuwu#1939).
+    #[test]
+    fn every_option_state_shares_the_badge_anchor() {
+        let answered = |selected: usize, correct: bool| AnswerState::Answered { selected, correct };
+        for (index, state) in [
+            (0, AnswerState::Idle),
+            (0, answered(0, true)),  // selected, correct
+            (0, answered(0, false)), // selected, wrong
+            (1, answered(0, false)), // revealed correct option
+            (2, answered(0, false)), // dimmed distractor
+        ] {
+            let classes = option_classes(index, state, 0);
+            assert!(
+                classes.split_whitespace().any(|class| class == "relative"),
+                "option {index} in state {state:?} must be the badge anchor; got: {classes}"
+            );
+        }
+    }
+
+    /// After a wrong answer the revealed correct option is the only
+    /// carrier of the right answer: the check stays on it while the
+    /// selected button gets the cross (uwuwu#1939).
+    #[test]
+    fn wrong_answer_keeps_the_check_on_the_revealed_option_only() {
+        let state = AnswerState::Answered {
+            selected: 0,
+            correct: false,
+        };
+        let has = |classes: &str, class: &str| classes.split_whitespace().any(|c| c == class);
+
+        let selected = option_classes(0, state, 1);
+        let revealed = option_classes(1, state, 1);
+        let distractor = option_classes(2, state, 1);
+
+        assert!(has(&selected, "quiz-option-wrong"));
+        assert!(!has(&selected, "quiz-option-correct"));
+        assert!(has(&revealed, "quiz-option-correct"));
+        assert!(has(&distractor, "quiz-option-dimmed"));
+    }
+
+    /// A correct answer must not leave a cross on any option and must
+    /// not dim the other buttons into an ambiguous state.
+    #[test]
+    fn correct_answer_marks_only_the_selected_option() {
+        let state = AnswerState::Answered {
+            selected: 1,
+            correct: true,
+        };
+        let has = |classes: &str, class: &str| classes.split_whitespace().any(|c| c == class);
+
+        let selected = option_classes(1, state, 1);
+        let other = option_classes(0, state, 1);
+
+        assert!(has(&selected, "quiz-option-correct"));
+        assert!(!has(&selected, "quiz-option-wrong"));
+        assert!(has(&other, "quiz-option-dimmed"));
+        assert!(!has(&other, "quiz-option-correct"));
+        assert!(!has(&other, "quiz-option-wrong"));
     }
 }

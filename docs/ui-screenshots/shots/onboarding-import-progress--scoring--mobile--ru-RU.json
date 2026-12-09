@@ -8,13 +8,13 @@
   "width": 390,
   "height": 844,
   "fullPage": false,
-  "bytes": 195012,
-  "sha256": "72abfc6cc8cbf3613e0d4f77633ad87151b43e150ebe231f7d7bae5ceb1714e9",
-  "capturedAt": "2026-11-27T12:36:57.275Z",
-  "commit": "0cb1efaa8b8bb42addc661107550646f8ff27190",
-  "baseURL": "http://localhost:1421",
-  "cdnBaseUrl": "http://localhost:8082",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691/onboarding-import-progress--scoring--mobile-72abfc6c.png",
-  "uploadedSha256": "72abfc6cc8cbf3613e0d4f77633ad87151b43e150ebe231f7d7bae5ceb1714e9",
-  "uploadedAt": "2026-11-27T16:23:35.757Z"
+  "bytes": 195202,
+  "sha256": "cc19f6d4e573f8002b67fd10a09d3e3574f8788ebf9dccace48cef984eab58e6",
+  "capturedAt": "2026-12-06T14:47:29.067Z",
+  "commit": "a4c82dcf493de209adfa5c205de404701e489041",
+  "baseURL": "http://localhost:1843",
+  "cdnBaseUrl": "http://localhost:8503",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/onboarding-import-progress--scoring--mobile-b87fc364.png",
+  "uploadedSha256": "b87fc3649a7bd1c917e21dcce0a0f37984d9b0b9e236e4404c84137e3ac9c19a",
+  "uploadedAt": "2026-11-28T12:38:41.688Z"
 }

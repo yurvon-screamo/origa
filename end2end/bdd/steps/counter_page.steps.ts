@@ -76,8 +76,8 @@ Then("в детальной карточке видна таблица чтен�
   const table = page.getByTestId("counters-detail-table");
   await expect(table).toBeVisible({ timeout: 10_000 });
   const rows = table.getByTestId("counter-readings-row");
-  // 1..=10 + 何 — фиксированный инвариант датасета.
-  expect(await rows.count()).toBeGreaterThanOrEqual(11);
+  // У 本 ровно 11 чтений: 1..=10 + 何. Шаг в этой фиче вызывается только с 本.
+  expect(await rows.count(), "таблица чтений 本: ровно 11 строк").toBe(11);
 });
 
 Then("блок примеров — отдельная карточка верхнего уровня", async ({ page }) => {
@@ -120,6 +120,14 @@ Then("карточка суффикса в избранном", async ({ page })
   await page.getByTestId("counters-filter-favorite").click();
   await expect(page.getByTestId("counter-card-item").first()).toBeVisible({
     timeout: 15_000,
+  });
+});
+
+When("пользователь открывает модалку удаления суффикса", async ({ page }) => {
+  await page.getByTestId("counter-card-item-delete-btn").first().click();
+  await page.getByTestId("counter-delete-modal").waitFor({
+    state: "visible",
+    timeout: 10_000,
   });
 });
 

@@ -217,6 +217,7 @@ pub fn SummaryStep(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                         let set_type_for_id_1 = set_type.clone();
                         let set_type_for_id_2 = set_type.clone();
                         let set_type_for_id_3 = set_type.clone();
+                        let set_type_for_name = set_type.clone();
                         let set_type_for_icon = set_type.clone();
                         let sets_for_type: Signal<Vec<WellKnownSetMeta>> = Signal::derive(
                             move || sets_by_type.get().get(&set_type_for_signal).cloned().unwrap_or_default(),
@@ -240,26 +241,26 @@ pub fn SummaryStep(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                                     data-testid="summary-step-accordion-header"
                                     on:click=move |_| is_expanded.update(|v| *v = !*v)
                                 >
-                                    <div class="flex items-center gap-2">
+                                    <div class="summary-step-name" data-testid=format!("summary-step-name-{}", set_type_for_name)>
                                         {move || {
                                             let icon = get_type_icon(&set_type_for_icon);
                                             if let Some(icon_path) = icon {
                                                 view! {
-                                                    <img src=icon_path class="w-6 h-6 object-contain" alt=type_label_for_img.clone() />
+                                                    <img src=icon_path class="w-5 h-5 object-contain" alt=type_label_for_img.clone() />
                                                 }.into_any()
                                             } else {
                                                 ().into_any()
                                             }
                                         }}
-                                        <Text size=TextSize::Default variant=TypographyVariant::Primary test_id=Signal::derive(move || format!("summary-step-type-{}", set_type_for_id_1.clone()))>
+                                        <Text size=TextSize::Default variant=TypographyVariant::Primary class=Signal::derive(|| "summary-step-name-text".to_string()) test_id=Signal::derive(move || format!("summary-step-type-{}", set_type_for_id_1.clone()))>
                                             {type_label}
                                         </Text>
-                                        <Text size=TextSize::Small variant=TypographyVariant::Muted test_id=Signal::derive(move || format!("summary-step-type-count-{}", set_type_for_id_2.clone()))>
+                                    </div>
+                                    <div class="summary-step-counts">
+                                        <Text size=TextSize::Small variant=TypographyVariant::Muted class=Signal::derive(|| "summary-step-count".to_string()) test_id=Signal::derive(move || format!("summary-step-type-count-{}", set_type_for_id_2.clone()))>
                                             {move || format!("({})", format_set_count(i18n, type_set_count.get()))}
                                         </Text>
-                                    </div>
-                                    <div class="flex items-center gap-3">
-                                        <Text size=TextSize::Small variant=TypographyVariant::Muted test_id=Signal::derive(move || format!("summary-step-words-{}", set_type_for_id_3.clone()))>
+                                        <Text size=TextSize::Small variant=TypographyVariant::Muted class=Signal::derive(|| "summary-step-count".to_string()) test_id=Signal::derive(move || format!("summary-step-words-{}", set_type_for_id_3.clone()))>
                                             {move || format_word_count(i18n, type_word_count.get())}
                                         </Text>
                                         <div class="accordion-icon"></div>

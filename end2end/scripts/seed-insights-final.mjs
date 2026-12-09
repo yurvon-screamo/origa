@@ -8,6 +8,8 @@
 import zlib from "node:zlib";
 import { readFileSync, writeFileSync } from "node:fs";
 
+import { APP_PORT } from "../shots/config.ts";
+
 const env = Object.fromEntries(
   readFileSync(new URL("../.env", import.meta.url), "utf8")
     .split("\n")
@@ -191,7 +193,7 @@ const storageState = {
   ],
   origins: [
     {
-      origin: "http://localhost:1420",
+      origin: `http://localhost:${APP_PORT}`,
       localStorage: [
         { name: "origa_resource_download_consented", value: "true" },
         { name: "i18n_pref_locale", value: "ru" },

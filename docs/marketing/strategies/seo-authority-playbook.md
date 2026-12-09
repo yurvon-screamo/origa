@@ -84,6 +84,6 @@
 - [ ] Профиль Reddit (карма, заполнение) + 5 ответов в r/LearnJapanese без упоминаний
 - [ ] Origa на alternative.to (альтернатива Anki, WaniKani, Bunpro, Duolingo)
 - [ ] Сабмит в nihongo-e-na
-- [ ] Показ HN-поста (черновик тайтла: «Show HN: Origa — Japanese learning app that runs fully offline»)
+- [ ] Показ HN-поста (черновик тайтла: «Show HN: Origa — offline-first Japanese learning app with local OCR and FSRS»)
 - [ ] Вступить в 3 VI FB-группы + 2 VK-группы, отметить 5 тредов с нашими целевыми вопросами
 - [ ] Перелинковка: аудит 38 постов (внутренние ссылки на /features /compare /download)

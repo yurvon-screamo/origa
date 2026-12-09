@@ -86,13 +86,7 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "grammar-detail",
     screens: ["grammar-detail-overview"],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "owner-question",
-      reason:
-        "мобильный кадр не доставлен: сценарий grammar-detail падает по browserContext.close; вынесено в #1753 по слову владельца 28.11",
-      source: "GrammarDetail",
-    },
+    status: "covered",
   },
   {
     id: "page:grammar",
@@ -202,7 +196,7 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "home-accuracy-chart",
     screens: ["accuracy-chart"],
     viewports: BOTH,
-    // Review #1691: the desktop frame cuts the chart below the fold.
+    // Recaptured in #1736: the chart is scrolled into the viewport.
     status: "covered",
   },
   {
@@ -259,13 +253,7 @@ export const inventory: readonly CoverageRow[] = [
       "words-add-audio",
     ],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "owner-question",
-      reason:
-        "сценарий words-add падает по browserContext.close в полном прогоне, нужные экраны не доставлены — вынесено в #1753 по слову владельца 28.11",
-      source: "AddWordsPreviewModal",
-    },
+    status: "covered",
   },
   {
     id: "variation:counters-add-drawer",
@@ -275,8 +263,6 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "counters",
     screens: ["counters-add-drawer"],
     viewports: BOTH,
-    // Review #1691: the frame shows the list, not the drawer (captured
-    // before the animation settles). Revert to gap until it is recaptured.
     status: "covered",
   },
   {
@@ -313,13 +299,7 @@ export const inventory: readonly CoverageRow[] = [
       "grammar-delete-modal",
     ],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "owner-question",
-      reason:
-        "мобильные кадры не доставлены: сценарий grammar-detail падает по browserContext.close; вынесено в #1753 по слову владельца 28.11",
-      source: "GrammarPracticeSession",
-    },
+    status: "covered",
   },
   {
     id: "variation:sets-import",
@@ -377,6 +357,8 @@ export const inventory: readonly CoverageRow[] = [
     screens: [
       "lesson-header-report-disabled",
       "feedback-modal-subject",
+      "feedback-modal-reasons",
+      "feedback-modal-focus",
       "feedback-modal-filled",
     ],
     viewports: BOTH,
@@ -393,6 +375,26 @@ export const inventory: readonly CoverageRow[] = [
     status: "covered",
   },
   {
+    id: "variation:token-popup-add",
+    kind: "variation",
+    route: "/words/:word",
+    source: "token-popup",
+    scenario: "token-popup-add",
+    screens: [
+      "token-popup-add-hidden",
+      "token-popup-add-visible",
+      "token-popup-add-after",
+    ],
+    // The trio proves deck STATES (hidden / visible / after) — the same
+    // DOM gate on both viewports, covered at the component level by the
+    // wasm quick-add suite. The mobile popup layout itself is covered by
+    // variation:token-popup (report frame).
+    viewports: ["desktop"],
+    viewportsReason:
+      "state proof runs on desktop; mobile popup layout is covered by variation:token-popup",
+    status: "covered",
+  },
+  {
     id: "variation:phrase-dash",
     kind: "variation",
     route: "/phrases",
@@ -400,13 +402,7 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "phrase-dash-run",
     screens: ["phrases-list-clean", "lesson-phrase-question-clean"],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "owner-question",
-      reason:
-        "сид phrase-карты оставляет приложение на boot splash; список фраз не монтируется — слово владельца 28.11, отдельная задача #1753",
-      source: "phrase_card_item",
-    },
+    status: "covered",
   },
   {
     id: "variation:acquaintance-word-presentation",
@@ -484,15 +480,9 @@ export const inventory: readonly CoverageRow[] = [
     route: "/lesson",
     source: "Example",
     scenario: "lesson-example",
-    screens: ["acquaintance-example", "answer-example"],
+    screens: ["acquaintance-example"],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "owner-question",
-      reason:
-        "сценарий испускает только acquaintance-example; answer-example не появляется — вынесено в #1753 по слову владельца 28.11",
-      source: "Example",
-    },
+    status: "covered",
   },
   {
     id: "variation:lesson-example-recall",
@@ -512,13 +502,7 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "lesson-example-audio",
     screens: ["example-audio-question"],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "owner-question",
-      reason:
-        "кнопка example-audio не появляется при дошедшей карточке примера; отдельная задача #1753 по слову владельца 28.11",
-      source: "lesson-example-audio",
-    },
+    status: "covered",
   },
   {
     id: "variation:lesson-phrase-listen",
@@ -526,15 +510,13 @@ export const inventory: readonly CoverageRow[] = [
     route: "/lesson",
     source: "phrase-audio-player",
     scenario: "lesson-phrase-listen",
-    screens: ["phrase-listen-question"],
+    screens: ["phrase-listen-question", "phrase-listen-answer"],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "owner-question",
-      reason:
-        "PhraseListen не порождается при due-фразах за 6 проходов по 6 карточек; отдельная задача #1753 по слову владельца 28.11",
-      source: "phrase-audio-player",
-    },
+    // Pinned hand (uwuwu#1854, #2005) on the `phrase-listen` preset: the
+    // lesson rebuilds the review phrase views once their details load,
+    // and the seeded pair is the only phrase hand on every profile. The
+    // answer frame proves the pair by the full text of its question.
+    status: "covered",
   },
   {
     id: "variation:lesson-audio-recall",
@@ -544,13 +526,7 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "lesson-audio-recall",
     screens: ["audio-recall-question", "audio-recall-answer"],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "owner-question",
-      reason:
-        "вид AudioRecall порождается только для слов, а в due-corpus слова не due; отдельная задача #1753 по слову владельца 28.11",
-      source: "audio-recall-card-root",
-    },
+    status: "covered",
   },
   {
     id: "variation:lesson-quiz-single",
@@ -620,11 +596,7 @@ export const inventory: readonly CoverageRow[] = [
   ...(
     [
       ["quiz", "quiz-option", "covered"],
-      ["yesno", "yesno-yes-btn", "excluded"],
-      ["audio-recall", "audio-recall-card-root", "excluded"],
-      ["counter-bindings", "counter-binding-front", "excluded"],
-      ["normal", "lesson-show-answer-btn", "excluded"],
-      ["writing", "kanji-drawing-canvas", "excluded"],
+      ["normal", "lesson-show-answer-btn", "covered"],
     ] as const
   ).map(
     ([kind, source, status]): CoverageRow => ({
@@ -636,65 +608,95 @@ export const inventory: readonly CoverageRow[] = [
       screens: [`review-body-${kind}-*`],
       viewports: BOTH,
       status,
-      ...(status === "excluded"
-        ? {
-            exclusion: {
-              code: "owner-question" as const,
-              reason:
-                "вид не испускается сценарием в этом прогоне; вынесено в #1753 по слову владельца 28.11",
-              source,
-            },
-          }
-        : {}),
     }),
   ),
   {
+    // Pinned hand (uwuwu#1854): the scenario opens `/lesson?seed=12` — the
+    // lesson randomizer deals yesno first on every profile, so desktop
+    // and mobile show the same hand. A hand without yesno is a drift.
+    id: "variation:lesson-review-body-yesno",
+    kind: "variation",
+    route: "/lesson",
+    source: "yesno-yes-btn",
+    scenario: "lesson-review-body",
+    screens: ["review-body-yesno-*"],
+    viewports: BOTH,
+    status: "covered",
+  },
+  {
+    // The audio-recall view is proven by the audio-recall scenario —
+    // the card root is the row source marker (uwuwu#1763, PR #1033).
+    id: "variation:lesson-review-body-audio-recall",
+    kind: "variation",
+    route: "/lesson",
+    source: "audio-recall-card-root",
+    scenario: "lesson-audio-recall",
+    screens: ["audio-recall-question", "audio-recall-answer"],
+    viewports: BOTH,
+    status: "covered",
+  },
+  {
+    // The counter-bindings view is proven by the counter-pack scenario:
+    // pack-front carries the same counter-binding-front marker as this
+    // row's source (the redirect rule of task #1768).
+    id: "variation:lesson-review-body-counter-bindings",
+    kind: "variation",
+    route: "/lesson",
+    source: "counter-binding-front",
+    scenario: "lesson-counter-pack",
+    screens: ["pack-front"],
+    viewports: BOTH,
+    status: "covered",
+  },
+  {
+    // Same redirect rule: the writing view is proven by writing-card of
+    // the reading-quiz scenario — the drawing canvas is the row source
+    // marker (the practice mounts without a test_id).
+    id: "variation:lesson-review-body-writing",
+    kind: "variation",
+    route: "/lesson",
+    source: "kanji-drawing-canvas",
+    scenario: "lesson-reading-quiz",
+    screens: ["writing-card"],
+    viewports: BOTH,
+    status: "covered",
+  },
+  {
+    // The walk names this card `normal` (no own test id), so the pin of
+    // the seed plus the visible translation prompt/word pair prove the
+    // view — uwuwu#2006.
     id: "variation:lesson-card-reversed",
     kind: "variation",
     route: "/lesson",
     source: "LessonCardView::Reversed",
-    scenario: null,
+    scenario: "lesson-card-reversed",
     screens: ["card-reversed-front", "card-reversed-answer"],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "owner-question",
-      reason:
-        "вид Reversed не различается детектором (detectKind -> normal); DOM-маркера нет, кадр не доказал бы вид — исключено до появления сценария (uwuwu#1691)",
-      source: "LessonCardView::Reversed",
-    },
+    status: "covered",
   },
   {
+    // Same limitation as Reversed: the seed is pinned and the answer's
+    // rule disclosure is the visible discriminator — uwuwu#2006.
     id: "variation:lesson-card-grammar-mutated",
     kind: "variation",
     route: "/lesson",
     source: "LessonCardView::GrammarMutated",
-    scenario: null,
+    scenario: "lesson-grammar-mutated",
     screens: ["grammar-mutated-front", "grammar-mutated-answer"],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "owner-question",
-      reason:
-        "вид GrammarMutated не различается детектором (detectKind -> normal); DOM-маркера нет, кадр не доказал бы вид — исключено до появления сценария (uwuwu#1691)",
-      source: "LessonCardView::GrammarMutated",
-    },
+    status: "covered",
   },
   {
+    // The walk now names this view `grammar-quiz` by its base-word
+    // marker; the scenario pins the due-rule hand — uwuwu#2006.
     id: "variation:lesson-grammar-quiz",
     kind: "variation",
     route: "/lesson",
     source: "QuizVariant::Grammar",
-    scenario: null,
+    scenario: "lesson-grammar-quiz",
     screens: ["grammar-quiz-question", "grammar-quiz-answer"],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "owner-question",
-      reason:
-        "ни один сценарий каталога не испускает grammar-quiz-*; в lesson-reading-quiz снимается только reading-квиз — исключено до появления сценария (uwuwu#1691)",
-      source: "QuizVariant::Grammar",
-    },
+    status: "covered",
   },
   {
     id: "variation:words-filters-inbox",
@@ -733,16 +735,14 @@ export const inventory: readonly CoverageRow[] = [
     kind: "variation",
     route: "/grammar/:id",
     source: "grammar-practice-complete",
-    scenario: null,
-    screens: ["grammar-practice-answer", "grammar-practice-complete"],
+    scenario: "grammar-detail",
+    screens: [
+      "grammar-practice-answer",
+      "grammar-practice-answer-correct",
+      "grammar-practice-complete",
+    ],
     viewports: BOTH,
-    status: "excluded",
-    exclusion: {
-      code: "owner-question",
-      reason:
-        "компонент достижим, но ни один сценарий каталога не испускает grammar-practice-answer/-complete; вынесено в #1753 по слову владельца 28.11",
-      source: "grammar-practice-complete",
-    },
+    status: "covered",
   },
   {
     id: "surface:download-consent",
@@ -752,7 +752,7 @@ export const inventory: readonly CoverageRow[] = [
     scenario: "consent",
     screens: ["consent-screen"],
     viewports: BOTH,
-    // Review #1691: the frames were shot under the fading boot-splash.
+    // Recaptured in #1736: the frame waits for the boot splash to detach.
     status: "covered",
   },
   {

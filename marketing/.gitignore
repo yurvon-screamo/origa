@@ -1,0 +1,65 @@
+# Секреты и локальные креды — в git не носятся (инвентарь ключей: Деплоймент-док origa)
+.env
+.env.*
+!.env.example
+keys/
+
+# Локальный рантайм агента и хаба
+db-dump/
+ore/
+.opencode/hub.json
+.opencode/hub/state.json
+.opencode/hub/state.json.tmp
+.opencode/hub/hub.log
+.opencode/hub/daemon.err
+.opencode/hub/node_modules/
+.opencode/*.log
+.opencode/plugins/
+
+# Python-мусор и виртуалки
+__pycache__/
+*.pyc
+venv/
+
+# Сырые выгрузки источников — перезапрашиваются у источника и в git не носятся.
+# Канон-ресёрчи — в приватной вики uwuwu (bot/Маркетинг/); в репу не идут.
+umami-export/
+asc-analytics/*.csv.gz
+research/
+en/research/
+ko/research/
+ru/research/
+vi/research/
+*-raw.*
+*_raw.json
+slice_*.json
+*.err
+
+# Висячие LFS-поинтеры: в LFS исходного репо origa-marketing объекты не
+# отдавались (batch-API 404), локальных копий нет; байты восстановимы из
+# upstream-репы heygen-com/hyperframes (проверено HTTP 200) — при нужде
+# берутся оттуда. Поинтер в дереве ломает push (GH008), медиа в git не носятся.
+.opencode/skills/changelog-video/assets/bg-pattern.mp4
+.opencode/skills/changelog-video/assets/bgm.mp3
+
+# Коммерческие шрифты (TT Norms Pro ×4, ABC Solar): лицензия на раздачу из
+# публичной репы не подтверждена — убраны по слову владельца (uwuwu#1897);
+# локально остаются.
+.opencode/skills/changelog-video/assets/fonts/
+
+# Маркетинговые PNG (карточки, слайды): по слову владельца в публичную репу
+# не идут («пикчи… удаляй их лучше», uwuwu#1897); локально остаются,
+# перегенерируются скиллами.
+cards/*.png
+templates/*.png
+
+# Инструкционные носители эпохи хаба: содержимое противоречит живому README,
+# обновление — слово владельца; в git не носятся, чтобы инженерные сессии
+# монорепы не получали инструкции маркетинг-бота через автозагрузку AGENTS.md.
+AGENTS.md
+.opencode/agents/marketing.md
+
+# Разовые отчёты-вычитки и лог пайплайна humanize — процессный класс «НИКОГДА».
+en/humanize-log.md
+*-blog-*-review.md
+*-blog-review.md

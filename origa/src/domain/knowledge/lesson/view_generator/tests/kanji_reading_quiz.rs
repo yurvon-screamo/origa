@@ -2,6 +2,7 @@ use super::*;
 use crate::corpus::real_dictionaries_or_skip;
 use crate::dictionary::kanji::KanjiInfo;
 use crate::domain::knowledge::KanjiCard;
+use crate::domain::knowledge::LessonRandomizer;
 use crate::domain::knowledge::lesson::types::{LessonCardView, QuizMode};
 use crate::domain::memory::{Difficulty, MemoryState, Rating, Stability};
 use chrono::Utc;
@@ -54,7 +55,12 @@ fn generate_reading_quiz_for(
     let cards = create_kanji_cards(&[kanji]);
     let other_cards: Vec<Card> = create_kanji_cards(same_type);
     let mut kanji_cache: HashMap<String, &'static KanjiInfo> = HashMap::new();
-    generation::generate_kanji_reading_quiz(cards[0].clone(), &other_cards, &mut kanji_cache)
+    generation::generate_kanji_reading_quiz(
+        cards[0].clone(),
+        &other_cards,
+        &mut kanji_cache,
+        &mut LessonRandomizer::from_seed(42),
+    )
 }
 
 fn extract_quiz(view: LessonCardView) -> crate::domain::knowledge::lesson::types::QuizCard {
@@ -241,6 +247,7 @@ fn fallback_when_more_than_six_target_readings() {
             cards[0].clone(),
             &other_cards,
             &mut kanji_cache,
+            &mut LessonRandomizer::from_seed(42),
         )
         .unwrap();
         assert!(
@@ -306,7 +313,12 @@ fn fallback_when_less_than_two_distractors() {
     let cards = create_kanji_cards(&["日"]);
     let mut kanji_cache: HashMap<String, &'static KanjiInfo> = HashMap::new();
 
-    let result = generation::generate_kanji_reading_quiz(cards[0].clone(), &[], &mut kanji_cache);
+    let result = generation::generate_kanji_reading_quiz(
+        cards[0].clone(),
+        &[],
+        &mut kanji_cache,
+        &mut LessonRandomizer::from_seed(42),
+    );
 
     match result.unwrap() {
         LessonCardView::Normal(c) => assert_eq!(c, cards[0]),
@@ -395,7 +407,12 @@ fn generate_reading_quiz_fallback_no_readings() {
     let card = Card::Kanji(KanjiCard::new_test("𛀀".to_string()));
     let mut kanji_cache: HashMap<String, &'static KanjiInfo> = HashMap::new();
 
-    let result = generation::generate_kanji_reading_quiz(card.clone(), &[], &mut kanji_cache);
+    let result = generation::generate_kanji_reading_quiz(
+        card.clone(),
+        &[],
+        &mut kanji_cache,
+        &mut LessonRandomizer::from_seed(42),
+    );
 
     match result.unwrap() {
         LessonCardView::Normal(c) => assert_eq!(c, card),

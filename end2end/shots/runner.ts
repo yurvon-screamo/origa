@@ -2,8 +2,8 @@ import type { Browser } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { detectCdnBaseUrl } from "./bundle.ts";
-import { APP_PORT } from "./config.ts";
+import { detectBakedEndpoints, type BakedEndpoints } from "./bundle.ts";
+import { APP_PORT, TRAILBASE_BASE_URL } from "./config.ts";
 import { createSink } from "./capture.ts";
 import type { Examiner } from "./examiner/examine.ts";
 import type { ShotEntry, ShotManifest } from "./manifest.ts";
@@ -17,6 +17,8 @@ export interface RunOptions {
   label?: string;
   /** CDN URL the bundle is expected to point at. */
   cdnBaseUrl: string;
+  /** TrailBase URL the bundle is expected to point at. */
+  trailbaseUrl?: string;
   commit: string;
   viewports?: ViewportTag[];
   locale?: string;
@@ -25,18 +27,27 @@ export interface RunOptions {
   examiner?: Examiner;
 }
 
+export interface ScenarioResult {
+  entries: ShotEntry[];
+  baked: BakedEndpoints;
+}
+
 /**
  * Captures one scenario in every requested viewport.
  *
  * Each viewport gets its own browser context: the app caches the loaded
  * dictionaries in IndexedDB, and a reused context would show the second
  * viewport a warmed-up app instead of the one a phone user sees.
+ *
+ * The served bundle is checked BEFORE the first pixel: a second trunk in
+ * the same worktree can rewrite `origa_ui/dist` under a running server,
+ * and the capture must never photograph a bundle with foreign ports.
  */
 export async function runScenario(
   browser: Browser,
   id: string,
   options: RunOptions,
-): Promise<ShotEntry[]> {
+): Promise<ScenarioResult> {
   const scenario = getImplementation(id);
   const viewports = options.viewports ?? DEFAULT_VIEWPORTS;
   const locale = options.locale ?? scenario.locale;
@@ -45,7 +56,11 @@ export async function runScenario(
     scenario.baseURL ??
     process.env.E2E_APP_BASE_URL ??
     `http://localhost:${APP_PORT}`;
-  const cdnBaseUrl = await detectCdnBaseUrl(baseURL, options.cdnBaseUrl);
+  const baked = await detectBakedEndpoints(baseURL, {
+    trailbaseUrl: options.trailbaseUrl ?? TRAILBASE_BASE_URL,
+    cdnBaseUrl: options.cdnBaseUrl,
+  });
+  const cdnBaseUrl = baked.cdnBaseUrl;
   const entries: ShotEntry[] = [];
 
   for (const viewport of viewports) {
@@ -87,7 +102,7 @@ export async function runScenario(
     }
   }
 
-  return entries;
+  return { entries, baked };
 }
 
 /**
@@ -102,11 +117,12 @@ export async function runScenarioWithManifest(
   id: string,
   options: RunOptions,
 ): Promise<ShotEntry[]> {
-  const entries = await runScenario(browser, id, options);
+  const { entries, baked } = await runScenario(browser, id, options);
   const manifest: ShotManifest = {
     version: 1,
     label: options.label ?? id,
     entries,
+    baked,
   };
   await mkdir(options.outDir, { recursive: true });
   await writeFile(

@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "lesson-audio-recall",
+  "screen": "audio-recall-answer",
+  "route": "/lesson",
+  "viewport": "desktop",
+  "locale": "ru-RU",
+  "width": 1280,
+  "height": 800,
+  "fullPage": false,
+  "bytes": 263284,
+  "sha256": "6c7050abb53c582ee62cd819d1c7c9e9908a1937928d503239b7d2f9573bc0e2",
+  "capturedAt": "2026-12-05T20:26:25.026Z",
+  "commit": "06def7c424497546aad3f2f569b87dbc625b37c0",
+  "baseURL": "http://localhost:2746",
+  "cdnBaseUrl": "http://localhost:9406",
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
+}

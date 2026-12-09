@@ -331,7 +331,7 @@ users, our own endpoints and limits, our own data.
   `handleQuery.js` entirely — re-attaching a Railway-LE name is off the
   table until that fix, and a post-fix return would be a script edit plus a
   record re-attach (runbook §3.4).
-- Deploy/verify procedure: `docs/runbooks/umami-self-host.md`.
+- Deploy/verify procedure: runbook «Umami Self-Host Runbook (ADR-054 §7)» (uwuwu wiki, Projects/origa/Ранбуки).
 
 ### Tracker changes
 

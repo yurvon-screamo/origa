@@ -25,10 +25,13 @@ pub(in crate::pages::kanji) fn KanjiDetailHeroCard(
 
     view! {
         <div class="kanji-detail-hero-card">
+            <div class="kanji-detail-hero-badge" data-testid="kanji-detail-status">
+                <Tag variant=tag_variant>{tag_label}</Tag>
+            </div>
             <div class="kanji-detail-hero-header">
                 <div class="kanji-detail-hero-kanji">{kanji_stored.get_value()}</div>
                 <div class="kanji-detail-hero-info">
-                    <div class="kanji-detail-hero-meaning">{answer_text}</div>
+                    <div class="kanji-detail-hero-meaning" data-testid="kanji-detail-meaning">{answer_text}</div>
                     <div class="kanji-detail-hero-readings">
                         <ReadingGroup
                             label=on_label
@@ -43,9 +46,6 @@ pub(in crate::pages::kanji) fn KanjiDetailHeroCard(
                             test_id=Signal::derive(|| "kanji-detail-kun-readings".to_string())
                         />
                     </div>
-                </div>
-                <div class="kanji-detail-hero-badge">
-                    <Tag variant=tag_variant>{tag_label}</Tag>
                 </div>
             </div>
 

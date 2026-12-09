@@ -22,9 +22,14 @@ import { fileURLToPath } from "node:url";
 import { config as loadDotenv } from "dotenv";
 
 import { assertCaptureFlags } from "./shots-flags.ts";
-import { runCoverage, runStore } from "./shots-commands.ts";
+import { localProofContext, runCoverage, runStore } from "./shots-commands.ts";
 import { listDescriptors } from "../shots/catalog.ts";
-import { APP_PORT, SERVE_MODE, resolveCdnSource } from "../shots/config.ts";
+import {
+  APP_PORT,
+  SERVE_MODE,
+  TRAILBASE_BASE_URL,
+  resolveCdnSource,
+} from "../shots/config.ts";
 import { readExamRecords, resetExamTraces } from "../shots/examiner/examine.ts";
 import {
   collectFindings,
@@ -79,6 +84,8 @@ interface Options {
   fileIssues: boolean;
   /** Capture directory whose manifests are compared with the inventory. */
   run?: string;
+  /** True even when --run carries no value. */
+  runProvided: boolean;
 }
 
 /** Parses `--key value`, `--key=value` and boolean flags. */
@@ -141,6 +148,7 @@ function parseOptions(argv: string[]): Options {
     examModel: last("exam-model") ?? process.env.OLLAMA_MODEL ?? "d3:2b",
     fileIssues: flags.has("file-issues"),
     run: last("run"),
+    runProvided: flags.has("run") || values.has("run"),
   };
 }
 
@@ -168,7 +176,14 @@ function listCommand(): number {
 }
 
 async function coverageCommand(options: Options): Promise<number> {
-  return await runCoverage(options, readManifestEntries);
+  if (options.runProvided && !options.run) {
+    throw new Error("coverage --run needs a directory");
+  }
+  return await runCoverage(
+    options,
+    readManifestEntries,
+    options.run ? localProofContext(options.run) : undefined,
+  );
 }
 
 async function storeCommand(options: Options): Promise<number> {
@@ -239,6 +254,15 @@ async function captureCommand(options: Options): Promise<number> {
   const entries = await readManifestEntries(options.out);
   if (entries.length === 0) {
     console.error("Снимки не получены — манифест пуст");
+    return 1;
+  }
+  const failed = entries.filter((entry) => entry.file === "");
+  if (failed.length > 0) {
+    for (const entry of failed) {
+      console.error(
+        `  ✗ ${entry.scenario}/${entry.screen} [${entry.viewport}]: маркер не установился — кадр не доказан`,
+      );
+    }
     return 1;
   }
 
@@ -473,6 +497,7 @@ async function runDriver(
         SHOT_VIEWPORTS: options.viewports.join(","),
         SHOT_LOCALE: options.locale ?? "",
         SHOT_CDN_BASE_URL: cdnBaseUrl,
+        SHOT_TRAILBASE_URL: TRAILBASE_BASE_URL,
         SHOT_COMMIT: headCommit(),
         E2E_APP_BASE_URL: appBaseUrl,
         ...(options.examine
@@ -565,7 +590,7 @@ function usage(): number {
   npm run shots -- store --out <dir> [--run <dir>]
   npm run shots -- index
 
-Опция coverage --run сверяет инвентарь с манифестами прогона (вьюпорты и один commit).
+Опция coverage --run сверяет инвентарь с манифестами прогона: печать harness в байтах PNG против HEAD по родству и между кадрами, sha256 файла, отрицательные записи. Поле commit в манифесте информационное.
 Команда store копирует PNG прогона в docs/ui-screenshots/images под стабильными именами — кадрам нужен диф в PR.
 
 Опции capture:
