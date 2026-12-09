@@ -132,8 +132,6 @@ async function visitStep(
   const named = await detectKindNow(page);
   if (named === "unknown") return { kind, goals };
   seen.push(named);
-  // The re-pin procedure reads this log: a drift names the goals, only
-  // the log names the kinds the hand actually dealt.
   console.log(`[shots] card ${card}: kind ${named} after the visit`);
   return { kind: named, goals };
 }
@@ -179,11 +177,6 @@ export async function walkPinnedHand(
     // The re-pin procedure reads this log: a drift names the goals, only
     // the log names the kinds the hand actually dealt.
     console.log(`[shots] card ${card}: kind ${kindAtEntry}`);
-    // A card still loading its sentence when the step entered (the example
-    // card renders its root alone until the chunk resolves) names itself
-    // during the visit — the visit waits for the speaker, not the walk. The
-    // step then belongs to that card: its own controls, not the kindless
-    // pair, and the stop rule may see the kind it dealt.
     const step = await visitStep(page, card, kindAtEntry, walk.visit, seen);
     for (const goal of step.goals) captured.add(goal);
     const kind = step.kind;
