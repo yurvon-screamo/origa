@@ -183,6 +183,49 @@ mod cleanup_examples {
         assert!(matches!(example.card(), Card::Example(card) if card.word() == "祭り"));
     }
 
+    #[test]
+    fn cleanup_resolves_duplicate_example_cards_by_key_and_sentence_id() {
+        // Arrange: the family vocabulary card makes the examples merge.
+        let mut set = KnowledgeSet::new();
+        set.study_cards.insert(
+            ulid::Ulid::new(),
+            StudyCard::new(Card::Vocabulary(VocabularyCard::new(
+                Question::new("祭".to_string()).unwrap(),
+            ))),
+        );
+        let first = ulid::Ulid::new();
+        let second = ulid::Ulid::new();
+        set.study_cards.insert(
+            first,
+            StudyCard::new(Card::Example(ExampleCard::new("祭り", 7))),
+        );
+        set.study_cards.insert(
+            second,
+            StudyCard::new(Card::Example(ExampleCard::new("祭", 7))),
+        );
+
+        // Act
+        let report = set.cleanup_word_identity();
+
+        // Assert: the example under the family card's surface wins.
+        assert_eq!(report.removed.len(), 1);
+        let survivor = if set.study_cards().contains_key(&first) {
+            first
+        } else {
+            second
+        };
+        assert!(set.deleted_cards().contains(&report.removed[0]));
+        assert_eq!(
+            set.study_cards().len(),
+            2,
+            "vocabulary card plus one example"
+        );
+        let example = set.study_cards().get(&survivor).unwrap();
+        assert!(
+            matches!(example.card(), Card::Example(card) if card.word() == "祭" && card.sentence_id() == 7)
+        );
+    }
+
     /// Без словарной карты под каноном пример не ребазируется: иначе он
     /// прицепился бы к слову, которого в колоде нет.
     #[test]
