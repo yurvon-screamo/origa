@@ -40,6 +40,7 @@ review finding:
 from __future__ import annotations
 
 import re
+import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -72,11 +73,14 @@ def _namespace() -> dict:
     return namespace
 
 
-def test_module_guards_main_against_import_side_effects():
-    source = SCRIPT_FILE.read_text(encoding="utf-8")
-    assert re.search(r'if __name__ == "__main__":\s*\n\s*main\(\)\s*$', source), (
-        "importing cleanup_caches must not delete caches"
-    )
+def test_import_does_not_run_cleanup(monkeypatch):
+    def fail(*_args, **_kwargs):
+        raise AssertionError("importing cleanup_caches ran a gh call")
+
+    monkeypatch.setattr(subprocess, "check_output", fail)
+    monkeypatch.setattr(subprocess, "run", fail)
+    namespace = _namespace()
+    assert callable(namespace["main"])
 
 
 def _cache(
