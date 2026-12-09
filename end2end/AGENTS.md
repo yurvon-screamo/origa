@@ -279,7 +279,11 @@ there are no rerolls for a pinned scenario.
   not a drift — the walk must get past it. That includes the result screen
   the walk's own advance click produced (a multi quiz: submit unmounts the
   options, the result keeps `quiz-feedback-strip` and the next button) and
-  an unavailable example card. A writing card reveals by drawing strokes,
+  an unavailable example card. A card that was still loading its sentence
+  when the step entered names no kind (the example card renders its root
+  alone), and when it names itself during the visit the walk re-reads the
+  kind and takes that step by the card's own controls — never by the
+  kindless pair. A writing card reveals by drawing strokes,
   has no advance control, and ends the walk. Scenarios that drive their own
   loop (`lesson-phrase-listen`, `lesson-example-recall`) count cards, not
   steps: `atCard` is a 1-based card number.
