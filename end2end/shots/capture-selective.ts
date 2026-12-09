@@ -29,9 +29,9 @@ export interface SelectiveCaptureOptions {
   proofPath: string;
   scope: ProofScope;
   entries: ShotEntry[];
-  uploadFor?: (entry: ShotEntry) =>
-    | { url: string; sha256: string; uploadedAt: string }
-    | undefined;
+  uploadFor?: (
+    entry: ShotEntry,
+  ) => { url: string; sha256: string; uploadedAt: string } | undefined;
 }
 
 export interface SelectiveCaptureResult {
@@ -46,9 +46,13 @@ const INDEX_PATH = join("docs", "ui-screenshots", "README.md");
 /** Reads a frame from the base ref; only a genuinely absent file is null. */
 function baseFrame(repoRoot: string, ref: string, key: string): Buffer | null {
   const relpath = `${IMAGE_DIR}/${key}.png`.split("\\").join("/");
-  const result = spawnSync("git", ["-C", repoRoot, "show", `${ref}:${relpath}`], {
-    maxBuffer: 64 * 1024 * 1024,
-  });
+  const result = spawnSync(
+    "git",
+    ["-C", repoRoot, "show", `${ref}:${relpath}`],
+    {
+      maxBuffer: 64 * 1024 * 1024,
+    },
+  );
   if (result.status === 0) return result.stdout;
   const stderr = String(result.stderr ?? "");
   if (

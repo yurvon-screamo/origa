@@ -224,7 +224,9 @@ def prepare_with_proof(
             if previous is None:
                 raise ValueError(f"base manifest has no entry for {slot['id']}")
             if previous.get("frame") != key:
-                raise ValueError(f"base entry for {slot['id']} drifted from the catalog")
+                raise ValueError(
+                    f"base entry for {slot['id']} drifted from the catalog"
+                )
             records.append(deepcopy(previous))
 
     manifest = {
@@ -272,7 +274,15 @@ def changed_since(root: Path, base: str) -> list[str]:
 def deleted_since(root: Path, base: str) -> list[str]:
     """Paths removed in the PR range, so a silent frame loss is loud."""
     result = subprocess.run(
-        ["git", "-C", str(root), "diff", "--name-only", "--diff-filter=D", f"{base}...HEAD"],
+        [
+            "git",
+            "-C",
+            str(root),
+            "diff",
+            "--name-only",
+            "--diff-filter=D",
+            f"{base}...HEAD",
+        ],
         capture_output=True,
         text=True,
         check=True,
@@ -284,7 +294,11 @@ def check(root: Path, base: str) -> list[str]:
     """Validate the carrier and apply the PR gate to the change set."""
     changed = changed_since(root, base)
     deleted = deleted_since(root, base)
-    return validate(root) + gate_issues(changed) + proof_issues(root, base, changed, deleted)
+    return (
+        validate(root)
+        + gate_issues(changed)
+        + proof_issues(root, base, changed, deleted)
+    )
 
 
 def main(argv: list[str] | None = None) -> int:

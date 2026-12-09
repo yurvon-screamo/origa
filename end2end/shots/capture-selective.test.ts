@@ -30,11 +30,13 @@ function entry(screen: string, file: string): ShotEntry {
     height: 1,
     fullPage: false,
     bytes: 0,
-    sha256: sha256Hex(stampProof(minimalPng(screen === "changed" ? 2 : 1, 1), {
-      schema: 1,
-      commit: CAPTURE,
-      screen,
-    })),
+    sha256: sha256Hex(
+      stampProof(minimalPng(screen === "changed" ? 2 : 1, 1), {
+        schema: 1,
+        commit: CAPTURE,
+        screen,
+      }),
+    ),
     file,
     capturedAt: "2026-12-09T00:00:00.000Z",
     commit: CAPTURE,
@@ -61,8 +63,16 @@ test("capture against a base rewrites only the changed frame and proof", async (
     git("commit", "-q", "-m", "base");
     const baseCommit = git("rev-parse", "HEAD");
 
-    const same = stampProof(minimalPng(1, 1), { schema: 1, commit: CAPTURE, screen: "home" });
-    const different = stampProof(minimalPng(2, 1), { schema: 1, commit: CAPTURE, screen: "changed" });
+    const same = stampProof(minimalPng(1, 1), {
+      schema: 1,
+      commit: CAPTURE,
+      screen: "home",
+    });
+    const different = stampProof(minimalPng(2, 1), {
+      schema: 1,
+      commit: CAPTURE,
+      screen: "changed",
+    });
     const sameFile = join(out, "same.png");
     const differentFile = join(out, "different.png");
     await writeFile(sameFile, same);
@@ -80,13 +90,19 @@ test("capture against a base rewrites only the changed frame and proof", async (
 
     assert.deepEqual(result.unchanged, [key]);
     assert.deepEqual(result.changed, ["home--changed--desktop--ru-RU"]);
-    assert.deepEqual(await readFile(join(frameDir, `${key}.png`)), minimalPng(1, 1));
+    assert.deepEqual(
+      await readFile(join(frameDir, `${key}.png`)),
+      minimalPng(1, 1),
+    );
     assert.deepEqual(
       await readFile(join(frameDir, "home--changed--desktop--ru-RU.png")),
       different,
     );
     const registry = await readRegistry(registryDir(root));
-    assert.deepEqual(registry.map((row) => row.screen), ["changed"]);
+    assert.deepEqual(
+      registry.map((row) => row.screen),
+      ["changed"],
+    );
     assert.equal(registry[0]?.sha256, sha256Hex(different));
 
     const proof = await readStoreProof(join(root, proofPath));

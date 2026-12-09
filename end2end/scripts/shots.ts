@@ -221,14 +221,20 @@ async function captureCommand(options: Options): Promise<number> {
     return 1;
   }
   if (options.proof && !options.base) {
-    console.error("--proof требует --base: proof сравнивает кадры с базовым ref");
+    console.error(
+      "--proof требует --base: proof сравнивает кадры с базовым ref",
+    );
     return 1;
   }
   if (options.scope && !options.proof) {
     console.error("--scope требует --proof");
     return 1;
   }
-  if (options.scope && options.scope !== "full" && options.scope !== "partial") {
+  if (
+    options.scope &&
+    options.scope !== "full" &&
+    options.scope !== "partial"
+  ) {
     console.error("--scope принимает full или partial");
     return 1;
   }
@@ -244,7 +250,9 @@ async function captureCommand(options: Options): Promise<number> {
     return 1;
   }
   if (options.proof && !options.registry) {
-    console.error("--proof несовместим с --no-registry: proof требует реестра кадров");
+    console.error(
+      "--proof несовместим с --no-registry: proof требует реестра кадров",
+    );
     return 1;
   }
 

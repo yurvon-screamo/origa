@@ -40,7 +40,11 @@ test("sha256 of different bytes differs", () => {
 
 test("the proof stamp is excluded from the pixel digest", () => {
   const png = minimalPng(2, 2);
-  const stamped = stampProof(png, { schema: 1, commit: "a".repeat(40), screen: "home" });
+  const stamped = stampProof(png, {
+    schema: 1,
+    commit: "a".repeat(40),
+    screen: "home",
+  });
   assert.equal(pixelDigest(stamped), pixelDigest(png));
   assert.notEqual(sha256Hex(stamped), sha256Hex(png));
   assert.deepEqual(stripProof(stamped), png);
@@ -48,7 +52,10 @@ test("the proof stamp is excluded from the pixel digest", () => {
 
 test("the cross-language pixel digest fixture agrees", async () => {
   const fixture = JSON.parse(
-    await readFile(new URL("./fixtures/pixel-digest.json", import.meta.url), "utf-8"),
+    await readFile(
+      new URL("./fixtures/pixel-digest.json", import.meta.url),
+      "utf-8",
+    ),
   ) as { pngBase64: string; pixelDigest: string };
   assert.equal(
     pixelDigest(Buffer.from(fixture.pngBase64, "base64")),

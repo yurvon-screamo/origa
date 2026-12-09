@@ -82,7 +82,12 @@ test("rows are ordered by the full frame key, not by insertion order", () => {
     );
 
   assert.deepEqual(
-    rows.map((row) => row.split("|").slice(1, 5).map((cell) => cell.trim())),
+    rows.map((row) =>
+      row
+        .split("|")
+        .slice(1, 5)
+        .map((cell) => cell.trim()),
+    ),
     [
       ["z", "a", "desktop", "en-US"],
       ["z", "a", "mobile", "ru-RU"],
@@ -110,7 +115,9 @@ test("the tracked index equals renderIndex of the tracked registry", async () =>
   const entries = await Promise.all(
     files.map(
       async (file) =>
-        JSON.parse(await readFile(join(repoRoot, file), "utf-8")) as RegistryShot,
+        JSON.parse(
+          await readFile(join(repoRoot, file), "utf-8"),
+        ) as RegistryShot,
     ),
   );
   const tracked = await readFile(

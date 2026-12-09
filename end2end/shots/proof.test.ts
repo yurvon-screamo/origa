@@ -28,12 +28,28 @@ test("a written proof round-trips through the reader", async () => {
   const path = join(dir, "issue-2182.json");
   const verdict = { changed: true, pixelDigest: "c".repeat(64) };
   try {
-    await writeStoreProof(path, proof({ [proofFrameKey({
-      scenario: "home", screen: "home", viewport: "desktop", locale: "ru-RU",
-    })]: verdict }));
-    assert.deepEqual(await readStoreProof(path), proof({
-      [proofFrameKey({ scenario: "home", screen: "home", viewport: "desktop", locale: "ru-RU" })]: verdict,
-    }));
+    await writeStoreProof(
+      path,
+      proof({
+        [proofFrameKey({
+          scenario: "home",
+          screen: "home",
+          viewport: "desktop",
+          locale: "ru-RU",
+        })]: verdict,
+      }),
+    );
+    assert.deepEqual(
+      await readStoreProof(path),
+      proof({
+        [proofFrameKey({
+          scenario: "home",
+          screen: "home",
+          viewport: "desktop",
+          locale: "ru-RU",
+        })]: verdict,
+      }),
+    );
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -53,14 +69,26 @@ test("a damaged proof is an error, not an empty verdict", async () => {
 
 test("the same frame in two runs must carry the same verdict", () => {
   const key = proofFrameKey({
-    scenario: "home", screen: "home", viewport: "desktop", locale: "ru-RU",
+    scenario: "home",
+    screen: "home",
+    viewport: "desktop",
+    locale: "ru-RU",
   });
-  const first = proof({ [key]: { changed: false, pixelDigest: "c".repeat(64) } });
-  const second = proof({ [key]: { changed: false, pixelDigest: "c".repeat(64) } });
+  const first = proof({
+    [key]: { changed: false, pixelDigest: "c".repeat(64) },
+  });
+  const second = proof({
+    [key]: { changed: false, pixelDigest: "c".repeat(64) },
+  });
   const merged = mergeProof(first, second);
   assert.deepEqual(merged.frames, first.frames);
-  const conflicting = proof({ [key]: { changed: true, pixelDigest: "d".repeat(64) } });
-  assert.throws(() => mergeProof(first, conflicting), /conflicting proof verdict/);
+  const conflicting = proof({
+    [key]: { changed: true, pixelDigest: "d".repeat(64) },
+  });
+  assert.throws(
+    () => mergeProof(first, conflicting),
+    /conflicting proof verdict/,
+  );
 });
 
 test("runs from different checkouts cannot be merged", () => {

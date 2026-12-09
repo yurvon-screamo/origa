@@ -461,9 +461,9 @@ def test_a_stale_changed_frame_is_red(tmp_path: Path) -> None:
         text=True,
     ).stdout.strip()
     key = "one--one--mobile--ru-RU"
-    relpath = _write_proof(root, base_commit, {
-        key: {"changed": True, "pixelDigest": "d" * 64}
-    })
+    relpath = _write_proof(
+        root, base_commit, {key: {"changed": True, "pixelDigest": "d" * 64}}
+    )
     _commit_all(root, "proof")
     (root / ss.STORE_DIR / "app-store/one--ru.png").write_bytes(_png(500, 900))
     _commit_all(root, "base moved")
@@ -480,9 +480,9 @@ def test_a_moved_unchanged_frame_only_asks_to_merge(tmp_path: Path) -> None:
         text=True,
     ).stdout.strip()
     key = "one--one--mobile--ru-RU"
-    relpath = _write_proof(root, base_commit, {
-        key: {"changed": False, "pixelDigest": "d" * 64}
-    })
+    relpath = _write_proof(
+        root, base_commit, {key: {"changed": False, "pixelDigest": "d" * 64}}
+    )
     _commit_all(root, "proof")
     (root / ss.STORE_DIR / "app-store/one--ru.png").write_bytes(_png(500, 900))
     _commit_all(root, "base moved")
@@ -500,7 +500,7 @@ def test_an_old_proof_in_the_tree_is_ignored(tmp_path: Path) -> None:
         capture_output=True,
         text=True,
     ).stdout.strip()
-    relpath = _write_proof(root, base_commit, {})
+    _write_proof(root, base_commit, {})
     _commit_all(root, "old proof")
     assert contract.proof_issues(root, "HEAD", ["origa_ui/src/a.rs"], []) == [
         "UI or store carrier changed without exactly one proof file (found 0)"
