@@ -37,7 +37,7 @@ models/      — ML модели
 CDN-контент (dictionaries, grammar, kanji_animations, ndlocr, phrases, pitch, well_known_set, fonts) — машинное состояние **вне репозитория**: канонический путь `$ORIGA_CDN_DIR`, иначе `~/origa-cdn`. Один seed на машину — его видят все чекауты и ворктри; repo-root `cdn/` больше не читает ничто в коде (`.gitignore`-запись оставлена как страховка от мусора).
 
 - **Резолюция** (единый контракт, `origa/src/corpus.rs` — источник истины): `$ORIGA_CDN_DIR` → `~/origa-cdn` (`HOME`, fallback `USERPROFILE`). Те же правила повторяют `origa_ui/build.rs`, `utils` CLI, `scripts/deploy_cdn.py`, e2e shots — держать синхронно.
-- **Seed один раз**: перенести корпус из существующего чекаута (`mv <checkout>/cdn ~/origa-cdn`) или скопировать с прода (`aws s3 sync s3://<bucket> ~/origa-cdn --profile origa`). CI сеет `$GITHUB_WORKSPACE/cdn` артефактом `cdn-download` и резолвит его через workflow env `ORIGA_CDN_DIR`.
+- **Seed один раз**: перенести корпус из существующего чекаута (`mv <checkout>/cdn ~/origa-cdn`) или скопировать с прода (`aws s3 sync s3://<bucket> ~/origa-cdn --profile origa-t3`). CI сеет `$GITHUB_WORKSPACE/cdn` артефактом `cdn-download` и резолвит его через workflow env `ORIGA_CDN_DIR`.
 - **Пропуск только локально**: без корпуса на машине тесты-потребители рано выходят с маркером `[skip] … local corpus not found at <path>` (один на процесс; виден под `--nocapture` и в выводе упавших тестов — libtest глотает stderr зелёных тестов). В CI корпус гарантирован артефактом: отсутствие или дрейф пина — паника с адресом и хешами (`origa::corpus::corpus_available` / `corpus_pin_matches`), зелёный означает проверено. Пустая строка `CI` приравнена к unset (ADR-024) — так отдельный шаг проверяет локальную ветку. Видимость в дефолтном прогоне даёт `cargo:warning` от `origa/build.rs` (печатается cargo'ом, захвату не подвластен). Битый (присутствующий, но нечитаемый) файл — громкая паника: реальный баг seed'а не маскируется.
 - **Сборка UI без шрифтов**: `origa_ui/build.rs` деградирует gracefully (пустой реестр шрифтов, warning про словарь) — так же, как раньше без `cdn/`.
 
@@ -161,7 +161,7 @@ Tigris object storage (S3-compatible, endpoint `https://t3.storage.dev`) — buc
 
 **Доставка из РФ** (ADR-061, 2026-09-30): RF-ветка Bunny geo-split → ВМ Aeza-RU СПб `193.233.217.243` (nginx stream SNI-demux → Railway/Tigris, серты acme.sh DNS-01 Bunny, IaC `~/rf-proxy-infra`). Мир идёт напрямую: CNAME на Railway (origa/app) и CloudFront (s3). Старый Aeza-Frankfurt фронт залочен РКН из РФ целиком (ADR-059 superseded для RF-ветки); для мира pass/uwuwu.ru/xray остаются на нём. План Б при деградации прямого маршрута — цепочка РФ→EU (~30 мин на развёртывание).
 
-Профиль `~/.aws/credentials [origa]` — для `deploy_cdn.py` / `refresh_cache_control.py`. Контракт кредов: env `AWS_ACCESS_KEY_ID` при наличии приоритетнее профиля — CI передаёт scoped-ключи через env. Скрины PR заливаются профилем `[origa-t3]` (endpoint `https://t3.storage.dev`, bucket `origa`) — см. «UI-скриншоты».
+Профиль `~/.aws/credentials [origa-t3]` — для `deploy_cdn.py` / `refresh_cache_control.py`; профиль `[origa]` — легаси выведенного Railway-бакета, не использовать. Контракт кредов: env `AWS_ACCESS_KEY_ID` при наличии приоритетнее профиля — CI передаёт scoped-ключи через env. Скрины PR заливаются профилем `[origa-t3]` (endpoint `https://t3.storage.dev`, bucket `origa`) — см. «UI-скриншоты».
 
 Все объекты — статические, но кэшируются по-разному в зависимости от частоты изменений. Политика в `scripts/_cdn_cache.py`, применяется в `deploy_cdn.py`.
 
