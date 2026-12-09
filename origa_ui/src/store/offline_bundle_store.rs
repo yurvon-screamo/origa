@@ -172,4 +172,39 @@ mod wasm_tests {
         assert_eq!(stored_state().as_deref(), Some("Idle"));
         clear_state();
     }
+
+    #[wasm_bindgen_test]
+    fn stale_running_is_reset_again_after_a_second_interrupted_precache() {
+        // Arrange — the first page context died mid-precache
+        clear_state();
+        LocalStorage::set(CARD_CACHE_STATE_KEY, "Running").expect("seed first stale Running");
+
+        // Act — the next startup heals the state, then a second context dies
+        // mid-precache before it finishes
+        let first = OfflineBundleStore::new();
+        assert_eq!(first.card_cache_state.get(), CardCacheState::Idle);
+        LocalStorage::set(CARD_CACHE_STATE_KEY, "Running").expect("seed second stale Running");
+        let second = OfflineBundleStore::new();
+
+        // Assert — the following startup also starts from Idle, so a second
+        // interruption cannot wedge card pre-cache either
+        assert_eq!(second.card_cache_state.get(), CardCacheState::Idle);
+        assert_eq!(stored_state().as_deref(), Some("Idle"));
+        clear_state();
+    }
+
+    #[wasm_bindgen_test]
+    fn unparseable_state_falls_back_to_idle_without_crashing() {
+        // Arrange — a torn localStorage write left a value outside the enum
+        clear_state();
+        LocalStorage::set(CARD_CACHE_STATE_KEY, "not-a-state").expect("seed corrupt state");
+
+        // Act
+        let store = OfflineBundleStore::new();
+
+        // Assert — the startup pipeline may start pre-cache instead of
+        // stalling on an unknown state
+        assert_eq!(store.card_cache_state.get(), CardCacheState::Idle);
+        clear_state();
+    }
 }
