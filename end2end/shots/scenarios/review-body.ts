@@ -8,6 +8,7 @@ import {
   type LessonPin,
 } from "../pin.ts";
 import type { ShotSink } from "../types.ts";
+import { clickControl, visibleNow } from "./step-locator.ts";
 
 /** Clicks the first of the given test ids that is on screen. */
 export async function clickFirstVisible(
@@ -214,31 +215,6 @@ async function frameQuestion(
 export interface StepControls {
   reveals: readonly string[];
   advances: readonly string[];
-}
-
-/** The id on screen right now, without waiting: for a card already settled. */
-async function visibleNow(
-  page: Page,
-  testIds: readonly string[],
-): Promise<string | null> {
-  for (const id of testIds) {
-    const visible = await page
-      .getByTestId(id)
-      .isVisible()
-      .catch(() => false);
-    if (visible) return id;
-  }
-  return null;
-}
-
-/** Clicks a control; a lost click is a miss, not a failed capture. */
-async function clickControl(page: Page, id: string): Promise<boolean> {
-  try {
-    await page.getByTestId(id).click({ timeout: 3_000 });
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /**
