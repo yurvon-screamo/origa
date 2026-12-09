@@ -244,11 +244,12 @@ jobs:
               steps.delta_class.outputs.docs_only != 'true' }}
             run_python_tests: >-
               ${{ github.event_name != 'pull_request' ||
-              steps.components.outputs.python == 'true' ||
+              (steps.components.outputs.python == 'true' ||
               steps.components.outputs.store_shots == 'true' ||
               steps.components.outputs.wasm == 'true' ||
               steps.components.outputs.e2e == 'true' ||
-              steps.components.outputs.ci == 'true' }}
+              steps.components.outputs.ci == 'true') &&
+              steps.delta_class.outputs.docs_only != 'true' }}
             # The production shell scripts are exercised by the Python geoip
             # contract suite: a shell-only edit (wasm) and a test-only edit
             # (python) both change what that suite proves.
