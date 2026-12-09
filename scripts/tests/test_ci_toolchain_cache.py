@@ -41,6 +41,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 ACTION_FILE = _REPO_ROOT / ".github" / "actions" / "setup-frontend" / "action.yml"
 CI_FILE = _REPO_ROOT / ".github" / "workflows" / "ci.yml"
 CLEANUP_FILE = _REPO_ROOT / ".github" / "workflows" / "cleanup-cache.yml"
+CLEANUP_SCRIPT = _REPO_ROOT / "scripts" / "cleanup_caches.py"
 UI_DOCKERFILE = _REPO_ROOT / "origa_ui" / "Dockerfile"
 LANDING_DOCKERFILE = _REPO_ROOT / "origa_landing" / "Dockerfile"
 
@@ -57,11 +58,10 @@ def _load_yaml(path: Path) -> dict:
 
 
 def _master_seeds() -> re.Pattern[str]:
-    """Extract the live MASTER_SEEDS regex from the cleanup workflow script."""
-    workflow = _load_yaml(CLEANUP_FILE)
-    script = workflow["jobs"]["scheduled-cleanup"]["steps"][0]["run"]
+    """Extract the live MASTER_SEEDS regex from the cleanup script."""
+    script = CLEANUP_SCRIPT.read_text(encoding="utf-8")
     match = re.search(r"MASTER_SEEDS = re\.compile\((.*?)\)\n", script, re.DOTALL)
-    assert match, "MASTER_SEEDS definition not found in cleanup-cache.yml"
+    assert match, "MASTER_SEEDS definition not found in cleanup_caches.py"
     parts = re.findall(r'r"([^"]+)"', match.group(1))
     assert parts, "MASTER_SEEDS has no r-string parts"
     return re.compile("".join(parts))

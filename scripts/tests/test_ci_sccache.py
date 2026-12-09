@@ -4,7 +4,7 @@ The change replaced Swatinem/rust-cache with a single sccache-backed composite
 (`.github/actions/setup-rust/action.yml`), wired S3 credentials through every
 compile job and removed the dead v0-rust family from cleanup-cache.yml. Layer
 YAML is the only runtime here — cargo/bun tests never see it — so the tests
-below read the live workflow files and execute the real embedded bash/python,
+below read the live workflow files and the committed cleanup script,
 the same way the sibling CI-guard suites do. Each group pins a declared
 acceptance criterion or a finding from the review rounds:
 
@@ -35,7 +35,6 @@ import yaml
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _GH = _REPO_ROOT / ".github"
 ACTION = _GH / "actions" / "setup-rust" / "action.yml"
-CLEANUP = _GH / "workflows" / "cleanup-cache.yml"
 SECRET_KEYS = ("SCCACHE_S3_ACCESS_KEY_ID", "SCCACHE_S3_SECRET_KEY")
 
 # The env that makes sccache a shared, bounded, content-addressed cache rather
@@ -275,12 +274,10 @@ def test_compile_workflows_expose_sccache_secrets(name: str):
 
 
 def test_v0_rust_keys_are_no_longer_grouped_as_a_family():
-    run = _load(CLEANUP)["jobs"]["scheduled-cleanup"]["steps"][0]["run"]
-    marker = re.search(r"python3 - <<'PY'\n(.*?)\nPY\s*$", run, re.DOTALL)
-    assert marker, "embedded cleanup script not found in cleanup-cache.yml"
-    head = marker.group(1).rsplit("\nmain()", 1)[0]
+    script = (_GH.parent / "scripts" / "cleanup_caches.py").read_text(encoding="utf-8")
+    head = script[script.index("import json") :].rsplit("\nmain()", 1)[0]
     namespace: dict = {}
-    exec(compile(head, str(CLEANUP), "exec"), namespace)  # noqa: S102 - test rig
+    exec(compile(head, "cleanup_caches.py", "exec"), namespace)  # noqa: S102 - test rig
     family_of = namespace["family_of"]
     assert family_of("v0-rust-Linux-x86_64-abc-def") is None, (
         "old rust-cache keys are grouped again — they never reach the orphan rule"
