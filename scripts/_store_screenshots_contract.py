@@ -13,8 +13,9 @@ import json
 from pathlib import Path
 from typing import Final, Iterable
 
-from _store_screenshots_git import git_show_json
-from _store_screenshots_png import png_size, read_proof
+from _store_screenshots_git import git, git_show_bytes, git_show_json
+from _store_screenshots_png import pixel_digest, png_size, read_proof
+from _store_screenshots_proof import read_proof_file
 
 SCHEMA: Final[int] = 1
 STORE_DIR: Final[str] = "docs/store-screenshots"
@@ -22,6 +23,8 @@ CATALOG_RELPATH: Final[str] = f"{STORE_DIR}/catalog.json"
 MANIFEST_RELPATH: Final[str] = f"{STORE_DIR}/manifest.json"
 BASE_IMAGES_RELPATH: Final[str] = "docs/ui-screenshots/images"
 SHOT_REGISTRY_RELPATH: Final[str] = "docs/ui-screenshots/shots"
+SHOT_INDEX_RELPATH: Final[str] = "docs/ui-screenshots/README.md"
+PROOFS_DIR: Final[str] = f"{STORE_DIR}/proofs"
 STORE_ASSETS_RELPATH: Final[str] = "docs/media/store-assets.json"
 UI_ROOT: Final[str] = "origa_ui/"
 # Non-visual inputs under the UI root. Everything else — public/ logos,
@@ -206,19 +209,172 @@ def validate(root: Path) -> list[str]:
     return issues + manifest_issues(root, manifest, slots)
 
 
-def refresh_issues(root: Path, base: str, changed: Iterable[str]) -> list[str]:
-    """A UI change refreshes every store slot, not just one convenient frame."""
-    if not any(is_ui_change(path) for path in changed):
-        return []
-    before = git_show_json(root, base, MANIFEST_RELPATH)
-    if before is None:
-        return []
-    old = {str(entry["id"]): entry for entry in before.get("entries", [])}
-    current = read_json(root / MANIFEST_RELPATH)
+def _diff_paths(root: Path, revision_range: str, diff_filter: str | None = None) -> list[str]:
+    """Paths of a git diff, optionally filtered by status."""
+    command = ["diff", "--name-only"]
+    if diff_filter:
+        command.append(diff_filter)
+    command.append(revision_range)
+    return [line for line in git(root, *command).splitlines() if line]
+
+
+def _frame_paths(key: str) -> set[str]:
+    return {
+        f"{BASE_IMAGES_RELPATH}/{key}.png",
+        f"{SHOT_REGISTRY_RELPATH}/{key}.json",
+    }
+
+
+def _base_moved_paths(root: Path, proof: dict, base: str) -> set[str]:
+    """Carrier paths changed between the proof base and the current base."""
+    try:
+        git(root, "rev-parse", "--verify", proof["baseCommit"])
+    except Exception as error:
+        raise ValueError(f"proof baseCommit is not in this checkout: {proof['baseCommit']}") from error
+    return set(_diff_paths(root, f"{proof['baseCommit']}..{base}"))
+
+
+def proof_issues(
+    root: Path,
+    base: str,
+    changed: Iterable[str],
+    deleted: Iterable[str] = (),
+) -> list[str]:
+    """Apply the four-register PR gate to the proof and the carrier files.
+
+    A UI change needs a full proof; a carrier change without UI needs a proof
+    of its changed slots; a registry-only or tool-only PR needs none. A proof
+    attests which frames changed — verdicts are checked against the committed
+    files, never against capture directories outside the repository.
+    """
+    paths = [path.replace("\\", "/") for path in changed]
+    removed = [path.replace("\\", "/") for path in deleted]
     issues: list[str] = []
-    for entry in current.get("entries", []):
-        slot_id = str(entry["id"])
-        previous = old.get(slot_id)
-        if previous and previous.get("commit") == entry.get("commit"):
-            issues.append(f"slot {slot_id}: capture commit not refreshed in this PR")
+
+    for path in removed:
+        if path.startswith(f"{STORE_DIR}/") or path.startswith(
+            f"{SHOT_REGISTRY_RELPATH}/"
+        ):
+            issues.append(f"deletion of {path} is not supported — restore the frame")
+
+    ui_changed = any(is_ui_change(path) for path in paths)
+    carrier = {
+        path
+        for path in paths
+        if path.startswith(f"{STORE_DIR}/")
+        and (path.endswith(".png") or path == MANIFEST_RELPATH)
+    }
+    registry = {
+        path
+        for path in paths
+        if path.startswith(f"{SHOT_REGISTRY_RELPATH}/")
+        or path == SHOT_INDEX_RELPATH
+    }
+    catalog_changed = CATALOG_RELPATH in paths
+    proof_paths = [
+        path
+        for path in paths
+        if path.startswith(f"{PROOFS_DIR}/")
+        and path.endswith(".json")
+        and path not in removed
+    ]
+
+    if not (ui_changed or carrier or catalog_changed or registry or proof_paths):
+        return issues
+
+    if ui_changed or carrier or catalog_changed or proof_paths:
+        if len(proof_paths) != 1:
+            issues.append(
+                "UI or store carrier changed without exactly one proof file "
+                f"(found {len(proof_paths)})"
+            )
+            return issues
+        proof_path = proof_paths[0]
+        proof = read_proof_file(root / proof_path)
+        if proof is None:
+            raise ValueError(f"proof is absent: {proof_path}")
+        if ui_changed and proof["scope"] != "full":
+            issues.append("a UI change needs scope=full")
+        if not ui_changed and proof["scope"] not in ("full", "partial"):
+            issues.append("a store-only change needs scope=full or partial")
+        if proof["captureCommit"] == proof["baseCommit"]:
+            issues.append("proof captureCommit equals baseCommit — no new capture")
+
+        slots = load_catalog(root)["slots"]
+        current_entries = {
+            str(entry["id"]): entry
+            for entry in read_json(root / MANIFEST_RELPATH).get("entries", [])
+        }
+        if proof["scope"] == "full":
+            for slot in slots:
+                if str(slot["frame"]) not in proof["frames"]:
+                    issues.append(f"proof has no verdict for frame {slot['frame']}")
+
+        base_commit = git(root, "rev-parse", "--verify", base)
+        moved = set() if base_commit == proof["baseCommit"] else _base_moved_paths(
+            root, proof, base
+        )
+        base_manifest = git_show_json(root, base, MANIFEST_RELPATH)
+        base_entries = (
+            {str(entry["id"]): entry for entry in base_manifest.get("entries", [])}
+            if base_manifest
+            else {}
+        )
+
+        for slot in slots:
+            key = str(slot["frame"])
+            verdict = proof["frames"].get(key)
+            if verdict is None:
+                continue
+            slot_id = str(slot["id"])
+            frame_files = _frame_paths(key) | {
+                f"{STORE_DIR}/{slot['file']}"
+            }
+            if verdict["changed"] and moved & frame_files:
+                issues.append(
+                    f"base moved for changed frame {key}: merge {base} into the branch, "
+                    "or recapture with --base"
+                )
+                continue
+            target = root / STORE_DIR / slot["file"]
+            current_entry = current_entries.get(slot_id)
+            if verdict["changed"]:
+                if not target.is_file():
+                    issues.append(f"slot {slot_id}: changed frame is absent")
+                    continue
+                if pixel_digest(target) != verdict["pixelDigest"]:
+                    issues.append(f"slot {slot_id}: frame differs from the proof pixelDigest")
+                image = root / BASE_IMAGES_RELPATH / f"{key}.png"
+                if not image.is_file() or image.read_bytes() != target.read_bytes():
+                    issues.append(f"slot {slot_id}: store frame differs from the tracked image")
+                stamp = read_proof(target)
+                if stamp is None or stamp.get("commit") != proof["captureCommit"]:
+                    issues.append(f"slot {slot_id}: frame stamp is not from the proof capture")
+                shot_path = root / SHOT_REGISTRY_RELPATH / f"{key}.json"
+                shot = read_json(shot_path) if shot_path.is_file() else {}
+                if shot.get("commit") != proof["captureCommit"]:
+                    issues.append(f"slot {slot_id}: registry entry is not from the proof capture")
+                if current_entry is None or current_entry.get("commit") != proof["captureCommit"]:
+                    issues.append(f"slot {slot_id}: manifest entry is not from the proof capture")
+            else:
+                base_bytes = git_show_bytes(root, base, f"{STORE_DIR}/{slot['file']}")
+                if not target.is_file() or base_bytes is None or target.read_bytes() != base_bytes:
+                    if moved & frame_files:
+                        issues.append(
+                            f"base moved for unchanged frame {key}: merge {base} "
+                            "into the branch, no recapture needed"
+                        )
+                    else:
+                        issues.append(f"slot {slot_id}: unchanged frame differs from {base}")
+                if current_entry is None or current_entry != base_entries.get(slot_id):
+                    issues.append(f"slot {slot_id}: unchanged manifest entry differs from {base}")
+        return issues
+
+    # Registry-only PR: the store carrier must be byte-for-byte the base.
+    if any(
+        path.startswith(f"{STORE_DIR}/")
+        and path not in {CATALOG_RELPATH, f"{PROOFS_DIR}/"}
+        for path in paths
+    ):
+        issues.append("registry changed without a store proof")
     return issues

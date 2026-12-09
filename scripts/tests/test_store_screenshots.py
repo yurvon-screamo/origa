@@ -348,48 +348,12 @@ def test_unknown_channel_is_found(tmp_path: Path) -> None:
     [
         ([], []),
         (["docs/media/README.md"], []),
-        (
-            ["origa_ui/src/pages/home.rs"],
-            [
-                "UI code changed without a store manifest refresh",
-                "UI code changed without refreshed store frames",
-            ],
-        ),
-        (
-            ["origa_ui/locales/ru.json"],
-            [
-                "UI code changed without a store manifest refresh",
-                "UI code changed without refreshed store frames",
-            ],
-        ),
-        (
-            ["origa_ui/input.css"],
-            [
-                "UI code changed without a store manifest refresh",
-                "UI code changed without refreshed store frames",
-            ],
-        ),
-        (
-            ["origa_ui/public/logo-32.png"],
-            [
-                "UI code changed without a store manifest refresh",
-                "UI code changed without refreshed store frames",
-            ],
-        ),
-        (
-            ["origa_ui/build.rs"],
-            [
-                "UI code changed without a store manifest refresh",
-                "UI code changed without refreshed store frames",
-            ],
-        ),
-        (
-            ["origa_ui/public/fonts/origa.woff2"],
-            [
-                "UI code changed without a store manifest refresh",
-                "UI code changed without refreshed store frames",
-            ],
-        ),
+        (["origa_ui/src/pages/home.rs"], []),
+        (["origa_ui/locales/ru.json"], []),
+        (["origa_ui/input.css"], []),
+        (["origa_ui/public/logo-32.png"], []),
+        (["origa_ui/build.rs"], []),
+        (["origa_ui/public/fonts/origa.woff2"], []),
         (["origa_ui/tests/some_test.rs"], []),
         (["origa_ui/AGENTS.md"], []),
         (["origa_ui/build_config.rs"], []),
@@ -397,10 +361,7 @@ def test_unknown_channel_is_found(tmp_path: Path) -> None:
         (["origa_ui/.gitignore"], []),
         (
             ["origa_ui/src/pages/home.rs", ss.MANIFEST_RELPATH],
-            [
-                "UI code changed without refreshed store frames",
-                "manifest changed without refreshed store frames",
-            ],
+            ["manifest changed without refreshed store frames"],
         ),
         (
             ["docs/store-screenshots/app-store/one--ru.png"],
@@ -410,13 +371,13 @@ def test_unknown_channel_is_found(tmp_path: Path) -> None:
             [ss.MANIFEST_RELPATH],
             ["manifest changed without refreshed store frames"],
         ),
+        ([ss.CATALOG_RELPATH], []),
         (
-            [ss.CATALOG_RELPATH],
-            ["catalog changed without a refreshed manifest"],
+            ["docs/store-screenshots/proofs/issue-2182.json"],
+            [],
         ),
         (
             [
-                "origa_ui/src/pages/home.rs",
                 ss.MANIFEST_RELPATH,
                 "docs/store-screenshots/app-store/one--ru.png",
             ],
@@ -428,16 +389,130 @@ def test_pr_gate_decision_table(changed: list[str], expected: list[str]) -> None
     assert ss.gate_issues(changed) == expected
 
 
-def test_a_ui_change_refreshes_every_slot(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    root, slot, _ = _fixture(tmp_path)
-    base = ss.read_json(root / ss.MANIFEST_RELPATH)
-    monkeypatch.setattr(contract, "git_show_json", lambda root_, ref, path: base)
-    assert contract.refresh_issues(root, "origin/master", ["origa_ui/src/a.rs"]) == [
-        f"slot {slot['id']}: capture commit not refreshed in this PR"
+def _commit_all(root: Path, message: str) -> str:
+    subprocess.run(
+        ["git", "-C", str(root), "add", "-A"], check=True, capture_output=True
+    )
+    subprocess.run(
+        ["git", "-C", str(root), "commit", "-q", "-m", message],
+        check=True,
+        capture_output=True,
+    )
+    return subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+def _write_proof(
+    root: Path,
+    base_commit: str,
+    verdicts: dict[str, dict],
+    scope: str = "partial",
+) -> str:
+    from _store_screenshots_proof import proof_relpath
+
+    relpath = proof_relpath(2182)
+    ss.write_json(
+        root / relpath,
+        {
+            "schema": 1,
+            "scope": scope,
+            "captureCommit": "c" * 40,
+            "baseCommit": base_commit,
+            "capturedAt": "2026-12-09T00:00:00Z",
+            "frames": verdicts,
+        },
+    )
+    return relpath
+
+
+def test_a_ui_change_without_a_proof_is_red(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    issues = contract.proof_issues(root, "HEAD", ["origa_ui/src/a.rs"], [])
+    assert any("without exactly one proof" in issue for issue in issues)
+
+
+def test_a_full_proof_without_changed_frames_is_green(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    base_commit = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    verdicts = {
+        frame: {"changed": False, "pixelDigest": "d" * 64}
+        for frame in ("one--one--mobile--ru-RU", "two--two--mobile--ru-RU")
+    }
+    relpath = _write_proof(root, base_commit, verdicts, scope="full")
+    _commit_all(root, "proof")
+    assert contract.proof_issues(root, "HEAD", [relpath], []) == []
+
+
+def test_a_stale_changed_frame_is_red(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    base_commit = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    key = "one--one--mobile--ru-RU"
+    relpath = _write_proof(root, base_commit, {
+        key: {"changed": True, "pixelDigest": "d" * 64}
+    })
+    _commit_all(root, "proof")
+    (root / ss.STORE_DIR / "app-store/one--ru.png").write_bytes(_png(500, 900))
+    _commit_all(root, "base moved")
+    issues = contract.proof_issues(root, "HEAD", [relpath], [])
+    assert any("base moved for changed frame" in issue for issue in issues)
+
+
+def test_a_moved_unchanged_frame_only_asks_to_merge(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    base_commit = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    key = "one--one--mobile--ru-RU"
+    relpath = _write_proof(root, base_commit, {
+        key: {"changed": False, "pixelDigest": "d" * 64}
+    })
+    _commit_all(root, "proof")
+    (root / ss.STORE_DIR / "app-store/one--ru.png").write_bytes(_png(500, 900))
+    _commit_all(root, "base moved")
+    # An unmerged branch still holds the old frame while master moved on.
+    (root / ss.STORE_DIR / "app-store/one--ru.png").write_bytes(_png(390, 844))
+    issues = contract.proof_issues(root, "HEAD", [relpath], [])
+    assert any("no recapture needed" in issue for issue in issues)
+
+
+def test_an_old_proof_in_the_tree_is_ignored(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    base_commit = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    relpath = _write_proof(root, base_commit, {})
+    _commit_all(root, "old proof")
+    assert contract.proof_issues(root, "HEAD", ["origa_ui/src/a.rs"], []) == [
+        "UI or store carrier changed without exactly one proof file (found 0)"
     ]
-    assert contract.refresh_issues(root, "origin/master", []) == []
+
+
+def test_a_deleted_frame_is_loud(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    issues = contract.proof_issues(
+        root, "HEAD", [], ["docs/store-screenshots/app-store/one--ru.png"]
+    )
+    assert any("deletion" in issue for issue in issues)
 
 
 def test_a_git_failure_is_not_read_as_an_absent_base(

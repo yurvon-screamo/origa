@@ -34,14 +34,14 @@ from _store_screenshots_contract import (
     BASE_IMAGES_RELPATH,
     CATALOG_RELPATH,
     MANIFEST_RELPATH,
+    PROOFS_DIR,
     SCHEMA,
     SHOT_REGISTRY_RELPATH,
     STORE_DIR,
-    is_ui_change,
     load_catalog,
     png_size,
+    proof_issues,
     read_json,
-    refresh_issues,
     sha256_of,
     validate,
     write_json,
@@ -241,26 +241,20 @@ def prepare_with_proof(
 
 
 def gate_issues(changed: Iterable[str]) -> list[str]:
-    """Pure PR verdict: a UI change must refresh both frames and manifest."""
+    """Carrier consistency; the proof registers are decided in proof_issues."""
     paths = [path.replace("\\", "/") for path in changed]
-    ui_changed = any(is_ui_change(path) for path in paths)
     manifest_changed = MANIFEST_RELPATH in paths
     frames_changed = any(
-        path.startswith(f"{STORE_DIR}/") and path.endswith(".png") for path in paths
+        path.startswith(f"{STORE_DIR}/")
+        and not path.startswith(f"{PROOFS_DIR}/")
+        and path.endswith(".png")
+        for path in paths
     )
-    catalog_changed = CATALOG_RELPATH in paths
-
     issues: list[str] = []
-    if ui_changed and not manifest_changed:
-        issues.append("UI code changed without a store manifest refresh")
-    if ui_changed and not frames_changed:
-        issues.append("UI code changed without refreshed store frames")
     if frames_changed and not manifest_changed:
         issues.append("store frames changed without a refreshed manifest")
     if manifest_changed and not frames_changed:
         issues.append("manifest changed without refreshed store frames")
-    if catalog_changed and not manifest_changed:
-        issues.append("catalog changed without a refreshed manifest")
     return issues
 
 
@@ -275,10 +269,22 @@ def changed_since(root: Path, base: str) -> list[str]:
     return [line for line in result.stdout.splitlines() if line]
 
 
+def deleted_since(root: Path, base: str) -> list[str]:
+    """Paths removed in the PR range, so a silent frame loss is loud."""
+    result = subprocess.run(
+        ["git", "-C", str(root), "diff", "--name-only", "--diff-filter=D", f"{base}...HEAD"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return [line for line in result.stdout.splitlines() if line]
+
+
 def check(root: Path, base: str) -> list[str]:
     """Validate the carrier and apply the PR gate to the change set."""
     changed = changed_since(root, base)
-    return validate(root) + gate_issues(changed) + refresh_issues(root, base, changed)
+    deleted = deleted_since(root, base)
+    return validate(root) + gate_issues(changed) + proof_issues(root, base, changed, deleted)
 
 
 def main(argv: list[str] | None = None) -> int:
