@@ -52,6 +52,26 @@ Then("результатов анализа одна строка", async ({ pag
   await wordsPage.expectSingleAnalyzedWord();
 });
 
+/**
+ * Семья «основа + い-форма» в одном вводе (uwuwu#1865): превью считает её
+ * одной карточкой, основа помечена дублем и не выбирается — заводится канон.
+ */
+Then(
+  "в превью пара считается одной карточкой, а основа помечена дублем",
+  async ({ page }) => {
+    const wordsPage = new WordsPage(page);
+    await expect(wordsPage.analyzedWordItems).toHaveCount(2);
+    const baseRow = wordsPage.analyzedWordItems.nth(0);
+    const iformRow = wordsPage.analyzedWordItems.nth(1);
+    await expect(baseRow.getByTestId("analyzed-duplicate-badge")).toBeVisible();
+    await expect(iformRow.getByTestId("analyzed-duplicate-badge")).toHaveCount(
+      0,
+    );
+    await expect(baseRow.locator('input[type="checkbox"]')).not.toBeChecked();
+    await expect(iformRow.locator('input[type="checkbox"]')).toBeChecked();
+  },
+);
+
 Then(
   "среди результатов анализа есть слово {string}",
   async ({ page }, word: string) => {
