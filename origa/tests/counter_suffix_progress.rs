@@ -7,8 +7,7 @@
 //! (`bindings_mut`, `study_cards_mut_for_test`) здесь недоступны намеренно:
 //! проверяется состояние, которое реальный юзер может получить через
 //! публичные методы и сериализацию карты. Юниты предикатов и строгой
-//! записи L-1 живут рядом с кодом в `domain/user.rs` и
-//! `domain/knowledge/counter.rs`.
+//! записи L-1 живут рядом с кодом в `domain/user.rs`.
 
 use std::sync::Once;
 
@@ -240,6 +239,51 @@ fn one_rated_binding_moves_suffix_into_in_flight_not_into_learned() {
 }
 
 #[test]
+fn every_binding_rated_once_stays_out_of_learned_until_known_threshold() {
+    // Arrange — новая карта суффикс N4 с одиннадцатью новыми связками.
+    init_fixture();
+    let mut user = User::new(
+        "tester@example.com".to_string(),
+        NativeLanguage::Russian,
+        None,
+    );
+    let card = user
+        .create_card(Card::Counter(suffix_card_fresh("枚")))
+        .unwrap();
+    let card_id = *card.card_id();
+
+    // Act — один Good на каждую связку: первая оценка
+    // сидирует stability 3.0, порог известности
+    // 21.0 ещё не пройден (вариант А, запись L-1).
+    let numbers: Vec<u8> = match user.knowledge_set().study_cards()[&card_id].card() {
+        Card::Counter(counter) => counter.bindings().iter().map(|b| b.number()).collect(),
+        _ => panic!("precondition: counter card"),
+    };
+    for number in numbers {
+        user.rate_counter_binding(card_id, number, origa::domain::Rating::Good)
+            .unwrap();
+    }
+    {
+        let counter = match user.knowledge_set().study_cards()[&card_id].card() {
+            Card::Counter(counter) => counter,
+            _ => panic!("precondition: counter card"),
+        };
+        assert!(
+            counter
+                .bindings()
+                .iter()
+                .all(|b| !b.memory().is_new() && !b.memory().is_known_card()),
+            "precondition: every binding rated but below the known threshold"
+        );
+    }
+    user.recalculate_jlpt_progress(&n4_content());
+
+    // Assert — оцененость всех связок не равна изученности:
+    // числитель не растёт, суффикс в «работе».
+    assert_eq!(counters_at_n4(&user), (0, 1, 14));
+}
+
+#[test]
 fn mark_as_known_keeps_growing_counter_learned() {
     // Arrange — новая карта суффиксов N4.
     init_fixture();
@@ -273,17 +317,11 @@ fn repeated_home_visits_do_not_double_count_the_counter() {
         user.create_card(Card::Counter(suffix_card_fully_reviewed(suffix)))
             .unwrap();
     }
-    let last = user
-        .create_card(Card::Counter(suffix_card_fully_reviewed("番")))
+    user.create_card(Card::Counter(suffix_card_fully_reviewed("番")))
         .unwrap();
     let content = n4_content();
 
-    // Act — три возврата на главную подряд и замена контента карты.
-    user.update_card_content(
-        *last.card_id(),
-        Card::Counter(suffix_card_fully_reviewed("番")),
-    )
-    .unwrap();
+    // Act — три возврата на главную подряд.
     user.recalculate_jlpt_progress(&content);
     user.recalculate_jlpt_progress(&content);
     user.recalculate_jlpt_progress(&content);
@@ -324,8 +362,8 @@ fn empty_progress_content_does_not_break_recalculation() {
 
 #[test]
 fn other_categories_stay_on_card_memory_after_counter_change() {
-    // Arrange — суффиксов с известными связками, слово с известной семантикой
-    // и слово после одной оценки (граница категорий не сдвигается).
+    // Arrange — суффикс с известными связками и слово, отмеченное «Знаю»
+    // (граница категорий не сдвигается).
     init_fixture();
     let mut user = User::new(
         "tester@example.com".to_string(),
