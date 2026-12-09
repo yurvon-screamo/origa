@@ -2,12 +2,16 @@ import type { Page } from "@playwright/test";
 
 import { waitForVisible } from "../../helpers/wait.ts";
 import { descriptors } from "../catalog.ts";
+import { pinnedLessonRoute, requiredPin } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
-import { isVisible } from "./review-body.ts";
-import { walkLessonCards } from "./lesson-view-walk.ts";
+import { ADVANCES, isVisible } from "./review-body.ts";
+import { walkPinnedHand } from "./lesson-view-walk.ts";
 
-const CARD_BUDGET = 30;
-const CONTROL_TIMEOUT = 4_000;
+/** Both sides of the card are goals: a miss is a drift, not a shorter walk. */
+const GOALS: ReadonlySet<string> = new Set([
+  "audio-recall-question",
+  "audio-recall-answer",
+]);
 
 /** ADR-029/031: the action row is the card's bottom sibling, not its
  * vertically centered content. Relations only, no proportional numbers. */
@@ -26,51 +30,59 @@ async function expectActionRowBelowCard(page: Page): Promise<void> {
   }
 }
 
-/** An audio-recall card: question and answered side. */
+/** An audio-recall card: question and answered side, on the pinned hand. */
 export const lessonAudioRecallScenario: ShotScenario = {
   ...descriptors["lesson-audio-recall"],
   async run({ page }, sink) {
-    await page.goto("/lesson");
-    const found = await walkLessonCards(
-      page,
-      async (walkPage) => {
+    const pin = requiredPin("lesson-audio-recall");
+    await page.goto(pinnedLessonRoute(pin));
+    await page
+      .getByTestId("lesson-page")
+      .waitFor({ state: "visible", timeout: 90_000 });
+    await walkPinnedHand(page, pin, {
+      goals: GOALS,
+      advances: ADVANCES,
+      visit: async (current) => {
         if (
           !(await isVisible(
-            walkPage.getByTestId("audio-recall-card-root"),
+            current.getByTestId("audio-recall-card-root"),
             2_000,
           ))
         ) {
-          return false;
+          return [];
         }
         // The question side is framed when its reveal control is there —
         // wait for that marker instead of guessing a settle duration.
-        await waitForVisible(walkPage.getByTestId("audio-recall-reveal-btn"), {
+        await waitForVisible(current.getByTestId("audio-recall-reveal-btn"), {
           label: "audio-recall question reveal",
           timeoutMs: 10_000,
         });
-        await sink.shot("audio-recall-question", {
+        const captured: string[] = [];
+        // The question side carries the row source marker, not the page
+        // shell: a settled root proves the framed screen.
+        const question = await sink.shot("audio-recall-question", {
           marker: "audio-recall-card-root",
         });
-        await walkPage.getByTestId("audio-recall-reveal-btn").click();
+        if (question.file !== "") captured.push("audio-recall-question");
+        await current
+          .getByTestId("audio-recall-reveal-btn")
+          .click({ timeout: 4_000 })
+          .catch(() => undefined);
         if (
           !(await isVisible(
-            walkPage.getByTestId("audio-recall-know-btn"),
+            current.getByTestId("audio-recall-know-btn"),
             10_000,
           ))
         ) {
           throw new Error("audio-recall answer side never appeared");
         }
-        await expectActionRowBelowCard(walkPage);
-        await sink.shot("audio-recall-answer", {
+        await expectActionRowBelowCard(current);
+        const answer = await sink.shot("audio-recall-answer", {
           marker: "audio-recall-know-btn",
         });
-        return true;
+        if (answer.file !== "") captured.push("audio-recall-answer");
+        return captured;
       },
-      CARD_BUDGET,
-      CONTROL_TIMEOUT,
-    );
-    if (!found) {
-      throw new Error("no audio-recall view in the bounded card walk");
-    }
+    });
   },
 };

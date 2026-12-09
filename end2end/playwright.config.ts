@@ -36,9 +36,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: isCI,
   // No retries: the suite waits for states, not for clocks, so a failure
-  // is a real failure. The CI matrix still runs with `--retries=1` on the
-  // command line (the CLI flag wins over this config) — that safety net
-  // stays until the workflow is allowed to drop it.
+  // is a real failure. The CI matrix uses this config unchanged — one
+  // attempt per scenario, no CLI override.
   retries: 0,
   workers: isCI ? 2 : 2,
   reporter: isCI
@@ -52,7 +51,8 @@ export default defineConfig({
     // the context locale so the suite is deterministic regardless of the
     // runner's default navigator.languages (en-US on CI runners).
     locale: "ru-RU",
-    trace: "on-first-retry",
+    // Trace the only attempt: with no retries, "on-first-retry" never fires.
+    trace: "retain-on-first-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
     // Constrain the renderer memory budget so that desktop CI fails like
