@@ -51,7 +51,8 @@ export default defineConfig({
     // the context locale so the suite is deterministic regardless of the
     // runner's default navigator.languages (en-US on CI runners).
     locale: "ru-RU",
-    trace: "on-first-retry",
+    // Trace the only attempt: with no retries, "on-first-retry" never fires.
+    trace: "retain-on-first-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
     // Constrain the renderer memory budget so that desktop CI fails like
