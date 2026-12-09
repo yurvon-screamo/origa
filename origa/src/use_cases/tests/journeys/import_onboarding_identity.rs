@@ -92,8 +92,9 @@ async fn kanji_companions_do_not_create_the_iform_next_to_an_existing_base() {
     assert_eq!(family_cards, 1, "one card per family");
 }
 
-/// Импорт сета при одиночной основе в колоде: превью предсказывает
-/// пропуск, импорт его и делает.
+/// Импорт сета при одиночной основе в колоде: второй карты семьи нет
+/// (сходимость превью с импортом для этого состояния закрыта journey-тестом
+/// в `import_preview.rs`).
 #[tokio::test]
 async fn set_import_with_a_lone_base_creates_no_family_second_card() {
     real_dictionaries_or_skip!();

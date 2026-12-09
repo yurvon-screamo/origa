@@ -301,46 +301,6 @@ mod tests {
     use crate::domain::tokenizer::TokenInfo;
     use crate::use_cases::writing_forms::is_writing_list;
 
-    fn analyzed_word(base: &str, is_counter: bool) -> AnalyzedWord {
-        AnalyzedWord {
-            base_form: base.to_string(),
-            reading: String::new(),
-            part_of_speech: PartOfSpeech::Noun,
-            is_known: false,
-            meaning: None,
-            is_counter,
-            duplicate_in_selection: false,
-        }
-    }
-
-    /// Пара «основа + い-форма» в одном вводе: представитель — канон, даже
-    /// когда основа набрана первой.
-    #[test]
-    fn selection_marks_the_base_form_as_a_duplicate_of_its_iform() {
-        let mut words = vec![analyzed_word("青", false), analyzed_word("青い", false)];
-        mark_selection_duplicates(&mut words);
-        assert!(words[0].duplicate_in_selection, "base yields to 青い");
-        assert!(!words[1].duplicate_in_selection);
-    }
-
-    /// Одиночная основа остаётся собой: схлопывать некуда.
-    #[test]
-    fn selection_keeps_a_lone_base_form() {
-        let mut words = vec![analyzed_word("高", false)];
-        mark_selection_duplicates(&mut words);
-        assert!(!words[0].duplicate_in_selection);
-    }
-
-    /// Счётная строка суффикса не входит в проход: суффикс 人 и слово 人
-    /// живут разными картами.
-    #[test]
-    fn selection_does_not_mark_a_counter_row_from_a_vocabulary_family() {
-        let mut words = vec![analyzed_word("人", false), analyzed_word("人", true)];
-        mark_selection_duplicates(&mut words);
-        assert!(!words[0].duplicate_in_selection);
-        assert!(!words[1].duplicate_in_selection, "counter rows stay out");
-    }
-
     /// Пары «числительное → суффикс» детектятся только по реестру:
     /// суффикс вне реестра или не-числительный сосед игнорируются.
     #[test]

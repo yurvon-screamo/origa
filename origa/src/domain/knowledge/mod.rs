@@ -117,9 +117,9 @@ pub struct KnowledgeSet {
 }
 
 /// Dedup index maintained while a bulk import is active. Exact keys reject
-/// identical surfaces; word keys reject a variant when a card with the same
-/// checked key exists. A canonical surface is always allowed next to a
-/// historical variant — the startup cleanup merges the pair later.
+/// identical surfaces; word keys reject any member of a family whose card is
+/// already indexed, canonical spelling included (uwuwu#1865). One checked
+/// family is one card on every creation path.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 struct ImportDedupIndex {
     exact: HashSet<ImportDedupKey>,
