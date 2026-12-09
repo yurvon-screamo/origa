@@ -120,6 +120,14 @@ When("пользователь устанавливает мобильный р�
   await page.setViewportSize({ width: 375, height: 812 });
 });
 
+When(
+  "пользователь устанавливает ширину экрана {int}px",
+  async ({ page }, width: number) => {
+    // 390px is the audit frame width: at 375px kinsoku changes nothing.
+    await page.setViewportSize({ width, height: 844 });
+  },
+);
+
 Then("страница прокручивается на мобильном устройстве", async ({ page }) => {
   const overflow = await page.evaluate(
     () =>

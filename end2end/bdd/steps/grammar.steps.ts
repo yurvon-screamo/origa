@@ -1,6 +1,12 @@
 import { expect, type Page } from "@playwright/test";
 import { Given, When, Then } from "../fixtures";
 import { GrammarPage, WordsPage } from "../../pages";
+import { readStoredUser, writeStoredUser } from "../../shots/seed.ts";
+import {
+  brokenKinsokuLines,
+  countSplitWords,
+  measureCellLines,
+} from "../../helpers/kinsoku.ts";
 
 async function addGrammarRule(page: Page, title: string): Promise<void> {
   const grammarPage = new GrammarPage(page);
@@ -260,6 +266,149 @@ Given("у пользователя есть много грамматическ�
   await grammarPage.selectLevel("N3");
   await grammarPage.selectAllRules();
   await grammarPage.addSelectedRules();
+});
+
+async function seedGrammarRule(page: Page, ruleId: string): Promise<void> {
+  const stored = await readStoredUser(page);
+  const user = JSON.parse(stored.value) as {
+    knowledge_set?: { study_cards?: Record<string, unknown> };
+  };
+  user.knowledge_set ??= {};
+  const cardId = "01JCAHGP8PDPMSG05VZE3S45EN";
+  user.knowledge_set.study_cards = {
+    [cardId]: {
+      card_id: cardId,
+      card: { Grammar: { rule_id: ruleId } },
+      memory_history: {},
+      is_favorite: false,
+      perfect_streak_since_known: 0,
+      favorite_changed_at: null,
+    },
+  };
+  await writeStoredUser(page, stored.key, JSON.stringify(user));
+  await page.reload({ waitUntil: "domcontentloaded" });
+}
+
+Given(
+  "у пользователя есть правило с широкой таблицей образования",
+  async ({ page }) => {
+    // The ~ます preset fits every container. Seed a wide rule instead so the
+    // scroll container is actually exercised.
+    await seedGrammarRule(page, "01KV2C261V6FFAJNQRWK0WAE63");
+  },
+);
+
+Given(
+  "у пользователя есть правило с малой каной в таблице",
+  async ({ page }) => {
+    // The wide ~ながら rule has no small kana at all. This N5 preset breaks a
+    // chain before ゃ / ー when `strict` is absent.
+    await seedGrammarRule(page, "01G00000000000000004000000");
+  },
+);
+
+function visibleHowToForm(page: Page) {
+  // Desktop and mobile detail components both mount; only one is visible.
+  return page.locator('[data-testid="grammar-how-to-form"]:visible').first();
+}
+
+Then(
+  "таблица образования не ломает вёрстку на мобильном и десктопе",
+  async ({ page }) => {
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 1280, height: 800 },
+    ]) {
+      await page.setViewportSize(size);
+      await page.reload({ waitUntil: "domcontentloaded" });
+      const card = visibleHowToForm(page);
+      await expect(card).toBeVisible({ timeout: 15_000 });
+
+      const geometry = await card.evaluate((node) => {
+        const wrapper = node.querySelector<HTMLElement>(
+          ".markdown-table-scroll > div",
+        );
+        const table = node.querySelector("table");
+        if (!wrapper || !table) return null;
+        const style = getComputedStyle(table.querySelector("td, th")!);
+        return {
+          tableWidth: table.getBoundingClientRect().width,
+          wrapperWidth: wrapper.clientWidth,
+          wrapperScrollWidth: wrapper.scrollWidth,
+          cardWidth: node.getBoundingClientRect().width,
+          documentWidth: document.documentElement.scrollWidth,
+          viewportWidth: document.documentElement.clientWidth,
+          wordBreak: style.wordBreak,
+          overflowWrap: style.overflowWrap,
+          lineBreak: style.lineBreak,
+        };
+      });
+
+      expect(
+        geometry,
+        "таблица «Как образовать» должна быть на детали",
+      ).not.toBeNull();
+      const g = geometry!;
+      expect(await countSplitWords(card), "русские слова не рвутся").toBe(0);
+      expect(g.wordBreak).toBe("normal");
+      expect(g.overflowWrap).toBe("normal");
+      expect(g.lineBreak).toBe("strict");
+      expect(g.documentWidth, "страница не расширяется таблицей").toBe(
+        g.viewportWidth,
+      );
+      if (size.width === 390) {
+        expect(
+          g.tableWidth,
+          "широкая таблица действительно шире карточки",
+        ).toBeGreaterThan(g.wrapperWidth);
+        expect(
+          g.wrapperScrollWidth,
+          "контейнер реально прокручивается",
+        ).toBeGreaterThan(g.wrapperWidth);
+      } else {
+        expect(
+          g.tableWidth,
+          "на десктопе таблица помещается в карточку",
+        ).toBeLessThanOrEqual(g.cardWidth);
+        expect(g.wrapperScrollWidth).toBeLessThanOrEqual(g.wrapperWidth + 1);
+      }
+    }
+  },
+);
+
+Then("kinsoku в ячейках таблицы не ломает слова", async ({ page }) => {
+  for (const size of [
+    { width: 390, height: 844 },
+    { width: 1280, height: 800 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    const card = visibleHowToForm(page);
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    const { lines } = await measureCellLines(card);
+    expect(
+      brokenKinsokuLines(lines),
+      `строка начинается с малой каны при ${size.width}px`,
+    ).toEqual([]);
+    expect(await countSplitWords(card), "русские слова не рвутся").toBe(0);
+  }
+});
+
+When("отвечает на первый вопрос практики", async ({ page }) => {
+  const option = page.getByTestId("grammar-practice-option-0");
+  await expect(option).toBeVisible({ timeout: 10_000 });
+  await option.click();
+  await expect(page.getByTestId("grammar-practice-next-btn")).toBeVisible({
+    timeout: 10_000,
+  });
+});
+
+Then("подсказка хоткея практики локализована", async ({ page }) => {
+  const hint = page
+    .getByTestId("grammar-practice-next-btn")
+    .locator(".kbd-hint");
+  await expect(hint).toBeVisible({ timeout: 10_000 });
+  await expect(hint).toHaveText("[Пробел]");
 });
 
 Given("у пользователя есть грамматика нескольких уровней", async ({ page }) => {
