@@ -97,8 +97,8 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     preset: "due-examples",
     lessonSeed: {
       seed: 1,
-      expect: { kind: "example", withinCards: 3 },
-      note: "the example recall card must be named by the walk's own detector; the due-examples hand is example-only, the seed fixes it",
+      expect: { kind: "example", withinCards: 3, atCard: 1 },
+      note: "the due-examples hand is example-only; card 1 is the example recall screen and the first card captures the chunk single-flight fix",
     },
   },
   "lesson-reading-quiz": {
