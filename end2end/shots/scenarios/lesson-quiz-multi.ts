@@ -1,50 +1,75 @@
 import { expect, type Page } from "@playwright/test";
 
 import { descriptors } from "../catalog.ts";
+import { pinnedLessonRoute, requiredPin } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
-import { walkLessonCards } from "./lesson-view-walk.ts";
+import { ADVANCES, isVisible } from "./review-body.ts";
+import { walkPinnedHand } from "./lesson-view-walk.ts";
+
+/** The question and the result of the multi-choice quiz. */
+const GOALS: ReadonlySet<string> = new Set(["multi-quiz", "multi-quiz-result"]);
 
 /**
  * A multi-choice quiz: two selected tiles stay selected at once. A
  * single-choice quiz clears the first tile on the second click, so the
  * selection count is the DOM discriminator (the options carry no view
  * test-id of their own).
+ *
+ * The submit button separates the multi variant from the single one — a
+ * single quiz submits on the option click — so the pinned walk can pass the
+ * single cards instead of re-entering the lesson for another draw.
  */
 export const lessonQuizMultiScenario: ShotScenario = {
   ...descriptors["lesson-quiz-multi"],
   async run({ page }, sink) {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      await page.goto("/lesson");
-      await page
-        .getByTestId("lesson-page")
-        .waitFor({ state: "visible", timeout: 90_000 });
-      const found = await walkLessonCards(page, async () => {
-        const first = page.getByTestId("quiz-option-0");
-        const quizVisible = await first
-          .waitFor({ state: "visible", timeout: 1_000 })
-          .then(() => true)
-          .catch(() => false);
-        if (!quizVisible) return false;
-        await first.click();
-        await page.getByTestId("quiz-option-1").click();
-        if ((await selectedOptions(page)) < 2) return false;
-        await page.waitForTimeout(700);
-        await sink.shot("multi-quiz-question", { marker: "quiz-option-1" });
-        await page.getByTestId("quiz-submit-btn").click();
-        await expect(page.getByTestId("quiz-feedback-strip")).toBeVisible({
+    const pin = requiredPin("lesson-quiz-multi");
+    const done = new Set<string>();
+    await page.goto(pinnedLessonRoute(pin));
+    await page
+      .getByTestId("lesson-page")
+      .waitFor({ state: "visible", timeout: 90_000 });
+    await walkPinnedHand(page, pin, {
+      goals: GOALS,
+      advances: ADVANCES,
+      visit: async (current) => {
+        // The two frames are separate goals: a result frame that did not
+        // settle keeps the next multi card in play.
+        if (done.has("multi-quiz") && done.has("multi-quiz-result")) return [];
+        const submit = current.getByTestId("quiz-submit-btn");
+        if (!(await isVisible(submit, 1_500))) return [];
+        const first = current.getByTestId("quiz-option-0");
+        if (!(await isVisible(first, 1_500))) return [];
+        await first.click({ timeout: 4_000 });
+        await current.getByTestId("quiz-option-1").click({ timeout: 4_000 });
+        if ((await selectedOptions(current)) < 2) return [];
+        await current.waitForTimeout(700);
+        const captured: string[] = [];
+        if (!done.has("multi-quiz")) {
+          const question = await sink.shot("multi-quiz-question", {
+            marker: "quiz-option-1",
+          });
+          if (question.file !== "") captured.push("multi-quiz");
+        }
+        await submit.click({ timeout: 4_000 }).catch(() => undefined);
+        await expect(current.getByTestId("quiz-feedback-strip")).toBeVisible({
           timeout: 10_000,
         });
-        await sink.shot("multi-quiz-result", {
+        const result = await sink.shot("multi-quiz-result", {
           marker: "quiz-feedback-strip",
         });
-        return true;
-      });
-      if (found) return;
-    }
-    throw new Error("no multi-choice quiz in the lesson card walk");
+        if (result.file !== "") captured.push("multi-quiz-result");
+        for (const goal of captured) done.add(goal);
+        return captured;
+      },
+    });
   },
 };
 
+/**
+ * The selected tiles carry the olive accent class — a stable marker would
+ * need a product attribute (test id / aria-pressed) on the option, and the
+ * product is out of this task's scope.
+ */
 async function selectedOptions(page: Page): Promise<number> {
   return await page
     .locator('[data-testid^="quiz-option-"]')

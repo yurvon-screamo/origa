@@ -9,12 +9,13 @@
 //! grammar store the test **gracefully skips** (pass with a stderr note)
 //! — same convention as `grammar_regression_checks.rs`. The pinned
 //! coverage numbers are therefore only truly enforced in environments
-//! that have the CDN artifacts (local dev, release CI).
+//! that have the CDN artifacts (local dev, release CI); CI fails loudly on
+//! a missing corpus instead of turning this check into a green no-op.
 //!
-//! A downloaded corpus that is newer than the committed pin (corpus
-//! deploy window open, see `common/grammar_corpus.rs`) skips the same way
-//! — a fresh corpus against stale pins is a fixtures-PR concern, not a
-//! red Test job on branches that never touched the grammar.
+//! A corpus that drifts from the committed pin (corpus deploy window open,
+//! see `common/grammar_corpus.rs`) skips locally with a marker; in CI the
+//! same drift fails loudly until the fixtures PR bumps the pin — a green
+//! Test must mean the coverage numbers were checked.
 //!
 //! Run: `cargo test -p origa --test near_miss_coverage -- --nocapture`.
 
@@ -31,9 +32,9 @@ mod grammar_corpus;
 static CORPUS_INIT: Once = Once::new();
 
 fn ensure_corpus_loaded() -> bool {
-    // Deploy-window gate: a downloaded corpus newer than the committed pin
-    // must skip like an absent one (see common/grammar_corpus.rs) instead
-    // of failing every branch on pins they never touched.
+    // Deploy-window gate: a corpus that drifted from the committed pin
+    // skips locally with a marker; in CI it fails loudly until the fixtures
+    // PR bumps the pin (see common/grammar_corpus.rs).
     if grammar_corpus::corpus_pin_drifted("near_miss_coverage") {
         return false;
     }
@@ -42,9 +43,15 @@ fn ensure_corpus_loaded() -> bool {
         let path = origa::corpus::cdn_dir()
             .join("grammar")
             .join("grammar_v3.json");
-        let Ok(grammar_json) = std::fs::read_to_string(&path) else {
+        if !origa::corpus::corpus_available("near_miss_coverage", &path) {
             return;
-        };
+        }
+        let grammar_json = std::fs::read_to_string(&path).unwrap_or_else(|err| {
+            panic!(
+                "cannot read grammar store at {}: {err} — a present-but-broken corpus is a seed bug",
+                path.display()
+            )
+        });
         init_grammar(GrammarData { grammar_json }).expect("grammar store must initialize");
         loaded = is_grammar_loaded();
     });

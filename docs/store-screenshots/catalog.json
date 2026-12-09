@@ -1,0 +1,176 @@
+{
+  "schema": 1,
+  "stores": [
+    {
+      "id": "app-store",
+      "title": "App Store (iPhone, iPad, Mac)"
+    },
+    {
+      "id": "google-play",
+      "title": "Google Play"
+    },
+    {
+      "id": "rustore",
+      "title": "RuStore"
+    },
+    {
+      "id": "microsoft-store",
+      "title": "Microsoft Store"
+    }
+  ],
+  "slots": [
+    {
+      "id": "app-store/iphone-home-ru",
+      "store": "app-store",
+      "file": "app-store/iphone-home--ru.png",
+      "frame": "home--home--mobile--ru-RU",
+      "viewport": "mobile",
+      "locale": "ru-RU",
+      "channel": "app-store-iphone-ru"
+    },
+    {
+      "id": "app-store/iphone-words-ru",
+      "store": "app-store",
+      "file": "app-store/iphone-words--ru.png",
+      "frame": "words--words--mobile--ru-RU",
+      "viewport": "mobile",
+      "locale": "ru-RU",
+      "channel": "app-store-iphone-ru"
+    },
+    {
+      "id": "app-store/iphone-words-en",
+      "store": "app-store",
+      "file": "app-store/iphone-words--en.png",
+      "frame": "words--words--mobile--en-US",
+      "viewport": "mobile",
+      "locale": "en-US",
+      "channel": "app-store-iphone-en"
+    },
+    {
+      "id": "app-store/iphone-kanji-ru",
+      "store": "app-store",
+      "file": "app-store/iphone-kanji--ru.png",
+      "frame": "kanji--kanji-list--mobile--ru-RU",
+      "viewport": "mobile",
+      "locale": "ru-RU",
+      "channel": "app-store-iphone-ru"
+    },
+    {
+      "id": "app-store/iphone-grammar-ru",
+      "store": "app-store",
+      "file": "app-store/iphone-grammar--ru.png",
+      "frame": "grammar-page--grid-viewport--mobile--ru-RU",
+      "viewport": "mobile",
+      "locale": "ru-RU",
+      "channel": "app-store-iphone-ru"
+    },
+    {
+      "id": "app-store/iphone-lesson-ru",
+      "store": "app-store",
+      "file": "app-store/iphone-lesson--ru.png",
+      "frame": "lesson-example--acquaintance-example--mobile--ru-RU",
+      "viewport": "mobile",
+      "locale": "ru-RU",
+      "channel": "app-store-iphone-ru"
+    },
+    {
+      "id": "app-store/ipad-words-ru",
+      "store": "app-store",
+      "file": "app-store/ipad-words--ru.png",
+      "frame": "words--words--desktop--ru-RU",
+      "viewport": "desktop",
+      "locale": "ru-RU",
+      "channel": "app-store-ipad"
+    },
+    {
+      "id": "app-store/mac-home-ru",
+      "store": "app-store",
+      "file": "app-store/mac-home--ru.png",
+      "frame": "home--home--desktop--ru-RU",
+      "viewport": "desktop",
+      "locale": "ru-RU",
+      "channel": null
+    },
+    {
+      "id": "google-play/phone-words-full-en",
+      "store": "google-play",
+      "file": "google-play/phone-words-full--en.png",
+      "frame": "words--words-full--mobile--en-US",
+      "viewport": "mobile",
+      "locale": "en-US",
+      "channel": "play"
+    },
+    {
+      "id": "google-play/phone-kanji-ru",
+      "store": "google-play",
+      "file": "google-play/phone-kanji--ru.png",
+      "frame": "kanji--kanji-list--mobile--ru-RU",
+      "viewport": "mobile",
+      "locale": "ru-RU",
+      "channel": "play"
+    },
+    {
+      "id": "google-play/feature-grammar-ru",
+      "store": "google-play",
+      "file": "google-play/feature-grammar--ru.png",
+      "frame": "grammar-page--grid-full--desktop--ru-RU",
+      "viewport": "desktop",
+      "locale": "ru-RU",
+      "channel": "play"
+    },
+    {
+      "id": "rustore/phone-home-ru",
+      "store": "rustore",
+      "file": "rustore/phone-home--ru.png",
+      "frame": "home--home--mobile--ru-RU",
+      "viewport": "mobile",
+      "locale": "ru-RU",
+      "channel": null
+    },
+    {
+      "id": "rustore/onboarding-jlpt-ru",
+      "store": "rustore",
+      "file": "rustore/onboarding-jlpt--ru.png",
+      "frame": "onboarding-steps--step-jlpt--mobile--ru-RU",
+      "viewport": "mobile",
+      "locale": "ru-RU",
+      "channel": null
+    },
+    {
+      "id": "rustore/sets-ru",
+      "store": "rustore",
+      "file": "rustore/sets--ru.png",
+      "frame": "sets--sets-list--mobile--ru-RU",
+      "viewport": "mobile",
+      "locale": "ru-RU",
+      "channel": null
+    },
+    {
+      "id": "microsoft-store/desktop-home-ru",
+      "store": "microsoft-store",
+      "file": "microsoft-store/desktop-home--ru.png",
+      "frame": "home--home--desktop--ru-RU",
+      "viewport": "desktop",
+      "locale": "ru-RU",
+      "channel": null
+    },
+    {
+      "id": "microsoft-store/desktop-kanji-ru",
+      "store": "microsoft-store",
+      "file": "microsoft-store/desktop-kanji--ru.png",
+      "frame": "kanji--kanji-list--desktop--ru-RU",
+      "viewport": "desktop",
+      "locale": "ru-RU",
+      "channel": null
+    },
+    {
+      "id": "microsoft-store/desktop-grammar-ru",
+      "store": "microsoft-store",
+      "file": "microsoft-store/desktop-grammar--ru.png",
+      "frame": "grammar-page--grid-full--desktop--ru-RU",
+      "viewport": "desktop",
+      "locale": "ru-RU",
+      "channel": null
+    }
+  ]
+}

@@ -1,22 +1,6 @@
-import { expect, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
-/** Waits out the cold-boot flake of a protected route (see below). */
-async function awaitVisibleWithColdBootRetry(
-  page: Page,
-  testId: string,
-): Promise<void> {
-  try {
-    await expect(page.getByTestId(testId).first()).toBeVisible({
-      timeout: 60_000,
-    });
-  } catch {
-    await page.waitForTimeout(25_000);
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await expect(page.getByTestId(testId).first()).toBeVisible({
-      timeout: 90_000,
-    });
-  }
-}
+import { waitForColdBoot, waitForFontsReady } from "../helpers/wait.ts";
 
 /**
  * Opens a words-family route through the cold-boot flake.
@@ -32,7 +16,9 @@ export async function gotoWordsRoute(
   readyTestId = "words-header",
 ): Promise<void> {
   await page.goto(route);
-  await awaitVisibleWithColdBootRetry(page, readyTestId);
+  await waitForColdBoot(page, page.getByTestId(readyTestId).first(), {
+    label: `words route ${readyTestId}`,
+  });
 }
 
 /**
@@ -46,6 +32,8 @@ export async function gotoWordsRoute(
 export async function gotoWordsWithCard(page: Page): Promise<void> {
   if (!/\/words$/.test(page.url())) await page.goto("/words");
   // A visible first card proves the list is non-empty: no card, no proof.
-  await awaitVisibleWithColdBootRetry(page, "words-card-item");
-  await page.waitForTimeout(2_000); // fonts settle
+  await waitForColdBoot(page, page.getByTestId("words-card-item").first(), {
+    label: "words-card-item",
+  });
+  await waitForFontsReady(page);
 }

@@ -242,8 +242,9 @@ fn sou_da_sibling_ghosts_drop_when_survivor_card_exists() {
 /// successor alive, every deleted twin gone. A future corpus cleanup that
 /// drops a successor would silently break the migration (transfers turn
 /// into endless errors) — this test fails loudly instead. Graceful-skips
-/// when the gitignored v3 corpus is absent (fresh clone / CI cache miss)
-/// or newer than the committed pin (corpus deploy window open — a fresh
+/// locally when the v3 corpus is absent (fresh clone) or newer than the
+/// committed pin (corpus deploy window open); CI fails loudly on both,
+/// because it unpacks the corpus and the pin from the artifact. A fresh
 /// corpus against this pin is a fixtures-PR concern, see
 /// ``common/grammar_corpus.rs``).
 #[test]
@@ -254,10 +255,15 @@ fn merge_twins_match_the_shipped_v3_corpus() {
     let path = origa::corpus::cdn_dir()
         .join("grammar")
         .join("grammar_v3.json");
-    let Ok(raw) = std::fs::read_to_string(&path) else {
-        eprintln!("grammar store unavailable (absent or corpus drift) — skipping");
+    if !origa::corpus::corpus_available("grammar_migration", &path) {
         return;
-    };
+    }
+    let raw = std::fs::read_to_string(&path).unwrap_or_else(|err| {
+        panic!(
+            "cannot read grammar store at {}: {err} — a present-but-broken corpus is a seed bug",
+            path.display()
+        )
+    });
     let corpus: serde_json::Value = serde_json::from_str(&raw).expect("v3 corpus parses");
     let live: std::collections::HashSet<String> = corpus["grammar"]
         .as_array()

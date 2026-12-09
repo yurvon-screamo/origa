@@ -1,9 +1,11 @@
 """Token surfaces and character spans from Tanaka B-lines.
 
 A B-line token carries a dictionary base (often absent from the A-line), an
-optional braced actual surface and an optional parenthesised reading. The
-surface is the base when it occurs in the sentence, otherwise the braced
-form; a reading is never a surface.
+optional braced actual surface and an optional parenthesised reading. Forms
+are searched from the cursor, then from zero; the longest form at the earliest
+position wins, whether it is the base or the braced surface. A reading is
+never a surface. A base inside the found surface contributes a second span,
+so a word at that B-line boundary stays aligned.
 """
 
 from __future__ import annotations
@@ -47,15 +49,27 @@ def bline_ruby(line: str) -> list[list[str]]:
 
 
 def _locate_token(ja: str, surfaces: list[str], cursor: int) -> tuple[int, int] | None:
-    """First surface occurrence in the sentence: from the cursor, then from zero.
+    """Earliest surface from the cursor, then from zero; longest on a tie.
 
-    A retry from zero can locate a token behind the cursor; the cursor then
-    follows it back so that later tokens still align to the real surfaces.
+    Base and braced surface are checked in the same two-phase pass: a braced
+    form may extend the base (一段 → 一段と) or be its strict prefix (エスカレーター
+    → エスカレータ), so list order must not decide. On an equal start the longest
+    surface wins. A retry from zero can locate a token behind the cursor; the
+    cursor then follows it back.
     """
     for start in (cursor, 0):
+        best: tuple[int, int] | None = None
         for surface in surfaces:
-            if surface and (idx := ja.find(surface, start)) != -1:
-                return idx, idx + len(surface)
+            if not surface:
+                continue
+            idx = ja.find(surface, start)
+            if idx == -1:
+                continue
+            end = idx + len(surface)
+            if best is None or idx < best[0] or (idx == best[0] and end > best[1]):
+                best = (idx, end)
+        if best is not None:
+            return best
     return None
 
 
@@ -63,7 +77,9 @@ def bline_token_spans(ja: str, line: str) -> list[tuple[int, int]]:
     """Character spans of token surfaces in the A-line sentence.
 
     A token that is not found gets no span. Bases carry a trailing ``~`` when
-    Tanaka marks them as non-headwords; it is stripped before lookup.
+    Tanaka marks them as non-headwords; it is stripped before lookup. When the
+    dictionary base occurs inside the full surface (多数 inside 多数の), both
+    spans are returned so a shorter word at that position stays aligned.
     """
     spans: list[tuple[int, int]] = []
     cursor = 0
@@ -73,6 +89,12 @@ def bline_token_spans(ja: str, line: str) -> list[tuple[int, int]]:
         found = _locate_token(ja, surfaces, cursor)
         if found is not None:
             spans.append(found)
+            # B-line declares the token through its base form; expose that
+            # boundary as a second span (多数 inside 多数の, 体 inside 身体).
+            if base and base != ja[found[0] : found[1]]:
+                base_at = ja.find(base, found[0], found[1])
+                if base_at != -1:
+                    spans.append((base_at, base_at + len(base)))
             cursor = found[1]
     return spans
 

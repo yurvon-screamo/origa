@@ -33,9 +33,9 @@ test("parseTimeout rejects zero, negative, non-finite and garbage", () => {
   }
 });
 
-test("APP_SERVER_TIMEOUT resolves the cold-build default without an override", () => {
+test("APP_SERVER_TIMEOUT resolves the shared startup default without an override", () => {
   // The unit run has no E2E_APP_SERVER_TIMEOUT in its environment, so the
-  // constant must carry the hour ceiling (the cold wasm-build budget).
+  // constant must carry the hour ceiling shared by both playwright configs.
   assert.equal(APP_SERVER_TIMEOUT, 3_600_000);
 });
 

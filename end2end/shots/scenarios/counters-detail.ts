@@ -1,5 +1,7 @@
 import { expect } from "@playwright/test";
 
+import { waitForColdBoot, waitForFontsReady } from "../../helpers/wait.ts";
+
 import { descriptors } from "../catalog.ts";
 import type { ShotScenario } from "../scenario.ts";
 
@@ -17,17 +19,7 @@ export const countersDetailScenario: ShotScenario = {
     const card = page
       .locator('[data-testid="counter-card-item"]', { hasText: "本" })
       .first();
-    try {
-      await expect(card).toBeVisible({ timeout: 60_000 });
-    } catch {
-      // A cold page load boots the WASM app from scratch; while the
-      // session migration is in flight the protected route shows the
-      // login screen even for an authenticated user. The bootstrap
-      // persists the user locally, so one reload lands on the page.
-      await page.waitForTimeout(25_000);
-      await page.reload({ waitUntil: "domcontentloaded" });
-      await expect(card).toBeVisible({ timeout: 90_000 });
-    }
+    await waitForColdBoot(page, card, { label: "counter 本 card" });
     await card.click();
     await expect(page.getByTestId("counters-detail-hero")).toBeVisible({
       timeout: 30_000,
@@ -37,7 +29,7 @@ export const countersDetailScenario: ShotScenario = {
     await expect(page.getByTestId("counters-detail-examples")).toBeVisible({
       timeout: 30_000,
     });
-    await page.waitForTimeout(2_000); // fonts settle
+    await waitForFontsReady(page);
     await sink.shot("detail-full", {
       fullPage: true,
       marker: "counters-detail-examples",

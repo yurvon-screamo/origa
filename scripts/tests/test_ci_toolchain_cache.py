@@ -45,7 +45,7 @@ UI_DOCKERFILE = _REPO_ROOT / "origa_ui" / "Dockerfile"
 LANDING_DOCKERFILE = _REPO_ROOT / "origa_landing" / "Dockerfile"
 
 # Platform combinations the cleanup seeds accept and GitHub runners actually
-# resolve (ubuntu-24.04 → Linux/X64, macos-15 → macOS/ARM64; Windows kept for
+# resolve (ubuntu-24.04 → Linux/X64, xcode-27 → macOS/ARM64; Windows kept for
 # the cross-compiling build-windows job consistency).
 PLATFORM_QUALIFIERS = [
     (os_, arch) for os_ in ("Linux", "macOS", "Windows") for arch in ("X64", "ARM64")

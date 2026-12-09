@@ -1,10 +1,72 @@
 import { expect, type Page } from "@playwright/test";
 
 import { answerTrainingForgot } from "../../helpers/lesson.ts";
+import { waitForFontsReady } from "../../helpers/wait.ts";
 import { descriptors } from "../catalog.ts";
 import type { ShotScenario } from "../scenario.ts";
 import { readStoredUser, writeStoredUser } from "../seed.ts";
+import type { ShotSink } from "../types.ts";
 import { waitForAppReady } from "./simple-page.ts";
+
+/**
+ * One step of a card walk: wait until the slide's `data-card-id` changes.
+ * Waiting for the eventual target instead would burn the whole ceiling on
+ * intermediate slides, where that target legitimately does not exist yet.
+ */
+async function waitForStepChange(
+  page: Page,
+  previousCardId: string | null,
+): Promise<void> {
+  await page
+    .waitForFunction(
+      (before: string | null) =>
+        document
+          .querySelector('[data-testid="acquaintance-slide"]')
+          ?.getAttribute("data-card-id") !== before,
+      previousCardId,
+      { timeout: 1_000 },
+    )
+    .catch(() => undefined);
+}
+
+/** Walks to the word slide and shoots its corner button. */
+async function captureWordPresentation(
+  page: Page,
+  sink: ShotSink,
+): Promise<void> {
+  const next = page.getByTestId("acquaintance-next-btn");
+  let presentationShot = false;
+  for (let index = 0; index < 12 && !presentationShot; index++) {
+    const wordSlide = await page
+      .getByTestId("acquaintance-word-slide")
+      // locator.isVisible() returns immediately (its timeout option is
+      // ignored in Playwright 1.60) — the walk loop below is the wait.
+      .isVisible()
+      .catch(() => false);
+    if (wordSlide) {
+      // The marker is visible; fonts are the remaining screenshot
+      // precondition, and they report their own readiness.
+      await waitForFontsReady(page);
+      await sink.shot("word-presentation", {
+        marker: "acquaintance-word-slide",
+      });
+      presentationShot = true;
+      break;
+    }
+    const cardIdBefore = await page
+      .getByTestId("acquaintance-slide")
+      // No action timeout in the shots runner: bound the read explicitly.
+      .getAttribute("data-card-id", { timeout: 500 })
+      .catch(() => null);
+    await next.click({ timeout: 2_000 }).catch(() => undefined);
+    // State wait: the slide advanced, not merely a fixed pause.
+    await waitForStepChange(page, cardIdBefore);
+  }
+  expect(
+    presentationShot,
+    "the hand must show the word presentation slide",
+  ).toBe(true);
+}
 
 /**
  * The word family of the acquaintance hand: presentation, both training
@@ -46,40 +108,24 @@ export const lessonAcquaintanceWordScenario: ShotScenario = {
 
     // Presentation: walk to the word slide (the long swapped word is
     // the first seeded card) and capture the corner button in the card.
-    const next = page.getByTestId("acquaintance-next-btn");
-    let presentationShot = false;
-    for (let index = 0; index < 12 && !presentationShot; index++) {
-      const wordSlide = await page
-        .getByTestId("acquaintance-word-slide")
-        // locator.isVisible() returns immediately (its timeout option is
-        // ignored in Playwright 1.60) — the walk loop below is the wait.
-        .isVisible()
-        .catch(() => false);
-      if (wordSlide) {
-        await page.waitForTimeout(700);
-        await sink.shot("word-presentation", {
-          marker: "acquaintance-word-slide",
-        });
-        presentationShot = true;
-        break;
-      }
-      await next.click({ timeout: 2_000 }).catch(() => undefined);
-      await page.waitForTimeout(500);
-    }
-    expect(
-      presentationShot,
-      "the hand must show the word presentation slide",
-    ).toBe(true);
+    await captureWordPresentation(page, sink);
 
     // Presentation → training.
+    const next = page.getByTestId("acquaintance-next-btn");
     for (let index = 0; index < 12; index++) {
       const training = await page
         .getByTestId("acquaintance-training")
         .isVisible()
         .catch(() => false);
       if (training) break;
+      const cardIdBefore = await page
+        .getByTestId("acquaintance-slide")
+        // The slide unmounts on the way to training; bound the read here
+        // too, since the runner has no default action timeout.
+        .getAttribute("data-card-id", { timeout: 500 })
+        .catch(() => null);
       await next.click({ timeout: 2_000 }).catch(() => undefined);
-      await page.waitForTimeout(500);
+      await waitForStepChange(page, cardIdBefore);
     }
     await expect(page.getByTestId("acquaintance-training")).toBeVisible({
       timeout: 30_000,
@@ -121,7 +167,7 @@ export const lessonAcquaintanceWordScenario: ShotScenario = {
           cornerButton,
           "no corner button on the audio front",
         ).toHaveCount(0);
-        await page.waitForTimeout(500);
+        await waitForFontsReady(page);
         await sink.shot("word-training-audio-front", {
           marker: "acquaintance-audio-front-play",
         });
@@ -151,7 +197,7 @@ export const lessonAcquaintanceWordScenario: ShotScenario = {
           front.locator("p.font-serif").first(),
           "the text front shows a serif word",
         ).toBeVisible();
-        await page.waitForTimeout(500);
+        await waitForFontsReady(page);
         await sink.shot("word-training-front", {
           marker: "acquaintance-training-front",
         });
@@ -181,7 +227,7 @@ export const lessonAcquaintanceWordScenario: ShotScenario = {
               cornerButton,
               "the corner button returns on the answer side",
             ).toBeVisible();
-            await page.waitForTimeout(500);
+            await waitForFontsReady(page);
             await sink.shot("word-training-answer", {
               marker: "acquaintance-training-answer",
             });

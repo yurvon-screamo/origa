@@ -81,6 +81,13 @@ permissions:
 #    so docs_only must not exclude it. Lint stays as the stable gate:
 #    qlty excludes **/*.md, so on a docs-only delta it checks unchanged
 #    code — the price of keeping one matrix for every PR.
+# 7. Push-delta class (PR `synchronize` only): `push_files` repeats the two
+#    class filters to diff event.before..after (equality asserted in Lint);
+#    `push_class` additionally requires a green CI Gate on before, a base tip
+#    unchanged from the green run's creation to now (branch ref, not the
+#    stale event sha; created_at, not rerun start), and an unrewritten
+#    history. Reruns and non-PR events keep the full matrix.
+#    Only run_* flags carry the exclusion; never an `if` on a job.
 #
 # Adding a job: add a run_* output to `changes`, wire the job's if, add
 # the job to check.needs AND a gate() assertion line. Always-on guards
@@ -94,6 +101,9 @@ jobs:
         permissions:
             contents: read
             pull-requests: read
+            # Read CI Gate on the previous PR head and the green run's creation.
+            checks: read
+            actions: read
         runs-on: ubuntu-latest
         timeout-minutes: 10
         outputs:
@@ -125,6 +135,7 @@ jobs:
               steps.components.outputs.ci == 'true') &&
               github.actor != 'dependabot[bot]' &&
               steps.delta_class.outputs.tests_only != 'true' &&
+              steps.push_class.outputs.tests_only != 'true' &&
               steps.delta_class.outputs.docs_only != 'true' }}
             run_ios_check: >-
               ${{ (github.event_name != 'pull_request' ||
@@ -133,7 +144,11 @@ jobs:
               steps.components.outputs.ci == 'true') &&
               github.actor != 'dependabot[bot]' &&
               steps.delta_class.outputs.tests_only != 'true' &&
+              steps.push_class.outputs.tests_only != 'true' &&
               steps.delta_class.outputs.docs_only != 'true' }}
+            # The corpus anchor test lives in scripts/tests and resolves
+            # $ORIGA_CDN_DIR: a python delta needs the artifact too, or
+            # that gate goes red for lack of corpus (skip-free CI).
             run_cdn_download: >-
               ${{ github.event_name != 'pull_request' ||
               (steps.components.outputs.core == 'true' ||
@@ -141,6 +156,7 @@ jobs:
               steps.components.outputs.tauri == 'true' ||
               steps.components.outputs.e2e == 'true' ||
               steps.components.outputs.utils == 'true' ||
+              steps.components.outputs.python == 'true' ||
               steps.components.outputs.ci == 'true') &&
               steps.delta_class.outputs.docs_only != 'true' }}
             run_test: >-
@@ -169,6 +185,7 @@ jobs:
               steps.components.outputs.e2e == 'true' ||
               steps.components.outputs.ci == 'true') &&
               steps.delta_class.outputs.tests_only != 'true' &&
+              steps.push_class.outputs.tests_only != 'true' &&
               steps.delta_class.outputs.docs_only != 'true' }}
             run_e2e_matrix_guard: >-
               ${{ github.event_name != 'pull_request' ||
@@ -183,6 +200,7 @@ jobs:
               steps.components.outputs.e2e == 'true' ||
               steps.components.outputs.ci == 'true') &&
               steps.delta_class.outputs.tests_only != 'true' &&
+              steps.push_class.outputs.tests_only != 'true' &&
               steps.delta_class.outputs.docs_only != 'true' }}
             run_build_tauri: >-
               ${{ github.event_name != 'pull_request' ||
@@ -190,6 +208,7 @@ jobs:
               steps.components.outputs.tauri == 'true' ||
               steps.components.outputs.ci == 'true') &&
               steps.delta_class.outputs.tests_only != 'true' &&
+              steps.push_class.outputs.tests_only != 'true' &&
               steps.delta_class.outputs.docs_only != 'true' }}
             run_build_macos: >-
               ${{ github.event_name != 'pull_request' ||
@@ -197,6 +216,7 @@ jobs:
               steps.components.outputs.tauri == 'true' ||
               steps.components.outputs.ci == 'true') &&
               steps.delta_class.outputs.tests_only != 'true' &&
+              steps.push_class.outputs.tests_only != 'true' &&
               steps.delta_class.outputs.docs_only != 'true' }}
             run_android_smoke: >-
               ${{ github.event_name != 'pull_request' ||
@@ -204,6 +224,7 @@ jobs:
               steps.components.outputs.tauri == 'true' ||
               steps.components.outputs.ci == 'true') &&
               steps.delta_class.outputs.tests_only != 'true' &&
+              steps.push_class.outputs.tests_only != 'true' &&
               steps.delta_class.outputs.docs_only != 'true' }}
             run_docker_landing: >-
               ${{ github.event_name != 'pull_request' ||
@@ -211,6 +232,7 @@ jobs:
               steps.components.outputs.landing == 'true' ||
               steps.components.outputs.ci == 'true') &&
               steps.delta_class.outputs.tests_only != 'true' &&
+              steps.push_class.outputs.tests_only != 'true' &&
               steps.delta_class.outputs.docs_only != 'true' }}
             run_docker_ui: >-
               ${{ github.event_name != 'pull_request' ||
@@ -218,10 +240,14 @@ jobs:
               steps.components.outputs.wasm == 'true' ||
               steps.components.outputs.ci == 'true') &&
               steps.delta_class.outputs.tests_only != 'true' &&
+              steps.push_class.outputs.tests_only != 'true' &&
               steps.delta_class.outputs.docs_only != 'true' }}
             run_python_tests: >-
               ${{ github.event_name != 'pull_request' ||
               steps.components.outputs.python == 'true' ||
+              steps.components.outputs.store_shots == 'true' ||
+              steps.components.outputs.wasm == 'true' ||
+              steps.components.outputs.e2e == 'true' ||
               steps.components.outputs.ci == 'true' }}
             # The production shell scripts are exercised by the Python geoip
             # contract suite: a shell-only edit (wasm) and a test-only edit
@@ -240,6 +266,8 @@ jobs:
               if: github.event_name == 'pull_request'
               uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
               with:
+                  # The push-delta step repeats the two class filters below;
+                  # check_lightweight_delta.py asserts they stay identical.
                   filters: |
                       # Denominator of both lightweight classes: every file
                       # in the PR diff, including dotfiles and .github/**.
@@ -317,6 +345,18 @@ jobs:
                           # (judge calibration). The pytest job runs both.
                           - scripts/**
                           - translator/**
+                      store_shots:
+                          # Both sides of store-screenshot drift: a PR that
+                          # recaptures frames and a PR that changes the UI
+                          # must run the same gate (task #1778). Without this
+                          # component the guard would skip on a capture-only
+                          # PR — the #791 class of a guard narrower than its
+                          # own input.
+                          - docs/store-screenshots/**
+                          - docs/ui-screenshots/**
+                          - scripts/store_screenshots.py
+                          - scripts/_store_screenshots_contract.py
+                          - scripts/tests/test_store_screenshots.py
                       ci:
                           - .github/**
                           # The toolchain pin: a bump-PR touching only this
@@ -359,6 +399,67 @@ jobs:
                   fi
                   echo "tests_only=$tests_only" >> "$GITHUB_OUTPUT"
                   echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+
+            # Push-delta class: the two class filters are repeated from the
+            # components step (the structural check asserts equality), and
+            # applied to the SHAs from the synchronize payload. `token: ''`
+            # makes the action fall back to git diff on PR events, where
+            # `base` overrides the PR base; `ref` is ignored there, so check
+            # out the head SHA.
+            - name: Checkout pushed head
+              id: push_head
+              if: >-
+                github.event_name == 'pull_request' &&
+                github.event.action == 'synchronize' &&
+                github.run_attempt == 1
+              uses: actions/checkout@v7
+              with:
+                  ref: ${{ github.event.after }}
+                  fetch-depth: 1
+
+            - name: Detect files changed by the push
+              id: push_files
+              if: >-
+                github.event_name == 'pull_request' &&
+                github.event.action == 'synchronize' &&
+                github.run_attempt == 1
+              uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+              with:
+                  token: ''
+                  base: ${{ github.event.before }}
+                  filters: |
+                      changed:
+                          - '**'
+                      tests:
+                          - 'origa/src/tests.rs'
+                          - 'origa/src/*_tests.rs'
+                          - 'origa/src/**/tests.rs'
+                          - 'origa/src/**/*_tests.rs'
+                          - 'origa/src/**/tests/**'
+                          - 'origa/tests/**'
+                          - 'origa_ui/src/*_tests.rs'
+                          - 'origa_ui/src/**/*_tests.rs'
+                          - 'origa_ui/tests/**'
+                          - 'end2end/*.test.ts'
+                          - 'end2end/**/*.test.ts'
+
+            # The classifier reads the API itself: current base tip from the
+            # branch ref, "then" from the creation of the green workflow run.
+            # Event base.sha is stale on synchronize and is never used here.
+            - name: Classify push delta against last green head
+              id: push_class
+              if: >-
+                github.event_name == 'pull_request' &&
+                github.event.action == 'synchronize' &&
+                github.run_attempt == 1
+              env:
+                  PUSH_CHANGED_COUNT: ${{ steps.push_files.outputs.changed_count }}
+                  PUSH_TESTS_COUNT: ${{ steps.push_files.outputs.tests_count }}
+                  BEFORE: ${{ github.event.before }}
+                  AFTER: ${{ github.event.after }}
+                  BASE_REF: ${{ github.event.pull_request.base.ref }}
+                  GH_TOKEN: ${{ github.token }}
+              run: python3 .github/scripts/classify_push_delta.py
 
     version:
         name: Version
@@ -412,7 +513,7 @@ jobs:
             contents: read
         needs: [changes]
         if: needs.changes.outputs.run_macos_check == 'true'
-        runs-on: macos-15
+        runs-on: xcode-27
         timeout-minutes: 30
         env:
             ORIGA_CDN_BASE_URL: "https://${{ vars.ORIGA_CDN_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}"
@@ -453,7 +554,7 @@ jobs:
             contents: read
         needs: [changes]
         if: needs.changes.outputs.run_ios_check == 'true'
-        runs-on: macos-15
+        runs-on: xcode-27
         timeout-minutes: 30
         env:
             ORIGA_CDN_BASE_URL: "https://${{ vars.ORIGA_CDN_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}"
@@ -472,6 +573,13 @@ jobs:
               uses: ./.github/actions/setup-rust
               with:
                   targets: aarch64-apple-ios
+
+            - name: Install llvm-tools for the Xcode 27 Swift bridge
+              # swift-rs 1.0.9 externalizes @_cdecl exports with llvm-objcopy
+              # on Xcode 27. Without the component the iOS link fails with
+              # undefined _init_plugin_* / _log_stdout symbols.
+              run: rustup component add llvm-tools
+              shell: bash
 
             - name: Check tauri app + aswebauth plugin (iOS)
               run: |
@@ -675,7 +783,7 @@ jobs:
               # not propagate; both store packaging paths (macOS, MSIX)
               # currently ship with devtools enabled (see ADR-042). Without
               # this check, regressions in the gated code path surface only
-              # at tag-push on macos-15 (~30 min, blocks release).
+              # at tag-push on xcode-27 (~30 min, blocks release).
               run: ORIGA_APP_STORE=1 cargo check -p origa-app
 
             - name: Cache qlty plugins
@@ -712,7 +820,11 @@ jobs:
         name: Python tests
         permissions:
             contents: read
-        needs: [changes]
+        # The corpus anchor test resolves $ORIGA_CDN_DIR; without the artifact
+        # it would fail on every python PR. run_python_tests is a subset of
+        # run_cdn_download (python/ci components were added there), so the
+        # dependency never creates an illegal skipped-dependency cascade.
+        needs: [changes, cdn-download]
         if: needs.changes.outputs.run_python_tests == 'true'
         runs-on: ubuntu-24.04
         timeout-minutes: 15
@@ -738,6 +850,15 @@ jobs:
             - name: Install dependencies
               run: uv sync --frozen --project scripts
 
+            - name: Download CDN artifact
+              # Same corpus root as the Rust suites: workflow env points
+              # $ORIGA_CDN_DIR at <workspace>/cdn. The anchor test fails
+              # loudly with this path if the unpack is missing.
+              uses: actions/download-artifact@v8
+              with:
+                  name: cdn-data
+                  path: cdn/
+
             - name: Run pytest
               # scripts/tests — the CDN tooling suites (including the media
               # registry guards); translator/scripts/test_judge_calibration.py —
@@ -750,6 +871,13 @@ jobs:
               # (local LLM server, machine-specific data paths — #847) that
               # crash collection on a runner and must not be picked up.
               run: uv run --project scripts pytest scripts/tests translator/scripts/test_judge_calibration.py
+
+            - name: Store screenshots gate
+              # Task #1778. The check reads UI sources, capture tooling and
+              # the carrier files; run_python_tests covers all of those
+              # paths, so a capture-only or UI-only PR cannot skip it.
+              # Full history is fetched in this job for the merge-base diff.
+              run: uv run --project scripts python scripts/store_screenshots.py check --base origin/master
 
     # The geoip contract suite runs under the GNU coreutils of the ubuntu
     # runner (python-tests), while production runs the same script under
@@ -881,25 +1009,18 @@ jobs:
               with:
                   targets: wasm32-unknown-unknown
 
-            # Corpus-less half of the skip contract (ADR-083): this job's only
-            # corpus seeding is the artifact unpack below, so this step always
-            # runs the absent branch — fixtures probe, skip, early-return. A
-            # regression back to unwrap()/expect() on a corpus fixture turns
-            # it red. The empty override is the canonical unset (ADR-024,
-            # unit-pinned in corpus.rs), so resolution falls back to
-            # ~/origa-cdn, which never exists on a fresh runner —
-            # deterministic regardless of step order. Exit code is the whole
-            # assert: skip markers are deliberately not grepped (ADR-083:
-            # markers are visibility, not gates).
+            # Local-skip contract (ADR-083): the lib suite must stay green on
+            # an unseeded machine — every corpus fixture probes and bails out
+            # instead of unwrapping a missing path (PR #944 guard). `CI: ""`
+            # is the canonical unset (ADR-024), so the shared gate prints its
+            # marker instead of failing; the artifact unpack below seeds the
+            # later corpus-present suites. The corpus is absent here by
+            # construction regardless of step order; the step itself runs.
             - name: Run tests (corpus-less)
               env:
                   ORIGA_CDN_DIR: ""
+                  CI: ""
               # --no-fail-fast per the #933 pin: uniform with both suites.
-              # With a single lib test binary it cannot hide a second suite —
-              # the flag is inert here, but the no-fail-fast meta-test pins
-              # every cargo test step to either the flag or the per-job
-              # allowlist (test must not be allowlisted: it also hosts the
-              # multi-binary workspace suite).
               run: cargo test -p origa --lib --no-fail-fast
 
             - name: Download CDN artifact
@@ -1665,23 +1786,23 @@ jobs:
               run: |
                   case "${{ matrix.group }}" in
                     core)
-                      npx playwright test --project=bdd --retries=1 \
+                      npx playwright test --project=bdd \
                         --grep "features/(smoke|session|navigation|home|failure_paths|i18n_en|loading_rkyv|offline_startup)\.feature\.spec\.js"
                       ;;
                     words)
-                      npx playwright test --project=bdd --retries=1 \
+                      npx playwright test --project=bdd \
                         --grep "features/(words|capture_inbox|sets|phrases)\.feature\.spec\.js"
                       ;;
                     grammar-kanji)
-                      npx playwright test --project=bdd --retries=1 \
+                      npx playwright test --project=bdd \
                         --grep "features/(grammar|kanji)\.feature\.spec\.js"
                       ;;
                     profile-sync)
-                      npx playwright test --project=bdd --retries=1 \
+                      npx playwright test --project=bdd \
                         --grep "features/(profile|sync|auth|oauth_deep_link_routing)\.feature\.spec\.js"
                       ;;
                     onboarding-lesson)
-                      npx playwright test --project=bdd --retries=1 \
+                      npx playwright test --project=bdd \
                         --grep "features/(onboarding|onboarding_scoring|lesson|lesson_empty_state|phrases_onboarding|feedback|feedback_translation|counter|counter_page|insets)\.feature\.spec\.js"
                       ;;
                     stress)
@@ -1689,7 +1810,7 @@ jobs:
                       # through the real onboarding import, so the group
                       # runs serially (--workers=1) to avoid two concurrent
                       # heavy WASM imports fighting for the 2-core runner.
-                      npx playwright test --project=bdd --retries=1 --workers=1 \
+                      npx playwright test --project=bdd --workers=1 \
                         --grep "features/n1_stress\.feature\.spec\.js"
                       ;;
                   esac

@@ -181,15 +181,54 @@ fn track_event_calls_umami_track_with_this_name_and_props() {
     reset_umami_global(&window);
 }
 
+/// Bounded poll step for state-based waits in this suite: the caller watches
+/// an observable value and sleeps only between probes, never past a guessed
+/// flusher tick.
+async fn sleep_ms(window: &web_sys::Window, ms: i32) {
+    let promise = js_sys::Promise::new(&mut |resolve, _| {
+        let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms);
+    });
+    let _ = wasm_bindgen_futures::JsFuture::from(promise).await;
+}
+
 #[wasm_bindgen_test]
-fn track_event_without_tracker_is_silent_no_op() {
+fn track_event_without_tracker_queues_event_without_installing_tracker() {
     let window = web_sys::window().expect("window in browser test");
     reset_umami_global(&window);
 
-    // No `umami` global (tracker not loaded / compiled out): the call must
-    // neither panic nor throw — the event is queued (and eventually
-    // discarded by the flusher's give-up bound).
+    // With no tracker installed the event must be buffered exactly once,
+    // with its name and props intact, and the call must not install a
+    // tracker as a side effect. Delivery or give-up belongs to the flusher.
     track_event("orphan_event", &[("locale", "en")]);
+
+    let pending =
+        js_sys::Reflect::get(&window, &wasm_bindgen::JsValue::from_str("__umami_pending"))
+            .expect("pending queue installed by the no-tracker path");
+    let pending: js_sys::Array = pending.dyn_into().expect("pending queue is an array");
+    assert_eq!(
+        pending.length(),
+        1,
+        "a tracker-less event must be queued exactly once"
+    );
+    let queued = pending.get(0);
+    let name = js_sys::Reflect::get(&queued, &wasm_bindgen::JsValue::from_str("name"))
+        .expect("queued name")
+        .as_string()
+        .expect("queued name is a string");
+    assert_eq!(name, "orphan_event");
+    let data = js_sys::Reflect::get(&queued, &wasm_bindgen::JsValue::from_str("data"))
+        .expect("queued data");
+    let locale = js_sys::Reflect::get(&data, &wasm_bindgen::JsValue::from_str("locale"))
+        .expect("queued locale")
+        .as_string()
+        .expect("queued locale is a string");
+    assert_eq!(locale, "en");
+    let umami = js_sys::Reflect::get(&window, &wasm_bindgen::JsValue::from_str("umami"))
+        .expect("umami global probe");
+    assert!(
+        umami.is_undefined(),
+        "track_event must not install a tracker when none was loaded"
+    );
 
     reset_umami_global(&window);
 }
@@ -222,28 +261,27 @@ async fn track_event_queues_until_tracker_appears_and_flushes_in_order() {
     )
     .expect("set call log");
 
-    // Wait past one flusher tick (200 ms interval): the queued events must
-    // drain into the spy in FIFO order.
-    let sleep = js_sys::Promise::new(&mut |resolve, _| {
-        let callback = wasm_bindgen::closure::Closure::once(move |_: wasm_bindgen::JsValue| {
-            let _ = resolve.call0(&wasm_bindgen::JsValue::NULL);
-        });
-        let _ = window
-            .set_timeout_with_callback_and_timeout_and_arguments_0(
-                callback.as_ref().unchecked_ref(),
-                500,
-            )
-            .expect("setTimeout");
-        callback.forget();
-    });
-    let _ = wasm_bindgen_futures::JsFuture::from(sleep).await;
-
-    let calls = js_sys::Reflect::get(
-        &window,
-        &wasm_bindgen::JsValue::from_str("__umami_test_calls"),
-    )
-    .expect("call log present");
-    let calls: js_sys::Array = calls.dyn_into().expect("call log is an array");
+    // Wait for the observable state — both events in the spy's log — not
+    // for a guessed 500 ms past one 200 ms flusher tick. On a slow browser
+    // the old sleep sampled an empty queue; on a fast one it wasted time.
+    let deadline = js_sys::Date::now() + 2_000.0;
+    let calls = loop {
+        let log = js_sys::Reflect::get(
+            &window,
+            &wasm_bindgen::JsValue::from_str("__umami_test_calls"),
+        )
+        .expect("call log present");
+        let calls: js_sys::Array = log.dyn_into().expect("call log is an array");
+        if calls.length() >= 2 {
+            break calls;
+        }
+        assert!(
+            js_sys::Date::now() < deadline,
+            "queued events did not flush within 2000 ms: {} call(s)",
+            calls.length()
+        );
+        sleep_ms(&window, 20).await;
+    };
     assert_eq!(calls.length(), 2, "both queued events must flush");
 
     let first_name = js_sys::Reflect::get(&calls.get(0), &wasm_bindgen::JsValue::from_str("name"))

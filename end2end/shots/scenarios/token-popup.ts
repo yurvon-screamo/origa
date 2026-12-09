@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { waitForFontsReady } from "../../helpers/wait.ts";
 import { descriptors } from "../catalog.ts";
 import type { ShotScenario } from "../scenario.ts";
 import type { ShotContext } from "../types.ts";
@@ -19,7 +20,8 @@ export const tokenPopupScenario: ShotScenario = {
       .getByTestId("phrases-card-item")
       .first()
       .waitFor({ state: "visible", timeout: 60_000 });
-    await page.waitForTimeout(3_000);
+    // The token visibility wait below is the gate for tokenization — no
+    // fixed pause before it: on a slow device 3 s was still too short.
     // Token surfaces carry no data-testid; pick a verified particle so the
     // capture shows the popup state added in uwuwu#938, not a noun popup.
     const particle = /^(は|が|を|に|で|と|の|か|よ|ね|も|から|まで|へ|や)$/;
@@ -32,6 +34,8 @@ export const tokenPopupScenario: ShotScenario = {
     await page
       .getByTestId("token-popup-report")
       .waitFor({ state: "visible", timeout: 10_000 });
+    // The old 3 s pause also covered webfonts; wait for the real state.
+    await waitForFontsReady(page);
     await sink.shot("token-popup-report", { marker: "token-popup-report" });
     console.warn("[shots:token-popup] report captured");
     await closePopup(page);
@@ -44,7 +48,8 @@ export async function gotoSoon(page: Page, url: string): Promise<void> {
   try {
     await page.goto(url, { timeout: 60_000 });
   } catch {
-    await page.waitForTimeout(5_000);
+    // Retry immediately: each `goto` already waits for a navigated state up
+    // to its own ceiling, so a blind pause between attempts only adds time.
     await page.goto(url, { timeout: 60_000 });
   }
 }
@@ -188,6 +193,8 @@ export async function settlePopup(page: Page): Promise<Settlement | null> {
     if (Date.now() > deadline) {
       return null;
     }
+    // Poll interval of the bounded state loop, not a settle sleep: the
+    // loop exits on an observed verdict, the deadline only bounds a hang.
     await page.waitForTimeout(100);
   }
 }

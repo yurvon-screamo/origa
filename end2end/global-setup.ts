@@ -3,7 +3,7 @@ import { end2endRoot } from "./helpers/paths";
 import type { FullConfig } from "@playwright/test";
 import { fetchWithTimeout } from "./helpers/http";
 import { cleanupOrphanedAccountsWithToken } from "./helpers/cleanup";
-import { execSync } from "child_process";
+import { setAdminPassword } from "./helpers/admin-password.ts";
 import * as fs from "fs";
 import * as path from "path";
 import { getTrailBaseUrl } from "./config";
@@ -96,22 +96,6 @@ async function getAdminToken(): Promise<{ token: string; csrfToken: string }> {
   return { token: data.auth_token, csrfToken: data.csrf_token };
 }
 
-function setAdminPassword(): void {
-  try {
-    execSync(
-      `trail user change-password ${process.env.ORIGA_ADMIN_EMAIL || "admin@localhost"} ${process.env.ORIGA_ADMIN_PASSWORD}`,
-      {
-        cwd: `${end2endRoot}/trailbase-fixture`,
-        stdio: "pipe",
-        timeout: 10000,
-      },
-    );
-    console.log("[global-setup] ✓ Admin password set to known value");
-  } catch (error) {
-    console.error("[global-setup] ⚠ Failed to change admin password:", error);
-  }
-}
-
 async function startTrailBase(): Promise<void> {
   console.log("[global-setup] Starting local TrailBase...");
   console.log(`  - URL: ${getTrailBaseUrl()}`);
@@ -167,6 +151,7 @@ export default async function globalSetup(_: FullConfig): Promise<void> {
     console.log("[global-setup] ✓ Stopped this checkout's stale TrailBase");
   }
   setAdminPassword();
+  console.log("[global-setup] ✓ Admin password set to known value");
   await startTrailBase();
 
   // Login as admin — single login reused for verification + cleanup
@@ -174,17 +159,15 @@ export default async function globalSetup(_: FullConfig): Promise<void> {
   const adminAuth = await getAdminToken();
   console.log("[global-setup] ✓ Admin credentials verified");
 
-  // Cleanup orphaned test accounts — reuse admin token (no second login)
+  // Cleanup orphaned test accounts — reuse admin token (no second login).
+  // Its failures are fatal: a polluted fixture must not be inherited by
+  // the run, and the error has to surface where the accounts are deleted.
   console.log("[global-setup] Cleaning up orphaned test accounts...");
-  try {
-    await cleanupOrphanedAccountsWithToken(
-      "global-setup",
-      adminAuth.token,
-      adminAuth.csrfToken,
-    );
-  } catch (error) {
-    console.error("[global-setup] ⚠ Cleanup failed (non-fatal):", error);
-  }
+  await cleanupOrphanedAccountsWithToken(
+    "global-setup",
+    adminAuth.token,
+    adminAuth.csrfToken,
+  );
 
   console.log("[global-setup] Setup complete.");
 }

@@ -236,11 +236,13 @@ def parse_and_match(
         for w in hit_words:
             if sid in matches[w]:
                 continue
+            # A reading (or an inflected form) can hit a word whose surface
+            # occurs inside a different token; use the offset only if aligned.
             idx = ja.find(w)
-            if idx != -1:
+            if idx != -1 and spans_align(idx, idx + len(w), spans):
                 matches[w][sid] = [idx, idx + len(w)]
             else:
-                matches[w][sid] = [-1, -1]  # form differs from surface (kana variant)
+                matches[w][sid] = [-1, -1]  # kana variant or misaligned hit
         return hit_words
 
     for sid, sentence, b_line in _iter_examples(examples_path):

@@ -21,8 +21,12 @@ export type LessonKind =
 export interface LessonPin {
   /** The seed of the lesson build: `/lesson?seed=<seed>`. */
   seed: number;
-  /** The kind the hand must deal within `withinCards` walked cards. */
-  expect: { kind: LessonKind; withinCards: number };
+  /**
+   * The kind the hand must deal within `withinCards` walked cards.
+   * `atCard` is the measured 1-based position of its first dealt card;
+   * without it only the upper window is enforced.
+   */
+  expect: { kind: LessonKind; withinCards: number; atCard?: number };
   /** Why this scenario needs a fixed hand. */
   note: string;
 }
@@ -56,9 +60,18 @@ export function expectPinnedHand(
   seenKinds: readonly LessonKind[],
   expect: LessonPin["expect"],
 ): void {
-  if (seenKinds.slice(0, expect.withinCards).includes(expect.kind)) return;
+  const first = seenKinds.indexOf(expect.kind);
+  const position =
+    expect.atCard === undefined
+      ? first >= 0 && first < expect.withinCards
+      : first === expect.atCard - 1;
+  if (position) return;
+  const order =
+    expect.atCard === undefined
+      ? `within ${expect.withinCards} cards`
+      : `on card ${expect.atCard}`;
   throw new Error(
-    `pinned lesson drifted: expected ${expect.kind} within ${expect.withinCards} cards, saw [${seenKinds.join(", ")}] — re-pin (${REPIN_PROCEDURE})`,
+    `pinned lesson drifted: expected ${expect.kind} ${order}, saw [${seenKinds.join(", ")}] — re-pin (${REPIN_PROCEDURE})`,
   );
 }
 
@@ -82,12 +95,15 @@ export function expectPinnedGoals(
 /**
  * The rule of a pinned walk: it goes on until the order and the goals of
  * the scenario are all captured, never past `withinCards`.
+ *
+ * Both walks carry a pin — the order is always part of the stop, so the
+ * signature has no “goals only” mode.
  */
 export function shouldStopWalk(
-  captured: ReadonlySet<string>,
-  stop: { expect?: LessonPin["expect"]; goals: ReadonlySet<string> },
+  passed: ReadonlySet<string>,
+  stop: { expect: LessonPin["expect"]; goals: ReadonlySet<string> },
 ): boolean {
-  const expectMet = stop.expect === undefined || captured.has(stop.expect.kind);
-  const goalsMet = [...stop.goals].every((goal) => captured.has(goal));
+  const expectMet = passed.has(stop.expect.kind);
+  const goalsMet = [...stop.goals].every((goal) => passed.has(goal));
   return expectMet && goalsMet;
 }
