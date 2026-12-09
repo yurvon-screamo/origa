@@ -32,7 +32,7 @@ export const test = base.extend<
   {
     testUser: TestUserContext;
     acqTrainingLog: string[];
-    acqKnownCard: { value: string | null; handSizeBefore: number | null };
+    acqKnownCard: { value: string | null };
     acqTargetCard: { value: string | null };
     loginGateRelease: { release: (() => Promise<void>) | null };
     cdnRequestLog: string[];
@@ -99,14 +99,10 @@ export const test = base.extend<
     },
     { scope: "test" },
   ],
-  // Card and hand size remembered before a mark-as-known action: the
-  // replacement step compares the aria-label denominator before/after.
+  // Card remembered before a mark-as-known action (replacement asserts).
   acqKnownCard: [
     async ({}, use) => {
-      await use({
-        value: null as string | null,
-        handSizeBefore: null as number | null,
-      });
+      await use({ value: null as string | null });
     },
     { scope: "test" },
   ],

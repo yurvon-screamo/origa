@@ -296,11 +296,6 @@ When(
     const slide = page.getByTestId("acquaintance-slide");
     await slide.waitFor({ state: "visible", timeout: 15_000 });
     acqKnownCard.value = (await slide.getAttribute("data-card-id")) ?? null;
-    // Знаменатель aria-label до замены: HAND_MAX_SIZE даёт 1/7, компаньоны — больше.
-    const strip = await page
-      .getByTestId("acquaintance-strip")
-      .getAttribute("aria-label");
-    acqKnownCard.handSizeBefore = Number((strip ?? "0/0").split("/")[1]);
     await page.getByTestId("acquaintance-know-btn").click({ timeout: 5_000 });
     await page
       .getByTestId("acquaintance-know-confirm-confirm")
@@ -324,20 +319,17 @@ Then(
         timeout: 15_000,
         intervals: [100, 200, 400],
       })
-      .not.toBe(acqKnownCard ?? "");
+      .not.toBe(acqKnownCard.value ?? "");
     const aria = await page
       .getByTestId("acquaintance-strip")
       .getAttribute("aria-label");
     expect(aria, `рука не уменьшилась, aria: ${aria}`).toContain("1/");
-    const handSize = Number((aria ?? "0/0").split("/")[1]);
+    // Пул больше HAND_MAX_SIZE, а компаньоны и замена сохраняют размер руки:
+    // знаменатель aria-label после замены ровно 7, не «не меньше 7».
     expect(
-      handSize,
-      "рука полная: минимум HAND_MAX_SIZE",
-    ).toBeGreaterThanOrEqual(7);
-    expect(
-      handSize,
-      `размер руки не уменьшился: было ${acqKnownCard.handSizeBefore}, стало ${handSize}; aria: ${aria}`,
-    ).toBe(acqKnownCard.handSizeBefore);
+      Number((aria ?? "0/0").split("/")[1]),
+      `рука после замены: HAND_MAX_SIZE, aria: ${aria}`,
+    ).toBe(7);
   },
 );
 
