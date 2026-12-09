@@ -136,6 +136,36 @@ test("the walk passes the result screen its own submit produced", async () => {
   ]);
 });
 
+test("a card that finishes loading during the visit steps by its own controls", async () => {
+  // The example card renders its root alone until the sentence chunk
+  // resolves (`example_recall_card.rs`): no reveal, no notice, no next
+  // control, so the step entry reads "unknown". The visit waits for the
+  // speaker, so the card names itself while the visit runs. The step must
+  // use that card's controls — the kindless pair would fail the walk with
+  // a false "stale selectors" on an intact hand.
+  const hand = cards({ kind: "example", loading: true }, { kind: "yesno" });
+  let visits = 0;
+
+  await walk(
+    hand,
+    (kind) => {
+      visits += 1;
+      if (visits === 1) {
+        hand.finishLoad();
+        return [];
+      }
+      return kind === "yesno" ? ["hit"] : [];
+    },
+    { kind: "example", withinCards: 3 },
+  );
+
+  assert.deepEqual(hand.visited, ["example", "yesno"]);
+  assert.deepEqual(hand.clicked, [
+    "reveal:lesson-example-reveal",
+    "advance:lesson-example-understood",
+  ]);
+});
+
 test("a step probes its own controls, not the whole reveal list", async () => {
   // A blind scan of six reveal ids and seven advance ids is 18-37 s of
   // timeouts on one card; the step knows its kind, so it reads that kind's

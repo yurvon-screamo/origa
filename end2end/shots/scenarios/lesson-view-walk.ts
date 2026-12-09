@@ -10,6 +10,7 @@ import {
 import {
   REVEALS,
   advanceStep,
+  detectKindNow,
   settledKind,
   type StepControls,
 } from "./review-body.ts";
@@ -108,6 +109,35 @@ function stepControls(
   };
 }
 
+/** What the visit left behind: the goals it framed and the card's kind. */
+interface VisitedStep {
+  kind: LessonKind;
+  goals: readonly string[];
+}
+
+/**
+ * Visits the step and names a card that was still loading on entry: the
+ * visit waits for the card (the example speaker), so it may name itself by
+ * the time the visit returns — the step then belongs to that card.
+ */
+async function visitStep(
+  page: Page,
+  card: number,
+  kind: LessonKind,
+  visit: PinnedWalk["visit"],
+  seen: LessonKind[],
+): Promise<VisitedStep> {
+  const goals = await visit(page);
+  if (kind !== "unknown") return { kind, goals };
+  const named = await detectKindNow(page);
+  if (named === "unknown") return { kind, goals };
+  seen.push(named);
+  // The re-pin procedure reads this log: a drift names the goals, only
+  // the log names the kinds the hand actually dealt.
+  console.log(`[shots] card ${card}: kind ${named} after the visit`);
+  return { kind: named, goals };
+}
+
 /**
  * Walks the pinned hand until the order and every goal of the scenario are
  * captured, never past the pin's window; a hand that dealt neither fails as
@@ -144,12 +174,19 @@ export async function walkPinnedHand(
     // The settle wait of the next card lives here, not after the advance
     // click: a probe of every control after each click costs its absence
     // on every step, and this loop needs the kind anyway.
-    const kind = await settledKind(page);
-    if (kind !== "unknown") seen.push(kind);
+    const kindAtEntry = await settledKind(page);
+    if (kindAtEntry !== "unknown") seen.push(kindAtEntry);
     // The re-pin procedure reads this log: a drift names the goals, only
     // the log names the kinds the hand actually dealt.
-    console.log(`[shots] card ${card}: kind ${kind}`);
-    for (const goal of await walk.visit(page)) captured.add(goal);
+    console.log(`[shots] card ${card}: kind ${kindAtEntry}`);
+    // A card still loading its sentence when the step entered (the example
+    // card renders its root alone until the chunk resolves) names itself
+    // during the visit — the visit waits for the speaker, not the walk. The
+    // step then belongs to that card: its own controls, not the kindless
+    // pair, and the stop rule may see the kind it dealt.
+    const step = await visitStep(page, card, kindAtEntry, walk.visit, seen);
+    for (const goal of step.goals) captured.add(goal);
+    const kind = step.kind;
     const passed = new Set<string>([...seen, ...captured]);
     if (shouldStopWalk(passed, { expect: pin.expect, goals: walk.goals })) {
       break;

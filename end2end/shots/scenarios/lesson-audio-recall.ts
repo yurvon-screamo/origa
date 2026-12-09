@@ -64,7 +64,6 @@ export const lessonAudioRecallScenario: ShotScenario = {
           marker: "audio-recall-card-root",
         });
         if (question.file !== "") captured.push("audio-recall-question");
-        if (question.file !== "") captured.push("audio-recall-question");
         await current
           .getByTestId("audio-recall-reveal-btn")
           .click({ timeout: 4_000 })

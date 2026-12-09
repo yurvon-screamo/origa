@@ -21,6 +21,12 @@ export interface FakeCard {
   multi?: boolean;
   /** The reveal click detaches — a lost click, not a failed capture. */
   lostReveal?: boolean;
+  /**
+   * The card starts loading: the product renders its root alone until the
+   * sentence chunk resolves (`example_recall_card.rs`), so it names no kind.
+   * `finishLoad` switches it to its loaded shape.
+   */
+  loading?: boolean;
 }
 
 /** The reveal control of a kind and the ids its answer side carries. */
@@ -66,6 +72,15 @@ const CONTROLS: Partial<
   },
 };
 
+/** One test id's state on the fake screen. */
+interface FakeControl {
+  visible: boolean;
+  /** `null` — the control is on screen but does nothing. */
+  onClick: (() => void) | null;
+}
+
+const HIDDEN: FakeControl = { visible: false, onClick: null };
+
 /**
  * A fake lesson hand the walks can drive: every click is modelled, the
  * question side names itself through `QUESTION_MARKERS`, the answer side
@@ -75,6 +90,7 @@ export class FakeHand {
   private cards: FakeCard[];
   private index = 0;
   private revealed = false;
+  private loaded = false;
 
   /** Every control the walk pressed, in order. */
   clicked: string[] = [];
@@ -97,15 +113,27 @@ export class FakeHand {
     );
   }
 
+  /** The current card still renders its loading root. */
+  private get loadingNow(): boolean {
+    return this.current().loading === true && !this.loaded;
+  }
+
+  /** The sentence chunk resolved: the card shows its loaded shape. */
+  finishLoad(): void {
+    this.loaded = true;
+  }
+
   advance(): void {
     this.index += 1;
     this.revealed = false;
+    this.loaded = false;
   }
 
   goto(url: string): Promise<unknown> {
     this.urls.push(url);
     this.index = 0;
     this.revealed = false;
+    this.loaded = false;
     return Promise.resolve();
   }
 
@@ -113,8 +141,9 @@ export class FakeHand {
     const marker = QUESTION_MARKERS.find(
       ([name]) => name === this.current().kind,
     )?.[1];
-    // The boot-splash wait of the walk resolves at once.
-    const visible = selector === marker;
+    // The boot-splash wait of the walk resolves at once. A loading card
+    // names no kind: its marker is not on screen yet.
+    const visible = !this.loadingNow && selector === marker;
     return {
       first: () => ({
         isVisible: async () => visible,
@@ -124,51 +153,7 @@ export class FakeHand {
   }
 
   getByTestId(id: string) {
-    const card = this.current();
-    const controls = card.kind === "complete" ? undefined : CONTROLS[card.kind];
-    let visible = false;
-    let onClick: (() => void) | null = null;
-
-    const reveal = () => {
-      this.clicked.push(`reveal:${id}`);
-      this.revealed = true;
-    };
-    const advance = () => {
-      this.clicked.push(`advance:${id}`);
-      this.advance();
-    };
-
-    if (id === "lesson-page") {
-      // The page shell is on screen for every card.
-      visible = true;
-    } else if (id === "lesson-complete-screen") {
-      visible = card.kind === "complete";
-    } else if (card.kind !== "complete" && card.nextOnly) {
-      if (id === "lesson-card-next-btn") {
-        visible = true;
-        onClick = advance;
-      }
-    } else if (card.kind !== "complete" && card.multi) {
-      if (id === "quiz-option-0" && !this.revealed) {
-        visible = true;
-        onClick = reveal;
-      } else if (id === "quiz-submit-btn") {
-        visible = true;
-        onClick = advance;
-      }
-    } else if (controls !== undefined) {
-      if (controls.reveal === id && !this.revealed) {
-        visible = true;
-        onClick = () => {
-          if (card.lostReveal) throw new Error("detached element");
-          reveal();
-        };
-      } else if (controls.answer.includes(id) && this.revealed) {
-        visible = true;
-        onClick = id === controls.advance ? advance : null;
-      }
-    }
-
+    const { visible, onClick } = this.control(id);
     return {
       waitFor: async () => {
         this.probed.push(id);
@@ -186,6 +171,72 @@ export class FakeHand {
         first: () => ({ isVisible: async () => false }),
       }),
     };
+  }
+
+  /** Where one test id stands on the current screen. */
+  private control(id: string): FakeControl {
+    // The page shell is on screen for every card.
+    if (id === "lesson-page") return { visible: true, onClick: null };
+    if (this.loadingNow) return this.loadingControl(id);
+    if (id === "lesson-complete-screen") {
+      return { visible: this.current().kind === "complete", onClick: null };
+    }
+    const card = this.current();
+    if (card.kind === "complete") return HIDDEN;
+    if (card.nextOnly === true) return this.nextOnlyControl(id);
+    if (card.multi === true) return this.multiControl(id);
+    return this.kindControl(card, id);
+  }
+
+  /** The loading card renders its root alone: no reveal, no notice, no next. */
+  private loadingControl(id: string): FakeControl {
+    return { visible: id === "lesson-example-recall-card", onClick: null };
+  }
+
+  private nextOnlyControl(id: string): FakeControl {
+    if (id !== "lesson-card-next-btn") return HIDDEN;
+    return { visible: true, onClick: () => this.advanceClick(id) };
+  }
+
+  private multiControl(id: string): FakeControl {
+    if (id === "quiz-option-0" && !this.revealed) {
+      return { visible: true, onClick: () => this.revealClick(id) };
+    }
+    if (id === "quiz-submit-btn") {
+      return { visible: true, onClick: () => this.advanceClick(id) };
+    }
+    return HIDDEN;
+  }
+
+  private kindControl(card: FakeCard, id: string): FakeControl {
+    const controls = card.kind === "complete" ? undefined : CONTROLS[card.kind];
+    if (controls === undefined) return HIDDEN;
+    if (controls.reveal === id && !this.revealed) {
+      return {
+        visible: true,
+        onClick: () => {
+          if (card.lostReveal === true) throw new Error("detached element");
+          this.revealClick(id);
+        },
+      };
+    }
+    if (controls.answer.includes(id) && this.revealed) {
+      return {
+        visible: true,
+        onClick: id === controls.advance ? () => this.advanceClick(id) : null,
+      };
+    }
+    return HIDDEN;
+  }
+
+  private revealClick(id: string): void {
+    this.clicked.push(`reveal:${id}`);
+    this.revealed = true;
+  }
+
+  private advanceClick(id: string): void {
+    this.clicked.push(`advance:${id}`);
+    this.advance();
   }
 
   waitForTimeout(_ms: number): Promise<void> {
