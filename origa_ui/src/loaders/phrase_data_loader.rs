@@ -49,7 +49,8 @@ fn mark_precompute_chunk_attempted(chunk_id: u32) -> bool {
 }
 
 /// Claims the chunk for this task. `false` = another fetch is already in
-/// flight (the caller skips — the cache will appear when it lands).
+/// flight: the caller waits for the claim to clear, then reads the cache
+/// (#2198). Only the claim owner fetches the chunk.
 fn try_mark_data_chunk_inflight(chunk_id: u32) -> bool {
     let mut guard = INFLIGHT_DATA_CHUNKS
         .write()
@@ -85,19 +86,21 @@ fn is_data_chunk_inflight(chunk_id: u32) -> bool {
 const CHUNK_WAIT_POLL_MS: u32 = 100;
 const CHUNK_WAIT_POLLS: usize = 300;
 
-/// Waits out a fetch another batch already claimed. The claim is dropped
-/// on both success and failure, so the caller can then read the cache:
-/// without this the loser answered `PhraseNotFound` while the winner was
-/// still fetching (#2198). A stuck mark ends in a loud error; the usual
-/// cache resolution then reports the miss for each affected id.
+/// Waits out a fetch another batch already claimed. The data cache lands
+/// before the winner's best-effort precompute fetch, so the caller stops
+/// as soon as the chunk is cached instead of waiting out the claim's
+/// slower tail (#2198 review). The claim is also dropped on failure, so a
+/// failed fetch releases the waiter without a second request. A stuck
+/// mark ends in a loud error; the usual cache resolution then reports the
+/// miss for each affected id.
 async fn wait_for_data_chunk_fetch(chunk_id: u32) {
     for _ in 0..CHUNK_WAIT_POLLS {
-        if !is_data_chunk_inflight(chunk_id) {
+        if is_chunk_loaded(chunk_id) || !is_data_chunk_inflight(chunk_id) {
             return;
         }
         gate_sleep(CHUNK_WAIT_POLL_MS).await;
     }
-    if is_data_chunk_inflight(chunk_id) {
+    if !is_chunk_loaded(chunk_id) && is_data_chunk_inflight(chunk_id) {
         tracing::error!(chunk_id, "Phrase chunk fetch coordination timeout");
     }
 }

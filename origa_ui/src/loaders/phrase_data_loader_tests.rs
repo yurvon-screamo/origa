@@ -286,6 +286,43 @@ async fn loser_waits_for_a_failed_winner_without_a_second_fetch() {
     clippy::await_holding_lock,
     reason = "the std lock serializes tests over the process-global phrase stores; the awaited loads run on the test's single-threaded runtime, so no cross-task deadlock is possible"
 )]
+async fn stuck_chunk_mark_times_out_without_fetching() {
+    let _guard = DATA_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+
+    // Arrange: a claim left by a dropped task, with no owner to release it.
+    let (provider, ids) = arrange(vec![(
+        "p0000.json".to_string(),
+        chunk_json(ID_A, "hello text"),
+    )]);
+    super::unmark_data_chunk_inflight(0);
+    super::try_mark_data_chunk_inflight(0);
+
+    // Act: the poll budget ends instead of hanging forever.
+    let results = load_phrase_details_batch_via(&provider, &ids[..1]).await;
+
+    // Release before assertions: a panic must not leak the global mark.
+    super::unmark_data_chunk_inflight(0);
+
+    // Assert: no one fetches while the mark is stuck; the miss is reported.
+    assert!(
+        matches!(
+            results.first(),
+            Some(Err(OrigaError::PhraseNotFound { .. }))
+        ),
+        "a stuck mark ends in a miss, not a hang"
+    );
+    assert_eq!(
+        provider.data_fetches(),
+        0,
+        "no fetch while the mark is stuck"
+    );
+}
+
+#[tokio::test]
+#[expect(
+    clippy::await_holding_lock,
+    reason = "the std lock serializes tests over the process-global phrase stores; the awaited loads run on the test's single-threaded runtime, so no cross-task deadlock is possible"
+)]
 async fn failed_chunk_is_retried_by_the_next_batch() {
     let _guard = DATA_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
 
