@@ -21,6 +21,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { config as loadDotenv } from "dotenv";
 
+import { applySelectiveCapture } from "../shots/capture-selective.ts";
+import type { ProofScope } from "../shots/proof.ts";
 import { assertCaptureFlags } from "./shots-flags.ts";
 import { localProofContext, runCoverage, runStore } from "./shots-commands.ts";
 import { listDescriptors } from "../shots/catalog.ts";
@@ -86,6 +88,12 @@ interface Options {
   run?: string;
   /** True even when --run carries no value. */
   runProvided: boolean;
+  /** Git ref whose tracked frames are the comparison base. */
+  base?: string;
+  /** Store proof path, relative to the repository root. */
+  proof?: string;
+  /** Proof scope; full is the default for a capture against a base. */
+  scope?: ProofScope;
 }
 
 /** Parses `--key value`, `--key=value` and boolean flags. */
@@ -149,6 +157,9 @@ function parseOptions(argv: string[]): Options {
     fileIssues: flags.has("file-issues"),
     run: last("run"),
     runProvided: flags.has("run") || values.has("run"),
+    base: last("base"),
+    proof: last("proof"),
+    scope: last("scope") as ProofScope | undefined,
   };
 }
 
@@ -207,6 +218,56 @@ async function captureCommand(options: Options): Promise<number> {
     console.error(
       "--file-issues требует --upload: ишью нужна публичная ссылка на скрин из CDN",
     );
+    return 1;
+  }
+  if (options.proof && !options.base) {
+    console.error("--proof требует --base: proof сравнивает кадры с базовым ref");
+    return 1;
+  }
+  if (options.scope && !options.proof) {
+    console.error("--scope требует --proof");
+    return 1;
+  }
+  if (options.scope && options.scope !== "full" && options.scope !== "partial") {
+    console.error("--scope принимает full или partial");
+    return 1;
+  }
+  if (
+    options.proof &&
+    !/^docs\/store-screenshots\/proofs\/issue-\d+(?:-\d+)?\.json$/.test(
+      options.proof,
+    )
+  ) {
+    console.error(
+      "--proof должен быть docs/store-screenshots/proofs/issue-<номер задачи>[-<n>].json",
+    );
+    return 1;
+  }
+  if (options.proof && !options.registry) {
+    console.error("--proof несовместим с --no-registry: proof требует реестра кадров");
+    return 1;
+  }
+
+  let baseCommit = "";
+  if (options.base) {
+    try {
+      baseCommit = execFileSync(
+        "git",
+        ["-C", repoRoot, "rev-parse", "--verify", options.base],
+        { encoding: "utf-8" },
+      ).trim();
+    } catch {
+      console.error(`--base: неизвестный ref ${options.base}`);
+      return 1;
+    }
+  }
+  const captureCommit = headCommit();
+  if (options.base && !/^[0-9a-f]{40}$/.test(baseCommit)) {
+    console.error(`--base: не удалось получить коммит ref ${options.base}`);
+    return 1;
+  }
+  if (options.proof && !/^[0-9a-f]{40}$/.test(captureCommit)) {
+    console.error("--proof требует чекаута с известным HEAD");
     return 1;
   }
 
@@ -274,7 +335,22 @@ async function captureCommand(options: Options): Promise<number> {
     }
   }
 
-  if (options.registry) {
+  if (options.proof && options.base) {
+    const result = await applySelectiveCapture({
+      repoRoot,
+      baseRef: options.base,
+      baseCommit,
+      captureCommit,
+      proofPath: options.proof,
+      scope: options.scope ?? "full",
+      entries,
+      uploadFor: (entry) => uploads.get(entry.file),
+    });
+    console.log(
+      `\nProof: ${options.proof} — изменено кадров ${result.changed.length}, без изменений ${result.unchanged.length}`,
+    );
+    for (const key of result.changed) console.log(`  + ${key}`);
+  } else if (options.registry) {
     const directory = registryDir(repoRoot);
     for (const entry of entries) {
       await mergeEntry(directory, entry, uploads.get(entry.file));
@@ -591,7 +667,9 @@ function usage(): number {
   npm run shots -- index
 
 Опция coverage --run сверяет инвентарь с манифестами прогона: печать harness в байтах PNG против HEAD по родству и между кадрами, sha256 файла, отрицательные записи. Поле commit в манифесте информационное.
-Команда store копирует PNG прогона в docs/ui-screenshots/images под стабильными именами — кадрам нужен диф в PR.
+Команда store копирует PNG прогона в docs/ui-screenshots/images под стабильными именами — кадрам нужен диф в PR (разовый локальный прогон).
+
+Правка интерфейса идёт через capture --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json: сравниваются пиксели с базовыми кадрами, реестр и индекс обновляются только для изменившихся кадров, остальные файлы остаются байт-в-байт. Флаг --scope partial — только для PR без правки интерфейса.
 
 Опции capture:
   --scenario <id>      сценарий из каталога (обязательно)
@@ -600,6 +678,9 @@ function usage(): number {
   --out <dir>          каталог файлов (по умолчанию /tmp/opencode/shots/<label>)
   --label <label>      метка запуска, попадает в имя объекта CDN
   --base-url <url>     другой бандл (сборка before/after на другом порту)
+  --base <ref>         базовый git ref для proof-съёмки (по умолчанию нет)
+  --proof <path>       proof PR: docs/store-screenshots/proofs/issue-<n>.json
+  --scope <full|partial>  объём proof (по умолчанию full)
   --upload             залить в CDN и напечатать ссылки
   --no-registry        не обновлять реестр (разовый прогон)
   --examine            экзамен каждого снятого экрана локальной d3 (shots/examiner)

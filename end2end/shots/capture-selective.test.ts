@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import { applySelectiveCapture } from "./capture-selective.ts";
+import {
+  pixelDigest,
+  sha256Hex,
+  stampProof,
+  type ShotEntry,
+} from "./manifest.ts";
+import { readStoreProof } from "./proof.ts";
+import { readRegistry, registryDir } from "./registry.ts";
+import { minimalPng } from "./test-png.ts";
+
+const CAPTURE = "b".repeat(40);
+const BASE = "a".repeat(40);
+
+function entry(screen: string, file: string): ShotEntry {
+  return {
+    scenario: "home",
+    title: "Home",
+    screen,
+    route: "/home",
+    viewport: "desktop",
+    locale: "ru-RU",
+    width: 1,
+    height: 1,
+    fullPage: false,
+    bytes: 0,
+    sha256: sha256Hex(stampProof(minimalPng(screen === "changed" ? 2 : 1, 1), {
+      schema: 1,
+      commit: CAPTURE,
+      screen,
+    })),
+    file,
+    capturedAt: "2026-12-09T00:00:00.000Z",
+    commit: CAPTURE,
+    baseURL: "http://localhost:1420",
+    cdnBaseUrl: "http://localhost:8080",
+  };
+}
+
+test("capture against a base rewrites only the changed frame and proof", async () => {
+  const root = await mkdtemp(join(tmpdir(), "selective-capture-"));
+  const out = await mkdtemp(join(tmpdir(), "selective-run-"));
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", root, ...args], { encoding: "utf-8" }).trim();
+  try {
+    git("init", "-q", "-b", "master");
+    git("config", "user.name", "Capture Test");
+    git("config", "user.email", "capture@test.local");
+    const key = "home--home--desktop--ru-RU";
+    const frameDir = join(root, "docs", "ui-screenshots", "images");
+    const proofPath = "docs/store-screenshots/proofs/issue-2182.json";
+    await mkdir(frameDir, { recursive: true });
+    await writeFile(join(frameDir, `${key}.png`), minimalPng(1, 1));
+    git("add", "docs");
+    git("commit", "-q", "-m", "base");
+    const baseCommit = git("rev-parse", "HEAD");
+
+    const same = stampProof(minimalPng(1, 1), { schema: 1, commit: CAPTURE, screen: "home" });
+    const different = stampProof(minimalPng(2, 1), { schema: 1, commit: CAPTURE, screen: "changed" });
+    const sameFile = join(out, "same.png");
+    const differentFile = join(out, "different.png");
+    await writeFile(sameFile, same);
+    await writeFile(differentFile, different);
+
+    const result = await applySelectiveCapture({
+      repoRoot: root,
+      baseRef: "HEAD",
+      baseCommit,
+      captureCommit: CAPTURE,
+      proofPath,
+      scope: "full",
+      entries: [entry("home", sameFile), entry("changed", differentFile)],
+    });
+
+    assert.deepEqual(result.unchanged, [key]);
+    assert.deepEqual(result.changed, ["home--changed--desktop--ru-RU"]);
+    assert.deepEqual(await readFile(join(frameDir, `${key}.png`)), minimalPng(1, 1));
+    assert.deepEqual(
+      await readFile(join(frameDir, "home--changed--desktop--ru-RU.png")),
+      different,
+    );
+    const registry = await readRegistry(registryDir(root));
+    assert.deepEqual(registry.map((row) => row.screen), ["changed"]);
+    assert.equal(registry[0]?.sha256, sha256Hex(different));
+
+    const proof = await readStoreProof(join(root, proofPath));
+    assert.equal(proof?.scope, "full");
+    assert.equal(proof?.baseCommit, baseCommit);
+    assert.equal(proof?.captureCommit, CAPTURE);
+    assert.deepEqual(proof?.frames, {
+      [key]: { changed: false, pixelDigest: pixelDigest(same) },
+      "home--changed--desktop--ru-RU": {
+        changed: true,
+        pixelDigest: pixelDigest(different),
+      },
+    });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await rm(out, { recursive: true, force: true });
+  }
+});
