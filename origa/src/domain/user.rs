@@ -429,7 +429,7 @@ impl User {
             // `projected` counts cards in flight — `hard` or `in-progress`, but
             // explicitly NOT `learned` (otherwise `projected_percentage` would
             // double-count them and exceed 100%).
-            // Суффиксы (issue #415) судятся по связкам: рейтинг ячейки не
+            // Суффиксы (uwuwu#2128, запись L-1) судятся по связкам: рейтинг ячейки не
             // трогает семантику карты, поэтому порог `is_known_card()`
             // применяется ко всем её связкам, а «в работе» — к любой не новой
             // ячейке. Остальные типы карт сохраняют прежнее правило.
@@ -497,6 +497,7 @@ impl User {
 mod tests {
     use super::*;
     use crate::domain::knowledge::{CounterBindingMemory, CounterCard};
+    use crate::domain::memory::{Difficulty, MemoryState, Stability};
     use crate::domain::value_objects::Question;
     use crate::domain::{RateMode, VocabularyCard};
 
@@ -738,7 +739,7 @@ mod tests {
         assert!(n5_progress.words.projected_percentage() <= 100.0);
     }
 
-    /// issue #2128: числитель полосы suffixesов должен расти от памяти
+    /// issue #2128: числитель полосы суффиксов должен расти от памяти
     /// связок, а не только от семантики карты. До правки тест красный:
     /// рейтинг связки не трогает семантику, поэтому `learned` остаётся 0.
     #[test]
@@ -748,6 +749,8 @@ mod tests {
             NativeLanguage::Russian,
             None,
         );
+        // Arrange — суффикс с засеянными и известными связками; семантика
+        // карты остаётся новой, как после оценки ячеек.
         let card = user
             .create_card(Card::Counter(create_test_counter_card(true)))
             .unwrap();
@@ -759,30 +762,63 @@ mod tests {
             "precondition: семантика карты остаётся новой"
         );
 
+        // Act — пересчёт прогресса по контенту с одним суффиксом.
         let content = create_test_content_with_counters(&[("本", JapaneseLevel::N5)]);
         user.recalculate_jlpt_progress(&content);
 
+        // Assert — все связки известны: числитель растёт, «в работе» пусто,
+        // общий процент категорий не задет.
         let n5 = user
             .jlpt_progress()
             .level_progress(JapaneseLevel::N5)
             .unwrap();
         assert_eq!(
             n5.counters.learned, 1,
-            "все связки известны — suffixes изучен"
+            "все связки известны — суффикс изучен"
         );
         assert_eq!(n5.counters.projected, 0);
         assert_eq!(n5.counters.total, 1);
         assert_eq!(
             n5.overall_percentage(),
             0.0,
-            "suffixes не входит в общий процент"
+            "суффиксы не входят в общий процент"
         );
     }
 
     /// Отрицательный контроль: одна несидированная ячейка среди известных
-    /// удерживает suffixes вне числителя, но переводит его «в работу».
+    /// удерживает суффикс вне числителя, но переводит его «в работу».
     #[test]
     fn user_recalculate_jlpt_progress_keeps_partially_known_counter_out_of_learned() {
+        let mut user = User::new(
+            "test@example.com".to_string(),
+            NativeLanguage::Russian,
+            None,
+        );
+        // Arrange — десять известных ячеек и одна новая вместо известной.
+        let mut counter = create_test_counter_card(true);
+        let number = counter.bindings()[0].number();
+        counter.bindings_mut()[0] = CounterBindingMemory::new(number);
+        user.create_card(Card::Counter(counter)).unwrap();
+
+        // Act — пересчёт после частичной обученности связок.
+        let content = create_test_content_with_counters(&[("本", JapaneseLevel::N5)]);
+        user.recalculate_jlpt_progress(&content);
+
+        // Assert — не все ячейки известны: суффикс остаётся только «в работе».
+        let n5 = user
+            .jlpt_progress()
+            .level_progress(JapaneseLevel::N5)
+            .unwrap();
+        assert_eq!(n5.counters.learned, 0);
+        assert_eq!(n5.counters.projected, 1);
+    }
+
+    /// Строгость L-1: известная семантика карты сама по себе НЕ делает
+    /// суффикс изученным, пока Known не все ячейки. Закрывает откат к
+    /// `memory.is_known_card() || counter.all_bindings_known()`.
+    #[test]
+    fn user_recalculate_jlpt_progress_requires_all_bindings_even_when_card_is_known() {
+        // Arrange — семантика выше порога, одна ячейка остаётся новой.
         let mut user = User::new(
             "test@example.com".to_string(),
             NativeLanguage::Russian,
@@ -791,21 +827,41 @@ mod tests {
         let mut counter = create_test_counter_card(true);
         let number = counter.bindings()[0].number();
         counter.bindings_mut()[0] = CounterBindingMemory::new(number);
-        user.create_card(Card::Counter(counter)).unwrap();
+        let card = user.create_card(Card::Counter(counter)).unwrap();
+        let study = user
+            .knowledge_set_mut()
+            .study_cards_mut_for_test()
+            .get_mut(card.card_id())
+            .unwrap();
+        let known = MemoryState::new(
+            Stability::new(22.0).unwrap(),
+            Difficulty::new(3.0).unwrap(),
+            Utc::now() - chrono::Duration::days(1),
+        );
+        study.apply_review(known, Rating::Easy);
+        assert!(
+            study.memory().is_known_card(),
+            "precondition: семантика карты известна"
+        );
 
+        // Act — пересчёт с известной семантикой и неполными связками.
         let content = create_test_content_with_counters(&[("本", JapaneseLevel::N5)]);
         user.recalculate_jlpt_progress(&content);
 
+        // Assert — строгое правило L-1: суффикс не в числителе.
         let n5 = user
             .jlpt_progress()
             .level_progress(JapaneseLevel::N5)
             .unwrap();
-        assert_eq!(n5.counters.learned, 0);
+        assert_eq!(
+            n5.counters.learned, 0,
+            "известная семантика не заменяет все известные связки"
+        );
         assert_eq!(n5.counters.projected, 1);
     }
 
     /// Сирота (число, удалённое из реестра) считается обычной ячейкой:
-    /// новая сирота среди известных держит suffixes вне числителя.
+    /// новая сирота среди известных держит суффикс вне числителя.
     #[test]
     fn user_recalculate_jlpt_progress_counts_orphan_binding_as_a_cell() {
         let mut user = User::new(
@@ -813,13 +869,17 @@ mod tests {
             NativeLanguage::Russian,
             None,
         );
+        // Arrange — все ячейки реестра известны, но одна заменена новой
+        // сиротой (числа нет в реестре).
         let mut counter = create_test_counter_card(true);
         counter.bindings_mut()[0] = CounterBindingMemory::new(99);
         user.create_card(Card::Counter(counter)).unwrap();
 
+        // Act — пересчёт прогресса.
         let content = create_test_content_with_counters(&[("本", JapaneseLevel::N5)]);
         user.recalculate_jlpt_progress(&content);
 
+        // Assert — сирота — обычная ячейка: суффикс остаётся «в работе».
         let n5 = user
             .jlpt_progress()
             .level_progress(JapaneseLevel::N5)
@@ -828,7 +888,7 @@ mod tests {
         assert_eq!(n5.counters.projected, 1);
     }
 
-    /// Корзины: все ячейки новы — suffixes нет ни в одной корзине; одна
+    /// Корзины: все ячейки новы — суффикс нет ни в одной корзине; одна
     /// оценённая ячейка — только `projected`.
     #[test]
     fn user_recalculate_jlpt_progress_uses_binding_state_for_counter_buckets() {
@@ -837,12 +897,15 @@ mod tests {
             NativeLanguage::Russian,
             None,
         );
+        // Arrange — суффикс со всеми новыми связками.
         let card = user
             .create_card(Card::Counter(create_test_counter_card(false)))
             .unwrap();
         let content = create_test_content_with_counters(&[("本", JapaneseLevel::N5)]);
 
+        // Act 1 — пересчёт до оценок.
         user.recalculate_jlpt_progress(&content);
+        // Assert 1 — новые связки не попадают ни в одну корзину.
         let n5 = user
             .jlpt_progress()
             .level_progress(JapaneseLevel::N5)
@@ -850,6 +913,7 @@ mod tests {
         assert_eq!(n5.counters.learned, 0);
         assert_eq!(n5.counters.projected, 0, "новые связки — не «в работе»");
 
+        // Act 2 — одна успешная оценка связки и повторный пересчёт.
         let number = match user.knowledge_set().study_cards()[card.card_id()].card() {
             Card::Counter(counter) => counter.bindings()[0].number(),
             _ => panic!("precondition: counter card"),
@@ -858,6 +922,8 @@ mod tests {
             .unwrap();
         user.recalculate_jlpt_progress(&content);
 
+        // Assert 2 — оценённая ячейка переводит суффикс в «работу»,
+        // но не в числитель.
         let n5 = user
             .jlpt_progress()
             .level_progress(JapaneseLevel::N5)
@@ -877,13 +943,16 @@ mod tests {
             NativeLanguage::Russian,
             None,
         );
+        // Arrange — карта суффикса без засеянных связок.
         crate::dictionary::counters::tests::init_test_counters();
         user.create_card(Card::Counter(CounterCard::new("本")))
             .unwrap();
 
+        // Act — пересчёт прогресса.
         let content = create_test_content_with_counters(&[("本", JapaneseLevel::N5)]);
         user.recalculate_jlpt_progress(&content);
 
+        // Assert — пустой набор не изучен и не «в работе».
         let n5 = user
             .jlpt_progress()
             .level_progress(JapaneseLevel::N5)
@@ -901,14 +970,17 @@ mod tests {
             NativeLanguage::Russian,
             None,
         );
+        // Arrange — суффикс с новыми связками.
         let card = user
             .create_card(Card::Counter(create_test_counter_card(false)))
             .unwrap();
-        user.mark_card_as_known(*card.card_id()).unwrap();
 
+        // Act — «Знаю» сидирует все связки, затем пересчёт.
+        user.mark_card_as_known(*card.card_id()).unwrap();
         let content = create_test_content_with_counters(&[("本", JapaneseLevel::N5)]);
         user.recalculate_jlpt_progress(&content);
 
+        // Assert — числитель растёт по-прежнему, «в работе» пусто.
         let n5 = user
             .jlpt_progress()
             .level_progress(JapaneseLevel::N5)
