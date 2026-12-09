@@ -40,7 +40,6 @@ import yaml
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 ACTION_FILE = _REPO_ROOT / ".github" / "actions" / "setup-frontend" / "action.yml"
 CI_FILE = _REPO_ROOT / ".github" / "workflows" / "ci.yml"
-CLEANUP_FILE = _REPO_ROOT / ".github" / "workflows" / "cleanup-cache.yml"
 CLEANUP_SCRIPT = _REPO_ROOT / "scripts" / "cleanup_caches.py"
 UI_DOCKERFILE = _REPO_ROOT / "origa_ui" / "Dockerfile"
 LANDING_DOCKERFILE = _REPO_ROOT / "origa_landing" / "Dockerfile"

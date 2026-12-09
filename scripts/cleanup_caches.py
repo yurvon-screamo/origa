@@ -14,6 +14,10 @@ import re
 import subprocess
 import sys
 from datetime import datetime, timezone
+from typing import Any
+
+Cache = dict[str, Any]
+DeletionPlan = dict[int, tuple[Cache, str]]
 
 DRY_RUN = os.environ.get("DRY_RUN", "false") == "true"
 MASTER = "refs/heads/master"
@@ -38,16 +42,30 @@ WARN_BYTES = 8_000_000_000
 EVICT_AT_BYTES = 9_500_000_000
 EVICT_TO_BYTES = 8_500_000_000
 
+# Constant-key seeds (no content hash): tag and PR runs exact-hit
+# them, which is what keeps jobs like the Windows cross-build from
+# saving fresh copies on isolated refs. Never aged out or evicted
+# (on any ref); a version bump changes the key and the old seed is
+# then reaped by the orphan rule. NB: trailbase keys lost their
+# "-verified" suffix when the pin moved to the Dockerfile (#916).
+MASTER_SEEDS = re.compile(
+    r"^(xwin-Linux-x86_64-pc-windows-msvc-v\d+"
+    r"|trunk-tools-v\d+"
+    r"|trailbase-v\d+\.\d+\.\d+(-verified)?"
+    r"|frontend-tools-(Linux|macOS|Windows)-(X64|ARM64)-(binstall|trunk|tauri-cli)-v\d+"
+    r"|wasm-pack-(Linux|macOS|Windows)-(X64|ARM64)-v\d+\.\d+\.\d+)$"
+)
 
-def gh(*args):
+
+def gh(*args: str) -> str:
     return subprocess.check_output(["gh", *args], text=True)
 
 
-def parse_ts(value):
+def parse_ts(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
-def fetch_all_caches():
+def fetch_all_caches() -> list[Cache]:
     # gh cache list silently caps at the REST per_page limit; page
     # through the API until total_count is reached. Fetch everything
     # BEFORE deleting so page shifts cannot skip entries.
@@ -70,7 +88,7 @@ def fetch_all_caches():
 # resolution returns the most recently CREATED matching entry, so
 # older family members are unreachable and exist only as dead
 # weight (issue #803).
-def family_of(key):
+def family_of(key: str) -> str | None:
     if key.startswith("codeql-overlay-base-database-"):
         # CodeQL default setup: ...-<dbhash>-<lang>-<version>-<commit>-<runid>-1
         return key.rsplit("-", 3)[0]
@@ -101,26 +119,11 @@ def family_of(key):
     return None
 
 
-# Constant-key seeds (no content hash): tag and PR runs exact-hit
-# them, which is what keeps jobs like the Windows cross-build from
-# saving fresh copies on isolated refs. Never aged out or evicted
-# (on any ref); a version bump changes the key and the old seed is
-# then reaped by the orphan rule. NB: trailbase keys lost their
-# "-verified" suffix when the pin moved to the Dockerfile (#916).
-MASTER_SEEDS = re.compile(
-    r"^(xwin-Linux-x86_64-pc-windows-msvc-v\d+"
-    r"|trunk-tools-v\d+"
-    r"|trailbase-v\d+\.\d+\.\d+(-verified)?"
-    r"|frontend-tools-(Linux|macOS|Windows)-(X64|ARM64)-(binstall|trunk|tauri-cli)-v\d+"
-    r"|wasm-pack-(Linux|macOS|Windows)-(X64|ARM64)-v\d+\.\d+\.\d+)$"
-)
-
-
-def age_days(cache, now):
+def age_days(cache: Cache, now: datetime) -> float:
     return (now - parse_ts(cache["created_at"])).total_seconds() / 86400
 
 
-def print_budget_report(caches):
+def print_budget_report(caches: list[Cache]) -> None:
     total = sum(c["size_in_bytes"] for c in caches)
     master_total = sum(c["size_in_bytes"] for c in caches if c["ref"] == MASTER)
     print(
@@ -146,7 +149,7 @@ def print_budget_report(caches):
 # Rule 2: master family dedupe — keep newest per family.
 # Rule 3: master orphans — no current family, no seed, idle past
 # the grace period.
-def plan_rule_deletions(caches, now):
+def plan_rule_deletions(caches: list[Cache], now: datetime) -> DeletionPlan:
     deletions = {}
 
     def delete(cache, reason):
@@ -183,7 +186,9 @@ def plan_rule_deletions(caches, now):
 # between created_at and last_accessed_at is immaterial. Seeds
 # are protected on any ref — toolchain caches saved on PR merge
 # refs must survive for reruns; master itself is never evicted.
-def plan_budget_eviction(caches, deletions):
+def plan_budget_eviction(
+    caches: list[Cache], deletions: DeletionPlan
+) -> tuple[float, list[Cache]]:
     total = sum(c["size_in_bytes"] for c in caches)
     projected = total - sum(c["size_in_bytes"] for c, _ in deletions.values())
     evicted = []
@@ -207,7 +212,7 @@ def plan_budget_eviction(caches, deletions):
     return projected, evicted
 
 
-def main():
+def main() -> None:
     caches = fetch_all_caches()
     now = datetime.now(timezone.utc)
     print_budget_report(caches)
@@ -285,4 +290,5 @@ def main():
         sys.exit(1)
 
 
-main()
+if __name__ == "__main__":
+    main()

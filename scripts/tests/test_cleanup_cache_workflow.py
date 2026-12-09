@@ -9,9 +9,10 @@ tick. The logic lives in scripts/cleanup_caches.py; uwuwu#2015 moved it
 out of the workflow heredoc so actionlint no longer feeds a 254-line bash
 heredoc to shellcheck. Nothing below is exercised by cargo/bun tests.
 
-These tests execute the committed script (minus the trailing ``main()``
-call) inside a namespace, then unit-test its functions and drive ``main()``
-itself with mocked ``gh`` boundaries (cache listing and delete subprocess).
+These tests import the committed module with ``__name__`` set to a test
+value, so the cleanup never runs on import. They unit-test its functions
+and drive ``main()`` itself with mocked ``gh`` boundaries (cache listing
+and delete subprocess).
 The workflow wiring is pinned separately: checkout, then the script call.
 Every test here was either the main scenario of the task checklist or a
 review finding:
@@ -63,20 +64,19 @@ def _cleanup_step() -> dict:
     return next(step for step in steps if "run" in step)
 
 
-def _script() -> str:
-    """The committed Python body, without its module docstring."""
-    text = SCRIPT_FILE.read_text(encoding="utf-8")
-    return text[text.index("import json") :]
-
-
 def _namespace() -> dict:
-    """Exec the committed script without its trailing main() call."""
-    script = _script()
-    head, tail = script.rsplit("\nmain()", 1)
-    assert tail.strip() == "", "unexpected trailing code after main() call"
-    namespace: dict = {}
-    exec(compile(head, str(SCRIPT_FILE), "exec"), namespace)  # noqa: S102 - test rig
+    """Import the committed module without running its cleanup main()."""
+    namespace: dict = {"__name__": "cleanup_caches_test"}
+    source = SCRIPT_FILE.read_text(encoding="utf-8")
+    exec(compile(source, str(SCRIPT_FILE), "exec"), namespace)  # noqa: S102 - test rig
     return namespace
+
+
+def test_module_guards_main_against_import_side_effects():
+    source = SCRIPT_FILE.read_text(encoding="utf-8")
+    assert re.search(r'if __name__ == "__main__":\s*\n\s*main\(\)\s*$', source), (
+        "importing cleanup_caches must not delete caches"
+    )
 
 
 def _cache(

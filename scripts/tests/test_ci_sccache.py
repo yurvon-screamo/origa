@@ -275,9 +275,8 @@ def test_compile_workflows_expose_sccache_secrets(name: str):
 
 def test_v0_rust_keys_are_no_longer_grouped_as_a_family():
     script = (_GH.parent / "scripts" / "cleanup_caches.py").read_text(encoding="utf-8")
-    head = script[script.index("import json") :].rsplit("\nmain()", 1)[0]
-    namespace: dict = {}
-    exec(compile(head, "cleanup_caches.py", "exec"), namespace)  # noqa: S102 - test rig
+    namespace: dict = {"__name__": "cleanup_caches_test"}
+    exec(compile(script, "cleanup_caches.py", "exec"), namespace)  # noqa: S102 - test rig
     family_of = namespace["family_of"]
     assert family_of("v0-rust-Linux-x86_64-abc-def") is None, (
         "old rust-cache keys are grouped again — they never reach the orphan rule"
