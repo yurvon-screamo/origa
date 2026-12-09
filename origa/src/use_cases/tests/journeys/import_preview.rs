@@ -1,5 +1,9 @@
+use std::collections::HashSet;
+
 use crate::domain::value_objects::Question;
-use crate::domain::{Card, NativeLanguage, User, VocabularyCard, WordImportOutcome};
+use crate::domain::{
+    Card, NativeLanguage, User, VocabularyCard, WordImportOutcome, resolve_selection_duplicates,
+};
 use crate::traits::UserRepository;
 use crate::use_cases::tests::fixtures::{InMemoryUserRepository, real_dictionaries_or_skip};
 use crate::use_cases::{CreateCardsFromAnalysisUseCase, WordToCreate};
@@ -34,12 +38,14 @@ fn preview_outcomes(user: &User) -> Vec<(String, WordImportOutcome)> {
         .collect()
 }
 
-/// The convergence guarantee, scoped to the DEFAULT selection (all
-/// importable words checked): `New` predicts the created bucket,
-/// `AlreadyExists` + `DuplicateInSelection` predict the skipped bucket,
-/// `NoDictionaryEntry` predicts the failed bucket. If either side changes
-/// its classification path, this test fails — that regression is exactly
-/// the mismatched-numbers bug the preview classification exists to fix.
+/// The convergence guarantee on the DEFAULT selection (all importable words
+/// checked): `New` predicts the created bucket, `AlreadyExists` +
+/// `DuplicateInSelection` predict the skipped bucket, `NoDictionaryEntry`
+/// predicts the failed bucket. A manual selection is covered by
+/// `preview_and_import_agree_when_only_the_base_is_selected`. If either side
+/// changes its classification path, this test fails — that regression is
+/// exactly the mismatched-numbers bug the preview classification exists to
+/// fix.
 #[tokio::test]
 async fn preview_word_imports_default_selection_matches_import_result() {
     real_dictionaries_or_skip!();
@@ -278,6 +284,39 @@ async fn a_lone_base_is_new_and_is_created_as_typed() {
 
     // Act
     let previews = user.preview_word_imports(&words);
+    let use_case = CreateCardsFromAnalysisUseCase::new(&repo);
+    let result = use_case
+        .execute(vec![WordToCreate::word("青".to_string())], None)
+        .await
+        .unwrap();
+
+    // Assert
+    assert_eq!(previews[0].outcome, WordImportOutcome::New);
+    assert_eq!(result.created_cards.len(), 1);
+    assert_eq!(result.created_cards[0].card().content_key(), "青");
+}
+
+/// Выделение не по умолчанию: сет [青, 青い], 青い снята — превью отдаёт
+/// 青 как `New`, импорт отмеченного заводит 青 как набрано. Тумблер в
+/// модалке сета пересчитывает метки тем же проходом.
+#[tokio::test]
+async fn preview_and_import_agree_when_only_the_base_is_selected() {
+    real_dictionaries_or_skip!();
+    let repo = {
+        crate::test_support::init_real_dictionaries();
+        InMemoryUserRepository::with_user(User::new(
+            "test@example.com".to_string(),
+            NativeLanguage::Russian,
+            None,
+        ))
+    };
+    let user = repo.get_current_user().await.unwrap().unwrap();
+    let words = vec!["青".to_string(), "青い".to_string()];
+
+    // Act: default preview, then the user unchecks 青い.
+    let mut previews = user.preview_word_imports(&words);
+    let selected: HashSet<String> = ["青".to_string()].into_iter().collect();
+    resolve_selection_duplicates(&mut previews, &selected);
     let use_case = CreateCardsFromAnalysisUseCase::new(&repo);
     let result = use_case
         .execute(vec![WordToCreate::word("青".to_string())], None)
