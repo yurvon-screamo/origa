@@ -50,9 +50,10 @@ permissions:
 #    upstream dependency failed/was cancelled and MUST fail the gate.
 #    This is what keeps the single required check fail-closed under
 #    auto-merge. Do NOT remove `if: always()` from the check job.
-# 2. A filtered job's run_* condition must be a subset of the union of
-#    its filtered needs' conditions — otherwise a skipped dependency
-#    silently skips the job even when its own flag is true.
+# 2. A filtered job's run_* condition must imply the run_* flag of each
+#    of its filtered needs — otherwise a skipped dependency silently skips
+#    the job even when its own flag is true. Enforced mechanically by
+#    check_lightweight_delta.py (check_filtered_needs).
 # 3. `changes` and `version` are never path-filtered: the gate asserts
 #    them success-only (a failed detection run must turn the PR red,
 #    not green). Guards that check the whole tree (docs-hygiene) are
@@ -149,6 +150,9 @@ jobs:
             # The corpus anchor test lives in scripts/tests and resolves
             # $ORIGA_CDN_DIR: a python delta needs the artifact too, or
             # that gate goes red for lack of corpus (skip-free CI).
+            # store_shots runs that same Python suite, so it needs the
+            # artifact too: without it python-tests cascades into a skip
+            # and the gate goes red. Invariant 2 in the header applies.
             run_cdn_download: >-
               ${{ github.event_name != 'pull_request' ||
               (steps.components.outputs.core == 'true' ||
@@ -157,6 +161,7 @@ jobs:
               steps.components.outputs.e2e == 'true' ||
               steps.components.outputs.utils == 'true' ||
               steps.components.outputs.python == 'true' ||
+              steps.components.outputs.store_shots == 'true' ||
               steps.components.outputs.ci == 'true') &&
               steps.delta_class.outputs.docs_only != 'true' }}
             run_test: >-
@@ -822,11 +827,11 @@ jobs:
         permissions:
             contents: read
         # The corpus anchor test resolves $ORIGA_CDN_DIR; without the artifact
-        # it would fail on every python PR. Except store_shots-only deltas,
-        # run_python_tests is a subset of run_cdn_download (python/ci
-        # components were added there), so the dependency does not create an
-        # illegal skipped-dependency cascade. The store_shots gap is tracked
-        # in task #2210.
+        # it would fail on every python PR. run_python_tests is a subset of
+        # run_cdn_download (python/store_shots/ci components were added
+        # there), so the dependency does not create an illegal
+        # skipped-dependency cascade. The subset is enforced by the
+        # check_lightweight_delta stand (invariant 2).
         needs: [changes, cdn-download]
         if: needs.changes.outputs.run_python_tests == 'true'
         runs-on: ubuntu-24.04
