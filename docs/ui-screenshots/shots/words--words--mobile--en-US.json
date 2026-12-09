@@ -9,12 +9,12 @@
   "height": 844,
   "fullPage": false,
   "bytes": 184544,
-  "sha256": "a1c53a32f937e49588bb8777fbe6aa5664049420362cd96f0669a2e378cca52e",
-  "capturedAt": "2026-12-08T08:53:56.414Z",
-  "commit": "46b002e94d45c3bd52eef6f06b6dc545e4c28be1",
-  "baseURL": "http://localhost:1420",
-  "cdnBaseUrl": "http://localhost:8081",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "sha256": "00b1c4206e2fcab58a917747cf4d0c2ad06f99fd673691b084aafa4f82763ef8",
+  "capturedAt": "2026-12-08T20:57:24.862Z",
+  "commit": "bfe67906dc81e820a569f07e2eb7e474737b6e90",
+  "baseURL": "http://localhost:2572",
+  "cdnBaseUrl": "http://localhost:9232",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words--mobile-730a3717.png",
+  "uploadedSha256": "730a3717e689e7cc971563ed9e71c1969b9ab83a9bfe4994ac3b53757a4b1acb",
+  "uploadedAt": "2026-12-08T03:53:01.934Z"
 }
