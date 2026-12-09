@@ -314,6 +314,50 @@ async fn category_progress_grid_shows_percentage_per_tile() {
     );
 }
 
+/// uwuwu#2128: числитель связок доходит до плитки профиля без правки UI —
+/// компонент печатает ровно то отношение, которое дал пересчёт домена.
+#[wasm_bindgen_test]
+async fn jlpt_progress_card_shows_counter_ratio_from_binding_progress() {
+    let wrapper = create_wrapper();
+    let _mount = mount_with_router(&wrapper, || {
+        let mut update = origa::domain::ProgressUpdate::default();
+        update
+            .learned
+            .counters
+            .insert(origa::domain::JapaneseLevel::N5, 4);
+        update
+            .total
+            .counters
+            .insert(origa::domain::JapaneseLevel::N5, 14);
+        let mut progress = origa::domain::JlptProgress::new();
+        progress.recalculate(update);
+        view! {
+            <JlptProgressCard jlpt_progress=Signal::from(progress) test_id="jp-counters" />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let toggle = wrapper
+        .query_selector("[data-testid=\"jp-counters-toggle\"]")
+        .unwrap()
+        .unwrap()
+        .dyn_into::<web_sys::HtmlElement>()
+        .unwrap();
+    toggle.click();
+    tick().await;
+
+    let tile = wrapper
+        .query_selector("[data-testid=\"jp-counters-expanded-counters\"]")
+        .unwrap()
+        .unwrap();
+    let text = tile.text_content().unwrap();
+    assert!(
+        text.contains("4 / 14"),
+        "счётчик связок должен печататься в плитке; got: {text}"
+    );
+}
+
 #[wasm_bindgen_test]
 async fn category_progress_grid_tiles_keep_navigation_targets() {
     // The tile is a navigational link first (issue #415): if a refactor
