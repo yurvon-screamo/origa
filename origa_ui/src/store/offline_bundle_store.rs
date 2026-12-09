@@ -174,20 +174,20 @@ mod wasm_tests {
     }
 
     #[wasm_bindgen_test]
-    fn stale_running_is_reset_again_after_a_second_interrupted_precache() {
-        // Arrange — the first page context died mid-precache
+    fn stale_running_is_reset_on_every_store_creation() {
+        // Arrange — a `Running` value is left before each construction, as
+        // when a page context dies mid-precache
         clear_state();
         LocalStorage::set(CARD_CACHE_STATE_KEY, "Running").expect("seed first stale Running");
-
-        // Act — the next startup heals the state, then a second context dies
-        // mid-precache before it finishes
         let first = OfflineBundleStore::new();
-        assert_eq!(first.card_cache_state.get(), CardCacheState::Idle);
         LocalStorage::set(CARD_CACHE_STATE_KEY, "Running").expect("seed second stale Running");
+
+        // Act
         let second = OfflineBundleStore::new();
 
-        // Assert — the following startup also starts from Idle, so a second
-        // interruption cannot wedge card pre-cache either
+        // Assert — the reset is not a one-shot latch: both reads start from
+        // Idle, and the healed value is persisted
+        assert_eq!(first.card_cache_state.get(), CardCacheState::Idle);
         assert_eq!(second.card_cache_state.get(), CardCacheState::Idle);
         assert_eq!(stored_state().as_deref(), Some("Idle"));
         clear_state();
@@ -195,7 +195,8 @@ mod wasm_tests {
 
     #[wasm_bindgen_test]
     fn unparseable_state_falls_back_to_idle_without_crashing() {
-        // Arrange — a torn localStorage write left a value outside the enum
+        // Arrange — a valid JSON string holding a value outside the enum,
+        // e.g. written by another version of the app
         clear_state();
         LocalStorage::set(CARD_CACHE_STATE_KEY, "not-a-state").expect("seed corrupt state");
 
