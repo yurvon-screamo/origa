@@ -28,6 +28,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable, Sequence
 
+from copy import deepcopy
+
 from _store_screenshots_contract import (
     BASE_IMAGES_RELPATH,
     CATALOG_RELPATH,
@@ -44,8 +46,9 @@ from _store_screenshots_contract import (
     validate,
     write_json,
 )
-from _store_screenshots_git import head_commit
-from _store_screenshots_png import read_proof
+from _store_screenshots_git import git_show_bytes, git_show_json, head_commit
+from _store_screenshots_png import pixel_digest, read_proof
+from _store_screenshots_proof import read_proof_file
 
 
 def repo_root() -> Path:
@@ -149,6 +152,94 @@ def prepare(root: Path, run_dirs: Sequence[Path] | None) -> int:
     return 0
 
 
+def prepare_with_proof(
+    root: Path,
+    run_dirs: Sequence[Path] | None,
+    proof_path: str,
+    base: str,
+) -> int:
+    """Lay out only the frames the PR proof marks as changed."""
+    proof = read_proof_file(root / proof_path)
+    if proof is None:
+        raise ValueError(f"no proof at {proof_path}: recapture with --base --proof")
+    baseline = git_show_json(root, base, MANIFEST_RELPATH)
+    if baseline is None:
+        raise ValueError(f"base has no store manifest: {base}:{MANIFEST_RELPATH}")
+    base_entries = {str(entry["id"]): entry for entry in baseline.get("entries", [])}
+    run, _ = run_entries(run_dirs) if run_dirs else ({}, "")
+
+    records: list[dict] = []
+    for slot in load_catalog(root)["slots"]:
+        key = str(slot["frame"])
+        verdict = proof["frames"].get(key)
+        if verdict is None:
+            raise ValueError(f"proof has no verdict for frame {key}")
+        target = root / STORE_DIR / slot["file"]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if verdict["changed"]:
+            if key in run:
+                entry, source = run[key]
+                if str(entry.get("commit", "")) != proof["captureCommit"]:
+                    raise ValueError(
+                        f"the run of {key} is not from the proof capture commit: recapture"
+                    )
+                captured_at = str(entry.get("capturedAt", ""))
+            else:
+                source = root / BASE_IMAGES_RELPATH / f"{key}.png"
+                shot = read_json(root / SHOT_REGISTRY_RELPATH / f"{key}.json")
+                if str(shot.get("commit", "")) != proof["captureCommit"]:
+                    raise ValueError(
+                        f"the tracked frame {key} is not from the proof capture commit"
+                    )
+                captured_at = str(shot.get("capturedAt", ""))
+            target.write_bytes(source.read_bytes())
+            if pixel_digest(target) != verdict["pixelDigest"]:
+                raise ValueError(f"frame {key} differs from its proof pixelDigest")
+            width, height = png_size(target)
+            stamp = read_proof(target)
+            records.append(
+                {
+                    "id": slot["id"],
+                    "store": slot["store"],
+                    "file": slot["file"],
+                    "sha256": sha256_of(target),
+                    "bytes": target.stat().st_size,
+                    "width": width,
+                    "height": height,
+                    "frame": key,
+                    "viewport": slot["viewport"],
+                    "locale": slot["locale"],
+                    "channel": slot["channel"],
+                    "proof": "stamped" if stamp is not None else "registry-only",
+                    "capturedAt": captured_at,
+                    "commit": proof["captureCommit"],
+                }
+            )
+        else:
+            data = git_show_bytes(root, base, f"{STORE_DIR}/{slot['file']}")
+            if data is None:
+                raise ValueError(f"base has no unchanged frame {slot['file']}")
+            target.write_bytes(data)
+            previous = base_entries.get(str(slot["id"]))
+            if previous is None:
+                raise ValueError(f"base manifest has no entry for {slot['id']}")
+            if previous.get("frame") != key:
+                raise ValueError(f"base entry for {slot['id']} drifted from the catalog")
+            records.append(deepcopy(previous))
+
+    manifest = {
+        "schema": SCHEMA,
+        "generatedAt": baseline.get("generatedAt"),
+        "source": baseline.get("source"),
+        "label": baseline.get("label"),
+        "entries": sorted(records, key=lambda record: record["id"]),
+    }
+    write_json(root / MANIFEST_RELPATH, manifest)
+    changed = sum(1 for verdict in proof["frames"].values() if verdict["changed"])
+    print(f"Prepared {len(records)} store frames from proof ({changed} changed)")
+    return 0
+
+
 def gate_issues(changed: Iterable[str]) -> list[str]:
     """Pure PR verdict: a UI change must refresh both frames and manifest."""
     paths = [path.replace("\\", "/") for path in changed]
@@ -202,6 +293,13 @@ def main(argv: list[str] | None = None) -> int:
         action="append",
         help="shots run directory with manifest.*.json (repeat for several locales)",
     )
+    prepare_parser.add_argument(
+        "--proof",
+        help="proof path under docs/store-screenshots/proofs/ (needs --base)",
+    )
+    prepare_parser.add_argument(
+        "--base", help="git ref of the proof base (needs --proof)"
+    )
 
     commands.add_parser("validate", help="check the carrier against the catalog")
 
@@ -222,6 +320,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     try:
         if args.command == "prepare":
+            if bool(args.proof) != bool(args.base):
+                raise ValueError("--proof and --base must be given together")
+            if args.proof:
+                return prepare_with_proof(
+                    root,
+                    [Path(run) for run in args.run] if args.run else None,
+                    args.proof,
+                    args.base,
+                )
             return prepare(root, [Path(run) for run in args.run] if args.run else None)
         issues = (
             validate(root) if args.command == "validate" else check(root, args.base)

@@ -158,6 +158,123 @@ def test_a_run_from_another_commit_is_refused(
         ss.prepare(root, [run_dir])
 
 
+def _git_root(tmp_path: Path) -> Path:
+    """A real git tree with a prepared two-slot carrier at its base commit."""
+    root = tmp_path / "repo"
+    frame_a = "one--one--mobile--ru-RU"
+    frame_b = "two--two--mobile--ru-RU"
+    picture = _png(390, 844)
+    slots = [
+        {
+            "id": f"app-store/{name}",
+            "store": "app-store",
+            "file": f"app-store/{name}--ru.png",
+            "frame": frame,
+            "viewport": "mobile",
+            "locale": "ru-RU",
+            "channel": "app-store-iphone-ru",
+        }
+        for name, frame in (("one", frame_a), ("two", frame_b))
+    ]
+    ss.write_json(
+        root / ss.CATALOG_RELPATH,
+        {
+            "schema": 1,
+            "stores": [
+                {"id": store, "title": store} for store in contract.EXPECTED_STORES
+            ],
+            "slots": slots,
+        },
+    )
+    for frame in (frame_a, frame_b):
+        ss.write_json(
+            root / ss.SHOT_REGISTRY_RELPATH / f"{frame}.json",
+            {
+                "sha256": hashlib.sha256(picture).hexdigest(),
+                "width": 390,
+                "height": 844,
+                "capturedAt": "2026-12-07T00:00:00Z",
+                "commit": "a" * 40,
+                "screen": frame.split("--")[1],
+            },
+        )
+        base = root / ss.BASE_IMAGES_RELPATH / f"{frame}.png"
+        base.parent.mkdir(parents=True, exist_ok=True)
+        base.write_bytes(picture)
+    ss.write_json(
+        root / contract.STORE_ASSETS_RELPATH,
+        {"assets": [{"channel": "app-store-iphone-ru", "sha256": "b" * 64}]},
+    )
+    ss.prepare(root, None)
+    git = lambda *args: subprocess.run(  # noqa: E731
+        ["git", "-C", str(root), *args], check=True, capture_output=True
+    )
+    git("init", "-q", "-b", "master")
+    git("config", "user.name", "Proof Test")
+    git("config", "user.email", "proof@test.local")
+    git("add", "docs")
+    git("commit", "-q", "-m", "base")
+    return root
+
+
+def test_prepare_with_proof_restores_unchanged_frames_from_the_base(
+    tmp_path: Path,
+) -> None:
+    from _store_screenshots_png import pixel_digest as png_digest
+
+    root = _git_root(tmp_path)
+    frame_a = "one--one--mobile--ru-RU"
+    frame_b = "two--two--mobile--ru-RU"
+    baseline = ss.read_json(root / ss.MANIFEST_RELPATH)
+    base_bytes = (root / ss.STORE_DIR / "app-store/one--ru.png").read_bytes()
+    changed = _png(400, 900)
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    (run_dir / "frame.png").write_bytes(changed)
+    ss.write_json(
+        run_dir / "manifest.home.json",
+        {
+            "label": "store-refresh",
+            "entries": [
+                {
+                    "scenario": "two",
+                    "screen": "two",
+                    "viewport": "mobile",
+                    "locale": "ru-RU",
+                    "file": "frame.png",
+                    "capturedAt": "2026-12-09T00:00:00Z",
+                    "commit": "c" * 40,
+                }
+            ],
+        },
+    )
+    ss.write_json(
+        root / "proof.json",
+        {
+            "schema": 1,
+            "scope": "partial",
+            "captureCommit": "c" * 40,
+            "baseCommit": "a" * 40,
+            "capturedAt": "2026-12-09T00:00:00Z",
+            "frames": {
+                frame_a: {"changed": False, "pixelDigest": "d" * 64},
+                frame_b: {
+                    "changed": True,
+                    "pixelDigest": png_digest(run_dir / "frame.png"),
+                },
+            },
+        },
+    )
+    assert ss.prepare_with_proof(root, [run_dir], "proof.json", "HEAD") == 0
+    assert (root / ss.STORE_DIR / "app-store/one--ru.png").read_bytes() == base_bytes
+    assert (root / ss.STORE_DIR / "app-store/two--ru.png").read_bytes() == changed
+    current = ss.read_json(root / ss.MANIFEST_RELPATH)
+    assert current["entries"][0] == baseline["entries"][0]
+    assert current["entries"][1]["commit"] == "c" * 40
+    assert current["generatedAt"] == baseline["generatedAt"]
+    assert current["source"] == baseline["source"]
+
+
 def test_a_malformed_commit_is_found(tmp_path: Path) -> None:
     root, _, _ = _fixture(tmp_path)
     path = root / ss.MANIFEST_RELPATH
