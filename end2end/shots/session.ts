@@ -13,7 +13,18 @@ import {
 } from "../helpers/auth.ts";
 import { presets } from "./presets/index.ts";
 import type { PresetId } from "./presets/registry.ts";
+import { readStoredUser, writeStoredUser } from "./seed.ts";
 import { VIEWPORTS, type ViewportTag } from "./viewports.ts";
+
+/**
+ * The two inputs of the home greeting that otherwise vary between runs.
+ *
+ * Only `Date.prototype.getHours` is fixed: the wall clock itself keeps
+ * running, so relative due dates (computed in Node) and the app's `Utc::now()`
+ * stay in sync. `welcome_card.rs` is the sole consumer of `get_hours()`.
+ */
+export const SHOT_HOST_HOURS = 12;
+export const SHOT_HOST_NAME = "origa";
 
 export interface ShotSessionOptions {
   browser: Browser;
@@ -33,6 +44,20 @@ export interface ShotSession {
 }
 
 /**
+ * Pins the name shown in the home greeting. The account email stays unique
+ * for the admin API and the user swiper; only the displayed copy is fixed.
+ */
+async function pinDisplayName(page: Page): Promise<void> {
+  const stored = await readStoredUser(page);
+  const user = JSON.parse(stored.value) as Record<string, unknown>;
+  if (user["username"] === SHOT_HOST_NAME) return;
+  user["username"] = SHOT_HOST_NAME;
+  await writeStoredUser(page, stored.key, JSON.stringify(user));
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForURL(/\/home$/, { timeout: 120_000 });
+}
+
+/**
  * Opens a logged-in session for a capture.
  *
  * Default: a fresh test account, consent pre-approved, login done and the
@@ -49,6 +74,12 @@ export async function openShotSession(
     locale: options.locale,
     viewport: { width: viewport.width, height: viewport.height },
   });
+  await context.addInitScript((hours: number) => {
+    Object.defineProperty(Date.prototype, "getHours", {
+      configurable: true,
+      value: () => hours,
+    });
+  }, SHOT_HOST_HOURS);
   const page = await context.newPage();
 
   if (options.auth === "none") {
@@ -84,6 +115,7 @@ export async function openShotSession(
     });
     if (expected === "app") {
       await presets[options.preset]({ page, baseURL: options.baseURL });
+      await pinDisplayName(page);
     }
   } catch (error) {
     await context.close();
