@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 from datetime import datetime, timezone
+from itertools import takewhile
 from typing import Any
 
 Cache = dict[str, Any]
@@ -92,17 +93,24 @@ def family_of(key: str) -> str | None:
     if key.startswith("codeql-overlay-base-database-"):
         # CodeQL default setup: ...-<dbhash>-<lang>-<version>-<commit>-<runid>-1
         return key.rsplit("-", 3)[0]
-    for prefix in (
-        "Linux-gradle-",
-        "macOS-gradle-",
-        "Windows-gradle-",
-        "cdn-data-v15-",
-        "qlty-plugins-",
-        "playwright-",
-        "setup-uv-",
-    ):
-        if key.startswith(prefix):
-            return key.rsplit("-", 1)[0]
+    prefix = next(
+        (
+            p
+            for p in (
+                "Linux-gradle-",
+                "macOS-gradle-",
+                "Windows-gradle-",
+                "cdn-data-v15-",
+                "qlty-plugins-",
+                "playwright-",
+                "setup-uv-",
+            )
+            if key.startswith(p)
+        ),
+        None,
+    )
+    if prefix:
+        return key.rsplit("-", 1)[0]
     if key.startswith("cache-apt-pkgs_"):
         # awalsh128/cache-apt-pkgs-action: cache-apt-pkgs_<hash>.
         # Each key is its OWN family on purpose: the GTK set and
@@ -172,10 +180,11 @@ def plan_rule_deletions(caches: list[Cache], now: datetime) -> DeletionPlan:
         for c in members[1:]:
             delete(c, f"superseded by newer {fam} entry")
 
+    protected = newest_in_family | {
+        c["key"] for c in master if MASTER_SEEDS.match(c["key"])
+    }
     for c in master:
-        if c["key"] in newest_in_family or MASTER_SEEDS.match(c["key"]):
-            continue
-        if age_days(c, now) > MASTER_ORPHAN_DAYS:
+        if c["key"] not in protected and age_days(c, now) > MASTER_ORPHAN_DAYS:
             delete(c, f"master orphan, {age_days(c, now):.0f}d old")
 
     return deletions
@@ -201,9 +210,7 @@ def plan_budget_eviction(
             ),
             key=lambda c: c["created_at"],
         )
-        for c in candidates:
-            if projected <= EVICT_TO_BYTES:
-                break
+        for c in takewhile(lambda c: projected > EVICT_TO_BYTES, candidates):
             if c["id"] in deletions:
                 continue
             deletions[c["id"]] = (c, "budget eviction")
@@ -270,10 +277,9 @@ def main() -> None:
         # message for an already-deleted id is "Could not find a
         # cache matching <id> ..." (exit 1, no HTTP status text).
         stderr = result.stderr or ""
-        if (
-            "could not find a cache" in stderr.lower()
-            or "404" in stderr
-            or "not found" in stderr.lower()
+        lower = stderr.lower()
+        if any(
+            mark in lower for mark in ("could not find a cache", "404", "not found")
         ):
             skipped += 1
             print(f"SKIP already-gone: {c['key'][:60]}")
