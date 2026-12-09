@@ -11,6 +11,7 @@ use origa::traits::CdnProvider;
 use ulid::Ulid;
 
 use crate::repository::cdn_provider;
+use crate::repository::trailbase_session::gate_sleep;
 
 #[cfg(test)]
 #[path = "phrase_data_loader_tests.rs"]
@@ -69,6 +70,38 @@ fn unmark_data_chunk_inflight(chunk_id: u32) {
     }
 }
 
+/// Whether another batch currently owns this chunk's fetch (#2198).
+fn is_data_chunk_inflight(chunk_id: u32) -> bool {
+    INFLIGHT_DATA_CHUNKS
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .is_some_and(|set| set.contains(&chunk_id))
+}
+
+/// Wait budget for a competing fetch: 100 ms polls, up to 30 s on WASM.
+/// Native tests use the shared `gate_sleep`, which yields cooperatively
+/// instead of sleeping — the wall-clock budget applies only in the app.
+const CHUNK_WAIT_POLL_MS: u32 = 100;
+const CHUNK_WAIT_POLLS: usize = 300;
+
+/// Waits out a fetch another batch already claimed. The claim is dropped
+/// on both success and failure, so the caller can then read the cache:
+/// without this the loser answered `PhraseNotFound` while the winner was
+/// still fetching (#2198). A stuck mark ends in a loud error; the usual
+/// cache resolution then reports the miss for each affected id.
+async fn wait_for_data_chunk_fetch(chunk_id: u32) {
+    for _ in 0..CHUNK_WAIT_POLLS {
+        if !is_data_chunk_inflight(chunk_id) {
+            return;
+        }
+        gate_sleep(CHUNK_WAIT_POLL_MS).await;
+    }
+    if is_data_chunk_inflight(chunk_id) {
+        tracing::error!(chunk_id, "Phrase chunk fetch coordination timeout");
+    }
+}
+
 /// Fetches the chunk's precompute blob and installs its zero-copy view
 /// into the lookup store. Best-effort by design (#521): a missing or
 /// invalid blob logs a warning and the render falls back to live
@@ -122,20 +155,27 @@ pub async fn load_phrase_details_batch(ids: &[Ulid]) -> Vec<Result<PhraseDetail,
 
 /// Provider-parameterized core of [`load_phrase_details_batch`]: fetch
 /// each still-missing data chunk once (in-flight dedup across concurrent
-/// batches), cache it, then answer every id from the cache. Chunks load
-/// in parallel — the visible slice typically spans dozens of them.
+/// batches), cache it, then answer every id from the cache. A caller that
+/// lost a claim waits for the owner instead of reading an empty cache.
+/// Chunks load in parallel — the visible slice typically spans dozens.
 pub async fn load_phrase_details_batch_via<P: CdnProvider>(
     provider: &P,
     ids: &[Ulid],
 ) -> Vec<Result<PhraseDetail, OrigaError>> {
     let mut chunks_to_load: HashSet<u32> = HashSet::new();
+    let mut chunks_to_await: HashSet<u32> = HashSet::new();
     for id in ids {
         if get_cached_phrase_detail(id).is_none()
             && let Some(chunk_id) = get_chunk_id(id)
             && !is_chunk_loaded(chunk_id)
-            && try_mark_data_chunk_inflight(chunk_id)
         {
-            chunks_to_load.insert(chunk_id);
+            if try_mark_data_chunk_inflight(chunk_id) {
+                chunks_to_load.insert(chunk_id);
+            } else {
+                // A competing batch owns this chunk's fetch. Wait for its
+                // claim to clear rather than answering from an empty cache.
+                chunks_to_await.insert(chunk_id);
+            }
         }
     }
 
@@ -151,12 +191,14 @@ pub async fn load_phrase_details_batch_via<P: CdnProvider>(
         report_batch_outcomes(&results, chunks_to_load.len());
     }
 
-    // Chunks another concurrent batch is fetching are skipped, and their
-    // ids resolve from the cache if that batch lands first — otherwise
-    // they answer Err (PhraseNotFound). This is safe for every caller:
-    // the orphan classifier treats a not-yet-loaded chunk as transient,
-    // and the UI layers avoid racing the search backfill against the
-    // visible-slice load. The next batch retry covers the gap.
+    // The loser of a claim race waits for the winner to install the chunk
+    // (#2198). It never fetches: one wave per chunk stays intact, and a
+    // failed winner's miss reaches both callers without a second fetch.
+    join_all(chunks_to_await.into_iter().map(wait_for_data_chunk_fetch)).await;
+
+    // Every caller resolves from the installed cache. `Err` now means a
+    // genuine miss — an unknown id, a failed chunk or a stuck claim — not
+    // "another batch was still fetching".
     ids.iter()
         .map(|id| get_cached_phrase_detail(id).ok_or(OrigaError::PhraseNotFound { phrase_id: *id }))
         .collect()

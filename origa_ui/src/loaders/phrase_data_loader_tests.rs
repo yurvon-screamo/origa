@@ -80,11 +80,14 @@ impl CdnProvider for MockCdn {
             .find(|(prefix, _)| path.starts_with(prefix.as_str()))
             .map(|(_, body)| body.clone());
         // Consume the queued failure if it targets THIS path; other
-        // queued failures stay for their own request.
+        // queued failures stay for their own request. Match by path at any
+        // position: the batch iterates its chunk HashSet in randomized
+        // order, so head-of-queue matching would make a two-chunk failure
+        // case flaky.
         let fail_now = {
             let mut failing = self.failing.borrow_mut();
-            if failing.first().is_some_and(|p| p == path) {
-                failing.remove(0);
+            if let Some(pos) = failing.iter().position(|p| p == path) {
+                failing.remove(pos);
                 true
             } else {
                 false
@@ -210,20 +213,22 @@ async fn concurrent_batches_share_one_fetch_per_chunk() {
     let (first, second) = futures::future::join(first, second).await;
 
     // Assert: each chunk was fetched exactly once across both batches
-    // (the in-flight dedup held) and at least one batch answered
-    // everything; the loser may report Err for chunks the winner was
-    // still fetching — the next batch resolves those from the cache.
+    // (the in-flight dedup held), and BOTH batches answer every id —
+    // the loser waits out the winner's fetch instead of reading an empty
+    // cache and answering PhraseNotFound (#2198).
     assert_eq!(
         provider.data_fetch_for("p0000.json"),
         1,
         "in-flight dedup: one fetch per chunk"
     );
     assert_eq!(provider.data_fetch_for("p0001.json"), 1);
-    let all_resolved_somewhere =
-        first.iter().all(|r| r.is_ok()) || second.iter().all(|r| r.is_ok());
     assert!(
-        all_resolved_somewhere,
+        first.iter().all(|r| r.is_ok()),
         "the batch that held the claims resolves every id"
+    );
+    assert!(
+        second.iter().all(|r| r.is_ok()),
+        "the batch that lost the claims waits and resolves every id too"
     );
 
     let retry = load_phrase_details_batch_via(&provider, &ids).await;
@@ -236,6 +241,44 @@ async fn concurrent_batches_share_one_fetch_per_chunk() {
         2,
         "no refetch after the race settled"
     );
+}
+
+#[tokio::test]
+#[expect(
+    clippy::await_holding_lock,
+    reason = "the std lock serializes tests over the process-global phrase stores; the awaited loads run on the test's single-threaded runtime, so no cross-task deadlock is possible"
+)]
+async fn loser_waits_for_a_failed_winner_without_a_second_fetch() {
+    let _guard = DATA_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+
+    // Arrange: both chunks fail on the winner's single fetch.
+    let (provider, ids) = arrange(vec![
+        ("p0000.json".to_string(), chunk_json(ID_A, "hello text")),
+        ("p0001.json".to_string(), chunk_json(ID_B, "world text")),
+    ]);
+    *provider.failing.borrow_mut() = vec![
+        "phrases/data/p0000.json?v=test".to_string(),
+        "phrases/data/p0001.json?v=test".to_string(),
+    ];
+
+    // Act: the claiming batch fails; the waiting batch must not retry.
+    let first = load_phrase_details_batch_via(&provider, &ids);
+    let second = load_phrase_details_batch_via(&provider, &ids);
+    let (first, second) = futures::future::join(first, second).await;
+
+    // Assert: both report the miss, and the claim wave stays at one fetch
+    // per chunk — no chain of retries from the loser.
+    assert!(
+        first.iter().all(|r| r.is_err()),
+        "winner reports the misses"
+    );
+    assert!(
+        second.iter().all(|r| r.is_err()),
+        "loser reports the same misses, not a phantom success"
+    );
+    assert_eq!(provider.data_fetch_for("p0000.json"), 1, "no second fetch");
+    assert_eq!(provider.data_fetch_for("p0001.json"), 1, "no second fetch");
+    assert_eq!(provider.data_fetches(), 2, "one wave for both chunks");
 }
 
 #[tokio::test]
