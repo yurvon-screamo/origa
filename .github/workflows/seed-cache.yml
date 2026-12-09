@@ -196,7 +196,7 @@ jobs:
               run: sudo apt-get update
             # --- apt GTK stack (consumer: ci.yml lint/test/landing-test/wasm-test)
             - name: Cache APT packages (GTK stack)
-              uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+              uses: awalsh128/cache-apt-pkgs-action@v2.0.3
               with:
                   packages: ${{ env.GTK_SYSTEM_PACKAGES }}
                   version: 1.1  # same bump rationale as ci.yml (stale .pc files)
@@ -219,7 +219,7 @@ jobs:
             - name: Remove preinstalled protobuf-compiler
               run: sudo apt-get remove -y protobuf-compiler || true
             - name: Cache APT packages (protobuf-compiler)
-              uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+              uses: awalsh128/cache-apt-pkgs-action@v2.0.3
               with:
                   packages: protobuf-compiler
                   version: 1.1  # same bump rationale as ci.yml (stale .pc files)
