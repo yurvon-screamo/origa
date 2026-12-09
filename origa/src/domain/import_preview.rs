@@ -13,7 +13,7 @@
 //! Convergence guarantee: for the CURRENT selection, `New` predicts the
 //! created bucket and `AlreadyExists` + `DuplicateInSelection` predict the
 //! skipped bucket exactly. The collapse depends on the checked rows, so the
-//! UI re-runs [`resolve_selection_duplicates`] on every toggle: unchecking
+//! UI re-runs [`resolve_selection_outcomes`] on every toggle: unchecking
 //! the canonical occurrence makes the remaining form the family's slot and
 //! clears its `DuplicateInSelection` label.
 
@@ -55,7 +55,7 @@ pub struct WordImportPreview {
 
 /// Incremental variant of [`User::preview_word_imports`] for callers that
 /// must yield to the browser between words (the WASM preview loop): the
-/// seen-words / seen-lemmas state lives here and survives across slices.
+/// classified words live here and survive across slices.
 pub struct WordImportClassifier<'a> {
     user: &'a User,
     seen_words: HashMap<String, WordImportPreview>,

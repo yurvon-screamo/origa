@@ -182,8 +182,9 @@ impl ImportPreviewModalState {
                 return;
             }
             let titles = set_titles.get();
-            // Classify ONE concatenated word list so lemma duplicates
-            // across sets share one seen-lemmas state with the import.
+            // Classify ONE concatenated word list: the family collapse must
+            // see both forms of a word even when they come from different
+            // sets, and a repeated word classifies once.
             let mut groups = Vec::with_capacity(loaded_sets.len());
             for (set_id, set) in loaded_sets {
                 let set_title = titles
