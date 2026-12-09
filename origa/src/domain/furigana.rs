@@ -285,6 +285,11 @@ mod tests {
     use crate::domain::{PrecomputedEntry, install_precomputed_entry, reset_precomputed_store};
     use rstest::rstest;
 
+    // The store key is synthetic but still contains kanji: `furiganize_segments`
+    // exits before the store on kanji-free text. No dictionary-backed card
+    // path can install it, so a parallel writer cannot overwrite these spans.
+    const PRECOMPUTE_HIT_KEY: &str = "__TEST_HIT_KANJI_語__";
+
     #[test]
     fn should_create_segment_with_reading() {
         let segment = FuriganaSegment::new("食べ".to_string(), Some("タベ".to_string()), false);
@@ -473,10 +478,10 @@ mod tests {
         // reading is the precomputed store hit.
         let known_kanji: HashSet<char> = HashSet::new();
         install_precomputed_entry(
-            "食べ物",
+            PRECOMPUTE_HIT_KEY,
             PrecomputedEntry {
                 furigana_spans: vec![AnnotatedSpan {
-                    text: "食べ物".to_string(),
+                    text: PRECOMPUTE_HIT_KEY.to_string(),
                     reading: Some("テストヨミ".to_string()),
                     reading_spans: vec![],
                 }],
@@ -485,7 +490,7 @@ mod tests {
         );
 
         // Act
-        let segments = furiganize_segments("食べ物", &known_kanji);
+        let segments = furiganize_segments(PRECOMPUTE_HIT_KEY, &known_kanji);
 
         // Assert
         let segments = segments.expect("precompute must answer without dictionaries");
@@ -501,10 +506,10 @@ mod tests {
             .unwrap_or_else(|e| e.into_inner());
         // Arrange
         install_precomputed_entry(
-            "食べ物",
+            PRECOMPUTE_HIT_KEY,
             PrecomputedEntry {
                 furigana_spans: vec![AnnotatedSpan {
-                    text: "食べ物".to_string(),
+                    text: PRECOMPUTE_HIT_KEY.to_string(),
                     reading: Some("タベモノ".to_string()),
                     reading_spans: vec![],
                 }],
@@ -512,11 +517,10 @@ mod tests {
             },
         );
         let mut known_kanji: HashSet<char> = HashSet::new();
-        known_kanji.insert('食');
-        known_kanji.insert('物');
+        known_kanji.insert('語');
 
         // Act
-        let segments = furiganize_segments("食べ物", &known_kanji).unwrap();
+        let segments = furiganize_segments(PRECOMPUTE_HIT_KEY, &known_kanji).unwrap();
 
         // Assert: is_known is resolved at render time from known_kanji,
         // so the same precomputed entry keeps tracking the user's progress.
@@ -562,10 +566,10 @@ mod tests {
             .unwrap_or_else(|e| e.into_inner());
         // Arrange
         install_precomputed_entry(
-            "食べ物",
+            PRECOMPUTE_HIT_KEY,
             PrecomputedEntry {
                 furigana_spans: vec![AnnotatedSpan {
-                    text: "食べ物".to_string(),
+                    text: PRECOMPUTE_HIT_KEY.to_string(),
                     reading: Some("タベモノ".to_string()),
                     reading_spans: vec![],
                 }],
@@ -575,15 +579,13 @@ mod tests {
         let known_kanji: HashSet<char> = HashSet::new();
 
         // Act
-        let html = furiganize_text_precomputed("食べ物", &known_kanji);
+        let html = furiganize_text_precomputed(PRECOMPUTE_HIT_KEY, &known_kanji);
 
         // Assert
-        assert_eq!(
-            html.as_deref(),
-            Some(
-                "<ruby class=\"furigana-ruby\">食べ物<rp>(</rp><rt class=\"furigana-rt\">タベモノ</rt><rp>)</rp></ruby>"
-            )
+        let expected = format!(
+            "<ruby class=\"furigana-ruby\">{PRECOMPUTE_HIT_KEY}<rp>(</rp><rt class=\"furigana-rt\">タベモノ</rt><rp>)</rp></ruby>"
         );
+        assert_eq!(html.as_deref(), Some(expected.as_str()));
         assert!(furiganize_text_precomputed("missing", &known_kanji).is_none());
         reset_precomputed_store();
     }
