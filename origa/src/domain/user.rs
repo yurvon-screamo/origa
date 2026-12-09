@@ -429,8 +429,20 @@ impl User {
             // `projected` counts cards in flight — `hard` or `in-progress`, but
             // explicitly NOT `learned` (otherwise `projected_percentage` would
             // double-count them and exceed 100%).
-            let is_learned = memory.is_known_card();
-            let is_in_flight = !memory.is_new() && !is_learned;
+            // Суффиксы (issue #415) судятся по связкам: рейтинг ячейки не
+            // трогает семантику карты, поэтому порог `is_known_card()`
+            // применяется ко всем её связкам, а «в работе» — к любой не новой
+            // ячейке. Остальные типы карт сохраняют прежнее правило.
+            let (is_learned, is_in_flight) = match card {
+                Card::Counter(counter) => {
+                    let learned = counter.all_bindings_known();
+                    (learned, counter.any_binding_in_flight() && !learned)
+                },
+                _ => {
+                    let learned = memory.is_known_card();
+                    (learned, !memory.is_new() && !learned)
+                },
+            };
 
             if !is_learned && !is_in_flight {
                 continue;
@@ -484,6 +496,7 @@ impl User {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::knowledge::{CounterBindingMemory, CounterCard};
     use crate::domain::value_objects::Question;
     use crate::domain::{RateMode, VocabularyCard};
 
@@ -503,6 +516,36 @@ mod tests {
                 .insert(word.to_string());
         }
         content
+    }
+
+    fn create_test_content_with_counters(counters: &[(&str, JapaneseLevel)]) -> JlptContent {
+        let mut content = JlptContent::new();
+        for (suffix, level) in counters {
+            content
+                .counters_by_level
+                .entry(*level)
+                .or_default()
+                .insert((*suffix).to_string());
+        }
+        content
+    }
+
+    /// Тестовая карта 本: реестр связок засеян, при `known = true` все
+    /// ячейки переведены за порог `is_known_card()`. Семантика карты
+    /// остаётся новой — именно то состояние, которое даёт оценка связки
+    /// по контракту #415.
+    fn create_test_counter_card(known: bool) -> CounterCard {
+        crate::dictionary::counters::tests::init_test_counters();
+        let mut counter = CounterCard::new("本");
+        counter.ensure_registry_bindings();
+        assert!(
+            !counter.bindings().is_empty(),
+            "precondition: registry must contain 本"
+        );
+        if known {
+            counter.mark_all_bindings_known();
+        }
+        counter
     }
 
     #[test]
@@ -693,6 +736,185 @@ mod tests {
             n5_progress.words.projected_percentage()
         );
         assert!(n5_progress.words.projected_percentage() <= 100.0);
+    }
+
+    /// issue #2128: числитель полосы suffixesов должен расти от памяти
+    /// связок, а не только от семантики карты. До правки тест красный:
+    /// рейтинг связки не трогает семантику, поэтому `learned` остаётся 0.
+    #[test]
+    fn user_recalculate_jlpt_progress_counts_counter_with_all_bindings_known() {
+        let mut user = User::new(
+            "test@example.com".to_string(),
+            NativeLanguage::Russian,
+            None,
+        );
+        let card = user
+            .create_card(Card::Counter(create_test_counter_card(true)))
+            .unwrap();
+        assert!(
+            user.knowledge_set()
+                .study_cards()
+                .get(card.card_id())
+                .is_some_and(|study| study.memory().is_new()),
+            "precondition: семантика карты остаётся новой"
+        );
+
+        let content = create_test_content_with_counters(&[("本", JapaneseLevel::N5)]);
+        user.recalculate_jlpt_progress(&content);
+
+        let n5 = user
+            .jlpt_progress()
+            .level_progress(JapaneseLevel::N5)
+            .unwrap();
+        assert_eq!(
+            n5.counters.learned, 1,
+            "все связки известны — suffixes изучен"
+        );
+        assert_eq!(n5.counters.projected, 0);
+        assert_eq!(n5.counters.total, 1);
+        assert_eq!(
+            n5.overall_percentage(),
+            0.0,
+            "suffixes не входит в общий процент"
+        );
+    }
+
+    /// Отрицательный контроль: одна несидированная ячейка среди известных
+    /// удерживает suffixes вне числителя, но переводит его «в работу».
+    #[test]
+    fn user_recalculate_jlpt_progress_keeps_partially_known_counter_out_of_learned() {
+        let mut user = User::new(
+            "test@example.com".to_string(),
+            NativeLanguage::Russian,
+            None,
+        );
+        let mut counter = create_test_counter_card(true);
+        let number = counter.bindings()[0].number();
+        counter.bindings_mut()[0] = CounterBindingMemory::new(number);
+        user.create_card(Card::Counter(counter)).unwrap();
+
+        let content = create_test_content_with_counters(&[("本", JapaneseLevel::N5)]);
+        user.recalculate_jlpt_progress(&content);
+
+        let n5 = user
+            .jlpt_progress()
+            .level_progress(JapaneseLevel::N5)
+            .unwrap();
+        assert_eq!(n5.counters.learned, 0);
+        assert_eq!(n5.counters.projected, 1);
+    }
+
+    /// Сирота (число, удалённое из реестра) считается обычной ячейкой:
+    /// новая сирота среди известных держит suffixes вне числителя.
+    #[test]
+    fn user_recalculate_jlpt_progress_counts_orphan_binding_as_a_cell() {
+        let mut user = User::new(
+            "test@example.com".to_string(),
+            NativeLanguage::Russian,
+            None,
+        );
+        let mut counter = create_test_counter_card(true);
+        counter.bindings_mut()[0] = CounterBindingMemory::new(99);
+        user.create_card(Card::Counter(counter)).unwrap();
+
+        let content = create_test_content_with_counters(&[("本", JapaneseLevel::N5)]);
+        user.recalculate_jlpt_progress(&content);
+
+        let n5 = user
+            .jlpt_progress()
+            .level_progress(JapaneseLevel::N5)
+            .unwrap();
+        assert_eq!(n5.counters.learned, 0, "сирота учтена в предикате");
+        assert_eq!(n5.counters.projected, 1);
+    }
+
+    /// Корзины: все ячейки новы — suffixes нет ни в одной корзине; одна
+    /// оценённая ячейка — только `projected`.
+    #[test]
+    fn user_recalculate_jlpt_progress_uses_binding_state_for_counter_buckets() {
+        let mut user = User::new(
+            "test@example.com".to_string(),
+            NativeLanguage::Russian,
+            None,
+        );
+        let card = user
+            .create_card(Card::Counter(create_test_counter_card(false)))
+            .unwrap();
+        let content = create_test_content_with_counters(&[("本", JapaneseLevel::N5)]);
+
+        user.recalculate_jlpt_progress(&content);
+        let n5 = user
+            .jlpt_progress()
+            .level_progress(JapaneseLevel::N5)
+            .unwrap();
+        assert_eq!(n5.counters.learned, 0);
+        assert_eq!(n5.counters.projected, 0, "новые связки — не «в работе»");
+
+        let number = match user.knowledge_set().study_cards()[card.card_id()].card() {
+            Card::Counter(counter) => counter.bindings()[0].number(),
+            _ => panic!("precondition: counter card"),
+        };
+        user.rate_counter_binding(*card.card_id(), number, Rating::Good)
+            .unwrap();
+        user.recalculate_jlpt_progress(&content);
+
+        let n5 = user
+            .jlpt_progress()
+            .level_progress(JapaneseLevel::N5)
+            .unwrap();
+        assert_eq!(n5.counters.learned, 0);
+        assert_eq!(
+            n5.counters.projected, 1,
+            "одна оценённая связка — «в работе»"
+        );
+    }
+
+    /// Пустой набор связок не изучен и не «в работе».
+    #[test]
+    fn user_recalculate_jlpt_progress_ignores_counter_without_bindings() {
+        let mut user = User::new(
+            "test@example.com".to_string(),
+            NativeLanguage::Russian,
+            None,
+        );
+        crate::dictionary::counters::tests::init_test_counters();
+        user.create_card(Card::Counter(CounterCard::new("本")))
+            .unwrap();
+
+        let content = create_test_content_with_counters(&[("本", JapaneseLevel::N5)]);
+        user.recalculate_jlpt_progress(&content);
+
+        let n5 = user
+            .jlpt_progress()
+            .level_progress(JapaneseLevel::N5)
+            .unwrap();
+        assert_eq!(n5.counters.learned, 0);
+        assert_eq!(n5.counters.projected, 0);
+    }
+
+    /// Положительный контроль: «Знаю» сидирует все связки, числитель
+    /// растёт по-прежнему (путь не переписан).
+    #[test]
+    fn user_recalculate_jlpt_progress_keeps_mark_as_known_counter_learned() {
+        let mut user = User::new(
+            "test@example.com".to_string(),
+            NativeLanguage::Russian,
+            None,
+        );
+        let card = user
+            .create_card(Card::Counter(create_test_counter_card(false)))
+            .unwrap();
+        user.mark_card_as_known(*card.card_id()).unwrap();
+
+        let content = create_test_content_with_counters(&[("本", JapaneseLevel::N5)]);
+        user.recalculate_jlpt_progress(&content);
+
+        let n5 = user
+            .jlpt_progress()
+            .level_progress(JapaneseLevel::N5)
+            .unwrap();
+        assert_eq!(n5.counters.learned, 1);
+        assert_eq!(n5.counters.projected, 0);
     }
 
     #[test]
