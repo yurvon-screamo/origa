@@ -314,10 +314,10 @@ async fn category_progress_grid_shows_percentage_per_tile() {
     );
 }
 
-/// uwuwu#2128: числитель связок доходит до плитки профиля без правки UI —
-/// компонент печатает ровно то отношение, которое дал пересчёт домена.
+/// uwuwu#2128: UI prints the counter ratio it receives verbatim. The
+/// binding-to-progress path is covered by the domain integration test.
 #[wasm_bindgen_test]
-async fn jlpt_progress_card_shows_counter_ratio_from_binding_progress() {
+async fn jlpt_progress_card_expands_and_prints_counter_learned_over_total() {
     let wrapper = create_wrapper();
     let _mount = mount_with_router(&wrapper, || {
         let mut update = origa::domain::ProgressUpdate::default();
@@ -354,7 +354,7 @@ async fn jlpt_progress_card_shows_counter_ratio_from_binding_progress() {
     let text = tile.text_content().unwrap();
     assert!(
         text.contains("4 / 14"),
-        "счётчик связок должен печататься в плитке; got: {text}"
+        "counter tile must print learned / total; got: {text}"
     );
 }
 

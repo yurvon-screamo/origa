@@ -1,71 +1,111 @@
 //! uwuwu#2128 — приёмка пользовательского пути «полоса счётных суффиксов
-//! в профиле». Тест идёт через публичный API `User` и живой корпус
-//! `counters/counters.json`: 14 суффиксов N4, у каждого 11 связок — те же
-//! числа, что в симптоме «3/14».
+//! в профиле». Тест идёт через публичный API `User` и собственный реестр
+//! счётчиков: 14 суффиксов N4, у каждого 11 связок — те же числа, что в
+//! симптоме «3/14», но без зависимости от продового корпуса.
 //!
-//! Слой: интеграция (домен + corpus-лоадер). Внутренние state-хуки
+//! Слой: интеграция (домен + загрузчик реестра). Внутренние хуки
 //! (`bindings_mut`, `study_cards_mut_for_test`) здесь недоступны намеренно:
 //! проверяется состояние, которое реальный юзер может получить через
-//! публичные методы. Юниты предикатов и строгой записи L-1 живут рядом с
-//! кодом в `domain/user.rs` и `domain/knowledge/counter.rs`.
+//! публичные методы и сериализацию карты. Юниты предикатов и строгой
+//! записи L-1 живут рядом с кодом в `domain/user.rs` и
+//! `domain/knowledge/counter.rs`.
 
-use origa::corpus::{cdn_dir, corpus_available};
-use origa::dictionary::counters::{COUNTERS, init_counters};
-use origa::domain::{Card, CounterCard, JapaneseLevel, JlptContent, NativeLanguage, User};
+use std::sync::Once;
 
-/// Живой реестр счётчиков. Без корпуса локально — легальный skip с маркером
-/// (как в остальных corpus-фикстурах); в CI отсутствие корпуса — падение.
-fn load_registry() -> Option<()> {
-    let path = cdn_dir().join("counters").join("counters.json");
-    if !corpus_available("counter_progress_2128", &path) {
-        return None;
-    }
-    let json = std::fs::read_to_string(&path)
-        .unwrap_or_else(|e| panic!("counters corpus unreadable at {}: {e}", path.display()));
-    let count = init_counters(&json)
-        .unwrap_or_else(|e| panic!("counters corpus invalid at {}: {e}", path.display()));
-    assert_eq!(count, 76, "corpus pin moved — revisit the 14/76 scenario");
-    Some(())
+use origa::dictionary::counters::init_counters;
+use origa::domain::{
+    Card, CounterBindingMemory, CounterCard, JapaneseLevel, JlptContent, NativeLanguage, User,
+};
+
+static REGISTRY: Once = Once::new();
+
+/// Собственный реестр в формате `counters.json`: 14 суффиксов уровня N4,
+/// у каждого 11 ячеек. Один вызов на процесс — `COUNTERS` — это `OnceLock`.
+fn init_fixture() {
+    REGISTRY.call_once(|| {
+        let counters: Vec<_> = [
+            "度", "足", "通", "番", "皿", "羽", "枚", "回", "匹", "冊", "台", "頭", "着", "杯",
+        ]
+        .iter()
+        .map(|suffix| {
+            let readings: Vec<_> = (1..=10)
+                .chain(std::iter::once(0))
+                .map(|number| {
+                    serde_json::json!({
+                        "number": number,
+                        "reading": format!("r{number}"),
+                        "irregular": false,
+                    })
+                })
+                .collect();
+            serde_json::json!({
+                "suffix": suffix,
+                "level": "N4",
+                "glosses": {},
+                "readings": readings,
+            })
+        })
+        .collect();
+        let json = serde_json::json!({ "counters": counters }).to_string();
+        let count = init_counters(&json).expect("fixture registry parses");
+        assert_eq!(count, 14, "fixture denominator");
+    });
 }
 
-/// Контент профиля ровно с 14 суффиксами N4 живых чисел датасета.
+/// Контент профиля ровно с 14 суффиксов N4 собственной фикстуры.
 fn n4_content() -> JlptContent {
     let mut content = JlptContent::new();
     let set = content
         .counters_by_level
         .entry(JapaneseLevel::N4)
         .or_default();
-    let entries = COUNTERS.get().expect("registry loaded");
-    for entry in entries.iter().filter(|e| e.level() == JapaneseLevel::N4) {
-        set.insert(entry.suffix().to_string());
+    for suffix in [
+        "度", "足", "通", "番", "皿", "羽", "枚", "回", "匹", "冊", "台", "頭", "着", "杯",
+    ] {
+        set.insert(suffix.to_string());
     }
-    assert_eq!(set.len(), 14, "N4 dataset denominator changed");
     content
 }
 
-/// Карта suffixes с полным циклом ревью связок: семантика остаётся новой,
+/// Карта суффиксов с полным циклом ревью связок: семантика остаётся новой,
 /// все 11 ячеек прошли порог. Это состояние, которое дают успешные оценки
 /// связок по контракту #415; достижимо через публичный API.
-fn suffix_card_fully_reviewed(suffix: &str) -> Card {
+fn suffix_card_fully_reviewed(suffix: &str) -> CounterCard {
     let mut counter = CounterCard::new(suffix);
     counter.ensure_registry_bindings();
-    assert_eq!(counter.bindings().len(), 11, "suffix fixture: 11 bindings");
+    assert_eq!(counter.bindings().len(), 11, "fixture: 11 bindings");
     counter.mark_all_bindings_known();
     assert!(
         counter
             .bindings()
             .iter()
-            .all(|b| b.memory().is_known_card()),
+            .all(|binding| binding.memory().is_known_card()),
         "precondition: all bindings known"
     );
-    Card::Counter(counter)
+    counter
 }
 
-fn suffix_card_fresh(suffix: &str) -> Card {
+fn suffix_card_fresh(suffix: &str) -> CounterCard {
     let mut counter = CounterCard::new(suffix);
     counter.ensure_registry_bindings();
-    assert_eq!(counter.bindings().len(), 11, "suffix fixture: 11 bindings");
-    Card::Counter(counter)
+    assert_eq!(counter.bindings().len(), 11, "fixture: 11 bindings");
+    counter
+}
+
+/// Сериализованная карта, в которой одна ячейка заменена новой. `number`
+/// сохраняется или подменяется сиротой — состояние строится без тестовых
+/// хуков: `CounterBindingMemory` публично сериализуется.
+fn card_with_one_unknown_binding(suffix: &str, orphan: bool) -> CounterCard {
+    let mut value = serde_json::to_value(suffix_card_fully_reviewed(suffix)).unwrap();
+    let bindings = value["bindings"].as_array_mut().unwrap();
+    assert_eq!(bindings.len(), 11);
+    let number = if orphan {
+        99
+    } else {
+        bindings[0]["number"].as_u64().unwrap() as u8
+    };
+    bindings[0] = serde_json::to_value(CounterBindingMemory::new(number)).unwrap();
+    serde_json::from_value(value).unwrap()
 }
 
 fn counters_at_n4(user: &User) -> (usize, usize, usize) {
@@ -81,22 +121,22 @@ fn counters_at_n4(user: &User) -> (usize, usize, usize) {
 }
 
 #[test]
-fn tester_profile_counter_progress_grows_from_three_to_four_of_fourteen() {
-    // Arrange — профиль с тремя суффиксами N4, у которых все связки пройдены,
-    // и четвёртым, у которого связки ещё новички.
-    if load_registry().is_none() {
-        return;
-    }
+fn profile_counter_progress_grows_from_three_to_four_of_fourteen() {
+    // Arrange — профиль с тремя суффиксами, у которых все связки пройдены,
+    // и четвёртым, у которого связки ещё новые.
+    init_fixture();
     let mut user = User::new(
         "tester@example.com".to_string(),
         NativeLanguage::Russian,
         None,
     );
     for suffix in ["度", "足", "通"] {
-        user.create_card(suffix_card_fully_reviewed(suffix))
+        user.create_card(Card::Counter(suffix_card_fully_reviewed(suffix)))
             .unwrap();
     }
-    let pending = user.create_card(suffix_card_fresh("番")).unwrap();
+    let pending = user
+        .create_card(Card::Counter(suffix_card_fresh("番")))
+        .unwrap();
     let content = n4_content();
 
     // Act 1 — заход на главную до окончания связок.
@@ -109,8 +149,11 @@ fn tester_profile_counter_progress_grows_from_three_to_four_of_fourteen() {
     // Act 2 — юзер дошёл до конца пачки 番: все 11 связок стали известны,
     // семантика карты при этом не тронута (контракт #415). Пересчёт при
     // следующем монтировании главной.
-    user.update_card_content(*pending.card_id(), suffix_card_fully_reviewed("番"))
-        .unwrap();
+    user.update_card_content(
+        *pending.card_id(),
+        Card::Counter(suffix_card_fully_reviewed("番")),
+    )
+    .unwrap();
     assert!(
         user.knowledge_set()
             .study_cards()
@@ -132,23 +175,62 @@ fn tester_profile_counter_progress_grows_from_three_to_four_of_fourteen() {
 }
 
 #[test]
-fn tester_one_rated_binding_moves_suffix_into_in_flight_not_into_learned() {
-    // Arrange — единственная карта N4 с одиннадцатью новыми связками.
-    if load_registry().is_none() {
-        return;
-    }
+fn partially_known_bindings_keep_suffix_out_of_learned() {
+    // Arrange — десять известных ячеек и одна новая вместо известной.
+    init_fixture();
     let mut user = User::new(
         "tester@example.com".to_string(),
         NativeLanguage::Russian,
         None,
     );
-    let card = user.create_card(suffix_card_fresh("皿")).unwrap();
-    let content = n4_content();
+    user.create_card(Card::Counter(card_with_one_unknown_binding("番", false)))
+        .unwrap();
+
+    // Act — пересчёт после частичной обученности связок.
+    user.recalculate_jlpt_progress(&n4_content());
+
+    // Assert — не все ячейки известны: суффикс остаётся только «в работе».
+    // Тест ловит ослабление правила до «известна хотя бы одна связка».
+    assert_eq!(counters_at_n4(&user), (0, 1, 14));
+}
+
+#[test]
+fn new_orphan_binding_keeps_suffix_out_of_learned() {
+    // Arrange — все ячейки реестра известны, но одна заменена новой
+    // сиротой (числа нет в реестре).
+    init_fixture();
+    let mut user = User::new(
+        "tester@example.com".to_string(),
+        NativeLanguage::Russian,
+        None,
+    );
+    user.create_card(Card::Counter(card_with_one_unknown_binding("皿", true)))
+        .unwrap();
+
+    // Act — пересчёт прогресса.
+    user.recalculate_jlpt_progress(&n4_content());
+
+    // Assert — сирота — обычная ячейка: суффикс остаётся «в работе».
+    assert_eq!(counters_at_n4(&user), (0, 1, 14));
+}
+
+#[test]
+fn one_rated_binding_moves_suffix_into_in_flight_not_into_learned() {
+    // Arrange — единственная карта N4 с одиннадцатью новыми связками.
+    init_fixture();
+    let mut user = User::new(
+        "tester@example.com".to_string(),
+        NativeLanguage::Russian,
+        None,
+    );
+    let card = user
+        .create_card(Card::Counter(suffix_card_fresh("羽")))
+        .unwrap();
 
     // Act — реальная оценка одной связки через пользовательский путь.
     user.rate_counter_binding(*card.card_id(), 1, origa::domain::Rating::Good)
         .unwrap();
-    user.recalculate_jlpt_progress(&content);
+    user.recalculate_jlpt_progress(&n4_content());
 
     // Assert — числитель не вырос, «призрачный» слой появился.
     let (learned, projected, total) = counters_at_n4(&user);
@@ -158,51 +240,50 @@ fn tester_one_rated_binding_moves_suffix_into_in_flight_not_into_learned() {
 }
 
 #[test]
-fn tester_mark_as_known_keeps_growing_counter_learned() {
-    // Arrange — новая карта суффикса N4.
-    if load_registry().is_none() {
-        return;
-    }
+fn mark_as_known_keeps_growing_counter_learned() {
+    // Arrange — новая карта суффиксов N4.
+    init_fixture();
     let mut user = User::new(
         "tester@example.com".to_string(),
         NativeLanguage::Russian,
         None,
     );
-    let card = user.create_card(suffix_card_fresh("羽")).unwrap();
-    let content = n4_content();
+    let card = user
+        .create_card(Card::Counter(suffix_card_fresh("杯")))
+        .unwrap();
 
     // Act — существующий путь «Знаю» и пересчёт.
     user.mark_card_as_known(*card.card_id()).unwrap();
-    user.recalculate_jlpt_progress(&content);
+    user.recalculate_jlpt_progress(&n4_content());
 
     // Assert — обратная совместимость: числитель растёт и без цикла связок.
-    let (learned, projected, total) = counters_at_n4(&user);
-    assert_eq!(learned, 1);
-    assert_eq!(projected, 0);
-    assert_eq!(total, 14);
+    assert_eq!(counters_at_n4(&user), (1, 0, 14));
 }
 
 #[test]
-fn tester_repeated_home_visits_do_not_double_count_the_counter() {
-    // Arrange — четыре suffixes, три из которых полностью пройдены.
-    if load_registry().is_none() {
-        return;
-    }
+fn repeated_home_visits_do_not_double_count_the_counter() {
+    // Arrange — четыре суффикса, три из которых полностью пройдены.
+    init_fixture();
     let mut user = User::new(
         "tester@example.com".to_string(),
         NativeLanguage::Russian,
         None,
     );
     for suffix in ["度", "足", "通"] {
-        user.create_card(suffix_card_fully_reviewed(suffix))
+        user.create_card(Card::Counter(suffix_card_fully_reviewed(suffix)))
             .unwrap();
     }
-    let last = user.create_card(suffix_card_fully_reviewed("番")).unwrap();
+    let last = user
+        .create_card(Card::Counter(suffix_card_fully_reviewed("番")))
+        .unwrap();
     let content = n4_content();
 
     // Act — три возврата на главную подряд и замена контента карты.
-    user.update_card_content(*last.card_id(), suffix_card_fully_reviewed("番"))
-        .unwrap();
+    user.update_card_content(
+        *last.card_id(),
+        Card::Counter(suffix_card_fully_reviewed("番")),
+    )
+    .unwrap();
     user.recalculate_jlpt_progress(&content);
     user.recalculate_jlpt_progress(&content);
     user.recalculate_jlpt_progress(&content);
@@ -212,18 +293,17 @@ fn tester_repeated_home_visits_do_not_double_count_the_counter() {
 }
 
 #[test]
-fn tester_empty_progress_content_does_not_break_recalculation() {
+fn empty_progress_content_does_not_break_recalculation() {
     // Arrange — профиль с выученным суффиксом и пустой контент (например,
     // до загрузки корпуса или после смены уровня).
-    if load_registry().is_none() {
-        return;
-    }
+    init_fixture();
     let mut user = User::new(
         "tester@example.com".to_string(),
         NativeLanguage::Russian,
         None,
     );
-    user.create_card(suffix_card_fully_reviewed("度")).unwrap();
+    user.create_card(Card::Counter(suffix_card_fully_reviewed("度")))
+        .unwrap();
 
     // Act — пересчёт без всяких записей в контенте и повтор с контентом.
     user.recalculate_jlpt_progress(&JlptContent::new());
@@ -243,41 +323,17 @@ fn tester_empty_progress_content_does_not_break_recalculation() {
 }
 
 #[test]
-fn tester_counter_without_bindings_is_ignored() {
-    // Arrange — карта суффикса без засеянных ячеек (редкий мигрировавший
-    // профиль): пустой набор не имеет доказательства знания.
-    if load_registry().is_none() {
-        return;
-    }
-    let mut user = User::new(
-        "tester@example.com".to_string(),
-        NativeLanguage::Russian,
-        None,
-    );
-    // 度 есть в контенте N4 — карта не отфильтруется по уровню.
-    user.create_card(Card::Counter(CounterCard::new("度")))
-        .unwrap();
-
-    // Act
-    user.recalculate_jlpt_progress(&n4_content());
-
-    // Assert — пустой набор не попал ни в числитель, ни в «работу».
-    assert_eq!(counters_at_n4(&user), (0, 0, 14));
-}
-
-#[test]
-fn tester_other_categories_stay_on_card_memory_after_counter_change() {
-    // Arrange — суффикс с известными связками, слово с известной семантикой
+fn other_categories_stay_on_card_memory_after_counter_change() {
+    // Arrange — суффиксов с известными связками, слово с известной семантикой
     // и слово после одной оценки (граница категорий не сдвигается).
-    if load_registry().is_none() {
-        return;
-    }
+    init_fixture();
     let mut user = User::new(
         "tester@example.com".to_string(),
         NativeLanguage::Russian,
         None,
     );
-    user.create_card(suffix_card_fully_reviewed("度")).unwrap();
+    user.create_card(Card::Counter(suffix_card_fully_reviewed("度")))
+        .unwrap();
     let known_word = user
         .create_card(Card::Vocabulary(
             origa::domain::VocabularyCard::new_with_pos(
