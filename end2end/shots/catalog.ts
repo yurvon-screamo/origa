@@ -130,7 +130,7 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     title: "Карточка счётчика в разметке",
     route: "/onboarding",
     locale: "ru-RU",
-    preset: "scoring-n5",
+    preset: "counter-scoring",
   },
   "counters-detail": {
     id: "counters-detail",
