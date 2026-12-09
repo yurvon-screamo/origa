@@ -53,8 +53,9 @@ async function pinDisplayName(page: Page): Promise<void> {
   if (user["username"] === SHOT_HOST_NAME) return;
   user["username"] = SHOT_HOST_NAME;
   await writeStoredUser(page, stored.key, JSON.stringify(user));
+  // The reload re-reads the local record. Keep the current route: a lesson,
+  // words or onboarding scenario must stay where its preset left it.
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.waitForURL(/\/home$/, { timeout: 120_000 });
 }
 
 /**
