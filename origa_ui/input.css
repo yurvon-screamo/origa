@@ -2002,6 +2002,15 @@ input[type="submit"],
   color: var(--fg-muted);
 }
 
+/* Large Japanese words: keep UAX #14 strict kinsoku so a small kana never
+   starts a line. Requires a non-empty lang on the element or an ancestor
+   (origa_ui/index.html sets lang="ru"). */
+.word-presentation {
+  overflow-wrap: normal;
+  word-break: normal;
+  line-break: strict;
+}
+
 /* <rt> holds ruby readings (an annotation), not base text — exclude it from
    selection so copying a phrase yields 答えて, not 答えコタエて (#178). */
 rt {
@@ -2474,6 +2483,19 @@ rt {
   border: 1px solid var(--border-light);
   padding: 0.5em;
   text-align: left;
+  /* The parent's emergency breakers split Russian words mid-token. Reset
+     them here; CJK wrapping stays legal, kinsoku forbids a leading small kana. */
+  word-break: normal;
+  overflow-wrap: normal;
+  line-break: strict;
+}
+
+/* Only the "how to form" call sites opt in (the other three expanded-grammar
+   sections stay plain): a wide table scrolls inside its own card instead of
+   widening the page. */
+.markdown-table-scroll > div {
+  overflow-x: auto;
+  min-width: 0;
 }
 
 .markdown-text th {
@@ -2611,6 +2633,22 @@ rt {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
+}
+
+/* Long lesson labels with a kbd hint wrap on narrow windows instead of
+   ellipsing. Height stays at or above the existing ~40px mobile button. */
+@media (max-width: 639px) {
+  .btn.btn-multiline {
+    height: auto;
+    min-height: 40px;
+  }
+
+  .btn.btn-multiline .btn-text {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.4;
+  }
 }
 
 .btn-text-hidden {

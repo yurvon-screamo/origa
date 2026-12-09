@@ -1,7 +1,22 @@
 import { expect, type Page } from "@playwright/test";
 
 import { descriptors } from "../catalog.ts";
+import { pinnedLessonRoute, requiredPin } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
+import type { ShotSink } from "../types.ts";
+import { ADVANCES, isVisible } from "./review-body.ts";
+import { walkPinnedHand } from "./lesson-view-walk.ts";
+
+/**
+ * Every frame of the scenario is a goal: a hand that never deals the
+ * single-select quiz fails as a drift instead of passing without the frame.
+ */
+export const GOALS: ReadonlySet<string> = new Set([
+  "yesno",
+  "yesno-expanded",
+  "quiz",
+  "quiz-expanded",
+]);
 
 /**
  * uwuwu#937: the НЕТ/ДА row must clear the card by the same 16px as «Не знаю»
@@ -40,6 +55,76 @@ async function expectYesnoActionGap(page: Page): Promise<void> {
 }
 
 /**
+ * Frames the two result surfaces of the pinned hand: the yes/no result
+ * without the pick echo (the verdict alone; a miss shows the answer), and
+ * the single-select quiz result — the «тест-режим» surface. Both open the
+ * full kanji card, whose details toggle unfolds radicals/writing/examples.
+ *
+ * The visit never advances the card: the walk owns the reveal/advance split,
+ * so a multi quiz, a normal card or a writing card costs one step and no
+ * goal. The multi quiz is left to the walk (the submit button is its
+ * discriminator — quiz options exist on both variants): the walk submits it
+ * and passes the result screen as a kindless step, and the goal it owes
+ * (`quiz`) stays open — a hand that deals the multi quiz first is a
+ * rejected candidate of the pin, not a shorter walk.
+ */
+export async function visitCard(
+  page: Page,
+  sink: ShotSink,
+  done: ReadonlySet<string>,
+): Promise<readonly string[]> {
+  const captured: string[] = [];
+
+  const yesno = page.getByTestId("yesno-no-btn");
+  if (!done.has("yesno") && (await isVisible(yesno, 1_500))) {
+    await expectYesnoActionGap(page);
+    await yesno.click({ timeout: 4_000 }).catch(() => undefined);
+    await page.waitForTimeout(600);
+    const result = await sink.shot("yesno-result", {
+      marker: "yesno-full-card-expand",
+    });
+    if (result.file !== "") captured.push("yesno");
+    // The toggle of a kanji card renders unconditionally
+    // (`kanji_card_details.rs:72`): the expanded frame is not optional, and
+    // a frame whose marker does not settle leaves the goal open — the walk
+    // ends as a drift instead of skipping the screen.
+    await page
+      .getByTestId("kanji-details-toggle")
+      .click({ timeout: 4_000 })
+      .catch(() => undefined);
+    await page.waitForTimeout(700);
+    const expanded = await sink.shot("yesno-result-expanded", {
+      marker: "kanji-details-toggle",
+    });
+    if (expanded.file !== "") captured.push("yesno-expanded");
+    return captured;
+  }
+
+  const submit = page.getByTestId("quiz-submit-btn");
+  if (await isVisible(submit, 1_000)) return captured;
+
+  const option = page.getByTestId("quiz-option-0");
+  if (!done.has("quiz") && (await isVisible(option, 1_500))) {
+    await option.click({ timeout: 4_000 }).catch(() => undefined);
+    await page.waitForTimeout(600);
+    const result = await sink.shot("quiz-result", {
+      marker: "quiz-feedback-strip",
+    });
+    if (result.file !== "") captured.push("quiz");
+    await page
+      .getByTestId("kanji-details-toggle")
+      .click({ timeout: 4_000 })
+      .catch(() => undefined);
+    await page.waitForTimeout(700);
+    const expanded = await sink.shot("quiz-result-expanded", {
+      marker: "kanji-details-toggle",
+    });
+    if (expanded.file !== "") captured.push("quiz-expanded");
+  }
+  return captured;
+}
+
+/**
  * The yes/no reading-quiz result (task 20261110100449): the ledger must
  * NOT echo the learner's Да/Нет pick (a pass shows the verdict alone, a
  * miss shows only the correct answer) and must offer the full kanji
@@ -47,144 +132,29 @@ async function expectYesnoActionGap(page: Page): Promise<void> {
  * radicals/writing/examples (QuizFullCardExpand).
  *
  * The `due-corpus` preset makes the kanji cards due (everything else is
- * pushed out), so the lesson body is kanji only. The review view of a
- * kanji is a RANDOM mix (reading quiz / meaning quiz / yesno / writing /
- * normal), so the walk answers every non-yesno card and re-enters the
- * lesson (a reload regenerates every view for free) until a yesno card
- * shows up. A single-select quiz met on the way is captured too — it is
- * the «тест-режим» surface of the same full-card expand.
+ * pushed out), so the lesson body is kanji only, and the review view of a
+ * kanji is a random mix (reading quiz / meaning quiz / single quiz / yesno /
+ * writing). The seed is picked so that the hand deals yesno and the
+ * single-select quiz before the writing card: the frames are ordered, not
+ * fished out of rerolls.
  */
 export const lessonYesnoResultScenario: ShotScenario = {
   ...descriptors["lesson-yesno-result"],
   async run({ page }, sink) {
-    let yesnoShot = false;
-    let quizShot = false;
-    for (let attempt = 0; attempt < 8 && !(yesnoShot && quizShot); attempt++) {
-      await page.goto("/lesson");
-      await page
-        .getByTestId("lesson-page")
-        .waitFor({ state: "visible", timeout: 90_000 });
-      console.log(`[shots] attempt ${attempt}: walking`);
-
-      for (let card = 0; card < 14; card++) {
-        // The target: the yes/no card → result without the pick echo,
-        // then the expanded full kanji card.
-        const yesno = page.getByTestId("yesno-no-btn");
-        if ((await yesno.isVisible().catch(() => false)) && !yesnoShot) {
-          await expectYesnoActionGap(page);
-          await yesno.click({ timeout: 4_000 }).catch(() => undefined);
-          await page.waitForTimeout(600);
-          await sink.shot("yesno-result", {
-            marker: "yesno-full-card-expand",
-          });
-          const details = page.getByTestId("kanji-details-toggle");
-          if (await details.isVisible().catch(() => false)) {
-            await details.click({ timeout: 4_000 }).catch(() => undefined);
-            await page.waitForTimeout(700);
-            await sink.shot("yesno-result-expanded", {
-              marker: "kanji-details-toggle",
-            });
-          }
-          yesnoShot = true;
-          await page
-            .getByTestId("lesson-card-next-btn")
-            .click({ timeout: 4_000 })
-            .catch(() => undefined);
-          await page.waitForTimeout(400);
-          continue;
-        }
-
-        // Multi-select quiz first: the submit button is the multi
-        // discriminator — quiz-option-N test ids exist on BOTH variants.
-        const submit = page.getByTestId("quiz-submit-btn");
-        if (await submit.isVisible().catch(() => false)) {
-          const first = page.getByTestId("quiz-option-0");
-          if (await first.isVisible().catch(() => false)) {
-            await first.click({ timeout: 4_000 }).catch(() => undefined);
-            await page.waitForTimeout(300);
-          }
-          await submit.click({ timeout: 4_000 }).catch(() => undefined);
-          await page.waitForTimeout(600);
-          await page
-            .getByTestId("lesson-card-next-btn")
-            .click({ timeout: 4_000 })
-            .catch(() => undefined);
-          await page.waitForTimeout(400);
-          continue;
-        }
-
-        // Opportunistic: the single-select quiz (Тест) — the second
-        // surface of the full-card expand. Reached only when the multi
-        // submit button is absent (the discriminator above).
-        const singleOption = page.getByTestId("quiz-option-0");
-        if ((await singleOption.isVisible().catch(() => false)) && !quizShot) {
-          await singleOption.click({ timeout: 4_000 }).catch(() => undefined);
-          await page.waitForTimeout(600);
-          await sink.shot("quiz-result", { marker: "lesson-page" });
-          const details = page.getByTestId("kanji-details-toggle");
-          if (await details.isVisible().catch(() => false)) {
-            await details.click({ timeout: 4_000 }).catch(() => undefined);
-            await page.waitForTimeout(700);
-            await sink.shot("quiz-result-expanded", {
-              marker: "kanji-details-toggle",
-            });
-          }
-          quizShot = true;
-          await page
-            .getByTestId("lesson-card-next-btn")
-            .click({ timeout: 4_000 })
-            .catch(() => undefined);
-          await page.waitForTimeout(400);
-          continue;
-        }
-
-        // Normal card: reveal, rate «хорошо».
-        const reveal = page.getByTestId("lesson-show-answer-btn");
-        if (await reveal.isVisible().catch(() => false)) {
-          await reveal.click({ timeout: 4_000 }).catch(() => undefined);
-          await page.waitForTimeout(600);
-          await page
-            .getByTestId("lesson-rating-btn-again")
-            .click({ timeout: 4_000 })
-            .catch(() => undefined);
-          await page.waitForTimeout(400);
-          continue;
-        }
-
-        // Held on the feedback card — advance.
-        const nextBtn = page.getByTestId("lesson-card-next-btn");
-        if (await nextBtn.isVisible().catch(() => false)) {
-          await nextBtn.click({ timeout: 4_000 }).catch(() => undefined);
-          await page.waitForTimeout(400);
-          continue;
-        }
-
-        // The writing card (canvas drawing, no skip) — abandon the
-        // attempt; the outer loop re-enters the lesson.
-        if (
-          await page
-            .locator("canvas")
-            .isVisible()
-            .catch(() => false)
-        ) {
-          console.log(
-            `[shots] attempt ${attempt} card ${card}: writing card, reroll`,
-          );
-          break;
-        }
-
-        await page.waitForTimeout(700);
-      }
-    }
-
-    expect(
-      yesnoShot,
-      "a yes/no card must appear within the reroll budget",
-    ).toBe(true);
-    if (!quizShot) {
-      console.log(
-        "[shots] no single-select quiz met on the way — the тест-режим shot is skipped",
-      );
-    }
+    const pin = requiredPin("lesson-yesno-result");
+    const done = new Set<string>();
+    await page.goto(pinnedLessonRoute(pin));
+    await page
+      .getByTestId("lesson-page")
+      .waitFor({ state: "visible", timeout: 90_000 });
+    await walkPinnedHand(page, pin, {
+      goals: GOALS,
+      advances: ADVANCES,
+      visit: async (current) => {
+        const captured = await visitCard(current, sink, done);
+        for (const goal of captured) done.add(goal);
+        return captured;
+      },
+    });
   },
 };

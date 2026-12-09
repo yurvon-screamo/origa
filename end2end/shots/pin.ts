@@ -95,12 +95,15 @@ export function expectPinnedGoals(
 /**
  * The rule of a pinned walk: it goes on until the order and the goals of
  * the scenario are all captured, never past `withinCards`.
+ *
+ * Both walks carry a pin — the order is always part of the stop, so the
+ * signature has no “goals only” mode.
  */
 export function shouldStopWalk(
-  captured: ReadonlySet<string>,
-  stop: { expect?: LessonPin["expect"]; goals: ReadonlySet<string> },
+  passed: ReadonlySet<string>,
+  stop: { expect: LessonPin["expect"]; goals: ReadonlySet<string> },
 ): boolean {
-  const expectMet = stop.expect === undefined || captured.has(stop.expect.kind);
-  const goalsMet = [...stop.goals].every((goal) => captured.has(goal));
+  const expectMet = passed.has(stop.expect.kind);
+  const goalsMet = [...stop.goals].every((goal) => passed.has(goal));
   return expectMet && goalsMet;
 }

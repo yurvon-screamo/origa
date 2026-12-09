@@ -15,7 +15,7 @@ import {
   ADVANCES,
   REVEALS,
   clickFirstVisible,
-  detectKindNow,
+  settledKind,
 } from "./review-body.ts";
 
 /**
@@ -34,10 +34,6 @@ import {
  * working source, not one forced by an empty `data:` URL.
  */
 
-/** The settle time before a fresh card is probed: it mounts a moment after the advance click. */
-const CARD_SETTLE_MS = 700;
-/** Probes for a card that has not named itself yet: an unmounted card reads "unknown". */
-const UNKNOWN_PROBES = 3;
 /**
  * The spinner of the player button. Raw class selector: the audio player
  * sets no test id on its button or its loading icon.
@@ -88,16 +84,6 @@ async function visible(page: Page, selector: string): Promise<boolean> {
     .first()
     .isVisible()
     .catch(() => false);
-}
-
-/** The kind of the mounted card; "unknown" only after the card had time to mount. */
-export async function settledKind(page: Page): Promise<LessonKind> {
-  for (let probe = 0; probe < UNKNOWN_PROBES; probe += 1) {
-    await page.waitForTimeout(CARD_SETTLE_MS);
-    const kind = await detectKindNow(page);
-    if (kind !== "unknown") return kind;
-  }
-  return "unknown";
 }
 
 /**
