@@ -17,9 +17,11 @@ import { localProofContext } from "../scripts/shots-commands.ts";
 import { compareManifest, provedRows, type CoverageRow } from "./coverage.ts";
 import { repoRoot } from "./config.ts";
 import {
+  pixelDigest,
   readProof,
   sha256Hex,
   stampProof,
+  stripProof,
   type ShotEntry,
 } from "./manifest.ts";
 import { minimalPng } from "./test-png.ts";
@@ -27,22 +29,6 @@ import { minimalPng } from "./test-png.ts";
 /** The gate never decodes pixels; a structurally valid PNG is enough. */
 function homePng(): Buffer {
   return minimalPng(1280, 800);
-}
-
-function stripProof(png: Buffer): Buffer {
-  let offset = 8;
-  const chunks: Buffer[] = [Buffer.from(png.subarray(0, 8))];
-  while (offset + 12 <= png.length) {
-    const length = png.readUInt32BE(offset);
-    const type = png.toString("latin1", offset + 4, offset + 8);
-    const keyword = png.toString("latin1", offset + 8, offset + 8 + length);
-    if (!(type === "tEXt" && keyword.startsWith("origa-proof\u0000"))) {
-      chunks.push(Buffer.from(png.subarray(offset, offset + 12 + length)));
-    }
-    if (type === "IEND") break;
-    offset += 12 + length;
-  }
-  return Buffer.concat(chunks);
 }
 
 async function manifestFiles(dir: string): Promise<string[]> {

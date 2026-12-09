@@ -78,6 +78,19 @@ def _fixture(tmp_path: Path) -> tuple[Path, dict, bytes]:
     return root, slot, picture
 
 
+def test_pixel_digest_matches_the_shared_fixture(tmp_path: Path) -> None:
+    """The TS writer and the Python gate must agree on one PNG byte stream."""
+    from _store_screenshots_png import pixel_digest
+
+    fixture = ss.read_json(
+        ss.repo_root() / "end2end" / "shots" / "fixtures" / "pixel-digest.json"
+    )
+    path = tmp_path / "fixture.png"
+    path.write_bytes(__import__("base64").b64decode(fixture["pngBase64"]))
+    assert pixel_digest(path) == fixture["pixelDigest"]
+    assert hashlib.sha256(path.read_bytes()).hexdigest() != fixture["pixelDigest"]
+
+
 def test_prepare_writes_the_manifest_and_validate_passes(tmp_path: Path) -> None:
     root, slot, _ = _fixture(tmp_path)
     manifest = ss.read_json(root / ss.MANIFEST_RELPATH)

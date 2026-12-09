@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import {
+  mergeProof,
+  proofFrameKey,
+  readStoreProof,
+  writeStoreProof,
+  type StoreProof,
+} from "./proof.ts";
+
+function proof(frames: StoreProof["frames"] = {}): StoreProof {
+  return {
+    schema: 1,
+    scope: "full",
+    captureCommit: "a".repeat(40),
+    baseCommit: "b".repeat(40),
+    capturedAt: "2026-12-09T00:00:00.000Z",
+    frames,
+  };
+}
+
+test("a written proof round-trips through the reader", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "proof-rw-"));
+  const path = join(dir, "issue-2182.json");
+  const verdict = { changed: true, pixelDigest: "c".repeat(64) };
+  try {
+    await writeStoreProof(path, proof({ [proofFrameKey({
+      scenario: "home", screen: "home", viewport: "desktop", locale: "ru-RU",
+    })]: verdict }));
+    assert.deepEqual(await readStoreProof(path), proof({
+      [proofFrameKey({ scenario: "home", screen: "home", viewport: "desktop", locale: "ru-RU" })]: verdict,
+    }));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a damaged proof is an error, not an empty verdict", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "proof-bad-"));
+  const path = join(dir, "issue-2182.json");
+  try {
+    await writeFile(path, JSON.stringify({ ...proof(), scope: "wrong" }));
+    await assert.rejects(readStoreProof(path), /invalid proof/);
+    assert.equal(await readStoreProof(join(dir, "absent.json")), null);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("the same frame in two runs must carry the same verdict", () => {
+  const key = proofFrameKey({
+    scenario: "home", screen: "home", viewport: "desktop", locale: "ru-RU",
+  });
+  const first = proof({ [key]: { changed: false, pixelDigest: "c".repeat(64) } });
+  const second = proof({ [key]: { changed: false, pixelDigest: "c".repeat(64) } });
+  const merged = mergeProof(first, second);
+  assert.deepEqual(merged.frames, first.frames);
+  const conflicting = proof({ [key]: { changed: true, pixelDigest: "d".repeat(64) } });
+  assert.throws(() => mergeProof(first, conflicting), /conflicting proof verdict/);
+});
+
+test("runs from different checkouts cannot be merged", () => {
+  const other = { ...proof(), baseCommit: "e".repeat(40) };
+  assert.throws(() => mergeProof(proof(), other), /disagree/);
+});

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
 import {
+  pixelDigest,
   readProof,
   readPngSize,
   repoImageName,
@@ -9,6 +11,7 @@ import {
   shotFileName,
   shotKey,
   stampProof,
+  stripProof,
 } from "./manifest.ts";
 import { minimalPng } from "./test-png.ts";
 
@@ -32,6 +35,24 @@ test("sha256 of different bytes differs", () => {
   assert.notEqual(
     sha256Hex(Buffer.from("origa")),
     sha256Hex(Buffer.from("origb")),
+  );
+});
+
+test("the proof stamp is excluded from the pixel digest", () => {
+  const png = minimalPng(2, 2);
+  const stamped = stampProof(png, { schema: 1, commit: "a".repeat(40), screen: "home" });
+  assert.equal(pixelDigest(stamped), pixelDigest(png));
+  assert.notEqual(sha256Hex(stamped), sha256Hex(png));
+  assert.deepEqual(stripProof(stamped), png);
+});
+
+test("the cross-language pixel digest fixture agrees", async () => {
+  const fixture = JSON.parse(
+    await readFile(new URL("./fixtures/pixel-digest.json", import.meta.url), "utf-8"),
+  ) as { pngBase64: string; pixelDigest: string };
+  assert.equal(
+    pixelDigest(Buffer.from(fixture.pngBase64, "base64")),
+    fixture.pixelDigest,
   );
 });
 
