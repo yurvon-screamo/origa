@@ -25,6 +25,7 @@ BASE_IMAGES_RELPATH: Final[str] = "docs/ui-screenshots/images"
 SHOT_REGISTRY_RELPATH: Final[str] = "docs/ui-screenshots/shots"
 SHOT_INDEX_RELPATH: Final[str] = "docs/ui-screenshots/README.md"
 PROOFS_DIR: Final[str] = f"{STORE_DIR}/proofs"
+STORE_README_RELPATH: Final[str] = f"{STORE_DIR}/README.md"
 STORE_ASSETS_RELPATH: Final[str] = "docs/media/store-assets.json"
 UI_ROOT: Final[str] = "origa_ui/"
 # Non-visual inputs under the UI root. Everything else — public/ logos,
@@ -373,7 +374,7 @@ def proof_issues(
     # Registry-only PR: the store carrier must be byte-for-byte the base.
     if any(
         path.startswith(f"{STORE_DIR}/")
-        and path not in {CATALOG_RELPATH, f"{PROOFS_DIR}/"}
+        and path not in {CATALOG_RELPATH, STORE_README_RELPATH, f"{PROOFS_DIR}/"}
         for path in paths
     ):
         issues.append("registry changed without a store proof")
