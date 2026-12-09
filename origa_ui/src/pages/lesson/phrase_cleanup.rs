@@ -12,10 +12,11 @@ use origa::use_cases::{classify_orphaned_phrases, delete_phrase_cards_by_phrase_
 use ulid::Ulid;
 
 /// Loads the details of the lesson's phrases and drops the cards whose
-/// loss is permanent; transient failures (a chunk not loaded yet — e.g.
-/// another batch holds it in flight, #540) keep the card in the lesson:
-/// rendering falls back until the details land, which is strictly better
-/// than silently shrinking the lesson for the rest of the session.
+/// loss is permanent; transient failures (a chunk fetch failed, so its
+/// details are not cached yet) keep the card in the lesson: rendering
+/// falls back until a later batch lands, which is strictly better than
+/// silently shrinking the lesson for the rest of the session. A concurrent
+/// fetch no longer yields `Err` — the loader waits for it (#2198).
 pub(crate) async fn drop_permanently_missing<R: UserRepository>(
     repository: &R,
     phrase_ids: &[Ulid],
