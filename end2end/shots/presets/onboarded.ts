@@ -5,6 +5,15 @@ import {
 import type { PresetContext } from "./index.ts";
 
 /**
+ * Cold-import ceiling only. The scoring step is the observable end of
+ * the import; this bounds a start that neither shows it nor dies. An
+ * earlier 10-minute budget was too short for a fresh debug-WASM
+ * worktree (commit 54d0c67a3), so 30 minutes stays with that headroom.
+ * A release build reaches scoring in seconds — CI does not run presets.
+ */
+const COLD_N4_SCORING_TIMEOUT_MS = 1_800_000;
+
+/**
  * A profile with the whole N4 corpus imported and every card marked as
  * known.
  *
@@ -14,14 +23,12 @@ import type { PresetContext } from "./index.ts";
 export async function onboarded(context: PresetContext): Promise<void> {
   if (!(await isOnboardingShown(context.page))) return;
 
-  // The N4 import creates ~2500 cards; the scoring step appears when it
-  // is done. The default budget of the helper (2 minutes) is too tight
-  // for a cold import on a busy machine — and a cold import on a debug
-  // WASM bundle of a fresh worktree can exceed even 10 minutes (import
-  // slowness is a known issue, PR #922).
+  // The N4 import creates ~2500 cards; the scoring step itself is the
+  // end sign, the ceiling is only for a hung cold import (see the
+  // constant above; import slowness is a known issue, PR #922).
   await completeOnboardingToScoring(context.page, {
     level: "N4",
-    scoringReadyTimeout: 1_800_000,
+    scoringReadyTimeout: COLD_N4_SCORING_TIMEOUT_MS,
   });
 
   const markAll = context.page.getByTestId("onboarding-mark-all-known");

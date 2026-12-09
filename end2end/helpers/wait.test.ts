@@ -3,7 +3,12 @@ import { test } from "node:test";
 
 import type { Locator, Page } from "@playwright/test";
 
-import { waitForColdBoot, waitForFontsReady, waitForVisible } from "./wait.ts";
+import {
+  waitForColdBoot,
+  waitForFontsReady,
+  waitForVisible,
+  waitUntilStable,
+} from "./wait.ts";
 
 /**
  * The waits must end on an observed state, not on a clock. The fakes record
@@ -162,4 +167,70 @@ test("a font request that never answers fails by the named ceiling", async () =>
     /waitForFontsReady: document\.fonts\.ready did not settle within 10 ms/,
   );
   releaseFonts?.();
+});
+
+test("a steady counter returns after the quiet window, not at the ceiling", async () => {
+  const started = Date.now();
+  await waitUntilStable(() => 3, {
+    label: "settled counter",
+    quietMs: 60,
+    timeoutMs: 1000,
+    pollMs: 20,
+  });
+  assert.ok(
+    Date.now() - started < 500,
+    "the quiet window must end the wait early",
+  );
+});
+
+test("a counter that stops changing mid-stream settles on quiet", async () => {
+  const values = [1, 2, 2, 2, 2, 2, 2];
+  let index = 0;
+  await waitUntilStable(() => values[Math.min(index++, values.length - 1)], {
+    label: "stopped stream",
+    quietMs: 40,
+    timeoutMs: 1000,
+    pollMs: 20,
+  });
+  assert.ok(index >= 3, "the changed samples must have been observed");
+});
+
+test("a counter that never settles fails at the ceiling and names the last value", async () => {
+  let value = 0;
+  await assert.rejects(
+    waitUntilStable(() => ++value, {
+      label: "runaway counter",
+      quietMs: 50,
+      timeoutMs: 120,
+      pollMs: 20,
+    }),
+    /waitUntilStable\(runaway counter\): .*last value \d+/,
+  );
+});
+
+test("a read that never answers fails by the ceiling, not by an endless hang", async () => {
+  let reads = 0;
+  const never = new Promise<number>(() => undefined);
+  await assert.rejects(
+    waitUntilStable(
+      () => {
+        reads += 1;
+        return reads === 1 ? 7 : never;
+      },
+      { label: "hung counter", quietMs: 50, timeoutMs: 120, pollMs: 20 },
+    ),
+    /waitUntilStable\(hung counter\): .*last value 7/,
+  );
+  assert.equal(reads, 2, "the hang guard must fire on the second read");
+});
+
+test("a read that never answers on the first sample names the missing value", async () => {
+  await assert.rejects(
+    waitUntilStable(() => new Promise<number>(() => undefined), {
+      label: "hung first read",
+      quietMs: 50,
+      timeoutMs: 100,
+    }),
+    /waitUntilStable\(hung first read\): .*last value no sample read/,
+  );
 });
