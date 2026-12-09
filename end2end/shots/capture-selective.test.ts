@@ -17,7 +17,6 @@ import { readRegistry, registryDir } from "./registry.ts";
 import { minimalPng } from "./test-png.ts";
 
 const CAPTURE = "b".repeat(40);
-const BASE = "a".repeat(40);
 
 function entry(screen: string, file: string): ShotEntry {
   return {

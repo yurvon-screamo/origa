@@ -17,7 +17,6 @@ import { localProofContext } from "../scripts/shots-commands.ts";
 import { compareManifest, provedRows, type CoverageRow } from "./coverage.ts";
 import { repoRoot } from "./config.ts";
 import {
-  pixelDigest,
   readProof,
   sha256Hex,
   stampProof,
