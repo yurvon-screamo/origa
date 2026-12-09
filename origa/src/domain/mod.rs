@@ -42,6 +42,7 @@ pub use grammar::quiz_generation::{
 pub use grammar::{detect_format_map_rules, detect_grammar_rules_in_text, detect_keyword_rules};
 pub use import_preview::{
     WordImportClassifier, WordImportOutcome, WordImportPreview, resolve_selection_duplicates,
+    resolve_selection_outcomes,
 };
 pub use japanese::{JapaneseChar, JapaneseText};
 pub use japanese::{hiragana_to_katakana, katakana_to_hiragana, split_japanese_sentences};

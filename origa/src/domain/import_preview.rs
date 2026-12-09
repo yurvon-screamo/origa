@@ -10,13 +10,12 @@
 //! `use_cases::tests::journeys/import_preview.rs` pins prediction ==
 //! actual import outcome.
 //!
-//! Convergence guarantee (scope!): with the DEFAULT selection — every
-//! importable word checked — `New` predicts the created bucket and
-//! `AlreadyExists` + `DuplicateInSelection` predict the skipped bucket
-//! exactly. A manual selection change can invalidate a relative
-//! `DuplicateInSelection` label (unchecking the `New` occurrence of a
-//! lemma makes its duplicate the word that will actually be created);
-//! labels are not recomputed on toggle.
+//! Convergence guarantee: for the CURRENT selection, `New` predicts the
+//! created bucket and `AlreadyExists` + `DuplicateInSelection` predict the
+//! skipped bucket exactly. The collapse depends on the checked rows, so the
+//! UI re-runs [`resolve_selection_duplicates`] on every toggle: unchecking
+//! the canonical occurrence makes the remaining form the family's slot and
+//! clears its `DuplicateInSelection` label.
 
 use std::collections::{HashMap, HashSet};
 
@@ -42,7 +41,12 @@ pub enum WordImportOutcome {
 #[derive(Debug, Clone)]
 pub struct WordImportPreview {
     pub word: String,
+    /// Outcome for the current selection: [`Self::base_outcome`] unless a
+    /// checked relative of the same family takes the family's single slot.
     pub outcome: WordImportOutcome,
+    /// Outcome of the word on its own: what the import would do if no other
+    /// surface of its family were checked.
+    pub base_outcome: WordImportOutcome,
     pub meaning: Option<String>,
     /// Dictionary lemma the word resolves to (`from_text`); `None` when the
     /// word has no card. Used by the second phase of the preview collapse.
@@ -55,7 +59,6 @@ pub struct WordImportPreview {
 pub struct WordImportClassifier<'a> {
     user: &'a User,
     seen_words: HashMap<String, WordImportPreview>,
-    seen_lemmas: HashSet<String>,
 }
 
 impl<'a> WordImportClassifier<'a> {
@@ -73,13 +76,12 @@ impl<'a> WordImportClassifier<'a> {
             None => (WordImportOutcome::NoDictionaryEntry, None),
             Some(card) => {
                 let lemma = card.word().text().to_string();
-                if !self.seen_lemmas.insert(lemma.clone()) {
-                    (WordImportOutcome::DuplicateInSelection, Some(lemma))
-                } else if self.user.is_word_known(&lemma).is_known {
-                    (WordImportOutcome::AlreadyExists, Some(lemma))
+                let outcome = if self.user.is_word_known(&lemma).is_known {
+                    WordImportOutcome::AlreadyExists
                 } else {
-                    (WordImportOutcome::New, Some(lemma))
-                }
+                    WordImportOutcome::New
+                };
+                (outcome, Some(lemma))
             },
         };
         let meaning = get_translation(word, lang)
@@ -87,6 +89,7 @@ impl<'a> WordImportClassifier<'a> {
         let preview = WordImportPreview {
             word: word.to_string(),
             outcome,
+            base_outcome: outcome,
             meaning,
             lemma,
         };
@@ -100,7 +103,6 @@ impl User {
         WordImportClassifier {
             user: self,
             seen_words: HashMap::new(),
-            seen_lemmas: HashSet::new(),
         }
     }
 
@@ -117,49 +119,94 @@ impl User {
         let mut classifier = self.word_import_classifier();
         let mut previews: Vec<WordImportPreview> =
             words.iter().map(|word| classifier.classify(word)).collect();
-        resolve_selection_duplicates(&mut previews);
+        let selected: HashSet<String> = words.iter().cloned().collect();
+        resolve_selection_duplicates(&mut previews, &selected);
         previews
     }
 }
 
-/// Second phase of the preview collapse: within one checked word family the
-/// row under the canonical surface is the representative (a `New` or
-/// `AlreadyExists` outcome), otherwise the first typed word; every other
-/// distinct surface of the family becomes `DuplicateInSelection`, whatever
-/// the input order. Identical words are one row and keep one outcome.
-pub fn resolve_selection_duplicates(previews: &mut [WordImportPreview]) {
-    let mut family_of: HashMap<String, String> = HashMap::new();
-    let mut canonical_word: HashMap<String, String> = HashMap::new();
-    for preview in previews.iter() {
-        let Some(lemma) = &preview.lemma else {
-            continue;
-        };
-        let key = canonical_surface(lemma).to_string();
-        family_of.insert(preview.word.clone(), key.clone());
-        if key == *lemma {
-            canonical_word
-                .entry(key)
-                .or_insert_with(|| preview.word.clone());
+/// Second phase of the preview collapse for the CURRENT selection: within one
+/// checked word family the selected canonical surface is the representative
+/// (a `New` or `AlreadyExists` outcome), otherwise the first checked word;
+/// every other checked distinct surface of the family becomes
+/// `DuplicateInSelection`, whatever the input order. Unchecked rows keep
+/// their base outcome, and identical words keep one outcome — the import
+/// processes one `HashSet` entry for a repeated word.
+pub fn resolve_selection_duplicates(
+    previews: &mut [WordImportPreview],
+    selected: &HashSet<String>,
+) {
+    let rows: Vec<(&str, WordImportOutcome, Option<&str>)> = previews
+        .iter()
+        .map(|preview| {
+            (
+                preview.word.as_str(),
+                preview.base_outcome,
+                preview.lemma.as_deref(),
+            )
+        })
+        .collect();
+    let outcomes = resolve_selection_outcomes(&rows, selected);
+    for (preview, outcome) in previews.iter_mut().zip(outcomes) {
+        preview.outcome = outcome;
+    }
+}
+
+/// Outcomes of the preview rows under `selected`, in input order.
+///
+/// One checked family gives one slot: the representative keeps its base
+/// outcome, the other checked surfaces become `DuplicateInSelection`.
+/// Unchecked rows and rows without a lemma keep their base outcome.
+pub fn resolve_selection_outcomes(
+    rows: &[(&str, WordImportOutcome, Option<&str>)],
+    selected: &HashSet<String>,
+) -> Vec<WordImportOutcome> {
+    let mut family_of: Vec<Option<String>> = Vec::with_capacity(rows.len());
+    let mut first_selected: HashMap<String, String> = HashMap::new();
+    let mut canonical_selected: HashMap<String, String> = HashMap::new();
+    for (word, _, lemma) in rows {
+        let key = lemma.map(|lemma| canonical_surface(lemma).to_string());
+        if let Some(key) = &key {
+            if selected.contains(*word) {
+                first_selected
+                    .entry(key.clone())
+                    .or_insert_with(|| (*word).to_string());
+                // A row whose lemma is already canonical keeps the family's
+                // slot: the typed canonical surface is what the batch pass
+                // keeps for a table family (青い over 青). Same-lemma forms
+                // (読みます/読む) have no table entry, so the first typed row
+                // owns the slot — the import creates the lemma from it.
+                if *lemma == Some(key.as_str()) {
+                    canonical_selected
+                        .entry(key.clone())
+                        .or_insert_with(|| (*word).to_string());
+                }
+            }
         }
+        family_of.push(key);
     }
-    let mut first_word: HashMap<String, String> = HashMap::new();
-    for preview in previews.iter() {
-        let Some(key) = family_of.get(&preview.word) else {
-            continue;
-        };
-        first_word
-            .entry(key.clone())
-            .or_insert_with(|| preview.word.clone());
-    }
-    for preview in previews.iter_mut() {
-        let Some(key) = family_of.get(&preview.word) else {
-            continue;
-        };
-        let representative = canonical_word.get(key).or_else(|| first_word.get(key));
-        if representative != Some(&preview.word) {
-            preview.outcome = WordImportOutcome::DuplicateInSelection;
-        }
-    }
+    rows.iter()
+        .enumerate()
+        .map(|(index, (word, base, _))| {
+            if !selected.contains(*word) {
+                return *base;
+            }
+            match &family_of[index] {
+                Some(key) => {
+                    let chosen = canonical_selected
+                        .get(key)
+                        .or_else(|| first_selected.get(key));
+                    match chosen {
+                        Some(chosen) if chosen.as_str() != *word => {
+                            WordImportOutcome::DuplicateInSelection
+                        },
+                        _ => *base,
+                    }
+                },
+                None => *base,
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -248,6 +295,49 @@ mod tests {
         let previews = user.preview_word_imports(&["青".to_string(), "青い".to_string()]);
         assert_eq!(previews[0].outcome, WordImportOutcome::DuplicateInSelection);
         assert_eq!(previews[1].outcome, WordImportOutcome::AlreadyExists);
+    }
+
+    /// The collapse follows the selection: unchecking the い-form frees the
+    /// base — it will be imported as typed, so it is `New`, not a duplicate.
+    #[test]
+    fn unchecking_the_iform_makes_the_base_new() {
+        crate::corpus::real_dictionaries_or_skip!();
+        let user = user_without_cards();
+        let mut previews = user.preview_word_imports(&["青".to_string(), "青い".to_string()]);
+        let selected: HashSet<String> = ["青".to_string()].into_iter().collect();
+
+        resolve_selection_duplicates(&mut previews, &selected);
+
+        assert_eq!(previews[0].outcome, WordImportOutcome::New);
+        assert_eq!(previews[0].base_outcome, WordImportOutcome::New);
+    }
+
+    /// The mirror case: unchecking the canonical spelling leaves the い-form
+    /// as the family's slot and clears its duplicate label.
+    #[test]
+    fn unchecking_the_canonical_keeps_the_variant_as_its_slot() {
+        crate::corpus::real_dictionaries_or_skip!();
+        let user = user_without_cards();
+        let mut previews = user.preview_word_imports(&["青".to_string(), "青い".to_string()]);
+        assert_eq!(previews[0].outcome, WordImportOutcome::DuplicateInSelection);
+        let selected: HashSet<String> = ["青い".to_string()].into_iter().collect();
+
+        resolve_selection_duplicates(&mut previews, &selected);
+
+        assert_eq!(previews[1].outcome, WordImportOutcome::New);
+    }
+
+    /// `DuplicateInSelection` is a selection fact, not a word fact: the base
+    /// outcome of every row stays the standalone classification.
+    #[test]
+    fn collapsed_rows_keep_their_base_outcome() {
+        crate::corpus::real_dictionaries_or_skip!();
+        let user = user_without_cards();
+        let previews = user.preview_word_imports(&["青".to_string(), "青い".to_string()]);
+
+        assert_eq!(previews[0].outcome, WordImportOutcome::DuplicateInSelection);
+        assert_eq!(previews[0].base_outcome, WordImportOutcome::New);
+        assert_eq!(previews[1].base_outcome, WordImportOutcome::New);
     }
 
     #[test]
