@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { When, Then } from "../fixtures";
+import { Given, When, Then } from "../fixtures";
 import { HomePage, LessonPage, WordsPage } from "../../pages";
 import {
   answerTrainingForgot,
@@ -10,6 +10,8 @@ import {
   completeTrainingUntilCriterion,
   runAcquaintancePresentation,
 } from "../../helpers/lesson";
+import { readStoredUser, writeStoredUser } from "../../shots/seed.ts";
+import { measureWordLines, SMALL_KANA } from "../../helpers/kinsoku.ts";
 
 When(
   "пользователь добавил слово из текста {string}",
@@ -98,29 +100,41 @@ Then(
 Then("фронт тренировки показывает слово или аудио", async ({ page }) => {
   const front = page.getByTestId("acquaintance-training-front");
   await front.waitFor({ state: "visible", timeout: 10_000 });
-  // J-итерация: монета 50/50 аудио/текст живёт на фронте яп→рус. В
-  // e2e-среде аудио может быть недоступно — монета тогда даёт текстовый
-  // фронт. Сильный ассерт «ещё не реверсед»: Forward показывает
-  // японское слово ИЛИ кнопку прослушивания; Reverse показал бы
-  // только перевод.
-  const text = (await front.textContent()) ?? "";
-  const showsWord = /[\u3040-\u30ff\u4e00-\u9faf]/.test(text);
-  let showsAudio = false;
+  const japanese = /[\u3040-\u30ff\u4e00-\u9faf]/;
+  const audioButton = front.getByTestId("acquaintance-audio-front-play");
+
+  // Текстовый фронт на Forward даёт и проигрыш монеты при доступном
+  // аудио, и недоступность аудио. Три исхода пробы:
+  //   звук    — кнопка повтора видна, текст слова спрятан;
+  //   тишина  — текстовый фронт со словом, кнопки нет;
+  //   ошибка  — сбой DOM-опроса: исключение падает шаг с причиной.
+  const state = { audioCount: 0, text: "" };
   try {
-    await expect(
-      front.getByTestId("acquaintance-audio-front-play"),
-    ).toBeVisible({
-      timeout: 500,
-    });
-    showsAudio = true;
-  } catch {
-    // Аудио в e2e-среде может быть недоступно — тогда фронт текстовый,
-    // и начальное значение showsAudio остаётся в силе.
+    await expect
+      .poll(
+        async () => {
+          state.audioCount = await audioButton.count();
+          state.text = (await front.textContent()) ?? "";
+          return state.audioCount > 0 || japanese.test(state.text);
+        },
+        { timeout: 1_000, intervals: [50, 100, 200] },
+      )
+      .toBe(true);
+  } catch (error) {
+    throw new Error(
+      `фронт тренировки: сбой DOM-опроса или за 1 с не показаны слово и кнопка аудио: ${String(error)}`,
+      { cause: error },
+    );
   }
-  expect(
-    showsWord || showsAudio,
-    `фронт яп→рус показывает слово или аудио-кнопку, got: ${text}`,
-  ).toBe(true);
+
+  // Текстовую ветку доказал poll: слово видно, кнопки аудио нет.
+  if (state.audioCount > 0) {
+    expect(state.audioCount, "аудио-фронт: ровно одна кнопка повтора").toBe(1);
+    await expect(audioButton, "аудио-фронт: кнопка видима").toBeVisible();
+    expect(state.text, "аудио-фронт прячет японское слово").not.toMatch(
+      japanese,
+    );
+  }
 });
 
 Then("фронт тренировки показывает перевод", async ({ page }) => {
@@ -182,6 +196,82 @@ When("нажимает кнопку показа ответа тренировк
 Then("отображаются кнопки оценки тренировки", async ({ page }) => {
   await expect(page.getByTestId("acquaintance-rating-dont-know")).toBeVisible();
   await expect(page.getByTestId("acquaintance-rating-remember")).toBeVisible();
+});
+
+Then("подписи кнопок оценки не обрезаются", async ({ page }) => {
+  const labels = await page
+    .getByTestId(/acquaintance-rating-/)
+    .locator(".btn-text")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => ({
+        text: node.textContent?.trim() ?? "",
+        clipped: node.scrollWidth > node.clientWidth + 1,
+      })),
+    );
+  expect(labels, "кнопки оценки должны содержать подписи").not.toHaveLength(0);
+  expect(
+    labels.filter((label) => label.clipped),
+    `подписи не должны обрезаться: ${JSON.stringify(labels)}`,
+  ).toEqual([]);
+});
+
+Given("в карточке слова длинное японское слово", async ({ page }) => {
+  // Rewrite the seeded Vocabulary card before the lesson builds its hand:
+  // a one-character word can never wrap, so it cannot falsify kinsoku.
+  const stored = await readStoredUser(page);
+  const user = JSON.parse(stored.value) as {
+    knowledge_set?: {
+      study_cards?: Record<
+        string,
+        { card?: Record<string, { word?: { text?: string } }> }
+      >;
+    };
+  };
+  const cards = Object.values(user.knowledge_set?.study_cards ?? {});
+  const card = cards.find((entry) => entry.card?.Vocabulary?.word);
+  if (!card) throw new Error("seeded vocabulary card is missing");
+  card.card!.Vocabulary!.word!.text = "国際オリンピック委員会";
+  await writeStoredUser(page, stored.key, JSON.stringify(user));
+  await page.reload({ waitUntil: "domcontentloaded" });
+});
+
+Then("крупное слово переносится по правилам kinsoku", async ({ page }) => {
+  const slide = page.getByTestId("acquaintance-word-slide");
+  const next = page.getByTestId("acquaintance-next-btn");
+  for (let i = 0; i < 12; i++) {
+    if (await slide.isVisible().catch(() => false)) break;
+    await next.click({ timeout: 2_000 }).catch(() => undefined);
+    // Bounded wait for the re-render instead of a fixed sleep.
+    await slide
+      .waitFor({ state: "visible", timeout: 700 })
+      .then(() => true)
+      .catch(() => false);
+  }
+  await expect(slide, "сценарий должен дойти до слайда слова").toBeVisible({
+    timeout: 10_000,
+  });
+
+  const word = slide.locator(".word-presentation").first();
+  // <rp> parentheses carry furigana; strip them before matching the surface.
+  const surface = (await word.textContent())?.replace(/\([^)]*\)/g, "") ?? "";
+  expect(
+    surface.includes("国際オリンピック委員会"),
+    `ожидалось длинное слово, получено "${surface}"`,
+  ).toBe(true);
+
+  const geometry = await measureWordLines(word);
+  expect(
+    geometry.lines.length,
+    "слово должно реально переноситься",
+  ).toBeGreaterThan(1);
+  for (const line of geometry.lines) {
+    expect(
+      SMALL_KANA.test(line.first),
+      `строка начинается с "${line.first}"`,
+    ).toBe(false);
+    expect(line.left).toBeGreaterThanOrEqual(geometry.container.left - 2);
+    expect(line.right).toBeLessThanOrEqual(geometry.container.right + 2);
+  }
 });
 
 Then("отображается рука знакомства с карточкой", async ({ page }) => {

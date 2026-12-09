@@ -267,6 +267,38 @@ there are no rerolls for a pinned scenario.
   card carries `quiz-option-*` buttons too, so the shared detector checks
   its player inside an already matched `quiz`.
 
+- **One walk, no budgets.** A pinned scenario walks its hand with the
+  shared `walkPinnedHand` (`scenarios/lesson-view-walk.ts`) or
+  `captureReviewBody` (`scenarios/review-body.ts`): both take the pin and
+  the scenario's goals, and both fail as a drift instead of rerolling.
+  The scenario opens the route and, where the hand has one, completes the
+  acquaintance hand; the walk waits out the boot splash, calls `visit`
+  (the visit acts and frames, it never advances), checks the stop rule
+  and advances the card itself. A card control list of its own
+  (`phrase-dash-run` rates Good, the shared list clicks Again and
+  re-queues the word) is passed as `advances`, not baked into a walk.
+- **The window counts steps.** A step is the question side of a card
+  together with its reveal and advance; the answer side takes no step. A
+  screen without a kind but with an advance control takes a step and is
+  not a drift — the walk must get past it. That includes the result screen
+  the walk's own advance click produced (a multi quiz: submit unmounts the
+  options, the result keeps `quiz-feedback-strip` and the next button) and
+  an unavailable example card. A card that was still loading its sentence
+  when the step entered names no kind (the example card renders its root
+  alone), and when it names itself during the visit the walk re-reads the
+  kind and takes that step by the card's own controls — never by the
+  kindless pair. A writing card reveals by drawing strokes,
+  has no advance control, and ends the walk. Scenarios that drive their own
+  loop (`lesson-phrase-listen`, `lesson-example-recall`) count cards, not
+  steps: `atCard` is a 1-based card number.
+- **Drift, not reroll.** Every frame a pinned scenario promises is a goal:
+  a frame whose marker does not settle leaves the goal open, and the run
+  ends with `pinned lesson drifted: scenario goals […]` naming the
+  procedure. A lost click or a missing control is never a reroll.
+- **The example audio mode is told by the DOM**: the text question side
+  renders `span.furigana-text` (`ExampleRubyText`), the audio mode renders
+  the listen copy alone. A locale copy is not a discriminator.
+
 ### Screen examiner (`--examine`, pre-release manual testing)
 
 `capture --examine` sends every captured screen through a local d3

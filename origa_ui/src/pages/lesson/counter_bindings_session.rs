@@ -309,7 +309,7 @@ pub fn CounterBindingsSession(
                         // (10本 → «じゅうほん» вместо «じゅっぽん») — только
                         // реестр.
                         <p
-                            class="font-serif text-6xl text-[var(--fg-black)] break-words"
+                            class="font-serif text-6xl text-[var(--fg-black)] word-presentation"
                             data-testid="counter-binding-answer"
                         >
                             <span data-testid="counter-binding-answer-reading">

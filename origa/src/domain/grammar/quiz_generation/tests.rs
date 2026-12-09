@@ -303,12 +303,13 @@ mod generate_grammar_practice_questions {
             .apply_review(memory, Rating::Good);
     }
 
-    /// The practice takes the FIRST part of speech of the rule, and that
-    /// order is the declaration order of `PartOfSpeech`, not the hash
-    /// layout of the parsed map. Thirty-two fresh parses make a lucky
-    /// layout a one-in-a-million event.
+    /// The practice takes the FIRST part of speech of the rule. That order
+    /// is the declaration order of `PartOfSpeech`, not the hash layout of
+    /// the parsed map — the ordering itself is proven by
+    /// `apply_to_is_ordered_whatever_the_map_order_of_the_entry`
+    /// (`dictionary::grammar`), so one parse is enough here.
     #[test]
-    fn a_multi_pos_rule_takes_its_first_part_of_speech_in_every_parse() {
+    fn multi_pos_rule_practice_takes_its_first_declared_part_of_speech() {
         crate::corpus::real_dictionaries_or_skip!();
         use rand::SeedableRng;
 
@@ -317,7 +318,6 @@ mod generate_grammar_practice_questions {
         let rule_id = Ulid::from_string("01G000000000000000WG000000").expect("rule id");
         let rule = crate::dictionary::grammar::get_rule_by_id(&rule_id)
             .expect("the corpus rule ～すぎる must be in the pinned corpus");
-        let json = serde_json::to_string(rule).expect("rule json");
         let mut ks = KnowledgeSet::new();
         for word in ["食べる", "飲む", "読む"] {
             add_known_vocab(&mut ks, word);
@@ -325,25 +325,20 @@ mod generate_grammar_practice_questions {
         for word in ["大きい", "高い", "新しい"] {
             add_known_vocab(&mut ks, word);
         }
+        let mut rng = rand::rngs::StdRng::seed_from_u64(0);
 
-        // Act + Assert
-        for round in 0u64..32 {
-            let fresh: GrammarRule = serde_json::from_str(&json).expect("parse the rule");
-            let mut rng = rand::rngs::StdRng::seed_from_u64(round);
-            let questions =
-                generate_grammar_practice_questions(&fresh, &ks, 3, &mut rng).expect("questions");
+        // Act
+        let questions =
+            generate_grammar_practice_questions(rule, &ks, 3, &mut rng).expect("questions");
 
+        // Assert
+        assert!(!questions.is_empty(), "the practice has questions");
+        for question in &questions {
             assert!(
-                !questions.is_empty(),
-                "round {round}: the practice has questions"
+                ["食べる", "飲む", "読む"].contains(&question.word_text()),
+                "the rule takes its verb, got {}",
+                question.word_text()
             );
-            for question in &questions {
-                assert!(
-                    ["食べる", "飲む", "読む"].contains(&question.word_text()),
-                    "round {round}: the rule takes its verb, got {}",
-                    question.word_text()
-                );
-            }
         }
     }
 

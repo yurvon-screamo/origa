@@ -119,13 +119,18 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     route: "/lesson",
     locale: "ru-RU",
     preset: "due-corpus",
+    lessonSeed: {
+      seed: 3,
+      expect: { kind: "yesno", withinCards: 10 },
+      note: "the kanji hand deals a random view mix; this seed puts yesno and the single-select quiz ahead of the writing card, so both result frames land",
+    },
   },
   "counter-scoring": {
     id: "counter-scoring",
     title: "Карточка счётчика в разметке",
     route: "/onboarding",
     locale: "ru-RU",
-    preset: "scoring-n5",
+    preset: "counter-scoring",
   },
   "counters-detail": {
     id: "counters-detail",
@@ -236,6 +241,11 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     route: "/phrases",
     locale: "ru-RU",
     preset: "phrase-dash-run",
+    lessonSeed: {
+      seed: 1,
+      expect: { kind: "normal", withinCards: 3 },
+      note: "the phrase front is the Normal view of the phrase card (15%); the seed orders it instead of the old attempts loop",
+    },
   },
   profile: {
     id: "profile",
@@ -336,6 +346,11 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     route: "/lesson",
     locale: "ru-RU",
     preset: "due-examples",
+    lessonSeed: {
+      seed: 2,
+      expect: { kind: "example", withinCards: 3 },
+      note: "due-examples holds exactly three example cards; the seed puts the audio mode on a card that is not the first one (the first may come up unavailable, #2104)",
+    },
   },
   "lesson-phrase-listen": {
     id: "lesson-phrase-listen",
@@ -355,6 +370,11 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     route: "/lesson",
     locale: "ru-RU",
     preset: "due-words",
+    lessonSeed: {
+      seed: 1,
+      expect: { kind: "audio-recall", withinCards: 10 },
+      note: "audio recall is one of the late-stage vocabulary views; the seed fixes which card carries it",
+    },
   },
   "lesson-quiz-multi": {
     id: "lesson-quiz-multi",
@@ -362,6 +382,11 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     route: "/lesson",
     locale: "ru-RU",
     preset: "due-corpus",
+    lessonSeed: {
+      seed: 4,
+      expect: { kind: "quiz", withinCards: 10 },
+      note: "the multi-choice quiz is the kanji reading quiz (a fifth of the hand); the seed orders it ahead of the writing card",
+    },
   },
   "lesson-card-reversed": {
     id: "lesson-card-reversed",

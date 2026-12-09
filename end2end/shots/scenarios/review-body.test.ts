@@ -3,9 +3,14 @@ import { test } from "node:test";
 
 import type { BrowserContext, Locator, Page } from "@playwright/test";
 
-import { captureReviewBody, detectKind, detectKindNow } from "./review-body.ts";
+import {
+  captureReviewBody,
+  clickFirstVisible,
+  detectKind,
+  detectKindNow,
+} from "./review-body.ts";
 import { lessonReviewBodyScenario } from "./lesson-review-body.ts";
-import { requiredPin } from "../pin.ts";
+import { requiredPin, type LessonKind } from "../pin.ts";
 import type { ShotContext, ShotSink } from "../types.ts";
 import type { ShotEntry } from "../manifest.ts";
 
@@ -146,6 +151,18 @@ function fakeSink(): ShotSink & { names: string[] } {
   };
 }
 
+/**
+ * A pinned target of the walk: the order it must meet and the frames it
+ * must capture inside the window.
+ */
+function pinned(
+  kind: LessonKind,
+  withinCards = 6,
+  goals: string[] = [],
+): { expect: { kind: LessonKind; withinCards: number }; goals: Set<string> } {
+  return { expect: { kind, withinCards }, goals: new Set(goals) };
+}
+
 const el = (testid: string): FakeElement => ({ tag: "div", testid });
 const revealScreen: FakeScreen = [el("lesson-show-answer-btn")];
 const yesnoScreen: FakeScreen = [el("yesno-yes-btn"), el("yesno-no-btn")];
@@ -170,30 +187,41 @@ test("a writing card holding the first screen stops the walk honestly — no sta
   const page = new FakePage([[writingScreen, revealScreen]]);
   const sink = fakeSink();
 
-  const kinds = await captureReviewBody(page as unknown as Page, sink, 6);
+  const kinds = await captureReviewBody(
+    page as unknown as Page,
+    sink,
+    pinned("writing"),
+  );
 
   assert.deepEqual(kinds, new Set());
   assert.deepEqual(sink.names, []);
 });
 
-test("a run of normal cards is captured and counted", async () => {
+test("the walk stops on the first captured card once the order is met", async () => {
+  // The pinned hand is ordered by the catalog: a fixed window and a met
+  // order mean the rest of the hand is not sampled.
   const page = new FakePage([normalLesson(2)]);
   const sink = fakeSink();
 
-  const kinds = await captureReviewBody(page as unknown as Page, sink, 6);
+  const kinds = await captureReviewBody(
+    page as unknown as Page,
+    sink,
+    pinned("normal"),
+  );
 
   assert.deepEqual(kinds, new Set(["normal"]));
-  assert.deepEqual(sink.names, [
-    "review-body-normal-1",
-    "review-body-normal-2",
-  ]);
+  assert.deepEqual(sink.names, ["review-body-normal-1"]);
 });
 
 test("a writing card deeper in the lesson stops with the frames already collected", async () => {
   const page = new FakePage([[...normalLesson(2).slice(0, 4), writingScreen]]);
   const sink = fakeSink();
 
-  const kinds = await captureReviewBody(page as unknown as Page, sink, 6);
+  const kinds = await captureReviewBody(
+    page as unknown as Page,
+    sink,
+    pinned("writing", 6, ["normal"]),
+  );
 
   assert.deepEqual(kinds, new Set(["normal"]));
   assert.deepEqual(sink.names, [
@@ -207,7 +235,7 @@ test("a genuinely unknown first card must still fail loudly", async () => {
   const sink = fakeSink();
 
   await assert.rejects(
-    captureReviewBody(page as unknown as Page, sink, 6),
+    captureReviewBody(page as unknown as Page, sink, pinned("normal")),
     /did not reveal its first card/,
   );
 });
@@ -228,7 +256,11 @@ test("a quiz frame is taken while the options are still on screen", async () => 
     return { screen: name, file: "fake.png" } as unknown as ShotEntry;
   };
 
-  const kinds = await captureReviewBody(page as unknown as Page, sink, 6);
+  const kinds = await captureReviewBody(
+    page as unknown as Page,
+    sink,
+    pinned("quiz"),
+  );
 
   assert.deepEqual(kinds, new Set(["quiz"]));
   assert.deepEqual(sink.names, ["review-body-quiz-1"]);
@@ -246,7 +278,11 @@ test("an unsettled marker does not count the kind, but the walk goes on", async 
     return { screen: name, file: "" } as unknown as ShotEntry;
   };
 
-  const kinds = await captureReviewBody(page as unknown as Page, sink, 6);
+  const kinds = await captureReviewBody(
+    page as unknown as Page,
+    sink,
+    pinned("normal"),
+  );
 
   assert.deepEqual(kinds, new Set());
   assert.deepEqual(sink.names, ["review-body-normal-1"]);
@@ -264,7 +300,11 @@ test("a yes/no frame is taken while the ДА/НЕТ row is still on screen", asy
     return { screen: name, file: "fake.png" } as unknown as ShotEntry;
   };
 
-  const kinds = await captureReviewBody(page as unknown as Page, sink, 6);
+  const kinds = await captureReviewBody(
+    page as unknown as Page,
+    sink,
+    pinned("yesno"),
+  );
 
   assert.deepEqual(kinds, new Set(["yesno"]));
   assert.deepEqual(sink.names, ["review-body-yesno-1"]);
@@ -284,7 +324,11 @@ test("a control-less screen with a next button advances instead of breaking the 
   ]);
   const sink = fakeSink();
 
-  const kinds = await captureReviewBody(page as unknown as Page, sink, 6);
+  const kinds = await captureReviewBody(
+    page as unknown as Page,
+    sink,
+    pinned("normal"),
+  );
 
   assert.deepEqual(kinds, new Set(["normal"]));
   assert.deepEqual(sink.names, ["review-body-normal-2"]);
@@ -299,7 +343,11 @@ test("an unknown kind is advanced past without a frame", async () => {
   ]);
   const sink = fakeSink();
 
-  const kinds = await captureReviewBody(page as unknown as Page, sink, 6);
+  const kinds = await captureReviewBody(
+    page as unknown as Page,
+    sink,
+    pinned("normal"),
+  );
 
   assert.deepEqual(kinds, new Set(["normal"]));
   assert.deepEqual(sink.names, ["review-body-normal-2"]);
@@ -321,7 +369,11 @@ test("an example card is named by the walk and framed on its question side", asy
     return { screen: name, file: "fake.png" } as unknown as ShotEntry;
   };
 
-  const kinds = await captureReviewBody(page as unknown as Page, sink, 6);
+  const kinds = await captureReviewBody(
+    page as unknown as Page,
+    sink,
+    pinned("example"),
+  );
 
   assert.deepEqual(kinds, new Set(["example"]));
   assert.deepEqual(sink.names, ["review-body-example-1"]);
@@ -347,7 +399,11 @@ test("a grammar quiz is named grammar-quiz, not quiz", async () => {
     return { screen: name, file: "fake.png" } as unknown as ShotEntry;
   };
 
-  const kinds = await captureReviewBody(page as unknown as Page, sink, 6);
+  const kinds = await captureReviewBody(
+    page as unknown as Page,
+    sink,
+    pinned("grammar-quiz"),
+  );
 
   assert.deepEqual(kinds, new Set(["grammar-quiz"]));
   assert.deepEqual(sink.names, ["review-body-grammar-quiz-1"]);
@@ -360,7 +416,11 @@ test("no advance control after a frame ends the walk quietly, keeping the frame"
   ]);
   const sink = fakeSink();
 
-  const kinds = await captureReviewBody(page as unknown as Page, sink, 6);
+  const kinds = await captureReviewBody(
+    page as unknown as Page,
+    sink,
+    pinned("normal"),
+  );
 
   assert.deepEqual(kinds, new Set(["normal"]));
   assert.deepEqual(sink.names, ["review-body-normal-1"]);
@@ -377,7 +437,7 @@ test("the walk stops early once the order and the goals are captured", async () 
   ]);
   const sink = fakeSink();
 
-  const kinds = await captureReviewBody(page as unknown as Page, sink, 30, {
+  const kinds = await captureReviewBody(page as unknown as Page, sink, {
     expect: yesnoOrder,
     goals: normalGoal,
   });
@@ -393,7 +453,7 @@ test("a pinned walk does not stop on its goal before the order is in", async () 
   ]);
   const sink = fakeSink();
 
-  await captureReviewBody(page as unknown as Page, sink, 30, {
+  await captureReviewBody(page as unknown as Page, sink, {
     expect: yesnoOrder,
     goals: normalGoal,
   });
@@ -406,7 +466,7 @@ test("a pinned hand that never dealt the order fails as a drift, frames kept", a
   const sink = fakeSink();
 
   await assert.rejects(
-    captureReviewBody(page as unknown as Page, sink, 10, {
+    captureReviewBody(page as unknown as Page, sink, {
       expect: yesnoOrder,
       goals: normalGoal,
     }),
@@ -426,7 +486,7 @@ test("the order met on an early exit but a goal without its frame is a drift", a
   const sink = fakeSink();
 
   await assert.rejects(
-    captureReviewBody(page as unknown as Page, sink, 10, {
+    captureReviewBody(page as unknown as Page, sink, {
       expect: yesnoOrder,
       goals: normalGoal,
     }),
@@ -439,7 +499,7 @@ test("the order met inside the window passes even when the walk ends sooner", as
   const page = new FakePage([[yesnoScreen, ratingScreen, completeScreen]]);
   const sink = fakeSink();
 
-  await captureReviewBody(page as unknown as Page, sink, 10, {
+  await captureReviewBody(page as unknown as Page, sink, {
     expect: yesnoOrder,
     goals: new Set(),
   });
@@ -497,6 +557,28 @@ test("the instant detector keeps the priority of the waiting one", async () => {
   assert.equal(await detectKindNow(page as unknown as Page), "phrase-listen");
   page.advance();
   assert.equal(await detectKindNow(page as unknown as Page), "quiz");
+});
+
+test("a lost click falls through to the next control", async () => {
+  const clicked: string[] = [];
+  const page = {
+    getByTestId: (id: string) => ({
+      waitFor: async () => undefined,
+      click: async () => {
+        clicked.push(id);
+        if (id === "first-control") throw new Error("detached element");
+      },
+    }),
+  };
+
+  assert.equal(
+    await clickFirstVisible(page as unknown as Page, [
+      "first-control",
+      "second-control",
+    ]),
+    "second-control",
+  );
+  assert.deepEqual(clicked, ["first-control", "second-control"]);
 });
 
 const scenarioContext = (page: FakePage) => {

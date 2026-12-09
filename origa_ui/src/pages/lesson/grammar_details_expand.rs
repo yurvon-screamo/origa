@@ -81,6 +81,7 @@ pub fn GrammarDetailsExpand(
                                         title=how_to_form_title.get()
                                         content=content.how_to_form().to_string()
                                         known_kanji=known_kanji_stored.get_value()
+                                        scroll_tables=true
                                     />
                                     <GrammarSection
                                         title=examples_title.get()
@@ -125,7 +126,12 @@ pub fn GrammarDetailsExpand(
 }
 
 #[component]
-fn GrammarSection(title: String, content: String, known_kanji: HashSet<char>) -> impl IntoView {
+fn GrammarSection(
+    title: String,
+    content: String,
+    known_kanji: HashSet<char>,
+    #[prop(default = false)] scroll_tables: bool,
+) -> impl IntoView {
     let title_stored = StoredValue::new(title);
     let content_stored = StoredValue::new(content);
     let kanji_stored = StoredValue::new(known_kanji);
@@ -138,6 +144,13 @@ fn GrammarSection(title: String, content: String, known_kanji: HashSet<char>) ->
                     <MarkdownText
                         content=Signal::derive(move || content_stored.get_value())
                         known_kanji=kanji_stored.get_value()
+                        class=Signal::derive(move || {
+                            if scroll_tables {
+                                "markdown-table-scroll".to_string()
+                            } else {
+                                String::new()
+                            }
+                        })
                     />
                 </div>
             </div>

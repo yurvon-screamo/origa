@@ -34,7 +34,7 @@ export const lessonReviewBodyScenario: ShotScenario = {
       .waitFor({ state: "visible", timeout: 45_000 })
       .catch(() => undefined);
 
-    await captureReviewBody(page, sink, pin.expect.withinCards, {
+    await captureReviewBody(page, sink, {
       expect: pin.expect,
       goals: PIN_GOALS,
     });
