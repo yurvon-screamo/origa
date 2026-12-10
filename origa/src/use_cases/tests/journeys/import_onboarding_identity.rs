@@ -146,9 +146,10 @@ struct CorpusSet {
 
 /// Every corpus set that carries any surface of a frozen-table family.
 ///
-/// All sets, no size cap: the five JLPT lists and the Spy Family episodes
-/// carry the same families as the small lesson sets, and the recorded run
-/// of the whole set directory (~650 sets) stays inside a second.
+/// All sizes, no cap: the five JLPT lists and the Spy Family episodes carry
+/// the same families as the small lesson sets. One full-pipeline run per set
+/// keeps the cost at a few seconds (the measured run: ~3 s per-set, ~5 s for
+/// the batch journey on the seeded corpus).
 fn corpus_sets_with_a_family_member() -> Vec<CorpusSet> {
     let root = cdn_dir().join("well_known_set");
     let meta: Vec<serde_json::Value> = serde_json::from_str(
@@ -390,10 +391,16 @@ async fn corpus_sets_with_both_forms_import_the_canonical_spelling() {
     )
     .await;
 
-    // Assert: the batch keeps the canonical spelling, not just one card.
+    // Assert: the batch keeps the canonical spelling and no identity pair.
     assert!(
         result.created_vocabulary > 0,
         "the import must create cards, otherwise the journey is vacuous"
+    );
+    let report = scan_duplicate_cards(user.knowledge_set());
+    assert!(
+        report.groups.is_empty(),
+        "the batch left identity pairs: {:?}",
+        report.groups
     );
     assert_eq!(
         family_keyed_surfaces(&user),
