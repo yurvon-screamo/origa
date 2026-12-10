@@ -635,3 +635,180 @@ def test_cross_token_substring_is_not_registered(tmp_path, furigana):
 
     # Assert
     assert matches.get("中立", {}) == {}
+
+
+# ---------------------------------------------------------------------------
+# Reading collisions in the index path (uwuwu#1999)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def reading_collision_furigana(monkeypatch):
+    # 値 and 寝 share the reading ね; the B-line below also carries 値段.
+    monkeypatch.setattr(
+        gen,
+        "load_furigana",
+        lambda: ({"値": {"ね"}, "寝": {"ね"}}, {"ね": {"値", "寝"}}),
+    )
+
+
+def test_index_hit_on_misaligned_reading_loses_positive_offset(
+    tmp_path, reading_collision_furigana
+):
+    # Arrange: the ね reading of the 寝 token hits 値, whose surface occurs
+    # inside the 値段 token — the raw find() span [0,1) is not token-aligned.
+    pairs = [("値段を見て寝た。", "値段(ねだん) を 見(み) て 寝(ね) た")]
+
+    # Act
+    _, matches = _parse(tmp_path, pairs, {"値": "N4", "寝": "N5"})
+
+    # Assert: no offset points at a token that does not carry this word.
+    assert matches["値"][0] == [-1, -1]
+
+
+def test_index_hit_on_aligned_surface_keeps_positive_offset(tmp_path, furigana):
+    # Arrange: 値 is hit by its own surfaced form (the reading is irrelevant).
+    pairs = [("値が上がった。", "値(ね) が 上がっ(あがっ) た")]
+
+    # Act
+    _, matches = _parse(tmp_path, pairs, {"値": "N4"})
+
+    # Assert: an aligned surface keeps a positive offset.
+    assert matches["値"][0] == [0, 1]
+
+
+@pytest.mark.parametrize(
+    ("word", "ja", "bline", "offset"),
+    [
+        (
+            "一段と",
+            "ゲームで一段と盛り上がった。",
+            "ゲーム で(#2028980) 一段(いちだん)[01]{一段と} 盛り上がる[02]{盛り上がった}",
+            [4, 7],
+        ),
+        (
+            "主な",
+            "彼はその計画の主な目的を説明した。",
+            "彼(かれ)[01] は 其の[01]{その} 計画 の 主(おも){主な} 目的 を 説明 為る(する){した}",
+            [7, 9],
+        ),
+        (
+            "小包み",
+            "彼女は難民のために古着の小包みを送った。",
+            "彼女[01] は 難民 の 為に{ために} 古着 の 小包{小包み} を 送る{送った}",
+            [12, 15],
+        ),
+        (
+            "身体",
+            "彼は非常に身体が弱くて力仕事はできなかった。",
+            "彼(かれ)[01] は 非常に 体(からだ){身体} が(#2028930) 弱い{弱くて} "
+            + "力仕事~ は 出来る{できなかった}",
+            [5, 7],
+        ),
+        (
+            "コンピューター",
+            "彼は新しいコンピューターを買ったらしい。",
+            "彼(かれ)[01] は 新しい コンピュータ{コンピューター} を 買う[01]{買った} らしい",
+            [5, 12],
+        ),
+        (
+            "一段",
+            "ゲームで一段と盛り上がった。",
+            "ゲーム で(#2028980) 一段(いちだん)[01]{一段と} 盛り上がる[02]{盛り上がった}",
+            [4, 6],
+        ),
+        (
+            "エスカレーター",
+            "上りのエスカレーターはどこですか？",
+            "上り[01]{上りの} エスカレーター{エスカレータ}~ は 何処{どこ} ですか",
+            [3, 10],
+        ),
+        (
+            "にも",
+            "申込書は全ページにもれなく記入する必要がある。",
+            "申込書 は 全 頁(ページ)[01]{ページ} にも{に} 漏れなく{もれなく}~ "
+            + "記入 為る(する){する} 必要[02] が(#2028930)[01] 有る{ある}",
+            [8, 10],
+        ),
+    ],
+)
+def test_braced_surface_token_keeps_its_full_span(
+    tmp_path, furigana, word, ja, bline, offset
+):
+    # Arrange: the dictionary base is a substring of the actual braced surface
+    # (or occurs elsewhere in the sentence); its span must not truncate the word.
+    # Act
+    _, matches = _parse(tmp_path, [(ja, bline)], {word: "N4"})
+
+    # Assert: the full surface is token-aligned and keeps its example offset.
+    assert matches[word][0] == offset
+
+
+# ---------------------------------------------------------------------------
+# Offset-less hits keep the word in `holes` (uwuwu#2121)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def compound_collision_furigana(monkeypatch):
+    # An artificial shared reading makes これ以上 an index hit without its
+    # surface: the word gets [-1,-1] and must stay searchable in later lines.
+    monkeypatch.setattr(
+        gen,
+        "load_furigana",
+        lambda: (
+            {"これ以上": {"これいじょう"}, "寝": {"これいじょう"}},
+            {"これいじょう": {"これ以上", "寝"}},
+        ),
+    )
+
+
+def test_offsetless_index_hit_stays_in_holes_for_a_later_aligned_sentence(
+    tmp_path, compound_collision_furigana
+):
+    # Arrange: line 0 hits これ以上 by reading only; line 1 surfaces it across
+    # two B-line tokens (so the substring pass is the only path to the ref).
+    pairs = [
+        ("値段を見て寝た。", "値段(ねだん) を 見(み) て 寝(これいじょう) た"),
+        (
+            "彼はこれ以上歩けない。",
+            "彼(かれ)[01] は 此れ[01]{これ} 以上 歩く{歩けない} 。",
+        ),
+    ]
+
+    # Act
+    _, matches = _parse(tmp_path, pairs, {"これ以上": "N3"})
+
+    # Assert: the offset-less hit does not close the word to the second line.
+    assert matches["これ以上"] == {0: [-1, -1], 1: [2, 6]}
+
+
+def test_substring_pass_ignores_a_misaligned_first_occurrence(tmp_path, furigana):
+    # Arrange: the first これ以上 sits inside the token これ以上は; the second
+    # one spans the aligned tokens 此れ{これ} + 以上.
+    ja = "これ以上は言えない。彼はこれ以上歩けない。"
+    bline = (
+        "これ以上は~ 言う{言えない} 。 彼(かれ) は 此れ[01]{これ} "
+        "以上 歩く{歩けない} 。"
+    )
+
+    # Act
+    _, matches = _parse(tmp_path, [(ja, bline)], {"これ以上": "N3"})
+
+    # Assert: the aligned occurrence wins over the earlier misaligned one.
+    assert matches["これ以上"] == {0: [12, 16]}
+
+
+def test_index_hit_ignores_a_misaligned_first_occurrence(
+    tmp_path, reading_collision_furigana
+):
+    # Arrange: the first 値 is inside the 値段 token; the second one is its own
+    # surfaced token and carries the ね reading that produces the index hit.
+    ja = "値段を見て値が上がった。"
+    bline = "値段(ねだん) を 見(み) て 値(ね) が 上がっ(あがっ) た"
+
+    # Act
+    _, matches = _parse(tmp_path, [(ja, bline)], {"値": "N4"})
+
+    # Assert: an aligned occurrence exists, so no offset-less ref is written.
+    assert matches["値"] == {0: [5, 6]}

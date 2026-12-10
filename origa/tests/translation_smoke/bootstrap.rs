@@ -31,10 +31,11 @@ pub fn cdn_path(components: &[&str]) -> PathBuf {
 /// Loads tokenizer / vocabulary / grammar dictionaries exactly once.
 ///
 /// Returns ``true`` when all three stores end up loaded, ``false`` when any of
-/// the gitignored ``cdn/`` artifacts is absent so callers can decide whether
-/// to skip the test gracefully. A malformed store still panics — corrupt data
-/// is a real error, not a missing-environment condition.
-pub fn ensure_all_dictionaries() -> bool {
+/// the corpus artifacts is absent so callers can bail out locally. In CI the
+/// artifact guarantees all three, so absence is a hard failure — a green
+/// suite must mean the translation pipeline was exercised. A malformed store
+/// still panics — corrupt data is a real error, not a missing-environment.
+pub fn ensure_all_dictionaries(what: &str) -> bool {
     if is_dictionary_loaded() && is_vocabulary_loaded() && is_grammar_loaded() {
         return true;
     }
@@ -45,7 +46,33 @@ pub fn ensure_all_dictionaries() -> bool {
             && try_load_vocabulary_dictionary()
             && try_load_grammar_dictionary();
     });
-    loaded && is_dictionary_loaded() && is_vocabulary_loaded() && is_grammar_loaded()
+    if loaded && is_dictionary_loaded() && is_vocabulary_loaded() && is_grammar_loaded() {
+        return true;
+    }
+
+    let ingredients = [
+        (
+            format!("{what} SudachiDict"),
+            cdn_path(&["dictionaries", origa::domain::SUDACHIDICT_DIR]),
+        ),
+        (
+            format!("{what} vocabulary"),
+            cdn_path(&["dictionary", "chunk_01.json"]),
+        ),
+        (
+            format!("{what} grammar"),
+            cdn_path(&["grammar", "grammar_v3.json"]),
+        ),
+    ];
+    for (label, path) in &ingredients {
+        if !origa::corpus::corpus_available(label, path) {
+            return false;
+        }
+    }
+    panic!(
+        "{what}: corpus ingredients under {} are readable but dictionaries did not load",
+        cdn_dir().display()
+    );
 }
 
 fn try_load_tokenizer_dictionary() -> bool {

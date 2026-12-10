@@ -520,9 +520,16 @@ input[type="submit"],
   border-color: var(--fg-black);
 }
 
+/* An active filter keeps its fill under the cursor: flipping it to paper
+   would erase the only mark of the current selection. */
 .tag-clickable.tag-filled:hover {
-  background: var(--bg-paper);
-  color: var(--fg-black);
+  background: var(--fg-black);
+  color: var(--bg-paper);
+  border-color: var(--fg-black);
+}
+
+.tag-clickable.tag-filled:hover::before {
+  opacity: 0;
 }
 
 .tag-clickable.tag-olive {
@@ -2002,6 +2009,15 @@ input[type="submit"],
   color: var(--fg-muted);
 }
 
+/* Large Japanese words: keep UAX #14 strict kinsoku so a small kana never
+   starts a line. Requires a non-empty lang on the element or an ancestor
+   (origa_ui/index.html sets lang="ru"). */
+.word-presentation {
+  overflow-wrap: normal;
+  word-break: normal;
+  line-break: strict;
+}
+
 /* <rt> holds ruby readings (an annotation), not base text — exclude it from
    selection so copying a phrase yields 答えて, not 答えコタエて (#178). */
 rt {
@@ -2337,6 +2353,38 @@ rt {
   padding: 24px 0;
 }
 
+/* On a phone the three filter rows wrap into five or six lines and push
+   the first card below the fold. Keep one row per axis and scroll it
+   sideways instead; the active chip stays the first or second one. */
+@media (max-width: 640px) {
+  .sets-filters {
+    margin-bottom: 12px;
+  }
+
+  .sets-filters > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 10px;
+  }
+
+  /* Two classes beat the later single-class .flex-wrap / .gap-2 utilities
+     generated in the utilities block below this file. */
+  .sets-filters .sets-filter-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    scrollbar-width: none;
+  }
+
+  .sets-filters .sets-filter-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .sets-filter-row .tag {
+    flex-shrink: 0;
+    padding: 6px 10px;
+    font-size: var(--text-label-sm);
+  }
+}
+
 .sets-group {
   margin-bottom: 32px;
 }
@@ -2474,6 +2522,19 @@ rt {
   border: 1px solid var(--border-light);
   padding: 0.5em;
   text-align: left;
+  /* The parent's emergency breakers split Russian words mid-token. Reset
+     them here; CJK wrapping stays legal, kinsoku forbids a leading small kana. */
+  word-break: normal;
+  overflow-wrap: normal;
+  line-break: strict;
+}
+
+/* Only the "how to form" call sites opt in (the other three expanded-grammar
+   sections stay plain): a wide table scrolls inside its own card instead of
+   widening the page. */
+.markdown-table-scroll > div {
+  overflow-x: auto;
+  min-width: 0;
 }
 
 .markdown-text th {
@@ -2611,6 +2672,22 @@ rt {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
+}
+
+/* Long lesson labels with a kbd hint wrap on narrow windows instead of
+   ellipsing. Height stays at or above the existing ~40px mobile button. */
+@media (max-width: 639px) {
+  .btn.btn-multiline {
+    height: auto;
+    min-height: 40px;
+  }
+
+  .btn.btn-multiline .btn-text {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.4;
+  }
 }
 
 .btn-text-hidden {
@@ -5688,7 +5765,8 @@ rt {
   background: var(--bg-paper);
   border: 1px solid var(--border-dark);
   position: relative;
-  transition: transform var(--anima-duration-normal) var(--anima-ease-paper);
+  top: 0;
+  transition: top var(--anima-duration-normal) var(--anima-ease-paper);
 }
 
 .kanji-card::after {
@@ -5703,8 +5781,10 @@ rt {
   background: var(--bg-aged);
 }
 
+/* Same shadow-stack rule as .grammar-card: keep hover off transform. */
 .kanji-card:hover {
-  transform: translateY(-2px);
+  transform: none;
+  top: -2px;
 }
 
 .kanji-card-link {
@@ -5878,7 +5958,8 @@ rt {
   background: var(--bg-paper);
   border: 1px solid var(--border-dark);
   position: relative;
-  transition: transform var(--anima-duration-normal) var(--anima-ease-paper);
+  top: 0;
+  transition: top var(--anima-duration-normal) var(--anima-ease-paper);
 }
 
 .counter-card::after {
@@ -5893,8 +5974,10 @@ rt {
   background: var(--bg-aged);
 }
 
+/* Same shadow-stack rule as .grammar-card: keep hover off transform. */
 .counter-card:hover {
-  transform: translateY(-2px);
+  transform: none;
+  top: -2px;
 }
 
 .counter-card-link {
@@ -6244,7 +6327,11 @@ rt {
   background: var(--bg-paper);
   border: 1px solid var(--border-dark);
   position: relative;
-  transition: transform var(--anima-duration-normal) var(--anima-ease-paper);
+  /* Same offset-shadow rule as the other list cards: transform on hover
+     would make a stacking context and the beige ::after would cover the
+     paper background. */
+  top: 0;
+  transition: top var(--anima-duration-normal) var(--anima-ease-paper);
 }
 
 .word-card::after {
@@ -6260,7 +6347,8 @@ rt {
 }
 
 .word-card:hover {
-  transform: translateY(-2px);
+  transform: none;
+  top: -2px;
 }
 
 .word-card-body {
@@ -6386,6 +6474,7 @@ rt {
        popup of the previous card (its z-index is scoped inside that card's
        context) — the popup buttons became unclickable whenever the pointer
        path crossed this card. */
+  top: 0;
   transition: top var(--anima-duration-normal) var(--anima-ease-paper);
 }
 
@@ -6511,7 +6600,9 @@ rt {
   background: var(--bg-paper);
   border: 1px solid var(--border-dark);
   position: relative;
-  transition: transform var(--anima-duration-normal) var(--anima-ease-paper);
+  /* An explicit start value is required: auto -> -2px does not animate. */
+  top: 0;
+  transition: top var(--anima-duration-normal) var(--anima-ease-paper);
 }
 
 .grammar-card::after {
@@ -6526,8 +6617,13 @@ rt {
   background: var(--bg-aged);
 }
 
+/* The offset frame is a ::after with z-index: -1. A transform on hover
+   makes the card a stacking context, so that beige layer paints over the
+   paper background and the rule box looks detached from the frame. Shift
+   by `top` instead — the card is already positioned, no stacking context. */
 .grammar-card:hover {
-  transform: translateY(-2px);
+  transform: none;
+  top: -2px;
 }
 
 .grammar-card-link {
@@ -6699,6 +6795,20 @@ rt {
   text-align: left;
   font-size: 13px;
   letter-spacing: 0.05em;
+}
+
+/* List cards sit over the aged offset frame. The pale label token and the
+   aged bar track both vanish against it, so the card scope raises them. */
+.grammar-card-footer .fsrs-label,
+.kanji-card-footer .fsrs-label,
+.counter-card-footer .fsrs-label {
+  color: var(--fg-muted);
+}
+
+.grammar-card-footer .fsrs-bar,
+.kanji-card-footer .fsrs-bar,
+.counter-card-footer .fsrs-bar {
+  background: var(--border-light);
 }
 
 /* Responsive — mobile cards */

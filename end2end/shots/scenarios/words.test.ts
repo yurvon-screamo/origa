@@ -44,8 +44,27 @@ function context(): ShotContext {
       waitForTimeout: async (ms: number) => {
         calls.push(`timeout:${ms}`);
       },
+      evaluate: async (fn: () => unknown) => {
+        if (fn.toString().includes("fonts")) {
+          calls.push("fonts-ready");
+          return undefined;
+        }
+        throw new Error("unexpected evaluate in the words scenario fake");
+      },
       getByTestId: (id: string) => {
-        const locator = { label: `id:${id}` };
+        const locator = {
+          label: `id:${id}`,
+          waitFor: async ({
+            state,
+            timeout,
+          }: {
+            state: string;
+            timeout: number;
+          }) => {
+            assert.equal(state, "visible");
+            calls.push(`visible:${locator.label}:${timeout}`);
+          },
+        };
         return { ...locator, first: () => locator };
       },
     } as unknown as Page,

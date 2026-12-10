@@ -24,8 +24,9 @@
 
 #![cfg(not(target_arch = "wasm32"))] // std::fs does not exist on wasm32 (wasm-pack compiles this suite too)
 
+use std::collections::BTreeSet;
 use std::ffi::OsStr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[path = "support/build_script_artifacts.rs"]
 mod artifacts;
@@ -100,55 +101,145 @@ fn font_watch_matches_fonts_source_state() {
     }
 }
 
-/// The corpus watches must match the actual contents of `cdn/well_known_set`:
-/// corpus children present -> watches emitted (corpus updates invalidate the
-/// cache); no children (empty or absent dir) -> no watches. A watch on a
-/// missing path re-dirties the build script on every cargo run — the same
-/// failure class as the font watch above. The exact per-child correspondence
-/// is the generator's input contract (see the watch list in build.rs); this
-/// pin only asserts the presence agreement, which covers both regressions:
-/// an unconditional print (watch for an empty/absent dir) and a dropped
-/// watch (children present but nothing invalidates the cache).
-#[test]
-fn well_known_watch_matches_corpus_state() {
-    let content = script_output_content();
-    let watch_count = content
+/// Generator input contract mirrored from the watch list in
+/// `generate_well_known_meta` (`origa_ui/build.rs`). Change both together:
+/// the guard compares exact path sets, so a new child kind must be declared
+/// here as well as watched by the build script.
+const WELL_KNOWN_CHILDREN: [&str; 15] = [
+    "jlpt_n5.json",
+    "jlpt_n4.json",
+    "jlpt_n3.json",
+    "jlpt_n2.json",
+    "jlpt_n1.json",
+    "migii",
+    "minna_n5",
+    "minna_n4",
+    "minna_n3",
+    "minna_n2",
+    "spy_family",
+    "duolingo",
+    "irodori_nyuumon",
+    "irodori_shokyuu1",
+    "irodori_shokyuu2",
+];
+
+/// Child name of a watched path under a `well_known_set` directory. Component
+/// comparison, not a substring: a custom `ORIGA_CDN_DIR` (`/mnt/corpus/fonts`)
+/// need not contain that substring (task 20261110041750-4bs23o3).
+fn well_known_child(path: &Path) -> Option<&OsStr> {
+    let mut inside = false;
+    for component in path.components() {
+        if component.as_os_str() == OsStr::new("well_known_set") {
+            inside = true;
+        } else if inside {
+            return Some(component.as_os_str());
+        }
+    }
+    None
+}
+
+fn watched_well_known_children(content: &str) -> BTreeSet<String> {
+    content
         .lines()
         .map(str::trim)
         .filter_map(watch_path)
-        // Component check, not a `cdn/well_known_set` substring: a custom
-        // ORIGA_CDN_DIR (`/mnt/corpus`) does not contain that substring
-        // (same class as the font watch heuristic above).
-        .filter(|path| {
-            path.components()
-                .any(|c| c.as_os_str() == OsStr::new("well_known_set"))
-        })
-        .count();
-    // Generated meta output lives inside the dir but is not a corpus child.
-    let child_count = std::fs::read_dir(cdn_well_known_set_dir())
-        .map(|entries| {
-            entries
-                .flatten()
-                .filter(|e| e.file_name().to_string_lossy() != "well_known_sets_meta.json")
-                .count()
-        })
-        .unwrap_or(0);
-    if child_count > 0 {
-        assert!(
-            watch_count > 0,
-            "cdn/well_known_set has {child_count} corpus children but the build script \
-             output has no rerun-if-changed watch for them — corpus updates no longer \
-             invalidate the origa_ui cache; see generate_well_known_meta in \
-             origa_ui/build.rs",
-        );
-    } else {
-        assert_eq!(
-            watch_count, 0,
-            "build script output emits {watch_count} watch(es) for an absent or empty \
-             cdn/well_known_set — cargo re-dirties the build script on every invocation \
-             and origa_ui recompiles on every build; the watch prints must stay behind \
-             the existence checks (task 20261109234301-dd6s9tv)"
-        );
+        .filter_map(well_known_child)
+        .map(|child| child.to_string_lossy().into_owned())
+        .collect()
+}
+
+fn expected_well_known_children(base_dir: &Path) -> BTreeSet<String> {
+    WELL_KNOWN_CHILDREN
+        .iter()
+        .filter(|child| base_dir.join(child).exists())
+        .map(|child| (*child).to_owned())
+        .collect()
+}
+
+fn set_difference<'a>(
+    actual: &'a BTreeSet<String>,
+    expected: &'a BTreeSet<String>,
+) -> (Vec<&'a str>, Vec<&'a str>) {
+    (
+        actual.difference(expected).map(String::as_str).collect(),
+        expected.difference(actual).map(String::as_str).collect(),
+    )
+}
+
+/// The corpus watches must match the actual corpus state child by child:
+/// present input -> watch emitted (corpus updates invalidate the cache);
+/// absent input -> no watch (a watch on a missing path re-dirties the build
+/// script on every cargo run). Counting watches only proved that something
+/// was watched, so a wrong path, an extra watch or a dropped single child
+/// stayed green. The generated `well_known_sets_meta.json` is output, not an
+/// input; watching the base dir would create an ever-dirty loop (build.rs
+/// writes into it), so both are red here.
+#[test]
+fn well_known_watches_match_the_corpus_child_set() {
+    let content = script_output_content();
+    let base_dir = cdn_well_known_set_dir();
+    let watched = watched_well_known_children(&content);
+    let expected = expected_well_known_children(&base_dir);
+    let (extra, missing) = set_difference(&watched, &expected);
+    let base_dir_watched = content
+        .lines()
+        .map(str::trim)
+        .filter_map(watch_path)
+        .any(|path| path.file_name() == Some(OsStr::new("well_known_set")));
+
+    assert!(
+        extra.is_empty() && missing.is_empty() && !base_dir_watched,
+        "build script watches well_known_set children {watched:?}, expected {expected:?} \
+         for `{}`; extra watches: {extra:?}, missing watches: {missing:?}, base-dir watch: \
+         {base_dir_watched}. Inputs must be watched child by child (corpus updates \
+         invalidate the cache), while absent inputs and the generated output must not \
+         be watched (they re-dirty cargo on every invocation). See \
+         generate_well_known_meta in origa_ui/build.rs",
+        base_dir.display()
+    );
+}
+
+#[cfg(test)]
+mod watch_set_tests {
+    use super::{set_difference, watched_well_known_children};
+    use rstest::rstest;
+    use std::collections::BTreeSet;
+
+    #[rstest]
+    #[case::all_children(
+        "cargo:rerun-if-changed=/corpus/well_known_set/jlpt_n5.json\n\
+         cargo:rerun-if-changed=/corpus/well_known_set/duolingo",
+        &["duolingo", "jlpt_n5.json"]
+    )]
+    #[case::no_watches("cargo:rerun-if-changed=/corpus/fonts", &[])]
+    #[case::custom_corpus_root(
+        "cargo:rerun-if-changed=/mnt/corpus/well_known_set/migii",
+        &["migii"]
+    )]
+    fn watched_children_are_parsed_by_components(#[case] content: &str, #[case] expected: &[&str]) {
+        let watched = watched_well_known_children(content);
+        let expected: BTreeSet<String> = expected.iter().map(|s| (*s).to_owned()).collect();
+        assert_eq!(watched, expected);
+    }
+
+    #[test]
+    fn set_difference_reports_both_wrong_and_missing_watches() {
+        // Arrange
+        let actual: BTreeSet<String> = ["jlpt_n5.json", "wrong_child"]
+            .iter()
+            .map(|s| (*s).to_owned())
+            .collect();
+        let expected: BTreeSet<String> = ["jlpt_n5.json", "migii"]
+            .iter()
+            .map(|s| (*s).to_owned())
+            .collect();
+
+        // Act
+        let (extra, missing) = set_difference(&actual, &expected);
+
+        // Assert
+        assert_eq!(extra, vec!["wrong_child"]);
+        assert_eq!(missing, vec!["migii"]);
     }
 }
 

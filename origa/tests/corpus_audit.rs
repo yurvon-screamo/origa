@@ -307,7 +307,7 @@ fn print_audit(reports: &[AuditReport], sample_size: usize) {
 #[test]
 #[ignore = "corpus audit: scans ALL phrases for kanji-in-reading, dump unique forms"]
 fn audit_full_corpus_kanji_reading() {
-    if !ensure_all_dictionaries() {
+    if !ensure_all_dictionaries("corpus_audit") {
         eprintln!(
             "skip: cdn artifacts absent \
              (cdn/ is gitignored; restore via scripts/deploy_cdn.py)"
@@ -323,7 +323,7 @@ fn audit_full_corpus_kanji_reading() {
 #[test]
 #[ignore = "corpus audit: samples 10k phrases, dump anomaly summary, run explicitly"]
 fn audit_ten_k_random_phrases() {
-    if !ensure_all_dictionaries() {
+    if !ensure_all_dictionaries("corpus_audit") {
         eprintln!(
             "skip: cdn artifacts absent \
              (cdn/ is gitignored; restore via scripts/deploy_cdn.py)"
@@ -549,7 +549,7 @@ fn print_translation_audit(reports: &[TransReport], sample_size: usize, lang: &s
 #[test]
 #[ignore = "corpus audit: translation-level over 10k sample, run explicitly"]
 fn audit_translation_ten_k_russian() {
-    if !ensure_all_dictionaries() {
+    if !ensure_all_dictionaries("corpus_audit") {
         eprintln!("skip: cdn artifacts absent");
         return;
     }
@@ -752,7 +752,7 @@ fn run_conjugation_audit(sample: &[String], lang: NativeLanguage) {
 #[test]
 #[ignore = "corpus audit: precise conjugation gaps over full corpus, run explicitly"]
 fn audit_conjugation_full_corpus_russian() {
-    if !ensure_all_dictionaries() {
+    if !ensure_all_dictionaries("corpus_audit") {
         eprintln!("skip: cdn artifacts absent");
         return;
     }

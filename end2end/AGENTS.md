@@ -216,7 +216,11 @@ budget can guarantee. A scenario that needs a view orders the hand: its
 catalog descriptor carries
 
 ```ts
-lessonSeed: { seed: <n>, expect: { kind: "<LessonKind>", withinCards: <n> }, note: "…" }
+lessonSeed: {
+  seed: <n>,
+  expect: { kind: "<LessonKind>", withinCards: <n>, atCard?: <n> },
+  note: "…",
+}
 ```
 
 and the scenario opens `/lesson?seed=<n>` (`pinnedLessonRoute`) — the
@@ -241,18 +245,55 @@ there are no rerolls for a pinned scenario.
   goals is the new pin. An entry in `/lesson?seed=` costs about twenty
   seconds on a ready profile. Twenty candidates without a hit is a
   product change to look at, not a seed problem — report it on the task.
+  `expect.atCard` is the measured 1-based number of the first card of the
+  ordered kind, not a guess from the seed: keep that number when the new
+  seed deals the same position, otherwise measure it again on both
+  profiles and update the catalog in the same commit.
 - **What a seed fixes.** The hand of one knowledge set. Two profiles
   hold the same hand under one seed only when their cards differ in
   review dates (`due-words`, `due-hard-words`, `due-corpus` see to it).
-  `phrase-listen` is the known exception: the corpus phrases that are
-  still new cards enter as no-anchor phrases by their card ids, which
-  differ per profile, and the size of that tail moves the due pair — the
-  listen view came 8th on one profile and 12th on another. That scenario
-  pins the kind by its window, not by the seed.
+  `phrase-listen` has no exception: its preset puts every corpus phrase
+  outside the seeded pair into a future review state, so no new or due
+  phrase enters the lesson tail from a profile's loaded chunks. The pair
+  is the only phrase hand the builder can deal, and the scenario pins its
+  position with `atCard`; the answer frame proves the pair by the full
+  text of one of its two phrases.
 - **`LessonKind`** lives in `shots/pin.ts`; the markers are
   `QUESTION_MARKERS` of `scenarios/review-body.ts`. A `phrase-listen`
   card carries `quiz-option-*` buttons too, so the shared detector checks
   its player inside an already matched `quiz`.
+
+- **One walk, no budgets.** A pinned scenario walks its hand with the
+  shared `walkPinnedHand` (`scenarios/lesson-view-walk.ts`) or
+  `captureReviewBody` (`scenarios/review-body.ts`): both take the pin and
+  the scenario's goals, and both fail as a drift instead of rerolling.
+  The scenario opens the route and, where the hand has one, completes the
+  acquaintance hand; the walk waits out the boot splash, calls `visit`
+  (the visit acts and frames, it never advances), checks the stop rule
+  and advances the card itself. A card control list of its own
+  (`phrase-dash-run` rates Good, the shared list clicks Again and
+  re-queues the word) is passed as `advances`, not baked into a walk.
+- **The window counts steps.** A step is the question side of a card
+  together with its reveal and advance; the answer side takes no step. A
+  screen without a kind but with an advance control takes a step and is
+  not a drift — the walk must get past it. That includes the result screen
+  the walk's own advance click produced (a multi quiz: submit unmounts the
+  options, the result keeps `quiz-feedback-strip` and the next button) and
+  an unavailable example card. A card that was still loading its sentence
+  when the step entered names no kind (the example card renders its root
+  alone), and when it names itself during the visit the walk re-reads the
+  kind and takes that step by the card's own controls — never by the
+  kindless pair. A writing card reveals by drawing strokes,
+  has no advance control, and ends the walk. Scenarios that drive their own
+  loop (`lesson-phrase-listen`, `lesson-example-recall`) count cards, not
+  steps: `atCard` is a 1-based card number.
+- **Drift, not reroll.** Every frame a pinned scenario promises is a goal:
+  a frame whose marker does not settle leaves the goal open, and the run
+  ends with `pinned lesson drifted: scenario goals […]` naming the
+  procedure. A lost click or a missing control is never a reroll.
+- **The example audio mode is told by the DOM**: the text question side
+  renders `span.furigana-text` (`ExampleRubyText`), the audio mode renders
+  the listen copy alone. A locale copy is not a discriminator.
 
 ### Screen examiner (`--examine`, pre-release manual testing)
 
@@ -364,6 +405,7 @@ aborts, bounded click loops) live in `helpers/` and are invoked from steps.
 - Web-first assertions: `await expect(locator).toBeVisible()`
 - Tags: `test('name @smoke @critical', ...)`
 - Run `npm run typecheck` before committing — ESLint does NOT catch undefined references in TypeScript. Only `tsc --noEmit` catches missing imports.
+- `page.evaluate` / `locator.evaluate` callbacks are serialized into the page: keep them self-contained and pass everything as an argument. A closure over module scope fails only at runtime (`ReferenceError`) — `tsc`, ESLint, `qlty` and the step unit tests stay silent. Working sample: `bundle_download.steps.ts` (`CDN_CACHE_NAME` as the second argument).
 - `import type` for type-only imports in `shots/**` and `scripts/shots.ts` — the tool runs under Node's type stripping as well as under Playwright, and type stripping does NOT remove a type-only import (it becomes a runtime "does not provide an export named" error that `tsc` stays silent about). ESLint enforces it in that zone.
 - Native `*.spec.ts` files are the norm for the screenshot scenarios: they produce artifacts instead of asserting behaviour, so the "everything lives in Gherkin" rule of the BDD suite does not apply to them.
 - The scenarios of `shots/` select by `data-testid` — the same rule as the page objects. A raw CSS selector is allowed only where the markup has no marker (a tag inside a card, a checkbox of a drawer), and the reason is a comment next to it.

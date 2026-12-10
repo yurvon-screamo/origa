@@ -177,12 +177,21 @@ fn user_to_json_bumps_updated_at_on_the_wire() {
     // them.
     let user = fixture_user();
 
+    let before = chrono::Utc::now();
     let body = user_to_json(&user, "00000000-0000-0000-0000-000000000005").expect("user_to_json");
+    let after = chrono::Utc::now();
     let wire_stamp = body["updated_at"].as_str().expect("wire updated_at");
-    let parsed = chrono::DateTime::parse_from_rfc3339(wire_stamp).expect("RFC3339 stamp");
+    let parsed = chrono::DateTime::parse_from_rfc3339(wire_stamp)
+        .expect("RFC3339 stamp")
+        .with_timezone(&chrono::Utc);
 
+    // The wire stamp is the serialization instant: both bounds matter.
+    // A past stamp breaks the delta probe's freshness contract, a future
+    // stamp is not a real push moment. The old `now() - 5s` check caught
+    // only staleness beyond five seconds — it missed a future stamp and
+    // a stale-but-recent one.
     assert!(
-        parsed > chrono::Utc::now() - chrono::Duration::seconds(5),
-        "the wire stamp must be the push moment, got: {wire_stamp}"
+        parsed >= before && parsed <= after,
+        "the wire stamp must fall inside the serialization window [{before}, {after}], got: {wire_stamp}"
     );
 }

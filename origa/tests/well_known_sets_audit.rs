@@ -18,12 +18,11 @@
 //!
 //! Spy x Family content files all carry `level: "N3"` in their own metadata.
 //!
-//! The `cdn/` directory is gitignored. On a fresh clone without the content
-//! files the tests **gracefully skip** (pass with a stderr note) rather than
-//! panic, so `cargo test --workspace` stays green in CI environments that do
-//! not have the CDN artifacts. CI seeds `cdn/` from production S3 and
-//! `cargo build -p origa_ui` regenerates the meta deterministically from the
-//! seeded content before the audit runs.
+//! On a fresh local machine without the content files the tests **gracefully
+//! skip** (pass with a stderr note). CI seeds the corpus from production S3,
+//! so a missing file there fails loudly instead of leaving an unchecked green
+//! audit. `cargo build -p origa_ui` regenerates the meta deterministically
+//! from the seeded content before the audit runs.
 //!
 //! Run: `cargo test -p origa --test well_known_sets_audit`
 //! (after `cargo build -p origa_ui` to regenerate a fresh local meta).
@@ -48,11 +47,7 @@ fn load_meta() -> Option<Vec<SetMeta>> {
     let path = cdn_dir()
         .join("well_known_set")
         .join("well_known_sets_meta.json");
-    if !path.exists() {
-        eprintln!(
-            "[skip] well_known_sets_audit: {} is absent (cdn/ gitignored on fresh clones)",
-            path.display()
-        );
+    if !origa::corpus::corpus_available("well_known_sets_audit", &path) {
         return None;
     }
     let raw = fs::read_to_string(&path)
@@ -67,11 +62,7 @@ fn load_meta() -> Option<Vec<SetMeta>> {
 /// content directory is absent (fresh clone without CDN seeding).
 fn duolingo_content_levels() -> Option<Vec<(String, String)>> {
     let root = cdn_dir().join("well_known_set").join("duolingo");
-    if !root.exists() {
-        eprintln!(
-            "[skip] well_known_sets_audit: {} is absent (cdn/ gitignored on fresh clones)",
-            root.display()
-        );
+    if !origa::corpus::corpus_available("well_known_sets_audit", &root) {
         return None;
     }
     let mut records = Vec::new();

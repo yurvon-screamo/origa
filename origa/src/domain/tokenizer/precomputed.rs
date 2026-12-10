@@ -175,6 +175,11 @@ pub(crate) fn precomputed_test_lock_guard() -> std::sync::MutexGuard<'static, ()
 mod tests {
     use super::*;
 
+    // Synthetic keys: no dictionary-backed card path can install them, so a
+    // concurrent production writer cannot poison a store-miss assertion.
+    const STORE_KEY: &str = "__TEST_PRECOMPUTE_ENTRY__";
+    const ABSENT_KEY: &str = "__TEST_PRECOMPUTE_ABSENT__";
+
     fn sample_entry(reading: Option<&str>) -> PrecomputedEntry {
         PrecomputedEntry {
             furigana_spans: reading
@@ -232,14 +237,14 @@ mod tests {
         let _guard = STORE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         // Arrange
         reset_precomputed_store();
-        install_precomputed_entry("食べる", sample_entry(Some("タベル")));
+        install_precomputed_entry(STORE_KEY, sample_entry(Some("タベル")));
 
         // Act
-        let found = lookup_precomputed("食べる");
+        let found = lookup_precomputed(STORE_KEY);
 
         // Assert
         assert_eq!(found, Some(sample_entry(Some("タベル"))));
-        assert!(lookup_precomputed("食べます").is_none());
+        assert!(lookup_precomputed(ABSENT_KEY).is_none());
         reset_precomputed_store();
     }
 
@@ -248,14 +253,14 @@ mod tests {
         let _guard = STORE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         // Arrange
         reset_precomputed_store();
-        install_precomputed_entry("食べる", sample_entry(Some("タベル")));
+        install_precomputed_entry(STORE_KEY, sample_entry(Some("タベル")));
 
         // Act
         reset_precomputed_store();
 
-        // Assert
-        assert_eq!(owned_precomputed_entries_len(), 0);
-        assert!(lookup_precomputed("食べる").is_none());
+        // Assert — the entry installed by this test is gone. The process-wide
+        // count is deliberately not asserted: other tests write without lock.
+        assert!(lookup_precomputed(STORE_KEY).is_none());
     }
 
     #[test]
@@ -263,13 +268,13 @@ mod tests {
         let _guard = STORE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         // Arrange
         reset_precomputed_store();
-        install_precomputed_entry("食べる", sample_entry(Some("タベル")));
+        install_precomputed_entry(STORE_KEY, sample_entry(Some("タベル")));
 
         // Act
-        install_precomputed_entry("食べる", sample_entry(None));
+        install_precomputed_entry(STORE_KEY, sample_entry(None));
 
         // Assert
-        let found = lookup_precomputed("食べる").expect("entry must exist");
+        let found = lookup_precomputed(STORE_KEY).expect("entry must exist");
         assert!(found.furigana_spans.is_empty(), "latest install wins");
         reset_precomputed_store();
     }

@@ -17,12 +17,12 @@ format_map). One integration test pins the schema-gate wiring through
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
+import pytest
+
+from _cdn_corpus import corpus_dir
 from _format_map_check import check_rule_format_map, pattern_substrings
 from validate_grammar_v3 import REQUIRED_LANGS, Report, validate_corpus
-
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 def _rule(rule_id: str, pattern: str, format_map: dict | None) -> dict:
@@ -286,13 +286,19 @@ def test_anchor_check_runs_on_the_v3_corpus():
 
 
 def test_shipped_v3_corpus_has_no_anchor_errors():
-    """Positive corpus-wide proof: the deployed corpus (post-fix) passes the
-    anchor guard. Skipped where the gitignored cdn/ store is absent (CI)."""
-    corpus = PROJECT_ROOT / "cdn" / "grammar" / "grammar_v3.json"
-    if not corpus.exists():
-        import pytest
+    """Positive corpus-wide proof: the deployed corpus passes the anchor guard.
 
-        pytest.skip("gitignored cdn/grammar/grammar_v3.json not present")
+    A missing corpus is a failure, not a skip: the resolver follows ADR-083
+    and CI unpacks the corpus artifact into the same directory, so a green
+    result must mean the guard actually ran.
+    """
+    corpus = corpus_dir() / "grammar" / "grammar_v3.json"
+    if not corpus.exists():
+        pytest.fail(
+            f"shipped v3 grammar corpus not found at {corpus} — set $ORIGA_CDN_DIR "
+            "or seed ~/origa-cdn (AGENTS.md -> 'Local corpus'); CI unpacks the "
+            "cdn-data artifact before this test"
+        )
     data = json.loads(corpus.read_text(encoding="utf-8").lstrip("﻿"))
     report = Report()
     validate_corpus(data, report, REQUIRED_LANGS, check_anchors=True)

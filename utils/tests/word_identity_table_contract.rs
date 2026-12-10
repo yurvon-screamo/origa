@@ -3,8 +3,9 @@
 //! Re-derives the frozen alias table from the canonical CDN corpus and
 //! compares it with the committed source; rebuild procedure — in the repo
 //! AGENTS.md, «CDN / S3». Corpus
-//! drift from the committed pin is a `[skip]` with a marker (ADR-080), not
-//! a red test on a foreign PR; corpus absence follows the same contract.
+//! drift from the committed pin is a `[skip]` with a marker locally, not a
+//! red test on a foreign PR; in CI the same drift and corpus absence fail
+//! loudly because the artifact supplies both (ADR-080 / ADR-083).
 
 use std::collections::{BTreeSet, HashSet};
 use std::fmt::Write as _;
@@ -75,20 +76,19 @@ fn corpus_drifted(root: &Path) -> bool {
         let path = root.join(relative.trim());
         match sha256(&path) {
             None => {
-                eprintln!(
-                    "[skip] word identity table: corpus entry missing: {}",
-                    path.display()
-                );
+                if origa::corpus::corpus_available("word identity table", &path) {
+                    panic!(
+                        "word identity table: {} is readable but could not be hashed",
+                        path.display()
+                    );
+                }
                 return true;
             },
-            Some(seen) if seen != pinned => {
-                eprintln!(
-                    "[skip] word identity table: corpus drift — {} sha256 {seen} != pinned {pinned}",
-                    path.display()
-                );
-                return true;
+            Some(seen) => {
+                if !origa::corpus::corpus_pin_matches("word identity table", &path, &seen, pinned) {
+                    return true;
+                }
             },
-            Some(_) => {},
         }
     }
     false
@@ -109,11 +109,7 @@ fn read_deflated(root: &Path, relative: &str) -> Vec<u8> {
 fn init_corpus(root: &Path) -> bool {
     if !is_dictionary_loaded() {
         let dir = root.join("dictionaries").join(SUDACHIDICT_DIR);
-        if !dir.is_dir() {
-            eprintln!(
-                "[skip] word identity table: SudachiDict absent: {}",
-                dir.display()
-            );
+        if !origa::corpus::corpus_available("word identity table", &dir) {
             return false;
         }
         let data = DictionaryData {
@@ -304,6 +300,16 @@ fn word_identity_table_matches_the_corpus() {
         .iter()
         .map(|word| word.to_string())
         .collect();
+
+    if std::env::var("WORD_ALIASES_PRINT").is_ok_and(|value| !value.is_empty()) {
+        for (variant, canonical) in &expected_aliases {
+            println!("    (\"{variant}\", \"{canonical}\"),");
+        }
+        println!("// WORD_CANDIDATES");
+        for candidate in &expected_candidates {
+            println!("    \"{candidate}\",");
+        }
+    }
 
     assert_eq!(actual_aliases, expected_aliases, "checked alias table");
     assert_eq!(

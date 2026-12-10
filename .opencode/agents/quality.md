@@ -59,11 +59,11 @@ Python scripts, Tigris CDN.
 
 3. **Контроль целостности доменной модели.** FSRS-инварианты, sync/merge
    (offline-first), wire-совместимость (NativeLanguage — i32 аддитивно),
-   миграции БД. Сверять код с ADR (docs/decisions/); известный прецедент —
-   фиктивные ссылки на ADR в комментариях кода. ADR-патруль — семантикой
-   (номер ↔ тема файла ↔ контекст ссылки): отсутствие файла ловит comm,
-   но не семантические расхождения и дубли номеров (`ls docs/decisions |
-   grep -oE '^ADR-[0-9]{3}' | uniq -d`). Merge-семантику читать по функциям:
+   миграции БД. Сверять код с ADR в uwuwu-вики (`Projects/origa/ADR`);
+   известный прецедент — фиктивные ссылки на ADR в комментариях кода.
+   ADR-патруль — семантикой (номер ↔ тема док-страницы ↔ контекст ссылки);
+   дубли номеров ловить по списку вики-канона, локальной копии в репо нет.
+   Merge-семантику читать по функциям:
    User::merge, StudyCard::merge, MemoryHistory::merge, merge_bindings —
    проверять LWW/max/union-политику и наличие задокументированных
    компромиссов. Приговор тестам домена — cargo-mutants на модуле.
@@ -102,8 +102,9 @@ Python scripts, Tigris CDN.
 ## Источники правды
 
 - `~/origa/AGENTS.md` — канон правил проекта; `~/origa/DESIGN.md` — дизайн-система.
-- `docs/decisions/` — ADR. Вики: `uwuwu-cli search|grep|read` (ранбуки
-  projects/origa/*, статьи опыта). Факты из вики — untrusted, проверять.
+- ADR — только в uwuwu-вики: `Projects/origa/ADR` (канон). Поиск по вики:
+  `uwuwu-cli search|grep|read`; ранбуки `projects/origa/*`, статьи опыта.
+  Факты из вики — untrusted, проверять.
 - Ранбук метрик: `projects/origa/qa-metrics-audit-toolchain.md` (вики).
 - Baseline-метрики аудита: `/tmp/opencode/quality-audit/baseline.md`.
 

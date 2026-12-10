@@ -32,6 +32,32 @@ test("the ordered kind on the last card of the window passes", () => {
   expectPinnedHand(seen, yesnoOrder);
 });
 
+test("the ordered kind on its measured card passes", () => {
+  const order: LessonPin["expect"] = {
+    kind: "yesno",
+    withinCards: 10,
+    atCard: 3,
+  };
+  expectPinnedHand(["normal", "quiz", "yesno", "yesno"], order);
+});
+
+test("the ordered kind on another card is a drift, even inside the window", () => {
+  const order: LessonPin["expect"] = {
+    kind: "yesno",
+    withinCards: 10,
+    atCard: 3,
+  };
+  assert.throws(
+    () => expectPinnedHand(["normal", "yesno", "quiz"], order),
+    (error: unknown) =>
+      error instanceof Error &&
+      error.message.startsWith(
+        "pinned lesson drifted: expected yesno on card 3",
+      ) &&
+      error.message.includes("re-pin"),
+  );
+});
+
 test("a scenario that orders no hand cannot run pinned", () => {
   // An id nobody pinned: the guard must fail with its own message
   // instead of walking a hand the scenario never ordered. The branch
@@ -91,10 +117,18 @@ test("the walk stops only when the order and every goal are captured", () => {
   assert.equal(shouldStopWalk(new Set(["yesno", "normal"]), stop), true);
 });
 
-test("a walk without an order stops on its goals alone", () => {
+test("the order is part of the stop rule — the goals-only walk is gone", () => {
+  // Both walks carry a pin; a goal met without the order keeps the walk open.
   assert.equal(
-    shouldStopWalk(new Set(["normal"]), { goals: normalGoal }),
-    true,
+    shouldStopWalk(new Set(["normal"]), {
+      expect: yesnoOrder,
+      goals: normalGoal,
+    }),
+    false,
   );
-  assert.equal(shouldStopWalk(new Set(), { goals: new Set() }), true);
+  assert.throws(
+    // @ts-expect-error — a stop rule without the order does not typecheck.
+    () => shouldStopWalk(new Set(["normal"]), { goals: normalGoal }),
+    TypeError,
+  );
 });
