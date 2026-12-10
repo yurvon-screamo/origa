@@ -71,6 +71,16 @@ def is_kana(s: str) -> bool:
     return bool(KANA_RE.search(s)) and not KANJI_RE.search(s)
 
 
+def _aligned_offset(ja: str, w: str, spans: list[tuple[int, int]]) -> list[int] | None:
+    """First occurrence of w whose endpoints both land on token boundaries."""
+    start = 0
+    while (idx := ja.find(w, start)) != -1:
+        if spans_align(idx, idx + len(w), spans):
+            return [idx, idx + len(w)]
+        start = idx + 1
+    return None
+
+
 def load_popular_words() -> dict[str, str]:
     """word -> JLPT level ('' when unknown). Union of all well_known_set files."""
     words: dict[str, str] = {}
@@ -214,16 +224,17 @@ def parse_and_match(
                 by_first[w[0]].append(w)
         for ws in by_first.values():
             for w in ws:
-                idx = ja.find(w)
-                if idx != -1 and spans_align(idx, idx + len(w), spans):
-                    matches[w][sid] = [idx, idx + len(w)]
+                off = _aligned_offset(ja, w, spans)
+                if off is not None:
+                    matches[w][sid] = off
                     hit_words.add(w)
 
     def match_sentence(
         sid: int, ja: str, forms: set[str], spans: list[tuple[int, int]]
     ) -> set[str]:
-        """Register matches for one sentence; returns the matched words."""
+        """Register matches for one sentence; returns words with usable offsets."""
         hit_words: set[str] = set()
+        found: set[str] = set()
 
         # exact-form matches (index)
         for form in forms:
@@ -235,15 +246,18 @@ def parse_and_match(
         # offsets for index hits
         for w in hit_words:
             if sid in matches[w]:
+                found.add(w)
                 continue
             # A reading (or an inflected form) can hit a word whose surface
-            # occurs inside a different token; use the offset only if aligned.
-            idx = ja.find(w)
-            if idx != -1 and spans_align(idx, idx + len(w), spans):
-                matches[w][sid] = [idx, idx + len(w)]
+            # occurs inside a different token; a later occurrence may still be
+            # aligned, so only an offset-less hit earns [-1, -1].
+            off = _aligned_offset(ja, w, spans)
+            if off is not None:
+                matches[w][sid] = off
+                found.add(w)
             else:
                 matches[w][sid] = [-1, -1]  # kana variant or misaligned hit
-        return hit_words
+        return found
 
     for sid, sentence, b_line in _iter_examples(examples_path):
         sentences.append(sentence)
@@ -252,6 +266,8 @@ def parse_and_match(
         ja = sentence["x"]
         sentence["f"] = bline_ruby(b_line)
         spans = bline_token_spans(ja, b_line)
+        # An offset-less hit is not an example: keep the word in `holes` so a
+        # later sentence can supply an aligned occurrence.
         holes -= match_sentence(sid, ja, bline_forms(b_line), spans)
 
     return sentences, matches
