@@ -18,8 +18,8 @@
 ///   (the KnowledgeSet lives in IndexedDB and syncs to the remote record).
 ///   Compare: an unloaded kanji dictionary fails closed (no companions at
 ///   all). A data-integrity tombstone must not have a network failure mode.
-/// - **Offline-first startup (ADR-053,
-///   `docs/decisions/ADR-053-offline-first-resource-loading.md`).** Partial
+/// - **Offline-first startup (ADR-053 in the uwuwu wiki,
+///   `Projects/origa/ADR/ADR-053: Offline-First Resource Loading`).** Partial
 ///   CDN failures are a sanctioned operating mode and companion creation
 ///   works from a warm cache offline; the guard must hold in exactly those
 ///   conditions. A CDN artifact would need its own readiness flag, cache
