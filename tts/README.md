@@ -168,8 +168,9 @@ PYTHONPATH=$PWD/pylib /path/to/venv/bin/python /path/to/repo/tts/gen_counter_aud
   --cdn-dir ~/origa-cdn --pool ref_pool --checkpoints "$PWD/checkpoints" \
   --out out/candidate-b --config /path/to/repo/tts/generation-b.json \
   --synth-mode kana --voice-mode fixed_1 --sample /path/to/sample30.json
-# The post-processor writes WAVs only. Build the converter manifest from the
-# rows it accepted, or the completeness gate fails on saturated takes.
+# The post-processor writes WAVs only and exits non-zero on a saturated take.
+# Build the converter manifest from the rows it accepted, or the completeness
+# gate sees a partial corpus.
 python3 /path/to/repo/tts/postprocess_counter_audio.py \
   --cdn-dir ~/origa-cdn --version v2 --src-dir out/candidate-b \
   --out-dir out/candidate-b-processed --report post-b.json \
@@ -205,10 +206,12 @@ Run the generator without `--sample` for all 840 readings. Rebuild
 `full_corpus.json` from the accepted post-process rows, convert, then gate all
 840 clips. A failed take goes to a retry: delete its raw WAV, processed WAV and
 opus, raise its `attempt` in `out/final/manifest.json`, and rerun the generator
-without `--sample` (it skips clips that already have a valid WAV). The manifest
-restores `voice_index`, `synth_text`, `duration`, `seed` and `config_id` for
-skipped clips on every restart. Use at most four attempts; keep the last failed
-decoded opus for the owner's list if the limit is reached.
+without `--sample` (it skips clips that already have a valid WAV). For a skipped
+clip the manifest restores `attempt`, `voice_index`, `synth_text`, `duration`,
+`seed` and `config_id` from the prior manifest row; it refuses loudly if a field
+is missing or disagrees with the current flags, so a retry cannot re-attribute a
+generated clip. Use at most four attempts; keep the last failed decoded opus for
+the owner's list if the limit is reached.
 
 After the gate reports 840/840, record the encoded SHA-256 and upload only the
 new keys:
@@ -216,7 +219,10 @@ new keys:
 ```bash
 python3 /path/to/repo/tts/record_opus_sha256.py \
   --manifest out/final/manifest.json --opus-dir opus-final
-python3 deploy_v2.py out/final/manifest.json opus-final   # profile origa-t3
+python3 /path/to/repo/tts/deploy_counter_audio.py \
+  --manifest out/final/manifest.json --opus-dir opus-final --dry-run
+python3 /path/to/repo/tts/deploy_counter_audio.py \
+  --manifest out/final/manifest.json --opus-dir opus-final   # profile origa-t3
 ```
 
 Verify HEAD of all 840 paths from `counter_audio_path`: 200 and
