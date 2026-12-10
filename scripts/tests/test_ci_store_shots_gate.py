@@ -115,7 +115,7 @@ def test_first_violation_scans_all_subsets_and_class_states():
     """Narrowing either loop would hide the witness in the third state."""
     outputs = {"run_a": "A", "run_b": "B"}
     subsets = [set(), {"core"}, {"python"}]
-    target = guard.CLASS_STATES[2]
+    target = {"tests_only": False, "docs_only": True}
 
     def evaluate_only(expr, subset, classes, case):
         return expr == "A" and subset == {"core"} and classes == target
@@ -130,7 +130,11 @@ def test_guard_rejects_stale_exception_job(monkeypatch):
     monkeypatch.setattr(
         guard,
         "IF_EXCEPTIONS",
-        {"check": "always()", "ghost-job": "always()"},
+        {
+            "check": "always()",
+            "e2e-report": "!cancelled() && needs.e2e.result != 'skipped'",
+            "ghost-job": "always()",
+        },
     )
     wf = _workflow()
     with pytest.raises(AssertionError, match="stale exception job"):
@@ -147,5 +151,22 @@ def test_guard_rejects_single_flag_pinned_exception(monkeypatch):
         },
     )
     wf = _workflow()
+    # Match the pin so the only defect is the single-flag exception itself.
+    wf["jobs"]["check"]["if"] = "needs.changes.outputs.run_lint == 'true'"
     with pytest.raises(AssertionError, match=r"must not be a run_\* flag"):
+        guard.check_filtered_needs(wf, _component_filters(wf), CLASS_FILTERS, evaluate)
+
+
+def test_guard_rejects_drifted_pinned_if(monkeypatch):
+    """The third exception cross-check: a pinned expression must not drift."""
+    monkeypatch.setattr(
+        guard,
+        "IF_EXCEPTIONS",
+        {
+            "check": "always() && false",
+            "e2e-report": "!cancelled() && needs.e2e.result != 'skipped'",
+        },
+    )
+    wf = _workflow()
+    with pytest.raises(AssertionError, match="pinned if drifted"):
         guard.check_filtered_needs(wf, _component_filters(wf), CLASS_FILTERS, evaluate)
