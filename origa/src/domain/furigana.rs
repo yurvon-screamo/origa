@@ -838,9 +838,9 @@ mod tests {
     #[test]
     fn furiganize_segments_annotator_known_kanji() {
         // Same historical interference window as the test above. The lock
-        // keeps a neighbour's no-span card entry from landing between setup
-        // and assertions, even though such an entry no longer shadows the
-        // annotator path.
+        // serialises this test with other store tests and the reset clears
+        // their state; production card writers do not take it. Empty-span
+        // card entries cannot shadow the annotator path anyway.
         let _guard = crate::domain::tokenizer::precomputed::STORE_TEST_LOCK
             .lock()
             .unwrap_or_else(|e| e.into_inner());
