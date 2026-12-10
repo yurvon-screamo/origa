@@ -85,9 +85,11 @@ def main() -> None:
         args.report.write_text(
             json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
         )
-    broken = counts.get("missing", 0) + counts.get("silent", 0)
+    broken = sum(counts.get(status, 0) for status in ("missing", "silent", "sat"))
     if broken:
-        raise SystemExit(f"{broken} rows are missing or silent — do not convert")
+        raise SystemExit(
+            f"{broken} rows are missing, silent or saturated — do not convert"
+        )
 
 
 if __name__ == "__main__":

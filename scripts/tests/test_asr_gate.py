@@ -39,6 +39,8 @@ def furigana() -> dict[str, set[str]]:
         "二": {"に", "ふた"},
         "人": {"じん", "にん", "ひと"},
         "一": {"いち", "ひと"},
+        "三": {"さん"},
+        "本": {"ぼん", "ほん"},
         "時": {"じ", "とき"},
         "二時": {"にじ", "ふたとき"},
         "八": {"はち", "や"},
@@ -77,6 +79,14 @@ def test_kana_transcript_matches_directly(
     matched = gate.matches_reading("いくつ", transcript, furigana)
     # Assert
     assert matched is True
+
+
+def test_decorated_transcript_is_cleaned_before_matching(
+    gate: ModuleType, furigana: dict[str, set[str]]
+) -> None:
+    # Granite writes brackets and pipes around an otherwise correct reading.
+    assert gate.strip_noise("|３本|") == "3本"
+    assert gate.matches_reading("さんぼん", "|３本|", furigana) is True
 
 
 def test_wrong_number_is_rejected(
