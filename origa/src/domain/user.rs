@@ -1623,9 +1623,6 @@ mod tests {
         assert_eq!(n1.words.learned, 1, "base surface level of the family");
     }
 
-    /// Поверхность, лежащая в двух уровнях, даёт только первый: 一 в N5 и
-    /// N3 считается один раз, в N5.
-
     /// Основа, заведённая «как набрано», засчитывается и в уровень канона.
     #[test]
     fn card_under_a_base_surface_counts_in_the_canonical_level() {
@@ -1662,9 +1659,6 @@ mod tests {
 
     /// Вариант из старой таблицы (唄 → 歌) считается в уровне канона, хотя
     /// собственной поверхности в списках нет.
-
-    /// Вариант из старой таблицы (唄 → 歌) считается в уровне канона, хотя
-    /// собственной поверхности в списках нет.
     #[test]
     fn card_under_a_legacy_variant_counts_in_the_canonical_level() {
         // Arrange
@@ -1689,8 +1683,6 @@ mod tests {
             .unwrap();
         assert_eq!(n5.words.learned, 1);
     }
-
-    /// `projected` считает те же уровни, что и `learned`.
 
     /// Поверхность, лежащая в двух уровнях, даёт только первый: 一 в N5 и
     /// N3 считается один раз, в N5.
@@ -1725,8 +1717,6 @@ mod tests {
         assert_eq!(n3.words.learned, 0, "later level of the same surface");
     }
 
-    /// Основа, заведённая «как набрано», засчитывается и в уровень канона.
-
     /// `projected` считает те же уровни, что и `learned`.
     #[test]
     fn projected_counts_the_same_family_levels() {
@@ -1757,9 +1747,6 @@ mod tests {
         assert_eq!(n1.words.projected, 1);
         assert_eq!(n1.words.learned, 0);
     }
-
-    /// Тотал уровня считает идентичности, а не поверхности: 青 и 青い —
-    /// один слот списка.
 
     /// Тотал уровня считает идентичности, а не поверхности: 青 и 青い —
     /// один слот списка.
