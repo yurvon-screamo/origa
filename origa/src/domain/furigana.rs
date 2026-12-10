@@ -285,6 +285,11 @@ mod tests {
     use crate::domain::{PrecomputedEntry, install_precomputed_entry, reset_precomputed_store};
     use rstest::rstest;
 
+    // The store key is synthetic but still contains kanji: `furiganize_segments`
+    // exits before the store on kanji-free text. No dictionary-backed card
+    // path can install it, so a parallel writer cannot overwrite these spans.
+    const PRECOMPUTE_HIT_KEY: &str = "__TEST_HIT_KANJI_語__";
+
     #[test]
     fn should_create_segment_with_reading() {
         let segment = FuriganaSegment::new("食べ".to_string(), Some("タベ".to_string()), false);
@@ -473,10 +478,10 @@ mod tests {
         // reading is the precomputed store hit.
         let known_kanji: HashSet<char> = HashSet::new();
         install_precomputed_entry(
-            "食べ物",
+            PRECOMPUTE_HIT_KEY,
             PrecomputedEntry {
                 furigana_spans: vec![AnnotatedSpan {
-                    text: "食べ物".to_string(),
+                    text: PRECOMPUTE_HIT_KEY.to_string(),
                     reading: Some("テストヨミ".to_string()),
                     reading_spans: vec![],
                 }],
@@ -485,7 +490,7 @@ mod tests {
         );
 
         // Act
-        let segments = furiganize_segments("食べ物", &known_kanji);
+        let segments = furiganize_segments(PRECOMPUTE_HIT_KEY, &known_kanji);
 
         // Assert
         let segments = segments.expect("precompute must answer without dictionaries");
@@ -501,10 +506,10 @@ mod tests {
             .unwrap_or_else(|e| e.into_inner());
         // Arrange
         install_precomputed_entry(
-            "食べ物",
+            PRECOMPUTE_HIT_KEY,
             PrecomputedEntry {
                 furigana_spans: vec![AnnotatedSpan {
-                    text: "食べ物".to_string(),
+                    text: PRECOMPUTE_HIT_KEY.to_string(),
                     reading: Some("タベモノ".to_string()),
                     reading_spans: vec![],
                 }],
@@ -512,11 +517,10 @@ mod tests {
             },
         );
         let mut known_kanji: HashSet<char> = HashSet::new();
-        known_kanji.insert('食');
-        known_kanji.insert('物');
+        known_kanji.insert('語');
 
         // Act
-        let segments = furiganize_segments("食べ物", &known_kanji).unwrap();
+        let segments = furiganize_segments(PRECOMPUTE_HIT_KEY, &known_kanji).unwrap();
 
         // Assert: is_known is resolved at render time from known_kanji,
         // so the same precomputed entry keeps tracking the user's progress.
@@ -562,10 +566,10 @@ mod tests {
             .unwrap_or_else(|e| e.into_inner());
         // Arrange
         install_precomputed_entry(
-            "食べ物",
+            PRECOMPUTE_HIT_KEY,
             PrecomputedEntry {
                 furigana_spans: vec![AnnotatedSpan {
-                    text: "食べ物".to_string(),
+                    text: PRECOMPUTE_HIT_KEY.to_string(),
                     reading: Some("タベモノ".to_string()),
                     reading_spans: vec![],
                 }],
@@ -575,15 +579,13 @@ mod tests {
         let known_kanji: HashSet<char> = HashSet::new();
 
         // Act
-        let html = furiganize_text_precomputed("食べ物", &known_kanji);
+        let html = furiganize_text_precomputed(PRECOMPUTE_HIT_KEY, &known_kanji);
 
         // Assert
-        assert_eq!(
-            html.as_deref(),
-            Some(
-                "<ruby class=\"furigana-ruby\">食べ物<rp>(</rp><rt class=\"furigana-rt\">タベモノ</rt><rp>)</rp></ruby>"
-            )
+        let expected = format!(
+            "<ruby class=\"furigana-ruby\">{PRECOMPUTE_HIT_KEY}<rp>(</rp><rt class=\"furigana-rt\">タベモノ</rt><rp>)</rp></ruby>"
         );
+        assert_eq!(html.as_deref(), Some(expected.as_str()));
         assert!(furiganize_text_precomputed("missing", &known_kanji).is_none());
         reset_precomputed_store();
     }
@@ -803,11 +805,10 @@ mod tests {
 
     #[test]
     fn furiganize_segments_uses_annotator_when_dict_loaded() {
-        // The precomputed fast path sits ABOVE the dict paths: without this
-        // lock (and a clean store) a parallel precomputed_* test's `食べ物`
-        // entry answers first and the annotator assertions race on a
-        // stranger's entry — the CI failure that looked like corpus drift
-        // (task 20261110041750-4bs23o3, merge blocker of PR #918).
+        // Historically (PR #918) a parallel precomputed_* test's `食べ物`
+        // entry answered above the dict paths and turned CI red. The lock and
+        // reset stay as a second line of defence: today's card writers install
+        // entries without spans, which cannot shadow the annotator path.
         let _guard = crate::domain::tokenizer::precomputed::STORE_TEST_LOCK
             .lock()
             .unwrap_or_else(|e| e.into_inner());
@@ -836,10 +837,10 @@ mod tests {
 
     #[test]
     fn furiganize_segments_annotator_known_kanji() {
-        // Same precomputed-interference window as
-        // furiganize_segments_uses_annotator_when_dict_loaded above: a
-        // parallel precomputed_* test's `食べ物` entry would collapse the
-        // segmentation and the `find("食")` would panic.
+        // Same historical interference window as the test above. The lock
+        // serialises this test with other store tests and the reset clears
+        // their state; production card writers do not take it. Empty-span
+        // card entries cannot shadow the annotator path anyway.
         let _guard = crate::domain::tokenizer::precomputed::STORE_TEST_LOCK
             .lock()
             .unwrap_or_else(|e| e.into_inner());

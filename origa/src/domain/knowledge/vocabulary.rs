@@ -265,6 +265,12 @@ mod tests {
     use crate::corpus::real_dictionaries_or_skip;
     use crate::domain::value_objects::Question;
 
+    // Synthetic keys: no dictionary-backed production path can install them,
+    // so a concurrent `from_known_word`/`from_text` test cannot poison a miss.
+    const PRECOMPUTE_PRESENT_KEY: &str = "__TEST_CARD_PRECOMPUTE__";
+    const PRECOMPUTE_LEGACY_WITH_POS_KEY: &str = "__TEST_CARD_LEGACY_WITH_POS__";
+    const PRECOMPUTE_LEGACY_WITHOUT_POS_KEY: &str = "__TEST_CARD_LEGACY_WITHOUT_POS__";
+
     fn create_vocab_card(word: &str) -> VocabularyCard {
         VocabularyCard {
             word: Question::new(word.to_string()).unwrap(),
@@ -550,7 +556,7 @@ mod tests {
             .unwrap_or_else(|e| e.into_inner());
         crate::domain::reset_precomputed_store();
         let card = VocabularyCard {
-            word: Question::new("猫".to_string()).unwrap(),
+            word: Question::new(PRECOMPUTE_PRESENT_KEY.to_string()).unwrap(),
             reverse_side: None,
             pos: Some(PartOfSpeech::Noun),
             tokens: Some(vec![PrecomputedToken {
@@ -563,7 +569,8 @@ mod tests {
 
         install_precompute_for_cards(std::iter::once(&card));
 
-        let entry = crate::domain::lookup_precomputed("猫").expect("store must answer");
+        let entry =
+            crate::domain::lookup_precomputed(PRECOMPUTE_PRESENT_KEY).expect("store must answer");
         assert!(
             entry.furigana_spans.is_empty(),
             "card entries carry no spans"
@@ -582,17 +589,20 @@ mod tests {
         // Legacy shapes — with or without a POS cache — have no tokens and
         // yield no entry; the live tokenization path serves those renders.
         let with_pos = VocabularyCard::new_with_pos(
-            Question::new("猫".to_string()).unwrap(),
+            Question::new(PRECOMPUTE_LEGACY_WITH_POS_KEY.to_string()).unwrap(),
             Some(PartOfSpeech::Noun),
             None,
         );
-        let without_pos =
-            VocabularyCard::new_with_pos(Question::new("犬".to_string()).unwrap(), None, None);
+        let without_pos = VocabularyCard::new_with_pos(
+            Question::new(PRECOMPUTE_LEGACY_WITHOUT_POS_KEY.to_string()).unwrap(),
+            None,
+            None,
+        );
 
         install_precompute_for_cards([&with_pos, &without_pos]);
 
-        assert!(crate::domain::lookup_precomputed("猫").is_none());
-        assert!(crate::domain::lookup_precomputed("犬").is_none());
+        assert!(crate::domain::lookup_precomputed(PRECOMPUTE_LEGACY_WITH_POS_KEY).is_none());
+        assert!(crate::domain::lookup_precomputed(PRECOMPUTE_LEGACY_WITHOUT_POS_KEY).is_none());
         crate::domain::reset_precomputed_store();
     }
 
