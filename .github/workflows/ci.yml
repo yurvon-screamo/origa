@@ -53,7 +53,7 @@ permissions:
 # 2. A filtered job's run_* condition must imply the run_* flag of each
 #    of its filtered needs — otherwise a skipped dependency silently skips
 #    the job even when its own flag is true. Enforced mechanically by
-#    check_lightweight_delta.py (check_filtered_needs).
+#    check_filtered_needs.py, called from check_lightweight_delta.py.
 # 3. `changes` and `version` are never path-filtered: the gate asserts
 #    them success-only (a failed detection run must turn the PR red,
 #    not green). Guards that check the whole tree (docs-hygiene) are
@@ -830,8 +830,8 @@ jobs:
         # it would fail on every python PR. run_python_tests is a subset of
         # run_cdn_download (python/store_shots/ci components were added
         # there), so the dependency does not create an illegal
-        # skipped-dependency cascade. The subset is enforced by the
-        # check_lightweight_delta stand (invariant 2).
+        # skipped-dependency cascade. The subset is enforced by
+        # check_lightweight_delta.py (invariant 2).
         needs: [changes, cdn-download]
         if: needs.changes.outputs.run_python_tests == 'true'
         runs-on: ubuntu-24.04

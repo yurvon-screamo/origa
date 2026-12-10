@@ -20,6 +20,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ci_expr import eval_bool  # noqa: E402
+from check_filtered_needs import check_filtered_needs  # noqa: E402
 from classify_push_delta import (  # noqa: E402
     PushFacts,
     collect,
@@ -101,29 +102,10 @@ COMPONENT = re.compile(r"steps\.components\.outputs\.([a-z0-9_]+) == 'true'")
 CLASS_GUARD = re.compile(
     r"steps\.(?:delta_class|push_class)\.outputs\.([a-z_]+) != 'true'"
 )
-JOB_IF_FLAG = re.compile(r"needs\.changes\.outputs\.(run_[a-z0-9_]+)\s*==\s*'true'")
-# Jobs whose `if` is not a single run_* flag are pinned as (job, expression)
-# pairs. A drift in either half must fail, not silently escape the invariant.
-IF_EXCEPTIONS = {
-    "check": "always()",
-    "e2e-report": "!cancelled() && needs.e2e.result != 'skipped'",
-}
-CLASS_STATES = (
-    {"tests_only": False, "docs_only": False},
-    {"tests_only": True, "docs_only": False},
-    {"tests_only": False, "docs_only": True},
-)
 
 
 def workflow() -> dict:
     return yaml.safe_load(CI_FILE.read_text(encoding="utf-8"))
-
-
-def normalize_if(expr: str) -> str:
-    text = " ".join(str(expr).split())
-    if text.startswith("${{") and text.endswith("}}"):
-        text = text[3:-2].strip()
-    return text
 
 
 def filters() -> dict[str, list[str]]:
@@ -338,76 +320,6 @@ def check_contract(wf: dict) -> None:
     assert "always()" in str(wf["jobs"]["check"].get("if")), "gate lost if: always()"
 
 
-def flag_from_if(job: str, if_expr: str) -> str:
-    text = normalize_if(if_expr)
-    found = JOB_IF_FLAG.findall(text)
-    assert len(found) == 1, f"{job}: expected one run_* flag in if: {text!r}"
-    leftover = JOB_IF_FLAG.sub("", text).strip()
-    assert not leftover, f"{job}: unknown if form: {text!r}"
-    return found[0]
-
-
-def component_subsets(components: Sequence[str]) -> list[set[str]]:
-    return [
-        {name for i, name in enumerate(components) if mask & (1 << i)}
-        for mask in range(1 << len(components))
-    ]
-
-
-def needs_names(needs: object) -> list[str]:
-    if needs is None:
-        return []
-    if isinstance(needs, str):
-        return [needs]
-    return list(needs)
-
-
-def first_violation(
-    outputs: dict, flag: str, dep_flag: str, subsets: list[set[str]]
-) -> tuple[list[str], dict[str, bool]] | None:
-    case = Case("needs invariant", (), is_pr=True)
-    for subset in subsets:
-        for classes in CLASS_STATES:
-            if evaluate(outputs[flag], subset, classes, case) and not evaluate(
-                outputs[dep_flag], subset, classes, case
-            ):
-                return sorted(subset), classes
-    return None
-
-
-def check_filtered_needs(wf: dict, all_filters: dict[str, list[str]]) -> None:
-    """Invariant 2: a filtered job may not outrun a filtered dependency.
-
-    GitHub skips a job when any `needs` job was skipped, even when the job's
-    own flag is true. So every run_X job must imply the run_Y of each filtered
-    dependency, for every component subset and class state. Unknown if forms
-    are refused, not silently ignored.
-    """
-    jobs = wf["jobs"]
-    outputs = jobs["changes"]["outputs"]
-    subsets = component_subsets(sorted(set(all_filters) - set(CLASS_FILTERS)))
-    for name, job in jobs.items():
-        if_expr = normalize_if(job.get("if") or "")
-        if not if_expr:
-            continue
-        if name in IF_EXCEPTIONS:
-            assert if_expr == IF_EXCEPTIONS[name], (
-                f"{name}: pinned if drifted: {if_expr!r} != {IF_EXCEPTIONS[name]!r}"
-            )
-            continue
-        flag = flag_from_if(name, if_expr)
-        for dep in needs_names(job.get("needs")):
-            dep_if = normalize_if(jobs.get(dep, {}).get("if") or "")
-            if not dep_if:
-                continue
-            dep_flag = flag_from_if(dep, dep_if)
-            witness = first_violation(outputs, flag, dep_flag, subsets)
-            assert witness is None, (
-                f"{name}({flag}) runs while dependency {dep}({dep_flag}) is skipped: "
-                f"components={witness[0]}, classes={witness[1]}"
-            )
-
-
 def fake_fetch(api: dict[str, object]):
     def fetch(path: str) -> object:
         if path not in api:
@@ -579,7 +491,7 @@ def main() -> None:
     assert set(CLASS_FILTERS).issubset(all_filters), "class filters disappeared"
     check_contract(wf)
     check_census(all_filters)
-    check_filtered_needs(wf, all_filters)
+    check_filtered_needs(wf, all_filters, CLASS_FILTERS, evaluate)
 
     rust_test = "origa/src/domain/knowledge/lesson_builder/tests.rs"
     prod_file = "origa/src/domain/knowledge/lesson_builder/mod.rs"
