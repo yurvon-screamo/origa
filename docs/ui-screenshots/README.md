@@ -10,7 +10,6 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | sets-import-found | sets | mobile | ru-RU | 390×844 | 2026-12-10T15:45:58.056Z | d1fecbce | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/sets--sets-import-found--mobile-414750fb.png) |
 | sets-filters | sets | mobile | ru-RU | 390×844 | 2026-12-10T15:45:57.720Z | d1fecbce | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/sets--sets-filters--mobile-0f3048cb.png) |
-| sets-list | sets | mobile | ru-RU | 390×844 | 2026-12-10T15:45:57.419Z | d1fecbce | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/sets--sets-list--mobile-eeed1ca2.png) |
 | sets-import-found | sets | desktop | ru-RU | 1280×800 | 2026-12-10T15:45:45.492Z | d1fecbce | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/sets--sets-import-found--desktop-82692385.png) |
 | sets-filters | sets | desktop | ru-RU | 1280×800 | 2026-12-10T15:45:45.122Z | d1fecbce | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/sets--sets-filters--desktop-28affa7e.png) |
 | sets-list | sets | desktop | ru-RU | 1280×800 | 2026-12-10T15:45:44.716Z | d1fecbce | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/sets--sets-list--desktop-5e3ed1df.png) |
@@ -30,13 +29,12 @@
 | counters-list | counters | desktop | ru-RU | 1280×800 | 2026-12-10T15:45:11.024Z | d1fecbce | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/counters--counters-list--desktop-2b0b0a06.png) |
 | kanji-detail-tabs | kanji | mobile | ru-RU | 390×844 | 2026-12-10T15:45:05.931Z | d1fecbce | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/kanji--kanji-detail-tabs--mobile-cf27fcd4.png) |
 | kanji-add-drawer | kanji | mobile | ru-RU | 390×844 | 2026-12-10T15:45:05.695Z | d1fecbce | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/kanji--kanji-add-drawer--mobile-b119947b.png) |
-| kanji-list | kanji | mobile | ru-RU | 390×844 | 2026-12-10T15:45:05.071Z | d1fecbce | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/kanji--kanji-list--mobile-36d5d149.png) |
 | kanji-add-drawer | kanji | desktop | ru-RU | 1280×800 | 2026-12-10T15:45:00.102Z | d1fecbce | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/kanji--kanji-add-drawer--desktop-835117fe.png) |
-| kanji-list | kanji | desktop | ru-RU | 1280×800 | 2026-12-10T15:44:59.101Z | d1fecbce | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/kanji--kanji-list--desktop-0cc6a930.png) |
 | words-full | words | mobile | en-US | 390×846 | 2026-12-09T17:23:09.148Z | 4bb22cfd | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words-full--mobile-07600aa0.png) |
 | words | words | mobile | en-US | 390×844 | 2026-12-09T17:23:09.063Z | 4bb22cfd | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words--mobile-730a3717.png) |
 | words-full | words | desktop | en-US | 1280×800 | 2026-12-09T17:23:03.139Z | 4bb22cfd | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words-full--desktop-e18ddd50.png) |
 | words | words | desktop | en-US | 1280×800 | 2026-12-09T17:23:02.907Z | 4bb22cfd | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words--desktop-188cb5d5.png) |
+| sets-list | sets | mobile | ru-RU | 390×844 | 2026-12-09T17:22:28.537Z | 4bb22cfd | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/sets--sets-list--mobile-eeed1ca2.png) |
 | step-summary | onboarding-steps | mobile | ru-RU | 390×844 | 2026-12-09T17:21:51.842Z | 4bb22cfd | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/onboarding-steps--step-summary--mobile-1de42d0b.png) |
 | step-progress | onboarding-steps | mobile | ru-RU | 390×844 | 2026-12-09T17:21:51.684Z | 4bb22cfd | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/onboarding-steps--step-progress--mobile-d89aad07.png) |
 | step-apps | onboarding-steps | mobile | ru-RU | 390×844 | 2026-12-09T17:21:51.520Z | 4bb22cfd | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/onboarding-steps--step-apps--mobile-30086446.png) |
@@ -55,6 +53,8 @@
 | grid-full | grammar-page | mobile | ru-RU | 390×1122 | 2026-12-09T17:21:16.478Z | 4bb22cfd | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/grammar-page--grid-full--mobile-690ec229.png) |
 | grid-viewport | grammar-page | desktop | ru-RU | 1280×800 | 2026-12-09T17:21:07.726Z | 4bb22cfd | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/grammar-page--grid-viewport--desktop-616194a8.png) |
 | grid-full | grammar-page | desktop | ru-RU | 1280×800 | 2026-12-09T17:21:07.508Z | 4bb22cfd | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/grammar-page--grid-full--desktop-21f1bba0.png) |
+| kanji-list | kanji | mobile | ru-RU | 390×844 | 2026-12-09T17:20:51.805Z | 4bb22cfd | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/kanji--kanji-list--mobile-36d5d149.png) |
+| kanji-list | kanji | desktop | ru-RU | 1280×800 | 2026-12-09T17:20:41.393Z | 4bb22cfd | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/kanji--kanji-list--desktop-0cc6a930.png) |
 | words-full | words | mobile | ru-RU | 390×894 | 2026-12-09T17:20:22.575Z | 4bb22cfd | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/words--words-full--mobile-31bce1da.png) |
 | words | words | mobile | ru-RU | 390×844 | 2026-12-09T17:20:22.481Z | 4bb22cfd | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/words--words--mobile-11554806.png) |
 | words-full | words | desktop | ru-RU | 1280×800 | 2026-12-09T17:20:10.104Z | 4bb22cfd | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/words--words-full--desktop-1689481f.png) |
