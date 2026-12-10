@@ -235,9 +235,7 @@ def decode_opus(data: bytes) -> array[float]:
 
 def encode_opus(pcm: array[float]) -> bytes:
     """Mirror ``convert_opus.sh``: 16-bit carrier, libopus 24k mono."""
-    samples = array(
-        "h", (max(-32768, min(32767, int(round(s * 32767.0)))) for s in pcm)
-    )
+    samples = quantize_pcm16(pcm)
     proc = subprocess.run(
         [
             "ffmpeg",
@@ -308,11 +306,7 @@ def read_pcm16_wav(path: Path) -> array[float]:
 
 def write_pcm16_wav(path: Path, pcm: array[float]) -> None:
     """Write a 24 kHz mono 16-bit WAV — the carrier ``convert_opus.sh`` encodes."""
-    import wave
-
-    samples = array(
-        "h", (max(-32768, min(32767, int(round(s * 32767.0)))) for s in pcm)
-    )
+    samples = quantize_pcm16(pcm)
     with wave.open(str(path), "wb") as wav:
         wav.setnchannels(1)
         wav.setsampwidth(2)

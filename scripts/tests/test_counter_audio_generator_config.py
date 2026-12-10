@@ -63,3 +63,12 @@ def test_per_suffix_voice_is_stable_across_its_readings() -> None:
     assert helpers["voice_index"](rows[0], 80, "per_suffix") == helpers["voice_index"](
         rows[1], 80, "per_suffix"
     )
+
+
+def test_fixed_voice_is_the_same_for_every_binding() -> None:
+    rows = [
+        {"id": "a", "suffix": "人", "number": 1, "reading": "ひとり"},
+        {"id": "b", "suffix": "本", "number": 1, "reading": "いっぽん"},
+    ]
+    assert helpers["voice_index"](rows[0], 80, "fixed_1") == 1
+    assert helpers["voice_index"](rows[1], 80, "fixed_1") == 1
