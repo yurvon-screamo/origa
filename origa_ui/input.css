@@ -520,9 +520,16 @@ input[type="submit"],
   border-color: var(--fg-black);
 }
 
+/* An active filter keeps its fill under the cursor: flipping it to paper
+   would erase the only mark of the current selection. */
 .tag-clickable.tag-filled:hover {
-  background: var(--bg-paper);
-  color: var(--fg-black);
+  background: var(--fg-black);
+  color: var(--bg-paper);
+  border-color: var(--fg-black);
+}
+
+.tag-clickable.tag-filled:hover::before {
+  opacity: 0;
 }
 
 .tag-clickable.tag-olive {
@@ -2344,6 +2351,36 @@ rt {
 
 .sets-page {
   padding: 24px 0;
+}
+
+/* On a phone the three filter rows wrap into five or six lines and push
+   the first card below the fold. Keep one row per axis and scroll it
+   sideways instead; the active chip stays the first or second one. */
+@media (max-width: 640px) {
+  .sets-filters {
+    margin-bottom: 12px;
+  }
+
+  .sets-filters > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 10px;
+  }
+
+  .sets-filter-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    scrollbar-width: none;
+  }
+
+  .sets-filter-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .sets-filter-row .tag {
+    flex-shrink: 0;
+    padding: 6px 10px;
+    font-size: 10px;
+  }
 }
 
 .sets-group {
@@ -5726,7 +5763,7 @@ rt {
   background: var(--bg-paper);
   border: 1px solid var(--border-dark);
   position: relative;
-  transition: transform var(--anima-duration-normal) var(--anima-ease-paper);
+  transition: top var(--anima-duration-normal) var(--anima-ease-paper);
 }
 
 .kanji-card::after {
@@ -5741,8 +5778,10 @@ rt {
   background: var(--bg-aged);
 }
 
+/* Same shadow-stack rule as .grammar-card: keep hover off transform. */
 .kanji-card:hover {
-  transform: translateY(-2px);
+  transform: none;
+  top: -2px;
 }
 
 .kanji-card-link {
@@ -5916,7 +5955,7 @@ rt {
   background: var(--bg-paper);
   border: 1px solid var(--border-dark);
   position: relative;
-  transition: transform var(--anima-duration-normal) var(--anima-ease-paper);
+  transition: top var(--anima-duration-normal) var(--anima-ease-paper);
 }
 
 .counter-card::after {
@@ -5931,8 +5970,10 @@ rt {
   background: var(--bg-aged);
 }
 
+/* Same shadow-stack rule as .grammar-card: keep hover off transform. */
 .counter-card:hover {
-  transform: translateY(-2px);
+  transform: none;
+  top: -2px;
 }
 
 .counter-card-link {
@@ -6549,7 +6590,7 @@ rt {
   background: var(--bg-paper);
   border: 1px solid var(--border-dark);
   position: relative;
-  transition: transform var(--anima-duration-normal) var(--anima-ease-paper);
+  transition: top var(--anima-duration-normal) var(--anima-ease-paper);
 }
 
 .grammar-card::after {
@@ -6564,8 +6605,13 @@ rt {
   background: var(--bg-aged);
 }
 
+/* The offset frame is a ::after with z-index: -1. A transform on hover
+   makes the card a stacking context, so that beige layer paints over the
+   paper background and the rule box looks detached from the frame. Shift
+   by `top` instead — the card is already positioned, no stacking context. */
 .grammar-card:hover {
-  transform: translateY(-2px);
+  transform: none;
+  top: -2px;
 }
 
 .grammar-card-link {
@@ -6737,6 +6783,20 @@ rt {
   text-align: left;
   font-size: 13px;
   letter-spacing: 0.05em;
+}
+
+/* List cards sit over the aged offset frame. The pale label token and the
+   aged bar track both vanish against it, so the card scope raises them. */
+.grammar-card-footer .fsrs-label,
+.kanji-card-footer .fsrs-label,
+.counter-card-footer .fsrs-label {
+  color: var(--fg-muted);
+}
+
+.grammar-card-footer .fsrs-bar,
+.kanji-card-footer .fsrs-bar,
+.counter-card-footer .fsrs-bar {
+  background: var(--border-light);
 }
 
 /* Responsive — mobile cards */

@@ -552,7 +552,9 @@ Placeholder всегда uppercase с letter-spacing — это фирменны
 
 Чёрная рамка, color flip hover, press-эффект на active.
 Рендерится как `<button>`. Имеет `::before` inner border на hover
-и `anima-focus-ring` для keyboard navigation.
+и `anima-focus-ring` для keyboard navigation. Активный чип (`tag-filled`)
+сохраняет чёрную заливку под курсором и не показывает inner border —
+иначе под курсором пропадает единственная метка выбранного фильтра.
 
 Варианты: `tag-filled`, `tag-olive`, `tag-terracotta`, `tag-sage`.
 Все варианты инвертируются на hover (color flip).

@@ -37,6 +37,10 @@ export const jftCardScenario: ShotScenario = {
       .getByTestId("sets-card-jft-badge")
       .first()
       .waitFor({ state: "visible", timeout: 60_000 });
+    // A hovered type chip is styled like a filled one; park the cursor
+    // so the frame shows the actual selection, not a transient hover.
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(100);
     await sink.shot("sets-jft-badge", { marker: "sets-card-jft-badge" });
   },
 };
