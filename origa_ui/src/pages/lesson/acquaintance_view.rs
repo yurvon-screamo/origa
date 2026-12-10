@@ -576,7 +576,7 @@ fn WordSlide(
 
     view! {
         <div class="text-center space-y-4" data-testid="acquaintance-word-slide">
-            <p class="font-serif text-5xl leading-tight text-[var(--fg-black)] break-words">
+            <p class="font-serif text-5xl leading-tight text-[var(--fg-black)] word-presentation">
                 <FuriganaText
                     text=word_stored.get_value()
                     known_kanji=known_kanji.get_untracked()
@@ -685,7 +685,7 @@ fn GrammarSlide(
             // WordSlide): крупный serif. Локализованное описание — вторичная
             // mono-строка (K-итерация: раньше заголовок-описание был
             // text-3xl, а японский знак под ним — неразборным text-sm).
-            <p class="font-serif text-4xl text-[var(--fg-black)] leading-snug break-words">
+            <p class="font-serif text-4xl text-[var(--fg-black)] leading-snug word-presentation">
                 {stored_pattern.get_value()}
             </p>
             <p class="font-mono text-lg text-[var(--fg-muted)]">
@@ -713,6 +713,7 @@ fn GrammarSlide(
                         content=Signal::derive(move || stored_how_to.get_value())
                         known_kanji=kk_for_how_to.clone()
                         variant=Signal::derive(|| MarkdownVariant::Compact)
+                        class=Signal::derive(|| "markdown-table-scroll".to_string())
                     />
                 </div>
             </Show>

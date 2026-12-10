@@ -1,9 +1,11 @@
 import type { Page } from "@playwright/test";
 
 import { descriptors } from "../catalog.ts";
-import { waitForAppReady, waitForSyncToastToDisappear } from "./simple-page.ts";
-import { ADVANCES, REVEALS, clickFirstVisible } from "./review-body.ts";
+import { pinnedLessonRoute, requiredPin } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
+import { waitForAppReady, waitForSyncToastToDisappear } from "./simple-page.ts";
+import { ADVANCES } from "./review-body.ts";
+import { walkPinnedHand } from "./lesson-view-walk.ts";
 
 /** The sanitized question text of the prod phrase behind #914. */
 const QUESTION_TEXT = "実は少し";
@@ -11,11 +13,8 @@ const QUESTION_TEXT = "実は少し";
 /** Dash runs are dirt from the CDN chunk; the question must be clean. */
 const DASH_RUN = /[─―—]{2,}/u;
 
-/** The lesson places the phrase after its anchor word; a bounded walk is enough. */
-const MAX_CARDS = 8;
-
-/** Each entry re-selects the anchor view (Normal / AudioRecall); bounded like lesson-quiz-multi. */
-const LESSON_ATTEMPTS = 3;
+/** The phrase front of the pinned hand is the scenario's goal. */
+const GOALS: ReadonlySet<string> = new Set(["phrase-question"]);
 
 /** Good advances the word; the shared list would click Again and re-queue it. */
 const WALK_ADVANCES = ["lesson-rating-btn-good", ...ADVANCES];
@@ -25,6 +24,10 @@ const WALK_ADVANCES = ["lesson-rating-btn-good", ...ADVANCES];
  *
  * Both class selectors are deliberate: the question wrapper and the ruby
  * segments carry no test id in lesson_card_question.rs / furigana_hover.rs.
+ *
+ * A pinned hand that deals the PhraseListen view to the phrase is a rejected
+ * candidate of the re-pin, on the same footing as the #1760 regression: the
+ * seed decides the view, so the message names both.
  */
 async function phraseQuestionSeen(page: Page): Promise<boolean> {
   await page
@@ -40,7 +43,7 @@ async function phraseQuestionSeen(page: Page): Promise<boolean> {
       .catch(() => false)
   ) {
     throw new Error(
-      "phrase-dash-run: PhraseListen showed instead of the question front (#1760)",
+      "phrase-dash-run: the pinned hand dealt PhraseListen to the phrase instead of the question front (#1760) — re-pin (end2end/AGENTS.md, «Fixed lesson hands»)",
     );
   }
 
@@ -66,19 +69,6 @@ async function phraseQuestionSeen(page: Page): Promise<boolean> {
     );
   }
   return await page.getByTestId("lesson-show-answer-btn").isVisible();
-}
-
-/** Web-first wait for the next card's controls instead of a blind timeout. */
-async function waitForNextCard(page: Page): Promise<boolean> {
-  for (const id of [...REVEALS, "lesson-complete-screen"]) {
-    const visible = await page
-      .getByTestId(id)
-      .waitFor({ state: "visible", timeout: 800 })
-      .then(() => true)
-      .catch(() => false);
-    if (visible) return true;
-  }
-  return false;
 }
 
 /**
@@ -116,13 +106,15 @@ async function waitForProgressSettled(page: Page): Promise<void> {
   );
 }
 
-/** Click through a non-target card with the shared bounded helpers. */
-async function advanceCard(page: Page): Promise<boolean> {
-  if (!(await clickFirstVisible(page, REVEALS, 1_500))) return false;
-  if (!(await clickFirstVisible(page, WALK_ADVANCES, 1_500))) return false;
-  return await waitForNextCard(page);
-}
-
+/**
+ * The prod phrase behind #914 (`実は少し`) on the lesson question card.
+ *
+ * The preset leaves the anchor word and the phrase in the core; the lesson
+ * places the phrase after its anchor word, so the pinned hand is short. The
+ * phrase front is the `Normal` view of the phrase card (the `PhraseListen`
+ * variant is a re-pin candidate) — the seed orders it instead of the old
+ * three attempts over a bounded card walk.
+ */
 export const phraseDashRunScenario: ShotScenario = {
   ...descriptors["phrase-dash-run"],
   async run({ page }, sink) {
@@ -149,38 +141,25 @@ export const phraseDashRunScenario: ShotScenario = {
     const { completeAcquaintanceHandIfPresent } = await import(
       "../../helpers/lesson.ts"
     );
-    let found = false;
-    for (let attempt = 0; attempt < LESSON_ATTEMPTS && !found; attempt++) {
-      await page.goto("/lesson");
-      await page
-        .getByTestId("lesson-page")
-        .waitFor({ state: "visible", timeout: 90_000 });
-      await completeAcquaintanceHandIfPresent(page);
-      for (let cardIndex = 0; cardIndex < MAX_CARDS; cardIndex++) {
-        if (await phraseQuestionSeen(page)) {
-          found = true;
-          break;
-        }
-        if (
-          await page
-            .getByTestId("lesson-complete-screen")
-            .isVisible()
-            .catch(() => false)
-        )
-          break;
-        if (!(await advanceCard(page))) break;
-      }
-    }
-    if (!found) {
-      throw new Error(
-        "phrase-dash-run: the phrase question front never showed in the lesson walk",
-      );
-    }
-    await waitForAppReady(page);
-    await waitForSyncToastToDisappear(page);
-    await waitForProgressSettled(page);
-    await sink.shot("lesson-phrase-question-clean", {
-      marker: "lesson-show-answer-btn",
+    const pin = requiredPin("phrase-dash-run");
+    await page.goto(pinnedLessonRoute(pin));
+    await page
+      .getByTestId("lesson-page")
+      .waitFor({ state: "visible", timeout: 90_000 });
+    await completeAcquaintanceHandIfPresent(page);
+    await walkPinnedHand(page, pin, {
+      goals: GOALS,
+      advances: WALK_ADVANCES,
+      visit: async (current) => {
+        if (!(await phraseQuestionSeen(current))) return [];
+        await waitForAppReady(current);
+        await waitForSyncToastToDisappear(current);
+        await waitForProgressSettled(current);
+        const frame = await sink.shot("lesson-phrase-question-clean", {
+          marker: "lesson-show-answer-btn",
+        });
+        return frame.file === "" ? [] : ["phrase-question"];
+      },
     });
   },
 };

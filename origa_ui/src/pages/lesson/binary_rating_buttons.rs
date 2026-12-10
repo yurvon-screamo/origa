@@ -37,7 +37,7 @@ pub fn BinaryRatingButtons(
         <div class="grid grid-cols-2 gap-3 mt-4" data-testid=container_test_id_val>
             <Button
                 variant=Signal::derive(|| ButtonVariant::Default)
-                class=Signal::derive(|| "".to_string())
+                class=Signal::derive(|| "btn-multiline".to_string())
                 disabled
                 test_id=left_test_id
                 on_click=Callback::new(move |_| on_left.run(()))
@@ -47,7 +47,7 @@ pub fn BinaryRatingButtons(
 
             <Button
                 variant=Signal::derive(|| ButtonVariant::Olive)
-                class=Signal::derive(|| "".to_string())
+                class=Signal::derive(|| "btn-multiline".to_string())
                 disabled
                 test_id=right_test_id
                 on_click=Callback::new(move |_| on_right.run(()))

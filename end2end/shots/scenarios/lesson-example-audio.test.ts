@@ -1,291 +1,193 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import type { Page } from "@playwright/test";
-import type { ShotSink } from "../types.ts";
 
-import { lessonExampleAudioScenario } from "./lesson-example-audio.ts";
+import type { ShotEntry } from "../manifest.ts";
+import { requiredPin } from "../pin.ts";
+import type { ShotContext, ShotSink } from "../types.ts";
+import {
+  lessonExampleAudioScenario,
+  questionReadsAsText,
+} from "./lesson-example-audio.ts";
+import { QUESTION_MARKERS } from "./review-body.ts";
 
 /**
- * The example-audio view is reached by a bounded walk, not by a direct
- * route. These fakes pin the discriminator, the settling pause before
- * the frame and every early exit of the walk.
+ * The example-audio view is reached by the pinned walk, not by a reroll
+ * budget. These fakes pin the structural discriminator (text mode reads
+ * through `span.furigana-text`, audio mode does not), the goal the visit
+ * returns, and the drift of a hand that never deals the audio mode.
  */
 interface Card {
+  /** The sentence chunk did not load: the card holds only a next control. */
   unavailable?: boolean;
-  audio?: boolean;
-  question: string;
-  /** Both next controls are absent when false. */
-  next?: boolean;
-  /** The named control detaches on click; the other one must still work. */
-  nextClickFails?: string;
+  /** The question side reads as text instead of playing the sentence. */
+  text?: boolean;
 }
 
-const HINT = "Прослушайте предложение";
-const NEXT_CONTROLS = ["lesson-example-next", "lesson-example-understood"];
+class FakeExamples {
+  private cards: Card[];
+  private index = 0;
+  private revealed = false;
+  /** Every URL the scenario opened. */
+  urls: string[] = [];
+  /** Every control pressed, in order. */
+  clicked: string[] = [];
 
-/** The discriminator is a copy of the shipped locale; pin the copy. */
-test("the discriminator is the Russian example_listen copy", () => {
-  const ru = JSON.parse(
-    readFileSync(
-      new URL("../../../origa_ui/locales/ru.json", import.meta.url),
-      "utf8",
-    ),
-  ) as { lesson: { example_listen: string } };
-  assert.equal(HINT, ru.lesson.example_listen);
-});
+  constructor(cards: Card[]) {
+    this.cards = cards;
+  }
 
-function fakePage(cards: Card[], calls: string[]) {
-  let index = 0;
-  const advance = (id: string) => {
-    calls.push(`click:${id}`);
-    index += 1;
-  };
-  const locator = (
-    id: string,
-    visible: boolean,
-    onAdvance?: (id: string) => void,
-    clickFails = false,
-  ) => ({
-    async waitFor(options: { state: string; timeout: number }) {
-      calls.push(`wait:${id}:${options.state}:${options.timeout}`);
-      if (!visible) throw new Error(`not visible: ${id}`);
-      return undefined;
-    },
-    async click() {
-      if (clickFails) throw new Error("detached element");
-      onAdvance?.(id);
-    },
-    async innerText() {
-      return cards[index]?.question ?? "";
-    },
-  });
-  const page = {
-    async goto(url: string) {
-      calls.push(`goto:${url}`);
-      index = 0;
-    },
-    async waitForTimeout(ms: number) {
-      calls.push(`settle:${ms}`);
-    },
-    async reload(options: { waitUntil: string }) {
-      calls.push(`reload:${options.waitUntil}`);
-      index = 0;
-    },
-    getByTestId(id: string) {
-      const card = cards[index];
-      if (id === "lesson-page") return locator(id, true);
-      if (id === "lesson-example-unavailable") {
-        return locator(id, Boolean(card?.unavailable));
+  private card(): Card {
+    return this.cards[Math.min(this.index, this.cards.length - 1)] ?? {};
+  }
+
+  goto(url: string): Promise<unknown> {
+    this.urls.push(url);
+    this.index = 0;
+    this.revealed = false;
+    return Promise.resolve();
+  }
+
+  reload(): Promise<unknown> {
+    throw new Error("the pinned walk never reloads the lesson");
+  }
+
+  advance(): void {
+    this.index += 1;
+    this.revealed = false;
+  }
+
+  waitForTimeout(_ms: number): Promise<void> {
+    return Promise.resolve();
+  }
+
+  locator(selector: string) {
+    const marker = QUESTION_MARKERS.find(([name]) => name === "example")?.[1];
+    const visible =
+      !this.card().unavailable && selector === marker && !this.revealed;
+    return {
+      first: () => ({ isVisible: async () => visible }),
+      waitFor: async () => undefined,
+    };
+  }
+
+  getByTestId(id: string) {
+    const card = this.card();
+    const question = !card.unavailable && !this.revealed;
+    const visible = (() => {
+      switch (id) {
+        case "lesson-page":
+        case "lesson-example-recall-card":
+          return true;
+        case "lesson-example-audio":
+          return !card.unavailable;
+        case "lesson-example-unavailable":
+          return Boolean(card.unavailable);
+        case "lesson-example-ja":
+          return !card.unavailable;
+        case "lesson-example-reveal":
+          return question;
+        case "lesson-example-understood":
+          return !card.unavailable && this.revealed;
+        case "lesson-example-next":
+          return Boolean(card.unavailable);
+        default:
+          return false;
       }
-      if (id === "lesson-example-audio") {
-        return locator(id, Boolean(card?.audio));
+    })();
+    const clickable = () => {
+      if (!visible) throw new Error(`${id} is not clickable`);
+      this.clicked.push(id);
+      if (id === "lesson-example-reveal") this.revealed = true;
+      if (id === "lesson-example-understood" || id === "lesson-example-next") {
+        this.advance();
       }
-      if (id === "lesson-example-ja") return locator(id, true);
-      if (NEXT_CONTROLS.includes(id)) {
-        return locator(
-          id,
-          card?.next !== false,
-          advance,
-          card?.nextClickFails === id,
-        );
-      }
-      throw new Error(`unexpected test id ${id}`);
-    },
-  } as unknown as Page;
-  return page;
-}
-
-function fakeSink(
-  shots: Array<{ name: string; marker: string }>,
-  calls: string[],
-): ShotSink {
-  return {
-    async shot(name: string, options: { marker: string }) {
-      shots.push({ name, marker: options.marker });
-      calls.push(`shot:${name}:${options.marker}`);
-      return {} as never;
-    },
-    entries: [],
-  } as unknown as ShotSink;
-}
-
-async function run(cards: Card[]) {
-  const calls: string[] = [];
-  const shots: Array<{ name: string; marker: string }> = [];
-  const error = await lessonExampleAudioScenario
-    .run(
-      {
-        page: fakePage(cards, calls),
-        context: {} as never,
-        baseURL: "http://localhost:1470",
-        locale: "ru-RU",
-        viewport: "desktop",
+    };
+    return {
+      waitFor: async () => {
+        if (!visible) throw new Error(`${id} is not visible`);
+        return undefined;
       },
-      fakeSink(shots, calls),
-    )
-    .then(() => null)
-    .catch((cause: Error) => cause);
-  return { calls, shots, error };
+      isVisible: async () => visible,
+      click: async () => clickable(),
+      // `span.furigana-text` lives inside the question container.
+      locator: (selector: string) => ({
+        first: () => ({
+          isVisible: async () =>
+            !card.unavailable &&
+            !this.revealed &&
+            selector === "span.furigana-text" &&
+            Boolean(card.text),
+        }),
+      }),
+    };
+  }
 }
 
-function assertVisibleWaits(calls: string[]): void {
-  const waits = calls.filter((call) => call.startsWith("wait:"));
-  assert.ok(waits.length > 0, "the walk never waited for a marker");
-  assert.ok(
-    waits.every((call) => call.includes(":visible:")),
-    `a probe used a non-visible state: ${waits.join(", ")}`,
-  );
-}
-
-test("the walk skips unavailable and text-mode cards, then keeps the listen view", async () => {
-  const { calls, shots, error } = await run([
-    { audio: true, question: "本を読みます" },
-    { unavailable: true, question: "" },
-    { audio: true, question: `${HINT}\n[Enter]` },
-  ]);
-
-  assert.equal(error, null);
-  assert.deepEqual(shots, [
-    { name: "example-audio-question", marker: "lesson-example-audio" },
-  ]);
-  assert.equal(
-    calls.filter((call) => call === "click:lesson-example-next").length,
-    2,
-  );
-  assert.ok(calls.includes("goto:/lesson"));
-  assert.ok(!calls.some((call) => call.startsWith("reload:")));
-  assertVisibleWaits(calls);
-  assert.ok(calls.includes("wait:lesson-page:visible:90000"));
-  assert.ok(calls.includes("wait:lesson-example-audio:visible:45000"));
-
-  const frame = calls.indexOf(
-    "shot:example-audio-question:lesson-example-audio",
-  );
-  assert.equal(
-    calls[frame - 1],
-    "settle:700",
-    "the screen must settle before the proof frame",
-  );
-});
-
-test("a speaker button without the listen hint is not proof of audio mode", async () => {
-  const { calls, shots, error } = await run([
-    { audio: true, question: "本を読みます" },
-    { audio: true, question: "Прослушайте слово" },
-    { audio: true, question: HINT },
-  ]);
-
-  assert.equal(error, null);
-  assert.deepEqual(shots, [
-    { name: "example-audio-question", marker: "lesson-example-audio" },
-  ]);
-  assertVisibleWaits(calls);
-});
-
-test("a card without the speaker button fails the attempt and rerolls", async () => {
-  const { calls, shots, error } = await run([
-    { audio: false, question: HINT },
-    { audio: false, question: HINT },
-  ]);
-
-  assert.match(
-    error?.message ?? "",
-    /no example audio-mode card in the bounded walk/,
-  );
-  assert.deepEqual(shots, []);
-  assert.equal(calls.filter((call) => call === "goto:/lesson").length, 2);
-  assert.ok(
-    calls.filter((call) => call === "reload:domcontentloaded").length >= 1,
-    "the first failed attempt must be rerolled",
-  );
-  assert.ok(calls.includes("wait:lesson-example-audio:visible:45000"));
-  assertVisibleWaits(calls);
-});
-
-test("no live advance control ends the walk without a click", async () => {
-  const { calls, shots, error } = await run([
-    { audio: true, question: "本を読みます", next: false },
-    { audio: true, question: "本を読みます", next: false },
-  ]);
-
-  assert.match(
-    error?.message ?? "",
-    /no example audio-mode card in the bounded walk/,
-  );
-  assert.deepEqual(shots, []);
-  assert.ok(!calls.some((call) => call.startsWith("click:")));
-  assert.equal(calls.filter((call) => call === "goto:/lesson").length, 2);
-  assertVisibleWaits(calls);
-});
-
-test("an unavailable card without a live advance control ends the walk", async () => {
-  // The speaker button may still be mounted while the sentence chunk is
-  // unavailable. The unavailable guard keeps the walk away from the audio
-  // check: without it a card whose content never loaded would yield a
-  // false proof frame. With no live advance control the walk ends the
-  // attempt at once instead of spending the rest of the card budget on
-  // that card.
-  const { calls, shots, error } = await run([
-    { unavailable: true, audio: true, question: HINT, next: false },
-    { unavailable: true, audio: true, question: HINT, next: false },
-  ]);
-
-  assert.match(
-    error?.message ?? "",
-    /no example audio-mode card in the bounded walk/,
-  );
-  assert.deepEqual(shots, []);
-  assert.ok(!calls.some((call) => call.startsWith("click:")));
-  assert.equal(calls.filter((call) => call === "goto:/lesson").length, 2);
-  assertVisibleWaits(calls);
-});
-
-test("a lost next click falls back to the understood control", async () => {
-  const { calls, shots, error } = await run([
-    {
-      audio: true,
-      question: "本を読みます",
-      nextClickFails: "lesson-example-next",
+function fakeSink(): ShotSink & { names: string[] } {
+  const names: string[] = [];
+  return {
+    names,
+    entries: [],
+    shot: async (name: string) => {
+      names.push(name);
+      return { screen: name, file: "fake.png" } as unknown as ShotEntry;
     },
-    { audio: true, question: HINT },
-  ]);
+  } as unknown as ShotSink & { names: string[] };
+}
 
-  assert.equal(error, null);
-  assert.deepEqual(shots, [
-    { name: "example-audio-question", marker: "lesson-example-audio" },
-  ]);
-  assert.ok(calls.includes("wait:lesson-example-next:visible:2000"));
-  assert.ok(!calls.includes("click:lesson-example-next"));
-  assert.ok(calls.includes("click:lesson-example-understood"));
-  assertVisibleWaits(calls);
+const context = (page: FakeExamples) =>
+  ({
+    page: page as unknown as Page,
+    context: {} as never,
+    baseURL: "http://localhost:2749",
+    locale: "ru-RU",
+    viewport: "desktop",
+  }) as unknown as ShotContext;
+
+test("the text question reads through span.furigana-text, the audio mode does not", async () => {
+  assert.equal(
+    await questionReadsAsText(
+      new FakeExamples([{ text: true }]) as unknown as Page,
+    ),
+    true,
+  );
+  assert.equal(
+    await questionReadsAsText(
+      new FakeExamples([{ text: false }]) as unknown as Page,
+    ),
+    false,
+  );
 });
 
-test("an exhausted bounded walk fails loudly after its reroll budget", async () => {
-  const { calls, shots, error } = await run(
-    Array.from({ length: 4 }, () => ({
-      audio: true,
-      question: "本を読みます",
-    })),
+test("an unavailable first card is passed as a step, the audio card is framed", async () => {
+  const page = new FakeExamples([{ unavailable: true }, { text: false }]);
+  const sink = fakeSink();
+
+  await lessonExampleAudioScenario.run(context(page), sink);
+
+  assert.deepEqual(sink.names, ["example-audio-question"]);
+  assert.deepEqual(page.urls, [
+    `/lesson?seed=${requiredPin("lesson-example-audio").seed}`,
+  ]);
+  assert.deepEqual(page.clicked, ["lesson-example-next"]);
+});
+
+test("a hand of text-mode cards never captures the audio goal — a drift, no reload", async () => {
+  const page = new FakeExamples([
+    { text: true },
+    { text: true },
+    { text: true },
+  ]);
+  const sink = fakeSink();
+  const pin = requiredPin("lesson-example-audio");
+
+  await assert.rejects(
+    lessonExampleAudioScenario.run(context(page), sink),
+    /pinned lesson drifted: scenario goals \[example-audio-question\] not captured within 3 cards/,
   );
 
-  assert.match(
-    error?.message ?? "",
-    /no example audio-mode card in the bounded walk/,
-  );
-  assert.deepEqual(shots, []);
-  assert.equal(
-    calls.filter((call) => call.startsWith("click:")).length,
-    8,
-    "four cards in each of two attempts",
-  );
-  assert.equal(calls.filter((call) => call === "goto:/lesson").length, 2);
-  // Two attempts mean one useful reroll plus a dead reload right before
-  // the throw (the reloaded page is never walked). Pin the useful part:
-  // a future cleanup of that dead reload must not repaint this test.
-  assert.ok(
-    calls.filter((call) => call === "reload:domcontentloaded").length >= 1,
-  );
-  assertVisibleWaits(calls);
+  assert.deepEqual(sink.names, []);
+  assert.deepEqual(page.urls, [`/lesson?seed=${pin.seed}`]);
 });
