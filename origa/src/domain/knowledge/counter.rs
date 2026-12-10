@@ -188,6 +188,25 @@ impl CounterCard {
         self.bindings.iter().all(|b| b.memory.is_new())
     }
 
+    /// Все связки прошли порог `is_known_card()` (issue #2128, запись
+    /// L-1). Пустой набор НЕ обучен: `all()` по пустому набору дал бы true,
+    /// а карта без сидированных связок не имеет доказательства знания.
+    /// Сироты (числа вне реестра) считаются обычными ячейками.
+    pub fn all_bindings_known(&self) -> bool {
+        !self.bindings.is_empty()
+            && self
+                .bindings
+                .iter()
+                .all(|binding| binding.memory.is_known_card())
+    }
+
+    /// Хотя бы одна связка уже не новая — «в работе» (issue #2128).
+    /// То же правило, что применяется к семантике карт (`!is_new()`);
+    /// сироты учитываются наравне с ячейками реестра.
+    pub fn any_binding_in_flight(&self) -> bool {
+        self.bindings.iter().any(|binding| !binding.memory.is_new())
+    }
+
     /// Мутируемая память связки; несуществующее число — доменная ошибка
     /// (никакого молчаливого создания ячеек из рейтингового пути).
     pub(crate) fn binding_memory_mut(
