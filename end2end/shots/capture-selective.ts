@@ -83,6 +83,7 @@ export async function applySelectiveCapture(
   const verdicts: StoreProof["frames"] = {};
   const changed: string[] = [];
   const unchanged: string[] = [];
+  const sources = new Map<string, { entry: ShotEntry; png: Buffer }>();
   for (const entry of options.entries) {
     const key = proofFrameKey(entry);
     const current = await readFile(entry.file);
@@ -90,21 +91,13 @@ export async function applySelectiveCapture(
     const digest = pixelDigest(current);
     const isChanged = base === null || pixelDigest(base) !== digest;
     verdicts[key] = { changed: isChanged, pixelDigest: digest };
-    if (isChanged) {
-      await writeFile(join(images, `${key}.png`), current);
-      await mergeEntry(directory, entry, options.uploadFor?.(entry));
-      changed.push(key);
-    } else {
-      unchanged.push(key);
-    }
+    sources.set(key, { entry, png: current });
+    if (isChanged) changed.push(key);
+    else unchanged.push(key);
   }
 
-  await writeFile(
-    join(options.repoRoot, INDEX_PATH),
-    renderIndex(await readRegistry(directory)),
-    "utf-8",
-  );
-
+  // Merge before any write: a conflicting verdict must not leave the tree
+  // with frames of the second run and a proof of the first.
   const previous = await readStoreProof(
     join(options.repoRoot, options.proofPath),
   );
@@ -117,6 +110,22 @@ export async function applySelectiveCapture(
     frames: verdicts,
   };
   const proof = mergeProof(previous, incoming);
+
+  for (const key of changed) {
+    const source = sources.get(key);
+    if (!source) continue;
+    await writeFile(join(images, `${key}.png`), source.png);
+    await mergeEntry(
+      directory,
+      source.entry,
+      options.uploadFor?.(source.entry),
+    );
+  }
+  await writeFile(
+    join(options.repoRoot, INDEX_PATH),
+    renderIndex(await readRegistry(directory)),
+    "utf-8",
+  );
   await writeStoreProof(join(options.repoRoot, options.proofPath), proof);
   return { proof, changed, unchanged };
 }

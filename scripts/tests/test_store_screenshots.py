@@ -209,6 +209,13 @@ def _git_root(tmp_path: Path) -> Path:
         {"assets": [{"channel": "app-store-iphone-ru", "sha256": "b" * 64}]},
     )
     ss.prepare(root, None)
+    entries = [
+        ss.read_json(root / ss.SHOT_REGISTRY_RELPATH / f"{frame}.json")
+        for frame in (frame_a, frame_b)
+    ]
+    (root / contract.SHOT_INDEX_RELPATH).write_text(
+        contract.render_index(entries), encoding="utf-8"
+    )
     git = lambda *args: subprocess.run(  # noqa: E731
         ["git", "-C", str(root), *args], check=True, capture_output=True
     )
@@ -414,10 +421,11 @@ def _write_proof(
     base_commit: str,
     verdicts: dict[str, dict],
     scope: str = "partial",
+    suffix: int | None = None,
 ) -> str:
     from _store_screenshots_proof import proof_relpath
 
-    relpath = proof_relpath(2182)
+    relpath = proof_relpath(2182, suffix)
     ss.write_json(
         root / relpath,
         {
@@ -770,6 +778,162 @@ def test_a_new_frame_without_a_base_file_is_allowed(
         contract, "read_proof", lambda path: {"commit": capture, "screen": "new"}
     )
     assert contract.proof_issues(root, "HEAD", [relpath], []) == []
+
+
+def _git_tree_with_proof(tmp_path: Path) -> tuple[Path, str, str]:
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    verdicts = {
+        frame: {"changed": False, "pixelDigest": "d" * 64}
+        for frame in ("one--one--mobile--ru-RU", "two--two--mobile--ru-RU")
+    }
+    relpath = _write_proof(root, base, verdicts, scope="full")
+    commit = _commit_all(root, "proof")
+    return root, relpath, commit
+
+
+def test_check_accepts_a_pr_that_only_deletes_an_old_proof(tmp_path: Path) -> None:
+    root, relpath, base = _git_tree_with_proof(tmp_path)
+    (root / relpath).unlink()
+    _commit_all(root, "remove old proof")
+    assert ss.check(root, base) == []
+
+
+def test_check_accepts_a_ui_pr_with_a_new_proof_after_an_old_one_is_deleted(
+    tmp_path: Path,
+) -> None:
+    root, old, base = _git_tree_with_proof(tmp_path)
+    (root / old).unlink()
+    verdicts = {
+        frame: {"changed": False, "pixelDigest": "d" * 64}
+        for frame in ("one--one--mobile--ru-RU", "two--two--mobile--ru-RU")
+    }
+    new = _write_proof(root, base, verdicts, scope="full", suffix=2)
+    (root / "origa_ui").mkdir(exist_ok=True)
+    (root / "origa_ui/src.rs").write_text("// ui\n", encoding="utf-8")
+    _commit_all(root, "ui change with proof")
+    assert ss.check(root, base) == []
+    assert new != old
+
+
+def test_check_rejects_an_unverified_slot_with_a_changed_registry_image(
+    tmp_path: Path,
+) -> None:
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    key = "two--two--mobile--ru-RU"
+    _write_proof(
+        root,
+        base,
+        {"one--one--mobile--ru-RU": {"changed": False, "pixelDigest": "d" * 64}},
+        scope="partial",
+    )
+    (root / ss.BASE_IMAGES_RELPATH / f"{key}.png").write_bytes(_png(500, 900))
+    _commit_all(root, "partial proof and a stray registry image")
+    issues = ss.check(root, base)
+    assert any("changed without a verdict" in issue for issue in issues)
+
+
+def test_the_changed_frame_block_is_checked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    key = "one--one--mobile--ru-RU"
+    capture = "c" * 40
+    png = _png(500, 900)
+    target = root / ss.STORE_DIR / "app-store/one--ru.png"
+    target.write_bytes(png)
+    image = root / ss.BASE_IMAGES_RELPATH / f"{key}.png"
+    image.write_bytes(png)
+    shot_path = root / ss.SHOT_REGISTRY_RELPATH / f"{key}.json"
+    shot = ss.read_json(shot_path)
+    shot.update(
+        {
+            "commit": capture,
+            "sha256": hashlib.sha256(png).hexdigest(),
+            "width": 500,
+            "height": 900,
+        }
+    )
+    ss.write_json(shot_path, shot)
+    manifest = ss.read_json(root / ss.MANIFEST_RELPATH)
+    entry = manifest["entries"][0]
+    entry.update(
+        {
+            "commit": capture,
+            "sha256": hashlib.sha256(png).hexdigest(),
+            "bytes": len(png),
+            "width": 500,
+            "height": 900,
+        }
+    )
+    ss.write_json(root / ss.MANIFEST_RELPATH, manifest)
+    relpath = _write_proof(
+        root,
+        base,
+        {key: {"changed": True, "pixelDigest": hashlib.sha256(png).hexdigest()}},
+        scope="partial",
+    )
+    monkeypatch.setattr(
+        contract, "read_proof", lambda path: {"commit": capture, "screen": "one"}
+    )
+    assert contract.proof_issues(root, "HEAD", [relpath], []) == []
+
+    image.write_bytes(_png(501, 900))
+    assert any(
+        "tracked image" in issue
+        for issue in contract.proof_issues(root, "HEAD", [relpath], [])
+    )
+    image.write_bytes(png)
+    shot["commit"] = "e" * 40
+    ss.write_json(shot_path, shot)
+    assert any(
+        "registry entry" in issue
+        for issue in contract.proof_issues(root, "HEAD", [relpath], [])
+    )
+    shot["commit"] = capture
+    ss.write_json(shot_path, shot)
+    manifest["entries"][0]["commit"] = "e" * 40
+    ss.write_json(root / ss.MANIFEST_RELPATH, manifest)
+    assert any(
+        "manifest entry" in issue
+        for issue in contract.proof_issues(root, "HEAD", [relpath], [])
+    )
+
+
+def test_invalid_proof_scope_is_a_loud_error(tmp_path: Path) -> None:
+    from _store_screenshots_proof import read_proof_file
+
+    path = tmp_path / "proof.json"
+    ss.write_json(
+        path,
+        {
+            "schema": 1,
+            "scope": "wrong",
+            "captureCommit": "c" * 40,
+            "baseCommit": "a" * 40,
+            "capturedAt": "2026-12-10T00:00:00Z",
+            "frames": {},
+        },
+    )
+    with pytest.raises(ValueError, match="invalid proof"):
+        read_proof_file(path)
 
 
 def test_a_deleted_frame_is_loud(tmp_path: Path) -> None:

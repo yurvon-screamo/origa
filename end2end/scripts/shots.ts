@@ -279,7 +279,7 @@ async function proofCommits(options: Options): Promise<ProofCommits> {
     ) {
       throw new Error(
         `Proof ${options.proof} is from another capture, base or scope. ` +
-          "Delete it before recapturing, or use a new task number.",
+          "Delete the old proof file before recapturing.",
       );
     }
   }

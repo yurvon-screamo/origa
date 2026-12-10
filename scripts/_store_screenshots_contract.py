@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import subprocess
 from pathlib import Path
 from typing import Final, Iterable
 
@@ -305,7 +306,7 @@ def _base_moved_paths(root: Path, proof: dict, base: str) -> set[str]:
     """Carrier paths changed between the proof base and the current base."""
     try:
         git(root, "rev-parse", "--verify", proof["baseCommit"])
-    except Exception as error:
+    except subprocess.CalledProcessError as error:
         raise ValueError(
             f"proof baseCommit is not in this checkout: {proof['baseCommit']}"
         ) from error
@@ -334,7 +335,9 @@ def _deletion_issues(removed: Iterable[str]) -> list[str]:
         for path in removed
         if not _is_proof_path(path)
         and path != STORE_README_RELPATH
-        and path.startswith((f"{STORE_DIR}/", f"{SHOT_REGISTRY_RELPATH}/"))
+        and path.startswith(
+            (f"{STORE_DIR}/", f"{SHOT_REGISTRY_RELPATH}/", f"{BASE_IMAGES_RELPATH}/")
+        )
     ]
 
 
@@ -410,14 +413,17 @@ def _unchanged_slot_issues(
         / SHOT_REGISTRY_RELPATH
         / f"{key}.json",
     }
+    moved_reported = False
     for relpath, current in files.items():
         if _same_as_base(root, base, relpath, current):
             continue
         if moved & frame_files:
-            issues.append(
-                f"base moved for frame {key}: merge the base into the branch, "
-                "no recapture needed"
-            )
+            if not moved_reported:
+                issues.append(
+                    f"base moved for frame {key}: merge the base into the branch, "
+                    "no recapture needed"
+                )
+                moved_reported = True
         else:
             issues.append(f"slot {slot_id}: {relpath} differs from {base}")
     if current_entry is None or current_entry != base_entries.get(slot_id):
@@ -449,9 +455,18 @@ def _unverified_slot_issues(
 ) -> list[str]:
     """A partial proof must still cover every slot the PR actually changed."""
     slot_id = str(slot["id"])
-    target = root / STORE_DIR / slot["file"]
-    changed = not _same_as_base(root, base, f"{STORE_DIR}/{slot['file']}", target)
-    changed |= current_entry != base_entries.get(slot_id)
+    key = str(slot["frame"])
+    files = {
+        f"{STORE_DIR}/{slot['file']}": root / STORE_DIR / slot["file"],
+        f"{BASE_IMAGES_RELPATH}/{key}.png": root / BASE_IMAGES_RELPATH / f"{key}.png",
+        f"{SHOT_REGISTRY_RELPATH}/{key}.json": root
+        / SHOT_REGISTRY_RELPATH
+        / f"{key}.json",
+    }
+    changed = any(
+        not _same_as_base(root, base, relpath, current)
+        for relpath, current in files.items()
+    ) or current_entry != base_entries.get(slot_id)
     if changed:
         return [f"slot {slot_id}: changed without a verdict in the proof"]
     return []
@@ -471,22 +486,17 @@ def proof_issues(
     files, never against capture directories outside the repository.
     """
     paths = [path.replace("\\", "/") for path in changed]
-    issues = _deletion_issues(deleted)
+    removed = [path.replace("\\", "/") for path in deleted]
+    issues = _deletion_issues(removed)
     ui_changed = any(is_ui_change(path) for path in paths)
     carrier = {path for path in paths if _is_carrier_path(path)}
-    registry = {
-        path
-        for path in paths
-        if path.startswith(f"{SHOT_REGISTRY_RELPATH}/") or path == SHOT_INDEX_RELPATH
-    }
     catalog_changed = CATALOG_RELPATH in paths
-    proof_paths = [path for path in paths if _is_proof_path(path)]
-    if not (ui_changed or carrier or catalog_changed or registry or proof_paths):
-        return issues
-
+    # A deleted proof is cleanup, not the proof of this PR.
+    proof_paths = [
+        path for path in paths if _is_proof_path(path) and path not in removed
+    ]
     if not (ui_changed or carrier or catalog_changed or proof_paths):
-        if any(_is_carrier_path(path) for path in paths):
-            issues.append("registry changed without a store proof")
+        # Registry-only or tool-only PR: no proof, no carrier to compare.
         return issues
 
     if len(proof_paths) != 1:
@@ -523,4 +533,4 @@ def proof_issues(
         issues.extend(
             _slot_issues(root, base, slot, current_entries.get(str(slot["id"])), ctx)
         )
-    return issues
+    return sorted(set(issues))

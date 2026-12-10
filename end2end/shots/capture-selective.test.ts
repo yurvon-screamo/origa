@@ -12,7 +12,7 @@ import {
   stampProof,
   type ShotEntry,
 } from "./manifest.ts";
-import { readStoreProof } from "./proof.ts";
+import { readStoreProof, writeStoreProof } from "./proof.ts";
 import { readRegistry, registryDir } from "./registry.ts";
 import { minimalPng } from "./test-png.ts";
 
@@ -44,6 +44,60 @@ function entry(screen: string, file: string): ShotEntry {
     cdnBaseUrl: "http://localhost:8080",
   };
 }
+
+test("a conflicting proof verdict is refused before any write", async () => {
+  const root = await mkdtemp(join(tmpdir(), "selective-conflict-"));
+  const out = await mkdtemp(join(tmpdir(), "selective-conflict-run-"));
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", root, ...args], { encoding: "utf-8" }).trim();
+  const proofPath = "docs/store-screenshots/proofs/issue-2182.json";
+  try {
+    git("init", "-q", "-b", "master");
+    git("config", "user.name", "Capture Test");
+    git("config", "user.email", "capture@test.local");
+    const key = "home--home--desktop--ru-RU";
+    const frameDir = join(root, "docs", "ui-screenshots", "images");
+    await mkdir(frameDir, { recursive: true });
+    const baseline = minimalPng(1, 1);
+    await writeFile(join(frameDir, `${key}.png`), baseline);
+    git("add", "docs");
+    git("commit", "-q", "-m", "base");
+    await writeStoreProof(join(root, proofPath), {
+      schema: 1,
+      scope: "full",
+      captureCommit: CAPTURE,
+      baseCommit: git("rev-parse", "HEAD"),
+      capturedAt: "2026-12-10T00:00:00.000Z",
+      frames: { [key]: { changed: false, pixelDigest: "f".repeat(64) } },
+    });
+    const file = join(out, "frame.png");
+    await writeFile(
+      file,
+      stampProof(minimalPng(2, 1), {
+        schema: 1,
+        commit: CAPTURE,
+        screen: "home",
+      }),
+    );
+
+    await assert.rejects(
+      applySelectiveCapture({
+        repoRoot: root,
+        baseRef: "HEAD",
+        baseCommit: git("rev-parse", "HEAD~0"),
+        captureCommit: CAPTURE,
+        proofPath,
+        scope: "full",
+        entries: [entry("home", file)],
+      }),
+      /conflicting proof verdict/,
+    );
+    assert.deepEqual(await readFile(join(frameDir, `${key}.png`)), baseline);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await rm(out, { recursive: true, force: true });
+  }
+});
 
 test("run entries from another commit are refused before any write", async () => {
   const root = await mkdtemp(join(tmpdir(), "selective-stale-"));

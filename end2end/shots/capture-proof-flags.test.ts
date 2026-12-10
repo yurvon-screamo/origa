@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -29,6 +30,37 @@ test("--base without --proof is refused", () => {
   const result = cli("--scenario", "home", "--base", "HEAD");
   assert.equal(result.status, 1);
   assert.match(result.output, /--base требует --proof/);
+});
+
+test("a stale proof is refused before preflight", async () => {
+  const name = `issue-${Date.now()}-${Math.floor(Math.random() * 1000000)}.json`;
+  const relpath = `docs/store-screenshots/proofs/${name}`;
+  const path = join(repoRoot, relpath);
+  await writeFile(
+    path,
+    JSON.stringify({
+      schema: 1,
+      scope: "full",
+      captureCommit: "0".repeat(40),
+      baseCommit: "1".repeat(40),
+      capturedAt: "2026-12-10T00:00:00.000Z",
+      frames: {},
+    }),
+  );
+  try {
+    const result = cli(
+      "--scenario",
+      "home",
+      "--base",
+      "HEAD",
+      "--proof",
+      relpath,
+    );
+    assert.equal(result.status, 1);
+    assert.match(result.output, /another capture, base or scope/);
+  } finally {
+    await rm(path, { force: true });
+  }
 });
 
 test("--scope outside a proof is refused", () => {
