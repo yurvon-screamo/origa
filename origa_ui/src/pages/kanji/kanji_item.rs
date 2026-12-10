@@ -18,7 +18,7 @@ pub fn KanjiItem(
 
     let is_known = known_kanji.contains(&kanji_info.kanji());
 
-    let first_meaning =
+    let description =
         Memo::new(move |_| kanji_info.description(&native_language.get()).to_string());
 
     view! {
@@ -48,7 +48,7 @@ pub fn KanjiItem(
             }
         >
             <span class="kanji-grid-tile-char">{kanji_info.kanji()}</span>
-            <span class="kanji-grid-tile-meaning">{move || first_meaning.get()}</span>
+            <span class="kanji-grid-tile-meaning">{move || description.get()}</span>
             <Show when=move || is_selected.get()>
                 <span class="kanji-grid-tile-check">"✓"</span>
             </Show>
