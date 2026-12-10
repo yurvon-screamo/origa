@@ -742,3 +742,73 @@ def test_braced_surface_token_keeps_its_full_span(
 
     # Assert: the full surface is token-aligned and keeps its example offset.
     assert matches[word][0] == offset
+
+
+# ---------------------------------------------------------------------------
+# Offset-less hits keep the word in `holes` (uwuwu#2121)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def compound_collision_furigana(monkeypatch):
+    # An artificial shared reading makes これ以上 an index hit without its
+    # surface: the word gets [-1,-1] and must stay searchable in later lines.
+    monkeypatch.setattr(
+        gen,
+        "load_furigana",
+        lambda: (
+            {"これ以上": {"これいじょう"}, "寝": {"これいじょう"}},
+            {"これいじょう": {"これ以上", "寝"}},
+        ),
+    )
+
+
+def test_offsetless_index_hit_stays_in_holes_for_a_later_aligned_sentence(
+    tmp_path, compound_collision_furigana
+):
+    # Arrange: line 0 hits これ以上 by reading only; line 1 surfaces it across
+    # two B-line tokens (so the substring pass is the only path to the ref).
+    pairs = [
+        ("値段を見て寝た。", "値段(ねだん) を 見(み) て 寝(これいじょう) た"),
+        (
+            "彼はこれ以上歩けない。",
+            "彼(かれ)[01] は 此れ[01]{これ} 以上 歩く{歩けない} 。",
+        ),
+    ]
+
+    # Act
+    _, matches = _parse(tmp_path, pairs, {"これ以上": "N3"})
+
+    # Assert: the offset-less hit does not close the word to the second line.
+    assert matches["これ以上"] == {0: [-1, -1], 1: [2, 6]}
+
+
+def test_substring_pass_ignores_a_misaligned_first_occurrence(tmp_path, furigana):
+    # Arrange: the first これ以上 sits inside the token これ以上は; the second
+    # one spans the aligned tokens 此れ{これ} + 以上.
+    ja = "これ以上は言えない。彼はこれ以上歩けない。"
+    bline = (
+        "これ以上は~ 言う{言えない} 。 彼(かれ) は 此れ[01]{これ} "
+        "以上 歩く{歩けない} 。"
+    )
+
+    # Act
+    _, matches = _parse(tmp_path, [(ja, bline)], {"これ以上": "N3"})
+
+    # Assert: the aligned occurrence wins over the earlier misaligned one.
+    assert matches["これ以上"] == {0: [12, 16]}
+
+
+def test_index_hit_ignores_a_misaligned_first_occurrence(
+    tmp_path, reading_collision_furigana
+):
+    # Arrange: the first 値 is inside the 値段 token; the second one is its own
+    # surfaced token and carries the ね reading that produces the index hit.
+    ja = "値段を見て値が上がった。"
+    bline = "値段(ねだん) を 見(み) て 値(ね) が 上がっ(あがっ) た"
+
+    # Act
+    _, matches = _parse(tmp_path, [(ja, bline)], {"値": "N4"})
+
+    # Assert: an aligned occurrence exists, so no offset-less ref is written.
+    assert matches["値"] == {0: [5, 6]}

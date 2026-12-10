@@ -405,6 +405,7 @@ aborts, bounded click loops) live in `helpers/` and are invoked from steps.
 - Web-first assertions: `await expect(locator).toBeVisible()`
 - Tags: `test('name @smoke @critical', ...)`
 - Run `npm run typecheck` before committing — ESLint does NOT catch undefined references in TypeScript. Only `tsc --noEmit` catches missing imports.
+- `page.evaluate` / `locator.evaluate` callbacks are serialized into the page: keep them self-contained and pass everything as an argument. A closure over module scope fails only at runtime (`ReferenceError`) — `tsc`, ESLint, `qlty` and the step unit tests stay silent. Working sample: `bundle_download.steps.ts` (`CDN_CACHE_NAME` as the second argument).
 - `import type` for type-only imports in `shots/**` and `scripts/shots.ts` — the tool runs under Node's type stripping as well as under Playwright, and type stripping does NOT remove a type-only import (it becomes a runtime "does not provide an export named" error that `tsc` stays silent about). ESLint enforces it in that zone.
 - Native `*.spec.ts` files are the norm for the screenshot scenarios: they produce artifacts instead of asserting behaviour, so the "everything lives in Gherkin" rule of the BDD suite does not apply to them.
 - The scenarios of `shots/` select by `data-testid` — the same rule as the page objects. A raw CSS selector is allowed only where the markup has no marker (a tag inside a card, a checkbox of a drawer), and the reason is a comment next to it.

@@ -45,7 +45,12 @@ HEAVY_FLAGS = (
     "run_docker_landing",
     "run_docker_ui",
 )
-DOCS_EXTRA_FLAGS = ("run_cdn_download", "run_test", "run_wasm_test")
+DOCS_EXTRA_FLAGS = (
+    "run_cdn_download",
+    "run_test",
+    "run_wasm_test",
+    "run_python_tests",
+)
 KEEP_RUNNING = ("run_lint", "run_e2e_matrix_guard")
 JOB_OVERRIDES = {
     "run_macos_check": "macos-check",
