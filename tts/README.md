@@ -133,7 +133,7 @@ partial corpus before anything reaches the immutable CDN prefix.
 
 ### v2 rewrite (uwuwu#2035)
 
-The v1 clips had wrong readings. The v2 run writes new immutable keys only.
+The v1 clips had defects in duration, silent fields, level and voice layout. ASR confirmed wrong readings for part of the corpus; the cause stays a hypothesis. The v2 run writes new immutable keys only.
 The payload is `suffix|number|reading|v2`. Rust and Python derive the same key.
 Do not overwrite v1 objects.
 
@@ -155,24 +155,43 @@ G1b thresholds. The generator reads this file. It also reads `--synth-mode`
 `synth_text`, `duration`, `attempt`, `seed` and `config_id`. The manifest keeps
 the accumulated `attempt` values on a supervisor restart.
 
+`generation-b.json` in this directory is the pinned configuration of the
+selected candidate: one neutral reference, index 1, kana input. The full
+deployed corpus is pinned by key and encoded SHA-256 in
+`counter_audio_v2_sha256.json`; the generator manifest also keeps `seed`,
+`voice_index`, `synth_text`, `duration`, `attempt` and `config_id` per row.
+
 Run each candidate in its own directory:
 
 ```bash
 PYTHONPATH=$PWD/pylib /path/to/venv/bin/python /path/to/repo/tts/gen_counter_audio.py \
-  --cdn-dir ~/origa-cdn --pool ref_pool --checkpoints index-tts/checkpoints \
-  --out out/candidate-a --config generation.json --synth-mode kana \
-  --voice-mode per_reading --sample /path/to/sample30.json
+  --cdn-dir ~/origa-cdn --pool ref_pool --checkpoints "$PWD/checkpoints" \
+  --out out/candidate-b --config /path/to/repo/tts/generation-b.json \
+  --synth-mode kana --voice-mode fixed_1 --sample /path/to/sample30.json
+# The post-processor writes WAVs only. Build the converter manifest from the
+# rows it accepted, or the completeness gate fails on saturated takes.
 python3 /path/to/repo/tts/postprocess_counter_audio.py \
-  --cdn-dir ~/origa-cdn --version v2 --src-dir out/candidate-a \
-  --out-dir out/candidate-a-processed --report post-a.json --sample /path/to/sample30.json
-bash /path/to/repo/tts/convert_opus.sh out/candidate-a-processed/manifest.json \
-  out/candidate-a-processed opus-a
+  --cdn-dir ~/origa-cdn --version v2 --src-dir out/candidate-b \
+  --out-dir out/candidate-b-processed --report post-b.json \
+  --sample /path/to/sample30.json
+python3 - <<'PYEOF'
+import json
+rows = [r for r in json.load(open('post-b.json')) if r['status'] == 'ok']
+json.dump(rows, open('out/candidate-b-processed/full_corpus.json', 'w'), ensure_ascii=False, indent=2)
+PYEOF
+bash /path/to/repo/tts/convert_opus.sh out/candidate-b-processed/full_corpus.json \
+  out/candidate-b-processed opus-b
 python3 /path/to/repo/tts/gate_counter_audio.py \
-  --cdn-dir ~/origa-cdn --version v2 --opus-dir opus-a --report gate-a.json
+  --cdn-dir ~/origa-cdn --version v2 --opus-dir opus-b --report gate-b.json \
+  --report-only --sample /path/to/sample30.json
 python3 /path/to/repo/tts/asr_gate.py \
-  --cdn-dir ~/origa-cdn --version v2 --opus-dir opus-a \
-  --furigana ~/origa-cdn/dictionaries/JmdictFurigana.txt --report asr-a.json
+  --cdn-dir ~/origa-cdn --version v2 --opus-dir opus-b \
+  --furigana ~/origa-cdn/dictionaries/JmdictFurigana.txt --report asr-b.json \
+  --work-dir asr-cache-b --sample /path/to/sample30.json
 ```
+
+Use a fresh `--work-dir` per candidate. The ASR cache key includes the opus
+hash, so one directory is safe, but a separate directory keeps audits apart.
 
 The post-processor raises the level to -20 dBFS, caps the pre-codec peak at
 -1 dBFS, then fixes the fields. It sends a saturated take to a retry. It never
@@ -180,10 +199,32 @@ lowers that take. The gate decodes the final opus with ffmpeg. The ASR control
 uses Ollama `ibm/granite5-speech:2b` at `/v1/audio/transcriptions`. It reports
 readings, not a hard verdict: on native controls it misses 5 of 40 clips.
 
-Delete a failed opus before the next conversion. The shared converter skips an
-existing opus and would measure the old take again. Keep the last failed take
-as a decoded opus for the owner's list. Record each measurement in
-`gate_report.json`, not in the manifest.
+### Full run, retry and deploy
+
+Run the generator without `--sample` for all 840 readings. Rebuild
+`full_corpus.json` from the accepted post-process rows, convert, then gate all
+840 clips. A failed take goes to a retry: delete its raw WAV, processed WAV and
+opus, raise its `attempt` in `out/final/manifest.json`, and rerun the generator
+without `--sample` (it skips clips that already have a valid WAV). The manifest
+restores `voice_index`, `synth_text`, `duration`, `seed` and `config_id` for
+skipped clips on every restart. Use at most four attempts; keep the last failed
+decoded opus for the owner's list if the limit is reached.
+
+After the gate reports 840/840, record the encoded SHA-256 and upload only the
+new keys:
+
+```bash
+python3 /path/to/repo/tts/record_opus_sha256.py \
+  --manifest out/final/manifest.json --opus-dir opus-final
+python3 deploy_v2.py out/final/manifest.json opus-final   # profile origa-t3
+```
+
+Verify HEAD of all 840 paths from `counter_audio_path`: 200 and
+`public, max-age=31536000, immutable`; compare GET bodies against
+`counter_audio_v2_sha256.json`. Do not touch v1 objects. The shared
+`convert_opus.sh` is unchanged; an existing opus is skipped, so delete a failed
+opus before the next conversion. Replacement under an already deployed key is
+not a safe retry: the object is immutable and edge nodes may hold the old bytes.
 
 ## Failure model (root-caused via `leak_diag.py`)
 
