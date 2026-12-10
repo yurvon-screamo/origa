@@ -70,26 +70,33 @@ async function probeContent(
         `[data-testid="${id}"]`,
       );
       if (drawer === null) throw new Error(`no drawer ${id}`);
-      const tiles = [...drawer.querySelectorAll<HTMLElement>(tileSelector)].map(
-        (tile) => {
-          const box = tile.getBoundingClientRect();
-          return {
-            left: box.left,
-            right: box.right,
-            top: box.top,
-            bottom: box.bottom,
-          };
-        },
-      );
-      const labels = [
-        ...drawer.querySelectorAll<HTMLElement>(labelSelector),
-      ].map((label) => {
+      const tileElements =
+        tileSelector === ""
+          ? []
+          : [...drawer.querySelectorAll<HTMLElement>(tileSelector)];
+      const tiles = tileElements.map((tile) => {
+        const box = tile.getBoundingClientRect();
+        return {
+          left: box.left,
+          right: box.right,
+          top: box.top,
+          bottom: box.bottom,
+        };
+      });
+      const labelElements =
+        labelSelector === ""
+          ? []
+          : [...drawer.querySelectorAll<HTMLElement>(labelSelector)];
+      const labels = labelElements.map((label) => {
         const lineHeight = Number.parseFloat(
           getComputedStyle(label).lineHeight,
         );
         return {
           text: (label.textContent ?? "").trim(),
-          clipped: label.scrollWidth > label.clientWidth + 1,
+          // Uppercase letter-spacing leaves ~2 px of trailing width even on
+          // a fully rendered label; the old nowrap/ellipsis overflow is much
+          // larger (hundreds of px), so a 3 px tolerance still catches it.
+          clipped: label.scrollWidth > label.clientWidth + 3,
           lines: Number.isFinite(lineHeight)
             ? Math.round(label.getBoundingClientRect().height / lineHeight)
             : 1,
