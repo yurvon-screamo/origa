@@ -239,9 +239,7 @@ export class WordsPage extends BasePage {
    * `analyzeTextNoResults()`.
    */
   async waitForAnalysisComplete(timeout = 10_000): Promise<void> {
-    await this.analyzedWordItems
-      .first()
-      .waitFor({ state: "visible", timeout });
+    await this.analyzedWordItems.first().waitFor({ state: "visible", timeout });
   }
 
   async analyzeTextNoResults(): Promise<void> {
