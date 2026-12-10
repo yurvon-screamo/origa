@@ -1,40 +1,41 @@
 """Regression pins for the store-screenshots-only CI path.
 
-A PR that changes only ``docs/ui-screenshots/**`` requests ``python-tests``;
-that job waits for ``cdn-download``. If ``store_shots`` is missing from
-``run_cdn_download``, GitHub skips the dependency and cascades the skip into
-``python-tests`` even though its own flag is true — the gate then goes red
-(ci.yml invariant 2). The workflow is the only executable statement of this
-graph, so the pins read it and exercise the guard with the stand's evaluator.
-Pure file reads — no network, no corpus.
+A PR that changes only store screenshots (``docs/ui-screenshots/**`` or
+``docs/store-screenshots/**``) requests ``python-tests``; that job waits for
+``cdn-download``. If ``store_shots`` is missing from ``run_cdn_download``,
+GitHub skips the dependency and cascades the skip into ``python-tests`` even
+though its own flag is true — the gate then goes red (ci.yml invariant 2).
+The workflow is the only executable statement of this graph, so the pins read
+it and exercise the guard with the stand's evaluator. Pure file reads — no
+network, no corpus.
 """
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import pytest
 import yaml
 
-_REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(_REPO_ROOT / ".github" / "scripts"))
-
-from check_filtered_needs import check_filtered_needs, flag_from_if  # noqa: E402
-from check_lightweight_delta import (  # noqa: E402
+import check_filtered_needs as guard
+from check_lightweight_delta import (
+    CLASS_FILTERS,
     Case,
     classes_for,
     components_for,
     evaluate,
 )
 
+_REPO_ROOT = Path(__file__).resolve().parents[2]
 CI_FILE = _REPO_ROOT / ".github" / "workflows" / "ci.yml"
-CLASS_FILTERS = ("changed", "tests", "docs_md")
-STORE_ONLY_FILES = (
-    "docs/ui-screenshots/images/home--home--desktop--ru-RU.png",
-    "docs/ui-screenshots/README.md",
+STORE_ONLY_CASES = (
+    (
+        "docs/ui-screenshots/images/home--home--desktop--ru-RU.png",
+        "docs/ui-screenshots/README.md",
+    ),
+    ("docs/store-screenshots/feature-graphic.png", "docs/store-screenshots/play.png"),
 )
-CDN_LINK = "steps.components.outputs.store_shots == 'true' ||"
+STORE_CLAUSE = "steps.components.outputs.store_shots == 'true'"
 
 
 def _workflow() -> dict:
@@ -49,13 +50,14 @@ def _component_filters(wf: dict) -> dict:
     return yaml.safe_load(detectors[0]["with"]["filters"])
 
 
-def test_store_only_delta_seeds_the_artifact_and_keeps_the_suite():
+@pytest.mark.parametrize("files", STORE_ONLY_CASES)
+def test_store_only_delta_seeds_the_artifact_and_keeps_the_suite(files):
     wf = _workflow()
     all_filters = _component_filters(wf)
-    components = components_for(STORE_ONLY_FILES, all_filters)
-    classes = classes_for(STORE_ONLY_FILES, all_filters)
+    components = components_for(files, all_filters)
+    classes = classes_for(files, all_filters)
     outputs = wf["jobs"]["changes"]["outputs"]
-    case = Case("store only", STORE_ONLY_FILES, classes)
+    case = Case("store only", files, classes)
     flags = {
         name: evaluate(outputs[name], components, classes, case)
         for name in ("run_cdn_download", "run_python_tests", "run_lint")
@@ -70,29 +72,80 @@ def test_store_only_delta_seeds_the_artifact_and_keeps_the_suite():
 
 def test_guard_accepts_the_real_workflow():
     wf = _workflow()
-    check_filtered_needs(wf, _component_filters(wf), CLASS_FILTERS, evaluate)
+    guard.check_filtered_needs(wf, _component_filters(wf), CLASS_FILTERS, evaluate)
 
 
 def test_guard_rejects_the_missing_store_shots_cdn_link():
-    """Red-green: dropping the one-line fix must fail with the store witness."""
+    """Red-green: replacing the fix with False must fail with the store witness."""
     wf = _workflow()
     outputs = wf["jobs"]["changes"]["outputs"]
     changes = outputs["run_cdn_download"]
-    assert CDN_LINK in changes, "the pin itself drifted from the workflow expression"
-    outputs["run_cdn_download"] = changes.replace(CDN_LINK, "")
+    assert changes.count(STORE_CLAUSE) == 1, (
+        "the pin itself drifted from the expression"
+    )
+    outputs["run_cdn_download"] = changes.replace(STORE_CLAUSE, "False")
     with pytest.raises(AssertionError, match="store_shots"):
-        check_filtered_needs(wf, _component_filters(wf), CLASS_FILTERS, evaluate)
+        guard.check_filtered_needs(wf, _component_filters(wf), CLASS_FILTERS, evaluate)
 
 
 def test_flag_from_if_accepts_only_one_wrapped_flag():
     assert (
-        flag_from_if(
+        guard.flag_from_if(
             "python-tests", "${{ needs.changes.outputs.run_python_tests == 'true' }}"
         )
         == "run_python_tests"
     )
     with pytest.raises(AssertionError, match=r"expected one run_\* flag"):
-        flag_from_if(
+        guard.flag_from_if(
             "mixed",
             "needs.changes.outputs.run_a == 'true' || needs.changes.outputs.run_b == 'true'",
         )
+
+
+def test_flag_from_if_rejects_flag_with_an_extra_clause():
+    """Fail-closed: a composite `if` must not parse as a single flag."""
+    with pytest.raises(AssertionError, match="unknown if form"):
+        guard.flag_from_if(
+            "composite",
+            "needs.changes.outputs.run_x == 'true' && github.actor != 'dependabot[bot]'",
+        )
+
+
+def test_first_violation_scans_all_subsets_and_class_states():
+    """Narrowing either loop would hide the witness in the third state."""
+    outputs = {"run_a": "A", "run_b": "B"}
+    subsets = [set(), {"core"}, {"python"}]
+    target = guard.CLASS_STATES[2]
+
+    def evaluate_only(expr, subset, classes, case):
+        return expr == "A" and subset == {"core"} and classes == target
+
+    assert guard.first_violation(outputs, "run_a", "run_b", subsets, evaluate_only) == (
+        ["core"],
+        target,
+    )
+
+
+def test_guard_rejects_stale_exception_job(monkeypatch):
+    monkeypatch.setattr(
+        guard,
+        "IF_EXCEPTIONS",
+        {"check": "always()", "ghost-job": "always()"},
+    )
+    wf = _workflow()
+    with pytest.raises(AssertionError, match="stale exception job"):
+        guard.check_filtered_needs(wf, _component_filters(wf), CLASS_FILTERS, evaluate)
+
+
+def test_guard_rejects_single_flag_pinned_exception(monkeypatch):
+    monkeypatch.setattr(
+        guard,
+        "IF_EXCEPTIONS",
+        {
+            "check": "needs.changes.outputs.run_lint == 'true'",
+            "e2e-report": "!cancelled() && needs.e2e.result != 'skipped'",
+        },
+    )
+    wf = _workflow()
+    with pytest.raises(AssertionError, match=r"must not be a run_\* flag"):
+        guard.check_filtered_needs(wf, _component_filters(wf), CLASS_FILTERS, evaluate)
