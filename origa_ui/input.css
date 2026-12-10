@@ -2365,21 +2365,23 @@ rt {
     margin-top: 10px;
   }
 
-  .sets-filter-row {
+  /* Two classes beat the later single-class .flex-wrap / .gap-2 utilities
+     generated in the utilities block below this file. */
+  .sets-filters .sets-filter-row {
     flex-wrap: nowrap;
     overflow-x: auto;
     gap: 6px;
     scrollbar-width: none;
   }
 
-  .sets-filter-row::-webkit-scrollbar {
+  .sets-filters .sets-filter-row::-webkit-scrollbar {
     display: none;
   }
 
   .sets-filter-row .tag {
     flex-shrink: 0;
     padding: 6px 10px;
-    font-size: 10px;
+    font-size: var(--text-label-sm);
   }
 }
 
@@ -5763,6 +5765,7 @@ rt {
   background: var(--bg-paper);
   border: 1px solid var(--border-dark);
   position: relative;
+  top: 0;
   transition: top var(--anima-duration-normal) var(--anima-ease-paper);
 }
 
@@ -5955,6 +5958,7 @@ rt {
   background: var(--bg-paper);
   border: 1px solid var(--border-dark);
   position: relative;
+  top: 0;
   transition: top var(--anima-duration-normal) var(--anima-ease-paper);
 }
 
@@ -6323,7 +6327,11 @@ rt {
   background: var(--bg-paper);
   border: 1px solid var(--border-dark);
   position: relative;
-  transition: transform var(--anima-duration-normal) var(--anima-ease-paper);
+  /* Same offset-shadow rule as the other list cards: transform on hover
+     would make a stacking context and the beige ::after would cover the
+     paper background. */
+  top: 0;
+  transition: top var(--anima-duration-normal) var(--anima-ease-paper);
 }
 
 .word-card::after {
@@ -6339,7 +6347,8 @@ rt {
 }
 
 .word-card:hover {
-  transform: translateY(-2px);
+  transform: none;
+  top: -2px;
 }
 
 .word-card-body {
@@ -6465,6 +6474,7 @@ rt {
        popup of the previous card (its z-index is scoped inside that card's
        context) — the popup buttons became unclickable whenever the pointer
        path crossed this card. */
+  top: 0;
   transition: top var(--anima-duration-normal) var(--anima-ease-paper);
 }
 
@@ -6590,6 +6600,8 @@ rt {
   background: var(--bg-paper);
   border: 1px solid var(--border-dark);
   position: relative;
+  /* An explicit start value is required: auto -> -2px does not animate. */
+  top: 0;
   transition: top var(--anima-duration-normal) var(--anima-ease-paper);
 }
 
