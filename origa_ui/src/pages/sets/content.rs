@@ -206,7 +206,7 @@ pub fn SetsContent() -> impl IntoView {
                 </div>
             </Show>
             <Show when=move || !is_loading.get() && !load_error.get()>
-                <div class="space-y-4 mb-6 sets-filters" data-testid="sets-filters-header">
+                <div class="space-y-4 mb-6 sets-filters">
                     <Input
                         value=search
                         placeholder=Signal::derive(move || i18n.get_keys().sets().search_sets().inner().to_string())
