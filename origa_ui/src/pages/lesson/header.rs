@@ -29,12 +29,12 @@ pub fn LessonHeader() -> impl IntoView {
                 .with(|state| state.stage != AcquaintanceStage::Inactive && state.hand.is_some())
         })
     });
-    let show_lesson_progress = move || {
-        hand_active
-            .as_ref()
-            .map(|signal| !signal.get())
-            .unwrap_or(true)
-    };
+    // Priority: an active hand owns the header even when the review
+    // queue is empty (the hand starts before review selection). With no
+    // hand, an empty queue shows neither the common counter nor an empty
+    // hand strip (uwuwu#1939).
+    let hand_is_active = move || hand_active.as_ref().is_some_and(|signal| signal.get());
+    let has_cards = move || lesson_state.with(|state| !state.card_ids.is_empty());
 
     // Muting is an explicit user intent for silence: whatever audio is
     // playing right now (registered element or an in-flight prefetch)
@@ -120,8 +120,12 @@ pub fn LessonHeader() -> impl IntoView {
             </button>
 
             <div class="flex-1 min-w-0">
-                <Show when=show_lesson_progress fallback=move || view! { <AcquaintanceHeaderStrip /> }>
-                    <LessonProgress current=current total=total core_count=core_count_signal />
+                <Show when=hand_is_active fallback=move || view! {
+                    <Show when=has_cards>
+                        <LessonProgress current=current total=total core_count=core_count_signal />
+                    </Show>
+                }.into_any()>
+                    <AcquaintanceHeaderStrip />
                 </Show>
             </div>
 

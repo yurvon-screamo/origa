@@ -20,6 +20,14 @@ Then("отображается страница онбординга", async ({ 
   await onboardingPage.expectOnboardingVisible();
 });
 
+Then(
+  "подсказка имени набрана без верхнего регистра и скрывается при фокусе",
+  async ({ page }) => {
+    const onboardingPage = new OnboardingPage(page);
+    await onboardingPage.expectHintPlaceholder();
+  },
+);
+
 // ADR-054: e2e dist is compiled with UMAMI_DISABLED=1 — the guard asserts the
 // tracker never appears, so CI traffic cannot pollute production analytics.
 Then("трекер Umami отсутствует на странице", async ({ page }) => {
@@ -111,6 +119,14 @@ When("удаляет карточку со страницы деталей", asy
 When("пользователь устанавливает мобильный размер экрана", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
 });
+
+When(
+  "пользователь устанавливает ширину экрана {int}px",
+  async ({ page }, width: number) => {
+    // 390px is the audit frame width: at 375px kinsoku changes nothing.
+    await page.setViewportSize({ width, height: 844 });
+  },
+);
 
 Then("страница прокручивается на мобильном устройстве", async ({ page }) => {
   const overflow = await page.evaluate(

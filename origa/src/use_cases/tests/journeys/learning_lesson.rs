@@ -1,3 +1,4 @@
+use crate::domain::LessonRandomizer;
 use rstest::rstest;
 use ulid::Ulid;
 
@@ -16,7 +17,11 @@ async fn select_cards_to_lesson_returns_cards() {
     let use_case = SelectCardsToLessonUseCase::new(&repo);
 
     let cards = use_case
-        .execute(NewCardPolicy::Inject, &JlptContent::new())
+        .execute(
+            NewCardPolicy::Inject,
+            &JlptContent::new(),
+            &mut LessonRandomizer::from_seed(42),
+        )
         .await
         .unwrap();
 
@@ -33,7 +38,11 @@ async fn select_cards_to_lesson_returns_empty_for_empty_knowledge_set() {
     let use_case = SelectCardsToLessonUseCase::new(&repo);
 
     let cards = use_case
-        .execute(NewCardPolicy::Inject, &JlptContent::new())
+        .execute(
+            NewCardPolicy::Inject,
+            &JlptContent::new(),
+            &mut LessonRandomizer::from_seed(42),
+        )
         .await
         .unwrap();
 
@@ -77,7 +86,11 @@ async fn full_lesson_cycle_updates_history() {
     let rate_use_case = RateCardUseCase::new(&repo);
 
     let cards = select_use_case
-        .execute(NewCardPolicy::Inject, &JlptContent::new())
+        .execute(
+            NewCardPolicy::Inject,
+            &JlptContent::new(),
+            &mut LessonRandomizer::from_seed(42),
+        )
         .await
         .unwrap();
     for (_, lc) in cards {

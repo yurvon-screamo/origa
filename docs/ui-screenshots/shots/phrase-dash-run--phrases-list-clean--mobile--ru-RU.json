@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "phrase-dash-run",
+  "screen": "phrases-list-clean",
+  "route": "/phrases",
+  "viewport": "mobile",
+  "locale": "ru-RU",
+  "width": 390,
+  "height": 844,
+  "fullPage": false,
+  "bytes": 249282,
+  "sha256": "a90604edb427480a20805f8e01b2ef13d2bcd625b3fd1799e9b49eda14556563",
+  "capturedAt": "2026-12-06T08:52:58.909Z",
+  "commit": "57005b9ba188557ecd07f041290863fdb95d1f9e",
+  "baseURL": "http://localhost:2302",
+  "cdnBaseUrl": "http://localhost:8962",
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
+}

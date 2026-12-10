@@ -42,7 +42,7 @@
     var(--accent-olive) 40%,
     transparent
   );
-  --backdrop: color-mix(in srgb, var(--fg-black) 60%, transparent);
+  --backdrop: var(--bg-cream);
   --token-highlight: #d2d5c3;
   --token-highlight-active: #d2d5c3;
 
@@ -350,6 +350,16 @@ input[type="submit"],
   text-transform: uppercase;
   font-size: var(--text-body);
   letter-spacing: 0.1em;
+}
+
+/* Content hints (uwuwu#1874): sentence case and no caret overlap. */
+.input-hint::placeholder {
+  text-transform: none;
+  letter-spacing: 0.05em;
+}
+
+.input-hint:focus::placeholder {
+  color: transparent;
 }
 
 .input-field:disabled {
@@ -700,6 +710,14 @@ input[type="submit"],
   align-items: center;
   justify-content: center;
   min-width: 20px;
+}
+
+/* Status tags own a row above the card text. The text keeps the full
+   card width instead of sharing a zero-basis flex cell with the tag. */
+.card-status-row {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
 }
 
 .label-frame {
@@ -1438,14 +1456,39 @@ input[type="submit"],
 }
 
 .accordion-header {
-  padding: 16px 20px;
-  display: flex;
-  justify-content: space-between;
+  padding: 8px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
+  gap: 8px;
   cursor: pointer;
   background: var(--bg-paper);
   transition: background-color var(--anima-duration-normal)
     var(--anima-ease-paper);
+}
+
+.summary-step-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.summary-step-name-text {
+  min-width: 0;
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}
+
+.summary-step-counts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.summary-step-counts .summary-step-count {
+  font-size: var(--text-2xs);
 }
 
 .accordion-header:hover {
@@ -1959,6 +2002,15 @@ input[type="submit"],
   color: var(--fg-muted);
 }
 
+/* Large Japanese words: keep UAX #14 strict kinsoku so a small kana never
+   starts a line. Requires a non-empty lang on the element or an ancestor
+   (origa_ui/index.html sets lang="ru"). */
+.word-presentation {
+  overflow-wrap: normal;
+  word-break: normal;
+  line-break: strict;
+}
+
 /* <rt> holds ruby readings (an annotation), not base text — exclude it from
    selection so copying a phrase yields 答えて, not 答えコタエて (#178). */
 rt {
@@ -2431,6 +2483,19 @@ rt {
   border: 1px solid var(--border-light);
   padding: 0.5em;
   text-align: left;
+  /* The parent's emergency breakers split Russian words mid-token. Reset
+     them here; CJK wrapping stays legal, kinsoku forbids a leading small kana. */
+  word-break: normal;
+  overflow-wrap: normal;
+  line-break: strict;
+}
+
+/* Only the "how to form" call sites opt in (the other three expanded-grammar
+   sections stay plain): a wide table scrolls inside its own card instead of
+   widening the page. */
+.markdown-table-scroll > div {
+  overflow-x: auto;
+  min-width: 0;
 }
 
 .markdown-text th {
@@ -2568,6 +2633,22 @@ rt {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
+}
+
+/* Long lesson labels with a kbd hint wrap on narrow windows instead of
+   ellipsing. Height stays at or above the existing ~40px mobile button. */
+@media (max-width: 639px) {
+  .btn.btn-multiline {
+    height: auto;
+    min-height: 40px;
+  }
+
+  .btn.btn-multiline .btn-text {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.4;
+  }
 }
 
 .btn-text-hidden {
@@ -2774,15 +2855,18 @@ rt {
 }
 
 /* === Canvas стили в стиле проекта === */
-/* No border: the canvas sits inside a bordered card both in the lesson
-   (writing card) and on the kanji page (section cards), and its own rule
-   collided with the card border. The 320px drawing buffer now maps 1:1
-   to the CSS box (border-box previously shrank it by the border width).
-   The former canvas-wrapper ::after (a decorative offset shadow) never
-   rendered: `inset: 4px; z-index: -1` hid it entirely under the opaque
-   canvas, so both the rule and its wrapper class were removed. */
+/* The card frame is too far away to show where to draw: the 320px paper
+   box disappears against the card (uwuwu#1939). This hairline is a
+   FUNCTIONAL boundary of the drawing field, not a second decorative
+   card frame — no offset shadow. With global border-box the content
+   box is 318px; extract_point reads the bounding rect without
+   clientLeft, so pointer coordinates can drift by at most 1px.
+   Terracotta matches the hint stroke and gives 4.77:1 against the
+   paper background (WCAG 1.4.11 for a meaningful boundary); the
+   light border token was only 1.5:1 and vanished on a phone. */
 .kanji-drawing-canvas {
   background: var(--bg-paper);
+  border: 1px solid var(--accent-terracotta);
   touch-action: none;
   cursor: crosshair;
   width: min(320px, 85vw);
@@ -2955,7 +3039,7 @@ rt {
   }
 
   to {
-    opacity: 0.6;
+    opacity: 1;
   }
 }
 
@@ -3294,7 +3378,7 @@ rt {
 /* Backdrop exit - fade out */
 @keyframes anima-backdrop-exit {
   from {
-    opacity: 0.6;
+    opacity: 1;
   }
 
   to {
@@ -3581,6 +3665,42 @@ rt {
 
 .card-layout-adaptive {
   width: 100%;
+}
+
+/* The onboarding wizard scrolls the viewport itself (no inner scroll
+   container). Pin the already-rendered action row to the viewport bottom
+   so long steps keep BACK/NEXT reachable. Like .bottom-tab-bar, the bar
+   sits flush with the bottom and carries the device inset as INTERNAL
+   padding (ADR-026 §2): the opaque background covers the whole strip, so
+   no content shows through below the buttons. --idle keeps the scoring
+   step's empty container invisible instead of drawing a stray bar. */
+.onboarding-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  background: var(--bg-cream);
+  border-top: 1px solid var(--border-light);
+  padding-top: 8px;
+  padding-bottom: max(var(--safe-bottom), 8px);
+}
+
+.onboarding-actions--idle {
+  position: static;
+  background: transparent;
+  border-top: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* Only the desktop card is capped (lg: on the wrapper): a 390px viewport
+   already shows the full table and its rating buttons, so capping it there
+   would hide irregular readings with no defect to fix. Style the track only
+   where a cap applies; overlay scrollbars on mobile need no reserved gutter. */
+@media (min-width: 1024px) {
+  .counter-bindings-mutations {
+    scrollbar-width: thin;
+    scrollbar-color: var(--fg-muted) var(--bg-aged);
+  }
 }
 
 .card-layout-content {
@@ -4075,7 +4195,7 @@ rt {
   max-width: 480px;
   margin: 0 16px;
   padding: 24px;
-  background: var(--bg-cream);
+  background: var(--bg-paper);
   border: 1px solid var(--border-dark);
 }
 
@@ -4977,10 +5097,9 @@ rt {
 }
 
 .grammar-detail-hero-badge {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  flex-shrink: 0;
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
 }
 
 .grammar-detail-hero-badge .tag {
@@ -5343,7 +5462,6 @@ rt {
 .kanji-detail-hero-header {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
   gap: 16px;
   margin-bottom: 16px;
 }
@@ -5393,7 +5511,9 @@ rt {
 }
 
 .kanji-detail-hero-badge {
-  flex-shrink: 0;
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
 }
 
 .kanji-detail-hero-badge .tag {
@@ -6045,7 +6165,14 @@ rt {
 }
 
 .counter-detail-hero-badge {
-  flex-shrink: 0;
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.counter-detail-hero-badge .tag {
+  font-size: 10px;
+  padding: 4px 8px;
 }
 
 .counter-detail-hero-actions {
@@ -6112,6 +6239,39 @@ rt {
   font-family: var(--font-serif);
   font-size: var(--text-sm, 16px);
   color: var(--fg-black);
+}
+
+/* Below 1024px the bottom tab bar is visible and the detail top bar no
+   longer fits on one line. Mirror the kanji/grammar detail mobile rule:
+   crumbs take their own row, desktop-only FSRS chrome goes away, actions
+   sit on the second row. The shell owns the bar clearance. */
+@media (max-width: 1023px) {
+  .counter-detail-container {
+    padding: 16px;
+  }
+
+  .counter-detail-top-bar {
+    flex-wrap: wrap;
+  }
+
+  .counter-detail-top-bar .counter-breadcrumbs {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .counter-detail-top-bar .fsrs-metrics {
+    display: none;
+  }
+
+  .counter-detail-top-bar .card-action-bar {
+    margin-left: auto;
+  }
+
+  /* Tooltips are hover-only affordances. Hidden ones still contribute to
+     document scrollWidth when their trigger sits near the right edge. */
+  .counter-detail-top-bar .tooltip {
+    display: none;
+  }
 }
 
 /* === Word Card Item — Redesigned === */
@@ -6878,11 +7038,6 @@ rt {
   color: var(--fg-black);
 }
 
-.feedback-label__required {
-  color: var(--accent-terracotta);
-  margin-left: 2px;
-}
-
 .feedback-offline-hint,
 .feedback-info {
   font-family: var(--font-mono);
@@ -6907,6 +7062,146 @@ rt {
   gap: var(--space-sm);
   justify-content: flex-end;
   margin-top: var(--space-xs);
+}
+
+/* Feedback reasons (uwuwu#1800, US-3): local rows reusing the visual
+   checkbox-box primitive, not the `Checkbox` component (its input is
+   `display: none` and its label is `.sr-only` — both violate the visible
+   label + keyboard focus requirements of this form). */
+.feedback-reasons {
+  border: none;
+  margin: 0 0 var(--space-sm);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.feedback-reason {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.feedback-reason .feedback-reason__input {
+  display: block;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.feedback-reason__label {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  letter-spacing: 0.05em;
+}
+
+.feedback-reason .feedback-reason__input:focus-visible + .checkbox-box {
+  outline: 2px solid var(--accent-terracotta);
+  outline-offset: 2px;
+}
+
+.feedback-reason:hover .checkbox-box {
+  background: var(--bg-aged);
+}
+
+.feedback-reason .feedback-reason__input:checked + .checkbox-box::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  background: var(--fg-black);
+}
+
+/* Feedback comment field (uwuwu#1800, US-1/US-2): exactly one focus
+   indicator (the hard offset) and a sentence-case placeholder that hides
+   on focus so the caret never overlaps the hint text. */
+.feedback-comment::placeholder {
+  text-transform: none;
+  letter-spacing: 0.05em;
+}
+
+textarea.feedback-comment:focus::placeholder {
+  color: transparent;
+}
+
+.feedback-comment.anima-focus-ring:focus-visible {
+  outline: none;
+}
+
+/* Feedback header axis (uwuwu#1800, US-2): title and close button share
+   one horizontal axis inside this modal only. */
+.feedback-modal .modal-header {
+  align-items: center;
+}
+
+.feedback-modal .modal-header .drawer-header {
+  margin-top: 0;
+}
+
+/* Feedback actions on mobile (uwuwu#1800, UC-1): full-width 50/50 pair
+   with thumb-sized targets; desktop keeps the compact right-aligned row. */
+@media (max-width: 639px) {
+  .feedback-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .feedback-actions .btn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  /* Quiet Cancel keeps its Ghost face on mobile too (uwuwu#1800, NFT-1):
+     in Idle the disabled Send cannot dominate, so the Cancel dims with it
+     instead of outshining it; both 50/50 zones stay in place. */
+  .feedback-actions:has(.btn-filled:disabled) .btn-ghost {
+    opacity: 0.4;
+  }
+}
+
+/* Header axis for the remaining modal surfaces (uwuwu#1875): the X sits
+   on the first title line, not on the centre of a wrapped title. Scoped
+   per surface so the shared .modal-header rule stays untouched. */
+.confirm-modal-root .modal-header .drawer-header,
+.onboarding-confirm-modal .modal-header .drawer-header,
+.drawer-content .modal-header .drawer-header {
+  margin-top: 0;
+}
+
+/* The close button is 24px against a 38.4px line box, so half the
+   difference lifts its centre onto the first line. */
+.confirm-modal-root .modal-header .modal-close-btn,
+.onboarding-confirm-modal .modal-header .modal-close-btn,
+.drawer-content .modal-header .modal-close-btn {
+  margin-top: 7px;
+}
+
+/* A drawer header may carry an action button of varying height; the X
+   must not follow that group's centre. */
+.drawer-content .drawer-header-actions {
+  align-items: flex-start;
+}
+
+/* Confirm actions on mobile (uwuwu#1875): two thumb-sized 50/50 zones;
+   desktop keeps the compact right-aligned row. */
+@media (max-width: 639px) {
+  .confirm-modal-actions,
+  .onboarding-confirm-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .confirm-modal-actions .btn,
+  .onboarding-confirm-actions .btn {
+    width: 100%;
+    min-height: 44px;
+  }
 }
 
 /* Success state: check-draw + auto-close. */

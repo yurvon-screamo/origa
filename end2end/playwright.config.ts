@@ -5,7 +5,7 @@ import {
   APP_PORT,
   APP_SERVER_TIMEOUT,
   LOCAL_CDN_PORT,
-  TRAILBASE_PORT,
+  TRAILBASE_BASE_URL,
   resolveCdnSource,
 } from "./shots/config.ts";
 
@@ -36,9 +36,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: isCI,
   // No retries: the suite waits for states, not for clocks, so a failure
-  // is a real failure. The CI matrix still runs with `--retries=1` on the
-  // command line (the CLI flag wins over this config) — that safety net
-  // stays until the workflow is allowed to drop it.
+  // is a real failure. The CI matrix uses this config unchanged — one
+  // attempt per scenario, no CLI override.
   retries: 0,
   workers: isCI ? 2 : 2,
   reporter: isCI
@@ -52,7 +51,8 @@ export default defineConfig({
     // the context locale so the suite is deterministic regardless of the
     // runner's default navigator.languages (en-US on CI runners).
     locale: "ru-RU",
-    trace: "on-first-retry",
+    // Trace the only attempt: with no retries, "on-first-retry" never fires.
+    trace: "retain-on-first-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
     // Constrain the renderer memory budget so that desktop CI fails like
@@ -95,7 +95,10 @@ export default defineConfig({
           {
             command: `npx serve "${cdnCacheDir}" -p ${LOCAL_CDN_PORT} --no-clipboard --cors`,
             port: LOCAL_CDN_PORT,
-            reuseExistingServer: !isCI,
+            // A listener on our derived port is never "our" server: a
+            // silent reuse would test a foreign bundle. The harness fails
+            // the run instead (the port trio is deterministic per checkout).
+            reuseExistingServer: false,
             timeout: 30000,
           },
         ]
@@ -105,16 +108,16 @@ export default defineConfig({
         ? `npx serve ../origa_ui/dist -s -p ${APP_PORT} --no-clipboard`
         : `cd ../origa_ui && trunk serve --port ${APP_PORT}`,
       port: APP_PORT,
-      reuseExistingServer: !isCI,
-      // Cold-build aware budget (shots/config.ts), not a literal:
-      // a fresh machine compiles the workspace for wasm32 beyond
-      // the previous 10-minute default.
+      reuseExistingServer: false,
+      // Shared startup ceiling (shots/config.ts): local trunk serve may
+      // compile wasm32 from scratch; in CI the same constant bounds the
+      // prebuilt dist server.
       timeout: APP_SERVER_TIMEOUT,
       stdout: "pipe",
       stderr: "pipe",
       env: {
         ORIGA_CDN_BASE_URL: cdnBaseUrl,
-        TRAILBASE_URL: `http://localhost:${TRAILBASE_PORT}`,
+        TRAILBASE_URL: TRAILBASE_BASE_URL,
       },
     },
   ],

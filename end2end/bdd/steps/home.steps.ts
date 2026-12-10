@@ -1,6 +1,92 @@
-import { expect } from "@playwright/test";
-import { When, Then } from "../fixtures";
+import { expect, type Page } from "@playwright/test";
+import { Given, When, Then } from "../fixtures";
 import { HomePage, GrammarPage } from "../../pages";
+import {
+  readStoredUser,
+  seedTypicalUserState,
+  writeStoredUser,
+} from "../../shots/seed.ts";
+
+Given(
+  "у пользователя есть история повторений для графика",
+  async ({ page }) => {
+    // The accuracy and activity charts only draw labels when the profile has
+    // ratings. Seed the same month of daily history the shots preset uses.
+    const stored = await readStoredUser(page);
+    await writeStoredUser(page, stored.key, seedTypicalUserState(stored.value));
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.getByTestId("home-page")).toBeVisible({
+      timeout: 30_000,
+    });
+  },
+);
+
+interface ChartBox {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+async function chartLabelGeometry(page: Page) {
+  return page.evaluate(() => {
+    const roots = [
+      ...document.querySelectorAll<HTMLElement>(
+        '[data-testid="home-accuracy-chart"], [data-testid="home-activity-chart"]',
+      ),
+    ];
+    const boxes = (root: Element, testId: string) =>
+      [
+        ...root.querySelectorAll<SVGTextElement>(`[data-testid="${testId}"]`),
+      ].map((el) => {
+        const box = el.getBBox();
+        return {
+          left: box.x,
+          top: box.y,
+          right: box.x + box.width,
+          bottom: box.y + box.height,
+        };
+      });
+    return {
+      viewportWidth: document.documentElement.clientWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      charts: roots.map((root) => {
+        const svg = root.querySelector("svg");
+        const viewBox = svg?.viewBox;
+        return {
+          x: boxes(root, "chart-x-label"),
+          y: boxes(root, "chart-y-label"),
+          emptyText:
+            root
+              .querySelector('[data-testid="chart-empty-text"]')
+              ?.textContent?.trim() ?? null,
+          text: root.textContent?.trim() ?? "",
+          width: viewBox?.baseVal.width ?? 0,
+          height: viewBox?.baseVal.height ?? 0,
+        };
+      }),
+    };
+  });
+}
+
+function assertNoOverlaps(
+  a: ChartBox[],
+  b: ChartBox[],
+  label: string,
+  sameGroup = false,
+) {
+  for (const [index, first] of a.entries()) {
+    for (const [otherIndex, second] of b.entries()) {
+      if (sameGroup && otherIndex <= index) continue;
+      const overlaps =
+        first.left < second.right &&
+        second.left < first.right &&
+        first.top < second.bottom &&
+        second.top < first.bottom;
+      expect(overlaps, `${label}: ${first.left} × ${second.left}`).toBe(false);
+    }
+  }
+}
 
 When("пользователь открывает главную страницу", async ({ page }) => {
   const homePage = new HomePage(page);
@@ -64,6 +150,66 @@ Then("отображается график точности", async ({ page }) 
   // Графики живут в свёрнутом аккордеоне «Статистика» — раскрываем.
   await homePage.statsAccordionToggle.click();
   await expect(homePage.accuracyChart).toBeVisible();
+});
+
+Then(
+  "подписи осей графика не пересекаются на мобильном и десктопе",
+  async ({ page }) => {
+    const homePage = new HomePage(page);
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 1280, height: 800 },
+    ]) {
+      await page.setViewportSize(size);
+      await homePage.goto();
+      await expect(homePage.homePage).toBeVisible({ timeout: 15_000 });
+      await homePage.statsAccordionToggle.click();
+      await expect(homePage.accuracyChart).toBeVisible({ timeout: 15_000 });
+
+      const geometry = await chartLabelGeometry(page);
+      expect(geometry.charts.length, "два графика статистики").toBe(2);
+      expect(
+        geometry.documentWidth,
+        "страница не расширяется за счёт подписей",
+      ).toBe(geometry.viewportWidth);
+      for (const chart of geometry.charts) {
+        expect(
+          chart.emptyText,
+          "история есть — пустого состояния быть не должно",
+        ).toBeNull();
+        expect(chart.x.length, "должны быть X-подписи").toBeGreaterThan(0);
+        expect(chart.y.length, "должны быть Y-подписи").toBeGreaterThan(0);
+        for (const group of [chart.x, chart.y]) {
+          for (const box of group) {
+            expect(box.left).toBeGreaterThanOrEqual(0);
+            expect(box.top).toBeGreaterThanOrEqual(0);
+            expect(box.right).toBeLessThanOrEqual(chart.width);
+            expect(box.bottom).toBeLessThanOrEqual(chart.height);
+          }
+          assertNoOverlaps(group, group, "подписи одной оси", true);
+        }
+        assertNoOverlaps(chart.x, chart.y, "подписи разных осей");
+      }
+    }
+  },
+);
+
+Then("пустое состояние графика сохраняет пояснение", async ({ page }) => {
+  const homePage = new HomePage(page);
+  await homePage.statsAccordionToggle.click();
+  await expect(homePage.accuracyChart).toBeVisible({ timeout: 15_000 });
+  const geometry = await chartLabelGeometry(page);
+  expect(geometry.charts.length, "два графика статистики").toBe(2);
+  for (const chart of geometry.charts) {
+    expect(chart.x).toEqual([]);
+    expect(chart.y).toEqual([]);
+    // The accuracy chart uses an SVG <text>; the activity chart renders a
+    // plain muted <Text>. Both must explain the absence of data.
+    expect(
+      chart.emptyText ?? chart.text,
+      "пустое состояние объясняет отсутствие данных",
+    ).toMatch(/появится после первых повторений|нет данных/i);
+  }
 });
 
 Then("отображается недавняя активность", async ({ page }) => {

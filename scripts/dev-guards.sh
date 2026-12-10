@@ -19,11 +19,10 @@
 # keep them probe-free so the table stays mechanically testable; all probes
 # live in the lower section.
 #
-# Port defaults below are a deliberate sync point with
-# end2end/shots/config.ts (the harness's single source): both honor
-# E2E_APP_PORT / E2E_TRAILBASE_PORT / E2E_CDN_PORT. After uwuwu#407 lands the
-# harness-layer port guard, re-check there whether this make-layer e2e port
-# guard can shrink (both layers stay: different entry points).
+# E2E ports come from end2end/shots/config.ts via harness_ports() below:
+# the harness derives a deterministic trio per checkout, explicit
+# E2E_*_PORT values win, CI keeps the canonical ports. Both make and the
+# harness check the same ports (different entry points, one source).
 
 # ------------------------------------------------------------------
 # Pure decision table (covered by scripts/dev-guards.test.sh)
@@ -161,6 +160,21 @@ serve_ui_port_from() {
 
 serve_ui_port() {
 	serve_ui_port_from "$GUARD_REPO_ROOT/origa_ui/Trunk.toml"
+}
+
+# The e2e ports are derived from the checkout path in end2end/shots/config.ts
+# (the single source the Playwright configs import). Ask that module instead
+# of duplicating the derivation here: a stale shell default would guard the
+# wrong ports while the harness binds different ones. Prints app, trailbase,
+# cdn — in that order.
+harness_ports() {
+	_hp_ports=$(cd "$GUARD_REPO_ROOT" && node --input-type=module -e \
+		"import { APP_PORT, TRAILBASE_PORT, LOCAL_CDN_PORT } from './end2end/shots/config.ts'; console.log(APP_PORT, TRAILBASE_PORT, LOCAL_CDN_PORT)") || return 1
+	_hp_app=$(printf '%s\n' "$_hp_ports" | cut -d' ' -f1)
+	_hp_tb=$(printf '%s\n' "$_hp_ports" | cut -d' ' -f2)
+	_hp_cdn=$(printf '%s\n' "$_hp_ports" | cut -d' ' -f3)
+	[ -n "$_hp_app" ] && [ -n "$_hp_tb" ] && [ -n "$_hp_cdn" ] || return 1
+	printf '%s\n%s\n%s\n' "$_hp_app" "$_hp_tb" "$_hp_cdn"
 }
 
 guard_fail() {
@@ -321,7 +335,9 @@ guard_trailbase() {
 	guard_fail "TRAILBASE_URL $_gt_why.
   Remedy:
     export TRAILBASE_URL=http://127.0.0.1:4000
-    cd end2end && npm run trailbase:start   # поднять локальный TrailBase
+    export E2E_TRAILBASE_PORT=4000
+    cd end2end && npm run trailbase:start   # поднять локальный TrailBase на 4000 (без оверрайда — порт чекаута)
+    cd end2end && npm run trailbase:stop    # стоп только своего процесса, pid в end2end/.trailbase.pid
   Норма: локальный контур не смотрит в прод-TrailBase (root AGENTS.md)."
 }
 
@@ -366,7 +382,7 @@ guard_e2e_env() {
 warn_corpus() {
 	if ! corpus_dir >/dev/null; then
 		guard_warn "локальный корпус не найден (${ORIGA_CDN_DIR:-не задана} / ~/origa-cdn) — corpus-тесты скипнутся ([skip] маркеры), контент пойдёт с прод-CDN.
-  Remedy (сид один раз на машину): aws s3 sync s3://<bucket> ~/origa-cdn --profile origa  (ранбук \"Tests in a Fresh Worktree\")."
+  Remedy (сид один раз на машину): aws s3 sync s3://<bucket> ~/origa-cdn --profile origa-t3  (ранбук \"Tests in a Fresh Worktree\")."
 	fi
 }
 
@@ -393,7 +409,9 @@ guard_tauri_trailbase() {
 	tauri_trailbase_value "${TRAILBASE_URL:-}" >/dev/null || guard_fail "TRAILBASE_URL указывает не на loopback-хост: десктопный рецепт не должен уходить в прод.
   Remedy:
     export TRAILBASE_URL=http://127.0.0.1:4000
-    cd end2end && npm run trailbase:start   # поднять локальный TrailBase
+    export E2E_TRAILBASE_PORT=4000
+    cd end2end && npm run trailbase:start   # поднять локальный TrailBase на 4000 (без оверрайда — порт чекаута)
+    cd end2end && npm run trailbase:stop    # стоп только своего процесса, pid в end2end/.trailbase.pid
   Если переменная не задана, make tauri-dev подставит loopback сам."
 }
 
@@ -423,15 +441,16 @@ guard_serve_ui() {
 guard_e2e() {
 	guard_npm
 	guard_e2e_env
-	_ep_app=${E2E_APP_PORT:-1420}
-	_ep_tb=${E2E_TRAILBASE_PORT:-4000}
+	_hp=$(harness_ports) || guard_fail "не удалось получить порты e2e-харнеса"
+	_ep_app=$(printf '%s\n' "$_hp" | sed -n 1p)
+	_ep_tb=$(printf '%s\n' "$_hp" | sed -n 2p)
+	_ep_cdn_all=$(printf '%s\n' "$_hp" | sed -n 3p)
 	check_listeners e2e app "$_ep_app" "порт приложения $_ep_app" || return 1
 	check_listeners e2e trailbase "$_ep_tb" "порт TrailBase $_ep_tb" || return 1
 	if corpus_dir >/dev/null; then
 		# the harness binds the CDN port only with a live local corpus
 		# (playwright webServer is conditional the same way)
-		_ep_cdn=${E2E_CDN_PORT:-8080}
-		check_listeners e2e cdn "$_ep_cdn" "порт CDN $_ep_cdn" || return 1
+		check_listeners e2e cdn "$_ep_cdn_all" "порт CDN $_ep_cdn_all" || return 1
 	fi
 }
 
@@ -502,11 +521,11 @@ env_check() {
 	if [ -n "$_ec_corpus" ]; then
 		printf 'OK   корпус: %s\n' "$_ec_corpus"
 	else
-		guard_warn "корпус не найден (${ORIGA_CDN_DIR:-не задана} / ~/origa-cdn) — corpus-тесты скипнутся, e2e возьмёт контент с прод-CDN; сид: aws s3 sync s3://<bucket> ~/origa-cdn --profile origa"
+		guard_warn "корпус не найден (${ORIGA_CDN_DIR:-не задана} / ~/origa-cdn) — corpus-тесты скипнутся, e2e возьмёт контент с прод-CDN; сид: aws s3 sync s3://<bucket> ~/origa-cdn --profile origa-t3"
 	fi
 
 	# ports: serve-ui binds its own pinned port (any listener is a hole),
-	# the e2e harness ports follow the stranger/own-env verdicts
+	# the e2e ports come from the harness module (see harness_ports)
 	_sp_port=$(serve_ui_port)
 	if [ -n "$(list_listeners "$_sp_port")" ]; then
 		_ec_holes=$((_ec_holes + 1))
@@ -514,32 +533,36 @@ env_check() {
 	else
 		printf 'OK   порт serve-ui %s свободен\n' "$_sp_port"
 	fi
-	if [ "${E2E_APP_PORT:-1420}" != "$_sp_port" ]; then
-		if [ -n "$(list_listeners "${E2E_APP_PORT:-1420}")" ]; then
-			if check_listeners e2e app "${E2E_APP_PORT:-1420}" "порт e2e-приложения ${E2E_APP_PORT:-1420}"; then
-				printf 'OK   порт e2e-приложения %s: %s\n' "${E2E_APP_PORT:-1420}" "$(listener_ok_note "${E2E_APP_PORT:-1420}" app)"
+	_hp=$(harness_ports) || guard_fail "не удалось получить порты e2e-харнеса"
+	_ec_app=$(printf '%s\n' "$_hp" | sed -n 1p)
+	_ec_tb=$(printf '%s\n' "$_hp" | sed -n 2p)
+	_ec_cdn=$(printf '%s\n' "$_hp" | sed -n 3p)
+	if [ "$_ec_app" != "$_sp_port" ]; then
+		if [ -n "$(list_listeners "$_ec_app")" ]; then
+			if check_listeners e2e app "$_ec_app" "порт e2e-приложения $_ec_app"; then
+				printf 'OK   порт e2e-приложения %s: %s\n' "$_ec_app" "$(listener_ok_note "$_ec_app" app)"
 			else
 				_ec_holes=$((_ec_holes + 1))
 			fi
 		else
-			printf 'OK   порт e2e-приложения %s свободен\n' "${E2E_APP_PORT:-1420}"
+			printf 'OK   порт e2e-приложения %s свободен\n' "$_ec_app"
 		fi
 	fi
-	if [ -n "$(list_listeners "${E2E_TRAILBASE_PORT:-4000}")" ]; then
-		if check_listeners e2e trailbase "${E2E_TRAILBASE_PORT:-4000}" "порт TrailBase ${E2E_TRAILBASE_PORT:-4000}"; then
-			printf 'OK   порт TrailBase %s: %s\n' "${E2E_TRAILBASE_PORT:-4000}" "$(listener_ok_note "${E2E_TRAILBASE_PORT:-4000}" trailbase)"
+	if [ -n "$(list_listeners "$_ec_tb")" ]; then
+		if check_listeners e2e trailbase "$_ec_tb" "порт TrailBase $_ec_tb"; then
+			printf 'OK   порт TrailBase %s: %s\n' "$_ec_tb" "$(listener_ok_note "$_ec_tb" trailbase)"
 		else
 			_ec_holes=$((_ec_holes + 1))
 		fi
 	else
-		printf 'OK   порт TrailBase %s свободен\n' "${E2E_TRAILBASE_PORT:-4000}"
+		printf 'OK   порт TrailBase %s свободен\n' "$_ec_tb"
 	fi
 	if ! corpus_dir >/dev/null; then
-		printf 'OK   порт CDN %s не актуален (корпуса нет — харнес не биндит)\n' "${E2E_CDN_PORT:-8080}"
-	elif [ -z "$(list_listeners "${E2E_CDN_PORT:-8080}")" ]; then
-		printf 'OK   порт CDN %s свободен\n' "${E2E_CDN_PORT:-8080}"
-	elif check_listeners e2e cdn "${E2E_CDN_PORT:-8080}" "порт CDN ${E2E_CDN_PORT:-8080}"; then
-		printf 'OK   порт CDN %s: %s\n' "${E2E_CDN_PORT:-8080}" "$(listener_ok_note "${E2E_CDN_PORT:-8080}" cdn)"
+		printf 'OK   порт CDN %s не актуален (корпуса нет — харнес не биндит)\n' "$_ec_cdn"
+	elif [ -z "$(list_listeners "$_ec_cdn")" ]; then
+		printf 'OK   порт CDN %s свободен\n' "$_ec_cdn"
+	elif check_listeners e2e cdn "$_ec_cdn" "порт CDN $_ec_cdn"; then
+		printf 'OK   порт CDN %s: %s\n' "$_ec_cdn" "$(listener_ok_note "$_ec_cdn" cdn)"
 	else
 		_ec_holes=$((_ec_holes + 1))
 	fi

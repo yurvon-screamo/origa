@@ -24,7 +24,7 @@ use leptos::wasm_bindgen::JsCast;
 use leptos::wasm_bindgen::JsValue;
 use wasm_bindgen_futures::JsFuture;
 
-use super::types::FeedbackReport;
+use super::types::{FeedbackReason, FeedbackReport};
 
 /// Why a submission did not go through.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -118,6 +118,16 @@ impl FeedbackSink for SentryFeedbackSink {
             ("ui_language", env.ui_language.clone()),
         ] {
             let _ = Reflect::set(&tags, &JsValue::from_str(key), &JsValue::from_str(&value));
+        }
+        // Empty reasons = text-only report: the tag is omitted, not sent
+        // empty (uwuwu#1800 contract). The encoding is owned by
+        // `FeedbackReason::join`, shared with the message prefix.
+        if !report.reasons.is_empty() {
+            let _ = Reflect::set(
+                &tags,
+                &JsValue::from_str("feedback_reasons"),
+                &JsValue::from_str(&FeedbackReason::join(&report.reasons)),
+            );
         }
 
         let subject = Object::new();
@@ -213,6 +223,7 @@ mod wasm_tests {
                 reading: Some("たべる".to_string()),
                 context_line: None,
             },
+            reasons: vec![],
             message: "test".to_string(),
             environment: FeedbackEnvironment {
                 app_version: "test",

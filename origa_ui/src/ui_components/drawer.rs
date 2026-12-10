@@ -101,7 +101,7 @@ pub fn Drawer(
                         <div>
                             <h3 class="drawer-header">{move || title.get()}</h3>
                         </div>
-                        <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-2 drawer-header-actions">
                             {move || action_button.with_value(|b| b.as_ref().map(|c| c()))}
                             <button
                                 on:click=close_drawer

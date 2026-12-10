@@ -219,7 +219,7 @@ async fn verified_fetch_failed_refetch_keeps_stale_body_fail_open() {
     seed_cache_body(&cache, KANJI_PATH, stale_body).await;
 
     clear_cdn_unreachable();
-    mark_cdn_unreachable();
+    mark_cdn_unreachable("test");
     let _guard = UnreachableGuard;
 
     let served = fetch_text_verified(KANJI_PATH)

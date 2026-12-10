@@ -14,6 +14,8 @@ npm run report               # HTML report (0.0.0.0:9323)
 npm run bdd:gen              # Generate Playwright tests from .feature files
 npm run test:bdd             # bddgen + run BDD project only
 npm run guard:matrix         # Verify the CI e2e matrix covers every scenario
+npm run trailbase:start      # Start TrailBase on this checkout's derived port; writes .trailbase.pid
+npm run trailbase:stop       # Stop only the TrailBase recorded in that pid file
 npm run typecheck            # TypeScript type check (tsc --noEmit)
 ```
 
@@ -41,32 +43,73 @@ end2end/
 
 Playwright auto-manages all infrastructure — no manual setup needed.
 
-| Service | Default port | Managed by | Config |
-|---------|--------------|-----------|--------|
-| TrailBase | 4000 | `global-setup.ts` | Spawns `trail run --dev` |
-| CDN (static files) | 8080 | `playwright.config.ts` webServer | `npx serve <resolved corpus dir>` ($ORIGA_CDN_DIR or ~/origa-cdn) |
+`shots/config.ts` resolves three ports from the checkout path: FNV-1a hash
+of the absolute path, 500 slots, step 3. TrailBase = 4000 + slot × 3, CDN =
+8080 + slot × 3, app = 1420 + slot × 3. CI keeps the canonical 4000 / 8080 /
+1420 because its jobs bake those URLs into builds and runners are isolated.
+These values are the canonical CI ports, not defaults on every machine.
+An explicit `E2E_*_PORT` value wins over the derived port.
+
+| Service | Canonical port (CI) | Managed by | Config |
+|---------|---------------------|-----------|--------|
+| TrailBase | 4000 | `global-setup.ts` | Spawns `trail run --dev` on the derived port |
+| CDN (static files) | 8080 | `playwright.config.ts` webServer | `npx serve <resolved corpus dir>` (`ORIGA_CDN_CACHE_DIR` → `ORIGA_CDN_DIR` → `~/origa-cdn`) |
 | App (trunk/wasm) | 1420 | `playwright.config.ts` webServer | `trunk serve` or `npx serve` |
 
 **Port overrides** — shell env, not `.env` (the ports resolve at config load, before the dotenv bootstrap runs); single source `shots/config.ts`:
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `E2E_TRAILBASE_PORT` | 4000 | TrailBase fixture: spawn, healthcheck, port-scoped stale-instance kill |
-| `E2E_CDN_PORT` | 8080 | local corpus server (started only when a corpus exists) |
-| `E2E_APP_PORT` | 1420 | app under test (trunk serve / dist) |
+| `E2E_TRAILBASE_PORT` | derived from checkout path | TrailBase fixture: spawn, healthcheck, stale-instance check |
+| `E2E_CDN_PORT` | derived from checkout path | local corpus server (started only when a corpus exists) |
+| `E2E_APP_PORT` | derived from checkout path | app under test (trunk serve / dist) |
 | `E2E_APP_SERVER_TIMEOUT` | 3600000 | app webServer startup budget, ms (cold wasm build) |
 
-Parallel checkouts on one machine each pick their own trio; the
-stale-instance kill before a run is scoped to the configured TrailBase
-port on both posix and Windows, so a stranger's TrailBase on another
-port survives.
+Parallel checkouts usually get different trios from the path hash. Only 500
+slots exist, so two checkouts can land in the same slot; the occupied-port
+refusal then stops one run. There is no automatic shift to another slot.
+Before a run, `global-setup.ts` stops a stale TrailBase only when the pid
+file belongs to this checkout: Linux checks procfs cwd and argv, macOS
+checks `ps` argv and `lsof` cwd, Windows checks the recorded pid plus the
+exact address (`trail-kill.ts`). A stranger's TrailBase is never touched.
 
-**Production boundary (web contour):** local web development and e2e never talk to the production TrailBase (`app.origa.uwuwu.net`) — `trunk serve`, e2e and shots are in scope. The production CDN (`s3.origa.uwuwu.net`) is read-only and remains the documented local content source. `make serve-ui` / `make e2e` (root `Makefile`, `scripts/dev-guards.sh`) enforce this mechanically before servers start; the harness itself keeps the stack off production by construction (derived URLs, webServer env injection), and the § Faster local boots warning below is the same rule scoped to that recipe. Incident uwuwu#1449: a manually started `trunk serve` without the env silently baked the production TrailBase into the bundle.
+An occupied port stops the run before tests start. Both Playwright configs
+set `reuseExistingServer: false`, so a listener on a CDN or app port is never
+reused. Playwright starts the webServers before `globalSetup`, so an occupied
+CDN or app port fails there — the CDN webServer may already be up. Then
+`global-setup.ts` calls `waitForPortAvailable(TRAILBASE_PORT)`; an occupied
+TrailBase port raises `PortInUseError` (`helpers/ports.ts`) after the
+webServers have started. There is no fallback to another port — the app
+bundle bakes service URLs at build time, so a silent shift would test a
+bundle the suite does not know about.
+
+**Production boundary (web contour):** local web development and e2e never talk to the production TrailBase (`app.origa.uwuwu.net`) — `trunk serve`, e2e and shots are in scope. The production CDN (`s3.origa.uwuwu.net`) is read-only and remains the documented local content source. `make serve-ui` / `make e2e` (root `Makefile`, `scripts/dev-guards.sh`) enforce this mechanically before servers start; the harness itself keeps the stack off production by construction (derived URLs, webServer env injection), and the manual `trunk serve` warning below covers a build started outside the harness. Incident uwuwu#1449: a manually started `trunk serve` without the env silently baked the production TrailBase into the bundle.
 
 **Just run:** `npx playwright test` — everything starts automatically.
 
-**Faster local boots:** start the app server yourself and the suite reuses it (`reuseExistingServer`):
-`TRAILBASE_URL=http://localhost:14000 ORIGA_CDN_BASE_URL=http://localhost:18080 trunk serve --cargo-profile wasm-dev --port 11420` (then, with the baked 14000/18080 ports, the full port trio `E2E_TRAILBASE_PORT=14000 E2E_CDN_PORT=18080 E2E_APP_PORT=11420 npx playwright test ...` — the harness defaults 4000/8080 would refuse connections against this build). The `wasm-dev` profile cuts the bundle ~410 MB → ~25 MB and boots shrink accordingly. **The env pair is mandatory**: without it the build bakes the production URLs (`app.origa.uwuwu.net`), and a local run silently talks to the production TrailBase — the config-level guard that keeps the harness off production does not cover a manually started `trunk serve`.
+**Faster local boots:** not available through server reuse. Both Playwright
+configs set `reuseExistingServer: false`, so the suite starts its own app
+server. An occupied harness port stops the run before tests start; auto-pick
+of another port is forbidden. Do not leave a manual `trunk serve` bound to a
+harness port.
+
+For a fixed trio, set all three ports explicitly and let the suite start the
+services, for example
+`E2E_TRAILBASE_PORT=14000 E2E_CDN_PORT=18080 E2E_APP_PORT=11420 npx playwright test ...`.
+The suite starts TrailBase on 14000 and the app on 11420; it starts the CDN on
+18080 only when a local corpus exists.
+
+**Manual `trunk serve`:** use it for shots and inspection, not to speed up a
+test run. Give it ports outside the harness trio and bake the endpoints you
+actually run. The `wasm-dev` profile cuts the bundle ~410 MB → ~25 MB.
+**The env pair is mandatory for a manual build**: without it the build bakes
+the production URLs (`app.origa.uwuwu.net`), and a local run silently talks to
+the production TrailBase — the config-level guard that keeps the harness off
+production does not cover a manually started `trunk serve`. Do not run a
+manual build and a harness build in one worktree — see "One trunk per
+worktree" below.
+
+**One trunk per worktree:** a manual `trunk serve` and a screenshots build (`trunk build` / the harness webServer) share `origa_ui/dist` (`Trunk.toml`, `[build] dist = "dist"`). A second build overwrites the WASM a running server hands out; the server stays up but serves the other build's ports. Do not run both in one worktree — use a separate worktree for the other build.
 
 **Required `.env`** (gitignored; copy `.env.example`):
 
@@ -86,8 +129,8 @@ running instance.
 
 **Flow:**
 
-1. `playwright.config.ts` webServer starts CDN (8080) and app (1420)
-2. `global-setup.ts` kills the stale TrailBase on its port, sets admin password, starts fresh TrailBase (`E2E_TRAILBASE_PORT`, default 4000)
+1. `playwright.config.ts` webServer starts CDN and app on the derived ports (CI: 8080 and 1420)
+2. `global-setup.ts` stops this checkout's stale TrailBase by pid file, sets admin password, starts fresh TrailBase on its derived port (CI: 4000)
 3. Tests run against all three services
 4. `global-teardown.ts` kills TrailBase process
 
@@ -109,8 +152,14 @@ npm run shots -- store --out /tmp/opencode/shots/<label>  # keep baseline PNGs f
 `--run` читает печать `origa-proof` (commit/screen) из байтов PNG и сверяет её с HEAD чекаута по родству и между кадрами; поле `commit` манифеста информационное. Кадр без печати, с расходящимся sha256 или отрицательная запись (пустой `file`, маркер не установился) красный. Каждый `sink.shot(name, { marker })` обязан назвать test-id (или `css=`-селектор): синк ждёт сплеш detached и маркер видимым с порогом 0.8×min(бокс, вьюпорт), снимает с `animations: "disabled"`. Гейт не читает маркер напрямую — только отрицательную запись. Печать не защищает от перепечатки PNG; `--base-url`/dist печатают HEAD чекаута, а не снятый бандл.
 
 `capture` checks the environment first (`shots/preflight.ts`): a missing
-`cdn/fonts/`, a poisoned `dist/` or an output directory inside the
-repository fail the run before a pixel is written. Then the Playwright
+`cdn/fonts/`, a poisoned `dist/`, baked `TRAILBASE_URL`/`ORIGA_CDN_BASE_URL`
+that disagree with the declared port trio, or an output directory inside the
+repository fail the run before a pixel is written. The capture repeats the
+baked-URL check against the served bundle (`shots/bundle.ts`) and writes the
+values it read into the manifest — an expected URL is never a substitute for
+the served one. Port matching is anchored at the digit boundary, including
+the edge of a 64 KB scan chunk, so a longer port cannot pass as a prefix.
+Then the Playwright
 driver (`screenshots-spec/capture.spec.ts`) takes the screenshots, and the
 CLI writes the captures into the registry
 (`docs/ui-screenshots/shots/`) and prints the markdown block for a pull
@@ -136,7 +185,10 @@ catalog:
   CI `e2e-matrix-guard` job does.
 
 The screenshots-spec files are thin wrappers around that catalog: they
-exist so a screen can also be captured by hand.
+exist so a screen can also be captured by hand. Each wrapper takes the
+expected CDN from `SHOT_CDN_BASE_URL` or the resolved corpus via
+`expectedCdnBaseUrl()` (`shots/config.ts`) — an empty string would break the
+baked-URL check before the first frame.
 
 ```bash
 npx playwright test --config=playwright.screenshots.config.ts home-insights
@@ -144,9 +196,9 @@ npx playwright test --config=playwright.screenshots.config.ts home-insights
 
 The runner shares the BDD infrastructure: `global-setup.ts` starts
 TrailBase in `end2end/trailbase-fixture` and sets the admin password, the
-CDN is served on 8080 (or the production CDN when there is no local
-corpus), the app on 1420 (`trunk serve` locally, the built
-`origa_ui/dist` when `CI=true`). The files land in
+CDN is served on its derived port (8080 in CI, or the production CDN when
+there is no local corpus), the app on its derived port (1420 in CI;
+`trunk serve` locally, the built `origa_ui/dist` when `CI=true`). The files land in
 `/tmp/opencode/shots/<label>/`; `shots -- store` copies the baseline PNGs
 into `docs/ui-screenshots/images/` for PR diffs (owner's word 26.11,
 uwuwu#1671 — supersedes issue #797 for those baselines).
@@ -155,6 +207,93 @@ The suite is run by hand for now: its infrastructure no longer depends
 on the developer's machine, but the onboarding flow of a fresh profile is
 not verified in a pipeline yet (ADR-066, "Not Done Here"; ADR-067). The
 weekly job follows that work.
+
+### Fixed lesson hands (`lessonSeed`)
+
+Which view a lesson card gets is the product's lesson randomizer, and a
+rare view (yesno is a few percent of the hand) is a lottery no reroll
+budget can guarantee. A scenario that needs a view orders the hand: its
+catalog descriptor carries
+
+```ts
+lessonSeed: {
+  seed: <n>,
+  expect: { kind: "<LessonKind>", withinCards: <n>, atCard?: <n> },
+  note: "…",
+}
+```
+
+and the scenario opens `/lesson?seed=<n>` (`pinnedLessonRoute`) — the
+build runs on that seed, so desktop and mobile (different profiles) see
+the same sequence of views. The walk goes on until the order and the
+scenario's goals are captured, never past `withinCards`; a hand that
+never dealt the order fails with `pinned lesson drifted: … re-pin` —
+there are no rerolls for a pinned scenario.
+
+- **Presets of a pinned scenario** must order the hand by data, not by
+  stored-map order: `due-words`/`due-hard-words` pick the due slice by
+  word text and give every due card its own review date
+  (`DUE_DATE_STEP_MS`); `due-corpus` does the same by kanji. Equal dates
+  fall back to card ids, which differ per profile.
+- **Re-pin.** The error names the expected kind. The product changed
+  what its lesson build draws; pick a new seed on one profile and write
+  it into the catalog: open a session with the scenario's preset, keep
+  the profile snapshot (`readStoredUser`), and for each candidate
+  restore the snapshot (`writeStoredUser`), open `/lesson?seed=<n>` and
+  walk `within` cards, logging kinds (`detectKind` gives the shared
+  vocabulary). The first seed that meets `expect` and the scenario's
+  goals is the new pin. An entry in `/lesson?seed=` costs about twenty
+  seconds on a ready profile. Twenty candidates without a hit is a
+  product change to look at, not a seed problem — report it on the task.
+  `expect.atCard` is the measured 1-based number of the first card of the
+  ordered kind, not a guess from the seed: keep that number when the new
+  seed deals the same position, otherwise measure it again on both
+  profiles and update the catalog in the same commit.
+- **What a seed fixes.** The hand of one knowledge set. Two profiles
+  hold the same hand under one seed only when their cards differ in
+  review dates (`due-words`, `due-hard-words`, `due-corpus` see to it).
+  `phrase-listen` has no exception: its preset puts every corpus phrase
+  outside the seeded pair into a future review state, so no new or due
+  phrase enters the lesson tail from a profile's loaded chunks. The pair
+  is the only phrase hand the builder can deal, and the scenario pins its
+  position with `atCard`; the answer frame proves the pair by the full
+  text of one of its two phrases.
+- **`LessonKind`** lives in `shots/pin.ts`; the markers are
+  `QUESTION_MARKERS` of `scenarios/review-body.ts`. A `phrase-listen`
+  card carries `quiz-option-*` buttons too, so the shared detector checks
+  its player inside an already matched `quiz`.
+
+- **One walk, no budgets.** A pinned scenario walks its hand with the
+  shared `walkPinnedHand` (`scenarios/lesson-view-walk.ts`) or
+  `captureReviewBody` (`scenarios/review-body.ts`): both take the pin and
+  the scenario's goals, and both fail as a drift instead of rerolling.
+  The scenario opens the route and, where the hand has one, completes the
+  acquaintance hand; the walk waits out the boot splash, calls `visit`
+  (the visit acts and frames, it never advances), checks the stop rule
+  and advances the card itself. A card control list of its own
+  (`phrase-dash-run` rates Good, the shared list clicks Again and
+  re-queues the word) is passed as `advances`, not baked into a walk.
+- **The window counts steps.** A step is the question side of a card
+  together with its reveal and advance; the answer side takes no step. A
+  screen without a kind but with an advance control takes a step and is
+  not a drift — the walk must get past it. That includes the result screen
+  the walk's own advance click produced (a multi quiz: submit unmounts the
+  options, the result keeps `quiz-feedback-strip` and the next button) and
+  an unavailable example card. A card that was still loading its sentence
+  when the step entered names no kind (the example card renders its root
+  alone), and when it names itself during the visit the walk re-reads the
+  kind and takes that step by the card's own controls — never by the
+  kindless pair. A writing card reveals by drawing strokes,
+  has no advance control, and ends the walk. Scenarios that drive their own
+  loop (`lesson-phrase-listen`, `lesson-example-recall`) count cards, not
+  steps: `atCard` is a 1-based card number.
+- **Drift, not reroll.** Every frame a pinned scenario promises is a goal:
+  a frame whose marker does not settle leaves the goal open, and the run
+  ends with `pinned lesson drifted: scenario goals […]` naming the
+  procedure. A lost click or a missing control is never a reroll.
+- **The example audio mode is told by the DOM**: the text question side
+  renders `span.furigana-text` (`ExampleRubyText`), the audio mode renders
+  the listen copy alone. A locale copy is not a discriminator.
 
 ### Screen examiner (`--examine`, pre-release manual testing)
 
@@ -266,6 +405,7 @@ aborts, bounded click loops) live in `helpers/` and are invoked from steps.
 - Web-first assertions: `await expect(locator).toBeVisible()`
 - Tags: `test('name @smoke @critical', ...)`
 - Run `npm run typecheck` before committing — ESLint does NOT catch undefined references in TypeScript. Only `tsc --noEmit` catches missing imports.
+- `page.evaluate` / `locator.evaluate` callbacks are serialized into the page: keep them self-contained and pass everything as an argument. A closure over module scope fails only at runtime (`ReferenceError`) — `tsc`, ESLint, `qlty` and the step unit tests stay silent. Working sample: `bundle_download.steps.ts` (`CDN_CACHE_NAME` as the second argument).
 - `import type` for type-only imports in `shots/**` and `scripts/shots.ts` — the tool runs under Node's type stripping as well as under Playwright, and type stripping does NOT remove a type-only import (it becomes a runtime "does not provide an export named" error that `tsc` stays silent about). ESLint enforces it in that zone.
 - Native `*.spec.ts` files are the norm for the screenshot scenarios: they produce artifacts instead of asserting behaviour, so the "everything lives in Gherkin" rule of the BDD suite does not apply to them.
 - The scenarios of `shots/` select by `data-testid` — the same rule as the page objects. A raw CSS selector is allowed only where the markup has no marker (a tag inside a card, a checkbox of a drawer), and the reason is a comment next to it.

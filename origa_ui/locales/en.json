@@ -387,6 +387,7 @@
     "badge_words": "Words",
     "badge_grammar": "Grammar",
     "counters_label": "Counters",
+    "counters_tab": "Counters",
     "statistics": "Statistics",
     "learned": "Learned",
     "in_progress": "In progress",
@@ -695,7 +696,7 @@
   "feedback": {
     "title": "Report a problem",
     "message_label": "What is wrong?",
-    "message_placeholder": "DESCRIBE THE PROBLEM",
+    "message_placeholder": "Describe the problem",
     "submit": "Send",
     "cancel": "Cancel",
     "sent": "Sent",
@@ -705,7 +706,11 @@
     "release_only": "Sending reports is available in release builds",
     "offline_hint": "Connection required",
     "translator_report": "Wrong translation?",
-    "lesson_report_aria": "Report a problem with this card"
+    "lesson_report_aria": "Report a problem with this card",
+    "comment_label": "Comment (optional)",
+    "reason_typo": "Typo",
+    "reason_translation": "Wrong translation",
+    "reason_no_audio": "No audio"
   },
   "ui": {
     "card_not_studied": "Card hasn't been studied yet",

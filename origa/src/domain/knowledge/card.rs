@@ -125,7 +125,7 @@ impl StudyCard {
     }
 
     /// Создаёт начальное состояние памяти без семантики ревью
-    /// (режим знакомства, docs/acquaintance-mode.md §3).
+    /// (режим знакомства).
     pub(crate) fn seed_first_review(&mut self, memory_state: MemoryState) {
         self.memory_history.seed(memory_state);
     }

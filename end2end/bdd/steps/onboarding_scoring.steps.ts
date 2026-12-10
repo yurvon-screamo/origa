@@ -229,6 +229,17 @@ When("нажимает кнопку завершения онбординга", 
   await onboarding.clickFinish();
 });
 
+When(
+  "пользователь открывает подтверждение пропуска онбординга",
+  async ({ page }) => {
+    await page.getByTestId("onboarding-skip").click();
+    await page.getByTestId("onboarding-confirm").waitFor({
+      state: "visible",
+      timeout: 10_000,
+    });
+  },
+);
+
 When("пользователь пропускает онбординг", async ({ page }) => {
   await skipOnboarding(page);
 });

@@ -1,6 +1,7 @@
 """Set up the HetrixTools uptime monitors for Origa (idempotent).
 
-The monitoring plan lives in ``docs/runbooks/uptime-monitoring.md``. HetrixTools
+The monitoring plan lives in the project wiki runbook «Uptime Monitoring
+Runbook (ADR-074)» (uwuwu wiki, Projects/origa/Ранбуки). HetrixTools
 carries the world-facing part: website monitors with keyword assertions (they
 catch the silent Railway custom-domain fallback 404s), SSL/domain-expiry flags,
 and heartbeat monitors that act as the dead-man switch for the RF poller.

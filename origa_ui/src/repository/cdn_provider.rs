@@ -35,15 +35,25 @@ pub fn fetch_decision(cache_hit: bool, cdn_unreachable: bool) -> FetchDecision {
 }
 
 /// Process-global "the CDN is not reachable" verdict. Set by the
-/// startup manifest probe / a stalled manifest fetch; cleared by Retry
-/// and by the browser `online` event. A false positive only costs one
-/// extra attempt after the clear; a false negative hangs the app —
+/// startup manifest probe / a non-HTTP (stalled or refused) manifest
+/// fetch / a manifest payload that failed to parse (a broken manifest
+/// also refuses the cache-first legs). Cleared by
+/// Retry and by the browser `online` event. A false positive only costs
+/// one extra attempt after the clear; a false negative hangs the app —
 /// which is why it is never set from `navigator.onLine` alone.
 static CDN_UNREACHABLE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 #[cfg(any(target_arch = "wasm32", test))]
-pub fn mark_cdn_unreachable() {
+pub fn mark_cdn_unreachable(cause: &str) {
+    // Recording the verdict reports the root incident of the loading
+    // pipeline (uwuwu#1454 round 6 review): an online user whose CDN
+    // host is dead (refusal, DNS, TLS, idle timeout) used to leave zero
+    // events. The once-per-episode dedup and the severity routing live
+    // with the emitter (`tracing_console::report_cdn_unreachable_incident`);
+    // this module owns only the verdict flag — marking is a store plus a
+    // delegation, no branching.
     CDN_UNREACHABLE.store(true, std::sync::atomic::Ordering::Release);
+    crate::tracing_console::report_cdn_unreachable_incident(cause);
 }
 
 pub fn is_cdn_unreachable() -> bool {
@@ -52,6 +62,11 @@ pub fn is_cdn_unreachable() -> bool {
 
 pub fn clear_cdn_unreachable() {
     CDN_UNREACHABLE.store(false, std::sync::atomic::Ordering::Release);
+    // The episode is over: the next unavailability reports its root
+    // again. The cfg mirrors the incident fn (host prod builds carry the
+    // flag without the observability layer).
+    #[cfg(any(target_arch = "wasm32", test))]
+    crate::tracing_console::reset_cdn_incident_episode();
 }
 
 /// Marker for the instant refusal errors produced under the
@@ -992,7 +1007,7 @@ mod tests {
         clear_cdn_unreachable();
         assert!(!is_cdn_unreachable());
 
-        mark_cdn_unreachable();
+        mark_cdn_unreachable("test");
         assert!(is_cdn_unreachable());
 
         clear_cdn_unreachable();
@@ -1031,7 +1046,7 @@ mod tests {
             }
         }
         clear_cdn_unreachable();
-        mark_cdn_unreachable();
+        mark_cdn_unreachable("test");
         let _guard = UnreachableGuard;
 
         let started = std::time::Instant::now();

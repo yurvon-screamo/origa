@@ -2,6 +2,7 @@ use super::*;
 use crate::corpus::real_dictionaries_or_skip;
 use crate::domain::RatingContext;
 use crate::domain::knowledge::KanjiCard;
+use crate::domain::knowledge::LessonRandomizer;
 use crate::domain::knowledge::lesson::types::LessonCardView;
 use crate::domain::value_objects::NativeLanguage;
 use ulid::Ulid;
@@ -33,7 +34,12 @@ mod grammar_quiz {
 
         let lang = NativeLanguage::Russian;
 
-        let result = generation::generate_quiz(grammar_card, &other_cards, &lang);
+        let result = generation::generate_quiz(
+            grammar_card,
+            &other_cards,
+            &lang,
+            &mut LessonRandomizer::from_seed(42),
+        );
 
         assert!(result.is_ok());
 
@@ -57,7 +63,12 @@ mod grammar_quiz {
 
         let lang = NativeLanguage::Russian;
 
-        let result = generation::generate_quiz(grammar_card.clone(), &other_cards, &lang);
+        let result = generation::generate_quiz(
+            grammar_card.clone(),
+            &other_cards,
+            &lang,
+            &mut LessonRandomizer::from_seed(42),
+        );
 
         assert!(result.is_ok());
 
@@ -88,7 +99,12 @@ mod grammar_quiz {
 
         let lang = NativeLanguage::Russian;
 
-        let result = generation::generate_quiz(grammar_card.clone(), &other_cards, &lang);
+        let result = generation::generate_quiz(
+            grammar_card.clone(),
+            &other_cards,
+            &lang,
+            &mut LessonRandomizer::from_seed(42),
+        );
 
         assert!(result.is_ok());
 
@@ -152,8 +168,12 @@ mod generate_grammar_quiz_tests {
         let grammar_card = create_grammar_card(rule_id);
 
         let ks = crate::domain::knowledge::KnowledgeSet::new();
-        let result =
-            generation::generate_grammar_quiz(grammar_card.clone(), &ks, &NativeLanguage::Russian);
+        let result = generation::generate_grammar_quiz(
+            grammar_card.clone(),
+            &ks,
+            &NativeLanguage::Russian,
+            &mut LessonRandomizer::from_seed(42),
+        );
 
         match result.unwrap() {
             LessonCardView::Normal(card) => assert_eq!(card, grammar_card),
@@ -170,7 +190,12 @@ mod generate_grammar_quiz_tests {
 
         let ks = create_known_vocab_set("食べる");
 
-        let result = generation::generate_grammar_quiz(grammar_card, &ks, &NativeLanguage::Russian);
+        let result = generation::generate_grammar_quiz(
+            grammar_card,
+            &ks,
+            &NativeLanguage::Russian,
+            &mut LessonRandomizer::from_seed(42),
+        );
         let view = result.expect("should succeed");
 
         match &view {
@@ -199,8 +224,12 @@ mod generate_grammar_quiz_tests {
         let grammar_card = create_grammar_card(rule_id);
 
         let ks = crate::domain::knowledge::KnowledgeSet::new();
-        let result =
-            generation::generate_grammar_quiz(grammar_card.clone(), &ks, &NativeLanguage::Russian);
+        let result = generation::generate_grammar_quiz(
+            grammar_card.clone(),
+            &ks,
+            &NativeLanguage::Russian,
+            &mut LessonRandomizer::from_seed(42),
+        );
 
         match result.unwrap() {
             LessonCardView::Normal(card) => assert_eq!(card, grammar_card),
@@ -219,8 +248,13 @@ mod generate_grammar_quiz_tests {
         let ks = create_known_vocab_set("食べる");
 
         // Act
-        let view = generation::generate_grammar_quiz(grammar_card, &ks, &NativeLanguage::Russian)
-            .expect("should succeed");
+        let view = generation::generate_grammar_quiz(
+            grammar_card,
+            &ks,
+            &NativeLanguage::Russian,
+            &mut LessonRandomizer::from_seed(42),
+        )
+        .expect("should succeed");
 
         // Assert: the lesson renderer forwards only gq.quiz() to QuizCardView
         // (rule title as question, inflected forms as options), so the full
@@ -255,8 +289,12 @@ mod generate_quiz_vocab_kanji_tests {
         let words = ["猫", "犬", "鳥", "魚"];
         let cards: Vec<Card> = words.iter().map(|w| create_vocab_card(w)).collect();
 
-        let result =
-            generation::generate_quiz(cards[0].clone(), &cards[1..], &NativeLanguage::Russian);
+        let result = generation::generate_quiz(
+            cards[0].clone(),
+            &cards[1..],
+            &NativeLanguage::Russian,
+            &mut LessonRandomizer::from_seed(42),
+        );
 
         match result.expect("should succeed") {
             LessonCardView::Quiz(quiz) => {
@@ -271,7 +309,12 @@ mod generate_quiz_vocab_kanji_tests {
     fn generate_quiz_vocab_fallback_no_cards() {
         real_dictionaries_or_skip!();
         let card = create_vocab_card("猫");
-        let result = generation::generate_quiz(card.clone(), &[], &NativeLanguage::Russian);
+        let result = generation::generate_quiz(
+            card.clone(),
+            &[],
+            &NativeLanguage::Russian,
+            &mut LessonRandomizer::from_seed(42),
+        );
         match result.unwrap() {
             LessonCardView::Normal(c) => assert_eq!(c, card),
             other => panic!("Expected Normal, got {:?}", other),
@@ -283,7 +326,12 @@ mod generate_quiz_vocab_kanji_tests {
         real_dictionaries_or_skip!();
         let card = create_vocab_card("猫");
         let same = vec![card.clone()];
-        let result = generation::generate_quiz(card.clone(), &same, &NativeLanguage::Russian);
+        let result = generation::generate_quiz(
+            card.clone(),
+            &same,
+            &NativeLanguage::Russian,
+            &mut LessonRandomizer::from_seed(42),
+        );
         match result.unwrap() {
             LessonCardView::Normal(c) => assert_eq!(c, card),
             other => panic!("Expected Normal, got {:?}", other),
@@ -302,6 +350,7 @@ mod generate_quiz_vocab_kanji_tests {
             kanji_cards[0].clone(),
             &kanji_cards[1..],
             &NativeLanguage::Russian,
+            &mut LessonRandomizer::from_seed(42),
         );
 
         match result.expect("should succeed") {
@@ -327,8 +376,12 @@ mod generate_quiz_vocab_kanji_tests {
             words[0]
         );
 
-        let result =
-            generation::generate_quiz(cards[0].clone(), &cards[1..], &NativeLanguage::English);
+        let result = generation::generate_quiz(
+            cards[0].clone(),
+            &cards[1..],
+            &NativeLanguage::English,
+            &mut LessonRandomizer::from_seed(42),
+        );
 
         match result.expect("English-locale quiz must be generated") {
             LessonCardView::Quiz(quiz) => {
@@ -390,8 +443,12 @@ mod generate_quiz_pos_filter_tests {
             .collect();
 
         for _ in 0..20 {
-            let result =
-                generation::generate_quiz(verbs[0].clone(), &pool, &NativeLanguage::Russian);
+            let result = generation::generate_quiz(
+                verbs[0].clone(),
+                &pool,
+                &NativeLanguage::Russian,
+                &mut LessonRandomizer::from_seed(42),
+            );
 
             match result.expect("should succeed") {
                 LessonCardView::Quiz(quiz) => {
@@ -423,7 +480,12 @@ mod generate_quiz_pos_filter_tests {
             .map(|w| create_vocab_card(w))
             .collect();
 
-        let result = generation::generate_quiz(verb, &nouns, &NativeLanguage::Russian);
+        let result = generation::generate_quiz(
+            verb,
+            &nouns,
+            &NativeLanguage::Russian,
+            &mut LessonRandomizer::from_seed(42),
+        );
 
         match result.expect("should succeed") {
             LessonCardView::Quiz(quiz) => {
@@ -443,8 +505,12 @@ mod generate_quiz_pos_filter_tests {
             .map(|w| create_vocab_card(w))
             .collect();
 
-        let result =
-            generation::generate_quiz(verbs[0].clone(), &verbs[1..], &NativeLanguage::Russian);
+        let result = generation::generate_quiz(
+            verbs[0].clone(),
+            &verbs[1..],
+            &NativeLanguage::Russian,
+            &mut LessonRandomizer::from_seed(42),
+        );
 
         match result.expect("should succeed") {
             LessonCardView::Quiz(quiz) => {
@@ -527,6 +593,106 @@ mod generate_quiz_pos_filter_tests {
                 assert!(!yn.statement().is_empty());
             },
             other => panic!("Expected YesNo with fallback, got {:?}", other),
+        }
+    }
+}
+
+mod grammar_rule_pos_pin {
+    use super::*;
+    use crate::corpus::real_dictionaries_or_skip;
+    use crate::domain::PartOfSpeech;
+    use crate::domain::Question;
+    use crate::domain::knowledge::{GrammarRuleCard, KnowledgeSet, VocabularyCard};
+    use crate::domain::memory::{Difficulty, MemoryState, Stability};
+    use chrono::Utc;
+    use ulid::Ulid;
+
+    fn known_word(ks: &mut KnowledgeSet, word: &str, pos: PartOfSpeech) {
+        let card = VocabularyCard::new_with_pos(
+            Question::new(word.to_string()).expect("word"),
+            Some(pos),
+            None,
+        );
+        let study_card = ks.create_card(Card::Vocabulary(card)).expect("create");
+        ks.study_cards_mut_for_test()
+            .get_mut(study_card.card_id())
+            .expect("card")
+            .seed_first_review(MemoryState::new(
+                Stability::new(30.0).expect("stability"),
+                Difficulty::new(4.0).expect("difficulty"),
+                Utc::now(),
+            ));
+    }
+
+    /// Every multi-POS rule of the corpus takes its FIRST part of speech
+    /// of `apply_to()` in the lesson quiz — an order fixed by the
+    /// declaration order of `PartOfSpeech`, not by a hash layout. One
+    /// rule catches a map-walk consumer in about half the processes;
+    /// three rules catch it in most.
+    #[test]
+    fn a_multi_pos_rule_takes_its_first_part_of_speech() {
+        real_dictionaries_or_skip!();
+
+        // The three rules of the pinned corpus with more than one part of
+        // speech, and the words of their first part of speech in the
+        // declaration order of `PartOfSpeech`.
+        // Every multi-POS rule of the pinned corpus is covered: a fourth
+        // one would slip past this pin.
+        let multi_pos = crate::dictionary::grammar::GRAMMAR_RULES
+            .get()
+            .expect("the corpus is loaded by real_dictionaries_or_skip above")
+            .iter()
+            .filter(|rule| rule.apply_to().len() > 1)
+            .count();
+        assert_eq!(multi_pos, 3, "the corpus has three multi-POS rules");
+
+        let cases: [(&str, &[&str]); 3] = [
+            ("01G000000000000000SW000000", &["大きい", "高い", "新しい"]),
+            ("01G000000000000000W0000000", &["食べる", "飲む", "読む"]),
+            ("01G000000000000000WG000000", &["食べる", "飲む", "読む"]),
+        ];
+
+        for (rule, expected_words) in cases {
+            let rule_id = Ulid::from_string(rule).expect("rule id");
+            let corpus_rule = crate::dictionary::grammar::get_rule_by_id(&rule_id)
+                .unwrap_or_else(|| panic!("the corpus rule {rule} must be in the pinned corpus"));
+            assert!(
+                corpus_rule.apply_to().len() > 1,
+                "the listed rule {rule} must still have more than one part of speech",
+            );
+            let mut ks = KnowledgeSet::new();
+            for word in ["食べる", "飲む", "読む"] {
+                known_word(&mut ks, word, PartOfSpeech::Verb);
+            }
+            for word in ["大きい", "高い", "新しい"] {
+                known_word(&mut ks, word, PartOfSpeech::IAdjective);
+            }
+            let grammar_card = Card::Grammar(GrammarRuleCard::new_test_with_id(rule_id));
+
+            // Act: the quiz of two seeds over the same hand.
+            let word_of = |seed: u64| -> String {
+                match generation::generate_grammar_quiz(
+                    grammar_card.clone(),
+                    &ks,
+                    &NativeLanguage::Russian,
+                    &mut LessonRandomizer::from_seed(seed),
+                )
+                .expect("grammar quiz")
+                {
+                    LessonCardView::GrammarQuiz(quiz) => quiz.word_text().to_string(),
+                    other => format!("{other:?}"),
+                }
+            };
+            let first = word_of(7);
+            let second = word_of(8);
+
+            // Assert: the words of the FIRST part of speech, both times.
+            for word in [&first, &second] {
+                assert!(
+                    expected_words.contains(&word.as_str()),
+                    "rule {rule} takes its first part of speech, got {word}"
+                );
+            }
         }
     }
 }

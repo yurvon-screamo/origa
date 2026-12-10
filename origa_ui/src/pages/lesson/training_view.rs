@@ -250,7 +250,7 @@ pub fn TrainingBody(ctx: AcquaintanceContext) -> impl IntoView {
         .current_card
         .set(current_id.get_untracked().non_nil());
 
-    // Клавиатура: те же хендлы, что у кнопок (спека §8.3). Гейты окна
+    // Клавиатура: те же хендлы, что у кнопок. Гейты окна
     // финиша — внутри do_reveal/do_rate.
     let muted_now = move || {
         is_muted
@@ -459,7 +459,7 @@ impl NonNilUlid for Ulid {
     }
 }
 
-/// Повтор аудио в ответе Reverse-подфазы (спека §8.2); остальные случаи —
+/// Повтор аудио в ответе Reverse-подфазы; остальные случаи —
 /// фронт Forward уже прозвучал при показе слова в презентации.
 fn speak_reverse_answer(ctx: &AcquaintanceContext, card_id: Ulid) {
     let reverse = ctx
@@ -492,8 +492,7 @@ fn record_on_hand(ctx: &AcquaintanceContext, card_id: Ulid, remembered: bool) ->
 
 /// Граница витка тренировки: что делать после очередного ответа.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-/// Действие после ответа тренировки (docs/acquaintance-mode.md,
-/// правило «Тренировка», H-итерация UX):
+/// Действие после ответа тренировки (правило «Тренировка», H-итерация UX):
 /// - успех, закрывший forward-критерий последнему активному слову, меняет
 ///   сторону НЕМЕДЛЕННО: полоса заполнилась — юзер видит переход и
 ///   сброшенные шкалы, а не «полную полосу без перехода»;
@@ -599,7 +598,7 @@ fn finish_answer(
     }
 }
 
-/// Повтор аудио слова в ответе Reverse-подфазы (спека §8.2); guard
+/// Повтор аудио слова в ответе Reverse-подфазы; guard
 /// is_speech_supported гасит среды без TTS.
 fn speak_if_supported(word: &str) {
     if is_speech_supported() {

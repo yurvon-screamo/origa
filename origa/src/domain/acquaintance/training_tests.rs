@@ -1,5 +1,5 @@
 //! Тесты тренировки: подсчёт успехов, провалы и заморозка закрывших
-//! критерий карт (правило «Тренировка» docs/acquaintance-mode.md).
+//! критерий карт (правило «Тренировка»).
 
 use crate::domain::CardType;
 use crate::domain::acquaintance::{AcquaintanceHand, AcquaintanceSubphase, AnswerOutcome};

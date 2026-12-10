@@ -1,4 +1,6 @@
-import { expect, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+import { waitForColdBoot, waitForFontsReady } from "../helpers/wait.ts";
 
 /**
  * Opens a words-family route through the cold-boot flake.
@@ -14,15 +16,24 @@ export async function gotoWordsRoute(
   readyTestId = "words-header",
 ): Promise<void> {
   await page.goto(route);
-  try {
-    await expect(page.getByTestId(readyTestId)).toBeVisible({
-      timeout: 60_000,
-    });
-  } catch {
-    await page.waitForTimeout(25_000);
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await expect(page.getByTestId(readyTestId)).toBeVisible({
-      timeout: 90_000,
-    });
-  }
+  await waitForColdBoot(page, page.getByTestId(readyTestId).first(), {
+    label: `words route ${readyTestId}`,
+  });
+}
+
+/**
+ * Lands on /words with a card in the list.
+ *
+ * The `with-word` preset leaves the page on /words after adding the card.
+ * A redundant navigation boots the app again and the local seed loses the
+ * LWW merge against the server snapshot, so keep the mounted page when
+ * the preset already put us here.
+ */
+export async function gotoWordsWithCard(page: Page): Promise<void> {
+  if (!/\/words$/.test(page.url())) await page.goto("/words");
+  // A visible first card proves the list is non-empty: no card, no proof.
+  await waitForColdBoot(page, page.getByTestId("words-card-item").first(), {
+    label: "words-card-item",
+  });
+  await waitForFontsReady(page);
 }

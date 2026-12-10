@@ -14,9 +14,12 @@ pub fn GrammarDetailHeroCard(
 
     view! {
         <div class="grammar-detail-hero-card">
+            <div class="grammar-detail-hero-badge" data-testid="grammar-detail-status">
+                <Tag variant=tag_variant>{tag_label}</Tag>
+            </div>
             <div class="grammar-detail-hero-header">
                 <Show when=move || !short_description.get().is_empty()>
-                    <div class="grammar-detail-hero-meaning">
+                    <div class="grammar-detail-hero-meaning" data-testid="grammar-detail-meaning">
                         {move || short_description.get()}
                     </div>
                 </Show>
@@ -25,9 +28,6 @@ pub fn GrammarDetailHeroCard(
                         text=title_stored.get_value()
                         known_kanji=known_kanji_stored.get_value()
                     />
-                </div>
-                <div class="grammar-detail-hero-badge">
-                    <Tag variant=tag_variant>{tag_label}</Tag>
                 </div>
             </div>
         </div>

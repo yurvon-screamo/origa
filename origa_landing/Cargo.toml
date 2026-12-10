@@ -88,6 +88,11 @@ name = "blog"
 path = "tests/blog.rs"
 required-features = ["ssr"]
 
+[[test]]
+name = "blog_audio_claims"
+path = "tests/blog_audio_claims.rs"
+required-features = ["ssr"]
+
 [features]
 ssr = [
     "leptos/ssr",

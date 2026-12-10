@@ -387,6 +387,7 @@
     "badge_words": "단어",
     "badge_grammar": "문법",
     "counters_label": "조수사",
+    "counters_tab": "조수사",
     "statistics": "통계",
     "learned": "학습됨",
     "in_progress": "학습 중",
@@ -705,7 +706,11 @@
     "release_only": "보고서 전송은 릴리스 빌드에서 사용할 수 있습니다",
     "offline_hint": "연결이 필요합니다",
     "translator_report": "번역이 틀렸나요?",
-    "lesson_report_aria": "이 카드에 문제 신고"
+    "lesson_report_aria": "이 카드에 문제 신고",
+    "comment_label": "댓글 (선택 사항)",
+    "reason_typo": "오타",
+    "reason_translation": "잘못된 번역",
+    "reason_no_audio": "소리 없음"
   },
   "ui": {
     "card_not_studied": "아직 학습하지 않은 카드입니다",

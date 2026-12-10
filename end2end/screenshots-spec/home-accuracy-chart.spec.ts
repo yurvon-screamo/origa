@@ -9,6 +9,7 @@
  */
 import { test } from "@playwright/test";
 
+import { expectedCdnBaseUrl } from "../shots/config.ts";
 import { runScenarioWithManifest } from "../shots/runner.ts";
 
 test("home accuracy chart screenshots with seeded data", async ({
@@ -19,7 +20,7 @@ test("home accuracy chart screenshots with seeded data", async ({
     outDir:
       process.env.SHOT_OUT_DIR ?? "/tmp/opencode/shots/home-accuracy-chart",
     label: "home-accuracy-chart",
-    cdnBaseUrl: process.env.SHOT_CDN_BASE_URL ?? "",
+    cdnBaseUrl: expectedCdnBaseUrl(),
     commit: process.env.SHOT_COMMIT ?? "unknown",
   });
 });

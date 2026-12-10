@@ -5,7 +5,7 @@ locale: vi
 meta_title: "Tài liệu Origa — Cách Hoạt Động và Cách Dùng"
 meta_description: "Hướng dẫn cách Origa hoạt động: bắt đầu, bài học, từ vựng, hán tự, ngữ pháp, câu, chụp nhận diện, và các giới hạn hiện tại."
 target_keywords: ["tài liệu origa", "trợ giúp origa", "hướng dẫn origa", "origa hoạt động thế nào", "tài liệu ứng dụng học tiếng nhật"]
-lastmod: 2026-09-23
+lastmod: 2026-12-04
 status: ready
 ---
 
@@ -30,7 +30,7 @@ Nếu bạn mới đến, hãy bắt đầu từ đây. Hướng dẫn này gồ
 - **[Hán tự](/vi/docs/kanji):** furigana tự động ẩn dần khi bạn học, luyện viết theo thứ tự nét, và hán tự bám theo JLPT.
 - **[Ngữ pháp](/vi/docs/grammar):** tài liệu tham khảo theo JLPT với ví dụ dựng từ vốn từ bạn đã biết.
 - **[Câu và luyện nghe](/vi/docs/phrases):** câu của người bản xứ kèm âm thanh gốc, tự động chọn theo trình độ của bạn.
-- **[Chụp nhận diện](/vi/docs/capture):** OCR và nhận dạng giọng nói trên máy: cách dùng, khi nào mô hình được tải về, và các giới hạn đã biết.
+- **[Chụp nhận diện](/vi/docs/capture):** OCR và nhận dạng giọng nói: cách dùng, khi nào mô hình được tải về, và các giới hạn đã biết.
 
 ## Tham khảo
 

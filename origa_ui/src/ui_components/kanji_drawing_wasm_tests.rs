@@ -77,11 +77,89 @@ async fn wait_for(predicate: impl Fn() -> bool) -> bool {
     predicate()
 }
 
+/// The drawing area must have a visible functional boundary: the card
+/// frame alone is too far away to show where to draw (uwuwu#1939).
+/// The wasm runner has no dist CSS, so inject the real stylesheet.
+#[wasm_bindgen_test]
+async fn drawing_canvas_has_a_visible_boundary() {
+    crate::test_support::inject_app_stylesheet();
+    reset_kanji_art_state();
+    clear_cdn_unreachable();
+    mark_cdn_unreachable("test");
+    let _guard = UnreachableGuard;
+
+    let wrapper = crate::test_support::create_wrapper();
+    crate::test_support::mount_with_i18n(&wrapper, move || {
+        view! { <KanjiDrawingPractice kanji={KANJI.to_string()} test_id="drawing" /> }.into_any()
+    });
+    let mounted = wait_for(|| {
+        wrapper
+            .query_selector("canvas.kanji-drawing-canvas")
+            .is_ok_and(|el| el.is_some())
+    })
+    .await;
+    assert!(mounted, "the drawing canvas must mount");
+
+    let canvas = wrapper
+        .query_selector("canvas.kanji-drawing-canvas")
+        .unwrap()
+        .expect("canvas");
+    let style = web_sys::window()
+        .expect("window")
+        .get_computed_style(&canvas)
+        .expect("computed style")
+        .expect("style present");
+    let border = style
+        .get_property_value("border-top-width")
+        .expect("border width");
+    assert!(
+        border.trim_end_matches("px").parse::<f64>().unwrap_or(0.0) > 0.0,
+        "the canvas must show a functional boundary; border-top-width: {border}"
+    );
+
+    let root = web_sys::window()
+        .expect("window")
+        .document()
+        .expect("document")
+        .document_element()
+        .expect("html element");
+    let root_style = web_sys::window()
+        .expect("window")
+        .get_computed_style(&root)
+        .expect("root style")
+        .expect("style present");
+    let token = root_style
+        .get_property_value("--accent-terracotta")
+        .unwrap_or_default();
+    let hex = token.trim().trim_start_matches('#');
+    assert!(hex.len() >= 6, "token --accent-terracotta: {token:?}");
+    let channels = [0, 2, 4].map(|i| u8::from_str_radix(&hex[i..i + 2], 16).expect("hex channel"));
+    let expected = format!("rgb({}, {}, {})", channels[0], channels[1], channels[2]);
+    let actual = style
+        .get_property_value("border-top-color")
+        .unwrap_or_default();
+    assert_eq!(
+        actual.trim(),
+        expected,
+        "the boundary must use the drawing-guide token"
+    );
+
+    let canvas = canvas
+        .dyn_into::<web_sys::HtmlCanvasElement>()
+        .expect("canvas");
+    let rect = canvas.get_bounding_client_rect();
+    let drift = (rect.width() - canvas.client_width() as f64) / 2.0;
+    assert!(
+        drift.abs() <= 1.0,
+        "border-box may shift the drawing buffer by at most 1px; got {drift}"
+    );
+}
+
 #[wasm_bindgen_test]
 async fn drawing_block_renders_no_stroke_progress_label() {
     reset_kanji_art_state();
     clear_cdn_unreachable();
-    mark_cdn_unreachable();
+    mark_cdn_unreachable("test");
     let _guard = UnreachableGuard;
 
     let cache = open_cache().await;

@@ -40,10 +40,10 @@
       "note": "Pre-edit baseline for the repo-meta recommendations."
     },
     {
-      "claim": "Brand rule (docs/landing-content-plan.md §10) forbids mentioning pricing, open source, license, BSL in landing copy; 'free' is permitted (app is currently free).",
+      "claim": "Brand rule (product-owner decision; documented in docs/landing-content-plan.md §10) forbids mentioning pricing, open source, license, BSL in landing copy; 'free' is permitted (app is currently free).",
       "confidence": 1.0,
       "status": "verified",
-      "sources": ["docs/landing-content-plan.md:342 (updated 2026-06-26: 'free' removed from forbidden list per product-owner decision)"],
+      "sources": ["product-owner decision 2026-06-26 ('free' removed from forbidden list; originally codified in docs/landing-content-plan.md:342)"],
       "note": "'free'/'бесплатно'/'miễn phí'/'무료' now used in home + download meta across all 4 locales."
     },
     {

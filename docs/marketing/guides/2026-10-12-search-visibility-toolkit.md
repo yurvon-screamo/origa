@@ -64,7 +64,7 @@ for r in row.get("rows", []):
 
 ### Куда сохранить
 
-Срез → `docs/marketing/research/YYYY-MM-DD-gsc-slice.md` (конвенция ресёрчей). Факт «доступ получен/процедура» → заявка в uwuwu (проект origa).
+Канон-срез → приватная вики uwuwu `bot/Маркетинг/YYYY-MM-DD-тема` (исторические GSC-срезы — `docs/marketing/research/`). Факт «доступ получен/процедура» → заявка в uwuwu (проект origa).
 
 ---
 

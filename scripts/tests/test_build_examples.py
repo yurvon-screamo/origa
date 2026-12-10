@@ -369,3 +369,376 @@ def test_read_old_corpus_tolerates_empty_ref_lists(tmp_path):
     (out_dir / "index.json").write_text(json.dumps(index), encoding="utf-8")
     sid_to_x, x_to_sid, sid_to_tr, max_sid, present = gen.read_old_corpus(out_dir)
     assert present is True and x_to_sid == {"hello": 5} and max_sid == 5
+
+
+# ---------------------------------------------------------------------------
+# Token-boundary filter for the substring pass (uwuwu#1792)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def furigana(monkeypatch):
+    # Deterministic dictionary: no CDN dependency, only the pair used below.
+    monkeypatch.setattr(
+        gen, "load_furigana", lambda: ({"書く": {"かく"}}, {"かく": {"書く"}})
+    )
+
+
+def _parse(tmp_path, pairs, words):
+    lines: list[str] = []
+    for ja, bline in pairs:
+        lines.append(f"A: {ja}\ttranslation")
+        lines.append(f"B: {bline}")
+    path = tmp_path / "examples.utf"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return gen.parse_and_match(words, path)
+
+
+@pytest.mark.parametrize(
+    ("word", "ja", "bline"),
+    [
+        (
+            "セーフ",
+            "セーフティーボックスを利用したい。",
+            "セーフティーボックス(セーフティーボックス) を(を) 利用(利用)し(する)たい(たい) 。",
+        ),
+        (
+            "タイル",
+            "彼はスタイルがいい。",
+            "彼(かれ)[01] は スタイル[01] が(#2028930) いい",
+        ),
+        (
+            "れんぼ",
+            "かくれんぼをした。",
+            "かくれんぼ(かくれんぼ) を(を) し(する)た(た) 。",
+        ),
+        (
+            "ノー",
+            "彼はノートに書き留めた。",
+            "彼(彼) は(は) ノート(ノート) に(に) 書き留め(書き留める)た(た) 。",
+        ),
+    ],
+)
+def test_substring_inside_a_longer_token_is_not_registered(
+    tmp_path, furigana, word, ja, bline
+):
+    # Arrange
+    pairs = [(ja, bline)]
+
+    # Act
+    _, matches = _parse(tmp_path, pairs, {word: "N3"})
+
+    # Assert: the raw find() hit is inside a different token — no ref, no example.
+    assert matches.get(word, {}) == {}
+
+
+def test_token_surface_after_base_fallback_keeps_compound_word(tmp_path, furigana):
+    # Arrange: the base 此れ is absent from the A-line; the braced surface これ is present.
+    pairs = [
+        (
+            "彼はこれ以上歩けない。",
+            "彼(かれ)[01] は 此れ[01]{これ} 以上 歩く{歩けない} 。",
+        )
+    ]
+
+    # Act
+    _, matches = _parse(tmp_path, pairs, {"これ以上": "N3"})
+
+    # Assert
+    assert matches["これ以上"] == {0: [2, 6]}
+
+
+def test_braced_surfaces_keep_inflected_phrase(tmp_path, furigana):
+    # Arrange: both token bases (待つ, 下さい) differ from their surfaces.
+    pairs = [
+        (
+            "彼が帰ってくるときまでお待ちください。",
+            "彼(かれ) が(#2028930) 帰る{帰って} 来る(くる)[01]{くる} 時(とき){とき} "
+            + "迄{まで} 待つ{お待ち} 下さい{ください} 。",
+        )
+    ]
+
+    # Act
+    _, matches = _parse(tmp_path, pairs, {"お待ちください": "N3"})
+
+    # Assert
+    assert matches["お待ちください"] == {0: [11, 18]}
+
+
+def test_token_with_tilde_suffix_keeps_whole_word(tmp_path, furigana):
+    # Arrange
+    pairs = [
+        (
+            "私は、アイスコーヒーが好きではないし、彼女もそうだ。",
+            "私(わたし)[01] は アイスコーヒー~ が(#2028930) 好き(すき) では無い{ではない} "
+            + "為る(する){し} 彼女 も 然う[01]{そう} だ 。",
+        )
+    ]
+
+    # Act
+    _, matches = _parse(tmp_path, pairs, {"アイスコーヒー": "N3"})
+
+    # Assert
+    assert matches["アイスコーヒー"] == {0: [3, 10]}
+
+
+def test_kana_word_matched_by_kanji_form_keeps_offsetless_ref(tmp_path, furigana):
+    # Arrange: かく is the reading of the surfaced token 書く.
+    pairs = [("彼は本を書く。", "彼(彼) は(は) 本(本) を(を) 書く(かく) 。")]
+
+    # Act
+    _, matches = _parse(tmp_path, pairs, {"かく": "N5", "書く": "N5"})
+
+    # Assert
+    assert matches["かく"] == {0: [-1, -1]}
+    assert matches["書く"] == {0: [4, 6]}
+
+
+def test_candidate_outside_all_token_spans_is_not_registered(tmp_path, furigana):
+    # Arrange: the Tanaka B-line skips the proper name entirely (uwuwu#1792 variant 1).
+    pairs = [
+        (
+            "ウォルターはジョンのひどい侮辱に面食らった。",
+            "は の 酷い(ひどい){ひどい} 侮辱 に 面食らう{面食らった}~ 。",
+        )
+    ]
+
+    # Act
+    _, matches = _parse(tmp_path, pairs, {"ウォルター": "N3"})
+
+    # Assert: the accepted cost of variant 1 — the name loses its example.
+    assert matches.get("ウォルター", {}) == {}
+
+
+def test_prefix_of_longer_token_is_not_registered(tmp_path, furigana):
+    # Arrange: お好み焼き is a substring of the token お好み焼き屋 (accepted loss).
+    pairs = [
+        (
+            "お好み焼き屋に行ったので、なんか服が油臭い！",
+            "お好み焼き屋~ に 行く[01]{行った} ので なんか 服(ふく)[01] "
+            + "が(#2028930) 油 臭い(くさい)[04] 。",
+        )
+    ]
+
+    # Act
+    _, matches = _parse(tmp_path, pairs, {"お好み焼き": "N3"})
+
+    # Assert
+    assert matches.get("お好み焼き", {}) == {}
+
+
+def test_token_surface_keeps_cicada_word_and_rejects_seminar_substring(
+    tmp_path, furigana
+):
+    # Arrange: a real Tanaka B-line carries セミ in braces; セミナー is a different token.
+    pairs = [
+        ("セミが鳴いている。", "蝉{セミ} が(#2028930) 鳴く[01]{鳴いている}"),
+        (
+            "今日のセミナーに行った。",
+            "今日(今日) の(の) セミナー(セミナー) に(に) 行っ(行く)た(た) 。",
+        ),
+    ]
+
+    # Act
+    _, matches = _parse(tmp_path, pairs, {"セミ": "N5", "セミナー": "N4"})
+
+    # Assert
+    assert matches["セミ"] == {0: [0, 2]}
+    assert matches["セミナー"] == {1: [3, 7]}
+
+
+def test_tilde_token_keeps_new_year_word(tmp_path, furigana):
+    # Arrange: お年玉 appears only as a non-headword token surface.
+    pairs = [
+        (
+            "それはいわゆる「お年玉」でした。",
+            "其れ[01]{それ} は 所謂{いわゆる} お年玉~ です{でした}",
+        )
+    ]
+
+    # Act
+    _, matches = _parse(tmp_path, pairs, {"お年玉": "N4"})
+
+    # Assert
+    assert matches["お年玉"] == {0: [8, 11]}
+
+
+def test_token_search_retries_from_zero_for_an_out_of_order_bline():
+    # Arrange: 本 precedes 彼 in the B-line, so the second token needs a retry.
+    from _bline_tokens import bline_token_spans
+
+    # Act
+    spans = bline_token_spans(
+        "彼は本を書く。", "本(本) 彼(かれ) は(は) を(を) 書く(かく) 。"
+    )
+
+    # Assert: the cursor moves back to the earlier token and continues from there.
+    assert spans[0] == (2, 3)
+    assert spans[1] == (0, 1)
+
+
+def test_sentence_ids_stay_aligned_when_a_bline_is_missing(tmp_path, furigana):
+    # Arrange: a valid A-line in the middle has no following B-line.
+    path = tmp_path / "examples.utf"
+    path.write_text(
+        "A: セミが鳴いている。\te\nB: 蝉{セミ} が(#2028930) 鳴く[01]{鳴いている}\n"
+        "A: 彼は本を書く。\te\n"
+        "A: 彼はスタイルがいい。\te\nB: 彼(かれ)[01] は スタイル[01] が(#2028930) いい\n",
+        encoding="utf-8",
+    )
+
+    # Act
+    sentences, matches = gen.parse_and_match({"セミ": "N5", "スタイル": "N3"}, path)
+
+    # Assert: sentences[sid] is the A-line with that id, and refs point at it.
+    assert [s["id"] for s in sentences] == [0, 1, 2]
+    assert [s["x"] for s in sentences] == [
+        "セミが鳴いている。",
+        "彼は本を書く。",
+        "彼はスタイルがいい。",
+    ]
+    assert matches["セミ"] == {0: [0, 2]}
+    assert matches["スタイル"] == {2: [2, 6]}
+
+
+def test_token_search_order_does_not_admit_a_prefix_of_a_later_token(
+    tmp_path, furigana
+):
+    # Arrange: 事(こと) is located after 軍事上; a per-surface retry from zero
+    # would move the cursor backwards and admit 軍事 as a token prefix.
+    pairs = [
+        (
+            "原子力を軍事上の目的に使用することは許されない。",
+            "原子力 を 軍事上{軍事上の} 目的 に 使用 為る(する){する} "
+            + "事(こと){こと} に 許す{許されない} 。",
+        )
+    ]
+
+    # Act
+    _, matches = _parse(tmp_path, pairs, {"軍事": "N3"})
+
+    # Assert
+    assert matches.get("軍事", {}) == {}
+
+
+def test_cross_token_substring_is_not_registered(tmp_path, furigana):
+    # Arrange: 中立 crosses the 途中 / 立ち寄った token boundary.
+    pairs = [
+        (
+            "彼はロサンゼルスとシカゴに途中立ち寄った。",
+            "彼(かれ)[01] は ロサンゼルス と シカゴ に 途中 立ち寄る{立ち寄った} 。",
+        )
+    ]
+
+    # Act
+    _, matches = _parse(tmp_path, pairs, {"中立": "N3"})
+
+    # Assert
+    assert matches.get("中立", {}) == {}
+
+
+# ---------------------------------------------------------------------------
+# Reading collisions in the index path (uwuwu#1999)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def reading_collision_furigana(monkeypatch):
+    # 値 and 寝 share the reading ね; the B-line below also carries 値段.
+    monkeypatch.setattr(
+        gen,
+        "load_furigana",
+        lambda: ({"値": {"ね"}, "寝": {"ね"}}, {"ね": {"値", "寝"}}),
+    )
+
+
+def test_index_hit_on_misaligned_reading_loses_positive_offset(
+    tmp_path, reading_collision_furigana
+):
+    # Arrange: the ね reading of the 寝 token hits 値, whose surface occurs
+    # inside the 値段 token — the raw find() span [0,1) is not token-aligned.
+    pairs = [("値段を見て寝た。", "値段(ねだん) を 見(み) て 寝(ね) た")]
+
+    # Act
+    _, matches = _parse(tmp_path, pairs, {"値": "N4", "寝": "N5"})
+
+    # Assert: no offset points at a token that does not carry this word.
+    assert matches["値"][0] == [-1, -1]
+
+
+def test_index_hit_on_aligned_surface_keeps_positive_offset(tmp_path, furigana):
+    # Arrange: 値 is hit by its own surfaced form (the reading is irrelevant).
+    pairs = [("値が上がった。", "値(ね) が 上がっ(あがっ) た")]
+
+    # Act
+    _, matches = _parse(tmp_path, pairs, {"値": "N4"})
+
+    # Assert: an aligned surface keeps a positive offset.
+    assert matches["値"][0] == [0, 1]
+
+
+@pytest.mark.parametrize(
+    ("word", "ja", "bline", "offset"),
+    [
+        (
+            "一段と",
+            "ゲームで一段と盛り上がった。",
+            "ゲーム で(#2028980) 一段(いちだん)[01]{一段と} 盛り上がる[02]{盛り上がった}",
+            [4, 7],
+        ),
+        (
+            "主な",
+            "彼はその計画の主な目的を説明した。",
+            "彼(かれ)[01] は 其の[01]{その} 計画 の 主(おも){主な} 目的 を 説明 為る(する){した}",
+            [7, 9],
+        ),
+        (
+            "小包み",
+            "彼女は難民のために古着の小包みを送った。",
+            "彼女[01] は 難民 の 為に{ために} 古着 の 小包{小包み} を 送る{送った}",
+            [12, 15],
+        ),
+        (
+            "身体",
+            "彼は非常に身体が弱くて力仕事はできなかった。",
+            "彼(かれ)[01] は 非常に 体(からだ){身体} が(#2028930) 弱い{弱くて} "
+            + "力仕事~ は 出来る{できなかった}",
+            [5, 7],
+        ),
+        (
+            "コンピューター",
+            "彼は新しいコンピューターを買ったらしい。",
+            "彼(かれ)[01] は 新しい コンピュータ{コンピューター} を 買う[01]{買った} らしい",
+            [5, 12],
+        ),
+        (
+            "一段",
+            "ゲームで一段と盛り上がった。",
+            "ゲーム で(#2028980) 一段(いちだん)[01]{一段と} 盛り上がる[02]{盛り上がった}",
+            [4, 6],
+        ),
+        (
+            "エスカレーター",
+            "上りのエスカレーターはどこですか？",
+            "上り[01]{上りの} エスカレーター{エスカレータ}~ は 何処{どこ} ですか",
+            [3, 10],
+        ),
+        (
+            "にも",
+            "申込書は全ページにもれなく記入する必要がある。",
+            "申込書 は 全 頁(ページ)[01]{ページ} にも{に} 漏れなく{もれなく}~ "
+            + "記入 為る(する){する} 必要[02] が(#2028930)[01] 有る{ある}",
+            [8, 10],
+        ),
+    ],
+)
+def test_braced_surface_token_keeps_its_full_span(
+    tmp_path, furigana, word, ja, bline, offset
+):
+    # Arrange: the dictionary base is a substring of the actual braced surface
+    # (or occurs elsewhere in the sentence); its span must not truncate the word.
+    # Act
+    _, matches = _parse(tmp_path, [(ja, bline)], {word: "N4"})
+
+    # Assert: the full surface is token-aligned and keeps its example offset.
+    assert matches[word][0] == offset

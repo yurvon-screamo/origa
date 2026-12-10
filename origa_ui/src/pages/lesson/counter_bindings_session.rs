@@ -309,7 +309,7 @@ pub fn CounterBindingsSession(
                         // (10本 → «じゅうほん» вместо «じゅっぽん») — только
                         // реестр.
                         <p
-                            class="font-serif text-6xl text-[var(--fg-black)] break-words"
+                            class="font-serif text-6xl text-[var(--fg-black)] word-presentation"
                             data-testid="counter-binding-answer"
                         >
                             <span data-testid="counter-binding-answer-reading">
@@ -322,7 +322,15 @@ pub fn CounterBindingsSession(
                         // (expand/collapse как у объёмных ответов урока);
                         // по умолчанию юзер видит только ответ.
                         <Show when=move || table_expanded.get()>
-                            <div data-testid="counter-binding-mutations">
+                            <div
+                                class="counter-bindings-mutations lg:max-h-[36svh] lg:overflow-y-auto"
+                                role="region"
+                                tabindex="0"
+                                attr:aria-label=move || {
+                                    i18n.get_keys().counters().readings_title().inner().to_string()
+                                }
+                                data-testid="counter-binding-mutations"
+                            >
                                 <CounterReadingsTable
                                     rows=rows.get_value()
                                     suffix=suffix.with_value(String::clone)

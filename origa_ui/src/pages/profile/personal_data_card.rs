@@ -45,7 +45,7 @@ pub fn PersonalDataCard(
                         id=Signal::derive(|| "profile-username-input".to_string())
                         name=Signal::derive(|| "display_name".to_string())
                         maxlength=Signal::derive(|| Some(origa::use_cases::USERNAME_MAX_CHARS))
-                        class=Signal::derive(|| "w-full".to_string())
+                        class=Signal::derive(|| "w-full input-hint".to_string())
                         on_change=on_username_input_change
                         test_id=Signal::derive(|| "profile-username-input".to_string())
                     />

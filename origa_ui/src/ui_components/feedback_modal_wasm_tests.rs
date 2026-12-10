@@ -13,6 +13,7 @@
 #![cfg(all(target_arch = "wasm32", test))]
 
 use std::sync::Arc;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use leptos::prelude::*;
@@ -22,8 +23,8 @@ use wasm_bindgen_test::*;
 
 use crate::feedback::sink::{FeedbackSink, sink_to_fn};
 use crate::feedback::{
-    FeedbackCategory, FeedbackContext, FeedbackReport, FeedbackSource, FeedbackSubject,
-    FeedbackSubmitError,
+    FeedbackCategory, FeedbackContext, FeedbackReason, FeedbackReport, FeedbackSource,
+    FeedbackSubject, FeedbackSubmitError,
 };
 use crate::store::connectivity::ConnectivityStore;
 use crate::test_support::{create_wrapper, mount_to_wrapper, provide_i18n};
@@ -34,12 +35,16 @@ wasm_bindgen_test_configure!(run_in_browser);
 /// Fake transport: records submissions, returns the programmed outcome.
 struct FakeSink {
     calls: Arc<AtomicUsize>,
+    reports: Arc<Mutex<Vec<FeedbackReport>>>,
     outcome: Result<(), FeedbackSubmitError>,
 }
 
 impl FeedbackSink for FakeSink {
-    async fn submit(&self, _report: &FeedbackReport) -> Result<(), FeedbackSubmitError> {
+    async fn submit(&self, report: &FeedbackReport) -> Result<(), FeedbackSubmitError> {
         self.calls.fetch_add(1, Ordering::SeqCst);
+        if let Ok(mut guard) = self.reports.lock() {
+            guard.push(report.clone());
+        }
         self.outcome.clone()
     }
 }
@@ -47,17 +52,21 @@ impl FeedbackSink for FakeSink {
 struct Harness {
     ctx: FeedbackContext,
     calls: Arc<AtomicUsize>,
+    reports: Arc<Mutex<Vec<FeedbackReport>>>,
 }
 
 fn harness(outcome: Result<(), FeedbackSubmitError>) -> Harness {
     let calls = Arc::new(AtomicUsize::new(0));
+    let reports = Arc::new(Mutex::new(Vec::new()));
     let sink = FakeSink {
         calls: Arc::clone(&calls),
+        reports: Arc::clone(&reports),
         outcome,
     };
     Harness {
         ctx: FeedbackContext::with_submit(sink_to_fn(Arc::new(sink))),
         calls,
+        reports,
     }
 }
 
@@ -293,4 +302,175 @@ async fn cooldown_suppresses_immediate_resubmission() {
     // A successful submission starts it (15s window, ADR-055).
     h.ctx.note_submission();
     assert!(h.ctx.is_cooling_down());
+}
+
+/// Click the checkbox input inside a reason label. `HtmlElement.click()`
+/// performs the activation behavior (toggles checked, fires bubbling
+/// click/input/change), so no synthetic event is needed.
+fn click_reason(wrapper: &web_sys::Element, test_id: &str) {
+    let label = wrapper
+        .query_selector(&format!("[data-testid=\"{test_id}\"]"))
+        .expect("query ok")
+        .unwrap_or_else(|| panic!("{test_id} rendered"));
+    let input = label
+        .query_selector("input[type=\"checkbox\"]")
+        .expect("query ok")
+        .expect("reason has a native checkbox");
+    input.dyn_ref::<web_sys::HtmlElement>().unwrap().click();
+}
+
+#[wasm_bindgen_test]
+async fn reason_without_text_enables_submit_and_sends_once() {
+    let h = harness(Ok(()));
+    let wrapper = open_and_render(&h).await;
+
+    // Blank form: submit stays disabled.
+    let btn = wrapper
+        .query_selector("[data-testid=\"feedback-submit-btn\"]")
+        .expect("query ok")
+        .expect("submit rendered");
+    assert!(
+        btn.get_attribute("disabled").is_some(),
+        "blank form must disable submit"
+    );
+
+    click_reason(&wrapper, "feedback-reason-typo");
+    tick().await;
+
+    let btn = wrapper
+        .query_selector("[data-testid=\"feedback-submit-btn\"]")
+        .expect("query ok")
+        .expect("submit rendered");
+    assert!(
+        btn.get_attribute("disabled").is_none(),
+        "reason alone must enable submit"
+    );
+
+    btn.dyn_into::<web_sys::HtmlElement>().unwrap().click();
+    tick().await;
+
+    assert_eq!(h.calls.load(Ordering::SeqCst), 1, "one submission");
+    let reports = h.reports.lock().unwrap();
+    assert_eq!(reports.len(), 1, "one report recorded");
+    assert_eq!(
+        reports[0].reasons,
+        vec![FeedbackReason::Typo],
+        "picked reason travels in the report"
+    );
+    assert!(
+        reports[0].compose_message().starts_with("Reasons: typo"),
+        "prefix present: {}",
+        reports[0].compose_message()
+    );
+}
+
+#[wasm_bindgen_test]
+async fn retry_after_error_stays_enabled_for_reason_only_report() {
+    let h = harness(Err(FeedbackSubmitError::SubmitFailed("boom".into())));
+    let wrapper = open_and_render(&h).await;
+
+    click_reason(&wrapper, "feedback-reason-noaudio");
+    tick().await;
+
+    wrapper
+        .query_selector("[data-testid=\"feedback-submit-btn\"]")
+        .expect("query ok")
+        .expect("submit rendered")
+        .dyn_into::<web_sys::HtmlElement>()
+        .unwrap()
+        .click();
+    tick().await;
+
+    let retry = wrapper
+        .query_selector("[data-testid=\"feedback-retry-btn\"]")
+        .expect("query ok")
+        .expect("retry rendered after failure");
+    assert!(
+        retry.get_attribute("disabled").is_none(),
+        "retry must stay enabled for a reason-only report"
+    );
+
+    retry.dyn_into::<web_sys::HtmlElement>().unwrap().click();
+    tick().await;
+
+    assert_eq!(h.calls.load(Ordering::SeqCst), 2, "retry resubmits");
+    let reports = h.reports.lock().unwrap();
+    assert_eq!(reports.len(), 2, "both attempts recorded");
+    assert_eq!(
+        reports[1].reasons,
+        vec![FeedbackReason::NoAudio],
+        "retry reassembles the report from the saved draft"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn reason_rows_have_visible_labels_and_focusable_inputs() {
+    let h = harness(Ok(()));
+    let wrapper = open_and_render(&h).await;
+
+    for test_id in [
+        "feedback-reason-typo",
+        "feedback-reason-translation",
+        "feedback-reason-noaudio",
+    ] {
+        let label = wrapper
+            .query_selector(&format!("[data-testid=\"{test_id}\"]"))
+            .expect("query ok")
+            .unwrap_or_else(|| panic!("{test_id} rendered"));
+        // The label must be visible text, not the `sr-only` pattern of the
+        // shared `Checkbox` (a length check alone also passes `sr-only`).
+        assert!(
+            label
+                .query_selector(".sr-only")
+                .expect("query ok")
+                .is_none(),
+            "{test_id} label must not hide behind sr-only"
+        );
+        let visible = label
+            .query_selector(".feedback-reason__label")
+            .expect("query ok")
+            .unwrap_or_else(|| panic!("{test_id} has a visible label span"));
+        assert!(
+            visible.text_content().unwrap_or_default().trim().len() >= 2,
+            "{test_id} has visible label text"
+        );
+        // A `display: none`, `visibility: hidden` or zero-size label would
+        // also pass the blacklist/length asserts — the rect and computed
+        // style close the gap the class name cannot.
+        let win = web_sys::window().expect("window readable");
+        let rect = label.get_bounding_client_rect();
+        assert!(
+            rect.width() > 0.0 && rect.height() > 0.0,
+            "{test_id} label has a non-zero box"
+        );
+        let css = win
+            .get_computed_style(&label)
+            .expect("computed style readable")
+            .expect("style object present");
+        for prop in ["display", "visibility"] {
+            let value = css.get_property_value(prop).expect("property readable");
+            assert!(
+                value != "none" && value != "hidden",
+                "{test_id} label is rendered ({prop}={value})"
+            );
+        }
+        // A `display: none` input keeps `tabIndex === 0` but never takes
+        // focus — only a real focus proves keyboard reachability.
+        let input = label
+            .query_selector("input[type=\"checkbox\"]")
+            .expect("query ok")
+            .expect("native checkbox present")
+            .dyn_into::<web_sys::HtmlElement>()
+            .unwrap();
+        input.focus().expect("focus call works");
+        tick().await;
+        let active = web_sys::window()
+            .and_then(|w| w.document())
+            .and_then(|d| d.active_element())
+            .expect("active element readable");
+        assert!(
+            active.is_same_node(Some(&input)),
+            "{test_id} input really takes keyboard focus"
+        );
+    }
 }

@@ -115,11 +115,12 @@ Then("слайд счётного суффикса несёт таблицу ч�
   await expect(
     page.getByTestId("acquaintance-counter-slide-table"),
   ).toBeVisible();
-  // 本-фикстура датасета: 1..=10 + 何 — таблица длинная, скроллится.
+  // 本-фикстура датасета: 1..=10 + 何 — ровно 11 строк, таблица скроллится.
+  // Верхняя граница обязательна: лишняя строка — регрессия контракта.
   const rows = page
     .getByTestId("acquaintance-counter-slide-table")
     .locator("> div");
-  expect(await rows.count()).toBeGreaterThanOrEqual(11);
+  expect(await rows.count(), "таблица чтений 本: ровно 11 строк").toBe(11);
 });
 
 Then(
@@ -241,13 +242,16 @@ When(
     const rows = table.locator(
       '[data-testid="counter-mutations-row"], [data-testid="counter-readings-row-answered"]',
     );
-    expect(await rows.count()).toBeGreaterThanOrEqual(11);
-    // Акцент отвеченной строки — data-атрибут (независим от стилей).
+    expect(await rows.count(), "таблица связки: ровно 11 строк реестра").toBe(
+      11,
+    );
+    // Акцент отвеченной строки — data-атрибут (независим от стилей):
+    // подсвечена ровно одна строка текущей связки.
     const highlighted = table.getByTestId("counter-readings-row-answered");
     expect(
       await highlighted.count(),
-      "the answered row must be accented",
-    ).toBeGreaterThanOrEqual(1);
+      "the answered row must be accented exactly once",
+    ).toBe(1);
     // Обратный сворот прячет таблицу.
     await page.getByTestId("counter-binding-mutations-toggle").click();
     await expect(page.getByTestId("counter-binding-mutations")).toHaveCount(0);

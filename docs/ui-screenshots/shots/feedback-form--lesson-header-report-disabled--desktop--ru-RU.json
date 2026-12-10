@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 431988,
-  "sha256": "60dfd219fe97fc1571bbea53a8ae3a004b4e1a9eebda3cbfc3cf743137961b19",
-  "capturedAt": "2026-11-29T13:02:37.393Z",
-  "commit": "3fd3620751c36435e6d18e236171fa5afca257b3",
-  "baseURL": "http://localhost:1441",
-  "cdnBaseUrl": "http://localhost:8091",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/feedback-form--lesson-header-report-disabled--desktop-2b587994.png",
-  "uploadedSha256": "2b5879942aa7c7770f9a94f2b080cf5772e0d3a824ffbc53e21763a9b2f31051",
-  "uploadedAt": "2026-11-28T12:36:34.062Z"
+  "bytes": 433896,
+  "sha256": "7bff12cd48483f2d993764b4944996e49268bbff181a0587a9f731e4339dd197",
+  "capturedAt": "2026-12-06T08:55:44.484Z",
+  "commit": "57005b9ba188557ecd07f041290863fdb95d1f9e",
+  "baseURL": "http://localhost:2302",
+  "cdnBaseUrl": "http://localhost:8962",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/feedback-form--lesson-header-report-disabled--desktop-c442717e.png",
+  "uploadedSha256": "c442717e049032664dd807305ea163fb80a42eb9f47427857f90a94ffaafaa51",
+  "uploadedAt": "2026-12-02T10:32:40.501Z"
 }

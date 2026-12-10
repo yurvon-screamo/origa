@@ -17,7 +17,7 @@ fn WordTrainingFront(
     native_language: NativeLanguage,
 ) -> impl IntoView {
     view! {
-        <p class="font-serif text-5xl text-[var(--fg-black)] break-words">
+        <p class="font-serif text-5xl text-[var(--fg-black)] word-presentation">
             <FuriganaText
                 text=word
                 known_kanji
@@ -32,8 +32,7 @@ fn WordTrainingFront(
 /// аудио-фронт — слово только звучит, иконка + повтор) или перевод
 /// (Reverse, только слова — всегда текст, монеты там нет). Кандзи
 /// показывают только знак — значение является ответом; грамматика —
-/// японскую строку примера без перевода (смысл тоже ответ, спека
-/// §Тренировка).
+/// японскую строку примера без перевода (смысл тоже ответ).
 #[component]
 pub(super) fn TrainingFrontSlide(
     ctx: AcquaintanceContext,

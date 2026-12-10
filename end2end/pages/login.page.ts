@@ -1,5 +1,10 @@
 import { Page, Locator, expect } from "@playwright/test";
 import { BasePage } from "./base.page";
+import {
+  expectPlaceholderHiddenOnFocus,
+  expectPlaceholderPainted,
+  expectSentenceCasePlaceholder,
+} from "../helpers/placeholder.ts";
 
 export class LoginPage extends BasePage {
   // Page structure
@@ -69,6 +74,13 @@ export class LoginPage extends BasePage {
 
   async goto(): Promise<void> {
     await this.navigate("/login");
+  }
+
+  /** uwuwu#1874: the email example is a hint, not a shouty label. */
+  async expectHintPlaceholder(): Promise<void> {
+    await expectPlaceholderPainted(this.page, "email-input");
+    await expectSentenceCasePlaceholder(this.page, "email-input");
+    await expectPlaceholderHiddenOnFocus(this.page, "email-input");
   }
 
   /**

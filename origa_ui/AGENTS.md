@@ -227,6 +227,8 @@ TRAILBASE_URL=http://127.0.0.1:4000 ORIGA_CDN_BASE_URL=http://localhost:8080 \
   wasm-pack test --headless --chrome origa_ui --features csr
 ```
 
-Both env values are required. Without them the build bakes production defaults (ADR-020/023) and the run stops being hermetic.
+Both env values are required. Without them the build bakes production defaults (ADR-020/023) and the run stops being hermetic. Ensure no TrailBase listener runs at the baked address. A live e2e harness on that port makes remote-write tests fail by design: it switches the use-case branch and hides the completion mutant. Stop the harness or bake another loopback port with no listener (ADR-092).
+
+CI does not run the suite in one session: the WASM job splits it into sequential groups by test-path filter (uwuwu#1800, variant В) — the full single session never finishes on CI runners (180 s budget hit, zero result lines; the hanging test is not established, known class in #1770). Reproduce the CI partition locally by appending the group's filter, e.g. `... --features csr -- pages::lesson`. A single full-session run remains a valid local check, not the CI contract.
 
 On a corpus without example clips `example_recall_autoplay_announces_with_generated_clip` fails deterministically (no `examples/audio/000000.opus` in the local corpus). The panic-hook cascade after it is unstable: the same test tree has produced one and two failed tests across runs (cause not established as of 29.11), so expect one or two until PR origa#999 lands. The pass count changes with suite size; do not pin it. This is not a regression of the 180 s budget; without the budget the same run stops at 20 s.

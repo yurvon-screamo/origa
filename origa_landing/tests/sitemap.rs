@@ -4,10 +4,12 @@
 //! substituting `{{LASTMOD}}` with per-URL dates (see `build.rs`). These tests
 //! read the generated file (produced at compile time, before tests run) and
 //! assert the sitemaps.org 0.9 contract holds:
-//!   - one `<lastmod>` per `<url>` (114 URLs as of 2026-09),
+//!   - one `<lastmod>` per `<url>` (175 URLs as of 2026-12),
 //!   - each `<lastmod>` is an ISO-8601 date,
 //!   - `<lastmod>` follows `<loc>` (the schema-required element order),
 //!   - no unresolved `{{...}}` placeholder leaks into the output.
+//!   - every content file has a sitemap URL and vice versa
+//!     (content↔sitemap parity, both directions).
 //!
 //! The HTTP cache policy for `/sitemap.xml` (`no-cache`) is covered by
 //! `cache_headers::sitemap_xml_has_no_cache`; it is not re-asserted here to
@@ -53,70 +55,159 @@ fn is_iso_date(value: &str) -> bool {
 
 #[test]
 fn lastmod_appears_once_per_url() {
-    // Each <url> element carries exactly one <lastmod>. As of 2026-10 the
-    // count is: 7 static page groups × 5 locales (35, JA added in #772)
-    // + 4 blog index URLs
-    // + 7 full articles × 4 locales (28) + 5 EN+RU articles × 2 locales (10)
-    // + JFT-Basic cluster: 1 article × 3 locales (3) + 3 VI-only articles (3)
-    // + docs (2 index + 10 article pairs × 4 locales = 44) = 127 <url>
-    // entries. The count assertion catches drift in either direction — a
-    // missing locale variant or a duplicate entry.
+    // Each <url> element carries exactly one <lastmod>. As of 2026-12 the
+    // count is: 7 static page groups × 5 locales (35, incl. JA)
+    // + 5 blog index URLs (incl. JA)
+    // + 16 core articles × 5 locales (80, incl. 2026-08 cluster + articles
+    //   13–16, each now with JA)
+    // + JFT-Basic: 1 article × 4 locales (4, incl. JA) + 3 VI-only articles (3)
+    // + docs ((1 index + 11 articles) × 4 locales = 48, incl. counters)
+    // = 175 <url> entries. The count assertion catches drift in either
+    // direction — a missing locale variant or a duplicate entry.
     let values = lastmod_values(&sitemap_contents());
-    assert_eq!(values.len(), 127, "expected one <lastmod> per <url>");
+    assert_eq!(values.len(), 175, "expected one <lastmod> per <url>");
+}
+
+/// Read the value between `open` and the next `close` in `text`.
+fn between<'a>(text: &'a str, open: &str, close: &str) -> &'a str {
+    let start = text
+        .find(open)
+        .unwrap_or_else(|| panic!("no {open:?} in {text}"))
+        + open.len();
+    let rest = &text[start..];
+    let end = rest
+        .find(close)
+        .unwrap_or_else(|| panic!("no {close:?} in {rest}"));
+    &rest[..end]
+}
+
+/// Every `(hreflang, href)` pair declared in one `<url>` block.
+fn alternate_pairs(url_block: &str) -> Vec<(String, String)> {
+    let mut pairs = Vec::new();
+    let mut rest = url_block;
+    let tag = "<xhtml:link rel=\"alternate\"";
+    while let Some(start) = rest.find(tag) {
+        let from = &rest[start..];
+        let end = from
+            .find("/>")
+            .unwrap_or_else(|| panic!("unterminated alternate tag: {from}"));
+        let element = &from[..end];
+        pairs.push((
+            between(element, "hreflang=\"", "\"").to_string(),
+            between(element, "href=\"", "\"").to_string(),
+        ));
+        rest = &from[end + 2..];
+    }
+    pairs
+}
+
+/// Locale codes and URL prefixes for the sitemap gate: the href builder,
+/// the path parser and the blog content↔sitemap parity read this list. Docs
+/// keep their own four-locale list (JA docs still fall back to EN), and
+/// partial coverage classes are pinned separately in `expected_coverage`.
+const SITEMAP_LOCALES: &[(&str, &str)] = &[
+    ("en", ""),
+    ("ru", "/ru"),
+    ("ko", "/ko"),
+    ("vi", "/vi"),
+    ("ja", "/ja"),
+];
+
+fn locale_prefix(code: &str) -> &'static str {
+    SITEMAP_LOCALES
+        .iter()
+        .find(|(candidate, _)| *candidate == code)
+        .map(|(_, prefix)| *prefix)
+        .unwrap_or_else(|| panic!("unknown hreflang code {code}"))
+}
+
+/// Strip the locale prefix from a `<loc>`, leaving the shared page path.
+fn page_path(loc: &str) -> &str {
+    let path = loc
+        .strip_prefix("https://origa.uwuwu.net")
+        .unwrap_or_else(|| panic!("unexpected sitemap origin: {loc}"));
+    let first = path.trim_start_matches('/').split('/').next().unwrap_or("");
+    let prefix = SITEMAP_LOCALES
+        .iter()
+        .find(|(code, _)| *code == first)
+        .map(|(_, prefix)| *prefix);
+    match prefix {
+        Some("") | None => path,
+        Some(prefix) => {
+            let rest = path.strip_prefix(prefix).unwrap();
+            if rest.is_empty() { "/" } else { rest }
+        },
+    }
+}
+
+/// Expected locale coverage of a page, derived from its own `<loc>` path —
+/// never from the alternates being checked. The partial clusters are pinned
+/// by slug: they have no VI (JFT) or only VI (the VI-native trio).
+fn expected_coverage(page: &str) -> (&'static [&'static str], &'static str) {
+    const FULL: &[&str] = &["en", "ru", "ko", "vi", "ja"];
+    const DOCS: &[&str] = &["en", "ru", "ko", "vi"];
+    const JFT: &[&str] = &["en", "ru", "ko", "ja"];
+    const VI_ONLY: &[&str] = &["vi"];
+    const VI_ONLY_SLUGS: &[&str] = &[
+        "jft-basic-preparation",
+        "jft-basic-test-vietnam",
+        "jft-basic-vs-jlpt-n4",
+    ];
+
+    if page == "/docs" || page.starts_with("/docs/") {
+        return (DOCS, "en");
+    }
+    if let Some(slug) = page.strip_prefix("/blog/") {
+        if VI_ONLY_SLUGS.contains(&slug) {
+            return (VI_ONLY, "vi");
+        }
+        if slug == "jft-basic-ssw-japanese-test" {
+            return (JFT, "en");
+        }
+    }
+    (FULL, "en")
+}
+
+fn alternate_href(code: &str, page: &str) -> String {
+    if page == "/" {
+        if code == "en" {
+            "https://origa.uwuwu.net/".to_string()
+        } else {
+            format!("https://origa.uwuwu.net{}", locale_prefix(code))
+        }
+    } else {
+        format!("https://origa.uwuwu.net{}{page}", locale_prefix(code))
+    }
 }
 
 #[test]
 fn every_url_block_has_full_hreflang_alternate_set() {
-    // Every URL carries the hreflang set for its locale coverage:
-    // - Static pages: all 5 locales incl. JA (#772) → 6 entries
-    //   (en/ru/ko/vi/ja + x-default). Detected via the /ja URL, which only
-    //   static blocks advertise while JA blog/docs are out of the sitemap.
-    // - Blog core and docs with all 4 locales: 5 entries
-    //   (en/ru/ko/vi + x-default).
-    // - The EN+RU-only blog cluster (2026-08): 3 entries (en/ru + x-default)
-    //   — alternates must point only at translations that exist (see the
-    //   partial-coverage cases in tests/blog.rs).
-    const PARTIAL_COVERAGE_PATHS: &[&str] = &[
-        "/blog/learn-hiragana-katakana",
-        "/blog/jlpt-n5-preparation",
-        "/blog/japanese-textbooks-beginners",
-        "/blog/how-many-kanji-to-learn",
-        "/blog/learn-japanese-from-anime",
-    ];
+    // Every URL carries the exact hreflang set for its locale coverage, and
+    // every alternate points at the matching URL of the same page. The
+    // expected set comes from the page path (and the pinned partial
+    // clusters), not from the alternates under test: dropping a JA alternate
+    // from an EN block must not silently demote that block to four locales.
     let xml = sitemap_contents();
     for block in xml.split("<url>").skip(1) {
         let url_block = block.split("</url>").next().unwrap_or(block);
-        let alternate_count = url_block.matches("<xhtml:link rel=\"alternate\"").count();
-        // JFT-Basic cluster (#772 registry fix): partial coverage classes —
-        // ssw-japanese-test in EN/RU/KO → 4 alternates; the VI-only trio
-        // → 2 alternates.
-        let is_ssw = url_block.contains("/blog/jft-basic-ssw-japanese-test");
-        let is_vi_jft = [
-            "jft-basic-preparation",
-            "jft-basic-test-vietnam",
-            "jft-basic-vs-jlpt-n4",
-        ]
-        .iter()
-        .any(|s| url_block.contains(s));
-        let is_partial = PARTIAL_COVERAGE_PATHS.iter().any(|p| url_block.contains(p));
-        let expected = if url_block.contains("origa.uwuwu.net/ja") {
-            // Static pages ship in all 5 locales incl. JA (issue #772). JA
-            // blog/docs are not in the sitemap yet, so any URL block that
-            // advertises /ja is a static page: 6 alternates
-            // (en/ru/ko/vi/ja + x-default).
-            6
-        } else if is_ssw {
-            4
-        } else if is_vi_jft {
-            2
-        } else if is_partial {
-            3
-        } else {
-            5
-        };
+        let page = page_path(between(url_block, "<loc>", "</loc>"));
+        let (codes, x_default) = expected_coverage(page);
+        let mut expected: Vec<(String, String)> = codes
+            .iter()
+            .map(|code| ((*code).to_string(), alternate_href(code, page)))
+            .collect();
+        expected.push(("x-default".to_string(), alternate_href(x_default, page)));
+        let actual = alternate_pairs(url_block);
+        let expected_set: std::collections::HashSet<_> = expected.iter().collect();
+        let actual_set: std::collections::HashSet<_> = actual.iter().collect();
         assert_eq!(
-            alternate_count, expected,
-            "expected {expected} hreflang alternates for this URL; got {alternate_count} in:\n{url_block}"
+            actual_set, expected_set,
+            "wrong hreflang codes or addresses in:\n{url_block}"
+        );
+        assert_eq!(
+            actual.len(),
+            expected.len(),
+            "duplicate hreflang alternates in:\n{url_block}"
         );
     }
 }
@@ -239,6 +330,10 @@ fn article_urls_carry_frontmatter_lastmod() {
             "blog/vi/jft-basic-test-vietnam.md",
             "https://origa.uwuwu.net/vi/blog/jft-basic-test-vietnam",
         ),
+        (
+            "blog/ja/anki-alternative-japanese.md",
+            "https://origa.uwuwu.net/ja/blog/anki-alternative-japanese",
+        ),
     ];
     for (content_path, url) in cases {
         assert_eq!(
@@ -261,4 +356,121 @@ fn lastmod_values_are_not_uniform_across_urls() {
         unique.len() > 1,
         "sitemap lastmod values must vary across URLs; got all-identical {unique:?}"
     );
+}
+
+/// Locale directory → sitemap path prefix. Blog covers every locale the
+/// sitemap knows (derived from the single list); docs ship in four (the JA
+/// docs files on disk still fall back to EN and stay out — issue #772).
+const BLOG_CONTENT_LOCALES: &[(&str, &str)] = SITEMAP_LOCALES;
+const DOCS_CONTENT_LOCALES: &[(&str, &str)] =
+    &[("en", ""), ("ru", "/ru"), ("ko", "/ko"), ("vi", "/vi")];
+
+/// Index URLs have no content file behind them.
+const INDEX_URLS: &[&str] = &[
+    "/blog", "/ru/blog", "/ko/blog", "/vi/blog", "/ja/blog", "/docs", "/ru/docs", "/ko/docs",
+    "/vi/docs",
+];
+
+#[test]
+fn sitemap_covers_every_content_file() {
+    // Content↔sitemap parity, forward direction: every content file under
+    // content/blog/{en,ru,ko,vi,ja} and content/docs/{en,ru,ko,vi} must have a
+    // matching <loc> in the sitemap. JA docs are deliberately excluded (see
+    // the locale lists). Catches the class, not an instance:
+    // adding a content file without a sitemap URL fails here instead of
+    // shipping a crawl gap (today slug == filename, so this is equivalent
+    // to registry parity).
+    let xml = sitemap_contents();
+    let manifest_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let base = manifest_dir.join("content");
+    for dir in ["blog", "docs"] {
+        let locales = if dir == "blog" {
+            BLOG_CONTENT_LOCALES
+        } else {
+            DOCS_CONTENT_LOCALES
+        };
+        for (code, prefix) in locales {
+            let dir_path = base.join(dir).join(code);
+            let entries = std::fs::read_dir(&dir_path)
+                .unwrap_or_else(|e| panic!("cannot read {}: {e}", dir_path.display()));
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.extension().and_then(|e| e.to_str()) != Some("md") {
+                    continue;
+                }
+                let stem = path
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .expect("md file must have a stem");
+                let loc = if stem == "index" && dir == "docs" {
+                    format!("https://origa.uwuwu.net{prefix}/{dir}")
+                } else {
+                    format!("https://origa.uwuwu.net{prefix}/{dir}/{stem}")
+                };
+                assert!(
+                    xml.contains(&format!("<loc>{loc}</loc>")),
+                    "sitemap must contain <loc>{loc}</loc> for {}",
+                    path.display()
+                );
+            }
+        }
+    }
+    // Reverse direction lives in its own test below so each direction
+    // fails under its own name.
+}
+
+#[test]
+fn every_sitemap_article_url_has_content_file() {
+    // Every blog/docs <loc> in the sitemap must resolve to a content file.
+    // Catches a URL left in the template after its article was removed.
+    // Unknown shapes fail openly instead of being skipped: a new URL family
+    // must extend the mapping below, not slip through a `continue`.
+    let xml = sitemap_contents();
+    let base = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("content");
+    for block in xml.split("<url>").skip(1) {
+        let url_block = block.split("</url>").next().unwrap_or(block);
+        let loc_start = url_block
+            .find("<loc>")
+            .unwrap_or_else(|| panic!("sitemap <url> block without <loc>: {url_block}"));
+        let after = &url_block[loc_start + "<loc>".len()..];
+        let loc_end = after
+            .find("</loc>")
+            .unwrap_or_else(|| panic!("sitemap <loc> without closing tag: {url_block}"));
+        let url = &after[..loc_end];
+        let path = url
+            .strip_prefix("https://origa.uwuwu.net")
+            .unwrap_or_else(|| panic!("sitemap <loc> outside the landing origin: {url}"));
+        if INDEX_URLS.contains(&path) {
+            continue;
+        }
+        // Static pages and locale roots have no content file.
+        if !path.contains("/blog/") && !path.contains("/docs/") {
+            continue;
+        }
+        let (locale_dir, rest) = if let Some(rest) = path.strip_prefix("/ru/") {
+            ("ru", rest)
+        } else if let Some(rest) = path.strip_prefix("/ko/") {
+            ("ko", rest)
+        } else if let Some(rest) = path.strip_prefix("/vi/") {
+            ("vi", rest)
+        } else if let Some(rest) = path.strip_prefix("/ja/") {
+            ("ja", rest)
+        } else if let Some(rest) = path.strip_prefix("/") {
+            ("en", rest)
+        } else {
+            panic!("unrecognized sitemap URL shape: {url}");
+        };
+        let rel = if let Some(slug) = rest.strip_prefix("blog/") {
+            format!("blog/{locale_dir}/{slug}.md")
+        } else if let Some(slug) = rest.strip_prefix("docs/") {
+            format!("docs/{locale_dir}/{slug}.md")
+        } else {
+            panic!("unrecognized sitemap URL shape: {url}");
+        };
+        let file = base.join(&rel);
+        assert!(
+            file.is_file(),
+            "sitemap <loc>{url}</loc> has no content file (expected {rel})"
+        );
+    }
 }

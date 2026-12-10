@@ -159,6 +159,7 @@ pub(crate) fn add_phrases(
     knowledge_set: &KnowledgeSet,
     native_language: NativeLanguage,
     phrase_new_budget: &mut usize,
+    randomizer: &mut LessonRandomizer,
 ) -> LessonData {
     let core_count = lesson_data.core_count;
     if core_count == 0 {
@@ -219,7 +220,7 @@ pub(crate) fn add_phrases(
     // from `phrase_new_budget` (which stays reserved for the anchored pass
     // above), so they survive even a depleted budget.
     let mut all_cards = knowledge_set.study_cards().iter().collect::<Vec<_>>();
-    all_cards.sort_by_key(|(_, card)| card.memory().next_review_date());
+    all_cards.sort_by_key(|(id, card)| (card.memory().next_review_date(), **id));
     let known_pool = crate::domain::knowledge::collect_known_vocabulary_words(
         knowledge_set.study_cards().values(),
         true,
@@ -242,7 +243,7 @@ pub(crate) fn add_phrases(
         .iter()
         .filter_map(|card_id| {
             let sc = knowledge_set.get_card(*card_id)?;
-            let view = generator.apply_view(sc, sc.is_new(), &mut rand::rng());
+            let view = generator.apply_view(sc, sc.is_new(), randomizer);
             Some((*card_id, LessonCard::new(*card_id, view, false)))
         })
         .collect();

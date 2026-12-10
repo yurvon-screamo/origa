@@ -88,10 +88,10 @@ pub static CONTENT: Content = Content {
     home_principle_content_text: "Học những gì bạn thực sự đang đọc, xem hoặc nghe, không phải danh sách từ của người khác.",
     home_principle_fsrs_title: "Lặp lại ngắt quãng thông minh.",
     home_principle_fsrs_text: "Thuật toán FSRS điều chỉnh khoảng thời gian ôn tập theo trí nhớ của bạn.",
-    home_principle_local_title: "Mọi thứ chạy cục bộ.",
-    home_principle_local_text: "Tất cả mô hình AI và xử lý dữ liệu diễn ra trên thiết bị của bạn. Không có gì được gửi lên đám mây.",
+    home_principle_local_title: "OCR chạy trên thiết bị của bạn.",
+    home_principle_local_text: "Mô hình OCR chạy trên thiết bị của bạn. Tiến độ học được lưu trên máy và đồng bộ qua tài khoản khi bạn đăng nhập.",
     home_principle_offline_title: "Hoạt động ngoại tuyến.",
-    home_principle_offline_text: "Đầy đủ chức năng không cần internet. Học trên tàu, trên máy bay, bất cứ đâu.",
+    home_principle_offline_text: "Ôn tập, từ điển và tạo thẻ từ ảnh hoạt động không cần internet.",
     home_cta_title: "Bắt đầu học tiếng Nhật theo cách của bạn",
 
     features_meta_title: "Hán tự, Ngữ pháp, Từ vựng & Nghe | Origa",
@@ -149,7 +149,7 @@ pub static CONTENT: Content = Content {
     faq_q2: "Origa có phải là lựa chọn thay thế cho Anki không?",
     faq_a2: "Anki là công cụ mạnh mẽ để tạo bộ thẻ riêng. Origa bổ sung furigana tự động, tạo thẻ qua OCR, từ điển tích hợp, cùng ngữ pháp và luyện nghe trong một ứng dụng. Bạn cũng có thể nhập các bộ thẻ Anki hiện có.",
     faq_q3: "Có thể học tiếng Nhật ngoại tuyến không?",
-    faq_a3: "Có. Mọi tính năng đều hoạt động ngoại tuyến: các mô hình OCR và nhận dạng giọng nói chạy cục bộ trên thiết bị của bạn, nên bạn có thể tạo và ôn tập thẻ mà không cần internet.",
+    faq_a3: "Có. Ôn tập, từ điển và tạo thẻ từ ảnh hoạt động ngoại tuyến. Mô hình OCR chạy trên thiết bị của bạn.",
     faq_q4: "Origa có hỗ trợ luyện JLPT không?",
     faq_a4: "Có. Origa theo dõi trình độ JLPT của bạn, sắp xếp tham khảo ngữ pháp từ N5 đến N1, ánh xạ từ điển hán tự theo các mức JLPT và hiển thị phân tích ôn tập để bạn thấy tiến độ.",
     faq_q5: "Origa có sẵn bằng ngôn ngữ của tôi không?",
@@ -213,7 +213,7 @@ pub static CONTENT: Content = Content {
     download_meta_description: "Tải Origa miễn phí cho Windows, Linux, macOS, Android hoặc iOS. Học tiếng Nhật offline.",
     download_h1: "Tải Origa",
     download_windows: "Windows",
-    download_windows_formats: ".exe, .msi",
+    download_windows_formats: ".exe",
     download_linux: "Linux",
     download_linux_formats: ".deb, .rpm, AUR",
     download_android: "Android",
@@ -270,12 +270,11 @@ pub static CONTENT: Content = Content {
     integrations_anki_detail: ".anki2 · .anki21 · .anki21b",
     integrations_anki_note: "Nhập bộ bài Anki và tiếp tục học từ nơi bạn dừng lại. Mọi tiến trình được chuyển sang.",
 
-    // Legal pages: English fallback. Vietnamese legal translation requires
-    // native review and is tracked separately; the learning content itself
-    // is fully localized.
-    footer_legal: "Legal",
-    legal_privacy_link: "Privacy Policy",
-    legal_terms_link: "Terms of Service",
+    // Legal pages: footer labels localized (like RU); full privacy/terms
+    // bodies stay in English until native legal review.
+    footer_legal: "Pháp lý",
+    legal_privacy_link: "Chính sách quyền riêng tư",
+    legal_terms_link: "Điều khoản sử dụng",
 
     privacy_meta_title: "Privacy Policy | Origa",
     privacy_meta_description: "What data Origa collects (account, learning progress, diagnostics), why it is collected, where it is stored, and your rights.",

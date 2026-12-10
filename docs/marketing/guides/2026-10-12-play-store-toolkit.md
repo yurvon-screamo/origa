@@ -75,7 +75,7 @@ def play_search(term, gl="US", hl="en"):
 
 ## 4. Куда сохранить
 
-Срезы → `marketing/<locale>/research/` + формальные — `docs/marketing/research/` (конвенция ASO-серии); скрипт — в гайде выше, живая копия — `marketing/en/tools/`.
+Канон-срезы → приватная вики uwuwu `bot/Маркетинг/YYYY-MM-DD-тема` (исторические ASO-срезы — `docs/marketing/research/` 09–10.2026); скрипт — в гайде выше, живая копия — `marketing/en/tools/`.
 
 ## 5. Ритм
 

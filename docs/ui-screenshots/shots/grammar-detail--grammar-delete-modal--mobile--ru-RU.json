@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "grammar-detail",
+  "screen": "grammar-delete-modal",
+  "route": "/grammar/:id",
+  "viewport": "mobile",
+  "locale": "ru-RU",
+  "width": 390,
+  "height": 844,
+  "fullPage": false,
+  "bytes": 12150,
+  "sha256": "6287dc39325e602db0e4a7fd5d8a4311512bed76ffdecb201c1afc3b83c417b4",
+  "capturedAt": "2026-12-09T09:55:40.812Z",
+  "commit": "04f3d76306d2bcf537312d1ebc0905220cb09d16",
+  "baseURL": "http://localhost:1420",
+  "cdnBaseUrl": "http://localhost:8080",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-delete-modal--mobile-8d67b23e.png",
+  "uploadedSha256": "8d67b23e3075bfea7b6ff0a7e9a6e8315a2b65c59d650780fd513043c8e86189",
+  "uploadedAt": "2026-12-02T10:32:57.481Z"
+}

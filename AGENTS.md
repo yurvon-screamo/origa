@@ -27,7 +27,8 @@ end2end/     — Playwright E2E тесты
 utils/       — CLI утилиты
 packaging/   — Linux-упаковка: AUR-пакет (rpm-бандл собирает tauri-cli) (ADR-065)
 scripts/     — Python скрипты обработки данных
-docs/        — документация (decisions/, marketing/)
+marketing/   — воркспейс маркетинг-агента (исполняемое; доки — docs/marketing/)
+docs/        — продуктовые доки (decisions/, marketing/, media/, ui-screenshots/, .factcheck/)
 models/      — ML модели
 ```
 
@@ -36,8 +37,8 @@ models/      — ML модели
 CDN-контент (dictionaries, grammar, kanji_animations, ndlocr, phrases, pitch, well_known_set, fonts) — машинное состояние **вне репозитория**: канонический путь `$ORIGA_CDN_DIR`, иначе `~/origa-cdn`. Один seed на машину — его видят все чекауты и ворктри; repo-root `cdn/` больше не читает ничто в коде (`.gitignore`-запись оставлена как страховка от мусора).
 
 - **Резолюция** (единый контракт, `origa/src/corpus.rs` — источник истины): `$ORIGA_CDN_DIR` → `~/origa-cdn` (`HOME`, fallback `USERPROFILE`). Те же правила повторяют `origa_ui/build.rs`, `utils` CLI, `scripts/deploy_cdn.py`, e2e shots — держать синхронно.
-- **Seed один раз**: перенести корпус из существующего чекаута (`mv <checkout>/cdn ~/origa-cdn`) или скопировать с прода (`aws s3 sync s3://<bucket> ~/origa-cdn --profile origa`). CI сеет `$GITHUB_WORKSPACE/cdn` артефактом `cdn-download` и резолвит его через workflow env `ORIGA_CDN_DIR`.
-- **Пропуск вместо паники**: при незасеянном корпусе тесты-потребители рано выходят с маркером `[skip] … local corpus not found at <path>` (один на процесс; виден под `--nocapture` и в выводе упавших тестов — libtest глотает stderr зелёных тестов). Видимость в дефолтном прогоне даёт `cargo:warning` от `origa/build.rs` (печатается cargo'ом, захвату не подвластен). Битый (присутствующий, но нечитаемый) файл — громкая паника: реальный баг seed'а не маскируется.
+- **Seed один раз**: перенести корпус из существующего чекаута (`mv <checkout>/cdn ~/origa-cdn`) или скопировать с прода (`aws s3 sync s3://<bucket> ~/origa-cdn --profile origa-t3`). CI сеет `$GITHUB_WORKSPACE/cdn` артефактом `cdn-download` и резолвит его через workflow env `ORIGA_CDN_DIR`.
+- **Пропуск только локально**: без корпуса на машине тесты-потребители рано выходят с маркером `[skip] … local corpus not found at <path>` (один на процесс; виден под `--nocapture` и в выводе упавших тестов — libtest глотает stderr зелёных тестов). В CI корпус гарантирован артефактом: отсутствие или дрейф пина — паника с адресом и хешами (`origa::corpus::corpus_available` / `corpus_pin_matches`), зелёный означает проверено. Пустая строка `CI` приравнена к unset (ADR-024) — так отдельный шаг проверяет локальную ветку. Видимость в дефолтном прогоне даёт `cargo:warning` от `origa/build.rs` (печатается cargo'ом, захвату не подвластен). Битый (присутствующий, но нечитаемый) файл — громкая паника: реальный баг seed'а не маскируется.
 - **Сборка UI без шрифтов**: `origa_ui/build.rs` деградирует gracefully (пустой реестр шрифтов, warning про словарь) — так же, как раньше без `cdn/`.
 
 ## Среда разработки
@@ -160,7 +161,7 @@ Tigris object storage (S3-compatible, endpoint `https://t3.storage.dev`) — buc
 
 **Доставка из РФ** (ADR-061, 2026-09-30): RF-ветка Bunny geo-split → ВМ Aeza-RU СПб `193.233.217.243` (nginx stream SNI-demux → Railway/Tigris, серты acme.sh DNS-01 Bunny, IaC `~/rf-proxy-infra`). Мир идёт напрямую: CNAME на Railway (origa/app) и CloudFront (s3). Старый Aeza-Frankfurt фронт залочен РКН из РФ целиком (ADR-059 superseded для RF-ветки); для мира pass/uwuwu.ru/xray остаются на нём. План Б при деградации прямого маршрута — цепочка РФ→EU (~30 мин на развёртывание).
 
-Профиль `~/.aws/credentials [origa]` — для `deploy_cdn.py` / `refresh_cache_control.py`. Контракт кредов: env `AWS_ACCESS_KEY_ID` при наличии приоритетнее профиля — CI передаёт scoped-ключи через env. Скрины PR заливаются профилем `[origa-t3]` (endpoint `https://t3.storage.dev`, bucket `origa`) — см. «UI-скриншоты».
+Профиль `~/.aws/credentials [origa-t3]` — для `deploy_cdn.py` / `refresh_cache_control.py`; профиль `[origa]` — легаси выведенного Railway-бакета, не использовать. Контракт кредов: env `AWS_ACCESS_KEY_ID` при наличии приоритетнее профиля — CI передаёт scoped-ключи через env. Скрины PR заливаются профилем `[origa-t3]` (endpoint `https://t3.storage.dev`, bucket `origa`) — см. «UI-скриншоты».
 
 Все объекты — статические, но кэшируются по-разному в зависимости от частоты изменений. Политика в `scripts/_cdn_cache.py`, применяется в `deploy_cdn.py`.
 
@@ -184,7 +185,7 @@ freshness против исходников. Порядок при релизе:
 
 Манифест (`manifest.json`) содержит SHA256 хеши версионных файлов и позволяет клиенту обнаруживать обновления. Деплоится с `Cache-Control: no-cache`.
 
-**Корпус-тесты и окно деплоя (grammar)**: `near_miss_coverage`, `grammar_regression_checks` и `grammar_migration::merge_twins` сравнивают скачанный `grammar_v3.json` с пинами кода, поэтому окно «деплой корпуса → мерж фикстур» (неизбежное при доктрине выше) не должно красить Test-джобу на чужих диффах. Пин версии корпуса — `origa/tests/fixtures/cdn_grammar_v3.sha256` (sha256sum-формат, `include_str!`): пока прод-корпус новее пина, эти тесты скипаются с маркером `[skip] … corpus drift` вместо падения. Обязанности фикстурного PR: бампить пин-файл вместе с контент-пинами; ревьювер фикстурного PR проверяет, что бамп пина есть в диффе и что в логе CI после мерджа drift-скипов нет.
+**Корпус-тесты и окно деплоя (grammar)**: `near_miss_coverage`, `grammar_regression_checks` и `grammar_migration::merge_twins` сравнивают скачанный `grammar_v3.json` с пинами кода, поэтому окно «деплой корпуса → мерж фикстур» неизбежно при доктрине выше и закрывается бампом пина, а не тихим пропуском. Пин версии корпуса — `origa/tests/fixtures/cdn_grammar_v3.sha256` (sha256sum-формат, `include_str!`): локально дрейф печатает `[skip] … corpus drift`, в CI — падает с seen/expected хешами (фикстурный PR обязан зайти до зелёного Test на чужих диффах). Обязанности фикстурного PR: бампить пин-файл вместе с контент-пинами; ревьювер проверяет бамп в диффе и отсутствие дрейфа в логе CI после мерджа. Пин проверенного ключа слов (`origa/tests/fixtures/word_identity_corpus.sha256`, чанки `dictionary/`, `kanji.json`, JmdictFurigana и SudachiDict) бампится по тому же правилу: при смене словаря фикстурный PR обновляет его вместе с контент-пинами, иначе контракт-тест `word_identity_table_contract` локально уходит в skip, а в CI падает. Пересборка самой таблицы `origa/src/domain/knowledge/word_identity_aliases.rs` — ручная процедура: сначала бампить пин на новый снимок прода, затем прогнать полный перебор вселенной (`popular_words` плюс три курируемые формы) по правилам задачи uwuwu#1759, сверить вердикты с глоссами корпуса и записать новый список в исходник; только после этого контракт-тест считается доказательством. Контракт-тест с `--nocapture` обязан отработать без маркера `[skip]`: зелёный тест с маркером означает, что таблица не проверялась.
 
 ### Магазинные ассеты (ADR-068)
 
@@ -238,7 +239,7 @@ npm run shots -- store --out /tmp/opencode/shots/<label>        # скопиро
 
 Проверка доказательства читает печать `origa-proof` из байтов PNG (commit/screen) и сверяет commit с HEAD гейта по родству и между кадрами; поле `commit` манифеста/реестра информационное. Кадр снимается только после того, как маркер экрана установился; пересъёмка на новом коммите меняет sha256 и CDN-ключ даже при той же картинке. Печать не защищает от перепечатки PNG; `--base-url`/dist печатают HEAD чекаута, а не снятый бандл.
 
-- **Проверка окружения до съёмки** (`shots/preflight.ts`): без шрифтов локального корпуса бандл соберётся без `@font-face` (скрины уйдут в sans-serif); чужой слушатель на портах харнеса (1420 / 4000 / 8080 — CDN-порт только при локальном корпусе, corpus-less прогон его не биндит) — это ошибки, прогон не стартует; отставший локальный корпус и отсутствие словаря токенизатора — предупреждения.
+- **Проверка окружения до съёмки** (`shots/preflight.ts`): без шрифтов локального корпуса бандл соберётся без `@font-face` (скрины уйдут в sans-serif); чужой слушатель на портах харнеса (три порта выводятся из абсолютного пути чекаута, 1420 / 4000 / 8080 — канонические значения CI; CDN-порт только при локальном корпусе, corpus-less прогон его не биндит) — это ошибки, прогон не стартует; отставший локальный корпус и отсутствие словаря токенизатора — предупреждения.
 - **Куда падают файлы**: съёмка пишет в `/tmp/opencode/shots/<label>/`; базовые кадры для диф-ревью копируются командой `store` в `docs/ui-screenshots/images/`. Старое правило «PNG в git не коммитим (#797)» отменено словом владельца 26.11 (у#1671): «делаем скрины и храним их в репе». Индекс реестра — по-прежнему `docs/ui-screenshots/shots/*.json`, а не PNG.
 - **Реестр**: `docs/ui-screenshots/shots/*.json` (по файлу на снимок) + генерируемый индекс `docs/ui-screenshots/README.md`. В записи — размеры, sha256, время, коммит, адрес сборки и ссылка на CDN.
 - **Заливка**: ключ content-addressed — `pr-screenshots/{label}/{scenario}--{screen}--{viewport}-{sha8}.png`, `immutable` допустим именно потому, что ключ содержит хеш (доктрина `scripts/_cdn_cache.py`, прецедент #182). Профиль AWS — `[origa-t3]`.
@@ -252,16 +253,16 @@ CD: 2 Docker images (GHCR) + Railway deploy (2 services).
 Targets: Windows x86_64, Linux x86_64, macOS aarch64. Релиз при push `master` + tag `v*.*.*`.
 Linux-каналы: `.deb` (Debian/Ubuntu) + `.rpm` (RHEL/Fedora) — оба с ин-апп self-updater (pkexec); Arch — AUR `origa-bin` (обновление через AUR helper, in-app check пропускается без dpkg/rpm). Flatpak убран (ADR-065, supersedes ADR-064), AppImage убран (ADR-064).
 
-**Path-based job filtering** (`ci.yml`, PR-only): джоба `changes` (dorny/paths-filter, SHA-pinned) превращает изменённые компоненты в per-job флаги `run_*`; джобы скипаются через `if: needs.changes.outputs.run_<job> == 'true'`. Компоненты: `core` (origa/**, Cargo.*, build_defaults.rs, .cargo/**, .dockerignore, .taurignore, lint-конфиги), `wasm` (origa_ui), `landing`, `tauri` (+tauri-plugin-aswebauth), `e2e` (end2end), `utils`, `tts` (tts/** → Lint), `python` (scripts/**, translator/**), `ci` (.github, .opencode, Makefile → полный прогон). `run_lint` покрывает все qlty-цели (доктрина ci.yml, инвариант #5): Lint = cargo fmt/clippy + qlty check (дельта, кросс-языковой линтер+форматтер гейт). Релизные теги и workflow_dispatch форсируют полный прогон. Docs-only PR скипает весь CI.
+**Path-based job filtering** (`ci.yml`, PR-only): джоба `changes` (dorny/paths-filter, SHA-pinned) превращает изменённые компоненты в per-job флаги `run_*`; джобы скипаются через `if: needs.changes.outputs.run_<job> == 'true'`. Компоненты: `core` (origa/**, Cargo.*, build_defaults.rs, .cargo/**, .dockerignore, .taurignore, lint-конфиги), `wasm` (origa_ui), `landing`, `tauri` (+tauri-plugin-aswebauth), `e2e` (end2end), `utils`, `tts` (tts/** → Lint), `python` (scripts/**, translator/**), `ci` (.github, .opencode, Makefile → полный прогон). `run_lint` покрывает все qlty-цели (доктрина ci.yml, инвариант #5): Lint = cargo fmt/clippy + qlty check (дельта, кросс-языковой линтер+форматтер гейт). Релизные теги и workflow_dispatch форсируют полный прогон. `docs-hygiene` — гейт процессного мусора вне path-фильтра (гвард всего дерева не фильтруется по путям, #791-класс): работает на каждом PR, docs-only PR гоняет ровно его из содержательных джоб. Сам запрет и его классы — в «🚫 НИКОГДА»; механические подписи — в джобе `docs-hygiene` ci.yml.
 
 Инварианты (нарушение = silent skip / дырявый gate; канон — доктрина в шапке ci.yml, номера совпадают):
 
 1. Gate: `skipped` легален ТОЛЬКО при `run_* == false` (path-skip); skip при `run=true` (каскадный отказ upstream) роняет CI Gate — единственный required check, fail-closed под auto-merge. `if: always()` на `check` не удалять.
 2. Условие джобы ⊆ объединение условий её фильтруемых needs (иначе skipped-dependency молча скипает джобу).
-3. `changes` и `version` не фильтруются: gate ассертит их success-only (упавший detection = красный PR, не зелёный).
+3. `changes` и `version` не фильтруются: gate ассертит их success-only (упавший detection = красный PR, не зелёный). То же для гвардов, проверяющих всё дерево (docs-hygiene): не фильтруются по путям (#791-класс) — фильтрованный триггер уже проверки по дереву (регистр, разделители). Гвард с фильтром легитимен, только если фильтр не уже входов его проверки (gate-completeness: `run_ci` покрывает `.github/**` — предмет его проверки).
 4. `e2e-report` без своего run-флага: следует за result'ом e2e, в gate ассертится через `run_e2e`.
 
-Новая джоба: `run_*` output в `changes`, `if`, строка в `check.needs` + `gate()`-ассерт. Гвард `gate-completeness` (python: `.github/scripts/check_gate_completeness.py`) ассертит полноту `check.needs` механически — новая джоба вне гейта красит PR самим CI.
+Новая джоба: `run_*` output в `changes`, `if`, строка в `check.needs` + `gate()`-ассерт; безусловный гвард, проверяющий всё дерево (docs-hygiene) — без `run_*`/`if`, те же `check.needs` + success-only ассерт (гвард с фильтром — только если фильтр не уже входов проверки, см. инвариант 3). Гвард `gate-completeness` (python: `.github/scripts/check_gate_completeness.py`) ассертит полноту `check.needs` механически — новая джоба вне гейта красит PR самим CI.
 
 ## Границы
 
@@ -278,8 +279,10 @@ Linux-каналы: `.deb` (Debian/Ubuntu) + `.rpm` (RHEL/Fedora) — оба с 
 
 - Коммит без тестов / `unwrap()` в production / `#[async_trait]` / `#[allow(dead_code)]`
 - `println!` / `console.log` в production / удаление тестов
-- Sans-serif шрифты (только Cormorant Garamond + DM Mono)
+- Sans-serif шрифты (только Cormorant Garamond + IBM Plex Mono)
 - `border-radius` на основных UI / `box-shadow` с blur (только жёсткие offset-тени)
+- Процессный мусор в репе: ворклоги, планы, хендоффы, выгрузки аудитов, stale-бэкапы,
+  разовые срезы — их дом тело задачи и вики (гейт `docs-hygiene` в ci.yml)
 
 ## Браузер-совместимость (Baseline)
 
@@ -297,8 +300,8 @@ Linux-каналы: `.deb` (Debian/Ubuntu) + `.rpm` (RHEL/Fedora) — оба с 
 
 ### Tone rules (наследуются от лендинга + дополнения)
 
-- Те же правила, что в `docs/landing-content-plan.md §10`: без pricing, open source, license, BSL,
-  без superlatives, без humor, прямое обращение "you"/"вы".
+- Без pricing, open source, license, BSL, без superlatives, без humor,
+  прямое обращение "you"/"вы".
 - **Без сравнений с конкурентами.** `/compare` уже это закрывает. docs = "как работает + как пользоваться",
   не "чем лучше".
 - **Без конкретных чисел**, которые могут меняться между релизами: cards/day, FSRS-параметры, размеры

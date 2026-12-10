@@ -174,6 +174,29 @@ async fn analyze_text_deduplicates_words() {
 #[case::kau("かう 買う かった", "買う")]
 #[case::tatsu("たつ 立つ たった", "立つ")]
 #[case::utsu("うつ 打つ うった", "打つ")]
+#[case::comma_ja("かく、書く、かいた", "書く")]
+#[case::comma_ascii("かく, 書く, かいた", "書く")]
+#[case::period("かく 書く かいた。", "書く")]
+#[case::period_ascii("かく. 書く. かいた", "書く")]
+#[case::trailing_period_ascii("かく 書く かいた.", "書く")]
+#[case::quotes("「かく」 「書く」 「かいた」", "書く")]
+#[case::corner_quotes("『はな』 『花』", "花")]
+#[case::double_quotes("\"はな\" \"花\"", "花")]
+#[case::single_quotes("'はな' '花'", "花")]
+#[case::fullwidth_comma("はな，花", "花")]
+#[case::fullwidth_period("はな．花", "花")]
+#[case::hana_punct("はな、花", "花")]
+#[case::hayai_punct("はやい、早い", "早い")]
+#[case::nomu_punct("のむ、飲む、のんで", "飲む")]
+#[case::shinu_tara_punct("しぬ、死ぬ、しんだら", "死ぬ")]
+#[case::hairu_punct("はいる、入る、はいって", "入る")]
+#[case::kaku_inflected_kanji("かく、書く、書きました", "書く")]
+#[case::owner_taberu("たべる、食べる、たべました", "食べる")]
+#[case::inherited_tai("見る、みたい", "見る")]
+#[case::kaku_te("かく、書く、書いて", "書く")]
+#[case::kaku_ba("かく、書く、書けば", "書く")]
+#[case::omou_te("おもう、思う、思って", "思う")]
+#[case::taberu_te("たべる、食べる、たべて", "食べる")]
 #[tokio::test]
 async fn analyze_text_collapses_godan_script_and_inflection_variants(
     #[case] input: &str,
@@ -276,6 +299,128 @@ async fn analyze_text_keeps_independent_words_beside_a_writing_anchor() {
         "{:?}",
         c2.words
     );
+}
+
+#[tokio::test]
+async fn punctuation_lists_keep_independent_words() {
+    real_dictionaries_or_skip!();
+
+    // Arrange
+    let user = User::new(
+        "test@example.com".to_string(),
+        NativeLanguage::Russian,
+        None,
+    );
+    let repo = InMemoryUserRepository::with_user(user);
+    let use_case = AnalyzeTextForCardsUseCase::new(&repo);
+
+    // Act — none of these inputs is a list of writings of one word. The
+    // minimums are the observed row counts with the real dictionaries; the
+    // second 書く input also exposes the form filter in the rows themselves.
+    let inputs: &[(&str, usize)] = &[
+        ("かく、書いた、かしました", 3),
+        ("書く、かいた、かしました", 3),
+        ("花、鳥", 2),
+        ("見る、見える", 2),
+        ("はな・花", 2),
+        ("かく、カク、かいた", 2),
+        ("いえいえ。気をつけて行ってきて下さいね", 6),
+        (
+            "月が昇る前に戻らねば、上さまに示しがつきません。このままでは…",
+            9,
+        ),
+        ("会う約束をした。お金があった。", 5),
+    ];
+    let results: Vec<Vec<String>> = futures::future::join_all(
+        inputs
+            .iter()
+            .map(|(input, _)| use_case.execute(input.to_string())),
+    )
+    .await
+    .into_iter()
+    .map(|result| {
+        result
+            .unwrap()
+            .words
+            .into_iter()
+            .map(|word| word.base_form)
+            .collect()
+    })
+    .collect();
+
+    // Assert — no article is swallowed, including the foreign-form article
+    // that would disappear if the content filter were removed.
+    for ((input, minimum), words) in inputs.iter().zip(results.iter()) {
+        assert!(words.len() >= *minimum, "{input} → {words:?}");
+    }
+    let sentence = use_case
+        .execute("会う約束をした。お金があった。".to_string())
+        .await
+        .unwrap();
+    assert!(
+        sentence
+            .words
+            .iter()
+            .any(|word| word.base_form.contains("有")),
+        "有る must survive: {:?}",
+        sentence.words
+    );
+}
+
+#[tokio::test]
+async fn punctuation_list_without_explicit_lemma_does_not_collapse() {
+    real_dictionaries_or_skip!();
+
+    // Arrange
+    let user = User::new(
+        "test@example.com".to_string(),
+        NativeLanguage::Russian,
+        None,
+    );
+    let repo = InMemoryUserRepository::with_user(user);
+    let use_case = AnalyzeTextForCardsUseCase::new(&repo);
+
+    // Act — all parts are forms of 書く, but its dictionary form is not typed.
+    let analysis = use_case
+        .execute("かく、書いた、かきました".to_string())
+        .await
+        .unwrap();
+
+    // Assert — even with the gate open no anchor is available, so all three
+    // articles stay in analysis (the gate flag itself is pinned in the
+    // writing-list unit tests).
+    assert_eq!(analysis.words.len(), 3, "{:?}", analysis.words);
+}
+
+#[tokio::test]
+async fn two_lemma_writing_list_with_overlapping_forms_keeps_both_articles() {
+    real_dictionaries_or_skip!();
+
+    // Arrange — かける is both a form of 書く and the reading of 掛ける.
+    let user = User::new(
+        "test@example.com".to_string(),
+        NativeLanguage::Russian,
+        None,
+    );
+    let repo = InMemoryUserRepository::with_user(user);
+    let use_case = AnalyzeTextForCardsUseCase::new(&repo);
+
+    // Act — a second kanji lemma must disqualify the list even when every
+    // part happens to match the first lemma's form table.
+    let analysis = use_case
+        .execute("書く、かく、掛ける".to_string())
+        .await
+        .unwrap();
+    let words: Vec<&str> = analysis
+        .words
+        .iter()
+        .map(|word| word.base_form.as_str())
+        .collect();
+
+    // Assert — both articles and the unanchored hiragana article survive.
+    assert_eq!(words.len(), 3, "{words:?}");
+    assert!(words.contains(&"書く"), "{words:?}");
+    assert!(words.contains(&"掛ける"), "{words:?}");
 }
 
 #[tokio::test]

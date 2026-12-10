@@ -1,5 +1,33 @@
 import { Page, Locator, expect } from "@playwright/test";
 import { BasePage } from "./base.page";
+import { parseShadowLayers } from "../helpers/box-shadow.ts";
+import { expectHeaderAxis as expectModalHeaderAxis } from "../helpers/modal-axis.ts";
+import {
+  colorAlpha,
+  expectPlaceholderPainted,
+  expectPlaceholderTransparent,
+  expectSentenceCasePlaceholder,
+} from "../helpers/placeholder.ts";
+
+/**
+ * Reads the comment field's focus-relevant computed look. Kept
+ * self-contained and named: Playwright serializes it by source into the
+ * browser context, so it must not close over anything.
+ */
+function readFieldLook() {
+  const ta = document.querySelector(
+    '[data-testid="feedback-message-input"]',
+  ) as HTMLTextAreaElement | null;
+  if (!ta) return null;
+  const cs = getComputedStyle(ta);
+  return {
+    focused: document.activeElement === ta,
+    outlineStyle: cs.outlineStyle,
+    boxShadow: cs.boxShadow,
+    borderColor: cs.borderLeftColor,
+    borderWidth: cs.borderLeftWidth,
+  };
+}
 
 /**
  * Feedback modal (issue #414, ADR-055). Opened contextually from the
@@ -15,6 +43,7 @@ export class FeedbackPage extends BasePage {
   readonly unavailableInfo: Locator;
   readonly errorAlert: Locator;
   readonly successBlock: Locator;
+  readonly reasonsGroup: Locator;
 
   constructor(page: Page) {
     super(page);
@@ -27,6 +56,7 @@ export class FeedbackPage extends BasePage {
     this.unavailableInfo = page.getByTestId("feedback-unavailable");
     this.errorAlert = page.getByTestId("feedback-error");
     this.successBlock = page.getByTestId("feedback-success");
+    this.reasonsGroup = page.getByTestId("feedback-reasons");
   }
 
   async expectOpen(): Promise<void> {
@@ -42,7 +72,273 @@ export class FeedbackPage extends BasePage {
     await this.messageInput.fill(text);
   }
 
+  async pickReason(testId: string): Promise<void> {
+    await this.page.getByTestId(testId).click();
+  }
+
   async submit(): Promise<void> {
     await this.submitButton.click();
+  }
+
+  // ── Mobile UX / typography pins (uwuwu#1800: UC-1, US-2, NFT-1) ──
+
+  /** The phone viewport of the shot matrix (ADR-073). */
+  async setMobileViewport(): Promise<void> {
+    await this.page.setViewportSize({ width: 390, height: 844 });
+  }
+
+  /**
+   * UC-1 (uwuwu#1800): on <640px the action pair spans the window 50/50
+   * with thumb-sized targets and no horizontal scroll. The Ghost Cancel
+   * paints no visible box — the geometry, not the paint, is the contract.
+   * The modal enter animation scales the box mid-flight, so the whole
+   * probe retries until the layout settles (the suite waits for states,
+   * not clocks).
+   */
+  async expectActions5050FullWidth(): Promise<void> {
+    await expect(async () => {
+      const geo = await this.page.evaluate(() => {
+        const box = (selector: string) => {
+          const el = document.querySelector(selector);
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return { x: r.x, w: r.width, h: r.height };
+        };
+        // `.feedback-actions` carries no data-testid marker (a plain styled
+        // container, no behavior hooks) — the class selector is the only
+        // handle.
+        const actions = document.querySelector(".feedback-actions");
+        return {
+          actionsDisplay: actions ? getComputedStyle(actions).display : null,
+          form: box('[data-testid="feedback-form"]'),
+          cancel: box('[data-testid="feedback-cancel-btn"]'),
+          submit: box('[data-testid="feedback-submit-btn"]'),
+          scrollWidth: document.scrollingElement?.scrollWidth ?? 0,
+          innerWidth: window.innerWidth,
+        };
+      });
+      expect(geo.actionsDisplay, "actions probe present").toBeTruthy();
+      expect(geo.form, "form present").toBeTruthy();
+      expect(geo.cancel, "cancel present").toBeTruthy();
+      expect(geo.submit, "submit present").toBeTruthy();
+      const zeroBox = { x: 0, w: 0, h: 0 } as const;
+      const form = { ...zeroBox, ...(geo.form ?? {}) };
+      const cancel = { ...zeroBox, ...(geo.cancel ?? {}) };
+      const submit = { ...zeroBox, ...(geo.submit ?? {}) };
+      // Geometry first (the behavior contract), the layout mechanism last:
+      // a grid→flex refactor without a behavior change must not be the
+      // first thing a reader sees failing.
+      expect(
+        Math.abs(cancel.w - submit.w),
+        "columns are 50/50 (equal widths)",
+      ).toBeLessThanOrEqual(2);
+      expect(cancel.w, "each column spans half the form").toBeGreaterThan(
+        form.w * 0.4,
+      );
+      expect(cancel.h, "thumb-sized target ≥44px").toBeGreaterThanOrEqual(44);
+      expect(submit.h, "thumb-sized target ≥44px").toBeGreaterThanOrEqual(44);
+      expect(
+        Math.abs(cancel.x - form.x),
+        "Cancel is flush with the form left edge",
+      ).toBeLessThanOrEqual(2);
+      expect(
+        Math.abs(submit.x + submit.w - (form.x + form.w)),
+        "Send is flush with the form right edge",
+      ).toBeLessThanOrEqual(2);
+      expect(geo.scrollWidth, "no horizontal scroll").toBeLessThanOrEqual(
+        geo.innerWidth,
+      );
+      expect(geo.actionsDisplay, "mobile actions lay out as a grid").toBe(
+        "grid",
+      );
+    }).toPass({ timeout: 5_000 });
+  }
+
+  /**
+   * UC-1, desktop side (uwuwu#1800): above the breakpoint the pair stays a
+   * compact right-aligned row, and the Idle dimming must not leak up with
+   * it (the Cancel keeps its full Ghost face). Same settle discipline as
+   * the mobile probe.
+   */
+  async expectActionsDesktopCompact(): Promise<void> {
+    await expect(async () => {
+      const geo = await this.page.evaluate(() => {
+        const box = (selector: string) => {
+          const el = document.querySelector(selector);
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return { x: r.x, w: r.width };
+        };
+        // `.feedback-actions` carries no data-testid marker (a plain styled
+        // container, no behavior hooks) — the class selector is the only
+        // handle.
+        const actions = document.querySelector(".feedback-actions");
+        const cancel = document.querySelector(
+          '[data-testid="feedback-cancel-btn"]',
+        );
+        return {
+          actionsDisplay: actions ? getComputedStyle(actions).display : null,
+          cancelOpacity: cancel ? getComputedStyle(cancel).opacity : null,
+          form: box('[data-testid="feedback-form"]'),
+          cancel: box('[data-testid="feedback-cancel-btn"]'),
+          submit: box('[data-testid="feedback-submit-btn"]'),
+        };
+      });
+      expect(geo.form, "form present").toBeTruthy();
+      expect(geo.cancel, "cancel present").toBeTruthy();
+      expect(geo.submit, "submit present").toBeTruthy();
+      const form = { x: 0, w: 0, ...(geo.form ?? {}) };
+      const cancel = { x: 0, w: 0, ...(geo.cancel ?? {}) };
+      const submit = { x: 0, w: 0, ...(geo.submit ?? {}) };
+      expect(
+        cancel.w,
+        "desktop Cancel is narrower than 40% of the form",
+      ).toBeLessThan(form.w * 0.4);
+      expect(
+        submit.w,
+        "desktop Send is narrower than 40% of the form",
+      ).toBeLessThan(form.w * 0.4);
+      expect(
+        Math.abs(submit.x + submit.w - (form.x + form.w)),
+        "Send is flush with the form right edge",
+      ).toBeLessThanOrEqual(2);
+      expect(
+        geo.cancelOpacity,
+        "desktop Cancel keeps its full Ghost face in Idle",
+      ).toBe("1");
+      expect(geo.actionsDisplay, "desktop actions keep the flex row").toBe(
+        "flex",
+      );
+    }).toPass({ timeout: 5_000 });
+  }
+
+  /** US-2 (uwuwu#1800): the X shares the title's first-line axis.
+   *  Uses the same probe as every other modal (uwuwu#1875) so a wrapped
+   *  feedback title cannot pass with the X between the lines. */
+  async expectHeaderAxis(): Promise<void> {
+    await expectModalHeaderAxis(this.page, "feedback-modal");
+  }
+
+  private cancelOpacity(): Promise<string | null> {
+    return this.page.evaluate(() => {
+      const ghost = document.querySelector(
+        '[data-testid="feedback-cancel-btn"]',
+      );
+      return ghost ? getComputedStyle(ghost).opacity : null;
+    });
+  }
+
+  /** NFT-1 (uwuwu#1800): in Idle the disabled Send cannot dominate, so the Cancel quiets with it. */
+  async expectCancelDimmed(): Promise<void> {
+    const opacity = await this.cancelOpacity();
+    expect(opacity, "cancel opacity probe").toBeTruthy();
+    expect(parseFloat(opacity!), "Cancel dims in Idle").toBeLessThan(1);
+  }
+
+  async expectCancelNotDimmed(): Promise<void> {
+    await expect(async () => {
+      expect(
+        await this.cancelOpacity(),
+        "Cancel keeps its Ghost face once Send is enabled",
+      ).toBe("1");
+    }).toPass({ timeout: 5_000 });
+  }
+
+  /** US-1 (uwuwu#1800): the veil is a fully opaque plate — the lesson behind it must not read through. */
+  async expectBackdropOpaque(): Promise<void> {
+    await expect(async () => {
+      const probe = await this.page.evaluate(() => {
+        const el = document.querySelector(
+          '[data-testid="feedback-modal-backdrop"]',
+        );
+        if (!el) return null;
+        const cs = getComputedStyle(el);
+        return { opacity: cs.opacity, background: cs.backgroundColor };
+      });
+      expect(probe, "backdrop element present").toBeTruthy();
+      expect(probe!.opacity, "backdrop rests at full opacity").toBe("1");
+      expect(
+        colorAlpha(probe!.background),
+        `backdrop color is opaque, got ${probe!.background}`,
+      ).toBe(1);
+    }).toPass({ timeout: 5_000 });
+  }
+
+  /** The field's resting border (color and width) — the baseline the focused state must not change. */
+  async fieldBorder(): Promise<{ color: string; width: string }> {
+    const probe = await this.page.evaluate(readFieldLook);
+    expect(probe, "comment field present").toBeTruthy();
+    expect(
+      probe!.focused,
+      "the baseline is taken without focus — otherwise the repaint comparison turns into a tautology",
+    ).toBe(false);
+    return { color: probe!.borderColor, width: probe!.borderWidth };
+  }
+
+  /**
+   * US-1 (uwuwu#1800): exactly one focus indicator — a single hard-offset
+   * shadow layer (blur 0, non-zero offset), no outline frame, and the
+   * border itself unchanged from its resting look. `box-shadow` carries a
+   * transition, so the probe settles like the geometry ones.
+   */
+  async expectSingleFocusIndicator(baseline: {
+    color: string;
+    width: string;
+  }): Promise<void> {
+    await expect(async () => {
+      const probe = await this.page.evaluate(readFieldLook);
+      expect(probe, "comment field present").toBeTruthy();
+      expect(probe!.focused, "the field really holds focus").toBe(true);
+      expect(probe!.outlineStyle, "no second focus frame (outline)").toBe(
+        "none",
+      );
+      const layers = parseShadowLayers(probe!.boxShadow);
+      expect(
+        layers.length,
+        `exactly one shadow layer, got ${JSON.stringify(layers)}`,
+      ).toBe(1);
+      const layer = layers[0];
+      expect(layer.blur, "the indicator is a hard offset (blur 0)").toBe(0);
+      expect(Math.abs(layer.x), "the offset is real (x ≠ 0)").toBeGreaterThan(
+        0,
+      );
+      expect(Math.abs(layer.y), "the offset is real (y ≠ 0)").toBeGreaterThan(
+        0,
+      );
+      expect(probe!.borderColor, "focus does not repaint the border").toBe(
+        baseline.color,
+      );
+      expect(probe!.borderWidth, "focus does not resize the border").toBe(
+        baseline.width,
+      );
+    }).toPass({ timeout: 5_000 });
+  }
+
+  /** US-2 (uwuwu#1800): one shared placeholder probe for #1800 and #1874. */
+  private static readonly messageInputTestId = "feedback-message-input";
+
+  /** US-2 (uwuwu#1800): the placeholder is sentence case — no CSS uppercasing. */
+  async expectPlaceholderSentenceCase(): Promise<void> {
+    await expectSentenceCasePlaceholder(
+      this.page,
+      FeedbackPage.messageInputTestId,
+    );
+  }
+
+  /** US-2 (uwuwu#1800): the placeholder is painted before the field takes focus. */
+  async expectPlaceholderPainted(): Promise<void> {
+    await expectPlaceholderPainted(this.page, FeedbackPage.messageInputTestId);
+  }
+
+  /**
+   * US-2 (uwuwu#1800): while the field is focused the placeholder is fully
+   * transparent, so the caret never overlaps the hint text. The click itself
+   * belongs to the When step — this reads only the focused state.
+   */
+  async expectPlaceholderHidesOnFocus(): Promise<void> {
+    await expectPlaceholderTransparent(
+      this.page,
+      FeedbackPage.messageInputTestId,
+    );
   }
 }

@@ -1,3 +1,4 @@
+import type { LessonPin } from "./pin.ts";
 import type { PresetId } from "./presets/registry.ts";
 
 /**
@@ -24,6 +25,11 @@ export interface ScenarioDescriptor {
   auth?: "session" | "none";
   /** "required" leaves the first-run download consent visible. */
   consent?: "preapproved" | "required";
+  /**
+   * Orders a fixed hand: the scenario opens `/lesson?seed=<n>` and its
+   * walk must meet `expect` or fail as a drift.
+   */
+  lessonSeed?: LessonPin;
 }
 
 export const descriptors: Record<string, ScenarioDescriptor> = {
@@ -39,7 +45,7 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     title: "Экран «Слова»",
     route: "/words",
     locale: "ru-RU",
-    preset: "fresh",
+    preset: "with-word",
   },
   "word-examples": {
     id: "word-examples",
@@ -89,6 +95,11 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     route: "/lesson",
     locale: "ru-RU",
     preset: "due-examples",
+    lessonSeed: {
+      seed: 1,
+      expect: { kind: "example", withinCards: 3, atCard: 1 },
+      note: "the due-examples hand is example-only; card 1 is the example recall screen and the first card captures the chunk single-flight fix",
+    },
   },
   "lesson-reading-quiz": {
     id: "lesson-reading-quiz",
@@ -96,6 +107,11 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     route: "/lesson",
     locale: "ru-RU",
     preset: "due-corpus",
+    lessonSeed: {
+      seed: 5,
+      expect: { kind: "quiz", withinCards: 10 },
+      note: "the lenient reading quiz and the writing card must share one walk",
+    },
   },
   "lesson-yesno-result": {
     id: "lesson-yesno-result",
@@ -103,13 +119,18 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     route: "/lesson",
     locale: "ru-RU",
     preset: "due-corpus",
+    lessonSeed: {
+      seed: 3,
+      expect: { kind: "yesno", withinCards: 10 },
+      note: "the kanji hand deals a random view mix; this seed puts yesno and the single-select quiz ahead of the writing card, so both result frames land",
+    },
   },
   "counter-scoring": {
     id: "counter-scoring",
     title: "Карточка счётчика в разметке",
     route: "/onboarding",
     locale: "ru-RU",
-    preset: "scoring-n5",
+    preset: "counter-scoring",
   },
   "counters-detail": {
     id: "counters-detail",
@@ -153,6 +174,13 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     locale: "ru-RU",
     preset: "onboarded",
   },
+  "token-popup-add": {
+    id: "token-popup-add",
+    title: "Поповер токена: кнопка «+ В колоду»",
+    route: "/words/:word",
+    locale: "ru-RU",
+    preset: "onboarded",
+  },
   "jft-card": {
     id: "jft-card",
     title: "Карточка готовности JFT-Basic",
@@ -193,7 +221,12 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     title: "Тело повторения урока (due-профиль)",
     route: "/lesson",
     locale: "ru-RU",
-    preset: "due-corpus",
+    preset: "due-hard-words",
+    lessonSeed: {
+      seed: 12,
+      expect: { kind: "yesno", withinCards: 10 },
+      note: "yesno is ~2–5% of the hand cards; a reroll budget could not pair the viewports",
+    },
   },
   "grammar-page": {
     id: "grammar-page",
@@ -208,6 +241,11 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     route: "/phrases",
     locale: "ru-RU",
     preset: "phrase-dash-run",
+    lessonSeed: {
+      seed: 1,
+      expect: { kind: "normal", withinCards: 3 },
+      note: "the phrase front is the Normal view of the phrase card (15%); the seed orders it instead of the old attempts loop",
+    },
   },
   profile: {
     id: "profile",
@@ -251,7 +289,7 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     title: "Экран примеров",
     route: "/examples",
     locale: "ru-RU",
-    preset: "onboarded",
+    preset: "due-examples",
   },
   counters: {
     id: "counters",
@@ -308,20 +346,35 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     route: "/lesson",
     locale: "ru-RU",
     preset: "due-examples",
+    lessonSeed: {
+      seed: 2,
+      expect: { kind: "example", withinCards: 3 },
+      note: "due-examples holds exactly three example cards; the seed puts the audio mode on a card that is not the first one (the first may come up unavailable, #2104)",
+    },
   },
   "lesson-phrase-listen": {
     id: "lesson-phrase-listen",
     title: "Урок: фраза на слух",
     route: "/lesson",
     locale: "ru-RU",
-    preset: "onboarded",
+    preset: "phrase-listen",
+    lessonSeed: {
+      seed: 1,
+      expect: { kind: "phrase-listen", withinCards: 30, atCard: 15 },
+      note: "the seeded pair is the only phrase hand; the listen view is dealt on card 15 on both profiles (measured, uwuwu#2005)",
+    },
   },
   "lesson-audio-recall": {
     id: "lesson-audio-recall",
     title: "Урок: аудио-вспоминание",
     route: "/lesson",
     locale: "ru-RU",
-    preset: "due-corpus",
+    preset: "due-words",
+    lessonSeed: {
+      seed: 1,
+      expect: { kind: "audio-recall", withinCards: 10 },
+      note: "audio recall is one of the late-stage vocabulary views; the seed fixes which card carries it",
+    },
   },
   "lesson-quiz-multi": {
     id: "lesson-quiz-multi",
@@ -329,6 +382,32 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     route: "/lesson",
     locale: "ru-RU",
     preset: "due-corpus",
+    lessonSeed: {
+      seed: 4,
+      expect: { kind: "quiz", withinCards: 10 },
+      note: "the multi-choice quiz is the kanji reading quiz (a fifth of the hand); the seed orders it ahead of the writing card",
+    },
+  },
+  "lesson-card-reversed": {
+    id: "lesson-card-reversed",
+    title: "Урок: обратная сторона карточки (Reversed)",
+    route: "/lesson",
+    locale: "ru-RU",
+    preset: "due-card-forms",
+  },
+  "lesson-grammar-mutated": {
+    id: "lesson-grammar-mutated",
+    title: "Урок: мутированное слово по правилу (GrammarMutated)",
+    route: "/lesson",
+    locale: "ru-RU",
+    preset: "due-card-forms",
+  },
+  "lesson-grammar-quiz": {
+    id: "lesson-grammar-quiz",
+    title: "Урок: квиз по грамматике (GrammarQuiz)",
+    route: "/lesson",
+    locale: "ru-RU",
+    preset: "due-grammar-quiz",
   },
 };
 

@@ -1,5 +1,10 @@
 import { Page, Locator, expect } from "@playwright/test";
 import { BasePage } from "./base.page";
+import {
+  expectPlaceholderHiddenOnFocus,
+  expectPlaceholderPainted,
+  expectSentenceCasePlaceholder,
+} from "../helpers/placeholder.ts";
 
 export class OnboardingPage extends BasePage {
   // Page structure
@@ -28,6 +33,7 @@ export class OnboardingPage extends BasePage {
   // Intro step
   readonly introTitle: Locator;
   readonly introSubtitle: Locator;
+  readonly introNameInput: Locator;
 
   // Intro step — language
   readonly introLanguageBar: Locator;
@@ -108,6 +114,7 @@ export class OnboardingPage extends BasePage {
     // Intro step
     this.introTitle = page.getByTestId("intro-step-title");
     this.introSubtitle = page.getByTestId("intro-step-subtitle");
+    this.introNameInput = page.getByTestId("intro-step-name-input");
 
     // Intro step — language
     this.introLanguageBar = page.getByTestId("intro-step-language-bar");
@@ -283,5 +290,13 @@ export class OnboardingPage extends BasePage {
 
   async getScoringProgress(): Promise<string> {
     return (await this.scoringProgress.textContent()) ?? "";
+  }
+
+  /** uwuwu#1874: the name prompt is a sentence hint, not a label. */
+  async expectHintPlaceholder(): Promise<void> {
+    await expect(this.introNameInput).toBeVisible();
+    await expectPlaceholderPainted(this.page, "intro-step-name-input");
+    await expectSentenceCasePlaceholder(this.page, "intro-step-name-input");
+    await expectPlaceholderHiddenOnFocus(this.page, "intro-step-name-input");
   }
 }

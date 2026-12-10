@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { APP_PORT, LOCAL_CDN_PORT, TRAILBASE_PORT } from "./config.ts";
+import {
+  APP_PORT,
+  LOCAL_CDN_PORT,
+  TRAILBASE_BASE_URL,
+  TRAILBASE_PORT,
+} from "./config.ts";
 import { evaluatePreflight, type PreflightFacts } from "./preflight.ts";
 
 function facts(overrides: Partial<PreflightFacts> = {}): PreflightFacts {
@@ -11,6 +16,8 @@ function facts(overrides: Partial<PreflightFacts> = {}): PreflightFacts {
     fontsReady: true,
     dictPresent: true,
     distPoisoned: false,
+    bakedChunks: null,
+    expectedTrailbaseUrl: TRAILBASE_BASE_URL,
     corpusProbe: { path: "dictionaries/JmdictFurigana.rkyv", present: true },
     listeners: [],
     appBaseUrl: "http://localhost:1420",
@@ -66,6 +73,38 @@ test("a poisoned bundle fails the capture", () => {
   assert.match(report.errors[0], /trunk build --release/);
 });
 
+test("a bundle baked with foreign ports fails before the capture", () => {
+  const report = evaluatePreflight(
+    facts({
+      cdnBaseUrl: "http://localhost:18080",
+      expectedTrailbaseUrl: "http://localhost:14000",
+      bakedChunks: ["http://localhost:4000", "http://localhost:8080"],
+    }),
+  );
+
+  assert.equal(report.errors.length, 2);
+  assert.match(
+    report.errors.join("\n"),
+    /TRAILBASE_URL=http:\/\/localhost:14000/u,
+  );
+  assert.match(
+    report.errors.join("\n"),
+    /ORIGA_CDN_BASE_URL=http:\/\/localhost:18080/u,
+  );
+});
+
+test("loopback aliases of the declared ports pass the baked check", () => {
+  const report = evaluatePreflight(
+    facts({
+      cdnBaseUrl: "http://localhost:18080",
+      expectedTrailbaseUrl: "http://localhost:14000",
+      bakedChunks: ["http://127.0.0.1:14000", "http://127.0.0.1:18080"],
+    }),
+  );
+
+  assert.deepEqual(report.errors, []);
+});
+
 test("an output directory inside the repository fails the capture", () => {
   const report = evaluatePreflight(facts({ outDirInsideRepo: true }));
 
@@ -99,7 +138,7 @@ test("a listener from another checkout fails the capture", () => {
   );
 
   assert.equal(report.warnings.length, 0);
-  assert.match(report.errors[0], /не из того бандла/);
+  assert.match(report.errors[0], /чужой сервер не переиспользуется/);
 });
 
 test("a dual-stack listener produces one verdict for its port", () => {
@@ -113,7 +152,7 @@ test("a dual-stack listener produces one verdict for its port", () => {
   );
 
   assert.equal(report.errors.length, 1);
-  assert.match(report.errors[0], /не из того бандла/);
+  assert.match(report.errors[0], /чужой сервер не переиспользуется/);
 });
 
 test("an unreadable first record does not suppress the pair's verdict", () => {
@@ -129,7 +168,7 @@ test("an unreadable first record does not suppress the pair's verdict", () => {
   );
 
   assert.equal(report.errors.length, 1);
-  assert.match(report.errors[0], /не из того бандла/);
+  assert.match(report.errors[0], /чужой сервер не переиспользуется/);
   assert.match(report.errors[0], /worktree/);
 });
 
@@ -160,8 +199,8 @@ test("a stranger on the app and TrailBase ports keeps both verdicts", () => {
   );
 
   assert.equal(report.errors.length, 2);
-  assert.match(report.errors[0], /не из того бандла/);
-  assert.match(report.errors[1], /TrailBase не сможет/);
+  assert.match(report.errors[0], /чужой сервер не переиспользуется/);
+  assert.match(report.errors[1], /E2E_TRAILBASE_PORT=<свободный>/);
 });
 
 test("a stranger on the app and CDN ports keeps both verdicts", () => {
@@ -176,7 +215,7 @@ test("a stranger on the app and CDN ports keeps both verdicts", () => {
   );
 
   assert.equal(report.errors.length, 2);
-  assert.match(report.errors[0], /не из того бандла/);
+  assert.match(report.errors[0], /чужой сервер не переиспользуется/);
   assert.match(report.errors[1], /E2E_CDN_PORT/);
 });
 
@@ -187,7 +226,7 @@ test("a stranger on the TrailBase port fails the capture", () => {
     }),
   );
 
-  assert.match(report.errors[0], /TrailBase не сможет/);
+  assert.match(report.errors[0], /E2E_TRAILBASE_PORT=<свободный>/);
 });
 
 test("a stranger on the CDN port fails the capture and names the override", () => {

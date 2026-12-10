@@ -241,8 +241,8 @@ mod cluster_replacement_tests {
 
     #[test]
     fn deleted_hand_card_does_not_disable_cluster_replacement() {
-        // Arrange: первый слот руки удалён из словаря посреди руки
-        // (документированный сценарий спеки) — восполнение продолжает
+        // Arrange: первый слот руки удалён из словаря посреди руки —
+        // восполнение продолжает
         // работать по оставшимся картам
         let (knowledge_set, ids) = setup(vec![kanji_card("明"), vocab_card("明日")]);
         let hand = vec![Ulid::new(), ids[0]];

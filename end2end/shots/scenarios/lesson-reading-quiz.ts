@@ -1,8 +1,16 @@
-import { expect, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { descriptors } from "../catalog.ts";
 import { LOCAL_CDN_PORT } from "../config.ts";
+import {
+  expectPinnedGoals,
+  expectPinnedHand,
+  pinnedLessonRoute,
+  requiredPin,
+  type LessonKind,
+} from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
+import { detectKind } from "./review-body.ts";
 
 /**
  * The kanji reading quiz (multi-select) in the review body, answered
@@ -13,158 +21,165 @@ import type { ShotScenario } from "../scenario.ts";
  * the issue is about.
  *
  * The `due-corpus` preset makes the kanji cards due (everything else is
- * pushed out), so the lesson body is kanji only. The review view of a
- * kanji is a RANDOM mix (1/5 reading quiz, 1/5 meaning quiz, 1/5 yesno,
- * 1/5 writing, 1/5 normal) and the writing branch cannot be advanced
- * past (the drawing practice has no skip), so the walk re-enters the
- * lesson — a reload regenerates every view for free — until a reading
- * quiz shows up.
+ * pushed out), so the lesson body is kanji only. Which view a kanji gets
+ * is the lesson randomizer's draw (reading quiz / meaning quiz / yesno / writing
+ * / normal), and the writing card cannot be advanced past — so the hand
+ * is pinned: the scenario's `lessonSeed` fixes the hand, one walk
+ * takes the lenient quiz and then goes on to the writing card, and a
+ * hand that lacks either fails as a drift (no rerolls). A quiz without
+ * a lenient state (a single-reading kanji, a dictionary over-match) is
+ * not an error: it is answered and the walk goes on.
  */
+const PIN_GOALS: ReadonlySet<string> = new Set(["lenient-quiz", "writing"]);
+
 export const lessonReadingQuizScenario: ShotScenario = {
   ...descriptors["lesson-reading-quiz"],
   async run({ page }, sink) {
-    let quizShot = false;
-    let writingShot = false;
-    for (
-      let attempt = 0;
-      attempt < 8 && !(quizShot && writingShot);
-      attempt++
-    ) {
-      await page.goto("/lesson");
-      await page
-        .getByTestId("lesson-page")
-        .waitFor({ state: "visible", timeout: 90_000 });
-      console.log(`[shots] attempt ${attempt}: walking`);
+    const pin = requiredPin("lesson-reading-quiz");
+    await page.goto(pinnedLessonRoute(pin));
+    await page
+      .getByTestId("lesson-page")
+      .waitFor({ state: "visible", timeout: 90_000 });
 
-      for (let card = 0; card < 14; card++) {
-        // The target: the multi-select reading quiz.
-        if (
-          await page
-            .getByTestId("quiz-submit-btn")
-            .isVisible()
-            .catch(() => false)
-        ) {
-          if (!quizShot) {
-            quizShot = await captureReadingQuiz(page, sink);
-            if (!quizShot) {
-              // A single-reading kanji cannot produce a lenient
-              // state — the capture was skipped, reroll.
-              await page.waitForTimeout(400);
-              break;
-            }
-          }
-          // Once the quiz frame is in the sink, this attempt has
-          // proved its part. Further cards are left to another reroll;
-          // the writing view is not coupled to this walk any more.
-          if (quizShot) break;
-          await page.waitForTimeout(400);
-          continue;
-        }
-
-        // The writing card (stroke practice) on the way: capture it
-        // once — the corner stroke-progress label and the drawing
-        // canvas are lesson-card UI this catalog otherwise misses.
-        // Class selector: the writing card mounts the practice
-        // without a test_id, so the canvas carries no testid.
-        if (
-          !writingShot &&
-          (await page
-            .locator("canvas.kanji-drawing-canvas")
-            .isVisible()
-            .catch(() => false))
-        ) {
-          await page.waitForTimeout(700);
-          await sink.shot("writing-card", { marker: "lesson-page" });
-          writingShot = true;
-        }
-
-        // Meaning quiz (single-select): answer, take the Next.
-        const singleOption = page.getByTestId("quiz-option-0");
-        if (await singleOption.isVisible().catch(() => false)) {
-          await singleOption.click({ timeout: 4_000 }).catch(() => undefined);
-          await page.waitForTimeout(600);
-          await page
-            .getByTestId("lesson-card-next-btn")
-            .click({ timeout: 4_000 })
-            .catch(() => undefined);
-          await page.waitForTimeout(400);
-          continue;
-        }
-
-        // Yes/no card.
-        const yesno = page.getByTestId("yesno-no-btn");
-        if (await yesno.isVisible().catch(() => false)) {
-          await yesno.click({ timeout: 4_000 }).catch(() => undefined);
-          await page.waitForTimeout(600);
-          await page
-            .getByTestId("lesson-card-next-btn")
-            .click({ timeout: 4_000 })
-            .catch(() => undefined);
-          await page.waitForTimeout(400);
-          continue;
-        }
-
-        // Audio recall.
-        const audioReveal = page.getByTestId("audio-recall-reveal-btn");
-        if (await audioReveal.isVisible().catch(() => false)) {
-          await audioReveal.click({ timeout: 4_000 }).catch(() => undefined);
-          await page.waitForTimeout(600);
-          await page
-            .getByTestId("audio-recall-know-btn")
-            .click({ timeout: 4_000 })
-            .catch(() => undefined);
-          await page.waitForTimeout(400);
-          continue;
-        }
-
-        // Normal card: reveal, rate «хорошо».
-        const reveal = page.getByTestId("lesson-show-answer-btn");
-        if (await reveal.isVisible().catch(() => false)) {
-          await reveal.click({ timeout: 4_000 }).catch(() => undefined);
-          await page.waitForTimeout(600);
-          await page
-            .getByTestId("lesson-rating-btn-again")
-            .click({ timeout: 4_000 })
-            .catch(() => undefined);
-          await page.waitForTimeout(400);
-          continue;
-        }
-
-        // Held on the feedback card — advance.
-        const nextBtn = page.getByTestId("lesson-card-next-btn");
-        if (await nextBtn.isVisible().catch(() => false)) {
-          await nextBtn.click({ timeout: 4_000 }).catch(() => undefined);
-          await page.waitForTimeout(400);
-          continue;
-        }
-
-        // The writing card (canvas drawing, no skip) — abandon the
-        // attempt; the outer loop re-enters the lesson.
-        if (
-          await page
-            .locator("canvas")
-            .isVisible()
-            .catch(() => false)
-        ) {
-          console.log(
-            `[shots] attempt ${attempt} card ${card}: writing card, reroll`,
-          );
-          break;
-        }
-
-        await page.waitForTimeout(700);
-      }
+    const walk: KanjiWalk = {
+      page,
+      sink,
+      captured: new Set<string>(),
+      seen: [],
+    };
+    for (let card = 1; card <= pin.expect.withinCards; card += 1) {
+      if (await walkStep(walk)) break;
     }
-
-    expect(
-      quizShot,
-      "a kanji reading quiz must appear within the reroll budget",
-    ).toBe(true);
-    // A writing card is stochastic. If it never appears, its row
-    // stays a gap — do not throw away the quiz frames that were
-    // captured in this pass.
+    expectPinnedHand(walk.seen, pin.expect);
+    expectPinnedGoals(walk.captured, PIN_GOALS, pin.expect.withinCards);
   },
 };
+
+/** What one walk of the kanji hand carries between its cards. */
+interface KanjiWalk {
+  page: Page;
+  sink: { shot(name: string, options?: { marker?: string }): Promise<unknown> };
+  captured: Set<string>;
+  seen: LessonKind[];
+}
+
+/**
+ * Answers a card with one control and, when they differ, a second on the
+ * answer side. A held feedback screen has one control only: clicking it
+ * twice would wait out the second click on a button that is not there.
+ */
+async function answerWith(
+  page: Page,
+  revealId: string,
+  advanceId: string,
+): Promise<void> {
+  await page
+    .getByTestId(revealId)
+    .click({ timeout: 4_000 })
+    .catch(() => undefined);
+  await page.waitForTimeout(600);
+  if (advanceId !== revealId) {
+    await page
+      .getByTestId(advanceId)
+      .click({ timeout: 4_000 })
+      .catch(() => undefined);
+    await page.waitForTimeout(400);
+  }
+}
+
+/** The markers of the other formats and the control on their answer side. */
+async function formatControl(
+  page: Page,
+): Promise<readonly [string, string] | null> {
+  const pairs = [
+    ["quiz-option-0", "lesson-card-next-btn"],
+    ["yesno-no-btn", "lesson-card-next-btn"],
+    ["audio-recall-reveal-btn", "audio-recall-know-btn"],
+    ["lesson-show-answer-btn", "lesson-rating-btn-again"],
+    ["lesson-card-next-btn", "lesson-card-next-btn"],
+  ] as const;
+  for (const pair of pairs) {
+    if (
+      await page
+        .getByTestId(pair[0])
+        .isVisible()
+        .catch(() => false)
+    )
+      return pair;
+  }
+  return null;
+}
+
+/**
+ * Answers one card of the kanji hand. Returns true when the walk must
+ * stop: the writing card has no advance, and the lesson is over.
+ */
+async function walkStep(walk: KanjiWalk): Promise<boolean> {
+  const { page } = walk;
+  const visible = (testId: string): Promise<boolean> =>
+    page
+      .getByTestId(testId)
+      .isVisible()
+      .catch(() => false);
+  const advance = async (): Promise<void> => {
+    await page.waitForTimeout(400);
+    await page
+      .getByTestId("lesson-card-next-btn")
+      .click({ timeout: 4_000 })
+      .catch(() => undefined);
+    await page.waitForTimeout(400);
+  };
+
+  if (await visible("lesson-complete-screen")) return true;
+
+  // The target: the multi-select reading quiz.
+  if (await visible("quiz-submit-btn")) {
+    walk.seen.push("quiz");
+    console.log(`[shots] card: kind=quiz`);
+    if (await captureReadingQuiz(page, walk.sink)) {
+      walk.captured.add("lenient-quiz");
+      await advance();
+    }
+    return false;
+  }
+
+  // The writing card (stroke practice): capture it once — the corner
+  // stroke-progress label and the drawing canvas are lesson-card UI
+  // this catalog otherwise misses. Class selector: the writing card
+  // mounts the practice without a test_id, so the canvas carries no
+  // testid — the same marker the coverage row names as its source
+  // (variation:lesson-review-body-writing, task #1768). No advance
+  // past it: the walk ends here.
+  if (
+    await page
+      .locator("canvas.kanji-drawing-canvas")
+      .isVisible()
+      .catch(() => false)
+  ) {
+    walk.seen.push("writing");
+    console.log(`[shots] card: kind=writing, the walk ends here`);
+    await page.waitForTimeout(700);
+    await walk.sink.shot("writing-card", {
+      marker: "css=canvas.kanji-drawing-canvas",
+    });
+    walk.captured.add("writing");
+    return true;
+  }
+
+  const kind = await detectKind(page);
+  walk.seen.push(kind);
+  console.log(`[shots] card: kind=${kind}`);
+
+  // Every other format is a pair of controls: a marker and the button
+  // that takes the walk past the card. One detector chooses the pair.
+  const control = await formatControl(page);
+  if (control) {
+    await answerWith(page, control[0], control[1]);
+    return false;
+  }
+  await page.waitForTimeout(700);
+  return false;
+}
 
 interface KanjiEntry {
   kanji: string;
@@ -233,9 +248,12 @@ async function captureReadingQuiz(
   // A strict subset with ≥50% of the correct readings → the lenient
   // pass: green «зачтено», the missed list, the kanji name box. A
   // single-reading kanji has no lenient state (any correct pick is
-  // perfect) — skip it, the caller rerolls for a better kanji.
+  // perfect) — answer it and let the walk go on.
   if (correctIdxs.length < 2) {
-    console.log("[shots] single-reading kanji — no lenient state, reroll");
+    console.log(
+      "[shots] single-reading kanji — no lenient state, answering and moving on",
+    );
+    await answerPerfectly(page, correctIdxs);
     return false;
   }
   const toSelect = correctIdxs.slice(0, Math.ceil(correctIdxs.length / 2));
@@ -262,7 +280,7 @@ async function captureReadingQuiz(
   // missed readings as dashed rows. A dictionary over-match (the
   // generator caps the correct options, so a distractor can share a
   // dict reading) yields a partial state instead — that run is not
-  // the state this scenario documents: advance and reroll.
+  // the state this scenario documents: advance and go on.
   const stripText =
     (await page
       .getByTestId("quiz-feedback-strip")
@@ -270,7 +288,7 @@ async function captureReadingQuiz(
       .catch(() => "")) ?? "";
   if (!stripText.includes("Нестрогий зачёт")) {
     console.log(
-      `[shots] not a lenient state (${stripText.slice(0, 40)}...), reroll`,
+      `[shots] not a lenient state (${stripText.slice(0, 40)}...), moving on`,
     );
     await page
       .getByTestId("lesson-card-next-btn")
@@ -279,10 +297,24 @@ async function captureReadingQuiz(
     return false;
   }
   await sink.shot("quiz-answer", { marker: "lesson-page" });
+  return true;
+}
 
+/** Submits the given options and advances past the result. */
+async function answerPerfectly(
+  page: Page,
+  optionIdxs: number[],
+): Promise<void> {
+  for (const idx of optionIdxs) {
+    await page
+      .getByTestId(`quiz-option-${idx}`)
+      .click({ timeout: 5_000 })
+      .catch(() => {});
+  }
+  await page.getByTestId("quiz-submit-btn").click({ timeout: 8_000 });
+  await page.waitForTimeout(700);
   await page
     .getByTestId("lesson-card-next-btn")
     .click({ timeout: 8_000 })
     .catch(() => undefined);
-  return true;
 }

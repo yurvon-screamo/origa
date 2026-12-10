@@ -37,7 +37,12 @@ pub fn ConfirmModal(
     });
 
     view! {
-        <Modal test_id=test_id is_open=is_open title=title>
+        <Modal
+            test_id=test_id
+            is_open=is_open
+            title=title
+            class=Signal::derive(|| "confirm-modal-root".to_string())
+        >
             <div class="confirm-modal">
                 <Text size=TextSize::Default variant=TypographyVariant::Muted>
                     {move || message.get()}

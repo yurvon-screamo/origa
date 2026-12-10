@@ -88,10 +88,10 @@ pub static CONTENT: Content = Content {
     home_principle_content_text: "다른 사람의 단어장이 아닌, 실제로 읽고, 보고, 듣는 것으로 공부하세요.",
     home_principle_fsrs_title: "스마트 간격 반복.",
     home_principle_fsrs_text: "FSRS 알고리즘이 당신의 기억에 맞게 복습 간격을 조정합니다.",
-    home_principle_local_title: "모든 것이 로컬에서 실행됩니다.",
-    home_principle_local_text: "모든 AI 모델과 데이터 처리는 기기에서 이루어집니다. 클라우드로 전송되지 않습니다.",
+    home_principle_local_title: "OCR은 기기에서 실행됩니다.",
+    home_principle_local_text: "OCR 모델은 기기에서 작동합니다. 학습 진도는 기기에 저장되고 로그인하면 계정을 통해 동기화됩니다.",
     home_principle_offline_title: "오프라인에서 작동합니다.",
-    home_principle_offline_text: "인터넷 없이 모든 기능을 사용할 수 있습니다. 기차에서, 비행기에서, 어디서든 학습하세요.",
+    home_principle_offline_text: "복습, 사전, 사진으로 카드 만들기는 인터넷 없이 작동합니다.",
     home_cta_title: "나만의 방식으로 일본어 학습을 시작하세요",
 
     features_meta_title: "어휘, 한자, 문법 및 듣기 | Origa",
@@ -149,7 +149,7 @@ pub static CONTENT: Content = Content {
     faq_q2: "Origa는 Anki의 대안인가요?",
     faq_a2: "Anki는 사용자 정의 덱을 만드는 데 강력한 도구입니다. Origa는 자동 후리가나, OCR 카드 생성, 내장 사전과 함께 문법과 듣기를 하나의 앱에서 제공합니다. 기존 Anki 덱도 가져올 수 있습니다.",
     faq_q3: "오프라인으로 일본어를 공부할 수 있나요?",
-    faq_a3: "네. 모든 기능이 오프라인에서 작동합니다. OCR과 음성 인식 모델이 기기에서 로컬로 실행되므로 인터넷 없이도 카드를 만들고 복습할 수 있습니다.",
+    faq_a3: "네. 복습, 사전, 사진으로 카드 만들기는 오프라인에서 작동합니다. OCR 모델은 기기에서 실행됩니다.",
     faq_q4: "Origa가 JLPT 대비에 도움이 되나요?",
     faq_a4: "네. Origa는 JLPT 레벨을 추적하고, 문법 참조를 N5부터 N1까지 정리하며, 한자 사전을 JLPT 레벨에 매핑하고, 복습 분석을 보여줍니다.",
     faq_q5: "Origa는 제 언어로도 사용할 수 있나요?",
@@ -210,10 +210,10 @@ pub static CONTENT: Content = Content {
     compare_score: "커버리지",
 
     download_meta_title: "Origa 다운로드 — 오프라인 일본어 학습 앱",
-    download_meta_description: "Windows, Linux, macOS, Android, iOS용 Origa를 무료로 다운로드하세요. 모든 플랫폼 오프라인 지원.",
+    download_meta_description: "Windows, Linux, macOS, Android, iOS용 Origa를 무료로 다운로드하세요. 오프라인 학습을 지원합니다.",
     download_h1: "Origa 받기",
     download_windows: "Windows",
-    download_windows_formats: ".exe, .msi",
+    download_windows_formats: ".exe",
     download_linux: "Linux",
     download_linux_formats: ".deb, .rpm, AUR",
     download_android: "Android",
@@ -223,7 +223,7 @@ pub static CONTENT: Content = Content {
     download_app_store_badge_alt: "App Store에서 다운로드",
     download_rustore_badge_alt: "RuStore에서 설치",
     download_button: "다운로드",
-    download_subtitle: "어떤 기기에나 Origa를 다운로드하세요. 모든 것이 오프라인에서 작동합니다.",
+    download_subtitle: "어떤 기기에나 Origa를 다운로드하세요. 복습, 사전, 사진으로 카드 만들기는 오프라인에서 작동합니다.",
 
     integrations_meta_title: "단어 세트 및 콘텐츠 | Origa",
     integrations_meta_description: "Duolingo, Anki, 미나노니혼고, 이로도리, JLPT 등에서 어휘를 가져오세요. 학습 준비가 된 사전 단어 세트.",
@@ -270,12 +270,11 @@ pub static CONTENT: Content = Content {
     integrations_anki_detail: ".anki2 · .anki21 · .anki21b",
     integrations_anki_note: "Anki 덱을 가져와서 중단한 곳에서 계속 학습하세요. 모든 진행 상황이 이전됩니다.",
 
-    // Legal pages: English fallback. Korean legal translation requires native
-    // review and is tracked separately; the learning content itself is fully
-    // localized.
-    footer_legal: "Legal",
-    legal_privacy_link: "Privacy Policy",
-    legal_terms_link: "Terms of Service",
+    // Legal pages: footer labels localized (like RU); full privacy/terms
+    // bodies stay in English until native legal review.
+    footer_legal: "법률",
+    legal_privacy_link: "개인정보처리방침",
+    legal_terms_link: "이용약관",
 
     privacy_meta_title: "Privacy Policy | Origa",
     privacy_meta_description: "What data Origa collects (account, learning progress, diagnostics), why it is collected, where it is stored, and your rights.",

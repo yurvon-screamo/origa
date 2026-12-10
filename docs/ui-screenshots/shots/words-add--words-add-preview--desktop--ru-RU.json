@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "words-add",
+  "screen": "words-add-preview",
+  "route": "/words",
+  "viewport": "desktop",
+  "locale": "ru-RU",
+  "width": 1280,
+  "height": 800,
+  "fullPage": false,
+  "bytes": 17588,
+  "sha256": "7c52378cd75e9c5ddf4d20af01f22ce3da8fa477f66e3fb863f93dad01507962",
+  "capturedAt": "2026-12-06T07:57:58.987Z",
+  "commit": "57005b9ba188557ecd07f041290863fdb95d1f9e",
+  "baseURL": "http://localhost:2302",
+  "cdnBaseUrl": "http://localhost:8962",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/words-add--words-add-preview--desktop-629e2641.png",
+  "uploadedSha256": "629e2641cfe264a8b6202cc6655f3a140343815555c791f28f2f3342539b4a9e",
+  "uploadedAt": "2026-12-01T10:58:43.682Z"
+}

@@ -1,11 +1,22 @@
 use leptos::prelude::*;
 
 const PADDING_LEFT: u32 = 64;
-// Правое поле держит целиком последний x-label («29 окт» ~38px при
-// font-size 10, anchor=middle на последней точке).
+// Правое поле держит половину последней подписи: «29 окт» ≈58 ед. при
+// объявленном font-size 16 и якоре middle.
 const PADDING_RIGHT: u32 = 56;
 const PADDING_BOTTOM: u32 = 48;
 const PADDING_TOP: u32 = 24;
+
+// Declared explicitly: the previous underscore-named SVG attributes were
+// ignored by the browser, so the effective size came from the UA stylesheet.
+const LABEL_FONT_SIZE: u32 = 16;
+// IBM Plex Mono at 16 units advances ~0.6em per char. The longest date label
+// is six chars («30 ноя») ≈58 units; 8 units of air keeps neighbours apart.
+// The first point sits on PADDING_LEFT, where a centered label would cover the
+// Y ticks, so it is never selected.
+const X_LABEL_HALF_WIDTH: f64 = 29.0;
+const X_LABEL_MIN_GAP: f64 = X_LABEL_HALF_WIDTH * 2.0 + 8.0;
+const MAX_LABEL_CANDIDATES: usize = 6;
 
 #[derive(Clone)]
 pub struct ChartLine {
@@ -54,6 +65,42 @@ fn format_axis_value(v: f64) -> String {
     }
 }
 
+/// Select X-axis ticks: cap the candidates by count, then thin them by gap.
+/// The last point always stays; the first is never labelled unless it is the
+/// only point, because a centered label at `PADDING_LEFT` covers the Y ticks.
+fn select_x_labels(labels: &[String], chart_width: u32) -> Vec<(f64, String)> {
+    let count = labels.len();
+    match count {
+        0 => return Vec::new(),
+        1 => {
+            return vec![(
+                PADDING_LEFT as f64 + chart_width as f64 / 2.0,
+                labels[0].clone(),
+            )];
+        },
+        _ => {},
+    }
+
+    let step_x = chart_width as f64 / (count - 1) as f64;
+    let step = count.div_ceil(MAX_LABEL_CANDIDATES);
+    let candidates: Vec<usize> = (0..count)
+        .filter(|i| *i == count - 1 || (i % step == 0 && *i != 0))
+        .collect();
+
+    let mut kept: Vec<(f64, String)> = Vec::new();
+    for i in candidates.into_iter().rev() {
+        let x = PADDING_LEFT as f64 + i as f64 * step_x;
+        if kept
+            .first()
+            .is_some_and(|(last_x, _)| last_x - x < X_LABEL_MIN_GAP)
+        {
+            continue;
+        }
+        kept.insert(0, (x, labels[i].clone()));
+    }
+    kept
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -94,6 +141,68 @@ mod tests {
     fn format_axis_value_thousand_and_above_uses_k_suffix() {
         assert_eq!(format_axis_value(1000.0), "1.0k");
         assert_eq!(format_axis_value(2500.0), "2.5k");
+    }
+
+    #[test]
+    fn adjacent_tail_labels_are_thinned() {
+        // Arrange
+        let labels: Vec<String> = (0..12).map(|i| format!("{i} ноя")).collect();
+        // Act
+        // Assert: both the narrow (400) and wide (600) chart widths.
+        for chart_width in [400, 600] {
+            let selected = select_x_labels(&labels, chart_width);
+            let xs: Vec<f64> = selected.iter().map(|(x, _)| *x).collect();
+            assert!(xs.windows(2).all(|w| w[1] - w[0] >= X_LABEL_MIN_GAP));
+            assert_eq!(selected.last().unwrap().1, "11 ноя");
+        }
+    }
+
+    #[test]
+    fn dense_dates_keep_a_minimum_gap_and_the_last_tick() {
+        // Arrange
+        let labels: Vec<String> = (0..18).map(|i| format!("{i} ноя")).collect();
+        // Act
+        // Assert: both the narrow (400) and wide (600) chart widths.
+        for chart_width in [400, 600] {
+            let selected = select_x_labels(&labels, chart_width);
+            let xs: Vec<f64> = selected.iter().map(|(x, _)| *x).collect();
+            assert!(xs.windows(2).all(|w| w[1] - w[0] >= X_LABEL_MIN_GAP));
+            assert_eq!(selected.last().unwrap().1, "17 ноя");
+        }
+    }
+
+    #[test]
+    fn single_point_is_centered_in_chart_area() {
+        // Arrange
+        let labels = vec!["25 ноя".to_string()];
+        // Act
+        let selected = select_x_labels(&labels, 480);
+        // Assert
+        assert_eq!(
+            selected,
+            vec![(PADDING_LEFT as f64 + 240.0, "25 ноя".to_string())]
+        );
+    }
+
+    #[test]
+    fn first_x_tick_does_not_cover_y_axis_labels() {
+        // Arrange
+        let labels: Vec<String> = (0..18).map(|i| format!("{i} ноя")).collect();
+        // Act
+        // Assert: both chart widths, the first labelled tick clears Y ticks.
+        for chart_width in [400, 600] {
+            let selected = select_x_labels(&labels, chart_width);
+            let first_x = selected.first().unwrap().0;
+            assert!(
+                first_x - X_LABEL_HALF_WIDTH >= PADDING_LEFT as f64,
+                "first X label starts at {first_x}, overlapping the Y ticks"
+            );
+        }
+    }
+
+    #[test]
+    fn empty_series_has_no_x_ticks() {
+        assert!(select_x_labels(&[], 480).is_empty());
     }
 }
 
@@ -142,46 +251,17 @@ pub fn MultiLineChart(
 
     let x_label_positions = move || {
         let all_lines = lines.get();
-        let first_line = match all_lines.first() {
-            Some(l) => l,
-            None => return Vec::new(),
-        };
-
-        let count = first_line.data.len();
-        if count == 0 {
-            return Vec::new();
+        match all_lines.first() {
+            Some(first) => select_x_labels(
+                &first
+                    .data
+                    .iter()
+                    .map(|(label, _)| label.clone())
+                    .collect::<Vec<_>>(),
+                chart_width,
+            ),
+            None => Vec::new(),
         }
-
-        if count == 1 {
-            return vec![(
-                PADDING_LEFT as f64 + chart_width as f64 / 2.0,
-                first_line.data[0].0.clone(),
-            )];
-        }
-
-        let step_x = chart_width as f64 / (count - 1) as f64;
-        // Limit the number of X-axis labels to prevent overlap on narrow
-        // viewports. On mobile (chart_width ~296px) even 6 short labels can
-        // collide, so scale down the cap for smaller chart widths.
-        let max_labels = if chart_width < 320 {
-            4
-        } else if count <= 10 {
-            count
-        } else {
-            6
-        };
-        let label_step = (count as f64 / max_labels as f64).ceil() as usize;
-
-        first_line
-            .data
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| *i == 0 || *i == count - 1 || i % label_step == 0)
-            .map(|(i, (label, _))| {
-                let x = PADDING_LEFT as f64 + i as f64 * step_x;
-                (x, label.clone())
-            })
-            .collect::<Vec<_>>()
     };
 
     let polyline_data = move || {
@@ -296,13 +376,14 @@ pub fn MultiLineChart(
                 <div class="flex items-center justify-center" style="width:100%">
                     <svg viewBox=format!("0 0 {} {}", width, height) class=class_str preserveAspectRatio="xMidYMid meet" style="width:100%;height:auto;">
                         <text
+                            data-testid="chart-empty-text"
                             x=format!("{}", width / 2)
                             y=format!("{}", height / 2)
-                            text_anchor="middle"
-                            dominant_baseline="central"
+                            text-anchor="middle"
+                            dominant-baseline="central"
                             fill="var(--fg-muted)"
-                            font_size="16"
-                            font_family="IBM Plex Mono"
+                            font-size=LABEL_FONT_SIZE
+                            font-family="IBM Plex Mono"
                         >
                             {move || empty_text.get()}
                         </text>
@@ -338,13 +419,14 @@ pub fn MultiLineChart(
                         children=move |(y, value)| {
                             view! {
                                 <text
-                                    x=PADDING_LEFT - 44
+                                    data-testid="chart-y-label"
+                                    x=PADDING_LEFT - 8
                                     y=y
-                                    text_anchor="end"
-                                    dominant_baseline="central"
+                                    text-anchor="end"
+                                    dominant-baseline="central"
                                     fill="var(--fg-muted)"
-                                    font_size="10"
-                                    font_family="IBM Plex Mono"
+                                    font-size=LABEL_FONT_SIZE
+                                    font-family="IBM Plex Mono"
                                 >
                                     {format_axis_value(value)}
                                 </text>
@@ -359,12 +441,13 @@ pub fn MultiLineChart(
                         children=move |(x, label)| {
                             view! {
                                 <text
+                                    data-testid="chart-x-label"
                                     x=x
                                     y=height - PADDING_BOTTOM + 20
-                                    text_anchor="middle"
+                                    text-anchor="middle"
                                     fill="var(--fg-muted)"
-                                    font_size="10"
-                                    font_family="IBM Plex Mono"
+                                    font-size=LABEL_FONT_SIZE
+                                    font-family="IBM Plex Mono"
                                 >
                                     {label}
                                 </text>

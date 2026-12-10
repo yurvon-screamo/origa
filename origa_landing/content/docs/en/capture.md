@@ -2,10 +2,10 @@
 title: "Capture: OCR and Speech Recognition in Origa"
 slug: /docs/capture
 locale: en
-meta_title: "Capture in Origa — On-Device OCR and Speech Recognition"
-meta_description: "How Origa's on-device OCR and speech recognition work, when models download, supported formats, and known limits. All processing happens locally."
+meta_title: "Capture in Origa — OCR and Speech Recognition"
+meta_description: "How Origa's OCR and speech recognition work: on-device OCR and audio transcription on most platforms; file transcription on macOS and live recognition on macOS, iOS and Android through the platform speech service; model downloads, formats, and limits."
 target_keywords: ["japanese ocr app", "japanese speech recognition", "japanese stt offline", "japanese text recognition", "ocr japanese learning"]
-lastmod: 2026-07-23
+lastmod: 2026-12-04
 status: ready
 ---
 
@@ -13,7 +13,7 @@ status: ready
 
 # Capture: OCR and speech recognition
 
-Origa can read Japanese from images and transcribe it from audio. Both features run on your device. The processing never sends your photos or recordings to a server. This page covers how to use them and what their limits are.
+Origa can read Japanese from images and transcribe it from audio. The OCR model runs on your device and never sends your photos to a server. Audio transcription runs on your device on the web, Windows, Linux, iOS and Android; on macOS it uses the speech recognition service of your operating system. This page covers how to use the features and what their limits are.
 
 ## Optical character recognition (OCR)
 
@@ -42,12 +42,14 @@ STT transcribes spoken Japanese from an audio file. Use it when you have a recor
 
 1. Open the words screen and choose the **Audio** tab.
 2. Upload an audio file.
-3. Origa transcribes it on-device and shows the recognized text.
+3. Origa transcribes it (on your device, except on macOS where the system speech recognition service is used) and shows the recognized text.
 4. Review and add the words you want.
 
 **Supported format:** WAV only. Other common formats (MP3, M4A, OGG) are not currently accepted. Convert your file before uploading.
 
-**When the model downloads:** As with OCR, the STT model is not bundled. It downloads on first use, then runs offline.
+**Live microphone:** on iOS, Android and macOS the words screen also offers live recording. It transcribes through the speech recognition service built into your operating system, so the recorded audio is processed by the platform provider.
+
+**When the model downloads:** As with OCR, the STT model is not bundled. It downloads on first use, then runs offline. On macOS, transcription uses the system speech recognition service instead of this model.
 
 **What STT handles well:** clear single-speaker audio, slow to moderate pace.
 
@@ -55,7 +57,7 @@ STT transcribes spoken Japanese from an audio file. Use it when you have a recor
 
 ## Privacy
 
-Both OCR and STT run entirely on your device. The image or audio you supply is processed locally and is never uploaded. The only network traffic is the one-time model download from Origa's CDN.
+The OCR model runs entirely on your device; camera frames never leave it. Audio-file transcription runs on your device on the web, Windows, Linux, iOS and Android, and there the audio file never leaves your device. On macOS, file transcription and live microphone recognition are performed by the speech recognition service built into macOS (Apple); live recognition on iOS and Android uses the platform speech service (Apple or Google) as well. Those services process the audio according to their own privacy policies. On the on-device path, the only network traffic is the one-time model download from Origa's CDN.
 
 ## When to use capture
 

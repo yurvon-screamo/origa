@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "grammar-detail",
+  "screen": "grammar-practice-answer",
+  "route": "/grammar/:id",
+  "viewport": "mobile",
+  "locale": "ru-RU",
+  "width": 390,
+  "height": 844,
+  "fullPage": false,
+  "bytes": 230912,
+  "sha256": "e5f9b017cea731718dc1f0809d35a330e469c484fc027d7161920729adf9daa7",
+  "capturedAt": "2026-12-09T09:55:38.628Z",
+  "commit": "04f3d76306d2bcf537312d1ebc0905220cb09d16",
+  "baseURL": "http://localhost:1420",
+  "cdnBaseUrl": "http://localhost:8080",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-practice-answer--mobile-a3e9ff25.png",
+  "uploadedSha256": "a3e9ff25019611e81e0b50f9bb5a189200563408a127d436f98fc9e1568e2041",
+  "uploadedAt": "2026-12-02T10:32:56.027Z"
+}

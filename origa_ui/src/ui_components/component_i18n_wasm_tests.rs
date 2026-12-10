@@ -44,10 +44,13 @@ fn install_test_vocabulary() {
     use origa::dictionary::vocabulary::{VocabularyChunkData, init_vocabulary};
 
     let empty = "{}".to_string();
+    // 魚 carries a Russian translation so the quick-add creation tests
+    // can run the full from_text path against the fixture (uwuwu#1799).
     let particles = r#"{
         "が": {"ru": {"t": ["частица, указывающая на подлежащее"], "d": ""}},
         "よ": {"ru": {"t": ["частица, обозначающая вопрос или подтверждение"], "d": ""}},
-        "な": {"ru": {"t": ["быть, являться (связка)"], "d": ""}}
+        "な": {"ru": {"t": ["быть, являться (связка)"], "d": ""}},
+        "魚": {"ru": {"t": ["рыба"], "d": ""}}
     }"#;
     let _ = init_vocabulary(VocabularyChunkData {
         chunk_01: particles.to_string(),
@@ -679,7 +682,9 @@ async fn i18n_locale_switch_renders_korean_and_vietnamese() {
 
 mod translator_popup_gate {
     use super::*;
-    use crate::test_support::{mount_with_router_and_stores, test_user};
+    use crate::test_support::{
+        mount_with_router_and_stores, require_dead_trailbase, require_tokenizer_or_skip, test_user,
+    };
 
     /// Offline precomputed entry: 魚 (Noun, vocabulary word) + が
     /// (Particle with a verified article) — the two sides of the popup
@@ -744,6 +749,507 @@ mod translator_popup_gate {
         panic!("token surface not found: {surface}");
     }
 
+    /// Settles the quick-add button while a popup is mounted.
+    /// `Some(true)` = the action is offered (enabled button);
+    /// `Some(false)` = the action is absent — word in deck (InDeck),
+    /// non-candidate, no repository, or an unfinished use case (Adding);
+    /// `None` = inconclusive — the popup went away, the read is still
+    /// pending (Checking), or the button never left that row in time.
+    /// Callers that need the deck-membership verdict must first settle
+    /// the popup's `data-deck-state` rather than read absence alone.
+    async fn wait_add_button_offer(wrapper: &web_sys::Element) -> Option<bool> {
+        // The absence verdict is only meaningful with the popup on screen:
+        // without this gate "no button yet" reads as "no button ever".
+        let mut mounted = false;
+        for _ in 0..20 {
+            tick().await;
+            if wrapper.query_selector(".token-popup").unwrap().is_some() {
+                mounted = true;
+                break;
+            }
+        }
+        if !mounted {
+            return None;
+        }
+        for _ in 0..40 {
+            tick().await;
+            crate::utils::yield_to_browser().await;
+            wrapper.query_selector(".token-popup").unwrap()?;
+            let btn = wrapper
+                .query_selector("[data-testid=\"token-popup-add-word\"]")
+                .unwrap();
+            match btn {
+                None => return Some(false),
+                Some(el) if !el.has_attribute("disabled") => return Some(true),
+                Some(_) => {},
+            }
+        }
+        None
+    }
+
+    /// Reopens the popup on a token, closing it first only when it is
+    /// open, then verifies it is mounted before returning.
+    async fn reopen_popup(wrapper: &web_sys::Element, surface: &str) {
+        if wrapper.query_selector(".token-popup").unwrap().is_some() {
+            open_popup(wrapper, surface).await;
+            for _ in 0..20 {
+                tick().await;
+                if wrapper.query_selector(".token-popup").unwrap().is_none() {
+                    break;
+                }
+            }
+        }
+        open_popup(wrapper, surface).await;
+        for _ in 0..20 {
+            tick().await;
+            crate::utils::yield_to_browser().await;
+            if wrapper.query_selector(".token-popup").unwrap().is_some() {
+                return;
+            }
+        }
+        panic!("popup did not reopen on {surface}");
+    }
+
+    /// Waits until a quick-add use case started from this popup has
+    /// returned, then reports the popup's `data-deck-state`. A fresh
+    /// popup read can report InDeck while the click's push is still
+    /// pending — only `data-add-settled` marks the return (uwuwu#1799).
+    /// `None` means the return was never observed: a state read without
+    /// that flag is not a completed use case and must never pass an
+    /// assertion about the BDD step "use case returned success".
+    async fn settled_deck_state(wrapper: &web_sys::Element) -> Option<String> {
+        for _ in 0..400 {
+            tick().await;
+            crate::utils::yield_to_browser().await;
+            let Some(popup) = wrapper.query_selector(".token-popup").unwrap() else {
+                continue;
+            };
+            let settled = popup.get_attribute("data-add-settled").unwrap_or_default();
+            if settled != "true" {
+                continue;
+            }
+            // The two attributes are batched in one reactive write;
+            // re-read the state to avoid a stale DOM snapshot between
+            // attribute reads.
+            for _ in 0..20 {
+                let state = popup.get_attribute("data-deck-state").unwrap_or_default();
+                if state != "adding" {
+                    return Some(state);
+                }
+                tick().await;
+            }
+            return None;
+        }
+        None
+    }
+
+    /// The reported bug (#1799): a word already in the deck still offers
+    /// the quick-add button. Seed the repository with 魚, not just the
+    /// AuthStore snapshot, so the gate must read the real deck.
+    #[wasm_bindgen_test]
+    async fn quick_add_hidden_for_word_already_in_deck() {
+        use crate::repository::HybridUserRepository;
+        use crate::test_support::{install_session_for_user, vocabulary_study_card};
+        use origa::traits::UserRepository;
+
+        install_test_vocabulary();
+        install_entry();
+        let mut user = test_user("deck-word");
+        let seeded = vocabulary_study_card("魚");
+        user.create_card(seeded.card().clone())
+            .expect("seed vocabulary card");
+        let repo = HybridUserRepository::new();
+        repo.save(&user).await.expect("seed user in repository");
+        let _session = install_session_for_user(&user);
+        let wrapper = create_wrapper();
+        let _mount = mount_with_router_and_stores(&wrapper, Some(user), || {
+            view! {
+                <TranslatorText
+                    text="魚が"
+                    native_language=Signal::derive(|| origa::domain::NativeLanguage::Russian)
+                />
+            }
+            .into_any()
+        });
+        wait_for_tokens(&wrapper).await;
+        open_popup(&wrapper, "魚").await;
+        let offered = wait_add_button_offer(&wrapper).await;
+        assert_eq!(
+            offered,
+            Some(false),
+            "word already in deck must not show quick-add"
+        );
+    }
+
+    /// A session whose user record is not in the repository still offers
+    /// quick-add. The deck read falls back to OutOfDeck on a missing user;
+    /// hiding the button here would block a fresh profile before its first
+    /// save (uwuwu#1799 interaction states).
+    #[wasm_bindgen_test]
+    async fn quick_add_offered_when_repository_has_no_user() {
+        use crate::repository::HybridUserRepository;
+        use crate::test_support::install_session_for_user;
+        use origa::traits::UserRepository;
+
+        install_test_vocabulary();
+        install_entry();
+        let user = test_user("no-repository-user");
+        let _session = install_session_for_user(&user);
+        // AuthStore carries the user; the repository has no record for it.
+        let repo = HybridUserRepository::new();
+        assert!(
+            repo.get_current_user().await.expect("read user").is_none(),
+            "precondition: the session has no saved user"
+        );
+        let wrapper = create_wrapper();
+        let _mount = mount_with_router_and_stores(&wrapper, Some(user), || {
+            view! {
+                <TranslatorText
+                    text="魚が"
+                    native_language=Signal::derive(|| origa::domain::NativeLanguage::Russian)
+                />
+            }
+            .into_any()
+        });
+        wait_for_tokens(&wrapper).await;
+        open_popup(&wrapper, "魚").await;
+        assert_eq!(
+            wait_add_button_offer(&wrapper).await,
+            Some(true),
+            "no saved user must not hide the quick-add action"
+        );
+    }
+
+    /// The deck read reserves the action row: on open the button is in
+    /// the DOM, disabled and hidden, so the report line does not shift.
+    /// The DOM is read right after the click, before yielding to the
+    /// browser — the resolved states remove the button entirely.
+    #[wasm_bindgen_test]
+    async fn quick_add_checking_row_reserves_space_without_offer() {
+        install_test_vocabulary();
+        install_entry();
+        let wrapper = create_wrapper();
+        let _mount =
+            mount_with_router_and_stores(&wrapper, Some(test_user("checking-row")), || {
+                view! {
+                    <TranslatorText
+                        text="魚が"
+                        native_language=Signal::derive(|| origa::domain::NativeLanguage::Russian)
+                    />
+                }
+                .into_any()
+            });
+        wait_for_tokens(&wrapper).await;
+        open_popup(&wrapper, "魚").await;
+        let popup = wrapper
+            .query_selector(".token-popup")
+            .unwrap()
+            .expect("popup mounted on the token click");
+        assert_eq!(
+            popup.get_attribute("data-deck-state").as_deref(),
+            Some("checking"),
+            "the deck read must start in Checking"
+        );
+        let button = popup
+            .query_selector("[data-testid=\"token-popup-add-word\"]")
+            .unwrap()
+            .expect("the action row is reserved while checking");
+        assert!(
+            button.has_attribute("disabled"),
+            "the checking button must not be clickable"
+        );
+        assert_eq!(
+            button.get_attribute("style").as_deref(),
+            Some("visibility: hidden"),
+            "the checking button must not flash before the deck read"
+        );
+        let separator = popup
+            .query_selector(".token-popup-report-sep")
+            .unwrap()
+            .expect("the action row separator is reserved while checking");
+        assert_eq!(
+            separator.get_attribute("style").as_deref(),
+            Some("visibility: hidden"),
+            "the checking separator must not show before the deck read"
+        );
+    }
+
+    /// Vocabulary creation persists where the gate reads (uwuwu#1799
+    /// follow-up, decomposed): `from_text` produces a card for a fixture
+    /// word, the local repository write lands, and the fresh read the
+    /// gate uses knows the word. This is the domain+repository half of
+    /// the chain; the click half (through `add_word_to_deck`) is
+    /// `quick_add_button_click_hides_the_action`. The remote push is out
+    /// of scope here (no backend in this harness; save_sync is
+    /// local-first by contract).
+    #[wasm_bindgen_test]
+    async fn from_text_card_is_visible_to_deck_gate_read() {
+        use crate::repository::HybridUserRepository;
+        use crate::test_support::install_session_for_user;
+        use origa::domain::Card;
+        use origa::traits::UserRepository;
+
+        install_test_vocabulary();
+        install_entry();
+        // The creation path tokenizes on the domain side; a runner that
+        // cannot provide the tokenizer dictionary cannot observe it.
+        if !require_tokenizer_or_skip("wasm creation test").await {
+            return;
+        }
+        let user = test_user("quick-add-create");
+        let repo = HybridUserRepository::new();
+        repo.save(&user).await.expect("seed user");
+        let _session = install_session_for_user(&user);
+
+        // Baseline: the fixture word starts out of the deck.
+        assert!(
+            !repo
+                .get_current_user()
+                .await
+                .expect("current user")
+                .expect("user exists")
+                .is_word_known("魚")
+                .is_known,
+            "fixture word must start out of the deck"
+        );
+        let from_text =
+            origa::domain::VocabularyCard::from_text("魚", &origa::domain::NativeLanguage::Russian);
+        assert!(
+            !from_text.cards.is_empty(),
+            "browser from_text must produce a card for the fixture word, skipped: {:?}",
+            from_text.skipped_no_translation
+        );
+        let mut current = repo
+            .get_current_user()
+            .await
+            .expect("current user")
+            .expect("user exists");
+        for vocab in from_text.cards {
+            current
+                .create_card(Card::Vocabulary(vocab))
+                .expect("create_card on a fresh user");
+        }
+        repo.save(&current).await.expect("local save");
+        let stored = repo
+            .get_current_user()
+            .await
+            .expect("current user")
+            .expect("user exists");
+        assert!(
+            stored.is_word_known("魚").is_known,
+            "the created card must be visible through the repository read the gate uses"
+        );
+    }
+
+    /// The UI half of the chain, through `add_word_to_deck`: clicking
+    /// the offered button runs the use case — its card becomes readable
+    /// from the repository the gate reads — and the popup closes;
+    /// reopening the popup on the same token in the same session does
+    /// not offer the action again. A click that creates no card fails
+    /// the repository poll below; a reopen that fails to mount the
+    /// popup panics in `reopen_popup` — neither link can pass vacuously.
+    #[wasm_bindgen_test]
+    async fn quick_add_button_click_hides_the_action() {
+        use crate::repository::HybridUserRepository;
+        use crate::test_support::install_session_for_user;
+        use origa::traits::UserRepository;
+        use wasm_bindgen::JsCast;
+
+        install_test_vocabulary();
+        install_entry();
+        require_dead_trailbase().await;
+        if !require_tokenizer_or_skip("wasm click test").await {
+            return;
+        }
+        let user = test_user("quick-add-click");
+        let repo = HybridUserRepository::new();
+        repo.save(&user).await.expect("seed user");
+        let _session = install_session_for_user(&user);
+        let wrapper = create_wrapper();
+        let _mount = mount_with_router_and_stores(&wrapper, Some(user), || {
+            view! {
+                <TranslatorText
+                    text="魚が"
+                    native_language=Signal::derive(|| origa::domain::NativeLanguage::Russian)
+                />
+            }
+            .into_any()
+        });
+        wait_for_tokens(&wrapper).await;
+        open_popup(&wrapper, "魚").await;
+        assert_eq!(
+            wait_add_button_offer(&wrapper).await,
+            Some(true),
+            "out-of-deck word must offer quick-add"
+        );
+        let btn = wrapper
+            .query_selector("[data-testid=\"token-popup-add-word\"]")
+            .unwrap()
+            .expect("offered add button");
+        btn.dyn_ref::<web_sys::HtmlElement>()
+            .expect("button element")
+            .click();
+        // The callback closes the popup right away (the report-button
+        // pattern); the use case runs in spawn_local.
+        for _ in 0..40 {
+            tick().await;
+            crate::utils::yield_to_browser().await;
+            if wrapper.query_selector(".token-popup").unwrap().is_none() {
+                break;
+            }
+        }
+        assert!(
+            wrapper.query_selector(".token-popup").unwrap().is_none(),
+            "the callback must close the popup"
+        );
+        // Card readability only proves the local write: save_sync writes
+        // before the remote push. The use case is complete when
+        // `data-add-settled` flips; the assertion below checks that flag.
+        let mut created = false;
+        for _ in 0..200 {
+            tick().await;
+            crate::utils::yield_to_browser().await;
+            if repo
+                .get_current_user()
+                .await
+                .expect("current user")
+                .expect("user exists")
+                .is_word_known("魚")
+                .is_known
+            {
+                created = true;
+                break;
+            }
+        }
+        assert!(
+            created,
+            "the click must create the card in the repository the gate reads"
+        );
+        reopen_popup(&wrapper, "魚").await;
+        // Card readability proves the local write, not that the use case
+        // returned: save_sync writes locally before the push, and the
+        // deck state stays `Adding` until the whole flow settles. Only
+        // the resolved `in-deck` state proves the BDD step "use case
+        // returned success → no action", and it fails a mutant whose
+        // completion handler restores `OutOfDeck`.
+        assert_eq!(
+            settled_deck_state(&wrapper).await,
+            Some(String::from("in-deck")),
+            "the use case must return and the reopened popup must show InDeck"
+        );
+        assert_eq!(
+            wait_add_button_offer(&wrapper).await,
+            Some(false),
+            "the same session must not re-offer quick-add for the added word"
+        );
+    }
+
+    /// A card written to the repository after mount (another surface in
+    /// the same session, or this button) hides the quick-add action on the
+    /// next open. No AuthStore refresh is involved (uwuwu#1799).
+    #[wasm_bindgen_test]
+    async fn quick_add_hides_after_card_written_during_session() {
+        use crate::repository::HybridUserRepository;
+        use crate::test_support::{install_session_for_user, vocabulary_study_card};
+        use origa::traits::UserRepository;
+
+        install_test_vocabulary();
+        install_entry();
+        let user = test_user("session-add");
+        let repo = HybridUserRepository::new();
+        repo.save(&user).await.expect("seed user");
+        let _session = install_session_for_user(&user);
+        let wrapper = create_wrapper();
+        let _mount = mount_with_router_and_stores(&wrapper, Some(user.clone()), || {
+            view! {
+                <TranslatorText
+                    text="魚が"
+                    native_language=Signal::derive(|| origa::domain::NativeLanguage::Russian)
+                />
+            }
+            .into_any()
+        });
+        wait_for_tokens(&wrapper).await;
+        open_popup(&wrapper, "魚").await;
+        assert_eq!(
+            wait_add_button_offer(&wrapper).await,
+            Some(true),
+            "control: the action is offered before the write"
+        );
+
+        let mut stored = repo
+            .get_current_user()
+            .await
+            .expect("read user")
+            .expect("stored user");
+        let card = vocabulary_study_card("魚");
+        stored.create_card(card.card().clone()).expect("write card");
+        repo.save(&stored).await.expect("persist card");
+
+        reopen_popup(&wrapper, "魚").await;
+        assert_eq!(
+            wait_add_button_offer(&wrapper).await,
+            Some(false),
+            "card written in the session hides quick-add on reopen"
+        );
+    }
+
+    /// Removing a card in the same session brings the action back: the
+    /// gate reads the repository, not the login-time AuthStore snapshot.
+    #[wasm_bindgen_test]
+    async fn quick_add_returns_after_card_removed_during_session() {
+        use crate::repository::HybridUserRepository;
+        use crate::test_support::{install_session_for_user, vocabulary_study_card};
+        use origa::traits::UserRepository;
+
+        install_test_vocabulary();
+        install_entry();
+        let mut user = test_user("session-remove");
+        let seeded = vocabulary_study_card("魚");
+        user.create_card(seeded.card().clone()).expect("seed card");
+        let repo = HybridUserRepository::new();
+        repo.save(&user).await.expect("seed user in repository");
+        let _session = install_session_for_user(&user);
+        let wrapper = create_wrapper();
+        let _mount = mount_with_router_and_stores(&wrapper, Some(user), || {
+            view! {
+                <TranslatorText
+                    text="魚が"
+                    native_language=Signal::derive(|| origa::domain::NativeLanguage::Russian)
+                />
+            }
+            .into_any()
+        });
+        wait_for_tokens(&wrapper).await;
+        open_popup(&wrapper, "魚").await;
+        assert_eq!(
+            wait_add_button_offer(&wrapper).await,
+            Some(false),
+            "control: the action is hidden while the card is in the deck"
+        );
+
+        let mut stored = repo
+            .get_current_user()
+            .await
+            .expect("read user")
+            .expect("stored user");
+        let card_id = *stored
+            .knowledge_set()
+            .study_cards()
+            .keys()
+            .next()
+            .expect("seeded card id");
+        stored.delete_card(card_id).expect("delete card");
+        repo.save(&stored).await.expect("persist removal");
+
+        reopen_popup(&wrapper, "魚").await;
+        assert_eq!(
+            wait_add_button_offer(&wrapper).await,
+            Some(true),
+            "card removed in the session brings quick-add back"
+        );
+    }
+
     /// Without the repository context (isolated mount) the add button is
     /// absent — the FeedbackContext pattern: no shell, no action buttons.
     #[wasm_bindgen_test]
@@ -795,15 +1301,14 @@ mod translator_popup_gate {
         });
         wait_for_tokens(&wrapper).await;
 
-        // Vocabulary token (Noun 魚): the button renders.
+        // Vocabulary token (Noun 魚): the action settles as offered after
+        // the async deck read, not as the hidden checking row.
         open_popup(&wrapper, "魚").await;
         let popup = wrapper.query_selector(".token-popup").unwrap();
         assert!(popup.is_some(), "popup opened after the token click");
-        let vocab_btn = wrapper
-            .query_selector("[data-testid=\"token-popup-add-word\"]")
-            .unwrap();
-        assert!(
-            vocab_btn.is_some(),
+        assert_eq!(
+            wait_add_button_offer(&wrapper).await,
+            Some(true),
             "vocabulary token shows the quick-add button"
         );
 

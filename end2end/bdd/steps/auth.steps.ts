@@ -32,6 +32,14 @@ Then("отображается поле email", async ({ page }) => {
   await expect(loginPage.emailInput).toBeVisible();
 });
 
+Then(
+  "подсказка поля email набрана без верхнего регистра и скрывается при фокусе",
+  async ({ page }) => {
+    const loginPage = new LoginPage(page);
+    await loginPage.expectHintPlaceholder();
+  },
+);
+
 Then("отображается поле пароля", async ({ page }) => {
   const loginPage = new LoginPage(page);
   await expect(loginPage.passwordInput).toBeVisible();

@@ -1,0 +1,9 @@
+{
+  "name": "origa-hub",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@opencode/client": "0.0.0-beta-19425",
+    "md-to-telegram": "^0.1.1"
+  }
+}

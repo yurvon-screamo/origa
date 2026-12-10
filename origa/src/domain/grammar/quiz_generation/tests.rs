@@ -287,14 +287,59 @@ mod generate_grammar_practice_questions {
     }
 
     fn add_known_vocab(ks: &mut KnowledgeSet, word: &str) {
-        let mut study_card = ks.create_card(create_known_vocab_card(word)).unwrap();
+        let study_card = ks.create_card(create_known_vocab_card(word)).unwrap();
 
         let memory = MemoryState::new(
             crate::domain::memory::Stability::new(15.0).unwrap(),
             crate::domain::memory::Difficulty::new(2.0).unwrap(),
             chrono::Utc::now(),
         );
-        study_card.apply_review(memory, Rating::Good);
+        // The card in the set, not the returned copy: a review on the
+        // copy left the fixture with new cards, and every "questions"
+        // assertion passed on an empty list.
+        ks.study_cards_mut_for_test()
+            .get_mut(study_card.card_id())
+            .expect("card in the set")
+            .apply_review(memory, Rating::Good);
+    }
+
+    /// The practice takes the FIRST part of speech of the rule. That order
+    /// is the declaration order of `PartOfSpeech`, not the hash layout of
+    /// the parsed map — the ordering itself is proven by
+    /// `apply_to_is_ordered_whatever_the_map_order_of_the_entry`
+    /// (`dictionary::grammar`), so one parse is enough here.
+    #[test]
+    fn multi_pos_rule_practice_takes_its_first_declared_part_of_speech() {
+        crate::corpus::real_dictionaries_or_skip!();
+        use rand::SeedableRng;
+
+        // Arrange: ～すぎる formats both verbs and adjectives; the first
+        // part of speech by declaration order is the verb.
+        let rule_id = Ulid::from_string("01G000000000000000WG000000").expect("rule id");
+        let rule = crate::dictionary::grammar::get_rule_by_id(&rule_id)
+            .expect("the corpus rule ～すぎる must be in the pinned corpus");
+        let mut ks = KnowledgeSet::new();
+        for word in ["食べる", "飲む", "読む"] {
+            add_known_vocab(&mut ks, word);
+        }
+        for word in ["大きい", "高い", "新しい"] {
+            add_known_vocab(&mut ks, word);
+        }
+        let mut rng = rand::rngs::StdRng::seed_from_u64(0);
+
+        // Act
+        let questions =
+            generate_grammar_practice_questions(rule, &ks, 3, &mut rng).expect("questions");
+
+        // Assert
+        assert!(!questions.is_empty(), "the practice has questions");
+        for question in &questions {
+            assert!(
+                ["食べる", "飲む", "読む"].contains(&question.word_text()),
+                "the rule takes its verb, got {}",
+                question.word_text()
+            );
+        }
     }
 
     #[test]
@@ -353,6 +398,7 @@ mod generate_grammar_practice_questions {
         let questions =
             generate_grammar_practice_questions(&rule, &ks, 5, &mut rand::rng()).unwrap();
 
+        assert_eq!(questions.len(), 5, "five known verbs — five questions");
         let words: HashSet<&str> = questions.iter().map(|q| q.word_text()).collect();
         assert_eq!(
             words.len(),
@@ -374,10 +420,10 @@ mod generate_grammar_practice_questions {
         let questions =
             generate_grammar_practice_questions(&rule, &ks, 10, &mut rand::rng()).unwrap();
 
-        assert!(
-            questions.len() <= 2,
-            "Expected at most 2 questions, got {}",
-            questions.len()
+        assert_eq!(
+            questions.len(),
+            2,
+            "two known verbs, ten requested — exactly two questions"
         );
     }
 
@@ -395,6 +441,7 @@ mod generate_grammar_practice_questions {
         let questions =
             generate_grammar_practice_questions(&rule, &ks, 3, &mut rand::rng()).unwrap();
 
+        assert_eq!(questions.len(), 3, "three known verbs — three questions");
         for q in &questions {
             let correct = &q.options[q.correct_index];
             let expected = rule.format(q.word_text(), &PartOfSpeech::Verb).unwrap();
@@ -419,6 +466,7 @@ mod generate_grammar_practice_questions {
         let questions =
             generate_grammar_practice_questions(&rule, &ks, 4, &mut rand::rng()).unwrap();
 
+        assert_eq!(questions.len(), 4, "four known verbs — four questions");
         for q in &questions {
             assert_eq!(
                 q.options.len(),

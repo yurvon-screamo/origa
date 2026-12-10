@@ -1,9 +1,14 @@
 import type { Page } from "@playwright/test";
 
 import { acquaintanceHand } from "./acquaintance-hand.ts";
+import { counterScoring } from "./counter-scoring.ts";
 import { counterDue } from "./counter-due.ts";
+import { dueCardForms } from "./due-card-forms.ts";
 import { dueCorpus } from "./due-corpus.ts";
 import { dueExamples } from "./due-examples.ts";
+import { dueGrammarQuiz } from "./due-grammar-quiz.ts";
+import { dueHardWords } from "./due-hard-words.ts";
+import { dueWords } from "./due-words.ts";
 import { fresh } from "./fresh.ts";
 import { grammarPractice } from "./grammar-practice.ts";
 import { irodoriNyuumon } from "./irodori-nyuumon.ts";
@@ -12,8 +17,8 @@ import { onboardedHistory } from "./onboarded-history.ts";
 import { onboardingStart } from "./onboarding-start.ts";
 import { onboardingSummary } from "./onboarding-summary.ts";
 import { phraseDashRun } from "./phrase-dash-run.ts";
+import { phraseListen } from "./phrase-listen.ts";
 import type { PresetId } from "./registry.ts";
-import { scoringN5 } from "./scoring-n5.ts";
 import { withWord } from "./with-word.ts";
 
 /** What a preset works with. */
@@ -37,14 +42,19 @@ export const presets: Record<PresetId, Preset> = {
   "grammar-practice": grammarPractice,
   "acquaintance-hand": acquaintanceHand,
   "counter-due": counterDue,
+  "due-card-forms": dueCardForms,
   "due-corpus": dueCorpus,
   "due-examples": dueExamples,
+  "due-grammar-quiz": dueGrammarQuiz,
+  "due-hard-words": dueHardWords,
+  "due-words": dueWords,
   onboarded,
-  "scoring-n5": scoringN5,
+  "counter-scoring": counterScoring,
   "onboarded-history": onboardedHistory,
   "irodori-nyuumon": irodoriNyuumon,
   "onboarding-summary": onboardingSummary,
   "onboarding-start": onboardingStart,
   "phrase-dash-run": phraseDashRun,
+  "phrase-listen": phraseListen,
   "with-word": withWord,
 };

@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "feedback-form",
+  "screen": "feedback-modal-reasons",
+  "route": "/lesson",
+  "viewport": "desktop",
+  "locale": "ru-RU",
+  "width": 1280,
+  "height": 800,
+  "fullPage": false,
+  "bytes": 20140,
+  "sha256": "1ea0ca51487a3183a4e164d6fa6ee72ec53529d99657608f8ad92b0d86de902f",
+  "capturedAt": "2026-12-06T08:55:45.028Z",
+  "commit": "57005b9ba188557ecd07f041290863fdb95d1f9e",
+  "baseURL": "http://localhost:2302",
+  "cdnBaseUrl": "http://localhost:8962",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/feedback-form--feedback-modal-reasons--desktop-aa7d9549.png",
+  "uploadedSha256": "aa7d95498679d7112d180afd8ac53efc811f51e7826805419e3bd24c4732159d",
+  "uploadedAt": "2026-12-02T10:32:42.783Z"
+}

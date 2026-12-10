@@ -59,7 +59,7 @@ def pos(term, country):
 
 ### Куда сохранить
 
-Срезы → `docs/marketing/research/YYYY-MM-DD-aso-slice.md` (конвенция ресёрчей); скрипт → репо маркетинга.
+Срезы → вики uwuwu `bot/Маркетинг/` (пример: `2026-10-12-aso-vi-slice`); скрипт → `marketing/vi/tools/` монорепы.
 
 ## 2. Suggestions (безключевой, быстрый доп.) — см. гайды локалей
 

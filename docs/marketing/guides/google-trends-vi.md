@@ -64,8 +64,8 @@ uv venv venv && uv pip install --python venv/bin/python pytrends "urllib3<2"
 
 ## 4. Куда сохранить
 
-- Срезы (JSON + краткие выводы): `marketing/vi/research/YYYY-MM-DD-trends-slice.md`,
-  сырые JSON рядом (`marketing/vi/tools/slice_batch_YYYY-MM-DD.json`).
+- Канон-срезы: вики uwuwu `bot/Маркетинг/` (пример: `2026-10-12-trends-vi-slice`),
+  сырые JSON — локальный workspace (`marketing/vi/tools/slice_batch_YYYY-MM-DD.json`, в git не носятся).
 - Этот гайд: `docs/marketing/guides/google-trends-vi.md` (обновлять при смене пинов/метода).
 - Воспроизводимость: параметры запуска и версия urllib3 — в шапке среза.
 

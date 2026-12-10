@@ -5,7 +5,8 @@ use crate::domain::RatingContext;
 use crate::domain::User;
 use crate::domain::value_objects::Question;
 use crate::domain::{
-    Card, CardAnswer, JlptContent, NativeLanguage, RateMode, Rating, VocabularyCard, YesNoCard,
+    Card, CardAnswer, JlptContent, LessonRandomizer, NativeLanguage, RateMode, Rating,
+    VocabularyCard, YesNoCard,
 };
 use crate::traits::UserRepository;
 use crate::use_cases::tests::fixtures::InMemoryUserRepository;
@@ -53,7 +54,11 @@ async fn yesno_journey_correct_answer_results_in_good_rating() {
     // Получаем карточки для урока
     let use_case = SelectCardsToLessonUseCase::new(&repo);
     let cards = use_case
-        .execute(NewCardPolicy::Inject, &JlptContent::new())
+        .execute(
+            NewCardPolicy::Inject,
+            &JlptContent::new(),
+            &mut LessonRandomizer::from_seed(42),
+        )
         .await
         .unwrap();
 
@@ -113,7 +118,11 @@ async fn yesno_journey_wrong_answer_results_in_again_rating() {
     // Получаем карточки для урока
     let use_case = SelectCardsToLessonUseCase::new(&repo);
     let cards = use_case
-        .execute(NewCardPolicy::Inject, &JlptContent::new())
+        .execute(
+            NewCardPolicy::Inject,
+            &JlptContent::new(),
+            &mut LessonRandomizer::from_seed(42),
+        )
         .await
         .unwrap();
 
@@ -235,7 +244,11 @@ async fn yesno_journey_transition_to_next_card_after_rating() {
     // Получаем карточки для урока
     let select_use_case = SelectCardsToLessonUseCase::new(&repo);
     let cards = select_use_case
-        .execute(NewCardPolicy::Inject, &JlptContent::new())
+        .execute(
+            NewCardPolicy::Inject,
+            &JlptContent::new(),
+            &mut LessonRandomizer::from_seed(42),
+        )
         .await
         .unwrap();
 
@@ -284,7 +297,11 @@ async fn yesno_journey_all_rating_cases(
 
     let use_case = SelectCardsToLessonUseCase::new(&repo);
     let cards = use_case
-        .execute(NewCardPolicy::Inject, &JlptContent::new())
+        .execute(
+            NewCardPolicy::Inject,
+            &JlptContent::new(),
+            &mut LessonRandomizer::from_seed(42),
+        )
         .await
         .unwrap();
     let (card_id, first_card_view) = cards.iter().next().unwrap();

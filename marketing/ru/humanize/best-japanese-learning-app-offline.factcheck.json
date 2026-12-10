@@ -1,0 +1,46 @@
+{
+  "artifact": "origa_landing/content/blog/ru/best-japanese-learning-app-offline.md",
+  "product": "origa",
+  "checked_at": "2026-10-11T00:00:00+03:00",
+  "overall_confidence": 0.95,
+  "pipeline": "desloper -> agent edits (humanize not needed: no monotone blocks)",
+  "claims": [
+    {
+      "claim": "Двуязычные словари хранятся на устройстве, загружаются с CDN при первом запуске (не bundled).",
+      "confidence": 1.0,
+      "status": "verified",
+      "sources": ["README:11", "cdn/dictionaries/ (~110M)", "EN fix 5de2b755, lead-approved"],
+      "note": "Фикс дрейфа 'встроены в приложение' внесён 2026-10-11."
+    },
+    {
+      "claim": "Фуригана генерируется локально на словарной базе (JmdictFurigana + lindera), без ML-модели.",
+      "confidence": 1.0,
+      "status": "verified",
+      "sources": ["origa/src/dictionary/furigana_dict (EN verdict 5de2b755)"],
+      "note": "Фикс дрейфа 'on-device-моделью' внесён 2026-10-11."
+    },
+    {
+      "claim": "Изменённые строки (meta_description, lastmod) не содержат продуктовых клеймов.",
+      "confidence": 1.0,
+      "status": "verified",
+      "sources": ["diff 2026-10-11: пунктуация меты + lastmod"],
+      "note": ""
+    },
+    {
+      "claim": "Origa: локальные SRS/словарь (4 языка)/OCR NDLOCR-Lite/STT Whisper/фуригана.",
+      "confidence": 1.0,
+      "status": "verified",
+      "sources": ["README.ru.md (фичи), docs/marketing/product-positioning.md"],
+      "note": "Клеймы не менялись, в проде с 2026-07-21."
+    },
+    {
+      "claim": "AnkiMobile ~$25 единоразово; Duolingo offline-уроки; WaniKani/Bunpro online-only.",
+      "confidence": 0.85,
+      "status": "verified",
+      "sources": ["ankiweb.net (AnkiMobile pricing), duolingo help center, wanikani/bunpro faq"],
+      "note": "External-клеймы не менялись; перепроверить при следующей полной ревизии статьи."
+    }
+  ],
+  "flags": ["desloper: 'значит x5'/'на самом деле x3' — FP (тема статьи), 'не только' :134 — контраст, fragment-lead :68 — формат секций"],
+  "gate": "READY"
+}

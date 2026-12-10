@@ -98,7 +98,7 @@ static REFRESH_GATE: RefreshGate = RefreshGate::new();
 /// Backoff sleep for the gate's poll loop. WASM drives the real timer;
 /// native (the test harness) yields cooperatively so `block_on` and
 /// `join!` interleave without blocking the thread.
-fn gate_sleep(ms: u32) -> Pin<Box<dyn Future<Output = ()>>> {
+pub(crate) fn gate_sleep(ms: u32) -> Pin<Box<dyn Future<Output = ()>>> {
     #[cfg(target_arch = "wasm32")]
     {
         Box::pin(gloo_timers::future::TimeoutFuture::new(ms))

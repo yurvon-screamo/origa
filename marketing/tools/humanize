@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+# humanize — переписать черновик под человеческий почерк (локальная 12B на XPU).
+# Использование:  humanize <файл.md> > готово.md    (или stdin → stdout)
+# Сервер: systemd humanizer-server на 127.0.0.1:28083.
+# Спит после 10 мин простоя — первый запрос будит модель (~40 сек), дальше быстро.
+
+import json, sys, urllib.request
+
+PF = json.load(open("/home/yurvon/models/humanizer/prompt_format.json"))
+draft = open(sys.argv[1]).read() if len(sys.argv) > 1 else sys.stdin.read()
+
+body = {
+    "prompt": PF["instr"] + "\n\n" + draft.strip() + PF["sep"],
+    "temperature": 1.0, "top_p": 0.95, "top_k": 0, "min_p": 0,
+    "repeat_penalty": 1.0, "n_predict": 2048,
+}
+req = urllib.request.Request(
+    "http://127.0.0.1:28083/completion",
+    json.dumps(body).encode("utf-8"),
+    {"Content-Type": "application/json"},
+)
+with urllib.request.urlopen(req, timeout=1800) as r:
+    print(json.load(r)["content"].strip())
