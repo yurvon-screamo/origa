@@ -305,6 +305,10 @@ fn word_identity_table_matches_the_corpus() {
         for (variant, canonical) in &expected_aliases {
             println!("    (\"{variant}\", \"{canonical}\"),");
         }
+        println!("// WORD_CANDIDATES");
+        for candidate in &expected_candidates {
+            println!("    \"{candidate}\",");
+        }
     }
 
     assert_eq!(actual_aliases, expected_aliases, "checked alias table");
