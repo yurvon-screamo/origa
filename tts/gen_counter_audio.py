@@ -39,6 +39,8 @@ import torchaudio  # noqa: E402
 
 from counter_audio_signal import load_readings  # noqa: E402
 
+MIN_VALID_SECONDS = 0.5
+
 
 def _sf_load(filepath: str, *args, **kwargs):
     data, sr = sf_lib.read(filepath, dtype="float32", always_2d=True)
