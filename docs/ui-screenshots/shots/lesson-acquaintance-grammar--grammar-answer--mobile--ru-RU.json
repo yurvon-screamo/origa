@@ -8,13 +8,13 @@
   "width": 390,
   "height": 844,
   "fullPage": false,
-  "bytes": 106004,
-  "sha256": "8ec52dd5e44c248f2d252345389e1fdd1de427619fc8741a9c43fff568712c3d",
-  "capturedAt": "2026-12-09T10:33:02.816Z",
-  "commit": "04f3d76306d2bcf537312d1ebc0905220cb09d16",
-  "baseURL": "http://localhost:1420",
-  "cdnBaseUrl": "http://localhost:8080",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-acquaintance-grammar--grammar-answer--mobile-6a090ce2.png",
-  "uploadedSha256": "6a090ce22edf8237445e9de81f138bb5f937c8585ab4afd6e7f459b3d5da99ca",
-  "uploadedAt": "2026-11-28T12:37:29.789Z"
+  "bytes": 105998,
+  "sha256": "341e956733867dc362703db2757858af0ce8b8c7ae1039d4ce99e5799bb9faba",
+  "capturedAt": "2026-12-10T23:41:49.030Z",
+  "commit": "50f5bc89a3841d76ce10bba6fa099b47ff568614",
+  "baseURL": "http://localhost:1810",
+  "cdnBaseUrl": "http://localhost:8470",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025/lesson-acquaintance-grammar--grammar-answer--mobile-341e9567.png",
+  "uploadedSha256": "341e956733867dc362703db2757858af0ce8b8c7ae1039d4ce99e5799bb9faba",
+  "uploadedAt": "2026-12-10T23:44:11.072Z"
 }
