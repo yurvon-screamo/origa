@@ -144,6 +144,51 @@ async function phraseAnswerBaseText(page: Page): Promise<string> {
 }
 
 /**
+ * The lesson header and every control must lie inside the viewport
+ * after the answer-side centering scroll (uwuwu#2249). Playwright
+ * visibility is not enough: an element scrolled above the fold still
+ * counts as visible, so the bbox is measured directly. The evaluate
+ * callback is self-contained (serialized into the page).
+ */
+async function assertLessonHeaderInViewport(page: Page): Promise<void> {
+  const boxes = await page.evaluate(() => {
+    const ids = [
+      "lesson-header",
+      "lesson-back-btn",
+      "lesson-mute-btn",
+      "lesson-report-btn",
+    ];
+    return ids.map((id) => {
+      const element = document.querySelector(`[data-testid="${id}"]`);
+      if (!element) {
+        return {
+          id,
+          top: -1,
+          bottom: -1,
+          width: 0,
+          innerHeight: window.innerHeight,
+        };
+      }
+      const rect = element.getBoundingClientRect();
+      return {
+        id,
+        top: rect.top,
+        bottom: rect.bottom,
+        width: rect.width,
+        innerHeight: window.innerHeight,
+      };
+    });
+  });
+  for (const box of boxes) {
+    if (box.top < 0 || box.bottom > box.innerHeight || box.width <= 0) {
+      throw new Error(
+        `phrase-listen: lesson header control "${box.id}" outside the viewport after centering the next button: top=${box.top.toFixed(1)} bottom=${box.bottom.toFixed(1)} innerHeight=${box.innerHeight} width=${box.width.toFixed(1)}`,
+      );
+    }
+  }
+}
+
+/**
  * Opens the answer side with a fixed control and proves that the card
  * carries one of the seeded phrases. A quiz option would be shuffled
  * over profile-dependent distractors; "Не знаю" is the same verdict on
@@ -157,10 +202,12 @@ async function capturePairedAnswer(page: Page, sink: ShotSink): Promise<void> {
   const next = page.getByTestId("lesson-card-next-btn");
   await next.waitFor({ state: "visible", timeout: 30_000 });
   // The answer side is taller than the viewport: center the marker so
-  // its whole control is in the frame. The progress strip may stay
-  // above the fold on short desktop viewports — that is product layout,
-  // not a marker problem.
+  // its whole control is in the frame. Centering must not scroll the
+  // lesson header out of the frame (uwuwu#2249): the header sticks to
+  // the top (header.rs), and the bbox assert below fails the capture
+  // if any header control leaves the viewport.
   await next.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await assertLessonHeaderInViewport(page);
   const answerText = await phraseAnswerBaseText(page);
   if (!(PAIRED_TEXTS as readonly string[]).includes(answerText)) {
     throw new Error(
