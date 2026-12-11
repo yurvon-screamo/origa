@@ -68,6 +68,10 @@ fn is_store_build() -> bool {
 // (task 20261104060604, GH #854). Registered unconditionally like
 // `request_app_review`.
 mod selftest_marker;
+// Log-safe summaries for the deep-link handler below: raw payloads/URLs
+// carry OAuth codes (`origa://auth/callback?code=…`) into Sentry Logs and
+// logcat, so every handler log line goes through this reducer (uwuwu#2293).
+mod deep_link_log;
 
 /// Returns the deep-link URL that launched (or last targeted) the current
 /// Activity. The frontend polls this on mount because the `deep-link://new-url`
@@ -273,31 +277,35 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         // listener — it bisects a stalled warm deep link between the
         // Kotlin->Rust channel and the emit->WebView delivery (task
         // #1486).
+        let payload_summary = deep_link_log::summarize_payload(payload);
         #[cfg(target_os = "android")]
         crate::android_context::logcat_info(&format!(
-            "[deep-link] host received plugin channel event: {payload}"
+            "[deep-link] host received plugin channel event: {payload_summary}"
         ));
         tracing::info!(
             "[deep-link] received 'deep-link://new-url' event, payload: {}",
-            payload
+            payload_summary
         );
 
         if let Ok(urls) = serde_json::from_str::<Vec<String>>(payload) {
             tracing::info!("[deep-link] parsed {} url(s) from payload", urls.len());
             for url in &urls {
-                tracing::info!("[deep-link] checking url: {}", url);
+                tracing::info!(
+                    "[deep-link] checking url: {}",
+                    deep_link_log::summarize_url(url)
+                );
                 if url.starts_with("origa://") {
                     tracing::info!(
                         "[deep-link] emitting 'deep-link-received' with url: {}",
-                        url
+                        deep_link_log::summarize_url(url)
                     );
                     let _ = handle_for_event.emit("deep-link-received", url);
                 }
             }
         } else {
             tracing::error!(
-                "[deep-link] failed to parse payload as Vec<String>: {}",
-                payload
+                "[deep-link] failed to parse payload as Vec<String> ({} bytes)",
+                payload.len()
             );
         }
     });
