@@ -183,7 +183,6 @@ Then(
       const r = last.getBoundingClientRect();
       const b = barEl.getBoundingClientRect();
       return {
-        count: els.length,
         top: r.top,
         bottom: r.bottom,
         barTop: b.top,
@@ -198,6 +197,13 @@ Then(
       `elements [data-testid="${testId}"] must be rendered`,
     ).not.toBeNull();
     const m = probe!;
+    // Without overflow the max-scroll gap passes vacuously (same guard as
+    // the home reserve step above): a page that stops overflowing the
+    // viewport would hide a broken clearance behind a green check.
+    expect(
+      m.scrollable,
+      `page with last ${testId} must overflow the viewport, otherwise the max-scroll gap below passes vacuously (gap=${m.gap.toFixed(1)})`,
+    ).toBe(true);
     expect(
       m.top,
       `last ${testId} must be inside the viewport at max scroll (gap=${m.gap.toFixed(1)}, scrollable=${m.scrollable})`,
