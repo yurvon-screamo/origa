@@ -1,14 +1,14 @@
 use super::super::shared::{
     CardStatus, DeleteRequest, create_delete_callback, create_mark_as_known_callback,
-    format_answer_text, split_gloss_senses,
+    format_answer_text,
 };
-use super::kanji_detail_parts::{KanjiDetailHeroCard, MobileOverview};
+use super::kanji_detail_parts::{GlossSenseList, KanjiDetailHeroCard, MobileOverview};
 use crate::i18n::use_i18n;
 use crate::repository::HybridUserRepository;
 use crate::ui_components::{
     CardActionBar, DeleteConfirmModal, FsrsMetrics, FuriganaText, KanjiDrawingPractice,
-    KanjiViewMode, KanjiWritingSection, LoadingOverlay, MarkdownText, ReadingGroup, TabItem, Tabs,
-    Tag, Text, TextSize, TypographyVariant,
+    KanjiViewMode, KanjiWritingSection, LoadingOverlay, ReadingGroup, TabItem, Tabs, Tag, Text,
+    TextSize, TypographyVariant,
 };
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -397,18 +397,7 @@ pub fn KanjiDetail() -> impl IntoView {
                                                                     <FuriganaText text=word.clone() known_kanji=known_kanji.get()/>
                                                                 </div>
                                                                 <div class="kanji-vocab-item-meaning">
-                                                                    <ul class="list-none">
-                                                                        {split_gloss_senses(&meaning)
-                                                                            .into_iter()
-                                                                            .map(|sense| {
-                                                                                view! {
-                                                                                    <li>
-                                                                                        <MarkdownText content=Signal::derive(move || sense.clone()) known_kanji=known_kanji.get()/>
-                                                                                    </li>
-                                                                                }
-                                                                            })
-                                                                            .collect_view()}
-                                                                    </ul>
+                                                                    <GlossSenseList meaning=meaning.clone() known_kanji=known_kanji/>
                                                                 </div>
                                                             </div>
                                                         </div>
