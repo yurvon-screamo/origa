@@ -70,67 +70,6 @@ fn get_type_icon(set_type: &str) -> Option<String> {
     }
 }
 
-fn format_word_count(i18n: I18nContext<Locale>, count: usize) -> String {
-    let summary = i18n.get_keys_untracked().onboarding().summary();
-    if count == 0 {
-        return summary.no_words_count().inner().to_string();
-    }
-    match i18n.get_locale_untracked() {
-        Locale::ru => {
-            let template = match count % 10 {
-                1 if count % 100 != 11 => summary.word_single().inner(),
-                2..=4 if !(12..=14).contains(&(count % 100)) => summary.word_dual().inner(),
-                _ => summary.word_plural().inner(),
-            };
-            template.to_string().replace("{count}", &count.to_string())
-        },
-        Locale::en => {
-            let template = if count == 1 {
-                summary.word_single().inner()
-            } else {
-                summary.word_plural().inner()
-            };
-            template.to_string().replace("{count}", &count.to_string())
-        },
-        // Korean and Vietnamese have no plural inflection: one template
-        // covers every count.
-        Locale::ko | Locale::vi => summary
-            .word_plural()
-            .inner()
-            .to_string()
-            .replace("{count}", &count.to_string()),
-    }
-}
-
-fn format_set_count(i18n: I18nContext<Locale>, count: usize) -> String {
-    let summary = i18n.get_keys_untracked().onboarding().summary();
-    match i18n.get_locale_untracked() {
-        Locale::ru => {
-            let template = match count % 10 {
-                1 if count % 100 != 11 => summary.set_single().inner(),
-                2..=4 if !(12..=14).contains(&(count % 100)) => summary.set_dual().inner(),
-                _ => summary.set_plural().inner(),
-            };
-            template.to_string().replace("{count}", &count.to_string())
-        },
-        Locale::en => {
-            let template = if count == 1 {
-                summary.set_single().inner()
-            } else {
-                summary.set_plural().inner()
-            };
-            template.to_string().replace("{count}", &count.to_string())
-        },
-        // Korean and Vietnamese have no plural inflection: one template
-        // covers every count.
-        Locale::ko | Locale::vi => summary
-            .set_plural()
-            .inner()
-            .to_string()
-            .replace("{count}", &count.to_string()),
-    }
-}
-
 #[component]
 pub fn SummaryStep(#[prop(optional, into)] test_id: Signal<String>) -> impl IntoView {
     let i18n = use_i18n();
@@ -201,7 +140,7 @@ pub fn SummaryStep(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                             let count = total_count.get();
                             let word_count = total_word_count.get();
                             i18n_for_summary.get_keys().onboarding().summary().selected_count().inner().to_string()
-                                .replace("{sets_count}", &count.to_string())
+                                .replace("{sets}", &format_set_count(i18n_for_summary, count))
                                 .replace("{words}", &format_word_count(i18n_for_summary, word_count))
                         }}
                     </Text>
