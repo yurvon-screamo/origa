@@ -52,6 +52,35 @@ export const lessonCardReversedScenario: ShotScenario = {
       .locator('[data-testid="lesson-card-root"]')
       .innerText();
     expect(answer, "the reversed answer is the Japanese word").toMatch(CJK);
+    // uwuwu#2251: the «Ответ:» label stands over the Japanese answer
+    // heading (H2 class), not over the translations under the divider.
+    const labelOrder = await page.evaluate(() => {
+      const root = document.querySelector('[data-testid="lesson-card-root"]');
+      if (!root) return { orderOk: false, headingClass: "" };
+      const label = Array.from(root.querySelectorAll("*")).find(
+        (el) => (el.textContent ?? "").trim() === "Ответ:",
+      );
+      const heading = Array.from(
+        root.querySelectorAll(".heading-h2, .heading-h3"),
+      ).find((el) => (el.textContent ?? "").includes("読"));
+      if (!label || !heading) {
+        return { orderOk: false, headingClass: heading?.className ?? "" };
+      }
+      // DOCUMENT_POSITION_FOLLOWING (4): the heading follows the label.
+      return {
+        orderOk:
+          (label.compareDocumentPosition(heading) & 4) !== 0,
+        headingClass: heading.className,
+      };
+    });
+    expect(
+      labelOrder.orderOk,
+      "the «Ответ:» label precedes the Japanese answer heading in the DOM",
+    ).toBe(true);
+    expect(
+      labelOrder.headingClass,
+      "the reversed answer heading is H2",
+    ).toContain("heading-h2");
     await page.waitForTimeout(700);
     await sink.shot("card-reversed-answer", {
       marker: "lesson-rating-btn-again",
