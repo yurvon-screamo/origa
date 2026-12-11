@@ -647,7 +647,7 @@ def test_a_merged_base_with_a_moved_unchanged_frame_is_green(tmp_path: Path) -> 
         frame: {"changed": False, "pixelDigest": "d" * 64}
         for frame in ("one--one--mobile--ru-RU", "two--two--mobile--ru-RU")
     }
-    _write_proof(root, base, verdicts, scope="full")
+    relpath = _write_proof(root, base, verdicts, scope="full")
     _commit_all(root, "proof")
     # Master moves a frame; the branch has already merged it.
     (root / ss.STORE_DIR / "app-store/one--ru.png").write_bytes(_png(500, 900))
@@ -991,7 +991,7 @@ def test_check_catches_a_rewritten_slotless_frame(tmp_path: Path) -> None:
             key,
         )
     }
-    relpath = _write_proof(root, base, verdicts, scope="full")
+    _write_proof(root, base, verdicts, scope="full")
     _commit_all(root, "proof")
     (root / ss.BASE_IMAGES_RELPATH / f"{key}.png").write_bytes(_png(500, 900))
     _commit_all(root, "rewrite slotless image")
