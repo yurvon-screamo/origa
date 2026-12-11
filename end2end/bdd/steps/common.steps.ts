@@ -167,6 +167,48 @@ Then("контент заканчивается выше нижней панел
   expect(gap as number).toBeGreaterThanOrEqual(16);
 });
 
+Then(
+  "последний элемент {string} заканчивается выше нижней панели навигации с зазором на максимальном скролле",
+  async ({ page }, testId: string) => {
+    const bar = page.getByTestId("bottom-tab");
+    await expect(bar).toBeVisible({ timeout: 10_000 });
+    await page.evaluate(() =>
+      window.scrollTo(0, document.documentElement.scrollHeight),
+    );
+    const probe = await page.evaluate((tid) => {
+      const els = document.querySelectorAll(`[data-testid="${tid}"]`);
+      const last = els[els.length - 1];
+      const barEl = document.querySelector('[data-testid="bottom-tab"]');
+      if (!last || !barEl) return null;
+      const r = last.getBoundingClientRect();
+      const b = barEl.getBoundingClientRect();
+      return {
+        count: els.length,
+        top: r.top,
+        bottom: r.bottom,
+        barTop: b.top,
+        gap: b.top - r.bottom,
+        scrollable:
+          document.documentElement.scrollHeight >
+          document.documentElement.clientHeight,
+      };
+    }, testId);
+    expect(
+      probe,
+      `elements [data-testid="${testId}"] must be rendered`,
+    ).not.toBeNull();
+    const m = probe!;
+    expect(
+      m.top,
+      `last ${testId} must be inside the viewport at max scroll (gap=${m.gap.toFixed(1)}, scrollable=${m.scrollable})`,
+    ).toBeGreaterThanOrEqual(0);
+    expect(
+      m.gap,
+      `last ${testId} must end at least 16px above the bottom tab bar at max scroll (gap=${m.gap.toFixed(1)}, scrollable=${m.scrollable})`,
+    ).toBeGreaterThanOrEqual(16);
+  },
+);
+
 Then("метрики FSRS скрыты на мобильном устройстве", async ({ page }) => {
   await expect(page.getByTestId(/fsrs.*metric/)).not.toBeVisible({
     timeout: 5_000,
