@@ -203,7 +203,6 @@ async fn task2251_phrase_result_has_no_instruction_and_translation_once() {
                 on_dont_know=Callback::new(|()| {})
                 dont_know_selected=false
                 phrase_text=Some("今年の夏は！海！".to_string())
-                phrase_translation=Some(TRANSLATION.to_string())
                 known_kanji=Signal::derive(HashSet::new)
                 waiting_for_next=Signal::from(false)
                 on_next_card=Callback::new(|()| {})
@@ -2038,7 +2037,6 @@ async fn phrase_card_view_renders_options_and_quiz_tags() {
                 on_dont_know=Callback::new(|()| {})
                 dont_know_selected=false
                 phrase_text=Some("これはペンです".to_string())
-                phrase_translation=Some("Это ручка".to_string())
                 known_kanji=Signal::derive(HashSet::new)
                 waiting_for_next=Signal::from(false)
                 on_next_card=Callback::new(|()| {})
@@ -2088,7 +2086,6 @@ async fn phrase_card_view_result_shows_next_button() {
                 on_dont_know=Callback::new(|()| {})
                 dont_know_selected=false
                 phrase_text=Some("これはペンです".to_string())
-                phrase_translation=Some("Это ручка".to_string())
                 known_kanji=Signal::derive(HashSet::new)
                 waiting_for_next=Signal::from(true)
                 on_next_card=Callback::new(|()| {})
