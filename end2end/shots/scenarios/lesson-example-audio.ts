@@ -78,9 +78,7 @@ export const lessonExampleAudioScenario: ShotScenario = {
         // #2253: the audio-mode marker is the central `play` button
         // inside the card; the header button (`lesson-example-audio`)
         // shows only on the answer side and would be a wrong wait here.
-        if (
-          !(await isVisible(current.getByTestId("play"), AUDIO_WAIT_MS))
-        ) {
+        if (!(await isVisible(current.getByTestId("play"), AUDIO_WAIT_MS))) {
           return [];
         }
         if (await questionReadsAsText(current)) return [];
