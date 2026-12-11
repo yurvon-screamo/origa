@@ -35,6 +35,436 @@ use crate::test_support::{
 wasm_bindgen_test_configure!(run_in_browser);
 
 // ═══════════════════════════════════════════════════════════════════════
+// uwuwu#2251: answer-screen defects (audit uwuwu#2247)
+// ═══════════════════════════════════════════════════════════════════════
+
+/// Count elements in the subtree whose computed left border is the 4px
+/// accent. Structural 1px borders (row tag, dashed missed-mark) are
+/// excluded by construction (uwuwu#2251, review C1).
+fn accent_border_count(root: &web_sys::Element) -> usize {
+    let window = web_sys::window().expect("window in browser test");
+    let mut count = if computed_border_left_width(root) == "4px" {
+        1
+    } else {
+        0
+    };
+    if let Ok(all) = root.query_selector_all("*") {
+        for i in 0..all.length() {
+            let Some(el) = all
+                .get(i)
+                .and_then(|n| n.dyn_into::<web_sys::Element>().ok())
+            else {
+                continue;
+            };
+            if computed_border_left_width(&el) == "4px" {
+                count += 1;
+            }
+        }
+    }
+    let _ = window;
+    count
+}
+
+fn computed_border_left_width(element: &web_sys::Element) -> String {
+    web_sys::window()
+        .expect("window in browser test")
+        .get_computed_style(element)
+        .expect("computed style resolves")
+        .expect("style exists")
+        .get_property_value("border-left-width")
+        .unwrap_or_default()
+}
+
+fn normalized_text(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn count_occurrences(haystack: &str, needle: &str) -> usize {
+    if needle.is_empty() {
+        return 0;
+    }
+    haystack.match_indices(needle).count()
+}
+
+// Slice 1: only the strip root keeps the verdict-colored 4px border;
+// ledger rows lose their per-row accent (all row kinds — single, multi,
+// yes/no, phrase). The single incorrect outcome is the audit frame.
+#[wasm_bindgen_test]
+async fn task2251_strip_single_incorrect_has_one_accent_border() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <QuizFeedbackStrip
+                verdict=LedgerVerdict::Incorrect
+                rows=vec![
+                    LedgerRow {
+                        text: "のむ".to_string(),
+                        tag: Some("ON".to_string()),
+                        kind: LedgerRowKind::YourAnswerWrong,
+                    },
+                    LedgerRow {
+                        text: "たべる".to_string(),
+                        tag: None,
+                        kind: LedgerRowKind::CorrectAnswer,
+                    },
+                ]
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let strip = wrapper
+        .query_selector("[data-testid=\"quiz-feedback-strip\"]")
+        .ok()
+        .flatten()
+        .expect("strip must render");
+    assert_eq!(
+        accent_border_count(&strip),
+        1,
+        "exactly one 4px accent border in the strip subtree (the root); got text: {}",
+        strip.text_content().unwrap_or_default()
+    );
+    assert_eq!(
+        computed_border_left_width(&strip),
+        "4px",
+        "the strip root itself keeps the verdict border"
+    );
+}
+
+// Slice 1, multi-quiz scope (review C2): selected-correct, missed
+// (dashed + tag) and extra-selected rows — still exactly one accent.
+#[wasm_bindgen_test]
+async fn task2251_strip_multi_rows_have_one_accent_border() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <QuizFeedbackStrip
+                verdict=LedgerVerdict::Errors
+                count=Some((1, 2))
+                rows=vec![
+                    LedgerRow {
+                        text: "シツ".to_string(),
+                        tag: Some("ON".to_string()),
+                        kind: LedgerRowKind::SelectedCorrect,
+                    },
+                    LedgerRow {
+                        text: "むろ".to_string(),
+                        tag: Some("KUN".to_string()),
+                        kind: LedgerRowKind::Missed,
+                    },
+                    LedgerRow {
+                        text: "ギュウ".to_string(),
+                        tag: None,
+                        kind: LedgerRowKind::ExtraSelected,
+                    },
+                ]
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let strip = wrapper
+        .query_selector("[data-testid=\"quiz-feedback-strip\"]")
+        .ok()
+        .flatten()
+        .expect("strip must render");
+    assert_eq!(
+        accent_border_count(&strip),
+        1,
+        "multi rows must not add accent borders; got text: {}",
+        strip.text_content().unwrap_or_default()
+    );
+}
+
+// Slice 2: the listening result shows neither the question instruction
+// nor a second copy of the translation. The correct option text is the
+// multi-sentence translation; equality is normalized visible text
+// (review L1).
+#[wasm_bindgen_test]
+async fn task2251_phrase_result_has_no_instruction_and_translation_once() {
+    const TRANSLATION: &str = "Этим летом — море! Поехали к морю!";
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <PhraseCardView
+                card_type=super::card_type::CardType::Phrase
+                audio_file="test.opus".to_string()
+                options=vec![
+                    origa::domain::QuizOption::new(TRANSLATION.to_string(), true, None),
+                    origa::domain::QuizOption::new("Зимой — лыжи.".to_string(), false, None),
+                ]
+                show_result=Signal::from(true)
+                selected_option=Some(0)
+                on_select_option=Callback::new(|_: usize| {})
+                on_dont_know=Callback::new(|()| {})
+                dont_know_selected=false
+                phrase_text=Some("今年の夏は！海！".to_string())
+                phrase_translation=Some(TRANSLATION.to_string())
+                known_kanji=Signal::derive(HashSet::new)
+                waiting_for_next=Signal::from(false)
+                on_next_card=Callback::new(|()| {})
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let page = normalized_text(&wrapper.text_content().unwrap_or_default());
+    assert!(
+        !page.contains("Choose the correct answer:"),
+        "the question instruction must not repeat on the result; got: {page}"
+    );
+    assert_eq!(
+        count_occurrences(&page, &normalized_text(TRANSLATION)),
+        1,
+        "the translation must be shown exactly once; got: {page}"
+    );
+}
+
+// Slice 3: on a reversed card the «Answer:» label stands over the
+// Japanese answer heading (raised to H2), translations below the
+// divider stay unlabeled.
+#[wasm_bindgen_test]
+async fn task2251_reversed_answer_label_precedes_japanese_heading() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <LessonCardAnswer
+                question_text="読む".to_string()
+                answer_text="читать".to_string()
+                answer_translations=Some(vec!["читать".to_string()])
+                answer_description=None
+                is_expanded=RwSignal::new(false)
+                needs_collapse=RwSignal::new(false)
+                content_ref=NodeRef::new()
+                on_toggle=Callback::new(|_: ()| {})
+                is_kanji=false
+                is_phrase=false
+                is_reversed=true
+                is_counter=false
+                on_readings=None
+                kun_readings=None
+                radicals=None
+                example_words=None
+                grammar_info=None
+                known_kanji=Signal::from(HashSet::new())
+                native_language=origa::domain::NativeLanguage::Russian
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let all = wrapper.query_selector_all("*").expect("all elements");
+    let mut label: Option<web_sys::Element> = None;
+    let mut heading: Option<web_sys::Element> = None;
+    for i in 0..all.length() {
+        let Some(el) = all
+            .get(i)
+            .and_then(|n| n.dyn_into::<web_sys::Element>().ok())
+        else {
+            continue;
+        };
+        let text = el.text_content().unwrap_or_default();
+        let trimmed = text.trim();
+        if trimmed == "Answer:" {
+            label = Some(el.clone());
+        }
+        if (el.tag_name() == "H2" || el.tag_name() == "H3") && text.contains("読む") {
+            heading = Some(el.clone());
+        }
+    }
+    let label = label.expect("the Answer label must render");
+    let heading = heading.expect("the Japanese answer heading must render");
+    assert_eq!(
+        heading.tag_name(),
+        "H2",
+        "the reversed answer heading is H2, like the front question"
+    );
+    // DOCUMENT_POSITION_FOLLOWING (4): the heading follows the label.
+    let position = label.compare_document_position(&heading);
+    assert_ne!(
+        position & 4,
+        0,
+        "the «Answer:» label must precede the Japanese answer in the DOM"
+    );
+    let page = wrapper.text_content().unwrap_or_default();
+    assert_eq!(
+        count_occurrences(&normalized_text(&page), "Answer:"),
+        1,
+        "the label renders exactly once; got: {page}"
+    );
+}
+
+fn yesno_statement(wrapper: &web_sys::Element) -> web_sys::Element {
+    wrapper
+        .query_selector("[data-testid=\"yesno-statement\"]")
+        .unwrap()
+        .expect("the statement must be visible on the result")
+}
+
+// Slice 4 (audit-sanctioned variant A): a correct claim stays visible
+// on the result, marked ✓, not struck through.
+#[wasm_bindgen_test]
+async fn task2251_yesno_correct_claim_visible_with_check_mark() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <YesNoCardView
+                yesno_card=yesno_fixture(true)
+                show_result=Signal::from(true)
+                selected_answer=Some(false)
+                on_answer=Callback::new(|_: bool| {})
+                on_dont_know=Callback::new(|()| {})
+                dont_know_selected=Signal::from(false)
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let statement = yesno_statement(&wrapper);
+    let text = statement.text_content().unwrap_or_default();
+    assert!(
+        text.contains("✓"),
+        "a correct claim carries the ✓ truth mark; got: {text}"
+    );
+    let style = web_sys::window()
+        .unwrap()
+        .get_computed_style(&statement)
+        .unwrap()
+        .unwrap();
+    assert!(
+        !style
+            .get_property_value("text-decoration-line")
+            .unwrap_or_default()
+            .contains("line-through"),
+        "a correct claim is not struck through"
+    );
+}
+
+// Slice 4: a false claim stays visible, struck through with the ✕ mark.
+#[wasm_bindgen_test]
+async fn task2251_yesno_false_claim_struck_through_with_cross_mark() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <YesNoCardView
+                yesno_card=yesno_fixture(false)
+                show_result=Signal::from(true)
+                selected_answer=Some(true)
+                on_answer=Callback::new(|_: bool| {})
+                on_dont_know=Callback::new(|()| {})
+                dont_know_selected=Signal::from(false)
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let statement = yesno_statement(&wrapper);
+    let text = statement.text_content().unwrap_or_default();
+    assert!(
+        text.contains("✕"),
+        "a false claim carries the ✕ mark; got: {text}"
+    );
+    let style = web_sys::window()
+        .unwrap()
+        .get_computed_style(&statement)
+        .unwrap()
+        .unwrap();
+    assert!(
+        style
+            .get_property_value("text-decoration-line")
+            .unwrap_or_default()
+            .contains("line-through"),
+        "a false claim is struck through"
+    );
+}
+
+// Slice 5 (class contract; geometry is proven in the shots scenario):
+// the radicals row stacks on mobile and the chip aligns to the top.
+#[wasm_bindgen_test]
+async fn task2251_radicals_row_stacks_on_mobile_and_chip_aligns_top() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <KanjiCardDetails
+                kanji="私".to_string()
+                name="я".to_string()
+                radicals=Some(vec![RadicalDisplay {
+                    symbol: '禾',
+                    name: "зерно".to_string(),
+                    description: "растение с колосьями".to_string(),
+                }])
+                example_words=None
+                on_readings=None
+                kun_readings=None
+                known_kanji=Signal::derive(HashSet::new)
+                native_language=origa::domain::NativeLanguage::Russian
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    wrapper
+        .query_selector("[data-testid=\"kanji-details-toggle\"]")
+        .unwrap()
+        .expect("details toggle must render")
+        .unchecked_into::<web_sys::HtmlElement>()
+        .click();
+    tick().await;
+
+    let page = wrapper.text_content().unwrap_or_default();
+    let divs = wrapper.query_selector_all("div").unwrap();
+    let mut row: Option<web_sys::Element> = None;
+    let mut chip: Option<web_sys::Element> = None;
+    for i in 0..divs.length() {
+        let Some(el) = divs
+            .get(i)
+            .and_then(|n| n.dyn_into::<web_sys::Element>().ok())
+        else {
+            continue;
+        };
+        let class = el.class_name();
+        let text = el.text_content().unwrap_or_default();
+        if row.is_none() && class.contains("flex") && text.contains("禾") {
+            row = Some(el.clone());
+        }
+        if chip.is_none()
+            && class.contains("flex")
+            && class.contains("px-2")
+            && text.contains("禾")
+            && text.contains("зерно")
+        {
+            chip = Some(el);
+        }
+    }
+    let row = row.expect("the radicals row must render");
+    let row_class = row.class_name();
+    assert!(
+        row_class.contains("flex-col") && row_class.contains("sm:flex-row"),
+        "the radicals row stacks below sm and rows from sm up; got class: {row_class}, page: {page}"
+    );
+
+    let chip = chip.expect("the radical chip must render");
+    let chip_class = chip.class_name();
+    assert!(
+        chip_class.contains("items-start") && !chip_class.contains("items-center"),
+        "the radical chip aligns the glyph to the top; got class: {chip_class}"
+    );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
 // KanjiCardDetails: radical translation degradation
 // ═══════════════════════════════════════════════════════════════════════
 
