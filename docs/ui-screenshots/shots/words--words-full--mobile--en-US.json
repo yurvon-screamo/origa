@@ -9,12 +9,12 @@
   "height": 846,
   "fullPage": true,
   "bytes": 150726,
-  "sha256": "a84bcfed61f1f54f8fb92ea1b8e882b0c4c734ff09f267d2e65af3c07612c7a5",
-  "capturedAt": "2026-12-11T13:15:35.076Z",
-  "commit": "24af20a295695697676da2f805a31c6bb5b2e96a",
-  "baseURL": "http://localhost:1810",
-  "cdnBaseUrl": "http://localhost:8470",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-store-en-r4/words--words-full--mobile-a84bcfed.png",
-  "uploadedSha256": "a84bcfed61f1f54f8fb92ea1b8e882b0c4c734ff09f267d2e65af3c07612c7a5",
-  "uploadedAt": "2026-12-11T13:15:43.272Z"
+  "sha256": "dee8e50e0d2e2fa1202c9559df96bbf8ff80220ad6691d50c296249fd0c47cac",
+  "capturedAt": "2026-12-11T13:23:05.460Z",
+  "commit": "1d9e7c1610c38cea8b17b0496f7d1b30d9da770c",
+  "baseURL": "http://localhost:2035",
+  "cdnBaseUrl": "http://localhost:8695",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words-full--mobile-07600aa0.png",
+  "uploadedSha256": "07600aa073ff3cc3a107f378f5fbfb1e2b61bd66b1ef4ca19414e212085fb015",
+  "uploadedAt": "2026-12-08T03:53:03.070Z"
 }
