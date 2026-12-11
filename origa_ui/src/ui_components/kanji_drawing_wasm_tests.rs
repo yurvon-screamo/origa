@@ -537,3 +537,174 @@ async fn drawing_large_display_maps_screen_pointer_to_logical_stroke() {
     purge_kanji_art(&cache, &art_path).await;
     reset_kanji_art_state();
 }
+
+/// Builds and dispatches a real JS PointerEvent (see the large-display
+/// test for why Reflect instead of web_sys::PointerEventInit).
+fn dispatch_pointer(canvas: &web_sys::HtmlCanvasElement, kind: &str, x: f64, y: f64) {
+    let window = web_sys::window().expect("window");
+    let ctor = js_sys::Reflect::get(
+        window.as_ref(),
+        &wasm_bindgen::JsValue::from_str("PointerEvent"),
+    )
+    .expect("PointerEvent constructor")
+    .dyn_into::<js_sys::Function>()
+    .expect("PointerEvent is a constructor");
+    let init = js_sys::Object::new();
+    for (key, value) in [
+        ("clientX", wasm_bindgen::JsValue::from_f64(x)),
+        ("clientY", wasm_bindgen::JsValue::from_f64(y)),
+        ("bubbles", wasm_bindgen::JsValue::from_bool(true)),
+    ] {
+        js_sys::Reflect::set(&init, &wasm_bindgen::JsValue::from_str(key), &value)
+            .expect("set init");
+    }
+    let args = js_sys::Array::new();
+    args.push(&wasm_bindgen::JsValue::from_str(kind));
+    args.push(&init.into());
+    let ev = js_sys::Reflect::construct(&ctor, &args).expect("construct PointerEvent");
+    let ev: web_sys::Event = ev.dyn_into().expect("event");
+    canvas.dispatch_event(&ev).expect("dispatch");
+}
+
+/// Draws the seeded single stroke (`M 20 20 L 80 80`) at the screen
+/// positions corresponding to its logical coordinates.
+fn draw_seeded_stroke(canvas: &web_sys::HtmlCanvasElement) {
+    let rect = canvas.get_bounding_client_rect();
+    let screen_of = |logical_x: f64, logical_y: f64| {
+        (
+            rect.left() + logical_x / 320.0 * rect.width(),
+            rect.top() + logical_y / 320.0 * rect.height(),
+        )
+    };
+    let scale = 320.0 / 109.0;
+    let (x0, y0) = (20.0 * scale, 20.0 * scale);
+    let (x1, y1) = (80.0 * scale, 80.0 * scale);
+    let steps = 20;
+    let (sx, sy) = screen_of(x0, y0);
+    dispatch_pointer(canvas, "pointerdown", sx, sy);
+    let (mut sx, mut sy) = (sx, sy);
+    for i in 1..=steps {
+        let frac = i as f64 / steps as f64;
+        (sx, sy) = screen_of(x0 + (x1 - x0) * frac, y0 + (y1 - y0) * frac);
+        dispatch_pointer(canvas, "pointermove", sx, sy);
+    }
+    dispatch_pointer(canvas, "pointerup", sx, sy);
+}
+
+fn button_disabled(wrapper: &web_sys::Element, test_id: &str) -> Option<bool> {
+    let el = wrapper
+        .query_selector(&format!("[data-testid=\"{test_id}\"]"))
+        .ok()??;
+    el.dyn_ref::<web_sys::HtmlButtonElement>()
+        .map(|btn| btn.disabled())
+}
+
+/// Result-review round for #2253: the plan's red test enumerated
+/// clicks the first implementation's tests never performed. This
+/// test clicks Hint (toggle on/off, observed via the Olive variant
+/// bound to the toggle state), completes the stroke, then clicks
+/// Clear and pins the reset contract: back to stroke one (Hint
+/// live, Clear disabled again) and the canvas interactive again.
+#[wasm_bindgen_test]
+async fn drawing_hint_and_clear_clicks_toggle_and_reset() {
+    reset_kanji_art_state();
+    clear_cdn_unreachable();
+    mark_cdn_unreachable("test");
+    let _guard = UnreachableGuard;
+
+    let cache = open_cache().await;
+    let art_path = format!("kanji_animations/{}.svg", urlencoding::encode(KANJI));
+    seed_kanji_art(&cache, &art_path).await;
+
+    let executor_wrapper = crate::test_support::create_wrapper();
+    crate::test_support::mount_to_wrapper(&executor_wrapper, move || {
+        view! { <div data-testid="kanji-drawing-test-executor"></div> }.into_any()
+    });
+
+    let wrapper = crate::test_support::create_wrapper();
+    crate::test_support::mount_with_i18n(&wrapper, move || {
+        view! {
+            <KanjiDrawingPractice kanji={KANJI.to_string()} test_id="drawing" />
+        }
+        .into_any()
+    });
+
+    let settled = wait_for(|| button_disabled(&wrapper, "drawing-hint-btn") == Some(false)).await;
+    assert!(settled, "art must resolve; DOM: {}", wrapper.inner_html());
+    for _ in 0..10 {
+        tick().await;
+    }
+
+    let click = |test_id: &str| {
+        wrapper
+            .query_selector(&format!("[data-testid=\"{test_id}\"]"))
+            .unwrap()
+            .expect("button present")
+            .dyn_into::<web_sys::HtmlElement>()
+            .unwrap()
+            .click();
+    };
+    let hint_class = || {
+        wrapper
+            .query_selector("[data-testid=\"drawing-hint-btn\"]")
+            .unwrap()
+            .expect("hint button")
+            .class_name()
+    };
+
+    // Hint toggles on (Olive variant) and back off.
+    click("drawing-hint-btn");
+    tick().await;
+    assert!(
+        hint_class().contains("btn-olive"),
+        "first Hint click must switch the toggle on; class: {}",
+        hint_class()
+    );
+    click("drawing-hint-btn");
+    tick().await;
+    assert!(
+        !hint_class().contains("btn-olive"),
+        "second Hint click must switch the toggle off; class: {}",
+        hint_class()
+    );
+
+    // Complete the seeded stroke, then Clear must reset to stroke
+    // one: Hint live again, Clear disabled again, canvas inert-off.
+    let canvas = wrapper
+        .query_selector(".kanji-drawing-canvas")
+        .unwrap()
+        .expect("canvas")
+        .dyn_into::<web_sys::HtmlCanvasElement>()
+        .expect("canvas element");
+    draw_seeded_stroke(&canvas);
+    tick().await;
+    let completed = wait_for(|| {
+        button_disabled(&wrapper, "drawing-hint-btn") == Some(true)
+            && button_disabled(&wrapper, "drawing-clear-btn") == Some(false)
+    })
+    .await;
+    assert!(
+        completed,
+        "the stroke must complete first; DOM: {}",
+        wrapper.inner_html()
+    );
+
+    click("drawing-clear-btn");
+    tick().await;
+    let reset = wait_for(|| {
+        button_disabled(&wrapper, "drawing-hint-btn") == Some(false)
+            && button_disabled(&wrapper, "drawing-clear-btn") == Some(true)
+            && wrapper
+                .query_selector(".kanji-drawing-canvas")
+                .is_ok_and(|el| el.is_some_and(|c| !c.class_name().contains("pointer-events-none")))
+    })
+    .await;
+    assert!(
+        reset,
+        "Clear click must reset to the first stroke (Hint live, Clear disabled, canvas active); DOM: {}",
+        wrapper.inner_html()
+    );
+
+    purge_kanji_art(&cache, &art_path).await;
+    reset_kanji_art_state();
+}

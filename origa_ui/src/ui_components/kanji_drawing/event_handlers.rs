@@ -74,18 +74,29 @@ fn get_canvas_ctx(
     Some((canvas, ctx))
 }
 
+/// Starts a draft stroke and reports whether one actually began.
+/// `art_ready` is false while the strokes have not resolved (or
+/// failed to): a press on the nevertheless-mounted empty canvas
+/// must not start a draft — the caller drives the Clear button's
+/// draft row from this return value.
 pub(super) fn on_pointer_down(
     ev: PointerEvent,
     canvas_ref: &NodeRef<Canvas>,
     ctx_store: &CanvasContext,
     state: &DrawingStateRef,
-) {
+    art_ready: bool,
+) -> bool {
+    if !art_ready {
+        return false;
+    }
     let Some((canvas, ctx)) = get_canvas_ctx(canvas_ref, ctx_store) else {
-        return;
+        return false;
     };
     let (x, y) = extract_point(&ev, &canvas);
     let mut state = state.lock().ok();
-    let Some(ref mut state) = state else { return };
+    let Some(ref mut state) = state else {
+        return false;
+    };
     state.points = vec![(x, y)];
     state.is_drawing = true;
     // Same absolute factor `redraw_canvas` installs (slice 2): the
@@ -98,6 +109,7 @@ pub(super) fn on_pointer_down(
     ctx.set_line_join("round");
     ctx.begin_path();
     ctx.move_to(x, y);
+    true
 }
 
 pub(super) fn on_pointer_move(

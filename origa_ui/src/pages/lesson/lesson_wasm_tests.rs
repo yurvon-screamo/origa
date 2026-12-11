@@ -6527,6 +6527,97 @@ async fn example_audio_play_button_lives_inside_the_card() {
     );
 }
 
+/// Result-review round for #2253 (slice 1 lesson scenario): clicking
+/// Skip on the writing card must take the same transition as
+/// completing the drawing — the answer side opens (rating buttons),
+/// on_show_answer fires, and Skip itself never rates. The kanji card
+/// fixture is deserialized directly (the `KanjiCard::new` kradfile
+/// gate is bypassed; readings degrade to None per field).
+#[wasm_bindgen_test]
+async fn writing_card_skip_button_opens_the_answer_side() {
+    let card: origa::domain::Card = serde_json::from_str(r#"{"Kanji":{"kanji":{"text":"食"}}}"#)
+        .expect("kanji card fixture deserializes");
+
+    let shown = RwSignal::new(false);
+    let rated = RwSignal::new(0u32);
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, move || {
+        view! {
+            <super::writing_card::WritingCard
+                card=card.clone()
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(std::collections::HashSet::new)
+                disabled=Signal::from(false)
+                on_rate=Callback::new(move |_: origa::domain::Rating| {
+                    rated.update(|n| *n += 1);
+                })
+                on_show_answer=Callback::new(move |_: ()| shown.set(true))
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    // The question side mounts the practice with its Skip button
+    // (visible in loading and error states alike, so no art seed is
+    // needed for this contract).
+    let skip_ready = wait_until(
+        || {
+            wrapper
+                .query_selector("[data-testid=\"writing-practice-skip-btn\"]")
+                .unwrap()
+                .is_some()
+        },
+        40,
+        250,
+    )
+    .await;
+    assert!(
+        skip_ready,
+        "the writing card must render its Skip button; DOM: {}",
+        wrapper.inner_html()
+    );
+
+    wrapper
+        .query_selector("[data-testid=\"writing-practice-skip-btn\"]")
+        .unwrap()
+        .expect("skip button")
+        .dyn_into::<web_sys::HtmlElement>()
+        .unwrap()
+        .click();
+    tick().await;
+
+    let answered = wait_until(
+        || {
+            shown.get_untracked()
+                && wrapper
+                    .query_selector("[data-testid=\"lesson-rating-btn-good\"]")
+                    .unwrap()
+                    .is_some()
+        },
+        40,
+        250,
+    )
+    .await;
+    assert!(
+        answered,
+        "Skip must open the answer side with the rating buttons; DOM: {}",
+        wrapper.inner_html()
+    );
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"writing-practice-skip-btn\"]")
+            .unwrap()
+            .is_none(),
+        "the practice (and its Skip) unmounts on the answer side"
+    );
+    assert_eq!(
+        rated.get_untracked(),
+        0,
+        "Skip never rates by itself — the learner rates after seeing the answer"
+    );
+}
+
 mod counter_pack_contract {
     use super::*;
     use crate::pages::lesson::counter_bindings_session::CounterBindingsSession;
