@@ -18,7 +18,7 @@ pub fn CounterItem(
 
     let is_known = known_counters.contains(counter_entry.suffix());
 
-    let first_meaning = Memo::new(move |_| {
+    let description = Memo::new(move |_| {
         origa::dictionary::counters::gloss_for(counter_entry, native_language.get()).to_string()
     });
 
@@ -53,7 +53,7 @@ pub fn CounterItem(
             } else {
                 "counter-grid-tile-char"
             }}>{counter_entry.suffix()}</span>
-            <span class="counter-grid-tile-meaning">{move || first_meaning.get()}</span>
+            <span class="counter-grid-tile-meaning">{move || description.get()}</span>
             <Show when=move || is_selected.get()>
                 <span class="counter-grid-tile-check">"✓"</span>
             </Show>
