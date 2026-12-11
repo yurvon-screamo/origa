@@ -37,6 +37,7 @@ grammar/grammar_v3.rkyv
 counters/counters.json
 grammar/grammar_precompute_v3.rkyv
 kanji_art_manifest.json
+kanji_animations/南.svg
 manifest.json
 ndlocr/deim.onnx
 ndlocr/parseq-100.onnx

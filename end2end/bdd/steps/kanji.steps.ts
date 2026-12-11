@@ -21,10 +21,16 @@ const KANJI_ART_REQUEST_TIMEOUT_MS = 30_000;
 const KANJI_PRECACHE_TIMEOUT_MS = 60_000;
 
 // The phone detail layout mounts a second DOM branch for the writing
-// practice; the canvas carries no testid, so the mobile branch scoping
-// class is the only stable anchor (same exception as the shots scenario).
+// practice with its own test_id prefix (`kanji-detail-writing-mobile`),
+// so every practice element is addressable by data-testid.
 const MOBILE_WRITING_CANVAS =
-  ".kanji-detail-mobile canvas.kanji-drawing-canvas";
+  '[data-testid="kanji-detail-writing-mobile-canvas"]';
+const MOBILE_WRITING_CLEAR =
+  '[data-testid="kanji-detail-writing-mobile-clear-btn"]';
+const MOBILE_WRITING_HINT =
+  '[data-testid="kanji-detail-writing-mobile-hint-btn"]';
+const MOBILE_WRITING_ERROR =
+  '[data-testid="kanji-detail-writing-mobile-progress"]';
 
 async function precacheMarkerPresent(page: Page): Promise<boolean> {
   return page.evaluate(
@@ -280,31 +286,67 @@ Then("холст письма целиком выше нижней панели 
   // uwuwu#2253: the controls row (Clear/Hint) sits BELOW the canvas on
   // the detail page, so the canvas alone is no longer the lowest
   // element of the practice block — the acceptance protocol measures
-  // the lowest of (canvas, controls row) against the tab bar. But the
-  // error branch (art unavailable for this kanji in the CI corpus)
-  // legitimately renders no controls — the plan's state table — so
-  // the wait settles on whichever branch the page took, and the probe
-  // below measures the elements that branch actually rendered.
-  const clearBtn = page.getByTestId("kanji-detail-writing-mobile-clear-btn");
-  const hintBtn = page.getByTestId("kanji-detail-writing-mobile-hint-btn");
-  const errorText = page.locator(".kanji-detail-mobile .kanji-drawing-error");
-  await clearBtn
-    .or(hintBtn)
-    .or(errorText)
-    .first()
-    .waitFor({ state: "visible", timeout: 60_000 });
-  const errorBranch = await errorText.isVisible().catch(() => false);
-  if (!errorBranch) {
-    await expect(clearBtn).toBeVisible({ timeout: 15_000 });
-    await expect(hintBtn).toBeVisible({ timeout: 15_000 });
-  }
-  const measuredSelectors = errorBranch
-    ? [MOBILE_WRITING_CANVAS]
-    : [
-        MOBILE_WRITING_CANVAS,
-        '[data-testid="kanji-detail-writing-mobile-clear-btn"]',
-        '[data-testid="kanji-detail-writing-mobile-hint-btn"]',
-      ];
+  // the lowest of (canvas, controls row) against the tab bar. The
+  // branch must be TERMINAL before measuring: while the art loads,
+  // load_error is still false and the controls row already renders
+  // (Hint disabled), so "first visible of clear/hint/error" settles
+  // on the loading layout and races the art resolution. Terminal
+  // signs: the error block visible, or Hint enabled (strokes parsed).
+  // The error branch here is a FAIL, not a measured fallback: this
+  // scenario's kanji art is pinned into the e2e corpus manifest
+  // (kanji_animations/南.svg in end2end/cdn-manifest.txt), so reaching
+  // the error branch in CI means the fixture mirror lost the art —
+  // a broken contour that must go red, not a layout to accept.
+  const settled = await page
+    .waitForFunction(
+      (args) => {
+        const errorEl = document.querySelector(args.errorSelector);
+        if (errorEl) {
+          const style = getComputedStyle(errorEl);
+          if (style.display !== "none" && style.visibility !== "hidden") {
+            return "error";
+          }
+        }
+        const hint = document.querySelector(args.hintSelector);
+        if (
+          hint instanceof HTMLButtonElement &&
+          !hint.disabled &&
+          hint.offsetParent !== null
+        ) {
+          return "ready";
+        }
+        return null;
+      },
+      {
+        errorSelector: MOBILE_WRITING_ERROR,
+        hintSelector: MOBILE_WRITING_HINT,
+      },
+      { timeout: 60_000 },
+    )
+    .then((handle) => handle.jsonValue() as Promise<string>)
+    .catch(() => null);
+  expect(
+    settled,
+    "the writing practice must settle (art resolved or error shown) within 60s",
+  ).not.toBeNull();
+  expect(
+    settled,
+    "kanji art unavailable in the e2e corpus mirror is a broken fixture contour: " +
+      "the scenario kanji's SVG must be listed in end2end/cdn-manifest.txt " +
+      "(kanji_animations/南.svg) so the CI mirror serves it; measuring the " +
+      "error branch instead would silently unpin the controls row",
+  ).toBe("ready");
+  await expect(page.locator(MOBILE_WRITING_CLEAR)).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.locator(MOBILE_WRITING_HINT)).toBeVisible({
+    timeout: 15_000,
+  });
+  const measuredSelectors = [
+    MOBILE_WRITING_CANVAS,
+    MOBILE_WRITING_CLEAR,
+    MOBILE_WRITING_HINT,
+  ];
   const probe = await page.evaluate((selectors) => {
     const scrollable =
       document.documentElement.scrollHeight >

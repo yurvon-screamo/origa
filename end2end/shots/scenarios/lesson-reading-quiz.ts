@@ -145,14 +145,13 @@ async function walkStep(walk: KanjiWalk): Promise<boolean> {
 
   // The writing card (stroke practice): capture it once — the corner
   // stroke-progress label and the drawing canvas are lesson-card UI
-  // this catalog otherwise misses. Class selector: the writing card
-  // mounts the practice without a test_id, so the canvas carries no
-  // testid — the same marker the coverage row names as its source
-  // (variation:lesson-review-body-writing, task #1768). No advance
-  // past it: the walk ends here.
+  // this catalog otherwise misses (variation:lesson-review-body-writing,
+  // task #1768). The canvas carries data-testid="writing-practice-canvas"
+  // (the writing card's practice prefix). No advance past it: the walk
+  // ends here.
   if (
     await page
-      .locator("canvas.kanji-drawing-canvas")
+      .getByTestId("writing-practice-canvas")
       .isVisible()
       .catch(() => false)
   ) {
@@ -161,7 +160,7 @@ async function walkStep(walk: KanjiWalk): Promise<boolean> {
     await page.waitForTimeout(700);
     await assertLargeWritingCanvas(page);
     await walk.sink.shot("writing-card", {
-      marker: "css=canvas.kanji-drawing-canvas",
+      marker: "writing-practice-canvas",
     });
     walk.captured.add("writing");
     return true;
@@ -193,9 +192,16 @@ async function walkStep(walk: KanjiWalk): Promise<boolean> {
  */
 async function assertLargeWritingCanvas(page: Page): Promise<void> {
   const viewport = page.viewportSize();
-  if (!viewport || viewport.width < 1024) return;
+  if (!viewport || viewport.width < 1024) {
+    console.log(
+      `[shots] writing canvas geometry skipped: viewport ${viewport ? `${viewport.width}x${viewport.height}` : "unknown"} is below the desktop width — not checked, not passed`,
+    );
+    return;
+  }
   const probe = await page.evaluate(() => {
-    const canvas = document.querySelector("canvas.kanji-drawing-canvas");
+    const canvas = document.querySelector(
+      '[data-testid="writing-practice-canvas"]',
+    );
     const card = document.querySelector('[data-testid="lesson-card-root"]');
     if (!canvas || !card) return null;
     const c = canvas.getBoundingClientRect();
@@ -210,33 +216,63 @@ async function assertLargeWritingCanvas(page: Page): Promise<void> {
       Number.parseFloat(pad.paddingTop) -
       Number.parseFloat(pad.paddingBottom);
     return {
-      side: c.width,
+      width: c.width,
+      height: c.height,
       innerWidth,
       innerHeight,
     };
   });
   if (!probe) {
     throw new Error(
-      "writing canvas geometry: canvas or lesson-card-root not rendered",
+      "writing canvas geometry: writing-practice-canvas or lesson-card-root not rendered",
     );
   }
-  const heightShare = probe.side / probe.innerHeight;
+  // Width and height are measured separately: the squashed-canvas
+  // regression (explicit height overriding aspect-ratio, plan slice 2)
+  // keeps the width while the height collapses — deriving every share
+  // from the width squared would pass it green.
+  const minSide = Math.min(probe.width, probe.height);
+  const heightShare = probe.height / probe.innerHeight;
   const areaShare =
-    (probe.side * probe.side) / (probe.innerWidth * probe.innerHeight);
-  const fail = (what: string, value: number, threshold: number) => {
+    (probe.width * probe.height) / (probe.innerWidth * probe.innerHeight);
+  // The 430px floor was derived at 1280x800 from the 54svh ceiling;
+  // derive the expectation from the ACTUAL viewport height instead of
+  // assuming the harness height, and say so when it differs.
+  const expectedSide = Math.min(460, Math.round(0.54 * viewport.height));
+  if (viewport.height !== 800) {
+    console.log(
+      `[shots] writing canvas geometry: viewport height ${viewport.height} != 800 — deriving the side threshold from it (expected >= ${expectedSide}px)`,
+    );
+  }
+  const context =
+    `canvas ${probe.width.toFixed(1)}x${probe.height.toFixed(1)}px in ` +
+    `${probe.innerWidth.toFixed(0)}x${probe.innerHeight.toFixed(0)} inner card ` +
+    `at ${viewport.width}x${viewport.height}`;
+  const fail = (what: string, value: number, threshold: number | string) => {
     throw new Error(
       `writing canvas geometry (#2253): ${what} is ${value.toFixed(1)}, ` +
-        `below the ${threshold} acceptance threshold ` +
-        `(side=${probe.side.toFixed(1)}px in ${probe.innerWidth.toFixed(0)}x` +
-        `${probe.innerHeight.toFixed(0)} inner card at ${viewport.width}x${viewport.height})`,
+        `violates the ${threshold} acceptance threshold (${context})`,
     );
   };
-  if (probe.side < 430) fail("canvas side (px)", probe.side, 430);
-  if (heightShare < 0.6) fail("height share", heightShare, 0.6);
-  if (areaShare < 0.25) fail("area share", areaShare, 0.25);
+  if (Math.abs(probe.width - probe.height) > 2) {
+    fail(
+      "canvas squareness |width-height| (px)",
+      Math.abs(probe.width - probe.height),
+      "<= 2 (the canvas is square; a squashed height is the known regression)",
+    );
+  }
+  if (minSide < expectedSide - 2) {
+    fail("canvas min side (px)", minSide, `>= ${expectedSide - 2}`);
+  }
+  if (viewport.height === 800 && minSide < 430) {
+    fail("canvas min side at 800px viewport height (px)", minSide, ">= 430");
+  }
+  if (heightShare < 0.6)
+    fail("height share (height/innerHeight)", heightShare, ">= 0.60");
+  if (areaShare < 0.25) fail("area share", areaShare, ">= 0.25");
   console.log(
-    `[shots] writing canvas geometry ok: side=${probe.side.toFixed(0)}px ` +
-      `heightShare=${heightShare.toFixed(2)} areaShare=${areaShare.toFixed(2)}`,
+    `[shots] writing canvas geometry ok: ${probe.width.toFixed(0)}x${probe.height.toFixed(0)}px ` +
+      `heightShare=${heightShare.toFixed(2)} areaShare=${areaShare.toFixed(2)} at ${viewport.width}x${viewport.height}`,
   );
 }
 
