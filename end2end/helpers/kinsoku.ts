@@ -236,9 +236,7 @@ export function groupInkLines(inks: RubyInkBox[]): RubyInkBox[][] {
     [];
   const byTop = [...inks].sort((a, b) => a.top - b.top);
   for (const ink of byTop) {
-    const group = groups.find(
-      (g) => ink.top < g.bottom && g.top < ink.bottom,
-    );
+    const group = groups.find((g) => ink.top < g.bottom && g.top < ink.bottom);
     if (group) {
       group.top = Math.min(group.top, ink.top);
       group.bottom = Math.max(group.bottom, ink.bottom);

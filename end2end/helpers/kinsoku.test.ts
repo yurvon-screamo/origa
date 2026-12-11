@@ -10,12 +10,7 @@ import {
   type RubyInkBox,
 } from "./kinsoku.ts";
 
-function ink(
-  left: number,
-  right: number,
-  top = 0,
-  bottom = 10,
-): RubyInkBox {
+function ink(left: number, right: number, top = 0, bottom = 10): RubyInkBox {
   return { left, right, top, bottom };
 }
 
@@ -114,7 +109,10 @@ describe("kinsoku line oracle (uwuwu#1938)", () => {
 
   it("gap groups different bucket heights on one line together", () => {
     // Smaller bucket sits lower: tops differ by 2px, intervals overlap.
-    assert.equal(minRubyInkGap([ink(100, 180, 0, 10), ink(185, 260, 2, 11)]), 5);
+    assert.equal(
+      minRubyInkGap([ink(100, 180, 0, 10), ink(185, 260, 2, 11)]),
+      5,
+    );
   });
 
   it("gap is null without a same-line pair", () => {
