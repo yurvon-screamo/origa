@@ -1121,6 +1121,58 @@ def test_an_unverified_slot_with_a_moved_base_asks_to_merge(
     assert not any("changed without a verdict" in issue for issue in issues)
 
 
+def test_check_catches_a_rewritten_slotless_registry_entry(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    _extra_frame(root)
+    base = _commit_all(root, "add slotless frame")
+    key = "extra--extra--desktop--ru-RU"
+    verdicts = {
+        frame: {"changed": False, "pixelDigest": "d" * 64}
+        for frame in (
+            "one--one--mobile--ru-RU",
+            "two--two--mobile--ru-RU",
+            key,
+        )
+    }
+    _write_proof(root, base, verdicts, scope="full")
+    _commit_all(root, "proof")
+    shot_path = root / ss.SHOT_REGISTRY_RELPATH / f"{key}.json"
+    shot = ss.read_json(shot_path)
+    shot["capturedAt"] = "2026-12-12T00:00:00Z"
+    ss.write_json(shot_path, shot)
+    _commit_all(root, "rewrite slotless registry entry")
+    issues = ss.check(root, base)
+    assert any(
+        f"frame {key}" in issue and "shots/" in issue and "differs" in issue
+        for issue in issues
+    )
+
+
+def test_a_slotless_changed_frame_digest_is_checked(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    _extra_frame(root)
+    base = _commit_all(root, "add slotless frame")
+    key = "extra--extra--desktop--ru-RU"
+    capture = "c" * 40
+    shot_path = root / ss.SHOT_REGISTRY_RELPATH / f"{key}.json"
+    shot = ss.read_json(shot_path)
+    shot["commit"] = capture
+    ss.write_json(shot_path, shot)
+    verdicts = {
+        frame: {"changed": False, "pixelDigest": "d" * 64}
+        for frame in ("one--one--mobile--ru-RU", "two--two--mobile--ru-RU")
+    }
+    verdicts[key] = {
+        "changed": True,
+        "pixelDigest": hashlib.sha256(_png(1280, 800)).hexdigest(),
+    }
+    relpath = _write_proof(root, base, verdicts, scope="full")
+    (root / ss.BASE_IMAGES_RELPATH / f"{key}.png").write_bytes(_png(500, 900))
+    issues = contract.proof_issues(root, "HEAD", [relpath], [])
+    assert any(f"frame {key}" in issue and "pixelDigest" in issue for issue in issues)
+    assert not any("registry entry is not from" in issue for issue in issues)
+
+
 def test_a_deleted_frame_is_loud(tmp_path: Path) -> None:
     root = _git_root(tmp_path)
     issues = contract.proof_issues(
