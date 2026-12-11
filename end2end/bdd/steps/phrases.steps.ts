@@ -1,7 +1,13 @@
-import { expect } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { When, Then } from "../fixtures";
 import { PhrasesPage, WordsPage } from "../../pages";
 import { waitUntilStable } from "../../helpers/wait";
+import {
+  allowedPitchEm,
+  measureRubyGap,
+  measureRubyOverlap,
+  measureRubySegments,
+} from "../../helpers/kinsoku.ts";
 
 When("пользователь открывает страницу фраз", async ({ page }) => {
   const phrasesPage = new PhrasesPage(page);
@@ -99,6 +105,73 @@ Then("текст фраз содержит фуригану", async ({ page }) =
     kanjiCard.locator(".furigana-ruby").first(),
     "kanji-bearing phrase card must render furigana ruby",
   ).toBeVisible({ timeout: 120_000 });
+});
+
+// uwuwu#2258 ruby-layout oracle on the phrases cards (the token-ruby
+// path). The kanji-bearing card selection mirrors the furigana step
+// above (#584): first card may be all-kana by legitimate data order.
+async function kanjiPhraseCard(page: Page): Promise<Locator> {
+  const card = page
+    .getByTestId("phrases-card-item")
+    .filter({ hasText: KANJI_RE })
+    .first();
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  await expect(
+    card.locator(".furigana-ruby").first(),
+    "kanji-bearing phrase card must render furigana ruby",
+  ).toBeVisible({ timeout: 120_000 });
+  return card;
+}
+
+Then("фуригана фразы не пересекает строку выше", async ({ page }) => {
+  // Mobile width forces the sentence onto several lines — on desktop a
+  // short card can legitimately stay on one line and the overlap check
+  // would pass vacuously (uwuwu#2258 verification strategy).
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const card = await kanjiPhraseCard(page);
+  const overlap = await measureRubyOverlap(card, { byCell: false });
+  expect(
+    overlap,
+    "аннотация фуриганы пересекает строку выше на карточке фразы",
+  ).toBeLessThanOrEqual(1);
+});
+
+Then("между аннотациями фразы есть зазор", async ({ page }) => {
+  const card = await kanjiPhraseCard(page);
+  const gap = await measureRubyGap(card);
+  expect(
+    gap,
+    "на карточке фразы нет двух аннотаций в одной строке — зазор не измерим",
+  ).not.toBeNull();
+  expect(
+    gap!,
+    "соседние аннотации фуриганы слипаются без зазора",
+  ).toBeGreaterThan(0);
+});
+
+Then("шаг глифов слов фразы не шире нормы", async ({ page }) => {
+  const card = await kanjiPhraseCard(page);
+  const segments = await measureRubySegments(card);
+  const words = segments.filter(
+    (seg) => seg.surface.length >= 2 && /^[\u4E00-\u9FFF]+$/u.test(seg.surface),
+  );
+  expect(
+    words.length,
+    "на карточке фразы нет много кандзи сегментов — шаг не измерим",
+  ).toBeGreaterThan(0);
+  for (const seg of words) {
+    const pitch = seg.widthPx / seg.surface.length / seg.basePx;
+    const allowed = allowedPitchEm(
+      seg.reading.length,
+      seg.surface.length,
+      seg.basePx,
+    );
+    expect(
+      pitch,
+      `средний шаг слова ${seg.surface} (${seg.reading}) шире нормы`,
+    ).toBeLessThanOrEqual(allowed);
+  }
 });
 
 When("ищет фразы {string}", async ({ page }, query: string) => {

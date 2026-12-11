@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { brokenKinsokuLines, SMALL_KANA, type LineGlyph } from "./kinsoku.ts";
+import {
+  allowedPitchEm,
+  brokenKinsokuLines,
+  SMALL_KANA,
+  type LineGlyph,
+} from "./kinsoku.ts";
 
 function glyph(
   first: string,
@@ -54,6 +59,20 @@ describe("kinsoku line oracle (uwuwu#1938)", () => {
     // The oracle reads line breaks, not word boundaries, so it is reported;
     // corpus cells never start with small kana (documented in kinsoku.ts).
     assert.deepEqual(brokenKinsokuLines([glyph("ッ", "")]), ["ッ"]);
+  });
+
+  // uwuwu#2258 norm: ceiling 1.25em + 0.05em tolerance, relaxed only by
+  // the 9px readability floor of the annotation size.
+  it("allowed pitch holds the 1.25em ceiling at a 20px base", () => {
+    // 駐車場: 8 kana over 3 kanji — floor step 8*0.45/3 = 1.2em < ceiling.
+    assert.equal(allowedPitchEm(8, 3, 20), 1.3);
+    // 建物: 4 kana over 2 kanji — 0.9em, the ceiling governs.
+    assert.equal(allowedPitchEm(4, 2, 20), 1.3);
+  });
+
+  it("allowed pitch relaxes by the 9px floor on small bases", () => {
+    // At 16px the floor is 9/16 = 0.5625em: 8*0.5625/3 = 1.5em + 0.05.
+    assert.equal(allowedPitchEm(8, 3, 16), 1.55);
   });
 
   it("recognises every small kana and the prolonged sound mark", () => {
