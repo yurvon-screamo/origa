@@ -15,6 +15,7 @@ import { measureWordLines, SMALL_KANA } from "../../helpers/kinsoku.ts";
 import { getAppBaseUrl } from "../../config";
 import { dueCorpus } from "../../shots/presets/due-corpus.ts";
 import { pinnedLessonRoute, requiredPin } from "../../shots/pin.ts";
+import { waitPracticeSettled } from "../../helpers/practice_settle";
 
 When(
   "пользователь добавил слово из текста {string}",
@@ -60,7 +61,12 @@ When(
     // drift (re-pin the shots scenario), not a retry.
     const writingCanvas = page.getByTestId("writing-practice-canvas");
     let found = false;
-    for (let card = 1; card <= 12; card += 1) {
+    // Bound 60, not the pin's 12: a wrong quiz answer re-queues its
+    // card (Again semantics), so the writing card's position in the
+    // walk depends on which answers landed wrong — the hand itself
+    // is 27 cards. 60 covers a full hand plus re-queues; a card the
+    // walk truly cannot advance still fails the bound as a drift.
+    for (let card = 1; card <= 60; card += 1) {
       if (await writingCanvas.isVisible().catch(() => false)) {
         found = true;
         break;
@@ -77,17 +83,21 @@ When(
     }
     expect(
       found,
-      "the pinned hand must deal the writing card within 12 cards",
+      "the pinned hand must deal the writing card within 60 walked cards",
     ).toBe(true);
   },
 );
 
 /** Advances one lesson card past its question side (shots walk mirror). */
 async function advanceLessonCard(page: Page): Promise<void> {
-  const visible = (testId: string): Promise<boolean> =>
+  // Bounded waits, not instant isVisible probes: a card still
+  // settling (answer side animating in, art resolving) must not be
+  // read as "control absent" and skipped into a stuck loop.
+  const visible = async (testId: string): Promise<boolean> =>
     page
       .getByTestId(testId)
-      .isVisible()
+      .waitFor({ state: "visible", timeout: 2_000 })
+      .then(() => true)
       .catch(() => false);
   const click = async (testId: string): Promise<void> => {
     await page
@@ -141,6 +151,24 @@ Then(
       `${viewport!.width}x${viewport!.height}`,
       "the acceptance triple is calibrated for 1280x800 (54svh ceiling)",
     ).toBe("1280x800");
+    // Terminal settle, then a loud fail on the error branch: the
+    // pinned hand's writing kanji art (食) is listed in
+    // end2end/cdn-manifest.txt, so the error branch here means the
+    // CI corpus mirror lost the art — a broken fixture contour, not
+    // a layout to measure (the error block is taller and would also
+    // skew the shares). uwuwu#2253.
+    const settled = await waitPracticeSettled(
+      page,
+      "writing-practice-progress",
+      "writing-practice-hint-btn",
+    );
+    expect(
+      settled,
+      "kanji art unavailable in the e2e corpus mirror is a broken fixture contour: " +
+        "the pinned writing kanji's SVG must be listed in end2end/cdn-manifest.txt " +
+        "(kanji_animations/食.svg) so the CI mirror serves it; measuring the " +
+        "error branch instead would skew the geometry shares",
+    ).toBe("ready");
     const probe = await page.evaluate(() => {
       const canvas = document.querySelector(
         '[data-testid="writing-practice-canvas"]',

@@ -198,6 +198,21 @@ async function assertLargeWritingCanvas(page: Page): Promise<void> {
     );
     return;
   }
+  // Error branch (art unavailable) renders a taller card without
+  // controls — measuring it would skew the shares and hide a broken
+  // corpus contour. Fail loud instead; the BDD gate carries the same
+  // check for CI. uwuwu#2253.
+  const errorVisible = await page
+    .getByTestId("writing-practice-progress")
+    .isVisible()
+    .catch(() => false);
+  if (errorVisible) {
+    throw new Error(
+      "writing canvas geometry (#2253): kanji art unavailable (error branch) — " +
+        "the corpus mirror must serve the pinned writing kanji SVG " +
+        "(kanji_animations/食.svg in end2end/cdn-manifest.txt for CI)",
+    );
+  }
   const probe = await page.evaluate(() => {
     const canvas = document.querySelector(
       '[data-testid="writing-practice-canvas"]',

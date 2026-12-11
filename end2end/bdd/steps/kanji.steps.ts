@@ -8,6 +8,7 @@ import {
   CDN_CACHE_NAME,
   PRECACHE_MARKER,
 } from "../../helpers/cache_contract";
+import { waitPracticeSettled } from "../../helpers/practice_settle";
 
 /**
  * Ceilings from two measurements of this step. In CI (run 48125910709)
@@ -29,8 +30,6 @@ const MOBILE_WRITING_CLEAR =
   '[data-testid="kanji-detail-writing-mobile-clear-btn"]';
 const MOBILE_WRITING_HINT =
   '[data-testid="kanji-detail-writing-mobile-hint-btn"]';
-const MOBILE_WRITING_ERROR =
-  '[data-testid="kanji-detail-writing-mobile-progress"]';
 
 async function precacheMarkerPresent(page: Page): Promise<boolean> {
   return page.evaluate(
@@ -297,34 +296,11 @@ Then("холст письма целиком выше нижней панели 
   // (kanji_animations/南.svg in end2end/cdn-manifest.txt), so reaching
   // the error branch in CI means the fixture mirror lost the art —
   // a broken contour that must go red, not a layout to accept.
-  const settled = await page
-    .waitForFunction(
-      (args) => {
-        const errorEl = document.querySelector(args.errorSelector);
-        if (errorEl) {
-          const style = getComputedStyle(errorEl);
-          if (style.display !== "none" && style.visibility !== "hidden") {
-            return "error";
-          }
-        }
-        const hint = document.querySelector(args.hintSelector);
-        if (
-          hint instanceof HTMLButtonElement &&
-          !hint.disabled &&
-          hint.offsetParent !== null
-        ) {
-          return "ready";
-        }
-        return null;
-      },
-      {
-        errorSelector: MOBILE_WRITING_ERROR,
-        hintSelector: MOBILE_WRITING_HINT,
-      },
-      { timeout: 60_000 },
-    )
-    .then((handle) => handle.jsonValue() as Promise<string>)
-    .catch(() => null);
+  const settled = await waitPracticeSettled(
+    page,
+    "kanji-detail-writing-mobile-progress",
+    "kanji-detail-writing-mobile-hint-btn",
+  );
   expect(
     settled,
     "the writing practice must settle (art resolved or error shown) within 60s",
@@ -626,6 +602,16 @@ When(
     await kanjiPage.searchDrawerKanji(query);
   },
 );
+
+When("выбирает кандзи {string} в drawer", async ({ page }, kanji: string) => {
+  const kanjiPage = new KanjiPage(page);
+  const item = kanjiPage.drawer
+    .getByTestId("kanji-drawer-item")
+    .filter({ hasText: kanji })
+    .first();
+  await expect(item).toBeVisible({ timeout: 10_000 });
+  await item.click();
+});
 
 Then(
   "в drawer добавления кандзи отображается {string}",
