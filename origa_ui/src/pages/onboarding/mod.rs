@@ -403,7 +403,7 @@ pub fn Onboarding() -> impl IntoView {
         <PageLayout variant=PageLayoutVariant::Full test_id="onboarding-page">
             <CardLayout size=CardLayoutSize::Adaptive class="py-6" test_id="onboarding-card">
                 <Show when=move || is_loading.get()>
-                    <div class="flex flex-col items-center py-8 gap-4">
+                    <div class="flex-1 flex flex-col items-center justify-center py-8 gap-4">
                         <Spinner test_id="onboarding-spinner" />
                         <Text size=TextSize::Small variant=TypographyVariant::Muted test_id=Signal::derive(|| "onboarding-loading-text".to_string())>
                             {t!(i18n, onboarding.loading)}
