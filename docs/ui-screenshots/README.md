@@ -8,6 +8,10 @@
 
 | Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| phrase-listen-answer | lesson-phrase-listen | mobile | ru-RU | 390×844 | 2026-12-11T11:38:16.577Z | dadc015d | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2098-final/lesson-phrase-listen--phrase-listen-answer--mobile-5025a363.png) |
+| phrase-listen-question | lesson-phrase-listen | mobile | ru-RU | 390×844 | 2026-12-11T11:38:12.698Z | dadc015d | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2098-final/lesson-phrase-listen--phrase-listen-question--mobile-d958dd11.png) |
+| phrase-listen-answer | lesson-phrase-listen | desktop | ru-RU | 1280×800 | 2026-12-11T11:34:51.345Z | dadc015d | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2098-final/lesson-phrase-listen--phrase-listen-answer--desktop-7b45c6d6.png) |
+| phrase-listen-question | lesson-phrase-listen | desktop | ru-RU | 1280×800 | 2026-12-11T11:34:48.703Z | dadc015d | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2098-final/lesson-phrase-listen--phrase-listen-question--desktop-e0bcbc88.png) |
 | words-full | words | mobile | en-US | 390×846 | 2026-12-11T07:38:06.292Z | 1d7397e1 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words-full--mobile-07600aa0.png) |
 | words | words | mobile | en-US | 390×844 | 2026-12-11T07:38:06.157Z | 1d7397e1 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words--mobile-730a3717.png) |
 | words-full | words | desktop | en-US | 1280×800 | 2026-12-11T07:37:57.851Z | 1d7397e1 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words-full--desktop-e18ddd50.png) |
@@ -131,10 +135,6 @@
 | example-question | lesson-example-recall | mobile | ru-RU | 390×844 | 2026-12-08T20:54:56.865Z | bfe67906 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-example-recall--example-question--mobile-2cf5c13c.png) |
 | example-answer | lesson-example-recall | desktop | ru-RU | 1280×800 | 2026-12-08T20:53:13.279Z | bfe67906 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-example-recall--example-answer--desktop-c81a7e8f.png) |
 | example-question | lesson-example-recall | desktop | ru-RU | 1280×800 | 2026-12-08T20:53:11.091Z | bfe67906 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-example-recall--example-question--desktop-e0dfd521.png) |
-| phrase-listen-answer | lesson-phrase-listen | mobile | ru-RU | 390×844 | 2026-12-08T20:13:09.064Z | 202921f9 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2098-final/lesson-phrase-listen--phrase-listen-answer--mobile-5025a363.png) |
-| phrase-listen-question | lesson-phrase-listen | mobile | ru-RU | 390×844 | 2026-12-08T20:13:06.482Z | 202921f9 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2098-final/lesson-phrase-listen--phrase-listen-question--mobile-d958dd11.png) |
-| phrase-listen-answer | lesson-phrase-listen | desktop | ru-RU | 1280×800 | 2026-12-08T20:08:13.560Z | 202921f9 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2098-final/lesson-phrase-listen--phrase-listen-answer--desktop-7b45c6d6.png) |
-| phrase-listen-question | lesson-phrase-listen | desktop | ru-RU | 1280×800 | 2026-12-08T20:08:10.257Z | 202921f9 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2098-final/lesson-phrase-listen--phrase-listen-question--desktop-e0bcbc88.png) |
 | card-after | counter-scoring | mobile | ru-RU | 390×844 | 2026-12-08T19:14:58.870Z | 1a32fcb4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2108-final/counter-scoring--card-after--mobile-a4855460.png) |
 | card-after | counter-scoring | desktop | ru-RU | 1280×800 | 2026-12-08T19:13:17.066Z | 1a32fcb4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2108-final/counter-scoring--card-after--desktop-79f34795.png) |
 | scoring | onboarding-import-progress | mobile | ru-RU | 390×844 | 2026-12-06T14:47:29.067Z | a4c82dcf | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/onboarding-import-progress--scoring--mobile-b87fc364.png) |
