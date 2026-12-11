@@ -538,7 +538,7 @@ pub fn Onboarding() -> impl IntoView {
                                                         role="progressbar"
                                                         aria-valuemin="0"
                                                         aria-valuemax=total.to_string()
-                                                        aria-valuenow=done.to_string()
+                                                        aria-valuenow=done.min(total).to_string()
                                                     >
                                                         <div class="progress-track">
                                                             <div

@@ -78,6 +78,7 @@ pub fn JlptStep(#[prop(optional, into)] test_id: Signal<String>) -> impl IntoVie
                         let level_for_click = level;
                         let level_for_change = level;
                         let label = jlpt_label(i18n, &level);
+                        let label_for_aria = label.clone();
                         let description = jlpt_description(i18n, &level);
                         let level_code = label.to_lowercase().replace(" ", "-");
 
@@ -99,6 +100,7 @@ pub fn JlptStep(#[prop(optional, into)] test_id: Signal<String>) -> impl IntoVie
                                 <input
                                     type="radio"
                                     name="jlpt-level"
+                                    aria-label=label_for_aria
                                     class="sr-only jlpt-option-input"
                                     data-testid=format!("jlpt-option-{}-radio", level_code)
                                     checked=move || is_selected.get()

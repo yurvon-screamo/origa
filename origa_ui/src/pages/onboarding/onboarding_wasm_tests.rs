@@ -429,6 +429,16 @@ async fn jlpt_step_title_has_comma_and_exactly_one_native_radio_checked() {
         1,
         "default (unknown level) must be the single checked radio"
     );
+    let n5_radio_aria = step
+        .query_selector("[data-testid=\"jlpt-option-n5-radio\"]")
+        .unwrap()
+        .unwrap()
+        .get_attribute("aria-label");
+    assert_eq!(
+        n5_radio_aria.as_deref(),
+        Some("N5"),
+        "the native radio must carry the level name as its accessible name"
+    );
 
     // Act: pick N5 by clicking its row, then N3 — the mark must move.
     step.query_selector("[data-testid=\"jlpt-option-n5\"]")
