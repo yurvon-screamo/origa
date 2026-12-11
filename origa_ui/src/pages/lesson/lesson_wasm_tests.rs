@@ -1133,6 +1133,12 @@ async fn quiz_action_hierarchy_yesno_pair_shares_fill_and_border() {
         "rgb(61, 69, 53)",
         "ДА must not carry the olive primary fill"
     );
+    assert_eq!(
+        computed_style_prop(&yes_button, "background-color"),
+        "rgb(253, 251, 247)",
+        "the shared НЕТ/ДА fill must be the neutral paper (--bg-paper), \
+         not a shared primary fill"
+    );
 }
 
 #[wasm_bindgen_test]
@@ -1199,6 +1205,14 @@ async fn quiz_action_hierarchy_marker_slot_reserved_when_unselected() {
             .query_selector(".quiz-option-marker")
             .unwrap()
             .unwrap_or_else(|| panic!("option {index} keeps its marker slot"));
+        // The harness injects raw input.css (@tailwind unprocessed), so
+        // w-3/h-3 have no layout effect here: pin the width classes
+        // directly, geometry alone cannot see the reserved slot width.
+        let marker_class = marker.class_name();
+        assert!(
+            marker_class.contains("w-3") && marker_class.contains("h-3"),
+            "option {index} marker slot must reserve the w-3/h-3 box; got: {marker_class}"
+        );
         let marker_rect = marker.get_bounding_client_rect();
         let text = marker
             .next_element_sibling()
