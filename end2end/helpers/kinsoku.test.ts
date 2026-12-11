@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { brokenKinsokuLines, SMALL_KANA, type LineGlyph } from "./kinsoku.ts";
+import {
+  brokenKinsokuLines,
+  chainLines,
+  rubyOverlapPx,
+  SMALL_KANA,
+  type CellGeometry,
+  type CellGlyph,
+  type LineGlyph,
+} from "./kinsoku.ts";
 
 function glyph(
   first: string,
@@ -54,6 +62,56 @@ describe("kinsoku line oracle (uwuwu#1938)", () => {
     // The oracle reads line breaks, not word boundaries, so it is reported;
     // corpus cells never start with small kana (documented in kinsoku.ts).
     assert.deepEqual(brokenKinsokuLines([glyph("ッ", "")]), ["ッ"]);
+  });
+
+  // Pure post-processing over collected cell geometry (uwuwu#2257 Low-fix:
+  // the DOM walker is collected once, grouping stays unit-testable here).
+  function cellGlyph(ch: string, top: number, bottom = top + 16): CellGlyph {
+    return { ch, top, bottom };
+  }
+
+  function cell(
+    glyphs: CellGlyph[],
+    annotations: CellGeometry["annotations"] = [],
+  ): CellGeometry {
+    return { glyphs, annotations };
+  }
+
+  it("counts one line for an unbroken chain and more for a split one", () => {
+    const flat = cell([
+      cellGlyph("じ", 0),
+      cellGlyph("ゃ", 0),
+      cellGlyph("あ", 0),
+    ]);
+    const split = cell([
+      cellGlyph("じ", 0),
+      cellGlyph("ゃ", 20),
+      cellGlyph("あ", 20),
+    ]);
+    const report = chainLines([flat, split], ["じゃあ", "ない"]);
+    assert.deepEqual(report, [
+      { chain: "じゃあ", lines: 2 },
+      { chain: "ない", lines: 0 },
+    ]);
+    assert.deepEqual(chainLines([flat], ["じゃあ"]), [
+      { chain: "じゃあ", lines: 1 },
+    ]);
+  });
+
+  it("measures annotation overlap with the line above, sparing line one", () => {
+    const twoLines = cell(
+      [cellGlyph("田", 0), cellGlyph("先", 24, 40)],
+      [
+        { top: 18, bottom: 23 }, // annotated line 2, crosses line 1 bottom 16? no: 18 > 16
+        { top: -2, bottom: 4 }, // first-line annotation, nothing above
+      ],
+    );
+    assert.equal(rubyOverlapPx([twoLines]), 0);
+    const crossing = cell(
+      [cellGlyph("田", 0), cellGlyph("先", 24, 40)],
+      [{ top: 10, bottom: 22 }],
+    );
+    assert.equal(rubyOverlapPx([crossing]), 6);
   });
 
   it("recognises every small kana and the prolonged sound mark", () => {
