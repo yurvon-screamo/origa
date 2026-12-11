@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-10T23:41:41.619284+00:00",
+  "generatedAt": "2026-12-11T01:36:57.104955+00:00",
   "source": "repo-baseline",
   "label": "repo-baseline",
   "entries": [
@@ -232,7 +232,7 @@
       "id": "rustore/onboarding-jlpt-ru",
       "store": "rustore",
       "file": "rustore/onboarding-jlpt--ru.png",
-      "sha256": "6ad448c3d6f454eb4cb23f3dc6ad1fc59709330b25a07e0823c58fd7e70cb7e7",
+      "sha256": "c1bb8239aec161a96c540714cd444e2480115d5695961beb21115f92c99de869",
       "bytes": 350927,
       "width": 390,
       "height": 844,
@@ -241,8 +241,8 @@
       "locale": "ru-RU",
       "channel": null,
       "proof": "stamped",
-      "capturedAt": "2026-12-10T19:17:03.978Z",
-      "commit": "fc689c88a98434a3ad067b98ccce7e00c7ec0613"
+      "capturedAt": "2026-12-11T00:52:55.897Z",
+      "commit": "32c70610d9739802dd177a848d7764cbc7018214"
     },
     {
       "id": "rustore/phone-home-ru",
