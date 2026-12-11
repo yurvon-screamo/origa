@@ -72,7 +72,8 @@ export const implementations: Record<string, ShotScenario> = {
   [lessonAcquaintanceGrammarScenario.id]: lessonAcquaintanceGrammarScenario,
   [lessonAcquaintanceKanjiScenario.id]: lessonAcquaintanceKanjiScenario,
   [lessonAcquaintanceWordScenario.id]: lessonAcquaintanceWordScenario,
-  [lessonAcquaintanceWordReadingScenario.id]: lessonAcquaintanceWordReadingScenario,
+  [lessonAcquaintanceWordReadingScenario.id]:
+    lessonAcquaintanceWordReadingScenario,
   [lessonUnificationScenario.id]: lessonUnificationScenario,
   [lessonReviewBodyScenario.id]: lessonReviewBodyScenario,
   [lessonReadingQuizScenario.id]: lessonReadingQuizScenario,

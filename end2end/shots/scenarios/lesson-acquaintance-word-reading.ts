@@ -4,7 +4,7 @@ import { waitForFontsReady } from "../../helpers/wait.ts";
 import { descriptors } from "../catalog.ts";
 import type { ShotScenario } from "../scenario.ts";
 import { readStoredUser, writeStoredUser } from "../seed.ts";
-import type { ShotSink } from "../types.ts";
+import { waitForStepChange } from "./lesson-acquaintance-word.ts";
 import { waitForAppReady } from "./simple-page.ts";
 
 /**
@@ -44,27 +44,6 @@ async function swapFirstSeededWordToTeki(page: Page): Promise<void> {
   await writeStoredUser(page, stored.key, JSON.stringify(user));
 }
 
-/**
- * One step of a card walk: wait until the slide's `data-card-id` changes.
- * Waiting for the eventual target instead would burn the whole ceiling on
- * intermediate slides, where that target legitimately does not exist yet.
- */
-async function waitForStepChange(
-  page: Page,
-  previousCardId: string | null,
-): Promise<void> {
-  await page
-    .waitForFunction(
-      (before: string | null) =>
-        document
-          .querySelector('[data-testid="acquaintance-slide"]')
-          ?.getAttribute("data-card-id") !== before,
-      previousCardId,
-      { timeout: 1_000 },
-    )
-    .catch(() => undefined);
-}
-
 export const lessonAcquaintanceWordReadingScenario: ShotScenario = {
   ...descriptors["lesson-acquaintance-word-reading"],
   async run({ page }, sink) {
@@ -86,9 +65,7 @@ export const lessonAcquaintanceWordReadingScenario: ShotScenario = {
     let presentationShot = false;
     for (let index = 0; index < 12 && !presentationShot; index++) {
       const slide = page.getByTestId("acquaintance-word-slide");
-      const wordSlideVisible = await slide
-        .isVisible()
-        .catch(() => false);
+      const wordSlideVisible = await slide.isVisible().catch(() => false);
       if (wordSlideVisible) {
         const slideText = await slide.innerText().catch(() => "");
         if (slideText.includes(TARGET_WORD)) {

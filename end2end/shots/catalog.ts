@@ -84,7 +84,8 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
   },
   "lesson-acquaintance-word-reading": {
     id: "lesson-acquaintance-word-reading",
-    title: "Урок: чтение слова знакомства — вопросная сторона и пример совпадают (敵)",
+    title:
+      "Урок: чтение слова знакомства — вопросная сторона и пример совпадают (敵)",
     route: "/lesson",
     locale: "ru-RU",
     preset: "acquaintance-hand",

@@ -13,7 +13,7 @@ import { waitForAppReady } from "./simple-page.ts";
  * Waiting for the eventual target instead would burn the whole ceiling on
  * intermediate slides, where that target legitimately does not exist yet.
  */
-async function waitForStepChange(
+export async function waitForStepChange(
   page: Page,
   previousCardId: string | null,
 ): Promise<void> {
