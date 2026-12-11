@@ -36,7 +36,7 @@ pub fn ResourceDownloadConsent(#[prop(into)] on_start: Callback<()>) -> impl Int
     let i18n = use_i18n();
 
     view! {
-        <div class="loading-overlay anima-page-fade">
+        <div class="loading-overlay loading-overlay--opaque anima-page-fade">
             <div class="resource-download-consent">
                 <Text
                     size=TextSize::Large
