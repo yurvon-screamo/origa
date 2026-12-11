@@ -8,6 +8,11 @@ import {
   CDN_CACHE_NAME,
   PRECACHE_MARKER,
 } from "../../helpers/cache_contract";
+import {
+  customFontRecord,
+  platformFontsForNode,
+  expectCustomFont,
+} from "../../helpers/font_probe";
 
 /**
  * Ceilings from two measurements of this step. In CI (run 48125910709)
@@ -462,19 +467,34 @@ When("выбирает уровни кандзи N5 и N4", async ({ page }) => 
   }
 });
 
+// Runtime font proof (uwuwu#2118): replaced the getComputedStyle surrogate
+// (declared stack — green even when every woff2 404s) with the CDP platform
+// font probe. The kanji page must be painted by the loaded Noto Sans JP
+// webfont; the negative control below aborts every woff2 and must then see
+// NO custom JP record — a probe that cannot fail is not evidence.
 Then("CJK шрифты загружены", async ({ page }) => {
   await expect(page.getByTestId("kanji-page")).toBeVisible();
-  const fontUsed = await page.evaluate(() => {
-    const el = document.querySelector('[data-testid="kanji-page"]');
-    if (!el) return false;
-    const font = window.getComputedStyle(el).fontFamily;
-    return (
-      font.includes("NotoSans") ||
-      font.includes("NotoSerif") ||
-      font.includes("Noto")
-    );
-  });
-  expect(fontUsed).toBe(true);
+  await expectCustomFont(page, '[data-testid="kanji-page"]', "Noto Sans JP");
+});
+
+Given("шрифтовые файлы заблокированы на маршруте", async ({ page }) => {
+  await page.route("**/*.woff2", (route) => route.abort());
+});
+
+Then("виден только системный fallback-шрифт", async ({ page }) => {
+  await expect(page.getByTestId("kanji-page")).toBeVisible();
+  const records = await platformFontsForNode(
+    page,
+    '[data-testid="kanji-page"]',
+  );
+  expect(
+    customFontRecord(records, "Noto Sans JP"),
+    `expected no custom Noto Sans JP under aborted fonts, got: ${JSON.stringify(records)}`,
+  ).toBeUndefined();
+  expect(
+    customFontRecord(records, "Noto Sans"),
+    `expected no custom Noto Sans under aborted fonts, got: ${JSON.stringify(records)}`,
+  ).toBeUndefined();
 });
 
 Given("у пользователя есть кандзи нескольких уровней", async ({ page }) => {

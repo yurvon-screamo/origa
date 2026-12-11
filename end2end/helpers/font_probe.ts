@@ -1,0 +1,132 @@
+/**
+ * Runtime font probe (uwuwu#2118): which font actually painted a node's
+ * text, as opposed to the declared stack.
+ *
+ * `getComputedStyle(el).fontFamily` returns the declared stack — identical
+ * for every locale and still "green" when every woff2 404s. The platform
+ * font list from CDP (`CSS.getPlatformFontsForNode`) instead reports the
+ * font the browser really used per text run: family name, whether it is a
+ * custom (webfont) face, and how many glyphs it painted. Voting goes by
+ * `isCustomFont` + `glyphCount`, never by family name alone: on the owner's
+ * machine the system `sans-serif` may itself resolve to Noto Sans, so the
+ * name proves nothing without `isCustomFont`.
+ *
+ * The negative control lives in the BDD suite: with every woff2 aborted at
+ * the route level, the same probe must report NO custom record for the
+ * expected family. A probe that cannot fail is not evidence.
+ */
+
+import type { Page } from "@playwright/test";
+import { waitForFontsReady } from "./wait.ts";
+
+export interface PlatformFontRecord {
+  familyName: string;
+  isCustomFont: boolean;
+  glyphCount: number;
+}
+
+interface PlatformFontsResponse {
+  fonts?: PlatformFontRecord[];
+}
+
+/**
+ * Pure voting rule: the record for `familyName` counts as proof only when it
+ * is a custom font that actually painted glyphs. Exact family match — the
+ * stacks name "Noto Sans", "Noto Sans JP" and "Noto Sans KR" separately and
+ * a substring match would let JP stand in for the Latin face.
+ */
+export function customFontRecord(
+  records: PlatformFontRecord[],
+  familyName: string,
+): PlatformFontRecord | undefined {
+  return records.find(
+    (r) => r.familyName === familyName && r.isCustomFont && r.glyphCount > 0,
+  );
+}
+
+/**
+ * Asserts (throws) unless `records` contains a custom-font record for
+ * `familyName`. The error prints the whole platform list so a failure shows
+ * what the browser really used instead of a bare false.
+ */
+export function assertCustomFont(
+  records: PlatformFontRecord[],
+  familyName: string,
+  context: string,
+): void {
+  if (!customFontRecord(records, familyName)) {
+    const seen = records
+      .map(
+        (r) =>
+          `${r.familyName} (custom=${r.isCustomFont}, glyphs=${r.glyphCount})`,
+      )
+      .join(", ");
+    throw new Error(
+      `font probe: no custom "${familyName}" at ${context}; platform fonts: [${seen}]`,
+    );
+  }
+}
+
+const PROBE_ATTEMPTS = 25;
+const PROBE_RETRY_MS = 200;
+
+/**
+ * Platform fonts for the first node matching `selector`, after the node is
+ * visible and `document.fonts.ready` has settled (right after
+ * `domcontentloaded` CDP can still return an empty list). Retries briefly,
+ * then fails loudly: an empty result after the wait is an error, never a
+ * silent pass.
+ */
+export async function platformFontsForNode(
+  page: Page,
+  selector: string,
+): Promise<PlatformFontRecord[]> {
+  const locator = page.locator(selector).first();
+  await locator.waitFor({ state: "visible" });
+  await waitForFontsReady(page);
+
+  const session = await page.context().newCDPSession(page);
+  try {
+    for (let attempt = 1; attempt <= PROBE_ATTEMPTS; attempt++) {
+      const { root } = await session.send("DOM.getDocument");
+      const { nodeId } = await session.send("DOM.querySelector", {
+        nodeId: root.nodeId,
+        selector,
+      });
+      if (!nodeId) {
+        throw new Error(`font probe: no node matches "${selector}"`);
+      }
+      const response = (await session.send("CSS.getPlatformFontsForNode", {
+        nodeId,
+      })) as PlatformFontsResponse;
+      const fonts = response.fonts ?? [];
+      if (fonts.length > 0) {
+        return fonts;
+      }
+      if (attempt < PROBE_ATTEMPTS) {
+        await page.waitForTimeout(PROBE_RETRY_MS);
+      }
+    }
+    throw new Error(
+      `font probe: empty platform font list for "${selector}" after fonts.ready`,
+    );
+  } finally {
+    await session.detach().catch(() => undefined);
+  }
+}
+
+/**
+ * Full probe assertion: the node at `selector` was painted by a loaded
+ * custom webfont of family `familyName`. Returns the records for callers
+ * that also want the negative direction (e.g. "/vi heading has no
+ * non-custom record").
+ */
+export async function expectCustomFont(
+  page: Page,
+  selector: string,
+  familyName: string,
+): Promise<PlatformFontRecord[]> {
+  const records = await platformFontsForNode(page, selector);
+  assertCustomFont(records, familyName, `"${selector}"`);
+  return records;
+}
