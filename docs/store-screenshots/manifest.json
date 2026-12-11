@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-10T23:41:41.619284+00:00",
+  "generatedAt": "2026-12-11T03:25:48.139903+00:00",
   "source": "repo-baseline",
   "label": "repo-baseline",
   "entries": [
@@ -72,8 +72,8 @@
       "id": "app-store/iphone-lesson-ru",
       "store": "app-store",
       "file": "app-store/iphone-lesson--ru.png",
-      "sha256": "db2581a053a3dd925ab6940303da6e07e56528342247c7166036c9970b1b1194",
-      "bytes": 123459,
+      "sha256": "452a1c0285221d0bb0f9487f2ae65a43ad93c9cd278af0597ec30ac11aae0364",
+      "bytes": 115674,
       "width": 390,
       "height": 844,
       "frame": "lesson-example--acquaintance-example--mobile--ru-RU",
@@ -81,8 +81,8 @@
       "locale": "ru-RU",
       "channel": "app-store-iphone-ru",
       "proof": "stamped",
-      "capturedAt": "2026-12-10T19:16:55.760Z",
-      "commit": "fc689c88a98434a3ad067b98ccce7e00c7ec0613"
+      "capturedAt": "2026-12-11T02:22:36.605Z",
+      "commit": "32c70610d9739802dd177a848d7764cbc7018214"
     },
     {
       "id": "app-store/iphone-words-en",
