@@ -131,11 +131,9 @@ cd /path/to/repo && scripts/.venv/bin/python scripts/deploy_cdn.py
 `_cdn_cache.py` / `deploy_cdn.py`; the converter's completeness gate rejects a
 partial corpus before anything reaches the immutable CDN prefix.
 
-### v2 rewrite (uwuwu#2035)
+### v3 rewrite (uwuwu#2035)
 
-The v1 clips had defects in duration, silent fields, level and voice layout. ASR confirmed wrong readings for part of the corpus; the cause stays a hypothesis. The v2 run writes new immutable keys only.
-The payload is `suffix|number|reading|v2`. Rust and Python derive the same key.
-Do not overwrite v1 objects.
+The v1 clips had defects in duration, silent fields, level and voice layout. ASR confirmed wrong readings for part of the corpus; the cause stays a hypothesis. The v2 corpus was deployed first, then ASR found a risk group of 56 readings that sound like other morae. Owner decision 11.12.2026 (variant B): regenerate that group before merge. The final run therefore mints a uniform `v3` namespace: the 56 risk readings are regenerated, the remaining 784 clips keep their deployed v2 audio bytes under the new keys. The payload is `suffix|number|reading|v3`. Rust and Python derive the same key. Do not overwrite v1 or v2 objects.
 
 Pin the code at commit `d9e41aac89` (index-tts) and the weights at revision
 `c39ce5ba`. On first initialisation IndexTTS2 also downloads auxiliary models
@@ -158,7 +156,7 @@ the accumulated `attempt` values on a supervisor restart.
 `generation-b.json` in this directory is the pinned configuration of the
 selected candidate: one neutral reference, index 1, kana input. The full
 deployed corpus is pinned by key and encoded SHA-256 in
-`counter_audio_v2_sha256.json`; the generator manifest also keeps `seed`,
+`counter_audio_v3_sha256.json` (the v2 file pins the superseded deployment); the generator manifest also keeps `seed`,
 `voice_index`, `synth_text`, `duration`, `attempt` and `config_id` per row.
 
 Run each candidate in its own directory:
@@ -172,7 +170,7 @@ PYTHONPATH=$PWD/pylib /path/to/venv/bin/python /path/to/repo/tts/gen_counter_aud
 # Build the converter manifest from the rows it accepted, or the completeness
 # gate sees a partial corpus.
 python3 /path/to/repo/tts/postprocess_counter_audio.py \
-  --cdn-dir ~/origa-cdn --version v2 --src-dir out/candidate-b \
+  --cdn-dir ~/origa-cdn --version v3 --src-dir out/candidate-b \
   --out-dir out/candidate-b-processed --report post-b.json \
   --sample /path/to/sample30.json
 python3 - <<'PYEOF'
@@ -183,10 +181,10 @@ PYEOF
 bash /path/to/repo/tts/convert_opus.sh out/candidate-b-processed/full_corpus.json \
   out/candidate-b-processed opus-b
 python3 /path/to/repo/tts/gate_counter_audio.py \
-  --cdn-dir ~/origa-cdn --version v2 --opus-dir opus-b --report gate-b.json \
+  --cdn-dir ~/origa-cdn --version v3 --opus-dir opus-b --report gate-b.json \
   --report-only --sample /path/to/sample30.json
 python3 /path/to/repo/tts/asr_gate.py \
-  --cdn-dir ~/origa-cdn --version v2 --opus-dir opus-b \
+  --cdn-dir ~/origa-cdn --version v3 --opus-dir opus-b \
   --furigana ~/origa-cdn/dictionaries/JmdictFurigana.txt --report asr-b.json \
   --work-dir asr-cache-b --sample /path/to/sample30.json
 ```
@@ -227,7 +225,7 @@ python3 /path/to/repo/tts/deploy_counter_audio.py \
 
 Verify HEAD of all 840 paths from `counter_audio_path`: 200 and
 `public, max-age=31536000, immutable`; compare GET bodies against
-`counter_audio_v2_sha256.json`. Do not touch v1 objects. The shared
+`counter_audio_v3_sha256.json`. Do not touch v1 or v2 objects. The shared
 `convert_opus.sh` is unchanged; an existing opus is skipped, so delete a failed
 opus before the next conversion. Replacement under an already deployed key is
 not a safe retry: the object is immutable and edge nodes may hold the old bytes.
