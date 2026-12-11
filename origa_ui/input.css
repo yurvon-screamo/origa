@@ -5940,6 +5940,28 @@ rt {
 }
 
 /* === Counter Card Item (mirror of kanji-card, issue #415) === */
+/* Column count derives from the card minimum (340px fits the longest
+   status badge plus side box on every locale), not from breakpoints:
+   below 768px cards stack full-width; auto-fill never stretches a
+   leftover row (JLPT groups). */
+.counter-card-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (min-width: 768px) {
+  .counter-card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  }
+}
+
+/* The status badge is a single label: never wrap it mid-phrase. */
+.counter-card .tag {
+  white-space: nowrap;
+}
+
 .counter-card {
   display: flex;
   flex-direction: column;
