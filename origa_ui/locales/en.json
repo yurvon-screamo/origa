@@ -231,6 +231,7 @@
     },
     "summary": {
       "title": "Ready to import",
+      "importing_title": "Importing",
       "selected_count": "Selected {sets_count} sets, {words}",
       "nothing_selected": "Nothing selected for import",
       "nothing_hint": "Go back to previous steps to select sets",

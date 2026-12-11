@@ -293,6 +293,17 @@ input[type="submit"],
   border-color: var(--accent-olive);
 }
 
+/* Import button stays readable while disabled during the import run:
+   the global 0.4 opacity leaves the olive label unreadable (2261). */
+.onboarding-import-btn:disabled {
+  opacity: 0.75;
+}
+
+.onboarding-import-progress {
+  width: 260px;
+  max-width: 100%;
+}
+
 .btn-ghost {
   background: transparent;
   border-color: transparent;
@@ -1187,7 +1198,7 @@ input[type="submit"],
 .stepper {
   display: flex;
   align-items: center;
-  gap: 0;
+  gap: 4px;
   width: 100%;
 }
 
@@ -1199,8 +1210,8 @@ input[type="submit"],
 }
 
 .stepper-number {
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
   border: 1px solid var(--border-dark);
   display: flex;
   align-items: center;
@@ -3573,8 +3584,21 @@ rt {
 
 /* Stepper */
 @media (min-width: 1280px) {
+  .stepper {
+    gap: 8px;
+  }
+
+  .stepper-number {
+    width: 36px;
+    height: 36px;
+  }
+
   .stepper-label {
     display: block;
+  }
+
+  .stepper-line {
+    min-width: 8px;
   }
 }
 
@@ -4801,17 +4825,25 @@ rt {
   background: var(--bg-warm);
 }
 
-.jlpt-option-radio {
-  border: 1px solid var(--border-dark);
+/* The native radio stays focusable (arrow-key group navigation): hide it
+   with the sr-only clip instead of the radio-container `display: none`,
+   which would remove it from the tab order (2261). */
+.jlpt-option input.jlpt-option-input {
+  display: block;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
-.jlpt-option.selected .jlpt-option-radio {
-  border: 1px solid var(--accent-olive);
-}
-
-.jlpt-option-radio-check {
-  inset: 3px;
-  background: var(--fg-black);
+.jlpt-option input.jlpt-option-input:focus-visible + .radio-box {
+  outline: 2px solid var(--accent-olive);
+  outline-offset: 2px;
 }
 
 /* CardActionBar */

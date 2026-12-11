@@ -231,6 +231,7 @@
     },
     "summary": {
       "title": "가져올 준비가 되었습니다",
+      "importing_title": "가져오는 중",
       "selected_count": "{sets_count}개 세트, {words} 선택됨",
       "nothing_selected": "가져올 항목이 선택되지 않았습니다",
       "nothing_hint": "이전 단계로 돌아가 세트를 선택하세요",
