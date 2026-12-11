@@ -1,6 +1,5 @@
 //! The single UI entry point for the single-word `from_text` creation
-//! flow (the translator quick-add; the words-page `AddWordModal` is
-//! defined but not mounted — the «+» button opens the batch preview).
+//! flow (the words-page `AddWordModal` and the translator quick-add).
 //! The batch paths (`add_words_preview_modal_state`, set import) keep
 //! their own gate+use-case composition — a different use-case contract.
 //!
