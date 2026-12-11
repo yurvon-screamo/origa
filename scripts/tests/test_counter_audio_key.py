@@ -50,28 +50,30 @@ def test_generator_key_matches_runtime_contract_vectors():
     # Same vectors as origa/src/dictionary/counters.rs::
     # counter_audio_path_matches_the_generator_contract and the wasm pin
     # counter_binding_path_matches_the_generator_key.
-    assert audio_id("本", 1, "いっぽん", "v2") == "0000000000A1A7DK2DEYD7YTTS"
-    assert audio_id("つ", 1, "ひとつ", "v2") == "0000000000CH1MVSS6SMHETTTS"
-    assert audio_id("つ", 2, "ふたつ", "v2") == "0000000000AA87VE35N1RVXTTS"
-    assert audio_id("つ", 3, "みっつ", "v2") == "0000000000P9H49YC5SKMQTTTS"
+    assert audio_id("本", 1, "いっぽん", "v3") == "0000000000PDGQF71X2WG9STTS"
+    assert audio_id("つ", 1, "ひとつ", "v3") == "00000000000SA1XTKE7VCZ4TTS"
+    assert audio_id("つ", 2, "ふたつ", "v3") == "0000000000WJZWG372QF7WKTTS"
+    assert audio_id("つ", 3, "みっつ", "v3") == "000000000059E4B2J0Z3X86TTS"
 
 
-def test_v2_key_differs_from_v1():
-    # uwuwu#2035: the rewritten clip mints a new immutable object; v1 is kept.
-    assert audio_id("本", 1, "いっぽん", "v2") != audio_id("本", 1, "いっぽん", "v1")
+def test_v3_key_differs_from_v1_and_v2():
+    # uwuwu#2035 round 2 (owner decision 11.12, variant B): the risk group was
+    # regenerated under a fresh namespace; v1 and v2 objects are kept untouched.
+    assert audio_id("本", 1, "いっぽん", "v3") != audio_id("本", 1, "いっぽん", "v1")
+    assert audio_id("本", 1, "いっぽん", "v3") != audio_id("本", 1, "いっぽん", "v2")
 
 
 def test_every_content_field_changes_the_key():
     # A reading edit mints a new immutable object instead of overwriting the
     # old one; number and suffix are equally part of the identity.
-    base = audio_id("本", 1, "いっぽん", "v2")
-    assert audio_id("本", 2, "いっぽん", "v2") != base, "number is part of the key"
-    assert audio_id("本", 1, "いちほん", "v2") != base, "reading is part of the key"
-    assert audio_id("枚", 1, "いっぽん", "v2") != base, "suffix is part of the key"
+    base = audio_id("本", 1, "いっぽん", "v3")
+    assert audio_id("本", 2, "いっぽん", "v3") != base, "number is part of the key"
+    assert audio_id("本", 1, "いちほん", "v3") != base, "reading is part of the key"
+    assert audio_id("枚", 1, "いっぽん", "v3") != base, "suffix is part of the key"
 
 
 def test_key_shape_is_immutable_ulid_with_trailing_tts_marker():
-    key = audio_id("つ", 5, "いつつ", "v2")
+    key = audio_id("つ", 5, "いつつ", "v3")
     assert len(key) == 26
     assert key[:10] == "0000000000", "zero timestamp part (naming convention)"
     assert key.endswith("TTS"), "TTS marker at the tail, as in the runtime key"
@@ -101,15 +103,15 @@ def test_load_readings_uses_the_pinned_key_for_every_binding(tmp_path):
         ),
         encoding="utf-8",
     )
-    assert load_readings(tmp_path, "v2") == [
+    assert load_readings(tmp_path, "v3") == [
         {
-            "id": "0000000000A1A7DK2DEYD7YTTS",
+            "id": "0000000000PDGQF71X2WG9STTS",
             "suffix": "本",
             "number": 1,
             "reading": "いっぽん",
         },
         {
-            "id": audio_id("本", 2, "にほん", "v2"),
+            "id": audio_id("本", 2, "にほん", "v3"),
             "suffix": "本",
             "number": 2,
             "reading": "にほん",

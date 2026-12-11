@@ -4,7 +4,7 @@
 Usage (from the tts work dir):
 
     python3 tts/postprocess_counter_audio.py \
-        --cdn-dir ~/origa-cdn --version v2 \
+        --cdn-dir ~/origa-cdn --version v3 \
         --src-dir out/counters --out-dir out/counters_processed
 
 Level first (-20 dBFS, pre-codec peak capped at -1 dBFS), then fields on the
@@ -29,7 +29,7 @@ from counter_audio_signal import (
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--cdn-dir", required=True, type=Path)
-    parser.add_argument("--version", choices=("v1", "v2"), required=True)
+    parser.add_argument("--version", choices=("v1", "v2", "v3"), required=True)
     parser.add_argument("--src-dir", required=True, type=Path)
     parser.add_argument("--out-dir", required=True, type=Path)
     parser.add_argument("--report", type=Path)

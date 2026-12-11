@@ -72,7 +72,7 @@ def transcribe(wav: Path, endpoint: str, model: str, language: str) -> str:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--cdn-dir", required=True, type=Path)
-    parser.add_argument("--version", choices=("v1", "v2"), default="v2")
+    parser.add_argument("--version", choices=("v1", "v2", "v3"), default="v3")
     parser.add_argument("--opus-dir", required=True, type=Path)
     parser.add_argument("--furigana", required=True, type=Path)
     parser.add_argument("--report", required=True, type=Path)

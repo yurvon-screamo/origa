@@ -35,10 +35,10 @@ FIELD_PAD = 0.05
 
 
 def audio_id(suffix: str, number: int, reading: str, version: str) -> str:
-    """Derive the 26-char audio key; ``v2`` is the rewritten clip namespace."""
+    """Derive the 26-char audio key; ``v2``/``v3`` are rewritten clip namespaces."""
     payload = f"{suffix}|{number}|{reading}"
-    if version == "v2":
-        payload += "|v2"
+    if version in ("v2", "v3"):
+        payload += f"|{version}"
     elif version != "v1":
         raise ValueError(f"unknown audio key version: {version}")
     random_80 = int.from_bytes(

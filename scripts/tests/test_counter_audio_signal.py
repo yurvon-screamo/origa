@@ -58,9 +58,10 @@ def test_v2_key_differs_from_v1_and_keeps_the_tts_marker(signal: ModuleType) -> 
     # Act
     v1 = signal.audio_id(*args, "v1")
     v2 = signal.audio_id(*args, "v2")
+    v3 = signal.audio_id(*args, "v3")
     # Assert
-    assert v1 != v2
-    assert len(v2) == 26 and v2.endswith("TTS")
+    assert v1 != v2 != v3
+    assert len(v3) == 26 and v3.endswith("TTS")
 
 
 def test_postprocess_levels_a_quiet_take_and_pads_short_fields(

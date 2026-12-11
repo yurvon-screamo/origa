@@ -32,7 +32,7 @@ from counter_audio_signal import (
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--cdn-dir", required=True, type=Path)
-    parser.add_argument("--version", choices=("v1", "v2"), required=True)
+    parser.add_argument("--version", choices=("v1", "v2", "v3"), required=True)
     parser.add_argument("--opus-dir", required=True, type=Path)
     parser.add_argument("--report", required=True, type=Path)
     parser.add_argument("--simulate-postprocess", action="store_true")

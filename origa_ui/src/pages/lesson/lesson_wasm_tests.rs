@@ -6679,7 +6679,7 @@ mod counter_pack_contract {
 
         assert_eq!(
             binding_audio_path("本", 1, "いっぽん"),
-            "counters/audio/0000000000A1A7DK2DEYD7YTTS.opus"
+            "counters/audio/0000000000PDGQF71X2WG9STTS.opus"
         );
         assert_ne!(
             binding_audio_path("本", 1, "いっぽん"),

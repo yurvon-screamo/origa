@@ -7,17 +7,17 @@ import { CDN_CACHE_NAME, PRECACHE_MARKER } from "../../helpers/cache_contract";
 /// TypeScript reimplementation of the derivation — a swapped argument at
 /// either call site mints a key absent from this table.
 const COUNTER_BINDING_CLIPS: Record<string, string> = {
-  いっぽん: "counters/audio/0000000000A1A7DK2DEYD7YTTS.opus",
-  にほん: "counters/audio/0000000000NY2JAECSZRTJVTTS.opus",
-  さんぼん: "counters/audio/0000000000F9CGKPQQW7HY5TTS.opus",
-  よんほん: "counters/audio/00000000000STMZ151TX2YNTTS.opus",
-  ごほん: "counters/audio/0000000000YHC19TEY472HQTTS.opus",
-  ろっぽん: "counters/audio/000000000001F4RDXDG41VRTTS.opus",
-  ななほん: "counters/audio/00000000005ZCZSM7T13B1DTTS.opus",
-  はっぽん: "counters/audio/0000000000DYC6GMNVNGAJ5TTS.opus",
-  きゅうほん: "counters/audio/0000000000KVQMQSJXMF6GATTS.opus",
-  じゅっぽん: "counters/audio/0000000000TFT01DY9R5GZCTTS.opus",
-  なんぼん: "counters/audio/0000000000DKHYW7M3E6RG9TTS.opus",
+  いっぽん: "counters/audio/0000000000PDGQF71X2WG9STTS.opus",
+  にほん: "counters/audio/00000000000RQJZPW2MAJX0TTS.opus",
+  さんぼん: "counters/audio/0000000000D693PZR7M8K87TTS.opus",
+  よんほん: "counters/audio/0000000000ZMWDBAHEFBNYPTTS.opus",
+  ごほん: "counters/audio/00000000009Y7V5QMDZBN7ATTS.opus",
+  ろっぽん: "counters/audio/0000000000TV0BD7F3Y9VMJTTS.opus",
+  ななほん: "counters/audio/0000000000B9FNP6JSSFMNCTTS.opus",
+  はっぽん: "counters/audio/0000000000V40ETACWH634NTTS.opus",
+  きゅうほん: "counters/audio/0000000000CP1VASXZEFJWQTTS.opus",
+  じゅっぽん: "counters/audio/0000000000VYRK6P5BKQX92TTS.opus",
+  なんぼん: "counters/audio/0000000000YEBH7YF370TW2TTS.opus",
 };
 
 async function shownClip(page: Page): Promise<string> {

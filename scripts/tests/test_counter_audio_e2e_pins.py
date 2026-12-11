@@ -54,7 +54,7 @@ def test_e2e_pins_use_each_reading_number() -> None:
     # Act + Assert
     assert len(pinned) == len(HON_READINGS)
     for reading, number in HON_READINGS:
-        expected = audio_id("本", number, reading, "v2")
+        expected = audio_id("本", number, reading, "v3")
         assert pinned.get(reading) == expected, (
             f"{reading}: expected {expected}, got {pinned.get(reading)}"
         )

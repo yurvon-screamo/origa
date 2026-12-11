@@ -151,6 +151,10 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--attempt", type=int, default=1)
     parser.add_argument(
+        "--version", choices=("v1", "v2", "v3"), default="v3",
+        help="audio key namespace; v3 is the corpus regenerated after uwuwu#2035 round 2",
+    )
+    parser.add_argument(
         "--sample", type=Path, help="JSON list of [suffix, number] pairs"
     )
     return parser.parse_args()
@@ -333,7 +337,7 @@ def restore_generated_fields(
 
 def main() -> None:
     args = parse_args()
-    full_rows = load_readings(Path(args.cdn_dir).expanduser(), "v2")
+    full_rows = load_readings(Path(args.cdn_dir).expanduser(), args.version)
     rows = full_rows[args.shard :: args.total_shards]
     if args.sample:
         wanted = {
