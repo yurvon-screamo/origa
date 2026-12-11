@@ -12,6 +12,7 @@ import {
 } from "../../helpers/lesson";
 import { readStoredUser, writeStoredUser } from "../../shots/seed.ts";
 import { measureWordLines, SMALL_KANA } from "../../helpers/kinsoku.ts";
+import { expectCenteredInLessonCard } from "../../helpers/lesson-centering.ts";
 
 When(
   "пользователь добавил слово из текста {string}",
@@ -424,6 +425,14 @@ Then("отображается экран завершения урока", asyn
   const lessonPage = new LessonPage(page);
   await expect(lessonPage.completeScreen).toBeVisible({ timeout: 15_000 });
 });
+
+// Short-state centering guard (uwuwu#2262) — see expectCenteredInLessonCard.
+Then(
+  "экран завершения урока центрирован в карточке урока",
+  async ({ page }) => {
+    await expectCenteredInLessonCard(page, "lesson-complete-screen");
+  },
+);
 
 When("пользователь продолжает к повторению", async ({ page }) => {
   await page
