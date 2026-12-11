@@ -15,6 +15,10 @@ export const setsScenario: ShotScenario = {
     await waitForAppReady(page);
     await sink.shot("sets-list", { marker: "sets-page" });
     await page.getByTestId("sets-level-n5").click();
+    // The click leaves the cursor on N5; its hover frame would make the
+    // active chip look different from the neighbouring filled chips.
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(100);
     await sink.shot("sets-filters", { marker: "sets-level-n5" });
     await page.getByTestId("sets-import-new").click();
     // Selection lives on the card checkbox, not on the card root. A

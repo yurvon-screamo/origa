@@ -233,6 +233,11 @@ impl From<&rkyv::Archived<PartOfSpeech>> for PartOfSpeech {
     }
 }
 
+/// Synthetic blob key: no dictionary-backed card path can install it, so a
+/// concurrent production writer cannot poison a store-miss assertion.
+#[cfg(test)]
+const TEST_BLOB_KEY: &str = "__TEST_PRECOMPUTE_BLOB__";
+
 #[cfg(test)]
 fn sample_entry() -> PrecomputedEntry {
     PrecomputedEntry {
@@ -260,7 +265,7 @@ mod tests {
         let _guard = crate::domain::tokenizer::precomputed::precomputed_test_lock_guard();
         // Arrange
         let blob = PrecomputeBlob {
-            entries: BTreeMap::from([("私は学生です。".to_string(), sample_entry())]),
+            entries: BTreeMap::from([(TEST_BLOB_KEY.to_string(), sample_entry())]),
         };
         let payload = serialize_precompute_blob_to_rkyv(&blob).unwrap();
 
@@ -270,13 +275,13 @@ mod tests {
         // deflated loader tests).
         let view = access_precompute_blob(&payload).unwrap();
         install_precompute_view(view);
-        let found = lookup_precomputed("私は学生です。");
+        let found = lookup_precomputed(TEST_BLOB_KEY);
 
         // Assert
         assert_eq!(found, Some(sample_entry()));
         assert!(lookup_precomputed("missing").is_none());
         clear_installed_views();
-        assert!(lookup_precomputed("私は学生です。").is_none());
+        assert!(lookup_precomputed(TEST_BLOB_KEY).is_none());
     }
 
     #[test]
@@ -341,7 +346,7 @@ mod deflated_tests {
         let _guard = crate::domain::tokenizer::precomputed::precomputed_test_lock_guard();
         clear_installed_views();
         let payload = serialize_precompute_blob_to_rkyv(&PrecomputeBlob {
-            entries: BTreeMap::from([("私は学生です。".to_string(), sample_entry())]),
+            entries: BTreeMap::from([(TEST_BLOB_KEY.to_string(), sample_entry())]),
         })
         .unwrap();
         let blob = build_blob(&header_for("deadbeef"), &payload);
@@ -350,7 +355,7 @@ mod deflated_tests {
         // Act
         let (view, header) = access_precompute_deflated(&deflated).expect("deflated access");
         install_precompute_view(view);
-        let found = crate::domain::lookup_precomputed("私は学生です。");
+        let found = crate::domain::lookup_precomputed(TEST_BLOB_KEY);
 
         // Assert
         assert_eq!(header.manifest_guard, header_for("deadbeef").manifest_guard);

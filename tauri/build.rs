@@ -13,7 +13,8 @@
 //! opener allow-list is validated byte-for-byte against a template by
 //! `tauri/tests/build_config.rs` instead.
 //!
-//! See ADR-009 (`docs/decisions/ADR-009-tauri-config-parameterization.md`) for
+//! See ADR-009 in the uwuwu wiki
+//! (`Projects/origa/ADR/ADR-009: Tauri config parameterization via `TAURI_CONFIG` env var`) for
 //! the full rationale, including why `unsafe { env::set_var }` is a sanctioned
 //! exception to the project-wide "no unsafe" rule.
 

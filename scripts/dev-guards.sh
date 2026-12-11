@@ -382,7 +382,7 @@ guard_e2e_env() {
 warn_corpus() {
 	if ! corpus_dir >/dev/null; then
 		guard_warn "локальный корпус не найден (${ORIGA_CDN_DIR:-не задана} / ~/origa-cdn) — corpus-тесты скипнутся ([skip] маркеры), контент пойдёт с прод-CDN.
-  Remedy (сид один раз на машину): aws s3 sync s3://<bucket> ~/origa-cdn --profile origa  (ранбук \"Tests in a Fresh Worktree\")."
+  Remedy (сид один раз на машину): aws s3 sync s3://<bucket> ~/origa-cdn --profile origa-t3  (ранбук \"Tests in a Fresh Worktree\")."
 	fi
 }
 
@@ -521,7 +521,7 @@ env_check() {
 	if [ -n "$_ec_corpus" ]; then
 		printf 'OK   корпус: %s\n' "$_ec_corpus"
 	else
-		guard_warn "корпус не найден (${ORIGA_CDN_DIR:-не задана} / ~/origa-cdn) — corpus-тесты скипнутся, e2e возьмёт контент с прод-CDN; сид: aws s3 sync s3://<bucket> ~/origa-cdn --profile origa"
+		guard_warn "корпус не найден (${ORIGA_CDN_DIR:-не задана} / ~/origa-cdn) — corpus-тесты скипнутся, e2e возьмёт контент с прод-CDN; сид: aws s3 sync s3://<bucket> ~/origa-cdn --profile origa-t3"
 	fi
 
 	# ports: serve-ui binds its own pinned port (any listener is a hole),

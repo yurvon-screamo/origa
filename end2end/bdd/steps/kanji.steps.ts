@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Given, When, Then } from "../fixtures";
 import { KanjiPage } from "../../pages";
 import { enrichedContentGate } from "../../helpers/corpus_pin";
+import { contrastRatio } from "../../helpers/contrast";
 import {
   CARD_CACHE_STATE_KEY,
   CDN_CACHE_NAME,
@@ -18,6 +19,12 @@ import {
  */
 const KANJI_ART_REQUEST_TIMEOUT_MS = 30_000;
 const KANJI_PRECACHE_TIMEOUT_MS = 60_000;
+
+// The phone detail layout mounts a second DOM branch for the writing
+// practice; the canvas carries no testid, so the mobile branch scoping
+// class is the only stable anchor (same exception as the shots scenario).
+const MOBILE_WRITING_CANVAS =
+  ".kanji-detail-mobile canvas.kanji-drawing-canvas";
 
 async function precacheMarkerPresent(page: Page): Promise<boolean> {
   return page.evaluate(
@@ -61,20 +68,20 @@ const ARTLESS_N5_KANJI_URL_ENCODED = [
 ];
 
 When(
-  "пользователь перезагружает приложение с записью сетевых запросов",
+  "пользователь перезагружает приложение с залипшим Running и записью сетевых запросов",
   async ({ page }) => {
     reloadRequestLog = [];
-    // Both halves of the pre-cache gate must be fresh: a marker left by
-    // the earlier run would close the window before this reload's
-    // requests start, and a `Running` state left by an unfinished
-    // onboarding pass makes the startup skip pre-cache entirely
-    // (routes.rs, card_precache_loader.rs). The marker reset alone is
-    // not enough — the second run of this scenario proved it.
+    // The reload left a `Running` state from the unfinished onboarding
+    // pass: the store used to keep it and the startup skipped pre-cache.
+    // Seed that stale state deliberately so the scenario fails until the
+    // store treats `Running` from a previous page context as idle.
+    // The marker is cleared: a marker left by the earlier run would close
+    // the window before this reload's requests start.
     await page.evaluate(
       async ({ cacheName, marker, stateKey }) => {
-        // gloo-storage keeps the value as JSON; a raw "Idle" would only
+        // gloo-storage keeps the value as JSON; a raw value would only
         // load through the app's error fallback.
-        localStorage.setItem(stateKey, JSON.stringify("Idle"));
+        localStorage.setItem(stateKey, JSON.stringify("Running"));
         const cache = await caches.open(cacheName);
         for (const request of await cache.keys()) {
           if (request.url.endsWith(marker)) await cache.delete(request);
@@ -252,37 +259,56 @@ Then("отображается содержимое деталей кандзи"
   });
 });
 
-/** WCAG 2.1 relative luminance; the canvas boundary is a meaningful
- * component border, so it needs at least 3:1 against the paper. */
-function contrastAgainstPaper(border: string, paper: string): number {
-  const channels = (color: string): number[] => {
-    const match = color.match(/rgba?\(([^)]+)\)/);
-    if (!match) throw new Error(`unexpected computed color: ${color}`);
-    const parts = match[1].split(",").map((part) => Number(part.trim()));
-    if (parts.length > 3 && parts[3] < 1) {
-      throw new Error(`a translucent boundary is not a visible one: ${color}`);
-    }
-    return parts.slice(0, 3);
-  };
-  const luminance = (color: string): number => {
-    const linear = channels(color).map((value) => {
-      const channel = value / 255;
-      return channel <= 0.03928
-        ? channel / 12.92
-        : ((channel + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
-  };
-  const [a, b] = [luminance(border), luminance(paper)];
-  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-}
-
 Then("отображается поле написания кандзи", async ({ page }) => {
   const kanjiPage = new KanjiPage(page);
   // The BDD project is desktop Chrome: the writing column is inline.
   // The phone's «НАПИСАНИЕ» tab is exercised by the kanji-writing-practice
   // shot, not by this step.
   await expect(kanjiPage.drawingCanvas).toBeVisible({ timeout: 120_000 });
+});
+
+When("пользователь открывает вкладку написания кандзи", async ({ page }) => {
+  await page.getByTestId("kanji-detail-tabs-writing").click();
+  await expect(page.locator(MOBILE_WRITING_CANVAS)).toBeVisible({
+    timeout: 60_000,
+  });
+});
+
+Then("холст письма целиком выше нижней панели навигации", async ({ page }) => {
+  const canvas = page.locator(MOBILE_WRITING_CANVAS);
+  await expect(canvas).toBeVisible({ timeout: 15_000 });
+  const probe = await page.evaluate((selector) => {
+    const scrollable =
+      document.documentElement.scrollHeight >
+      document.documentElement.clientHeight;
+    if (scrollable) {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    }
+    const c = document.querySelector(selector);
+    const bar = document.querySelector('[data-testid="bottom-tab"]');
+    if (!c || !bar) return null;
+    const cr = c.getBoundingClientRect();
+    const br = bar.getBoundingClientRect();
+    return {
+      scrollable,
+      canvasTop: cr.top,
+      canvasBottom: cr.bottom,
+      canvasHeight: cr.height,
+      barTop: br.top,
+      viewportHeight: window.innerHeight,
+    };
+  }, MOBILE_WRITING_CANVAS);
+  expect(probe, "canvas and bottom tab bar must be rendered").not.toBeNull();
+  const m = probe!;
+  const gap = m.barTop - m.canvasBottom;
+  expect(
+    m.canvasTop,
+    "canvas top must be inside the viewport",
+  ).toBeGreaterThanOrEqual(0);
+  expect(
+    gap,
+    "canvas must end at least 16px above the bottom tab bar",
+  ).toBeGreaterThanOrEqual(16);
 });
 
 Then("поле рисования имеет видимую границу", async ({ page }) => {
@@ -301,7 +327,7 @@ Then("поле рисования имеет видимую границу", asy
     "the drawing field must show a boundary, not blend into the card",
   ).toBeGreaterThan(0);
   expect(
-    contrastAgainstPaper(style.border, style.paper),
+    contrastRatio(style.border, style.paper),
     "the boundary must stay readable against the canvas paper",
   ).toBeGreaterThanOrEqual(3);
 });
