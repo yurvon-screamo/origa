@@ -54,7 +54,7 @@ async fn context_ruby_overrides_dictionary_in_example_render() {
         .unwrap()
         .inner_html();
     assert!(
-        html.contains("<rt class=\"furigana-rt\">アタマ</rt>"),
+        html.contains("<rt class=\"furigana-rt furigana-rt-45\">アタマ</rt>"),
         "context reading アタマ must render as ruby; got: {html}"
     );
     assert!(
@@ -130,7 +130,7 @@ async fn absent_highlight_marks_nothing_in_example_render() {
         "absent highlight must mark no segment; got: {html}"
     );
     assert!(
-        html.contains("<rt class=\"furigana-rt\">アタマ</rt>"),
+        html.contains("<rt class=\"furigana-rt furigana-rt-45\">アタマ</rt>"),
         "the context reading still renders; got: {html}"
     );
 }

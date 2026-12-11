@@ -11,6 +11,7 @@ use origa::dictionary::example::RubyPair;
 use origa::domain::{FuriganaSegment, furigana_context::furiganize_segments_with_ruby};
 
 use crate::store::auth_store::AuthStore;
+use crate::ui_components::furigana_hover::furigana_rt_class;
 
 /// Char offsets (inclusive start, exclusive end) of the card-word
 /// occurrence the example highlights; segments overlapping the range get
@@ -98,12 +99,13 @@ fn render_segment(segment: FuriganaSegment, highlighted: bool) -> impl IntoView 
             } else {
                 "furigana-ruby"
             };
+            let rt_class = furigana_rt_class(&text, reading);
             view! {
                 <span class=class>
                     <ruby class=ruby_class>
                         {text}
                         <rp>"("</rp>
-                        <rt class="furigana-rt">{reading}</rt>
+                        <rt class=rt_class>{reading}</rt>
                         <rp>")"</rp>
                     </ruby>
                 </span>
