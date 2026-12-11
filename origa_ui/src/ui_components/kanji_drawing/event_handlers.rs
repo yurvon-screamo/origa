@@ -83,7 +83,7 @@ pub(super) fn on_pointer_down(
     // Same absolute factor `redraw_canvas` installs (slice 2): the
     // draft stroke draws in logical coordinates even before the
     // first redraw-effects run.
-    ctx.set_transform(CANVAS_SCALE, 0.0, 0.0, CANVAS_SCALE, 0.0, 0.0);
+    let _ = ctx.set_transform(CANVAS_SCALE, 0.0, 0.0, CANVAS_SCALE, 0.0, 0.0);
     ctx.set_line_width(USER_LINE_WIDTH);
     ctx.set_stroke_style_str(&get_user_color());
     ctx.set_line_cap("round");

@@ -53,9 +53,9 @@ pub fn redraw_canvas(
     // factor. An absolute `set_transform` (never `scale`) keeps
     // repeated redraws from accumulating the factor.
     let factor = canvas_size as f64 / LOGICAL_SIZE as f64;
-    ctx.set_transform(1.0, 0.0, 0.0, 1.0, 0.0, 0.0);
+    let _ = ctx.set_transform(1.0, 0.0, 0.0, 1.0, 0.0, 0.0);
     ctx.clear_rect(0.0, 0.0, canvas_size as f64, canvas_size as f64);
-    ctx.set_transform(factor, 0.0, 0.0, factor, 0.0, 0.0);
+    let _ = ctx.set_transform(factor, 0.0, 0.0, factor, 0.0, 0.0);
     for (i, stroke) in strokes.iter().enumerate() {
         if i < current_index {
             draw_completed_stroke(ctx, &stroke.d);
