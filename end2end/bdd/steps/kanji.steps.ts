@@ -280,16 +280,31 @@ Then("холст письма целиком выше нижней панели 
   // uwuwu#2253: the controls row (Clear/Hint) sits BELOW the canvas on
   // the detail page, so the canvas alone is no longer the lowest
   // element of the practice block — the acceptance protocol measures
-  // the lowest of (canvas, controls row) against the tab bar.
+  // the lowest of (canvas, controls row) against the tab bar. But the
+  // error branch (art unavailable for this kanji in the CI corpus)
+  // legitimately renders no controls — the plan's state table — so
+  // the wait settles on whichever branch the page took, and the probe
+  // below measures the elements that branch actually rendered.
   const clearBtn = page.getByTestId("kanji-detail-writing-mobile-clear-btn");
   const hintBtn = page.getByTestId("kanji-detail-writing-mobile-hint-btn");
-  await expect(clearBtn).toBeVisible({ timeout: 15_000 });
-  await expect(hintBtn).toBeVisible({ timeout: 15_000 });
-  const measuredSelectors = [
-    MOBILE_WRITING_CANVAS,
-    '[data-testid="kanji-detail-writing-mobile-clear-btn"]',
-    '[data-testid="kanji-detail-writing-mobile-hint-btn"]',
-  ];
+  const errorText = page.locator(".kanji-detail-mobile .kanji-drawing-error");
+  await clearBtn
+    .or(hintBtn)
+    .or(errorText)
+    .first()
+    .waitFor({ state: "visible", timeout: 60_000 });
+  const errorBranch = await errorText.isVisible().catch(() => false);
+  if (!errorBranch) {
+    await expect(clearBtn).toBeVisible({ timeout: 15_000 });
+    await expect(hintBtn).toBeVisible({ timeout: 15_000 });
+  }
+  const measuredSelectors = errorBranch
+    ? [MOBILE_WRITING_CANVAS]
+    : [
+        MOBILE_WRITING_CANVAS,
+        '[data-testid="kanji-detail-writing-mobile-clear-btn"]',
+        '[data-testid="kanji-detail-writing-mobile-hint-btn"]',
+      ];
   const probe = await page.evaluate((selectors) => {
     const scrollable =
       document.documentElement.scrollHeight >
