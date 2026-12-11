@@ -80,7 +80,7 @@ class FakeExamples {
         case "lesson-page":
         case "lesson-example-recall-card":
           return true;
-        case "lesson-example-audio":
+        case "play":
           return !card.unavailable;
         case "lesson-example-unavailable":
           return Boolean(card.unavailable);

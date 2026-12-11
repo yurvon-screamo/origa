@@ -86,7 +86,19 @@ pub fn WritingCard(
             <div class="my-4">
                 <KanjiDrawingPractice
                     kanji=symbol_sv.get_value()
+                    test_id="writing-practice"
+                    large=true
                     on_complete=Callback::new(move |_| {
+                        show_details.set(true);
+                        if let Some(cb) = on_show_answer {
+                            cb.run(());
+                        }
+                    })
+                    on_skip=Callback::new(move |_| {
+                        // Same transition as completing the drawing
+                        // (uwuwu#2253 slice 1): the answer side opens
+                        // and the learner rates as usual — Skip never
+                        // rates by itself.
                         show_details.set(true);
                         if let Some(cb) = on_show_answer {
                             cb.run(());

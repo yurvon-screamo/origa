@@ -231,11 +231,17 @@ async fn drawing_block_renders_controls_without_progress_label() {
     // clear yet), Hint is available immediately (it shows the whole
     // outline before the first stroke), and there is no Skip button
     // because this mount passes no `on_skip` prop.
+    // Existence alone is not enough: the buttons render before the
+    // art resolves (Hint disabled while loading), so readiness is
+    // "Hint enabled" — exactly the settled state asserted below.
     let controls_ready = wait_for(|| {
         let hint = wrapper.query_selector("[data-testid=\"drawing-hint-btn\"]");
         let clear = wrapper.query_selector("[data-testid=\"drawing-clear-btn\"]");
         let instruction = wrapper.query_selector(".kanji-drawing-instruction");
-        matches!((hint, clear, instruction), (Ok(Some(_)), Ok(Some(_)), Ok(Some(_))))
+        let hint_enabled = matches!(&hint, Ok(Some(el)) if !el
+            .dyn_ref::<web_sys::HtmlButtonElement>()
+            .is_some_and(|btn| btn.disabled()));
+        hint_enabled && matches!(clear, Ok(Some(_))) && matches!(instruction, Ok(Some(_)))
     })
     .await;
     assert!(
@@ -374,4 +380,160 @@ async fn drawing_error_keeps_skip_without_clear_or_hint() {
         .click();
     tick().await;
     assert!(skipped.get(), "clicking Skip must fire on_skip");
+}
+
+/// uwuwu#2253 slice 2 red→green carrier: with `large=true` the canvas
+/// displays larger than its logical space (and its buffer is 2x), so
+/// pointer events arrive in SCREEN coordinates. Drawing the seeded
+/// single stroke (`M 20 20 L 80 80` in SVG units) at the screen
+/// positions that correspond to it must complete the stroke — the
+/// component maps screen → logical before comparing. Without the
+/// mapping (raw client offsets) the stroke lands far outside the
+/// tolerance band and never counts.
+#[wasm_bindgen_test]
+async fn drawing_large_display_maps_screen_pointer_to_logical_stroke() {
+    reset_kanji_art_state();
+    clear_cdn_unreachable();
+    mark_cdn_unreachable("test");
+    let _guard = UnreachableGuard;
+
+    let cache = open_cache().await;
+    let art_path = format!("kanji_animations/{}.svg", urlencoding::encode(KANJI));
+    seed_kanji_art(&cache, &art_path).await;
+
+    let executor_wrapper = crate::test_support::create_wrapper();
+    crate::test_support::mount_to_wrapper(&executor_wrapper, move || {
+        view! { <div data-testid="kanji-drawing-test-executor"></div> }.into_any()
+    });
+
+    let wrapper = crate::test_support::create_wrapper();
+    crate::test_support::mount_with_i18n(&wrapper, move || {
+        view! {
+            <KanjiDrawingPractice
+                kanji={KANJI.to_string()}
+                test_id="drawing"
+                large=true
+            />
+        }
+        .into_any()
+    });
+
+    // Art resolved: Hint enabled (the settled state of slice 1).
+    let settled = wait_for(|| {
+        wrapper
+            .query_selector("[data-testid=\"drawing-hint-btn\"]")
+            .is_ok_and(|el| {
+                el.is_some_and(|hint| {
+                    !hint
+                        .dyn_ref::<web_sys::HtmlButtonElement>()
+                        .is_some_and(|btn| btn.disabled())
+                })
+            })
+    })
+    .await;
+    assert!(settled, "art must resolve; DOM: {}", wrapper.inner_html());
+    // Let the redraw effect store the canvas context.
+    for _ in 0..10 {
+        tick().await;
+    }
+
+    let canvas_el = wrapper
+        .query_selector(".kanji-drawing-canvas")
+        .unwrap()
+        .expect("canvas");
+    assert!(
+        canvas_el
+            .class_name()
+            .contains("kanji-drawing-canvas--large"),
+        "large=true must apply the large display class; class: {}",
+        canvas_el.class_name()
+    );
+    let canvas = canvas_el
+        .dyn_into::<web_sys::HtmlCanvasElement>()
+        .expect("canvas element");
+    let rect = canvas.get_bounding_client_rect();
+
+    // Screen position of a logical point: invert the mapping the
+    // component is required to apply (logical 320 over the rect).
+    let screen_of = |logical_x: f64, logical_y: f64| {
+        (
+            rect.left() + logical_x / 320.0 * rect.width(),
+            rect.top() + logical_y / 320.0 * rect.height(),
+        )
+    };
+    let dispatch = |kind: &str, x: f64, y: f64| {
+        // `web_sys::PointerEventInit` is not in the workspace feature
+        // set, so build a real JS PointerEvent through Reflect — the
+        // handler under test receives exactly what a browser sends.
+        let window = web_sys::window().expect("window");
+        let ctor = js_sys::Reflect::get(
+            window.as_ref(),
+            &wasm_bindgen::JsValue::from_str("PointerEvent"),
+        )
+        .expect("PointerEvent constructor")
+        .dyn_into::<js_sys::Function>()
+        .expect("PointerEvent is a constructor");
+        let init = js_sys::Object::new();
+        for (key, value) in [
+            ("clientX", wasm_bindgen::JsValue::from_f64(x)),
+            ("clientY", wasm_bindgen::JsValue::from_f64(y)),
+            ("bubbles", wasm_bindgen::JsValue::from_bool(true)),
+        ] {
+            js_sys::Reflect::set(&init, &wasm_bindgen::JsValue::from_str(key), &value)
+                .expect("set init");
+        }
+        let args = js_sys::Array::new();
+        args.push(&wasm_bindgen::JsValue::from_str(kind));
+        args.push(&init.into());
+        let ev = js_sys::Reflect::construct(&ctor, &args).expect("construct PointerEvent");
+        let ev: web_sys::Event = ev.dyn_into().expect("event");
+        canvas.dispatch_event(&ev).expect("dispatch");
+    };
+
+    // Seeded stroke in logical coordinates: SVG (20,20)→(80,80) scaled
+    // by 320/109.
+    let scale = 320.0 / 109.0;
+    let (x0, y0) = (20.0 * scale, 20.0 * scale);
+    let (x1, y1) = (80.0 * scale, 80.0 * scale);
+    let steps = 20;
+    let (sx, sy) = screen_of(x0, y0);
+    dispatch("pointerdown", sx, sy);
+    for i in 1..=steps {
+        let frac = i as f64 / steps as f64;
+        let (sx, sy) = screen_of(x0 + (x1 - x0) * frac, y0 + (y1 - y0) * frac);
+        dispatch("pointermove", sx, sy);
+    }
+    dispatch("pointerup", sx, sy);
+    tick().await;
+
+    // Completed: Hint disables, Clear enables, canvas goes inert.
+    let completed = wait_for(|| {
+        let hint = wrapper.query_selector("[data-testid=\"drawing-hint-btn\"]");
+        let clear = wrapper.query_selector("[data-testid=\"drawing-clear-btn\"]");
+        let canvas = wrapper.query_selector(".kanji-drawing-canvas");
+        let hint_disabled = hint.is_ok_and(|el| {
+            el.is_some_and(|b| {
+                b.dyn_ref::<web_sys::HtmlButtonElement>()
+                    .is_some_and(|btn| btn.disabled())
+            })
+        });
+        let clear_enabled = clear.is_ok_and(|el| {
+            el.is_some_and(|b| {
+                b.dyn_ref::<web_sys::HtmlButtonElement>()
+                    .is_some_and(|btn| !btn.disabled())
+            })
+        });
+        let inert = canvas
+            .is_ok_and(|el| el.is_some_and(|c| c.class_name().contains("pointer-events-none")));
+        hint_disabled && clear_enabled && inert
+    })
+    .await;
+    assert!(
+        completed,
+        "the screen-coordinate stroke must complete under large display; DOM: {}",
+        wrapper.inner_html()
+    );
+
+    purge_kanji_art(&cache, &art_path).await;
+    reset_kanji_art_state();
 }

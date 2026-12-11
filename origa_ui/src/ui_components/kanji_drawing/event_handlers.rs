@@ -1,5 +1,6 @@
 use super::{
-    CANVAS_SIZE, CanvasContext, DrawingStateRef, MIN_STROKE_POINTS, StrokeData, USER_LINE_WIDTH,
+    CANVAS_SCALE, CANVAS_SIZE, CanvasContext, DrawingStateRef, LOGICAL_SIZE, MIN_STROKE_POINTS,
+    StrokeData, USER_LINE_WIDTH,
 };
 use crate::ui_components::kanji_drawing::canvas_renderer::{get_user_color, redraw_canvas};
 use crate::ui_components::kanji_drawing::stroke_comparison::is_stroke_similar;
@@ -14,16 +15,44 @@ pub(super) struct StrokeCompletionState {
     pub strokes: RwSignal<Vec<StrokeData>>,
     pub current_stroke_index: RwSignal<usize>,
     pub is_completed: RwSignal<bool>,
+    pub show_hint: RwSignal<bool>,
     pub on_complete: Option<Callback<()>>,
+}
+
+/// Maps client (screen) coordinates into the canvas logical space
+/// (uwuwu#2253 slice 2): the displayed size rarely equals the buffer
+/// (large lesson display, narrow phones), so raw client-minus-rect
+/// offsets drift from the 320-unit logical space the stroke
+/// comparison works in. Pure function — covered by a native unit
+/// test without a browser.
+pub(super) fn client_to_logical(
+    client_x: f64,
+    client_y: f64,
+    rect_left: f64,
+    rect_top: f64,
+    rect_width: f64,
+    rect_height: f64,
+) -> (f64, f64) {
+    if rect_width <= 0.0 || rect_height <= 0.0 {
+        return (0.0, 0.0);
+    }
+    let logical = LOGICAL_SIZE as f64;
+    (
+        (client_x - rect_left) * logical / rect_width,
+        (client_y - rect_top) * logical / rect_height,
+    )
 }
 
 fn extract_point(ev: &PointerEvent, canvas: &web_sys::HtmlCanvasElement) -> (f64, f64) {
     let rect = canvas.get_bounding_client_rect();
-    #[allow(clippy::unnecessary_cast)]
-    let x = ev.client_x() as f64 - rect.left();
-    #[allow(clippy::unnecessary_cast)]
-    let y = ev.client_y() as f64 - rect.top();
-    (x, y)
+    client_to_logical(
+        f64::from(ev.client_x()),
+        f64::from(ev.client_y()),
+        rect.left(),
+        rect.top(),
+        rect.width(),
+        rect.height(),
+    )
 }
 
 fn get_canvas_ctx(
@@ -51,6 +80,10 @@ pub(super) fn on_pointer_down(
     let Some(ref mut state) = state else { return };
     state.points = vec![(x, y)];
     state.is_drawing = true;
+    // Same absolute factor `redraw_canvas` installs (slice 2): the
+    // draft stroke draws in logical coordinates even before the
+    // first redraw-effects run.
+    ctx.set_transform(CANVAS_SCALE, 0.0, 0.0, CANVAS_SCALE, 0.0, 0.0);
     ctx.set_line_width(USER_LINE_WIDTH);
     ctx.set_stroke_style_str(&get_user_color());
     ctx.set_line_cap("round");
@@ -121,6 +154,7 @@ pub(super) fn on_pointer_up(
         if next_idx >= stroke_list.len() {
             completion.current_stroke_index.set(next_idx);
             completion.is_completed.set(true);
+            completion.show_hint.set(false);
             if let Some(cb) = &completion.on_complete {
                 cb.run(());
             }
@@ -135,6 +169,49 @@ pub(super) fn on_pointer_up(
             &completion.strokes.get(),
             completion.current_stroke_index.get(),
             CANVAS_SIZE,
+            completion.show_hint.get(),
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::client_to_logical;
+
+    #[test]
+    fn client_to_logical_identity_at_buffer_size() {
+        // Displayed at the logical size: offsets pass through.
+        assert_eq!(
+            client_to_logical(60.0, 70.0, 10.0, 20.0, 320.0, 320.0),
+            (50.0, 50.0)
+        );
+    }
+
+    #[test]
+    fn client_to_logical_scales_large_display_down() {
+        // Lesson large display on desktop: 432 CSS px for 320 logical —
+        // the centre of the rect is logical (160, 160), not (216, 216).
+        assert_eq!(
+            client_to_logical(216.0, 216.0, 0.0, 0.0, 432.0, 432.0),
+            (160.0, 160.0)
+        );
+    }
+
+    #[test]
+    fn client_to_logical_scales_narrow_phone_up() {
+        // The pre-existing narrow-phone drift: a 200px display must
+        // still land in the 320-unit logical space.
+        assert_eq!(
+            client_to_logical(110.0, 120.0, 10.0, 20.0, 200.0, 200.0),
+            (160.0, 160.0)
+        );
+    }
+
+    #[test]
+    fn client_to_logical_zero_rect_is_origin() {
+        assert_eq!(
+            client_to_logical(50.0, 50.0, 10.0, 10.0, 0.0, 0.0),
+            (0.0, 0.0)
         );
     }
 }
