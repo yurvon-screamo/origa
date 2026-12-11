@@ -8,8 +8,6 @@
 
 | Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| kanji-writing-practice | kanji-writing-practice | mobile | ru-RU | 390×1152 | 2026-12-11T06:27:07.694Z | 1c4b1d51 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/kanji-writing-practice--kanji-writing-practice--mobile-cddfa4ca.png) |
-| kanji-writing-practice | kanji-writing-practice | desktop | ru-RU | 1280×1575 | 2026-12-11T06:26:56.881Z | 1c4b1d51 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/kanji-writing-practice--kanji-writing-practice--desktop-48dc7ce0.png) |
 | words-full | words | mobile | en-US | 390×846 | 2026-12-11T02:35:38.768Z | 1968fb35 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words-full--mobile-07600aa0.png) |
 | words | words | mobile | en-US | 390×844 | 2026-12-11T02:35:38.670Z | 1968fb35 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words--mobile-730a3717.png) |
 | words-full | words | desktop | en-US | 1280×800 | 2026-12-11T02:35:29.027Z | 1968fb35 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words-full--desktop-e18ddd50.png) |
@@ -82,6 +80,8 @@
 | grid-full | grammar-page | desktop | ru-RU | 1280×800 | 2026-12-11T02:16:14.688Z | 4ee1bd44 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/grammar-page--grid-full--desktop-21f1bba0.png) |
 | example-audio-question | lesson-example-audio | mobile | ru-RU | 390×844 | 2026-12-11T02:14:18.013Z | 4ee1bd44 | не загружен |
 | example-audio-question | lesson-example-audio | desktop | ru-RU | 1280×800 | 2026-12-11T02:13:22.021Z | 4ee1bd44 | не загружен |
+| kanji-writing-practice | kanji-writing-practice | mobile | ru-RU | 390×1152 | 2026-12-11T02:12:28.405Z | 4ee1bd44 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/kanji-writing-practice--kanji-writing-practice--mobile-cddfa4ca.png) |
+| kanji-writing-practice | kanji-writing-practice | desktop | ru-RU | 1280×1575 | 2026-12-11T02:12:22.156Z | 4ee1bd44 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/kanji-writing-practice--kanji-writing-practice--desktop-48dc7ce0.png) |
 | writing-card | lesson-reading-quiz | mobile | ru-RU | 390×844 | 2026-12-11T02:12:13.917Z | 4ee1bd44 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--writing-card--mobile-f2a03c4f.png) |
 | quiz-answer | lesson-reading-quiz | mobile | ru-RU | 390×844 | 2026-12-11T02:12:12.156Z | 4ee1bd44 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--quiz-answer--mobile-f4cb75ab.png) |
 | quiz-question | lesson-reading-quiz | mobile | ru-RU | 390×844 | 2026-12-11T02:12:11.154Z | 4ee1bd44 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--quiz-question--mobile-6b60c56c.png) |
