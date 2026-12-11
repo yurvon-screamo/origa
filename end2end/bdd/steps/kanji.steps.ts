@@ -261,6 +261,54 @@ Then("отображается поле написания кандзи", async 
   await expect(kanjiPage.drawingCanvas).toBeVisible({ timeout: 120_000 });
 });
 
+When("пользователь открывает вкладку написания кандзи", async ({ page }) => {
+  await page.getByTestId("kanji-detail-tabs-writing").click();
+  await expect(
+    page.locator(".kanji-detail-mobile canvas.kanji-drawing-canvas"),
+  ).toBeVisible({ timeout: 60_000 });
+});
+
+Then("холст письма целиком выше нижней панели навигации", async ({ page }) => {
+  const canvas = page.locator(
+    ".kanji-detail-mobile canvas.kanji-drawing-canvas",
+  );
+  await expect(canvas).toBeVisible({ timeout: 15_000 });
+  const probe = await page.evaluate(() => {
+    const scrollable =
+      document.documentElement.scrollHeight >
+      document.documentElement.clientHeight;
+    if (scrollable) {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    }
+    const c = document.querySelector(
+      ".kanji-detail-mobile canvas.kanji-drawing-canvas",
+    );
+    const bar = document.querySelector('[data-testid="bottom-tab"]');
+    if (!c || !bar) return null;
+    const cr = c.getBoundingClientRect();
+    const br = bar.getBoundingClientRect();
+    return {
+      scrollable,
+      canvasTop: cr.top,
+      canvasBottom: cr.bottom,
+      canvasHeight: cr.height,
+      barTop: br.top,
+      viewportHeight: window.innerHeight,
+    };
+  });
+  expect(probe, "canvas and bottom tab bar must be rendered").not.toBeNull();
+  const m = probe!;
+  const gap = m.barTop - m.canvasBottom;
+  console.log(
+    `[probe-2248] kanji canvas: scrollable=${m.scrollable} canvasBottom=${Math.round(m.canvasBottom)} barTop=${Math.round(m.barTop)} gap=${Math.round(gap)} viewportHeight=${m.viewportHeight}`,
+  );
+  expect(m.canvasTop, "canvas top must be inside the viewport").toBeGreaterThanOrEqual(0);
+  expect(
+    gap,
+    "canvas must end at least 16px above the bottom tab bar",
+  ).toBeGreaterThanOrEqual(16);
+});
+
 Then("поле рисования имеет видимую границу", async ({ page }) => {
   const kanjiPage = new KanjiPage(page);
   await expect(kanjiPage.drawingCanvas).toBeVisible({ timeout: 10_000 });
