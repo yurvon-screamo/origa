@@ -70,6 +70,17 @@ export class WordsPage extends BasePage {
   // Audio import
   readonly audioTab: Locator;
   readonly audioFileInput: Locator;
+  readonly longRecordStartBtn: Locator;
+  readonly audioDropZone: Locator;
+
+  // Word detail (uwuwu#2264 — mobile actions/scales + example translation)
+  readonly wordDetailFsrs: Locator;
+  readonly wordDetailFavoriteBtn: Locator;
+  readonly wordDetailDeleteBtn: Locator;
+  readonly wordDetailMarkKnownBtn: Locator;
+  readonly wordDetailBreadcrumbs: Locator;
+  readonly wordDetailExampleCard: Locator;
+  readonly wordDetailExampleTranslation: Locator;
 
   // Delete modal
   readonly deleteModal: Locator;
@@ -155,6 +166,26 @@ export class WordsPage extends BasePage {
     this.audioTab = this.drawer.getByTestId("words-add-tabs-audio");
     this.audioFileInput = this.drawer.locator(
       'input[type="file"][accept*="audio"]',
+    );
+    this.longRecordStartBtn = page.getByTestId("words-long-record-start-btn");
+    // The dropzone carries no testid; its dashed border is the stable hook.
+    this.audioDropZone = this.drawer.locator("div.border-dashed").first();
+
+    // Word detail (uwuwu#2264)
+    this.wordDetailFsrs = page.getByTestId("word-detail-fsrs");
+    this.wordDetailFavoriteBtn = page.getByTestId(
+      "word-detail-actions-favorite-btn",
+    );
+    this.wordDetailDeleteBtn = page.getByTestId(
+      "word-detail-actions-delete-btn",
+    );
+    this.wordDetailMarkKnownBtn = page.getByTestId(
+      "word-detail-actions-mark-known-btn",
+    );
+    this.wordDetailBreadcrumbs = page.getByTestId("word-detail-breadcrumbs");
+    this.wordDetailExampleCard = page.getByTestId("word-detail-example");
+    this.wordDetailExampleTranslation = page.getByTestId(
+      "word-detail-example-translation",
     );
 
     // Delete modal
@@ -527,6 +558,120 @@ export class WordsPage extends BasePage {
 
   async clickLoadMore(): Promise<void> {
     await this.loadMoreButton.click();
+  }
+
+  // --- uwuwu#2264 audit fixes (drawer buttons, mobile detail) ---
+
+  /**
+   * A button reads as a button only if its resting box is painted: a
+   * non-transparent background, or a border whose colour differs from the
+   * drawer surface behind it. The Ghost variant (transparent on both) is
+   * exactly the defect — a labelled text floating in the drawer padding.
+   */
+  async expectBoxedButton(button: Locator, name: string): Promise<void> {
+    await expect(button).toBeVisible({ timeout: 5000 });
+    const painted = await button.evaluate((el) => {
+      const computed = getComputedStyle(el);
+      const background = computed.backgroundColor;
+      const transparent = (color: string) =>
+        color === "transparent" || color === "rgba(0, 0, 0, 0)";
+      if (!transparent(background)) return true;
+      if (transparent(computed.borderTopColor)) return false;
+      // A visible border must differ from the drawer surface itself.
+      const drawer = el.closest('[data-testid="words-add-drawer"]');
+      const surface = drawer
+        ? getComputedStyle(drawer).backgroundColor
+        : "";
+      return computed.borderTopColor !== surface;
+    });
+    expect(
+      painted,
+      `${name}: кнопка без фона и без видимой границы (Ghost на покое)`,
+    ).toBe(true);
+  }
+
+  /** Guard only (green before and after the fix): same box, same grid. */
+  async expectLeftEdgeAligned(
+    button: Locator,
+    reference: Locator,
+    name: string,
+  ): Promise<void> {
+    const buttonBox = await button.boundingBox();
+    const referenceBox = await reference.boundingBox();
+    expect(buttonBox, `${name}: кнопка не отрендерена`).not.toBeNull();
+    expect(referenceBox, `${name}: ориентир не отрендерен`).not.toBeNull();
+    expect(
+      Math.abs(buttonBox!.x - referenceBox!.x),
+      `${name}: левый край кнопки ${buttonBox!.x.toFixed(1)}px, ориентира ${referenceBox!.x.toFixed(1)}px`,
+    ).toBeLessThanOrEqual(1);
+  }
+
+  /** Disabled filled button keeps a product-readable opacity (uwuwu#2264). */
+  async expectAnalyzeOpacityAtLeast(minimum: number): Promise<void> {
+    await expect(this.drawerAnalyzeBtn).toBeVisible({ timeout: 5000 });
+    await expect(this.drawerAnalyzeBtn).toBeDisabled();
+    const opacity = await this.drawerAnalyzeBtn.evaluate((el) =>
+      Number(getComputedStyle(el).opacity),
+    );
+    expect(
+      opacity,
+      `неактивная кнопка анализа: opacity ${opacity} ниже порога ${minimum}`,
+    ).toBeGreaterThanOrEqual(minimum);
+  }
+
+  /** Opens the detail of the first word card. */
+  async openFirstWordDetail(): Promise<void> {
+    const card = this.page.getByTestId("words-card-item").first();
+    await card.waitFor({ state: "visible", timeout: 5000 });
+    await card.click();
+    await expect(this.wordDetailBreadcrumbs).toBeVisible({ timeout: 10_000 });
+  }
+
+  /**
+   * On the mobile width the word detail must carry the same scales and
+   * actions as desktop — visibly, and with every box inside the viewport
+   * (the top bar squeezed past the right edge is the known failure mode).
+   */
+  async expectMobileDetailActionsVisible(): Promise<void> {
+    const viewport = this.page.viewportSize();
+    expect(viewport, "viewport размера мобильной ширины не задан").not.toBeNull();
+    const targets: Array<[string, Locator]> = [
+      ["шкалы FSRS", this.wordDetailFsrs],
+      ["избранное", this.wordDetailFavoriteBtn],
+      ["известно", this.wordDetailMarkKnownBtn],
+      ["удаление", this.wordDetailDeleteBtn],
+      ["хлебные крошки", this.wordDetailBreadcrumbs],
+    ];
+    for (const [name, locator] of targets) {
+      await expect(locator, `${name}: скрыт на мобильной ширине`).toBeVisible({
+        timeout: 5000,
+      });
+      const box = await locator.boundingBox();
+      expect(box, `${name}: нет bbox`).not.toBeNull();
+      expect(
+        box!.x + box!.width,
+        `${name}: правый край ${box!.x + box!.width}px за вьюпортом ${viewport!.width}px`,
+      ).toBeLessThanOrEqual(viewport!.width + 1);
+      expect(box!.x, `${name}: левый край за вьюпортом`).toBeGreaterThanOrEqual(-1);
+    }
+  }
+
+  /** Example translation follows the card text alignment (left). */
+  async expectExampleTranslationLeftAligned(): Promise<void> {
+    const translation = this.wordDetailExampleTranslation.first();
+    await expect(translation).toBeVisible({ timeout: 10_000 });
+    const alignment = await translation.evaluate((el) => {
+      const computed = getComputedStyle(el);
+      const card = el.closest('[data-testid="word-detail-example"]');
+      return {
+        translation: computed.textAlign,
+        card: card ? getComputedStyle(card).textAlign : null,
+      };
+    });
+    expect(
+      alignment.translation,
+      `перевод выровнен как «${alignment.translation}», карточка — «${alignment.card}»`,
+    ).toBe("left");
   }
 
   /** uwuwu#1874: the Japanese example is a content hint, not a label. */
