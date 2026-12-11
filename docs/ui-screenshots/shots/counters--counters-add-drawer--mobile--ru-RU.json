@@ -14,7 +14,7 @@
   "commit": "40236eaceb2b6fdda64e8c7f969e361b697d64e3",
   "baseURL": "http://localhost:2854",
   "cdnBaseUrl": "http://localhost:9514",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/counters--counters-add-drawer--mobile-0b4c31fd.png",
-  "uploadedSha256": "0b4c31fd331a94ff0942384bb82f876b3094d0b24d77028aa743a1d235bab52f",
-  "uploadedAt": "2026-12-02T10:32:39.201Z"
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }
