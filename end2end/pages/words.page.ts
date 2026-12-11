@@ -81,6 +81,8 @@ export class WordsPage extends BasePage {
   readonly wordDetailBreadcrumbs: Locator;
   readonly wordDetailExampleCard: Locator;
   readonly wordDetailExampleTranslation: Locator;
+  readonly wordDetailWord: Locator;
+  readonly wordDetailExamples: Locator;
 
   // Delete modal
   readonly deleteModal: Locator;
@@ -187,6 +189,8 @@ export class WordsPage extends BasePage {
     this.wordDetailExampleTranslation = page.getByTestId(
       "word-detail-example-translation",
     );
+    this.wordDetailWord = page.getByTestId("word-detail-word");
+    this.wordDetailExamples = page.getByTestId("word-detail-examples");
 
     // Delete modal
     this.deleteModal = page.getByTestId("words-delete-modal");
@@ -666,10 +670,23 @@ export class WordsPage extends BasePage {
     }
   }
 
+  /**
+   * Opens a word detail by direct navigation (the shots harness route):
+   * the examples chunk keys on the route word, so a word with proven
+   * examples (あさ) keeps this independent of which surface the drawer
+   * happened to file the added card under.
+   */
+  async openWordDetailDirect(word: string): Promise<void> {
+    await this.page.goto(`/words/${encodeURIComponent(word)}`);
+    await expect(this.wordDetailWord).toBeVisible({ timeout: 30_000 });
+  }
+
   /** Example translation follows the card text alignment (left). */
   async expectExampleTranslationLeftAligned(): Promise<void> {
+    // The examples container renders only once the chunk arrived and
+    // holds at least one card — the shots harness waits on the same proof.
+    await expect(this.wordDetailExamples).toBeVisible({ timeout: 30_000 });
     const translation = this.wordDetailExampleTranslation.first();
-    // The examples chunk loads async; the card proves it arrived.
     await expect(translation).toBeVisible({ timeout: 30_000 });
     const alignment = await translation.evaluate((el) => {
       const computed = getComputedStyle(el);

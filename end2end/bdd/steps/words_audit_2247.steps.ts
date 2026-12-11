@@ -20,6 +20,11 @@ When(
   },
 );
 
+When("открывает деталь слова напрямую", async ({ page }) => {
+  const wordsPage = new WordsPage(page);
+  await wordsPage.openWordDetailDirect("あさ");
+});
+
 When("открывает деталь первого слова", async ({ page }) => {
   const wordsPage = new WordsPage(page);
   await wordsPage.openFirstWordDetail();
