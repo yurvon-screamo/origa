@@ -7431,7 +7431,7 @@ textarea.feedback-comment:focus::placeholder {
 }
 
 .word-detail-example-translation {
-  text-align: center;
+  text-align: left;
 }
 
 /* Compact example on the vocabulary answer side (#528) */
