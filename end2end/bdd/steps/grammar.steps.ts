@@ -6,6 +6,8 @@ import {
   brokenKinsokuLines,
   countSplitWords,
   measureCellLines,
+  measureChains,
+  measureRubyOverlap,
 } from "../../helpers/kinsoku.ts";
 
 async function addGrammarRule(page: Page, title: string): Promise<void> {
@@ -350,7 +352,11 @@ Then(
       ).not.toBeNull();
       const g = geometry!;
       expect(await countSplitWords(card), "русские слова не рвутся").toBe(0);
-      expect(g.wordBreak).toBe("normal");
+      // uwuwu#2257 superseded the #1938 pin: `normal` still let CJK chains
+      // shrink the cell to one glyph, so the scroll never engaged. The
+      // no-split / no-page-widening behavior above is the contract; the
+      // mechanism inside the scroll area is now keep-all.
+      expect(g.wordBreak).toBe("keep-all");
       expect(g.overflowWrap).toBe("normal");
       expect(g.lineBreak).toBe("strict");
       expect(g.documentWidth, "страница не расширяется таблицей").toBe(
@@ -392,6 +398,88 @@ Then("kinsoku в ячейках таблицы не ломает слова", as
     ).toEqual([]);
     expect(await countSplitWords(card), "русские слова не рвутся").toBe(0);
   }
+});
+
+// Chains of the seeded rule (id in the Given below, corpus grammar[1]):
+// no explicit separators inside, so UAX #14 must not break them across
+// lines — the table scrolls horizontally instead (uwuwu#2257).
+const TABLE_CHAINS = [
+  "じゃありません",
+  "田中さんは先生じゃありません",
+  "これは私のノートじゃありません",
+];
+
+Then("японские цепочки таблицы лежат в одной строке", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const card = visibleHowToForm(page);
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  const report = await measureChains(card, TABLE_CHAINS);
+  for (const entry of report) {
+    expect(
+      entry.lines,
+      `цепочка не найдена в таблице: ${entry.chain}`,
+    ).toBeGreaterThan(0);
+    expect(
+      entry.lines,
+      `японская цепочка разорвана между строками: ${entry.chain}`,
+    ).toBe(1);
+  }
+});
+
+Then("фуригана таблицы не пересекает строку выше", async ({ page }) => {
+  const card = visibleHowToForm(page);
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  const overlap = await measureRubyOverlap(card);
+  expect(
+    overlap,
+    "аннотация фуриганы пересекает строку выше в той же ячейке",
+  ).toBeLessThanOrEqual(1);
+});
+
+Then(
+  "между сеткой деталей и карточкой «Потренировать» есть зазор",
+  async ({ page }) => {
+    const geometry = await page.evaluate(() => {
+      const title = [
+        ...document.querySelectorAll(".grammar-detail-section-title"),
+      ]
+        .filter(
+          (el) =>
+            el.textContent?.trim() === "Потренировать" &&
+            el.getBoundingClientRect().width > 0,
+        )
+        .at(-1);
+      const practiceCard = title?.closest(".grammar-detail-section-card");
+      const grid = document.querySelector(".grammar-detail-grid");
+      if (!practiceCard || !grid) return null;
+      return {
+        gap:
+          practiceCard.getBoundingClientRect().top -
+          grid.getBoundingClientRect().bottom,
+      };
+    });
+    expect(
+      geometry,
+      "карточка «Потренировать» не найдена на детали",
+    ).not.toBeNull();
+    expect(
+      geometry!.gap,
+      "карточка практики приклеена к сетке деталей",
+    ).toBeGreaterThanOrEqual(8);
+  },
+);
+
+Then("перед бейджем после «Вежливость» есть пробел", async ({ page }) => {
+  const container = page.getByTestId("grammar-detail-container");
+  await expect(container).toBeVisible({ timeout: 15_000 });
+  const text = await container.evaluate((node) =>
+    (node.textContent ?? "").replace(/\s+/gu, " "),
+  );
+  // Exact corpus line (rule ～ます, Russian explanation): the bold heading
+  // is followed by a softbreak and the inline-code badge with a FULLWIDTH
+  // tilde (U+FF5E) — a halfwidth "~ます" search would miss it (uwuwu#2257).
+  expect(text).toContain("Вежливость ～ます —");
 });
 
 When("отвечает на первый вопрос практики", async ({ page }) => {

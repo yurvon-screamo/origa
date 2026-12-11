@@ -4,13 +4,22 @@ import { describe, it } from "node:test";
 import {
   allowedPitchEm,
   brokenKinsokuLines,
+  chainLines,
   minRubyInkGap,
+  rubyOverlapPx,
   SMALL_KANA,
+  type CellGeometry,
+  type CellGlyph,
   type LineGlyph,
   type RubyInkBox,
 } from "./kinsoku.ts";
 
-function ink(left: number, right: number, top = 0, bottom = 10): RubyInkBox {
+function ink(
+  left: number,
+  right: number,
+  top = 0,
+  bottom = 10,
+): RubyInkBox {
   return { left, right, top, bottom };
 }
 
@@ -65,6 +74,85 @@ describe("kinsoku line oracle (uwuwu#1938)", () => {
     // The oracle reads line breaks, not word boundaries, so it is reported;
     // corpus cells never start with small kana (documented in kinsoku.ts).
     assert.deepEqual(brokenKinsokuLines([glyph("ッ", "")]), ["ッ"]);
+  });
+
+  // Pure post-processing over collected cell geometry (uwuwu#2257 Low-fix:
+  // the DOM walker is collected once, grouping stays unit-testable here).
+  function cellGlyph(ch: string, top: number, bottom = top + 16): CellGlyph {
+    return { ch, top, bottom };
+  }
+
+  function cell(
+    glyphs: CellGlyph[],
+    annotations: CellGeometry["annotations"] = [],
+  ): CellGeometry {
+    return { glyphs, annotations };
+  }
+
+  it("counts one line for an unbroken chain and more for a split one", () => {
+    const flat = cell([
+      cellGlyph("じ", 0),
+      cellGlyph("ゃ", 0),
+      cellGlyph("あ", 0),
+    ]);
+    const split = cell([
+      cellGlyph("じ", 0),
+      cellGlyph("ゃ", 20),
+      cellGlyph("あ", 20),
+    ]);
+    const report = chainLines([flat, split], ["じゃあ", "ない"]);
+    assert.deepEqual(report, [
+      { chain: "じゃあ", lines: 2 },
+      { chain: "ない", lines: 0 },
+    ]);
+    assert.deepEqual(chainLines([flat], ["じゃあ"]), [
+      { chain: "じゃあ", lines: 1 },
+    ]);
+  });
+
+  it("measures annotation overlap with the line above, sparing line one", () => {
+    const twoLines = cell(
+      [cellGlyph("田", 0), cellGlyph("先", 24, 40)],
+      [
+        { top: 18, bottom: 23 }, // annotated line 2, crosses line 1 bottom 16? no: 18 > 16
+        { top: -2, bottom: 4 }, // first-line annotation, nothing above
+      ],
+    );
+    assert.equal(rubyOverlapPx([twoLines]), 0);
+    const crossing = cell(
+      [cellGlyph("田", 0), cellGlyph("先", 24, 40)],
+      [{ top: 10, bottom: 22 }],
+    );
+    assert.equal(rubyOverlapPx([crossing]), 6);
+  });
+
+  it("keeps empty geometry neutral (tester pins, uwuwu#2257)", () => {
+    assert.deepEqual(chainLines([], ["じゃあ"]), [
+      { chain: "じゃあ", lines: 0 },
+    ]);
+    assert.equal(rubyOverlapPx([]), 0);
+    assert.equal(rubyOverlapPx([cell([], [])]), 0);
+  });
+
+  it("treats an annotation merely touching the line above as no overlap", () => {
+    const touching = cell(
+      [cellGlyph("田", 0), cellGlyph("先", 24, 40)],
+      [{ top: 16, bottom: 23 }],
+    );
+    assert.equal(rubyOverlapPx([touching]), 0);
+  });
+
+  it("reports the worst overlap across cells, not the first", () => {
+    const small = cell(
+      [cellGlyph("田", 0), cellGlyph("先", 24, 40)],
+      [{ top: 13, bottom: 22 }],
+    );
+    const big = cell(
+      [cellGlyph("田", 0), cellGlyph("先", 24, 40)],
+      [{ top: 10, bottom: 22 }],
+    );
+    assert.equal(rubyOverlapPx([small, big]), 6);
+    assert.equal(rubyOverlapPx([big, small]), 6);
   });
 
   // uwuwu#2258 norm: ceiling 1.25em + 0.05em tolerance, relaxed only by
