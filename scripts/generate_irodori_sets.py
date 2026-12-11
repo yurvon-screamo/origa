@@ -96,6 +96,14 @@ def build_groups(wb) -> dict[tuple[str, int], set[str]]:
     return groups
 
 
+def russian_word_form(count: int) -> str:
+    if count % 10 == 1 and count % 100 != 11:
+        return "слово"
+    if 2 <= count % 10 <= 4 and not 12 <= count % 100 <= 14:
+        return "слова"
+    return "слов"
+
+
 def write_json(file_path: Path, section: str, lesson: int, words: list[str]) -> None:
     meta = SECTION_MAP[section]
     word_count = len(words)
@@ -103,7 +111,7 @@ def write_json(file_path: Path, section: str, lesson: int, words: list[str]) -> 
         "content": {
             "Russian": {
                 "title": f"Irodori {meta['book_ru']} Урок {lesson}",
-                "description": f"Слова урока {lesson} ({word_count} {'слово' if word_count == 1 else 'слов'})",
+                "description": f"Слова урока {lesson} ({word_count} {russian_word_form(word_count)})",
             },
             "English": {
                 "title": f"Irodori {meta['book_en']} Lesson {lesson}",
