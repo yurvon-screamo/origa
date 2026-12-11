@@ -1861,17 +1861,28 @@ async fn feedback_strip_errors_lists_missed_and_wrong_rows() {
 async fn feedback_strip_lenient_pass_is_success_and_lists_missed() {
     // #822: a lenient pass counts as a pass but must show WHAT was
     // missed — success accent + the missed reading as a dashed row.
+    // uwuwu#2265: in RU the domain tags ON/KUN render as the localized
+    // reading terms («онъёми»/«кунъёми»), never the Latin machine tags.
     let wrapper = create_wrapper();
     mount_with_i18n(&wrapper, || {
+        let i18n = crate::i18n::use_i18n();
+        i18n.set_locale(crate::i18n::Locale::ru);
         view! {
             <QuizFeedbackStrip
                 verdict=LedgerVerdict::LenientPass
                 count=Some((1, 2))
-                rows=vec![LedgerRow {
-                    text: "たべる".to_string(),
-                    tag: Some("ON".to_string()),
-                    kind: LedgerRowKind::Missed,
-                }]
+                rows=vec![
+                    LedgerRow {
+                        text: "たべる".to_string(),
+                        tag: Some("ON".to_string()),
+                        kind: LedgerRowKind::Missed,
+                    },
+                    LedgerRow {
+                        text: "のむ".to_string(),
+                        tag: Some("KUN".to_string()),
+                        kind: LedgerRowKind::Missed,
+                    },
+                ]
                 known_kanji=Signal::derive(HashSet::new)
             />
         }
@@ -1894,8 +1905,16 @@ async fn feedback_strip_lenient_pass_is_success_and_lists_missed() {
         "missed reading must be listed on a lenient pass; got: {text}"
     );
     assert!(
-        text.contains("ON"),
-        "the reading-type tag must render in the ledger row; got: {text}"
+        text.contains("онъёми"),
+        "the ON tag must render as the RU term in the ledger row; got: {text}"
+    );
+    assert!(
+        text.contains("кунъёми"),
+        "the KUN tag must render as the RU term in the ledger row; got: {text}"
+    );
+    assert!(
+        !text.contains("ON") && !text.contains("KUN"),
+        "Latin machine tags must not leak into the RU UI; got: {text}"
     );
 }
 

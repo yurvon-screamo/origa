@@ -32,6 +32,17 @@ pub(crate) fn row_label(i18n: I18nContext<crate::i18n::Locale>, kind: LedgerRowK
     }
 }
 
+/// Localized reading-type tag of a ledger row. The domain tag stays a
+/// machine value (`ON`/`KUN`, uwuwu#2265) — localization is the UI
+/// layer's job, like `yesno_label`. Unknown tags pass through as-is.
+pub(crate) fn reading_tag_label(i18n: I18nContext<crate::i18n::Locale>, tag: &str) -> String {
+    match tag {
+        "ON" => t_string!(i18n, kanji_page.on_reading).to_string(),
+        "KUN" => t_string!(i18n, kanji_page.kun_reading).to_string(),
+        other => other.to_string(),
+    }
+}
+
 /// Yes/no answers are rendered as ДА/НЕТ in the ledger rows.
 pub(crate) fn yesno_label(i18n: I18nContext<crate::i18n::Locale>, value: bool) -> String {
     if value {
