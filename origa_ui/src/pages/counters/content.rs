@@ -27,9 +27,7 @@ pub fn CountersContent(refresh_trigger: RwSignal<u32>) -> impl IntoView {
     let config = CardListViewConfig {
         test_id_prefix: "counters",
         empty_message,
-        grid_classes: Some(
-            "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 items-start",
-        ),
+        grid_classes: Some("counter-card-grid"),
     };
     card_list_view(
         ctx,

@@ -9,12 +9,12 @@
   "height": 800,
   "fullPage": false,
   "bytes": 608315,
-  "sha256": "3bf5462676970e98e89b8304d8680fcc591f92dc4e75443e1892fddf1bc783b9",
-  "capturedAt": "2026-12-11T08:19:59.802Z",
-  "commit": "f2581c056e0997cbecd8c80d2f2d0059712f7374",
-  "baseURL": "http://localhost:1810",
-  "cdnBaseUrl": "http://localhost:8470",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-store/words--words--desktop-3bf54626.png",
-  "uploadedSha256": "3bf5462676970e98e89b8304d8680fcc591f92dc4e75443e1892fddf1bc783b9",
-  "uploadedAt": "2026-12-11T08:24:14.763Z"
+  "sha256": "b9f63b2ab8d2b955756654b33fb522f96a914e508505467389fa5281380cb626",
+  "capturedAt": "2026-12-11T10:26:06.493Z",
+  "commit": "6d5f0a60a747984cd20822005b967dadc6441ea0",
+  "baseURL": "http://localhost:2395",
+  "cdnBaseUrl": "http://localhost:9055",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/words--words--desktop-53b8e95c.png",
+  "uploadedSha256": "53b8e95cd2893871fcd2b66f3abac2a096617521689c6d6759c184742bf39b94",
+  "uploadedAt": "2026-12-08T03:42:56.580Z"
 }
