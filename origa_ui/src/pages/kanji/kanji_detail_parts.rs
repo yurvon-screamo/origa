@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 
+use super::super::shared::split_gloss_senses;
 use crate::ui_components::{
     FuriganaText, MarkdownText, ReadingGroup, ReadingItem, Tag, Text, TextSize, TypographyVariant,
 };
@@ -120,7 +121,18 @@ pub(in crate::pages::kanji) fn MobileOverview(
                                             <FuriganaText text=word.clone() known_kanji=known_kanji_stored.get_value()/>
                                         </div>
                                         <div class="kanji-vocab-item-meaning">
-                                            <MarkdownText content=Signal::derive(move || meaning.clone()) known_kanji=known_kanji_stored.get_value()/>
+                                            <ul class="list-none">
+                                                {split_gloss_senses(&meaning)
+                                                    .into_iter()
+                                                    .map(|sense| {
+                                                        view! {
+                                                            <li>
+                                                                <MarkdownText content=Signal::derive(move || sense.clone()) known_kanji=known_kanji_stored.get_value()/>
+                                                            </li>
+                                                        }
+                                                    })
+                                                    .collect_view()}
+                                            </ul>
                                         </div>
                                     </div>
                                 </div>

@@ -1,6 +1,6 @@
 use super::super::shared::{
     CardStatus, DeleteRequest, create_delete_callback, create_mark_as_known_callback,
-    format_answer_text,
+    format_answer_text, split_gloss_senses,
 };
 use super::kanji_detail_parts::{KanjiDetailHeroCard, MobileOverview};
 use crate::i18n::use_i18n;
@@ -397,7 +397,18 @@ pub fn KanjiDetail() -> impl IntoView {
                                                                     <FuriganaText text=word.clone() known_kanji=known_kanji.get()/>
                                                                 </div>
                                                                 <div class="kanji-vocab-item-meaning">
-                                                                    <MarkdownText content=Signal::derive(move || meaning.clone()) known_kanji=known_kanji.get()/>
+                                                                    <ul class="list-none">
+                                                                        {split_gloss_senses(&meaning)
+                                                                            .into_iter()
+                                                                            .map(|sense| {
+                                                                                view! {
+                                                                                    <li>
+                                                                                        <MarkdownText content=Signal::derive(move || sense.clone()) known_kanji=known_kanji.get()/>
+                                                                                    </li>
+                                                                                }
+                                                                            })
+                                                                            .collect_view()}
+                                                                    </ul>
                                                                 </div>
                                                             </div>
                                                         </div>
