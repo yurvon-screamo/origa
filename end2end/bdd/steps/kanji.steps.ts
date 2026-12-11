@@ -469,12 +469,16 @@ When("выбирает уровни кандзи N5 и N4", async ({ page }) => 
 
 // Runtime font proof (uwuwu#2118): replaced the getComputedStyle surrogate
 // (declared stack — green even when every woff2 404s) with the CDP platform
-// font probe. The kanji page must be painted by the loaded Noto Sans JP
-// webfont; the negative control below aborts every woff2 and must then see
-// NO custom JP record — a probe that cannot fail is not evidence.
+// font probe. The probe target is the leaf span holding the kanji glyph:
+// CDP returns an empty list for a bare container with no direct text runs.
+// The negative control below aborts every woff2 and must then see NO custom
+// JP record — a probe that cannot fail is not evidence.
+const KANJI_CHAR_PROBE =
+  '[data-testid="kanji-card-item"] .kanji-card-kanji-char';
+
 Then("CJK шрифты загружены", async ({ page }) => {
   await expect(page.getByTestId("kanji-page")).toBeVisible();
-  await expectCustomFont(page, '[data-testid="kanji-page"]', "Noto Sans JP");
+  await expectCustomFont(page, KANJI_CHAR_PROBE, "Noto Sans JP");
 });
 
 Given("шрифтовые файлы заблокированы на маршруте", async ({ page }) => {
@@ -483,10 +487,7 @@ Given("шрифтовые файлы заблокированы на маршр�
 
 Then("виден только системный fallback-шрифт", async ({ page }) => {
   await expect(page.getByTestId("kanji-page")).toBeVisible();
-  const records = await platformFontsForNode(
-    page,
-    '[data-testid="kanji-page"]',
-  );
+  const records = await platformFontsForNode(page, KANJI_CHAR_PROBE);
   expect(
     customFontRecord(records, "Noto Sans JP"),
     `expected no custom Noto Sans JP under aborted fonts, got: ${JSON.stringify(records)}`,
