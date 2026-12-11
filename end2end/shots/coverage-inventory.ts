@@ -281,7 +281,7 @@ export const inventory: readonly CoverageRow[] = [
     route: "/kanji/:id",
     source: "KanjiDetail",
     scenario: "kanji",
-    screens: ["kanji-detail-tabs"],
+    screens: ["kanji-detail-tabs", "kanji-detail-overview"],
     viewports: ["mobile"],
     viewportsReason:
       "табы кандзи — мобильная навигация; на desktop блок скрыт CSS",

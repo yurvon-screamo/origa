@@ -458,6 +458,9 @@
     "kanji:kanji-detail-tabs": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
+    "kanji:kanji-detail-overview": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
     "onboarding-steps:step-intro": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
