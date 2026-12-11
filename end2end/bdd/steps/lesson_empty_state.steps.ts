@@ -21,9 +21,12 @@ Then("счётчик прогресса урока скрыт", async ({ page })
 });
 
 // Short-state centering guard (uwuwu#2262) — see expectCenteredInLessonCard.
-Then("пустое состояние урока центрировано в карточке урока", async ({ page }) => {
-  await expectCenteredInLessonCard(page, "lesson-empty-state");
-});
+Then(
+  "пустое состояние урока центрировано в карточке урока",
+  async ({ page }) => {
+    await expectCenteredInLessonCard(page, "lesson-empty-state");
+  },
+);
 
 Then("отображается кнопка импорта наборов", async ({ page }) => {
   const lessonPage = new LessonPage(page);

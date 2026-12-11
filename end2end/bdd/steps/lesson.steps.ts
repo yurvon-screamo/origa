@@ -427,9 +427,12 @@ Then("отображается экран завершения урока", asyn
 });
 
 // Short-state centering guard (uwuwu#2262) — see expectCenteredInLessonCard.
-Then("экран завершения урока центрирован в карточке урока", async ({ page }) => {
-  await expectCenteredInLessonCard(page, "lesson-complete-screen");
-});
+Then(
+  "экран завершения урока центрирован в карточке урока",
+  async ({ page }) => {
+    await expectCenteredInLessonCard(page, "lesson-complete-screen");
+  },
+);
 
 When("пользователь продолжает к повторению", async ({ page }) => {
   await page

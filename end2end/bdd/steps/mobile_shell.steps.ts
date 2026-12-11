@@ -201,12 +201,8 @@ Then(
       const rect = (el: Element) => el.getBoundingClientRect();
       const padBottom = (el: Element) =>
         parseFloat(getComputedStyle(el).paddingBottom);
-      const pageEl = document.querySelector(
-        '[data-testid="onboarding-page"]',
-      )!;
-      const cardEl = document.querySelector(
-        '[data-testid="onboarding-card"]',
-      )!;
+      const pageEl = document.querySelector('[data-testid="onboarding-page"]')!;
+      const cardEl = document.querySelector('[data-testid="onboarding-card"]')!;
       const contentEl = cardEl.querySelector(".card-layout-content")!;
       const actions = rect(
         document.querySelector('[data-testid="onboarding-actions"]')!,
@@ -220,8 +216,7 @@ Then(
       const bodyCenter = (bodyChild.top + bodyChild.bottom) / 2;
       return {
         gap: window.innerHeight - actions.bottom,
-        expected:
-          padBottom(pageEl) + padBottom(cardEl) + padBottom(contentEl),
+        expected: padBottom(pageEl) + padBottom(cardEl) + padBottom(contentEl),
         centerOffset: Math.abs(bodyCenter - workCenter),
         width: window.innerWidth,
       };
