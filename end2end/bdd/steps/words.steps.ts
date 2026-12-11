@@ -263,10 +263,10 @@ When("загружает изображение для распознавани�
     path.resolve(end2endRoot, "../origa/src/ocr/ocr_example.jpg"),
   );
   // OCR pulls ML models on first run (~50 MB), then recognizes text and
-  // auto-analyzes it. The "Найдено" marker indicates analysis is complete.
-  await wordsPage.drawer
-    .getByText(/Найдено/)
-    .waitFor({ state: "visible", timeout: 600_000 });
+  // auto-analyzes it. Completion is signaled by the first result row, not
+  // the localized "Найдено …" line, so the step cannot hang on a locale
+  // change (playwright.config pins ru-RU today; uwuwu#2171).
+  await wordsPage.waitForAnalysisComplete(600_000);
   // Pick the first recognized word and add it.
   await wordsPage.selectFirstWord();
   await wordsPage.addSelectedWords();
@@ -283,10 +283,9 @@ When("загружает аудио для транскрипции", async ({ p
     path.resolve(end2endRoot, "fixtures/standard_sample1.wav"),
   );
   // Whisper model is pulled on first run (~75 MB), then audio is transcribed
-  // and the resulting text is auto-analyzed.
-  await wordsPage.drawer
-    .getByText(/Найдено/)
-    .waitFor({ state: "visible", timeout: 600_000 });
+  // and the resulting text is auto-analyzed. Same locale-neutral completion
+  // signal as the OCR step (uwuwu#2171).
+  await wordsPage.waitForAnalysisComplete(600_000);
   await wordsPage.selectFirstWord();
   await wordsPage.addSelectedWords();
 });
