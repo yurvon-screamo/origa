@@ -38,6 +38,14 @@ When("пользователь устанавливает размер 1023×768
   await page.setViewportSize({ width: 1023, height: 768 });
 });
 
+When("пользователь устанавливает размер 1024×600", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+});
+
+When("пользователь устанавливает размер 1920×1080", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+});
+
 When("пользователь открывает шаг темпа онбординга", async ({ page }) => {
   await expect(page.getByTestId("onboarding-intro-step")).toBeVisible({
     timeout: 60_000,
@@ -96,6 +104,13 @@ When("таблица чтений пачки раскрыта", async ({ page })
   }
   await page.getByTestId("counter-binding-mutations-toggle").click();
   await expect(page.getByTestId("counter-binding-mutations")).toBeVisible({
+    timeout: 10_000,
+  });
+});
+
+When("таблица чтений пачки свёрнута", async ({ page }) => {
+  await page.getByTestId("counter-binding-mutations-toggle").click();
+  await expect(page.getByTestId("counter-binding-mutations")).toHaveCount(0, {
     timeout: 10_000,
   });
 });
@@ -381,18 +396,52 @@ Then("под полосой онбординга нет контента", async
   ).toBe(true);
 });
 
-Then("таблица пачки прокручивается внутри обёртки", async ({ page }) => {
+Then("таблица пачки не имеет внутренней прокрутки", async ({ page }) => {
   const info = await page
     .getByTestId("counter-binding-mutations")
     .evaluate((el) => ({
       scrollHeight: el.scrollHeight,
       clientHeight: el.clientHeight,
-      rootScroll: (el.firstElementChild as HTMLElement)?.scrollHeight,
-      rootClient: (el.firstElementChild as HTMLElement)?.clientHeight,
     }));
-  expect(info.scrollHeight).toBeGreaterThan(info.clientHeight);
-  expect(info.rootScroll).toBeLessThanOrEqual(info.rootClient! + 1);
+  expect(info.scrollHeight).toBeLessThanOrEqual(info.clientHeight + 1);
 });
+
+Then("все строки таблицы пачки видны внутри обёртки", async ({ page }) => {
+  const wrapper = page.getByTestId("counter-binding-mutations");
+  // No wrapper scroll: the last row must already sit inside the wrapper
+  // box in the initial layout (uwuwu#2256 — desktop cap removed).
+  const rows =
+    (await page.getByTestId("counter-mutations-row").count()) +
+    (await page.getByTestId("counter-readings-row-answered").count());
+  expect(rows, "таблица чтений 本: ровно 11 строк").toBe(11);
+  const last = page.getByText("何×本", { exact: true });
+  await expect(last).toBeVisible({ timeout: 5_000 });
+  const box = await last.boundingBox();
+  const wrapBox = await wrapper.boundingBox();
+  expect(box, "the last readings row must be rendered").not.toBeNull();
+  expect(wrapBox, "the readings wrapper must be rendered").not.toBeNull();
+  expect(box!.y).toBeGreaterThanOrEqual(wrapBox!.y - EDGE_TOLERANCE);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(
+    wrapBox!.y + wrapBox!.height + EDGE_TOLERANCE,
+  );
+});
+
+Then(
+  "кнопки рейтинга пачки достижимы после прокрутки окна",
+  async ({ page }) => {
+    const size = await viewport(page);
+    await page
+      .getByTestId("lesson-rating-btn-good")
+      .evaluate((el) => el.scrollIntoView({ block: "center" }));
+    for (const id of ["lesson-rating-btn-again", "lesson-rating-btn-good"]) {
+      const box = await rect(page, id);
+      expect(box.y, `${id} top`).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height, `${id} bottom`).toBeLessThanOrEqual(
+        size.height,
+      );
+    }
+  },
+);
 
 Then(
   "таблица пачки не имеет внутренней прокрутки на мобильном",
