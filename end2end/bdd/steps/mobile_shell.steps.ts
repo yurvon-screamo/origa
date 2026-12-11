@@ -238,6 +238,104 @@ Then(
   },
 );
 
+Then(
+  "элемент {string} заканчивается выше полосы онбординга с зазором",
+  async ({ page }, testId: string) => {
+    await page.evaluate(() =>
+      window.scrollTo(0, document.documentElement.scrollHeight),
+    );
+    const el = await rect(page, testId);
+    const bar = await rect(page, "onboarding-actions");
+    const scrollable = await page.evaluate(
+      () =>
+        document.documentElement.scrollHeight >
+        document.documentElement.clientHeight,
+    );
+    const gap = bar.y - (el.y + el.height);
+    expect(
+      el.y,
+      `${testId} must be above the viewport fold at max scroll`,
+    ).toBeGreaterThanOrEqual(0);
+    expect(
+      gap,
+      `${testId} must end at least 16px above the onboarding actions bar (scrollable=${scrollable})`,
+    ).toBeGreaterThanOrEqual(16);
+  },
+);
+
+When(
+  "флаг согласия загрузки ресурсов снят и страница перезагружена",
+  async ({ page }) => {
+    await page.evaluate(() =>
+      localStorage.removeItem("origa_resource_download_consented"),
+    );
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(
+      page.getByTestId("resource-consent-download-button"),
+    ).toBeVisible({ timeout: 60_000 });
+  },
+);
+
+Then("экран согласия отображается", async ({ page }) => {
+  await expect(
+    page.getByTestId("resource-consent-download-button"),
+  ).toBeVisible({ timeout: 15_000 });
+});
+
+Then("фон экрана согласия полностью непрозрачен", async ({ page }) => {
+  // The consent overlay root carries no testid; the download button does.
+  // The overlay is its nearest .loading-overlay ancestor. Computed
+  // backgroundColor serializes color-mix in a browser-specific format
+  // (rgba(), rgb() or color(srgb ... / alpha)), so parse every form.
+  const probe = await page
+    .getByTestId("resource-consent-download-button")
+    .evaluate((button) => {
+      const overlay = button.closest(".loading-overlay");
+      if (!overlay) return null;
+      return getComputedStyle(overlay).backgroundColor;
+    });
+  expect(probe, "consent overlay must be found").not.toBeNull();
+  const bg = probe!;
+  let alpha: number | null = null;
+  const fn = bg.match(/rgba?\(([^)]+)\)/);
+  if (fn) {
+    const parts = fn[1].split(",").map((p) => p.trim());
+    alpha = parts.length === 4 ? Number.parseFloat(parts[3]) : 1;
+  } else {
+    const colorFn = bg.match(/color\(srgb\s+[^)]+\)/);
+    if (colorFn) {
+      const slash = colorFn[0].split("/");
+      alpha = slash.length === 2 ? Number.parseFloat(slash[1]) : 1;
+    }
+  }
+  expect(
+    alpha,
+    "consent overlay background must be fully opaque (alpha 1), so the shell navigation does not show through",
+  ).toBe(1);
+});
+
+Then("навигация под экраном согласия не принимает клики", async ({ page }) => {
+  const size = await viewport(page);
+  for (const point of [
+    { x: size.width / 2, y: size.height - 30 },
+    { x: 30, y: size.height / 2 },
+  ]) {
+    const hit = await page.evaluate((p) => {
+      const el = document.elementFromPoint(p.x, p.y);
+      return {
+        tag: el?.tagName ?? null,
+        inNav:
+          el?.closest('[data-testid="bottom-tab"], [data-testid="sidebar"]') !==
+          null,
+      };
+    }, point);
+    expect(
+      hit.inNav,
+      `point ${point.x},${point.y} must not hit shell navigation under the consent overlay (hit: ${hit.tag})`,
+    ).toBe(false);
+  }
+});
+
 Then("полоса действий оценивания не оформлена", async ({ page }) => {
   await expect(page.getByTestId("onboarding-scoring-step")).toBeVisible({
     timeout: 30_000,
