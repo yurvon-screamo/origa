@@ -2,6 +2,89 @@ use leptos::prelude::*;
 use leptos::task::spawn_local_scoped_with_cancellation;
 use leptos_use::use_event_listener;
 
+/// Publishes the visual viewport height as `--modal-vv-height` (px) on
+/// `:root` so `.modal-content` can cap itself to the *visible* area
+/// (uwuwu#1873). The soft keyboard on iOS/WebKit overlays the layout
+/// viewport without shrinking `dvh`; `visualViewport.height` is the only
+/// signal that tracks what is actually visible.
+#[cfg(target_arch = "wasm32")]
+fn document_root_style() -> Option<web_sys::CssStyleDeclaration> {
+    use wasm_bindgen::JsCast;
+
+    let window = web_sys::window()?;
+    let root = window
+        .document()
+        .and_then(|document| document.document_element())?
+        .dyn_into::<web_sys::HtmlHtmlElement>()
+        .ok()?;
+    // Fully qualified: `leptos::prelude::ElementExt::style` (the signal
+    // accessor) shadows the web-sys inherent method on HtmlHtmlElement.
+    Some(web_sys::HtmlElement::style(&root))
+}
+
+#[cfg(target_arch = "wasm32")]
+fn sync_modal_vv_height(vv: &web_sys::VisualViewport) {
+    if let Some(style) = document_root_style() {
+        let _ = style.set_property("--modal-vv-height", &format!("{}px", vv.height()));
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn clear_modal_vv_height() {
+    if let Some(style) = document_root_style() {
+        let _ = style.remove_property("--modal-vv-height");
+    }
+}
+
+/// Installs the visualViewport listeners for one mounted Modal and
+/// registers their removal (plus the `--modal-vv-height` reset) in
+/// `on_cleanup`. Extracted from `Modal` to keep the component's own
+/// complexity budget (qlty function-complexity).
+#[cfg(target_arch = "wasm32")]
+fn track_visual_viewport() {
+    // visualViewport tracking (uwuwu#1873): mirror the visible height
+    // into `--modal-vv-height` on resize/scroll while this Modal is
+    // mounted; cleanup removes both listeners and the variable, so the
+    // plain `dvh` cap applies whenever no modal is open. Closures live
+    // in `StoredValue::new_local` (the ConnectivityStore idiom): a bare
+    // `Closure<dyn Fn>` is not Send/Sync and cannot be captured by the
+    // cleanup closure.
+    use wasm_bindgen::closure::Closure;
+    use web_sys::js_sys::Function;
+
+    if let Some(vv) = web_sys::window().and_then(|window| window.visual_viewport()) {
+        sync_modal_vv_height(&vv);
+
+        let make_handler = || {
+            Closure::wrap(Box::new(move |_ev: web_sys::Event| {
+                if let Some(window) = web_sys::window() {
+                    if let Some(vv) = window.visual_viewport() {
+                        sync_modal_vv_height(&vv);
+                    }
+                }
+            }) as Box<dyn Fn(web_sys::Event)>)
+        };
+        let on_resize = make_handler();
+        let on_scroll = make_handler();
+        let resize_ptr = Function::from(on_resize.as_ref().clone());
+        let scroll_ptr = Function::from(on_scroll.as_ref().clone());
+        let _ = vv.add_event_listener_with_callback("resize", &resize_ptr);
+        let _ = vv.add_event_listener_with_callback("scroll", &scroll_ptr);
+
+        let stored_closures = StoredValue::new_local(Some((on_resize, on_scroll)));
+        let stored_ptrs = StoredValue::new_local(Some((resize_ptr, scroll_ptr)));
+        on_cleanup(move || {
+            if let Some((resize_ptr, scroll_ptr)) = stored_ptrs.get_value() {
+                let _ = vv.remove_event_listener_with_callback("resize", &resize_ptr);
+                let _ = vv.remove_event_listener_with_callback("scroll", &scroll_ptr);
+            }
+            stored_closures.set_value(None);
+            stored_ptrs.set_value(None);
+            clear_modal_vv_height();
+        });
+    }
+}
+
 #[component]
 pub fn Modal(
     #[prop(optional)] is_open: RwSignal<bool>,
@@ -17,9 +100,20 @@ pub fn Modal(
     /// uwuwu#1800 uses it to scope the close-button axis fix).
     #[prop(optional, into)]
     class: Signal<String>,
+    /// Pinned action bar rendered OUTSIDE the scrollable body (a sibling
+    /// of `.modal-body`, inside `.modal-content`), по образцу Drawer.
+    /// Use for Cancel/Submit rows that must stay reachable while long
+    /// content scrolls. An inner `Show` that renders nothing leaves the
+    /// wrapper empty, and `.modal-footer:empty` hides it entirely.
+    #[prop(optional)]
+    footer: Option<ChildrenFn>,
     children: ChildrenFn,
 ) -> impl IntoView {
     let children = StoredValue::new(children);
+    let footer = StoredValue::new(footer);
+
+    #[cfg(target_arch = "wasm32")]
+    track_visual_viewport();
     let is_closing = RwSignal::new(false);
     let on_close_clone = on_close;
 
@@ -135,7 +229,21 @@ pub fn Modal(
                             </svg>
                         </button>
                     </div>
-                    {move || children.with_value(|c| c())}
+                    <div class="modal-body">
+                        {move || children.with_value(|c| c())}
+                    </div>
+                    {move || {
+                        footer.with_value(|f| {
+                            f.as_ref().map(|c| {
+                                view! {
+                                    <div class="modal-footer">
+                                        {c()}
+                                    </div>
+                                }
+                                .into_any()
+                            })
+                        })
+                    }}
                 </div>
             </>
         </Show>
