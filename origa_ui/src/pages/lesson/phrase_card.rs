@@ -1,7 +1,5 @@
 use crate::i18n::*;
-use crate::ui_components::{
-    AudioPlayer, Text, TextSize, TranslatorText, TypographyVariant,
-};
+use crate::ui_components::{AudioPlayer, Text, TextSize, TranslatorText, TypographyVariant};
 use leptos::prelude::*;
 use origa::domain::QuizOption;
 use std::collections::HashSet;
