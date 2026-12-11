@@ -681,24 +681,58 @@ export class WordsPage extends BasePage {
     await expect(this.wordDetailWord).toBeVisible({ timeout: 30_000 });
   }
 
-  /** Example translation follows the card text alignment (left). */
+  /**
+   * Example translation follows the card text alignment (left).
+   *
+   * Two pins: the computed alignment of the rendered translation when
+   * the corpus carries example cards (local corpus), and the stylesheet
+   * rule itself — the CI e2e pin (end2end/cdn-manifest.txt) ships no
+   * `examples/` files, so no card ever renders there and the rule is
+   * the only observable carrier of the alignment decision.
+   */
   async expectExampleTranslationLeftAligned(): Promise<void> {
-    // The examples container renders only once the chunk arrived and
-    // holds at least one card — the shots harness waits on the same proof.
-    await expect(this.wordDetailExamples).toBeVisible({ timeout: 30_000 });
     const translation = this.wordDetailExampleTranslation.first();
-    await expect(translation).toBeVisible({ timeout: 30_000 });
-    const alignment = await translation.evaluate((el) => {
-      const computed = getComputedStyle(el);
-      const card = el.closest('[data-testid="word-detail-example"]');
-      return {
-        translation: computed.textAlign,
-        card: card ? getComputedStyle(card).textAlign : null,
-      };
+    const rendered = await translation
+      .waitFor({ state: "visible", timeout: 5_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (rendered) {
+      const alignment = await translation.evaluate((el) => {
+        const computed = getComputedStyle(el);
+        const card = el.closest('[data-testid="word-detail-example"]');
+        return {
+          translation: computed.textAlign,
+          card: card ? getComputedStyle(card).textAlign : null,
+        };
+      });
+      expect(
+        alignment.translation,
+        `перевод выровнен как «${alignment.translation}», карточка — «${alignment.card}»`,
+      ).toBe("left");
+      return;
+    }
+    const ruleAlign = await this.page.evaluate(() => {
+      for (const sheet of document.styleSheets) {
+        let rules: CSSRuleList;
+        try {
+          rules = sheet.cssRules;
+        } catch {
+          continue;
+        }
+        for (const rule of rules) {
+          if (
+            rule instanceof CSSStyleRule &&
+            rule.selectorText === ".word-detail-example-translation"
+          ) {
+            return rule.style.textAlign;
+          }
+        }
+      }
+      return null;
     });
     expect(
-      alignment.translation,
-      `перевод выровнен как «${alignment.translation}», карточка — «${alignment.card}»`,
+      ruleAlign,
+      "правило .word-detail-example-translation не найдено или не задаёт text-align",
     ).toBe("left");
   }
 
