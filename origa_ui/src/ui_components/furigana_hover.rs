@@ -299,6 +299,33 @@ mod tests {
         );
     }
 
+    // uwuwu#2258 tester boundary pins: quantization goes DOWN to the
+    // step at or below the target — ratios just under a step must not
+    // round up, or the average pitch leaves the 1.25em norm.
+    #[test]
+    fn rt_class_quantizes_down_just_below_each_step() {
+        // 6 glyphs / 11 kana = 0.545 -> 50, not the nearer 55.
+        assert_eq!(
+            furigana_rt_class(&"あ".repeat(6), &"ア".repeat(11)),
+            "furigana-rt furigana-rt-50"
+        );
+        // 7 glyphs / 12 kana = 0.583 -> 55, not the nearer 60.
+        assert_eq!(
+            furigana_rt_class(&"あ".repeat(7), &"ア".repeat(12)),
+            "furigana-rt furigana-rt-55"
+        );
+        // 4 glyphs / 9 kana = 0.444 -> below the 0.45 clamp floor -> 45.
+        assert_eq!(
+            furigana_rt_class(&"あ".repeat(4), &"ア".repeat(9)),
+            "furigana-rt furigana-rt-45"
+        );
+        // Exact step ratio stays on the step: 11 glyphs / 20 kana = 0.55.
+        assert_eq!(
+            furigana_rt_class(&"あ".repeat(11), &"ア".repeat(20)),
+            "furigana-rt furigana-rt-55"
+        );
+    }
+
     #[test]
     fn rt_class_falls_back_without_reading_or_base() {
         assert_eq!(furigana_rt_class("猫", ""), "furigana-rt");

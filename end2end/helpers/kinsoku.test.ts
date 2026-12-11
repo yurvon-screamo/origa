@@ -81,6 +81,14 @@ describe("kinsoku line oracle (uwuwu#1938)", () => {
     assert.equal(allowedPitchEm(8, 3, 16), 1.55);
   });
 
+  it("allowed pitch meets the ceiling exactly where the floor reaches it", () => {
+    // 駐車場 (8 kana / 3 kanji): the floor step crosses the 1.25em ceiling
+    // at base 9 / (1.25 * 3 / 8) = 19.2px. At the crossing allowed is the
+    // ceiling value; one pixel below it the floor relaxes the norm.
+    assert.equal(allowedPitchEm(8, 3, 19.2), 1.3);
+    assert.ok(allowedPitchEm(8, 3, 19) > 1.3);
+  });
+
   // uwuwu#2258 review round 1 (Common-1): the old gap oracle sorted all
   // ink by left — a line-2 annotation between two line-1 neighbours hid
   // their pair, so a stuck pair could read green. Pairs are per ink line.
@@ -120,6 +128,15 @@ describe("kinsoku line oracle (uwuwu#1938)", () => {
     assert.equal(minRubyInkGap([ink(100, 180)]), null);
     assert.equal(
       minRubyInkGap([ink(100, 180, 0, 10), ink(100, 180, 30, 40)]),
+      null,
+    );
+  });
+
+  it("gap ignores ink boxes that only touch vertically edge to edge", () => {
+    // Bottom of the upper box equals top of the lower one: no overlap,
+    // so the boxes are on different lines and form no pair.
+    assert.equal(
+      minRubyInkGap([ink(100, 180, 0, 10), ink(200, 260, 10, 20)]),
       null,
     );
   });
