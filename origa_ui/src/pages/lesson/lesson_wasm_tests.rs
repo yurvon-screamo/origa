@@ -1583,11 +1583,12 @@ async fn yesno_card_view_correct_hides_correct_answer_line() {
     );
 }
 
-// A correct claim equals the revealed answer — keeping the statement on
-// the result side would print the same text twice (user report: «chosen
-// answer — ПРАВИЛЬНО — the same answer again»). The statement must go.
+// uwuwu#2251 (audit uwuwu#2247) supersedes the old hiding doctrine: a
+// correct claim stays visible on the result — the learner must see what
+// was asked even when they answered wrong on a true statement. The
+// revealed answer below stays too; the ✓ mark carries the truth.
 #[wasm_bindgen_test]
-async fn yesno_card_view_correct_claim_hides_statement_on_result() {
+async fn yesno_card_view_correct_claim_stays_on_result() {
     let wrapper = create_wrapper();
     mount_with_i18n(&wrapper, || {
         view! {
@@ -1610,8 +1611,8 @@ async fn yesno_card_view_correct_claim_hides_statement_on_result() {
         wrapper
             .query_selector("[data-testid=\"yesno-statement\"]")
             .unwrap()
-            .is_none(),
-        "a correct claim must not duplicate the revealed answer"
+            .is_some(),
+        "a correct claim must stay visible on the result (uwuwu#2247)"
     );
     let answer = wrapper.query_selector(".lesson-answer");
     assert!(

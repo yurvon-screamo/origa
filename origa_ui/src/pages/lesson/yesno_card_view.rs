@@ -272,17 +272,40 @@ pub fn YesNoCardView(
                 </Show>
 
                 // The statement (the claimed translation) is the
-                // question. On the result side a CORRECT claim would
-                // duplicate the revealed answer below the verdict —
-                // hide it there; a distractor claim stays visible as
-                // the contrast against the real answer.
-                <Show when=move || !show_result.get() || !is_statement_correct>
-                    <div data-testid="yesno-statement">
-                        <Text size=TextSize::Default variant=TypographyVariant::Muted>
-                            {move || statement_value.get_value()}
-                        </Text>
-                    </div>
-                </Show>
+                // question — it stays visible on the result side too
+                // (uwuwu#2251, audit uwuwu#2247: on mobile the learner
+                // answered wrong on a correct claim and never saw what
+                // was asked). The truth mark separates the outcomes:
+                // a false claim is struck through in the error color
+                // with ✕, a correct claim carries ✓. This supersedes
+                // the old «a correct claim duplicates the answer» hiding.
+                <div
+                    data-testid="yesno-statement"
+                    style=move || {
+                        if show_result.get() && !is_statement_correct {
+                            "text-decoration-line: line-through; text-decoration-thickness: 2px; color: var(--error)"
+                        } else {
+                            ""
+                        }
+                    }
+                >
+                    <Show when=move || show_result.get()>
+                        <span
+                            data-testid="yesno-truth-mark"
+                            style=if is_statement_correct {
+                                "color: var(--success)"
+                            } else {
+                                "color: var(--error)"
+                            }
+                        >
+                            {if is_statement_correct { "✓" } else { "✕" }}
+                        </span>
+                        { " " }
+                    </Show>
+                    <Text size=TextSize::Default variant=TypographyVariant::Muted>
+                        {move || statement_value.get_value()}
+                    </Text>
+                </div>
 
                 <Show when=move || !show_result.get()>
                     <Text size=TextSize::Default variant=TypographyVariant::Muted class="mt-4">
