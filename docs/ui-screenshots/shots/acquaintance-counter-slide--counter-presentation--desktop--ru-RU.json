@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 237452,
-  "sha256": "d884a0a2ee84a4c2158ef7af0199f4cd385158c24c21518c68add12cc1a8953c",
-  "capturedAt": "2026-12-09T10:33:19.839Z",
-  "commit": "04f3d76306d2bcf537312d1ebc0905220cb09d16",
-  "baseURL": "http://localhost:1420",
-  "cdnBaseUrl": "http://localhost:8080",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/acquaintance-counter-slide--counter-presentation--desktop-6179ae99.png",
-  "uploadedSha256": "6179ae9900a5c3fee94f1f55028d60fd69672a54564cb5b49fc538d3642d1d6c",
-  "uploadedAt": "2026-11-28T12:36:40.799Z"
+  "bytes": 220977,
+  "sha256": "31bb1397c67c240f21dc1427ae1d120dbbda8897aeca6b34e4ccbc5c0b4e4eee",
+  "capturedAt": "2026-12-11T16:21:02.668Z",
+  "commit": "f2e94450742561ee58af2c1175834b3a4ecb34a7",
+  "baseURL": "http://localhost:1810",
+  "cdnBaseUrl": "http://localhost:8470",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r5/acquaintance-counter-slide--counter-presentation--desktop-31bb1397.png",
+  "uploadedSha256": "31bb1397c67c240f21dc1427ae1d120dbbda8897aeca6b34e4ccbc5c0b4e4eee",
+  "uploadedAt": "2026-12-11T16:24:40.043Z"
 }
