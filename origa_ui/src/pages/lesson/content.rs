@@ -473,7 +473,7 @@ pub fn LessonContent() -> impl IntoView {
         <LessonHeader />
 
         <Show when=move || is_loading.get()>
-            <div data-testid="lesson-loading" class="flex flex-col items-center py-8 gap-4">
+            <div data-testid="lesson-loading" class="flex-1 flex flex-col justify-center items-center py-8 gap-4">
                 <Spinner test_id="lesson-spinner" />
                 <Text size=TextSize::Default variant=TypographyVariant::Muted test_id="lesson-loading-text">
                     {t!(i18n, lesson.loading)}
@@ -482,7 +482,7 @@ pub fn LessonContent() -> impl IntoView {
         </Show>
 
         <Show when=move || error_message.get().is_some() && !is_loading.get()>
-            <div data-testid="lesson-error" class="text-center py-8">
+            <div data-testid="lesson-error" class="flex-1 flex flex-col justify-center text-center py-8">
                 <Text size=TextSize::Default variant=TypographyVariant::Muted>
                     {move || error_message.get().unwrap_or_default()}
                 </Text>

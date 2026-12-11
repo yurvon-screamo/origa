@@ -38,6 +38,14 @@ When("пользователь устанавливает размер 1023×768
   await page.setViewportSize({ width: 1023, height: 768 });
 });
 
+When("пользователь устанавливает размер 1024×600", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+});
+
+When("пользователь устанавливает размер 1920×1080", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+});
+
 When("пользователь открывает шаг темпа онбординга", async ({ page }) => {
   await expect(page.getByTestId("onboarding-intro-step")).toBeVisible({
     timeout: 60_000,
@@ -96,6 +104,13 @@ When("таблица чтений пачки раскрыта", async ({ page })
   }
   await page.getByTestId("counter-binding-mutations-toggle").click();
   await expect(page.getByTestId("counter-binding-mutations")).toBeVisible({
+    timeout: 10_000,
+  });
+});
+
+When("таблица чтений пачки свёрнута", async ({ page }) => {
+  await page.getByTestId("counter-binding-mutations-toggle").click();
+  await expect(page.getByTestId("counter-binding-mutations")).toHaveCount(0, {
     timeout: 10_000,
   });
 });
@@ -179,6 +194,152 @@ Then("подсказка шага темпа видна после прокру�
   expect(hint.y).toBeGreaterThanOrEqual(0);
   expect(hint.y + hint.height).toBeLessThanOrEqual(size.height);
   expect(hint.y + hint.height).toBeLessThanOrEqual(bar.y + 2);
+});
+
+// ADR-027 height chain guard (uwuwu#2262): on a short onboarding step the
+// action row must sit at the viewport bottom with only the three padding
+// layers below it, and the step body must be centered between the stepper
+// and the action row. The expected gap is the runtime sum of the three
+// layers' computed padding-bottom, so token changes do not redden it — a
+// broken height chain does (the gap grows by the freed viewport height).
+Then(
+  "футер онбординга прижат к низу и тело шага центрировано",
+  async ({ page }) => {
+    await expect(page.getByTestId("onboarding-actions")).toBeVisible({
+      timeout: 15_000,
+    });
+    const m = await page.evaluate(() => {
+      const rect = (el: Element) => el.getBoundingClientRect();
+      const padBottom = (el: Element) =>
+        parseFloat(getComputedStyle(el).paddingBottom);
+      const pageEl = document.querySelector('[data-testid="onboarding-page"]')!;
+      const cardEl = document.querySelector('[data-testid="onboarding-card"]')!;
+      const contentEl = cardEl.querySelector(".card-layout-content")!;
+      const actions = rect(
+        document.querySelector('[data-testid="onboarding-actions"]')!,
+      );
+      const stepper = rect(
+        document.querySelector('[data-testid="onboarding-stepper"]')!,
+      );
+      const bodyBox = document.querySelector(".onboarding-content")!;
+      const bodyChild = rect(bodyBox.firstElementChild!);
+      const workCenter = (stepper.bottom + actions.top) / 2;
+      const bodyCenter = (bodyChild.top + bodyChild.bottom) / 2;
+      return {
+        gap: window.innerHeight - actions.bottom,
+        expected: padBottom(pageEl) + padBottom(cardEl) + padBottom(contentEl),
+        centerOffset: Math.abs(bodyCenter - workCenter),
+        width: window.innerWidth,
+      };
+    });
+    expect(
+      Math.abs(m.gap - m.expected),
+      `footer gap ${m.gap.toFixed(1)}px vs padding sum ${m.expected.toFixed(1)}px`,
+    ).toBeLessThanOrEqual(8);
+    const tolerance = m.width < 640 ? 32 : 48;
+    expect(
+      m.centerOffset,
+      `step body center offset ${m.centerOffset.toFixed(1)}px > ${tolerance}px tolerance`,
+    ).toBeLessThanOrEqual(tolerance);
+  },
+);
+
+Then(
+  "элемент {string} заканчивается выше полосы онбординга с зазором",
+  async ({ page }, testId: string) => {
+    await page.evaluate(() =>
+      window.scrollTo(0, document.documentElement.scrollHeight),
+    );
+    const el = await rect(page, testId);
+    const bar = await rect(page, "onboarding-actions");
+    const scrollable = await page.evaluate(
+      () =>
+        document.documentElement.scrollHeight >
+        document.documentElement.clientHeight,
+    );
+    const gap = bar.y - (el.y + el.height);
+    expect(
+      el.y,
+      `${testId} must be above the viewport fold at max scroll`,
+    ).toBeGreaterThanOrEqual(0);
+    expect(
+      gap,
+      `${testId} must end at least 16px above the onboarding actions bar (scrollable=${scrollable})`,
+    ).toBeGreaterThanOrEqual(16);
+  },
+);
+
+When(
+  "флаг согласия загрузки ресурсов снят и страница перезагружена",
+  async ({ page }) => {
+    await page.evaluate(() =>
+      localStorage.removeItem("origa_resource_download_consented"),
+    );
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(
+      page.getByTestId("resource-consent-download-button"),
+    ).toBeVisible({ timeout: 60_000 });
+  },
+);
+
+Then("экран согласия отображается", async ({ page }) => {
+  await expect(
+    page.getByTestId("resource-consent-download-button"),
+  ).toBeVisible({ timeout: 15_000 });
+});
+
+Then("фон экрана согласия полностью непрозрачен", async ({ page }) => {
+  // The consent overlay root carries no testid; the download button does.
+  // The overlay is its nearest .loading-overlay ancestor. Computed
+  // backgroundColor serializes color-mix in a browser-specific format
+  // (rgba(), rgb() or color(srgb ... / alpha)), so parse every form.
+  const probe = await page
+    .getByTestId("resource-consent-download-button")
+    .evaluate((button) => {
+      const overlay = button.closest(".loading-overlay");
+      if (!overlay) return null;
+      return getComputedStyle(overlay).backgroundColor;
+    });
+  expect(probe, "consent overlay must be found").not.toBeNull();
+  const bg = probe!;
+  let alpha: number | null = null;
+  const fn = bg.match(/rgba?\(([^)]+)\)/);
+  if (fn) {
+    const parts = fn[1].split(",").map((p) => p.trim());
+    alpha = parts.length === 4 ? Number.parseFloat(parts[3]) : 1;
+  } else {
+    const colorFn = bg.match(/color\(srgb\s+[^)]+\)/);
+    if (colorFn) {
+      const slash = colorFn[0].split("/");
+      alpha = slash.length === 2 ? Number.parseFloat(slash[1]) : 1;
+    }
+  }
+  expect(
+    alpha,
+    "consent overlay background must be fully opaque (alpha 1), so the shell navigation does not show through",
+  ).toBe(1);
+});
+
+Then("навигация под экраном согласия не принимает клики", async ({ page }) => {
+  const size = await viewport(page);
+  for (const point of [
+    { x: size.width / 2, y: size.height - 30 },
+    { x: 30, y: size.height / 2 },
+  ]) {
+    const hit = await page.evaluate((p) => {
+      const el = document.elementFromPoint(p.x, p.y);
+      return {
+        tag: el?.tagName ?? null,
+        inNav:
+          el?.closest('[data-testid="bottom-tab"], [data-testid="sidebar"]') !==
+          null,
+      };
+    }, point);
+    expect(
+      hit.inNav,
+      `point ${point.x},${point.y} must not hit shell navigation under the consent overlay (hit: ${hit.tag})`,
+    ).toBe(false);
+  }
 });
 
 Then("полоса действий оценивания не оформлена", async ({ page }) => {
@@ -283,18 +444,52 @@ Then("под полосой онбординга нет контента", async
   ).toBe(true);
 });
 
-Then("таблица пачки прокручивается внутри обёртки", async ({ page }) => {
+Then("таблица пачки не имеет внутренней прокрутки", async ({ page }) => {
   const info = await page
     .getByTestId("counter-binding-mutations")
     .evaluate((el) => ({
       scrollHeight: el.scrollHeight,
       clientHeight: el.clientHeight,
-      rootScroll: (el.firstElementChild as HTMLElement)?.scrollHeight,
-      rootClient: (el.firstElementChild as HTMLElement)?.clientHeight,
     }));
-  expect(info.scrollHeight).toBeGreaterThan(info.clientHeight);
-  expect(info.rootScroll).toBeLessThanOrEqual(info.rootClient! + 1);
+  expect(info.scrollHeight).toBeLessThanOrEqual(info.clientHeight + 1);
 });
+
+Then("все строки таблицы пачки видны внутри обёртки", async ({ page }) => {
+  const wrapper = page.getByTestId("counter-binding-mutations");
+  // No wrapper scroll: the last row must already sit inside the wrapper
+  // box in the initial layout (uwuwu#2256 — desktop cap removed).
+  const rows =
+    (await page.getByTestId("counter-mutations-row").count()) +
+    (await page.getByTestId("counter-readings-row-answered").count());
+  expect(rows, "таблица чтений 本: ровно 11 строк").toBe(11);
+  const last = page.getByText("何×本", { exact: true });
+  await expect(last).toBeVisible({ timeout: 5_000 });
+  const box = await last.boundingBox();
+  const wrapBox = await wrapper.boundingBox();
+  expect(box, "the last readings row must be rendered").not.toBeNull();
+  expect(wrapBox, "the readings wrapper must be rendered").not.toBeNull();
+  expect(box!.y).toBeGreaterThanOrEqual(wrapBox!.y - EDGE_TOLERANCE);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(
+    wrapBox!.y + wrapBox!.height + EDGE_TOLERANCE,
+  );
+});
+
+Then(
+  "кнопки рейтинга пачки достижимы после прокрутки окна",
+  async ({ page }) => {
+    const size = await viewport(page);
+    await page
+      .getByTestId("lesson-rating-btn-good")
+      .evaluate((el) => el.scrollIntoView({ block: "center" }));
+    for (const id of ["lesson-rating-btn-again", "lesson-rating-btn-good"]) {
+      const box = await rect(page, id);
+      expect(box.y, `${id} top`).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height, `${id} bottom`).toBeLessThanOrEqual(
+        size.height,
+      );
+    }
+  },
+);
 
 Then(
   "таблица пачки не имеет внутренней прокрутки на мобильном",
