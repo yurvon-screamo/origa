@@ -302,7 +302,10 @@ Then("холст письма целиком выше нижней панели 
   console.log(
     `[probe-2248] kanji canvas: scrollable=${m.scrollable} canvasBottom=${Math.round(m.canvasBottom)} barTop=${Math.round(m.barTop)} gap=${Math.round(gap)} viewportHeight=${m.viewportHeight}`,
   );
-  expect(m.canvasTop, "canvas top must be inside the viewport").toBeGreaterThanOrEqual(0);
+  expect(
+    m.canvasTop,
+    "canvas top must be inside the viewport",
+  ).toBeGreaterThanOrEqual(0);
   expect(
     gap,
     "canvas must end at least 16px above the bottom tab bar",

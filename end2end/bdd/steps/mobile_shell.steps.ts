@@ -212,7 +212,10 @@ Then(
     console.log(
       `[probe-2248] ${testId}: elBottom=${Math.round(el.y + el.height)} barTop=${Math.round(bar.y)} barHeight=${Math.round(bar.height)} gap=${Math.round(gap)} viewport=${size.width}x${size.height} scrollable=${scrollable}`,
     );
-    expect(el.y, `${testId} must be above the viewport fold at max scroll`).toBeGreaterThanOrEqual(0);
+    expect(
+      el.y,
+      `${testId} must be above the viewport fold at max scroll`,
+    ).toBeGreaterThanOrEqual(0);
     expect(
       gap,
       `${testId} must end at least 16px above the onboarding actions bar (scrollable=${scrollable})`,
