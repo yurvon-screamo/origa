@@ -45,9 +45,17 @@ pub(super) fn client_to_logical(
 
 fn extract_point(ev: &PointerEvent, canvas: &web_sys::HtmlCanvasElement) -> (f64, f64) {
     let rect = canvas.get_bounding_client_rect();
+    // `as f64` (not `f64::from`): on the wasm target client_x() is
+    // already f64 — clippy's useless-conversion gate fires there,
+    // while the host stub returns i32. The allow mirrors the
+    // pre-#2253 form of this very conversion.
+    #[allow(clippy::unnecessary_cast)]
+    let client_x = ev.client_x() as f64;
+    #[allow(clippy::unnecessary_cast)]
+    let client_y = ev.client_y() as f64;
     client_to_logical(
-        f64::from(ev.client_x()),
-        f64::from(ev.client_y()),
+        client_x,
+        client_y,
         rect.left(),
         rect.top(),
         rect.width(),
