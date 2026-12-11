@@ -5673,6 +5673,18 @@ rt {
     display: none;
   }
 
+  /* Word detail reuses the kanji top bar but has no mobile hero duplicate:
+     its scales and actions must stay reachable on narrow widths
+     (uwuwu#2264). Base rules are flex (input.css .card-action-bar /
+     .fsrs-metrics) — restore exactly that, scoped to the word page. */
+  .word-detail-container .kanji-detail-top-bar .card-action-bar {
+    display: flex;
+  }
+
+  .word-detail-container .kanji-detail-top-bar .fsrs-metrics {
+    display: flex;
+  }
+
   /* Compact reading groups on phones: shrink the ON/KUN label column floor
        so reading tags have room to sit side-by-side in a row instead of
        stacking one-per-line. The column stays content-fitted (min-content
