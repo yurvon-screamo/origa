@@ -42,7 +42,8 @@ describe("customFontRecord", () => {
 
   it("assertCustomFont throws with the platform list on failure", () => {
     assert.throws(
-      () => assertCustomFont([rec("DejaVu Sans", false, 3)], "Noto Sans", '"x"'),
+      () =>
+        assertCustomFont([rec("DejaVu Sans", false, 3)], "Noto Sans", '"x"'),
       /no custom "Noto Sans" at "x"; platform fonts: \[DejaVu Sans \(custom=false, glyphs=3\)\]/,
     );
   });

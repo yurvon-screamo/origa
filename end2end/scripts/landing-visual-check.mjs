@@ -67,7 +67,9 @@ try {
 }
 
 if (failures.length > 0) {
-  console.error(`\n${failures.length} visual failure(s): ${failures.join("; ")}`);
+  console.error(
+    `\n${failures.length} visual failure(s): ${failures.join("; ")}`,
+  );
   process.exit(1);
 }
 console.log("landing visual check: no horizontal overflow anywhere");
