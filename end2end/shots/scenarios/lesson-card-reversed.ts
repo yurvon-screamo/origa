@@ -68,8 +68,7 @@ export const lessonCardReversedScenario: ShotScenario = {
       }
       // DOCUMENT_POSITION_FOLLOWING (4): the heading follows the label.
       return {
-        orderOk:
-          (label.compareDocumentPosition(heading) & 4) !== 0,
+        orderOk: (label.compareDocumentPosition(heading) & 4) !== 0,
         headingClass: heading.className,
       };
     });

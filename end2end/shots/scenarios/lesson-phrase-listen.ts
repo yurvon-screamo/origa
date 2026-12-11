@@ -182,10 +182,11 @@ async function capturePairedAnswer(page: Page, sink: ShotSink): Promise<void> {
   const translation = stripLines.slice(1, -1).join(" ");
   expect(translation, "the ledger carries the translation").not.toBe("");
   const normalize = (value: string): string =>
-    value.split(/\s+/).filter((part) => part !== "").join(" ");
-  const pageText = normalize(
-    `${cardText}\n${stripText}`,
-  );
+    value
+      .split(/\s+/)
+      .filter((part) => part !== "")
+      .join(" ");
+  const pageText = normalize(`${cardText}\n${stripText}`);
   expect(
     pageText.split(normalize(translation)).length - 1,
     "the translation is shown exactly once",
