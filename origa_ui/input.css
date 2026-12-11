@@ -2300,14 +2300,25 @@ rt {
   height: auto;
 }
 
+/* Text fallback (uwuwu#2250): the unavailable-animation label, not a
+   glyph — auto-sized text box instead of the old 109x109/64px square. */
 .kanji-fallback {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 109px;
-  height: 109px;
-  font-size: 64px;
+  max-width: 109px;
+  padding: 8px;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  text-align: center;
   font-family: var(--font-serif);
+}
+
+/* The fixed 109x109 glyph square is released while the text fallback
+   is shown, so the parent does not clip or pad the label. */
+.kanji-animation-svg:has(.kanji-fallback) {
+  width: auto;
+  height: auto;
 }
 
 .kanji-frames-svg svg {

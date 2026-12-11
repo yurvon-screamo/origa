@@ -1,7 +1,6 @@
-use crate::i18n::{t, use_i18n};
+use crate::i18n::{t, t_string, use_i18n};
 use crate::loaders::kanji_bundle_store::KanjiBundleType;
 use leptos::prelude::*;
-use leptos::task::spawn_local_scoped_with_cancellation;
 
 #[derive(Clone, Copy, PartialEq, Default)]
 pub enum KanjiViewMode {
@@ -55,7 +54,21 @@ pub fn KanjiAnimation(
     #[prop(into)] fallback: Option<String>,
 ) -> impl IntoView {
     let i18n = use_i18n();
-    let (iteration, set_iteration) = signal(0);
+    // uwuwu#2250: the error branch always carries text — an explicit
+    // `Some` wins, otherwise the localized unavailable-animation
+    // label is the component default, so `fallback=None` callers
+    // never render an empty container. Derived (not computed once at
+    // mount) so a locale switch without remount re-renders the label
+    // in the new language — the Suspense fallback beside it is
+    // reactive the same way.
+    let fallback_text = {
+        let explicit = fallback.clone();
+        Signal::derive(move || {
+            explicit
+                .clone()
+                .or_else(|| Some(t_string!(i18n, kanji_page.animation_unavailable).to_string()))
+        })
+    };
 
     let encoded = urlencoding::encode(&kanji);
     let svg_path = match mode {
@@ -87,34 +100,11 @@ pub fn KanjiAnimation(
         }
     });
 
+    // uwuwu#2250: no hide-on-pause cycle. The stroke CSS animation
+    // plays once on mount (per-path delays) and the completed diagram
+    // stays mounted — an empty 109x109 slot during a pause phase was
+    // the “missing diagram” symptom.
     let stroke_time = 0.4f32;
-
-    Effect::new(move |_| {
-        let iter = iteration.get();
-
-        if iter % 2 != 0 {
-            // spawn_local_scoped_with_cancellation binds the timer to the
-            // reactive Owner and auto-cancels it on dispose, preventing the
-            // "Tried to access a reactive value that has already been
-            // disposed" panic when KanjiAnimation is unmounted mid-cycle.
-            spawn_local_scoped_with_cancellation(async move {
-                gloo_timers::future::TimeoutFuture::new(1500).await;
-                set_iteration.try_update(|n| *n += 1);
-            });
-        } else if let Some(Some(svg_html)) = svg_content.get()
-            && matches!(mode, KanjiViewMode::Animation)
-        {
-            let bg_count = svg_html.matches("class=\"bg\"").count();
-            let path_count = svg_html.matches("<path").count();
-            let strokes = path_count.saturating_sub(bg_count).max(1);
-            let total_duration_ms = ((strokes as f32 * stroke_time + 0.5) * 1000.0) as u32;
-
-            spawn_local_scoped_with_cancellation(async move {
-                gloo_timers::future::TimeoutFuture::new(total_duration_ms).await;
-                set_iteration.try_update(|n| *n += 1);
-            });
-        }
-    });
 
     let test_id_val = move || {
         let val = test_id.get();
@@ -125,16 +115,13 @@ pub fn KanjiAnimation(
         <div data-testid=test_id_val class={container_class}>
             <Suspense fallback=move || view! { <div class="kanji-loading">{t!(i18n, ui.loading_animation)}</div> }>
                 {move || {
-                    if iteration.get() % 2 != 0 {
-                        return None;
-                    }
-
                     let svg_content_state = svg_content.get();
                     let is_error = svg_content_state == Some(None);
                     let svg_result = svg_content_state.flatten();
 
                     if is_error {
-                        fallback.as_ref().map(|text| {
+                        let fallback_value = fallback_text.get();
+                        fallback_value.as_ref().map(|text| {
                             view! {
                                 <div class="kanji-fallback">{text.to_string()}</div>
                             }
