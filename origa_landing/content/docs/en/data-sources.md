@@ -55,4 +55,6 @@ Textbook example sentences for popular words — [Tanaka Corpus / WWWJDIC](https
 
 - Cormorant Garamond: SIL Open Font License
 - IBM Plex Mono: SIL Open Font License
+- Noto Sans: SIL Open Font License
+- Noto Sans KR: SIL Open Font License
 - Noto Sans JP: SIL Open Font License

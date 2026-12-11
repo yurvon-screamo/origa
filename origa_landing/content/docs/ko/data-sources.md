@@ -55,4 +55,6 @@ Origa는 공개 데이터와 모델 위에 세워져 있습니다. 이 문서는
 
 - Cormorant Garamond: SIL Open Font License
 - IBM Plex Mono: SIL Open Font License
+- Noto Sans: SIL Open Font License
+- Noto Sans KR: SIL Open Font License
 - Noto Sans JP: SIL Open Font License

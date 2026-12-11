@@ -123,11 +123,11 @@ export const DEFECT_CHECKLIST: readonly NoulQuestion[] = [
     id: "wrong-typeface",
     label: "Чужой шрифт вместо фирменного",
     instructions:
-      "This app brands itself with a serif font (Cormorant Garamond) for headings and monospace fonts (DM Mono or IBM Plex Mono) for interface text; a monospaced look is NORMAL here. Look at the typefaces in the screenshot. Did the text fall back to a plain sans-serif system font (Arial/Helvetica-like) — the branded serif and monospace fonts missing everywhere?",
+      "This app brands itself with a serif font (Cormorant Garamond) for headings and a sans-serif font (Noto Sans) for body text; a plain sans-serif body look is NORMAL here and is not a defect. Look at the typefaces in the screenshot. Did the branded faces go missing — headings rendered in a generic sans instead of the serif brand font, or text rendered in an obviously foreign system face (Arial/Helvetica-like body with no serif headings anywhere)?",
     criteria: {
-      true: "The text is set in a plain sans-serif system font; no serif or monospace branding is visible anywhere on the screen.",
+      true: "No Cormorant serif headings are visible anywhere (headings look like generic sans), or the text is set in an obviously foreign system face — the branded fonts appear missing.",
       false:
-        "A monospaced typeface and/or the serif brand font is visibly in use (monospace interface text is the expected look).",
+        "The serif brand font is visibly in use for headings (sans-serif body text is the expected, branded look).",
     },
     // d3:2b cannot clear this question: a Comic Sans injection scored
     // BELOW the clean screen's noise floor. Enable on screens only

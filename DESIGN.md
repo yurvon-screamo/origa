@@ -42,26 +42,26 @@ typography:
     fontWeight: 500
     lineHeight: 1.2
   body-lg:
-    fontFamily: "IBM Plex Mono"
+    fontFamily: "Noto Sans"
     fontSize: "16px"
     fontWeight: 400
     lineHeight: 1.6
     letterSpacing: "0.02em"
   body-md:
-    fontFamily: "IBM Plex Mono"
+    fontFamily: "Noto Sans"
     fontSize: "14px"
     fontWeight: 400
     lineHeight: 1.6
     letterSpacing: "0.05em"
   label-md:
-    fontFamily: "IBM Plex Mono"
+    fontFamily: "Noto Sans"
     fontSize: "13px"
     fontWeight: 400
     lineHeight: 1
     letterSpacing: "0.1em"
     textTransform: uppercase
   label-sm:
-    fontFamily: "IBM Plex Mono"
+    fontFamily: "Noto Sans"
     fontSize: "11px"
     fontWeight: 400
     lineHeight: 1
@@ -183,7 +183,7 @@ Origa — минималистичный интерфейс для прилож�
 японского языка, вдохновлённый эстетикой японской типографики
 и традиционной бумаги. Дизайн отличается низким визуальным
 шумом, чёткой геометрией, тёплой землистой палитрой и
-авторитетным моноширинным типографическим голосом.
+сдержанным типографическим голосом.
 
 **Концепция**: "Типографика печатного станка на японской бумаге".
 Все интерактивные элементы используют 1px чёрные границы без
@@ -192,7 +192,8 @@ Origa — минималистичный интерфейс для прилож�
 эффект "сдвига" вместо размытия (лендинг — исключение, см.
 Elevation & Depth). Типографика — это контраст между элегантным serif
 (Cormorant Garamond) для заголовков/японского текста и
-утилитарным monospace (IBM Plex Mono) для всего интерфейса.
+спокойным Noto Sans для основного текста интерфейса; IBM Plex Mono
+остаётся для кода и технических данных.
 
 ## Colors
 
@@ -240,19 +241,21 @@ Elevation & Depth). Типографика — это контраст межд�
 
 ### Система шрифтов
 
-Все 4 семейства self-hosted на CDN (`<cdn>/fonts/`) через `@font-face`
+Все семейства self-hosted на CDN (`<cdn>/fonts/`) через `@font-face`
 с content-hash-версионированием имён (ADR-028). Это даёт офлайн-работу
 после первой загрузки и гарантирует японские, а не китайские, глифы CJK.
 
 CSS-переменные задают fallback-цепочку по принципу «Latin-шрифт → CJK-шрифт»:
 
 ```css
---font-serif: "Cormorant Garamond", "Noto Sans JP", sans-serif;
---font-mono: "IBM Plex Mono", "Noto Sans JP", monospace;
+--font-serif: "Cormorant Garamond", "Noto Sans JP", "Noto Sans KR", sans-serif;
+--font-body: "Noto Sans", "Noto Sans JP", "Noto Sans KR", sans-serif;
+--font-mono: "IBM Plex Mono", "Noto Sans JP", "Noto Sans KR", monospace;
 ```
 
 Браузер выбирает шрифт посимвольно: Latin/Cyrillic рендерится
-Cormorant/IBM Plex Mono (включают Latin + Cyrillic глифы), а кандзи/кана
+Cormorant/Noto Sans/IBM Plex Mono по ролям (все включают Latin + Cyrillic
+глифы), а кандзи/кана
 «проваливается» к **Noto Sans JP** через `unicode-range` в `@font-face`. Это критично:
 Xiaomi MIUI/HyperOS и Android по умолчанию отдают **китайский** CJK-serif
 (например MiSans CJK SC) для общих хань-кандзи — формы штрихов 食/海/語/難
@@ -260,33 +263,37 @@ Xiaomi MIUI/HyperOS и Android по умолчанию отдают **китай
 формы. Noto Sans JP также использует `font-display: block`,
 чтобы до загрузки шрифта браузер не «мигал» китайским системным CJK.
 
-> **Unified CJK (Gothic):** оба стека (`--font-serif` и `--font-mono`)
-> используют единую CJK-семью — **Noto Sans JP**. Ранее `--font-serif`
+> **Unified CJK (Gothic):** все стеки (`--font-serif`, `--font-body` и
+> `--font-mono`) используют единые CJK-семьи — **Noto Sans JP** и **Noto Sans KR**. Ранее `--font-serif`
 > падал на Noto Serif JP (Mincho), а `--font-mono` — на Noto Sans JP (Gothic);
 > это порождало смешение Mincho-кандзи и Gothic-кана в одном слове
 > (display/heading serif + body mono сходились на карточках), что особенно
-> ломало верстку на Xiaomi. Latin-сплит сохранён: Cormorant для serif-элементов,
-> IBM Plex Mono для mono-элементов. Supersedes ADR-028 §font-set.
+> ломало верстку на Xiaomi. Роли: Cormorant для заголовков, Noto Sans для
+> основного текста, IBM Plex Mono для кода и техданных. Supersedes ADR-028 §font-set.
 
 | Семейство | Назначение | Вара | Покрытие |
 | --------- | ---------- | ---- | -------- |
 | Cormorant Garamond | Display/Heading | 300–700 (variable) + italic | Latin, Latin-Extended, **Cyrillic**, пунктуация |
-| IBM Plex Mono | Body/Label/Mono | 300, 400, 500 + italic 400 | Latin, Latin-Extended (Vietnamese), **Cyrillic**, пунктуация |
-| Noto Sans JP | CJK-fallback для обоих стеков (`--font-serif`, `--font-mono`) | 400 (Regular) | кандзи + кана + пунктуация (subset по корпусу приложения) |
+| Noto Sans | Body/Label | variable 100–900 + italic | Latin, Latin-Extended (Vietnamese), **Cyrillic**, пунктуация |
+| IBM Plex Mono | Mono (код, техданные) | 300, 400, 500 + italic 400 | Latin, Latin-Extended (Vietnamese), **Cyrillic**, пунктуация |
+| Noto Sans JP | CJK-fallback для всех стеков | 400 (Regular) | кандзи + кана + пунктуация (subset по корпусу приложения) |
+| Noto Sans KR | Hangul-fallback для всех стеков | 400 (Regular) | хангыль (subset по корпусу приложения) |
 
-> **Cyrillic support** (ADR-030): Cormorant Garamond и IBM Plex Mono
-> теперь subsetted с Cyrillic диапазоном. Ранее Cyrillic UI-текст рендерился
+> **Cyrillic support** (ADR-030): Cormorant Garamond, Noto Sans и IBM Plex Mono
+> subsetted с Cyrillic диапазоном. Ранее Cyrillic UI-текст рендерился
 > системным fallback-шрифтом (на Xiaomi — sans-serif), что ломало визуальную
 > консистентность интерфейса. DM Mono был заменён на IBM Plex Mono именно
-> потому, что DM Mono не имеет Cyrillic глифов.
+> потому, что DM Mono не имеет Cyrillic глифов; основной текст с переездом
+> на Noto Sans (uwuwu#2118) держит Noto Sans, IBM Plex Mono остался ролью
+> кода и техданных.
 
 - **Display**: Cormorant Garamond, 300,
   clamp(1.75rem, 6vw, 3rem) — H1, hero titles
 - **Heading**: Cormorant Garamond, 400-500,
   1.25–1.5rem — H2–H6 (Japanese glyphs → Noto Sans JP, Gothic)
-- **Body**: IBM Plex Mono, 400, 14px —
+- **Body**: Noto Sans, 400, 14px —
    Основной текст, описания
-- **Label**: IBM Plex Mono, 400, 11–13px —
+- **Label**: Noto Sans, 400, 11–13px —
    Кнопки, теги, навигация
 - **Mono**: IBM Plex Mono, 400-500, 13px —
    Код, технические данные
@@ -301,7 +308,7 @@ Xiaomi MIUI/HyperOS и Android по умолчанию отдают **китай
 
 - **Заголовки** (Cormorant Garamond) используют
   `letter-spacing: -0.01em` для естественной плотности.
-- **Интерфейсные элементы** (IBM Plex Mono) используют
+- **Интерфейсные элементы** (Noto Sans) используют
   `text-transform: uppercase` + `letter-spacing: 0.1em` —
   это создаёт эффект печатного набора.
 - **Размеры шрифта для UI-компонентов** никогда не превышают
@@ -399,7 +406,7 @@ Card Shadow:
 
 ```css
 .btn {
-  font-family: "IBM Plex Mono", monospace;
+  font-family: "Noto Sans", sans-serif;
   font-size: 11px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -481,7 +488,7 @@ Hover-эффект: псевдо-элемент `::before` с
 
 ```css
 .input-field {
-  font-family: "IBM Plex Mono", monospace;
+  font-family: "Noto Sans", sans-serif;
   font-size: 14px;
   padding: 14px 18px;
   border: 1px solid var(--border-dark);
@@ -518,7 +525,7 @@ Placeholder всегда uppercase с letter-spacing — это фирменны
 
 ```css
 .tag {
-  font-family: "IBM Plex Mono", monospace;
+  font-family: "Noto Sans", sans-serif;
   font-size: 11px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
@@ -566,7 +573,7 @@ Placeholder всегда uppercase с letter-spacing — это фирменны
 
 ```css
 .badge {
-  font-family: "IBM Plex Mono", monospace;
+  font-family: "Noto Sans", sans-serif;
   font-size: 14px;
   letter-spacing: 0.05em;
   padding: 4px 10px;
@@ -620,7 +627,7 @@ Badge — это "штамп на полях". Без рамки, приглуш
 }
 ```
 
-Фуригана наследует font-family контейнера: в markdown-теле (`--font-mono`)
+Фуригана наследует font-family контейнера: в markdown-теле (`--font-body`)
 кандзи/кана/аннотация — все Noto Sans JP; в заголовках (`--font-serif`) — тоже
 единая семья. Per-glyph резолв через `unicode-range` сохранён. Ранее
 `.furigana-ruby` жёстко задавал serif, а `.furigana-rt` — mono, что порождало
@@ -726,8 +733,9 @@ Badge — это "штамп на полях". Без рамки, приглуш
   `box-shadow: 0 4px 6px rgba(...)`). Все тени — hard offset.
 - **Не используйте яркие цвета** (pure red/green/blue).
   Акцентные цвета Origa — всегда muted/приглушённые.
-- **Не используйте шрифты sans-serif** (Inter, Roboto) —
-  только Cormorant Garamond и IBM Plex Mono.
+- **Не используйте шрифты вне канона** (Inter, Roboto и т.п.) —
+  только Cormorant Garamond, Noto Sans и IBM Plex Mono по ролям
+  (см. «Система шрифтов»).
 - **Не создавайте полупрозрачные фоны** для overlay, кроме
   `modal-backdrop` и `loading-overlay`.
 - **Не задавайте font-size > 14px** для интерфейсных элементов

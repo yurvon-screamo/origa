@@ -158,8 +158,10 @@ export interface Examiner {
 const STATE_PREAMBLE =
   "You are examining a screenshot of Origa, a Japanese-language learning web app.\n" +
   "The interface language is Russian; Japanese text (kanji and kana) is content, not a defect.\n" +
-  "Brand fonts: Cormorant Garamond (serif) for headings and DM Mono for interface text — " +
-  "plain sans-serif body text indicates a font-loading defect.\n" +
+  "Brand fonts: Cormorant Garamond (serif) for headings and Noto Sans " +
+  "(sans-serif) for body text — a sans-serif look is the branded body itself. " +
+  "A font-loading defect shows as missing Cormorant headings or a system " +
+  "fallback look where a branded face belongs.\n" +
   "Visible page elements:\n";
 
 export function createExaminer(options: ExaminerOptions): Examiner {
