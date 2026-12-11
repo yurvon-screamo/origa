@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-11T10:26:52.359629+00:00",
-  "source": "harness-run",
-  "label": "task-2257-store2,task-2257-store2-en",
+  "generatedAt": "2026-12-11T13:53:24.558140+00:00",
+  "source": "repo-baseline",
+  "label": "repo-baseline",
   "entries": [
     {
       "id": "app-store/ipad-words-ru",
@@ -56,7 +56,7 @@
       "id": "app-store/iphone-kanji-ru",
       "store": "app-store",
       "file": "app-store/iphone-kanji--ru.png",
-      "sha256": "2346f11a43268c8993ee1fe3fffe1a4b8fabe927c7ff486f95ffad6cbacb6448",
+      "sha256": "faba45df678ceb69816f666d599cfd12e8c31fe918972e2be94c10ada0dc37ca",
       "bytes": 221129,
       "width": 390,
       "height": 844,
@@ -65,8 +65,8 @@
       "locale": "ru-RU",
       "channel": "app-store-iphone-ru",
       "proof": "stamped",
-      "capturedAt": "2026-12-11T10:24:56.327Z",
-      "commit": "6d5f0a60a747984cd20822005b967dadc6441ea0"
+      "capturedAt": "2026-12-11T12:47:46.478Z",
+      "commit": "30b5c9249f5815dbb5968c30540398f0cffb3832"
     },
     {
       "id": "app-store/iphone-lesson-ru",
@@ -152,7 +152,7 @@
       "id": "google-play/phone-kanji-ru",
       "store": "google-play",
       "file": "google-play/phone-kanji--ru.png",
-      "sha256": "2346f11a43268c8993ee1fe3fffe1a4b8fabe927c7ff486f95ffad6cbacb6448",
+      "sha256": "faba45df678ceb69816f666d599cfd12e8c31fe918972e2be94c10ada0dc37ca",
       "bytes": 221129,
       "width": 390,
       "height": 844,
@@ -161,8 +161,8 @@
       "locale": "ru-RU",
       "channel": "play",
       "proof": "stamped",
-      "capturedAt": "2026-12-11T10:24:56.327Z",
-      "commit": "6d5f0a60a747984cd20822005b967dadc6441ea0"
+      "capturedAt": "2026-12-11T12:47:46.478Z",
+      "commit": "30b5c9249f5815dbb5968c30540398f0cffb3832"
     },
     {
       "id": "google-play/phone-words-full-en",
@@ -216,7 +216,7 @@
       "id": "microsoft-store/desktop-kanji-ru",
       "store": "microsoft-store",
       "file": "microsoft-store/desktop-kanji--ru.png",
-      "sha256": "d5b49e40446135b6f0eef7fa810b51654658f3c76edf56f90ef16dab54eaeadf",
+      "sha256": "b719abd387e6de9beebd31ed1933fbd385fe19da1d0b880bf49d2647e23378b2",
       "bytes": 614137,
       "width": 1280,
       "height": 800,
@@ -225,8 +225,8 @@
       "locale": "ru-RU",
       "channel": null,
       "proof": "stamped",
-      "capturedAt": "2026-12-11T10:24:47.206Z",
-      "commit": "6d5f0a60a747984cd20822005b967dadc6441ea0"
+      "capturedAt": "2026-12-11T12:47:39.871Z",
+      "commit": "30b5c9249f5815dbb5968c30540398f0cffb3832"
     },
     {
       "id": "rustore/onboarding-jlpt-ru",
