@@ -139,16 +139,20 @@ Then("фуригана фразы не пересекает строку выш�
 
 Then("между аннотациями фразы есть зазор", async ({ page }) => {
   // The first kanji card may carry a single ruby (花火…そろそろでしょうか
-  // has exactly one) — walk the kanji cards until one holds two
-  // annotations on a line; the gap contract is per pair, not per card.
+  // has exactly one). Measure EVERY kanji card in the sample and take the
+  // minimum (uwuwu#2258 review round 1, Low-2): stopping at the first
+  // measurable card would miss a stuck pair on any later card.
   await kanjiPhraseCard(page);
   const cards = page
     .getByTestId("phrases-card-item")
     .filter({ hasText: KANJI_RE });
   const count = Math.min(await cards.count(), 10);
   let gap: number | null = null;
-  for (let i = 0; i < count && gap === null; i++) {
-    gap = await measureRubyGap(cards.nth(i));
+  for (let i = 0; i < count; i++) {
+    const cardGap = await measureRubyGap(cards.nth(i));
+    if (cardGap !== null) {
+      gap = gap === null ? cardGap : Math.min(gap, cardGap);
+    }
   }
   expect(
     gap,
@@ -178,16 +182,25 @@ Then("шаг глифов слов фразы не шире нормы", async (
     "на карточке фразы нет много кандзи сегментов — шаг не измерим",
   ).toBeGreaterThan(0);
   const reports = await measureWordPitch(card, surfaces);
+  let measured = 0;
   for (const report of reports) {
     expect(report.found, `слово ${report.word} не найдено на карточке`).toBe(
       true,
     );
+    // A word split by a line wrap reports pitchEm null (diagnostic only);
+    // the norm applies to one-line occurrences (uwuwu#2258 Low-3: never
+    // let the step pass with zero measured words).
     if (report.pitchEm === null) continue;
+    measured++;
     expect(
       report.pitchEm,
       `средний шаг слова ${report.word} шире нормы ${report.allowedEm}em`,
     ).toBeLessThanOrEqual(report.allowedEm);
   }
+  expect(
+    measured,
+    "ни одно много кандзи слово карточки не легло в одну строку — шаг не измерен",
+  ).toBeGreaterThan(0);
 });
 
 When("ищет фразы {string}", async ({ page }, query: string) => {

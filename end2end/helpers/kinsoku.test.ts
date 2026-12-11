@@ -4,9 +4,20 @@ import { describe, it } from "node:test";
 import {
   allowedPitchEm,
   brokenKinsokuLines,
+  minRubyInkGap,
   SMALL_KANA,
   type LineGlyph,
+  type RubyInkBox,
 } from "./kinsoku.ts";
+
+function ink(
+  left: number,
+  right: number,
+  top = 0,
+  bottom = 10,
+): RubyInkBox {
+  return { left, right, top, bottom };
+}
 
 function glyph(
   first: string,
@@ -73,6 +84,46 @@ describe("kinsoku line oracle (uwuwu#1938)", () => {
   it("allowed pitch relaxes by the 9px floor on small bases", () => {
     // At 16px the floor is 9/16 = 0.5625em: 8*0.5625/3 = 1.5em + 0.05.
     assert.equal(allowedPitchEm(8, 3, 16), 1.55);
+  });
+
+  // uwuwu#2258 review round 1 (Common-1): the old gap oracle sorted all
+  // ink by left — a line-2 annotation between two line-1 neighbours hid
+  // their pair, so a stuck pair could read green. Pairs are per ink line.
+  it("gap pairs compare neighbours within their own line, not across lines", () => {
+    const line1a = ink(100, 180, 0, 10);
+    const line1b = ink(300, 380, 0, 10);
+    const line2 = ink(200, 260, 30, 40);
+    // Old left-sort oracle returned null here (both pairs had no vertical
+    // overlap); the line-1 pair gap is 120px and must be measured.
+    assert.equal(minRubyInkGap([line1a, line1b, line2]), 120);
+  });
+
+  it("gap detects a touching pair on the second line", () => {
+    // Line 1 pair is wide apart; line 2 pair touches (180 = 180). The
+    // minimum must come from line 2, not be masked by line 1.
+    assert.equal(
+      minRubyInkGap([
+        ink(100, 180, 0, 10),
+        ink(400, 480, 0, 10),
+        ink(100, 180, 30, 40),
+        ink(180, 260, 30, 40),
+      ]),
+      0,
+    );
+  });
+
+  it("gap groups different bucket heights on one line together", () => {
+    // Smaller bucket sits lower: tops differ by 2px, intervals overlap.
+    assert.equal(minRubyInkGap([ink(100, 180, 0, 10), ink(185, 260, 2, 11)]), 5);
+  });
+
+  it("gap is null without a same-line pair", () => {
+    assert.equal(minRubyInkGap([]), null);
+    assert.equal(minRubyInkGap([ink(100, 180)]), null);
+    assert.equal(
+      minRubyInkGap([ink(100, 180, 0, 10), ink(100, 180, 30, 40)]),
+      null,
+    );
   });
 
   it("recognises every small kana and the prolonged sound mark", () => {

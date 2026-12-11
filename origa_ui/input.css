@@ -2013,9 +2013,14 @@ input[type="submit"],
    - `.furigana-ruby` line-height 1.9 is the annotation reserve: the
      line box grows only on lines that actually carry ruby, so an `rt`
      of line N+1 never crosses the base glyphs of line N (measured
-     overlap 6px -> 0px at 1.9; 1.6 was not enough). The table rule
-     `.markdown-table-scroll td { line-height: 2 }` (uwuwu#2257) is more
-     specific and still wins inside tables.
+     overlap 6px -> 0px at 1.9; 1.6 was not enough). Cascade note
+     (uwuwu#2258 review round 1): this rule sets line-height directly on
+     the ruby element, so inside markdown tables it beats the inherited
+     value of the table rule `.markdown-table-scroll td { line-height: 2 }`
+     (uwuwu#2257) regardless of specificity — inheritance loses to any
+     direct rule. Ruby lines in tables therefore carry the 1.9 reserve,
+     not 2; 1.9 was probe-proven sufficient, and the table BDD
+     (uwuwu#2257) is the guard after the two branches merge.
    - `.furigana-rt` padding-inline is the inter-annotation gap: neighbouring
      segments abut at segment width = max(base, annotation), so without
      padding the ink of adjacent readings touches (measured gap 0px ->
