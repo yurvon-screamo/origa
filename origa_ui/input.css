@@ -268,6 +268,15 @@ input[type="submit"],
   cursor: not-allowed;
 }
 
+/* Filled variants carry their label on the fill itself: at 0.4 the
+   paper-on-olive pair drops to ~2.1:1. 0.65 keeps ~3.7:1 — a product
+   readability floor for inactive controls (WCAG exempts them), still
+   visibly distinct from the active state (uwuwu#2264). */
+.btn-filled:disabled,
+.btn-olive:disabled {
+  opacity: 0.65;
+}
+
 .btn-filled {
   background: var(--fg-black);
   color: var(--bg-paper);
