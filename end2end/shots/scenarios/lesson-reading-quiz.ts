@@ -159,6 +159,7 @@ async function walkStep(walk: KanjiWalk): Promise<boolean> {
     walk.seen.push("writing");
     console.log(`[shots] card: kind=writing, the walk ends here`);
     await page.waitForTimeout(700);
+    await assertLargeWritingCanvas(page);
     await walk.sink.shot("writing-card", {
       marker: "css=canvas.kanji-drawing-canvas",
     });
@@ -179,6 +180,64 @@ async function walkStep(walk: KanjiWalk): Promise<boolean> {
   }
   await page.waitForTimeout(700);
   return false;
+}
+
+/**
+ * uwuwu#2253 acceptance geometry, pinned at capture time: on a desktop
+ * viewport the lesson writing canvas must fill the card instead of the
+ * old 320px square in 65-80% emptiness. One agreed triple (task body,
+ * slice 2): side >= 430px at 1280x800, height share >= 60% and area
+ * share >= 25% of the card's INNER area (outer rect minus the computed
+ * paddings of `lesson-card-root`). Mobile is exempt: there the canvas
+ * legitimately equals the card content width (~319px).
+ */
+async function assertLargeWritingCanvas(page: Page): Promise<void> {
+  const viewport = page.viewportSize();
+  if (!viewport || viewport.width < 1024) return;
+  const probe = await page.evaluate(() => {
+    const canvas = document.querySelector("canvas.kanji-drawing-canvas");
+    const card = document.querySelector('[data-testid="lesson-card-root"]');
+    if (!canvas || !card) return null;
+    const c = canvas.getBoundingClientRect();
+    const r = card.getBoundingClientRect();
+    const pad = getComputedStyle(card);
+    const innerWidth =
+      r.width -
+      Number.parseFloat(pad.paddingLeft) -
+      Number.parseFloat(pad.paddingRight);
+    const innerHeight =
+      r.height -
+      Number.parseFloat(pad.paddingTop) -
+      Number.parseFloat(pad.paddingBottom);
+    return {
+      side: c.width,
+      innerWidth,
+      innerHeight,
+    };
+  });
+  if (!probe) {
+    throw new Error(
+      "writing canvas geometry: canvas or lesson-card-root not rendered",
+    );
+  }
+  const heightShare = probe.side / probe.innerHeight;
+  const areaShare =
+    (probe.side * probe.side) / (probe.innerWidth * probe.innerHeight);
+  const fail = (what: string, value: number, threshold: number) => {
+    throw new Error(
+      `writing canvas geometry (#2253): ${what} is ${value.toFixed(1)}, ` +
+        `below the ${threshold} acceptance threshold ` +
+        `(side=${probe.side.toFixed(1)}px in ${probe.innerWidth.toFixed(0)}x` +
+        `${probe.innerHeight.toFixed(0)} inner card at ${viewport.width}x${viewport.height})`,
+    );
+  };
+  if (probe.side < 430) fail("canvas side (px)", probe.side, 430);
+  if (heightShare < 0.6) fail("height share", heightShare, 0.6);
+  if (areaShare < 0.25) fail("area share", areaShare, 0.25);
+  console.log(
+    `[shots] writing canvas geometry ok: side=${probe.side.toFixed(0)}px ` +
+      `heightShare=${heightShare.toFixed(2)} areaShare=${areaShare.toFixed(2)}`,
+  );
 }
 
 interface KanjiEntry {

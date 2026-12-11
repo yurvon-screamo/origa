@@ -277,38 +277,59 @@ When("пользователь открывает вкладку написан�
 Then("холст письма целиком выше нижней панели навигации", async ({ page }) => {
   const canvas = page.locator(MOBILE_WRITING_CANVAS);
   await expect(canvas).toBeVisible({ timeout: 15_000 });
-  const probe = await page.evaluate((selector) => {
+  // uwuwu#2253: the controls row (Clear/Hint) sits BELOW the canvas on
+  // the detail page, so the canvas alone is no longer the lowest
+  // element of the practice block — the acceptance protocol measures
+  // the lowest of (canvas, controls row) against the tab bar.
+  const clearBtn = page.getByTestId("kanji-detail-writing-mobile-clear-btn");
+  const hintBtn = page.getByTestId("kanji-detail-writing-mobile-hint-btn");
+  await expect(clearBtn).toBeVisible({ timeout: 15_000 });
+  await expect(hintBtn).toBeVisible({ timeout: 15_000 });
+  const measuredSelectors = [
+    MOBILE_WRITING_CANVAS,
+    '[data-testid="kanji-detail-writing-mobile-clear-btn"]',
+    '[data-testid="kanji-detail-writing-mobile-hint-btn"]',
+  ];
+  const probe = await page.evaluate((selectors) => {
     const scrollable =
       document.documentElement.scrollHeight >
       document.documentElement.clientHeight;
     if (scrollable) {
       window.scrollTo(0, document.documentElement.scrollHeight);
     }
-    const c = document.querySelector(selector);
     const bar = document.querySelector('[data-testid="bottom-tab"]');
-    if (!c || !bar) return null;
-    const cr = c.getBoundingClientRect();
+    if (!bar) return null;
+    const rects = selectors.map((selector) => {
+      const el = document.querySelector(selector);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { selector, top: r.top, bottom: r.bottom };
+    });
+    if (rects.some((r) => r === null)) return null;
     const br = bar.getBoundingClientRect();
     return {
       scrollable,
-      canvasTop: cr.top,
-      canvasBottom: cr.bottom,
-      canvasHeight: cr.height,
+      rects: rects.map((r) => r!),
       barTop: br.top,
       viewportHeight: window.innerHeight,
     };
-  }, MOBILE_WRITING_CANVAS);
-  expect(probe, "canvas and bottom tab bar must be rendered").not.toBeNull();
-  const m = probe!;
-  const gap = m.barTop - m.canvasBottom;
+  }, measuredSelectors);
   expect(
-    m.canvasTop,
+    probe,
+    "canvas, controls and bottom tab bar must be rendered",
+  ).not.toBeNull();
+  const m = probe!;
+  const canvasRect = m.rects[0];
+  expect(
+    canvasRect.top,
     "canvas top must be inside the viewport",
   ).toBeGreaterThanOrEqual(0);
-  expect(
-    gap,
-    "canvas must end at least 16px above the bottom tab bar",
-  ).toBeGreaterThanOrEqual(16);
+  for (const rect of m.rects) {
+    expect(
+      m.barTop - rect.bottom,
+      `${rect.selector} must end at least 16px above the bottom tab bar at max scroll (bottom=${rect.bottom.toFixed(1)}, barTop=${m.barTop.toFixed(1)}, scrollable=${m.scrollable})`,
+    ).toBeGreaterThanOrEqual(16);
+  }
 });
 
 Then("поле рисования имеет видимую границу", async ({ page }) => {
