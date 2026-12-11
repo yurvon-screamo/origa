@@ -8,6 +8,10 @@
 
 | Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| words-full | words | mobile | en-US | 390×846 | 2026-12-11T02:35:38.768Z | 1968fb35 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words-full--mobile-07600aa0.png) |
+| words | words | mobile | en-US | 390×844 | 2026-12-11T02:35:38.670Z | 1968fb35 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words--mobile-730a3717.png) |
+| words-full | words | desktop | en-US | 1280×800 | 2026-12-11T02:35:29.027Z | 1968fb35 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words-full--desktop-e18ddd50.png) |
+| words | words | desktop | en-US | 1280×800 | 2026-12-11T02:35:28.817Z | 1968fb35 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words--desktop-188cb5d5.png) |
 | sets-import-found | sets | mobile | en-US | 390×844 | 2026-12-11T02:25:43.217Z | 4ee1bd44 | не загружен |
 | sets-filters | sets | mobile | en-US | 390×844 | 2026-12-11T02:25:42.533Z | 4ee1bd44 | не загружен |
 | sets-list | sets | mobile | en-US | 390×844 | 2026-12-11T02:25:41.612Z | 4ee1bd44 | не загружен |
@@ -84,10 +88,6 @@
 | writing-card | lesson-reading-quiz | desktop | ru-RU | 1280×800 | 2026-12-11T02:11:44.009Z | 4ee1bd44 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--writing-card--desktop-7b9041d4.png) |
 | quiz-answer | lesson-reading-quiz | desktop | ru-RU | 1280×800 | 2026-12-11T02:11:42.190Z | 4ee1bd44 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--quiz-answer--desktop-7fb7f2d2.png) |
 | quiz-question | lesson-reading-quiz | desktop | ru-RU | 1280×800 | 2026-12-11T02:11:41.051Z | 4ee1bd44 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--quiz-question--desktop-4c23aea3.png) |
-| words-full | words | mobile | en-US | 390×846 | 2026-12-10T23:40:01.847Z | 6db275fd | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words-full--mobile-07600aa0.png) |
-| words | words | mobile | en-US | 390×844 | 2026-12-10T23:40:01.751Z | 6db275fd | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words--mobile-730a3717.png) |
-| words-full | words | desktop | en-US | 1280×800 | 2026-12-10T23:39:51.950Z | 6db275fd | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words-full--desktop-e18ddd50.png) |
-| words | words | desktop | en-US | 1280×800 | 2026-12-10T23:39:51.597Z | 6db275fd | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words--desktop-188cb5d5.png) |
 | sets-jft-badge | jft-card | mobile | ru-RU | 390×844 | 2026-12-10T19:19:02.197Z | fc689c88 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/jft-card--sets-jft-badge--mobile-cdec9960.png) |
 | home-jft | jft-card | mobile | ru-RU | 390×844 | 2026-12-10T19:18:59.785Z | fc689c88 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/jft-card--home-jft--mobile-896ccd3d.png) |
 | sets-jft-badge | jft-card | desktop | ru-RU | 1280×800 | 2026-12-10T19:18:27.250Z | fc689c88 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/jft-card--sets-jft-badge--desktop-7d816765.png) |
