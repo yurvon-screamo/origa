@@ -17,7 +17,9 @@ use origa::dictionary::example::RubyPair;
 use wasm_bindgen_test::*;
 
 use crate::test_support::{create_wrapper, mount_to_wrapper};
-use crate::ui_components::ExampleRubyText;
+use origa::dictionary::furigana_dict::{init_furigana_dict, is_furigana_dict_loaded};
+
+use crate::ui_components::{ExampleRubyText, FuriganaText};
 
 wasm_bindgen_test_configure!(run_in_browser);
 
@@ -132,6 +134,76 @@ async fn absent_highlight_marks_nothing_in_example_render() {
     assert!(
         html.contains("<rt class=\"furigana-rt\">アタマ</rt>"),
         "the context reading still renders; got: {html}"
+    );
+}
+
+/// Superset of the search-matching fixture (`pages::shared` tests): the
+/// furigana dictionary slot is process-global, so whichever fixture
+/// installs first must carry every word any test reads through it.
+const TEKI_FIXTURE: &str = "食べる|たべる|0:た\n大人|おとな|0-1:おとな\n大人|だいにん|0-1:だいにん\n敵|かたき|0:かたき\n敵|てき|0:てき\n";
+
+fn ensure_teki_fixture() {
+    use std::sync::Once;
+    static INIT: Once = Once::new();
+    INIT.call_once(|| {
+        if !is_furigana_dict_loaded() {
+            init_furigana_dict(TEKI_FIXTURE).expect("furigana fixture installs");
+        }
+    });
+}
+
+/// uwuwu#1982 oracle: the WordSlide composition — question side
+/// (`FuriganaText` of the word) plus the example line (`ExampleRubyText`
+/// with the chunk's context pairs) — must agree on てき. Before the fix
+/// the question side renders the dictionary's first entry カタキ.
+#[wasm_bindgen_test]
+async fn teki_word_and_example_readings_agree() {
+    ensure_teki_fixture();
+    let wrapper = create_wrapper();
+    let known: HashSet<char> = HashSet::new();
+    let ruby = vec![pair("敵", "てき"), pair("降伏", "こうふく")];
+    mount_to_wrapper(&wrapper, move || {
+        view! {
+            <div>
+                <FuriganaText
+                    text="敵".to_string()
+                    known_kanji=known.clone()
+                    test_id="teki-question"
+                />
+                <ExampleRubyText
+                    text="敵に降伏する。".to_string()
+                    ruby=ruby.clone()
+                    known_kanji=known.clone()
+                    class="teki-example".to_string()
+                />
+            </div>
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let question_html = wrapper
+        .query_selector("[data-testid=\"teki-question\"]")
+        .unwrap()
+        .unwrap()
+        .inner_html();
+    assert!(
+        question_html.contains("<rt class=\"furigana-rt\">テキ</rt>"),
+        "question side must teach テキ; got: {question_html}"
+    );
+    assert!(
+        !question_html.contains("カタキ"),
+        "question side must not teach the first-entry カタキ; got: {question_html}"
+    );
+
+    let example_html = wrapper
+        .query_selector("span.teki-example")
+        .unwrap()
+        .unwrap()
+        .inner_html();
+    assert!(
+        example_html.contains("<rt class=\"furigana-rt\">テキ</rt>"),
+        "example context reading テキ must render over 敵; got: {example_html}"
     );
 }
 

@@ -415,6 +415,16 @@ export const inventory: readonly CoverageRow[] = [
     status: "covered",
   },
   {
+    id: "variation:acquaintance-word-reading-agreement",
+    kind: "variation",
+    route: "/lesson",
+    source: "WordSlide",
+    scenario: "lesson-acquaintance-word-reading",
+    screens: ["word-presentation"],
+    viewports: BOTH,
+    status: "covered",
+  },
+  {
     id: "variation:acquaintance-word-audio-front",
     kind: "variation",
     route: "/lesson",

@@ -8,6 +8,8 @@
 
 | Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| word-presentation | lesson-acquaintance-word-reading | mobile | ru-RU | 390×844 | 2026-12-11T14:20:50.005Z | d0672a7f | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1982/lesson-acquaintance-word-reading--word-presentation--mobile-f10f6126.png) |
+| word-presentation | lesson-acquaintance-word-reading | desktop | ru-RU | 1280×800 | 2026-12-11T14:20:44.122Z | d0672a7f | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1982/lesson-acquaintance-word-reading--word-presentation--desktop-c3149f66.png) |
 | words-full | words | mobile | en-US | 390×846 | 2026-12-11T10:26:47.658Z | 6d5f0a60 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words-full--mobile-07600aa0.png) |
 | words | words | mobile | en-US | 390×844 | 2026-12-11T10:26:47.565Z | 6d5f0a60 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words--mobile-730a3717.png) |
 | words-full | words | desktop | en-US | 1280×800 | 2026-12-11T10:26:42.068Z | 6d5f0a60 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words-full--desktop-e18ddd50.png) |
