@@ -647,7 +647,7 @@ def test_a_merged_base_with_a_moved_unchanged_frame_is_green(tmp_path: Path) -> 
         frame: {"changed": False, "pixelDigest": "d" * 64}
         for frame in ("one--one--mobile--ru-RU", "two--two--mobile--ru-RU")
     }
-    relpath = _write_proof(root, base, verdicts, scope="full")
+    _write_proof(root, base, verdicts, scope="full")
     _commit_all(root, "proof")
     # Master moves a frame; the branch has already merged it.
     (root / ss.STORE_DIR / "app-store/one--ru.png").write_bytes(_png(500, 900))
@@ -915,6 +915,15 @@ def test_the_changed_frame_block_is_checked(
         "manifest entry" in issue
         for issue in contract.proof_issues(root, "HEAD", [relpath], [])
     )
+    manifest["entries"][0]["commit"] = capture
+    ss.write_json(root / ss.MANIFEST_RELPATH, manifest)
+    target.write_bytes(_png(502, 900))
+    assert any(
+        "pixelDigest" in issue
+        for issue in contract.proof_issues(root, "HEAD", [relpath], [])
+    )
+    target.write_bytes(png)
+    assert contract.proof_issues(root, "HEAD", [relpath], []) == []
 
 
 def test_invalid_proof_scope_is_a_loud_error(tmp_path: Path) -> None:
@@ -934,6 +943,182 @@ def test_invalid_proof_scope_is_a_loud_error(tmp_path: Path) -> None:
     )
     with pytest.raises(ValueError, match="invalid proof"):
         read_proof_file(path)
+
+
+def _extra_frame(root: Path, key: str = "extra--extra--desktop--ru-RU") -> dict:
+    shot = {
+        "schema": 1,
+        "scenario": "extra",
+        "screen": "extra",
+        "route": "/extra",
+        "viewport": "desktop",
+        "locale": "ru-RU",
+        "width": 1280,
+        "height": 800,
+        "fullPage": False,
+        "bytes": len(_png(1280, 800)),
+        "sha256": hashlib.sha256(_png(1280, 800)).hexdigest(),
+        "capturedAt": "2026-12-07T00:00:00Z",
+        "commit": "a" * 40,
+        "baseURL": "http://localhost:1420",
+        "cdnBaseUrl": "http://localhost:8080",
+        "url": None,
+        "uploadedSha256": None,
+        "uploadedAt": None,
+    }
+    ss.write_json(root / ss.SHOT_REGISTRY_RELPATH / f"{key}.json", shot)
+    image = root / ss.BASE_IMAGES_RELPATH / f"{key}.png"
+    image.parent.mkdir(parents=True, exist_ok=True)
+    image.write_bytes(_png(1280, 800))
+    shots_dir = root / ss.SHOT_REGISTRY_RELPATH
+    entries = [ss.read_json(p) for p in sorted(shots_dir.glob("*.json"))]
+    (root / contract.SHOT_INDEX_RELPATH).write_text(
+        contract.render_index(entries), encoding="utf-8"
+    )
+    return shot
+
+
+def test_check_catches_a_rewritten_slotless_frame(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    _extra_frame(root)
+    base = _commit_all(root, "add slotless frame")
+    key = "extra--extra--desktop--ru-RU"
+    verdicts = {
+        frame: {"changed": False, "pixelDigest": "d" * 64}
+        for frame in (
+            "one--one--mobile--ru-RU",
+            "two--two--mobile--ru-RU",
+            key,
+        )
+    }
+    relpath = _write_proof(root, base, verdicts, scope="full")
+    _commit_all(root, "proof")
+    (root / ss.BASE_IMAGES_RELPATH / f"{key}.png").write_bytes(_png(500, 900))
+    _commit_all(root, "rewrite slotless image")
+    issues = ss.check(root, base)
+    assert any(f"frame {key}" in issue and "differs" in issue for issue in issues)
+
+
+def test_check_catches_a_slotless_registry_entry_change(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    _extra_frame(root)
+    base = _commit_all(root, "add slotless frame")
+    key = "extra--extra--desktop--ru-RU"
+    capture = "c" * 40
+    verdicts = {
+        frame: {"changed": False, "pixelDigest": "d" * 64}
+        for frame in ("one--one--mobile--ru-RU", "two--two--mobile--ru-RU")
+    }
+    verdicts[key] = {
+        "changed": True,
+        "pixelDigest": hashlib.sha256(_png(1280, 800)).hexdigest(),
+    }
+    _write_proof(root, base, verdicts, scope="full")
+    _commit_all(root, "proof without slotless files")
+    issues = ss.check(root, base)
+    assert any(f"frame {key}" in issue for issue in issues)
+    assert capture != base
+
+
+def test_a_changed_registry_entry_of_an_unchanged_frame_is_red(
+    tmp_path: Path,
+) -> None:
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    key = "one--one--mobile--ru-RU"
+    relpath = _write_proof(
+        root,
+        base,
+        {key: {"changed": False, "pixelDigest": "d" * 64}},
+        scope="full",
+    )
+    _commit_all(root, "proof")
+    shot_path = root / ss.SHOT_REGISTRY_RELPATH / f"{key}.json"
+    shot = ss.read_json(shot_path)
+    shot["capturedAt"] = "2026-12-10T00:00:00Z"
+    ss.write_json(shot_path, shot)
+    issues = contract.proof_issues(root, "HEAD", [relpath], [])
+    assert any("shots/" in issue and "differs" in issue for issue in issues)
+
+
+def test_an_unknown_proof_base_commit_is_a_named_error(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    relpath = _write_proof(root, "b" * 40, {})
+    with pytest.raises(ValueError, match="not in this checkout"):
+        contract.proof_issues(root, "HEAD", [relpath], [])
+
+
+def test_deleting_registry_files_is_loud(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    issues = contract.proof_issues(
+        root,
+        "HEAD",
+        [],
+        [
+            "docs/ui-screenshots/images/one--one--mobile--ru-RU.png",
+            "docs/ui-screenshots/shots/one--one--mobile--ru-RU.json",
+        ],
+    )
+    assert len([i for i in issues if "deletion" in i]) == 2
+
+
+def test_a_changed_manifest_entry_of_an_unchanged_frame_is_red(
+    tmp_path: Path,
+) -> None:
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    key = "one--one--mobile--ru-RU"
+    relpath = _write_proof(
+        root,
+        base,
+        {key: {"changed": False, "pixelDigest": "d" * 64}},
+        scope="full",
+    )
+    _commit_all(root, "proof")
+    manifest = ss.read_json(root / ss.MANIFEST_RELPATH)
+    manifest["entries"][0]["capturedAt"] = "2026-12-11T00:00:00Z"
+    ss.write_json(root / ss.MANIFEST_RELPATH, manifest)
+    issues = contract.proof_issues(root, "HEAD", [relpath], [])
+    assert any("unchanged manifest entry" in issue for issue in issues)
+
+
+def test_an_unverified_slot_with_a_moved_base_asks_to_merge(
+    tmp_path: Path,
+) -> None:
+    root = _git_root(tmp_path)
+    git = lambda *args: subprocess.run(  # noqa: E731
+        ["git", "-C", str(root), *args], check=True, capture_output=True
+    )
+    base_commit = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    relpath = _write_proof(
+        root,
+        base_commit,
+        {"one--one--mobile--ru-RU": {"changed": False, "pixelDigest": "d" * 64}},
+        scope="partial",
+    )
+    _commit_all(root, "partial proof")
+    git("checkout", "-q", "-b", "movedbase", base_commit)
+    (root / ss.STORE_DIR / "app-store/two--ru.png").write_bytes(_png(500, 900))
+    _commit_all(root, "master moves two")
+    git("checkout", "-q", "master")
+    issues = contract.proof_issues(root, "movedbase", [relpath], [])
+    assert any("base moved for frame" in issue for issue in issues)
+    assert not any("changed without a verdict" in issue for issue in issues)
 
 
 def test_a_deleted_frame_is_loud(tmp_path: Path) -> None:

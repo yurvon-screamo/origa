@@ -210,6 +210,12 @@ test("capture against a base rewrites only the changed frame and proof", async (
       ["changed"],
     );
     assert.equal(registry[0]?.sha256, sha256Hex(different));
+    const index = await readFile(
+      join(root, "docs/ui-screenshots/README.md"),
+      "utf-8",
+    );
+    assert.match(index, /\| changed \| home \| desktop \| ru-RU \|/);
+    assert.doesNotMatch(index, /\| home \| home \|/);
 
     const proof = await readStoreProof(join(root, proofPath));
     assert.equal(proof?.scope, "full");

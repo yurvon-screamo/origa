@@ -305,7 +305,7 @@ def _frame_paths(key: str) -> set[str]:
 def _base_moved_paths(root: Path, proof: dict, base: str) -> set[str]:
     """Carrier paths changed between the proof base and the current base."""
     try:
-        git(root, "rev-parse", "--verify", proof["baseCommit"])
+        git(root, "cat-file", "-e", proof["baseCommit"] + "^{commit}")
     except subprocess.CalledProcessError as error:
         raise ValueError(
             f"proof baseCommit is not in this checkout: {proof['baseCommit']}"
@@ -397,6 +397,28 @@ def _same_as_base(root: Path, base: str, relpath: str, current: Path) -> bool:
     return before is not None and current.is_file() and current.read_bytes() == before
 
 
+def _carrier_files(root: Path, slot: dict) -> dict[str, Path]:
+    """Every tracked carrier file of one catalog slot, keyed by relpath."""
+    key = str(slot["frame"])
+    return {
+        f"{STORE_DIR}/{slot['file']}": root / STORE_DIR / slot["file"],
+        f"{BASE_IMAGES_RELPATH}/{key}.png": root / BASE_IMAGES_RELPATH / f"{key}.png",
+        f"{SHOT_REGISTRY_RELPATH}/{key}.json": root
+        / SHOT_REGISTRY_RELPATH
+        / f"{key}.json",
+    }
+
+
+def _frame_carriers(root: Path, key: str) -> dict[str, Path]:
+    """Registry carriers of a frame that has no catalog slot."""
+    return {
+        f"{BASE_IMAGES_RELPATH}/{key}.png": root / BASE_IMAGES_RELPATH / f"{key}.png",
+        f"{SHOT_REGISTRY_RELPATH}/{key}.json": root
+        / SHOT_REGISTRY_RELPATH
+        / f"{key}.json",
+    }
+
+
 def _unchanged_slot_issues(
     root: Path, base: str, slot: dict, current_entry: dict | None, ctx: dict
 ) -> list[str]:
@@ -406,13 +428,7 @@ def _unchanged_slot_issues(
     moved = ctx["moved"]
     frame_files = _frame_paths(key) | {f"{STORE_DIR}/{slot['file']}"}
     issues: list[str] = []
-    files = {
-        f"{STORE_DIR}/{slot['file']}": root / STORE_DIR / slot["file"],
-        f"{BASE_IMAGES_RELPATH}/{key}.png": root / BASE_IMAGES_RELPATH / f"{key}.png",
-        f"{SHOT_REGISTRY_RELPATH}/{key}.json": root
-        / SHOT_REGISTRY_RELPATH
-        / f"{key}.json",
-    }
+    files = _carrier_files(root, slot)
     moved_reported = False
     for relpath, current in files.items():
         if _same_as_base(root, base, relpath, current):
@@ -436,9 +452,7 @@ def _slot_issues(
 ) -> list[str]:
     verdict = ctx["proof"]["frames"].get(str(slot["frame"]))
     if verdict is None:
-        return _unverified_slot_issues(
-            root, base, slot, current_entry, ctx["base_entries"]
-        )
+        return _unverified_slot_issues(root, base, slot, current_entry, ctx)
     if verdict["changed"]:
         return _changed_slot_issues(
             root, slot, ctx["proof"], current_entry, ctx["moved"]
@@ -447,29 +461,64 @@ def _slot_issues(
 
 
 def _unverified_slot_issues(
-    root: Path,
-    base: str,
-    slot: dict,
-    current_entry: dict | None,
-    base_entries: dict[str, dict],
+    root: Path, base: str, slot: dict, current_entry: dict | None, ctx: dict
 ) -> list[str]:
     """A partial proof must still cover every slot the PR actually changed."""
     slot_id = str(slot["id"])
     key = str(slot["frame"])
-    files = {
-        f"{STORE_DIR}/{slot['file']}": root / STORE_DIR / slot["file"],
-        f"{BASE_IMAGES_RELPATH}/{key}.png": root / BASE_IMAGES_RELPATH / f"{key}.png",
-        f"{SHOT_REGISTRY_RELPATH}/{key}.json": root
-        / SHOT_REGISTRY_RELPATH
-        / f"{key}.json",
-    }
+    files = _carrier_files(root, slot)
     changed = any(
         not _same_as_base(root, base, relpath, current)
         for relpath, current in files.items()
-    ) or current_entry != base_entries.get(slot_id)
-    if changed:
-        return [f"slot {slot_id}: changed without a verdict in the proof"]
-    return []
+    ) or current_entry != ctx["base_entries"].get(slot_id)
+    if not changed:
+        return []
+    frame_files = _frame_paths(key) | {f"{STORE_DIR}/{slot['file']}"}
+    if ctx["moved"] & frame_files:
+        return [
+            f"base moved for frame {key}: merge the base into the branch, "
+            "no recapture needed"
+        ]
+    return [f"slot {slot_id}: changed without a verdict in the proof"]
+
+
+def _slotless_frame_issues(
+    root: Path, base: str, proof: dict, key: str, verdict: dict, moved: set[str]
+) -> list[str]:
+    """Verdicts for registry frames behind no catalog slot still bind files."""
+    frame_files = _frame_paths(key)
+    if verdict["changed"]:
+        if moved & frame_files:
+            return [
+                f"base moved for changed frame {key}: merge the base into the "
+                "branch, or recapture with --base"
+            ]
+        issues: list[str] = []
+        image = root / BASE_IMAGES_RELPATH / f"{key}.png"
+        if not image.is_file():
+            issues.append(f"frame {key}: changed frame is absent")
+        elif pixel_digest(image) != verdict["pixelDigest"]:
+            issues.append(f"frame {key}: frame differs from the proof pixelDigest")
+        shot_path = root / SHOT_REGISTRY_RELPATH / f"{key}.json"
+        shot = read_json(shot_path) if shot_path.is_file() else {}
+        if shot.get("commit") != proof["captureCommit"]:
+            issues.append(f"frame {key}: registry entry is not from the proof capture")
+        return issues
+    issues = []
+    reported = False
+    for relpath, current in _frame_carriers(root, key).items():
+        if _same_as_base(root, base, relpath, current):
+            continue
+        if moved & frame_files:
+            if not reported:
+                issues.append(
+                    f"base moved for frame {key}: merge the base into the branch, "
+                    "no recapture needed"
+                )
+                reported = True
+        else:
+            issues.append(f"frame {key}: {relpath} differs from {base}")
+    return issues
 
 
 def proof_issues(
@@ -533,4 +582,10 @@ def proof_issues(
         issues.extend(
             _slot_issues(root, base, slot, current_entries.get(str(slot["id"])), ctx)
         )
+    slotted = {str(slot["frame"]) for slot in slots}
+    for key, verdict in proof["frames"].items():
+        if key not in slotted:
+            issues.extend(
+                _slotless_frame_issues(root, base, proof, key, verdict, moved)
+            )
     return sorted(set(issues))

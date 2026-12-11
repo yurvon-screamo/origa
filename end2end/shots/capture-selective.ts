@@ -112,8 +112,7 @@ export async function applySelectiveCapture(
   const proof = mergeProof(previous, incoming);
 
   for (const key of changed) {
-    const source = sources.get(key);
-    if (!source) continue;
+    const source = sources.get(key)!;
     await writeFile(join(images, `${key}.png`), source.png);
     await mergeEntry(
       directory,

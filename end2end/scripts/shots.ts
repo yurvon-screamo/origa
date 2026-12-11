@@ -22,7 +22,11 @@ import { fileURLToPath } from "node:url";
 import { config as loadDotenv } from "dotenv";
 
 import { applySelectiveCapture } from "../shots/capture-selective.ts";
-import { readStoreProof, type ProofScope } from "../shots/proof.ts";
+import {
+  readStoreProof,
+  staleProofReason,
+  type ProofScope,
+} from "../shots/proof.ts";
 import { assertCaptureFlags } from "./shots-flags.ts";
 import { localProofContext, runCoverage, runStore } from "./shots-commands.ts";
 import { listDescriptors } from "../shots/catalog.ts";
@@ -271,14 +275,15 @@ async function proofCommits(options: Options): Promise<ProofCommits> {
   }
   if (options.proof) {
     const previous = await readStoreProof(join(repoRoot, options.proof));
-    if (
-      previous &&
-      (previous.captureCommit !== captureCommit ||
-        previous.baseCommit !== baseCommit ||
-        previous.scope !== (options.scope ?? "full"))
-    ) {
+    const reason = staleProofReason(
+      previous,
+      captureCommit,
+      baseCommit,
+      options.scope ?? "full",
+    );
+    if (reason) {
       throw new Error(
-        `Proof ${options.proof} is from another capture, base or scope. ` +
+        `Proof ${options.proof} ${reason}. ` +
           "Delete the old proof file before recapturing.",
       );
     }

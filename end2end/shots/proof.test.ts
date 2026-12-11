@@ -8,6 +8,7 @@ import {
   mergeProof,
   proofFrameKey,
   readStoreProof,
+  staleProofReason,
   writeStoreProof,
   type StoreProof,
 } from "./proof.ts";
@@ -88,6 +89,31 @@ test("the same frame in two runs must carry the same verdict", () => {
   assert.throws(
     () => mergeProof(first, conflicting),
     /conflicting proof verdict/,
+  );
+});
+
+test("a stale proof is detected by capture, base and scope", () => {
+  const base = proof();
+  assert.equal(
+    staleProofReason(null, base.captureCommit, base.baseCommit, "full"),
+    null,
+  );
+  assert.equal(
+    staleProofReason(base, base.captureCommit, base.baseCommit, "full"),
+    null,
+  );
+  assert.match(
+    staleProofReason(base, "d".repeat(40), base.baseCommit, "full") ?? "",
+    /another capture, base or scope/,
+  );
+  assert.match(
+    staleProofReason(base, base.captureCommit, "e".repeat(40), "full") ?? "",
+    /another capture, base or scope/,
+  );
+  assert.match(
+    staleProofReason(base, base.captureCommit, base.baseCommit, "partial") ??
+      "",
+    /another capture, base or scope/,
   );
 });
 

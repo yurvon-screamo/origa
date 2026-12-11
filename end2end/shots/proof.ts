@@ -124,6 +124,29 @@ export function mergeProof(
   return { ...previous, frames };
 }
 
+/**
+ * Why an existing proof cannot be continued, or null when it can.
+ *
+ * A proof binds one capture commit, one base commit and one scope; a later
+ * run continues it only when all three still match.
+ */
+export function staleProofReason(
+  previous: StoreProof | null,
+  captureCommit: string,
+  baseCommit: string,
+  scope: ProofScope,
+): string | null {
+  if (previous === null) return null;
+  if (
+    previous.captureCommit !== captureCommit ||
+    previous.baseCommit !== baseCommit ||
+    previous.scope !== scope
+  ) {
+    return "is from another capture, base or scope";
+  }
+  return null;
+}
+
 /** Key of a frame inside the proof, shared with the shots registry. */
 export function proofFrameKey(entry: {
   scenario: string;
