@@ -2537,6 +2537,20 @@ rt {
   min-width: 0;
 }
 
+/* uwuwu#2257: inside the scroll area a Japanese chain without explicit
+   separators (space, ／, +, punctuation) must never break across lines —
+   strict UAX #14 alone lets CJK chains shrink the cell to one glyph, so
+   the table squeezed instead of scrolling. keep-all makes the cell's
+   min-content the whole chain; breaks remain legal at separators.
+   line-height 2 gives ruby annotations room so an `rt` never crosses the
+   line above in a wrapped cell. Scoped to the scroll area on purpose:
+   the global ruby reserve is uwuwu#2258's territory. */
+.markdown-table-scroll th,
+.markdown-table-scroll td {
+  word-break: keep-all;
+  line-height: 2;
+}
+
 .markdown-text th {
   background: var(--bg-aged);
   font-weight: 500;
@@ -5065,6 +5079,14 @@ rt {
   grid-template-columns: 1fr 1fr;
   align-items: start;
   gap: 24px;
+}
+
+/* Desktop practice wrapper below the detail grid (uwuwu#2257): the grid's
+   24px gap covers its columns, not the block after it — without this the
+   practice card stuck to the grid's last card («Совет»). Own class on
+   purpose: the shared .grammar-detail-desktop also sits on the grid. */
+.grammar-detail-practice {
+  margin-top: 24px;
 }
 
 .grammar-detail-left-col {
