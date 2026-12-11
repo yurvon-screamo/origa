@@ -314,6 +314,11 @@ mod tests {
             furigana_rt_class(&"あ".repeat(7), &"ア".repeat(12)),
             "furigana-rt furigana-rt-55"
         );
+        // 12 glyphs / 25 kana = 0.48 -> 45, not the nearer 50.
+        assert_eq!(
+            furigana_rt_class(&"あ".repeat(12), &"ア".repeat(25)),
+            "furigana-rt furigana-rt-45"
+        );
         // 4 glyphs / 9 kana = 0.444 -> below the 0.45 clamp floor -> 45.
         assert_eq!(
             furigana_rt_class(&"あ".repeat(4), &"ア".repeat(9)),
