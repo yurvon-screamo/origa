@@ -38,6 +38,10 @@ When("пользователь устанавливает размер 1023×768
   await page.setViewportSize({ width: 1023, height: 768 });
 });
 
+When("пользователь устанавливает размер экрана 1920×1080", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+});
+
 When("пользователь открывает шаг темпа онбординга", async ({ page }) => {
   await expect(page.getByTestId("onboarding-intro-step")).toBeVisible({
     timeout: 60_000,
@@ -180,6 +184,59 @@ Then("подсказка шага темпа видна после прокру�
   expect(hint.y + hint.height).toBeLessThanOrEqual(size.height);
   expect(hint.y + hint.height).toBeLessThanOrEqual(bar.y + 2);
 });
+
+// ADR-027 height chain guard (uwuwu#2262): on a short onboarding step the
+// action row must sit at the viewport bottom with only the three padding
+// layers below it, and the step body must be centered between the stepper
+// and the action row. The expected gap is the runtime sum of the three
+// layers' computed padding-bottom, so token changes do not redden it — a
+// broken height chain does (the gap grows by the freed viewport height).
+Then(
+  "футер онбординга прижат к низу и тело шага центрировано",
+  async ({ page }) => {
+    await expect(page.getByTestId("onboarding-actions")).toBeVisible({
+      timeout: 15_000,
+    });
+    const m = await page.evaluate(() => {
+      const rect = (el: Element) => el.getBoundingClientRect();
+      const padBottom = (el: Element) =>
+        parseFloat(getComputedStyle(el).paddingBottom);
+      const pageEl = document.querySelector(
+        '[data-testid="onboarding-page"]',
+      )!;
+      const cardEl = document.querySelector(
+        '[data-testid="onboarding-card"]',
+      )!;
+      const contentEl = cardEl.querySelector(".card-layout-content")!;
+      const actions = rect(
+        document.querySelector('[data-testid="onboarding-actions"]')!,
+      );
+      const stepper = rect(
+        document.querySelector('[data-testid="onboarding-stepper"]')!,
+      );
+      const bodyBox = document.querySelector(".onboarding-content")!;
+      const bodyChild = rect(bodyBox.firstElementChild!);
+      const workCenter = (stepper.bottom + actions.top) / 2;
+      const bodyCenter = (bodyChild.top + bodyChild.bottom) / 2;
+      return {
+        gap: window.innerHeight - actions.bottom,
+        expected:
+          padBottom(pageEl) + padBottom(cardEl) + padBottom(contentEl),
+        centerOffset: Math.abs(bodyCenter - workCenter),
+        width: window.innerWidth,
+      };
+    });
+    expect(
+      Math.abs(m.gap - m.expected),
+      `footer gap ${m.gap.toFixed(1)}px vs padding sum ${m.expected.toFixed(1)}px`,
+    ).toBeLessThanOrEqual(8);
+    const tolerance = m.width < 640 ? 32 : 48;
+    expect(
+      m.centerOffset,
+      `step body center offset ${m.centerOffset.toFixed(1)}px > ${tolerance}px tolerance`,
+    ).toBeLessThanOrEqual(tolerance);
+  },
+);
 
 Then("полоса действий оценивания не оформлена", async ({ page }) => {
   await expect(page.getByTestId("onboarding-scoring-step")).toBeVisible({

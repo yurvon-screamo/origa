@@ -425,6 +425,41 @@ Then("отображается экран завершения урока", asyn
   await expect(lessonPage.completeScreen).toBeVisible({ timeout: 15_000 });
 });
 
+// Short-state centering guard (uwuwu#2262): the complete screen content
+// must be centered in the lesson-card area below the lesson header, not
+// pinned to the top of a tall column.
+Then("экран завершения урока центрирован в карточке урока", async ({ page }) => {
+  const m = await page.evaluate(() => {
+    const root = document.querySelector(
+      '[data-testid="lesson-complete-screen"]',
+    )!;
+    const card = document.querySelector('[data-testid="lesson-card"]')!;
+    const header = document.querySelector('[data-testid="lesson-header"]');
+    let top = Number.POSITIVE_INFINITY;
+    let bottom = Number.NEGATIVE_INFINITY;
+    for (const child of Array.from(root.children)) {
+      const r = child.getBoundingClientRect();
+      top = Math.min(top, r.top);
+      bottom = Math.max(bottom, r.bottom);
+    }
+    const areaTop = header
+      ? header.getBoundingClientRect().bottom
+      : card.getBoundingClientRect().top;
+    const areaBottom = card.getBoundingClientRect().bottom;
+    return {
+      centerOffset: Math.abs(
+        (top + bottom) / 2 - (areaTop + areaBottom) / 2,
+      ),
+      width: window.innerWidth,
+    };
+  });
+  const tolerance = m.width < 640 ? 32 : 48;
+  expect(
+    m.centerOffset,
+    `complete screen center offset ${m.centerOffset.toFixed(1)}px > ${tolerance}px tolerance`,
+  ).toBeLessThanOrEqual(tolerance);
+});
+
 When("пользователь продолжает к повторению", async ({ page }) => {
   await page
     .getByTestId("acquaintance-to-reviews-btn")
