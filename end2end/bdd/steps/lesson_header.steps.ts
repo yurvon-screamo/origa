@@ -3,26 +3,30 @@ import { Then } from "../fixtures";
 
 // Геометрия полосы в показе: ячейка не уже 20px (номинал 24px),
 // число ячеек равно размеру руки (aria-valuemax), рядом видна подпись
-// «Показ 1/n» — без неё полоса читается пустым прямоугольником
+// положения показа (локализованный префикс strip_presentation и пара
+// «число/число») — без неё полоса читается пустым прямоугольником
 // (uwuwu#2249). Заливка в показе на первом слайде равна 0 по дизайну
-// (presentation_fill) и здесь не меряется.
+// (presentation_fill) и здесь не меряется. Ячейку выведенной карты
+// компонент рендерит нулевой (`w-0`): из замера ширины она исключена,
+// иначе шаг после вывода карты дал бы ложную красноту.
 Then("полоса руки показывает ширину ячеек и подпись", async ({ page }) => {
   const strip = page.getByTestId("acquaintance-strip");
   await expect(strip).toBeVisible({ timeout: 15_000 });
   const geometry = await strip.evaluate((element) => {
-    const cells = Array.from(element.querySelectorAll(":scope > div")).map(
-      (cell) => (cell as HTMLElement).clientWidth,
-    );
+    const divs = Array.from(element.querySelectorAll(":scope > div"));
+    const cells = divs
+      .filter((cell) => !cell.classList.contains("w-0"))
+      .map((cell) => (cell as HTMLElement).clientWidth);
     return {
+      all: divs.length,
       cells,
       total: Number(element.getAttribute("aria-valuemax") ?? "0"),
       text: (element.textContent ?? "").trim(),
     };
   });
-  expect(
-    geometry.cells.length,
-    `число ячеек полосы, total=${geometry.total}`,
-  ).toBe(geometry.total);
+  expect(geometry.all, `число ячеек полосы, total=${geometry.total}`).toBe(
+    geometry.total,
+  );
   for (const width of geometry.cells) {
     expect(width, "ширина ячейки полосы в показе").toBeGreaterThanOrEqual(20);
   }
