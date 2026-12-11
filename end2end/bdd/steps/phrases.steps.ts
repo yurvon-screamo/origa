@@ -168,8 +168,7 @@ Then("шаг глифов слов фразы не шире нормы", async (
       segments
         .filter(
           (seg) =>
-            seg.surface.length >= 2 &&
-            /^[\u4E00-\u9FFF]+$/u.test(seg.surface),
+            seg.surface.length >= 2 && /^[\u4E00-\u9FFF]+$/u.test(seg.surface),
         )
         .map((seg) => seg.surface),
     ),
