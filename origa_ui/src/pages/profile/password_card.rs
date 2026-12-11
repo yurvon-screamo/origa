@@ -99,7 +99,7 @@ pub fn PasswordCard(#[prop(optional, into)] test_id: Signal<String>) -> impl Int
                     <Text size=TextSize::Large>
                         {t!(i18n, profile.password_title)}
                     </Text>
-                    <span class="text-[var(--fg-muted)] text-sm font-mono">
+                    <span class="text-[var(--fg-muted)] text-sm font-body">
                         {move || if is_expanded.get() { "▲" } else { "▼" }}
                     </span>
                 </div>

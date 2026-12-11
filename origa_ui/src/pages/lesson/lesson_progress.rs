@@ -182,7 +182,7 @@ pub fn LessonProgress(
                 </div>
             </Show>
 
-            <span class="font-mono text-[10px] shrink-0" data-testid="lesson-progress-text">
+            <span class="font-body text-[10px] shrink-0" data-testid="lesson-progress-text">
                 {label_text}
             </span>
         </div>

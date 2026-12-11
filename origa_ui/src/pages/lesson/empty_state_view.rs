@@ -80,7 +80,7 @@ pub fn LessonEmptyState(diagnosis: RwSignal<Option<LessonEmptyDiagnosis>>) -> im
                         when=move || diagnosis.get().unwrap_or_default().next_review.is_some()
                         fallback=move || ().into_any()
                     >
-                        <div class="font-mono text-[12px] text-[var(--fg-muted)]" data-testid="lesson-empty-next-review">
+                        <div class="font-body text-[12px] text-[var(--fg-muted)]" data-testid="lesson-empty-next-review">
                             {move || {
                                 let label = diagnosis
                                     .get()

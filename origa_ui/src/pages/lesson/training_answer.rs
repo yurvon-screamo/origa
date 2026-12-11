@@ -59,14 +59,14 @@ pub(super) fn TrainingAnswerSlide(
                                         with_kanji_tooltip=true
                                     />
                                 </p>
-                                <p class="font-mono text-2xl text-[var(--fg-black)] pt-1">
+                                <p class="font-body text-2xl text-[var(--fg-black)] pt-1">
                                     {translations.join(", ")}
                                 </p>
                             }
                                 .into_any()
                         } else {
                             view! {
-                                <p class="font-mono text-2xl text-[var(--fg-black)]">
+                                <p class="font-body text-2xl text-[var(--fg-black)]">
                                     {translations.join(", ")}
                                 </p>
                             }
@@ -130,7 +130,7 @@ pub(super) fn TrainingAnswerSlide(
                                 {short_description.clone()}
                             </h2>
                             <Show when=move || !front_was_pattern>
-                                <p class="font-mono text-sm text-[var(--fg-muted)]">
+                                <p class="font-body text-sm text-[var(--fg-muted)]">
                                     {pattern_stored.get_value()}
                                 </p>
                             </Show>
@@ -178,7 +178,7 @@ pub(super) fn TrainingAnswerSlide(
                             .collect();
                         view! {
                             <div class="flex flex-col gap-4" data-testid="acquaintance-counter-answer">
-                                <p class="font-mono text-lg text-[var(--fg-muted)] text-center">
+                                <p class="font-body text-lg text-[var(--fg-muted)] text-center">
                                     {meaning}
                                 </p>
                                 <CounterReadingsTable

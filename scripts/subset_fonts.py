@@ -10,7 +10,7 @@ Run with fonttools available (woff2 flavor needs brotli):
     uv run --with "fonttools[woff]" scripts/subset_fonts.py
 
 Outputs:
-  - cdn/fonts/<logical>-<sha8>.woff2   (8 files)
+  - cdn/fonts/<logical>-<sha8>.woff2   (10 files)
   - end2end/cdn-manifest.txt            (FONTS-START/END block refreshed)
 
 Source fonts are pinned by URL + SHA256; a mismatch aborts the run so an
@@ -41,8 +41,9 @@ LATIN_UNICODES = "U+0000-007F,U+00A0-00FF,U+2000-206F,U+20A0-20CF,U+2100-214F"
 # IBM Plex Mono ship these glyphs; subsetting them in keeps Cyrillic UI text
 # from falling back to a system font (see ADR-030).
 CYRILLIC_UNICODES = "U+0400-052F,U+1C80-1C88,U+20B4,U+2DE0-2DFF,U+A640-A69F"
-# Latin-Extended (diacritics for Vietnamese/EA langs) added for IBM Plex Mono,
-# which is the UI body font and must render Vietnamese loanwords / IPA.
+# Latin-Extended (diacritics for Vietnamese/EA langs). Noto Sans is the UI
+# body font and must render Vietnamese loanwords / IPA; IBM Plex Mono keeps
+# the same ranges for the mono role (code, technical data).
 LATIN_EXTENDED_UNICODES = "U+0100-017F,U+1E00-1EFF"
 LATIN_CYRILLIC_UNICODES = (
     f"{LATIN_UNICODES},{LATIN_EXTENDED_UNICODES},{CYRILLIC_UNICODES}"
@@ -134,6 +135,22 @@ SOURCES: tuple[Source, ...] = (
         url="https://raw.githubusercontent.com/google/fonts/main/ofl/cormorantgaramond/CormorantGaramond-Italic%5Bwght%5D.ttf",
         sha256="0f48ea6abb2084537854f7174c470991a463b13036309e3b50a81511611c530d",
         kind="latin_cyrillic_variable",
+    ),
+    # UI body font (uwuwu#2118): variable Noto Sans normal + italic. The
+    # logical names are deliberately not prefixes of each other or of
+    # noto-sans-jp-400 / noto-sans-kr-400 — the stale-file glob
+    # `f"{logical}-*.woff2"` below must never match a sibling logical.
+    Source(
+        logical="noto-sans-latin",
+        url="https://raw.githubusercontent.com/google/fonts/main/ofl/notosans/NotoSans%5Bwdth%2Cwght%5D.ttf",
+        sha256="bfb7bb691513f12e734dc346c03a03f784912432d7e3fa8e56efcf906fe86b3d",
+        kind="latin_cyrillic_vietnamese_variable",
+    ),
+    Source(
+        logical="noto-sans-italic",
+        url="https://raw.githubusercontent.com/google/fonts/main/ofl/notosans/NotoSans-Italic%5Bwdth%2Cwght%5D.ttf",
+        sha256="58e6e0ebd1931b29a365aa2d3e2ee9a9e831a3af7cf3ad1462d4e72154f0b291",
+        kind="latin_cyrillic_vietnamese_variable",
     ),
     Source(
         logical="ibm-plex-mono-300",
@@ -277,6 +294,12 @@ def unicode_for_kind(kind: str) -> str:
     """
     if kind in ("latin_cyrillic_variable", "latin_cyrillic_vietnamese_static"):
         return LATIN_CYRILLIC_UNICODES
+    if kind == "latin_cyrillic_vietnamese_variable":
+        # Body font (uwuwu#2118): LATIN_CYRILLIC_UNICODES stops Latin-Extended
+        # at U+017F, which drops the Vietnamese letters ơ/ư (U+01A0-01A1,
+        # U+01AF-01B0, Latin Extended-B). The gwfh vietnamese range lists them
+        # explicitly; mirror that here so the VI locale never falls back.
+        return LATIN_CYRILLIC_UNICODES + ",U+01A0-01A1,U+01AF-01B0"
     return LATIN_UNICODES
 
 
@@ -426,11 +449,18 @@ def main() -> None:
 # the corpus scan or subset dropped coverage the app depends on.
 MUST_HAVE = "食海語難挨拶あア。、「」ー"
 # Cyrillic glyphs the UI body font MUST render now that Cormorant + IBM Plex
-# Mono subsets include Cyrillic (ADR-030). A failed assertion means the subset
-# unicode range regressed and Cyrillic UI text would fall back to a system font.
+# Mono subsets include Cyrillic (ADR-030); Noto Sans (body font since
+# uwuwu#2118) is checked against the same alphabet below. A failed assertion
+# means the subset unicode range regressed and Cyrillic UI text would fall
+# back to a system font.
 CYRILLIC_MUST_HAVE = (
     "АаБбВвГгДдЕеЁёЖжЗзИиЙйКкЛлМмНнОоПпРрСсТтУуФфХхЦцЧчШшЩщЪъЫыЬьЭэЮюЯя"
 )
+# Vietnamese diacritics the body font MUST render (VI locale). The class
+# "body font lacks glyphs for a locale" is closed fail-loud at generation,
+# not by a runtime fallback. The sample spans precomposed vowels across the
+# U+1EA0 block plus Latin-Extended letters.
+VIET_MUST_HAVE = "ăâđêôơưếạọ"
 
 
 def verify_glyph_coverage() -> None:
@@ -442,6 +472,31 @@ def verify_glyph_coverage() -> None:
     if missing:
         sys.exit(f"Coverage regression: {missing} missing from {noto.name}")
     print(f"Coverage OK: {len(MUST_HAVE)} must-have glyphs present in {noto.name}")
+
+    # Body-font invariant (uwuwu#2118): BOTH generated Noto Sans faces —
+    # normal and italic — must carry the full RU alphabet and the VI
+    # diacritic sample. Cycle over every file of each logical, not next():
+    # a single-file check would silently pass with the italic face broken.
+    for logical in ("noto-sans-latin", "noto-sans-italic"):
+        files = sorted(FONTS_OUT.glob(f"{logical}-*.woff2"))
+        if not files:
+            sys.exit(f"Coverage regression: no generated file for {logical}")
+        for face in files:
+            face_cmap = TTFont(face).getBestCmap()
+            for label, required in (
+                ("Cyrillic", CYRILLIC_MUST_HAVE),
+                ("Vietnamese", VIET_MUST_HAVE),
+            ):
+                missing = [c for c in required if ord(c) not in face_cmap]
+                if missing:
+                    sys.exit(
+                        f"{label} coverage regression: {missing} missing "
+                        f"from {face.name}"
+                    )
+            print(
+                f"Cyrillic+Vietnamese coverage OK in {face.name} "
+                f"({len(CYRILLIC_MUST_HAVE)} + {len(VIET_MUST_HAVE)} glyphs)"
+            )
 
     mono = next(FONTS_OUT.glob("ibm-plex-mono-400-*.woff2"))
     mono_cmap = TTFont(mono).getBestCmap()
