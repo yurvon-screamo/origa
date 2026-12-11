@@ -151,9 +151,10 @@ Then("карточка счётчика не уже 340px", async ({ page }) => 
   await expect(card).toBeVisible({ timeout: 15_000 });
   const box = await card.boundingBox();
   expect(box, "counter card must be rendered").not.toBeNull();
-  expect(box!.width, "card width at desktop (uwuwu#2256)").toBeGreaterThanOrEqual(
-    340,
-  );
+  expect(
+    box!.width,
+    "card width at desktop (uwuwu#2256)",
+  ).toBeGreaterThanOrEqual(340);
 });
 
 Then("бейдж карточки счётчика в одну строку", async ({ page }) => {
@@ -169,11 +170,11 @@ Then("описание карточки счётчика не больше дв�
   const lines = await answer.evaluate((el) => {
     const range = document.createRange();
     range.selectNodeContents(el);
-    return Array.from(range.getClientRects()).filter(
-      (rect) => rect.height > 0,
-    ).length;
+    return Array.from(range.getClientRects()).filter((rect) => rect.height > 0)
+      .length;
   });
-  expect(lines, "gloss must fit in at most two lines (uwuwu#2256)").toBeLessThanOrEqual(
-    2,
-  );
+  expect(
+    lines,
+    "gloss must fit in at most two lines (uwuwu#2256)",
+  ).toBeLessThanOrEqual(2);
 });
