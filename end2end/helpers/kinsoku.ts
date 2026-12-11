@@ -133,6 +133,137 @@ export function brokenKinsokuLines(lines: LineGlyph[]): string[] {
     .map((line) => line.first);
 }
 
+export interface ChainLineReport {
+  chain: string;
+  /** Visual lines the chain spans in its widest occurrence; 0 = not found. */
+  lines: number;
+}
+
+/**
+ * Lines spanned by each Japanese chain (a run without explicit separators)
+ * inside the table cells of `root`. Surface glyphs exclude RT/RP, so a
+ * chain split by ruby markup is still measured as one surface string.
+ * Every cell is searched; the report keeps the worst occurrence.
+ */
+export async function measureChains(
+  root: Locator,
+  chains: string[],
+): Promise<ChainLineReport[]> {
+  return root.evaluate(
+    (node, wanted) => {
+      const range = document.createRange();
+      // Local helper (evaluate callbacks are serialized — no module scope).
+      const glyphsOf = (cell: Element) => {
+        const glyphs: Array<{ ch: string; top: number }> = [];
+        const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT, {
+          acceptNode: (text) => {
+            const tag = text.parentElement?.tagName ?? "";
+            return /^(RT|RP)$/.test(tag)
+              ? NodeFilter.FILTER_REJECT
+              : NodeFilter.FILTER_ACCEPT;
+          },
+        });
+        while (walker.nextNode()) {
+          const textNode = walker.currentNode;
+          const text = textNode.textContent ?? "";
+          for (let i = 0; i < text.length; i++) {
+            range.setStart(textNode, i);
+            range.setEnd(textNode, i + 1);
+            const rect = range.getClientRects()[0];
+            if (!rect || rect.width === 0 || rect.height === 0) continue;
+            glyphs.push({ ch: text[i] ?? "", top: Math.round(rect.top) });
+          }
+        }
+        return glyphs;
+      };
+      const report = wanted.map((chain) => ({ chain, lines: 0 }));
+      for (const cell of node.querySelectorAll("td, th")) {
+        const glyphs = glyphsOf(cell);
+        const surface = glyphs.map((glyph) => glyph.ch).join("");
+        for (const entry of report) {
+          let from = 0;
+          for (;;) {
+            const at = surface.indexOf(entry.chain, from);
+            if (at < 0) break;
+            const tops = new Set(
+              glyphs
+                .slice(at, at + entry.chain.length)
+                .map((glyph) => glyph.top),
+            );
+            entry.lines = Math.max(entry.lines, tops.size);
+            from = at + entry.chain.length;
+          }
+        }
+      }
+      return report;
+    },
+    [...chains],
+  );
+}
+
+/**
+ * Worst overlap (px) of a ruby annotation with the glyph line above its own
+ * line, per table cell; 0 when no annotation crosses the line above.
+ */
+export async function measureRubyOverlap(root: Locator): Promise<number> {
+  return root.evaluate((node) => {
+    const range = document.createRange();
+    interface GlyphRect {
+      top: number;
+      bottom: number;
+    }
+    // Local helper (evaluate callbacks are serialized — no module scope).
+    const glyphsOf = (cell: Element): GlyphRect[] => {
+      const glyphs: GlyphRect[] = [];
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT, {
+        acceptNode: (text) => {
+          const tag = text.parentElement?.tagName ?? "";
+          return /^(RT|RP)$/.test(tag)
+            ? NodeFilter.FILTER_REJECT
+            : NodeFilter.FILTER_ACCEPT;
+        },
+      });
+      while (walker.nextNode()) {
+        const textNode = walker.currentNode;
+        const text = textNode.textContent ?? "";
+        for (let i = 0; i < text.length; i++) {
+          range.setStart(textNode, i);
+          range.setEnd(textNode, i + 1);
+          const rect = range.getClientRects()[0];
+          if (!rect || rect.width === 0 || rect.height === 0) continue;
+          glyphs.push({ top: rect.top, bottom: rect.bottom });
+        }
+      }
+      return glyphs;
+    };
+    let worst = 0;
+    for (const cell of node.querySelectorAll("td, th")) {
+      const glyphs = glyphsOf(cell);
+      const lines = new Map<number, GlyphRect>();
+      for (const glyph of glyphs) {
+        const key = Math.round(glyph.top);
+        const line = lines.get(key);
+        if (!line) {
+          lines.set(key, { ...glyph });
+        } else {
+          line.bottom = Math.max(line.bottom, glyph.bottom);
+        }
+      }
+      const ordered = [...lines.values()].sort((a, b) => a.top - b.top);
+      for (const rt of cell.querySelectorAll("rt")) {
+        const box = rt.getBoundingClientRect();
+        if (box.width === 0 || box.height === 0) continue;
+        // The annotated line is the first line at or below the annotation.
+        const own = ordered.findIndex((line) => line.top >= box.top);
+        if (own <= 0) continue;
+        const above = ordered[own - 1]!;
+        worst = Math.max(worst, Math.ceil(above.bottom - box.top));
+      }
+    }
+    return worst;
+  });
+}
+
 /** Counts Russian words split across more than one visual line in cells. */
 export async function countSplitWords(root: Locator): Promise<number> {
   return root.evaluate((node) => {
