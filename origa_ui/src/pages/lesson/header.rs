@@ -109,10 +109,10 @@ pub fn LessonHeader() -> impl IntoView {
     });
 
     view! {
-        <div class="flex items-center gap-2 mb-2 shrink-0" data-testid="lesson-header">
+        <div class="flex items-center gap-2 mb-2 shrink-0 sticky top-0 z-20 bg-[var(--bg-cream)]" data-testid="lesson-header">
             <button
                 data-testid="lesson-back-btn"
-                class="flex items-center -m-2 p-2 text-sm text-muted-foreground hover:text-foreground transition-colors shrink-0 cursor-pointer"
+                class="flex items-center -m-2 p-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors shrink-0 cursor-pointer"
                 aria-label={move || i18n.get_keys().common().back().inner().to_string()}
                 on:click=move |_| navigate("/home", Default::default())
             >

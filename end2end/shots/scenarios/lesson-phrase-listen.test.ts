@@ -318,6 +318,13 @@ class QueuedPlayerPage {
   dictLoading = false;
   spinner = false;
   evaluates = 0;
+  /** Боксы шапки урока для пробы uwuwu#2249: все внутри вьюпорта. */
+  headerBoxes = [
+    "lesson-header",
+    "lesson-back-btn",
+    "lesson-mute-btn",
+    "lesson-report-btn",
+  ].map((id) => ({ id, top: 0, bottom: 28, width: 32, innerHeight: 800 }));
   audioHandlers: Array<(route: unknown) => Promise<void>> = [];
 
   current(): Set<string> {
@@ -411,8 +418,11 @@ class QueuedPlayerPage {
     calls.push("route");
   }
 
-  async evaluate(): Promise<void> {
+  async evaluate(): Promise<unknown> {
     this.evaluates += 1;
+    // Проба боксов шапки (uwuwu#2249): браузерный колбэк не исполняется,
+    // мок отдаёт заготовленные боксы.
+    return this.headerBoxes;
   }
   async waitForTimeout(): Promise<void> {}
   async waitForFunction(): Promise<void> {}
@@ -446,7 +456,25 @@ test("the measured card frames the listen view and the answer with the player's 
 
   assert.deepEqual(names, ["phrase-listen-question", "phrase-listen-answer"]);
   assert.deepEqual(spinners, [false, false]);
-  assert.equal(page.evaluates, 0);
+  // Единственный page.evaluate за весь проход — проба боксов шапки
+  // (uwuwu#2249); settlePlayer не добавляет ни одного.
+  assert.equal(page.evaluates, 1);
+});
+
+test("a lesson header scrolled out of the frame fails before its answer frame", async () => {
+  const page = handWithListenAt(0);
+  // Шапка целиком выше вьюпорта после центрирования кнопки «Далее» —
+  // ровно красный замер живого захвата до липкой шапки.
+  page.headerBoxes = page.headerBoxes.map((box) =>
+    box.id === "lesson-header" ? { ...box, top: -46, bottom: -18 } : box,
+  );
+  const { names, sink } = fakeSink();
+
+  await assert.rejects(
+    captureListenHand(page as unknown as Page, sink),
+    /lesson header control "lesson-header" outside the viewport/,
+  );
+  assert.deepEqual(names, ["phrase-listen-question"]);
 });
 
 test("the other seeded phrase also proves the paired answer", async () => {
