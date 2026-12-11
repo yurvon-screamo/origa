@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "onboarding-steps",
+  "screen": "step-load",
+  "route": "/onboarding",
+  "viewport": "desktop",
+  "locale": "en-US",
+  "width": 1280,
+  "height": 800,
+  "fullPage": false,
+  "bytes": 656347,
+  "sha256": "1f9ce80acea18334bdcb87c0470872a6d1f33ae33b2d5eb993d3003d5a74a298",
+  "capturedAt": "2026-12-11T02:24:31.016Z",
+  "commit": "4ee1bd4413a72f270801e7face5ec01e92bffddd",
+  "baseURL": "http://localhost:2491",
+  "cdnBaseUrl": "http://localhost:9151",
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
+}
