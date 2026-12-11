@@ -345,6 +345,17 @@ mod tests {
     }
 
     #[test]
+    fn display_domain_flat_zero_series_uses_unit_step_around_single_tick() {
+        // Arrange
+        let lines = lines_with(&[0.0, 0.0]);
+        // Act
+        let domain = compute_display_domain(&lines, 208);
+        // Assert: шаг 1 вокруг единственного деления 0 (контракт домена, tester-пин).
+        assert_eq!((domain.low, domain.high), (-1.0, 1.0));
+        assert_eq!(domain.ticks, vec![0.0]);
+    }
+
+    #[test]
     fn display_domain_empty_input_falls_back_without_ticks() {
         // Arrange / Act
         let domain = compute_display_domain(&[], 208);

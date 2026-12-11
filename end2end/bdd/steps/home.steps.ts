@@ -274,6 +274,31 @@ Then("подписи точности читаемы на мобильном и 
   }
 });
 
+When("нажимает переключатель «Подробнее» прогресса JLPT", async ({ page }) => {
+  const homePage = new HomePage(page);
+  await homePage.jlptDetailsToggle.click();
+});
+
+async function jlptArrowTransform(page: Page): Promise<string> {
+  const homePage = new HomePage(page);
+  return homePage.jlptDetailsArrow.evaluate(
+    (el) => getComputedStyle(el).transform,
+  );
+}
+
+Then("стрелка «Подробнее» повёрнута вверх", async ({ page }) => {
+  // transition-transform анимирует поворот — ждём конечную матрицу 180°.
+  await expect
+    .poll(() => jlptArrowTransform(page), { timeout: 10_000 })
+    .toContain("matrix(-1");
+});
+
+Then("стрелка «Подробнее» повёрнута вниз", async ({ page }) => {
+  await expect
+    .poll(() => jlptArrowTransform(page), { timeout: 10_000 })
+    .toContain("matrix(1, 0, 0, 1");
+});
+
 Then("пустое состояние графика сохраняет пояснение", async ({ page }) => {
   const homePage = new HomePage(page);
   await homePage.statsAccordionToggle.click();
