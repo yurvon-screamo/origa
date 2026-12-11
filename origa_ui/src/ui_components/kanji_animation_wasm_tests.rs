@@ -30,6 +30,8 @@ wasm_bindgen_test_configure!(run_in_browser);
 const KANJI_PAUSE: &str = "麗";
 /// 鷹 — unused by the other kanji-art tests (cache-race isolation).
 const KANJI_ERROR: &str = "鷹";
+/// 鶴 — unused by the other kanji-art tests (cache-race isolation).
+const KANJI_LOCALE: &str = "鶴";
 const SVG: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\"><path d=\"M 20 20 L 80 80\" fill=\"none\"/></svg>";
 
 struct UnreachableGuard;
@@ -179,5 +181,66 @@ async fn kanji_animation_error_shows_text_fallback_without_square_parent() {
     assert!(
         query(&wrapper, ".kanji-loading").is_none(),
         "no loading state after the error settles"
+    );
+}
+
+/// uwuwu#2250 (tester): фолбэк ветки ошибки — реактивная подпись:
+/// смена локали без ремоунта перерисовывает текст недоступности.
+#[wasm_bindgen_test]
+async fn kanji_animation_error_fallback_follows_locale_switch() {
+    use crate::i18n::Locale;
+    use crate::test_support::{mount_to_wrapper, provide_i18n};
+
+    crate::test_support::inject_app_stylesheet();
+    reset_kanji_art_state();
+    clear_cdn_unreachable();
+    mark_cdn_unreachable("test");
+    let _guard = UnreachableGuard;
+
+    let wrapper = crate::test_support::create_wrapper();
+    let i18n_cell = std::rc::Rc::new(std::cell::RefCell::new(
+        Option::<leptos_i18n::I18nContext<Locale>>::None,
+    ));
+    let cell_for_mount = std::rc::Rc::clone(&i18n_cell);
+    mount_to_wrapper(&wrapper, move || {
+        provide_i18n();
+        *cell_for_mount.borrow_mut() = Some(crate::i18n::use_i18n());
+        view! {
+            <KanjiAnimation
+                kanji={KANJI_LOCALE.to_string()}
+                fallback=None
+                test_id="kanji-anim-locale"
+            />
+        }
+        .into_any()
+    });
+
+    let fallback_seen =
+        crate::test_support::wait_until(|| query(&wrapper, ".kanji-fallback").is_some(), 50, 100)
+            .await;
+    assert!(fallback_seen, "error branch must render the text fallback");
+
+    let fallback_text = || {
+        query(&wrapper, ".kanji-fallback")
+            .expect("fallback rendered")
+            .text_content()
+            .unwrap_or_default()
+    };
+
+    let i18n = (*i18n_cell.borrow()).expect("i18n context captured during mount");
+    i18n.set_locale(Locale::en);
+    tick().await;
+    assert_eq!(
+        fallback_text(),
+        "Animation not available for this kanji",
+        "fallback label must follow the en locale without remount"
+    );
+
+    i18n.set_locale(Locale::ru);
+    tick().await;
+    assert_eq!(
+        fallback_text(),
+        "Анимация для этого кандзи недоступна",
+        "fallback label must follow the ru locale without remount"
     );
 }

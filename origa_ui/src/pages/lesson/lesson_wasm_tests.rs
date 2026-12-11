@@ -2765,6 +2765,64 @@ mod acquaintance_training {
         );
     }
 
+    /// uwuwu#2250 (tester): ответ аудио-фронта при пустом векторе
+    /// переводов показывает слово и подпись «нет перевода».
+    #[wasm_bindgen_test]
+    async fn training_audio_front_answer_with_no_translations_shows_label() {
+        // Arrange: как в training_answer_*, но аудио-фронт выставлен руками.
+        let ctx = acq_context(AcquaintanceStage::Training);
+        let card_id = Ulid::new();
+        ctx.state.update(|state| {
+            state.hand = Some(
+                origa::domain::AcquaintanceHand::new(vec![(
+                    card_id,
+                    origa::domain::CardType::Vocabulary,
+                )])
+                .unwrap(),
+            )
+        });
+        ctx.slides.set(vec![AcquaintanceSlideData::Vocabulary {
+            card_id,
+            word: "読む".to_string(),
+            pos_label: None,
+            translations: vec![],
+        }]);
+
+        // Act
+        let wrapper = create_wrapper();
+        let c2 = ctx.clone();
+        mount_with_i18n(&wrapper, move || {
+            provide_context(c2.clone());
+            view! { <div><AcquaintanceHeaderStrip /><AcquaintanceView /></div> }.into_any()
+        });
+        tick().await;
+        ctx.audio_front.set(true);
+        tick().await;
+        wrapper
+            .query_selector("[data-testid=\"acquaintance-reveal-btn\"]")
+            .unwrap()
+            .unwrap()
+            .dyn_into::<web_sys::HtmlElement>()
+            .unwrap()
+            .click();
+        tick().await;
+
+        // Assert: слово + подпись, а не пустое место под словом.
+        let answer = wrapper
+            .query_selector("[data-testid=\"acquaintance-training-answer\"]")
+            .unwrap()
+            .expect("training answer renders after reveal");
+        let text = answer.text_content().unwrap_or_default();
+        assert!(
+            text.contains("読む"),
+            "ответ аудио-фронта показывает слово; got: {text}"
+        );
+        assert!(
+            text.contains("(нет перевода)") || text.contains("(no translation)"),
+            "пустой ответ аудио-фронта обязан показать подпись; got: {text}"
+        );
+    }
+
     /// Ответ аудио-фронта показывает слово + перевод (слова на вопросе не
     /// было — только звук); повтор — кнопкой в шапке: кнопка шапки видна
     /// на ответе, кнопка повтора в теле фронта скрыта (дубль афордансов
