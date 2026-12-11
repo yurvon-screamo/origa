@@ -12,6 +12,63 @@ import { Then } from "../fixtures";
 Then("полоса руки показывает ширину ячеек и подпись", async ({ page }) => {
   const strip = page.getByTestId("acquaintance-strip");
   await expect(strip).toBeVisible({ timeout: 15_000 });
+  // Подпись — видимый элемент, а не только текст в DOM: полоса
+  // скроллится по горизонтали внутри шапки, и текст, унесённый за
+  // край контейнера, для пользователя не существует (тестер, uwuwu#2249).
+  const label = page.getByTestId("acquaintance-strip-label");
+  await expect(label).toBeVisible({ timeout: 15_000 });
+  await expect(label).toHaveText(/\d+\s*\/\s*\d+/);
+  // Контролы шапки не выдавлены полосой за край вьюпорта: замер боксов,
+  // потому что Playwright-visible считает и элемент за пределами кадра.
+  for (const testId of [
+    "lesson-back-btn",
+    "lesson-mute-btn",
+    "lesson-report-btn",
+  ]) {
+    await expect(page.getByTestId(testId)).toBeVisible({ timeout: 15_000 });
+  }
+  const boxes = await page.evaluate(() => {
+    const ids = [
+      "lesson-header",
+      "lesson-back-btn",
+      "lesson-mute-btn",
+      "lesson-report-btn",
+      "acquaintance-strip-label",
+    ];
+    return ids.map((id) => {
+      const element = document.querySelector(`[data-testid="${id}"]`);
+      if (!element) {
+        return {
+          id,
+          top: -1,
+          bottom: -1,
+          left: -1,
+          right: -1,
+          innerHeight: window.innerHeight,
+          innerWidth: window.innerWidth,
+        };
+      }
+      const rect = element.getBoundingClientRect();
+      return {
+        id,
+        top: rect.top,
+        bottom: rect.bottom,
+        left: rect.left,
+        right: rect.right,
+        innerHeight: window.innerHeight,
+        innerWidth: window.innerWidth,
+      };
+    });
+  });
+  for (const box of boxes) {
+    expect(
+      box.top >= 0 &&
+        box.bottom <= box.innerHeight &&
+        box.left >= 0 &&
+        box.right <= box.innerWidth,
+      `контрол шапки "${box.id}" внутри вьюпорта: top=${box.top} bottom=${box.bottom}/${box.innerHeight} left=${box.left} right=${box.right}/${box.innerWidth}`,
+    ).toBe(true);
+  }
   const geometry = await strip.evaluate((element) => {
     const divs = Array.from(element.querySelectorAll(":scope > div"));
     const cells = divs
