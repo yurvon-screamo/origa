@@ -108,6 +108,13 @@ When("таблица чтений пачки раскрыта", async ({ page })
   });
 });
 
+When("таблица чтений пачки свёрнута", async ({ page }) => {
+  await page.getByTestId("counter-binding-mutations-toggle").click();
+  await expect(page.getByTestId("counter-binding-mutations")).toHaveCount(0, {
+    timeout: 10_000,
+  });
+});
+
 When("подменяется нижний inset 48px на экране 390×600", async ({ page }) => {
   // A short viewport guarantees the progress step scrolls; with a tall one
   // the bar would sit in flow and the assertion would be vacuous.
