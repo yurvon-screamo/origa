@@ -71,7 +71,16 @@ fn MultiOptionButton(
                 on_toggle.run(index);
             }
         >
-            <div class="flex items-center justify-between w-full">
+            <div class="flex items-center gap-2 w-full">
+                <span
+                    class=move || {
+                        if selected_options.get_value().contains(&index) {
+                            "quiz-option-marker shrink-0 w-3 h-3 bg-[var(--accent-olive)]"
+                        } else {
+                            "quiz-option-marker shrink-0 w-3 h-3 bg-transparent"
+                        }
+                    }
+                ></span>
                 <Text size=TextSize::Default>
                     <MarkdownText
                         content=Signal::derive(move || option_text.clone())
@@ -81,9 +90,6 @@ fn MultiOptionButton(
                     />
                 </Text>
             </div>
-            <Show when=move || selected_options.get_value().contains(&index)>
-                <span class="absolute top-1 left-1 w-3 h-3 bg-[var(--accent-olive)]"></span>
-            </Show>
             <span class="kbd-hint absolute top-1 right-2 text-[var(--fg-muted)] text-xs font-mono opacity-50 pointer-events-none">
                 {key_hint}
             </span>
