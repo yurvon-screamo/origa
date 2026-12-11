@@ -2696,6 +2696,13 @@ rt {
     text-overflow: clip;
     line-height: 1.4;
   }
+
+  /* Multiline buttons wrap the hint onto its own line at narrow widths;
+     the extra margin would push the side-by-side row past the container
+     (uwuwu#2254: completion buttons overflowed at 320px). */
+  .btn.btn-multiline .kbd-hint {
+    margin-left: 0;
+  }
 }
 
 .btn-text-hidden {
