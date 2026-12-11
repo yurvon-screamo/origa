@@ -1171,6 +1171,49 @@ async fn quiz_action_hierarchy_multi_marker_keeps_grid_gap_from_text() {
     );
 }
 
+// Tester pin (uwuwu#2252): the marker slot is reserved for every option,
+// selected or not, so toggling a pick never shifts the option text.
+#[wasm_bindgen_test]
+async fn quiz_action_hierarchy_marker_slot_reserved_when_unselected() {
+    inject_lesson_stylesheet();
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <QuizOptionsMulti
+                options=quiz_options_fixture()
+                selected_options=HashSet::from([0usize])
+                on_toggle=Callback::new(|_: usize| {})
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let text_offset = |index: usize| {
+        let option = wrapper
+            .query_selector(&format!("[data-testid=\"quiz-option-{index}\"]"))
+            .unwrap()
+            .unwrap_or_else(|| panic!("multi option {index} renders"));
+        let marker = option
+            .query_selector(".quiz-option-marker")
+            .unwrap()
+            .unwrap_or_else(|| panic!("option {index} keeps its marker slot"));
+        let marker_rect = marker.get_bounding_client_rect();
+        let text = marker
+            .next_element_sibling()
+            .unwrap_or_else(|| panic!("option {index} text follows the marker slot"));
+        text.get_bounding_client_rect().left() - marker_rect.left()
+    };
+    let selected_offset = text_offset(0);
+    let unselected_offset = text_offset(1);
+    assert!(
+        (selected_offset - unselected_offset).abs() <= 1.0,
+        "option text must sit at the same offset whether selected or not \
+         (selected {selected_offset}, unselected {unselected_offset})"
+    );
+}
+
 // ═══════════════════════════════════════════════════════════════════════
 // YesNoCardView (rendering with a reversed-vocab card)
 // ═══════════════════════════════════════════════════════════════════════
