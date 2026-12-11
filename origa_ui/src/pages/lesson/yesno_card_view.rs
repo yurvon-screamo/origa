@@ -289,20 +289,20 @@ pub fn YesNoCardView(
                         }
                     }
                 >
-                    <Show when=move || show_result.get()>
-                        <span
-                            data-testid="yesno-truth-mark"
-                            style=if is_statement_correct {
-                                "color: var(--success)"
-                            } else {
-                                "color: var(--error)"
-                            }
-                        >
-                            {if is_statement_correct { "✓" } else { "✕" }}
-                        </span>
-                        { " " }
-                    </Show>
                     <Text size=TextSize::Default variant=TypographyVariant::Muted>
+                        <Show when=move || show_result.get()>
+                            <span
+                                data-testid="yesno-truth-mark"
+                                style=if is_statement_correct {
+                                    "color: var(--success)"
+                                } else {
+                                    "color: var(--error)"
+                                }
+                            >
+                                {if is_statement_correct { "✓" } else { "✕" }}
+                            </span>
+                            { " " }
+                        </Show>
                         {move || statement_value.get_value()}
                     </Text>
                 </div>
