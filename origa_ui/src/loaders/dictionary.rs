@@ -29,16 +29,16 @@ pub(crate) const TOKENIZER_FAILED: u8 = 3;
 /// dictionary cannot return `Ok` past a forced state. `u8::MAX` means
 /// no override. Writes go to both the cell and the real state, so the
 /// peek below observes exactly what a (buggy) writer would publish.
-#[cfg(test)]
+#[cfg(all(test, target_arch = "wasm32"))]
 static TOKENIZER_TEST_STATE: AtomicU8 = AtomicU8::new(u8::MAX);
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "wasm32"))]
 fn test_state_override() -> Option<u8> {
     let value = TOKENIZER_TEST_STATE.load(Ordering::Acquire);
     (value != u8::MAX).then_some(value)
 }
 
-#[cfg(not(test))]
+#[cfg(not(all(test, target_arch = "wasm32")))]
 fn test_state_override() -> Option<u8> {
     None
 }
@@ -58,7 +58,7 @@ fn tokenizer_ready() -> bool {
 }
 
 fn set_tokenizer_state(state: u8, ordering: Ordering) {
-    #[cfg(test)]
+    #[cfg(all(test, target_arch = "wasm32"))]
     if test_state_override().is_some() {
         TOKENIZER_TEST_STATE.store(state, ordering);
     }
@@ -102,13 +102,13 @@ fn try_claim_tokenizer_load() -> bool {
 /// guard returns the cell and the real state to their pre-test values,
 /// so no neighbour test in the group session observes the forced state
 /// (the `UnreachableGuard` precedent in `kanji_drawing_wasm_tests`).
-#[cfg(test)]
+#[cfg(all(test, target_arch = "wasm32"))]
 pub(crate) struct TokenizerStateTestGuard {
     prev_override: u8,
     prev_real: u8,
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "wasm32"))]
 impl Drop for TokenizerStateTestGuard {
     fn drop(&mut self) {
         TOKENIZER_TEST_STATE.store(self.prev_override, Ordering::Release);
@@ -118,7 +118,7 @@ impl Drop for TokenizerStateTestGuard {
 
 /// Forces the effective tokenizer state for one test; the returned
 /// guard restores both cells on drop.
-#[cfg(test)]
+#[cfg(all(test, target_arch = "wasm32"))]
 pub(crate) fn force_tokenizer_state_for_test(state: u8) -> TokenizerStateTestGuard {
     let guard = TokenizerStateTestGuard {
         prev_override: TOKENIZER_TEST_STATE.load(Ordering::Acquire),
@@ -130,7 +130,7 @@ pub(crate) fn force_tokenizer_state_for_test(state: u8) -> TokenizerStateTestGua
 
 /// Reads the effective state a production writer would publish to —
 /// the same value every readiness decision in this module observes.
-#[cfg(test)]
+#[cfg(all(test, target_arch = "wasm32"))]
 pub(crate) fn peek_tokenizer_state_for_test() -> u8 {
     effective_tokenizer_state()
 }

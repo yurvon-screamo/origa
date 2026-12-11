@@ -108,12 +108,12 @@ fn token_has_popup(token: &TokenTranslation) -> bool {
 /// warmup on the capture harness.
 pub(crate) const DICT_RENDER_BUDGET_MS: u32 = 30_000;
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "wasm32"))]
 static DICT_RENDER_BUDGET_OVERRIDE_MS: std::sync::atomic::AtomicU32 =
     std::sync::atomic::AtomicU32::new(0);
 
 fn dict_render_budget_ms() -> u32 {
-    #[cfg(test)]
+    #[cfg(all(test, target_arch = "wasm32"))]
     {
         let override_ms = DICT_RENDER_BUDGET_OVERRIDE_MS.load(std::sync::atomic::Ordering::Acquire);
         if override_ms != 0 {
@@ -125,12 +125,12 @@ fn dict_render_budget_ms() -> u32 {
 
 /// RAII restore for [`set_dict_render_budget_for_test`]: dropping the
 /// guard returns the budget override to its pre-test value.
-#[cfg(test)]
+#[cfg(all(test, target_arch = "wasm32"))]
 pub(crate) struct DictRenderBudgetTestGuard {
     prev: u32,
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "wasm32"))]
 impl Drop for DictRenderBudgetTestGuard {
     fn drop(&mut self) {
         DICT_RENDER_BUDGET_OVERRIDE_MS.store(self.prev, std::sync::atomic::Ordering::Release);
@@ -139,7 +139,7 @@ impl Drop for DictRenderBudgetTestGuard {
 
 /// Overrides the render-side dictionary budget for one test; the
 /// returned guard restores the previous value on drop.
-#[cfg(test)]
+#[cfg(all(test, target_arch = "wasm32"))]
 pub(crate) fn set_dict_render_budget_for_test(ms: u32) -> DictRenderBudgetTestGuard {
     let guard = DictRenderBudgetTestGuard {
         prev: DICT_RENDER_BUDGET_OVERRIDE_MS.load(std::sync::atomic::Ordering::Acquire),
