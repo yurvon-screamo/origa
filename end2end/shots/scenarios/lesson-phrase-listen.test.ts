@@ -25,8 +25,9 @@ mock.module("../presets/phrase-listen.ts", {
   },
 });
 
-const { captureListenHand, installPhraseAudio, settlePlayer } =
-  await import("./lesson-phrase-listen.ts");
+const { captureListenHand, installPhraseAudio, settlePlayer } = await import(
+  "./lesson-phrase-listen.ts"
+);
 
 /** The first seeded phrase — a two-line answer block with kanji in line one. */
 const SEEDED_TEXT = "今年の夏は！海！";
