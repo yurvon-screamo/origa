@@ -91,6 +91,9 @@ fn count_occurrences(haystack: &str, needle: &str) -> usize {
 // yes/no, phrase). The single incorrect outcome is the audit frame.
 #[wasm_bindgen_test]
 async fn task2251_strip_single_incorrect_has_one_accent_border() {
+    // The accent is a CSS var — inject the real stylesheet so computed
+    // border widths resolve like in the shipped app.
+    inject_lesson_stylesheet();
     let wrapper = create_wrapper();
     mount_with_i18n(&wrapper, || {
         view! {
@@ -137,6 +140,7 @@ async fn task2251_strip_single_incorrect_has_one_accent_border() {
 // (dashed + tag) and extra-selected rows — still exactly one accent.
 #[wasm_bindgen_test]
 async fn task2251_strip_multi_rows_have_one_accent_border() {
+    inject_lesson_stylesheet();
     let wrapper = create_wrapper();
     mount_with_i18n(&wrapper, || {
         view! {
@@ -257,6 +261,27 @@ async fn task2251_reversed_answer_label_precedes_japanese_heading() {
         .into_any()
     });
     tick().await;
+    // MarkdownText settles asynchronously (tokenizer) — wait for the
+    // heading glyphs like the other answer-render tests do.
+    // The Heading component always renders an <h1> element — the level
+    // is the heading-hN class, so settle on the class, not the tag.
+    let settled = wait_until(
+        || {
+            wrapper
+                .query_selector(".heading-h2, .heading-h3")
+                .ok()
+                .flatten()
+                .is_some_and(|h| h.text_content().unwrap_or_default().contains('読'))
+        },
+        40,
+        25,
+    )
+    .await;
+    assert!(
+        settled,
+        "the reversed answer heading must settle; page: {}",
+        wrapper.text_content().unwrap_or_default()
+    );
 
     let all = wrapper.query_selector_all("*").expect("all elements");
     let mut label: Option<web_sys::Element> = None;
@@ -273,16 +298,18 @@ async fn task2251_reversed_answer_label_precedes_japanese_heading() {
         if trimmed == "Answer:" {
             label = Some(el.clone());
         }
-        if (el.tag_name() == "H2" || el.tag_name() == "H3") && text.contains("読む") {
+        // Furigana ruby may interleave readings between the glyphs, so
+        // match the kanji and the kana separately, not the substring.
+        if el.class_name().contains("heading-h") && text.contains('読') && text.contains('む') {
             heading = Some(el.clone());
         }
     }
     let label = label.expect("the Answer label must render");
     let heading = heading.expect("the Japanese answer heading must render");
-    assert_eq!(
-        heading.tag_name(),
-        "H2",
-        "the reversed answer heading is H2, like the front question"
+    assert!(
+        heading.class_name().contains("heading-h2"),
+        "the reversed answer heading is H2 (heading-h2 class), like the front question; got: {}",
+        heading.class_name()
     );
     // DOCUMENT_POSITION_FOLLOWING (4): the heading follows the label.
     let position = label.compare_document_position(&heading);
