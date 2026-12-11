@@ -219,16 +219,24 @@ export async function measureRubyOverlap(
  * line inside `root`, or null when no line holds two annotations. Ink rects
  * come from Range over the rt text nodes — the element bbox includes
  * padding, so it would always read 0 against a padding-based gap fix.
+ *
+ * "Same line" = ink boxes whose vertical intervals overlap: annotations of
+ * different bucket sizes (uwuwu#2258) have different tops on the same line,
+ * so grouping by rounded rt top would miss exactly the pairs the adaptive
+ * size creates.
  */
 export async function measureRubyGap(root: Locator): Promise<number | null> {
   return root.evaluate((node) => {
     const range = document.createRange();
     interface InkBox {
       top: number;
+      bottom: number;
       left: number;
       right: number;
     }
     const inkOf = (rt: Element): InkBox | null => {
+      let top = Infinity;
+      let bottom = -Infinity;
       let left = Infinity;
       let right = -Infinity;
       const walker = document.createTreeWalker(rt, NodeFilter.SHOW_TEXT);
@@ -237,34 +245,32 @@ export async function measureRubyGap(root: Locator): Promise<number | null> {
         range.setStart(textNode, 0);
         range.setEnd(textNode, textNode.textContent?.length ?? 0);
         for (const rect of range.getClientRects()) {
+          top = Math.min(top, rect.top);
+          bottom = Math.max(bottom, rect.bottom);
           left = Math.min(left, rect.left);
           right = Math.max(right, rect.right);
         }
       }
       if (!Number.isFinite(left)) return null;
-      return {
-        top: Math.round(rt.getBoundingClientRect().top),
-        left,
-        right,
-      };
+      return { top, bottom, left, right };
     };
-    const byLine = new Map<number, InkBox[]>();
-    const rubies: Element[] = [...node.querySelectorAll("rt")];
-    if (node.tagName === "RT") rubies.unshift(node);
-    for (const rt of rubies) {
+    const inks: InkBox[] = [];
+    const rts: Element[] = [...node.querySelectorAll("rt")];
+    if (node.tagName === "RT") rts.unshift(node);
+    for (const rt of rts) {
       const ink = inkOf(rt);
-      if (!ink) continue;
-      const line = byLine.get(ink.top) ?? [];
-      line.push(ink);
-      byLine.set(ink.top, line);
+      if (ink) inks.push(ink);
     }
+    inks.sort((a, b) => a.left - b.left);
     let worst: number | null = null;
-    for (const line of byLine.values()) {
-      line.sort((a, b) => a.left - b.left);
-      for (let i = 1; i < line.length; i++) {
-        const gap = line[i]!.left - line[i - 1]!.right;
-        worst = worst === null ? gap : Math.min(worst, gap);
-      }
+    for (let i = 1; i < inks.length; i++) {
+      const prev = inks[i - 1]!;
+      const next = inks[i]!;
+      const verticalOverlap =
+        Math.min(prev.bottom, next.bottom) - Math.max(prev.top, next.top);
+      if (verticalOverlap <= 0) continue;
+      const gap = next.left - prev.right;
+      worst = worst === null ? gap : Math.min(worst, gap);
     }
     return worst;
   });

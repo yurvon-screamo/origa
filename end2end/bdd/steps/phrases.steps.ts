@@ -138,11 +138,21 @@ Then("фуригана фразы не пересекает строку выш�
 });
 
 Then("между аннотациями фразы есть зазор", async ({ page }) => {
-  const card = await kanjiPhraseCard(page);
-  const gap = await measureRubyGap(card);
+  // The first kanji card may carry a single ruby (花火…そろそろでしょうか
+  // has exactly one) — walk the kanji cards until one holds two
+  // annotations on a line; the gap contract is per pair, not per card.
+  await kanjiPhraseCard(page);
+  const cards = page
+    .getByTestId("phrases-card-item")
+    .filter({ hasText: KANJI_RE });
+  const count = Math.min(await cards.count(), 10);
+  let gap: number | null = null;
+  for (let i = 0; i < count && gap === null; i++) {
+    gap = await measureRubyGap(cards.nth(i));
+  }
   expect(
     gap,
-    "на карточке фразы нет двух аннотаций в одной строке — зазор не измерим",
+    "ни на одной из первых кандзи-карточек нет двух аннотаций в одной строке — зазор не измерим",
   ).not.toBeNull();
   expect(
     gap!,
