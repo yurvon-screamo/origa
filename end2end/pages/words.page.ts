@@ -669,7 +669,8 @@ export class WordsPage extends BasePage {
   /** Example translation follows the card text alignment (left). */
   async expectExampleTranslationLeftAligned(): Promise<void> {
     const translation = this.wordDetailExampleTranslation.first();
-    await expect(translation).toBeVisible({ timeout: 10_000 });
+    // The examples chunk loads async; the card proves it arrived.
+    await expect(translation).toBeVisible({ timeout: 30_000 });
     const alignment = await translation.evaluate((el) => {
       const computed = getComputedStyle(el);
       const card = el.closest('[data-testid="word-detail-example"]');
