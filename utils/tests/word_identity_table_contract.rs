@@ -301,6 +301,16 @@ fn word_identity_table_matches_the_corpus() {
         .map(|word| word.to_string())
         .collect();
 
+    if std::env::var("WORD_ALIASES_PRINT").is_ok_and(|value| !value.is_empty()) {
+        for (variant, canonical) in &expected_aliases {
+            println!("    (\"{variant}\", \"{canonical}\"),");
+        }
+        println!("// WORD_CANDIDATES");
+        for candidate in &expected_candidates {
+            println!("    \"{candidate}\",");
+        }
+    }
+
     assert_eq!(actual_aliases, expected_aliases, "checked alias table");
     assert_eq!(
         actual_candidates, expected_candidates,

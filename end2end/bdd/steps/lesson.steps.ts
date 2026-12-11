@@ -397,15 +397,17 @@ Then(
         timeout: 15_000,
         intervals: [100, 200, 400],
       })
-      .not.toBe(acqKnownCard ?? "");
+      .not.toBe(acqKnownCard.value ?? "");
     const aria = await page
       .getByTestId("acquaintance-strip")
       .getAttribute("aria-label");
     expect(aria, `рука не уменьшилась, aria: ${aria}`).toContain("1/");
+    // Пул больше HAND_MAX_SIZE, а компаньоны и замена сохраняют размер руки:
+    // знаменатель aria-label после замены ровно 7, не «не меньше 7».
     expect(
       Number((aria ?? "0/0").split("/")[1]),
-      "размер руки сохранён",
-    ).toBeGreaterThanOrEqual(7);
+      `рука после замены: HAND_MAX_SIZE, aria: ${aria}`,
+    ).toBe(7);
   },
 );
 

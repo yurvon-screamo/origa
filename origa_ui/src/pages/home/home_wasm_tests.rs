@@ -314,6 +314,50 @@ async fn category_progress_grid_shows_percentage_per_tile() {
     );
 }
 
+/// uwuwu#2128: UI prints the counter ratio it receives verbatim. The
+/// binding-to-progress path is covered by the domain integration test.
+#[wasm_bindgen_test]
+async fn jlpt_progress_card_expands_and_prints_counter_learned_over_total() {
+    let wrapper = create_wrapper();
+    let _mount = mount_with_router(&wrapper, || {
+        let mut update = origa::domain::ProgressUpdate::default();
+        update
+            .learned
+            .counters
+            .insert(origa::domain::JapaneseLevel::N5, 4);
+        update
+            .total
+            .counters
+            .insert(origa::domain::JapaneseLevel::N5, 14);
+        let mut progress = origa::domain::JlptProgress::new();
+        progress.recalculate(update);
+        view! {
+            <JlptProgressCard jlpt_progress=Signal::from(progress) test_id="jp-counters" />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let toggle = wrapper
+        .query_selector("[data-testid=\"jp-counters-toggle\"]")
+        .unwrap()
+        .unwrap()
+        .dyn_into::<web_sys::HtmlElement>()
+        .unwrap();
+    toggle.click();
+    tick().await;
+
+    let tile = wrapper
+        .query_selector("[data-testid=\"jp-counters-expanded-counters\"]")
+        .unwrap()
+        .unwrap();
+    let text = tile.text_content().unwrap();
+    assert!(
+        text.contains("4 / 14"),
+        "counter tile must print learned / total; got: {text}"
+    );
+}
+
 #[wasm_bindgen_test]
 async fn category_progress_grid_tiles_keep_navigation_targets() {
     // The tile is a navigational link first (issue #415): if a refactor

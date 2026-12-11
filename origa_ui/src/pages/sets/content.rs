@@ -206,14 +206,14 @@ pub fn SetsContent() -> impl IntoView {
                 </div>
             </Show>
             <Show when=move || !is_loading.get() && !load_error.get()>
-                <div class="space-y-4 mb-6">
+                <div class="space-y-4 mb-6 sets-filters" data-testid="sets-filters-header">
                     <Input
                         value=search
                         placeholder=Signal::derive(move || i18n.get_keys().sets().search_sets().inner().to_string())
                         test_id="sets-search-input"
                     />
 
-                    <div class="flex flex-wrap gap-2" data-testid="sets-level-filters">
+                    <div class="flex flex-wrap gap-2 sets-filter-row" data-testid="sets-level-filters">
                         <FilterTag
                             label=LevelFilter::All.label(&i18n)
                             is_active=Signal::derive(move || level_filter.get() == LevelFilter::All)
@@ -264,7 +264,7 @@ pub fn SetsContent() -> impl IntoView {
                         />
                     </div>
 
-                    <div class="flex flex-wrap gap-2" data-testid="sets-type-filters">
+                    <div class="flex flex-wrap gap-2 sets-filter-row" data-testid="sets-type-filters">
                         <FilterTag
                             label=i18n.get_keys_untracked().sets().all_types().inner().to_string()
                             is_active=Signal::derive(move || type_filter.get().is_all())
@@ -298,7 +298,7 @@ pub fn SetsContent() -> impl IntoView {
                         />
                     </div>
 
-                    <div class="flex flex-wrap gap-2" data-testid="sets-import-filters">
+                    <div class="flex flex-wrap gap-2 sets-filter-row" data-testid="sets-import-filters">
                         <FilterTag
                             label=ImportFilter::All.label(&i18n)
                             is_active=Signal::derive(move || import_filter.get() == ImportFilter::All)

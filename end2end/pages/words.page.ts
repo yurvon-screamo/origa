@@ -227,12 +227,19 @@ export class WordsPage extends BasePage {
 
   async analyzeText(): Promise<void> {
     await this.drawerAnalyzeBtn.click();
-    // The result line is localized: "Найдено" in ru, "Found" in en.
-    // Both mean the analysis finished; the shots harness captures the
-    // en-US store frames through this same preset (uwuwu#2104).
-    await this.drawer
-      .getByText(/Найдено|Found/)
-      .waitFor({ state: "visible", timeout: 10_000 });
+    await this.waitForAnalysisComplete();
+  }
+
+  /**
+   * Locale-neutral analysis-complete signal: the first result row
+   * (`words-drawer-item`) renders only once analysis produced words, in
+   * every UI locale (ru/en/ko/vi). Waiting on the localized result line
+   * ("Найдено …" / "Found …") hangs the run in any other locale
+   * (uwuwu#2171). The zero-word path stays separate:
+   * `analyzeTextNoResults()`.
+   */
+  async waitForAnalysisComplete(timeout = 10_000): Promise<void> {
+    await this.analyzedWordItems.first().waitFor({ state: "visible", timeout });
   }
 
   async analyzeTextNoResults(): Promise<void> {

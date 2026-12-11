@@ -20,6 +20,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ci_expr import eval_bool  # noqa: E402
+from check_filtered_needs import check_filtered_needs  # noqa: E402
 from classify_push_delta import (  # noqa: E402
     PushFacts,
     collect,
@@ -45,7 +46,12 @@ HEAVY_FLAGS = (
     "run_docker_landing",
     "run_docker_ui",
 )
-DOCS_EXTRA_FLAGS = ("run_cdn_download", "run_test", "run_wasm_test")
+DOCS_EXTRA_FLAGS = (
+    "run_cdn_download",
+    "run_test",
+    "run_wasm_test",
+    "run_python_tests",
+)
 KEEP_RUNNING = ("run_lint", "run_e2e_matrix_guard")
 JOB_OVERRIDES = {
     "run_macos_check": "macos-check",
@@ -203,6 +209,8 @@ class Case:
     is_sync: bool = True
     first_attempt: bool = True
     is_pr: bool = True
+    expect_components: set[str] | None = None
+    expect_flags: dict[str, bool] = field(default_factory=dict)
 
 
 def evaluate(
@@ -388,6 +396,16 @@ def check_scenario(wf: dict, all_filters: dict[str, list[str]], case: Case) -> N
     if effective["docs_only"]:
         skipped.update(HEAVY_FLAGS + DOCS_EXTRA_FLAGS)
     components = components_for(files, all_filters)
+    if case.expect_components is not None:
+        assert components == case.expect_components, (
+            f"{case.name}: components {sorted(components)} != "
+            f"expected {sorted(case.expect_components)}"
+        )
+    for flag, expected in case.expect_flags.items():
+        actual = evaluate(outputs[flag], components, effective, case)
+        assert actual is expected, (
+            f"{case.name}: {flag} = {actual}, expected {expected}"
+        )
     for flag in HEAVY_FLAGS + DOCS_EXTRA_FLAGS + KEEP_RUNNING:
         base = evaluate(
             outputs[flag], components, {"tests_only": False, "docs_only": False}, case
@@ -473,6 +491,7 @@ def main() -> None:
     assert set(CLASS_FILTERS).issubset(all_filters), "class filters disappeared"
     check_contract(wf)
     check_census(all_filters)
+    check_filtered_needs(wf, all_filters, CLASS_FILTERS, evaluate)
 
     rust_test = "origa/src/domain/knowledge/lesson_builder/tests.rs"
     prod_file = "origa/src/domain/knowledge/lesson_builder/mod.rs"
@@ -493,6 +512,20 @@ def main() -> None:
             "screenshot spec",
             ("end2end/screenshots-spec/capture.spec.ts",),
             plain_class,
+        ),
+        Case(
+            "store screenshots only",
+            (
+                "docs/ui-screenshots/images/home--home--desktop--ru-RU.png",
+                "docs/ui-screenshots/README.md",
+            ),
+            plain_class,
+            expect_components={"store_shots"},
+            expect_flags={
+                "run_cdn_download": True,
+                "run_python_tests": True,
+                "run_lint": False,
+            },
         ),
         Case("root README", ("README.md",), plain_class),
         Case("ci change", (".github/workflows/ci.yml",), plain_class),

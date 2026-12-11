@@ -5,14 +5,17 @@ The task made the 10 GB GH Actions cache budget observable and bounded:
 a per-tick budget report, FIFO eviction of the oldest non-seed non-master
 entries from 95% down to 85%, a red cron (::error + exit 1) when eviction
 cannot save the budget, TTL 1d for non-master refs and a second schedule
-tick. The logic lives in python embedded in the workflow YAML, so nothing
-below is exercised by cargo/bun tests — CI itself is the only runtime.
+tick. The logic lives in scripts/cleanup_caches.py; uwuwu#2015 moved it
+out of the workflow heredoc so actionlint no longer feeds a 254-line bash
+heredoc to shellcheck. Nothing below is exercised by cargo/bun tests.
 
-These tests extract the live embedded script from cleanup-cache.yml and
-execute it (minus the trailing ``main()`` call) inside a namespace, then
-unit-test the extracted functions and drive ``main()`` itself with mocked
-``gh`` boundaries (cache listing and delete subprocess). Every test here
-was either the main scenario of the task checklist or a review finding:
+These tests import the committed module with ``__name__`` set to a test
+value, so the cleanup never runs on import. They unit-test its functions
+and drive ``main()`` itself with mocked ``gh`` boundaries (cache listing
+and delete subprocess).
+The workflow wiring is pinned separately: checkout, then the script call.
+Every test here was either the main scenario of the task checklist or a
+review finding:
 
 1. Two schedule ticks + the dry_run dispatch input — burst protection and
    the report-only mode.
@@ -37,6 +40,7 @@ was either the main scenario of the task checklist or a review finding:
 from __future__ import annotations
 
 import re
+import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -45,6 +49,7 @@ import yaml
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 CLEANUP_FILE = _REPO_ROOT / ".github" / "workflows" / "cleanup-cache.yml"
+SCRIPT_FILE = _REPO_ROOT / "scripts" / "cleanup_caches.py"
 
 MASTER = "refs/heads/master"
 NOW = datetime.now(timezone.utc)  # fixture ages are relative to real "now"
@@ -54,22 +59,28 @@ def _workflow() -> dict:
     return yaml.safe_load(CLEANUP_FILE.read_text(encoding="utf-8"))
 
 
-def _script() -> str:
-    """The embedded python of the scheduled-cleanup step, as committed."""
-    run = _workflow()["jobs"]["scheduled-cleanup"]["steps"][0]["run"]
-    marker = re.search(r"python3 - <<'PY'\n(.*?)\nPY\s*$", run, re.DOTALL)
-    assert marker, "heredoc python block not found in cleanup-cache.yml"
-    return marker.group(1)
+def _cleanup_step() -> dict:
+    """The step that runs the cleanup script, after the checkout step."""
+    steps = _workflow()["jobs"]["scheduled-cleanup"]["steps"]
+    return next(step for step in steps if "run" in step)
 
 
 def _namespace() -> dict:
-    """Exec the embedded script without its trailing main() call."""
-    script = _script()
-    head, tail = script.rsplit("\nmain()", 1)
-    assert tail.strip() == "", "unexpected trailing code after main() call"
-    namespace: dict = {}
-    exec(compile(head, str(CLEANUP_FILE), "exec"), namespace)  # noqa: S102 - test rig
+    """Import the committed module without running its cleanup main()."""
+    namespace: dict = {"__name__": "cleanup_caches_test"}
+    source = SCRIPT_FILE.read_text(encoding="utf-8")
+    exec(compile(source, str(SCRIPT_FILE), "exec"), namespace)  # noqa: S102 - test rig
     return namespace
+
+
+def test_import_does_not_run_cleanup(monkeypatch):
+    def fail(*_args, **_kwargs):
+        raise AssertionError("importing cleanup_caches ran a gh call")
+
+    monkeypatch.setattr(subprocess, "check_output", fail)
+    monkeypatch.setattr(subprocess, "run", fail)
+    namespace = _namespace()
+    assert callable(namespace["main"])
 
 
 def _cache(
@@ -133,10 +144,16 @@ def test_dispatch_input_dry_run_gates_the_env_flag():
     triggers = _triggers(workflow)
     inputs = triggers["workflow_dispatch"]["inputs"]
     assert inputs["dry_run"]["type"] == "boolean"
-    env = workflow["jobs"]["scheduled-cleanup"]["steps"][0]["env"]
+    env = _cleanup_step()["env"]
     assert "inputs.dry_run" in env["DRY_RUN"], (
         "DRY_RUN env must be wired to the dispatch input"
     )
+
+
+def test_workflow_checks_out_then_runs_the_extracted_script():
+    steps = _workflow()["jobs"]["scheduled-cleanup"]["steps"]
+    assert steps[0]["uses"].startswith("actions/checkout@"), steps[0]
+    assert _cleanup_step()["run"].strip() == "python3 scripts/cleanup_caches.py"
 
 
 # --- Contract 2: non-master TTL ------------------------------------------------
