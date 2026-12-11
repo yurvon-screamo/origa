@@ -40,6 +40,8 @@ async function fontsReady(page) {
 async function platformFonts(page, selector) {
   const session = await page.context().newCDPSession(page);
   try {
+    await session.send("DOM.enable");
+    await session.send("CSS.enable");
     for (let attempt = 0; attempt < 25; attempt++) {
       const { root } = await session.send("DOM.getDocument");
       const { nodeId } = await session.send("DOM.querySelector", {
@@ -59,9 +61,18 @@ async function platformFonts(page, selector) {
   }
 }
 
+// Exact family match, except Cormorant: its static Light file reports the
+// named-instance platform name "Cormorant Garamond Light Light", so the
+// heading check matches by prefix. Noto families stay exact — "Noto Sans
+// JP" must never stand in for "Noto Sans".
 const custom = (records, family) =>
   records?.find(
-    (r) => r.familyName === family && r.isCustomFont && r.glyphCount > 0,
+    (r) =>
+      (r.familyName === family ||
+        (family === "Cormorant Garamond" &&
+          r.familyName.startsWith("Cormorant Garamond"))) &&
+      r.isCustomFont &&
+      r.glyphCount > 0,
   );
 
 async function expectFont(page, selector, family, label) {

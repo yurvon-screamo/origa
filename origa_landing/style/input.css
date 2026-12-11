@@ -16,6 +16,11 @@
         https://gwfh.mranftl.com/api/fonts/cormorant-garamond?download=zip&subsets=cyrillic,latin,vietnamese&variants=300,regular,italic,500,600,700&formats=woff2
         The vietnamese faces carry the full gwfh unicode-range verbatim
         and are declared before cyrillic_latin of the same weight/style.
+        The cyrillic_latin faces carry the union of the gwfh cyrillic and
+        latin ranges: an unbounded sibling face wins the whole
+        family/weight cluster in Chromium and Vietnamese glyphs outside
+        its cmap fall to the system font (measured by the landing font
+        probe, uwuwu#2118 — deviates from the original plan text).
      2. Noto Sans / Noto Sans JP / Noto Sans KR / IBM Plex Mono 400: copies
         of the app generator's output in the local CDN corpus fonts/
         (scripts/subset_fonts.py logical names). Regenerate there first,
@@ -26,14 +31,7 @@
    here and in the preloads in src/app.rs, update LICENSE.txt, and bump
    the stylesheet `?v=` in src/app.rs. License: see
    public/fonts/landing/LICENSE.txt. */
-@font-face URLs
-   below exactly — the version in the filename is the cache-bust):
-     1. https://gwfh.mranftl.com/api/fonts/cormorant-garamond?download=zip&subsets=cyrillic,latin&variants=300,regular,italic,500,600,700&formats=woff2
-     2. https://gwfh.mranftl.com/api/fonts/dm-mono?download=zip&subsets=latin,latin-ext&variants=300,regular,italic,500&formats=woff2
-     3. Unzip into public/fonts/landing/, verify each file starts with "wOF2".
-   If gwfh bumps the font version (v21/v16 in the names), bump it in every
-   URL here and in the preloads in src/app.rs, update LICENSE.txt, and bump
-   the stylesheet `?v=` in src/app.rs. License: see public/fonts/landing/LICENSE.txt. */
+
 @font-face {
   font-family: "Cormorant Garamond";
   font-style: normal;
@@ -47,6 +45,7 @@
   font-style: normal;
   font-weight: 300;
   font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0301, U+0304, U+0308, U+0329, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2000-206F, U+20AC, U+2116, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
   src: url("/fonts/landing/cormorant-garamond-v21-cyrillic_latin-300.woff2")
     format("woff2");
 }
@@ -63,6 +62,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0301, U+0304, U+0308, U+0329, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2000-206F, U+20AC, U+2116, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
   src: url("/fonts/landing/cormorant-garamond-v21-cyrillic_latin-regular.woff2")
     format("woff2");
 }
@@ -79,6 +79,7 @@
   font-style: italic;
   font-weight: 400;
   font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0301, U+0304, U+0308, U+0329, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2000-206F, U+20AC, U+2116, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
   src: url("/fonts/landing/cormorant-garamond-v21-cyrillic_latin-italic.woff2")
     format("woff2");
 }
@@ -95,6 +96,7 @@
   font-style: normal;
   font-weight: 500;
   font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0301, U+0304, U+0308, U+0329, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2000-206F, U+20AC, U+2116, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
   src: url("/fonts/landing/cormorant-garamond-v21-cyrillic_latin-500.woff2")
     format("woff2");
 }
@@ -111,6 +113,7 @@
   font-style: normal;
   font-weight: 600;
   font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0301, U+0304, U+0308, U+0329, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2000-206F, U+20AC, U+2116, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
   src: url("/fonts/landing/cormorant-garamond-v21-cyrillic_latin-600.woff2")
     format("woff2");
 }
@@ -127,6 +130,7 @@
   font-style: normal;
   font-weight: 700;
   font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0301, U+0304, U+0308, U+0329, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2000-206F, U+20AC, U+2116, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
   src: url("/fonts/landing/cormorant-garamond-v21-cyrillic_latin-700.woff2")
     format("woff2");
 }

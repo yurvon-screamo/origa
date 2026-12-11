@@ -87,6 +87,8 @@ export async function platformFontsForNode(
 
   const session = await page.context().newCDPSession(page);
   try {
+    await session.send("DOM.enable");
+    await session.send("CSS.enable");
     for (let attempt = 1; attempt <= PROBE_ATTEMPTS; attempt++) {
       const { root } = await session.send("DOM.getDocument");
       const { nodeId } = await session.send("DOM.querySelector", {
