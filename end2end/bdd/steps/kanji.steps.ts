@@ -20,6 +20,12 @@ import {
 const KANJI_ART_REQUEST_TIMEOUT_MS = 30_000;
 const KANJI_PRECACHE_TIMEOUT_MS = 60_000;
 
+// The phone detail layout mounts a second DOM branch for the writing
+// practice; the canvas carries no testid, so the mobile branch scoping
+// class is the only stable anchor (same exception as the shots scenario).
+const MOBILE_WRITING_CANVAS =
+  ".kanji-detail-mobile canvas.kanji-drawing-canvas";
+
 async function precacheMarkerPresent(page: Page): Promise<boolean> {
   return page.evaluate(
     async ({ cacheName, marker }) => {
@@ -263,26 +269,22 @@ Then("отображается поле написания кандзи", async 
 
 When("пользователь открывает вкладку написания кандзи", async ({ page }) => {
   await page.getByTestId("kanji-detail-tabs-writing").click();
-  await expect(
-    page.locator(".kanji-detail-mobile canvas.kanji-drawing-canvas"),
-  ).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator(MOBILE_WRITING_CANVAS)).toBeVisible({
+    timeout: 60_000,
+  });
 });
 
 Then("холст письма целиком выше нижней панели навигации", async ({ page }) => {
-  const canvas = page.locator(
-    ".kanji-detail-mobile canvas.kanji-drawing-canvas",
-  );
+  const canvas = page.locator(MOBILE_WRITING_CANVAS);
   await expect(canvas).toBeVisible({ timeout: 15_000 });
-  const probe = await page.evaluate(() => {
+  const probe = await page.evaluate((selector) => {
     const scrollable =
       document.documentElement.scrollHeight >
       document.documentElement.clientHeight;
     if (scrollable) {
       window.scrollTo(0, document.documentElement.scrollHeight);
     }
-    const c = document.querySelector(
-      ".kanji-detail-mobile canvas.kanji-drawing-canvas",
-    );
+    const c = document.querySelector(selector);
     const bar = document.querySelector('[data-testid="bottom-tab"]');
     if (!c || !bar) return null;
     const cr = c.getBoundingClientRect();
@@ -295,7 +297,7 @@ Then("холст письма целиком выше нижней панели 
       barTop: br.top,
       viewportHeight: window.innerHeight,
     };
-  });
+  }, MOBILE_WRITING_CANVAS);
   expect(probe, "canvas and bottom tab bar must be rendered").not.toBeNull();
   const m = probe!;
   const gap = m.barTop - m.canvasBottom;
