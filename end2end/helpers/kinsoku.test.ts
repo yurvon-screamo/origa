@@ -114,6 +114,35 @@ describe("kinsoku line oracle (uwuwu#1938)", () => {
     assert.equal(rubyOverlapPx([crossing]), 6);
   });
 
+  it("keeps empty geometry neutral (tester pins, uwuwu#2257)", () => {
+    assert.deepEqual(chainLines([], ["じゃあ"]), [
+      { chain: "じゃあ", lines: 0 },
+    ]);
+    assert.equal(rubyOverlapPx([]), 0);
+    assert.equal(rubyOverlapPx([cell([], [])]), 0);
+  });
+
+  it("treats an annotation merely touching the line above as no overlap", () => {
+    const touching = cell(
+      [cellGlyph("田", 0), cellGlyph("先", 24, 40)],
+      [{ top: 16, bottom: 23 }],
+    );
+    assert.equal(rubyOverlapPx([touching]), 0);
+  });
+
+  it("reports the worst overlap across cells, not the first", () => {
+    const small = cell(
+      [cellGlyph("田", 0), cellGlyph("先", 24, 40)],
+      [{ top: 13, bottom: 22 }],
+    );
+    const big = cell(
+      [cellGlyph("田", 0), cellGlyph("先", 24, 40)],
+      [{ top: 10, bottom: 22 }],
+    );
+    assert.equal(rubyOverlapPx([small, big]), 6);
+    assert.equal(rubyOverlapPx([big, small]), 6);
+  });
+
   it("recognises every small kana and the prolonged sound mark", () => {
     const small = "ぁぃぅぇぉっゃゅょゎゐゑーァィゥェォッャュョヮ";
     for (const ch of small) {

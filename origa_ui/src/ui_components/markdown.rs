@@ -508,6 +508,35 @@ mod tests {
     }
 
     #[test]
+    fn furigana_pass_preserves_other_whitespace_only_nodes() {
+        // Tester widening of the uwuwu#2257 pin: the bug class is any
+        // whitespace-only text node, not just the corpus "\n" softbreak —
+        // spaces/tabs before an inline link or at a paragraph start must
+        // survive verbatim too, or inline elements stick together.
+        let cases: [(&str, &str); 3] = [
+            (
+                "<p><strong>Вежливость</strong>   <code>～ます</code></p>",
+                "</strong>   <code>～ます</code>",
+            ),
+            (
+                "<p><strong>Тема</strong>\t<a href=\"https://example.com\">ссылка</a></p>",
+                "</strong>\t<a href=\"https://example.com\">ссылка</a>",
+            ),
+            (
+                "<p>  <code>～ます</code></p>",
+                "<p>  <code>～ます</code></p>",
+            ),
+        ];
+        for (html, expected) in cases {
+            let output = add_furigana_to_html(html, &HashSet::new());
+            assert!(
+                output.contains(expected),
+                "whitespace-only node must survive verbatim; expected {expected:?} in: {output}"
+            );
+        }
+    }
+
+    #[test]
     fn test_render_hard_break() {
         let input = "line1  \nline2";
         let output = render_markdown(input);
