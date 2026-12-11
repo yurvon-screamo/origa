@@ -43,7 +43,7 @@
 }
 
 .landing-header__logo-kana {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 1rem;
   letter-spacing: 0.05em;
   color: var(--fg-muted);
@@ -55,7 +55,7 @@
 }
 
 .landing-header__link {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs);
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -77,12 +77,12 @@
 .landing-header__nav-sep {
   color: var(--fg-light);
   margin: 0 var(--space-xs);
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs);
 }
 
 .landing-header__lang {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 11px;
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -247,7 +247,7 @@
 }
 
 .landing-footer__heading {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs);
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -257,7 +257,7 @@
 
 .landing-footer__link {
   display: block;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs);
   color: var(--muted);
   text-decoration: none;
@@ -283,7 +283,7 @@
 .landing-feature-card__link {
   display: inline-block;
   margin-top: var(--space-md);
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -319,7 +319,7 @@
 }
 
 .landing-hero__subtitle {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   line-height: 1.6;
   letter-spacing: 0.05em;
@@ -368,7 +368,7 @@
 }
 
 .home-hero__subtitle {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   line-height: 1.7;
   color: var(--fg-muted);
@@ -471,7 +471,7 @@
 }
 
 .home-shots__desc {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   line-height: 1.8;
   color: var(--fg-muted);
@@ -564,7 +564,7 @@
 }
 
 .home-stats__line {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs);
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -612,7 +612,7 @@
 }
 
 .home-dual__problem-text {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   line-height: 1.8;
   color: var(--fg-muted);
@@ -625,7 +625,7 @@
 .home-dual__principle {
   padding: var(--space-md) 0;
   border-top: 1px solid var(--border-light);
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   line-height: 1.6;
   color: var(--fg-muted);
@@ -688,7 +688,7 @@
 }
 
 .home-feature-card__text {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   line-height: 1.6;
   color: var(--fg-muted);
@@ -739,7 +739,7 @@
 }
 
 .home-cta__platforms {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs);
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -765,7 +765,7 @@
 }
 
 .download-hero__subtitle {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   color: var(--fg-muted);
   letter-spacing: 0.05em;
@@ -776,7 +776,7 @@
 .download-hero__web {
   display: inline-block;
   margin-top: calc(-1 * var(--space-sm));
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs);
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -843,7 +843,7 @@
 }
 
 .download-platform__name {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm);
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -852,7 +852,7 @@
 }
 
 .download-platform__formats {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs);
   color: var(--fg-muted);
   letter-spacing: 0.05em;
@@ -967,7 +967,7 @@
 }
 
 .feat-vocab__label {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs);
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -1000,7 +1000,7 @@
 }
 
 .feat-step__text {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   line-height: 1.6;
   color: var(--fg-muted);
@@ -1029,7 +1029,7 @@
   border-top: 1px solid var(--border-dark);
   border-bottom: 1px solid var(--border-dark);
   padding: var(--space-md) 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs);
   letter-spacing: 0.2em;
   text-transform: uppercase;
@@ -1075,7 +1075,7 @@
 }
 
 .feat-kanji__subtitle {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   color: var(--fg-muted);
   line-height: 1.6;
@@ -1102,7 +1102,7 @@
 }
 
 .feat-capability__title {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1111,7 +1111,7 @@
 }
 
 .feat-capability__desc {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   color: var(--fg-muted);
   line-height: 1.6;
@@ -1152,7 +1152,7 @@
 }
 
 .feat-grammar__subtitle {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   color: var(--fg-muted);
   margin-bottom: var(--space-xl);
@@ -1178,7 +1178,7 @@
 }
 
 .feat-listening__subtitle {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   color: var(--fg-muted);
   margin-bottom: var(--space-xl);
@@ -1232,7 +1232,7 @@
 }
 
 .feat-faq__answer {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   line-height: 1.6;
   color: var(--fg-muted);
@@ -1262,7 +1262,7 @@
 }
 
 .cmp-hero__subtitle {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   color: var(--fg-muted);
   max-width: 600px;
@@ -1318,7 +1318,7 @@
   grid-template-columns: minmax(120px, 1.5fr) repeat(5, minmax(80px, 1fr));
   gap: 0;
   min-width: 600px;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1416,7 +1416,7 @@
 }
 
 .cmp-special-text {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs);
   color: var(--fg-muted);
   text-transform: none;
@@ -1429,7 +1429,7 @@
   max-width: 1024px;
   margin: 0 auto;
   padding: 0 var(--space-lg) var(--space-lg);
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1522,7 +1522,7 @@
 
   .cmp-grid__label {
     display: inline;
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
     font-size: var(--text-2xs);
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -1578,7 +1578,7 @@
 }
 
 .cmp-bridge__label {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs);
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -1612,7 +1612,7 @@
 }
 
 .cmp-competitor__desc {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   color: var(--fg-muted);
   line-height: 1.6;
@@ -1646,7 +1646,7 @@
 }
 
 .cmp-competitor__label {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs);
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -1656,7 +1656,7 @@
 }
 
 .cmp-competitor__text {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   line-height: 1.6;
   color: var(--fg-muted);
@@ -1715,7 +1715,7 @@
 }
 
 .intg-hero__subtitle {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   color: var(--fg-muted);
   line-height: 1.7;
@@ -1723,7 +1723,7 @@
 }
 
 .intg-hero__stat {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs);
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -1773,7 +1773,7 @@
 }
 
 .intg-section__header {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs);
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -1801,7 +1801,7 @@
 }
 
 .intg-card__tag {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs);
   letter-spacing: 0.2em;
   text-transform: uppercase;
@@ -1817,7 +1817,7 @@
 }
 
 .intg-card__desc {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   color: var(--fg-muted);
   line-height: 1.7;
@@ -1825,7 +1825,7 @@
 }
 
 .intg-card__detail {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs);
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -1870,7 +1870,7 @@
 }
 
 .intg-card__level-label {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs);
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -1886,7 +1886,7 @@
 }
 
 .intg-card__badge {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1968,7 +1968,7 @@
 }
 
 .legal-doc__body {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   line-height: 1.6;
   color: var(--fg-black);
@@ -2060,7 +2060,7 @@
 }
 
 .blog-post__locale-marker {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-xs);
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -2084,14 +2084,14 @@
 }
 
 .blog-post__updated {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-xs);
   color: var(--fg-muted);
   margin: 0;
 }
 
 .blog-post__body {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   line-height: 1.7;
   color: var(--fg-black);
@@ -2219,7 +2219,7 @@
 }
 
 .blog-index__subtitle {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   line-height: 1.6;
   color: var(--fg-muted);
@@ -2260,14 +2260,14 @@
 }
 
 .blog-index__item-meta {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-xs);
   color: var(--fg-muted);
   margin: 0 0 var(--space-sm);
 }
 
 .blog-index__item-description {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   line-height: 1.6;
   color: var(--fg-muted);
@@ -2275,7 +2275,7 @@
 }
 
 .blog-index__empty {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   color: var(--fg-muted);
   padding: var(--space-xl) 0;
@@ -2324,7 +2324,7 @@
 
 .docs-sidebar__link {
   display: block;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   color: var(--fg-muted);
   text-decoration: none;
@@ -2358,7 +2358,7 @@
 }
 
 .docs-article__locale-marker {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-xs);
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -2367,14 +2367,14 @@
 }
 
 .docs-article__updated {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-xs);
   color: var(--fg-muted);
   margin: 0;
 }
 
 .docs-article__body {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   line-height: 1.7;
   color: var(--fg-black);
@@ -2547,7 +2547,7 @@
 }
 
 .shot__caption {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs);
   letter-spacing: 0.15em;
   text-transform: uppercase;

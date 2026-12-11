@@ -22,7 +22,7 @@ pub fn shell(_options: LeptosOptions) -> impl IntoView {
                 // Fonts are self-hosted same-origin from /fonts/landing/
                 // (@font-face rules in style/input.css); preload only the
                 // two faces above the fold — the serif headline face and the
-                // mono body face. The crossorigin attribute is REQUIRED for
+                // body face. The crossorigin attribute is REQUIRED for
                 // as=font preloads even same-origin — without it browsers
                 // fetch twice (the preload is discarded because the font
                 // fetch is CORS-mode).
@@ -42,7 +42,7 @@ pub fn shell(_options: LeptosOptions) -> impl IntoView {
                     rel="preload"
                     type="font/woff2"
                     crossorigin="anonymous"
-                    href="/fonts/landing/dm-mono-v16-latin_latin-ext-regular.woff2"
+                    href="/fonts/landing/noto-sans-latin-8f156ea6.woff2"
                     {::leptos::tachys::html::attribute::custom::custom_attribute("as", "font")}
                 />
                 <meta name="yandex-verification" content="95bbd9366a113be4" />

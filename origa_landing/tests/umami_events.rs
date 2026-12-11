@@ -111,8 +111,8 @@ async fn font_preloads_render_clean_as_attribute() {
         "the Cormorant preload must carry as=\"font\""
     );
     assert!(
-        fonts.iter().any(|href| href.contains("dm-mono")),
-        "the DM Mono preload must carry as=\"font\""
+        fonts.iter().any(|href| href.contains("noto-sans-latin")),
+        "the Noto Sans body preload must carry as=\"font\""
     );
 }
 
