@@ -96,27 +96,41 @@ async fn kanji_animation_pause_keeps_completed_diagram_visible() {
     .await;
     assert!(svg_seen, "seeded art must render the stroke diagram svg");
 
-    // Внутри бывшей паузы: показ 1 штриха ≈ 0.4с + 0.5с запас, пауза
-    // начиналась на ≈900 мс; берём точку заметно внутри паузы.
-    gloo_timers::future::TimeoutFuture::new(1400).await;
-    tick().await;
-
-    let svg = query(&wrapper, "[data-testid=\"kanji-anim-pause\"] svg")
-        .expect("svg must remain mounted during the pause phase");
-    let rect = svg.get_bounding_client_rect();
+    // Многократная проба на окне длиннее полного старого цикла
+    // (показ 1 штриха ≈ 900 мс + пауза 1500 мс): каждая проба обязана
+    // находить смонтированную схему с ненулевым боксом. Одна проба
+    // после сна ложно-зеленела при опоздании браузерного таймера
+    // больше чем на секунду — проба уходила за правую границу паузы
+    // и не видела скрытого состояния (Low-находка ревью #2250).
+    let mut polls = 0usize;
+    let mut missed_at: Option<usize> = None;
+    for poll in 0..20 {
+        gloo_timers::future::TimeoutFuture::new(200).await;
+        tick().await;
+        polls += 1;
+        let Some(svg) = query(&wrapper, "[data-testid=\"kanji-anim-pause\"] svg") else {
+            missed_at = Some(poll);
+            break;
+        };
+        let rect = svg.get_bounding_client_rect();
+        if rect.width() <= 0.0 || rect.height() <= 0.0 {
+            missed_at = Some(poll);
+            break;
+        }
+    }
     assert!(
-        rect.width() > 0.0 && rect.height() > 0.0,
-        "the diagram must have a nonzero box during the pause; got {}x{}",
-        rect.width(),
-        rect.height()
+        missed_at.is_none(),
+        "svg must stay mounted with a nonzero box through the whole \
+         former pause window; missing at poll {:?} of {polls}",
+        missed_at
     );
     assert!(
         query(&wrapper, ".kanji-loading").is_none(),
-        "no loading state during the pause"
+        "no loading state during the pause window"
     );
     assert!(
         query(&wrapper, ".kanji-fallback").is_none(),
-        "no fallback during the pause"
+        "no fallback during the pause window"
     );
 }
 
