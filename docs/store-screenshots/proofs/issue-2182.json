@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "3b78900fe6a078e9a3b63c1c7270e115962f5951",
-  "baseCommit": "88b77cfeb01c700e58cd482f1b6481c6f3cb6db2",
-  "capturedAt": "2026-12-11T13:23:15.753Z",
+  "captureCommit": "55459554274dfdd0f792a278a9218865cc7e3559",
+  "baseCommit": "07a74e9555599e9f6efa3adc913589bf4e8b0ccf",
+  "capturedAt": "2026-12-11T16:06:31.518Z",
   "frames": {
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": true,
@@ -67,11 +67,11 @@
     },
     "onboarding-steps--step-intro--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "c6165dfa3ac7f0fdfb1ccd52eb8696a7c741a25c6bef49c73f90a5d05f0f4a1e"
+      "pixelDigest": "a122a76e4eb76c73171f5b22624833646c77426e87b66e3a3fcd03b1444139bc"
     },
     "onboarding-steps--step-intro--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "e010a565ec422c8c4628493add259666e58fcedd6c5723b87ac3db4c6f98369d"
+      "pixelDigest": "02f8cbce272f71cb563f9a9ce731d9b5f277e872570da96fd4a6617e7923d23c"
     },
     "onboarding-steps--step-jlpt--desktop--ru-RU": {
       "changed": false,
@@ -91,19 +91,19 @@
     },
     "onboarding-steps--step-progress--desktop--ru-RU": {
       "changed": false,
-      "pixelDigest": "86675edaae2ddf7cc528252e88218b68ca9942d45e991d3f63a9ac5833e9a904"
+      "pixelDigest": "062faf3a91c9abe6e25c55f791f5946634c00dfa45ee7c64053cd7e3c5f7b4d4"
     },
     "onboarding-steps--step-progress--mobile--ru-RU": {
       "changed": false,
-      "pixelDigest": "68dd31d463211d058b951c8034d9e70eff3829bfe8ad9fd39410642263439436"
+      "pixelDigest": "0e0f4f1ab6faf753f25c2b8024b8443e5e74a123a2f28e372accdfaa458473d1"
     },
     "onboarding-steps--step-summary--desktop--ru-RU": {
       "changed": false,
-      "pixelDigest": "0b72b574057ad4dfaea30a0bd3f732c8b6f8aa00c17ccc3774490fc20d4f57ce"
+      "pixelDigest": "b54349db8fabedaa7b533f57f41ce8c10052a24df12aacb0b5d907427885b707"
     },
     "onboarding-steps--step-summary--mobile--ru-RU": {
       "changed": false,
-      "pixelDigest": "2101a05a1e821f75564e0979c5ed9e9a28c913e1e79e7d02fe7c2b90d16d7378"
+      "pixelDigest": "570f4e7214f243de63cbd597758103f3b0bd451a8c734ae123b27ed5ccfc2a0d"
     },
     "sets--sets-filters--desktop--ru-RU": {
       "changed": true,
