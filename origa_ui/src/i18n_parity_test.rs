@@ -110,6 +110,26 @@ fn i18n_placeholders_match_en_in_all_locales() {
     }
 }
 
+/// RU-локаль не смешивает латинский `MB` с кириллическим `МБ` (uwuwu#2265):
+/// единица объёма в русских строках — только `МБ`.
+#[test]
+fn i18n_ru_has_no_latin_mb_in_values() {
+    let (map, _) = locale_map("ru", include_str!("../locales/ru.json"));
+    let mut offenders: Vec<String> = Vec::new();
+    for (key, value) in &map {
+        let has_latin_mb = value
+            .split(|c: char| !c.is_alphanumeric() && c != '/')
+            .any(|token| token == "MB");
+        if has_latin_mb {
+            offenders.push(key.clone());
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "ru: латинский MB в значениях: {offenders:?}"
+    );
+}
+
 /// Untranslated-гейт: значение, совпадающее с en после trim, разрешено только
 /// через allowlist. Сравнение по значению en (не перевода) — allowlist один
 /// на все локали.
