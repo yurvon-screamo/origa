@@ -1,0 +1,45 @@
+import { expect } from "@playwright/test";
+import { Then } from "../fixtures";
+
+// Геометрия полосы в показе: ячейка не уже 20px (номинал 24px),
+// число ячеек равно размеру руки (aria-valuemax), рядом видна подпись
+// «Показ 1/n» — без неё полоса читается пустым прямоугольником
+// (uwuwu#2249). Заливка в показе на первом слайде равна 0 по дизайну
+// (presentation_fill) и здесь не меряется.
+Then("полоса руки показывает ширину ячеек и подпись", async ({ page }) => {
+  const strip = page.getByTestId("acquaintance-strip");
+  await expect(strip).toBeVisible({ timeout: 15_000 });
+  const geometry = await strip.evaluate((element) => {
+    const cells = Array.from(element.querySelectorAll(":scope > div")).map(
+      (cell) => (cell as HTMLElement).clientWidth,
+    );
+    return {
+      cells,
+      total: Number(element.getAttribute("aria-valuemax") ?? "0"),
+      text: (element.textContent ?? "").trim(),
+    };
+  });
+  expect(
+    geometry.cells.length,
+    `число ячеек полосы, total=${geometry.total}`,
+  ).toBe(geometry.total);
+  for (const width of geometry.cells) {
+    expect(width, "ширина ячейки полосы в показе").toBeGreaterThanOrEqual(20);
+  }
+  expect(geometry.text, "видимая подпись полосы в показе").toMatch(
+    /\d+\s*\/\s*\d+/,
+  );
+});
+
+// Обычный урок (не рука): после пройденной карточки заливка прогресса
+// шире нуля и подпись счётчика непуста (uwuwu#2249). Новый testid на
+// заливку не заводим — селектор по классу progress-fill-core.
+Then("заливка обычного прогресса урока заполнена", async ({ page }) => {
+  const fill = page.locator(".progress-fill-core").first();
+  await expect(fill).toBeAttached({ timeout: 15_000 });
+  const width = await fill.evaluate(
+    (element) => (element as HTMLElement).clientWidth,
+  );
+  expect(width, "ширина заливки обычного прогресса").toBeGreaterThan(0);
+  await expect(page.getByTestId("lesson-progress-text")).not.toBeEmpty();
+});

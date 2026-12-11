@@ -10,7 +10,10 @@ pub(crate) fn presentation_fill(total: usize, slide_index: usize) -> Vec<u8> {
 
 /// Полоса прогресса руки: ячейка на карту, заполнение — видимый успех
 /// карты в активной подфазе (0..=3). Ячейки не исчезают: рука не «тает»
-/// (правило «Прогресс виден без таяния»).
+/// (правило «Прогресс виден без таяния»). Рядом с ячейками — видимая
+/// подпись (`label`): без неё полоса читается пустым прямоугольником
+/// (uwuwu#2249). Ячейки растут до 24px, сжимаются до пола 14px,
+/// дальше полоса скроллится внутри шапки (`overflow-x-auto`).
 #[component]
 pub fn HandProgressStrip(
     #[prop(into)] total: Signal<usize>,
@@ -27,7 +30,7 @@ pub fn HandProgressStrip(
     view! {
         <div
             data-testid="acquaintance-strip"
-            class="flex gap-1 items-center"
+            class="flex gap-1 items-center min-w-0 overflow-x-auto"
             role="progressbar"
             aria-label=move || label.get()
             aria-valuemin="0"
@@ -46,7 +49,7 @@ pub fn HandProgressStrip(
                         }
                         let percent = (filled.min(3)) as f64 / 3.0 * 100.0;
                         view! {
-                            <div class="w-6 h-2 border border-[var(--border-dark)] bg-[var(--bg-paper)] overflow-hidden">
+                            <div class="flex-1 min-w-[14px] max-w-[24px] h-2 border border-[var(--border-dark)] bg-[var(--bg-paper)] overflow-hidden">
                                 <div
                                     class="h-full bg-[var(--accent-olive)]"
                                     style=format!("width: {percent}%")
@@ -57,6 +60,9 @@ pub fn HandProgressStrip(
                     })
                     .collect_view()
             }}
+            <span class="font-mono text-[10px] shrink-0" data-testid="acquaintance-strip-label">
+                {move || label.get()}
+            </span>
         </div>
     }
 }
