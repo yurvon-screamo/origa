@@ -1,5 +1,7 @@
 use std::collections::HashSet;
 
+use futures::FutureExt as _;
+
 use crate::pages::lesson::LessonContext;
 use crate::ui_components::{MarkdownText, MarkdownVariant};
 use leptos::prelude::*;
@@ -307,18 +309,36 @@ pub fn TranslatorText(
         }
 
         // Live path: gate on tokenizer readiness (it left the startup
-        // overlay and may still be warming up). A failed load or empty
-        // tokenization settles on the plain-text render — the original
-        // string stays visible instead of a blank span.
-        match ensure_tokenizer_loaded()
-            .await
-            .and_then(|()| tokenize_text(&text_for_spawn))
-        {
-            Ok(tokens) if !tokens.is_empty() => {
-                translations.set(lookup_tokens_translations(&tokens, &lang, &text_for_spawn));
-                phase.set(TranslatorPhase::Ready);
-            },
-            _ => phase.set(TranslatorPhase::PlainText),
+        // overlay and may still be warming up). The load attempt is
+        // detached from the render (uwuwu#2250): a spawn_local owner
+        // runs `ensure_tokenizer_loaded` to a terminal state and
+        // publishes the outcome on a oneshot; this render task races
+        // that signal against the render budget. Expiring the budget
+        // drops only the receiver — the owner is a separate task and
+        // always concludes READY/FAILED, so the shared LOADING state
+        // can never wedge. Timeout or a failed load settles on the
+        // plain-text render — the original string stays visible
+        // instead of a blank span or an eternal spinner.
+        let (done_tx, done_rx) = futures::channel::oneshot::channel::<bool>();
+        spawn_local(async move {
+            let _ = done_tx.send(ensure_tokenizer_loaded().await.is_ok());
+        });
+        let mut done_rx = done_rx.fuse();
+        let mut budget = gloo_timers::future::TimeoutFuture::new(dict_render_budget_ms()).fuse();
+        let loaded = futures::select! {
+            result = done_rx => matches!(result, Ok(true)),
+            _ = budget => false,
+        };
+        if loaded {
+            match tokenize_text(&text_for_spawn) {
+                Ok(tokens) if !tokens.is_empty() => {
+                    translations.set(lookup_tokens_translations(&tokens, &lang, &text_for_spawn));
+                    phase.set(TranslatorPhase::Ready);
+                },
+                _ => phase.set(TranslatorPhase::PlainText),
+            }
+        } else {
+            phase.set(TranslatorPhase::PlainText);
         }
     });
 

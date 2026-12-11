@@ -766,7 +766,10 @@ async fn translator_waiter_budget_expires_to_plain_text_without_touching_state()
         .query_selector("[data-testid=\"translator-dict-loading\"]")
         .unwrap()
         .is_some();
-    assert!(loader_first, "до бюджета рендер показывает спиннер словарей");
+    assert!(
+        loader_first,
+        "до бюджета рендер показывает спиннер словарей"
+    );
 
     let settled_plain = crate::test_support::wait_until(
         || {

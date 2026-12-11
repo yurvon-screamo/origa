@@ -30,8 +30,7 @@ wasm_bindgen_test_configure!(run_in_browser);
 const KANJI_PAUSE: &str = "麗";
 /// 鷹 — unused by the other kanji-art tests (cache-race isolation).
 const KANJI_ERROR: &str = "鷹";
-const SVG: &str =
-    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\"><path d=\"M 20 20 L 80 80\" fill=\"none\"/></svg>";
+const SVG: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\"><path d=\"M 20 20 L 80 80\" fill=\"none\"/></svg>";
 
 struct UnreachableGuard;
 impl Drop for UnreachableGuard {
@@ -43,7 +42,9 @@ impl Drop for UnreachableGuard {
 async fn open_cache() -> web_sys::Cache {
     let window = web_sys::window().expect("no window");
     let caches = window.caches().expect("no CacheStorage");
-    let cache = JsFuture::from(caches.open(CDN_CACHE_NAME)).await.expect("caches.open resolved");
+    let cache = JsFuture::from(caches.open(CDN_CACHE_NAME))
+        .await
+        .expect("caches.open resolved");
     cache.dyn_into().expect("Cache")
 }
 
@@ -140,12 +141,9 @@ async fn kanji_animation_error_shows_text_fallback_without_square_parent() {
         .into_any()
     });
 
-    let fallback_seen = crate::test_support::wait_until(
-        || query(&wrapper, ".kanji-fallback").is_some(),
-        50,
-        100,
-    )
-    .await;
+    let fallback_seen =
+        crate::test_support::wait_until(|| query(&wrapper, ".kanji-fallback").is_some(), 50, 100)
+            .await;
     assert!(
         fallback_seen,
         "error branch must render a text fallback even with fallback=None"
@@ -154,7 +152,8 @@ async fn kanji_animation_error_shows_text_fallback_without_square_parent() {
     let fallback = query(&wrapper, ".kanji-fallback").expect("fallback rendered");
     let text = fallback.text_content().unwrap_or_default();
     assert!(
-        text.contains("Animation not available") || text.contains("Анимация для этого кандзи недоступна"),
+        text.contains("Animation not available")
+            || text.contains("Анимация для этого кандзи недоступна"),
         "fallback carries the unavailable-animation text; got: {text}"
     );
     let rect = fallback.get_bounding_client_rect();

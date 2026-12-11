@@ -46,8 +46,7 @@ fn test_state_override() -> Option<u8> {
 /// Effective lifecycle state: the test cell when forced, otherwise the
 /// real `TOKENIZER_STATE`.
 fn effective_tokenizer_state() -> u8 {
-    test_state_override()
-        .unwrap_or_else(|| TOKENIZER_STATE.load(Ordering::Acquire))
+    test_state_override().unwrap_or_else(|| TOKENIZER_STATE.load(Ordering::Acquire))
 }
 
 /// Whether the dictionary counts as ready. A forced test state is
@@ -75,7 +74,7 @@ fn try_claim_tokenizer_load() -> bool {
     if test_state_override().is_some() {
         return match effective_tokenizer_state() {
             TOKENIZER_IDLE | TOKENIZER_FAILED => {
-                set_tokenizer_state(TOKENIZER_LOADING, Ordering::AcqRel);
+                set_tokenizer_state(TOKENIZER_LOADING, Ordering::Release);
                 true
             },
             _ => false,
