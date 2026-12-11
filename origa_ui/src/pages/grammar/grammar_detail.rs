@@ -478,7 +478,7 @@ pub fn GrammarDetail() -> impl IntoView {
                                 let rule = grammar_rule?;
                                 let user = current_user.get()?;
                                 Some(view! {
-                                    <div class="grammar-detail-desktop">
+                                    <div class="grammar-detail-desktop grammar-detail-practice">
                                         <div class="grammar-detail-section-card">
                                             <div class="grammar-detail-section-title">{practice_title}</div>
                                             <GrammarPracticeSession
