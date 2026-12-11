@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-11T10:26:52.359629+00:00",
-  "source": "harness-run",
-  "label": "task-2257-store2,task-2257-store2-en",
+  "generatedAt": "2026-12-11T11:36:42.436702+00:00",
+  "source": "repo-baseline",
+  "label": "repo-baseline",
   "entries": [
     {
       "id": "app-store/ipad-words-ru",
@@ -232,7 +232,7 @@
       "id": "rustore/onboarding-jlpt-ru",
       "store": "rustore",
       "file": "rustore/onboarding-jlpt--ru.png",
-      "sha256": "012aaafbdb0dbbf39428140b8bb61eb2e846f113cef37191ae8a873baeab51b0",
+      "sha256": "84ef5cba9e01db6f9d0d3e4aeb3a44668f534dc72ff43bde354a04288271dc7d",
       "bytes": 350927,
       "width": 390,
       "height": 844,
@@ -241,8 +241,8 @@
       "locale": "ru-RU",
       "channel": null,
       "proof": "stamped",
-      "capturedAt": "2026-12-11T10:25:24.898Z",
-      "commit": "6d5f0a60a747984cd20822005b967dadc6441ea0"
+      "capturedAt": "2026-12-11T11:34:33.668Z",
+      "commit": "a4d24d743119f07044ef7c376652f5927dc9db31"
     },
     {
       "id": "rustore/phone-home-ru",
