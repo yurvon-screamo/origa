@@ -14,12 +14,7 @@ import {
   type RubyInkBox,
 } from "./kinsoku.ts";
 
-function ink(
-  left: number,
-  right: number,
-  top = 0,
-  bottom = 10,
-): RubyInkBox {
+function ink(left: number, right: number, top = 0, bottom = 10): RubyInkBox {
   return { left, right, top, bottom };
 }
 
