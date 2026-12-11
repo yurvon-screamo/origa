@@ -151,7 +151,9 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--attempt", type=int, default=1)
     parser.add_argument(
-        "--version", choices=("v1", "v2", "v3"), default="v3",
+        "--version",
+        choices=("v1", "v2", "v3"),
+        default="v3",
         help="audio key namespace; v3 is the corpus regenerated after uwuwu#2035 round 2",
     )
     parser.add_argument(
