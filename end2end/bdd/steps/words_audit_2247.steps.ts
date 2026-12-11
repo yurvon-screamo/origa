@@ -94,7 +94,7 @@ Then(
   "шкалы и действия детали слова видны на мобильной ширине",
   async ({ page }) => {
     const wordsPage = new WordsPage(page);
-    await wordsPage.expectMobileDetailActionsVisible();
+    await wordsPage.expectDetailActionsVisible();
   },
 );
 
@@ -102,7 +102,7 @@ Then(
   "шкалы и действия детали слова видны на десктопной ширине",
   async ({ page }) => {
     const wordsPage = new WordsPage(page);
-    await wordsPage.expectMobileDetailActionsVisible();
+    await wordsPage.expectDetailActionsVisible();
   },
 );
 
@@ -114,7 +114,7 @@ Then(
   "шкалы и действия детали слова видны на границе 1024px",
   async ({ page }) => {
     const wordsPage = new WordsPage(page);
-    await wordsPage.expectMobileDetailActionsVisible();
+    await wordsPage.expectDetailActionsVisible();
   },
 );
 
