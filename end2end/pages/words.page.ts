@@ -170,8 +170,7 @@ export class WordsPage extends BasePage {
       'input[type="file"][accept*="audio"]',
     );
     this.longRecordStartBtn = page.getByTestId("words-long-record-start-btn");
-    // The dropzone carries no testid; its dashed border is the stable hook.
-    this.audioDropZone = this.drawer.locator("div.border-dashed").first();
+    this.audioDropZone = page.getByTestId("words-audio-drop-zone");
 
     // Word detail (uwuwu#2264)
     this.wordDetailFsrs = page.getByTestId("word-detail-fsrs");
@@ -637,16 +636,13 @@ export class WordsPage extends BasePage {
   }
 
   /**
-   * On the mobile width the word detail must carry the same scales and
-   * actions as desktop — visibly, and with every box inside the viewport
+   * At whatever width the page currently has, the word detail must carry
+   * its scales and actions visibly, with every box inside the viewport
    * (the top bar squeezed past the right edge is the known failure mode).
    */
-  async expectMobileDetailActionsVisible(): Promise<void> {
+  async expectDetailActionsVisible(): Promise<void> {
     const viewport = this.page.viewportSize();
-    expect(
-      viewport,
-      "viewport размера мобильной ширины не задан",
-    ).not.toBeNull();
+    expect(viewport, "размер вьюпорта не задан").not.toBeNull();
     const targets: Array<[string, Locator]> = [
       ["шкалы FSRS", this.wordDetailFsrs],
       ["избранное", this.wordDetailFavoriteBtn],
@@ -655,7 +651,7 @@ export class WordsPage extends BasePage {
       ["хлебные крошки", this.wordDetailBreadcrumbs],
     ];
     for (const [name, locator] of targets) {
-      await expect(locator, `${name}: скрыт на мобильной ширине`).toBeVisible({
+      await expect(locator, `${name}: скрыт на текущей ширине`).toBeVisible({
         timeout: 5000,
       });
       const box = await locator.boundingBox();
