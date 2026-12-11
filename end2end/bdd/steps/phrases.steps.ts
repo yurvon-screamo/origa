@@ -3,10 +3,10 @@ import { When, Then } from "../fixtures";
 import { PhrasesPage, WordsPage } from "../../pages";
 import { waitUntilStable } from "../../helpers/wait";
 import {
-  allowedPitchEm,
   measureRubyGap,
   measureRubyOverlap,
   measureRubySegments,
+  measureWordPitch,
 } from "../../helpers/kinsoku.ts";
 
 When("пользователь открывает страницу фраз", async ({ page }) => {
@@ -163,24 +163,31 @@ Then("между аннотациями фразы есть зазор", async (
 Then("шаг глифов слов фразы не шире нормы", async ({ page }) => {
   const card = await kanjiPhraseCard(page);
   const segments = await measureRubySegments(card);
-  const words = segments.filter(
-    (seg) => seg.surface.length >= 2 && /^[\u4E00-\u9FFF]+$/u.test(seg.surface),
-  );
+  const surfaces = [
+    ...new Set(
+      segments
+        .filter(
+          (seg) =>
+            seg.surface.length >= 2 &&
+            /^[\u4E00-\u9FFF]+$/u.test(seg.surface),
+        )
+        .map((seg) => seg.surface),
+    ),
+  ];
   expect(
-    words.length,
+    surfaces.length,
     "на карточке фразы нет много кандзи сегментов — шаг не измерим",
   ).toBeGreaterThan(0);
-  for (const seg of words) {
-    const pitch = seg.widthPx / seg.surface.length / seg.basePx;
-    const allowed = allowedPitchEm(
-      seg.reading.length,
-      seg.surface.length,
-      seg.basePx,
+  const reports = await measureWordPitch(card, surfaces);
+  for (const report of reports) {
+    expect(report.found, `слово ${report.word} не найдено на карточке`).toBe(
+      true,
     );
+    if (report.pitchEm === null) continue;
     expect(
-      pitch,
-      `средний шаг слова ${seg.surface} (${seg.reading}) шире нормы`,
-    ).toBeLessThanOrEqual(allowed);
+      report.pitchEm,
+      `средний шаг слова ${report.word} шире нормы ${report.allowedEm}em`,
+    ).toBeLessThanOrEqual(report.allowedEm);
   }
 });
 
