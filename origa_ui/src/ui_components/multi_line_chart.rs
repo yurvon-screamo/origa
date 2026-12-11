@@ -65,6 +65,98 @@ fn format_axis_value(v: f64) -> String {
     }
 }
 
+fn format_axis_value_with_suffix(v: f64, suffix: &str) -> String {
+    format!("{}{suffix}", format_axis_value(v))
+}
+
+/// Отображаемый домен графика (uwuwu#2263): единые «красивые» деления с
+/// равным шагом питают подписи, линию и точки — раньше каждая из трёх
+/// частей пересчитывала границы из сырого диапазона независимо.
+struct DisplayDomain {
+    low: f64,
+    high: f64,
+    ticks: Vec<f64>,
+    inset: f64,
+}
+
+fn nice_step(raw: f64) -> f64 {
+    if !raw.is_finite() || raw <= 0.0 {
+        return 1.0;
+    }
+    let magnitude = 10f64.powf(raw.log10().floor());
+    let normalized = raw / magnitude;
+    let nice = if normalized <= 1.0 {
+        1.0
+    } else if normalized <= 2.0 {
+        2.0
+    } else if normalized <= 5.0 {
+        5.0
+    } else {
+        10.0
+    };
+    nice * magnitude
+}
+
+fn compute_display_domain(lines: &[ChartLine], chart_height: u32) -> DisplayDomain {
+    let inset = (chart_height as f64 * 0.05).max(6.0);
+    let (min_val, max_val) = compute_global_bounds(lines);
+    let has_data = lines.iter().any(|line| !line.data.is_empty());
+    if !has_data {
+        return DisplayDomain {
+            low: 0.0,
+            high: 1.0,
+            ticks: Vec::new(),
+            inset,
+        };
+    }
+    // Плоский ряд: одно деление в значении — исключение из общего правила
+    // «деления на каждом шаге от границы до границы» (L3 ревью плана).
+    if (max_val - min_val).abs() < f64::EPSILON {
+        let step = if min_val.abs() < f64::EPSILON {
+            1.0
+        } else {
+            nice_step(min_val.abs() / 4.0)
+        };
+        return DisplayDomain {
+            low: min_val - step,
+            high: min_val + step,
+            ticks: vec![min_val],
+            inset,
+        };
+    }
+    let step = nice_step((max_val - min_val) / 4.0);
+    let low = (min_val / step).floor() * step;
+    let mut high = (max_val / step).ceil() * step;
+    if high <= low {
+        high = low + step;
+    }
+    let intervals = ((high - low) / step).round() as usize;
+    let ticks = (0..=intervals)
+        .map(|index| low + index as f64 * step)
+        .collect();
+    DisplayDomain {
+        low,
+        high,
+        ticks,
+        inset,
+    }
+}
+
+/// Позиция значения по вертикали. `use_inset` — true для линии и точек
+/// (внутренний прямоугольник с запасом от краёв области осей), false для
+/// делений (крайние деления стоят на границах области осей).
+fn value_to_y(value: f64, domain: &DisplayDomain, chart_height: u32, use_inset: bool) -> f64 {
+    let mut top = PADDING_TOP as f64;
+    let mut bottom = PADDING_TOP as f64 + chart_height as f64;
+    if use_inset {
+        top += domain.inset;
+        bottom -= domain.inset;
+    }
+    let range = (domain.high - domain.low).max(f64::EPSILON);
+    let ratio = ((value - domain.low) / range).clamp(0.0, 1.0);
+    bottom - ratio * (bottom - top)
+}
+
 /// Select X-axis ticks: cap the candidates by count, then thin them by gap.
 /// The last point always stays; the first is never labelled unless it is the
 /// only point, because a centered label at `PADDING_LEFT` covers the Y ticks.
@@ -204,6 +296,89 @@ mod tests {
     fn empty_series_has_no_x_ticks() {
         assert!(select_x_labels(&[], 480).is_empty());
     }
+
+    fn lines_with(values: &[f64]) -> Vec<ChartLine> {
+        vec![ChartLine {
+            data: values
+                .iter()
+                .enumerate()
+                .map(|(index, value)| (format!("точка {index}"), *value))
+                .collect(),
+            color: "#000".into(),
+            label: "серия".into(),
+        }]
+    }
+
+    #[test]
+    fn display_domain_for_accuracy_range_uses_equal_nice_steps() {
+        // Arrange
+        let lines = lines_with(&[66.0, 83.0, 100.0]);
+        // Act
+        let domain = compute_display_domain(&lines, 208);
+        // Assert
+        assert_eq!(domain.low, 60.0);
+        assert_eq!(domain.high, 100.0);
+        assert_eq!(domain.ticks, vec![60.0, 70.0, 80.0, 90.0, 100.0]);
+    }
+
+    #[test]
+    fn display_domain_for_activity_range_uses_nice_step_of_five_hundred() {
+        // Arrange
+        let lines = lines_with(&[0.0, 622.0, 1900.0]);
+        // Act
+        let domain = compute_display_domain(&lines, 208);
+        // Assert
+        assert_eq!(domain.low, 0.0);
+        assert_eq!(domain.high, 2000.0);
+        assert_eq!(domain.ticks, vec![0.0, 500.0, 1000.0, 1500.0, 2000.0]);
+    }
+
+    #[test]
+    fn display_domain_flat_series_has_single_tick_at_value() {
+        // Arrange
+        let lines = lines_with(&[42.0, 42.0, 42.0]);
+        // Act
+        let domain = compute_display_domain(&lines, 208);
+        // Assert: одно деление — исключение из общего правила «деления на каждом шаге».
+        assert_eq!(domain.ticks, vec![42.0]);
+        assert!(domain.low < 42.0 && domain.high > 42.0);
+    }
+
+    #[test]
+    fn display_domain_empty_input_falls_back_without_ticks() {
+        // Arrange / Act
+        let domain = compute_display_domain(&[], 208);
+        // Assert
+        assert_eq!((domain.low, domain.high), (0.0, 1.0));
+        assert!(domain.ticks.is_empty());
+    }
+
+    #[test]
+    fn display_domain_max_point_sits_inside_inset_rect() {
+        // Arrange
+        let lines = lines_with(&[66.0, 100.0]);
+        let domain = compute_display_domain(&lines, 208);
+        // Act
+        let y_max = value_to_y(100.0, &domain, 208, true);
+        let y_min = value_to_y(66.0, &domain, 208, true);
+        // Assert: строго внутри области осей, с запасом inset от её краёв.
+        let inner_top = PADDING_TOP as f64 + domain.inset;
+        let inner_bottom = PADDING_TOP as f64 + 208.0 - domain.inset;
+        assert!(y_max >= inner_top && y_max < PADDING_TOP as f64 + 208.0);
+        assert!(y_max < inner_bottom);
+        assert!(y_min > inner_top && y_min <= inner_bottom);
+        assert!(
+            y_max > PADDING_TOP as f64,
+            "точка максимума не на верхней оси"
+        );
+    }
+
+    #[test]
+    fn axis_value_with_percent_suffix_keeps_k_formatting() {
+        assert_eq!(format_axis_value_with_suffix(100.0, "%"), "100%");
+        assert_eq!(format_axis_value_with_suffix(2500.0, ""), "2.5k");
+        assert_eq!(format_axis_value_with_suffix(1500.0, "%"), "1.5k%");
+    }
 }
 
 #[component]
@@ -214,6 +389,7 @@ pub fn MultiLineChart(
     #[prop(optional, into)] class: Signal<String>,
     #[prop(optional, into)] test_id: Signal<String>,
     #[prop(optional, into)] empty_text: Signal<String>,
+    #[prop(optional, into)] value_suffix: Signal<String>,
 ) -> impl IntoView {
     let test_id_val = move || {
         let val = test_id.get();
@@ -224,28 +400,11 @@ pub fn MultiLineChart(
     let chart_height = height - PADDING_TOP - PADDING_BOTTOM;
 
     let y_ticks = move || {
-        let (min_val, max_val) = compute_global_bounds(&lines.get());
-
-        if (max_val - min_val).abs() < 0.001 {
-            let y = PADDING_TOP as f64 + chart_height as f64 / 2.0;
-            return vec![(y, min_val)];
-        }
-
-        let tick_count = if chart_height < 100 {
-            2
-        } else if chart_height < 160 {
-            3
-        } else {
-            4
-        };
-
-        (0..=tick_count)
-            .map(|i| {
-                let ratio = i as f64 / tick_count as f64;
-                let y = PADDING_TOP as f64 + chart_height as f64 * (1.0 - ratio);
-                let value = min_val + (max_val - min_val) * ratio;
-                (y, value)
-            })
+        let domain = compute_display_domain(&lines.get(), chart_height);
+        domain
+            .ticks
+            .iter()
+            .map(|value| (value_to_y(*value, &domain, chart_height, false), *value))
             .collect::<Vec<_>>()
     };
 
@@ -266,8 +425,7 @@ pub fn MultiLineChart(
 
     let polyline_data = move || {
         let all_lines = lines.get();
-        let (min_val, max_val) = compute_global_bounds(&all_lines);
-        let range = (max_val - min_val).max(1.0);
+        let domain = compute_display_domain(&all_lines, chart_height);
 
         all_lines
             .into_iter()
@@ -294,8 +452,7 @@ pub fn MultiLineChart(
                         } else {
                             PADDING_LEFT as f64 + i as f64 * step_x
                         };
-                        let y = PADDING_TOP as f64 + chart_height as f64
-                            - ((value - min_val) / range) * chart_height as f64;
+                        let y = value_to_y(*value, &domain, chart_height, true);
                         (x, y)
                     })
                     .collect();
@@ -317,8 +474,7 @@ pub fn MultiLineChart(
 
     let circle_data = move || {
         let all_lines = lines.get();
-        let (min_val, max_val) = compute_global_bounds(&all_lines);
-        let range = (max_val - min_val).max(1.0);
+        let domain = compute_display_domain(&all_lines, chart_height);
 
         let mut result = Vec::new();
 
@@ -340,8 +496,7 @@ pub fn MultiLineChart(
                 } else {
                     PADDING_LEFT as f64 + i as f64 * step_x
                 };
-                let y = PADDING_TOP as f64 + chart_height as f64
-                    - ((value - min_val) / range) * chart_height as f64;
+                let y = value_to_y(*value, &domain, chart_height, true);
 
                 result.push(CircleData {
                     color: line.color.clone(),
@@ -417,6 +572,7 @@ pub fn MultiLineChart(
                         each=move || y_ticks()
                         key=|(_, v)| v.to_bits()
                         children=move |(y, value)| {
+                            let suffix = value_suffix.get();
                             view! {
                                 <text
                                     data-testid="chart-y-label"
@@ -428,7 +584,7 @@ pub fn MultiLineChart(
                                     font-size=LABEL_FONT_SIZE
                                     font-family="IBM Plex Mono"
                                 >
-                                    {format_axis_value(value)}
+                                    {format_axis_value_with_suffix(value, &suffix)}
                                 </text>
                             }
                         }
