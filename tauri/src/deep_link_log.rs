@@ -82,6 +82,45 @@ mod tests {
     }
 
     #[test]
+    fn url_with_both_query_and_fragment_is_cut_at_the_first_delimiter() {
+        // Arrange & Act & Assert: whichever of '?' / '#' comes first ends
+        // the log-safe head; the other (and its secret) is dropped with it.
+        assert_eq!(
+            summarize_url("origa://auth/callback?code=SECRET#access_token=TOKEN"),
+            "origa://auth/callback"
+        );
+        assert_eq!(
+            summarize_url("origa://auth/callback#access_token=TOKEN?code=SECRET"),
+            "origa://auth/callback"
+        );
+    }
+
+    #[test]
+    fn url_with_unicode_path_keeps_the_path_and_drops_the_query() {
+        let summary = summarize_url("origa://auth/行動?code=SECRET");
+        assert_eq!(summary, "origa://auth/行動");
+        assert!(!summary.contains("SECRET"));
+    }
+
+    #[test]
+    fn payload_that_is_a_json_string_not_a_list_logs_only_its_byte_length() {
+        let summary = summarize_payload(r#""origa://auth/callback?code=SECRET""#);
+        assert_eq!(summary, "unparseable payload (35 bytes)");
+        assert!(!summary.contains("SECRET"));
+        assert!(!summary.contains("code="));
+    }
+
+    #[test]
+    fn empty_payload_list_reports_zero_urls() {
+        assert_eq!(summarize_payload("[]"), "0 url(s): ");
+    }
+
+    #[test]
+    fn payload_containing_an_empty_url_uses_the_placeholder() {
+        assert_eq!(summarize_payload(r#"[""]"#), "1 url(s): (empty)");
+    }
+
+    #[test]
     fn unparseable_payload_contributes_only_its_byte_length() {
         let summary = summarize_payload("not json with SECRET inside");
         assert_eq!(summary, "unparseable payload (27 bytes)");

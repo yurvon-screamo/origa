@@ -74,6 +74,15 @@ fn deep_link_handler_logs_only_summarized_values() {
         block.contains("payload.len()"),
         "the parse-failure line must carry only the payload byte length"
     );
+    // The summary variable must actually reach both receipt lines
+    // (definition + logcat line + tracing line), not just be computed:
+    // variant A keeps the delivery diagnostics, it does not blank them.
+    assert_eq!(
+        block.matches("payload_summary").count(),
+        3,
+        "payload_summary must be logged by both the logcat line and the \
+         tracing line (one definition, two uses)"
+    );
 
     // Positive: functional delivery unchanged — emit carries the raw URL.
     assert!(
