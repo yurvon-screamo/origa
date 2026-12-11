@@ -3738,6 +3738,53 @@ rt {
   width: 100%;
 }
 
+/* ADR-027 height chain for the non-sidebar onboarding route, scoped to
+   onboarding only: the shared PageLayout/CardLayout stay untouched so the
+   sidebar branch keeps its current geometry byte for byte. The chain makes
+   .onboarding-container a full-height column; the step body centers in the
+   free space and the sticky action row lands at the bottom by construction
+   on short steps (long steps grow the column and scroll as before). */
+[data-testid="onboarding-page"] {
+  flex: 1;
+  min-height: 0;
+}
+
+[data-testid="onboarding-page"] > div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+[data-testid="onboarding-card"] {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+[data-testid="onboarding-card"] > .card-layout-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.onboarding-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.onboarding-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+}
+
 /* The onboarding wizard scrolls the viewport itself (no inner scroll
    container). Pin the already-rendered action row to the viewport bottom
    so long steps keep BACK/NEXT reachable. Like .bottom-tab-bar, the bar
