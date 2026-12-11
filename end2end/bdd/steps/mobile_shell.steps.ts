@@ -184,20 +184,6 @@ Then("подсказка шага темпа видна после прокру�
 Then(
   "элемент {string} заканчивается выше полосы онбординга с зазором",
   async ({ page }, testId: string) => {
-    const size = await viewport(page);
-    const atTop = await page.evaluate((id) => {
-      const el = document.querySelector(`[data-testid="${id}"]`);
-      const bar = document.querySelector('[data-testid="onboarding-actions"]');
-      if (!el || !bar) return null;
-      const er = el.getBoundingClientRect();
-      const br = bar.getBoundingClientRect();
-      return { elBottom: er.bottom, barTop: br.top };
-    }, testId);
-    if (atTop) {
-      console.log(
-        `[probe-2248] ${testId} at scrollTop: elBottom=${Math.round(atTop.elBottom)} barTop=${Math.round(atTop.barTop)} overlap=${Math.round(atTop.elBottom - atTop.barTop)}`,
-      );
-    }
     await page.evaluate(() =>
       window.scrollTo(0, document.documentElement.scrollHeight),
     );
@@ -209,9 +195,6 @@ Then(
         document.documentElement.clientHeight,
     );
     const gap = bar.y - (el.y + el.height);
-    console.log(
-      `[probe-2248] ${testId}: elBottom=${Math.round(el.y + el.height)} barTop=${Math.round(bar.y)} barHeight=${Math.round(bar.height)} gap=${Math.round(gap)} viewport=${size.width}x${size.height} scrollable=${scrollable}`,
-    );
     expect(
       el.y,
       `${testId} must be above the viewport fold at max scroll`,
@@ -268,7 +251,6 @@ Then("фон экрана согласия полностью непрозрач
       alpha = slash.length === 2 ? Number.parseFloat(slash[1]) : 1;
     }
   }
-  console.log(`[probe-2248] consent overlay background=${bg} alpha=${alpha}`);
   expect(
     alpha,
     "consent overlay background must be fully opaque (alpha 1), so the shell navigation does not show through",
