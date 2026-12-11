@@ -586,9 +586,7 @@ export class WordsPage extends BasePage {
       if (transparent(computed.borderTopColor)) return false;
       // A visible border must differ from the drawer surface itself.
       const drawer = el.closest('[data-testid="words-add-drawer"]');
-      const surface = drawer
-        ? getComputedStyle(drawer).backgroundColor
-        : "";
+      const surface = drawer ? getComputedStyle(drawer).backgroundColor : "";
       return computed.borderTopColor !== surface;
     });
     expect(
@@ -641,7 +639,10 @@ export class WordsPage extends BasePage {
    */
   async expectMobileDetailActionsVisible(): Promise<void> {
     const viewport = this.page.viewportSize();
-    expect(viewport, "viewport размера мобильной ширины не задан").not.toBeNull();
+    expect(
+      viewport,
+      "viewport размера мобильной ширины не задан",
+    ).not.toBeNull();
     const targets: Array<[string, Locator]> = [
       ["шкалы FSRS", this.wordDetailFsrs],
       ["избранное", this.wordDetailFavoriteBtn],
@@ -659,7 +660,9 @@ export class WordsPage extends BasePage {
         box!.x + box!.width,
         `${name}: правый край ${box!.x + box!.width}px за вьюпортом ${viewport!.width}px`,
       ).toBeLessThanOrEqual(viewport!.width + 1);
-      expect(box!.x, `${name}: левый край за вьюпортом`).toBeGreaterThanOrEqual(-1);
+      expect(box!.x, `${name}: левый край за вьюпортом`).toBeGreaterThanOrEqual(
+        -1,
+      );
     }
   }
 
