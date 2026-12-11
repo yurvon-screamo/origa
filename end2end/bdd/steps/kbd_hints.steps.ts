@@ -10,6 +10,7 @@ interface HintMeasure {
   corner: boolean;
   gap: number | null;
   gapThreshold: number | null;
+  hintBelowLabel: boolean;
   rightInset: number | null;
   contrast: number;
   fontSize: number | null;
@@ -86,15 +87,19 @@ async function measureHints(page: import("@playwright/test").Page) {
     };
     // Right edge of the label glyphs that precede the hint inside its
     // button on the hint's own visual line (Range over the real text
-    // nodes). Null when no label glyph shares the line.
-    const labelRight = (
+    // nodes), plus the bottom of all preceding label glyphs: at narrow
+    // widths a multiline button legitimately wraps the hint onto the
+    // next line, where a gap is not the right measure (uwuwu#2254 C1).
+    // Nulls when no label glyph precedes the hint.
+    const labelExtent = (
       button: HTMLElement,
       hint: HTMLElement,
       hintRect: DOMRect,
-    ): number | null => {
+    ): { right: number | null; maxBottom: number | null } => {
       const preceding = Node.DOCUMENT_POSITION_FOLLOWING;
       const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
       let right: number | null = null;
+      let maxBottom: number | null = null;
       let textNode = walker.nextNode();
       while (textNode) {
         const isLabelGlyph =
@@ -105,6 +110,10 @@ async function measureHints(page: import("@playwright/test").Page) {
           const range = document.createRange();
           range.selectNodeContents(textNode);
           for (const rect of range.getClientRects()) {
+            maxBottom =
+              maxBottom === null
+                ? rect.bottom
+                : Math.max(maxBottom, rect.bottom);
             const onHintLine =
               rect.bottom > hintRect.top && rect.top < hintRect.bottom;
             if (onHintLine) {
@@ -114,7 +123,7 @@ async function measureHints(page: import("@playwright/test").Page) {
         }
         textNode = walker.nextNode();
       }
-      return right;
+      return { right, maxBottom };
     };
     const isVisible = (hint: HTMLElement): boolean => {
       const rect = hint.getBoundingClientRect();
@@ -128,18 +137,30 @@ async function measureHints(page: import("@playwright/test").Page) {
     const measureHint = (hint: HTMLElement) => {
       const button = hint.closest("button");
       const hintRect = hint.getBoundingClientRect();
+      // A long hint can itself wrap ("[2] /" + "[ПРОБЕЛ]"): the gap is
+      // measured to its first line fragment, not the union box whose
+      // left edge belongs to the last fragment.
+      const hintRange = document.createRange();
+      hintRange.selectNodeContents(hint);
+      const fragments = [...hintRange.getClientRects()].sort(
+        (a, b) => a.top - b.top || a.left - b.left,
+      );
+      const hintFirst = fragments[0] ?? hintRect;
       const style = getComputedStyle(hint);
       const corner = style.position === "absolute";
       let gap: number | null = null;
       let rightInset: number | null = null;
       let fontSize: number | null = null;
+      let hintBelowLabel = false;
       if (button) {
         fontSize = Number.parseFloat(getComputedStyle(button).fontSize);
         if (corner) {
           rightInset = button.getBoundingClientRect().right - hintRect.right;
         } else {
-          const right = labelRight(button, hint, hintRect);
-          gap = right === null ? null : hintRect.left - right;
+          const extent = labelExtent(button, hint, hintFirst);
+          gap = extent.right === null ? null : hintFirst.left - extent.right;
+          hintBelowLabel =
+            extent.maxBottom !== null && hintFirst.top >= extent.maxBottom - 1;
         }
       }
       return {
@@ -149,6 +170,7 @@ async function measureHints(page: import("@playwright/test").Page) {
         corner,
         gap,
         gapThreshold: fontSize === null ? null : fontSize * 0.25,
+        hintBelowLabel,
         rightInset,
         contrast: effective(hint),
         fontSize,
@@ -184,7 +206,7 @@ async function assertHintsMeasure(page: import("@playwright/test").Page) {
           `${row.buttonTestId}: угловая подсказка у края кнопки (inset=${row.rightInset})`,
         );
       }
-    } else if (row.inButton) {
+    } else if (row.inButton && !row.hintBelowLabel) {
       if (row.gap === null) {
         failures.push(
           `${row.buttonTestId}: не найдена подпись перед подсказкой ${row.hintText}`,
