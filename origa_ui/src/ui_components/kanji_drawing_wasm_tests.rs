@@ -4,8 +4,10 @@
 //! stroke-progress label is GONE (removed at the owner's request,
 //! 11.11 — on wide viewports the canvas box is invisible against the
 //! card, so the corner chip read as a floating label in empty space).
-//! The contract pins the removal: with the art resolved, the block
-//! renders ONLY the canvas — no progress label, no stage wrapper.
+//! The contract pins the removal plus the controls contract
+//! (uwuwu#2253): with the art resolved, the block renders the canvas,
+//! an instruction line and the Clear/Hint controls — no progress
+//! label, no stage wrapper, and no Skip without an `on_skip` prop.
 //!
 //! The label used to render only in the non-error branch, which needs
 //! the kanji art to resolve. Deterministic offline setup (the
@@ -156,7 +158,7 @@ async fn drawing_canvas_has_a_visible_boundary() {
 }
 
 #[wasm_bindgen_test]
-async fn drawing_block_renders_no_stroke_progress_label() {
+async fn drawing_block_renders_controls_without_progress_label() {
     reset_kanji_art_state();
     clear_cdn_unreachable();
     mark_cdn_unreachable("test");
@@ -224,6 +226,152 @@ async fn drawing_block_renders_no_stroke_progress_label() {
         wrapper.inner_html()
     );
 
+    // uwuwu#2253 controls contract (same mount, art resolved): the
+    // instruction line renders, Clear starts disabled (nothing to
+    // clear yet), Hint is available immediately (it shows the whole
+    // outline before the first stroke), and there is no Skip button
+    // because this mount passes no `on_skip` prop.
+    let controls_ready = wait_for(|| {
+        let hint = wrapper.query_selector("[data-testid=\"drawing-hint-btn\"]");
+        let clear = wrapper.query_selector("[data-testid=\"drawing-clear-btn\"]");
+        let instruction = wrapper.query_selector(".kanji-drawing-instruction");
+        matches!((hint, clear, instruction), (Ok(Some(_)), Ok(Some(_)), Ok(Some(_))))
+    })
+    .await;
+    assert!(
+        controls_ready,
+        "instruction, Clear and Hint controls must render; DOM: {}",
+        wrapper.inner_html()
+    );
+
+    let hint_btn = wrapper
+        .query_selector("[data-testid=\"drawing-hint-btn\"]")
+        .unwrap()
+        .expect("hint button");
+    assert!(
+        !hint_btn
+            .dyn_ref::<web_sys::HtmlButtonElement>()
+            .expect("hint is a button")
+            .disabled(),
+        "Hint must be enabled right after the art resolves"
+    );
+    let clear_btn = wrapper
+        .query_selector("[data-testid=\"drawing-clear-btn\"]")
+        .unwrap()
+        .expect("clear button");
+    assert!(
+        clear_btn
+            .dyn_ref::<web_sys::HtmlButtonElement>()
+            .expect("clear is a button")
+            .disabled(),
+        "Clear must start disabled: no completed stroke and no draft yet"
+    );
+    let instruction = wrapper
+        .query_selector(".kanji-drawing-instruction")
+        .unwrap()
+        .expect("instruction line");
+    assert!(
+        instruction
+            .text_content()
+            .is_some_and(|text| !text.trim().is_empty()),
+        "the instruction line must carry text"
+    );
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"drawing-skip-btn\"]")
+            .unwrap()
+            .is_none(),
+        "no Skip button without an on_skip prop; DOM: {}",
+        wrapper.inner_html()
+    );
+
     purge_kanji_art(&cache, &art_path).await;
     reset_kanji_art_state();
+}
+
+/// uwuwu#2253 error branch: when the art cannot load, Clear/Hint have
+/// nothing to act on and must not render — but Skip (lesson mount)
+/// stays as the only way out of the dead end.
+#[wasm_bindgen_test]
+async fn drawing_error_keeps_skip_without_clear_or_hint() {
+    reset_kanji_art_state();
+    clear_cdn_unreachable();
+    mark_cdn_unreachable("test");
+    let _guard = UnreachableGuard;
+
+    let cache = open_cache().await;
+    let art_path = format!("kanji_animations/{}.svg", urlencoding::encode(KANJI));
+    purge_kanji_art(&cache, &art_path).await;
+
+    let executor_wrapper = crate::test_support::create_wrapper();
+    crate::test_support::mount_to_wrapper(&executor_wrapper, move || {
+        view! { <div data-testid="kanji-drawing-test-executor"></div> }.into_any()
+    });
+
+    let skipped = RwSignal::new(false);
+    let wrapper = crate::test_support::create_wrapper();
+    crate::test_support::mount_with_i18n(&wrapper, move || {
+        let on_skip = Callback::new(move |_: ()| skipped.set(true));
+        view! {
+            <KanjiDrawingPractice
+                kanji={KANJI.to_string()}
+                test_id="drawing"
+                on_skip=on_skip
+            />
+        }
+        .into_any()
+    });
+
+    let error_shown = wait_for(|| {
+        wrapper
+            .query_selector(".kanji-drawing-error")
+            .is_ok_and(|el| el.is_some())
+    })
+    .await;
+    assert!(
+        error_shown,
+        "the error branch must render when no art resolves; DOM: {}",
+        wrapper.inner_html()
+    );
+    let skip_shown = wait_for(|| {
+        wrapper
+            .query_selector("[data-testid=\"drawing-skip-btn\"]")
+            .is_ok_and(|el| el.is_some())
+    })
+    .await;
+    assert!(
+        skip_shown,
+        "Skip must stay visible in the error branch; DOM: {}",
+        wrapper.inner_html()
+    );
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"drawing-clear-btn\"]")
+            .unwrap()
+            .is_none()
+            && wrapper
+                .query_selector("[data-testid=\"drawing-hint-btn\"]")
+                .unwrap()
+                .is_none(),
+        "Clear/Hint must not render in the error branch; DOM: {}",
+        wrapper.inner_html()
+    );
+    assert!(
+        wrapper
+            .query_selector(".kanji-drawing-instruction")
+            .unwrap()
+            .is_none(),
+        "the instruction line hides in the error branch; DOM: {}",
+        wrapper.inner_html()
+    );
+
+    wrapper
+        .query_selector("[data-testid=\"drawing-skip-btn\"]")
+        .unwrap()
+        .expect("skip button")
+        .dyn_into::<web_sys::HtmlElement>()
+        .unwrap()
+        .click();
+    tick().await;
+    assert!(skipped.get(), "clicking Skip must fire on_skip");
 }
