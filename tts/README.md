@@ -217,10 +217,10 @@ new keys:
 ```bash
 python3 /path/to/repo/tts/record_opus_sha256.py \
   --manifest out/final/manifest.json --opus-dir opus-final
-python3 /path/to/repo/tts/deploy_counter_audio.py \
+/path/to/repo/scripts/.venv/bin/python /path/to/repo/tts/deploy_counter_audio.py \
   --manifest out/final/manifest.json --opus-dir opus-final --dry-run
-python3 /path/to/repo/tts/deploy_counter_audio.py \
-  --manifest out/final/manifest.json --opus-dir opus-final   # profile origa-t3
+/path/to/repo/scripts/.venv/bin/python /path/to/repo/tts/deploy_counter_audio.py \
+  --manifest out/final/manifest.json --opus-dir opus-final   # profile origa-t3; boto3 lives in the scripts venv (uv sync)
 ```
 
 Verify HEAD of all 840 paths from `counter_audio_path`: 200 and
