@@ -9,12 +9,12 @@
   "height": 800,
   "fullPage": false,
   "bytes": 54292,
-  "sha256": "8d622c17a3b3bf28a423cd2c28299fb405102952320aab45e70bb3317d2c318a",
-  "capturedAt": "2026-12-10T16:25:34.229Z",
-  "commit": "aa8c9aa32e49c625380bd92b566b91f2b1fc9837",
+  "sha256": "c92a8e80e6e7aaf1610428c7fc38d0a6c0f5e56248844b6c45fefc77eb62e311",
+  "capturedAt": "2026-12-11T00:58:56.834Z",
+  "commit": "8a7c8da7a55bf3b61dfeb505f72d9367c6b61cb1",
   "baseURL": "http://localhost:1429",
   "cdnBaseUrl": "http://localhost:8089",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/kanji--kanji-add-drawer--desktop-835117fe.png",
-  "uploadedSha256": "835117fecd694bf0ab8a17b432ed32b5877919db38fcb91c1fe6acb2343d9479",
-  "uploadedAt": "2026-12-08T03:42:41.432Z"
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }

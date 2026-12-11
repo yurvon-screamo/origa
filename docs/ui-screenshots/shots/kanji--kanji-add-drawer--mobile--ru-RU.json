@@ -9,12 +9,12 @@
   "height": 844,
   "fullPage": false,
   "bytes": 24288,
-  "sha256": "aed59becd5d13d4638df305e137b5ab7590f363bb921cf3c06aeb347846ce175",
-  "capturedAt": "2026-12-10T16:25:39.062Z",
-  "commit": "aa8c9aa32e49c625380bd92b566b91f2b1fc9837",
+  "sha256": "6a16ac53db6a6da7e1b78e3b18d5d92e763ae9931fa3dc3a21ca9462eef58522",
+  "capturedAt": "2026-12-11T00:59:18.849Z",
+  "commit": "8a7c8da7a55bf3b61dfeb505f72d9367c6b61cb1",
   "baseURL": "http://localhost:1429",
   "cdnBaseUrl": "http://localhost:8089",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/kanji--kanji-add-drawer--mobile-b119947b.png",
-  "uploadedSha256": "b119947b79d483ffbfe0eaf27123c7d726f87c60707d1b997a580b04dafa26b4",
-  "uploadedAt": "2026-12-08T03:42:42.704Z"
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }

@@ -8,13 +8,13 @@
   "width": 390,
   "height": 844,
   "fullPage": false,
-  "bytes": 143483,
-  "sha256": "39ba3096fba9d5d23db0a1bda25449e877b47f790b2968f07c6331c2f350baf8",
-  "capturedAt": "2026-12-10T16:25:47.780Z",
-  "commit": "aa8c9aa32e49c625380bd92b566b91f2b1fc9837",
+  "bytes": 145038,
+  "sha256": "80c0d09d9e7a470bc1010bccc672686058dc60089164fff401c4a62eabe99473",
+  "capturedAt": "2026-12-11T00:59:54.757Z",
+  "commit": "8a7c8da7a55bf3b61dfeb505f72d9367c6b61cb1",
   "baseURL": "http://localhost:1429",
   "cdnBaseUrl": "http://localhost:8089",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/grammar-page--grid-viewport--mobile-d390ffd6.png",
-  "uploadedSha256": "d390ffd625814aeb1748c1d9478b9750452464d437a22d6e2724b2ef5e5f46e6",
-  "uploadedAt": "2026-12-08T03:42:38.040Z"
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }

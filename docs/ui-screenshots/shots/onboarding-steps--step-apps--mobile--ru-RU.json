@@ -9,12 +9,12 @@
   "height": 844,
   "fullPage": false,
   "bytes": 187086,
-  "sha256": "5822d8afae8140e666d17257c848e2ea61d21bdcfc1a8f1c9de0d1b35ea4886b",
-  "capturedAt": "2026-12-10T16:26:10.871Z",
-  "commit": "aa8c9aa32e49c625380bd92b566b91f2b1fc9837",
+  "sha256": "3731b569becedae47731b69175860e4cbf6b300a26661a1d23aa708b38633211",
+  "capturedAt": "2026-12-11T01:00:39.413Z",
+  "commit": "8a7c8da7a55bf3b61dfeb505f72d9367c6b61cb1",
   "baseURL": "http://localhost:1429",
   "cdnBaseUrl": "http://localhost:8089",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/onboarding-steps--step-apps--mobile-30086446.png",
-  "uploadedSha256": "3008644618cd1de5e2e270ae403e074adbae82aa0d67e4d836605ece27d65282",
-  "uploadedAt": "2026-12-08T03:42:51.318Z"
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }

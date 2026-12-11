@@ -9,12 +9,12 @@
   "height": 800,
   "fullPage": false,
   "bytes": 35077,
-  "sha256": "285821d0c63dff3eb7435d3e67798e367b37497887868d71f603e2bae4e3512b",
-  "capturedAt": "2026-12-10T15:45:11.597Z",
-  "commit": "d1fecbce91d809f287b59dca6c3b4d6ee3721eb2",
+  "sha256": "b4201ed530ed88bc2fe41dfea117f078f4eb24ebdba9ca0c0e16f4dc0e7c7d91",
+  "capturedAt": "2026-12-11T00:59:33.627Z",
+  "commit": "8a7c8da7a55bf3b61dfeb505f72d9367c6b61cb1",
   "baseURL": "http://localhost:1429",
   "cdnBaseUrl": "http://localhost:8089",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/counters--counters-add-drawer--desktop-14bf37dd.png",
-  "uploadedSha256": "14bf37dd1e15a5837da9d7ed76359a14373f3ceea4d6bb1036ed3d6e1367f350",
-  "uploadedAt": "2026-12-02T10:32:36.907Z"
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }

@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 585143,
-  "sha256": "09940c285831dc9c85a42c8bcf9313c9b4a632beeb0964daa987cdf1ade7e26f",
-  "capturedAt": "2026-12-10T16:26:06.432Z",
-  "commit": "aa8c9aa32e49c625380bd92b566b91f2b1fc9837",
+  "bytes": 585798,
+  "sha256": "a7ccd893c1fb5a50325d4b4f6505cb82940ff847ec0ab16dec6827368dcd73a7",
+  "capturedAt": "2026-12-11T01:00:26.886Z",
+  "commit": "8a7c8da7a55bf3b61dfeb505f72d9367c6b61cb1",
   "baseURL": "http://localhost:1429",
   "cdnBaseUrl": "http://localhost:8089",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/onboarding-steps--step-intro--desktop-2016b932.png",
-  "uploadedSha256": "2016b9323ba8c219a6a83868ecab4a0e2e6cec4427ad45ed2a1bba19c93a81e6",
-  "uploadedAt": "2026-12-08T03:42:45.410Z"
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }

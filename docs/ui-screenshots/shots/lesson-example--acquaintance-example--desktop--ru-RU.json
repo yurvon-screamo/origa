@@ -9,12 +9,12 @@
   "height": 800,
   "fullPage": false,
   "bytes": 241301,
-  "sha256": "720c31b5946538b039d3e92cffbcc83d3274ed7d7c006f4f95db7ddcad02168b",
-  "capturedAt": "2026-12-10T16:25:55.696Z",
-  "commit": "aa8c9aa32e49c625380bd92b566b91f2b1fc9837",
+  "sha256": "a18833bae6ab4063708839623a563be3e3fb2156168900d1c79e38185f7e63b2",
+  "capturedAt": "2026-12-11T01:00:08.526Z",
+  "commit": "8a7c8da7a55bf3b61dfeb505f72d9367c6b61cb1",
   "baseURL": "http://localhost:1429",
   "cdnBaseUrl": "http://localhost:8089",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/lesson-example--acquaintance-example--desktop-f5171395.png",
-  "uploadedSha256": "f51713957f4b82baf341d9df92532fe6a5aa832adb8ec2f66250668296e750a0",
-  "uploadedAt": "2026-12-08T03:42:43.927Z"
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }

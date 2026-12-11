@@ -9,12 +9,12 @@
   "height": 844,
   "fullPage": false,
   "bytes": 28589,
-  "sha256": "f0bb99c0fe61ee913fd9dc6aee879b90998c36e339751879524636f035c085f1",
-  "capturedAt": "2026-12-10T15:45:17.567Z",
-  "commit": "d1fecbce91d809f287b59dca6c3b4d6ee3721eb2",
+  "sha256": "aa7fcbe1f08d7ad6be16225e1b09b5942301800f70c1f8034eea1848417c6b0f",
+  "capturedAt": "2026-12-11T00:59:40.658Z",
+  "commit": "8a7c8da7a55bf3b61dfeb505f72d9367c6b61cb1",
   "baseURL": "http://localhost:1429",
   "cdnBaseUrl": "http://localhost:8089",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/counters--counters-add-drawer--mobile-0b4c31fd.png",
-  "uploadedSha256": "0b4c31fd331a94ff0942384bb82f876b3094d0b24d77028aa743a1d235bab52f",
-  "uploadedAt": "2026-12-02T10:32:39.201Z"
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }
