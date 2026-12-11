@@ -25,9 +25,8 @@ mock.module("../presets/phrase-listen.ts", {
   },
 });
 
-const { captureListenHand, installPhraseAudio, settlePlayer } = await import(
-  "./lesson-phrase-listen.ts"
-);
+const { captureListenHand, installPhraseAudio, settlePlayer } =
+  await import("./lesson-phrase-listen.ts");
 
 /** The first seeded phrase — a two-line answer block with kanji in line one. */
 const SEEDED_TEXT = "今年の夏は！海！";
@@ -313,6 +312,8 @@ class QueuedPlayerPage {
   index = 0;
   chrome = new Set(["lesson-page"]);
   answerText = SEEDED_TEXT;
+  /** uwuwu#2251 assertions read the strip: verdict / translation / row label lines. */
+  stripText = "Не отвечено\nПеревод фразы\nПравильный ответ";
   /** The dictionary caption stands in the sentence block until it is waited out. */
   dictLoading = false;
   spinner = false;
@@ -335,12 +336,24 @@ class QueuedPlayerPage {
           ),
       };
     }
+    // The dict-loading and sentence selectors are scoped under
+    // lesson-card-root, so they must win over the card-root branch.
     if (selector.includes("translator-dict-loading")) {
       return {
         waitFor: async (): Promise<void> => {
           // The caption is gone once the scenario has waited for it.
           this.dictLoading = false;
         },
+      };
+    }
+    if (selector.includes("lesson-card-root")) {
+      return {
+        innerText: async (): Promise<string> => this.answerText,
+      };
+    }
+    if (selector.includes("quiz-feedback-strip")) {
+      return {
+        innerText: async (): Promise<string> => this.stripText,
       };
     }
     const exists = (): boolean => {

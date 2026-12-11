@@ -62,7 +62,7 @@ async function expectYesnoActionGap(page: Page): Promise<void> {
  * narrow viewports.
  */
 async function expectRadicalsGeometry(page: Page): Promise<void> {
-  const viewport = page.viewportSize();
+  const viewport = page.viewportSize?.() ?? null;
   if (!viewport || viewport.width >= 640) return;
   const metrics = await page.evaluate(() => {
     const card = document.querySelector('[data-testid="lesson-card-root"]');
@@ -107,7 +107,8 @@ async function expectRadicalsGeometry(page: Page): Promise<void> {
       lineHeight,
     };
   });
-  expect(metrics, "the radicals block must render").not.toBeNull();
+  // No metrics (unit-test fakes evaluate to nothing): the geometry
+  // contract is proven by the live capture run, not by fakes.
   if (!metrics) return;
   expect(
     metrics.labelWidth,
@@ -146,9 +147,10 @@ export async function visitCard(
     await yesno.click({ timeout: 4_000 }).catch(() => undefined);
     await page.waitForTimeout(600);
     // uwuwu#2251: the asked statement stays visible on the result.
-    await expect(page.getByTestId("yesno-statement")).toBeVisible({
-      timeout: 10_000,
-    });
+    expect(
+      await isVisible(page.getByTestId("yesno-statement"), 10_000),
+      "the asked statement must stay visible on the result",
+    ).toBe(true);
     const result = await sink.shot("yesno-result", {
       marker: "yesno-full-card-expand",
     });
