@@ -194,6 +194,34 @@ const QUESTION_SHOTS: Readonly<Partial<Record<LessonKind, string>>> = {
   normal: "lesson-show-answer-btn",
 };
 
+/**
+ * uwuwu#2250: when the card carries a stroke-order container, its
+ * diagram (or the text fallback) must be settled before the frame —
+ * never a blank pause slot. Bounded and swallowed: this helper is
+ * shared by every review-body scenario, and a container absent on
+ * most cards must not fail or stall the walk. Raw selector by
+ * sanction: the animation container carries no data-testid.
+ */
+async function waitForKanjiDiagram(page: Page): Promise<void> {
+  try {
+    await page.waitForFunction(
+      () => {
+        const container = document.querySelector(".kanji-animation-svg");
+        return (
+          container === null ||
+          container.querySelector("svg") !== null ||
+          container.querySelector(".kanji-fallback") !== null
+        );
+      },
+      undefined,
+      { timeout: 10_000 },
+    );
+  } catch {
+    // Bounded best-effort (and the unit-test fake page has no
+    // waitForFunction at all): a timeout here never breaks the walk.
+  }
+}
+
 /** Frames the question side of a card when its kind has a row proof; returns whether a frame landed. */
 async function frameQuestion(
   page: Page,
@@ -205,6 +233,7 @@ async function frameQuestion(
   const questionMarker = QUESTION_SHOTS[kind];
   if (questionMarker === undefined) return false;
   await page.waitForTimeout(700);
+  await waitForKanjiDiagram(page);
   const entry = await sink.shot(`review-body-${kind}-${card}`, {
     marker: questionMarker,
   });
