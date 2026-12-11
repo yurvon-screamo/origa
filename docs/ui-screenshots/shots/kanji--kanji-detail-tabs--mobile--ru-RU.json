@@ -9,12 +9,12 @@
   "height": 844,
   "fullPage": false,
   "bytes": 236821,
-  "sha256": "245b7d04049906928989b771c82fb150f22d4f71d078fcd31339b105104d6e40",
-  "capturedAt": "2026-12-10T19:16:24.629Z",
-  "commit": "fc689c88a98434a3ad067b98ccce7e00c7ec0613",
-  "baseURL": "http://localhost:2497",
-  "cdnBaseUrl": "http://localhost:9157",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/kanji--kanji-detail-tabs--mobile-cf27fcd4.png",
-  "uploadedSha256": "cf27fcd4b28905bbb0b38f172f5721edfc251b552c3c00c8fd63f814c1d1ac9e",
-  "uploadedAt": "2026-12-08T03:42:43.262Z"
+  "sha256": "dc244e00eab5d0266c433ebc6a655e4f0e367940d01d1ea373405d06cabf1e8b",
+  "capturedAt": "2026-12-11T00:59:20.773Z",
+  "commit": "8a7c8da7a55bf3b61dfeb505f72d9367c6b61cb1",
+  "baseURL": "http://localhost:1429",
+  "cdnBaseUrl": "http://localhost:8089",
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }

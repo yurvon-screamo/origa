@@ -807,14 +807,10 @@ input[type="submit"],
   flex-direction: column;
 }
 
-/* Декоративная тень в стиле твоего приложения */
-.drawer-content::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  background: var(--bg-aged);
-  border: 1px solid var(--border-dark);
-}
+/* A hard-offset pseudo frame cannot live here: a drawer is pinned to the
+   viewport edges, so every outward offset lands outside the screen and its
+   lower line cuts through the pinned footer. The drawer's own border is the
+   single frame; the border still reads as paper against the backdrop. */
 
 /* Мобильная версия: выезжает снизу, 80% высоты */
 @media (max-width: 639px) {
@@ -825,14 +821,9 @@ input[type="submit"],
     height: 80%;
     border-bottom: none;
     animation: drawerSlideInBottom 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-  }
-
-  .drawer-content::after {
-    top: -8px;
-    left: 8px;
-    right: -8px;
-    height: 100%;
+    /* ADR-026 floor: the last tile row and the pinned footer must clear
+       the gesture area even when the browser reports a zero inset. */
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), 16px);
   }
 }
 
@@ -846,13 +837,6 @@ input[type="submit"],
     max-width: 800px;
     border-right: none;
     animation: drawerSlideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  }
-
-  .drawer-content::after {
-    top: 8px;
-    left: -8px;
-    bottom: -8px;
-    width: 100%;
   }
 }
 
@@ -875,7 +859,7 @@ input[type="submit"],
 .drawer-footer {
   flex-shrink: 0;
   margin-top: 16px;
-  padding: 16px 0 8px;
+  padding: 16px 0;
   border-top: 1px solid var(--border-dark);
 }
 
@@ -5741,11 +5725,13 @@ rt {
   color: var(--fg-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.2;
   margin-top: 4px;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .kanji-grid-tile-check {
@@ -5934,11 +5920,13 @@ rt {
   color: var(--fg-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.2;
   margin-top: 4px;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .counter-grid-tile-check {
