@@ -1,7 +1,14 @@
 import { expect } from "@playwright/test";
 
 import { descriptors } from "../catalog.ts";
+import {
+  expectPinnedGoals,
+  expectPinnedHand,
+  pinnedLessonRoute,
+  requiredPin,
+} from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
+import { detectKind } from "./review-body.ts";
 
 /**
  * The GrammarMutated review view: a known verb drawn with a mutation of
@@ -15,19 +22,27 @@ import type { ShotScenario } from "../scenario.ts";
  * preset seeds the verb and the ～ます rule; re-pin by the procedure in
  * `end2end/AGENTS.md` using that disclosure as the criterion.
  */
-// Probe 2026-12-06 on this preset: seed 1 deals the inflected prompt
-// «読みます» and the rule disclosure on the answer side.
-const SEED = 1;
+const GOALS: ReadonlySet<string> = new Set([
+  "grammar-mutated-front",
+  "grammar-mutated-answer",
+]);
 
 const CJK = /[\u3040-\u30ff\u3400-\u9fff]/;
 
 export const lessonGrammarMutatedScenario: ShotScenario = {
   ...descriptors["lesson-grammar-mutated"],
   async run({ page }, sink) {
-    await page.goto(`/lesson?seed=${SEED}`);
+    const pin = requiredPin("lesson-grammar-mutated");
+    await page.goto(pinnedLessonRoute(pin));
     await page
       .getByTestId("lesson-page")
       .waitFor({ state: "visible", timeout: 90_000 });
+
+    // Name the dealt card before framing it: a hand that drifted to
+    // another view fails as a pin drift, not as a locator timeout or a
+    // silently different frame.
+    expectPinnedHand([await detectKind(page)], pin.expect);
+
     await page
       .getByTestId("lesson-show-answer-btn")
       .waitFor({ state: "visible", timeout: 60_000 });
@@ -39,7 +54,7 @@ export const lessonGrammarMutatedScenario: ShotScenario = {
       CJK,
     );
     await page.waitForTimeout(700);
-    await sink.shot("grammar-mutated-front", {
+    const frontShot = await sink.shot("grammar-mutated-front", {
       marker: "lesson-show-answer-btn",
     });
 
@@ -53,8 +68,13 @@ export const lessonGrammarMutatedScenario: ShotScenario = {
       page.getByRole("button", { name: /Подробнее|Свернуть/ }).first(),
     ).toBeVisible({ timeout: 10_000 });
     await page.waitForTimeout(700);
-    await sink.shot("grammar-mutated-answer", {
+    const answerShot = await sink.shot("grammar-mutated-answer", {
       marker: "lesson-rating-btn-again",
     });
+
+    const captured = new Set<string>();
+    if (frontShot.file !== "") captured.add("grammar-mutated-front");
+    if (answerShot.file !== "") captured.add("grammar-mutated-answer");
+    expectPinnedGoals(captured, GOALS, pin.expect.withinCards);
   },
 };

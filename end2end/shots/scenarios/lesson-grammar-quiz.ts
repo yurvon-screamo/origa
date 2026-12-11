@@ -1,7 +1,14 @@
 import { expect } from "@playwright/test";
 
 import { descriptors } from "../catalog.ts";
+import {
+  expectPinnedGoals,
+  expectPinnedHand,
+  pinnedLessonRoute,
+  requiredPin,
+} from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
+import { detectKind } from "./review-body.ts";
 
 /**
  * The GrammarQuiz review view: a due grammar rule asks for the
@@ -9,27 +16,35 @@ import type { ShotScenario } from "../scenario.ts";
  *
  * This view *is* named by the walk — `lesson-grammar-base-word` is the
  * discriminator under the shared quiz options. The `due-grammar-quiz`
- * preset makes the hand a single grammar card; the seed fixes the view
- * on both viewports. Re-pin by the procedure in `end2end/AGENTS.md`,
+ * preset makes the hand a single grammar card; the catalog pin fixes the
+ * view on both viewports. Re-pin by the procedure in `end2end/AGENTS.md`,
  * using that marker as the criterion.
  */
-// Probe 2026-12-06 on this preset: seed 2 deals the GrammarQuiz view
-// (rule ～ます, base word 読む); seeds 1/3/4 draw the plain Normal view.
-const SEED = 2;
+const GOALS: ReadonlySet<string> = new Set([
+  "grammar-quiz-question",
+  "grammar-quiz-answer",
+]);
 
 export const lessonGrammarQuizScenario: ShotScenario = {
   ...descriptors["lesson-grammar-quiz"],
   async run({ page }, sink) {
-    await page.goto(`/lesson?seed=${SEED}`);
+    const pin = requiredPin("lesson-grammar-quiz");
+    await page.goto(pinnedLessonRoute(pin));
     await page
       .getByTestId("lesson-page")
       .waitFor({ state: "visible", timeout: 90_000 });
+
+    // Name the dealt card before framing it: a hand that drifted to
+    // another view fails as a pin drift, not as a locator timeout or a
+    // silently different frame.
+    expectPinnedHand([await detectKind(page)], pin.expect);
+
     await page
       .getByTestId("lesson-grammar-base-word")
       .waitFor({ state: "visible", timeout: 60_000 });
 
     await page.waitForTimeout(700);
-    await sink.shot("grammar-quiz-question", {
+    const questionShot = await sink.shot("grammar-quiz-question", {
       marker: "lesson-grammar-base-word",
     });
 
@@ -43,8 +58,13 @@ export const lessonGrammarQuizScenario: ShotScenario = {
       .getByTestId("lesson-card-next-btn")
       .waitFor({ state: "visible", timeout: 20_000 });
     await page.waitForTimeout(700);
-    await sink.shot("grammar-quiz-answer", {
+    const answerShot = await sink.shot("grammar-quiz-answer", {
       marker: "lesson-card-next-btn",
     });
+
+    const captured = new Set<string>();
+    if (questionShot.file !== "") captured.add("grammar-quiz-question");
+    if (answerShot.file !== "") captured.add("grammar-quiz-answer");
+    expectPinnedGoals(captured, GOALS, pin.expect.withinCards);
   },
 };
