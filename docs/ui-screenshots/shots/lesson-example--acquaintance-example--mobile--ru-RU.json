@@ -8,13 +8,13 @@
   "width": 390,
   "height": 844,
   "fullPage": false,
-  "bytes": 115674,
-  "sha256": "0a502c8325ff05105a19fb5598242e0647ade84d03de3478b4e73bc0b1e50949",
-  "capturedAt": "2026-12-11T11:31:29.137Z",
-  "commit": "dadc015da887ab755aa3a47ba353b1a454a38dcf",
-  "baseURL": "http://localhost:2218",
-  "cdnBaseUrl": "http://localhost:8878",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/lesson-example--acquaintance-example--mobile-014e371f.png",
-  "uploadedSha256": "014e371f67998d122ff8522b7518e54f41fa573e95d128cd867747bac785bdb1",
-  "uploadedAt": "2026-12-08T03:42:44.483Z"
+  "bytes": 114949,
+  "sha256": "62a8fbded75cb6f3308d0f256a441a94b2f05b5ccb757252f132e01613d77fac",
+  "capturedAt": "2026-12-11T13:13:34.249Z",
+  "commit": "24af20a295695697676da2f805a31c6bb5b2e96a",
+  "baseURL": "http://localhost:1810",
+  "cdnBaseUrl": "http://localhost:8470",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-store-r4/lesson-example--acquaintance-example--mobile-62a8fbde.png",
+  "uploadedSha256": "62a8fbded75cb6f3308d0f256a441a94b2f05b5ccb757252f132e01613d77fac",
+  "uploadedAt": "2026-12-11T13:14:41.005Z"
 }
