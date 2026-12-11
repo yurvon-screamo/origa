@@ -494,7 +494,8 @@ Hover-эффект: псевдо-элемент `::before` с
 .modal-footer {
   flex-shrink: 0;
   margin-top: 16px;
-  padding: 16px 0 8px;
+  /* Правый 8px повторяет gutter тела: ряд действий flush с правым краем формы. */
+  padding: 16px 8px 8px 0;
   border-top: 1px solid var(--border-dark);
 }
 

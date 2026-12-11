@@ -794,12 +794,15 @@ input[type="submit"],
 
 /* Pinned action bar (optional Modal `footer` slot), по образцу
    .drawer-footer: sibling of .modal-body, so it never overlaps
-   scrolling content. An empty footer (e.g. FeedbackModal in its
-   Success state, gated by an inner Show) renders nothing at all. */
+   scrolling content. The 8px right padding mirrors the body's
+   scrollbar gutter, so action rows stay flush with the form's right
+   edge (the #1875 geometry contract the e2e probes assert). An empty
+   footer (e.g. FeedbackModal in its Success state, gated by an inner
+   Show) renders nothing at all. */
 .modal-footer {
   flex-shrink: 0;
   margin-top: 16px;
-  padding: 16px 0 8px;
+  padding: 16px 8px 8px 0;
   border-top: 1px solid var(--border-dark);
 }
 
