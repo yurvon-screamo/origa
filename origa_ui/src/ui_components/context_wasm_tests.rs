@@ -729,6 +729,148 @@ async fn translator_warming_dictionary_shows_explicit_loader() {
     );
 }
 
+/// uwuwu#2250, срез 2 (а): ветка ждущего — словарь форсированно в
+/// LOADING без владельца. Рендер показывает спиннер, по истечении
+/// крошечного бюджета уходит в PlainText (исходная строка видна,
+/// индикатора нет), а состояние словаря не тронуто: бюджет рендера
+/// его не пишет.
+#[wasm_bindgen_test]
+async fn translator_waiter_budget_expires_to_plain_text_without_touching_state() {
+    use crate::loaders::dictionary::{
+        TOKENIZER_LOADING, force_tokenizer_state_for_test, peek_tokenizer_state_for_test,
+    };
+    use crate::ui_components::translator::set_dict_render_budget_for_test;
+
+    let _state_guard = force_tokenizer_state_for_test(TOKENIZER_LOADING);
+    let _budget_guard = set_dict_render_budget_for_test(50);
+    assert_eq!(
+        peek_tokenizer_state_for_test(),
+        TOKENIZER_LOADING,
+        "предусловие: состояние форсировано в LOADING"
+    );
+
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <TranslatorText
+                text="こんにちは".to_string()
+                native_language=Signal::derive(|| origa::domain::NativeLanguage::Russian)
+                test_id="tr-budget-waiter"
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let loader_first = wrapper
+        .query_selector("[data-testid=\"translator-dict-loading\"]")
+        .unwrap()
+        .is_some();
+    assert!(loader_first, "до бюджета рендер показывает спиннер словарей");
+
+    let settled_plain = crate::test_support::wait_until(
+        || {
+            let loader_gone = wrapper
+                .query_selector("[data-testid=\"translator-dict-loading\"]")
+                .map(|el| el.is_none())
+                .unwrap_or(false);
+            let plain = wrapper
+                .query_selector("span.translator-loading.font-serif")
+                .ok()
+                .flatten()
+                .map(|el| el.text_content().unwrap_or_default().contains("こんにちは"))
+                .unwrap_or(false);
+            loader_gone && plain
+        },
+        40,
+        100,
+    )
+    .await;
+    assert!(
+        settled_plain,
+        "после бюджета рендер обязан уйти в PlainText без индикатора"
+    );
+    assert_eq!(
+        peek_tokenizer_state_for_test(),
+        TOKENIZER_LOADING,
+        "бюджет рендера не пишет состояние словаря"
+    );
+}
+
+/// uwuwu#2250, срез 2 (б): ветка владельца — словарь форсированно в
+/// FAILED, рендер уходит в PlainText по крошечному бюджету, а
+/// detached-владелец доводит состояние до READY: следующий обычный
+/// вызывающий `ensure_tokenizer_loaded()` завершается, а не висит.
+#[wasm_bindgen_test]
+async fn translator_owner_budget_plain_then_second_caller_completes() {
+    use crate::loaders::dictionary::{
+        TOKENIZER_FAILED, TOKENIZER_READY, ensure_tokenizer_loaded, force_tokenizer_state_for_test,
+        peek_tokenizer_state_for_test,
+    };
+    use crate::ui_components::translator::set_dict_render_budget_for_test;
+    use futures::FutureExt as _;
+
+    let _state_guard = force_tokenizer_state_for_test(TOKENIZER_FAILED);
+    let _budget_guard = set_dict_render_budget_for_test(50);
+
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <TranslatorText
+                text="こんにちは".to_string()
+                native_language=Signal::derive(|| origa::domain::NativeLanguage::Russian)
+                test_id="tr-budget-owner"
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    // Красный механизм на master — фаза рендера: бюджета там нет,
+    // PlainText по таймауту не наступает никогда.
+    let settled_plain = crate::test_support::wait_until(
+        || {
+            let loader_gone = wrapper
+                .query_selector("[data-testid=\"translator-dict-loading\"]")
+                .map(|el| el.is_none())
+                .unwrap_or(false);
+            let plain = wrapper
+                .query_selector("span.translator-loading.font-serif")
+                .ok()
+                .flatten()
+                .map(|el| el.text_content().unwrap_or_default().contains("こんにちは"))
+                .unwrap_or(false);
+            loader_gone && plain
+        },
+        40,
+        100,
+    )
+    .await;
+    assert!(
+        settled_plain,
+        "рендер обязан уйти в PlainText по бюджету, не дожидаясь владельца"
+    );
+
+    // Проверка уже нового кода: второй вызывающий завершается, потому
+    // что detached-владелец довёл состояние до терминального READY.
+    let mut work = Box::pin(ensure_tokenizer_loaded()).fuse();
+    let mut timer = gloo_timers::future::TimeoutFuture::new(120_000).fuse();
+    let mut second_completed = false;
+    futures::select! {
+        _ = work => second_completed = true,
+        _ = timer => {},
+    }
+    assert!(
+        second_completed,
+        "второй вызывающий ensure_tokenizer_loaded() завис: владелец не довёл состояние до READY"
+    );
+    assert_eq!(
+        peek_tokenizer_state_for_test(),
+        TOKENIZER_READY,
+        "detached-владелец обязан довести состояние до READY"
+    );
+}
+
 // ═══════════════════════════════════════════════════════════════════════
 // ConnectivityBanner
 // ═══════════════════════════════════════════════════════════════════════

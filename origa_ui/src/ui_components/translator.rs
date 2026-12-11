@@ -98,6 +98,54 @@ fn token_has_popup(token: &TokenTranslation) -> bool {
         && token.translation.is_some()
 }
 
+/// Terminal budget for the render-side dictionary wait (uwuwu#2250):
+/// the loader phase may not outlive this — on expiry the component
+/// settles on the plain-text render while the detached load owner
+/// keeps going to a terminal state. 30 s is the floor precedent of
+/// `example_loader.rs` (300 polls × 100 ms), twice the measured
+/// warmup on the capture harness.
+pub(crate) const DICT_RENDER_BUDGET_MS: u32 = 30_000;
+
+#[cfg(test)]
+static DICT_RENDER_BUDGET_OVERRIDE_MS: std::sync::atomic::AtomicU32 =
+    std::sync::atomic::AtomicU32::new(0);
+
+fn dict_render_budget_ms() -> u32 {
+    #[cfg(test)]
+    {
+        let override_ms = DICT_RENDER_BUDGET_OVERRIDE_MS.load(std::sync::atomic::Ordering::Acquire);
+        if override_ms != 0 {
+            return override_ms;
+        }
+    }
+    DICT_RENDER_BUDGET_MS
+}
+
+/// RAII restore for [`set_dict_render_budget_for_test`]: dropping the
+/// guard returns the budget override to its pre-test value.
+#[cfg(test)]
+pub(crate) struct DictRenderBudgetTestGuard {
+    prev: u32,
+}
+
+#[cfg(test)]
+impl Drop for DictRenderBudgetTestGuard {
+    fn drop(&mut self) {
+        DICT_RENDER_BUDGET_OVERRIDE_MS.store(self.prev, std::sync::atomic::Ordering::Release);
+    }
+}
+
+/// Overrides the render-side dictionary budget for one test; the
+/// returned guard restores the previous value on drop.
+#[cfg(test)]
+pub(crate) fn set_dict_render_budget_for_test(ms: u32) -> DictRenderBudgetTestGuard {
+    let guard = DictRenderBudgetTestGuard {
+        prev: DICT_RENDER_BUDGET_OVERRIDE_MS.load(std::sync::atomic::Ordering::Acquire),
+    };
+    DICT_RENDER_BUDGET_OVERRIDE_MS.store(ms, std::sync::atomic::Ordering::Release);
+    guard
+}
+
 /// Render phase of the translator: while the tokenizer dictionary warms
 /// up (#521) the component shows an explicit loader instead of silently
 /// rendering bare text — the wait is a one-off operation and must not
