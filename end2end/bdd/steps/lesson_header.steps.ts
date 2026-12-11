@@ -27,47 +27,79 @@ Then("полоса руки показывает ширину ячеек и по
   ]) {
     await expect(page.getByTestId(testId)).toBeVisible({ timeout: 15_000 });
   }
-  const boxes = await page.evaluate(() => {
-    const ids = [
-      "lesson-header",
-      "lesson-back-btn",
-      "lesson-mute-btn",
-      "lesson-report-btn",
-      "acquaintance-strip-label",
-    ];
-    return ids.map((id) => {
-      const element = document.querySelector(`[data-testid="${id}"]`);
-      if (!element) {
+  const measureBoxes = () =>
+    page.evaluate(() => {
+      const ids = [
+        "lesson-header",
+        "lesson-back-btn",
+        "lesson-mute-btn",
+        "lesson-report-btn",
+        "acquaintance-strip-label",
+      ];
+      return ids.map((id) => {
+        const element = document.querySelector(`[data-testid="${id}"]`);
+        if (!element) {
+          return {
+            id,
+            top: -1,
+            bottom: -1,
+            left: -1,
+            right: -1,
+            width: 0,
+            height: 0,
+            innerHeight: window.innerHeight,
+            innerWidth: window.innerWidth,
+          };
+        }
+        const rect = element.getBoundingClientRect();
         return {
           id,
-          top: -1,
-          bottom: -1,
-          left: -1,
-          right: -1,
+          top: rect.top,
+          bottom: rect.bottom,
+          left: rect.left,
+          right: rect.right,
+          width: rect.width,
+          height: rect.height,
           innerHeight: window.innerHeight,
           innerWidth: window.innerWidth,
         };
-      }
-      const rect = element.getBoundingClientRect();
-      return {
-        id,
-        top: rect.top,
-        bottom: rect.bottom,
-        left: rect.left,
-        right: rect.right,
-        innerHeight: window.innerHeight,
-        innerWidth: window.innerWidth,
-      };
+      });
     });
-  });
-  for (const box of boxes) {
-    expect(
-      box.top >= 0 &&
-        box.bottom <= box.innerHeight &&
-        box.left >= 0 &&
-        box.right <= box.innerWidth,
-      `контрол шапки "${box.id}" внутри вьюпорта: top=${box.top} bottom=${box.bottom}/${box.innerHeight} left=${box.left} right=${box.right}/${box.innerWidth}`,
-    ).toBe(true);
+  const expectBoxesInsideViewport = async (phase: string) => {
+    for (const box of await measureBoxes()) {
+      expect(
+        box.width > 0 &&
+          box.height > 0 &&
+          box.top >= 0 &&
+          box.bottom <= box.innerHeight &&
+          box.left >= 0 &&
+          box.right <= box.innerWidth,
+        `контрол шапки "${box.id}" внутри вьюпорта (${phase}): top=${box.top} bottom=${box.bottom}/${box.innerHeight} left=${box.left} right=${box.right}/${box.innerWidth} size=${box.width}x${box.height}`,
+      ).toBe(true);
+    }
+  };
+  await expectBoxesInsideViewport("старт показа");
+  // Главный desktop-симптом uwuwu#2249 — шапка уезжает при скролле
+  // высокой карточки. На старте показа боксы внутри кадра и без
+  // липкости, поэтому пин обязан смотреть само поведение, а не
+  // стартовую геометрию: computed-позиция шапки — sticky (прецедент
+  // mobile_shell.steps), плюс повторный замер после скролла вниз,
+  // когда страница вообще прокручивается.
+  const headerPosition = await page
+    .getByTestId("lesson-header")
+    .evaluate((element) => getComputedStyle(element).position);
+  expect(
+    headerPosition,
+    "шапка урока липкая, чтобы не уезжать при скролле карточки (uwuwu#2249)",
+  ).toBe("sticky");
+  const scrollable = await page.evaluate(
+    () => document.documentElement.scrollHeight > window.innerHeight + 4,
+  );
+  if (scrollable) {
+    await page.evaluate(() =>
+      window.scrollTo(0, document.documentElement.scrollHeight),
+    );
+    await expectBoxesInsideViewport("после скролла вниз");
   }
   const geometry = await strip.evaluate((element) => {
     const divs = Array.from(element.querySelectorAll(":scope > div"));
