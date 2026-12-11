@@ -8,13 +8,13 @@
   "width": 390,
   "height": 844,
   "fullPage": false,
-  "bytes": 354536,
-  "sha256": "9c86507a173de30552580d0d16a4628ae1c278e3d9b9034ab5cf37887b346a6e",
-  "capturedAt": "2026-12-11T04:49:44.735Z",
-  "commit": "e8f3ae821ab8c267e159233aad4a0bde36e96058",
-  "baseURL": "http://localhost:2188",
-  "cdnBaseUrl": "http://localhost:8848",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2261/onboarding-steps--step-jlpt--mobile-399b8515.png",
-  "uploadedSha256": "399b851518b99ffe6347a0668c64cd7c06e99a3c68e8297adf3002b6bea08684",
-  "uploadedAt": "2026-12-11T04:08:37.107Z"
+  "bytes": 350927,
+  "sha256": "5786e0b10b8328c145a92630e4ff009e175f49f0a199b6586802a18a5da86499",
+  "capturedAt": "2026-12-11T02:01:27.091Z",
+  "commit": "fdcdffe35c6c1a8be61b2258bc6a3d3f7b73033a",
+  "baseURL": "http://localhost:2491",
+  "cdnBaseUrl": "http://localhost:9151",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/onboarding-steps--step-jlpt--mobile-6a56d0af.png",
+  "uploadedSha256": "6a56d0af10e1805355f2ce11ba419864bfdd5d28fe16731e02261e84de11fdcd",
+  "uploadedAt": "2026-12-08T03:42:50.745Z"
 }

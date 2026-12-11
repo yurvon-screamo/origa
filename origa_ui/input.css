@@ -2617,6 +2617,15 @@ rt {
   z-index: 200;
 }
 
+/* Consent screen variant (#2248): the first-run download consent is a
+   full-screen gate, not a transient loading state — the shell navigation
+   mounted underneath (tab bar / sidebar) must not ghost through a
+   90%-transparent wash. Opaque paper keeps the consent look and hides
+   everything below, like .modal-backdrop hides the page on var(--backdrop). */
+.loading-overlay--opaque {
+  background: var(--bg-paper);
+}
+
 .loading-overlay-message {
   font-family: var(--font-mono);
   font-size: var(--text-label);
