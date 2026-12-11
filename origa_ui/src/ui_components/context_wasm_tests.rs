@@ -798,6 +798,15 @@ async fn translator_waiter_budget_expires_to_plain_text_without_touching_state()
         TOKENIZER_LOADING,
         "бюджет рендера не пишет состояние словаря"
     );
+
+    // Тестовая гигиена (Low ревью): detached-ждущий всё ещё крутит
+    // waiter-цикл в форсированном LOADING. Перед дропом гарда даём
+    // ему терминальное состояние, чтобы задача завершилась внутри
+    // теста, а не висела до конца сессии группы.
+    use crate::loaders::dictionary::{TOKENIZER_READY, set_tokenizer_state_for_test};
+    set_tokenizer_state_for_test(TOKENIZER_READY);
+    gloo_timers::future::TimeoutFuture::new(200).await;
+    tick().await;
 }
 
 /// uwuwu#2250, срез 2 (б): ветка владельца — словарь форсированно в

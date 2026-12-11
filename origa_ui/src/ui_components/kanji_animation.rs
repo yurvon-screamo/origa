@@ -57,10 +57,18 @@ pub fn KanjiAnimation(
     // uwuwu#2250: the error branch always carries text — an explicit
     // `Some` wins, otherwise the localized unavailable-animation
     // label is the component default, so `fallback=None` callers
-    // never render an empty container.
-    let fallback_text = fallback
-        .clone()
-        .or_else(|| Some(t_string!(i18n, kanji_page.animation_unavailable).to_string()));
+    // never render an empty container. Derived (not computed once at
+    // mount) so a locale switch without remount re-renders the label
+    // in the new language — the Suspense fallback beside it is
+    // reactive the same way.
+    let fallback_text = {
+        let explicit = fallback.clone();
+        Signal::derive(move || {
+            explicit
+                .clone()
+                .or_else(|| Some(t_string!(i18n, kanji_page.animation_unavailable).to_string()))
+        })
+    };
 
     let encoded = urlencoding::encode(&kanji);
     let svg_path = match mode {
@@ -112,7 +120,8 @@ pub fn KanjiAnimation(
                     let svg_result = svg_content_state.flatten();
 
                     if is_error {
-                        fallback_text.as_ref().map(|text| {
+                        let fallback_value = fallback_text.get();
+                        fallback_value.as_ref().map(|text| {
                             view! {
                                 <div class="kanji-fallback">{text.to_string()}</div>
                             }

@@ -135,6 +135,16 @@ pub(crate) fn peek_tokenizer_state_for_test() -> u8 {
     effective_tokenizer_state()
 }
 
+/// Publishes a terminal state into the forced cell (and the real
+/// state) — the exit ramp for a test that parked a background waiter
+/// in the loader loop: without it the detached waiter would spin on
+/// `yield_to_browser` for the rest of the group session after the
+/// guard drops (uwuwu#2250 review Low).
+#[cfg(all(test, target_arch = "wasm32"))]
+pub(crate) fn set_tokenizer_state_for_test(state: u8) {
+    set_tokenizer_state(state, Ordering::Release);
+}
+
 /// Awaits tokenizer readiness, loading it on demand. Concurrent callers
 /// coalesce onto the in-flight load (yield-loop wait); a caller arriving
 /// after a failed load retries it.
