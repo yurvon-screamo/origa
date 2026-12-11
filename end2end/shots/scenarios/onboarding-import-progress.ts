@@ -32,12 +32,15 @@ export const onboardingImportProgressScenario: ShotScenario = {
     // the counter line appears.
     const bar = page.getByTestId("onboarding-import-progress-bar");
     await expect(bar).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByTestId("summary-step-title")).toHaveText("Идёт импорт", {
-      timeout: 15_000,
-    });
-    const opacity = await page.getByTestId("onboarding-import").evaluate((el: HTMLElement) =>
-      Number(getComputedStyle(el).opacity),
+    await expect(page.getByTestId("summary-step-title")).toHaveText(
+      "Идёт импорт",
+      {
+        timeout: 15_000,
+      },
     );
+    const opacity = await page
+      .getByTestId("onboarding-import")
+      .evaluate((el: HTMLElement) => Number(getComputedStyle(el).opacity));
     expect(opacity).toBeGreaterThanOrEqual(0.7);
 
     const progress = page.getByTestId("onboarding-import-progress");

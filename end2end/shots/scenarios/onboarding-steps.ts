@@ -11,10 +11,15 @@ import type { ShotScenario } from "../scenario.ts";
 async function assertStepperLayout(page: Page): Promise<void> {
   const viewport = page.viewportSize();
   const minGap = viewport && viewport.width >= 1280 ? 8 : 4;
-  const result = await page.getByTestId("onboarding-stepper").evaluate(
-    (stepper: HTMLElement) => {
-      const card = document.querySelector<HTMLElement>('[data-testid="onboarding-card"]');
-      const kids = Array.from(stepper.children).map((el) => el.getBoundingClientRect());
+  const result = await page
+    .getByTestId("onboarding-stepper")
+    .evaluate((stepper: HTMLElement) => {
+      const card = document.querySelector<HTMLElement>(
+        '[data-testid="onboarding-card"]',
+      );
+      const kids = Array.from(stepper.children).map((el) =>
+        el.getBoundingClientRect(),
+      );
       let minSeen = Number.POSITIVE_INFINITY;
       for (let i = 1; i < kids.length; i++) {
         minSeen = Math.min(minSeen, kids[i].left - kids[i - 1].right);
@@ -25,8 +30,7 @@ async function assertStepperLayout(page: Page): Promise<void> {
         (row.left >= card.getBoundingClientRect().left - 1 &&
           row.right <= card.getBoundingClientRect().right + 1);
       return { minSeen, insideCard };
-    },
-  );
+    });
   expect(result.minSeen).toBeGreaterThanOrEqual(minGap);
   expect(result.insideCard).toBe(true);
 }
@@ -61,7 +65,9 @@ export const onboardingStepsScenario: ShotScenario = {
     await expect(page.getByTestId("jlpt-option-n4-radio")).toBeChecked();
     // No single test-id can express "all checked radios in the group".
     const checkedCount = await page
-      .locator('[data-testid="onboarding-jlpt-step"] input[type="radio"]:checked')
+      .locator(
+        '[data-testid="onboarding-jlpt-step"] input[type="radio"]:checked',
+      )
       .count();
     expect(checkedCount).toBe(1);
 
