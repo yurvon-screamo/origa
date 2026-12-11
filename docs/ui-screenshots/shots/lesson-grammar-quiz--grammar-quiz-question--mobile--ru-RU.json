@@ -9,12 +9,12 @@
   "height": 844,
   "fullPage": false,
   "bytes": 215210,
-  "sha256": "bfb6aa63b9b0a0f7b34b5dd82cb80180a7d2875f0b10b7a77fe892f66f9a9b01",
-  "capturedAt": "2026-12-06T13:47:47.430Z",
-  "commit": "5083bc61ec194605747644629d36dac92ae5ea48",
-  "baseURL": "http://localhost:1654",
-  "cdnBaseUrl": "http://localhost:8314",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2006-final/lesson-grammar-quiz--grammar-quiz-question--mobile-bfb6aa63.png",
-  "uploadedSha256": "bfb6aa63b9b0a0f7b34b5dd82cb80180a7d2875f0b10b7a77fe892f66f9a9b01",
-  "uploadedAt": "2026-12-06T13:48:01.024Z"
+  "sha256": "ff49a6b5b4f8bbaa731de871c920c8aed77016a048ad2ffb957dc2fe8f5d9ec8",
+  "capturedAt": "2026-12-10T23:41:36.560Z",
+  "commit": "484660ea5280df4c619730f406b907be79e008de",
+  "baseURL": "http://localhost:2707",
+  "cdnBaseUrl": "http://localhost:9367",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task2103/lesson-grammar-quiz--grammar-quiz-question--mobile-ff49a6b5.png",
+  "uploadedSha256": "ff49a6b5b4f8bbaa731de871c920c8aed77016a048ad2ffb957dc2fe8f5d9ec8",
+  "uploadedAt": "2026-12-10T23:41:46.972Z"
 }
