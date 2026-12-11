@@ -8,13 +8,13 @@
   "width": 390,
   "height": 844,
   "fullPage": false,
-  "bytes": 218168,
-  "sha256": "4c116a79b3ea15fe094cb8ac85795a0ed9a28881c79166c34b42f798d42cc26f",
-  "capturedAt": "2026-12-09T09:55:37.352Z",
-  "commit": "04f3d76306d2bcf537312d1ebc0905220cb09d16",
-  "baseURL": "http://localhost:1420",
-  "cdnBaseUrl": "http://localhost:8080",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/grammar-detail--grammar-practice-question--mobile-be7fff5c.png",
-  "uploadedSha256": "be7fff5c6127e0967cdf4c66b3a128a2becbdc17c3700636202a892da0852011",
-  "uploadedAt": "2026-12-02T10:32:55.352Z"
+  "bytes": 217858,
+  "sha256": "a1b38c471538ca24bf83a96fbda2c7a51047b0e16347e510620b5a12b75a2b72",
+  "capturedAt": "2026-12-11T02:54:56.955Z",
+  "commit": "32c70610d9739802dd177a848d7764cbc7018214",
+  "baseURL": "http://localhost:2395",
+  "cdnBaseUrl": "http://localhost:9055",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2257/grammar-detail--grammar-practice-question--mobile-a1b38c47.png",
+  "uploadedSha256": "a1b38c471538ca24bf83a96fbda2c7a51047b0e16347e510620b5a12b75a2b72",
+  "uploadedAt": "2026-12-11T02:55:07.561Z"
 }
