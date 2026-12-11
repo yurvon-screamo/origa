@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use crate::dictionary::furigana_dict::{
-    FuriganaStore, ReadingSpan, get_furigana_dict, is_furigana_dict_loaded,
+    FuriganaEntry, FuriganaStore, ReadingSpan, get_furigana_dict, is_furigana_dict_loaded,
 };
 use crate::domain::JapaneseText;
 use crate::domain::furigana_annotator::AnnotatedSpan;
@@ -97,8 +97,38 @@ pub fn furiganize_segments(
 /// word. Mirrors the `Single` branch of the annotator's
 /// `resolve_annotation` (katakana-normalized reading, span layout), but
 /// skips tokenization: the caller guarantees the text is already a lemma.
+/// Curated preferred readings, keyed by the exact `lookup_word` key.
+/// One row (uwuwu#1982): 敵's dictionary lists かたき first, but every
+/// corpus surface agrees on てき — Sudachi tokenizes it as テキ in and out
+/// of context, all example f-pairs read てき, and the kanji frequency is
+/// テキ 128 against かたき 8. Owner-sanctioned narrow fix (11.12.2026);
+/// the class-wide audit lives in uwuwu#2259.
+const PREFERRED_READINGS: &[(&str, &str)] = &[("敵", "てき")];
+
+/// Picks the dictionary entry to render for `key`: the curated preferred
+/// reading when the key has one and the dictionary actually carries it,
+/// otherwise the first entry (the historical behavior, kept for every
+/// not-yet-curated word — e.g. 明日 stays on あした, uwuwu#2259 owns the
+/// class). Readings compare after the katakana norm, like every surface.
+pub(crate) fn preferred_entry<'a>(
+    key: &str,
+    entries: &'a [FuriganaEntry],
+) -> Option<&'a FuriganaEntry> {
+    if let Some(&(_, preferred)) = PREFERRED_READINGS.iter().find(|(word, _)| *word == key) {
+        let preferred = hiragana_to_katakana(preferred);
+        if let Some(entry) = entries
+            .iter()
+            .find(|entry| hiragana_to_katakana(&entry.reading) == preferred)
+        {
+            return Some(entry);
+        }
+    }
+    entries.first()
+}
+
 fn annotate_single_word(text: &str, dict: &FuriganaStore) -> Option<AnnotatedSpan> {
-    let best = dict.lookup_word(text).into_iter().next()?;
+    let entries = dict.lookup_word(text);
+    let best = preferred_entry(text, &entries)?;
     Some(AnnotatedSpan {
         text: text.to_string(),
         reading: Some(best.reading.clone()),
@@ -320,6 +350,98 @@ mod tests {
         let segments = furiganize_segments("食べ物", &known_kanji).unwrap();
         assert!(!segments.is_empty());
         assert!(segments.iter().any(|s| s.has_reading()));
+    }
+
+    /// Real-corpus furigana store built from the local JmdictFurigana.txt.
+    /// `init_real_dictionaries` does not load the furigana dictionary and
+    /// the process-global slot may already carry an embedded test fixture
+    /// without the word under test — so corpus pins build their own store
+    /// and call the resolver directly. Skips (locally) when unseeded.
+    fn real_furigana_store() -> Option<FuriganaStore> {
+        let path = crate::corpus::cdn_dir().join("dictionaries/JmdictFurigana.txt");
+        if crate::corpus::corpus_absent(&path, "JmdictFurigana dictionary") {
+            return None;
+        }
+        let content = std::fs::read_to_string(&path).expect("JmdictFurigana read (probed above)");
+        Some(FuriganaStore::Owned(
+            crate::dictionary::furigana_dict::FuriganaDictionary::from_text(&content)
+                .expect("JmdictFurigana parses"),
+        ))
+    }
+
+    /// uwuwu#1982: the question side of the 敵 card must teach てき, not the
+    /// dictionary's first entry かたき — the example's context pairs already
+    /// read てき (ADR-084), so the card contradicted itself.
+    #[test]
+    fn teki_word_single_reading_is_teki() {
+        let Some(dict) = real_furigana_store() else {
+            return;
+        };
+
+        let span = annotate_single_word("敵", &dict).expect("敵 is in JmdictFurigana");
+
+        assert_eq!(span.reading.as_deref(), Some("てき"), "span: {span:?}");
+    }
+
+    /// Synthetic pin of the pure choice: the curated row wins over the
+    /// first entry for 敵, and a not-yet-curated word (明日) keeps the
+    /// first entry — the contract uwuwu#2259 owns for the class.
+    #[test]
+    fn preferred_entry_curated_row_wins_and_uncurated_word_keeps_first() {
+        let entry = |text: &str, reading: &str| FuriganaEntry {
+            text: text.to_string(),
+            reading: reading.to_string(),
+            reading_spans: vec![],
+        };
+
+        let teki_entries = vec![entry("敵", "かたき"), entry("敵", "てき")];
+        assert_eq!(
+            preferred_entry("敵", &teki_entries).map(|e| e.reading.as_str()),
+            Some("てき")
+        );
+
+        let ashita_entries = vec![entry("明日", "あした"), entry("明日", "あす")];
+        assert_eq!(
+            preferred_entry("明日", &ashita_entries).map(|e| e.reading.as_str()),
+            Some("あした")
+        );
+
+        assert!(preferred_entry("敵", &[]).is_none());
+    }
+
+    /// uwuwu#1982 slice 2: the resolver reading for 敵 must hit the
+    /// composite pitch-audio key 敵|てき in the real index, not fall back
+    /// to the bare word clip.
+    #[test]
+    fn teki_word_pitch_lookup_hits_composite_key() {
+        let Some(dict) = real_furigana_store() else {
+            return;
+        };
+        let pitch_path = crate::corpus::cdn_dir().join("pitch/index.json");
+        if crate::corpus::corpus_absent(&pitch_path, "pitch audio index") {
+            return;
+        }
+        let pitch_json = std::fs::read_to_string(&pitch_path).expect("pitch index (probed above)");
+        let index = crate::dictionary::pitch_audio::PitchAudioIndex::from_json(&pitch_json)
+            .expect("pitch index parses");
+
+        let span = annotate_single_word("敵", &dict).expect("敵 is in JmdictFurigana");
+        let reading_hira = crate::domain::katakana_to_hiragana(
+            span.reading.as_deref().expect("敵 resolves a reading"),
+        );
+        let entry = index
+            .find_audio_for_reading("敵", &reading_hira)
+            .expect("pitch entry for 敵");
+        let composite = index
+            .get_entry("敵|てき")
+            .expect("composite key 敵|てき exists in the real pitch index");
+        assert_eq!(
+            entry.file(),
+            composite.file(),
+            "resolver reading {reading_hira} must hit the composite clip, \
+             got bare-word fallback {:?}",
+            index.get_entry("敵").map(|e| e.file())
+        );
     }
 
     #[test]
