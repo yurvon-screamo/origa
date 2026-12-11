@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "sets",
+  "screen": "sets-filters",
+  "route": "/sets",
+  "viewport": "mobile",
+  "locale": "en-US",
+  "width": 390,
+  "height": 844,
+  "fullPage": false,
+  "bytes": 190402,
+  "sha256": "51458c644c34259085c042a16530020a6a03a310debb61865518d3ec0c09984a",
+  "capturedAt": "2026-12-11T13:24:48.309Z",
+  "commit": "2aff6bae102c7b7bbf51c804944c2b846c2b1ba1",
+  "baseURL": "http://localhost:2773",
+  "cdnBaseUrl": "http://localhost:9433",
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
+}

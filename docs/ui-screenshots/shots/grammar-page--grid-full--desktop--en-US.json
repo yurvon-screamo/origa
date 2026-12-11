@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "grammar-page",
+  "screen": "grid-full",
+  "route": "/grammar",
+  "viewport": "desktop",
+  "locale": "en-US",
+  "width": 1280,
+  "height": 800,
+  "fullPage": true,
+  "bytes": 530617,
+  "sha256": "81ec03877af4dd5ce7282527deef3dc2148da7d85b3369c94d565047968b6b13",
+  "capturedAt": "2026-12-11T13:22:54.494Z",
+  "commit": "2aff6bae102c7b7bbf51c804944c2b846c2b1ba1",
+  "baseURL": "http://localhost:2773",
+  "cdnBaseUrl": "http://localhost:9433",
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
+}

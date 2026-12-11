@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "home",
+  "screen": "home",
+  "route": "/home",
+  "viewport": "desktop",
+  "locale": "en-US",
+  "width": 1280,
+  "height": 800,
+  "fullPage": false,
+  "bytes": 340934,
+  "sha256": "ce5cb2f679ace57f8f00d8ccef66a1720ff713f96262a392c8b7c1b15184da07",
+  "capturedAt": "2026-12-11T13:23:15.645Z",
+  "commit": "2aff6bae102c7b7bbf51c804944c2b846c2b1ba1",
+  "baseURL": "http://localhost:2773",
+  "cdnBaseUrl": "http://localhost:9433",
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
+}

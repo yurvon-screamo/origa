@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "lesson-example",
+  "screen": "acquaintance-example",
+  "route": "/lesson",
+  "viewport": "mobile",
+  "locale": "en-US",
+  "width": 390,
+  "height": 844,
+  "fullPage": false,
+  "bytes": 108018,
+  "sha256": "801cf5e3ab61c7e2f73e00eb5ba7b6d000d993e3e966c7e86bebd76d9972f6c9",
+  "capturedAt": "2026-12-11T13:24:04.929Z",
+  "commit": "2aff6bae102c7b7bbf51c804944c2b846c2b1ba1",
+  "baseURL": "http://localhost:2773",
+  "cdnBaseUrl": "http://localhost:9433",
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
+}
