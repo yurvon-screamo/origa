@@ -9,12 +9,12 @@
   "height": 800,
   "fullPage": false,
   "bytes": 213335,
-  "sha256": "37cfe00e3c0f00f53f025423751240716492b7cca96d1e559d68a05cb6e62c63",
-  "capturedAt": "2026-12-09T09:55:30.462Z",
-  "commit": "04f3d76306d2bcf537312d1ebc0905220cb09d16",
-  "baseURL": "http://localhost:1420",
-  "cdnBaseUrl": "http://localhost:8080",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "sha256": "1bc4cfd9c73425dddb7bdc3a5b2a7a7a1857ab26cf18cc344378434258949a34",
+  "capturedAt": "2026-12-11T00:01:40.621Z",
+  "commit": "bb8c607510953c2b2b5f4b535c1f7dd3b6319aff",
+  "baseURL": "http://localhost:1810",
+  "cdnBaseUrl": "http://localhost:8470",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025/grammar-detail--grammar-practice-answer-correct--desktop-1bc4cfd9.png",
+  "uploadedSha256": "1bc4cfd9c73425dddb7bdc3a5b2a7a7a1857ab26cf18cc344378434258949a34",
+  "uploadedAt": "2026-12-11T00:01:59.438Z"
 }
