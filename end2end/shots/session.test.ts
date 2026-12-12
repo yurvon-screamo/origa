@@ -13,16 +13,48 @@ type LoginOptions = Record<string, unknown>;
 const observed: {
   logins: LoginOptions[];
   presets: string[];
+  contexts: Record<string, unknown>[];
   pages: number;
   closes: number;
-} = { logins: [], presets: [], pages: 0, closes: 0 };
+  initScripts: number;
+  storedNames: string[];
+  forcedCoarse: boolean | undefined;
+} = {
+  logins: [],
+  presets: [],
+  contexts: [],
+  pages: 0,
+  closes: 0,
+  initScripts: 0,
+  storedNames: [],
+  forcedCoarse: undefined,
+};
 
 function reset(): void {
   observed.logins.length = 0;
   observed.presets.length = 0;
+  observed.contexts.length = 0;
   observed.pages = 0;
   observed.closes = 0;
+  observed.initScripts = 0;
+  observed.storedNames.length = 0;
+  observed.forcedCoarse = undefined;
 }
+
+let storedName = "origa";
+
+mock.module("./seed.ts", {
+  namedExports: {
+    readStoredUser: async () => ({
+      key: "user:1",
+      value: JSON.stringify({ username: storedName, email: "e2e@origa.local" }),
+    }),
+    writeStoredUser: async (_page: Page, key: string, value: string) => {
+      storedName = (JSON.parse(value) as { username: string }).username;
+      observed.storedNames.push(key);
+    },
+  },
+});
 
 mock.module("../fixtures/admin.ts", {
   namedExports: {
@@ -58,19 +90,34 @@ mock.module("./presets/index.ts", {
   },
 });
 
-const { openShotSession } = await import("./session.ts");
+const { openShotSession, pinGreetingHours, SHOT_HOST_HOURS, SHOT_HOST_NAME } =
+  await import("./session.ts");
 
 const fakeBrowser = {
-  newContext: async (): Promise<BrowserContext> =>
-    ({
+  newContext: async (
+    contextOptions: Record<string, unknown>,
+  ): Promise<BrowserContext> => {
+    observed.contexts.push(contextOptions);
+    return {
+      addInitScript: async () => {
+        observed.initScripts += 1;
+      },
       newPage: async (): Promise<Page> => {
         observed.pages += 1;
-        return { goto: async () => undefined } as unknown as Page;
+        return {
+          goto: async () => undefined,
+          reload: async () => undefined,
+          waitForURL: async () => undefined,
+          evaluate: async () =>
+            observed.forcedCoarse ??
+            observed.contexts.at(-1)?.hasTouch === true,
+        } as unknown as Page;
       },
       close: async () => {
         observed.closes += 1;
       },
-    }) as unknown as BrowserContext,
+    } as unknown as BrowserContext;
+  },
 } as unknown as Browser;
 
 function options(
@@ -88,6 +135,7 @@ function options(
 
 test("consent: required waits for the consent terminal and skips the preset", async () => {
   reset();
+  storedName = SHOT_HOST_NAME;
 
   const session = await openShotSession(options({ consent: "required" }));
   await session.close();
@@ -97,10 +145,13 @@ test("consent: required waits for the consent terminal and skips the preset", as
   assert.equal(observed.logins[0]?.consent, false);
   assert.deepEqual(observed.presets, []);
   assert.equal(observed.pages, 1);
+  assert.equal(observed.initScripts, 1);
+  assert.deepEqual(observed.storedNames, []);
 });
 
 test("pre-approved consent waits for the app terminal and applies the preset", async () => {
   reset();
+  storedName = SHOT_HOST_NAME;
 
   const session = await openShotSession(options({ consent: "preapproved" }));
   await session.close();
@@ -109,6 +160,34 @@ test("pre-approved consent waits for the app terminal and applies the preset", a
   assert.equal(observed.logins[0]?.expected, "app");
   assert.equal(observed.logins[0]?.consent, true);
   assert.deepEqual(observed.presets, ["fresh"]);
+  assert.equal(observed.initScripts, 1);
+  assert.equal(SHOT_HOST_HOURS, 12);
+  assert.deepEqual(observed.storedNames, []);
+});
+
+test("a generated account name is pinned to the stable display name", async () => {
+  reset();
+  storedName = "e2e-1765296000-1234";
+
+  const session = await openShotSession(options());
+  await session.close();
+
+  assert.equal(storedName, SHOT_HOST_NAME);
+  assert.deepEqual(observed.storedNames, ["user:1"]);
+});
+
+test("the init script body really fixes the greeting hour", () => {
+  const original = Object.getOwnPropertyDescriptor(Date.prototype, "getHours");
+  try {
+    pinGreetingHours(SHOT_HOST_HOURS);
+    assert.equal(new Date().getHours(), SHOT_HOST_HOURS);
+    // A different value must be observable — otherwise the test cannot
+    // detect an init script that silently does nothing.
+    pinGreetingHours(SHOT_HOST_HOURS + 1);
+    assert.equal(new Date().getHours(), SHOT_HOST_HOURS + 1);
+  } finally {
+    if (original) Object.defineProperty(Date.prototype, "getHours", original);
+  }
 });
 
 test("an anonymous scenario never calls the login helper", async () => {
@@ -120,4 +199,34 @@ test("an anonymous scenario never calls the login helper", async () => {
   assert.deepEqual(observed.logins, []);
   assert.deepEqual(observed.presets, []);
   assert.equal(observed.pages, 1);
+});
+
+test("a mobile session emulates touch without switching to mobile mode", async () => {
+  reset();
+
+  const session = await openShotSession(options({ viewport: "mobile" }));
+  await session.close();
+
+  assert.equal(observed.contexts[0]?.hasTouch, true);
+  assert.equal("isMobile" in (observed.contexts[0] ?? {}), false);
+});
+
+test("a desktop session keeps the fine pointer", async () => {
+  reset();
+
+  const session = await openShotSession(options({ viewport: "desktop" }));
+  await session.close();
+
+  assert.equal(observed.contexts[0]?.hasTouch, false);
+});
+
+test("a session closes its context when the pointer mode contradicts the viewport", async () => {
+  reset();
+  observed.forcedCoarse = false;
+
+  await assert.rejects(
+    () => openShotSession(options({ viewport: "mobile" })),
+    /mobile context reports \(pointer: coarse\)=false, expected true/,
+  );
+  assert.equal(observed.closes, 1);
 });

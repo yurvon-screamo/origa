@@ -153,9 +153,15 @@ CI гоняет BDD пятью группами (`ci.yml`, job `e2e`), кажд�
 npm run shots -- list                                        # каталог экранов
 npm run shots -- coverage                                    # инвентарь: covered / gap / excluded
 npm run shots -- coverage --run <outDir>                     # сверка кадров с манифестом прогона
-npm run shots -- capture --scenario home --label issue-808  # живой прогон
-npm run shots -- store --out /tmp/opencode/shots/issue-808   # базовые PNG в docs/ui-screenshots/images/
+npm run shots -- capture --scenario home --label issue-808  # разовый локальный прогон
 ```
+
+С правкой интерфейса съёмка идёт с proof: добавьте
+`--base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`.
+`capture --base` сам пишет изменившиеся кадры в `docs/ui-screenshots/images/`;
+команда `shots -- store` для гейт-PR не нужна — она копирует весь прогон и
+переписывает неизменённые кадры новыми печатями. Контракт — в
+`docs/store-screenshots/README.md`.
 
 Новый экран = строка в `shots/coverage-inventory.ts` + сценарий + запись в
 `shots/examiner/model.json` в одном коммите. Гейт `coverage.test.ts` работает
