@@ -50,7 +50,7 @@ test("a proof outside the proofs folder is refused", () => {
   assert.match(result.output, /docs\/store-screenshots\/proofs/);
 });
 
-test("a proof with a non-numeric suffix is refused", () => {
+test("a proof path outside the issue-<number> form is refused", () => {
   for (const proof of [
     "docs/store-screenshots/proofs/issue-2182-tester.json",
     "docs/store-screenshots/proofs/issue.json",
@@ -66,6 +66,24 @@ test("a proof with a non-numeric suffix is refused", () => {
     assert.equal(result.status, 1, proof);
     assert.match(result.output, /issue-<номер задачи>/, proof);
   }
+});
+
+test("a proof path with a numeric suffix passes the name check", () => {
+  // The numeric suffix is the second-PR-of-the-same-task form the refusal
+  // message promises. It is told apart from a refused name by the next
+  // check in line: the regex runs before the --no-registry refusal, so a
+  // proof that passes the name check trips that message instead.
+  const result = cli(
+    "--scenario",
+    "home",
+    "--base",
+    "HEAD",
+    "--proof",
+    "docs/store-screenshots/proofs/issue-2182-2.json",
+    "--no-registry",
+  );
+  assert.equal(result.status, 1);
+  assert.match(result.output, /несовместим с --no-registry/);
 });
 
 test("--proof with --no-registry is refused", () => {
