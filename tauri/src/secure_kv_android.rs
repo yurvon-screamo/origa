@@ -24,22 +24,33 @@ pub struct AndroidSecureKv;
 
 fn map_java_error(env: &mut JNIEnv, err: JniError) -> AuthStoreError {
     if env.exception_check().unwrap_or(false) {
-        let name = env
-            .exception_occurred()
-            .and_then(|exc| {
-                env.get_object_class(&exc).and_then(|cls| {
-                    env.call_method(&cls, "getName", "()Ljava/lang/String;", &[])
-                        .and_then(|v| v.l())
-                })
-            })
-            .map(|obj| {
-                let jstring: JString = obj.into();
-                env.get_string(&jstring)
-                    .map(|s| String::from(s))
+        // JNI forbids most calls while an exception is pending (ART aborts
+        // the calling thread on checkJNI builds): capture the exception,
+        // clear it first, and only then inspect its class. Calling
+        // get_object_class/call_method with the exception still pending
+        // is what crashed the Android smoke run (uwuwu#1903).
+        let name = match env.exception_occurred() {
+            Ok(exc) => {
+                let _ = env.exception_clear();
+                env.get_object_class(&exc)
+                    .and_then(|cls| {
+                        env.call_method(&cls, "getName", "()Ljava/lang/String;", &[])
+                            .and_then(|v| v.l())
+                    })
+                    .map(|obj| {
+                        let jstring: JString = obj.into();
+                        env.get_string(&jstring)
+                            .map(|s| String::from(s))
+                            .unwrap_or_default()
+                    })
                     .unwrap_or_default()
-            })
-            .unwrap_or_default();
-        let _ = env.exception_clear();
+            },
+            Err(_) => {
+                let _ = env.exception_clear();
+                String::new()
+            },
+        };
+        tracing::error!("[auth-store] SecureAuthKv Java exception: {name} ({err})");
         if name.contains("DecryptException") {
             return AuthStoreError::Decrypt(format!("SecureAuthKv decrypt failed: {name}"));
         }
@@ -60,7 +71,16 @@ fn with_env<R>(
         .map_err(|e| AuthStoreError::Backend(format!("JNI attach failed: {e}")))?;
     let env: &mut JNIEnv = &mut attached;
     let class = resolve_class(env)?;
-    f(env, &class)
+    let result = f(env, &class);
+    // Never hand a pending Java exception back to the VM: a leak here is
+    // an ART abort on the next JNI call from this thread. Error paths
+    // that did not go through map_java_error (string conversion, etc.)
+    // rely on this guard.
+    if result.is_err() && env.exception_check().unwrap_or(false) {
+        tracing::error!("[auth-store] SecureAuthKv left a pending Java exception; clearing");
+        let _ = env.exception_clear();
+    }
+    result
 }
 
 fn resolve_class<'local>(env: &mut JNIEnv<'local>) -> Result<JClass<'local>, AuthStoreError> {
