@@ -192,6 +192,61 @@ def test_build_report_refuses_empty_registry_dir(tmp_path):
         audit.build_report(shots, tmp_path, "magick")
 
 
+def test_palette_tokens_match_input_css():
+    # The classifier set is a closed copy of origa_ui/input.css; a palette
+    # drift there must fail here instead of silently auditing stale colors.
+    import re
+
+    css = (REPO_ROOT / "origa_ui" / "input.css").read_text(encoding="utf-8")
+    for name, hexv, _role in audit.TOKENS:
+        match = re.search(rf"--{re.escape(name)}:\s*(#[0-9a-fA-F]{{6}})", css)
+        assert match is not None, f"{name} missing from input.css"
+        assert match.group(1).lower() == hexv.lower(), name
+
+
+def test_flag_v4_second_accent_boundary():
+    # Second accent exactly 2% fires when the ratio is below 2.
+    m = audit.classify_histogram(
+        [
+            (rgb("#fdfbf7"), 9600),
+            (rgb("#3d4535"), 200),  # olive 2%
+            (rgb("#a65d3f"), 200),  # terracotta 2%, ratio 1.0
+        ]
+    )
+    assert "V4" in m["flags"]
+    # Second accent just below 2% does not fire, however coequal it looks.
+    m = audit.classify_histogram(
+        [
+            (rgb("#fdfbf7"), 9602),
+            (rgb("#3d4535"), 200),
+            (rgb("#a65d3f"), 198),
+        ]
+    )
+    assert "V4" not in m["flags"]
+
+
+def test_low_confidence_boundary_and_empty_histogram():
+    # delta<=3 share exactly at the 70% threshold is still confident.
+    m = audit.classify_histogram([(rgb("#fdfbf7"), 7000), (rgb("#0000ff"), 3000)])
+    assert m["delta3_pct"] == pytest.approx(70.0)
+    assert "LOW_CONFIDENCE" not in m["flags"]
+    with pytest.raises(ValueError, match="empty histogram"):
+        audit.classify_histogram([])
+
+
+def test_parse_histogram_comma_counts():
+    entries = audit.parse_histogram_output(
+        "   1,024,000: (253,251,247) #FDFBF7 srgb(253,251,247)\n"
+    )
+    assert entries == [((253, 251, 247), 1024000)]
+
+
+def test_find_tool_refuses_silently_missing_imagemagick(monkeypatch):
+    monkeypatch.setattr(audit.shutil, "which", lambda _name: None)
+    with pytest.raises(SystemExit, match="ImageMagick not found"):
+        audit.find_tool()
+
+
 def test_build_report_refuses_record_missing_required_field(tmp_path):
     import json
 
