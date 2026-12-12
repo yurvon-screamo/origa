@@ -78,12 +78,32 @@ Origa를 설치하는 가장 쉬운 방법은 [다운로드 페이지](https://o
 | 플랫폼 | 상태 | 형식 |
 | :--- | :--- | :--- |
 | **Windows** | ✅ 지원 | [`.exe` 설치 파일](https://github.com/yurvon-screamo/origa/releases/latest/download/Origa_x64-setup.exe) |
-| **Linux** | ✅ 지원 | [`.deb`](https://github.com/yurvon-screamo/origa/releases/latest/download/Origa_amd64.deb), [`.rpm`](https://github.com/yurvon-screamo/origa/releases/latest/download/Origa_x86_64.rpm), [AUR (PKGBUILD)](https://github.com/yurvon-screamo/origa/tree/master/packaging/aur/origa-bin) |
+| **Linux** | ✅ 지원 | [`.deb`](https://github.com/yurvon-screamo/origa/releases/latest/download/Origa_amd64.deb), [`.rpm`](https://github.com/yurvon-screamo/origa/releases/latest/download/Origa_x86_64.rpm) |
 | **Android** | ✅ 지원 | [RuStore](https://www.rustore.ru/catalog/app/net.uwuwu.origa), [`.apk`](https://github.com/yurvon-screamo/origa/releases/latest/download/origa.apk) |
 | **macOS** | ✅ 지원 | [Mac App Store](https://apps.apple.com/app/origa-jlpt-learn-japanese/id6795012532) |
 | **iOS / iPadOS** | ✅ 지원 | [App Store (iPhone, iPad)](https://apps.apple.com/app/origa-jlpt-learn-japanese/id6795012532) |
 
-Linux — `.deb`와 `.rpm`은 앱 내에서 업데이트됩니다. Arch 사용자: [`packaging/aur/origa-bin`](https://github.com/yurvon-screamo/origa/tree/master/packaging/aur/origa-bin)에서 `makepkg -si`로 설치 (AUR 등록 곧 제공). Fedora 한 줄 설치:
+Linux — `.deb`와 `.rpm`은 앱 내에서 업데이트됩니다. Arch에서는 릴리스 `.rpm`으로 로컬 패키지를 빌드합니다(Arch 저장소에는 패키지가 없습니다). `VERSION`와 `TAG`를 릴리스 버전으로 바꾸세요(`v0.8.0-rc1` → `VERSION=0.8.0rc1`, `TAG=v0.8.0-rc1`):
+
+```sh
+mkdir -p /tmp/origa-arch && cd /tmp/origa-arch
+cat > PKGBUILD <<'EOF'
+pkgname=origa-bin
+pkgver=VERSION
+pkgrel=1
+arch=('x86_64')
+depends=('webkit2gtk-4.1' 'gtk3')
+source=("Origa_${pkgver}.rpm::https://github.com/yurvon-screamo/origa/releases/download/TAG/Origa_x86_64.rpm")
+sha256sums=('SKIP')
+package() {
+  bsdtar -xf "${srcdir}/Origa_${pkgver}.rpm" -C "${pkgdir}"
+}
+EOF
+makepkg
+sudo pacman -U origa-bin-*.pkg.tar.zst
+```
+
+제거: `sudo pacman -R origa-bin`. Arch에서는 앱 내 업데이트가 없으므로 새 릴리스마다 다시 빌드하세요. Fedora 한 줄 설치:
 
 ```sh
 sudo dnf install https://github.com/yurvon-screamo/origa/releases/latest/download/Origa_x86_64.rpm

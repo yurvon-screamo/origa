@@ -81,12 +81,32 @@ Direct links (latest stable release):
 | Platform | Status | Format |
 | :--- | :--- | :--- |
 | **Windows** | ✅ Ready | [`.exe` installer](https://github.com/yurvon-screamo/origa/releases/latest/download/Origa_x64-setup.exe) |
-| **Linux** | ✅ Ready | [`.deb`](https://github.com/yurvon-screamo/origa/releases/latest/download/Origa_amd64.deb), [`.rpm`](https://github.com/yurvon-screamo/origa/releases/latest/download/Origa_x86_64.rpm), [AUR (PKGBUILD)](https://github.com/yurvon-screamo/origa/tree/master/packaging/aur/origa-bin) |
+| **Linux** | ✅ Ready | [`.deb`](https://github.com/yurvon-screamo/origa/releases/latest/download/Origa_amd64.deb), [`.rpm`](https://github.com/yurvon-screamo/origa/releases/latest/download/Origa_x86_64.rpm) |
 | **Android** | ✅ Ready | [RuStore](https://www.rustore.ru/catalog/app/net.uwuwu.origa), [`.apk`](https://github.com/yurvon-screamo/origa/releases/latest/download/origa.apk) |
 | **macOS** | ✅ Ready | [Mac App Store](https://apps.apple.com/app/origa-jlpt-learn-japanese/id6795012532) |
 | **iOS / iPadOS** | ✅ Ready | [App Store (iPhone, iPad)](https://apps.apple.com/app/origa-jlpt-learn-japanese/id6795012532) |
 
-Linux — `.deb` and `.rpm` update in-app; Arch users: install from [`packaging/aur/origa-bin`](https://github.com/yurvon-screamo/origa/tree/master/packaging/aur/origa-bin) with `makepkg -si` (AUR listing coming soon). Fedora one-liner:
+Linux — `.deb` and `.rpm` update in-app. Arch: build a local package from the release `.rpm` (no package is published for Arch). Replace `VERSION` and `TAG` with the release version (`v0.8.0-rc1` → `VERSION=0.8.0rc1`, `TAG=v0.8.0-rc1`):
+
+```sh
+mkdir -p /tmp/origa-arch && cd /tmp/origa-arch
+cat > PKGBUILD <<'EOF'
+pkgname=origa-bin
+pkgver=VERSION
+pkgrel=1
+arch=('x86_64')
+depends=('webkit2gtk-4.1' 'gtk3')
+source=("Origa_${pkgver}.rpm::https://github.com/yurvon-screamo/origa/releases/download/TAG/Origa_x86_64.rpm")
+sha256sums=('SKIP')
+package() {
+  bsdtar -xf "${srcdir}/Origa_${pkgver}.rpm" -C "${pkgdir}"
+}
+EOF
+makepkg
+sudo pacman -U origa-bin-*.pkg.tar.zst
+```
+
+Remove with `sudo pacman -R origa-bin`. The app does not update in-app on Arch; rebuild the package from each new release. Fedora one-liner:
 
 ```sh
 sudo dnf install https://github.com/yurvon-screamo/origa/releases/latest/download/Origa_x86_64.rpm

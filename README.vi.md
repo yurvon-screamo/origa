@@ -78,12 +78,32 @@ Liên kết trực tiếp (bản phát hành ổn định mới nhất):
 | Nền tảng | Trạng thái | Định dạng |
 | :--- | :--- | :--- |
 | **Windows** | ✅ Sẵn sàng | [trình cài đặt `.exe`](https://github.com/yurvon-screamo/origa/releases/latest/download/Origa_x64-setup.exe) |
-| **Linux** | ✅ Sẵn sàng | [`.deb`](https://github.com/yurvon-screamo/origa/releases/latest/download/Origa_amd64.deb), [`.rpm`](https://github.com/yurvon-screamo/origa/releases/latest/download/Origa_x86_64.rpm), [AUR (PKGBUILD)](https://github.com/yurvon-screamo/origa/tree/master/packaging/aur/origa-bin) |
+| **Linux** | ✅ Sẵn sàng | [`.deb`](https://github.com/yurvon-screamo/origa/releases/latest/download/Origa_amd64.deb), [`.rpm`](https://github.com/yurvon-screamo/origa/releases/latest/download/Origa_x86_64.rpm) |
 | **Android** | ✅ Sẵn sàng | [RuStore](https://www.rustore.ru/catalog/app/net.uwuwu.origa), [`.apk`](https://github.com/yurvon-screamo/origa/releases/latest/download/origa.apk) |
 | **macOS** | ✅ Sẵn sàng | [Mac App Store](https://apps.apple.com/app/origa-jlpt-learn-japanese/id6795012532) |
 | **iOS / iPadOS** | ✅ Sẵn sàng | [App Store (iPhone, iPad)](https://apps.apple.com/app/origa-jlpt-learn-japanese/id6795012532) |
 
-Linux — `.deb` và `.rpm` cập nhật ngay trong ứng dụng; người dùng Arch: cài từ [`packaging/aur/origa-bin`](https://github.com/yurvon-screamo/origa/tree/master/packaging/aur/origa-bin) bằng `makepkg -si` (gói AUR sắp có). Cài Fedora một dòng:
+Linux — `.deb` và `.rpm` cập nhật ngay trong ứng dụng. Trên Arch, hãy dựng gói cục bộ từ `.rpm` phát hành (không có gói trong kho Arch). Thay `VERSION` và `TAG` bằng phiên bản phát hành (`v0.8.0-rc1` → `VERSION=0.8.0rc1`, `TAG=v0.8.0-rc1`):
+
+```sh
+mkdir -p /tmp/origa-arch && cd /tmp/origa-arch
+cat > PKGBUILD <<'EOF'
+pkgname=origa-bin
+pkgver=VERSION
+pkgrel=1
+arch=('x86_64')
+depends=('webkit2gtk-4.1' 'gtk3')
+source=("Origa_${pkgver}.rpm::https://github.com/yurvon-screamo/origa/releases/download/TAG/Origa_x86_64.rpm")
+sha256sums=('SKIP')
+package() {
+  bsdtar -xf "${srcdir}/Origa_${pkgver}.rpm" -C "${pkgdir}"
+}
+EOF
+makepkg
+sudo pacman -U origa-bin-*.pkg.tar.zst
+```
+
+Gỡ cài đặt: `sudo pacman -R origa-bin`. Ứng dụng không tự cập nhật trên Arch; hãy dựng lại từ bản phát hành mới để cập nhật. Cài Fedora một dòng:
 
 ```sh
 sudo dnf install https://github.com/yurvon-screamo/origa/releases/latest/download/Origa_x86_64.rpm
