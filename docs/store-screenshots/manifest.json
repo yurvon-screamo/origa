@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-12T10:14:47.298953+00:00",
+  "generatedAt": "2026-12-12T15:06:33.163739+00:00",
   "source": "harness-run",
-  "label": "task-2263-store12,task-2263-store12-en",
+  "label": "task-2263-store13,task-2263-store13-en",
   "entries": [
     {
       "id": "app-store/ipad-words-ru",
       "store": "app-store",
       "file": "app-store/ipad-words--ru.png",
-      "sha256": "6684ef8ac1629f334ef32dcef0400faf16d6148fa4d5acb1906949818ba0dba3",
+      "sha256": "1056f11e0cc92e08bd9ad8475969cfbf3a38224143c344fbdc75f585a25baea1",
       "bytes": 608315,
       "width": 1280,
       "height": 800,
@@ -17,14 +17,14 @@
       "locale": "ru-RU",
       "channel": "app-store-ipad",
       "proof": "stamped",
-      "capturedAt": "2026-12-12T10:13:48.837Z",
-      "commit": "73c16abbddac78a1c0e6904e9747e148e76033e1"
+      "capturedAt": "2026-12-12T15:05:46.414Z",
+      "commit": "0e84796628c6fafcfdf13b6af292ce7b21ac8ed5"
     },
     {
       "id": "app-store/iphone-grammar-ru",
       "store": "app-store",
       "file": "app-store/iphone-grammar--ru.png",
-      "sha256": "27502a6d08f211ac76f97ad4db89fcff7f71e7bbf8028272568b25adf1e8e2b8",
+      "sha256": "ab45dbcb48baaf79ad24a5586c3ede8497208455e2c19c7e85bc9b091c4d81a5",
       "bytes": 145038,
       "width": 390,
       "height": 844,
@@ -33,15 +33,15 @@
       "locale": "ru-RU",
       "channel": "app-store-iphone-ru",
       "proof": "stamped",
-      "capturedAt": "2026-12-12T10:11:35.408Z",
-      "commit": "73c16abbddac78a1c0e6904e9747e148e76033e1"
+      "capturedAt": "2026-12-12T15:03:56.607Z",
+      "commit": "0e84796628c6fafcfdf13b6af292ce7b21ac8ed5"
     },
     {
       "id": "app-store/iphone-home-ru",
       "store": "app-store",
       "file": "app-store/iphone-home--ru.png",
-      "sha256": "15e26fe51b6e02f7bc06a4bd7f250ee70c47e9bb2f70f62ddab3322261c32239",
-      "bytes": 175362,
+      "sha256": "503e03c813c4de2cee1a9f5496e3546b05258247d9654951767c71dca502d7c3",
+      "bytes": 174845,
       "width": 390,
       "height": 844,
       "frame": "home--home--mobile--ru-RU",
@@ -49,14 +49,14 @@
       "locale": "ru-RU",
       "channel": "app-store-iphone-ru",
       "proof": "stamped",
-      "capturedAt": "2026-12-12T10:12:00.471Z",
-      "commit": "73c16abbddac78a1c0e6904e9747e148e76033e1"
+      "capturedAt": "2026-12-12T15:04:20.881Z",
+      "commit": "0e84796628c6fafcfdf13b6af292ce7b21ac8ed5"
     },
     {
       "id": "app-store/iphone-kanji-ru",
       "store": "app-store",
       "file": "app-store/iphone-kanji--ru.png",
-      "sha256": "8e80845e50c9aa3dcbf3e85a44bb3001ea6e721fb254dcd7c23eb3eb8d8de43b",
+      "sha256": "c16608617fe1836126c0e6325c73ed3f1f2f5c3c59ca95f09662ba8cf6dc9bad",
       "bytes": 221129,
       "width": 390,
       "height": 844,
@@ -65,14 +65,14 @@
       "locale": "ru-RU",
       "channel": "app-store-iphone-ru",
       "proof": "stamped",
-      "capturedAt": "2026-12-12T10:12:15.886Z",
-      "commit": "73c16abbddac78a1c0e6904e9747e148e76033e1"
+      "capturedAt": "2026-12-12T15:04:33.899Z",
+      "commit": "0e84796628c6fafcfdf13b6af292ce7b21ac8ed5"
     },
     {
       "id": "app-store/iphone-lesson-ru",
       "store": "app-store",
       "file": "app-store/iphone-lesson--ru.png",
-      "sha256": "ac64d97e089688930faa89c0b98c5a09a10871573a8958331fbfbd6299664d31",
+      "sha256": "5a2ec02e13c528fcedddcfe7bba2d4d4651c31a21ec495d176a36259dc2ddb4a",
       "bytes": 115466,
       "width": 390,
       "height": 844,
@@ -81,14 +81,14 @@
       "locale": "ru-RU",
       "channel": "app-store-iphone-ru",
       "proof": "stamped",
-      "capturedAt": "2026-12-12T10:12:42.650Z",
-      "commit": "73c16abbddac78a1c0e6904e9747e148e76033e1"
+      "capturedAt": "2026-12-12T15:04:55.509Z",
+      "commit": "0e84796628c6fafcfdf13b6af292ce7b21ac8ed5"
     },
     {
       "id": "app-store/iphone-words-en",
       "store": "app-store",
       "file": "app-store/iphone-words--en.png",
-      "sha256": "72c91f6f8355313fad60edbb810a49f95e49a95be32b0cb88b8d566bfdf753b1",
+      "sha256": "17ee5aca5fbaa2e0899fa15879bf298a9f9e4b9656c0c508600232318e611306",
       "bytes": 184544,
       "width": 390,
       "height": 844,
@@ -97,14 +97,14 @@
       "locale": "en-US",
       "channel": "app-store-iphone-en",
       "proof": "stamped",
-      "capturedAt": "2026-12-12T10:14:42.803Z",
-      "commit": "73c16abbddac78a1c0e6904e9747e148e76033e1"
+      "capturedAt": "2026-12-12T15:06:27.030Z",
+      "commit": "0e84796628c6fafcfdf13b6af292ce7b21ac8ed5"
     },
     {
       "id": "app-store/iphone-words-ru",
       "store": "app-store",
       "file": "app-store/iphone-words--ru.png",
-      "sha256": "7f294989911ae83d1c03d4f2ced733dc9bda03530df27dadae601679a8f0dd77",
+      "sha256": "1f972c8a0712480a387f22100a87c57a28d2bb1adfb6ed26cba6112f61c83059",
       "bytes": 167703,
       "width": 390,
       "height": 844,
@@ -113,15 +113,15 @@
       "locale": "ru-RU",
       "channel": "app-store-iphone-ru",
       "proof": "stamped",
-      "capturedAt": "2026-12-12T10:13:58.508Z",
-      "commit": "73c16abbddac78a1c0e6904e9747e148e76033e1"
+      "capturedAt": "2026-12-12T15:05:52.832Z",
+      "commit": "0e84796628c6fafcfdf13b6af292ce7b21ac8ed5"
     },
     {
       "id": "app-store/mac-home-ru",
       "store": "app-store",
       "file": "app-store/mac-home--ru.png",
-      "sha256": "8ae4b1f9ea79cb5b544160d29d6c0637cf3273b01f200612f5377bd3af7bf05e",
-      "bytes": 344858,
+      "sha256": "24025ee26c3951732afff10363ff892cc9c7ac66d4f92e1122c36d0ba2ca8aa3",
+      "bytes": 342905,
       "width": 1280,
       "height": 800,
       "frame": "home--home--desktop--ru-RU",
@@ -129,14 +129,14 @@
       "locale": "ru-RU",
       "channel": null,
       "proof": "stamped",
-      "capturedAt": "2026-12-12T10:11:48.025Z",
-      "commit": "73c16abbddac78a1c0e6904e9747e148e76033e1"
+      "capturedAt": "2026-12-12T15:04:08.934Z",
+      "commit": "0e84796628c6fafcfdf13b6af292ce7b21ac8ed5"
     },
     {
       "id": "google-play/feature-grammar-ru",
       "store": "google-play",
       "file": "google-play/feature-grammar--ru.png",
-      "sha256": "b165bee71cf5c12dae826d4664484bc682b54fb34de8ec46f82d2b0b0db17ab9",
+      "sha256": "404764222097e4ae75f04d5871324c91383fadf7b4177792ffb1c3af53e55e1f",
       "bytes": 528869,
       "width": 1280,
       "height": 800,
@@ -145,14 +145,14 @@
       "locale": "ru-RU",
       "channel": "play",
       "proof": "stamped",
-      "capturedAt": "2026-12-12T10:11:26.469Z",
-      "commit": "73c16abbddac78a1c0e6904e9747e148e76033e1"
+      "capturedAt": "2026-12-12T15:03:49.625Z",
+      "commit": "0e84796628c6fafcfdf13b6af292ce7b21ac8ed5"
     },
     {
       "id": "google-play/phone-kanji-ru",
       "store": "google-play",
       "file": "google-play/phone-kanji--ru.png",
-      "sha256": "8e80845e50c9aa3dcbf3e85a44bb3001ea6e721fb254dcd7c23eb3eb8d8de43b",
+      "sha256": "c16608617fe1836126c0e6325c73ed3f1f2f5c3c59ca95f09662ba8cf6dc9bad",
       "bytes": 221129,
       "width": 390,
       "height": 844,
@@ -161,14 +161,14 @@
       "locale": "ru-RU",
       "channel": "play",
       "proof": "stamped",
-      "capturedAt": "2026-12-12T10:12:15.886Z",
-      "commit": "73c16abbddac78a1c0e6904e9747e148e76033e1"
+      "capturedAt": "2026-12-12T15:04:33.899Z",
+      "commit": "0e84796628c6fafcfdf13b6af292ce7b21ac8ed5"
     },
     {
       "id": "google-play/phone-words-full-en",
       "store": "google-play",
       "file": "google-play/phone-words-full--en.png",
-      "sha256": "50e3c277accfd7a40de90fd9d5f1498f0036cd077568976c2086cb01a0644c1c",
+      "sha256": "d0f4c0fbaf450d6d6713223f389f5e312b4fbcbc708fd70ed5fc35c3e3f4aaaf",
       "bytes": 150726,
       "width": 390,
       "height": 846,
@@ -177,14 +177,14 @@
       "locale": "en-US",
       "channel": "play",
       "proof": "stamped",
-      "capturedAt": "2026-12-12T10:14:42.932Z",
-      "commit": "73c16abbddac78a1c0e6904e9747e148e76033e1"
+      "capturedAt": "2026-12-12T15:06:27.113Z",
+      "commit": "0e84796628c6fafcfdf13b6af292ce7b21ac8ed5"
     },
     {
       "id": "microsoft-store/desktop-grammar-ru",
       "store": "microsoft-store",
       "file": "microsoft-store/desktop-grammar--ru.png",
-      "sha256": "b165bee71cf5c12dae826d4664484bc682b54fb34de8ec46f82d2b0b0db17ab9",
+      "sha256": "404764222097e4ae75f04d5871324c91383fadf7b4177792ffb1c3af53e55e1f",
       "bytes": 528869,
       "width": 1280,
       "height": 800,
@@ -193,15 +193,15 @@
       "locale": "ru-RU",
       "channel": null,
       "proof": "stamped",
-      "capturedAt": "2026-12-12T10:11:26.469Z",
-      "commit": "73c16abbddac78a1c0e6904e9747e148e76033e1"
+      "capturedAt": "2026-12-12T15:03:49.625Z",
+      "commit": "0e84796628c6fafcfdf13b6af292ce7b21ac8ed5"
     },
     {
       "id": "microsoft-store/desktop-home-ru",
       "store": "microsoft-store",
       "file": "microsoft-store/desktop-home--ru.png",
-      "sha256": "8ae4b1f9ea79cb5b544160d29d6c0637cf3273b01f200612f5377bd3af7bf05e",
-      "bytes": 344858,
+      "sha256": "24025ee26c3951732afff10363ff892cc9c7ac66d4f92e1122c36d0ba2ca8aa3",
+      "bytes": 342905,
       "width": 1280,
       "height": 800,
       "frame": "home--home--desktop--ru-RU",
@@ -209,14 +209,14 @@
       "locale": "ru-RU",
       "channel": null,
       "proof": "stamped",
-      "capturedAt": "2026-12-12T10:11:48.025Z",
-      "commit": "73c16abbddac78a1c0e6904e9747e148e76033e1"
+      "capturedAt": "2026-12-12T15:04:08.934Z",
+      "commit": "0e84796628c6fafcfdf13b6af292ce7b21ac8ed5"
     },
     {
       "id": "microsoft-store/desktop-kanji-ru",
       "store": "microsoft-store",
       "file": "microsoft-store/desktop-kanji--ru.png",
-      "sha256": "59758cee34bfeb329cbc61aa9fbe606cbe36ea70f64cf44f540179ba90c902b4",
+      "sha256": "07a70293bd4588700ad1ec3728a82f7eda555cc08937528088fb8d6928197b0f",
       "bytes": 614137,
       "width": 1280,
       "height": 800,
@@ -225,14 +225,14 @@
       "locale": "ru-RU",
       "channel": null,
       "proof": "stamped",
-      "capturedAt": "2026-12-12T10:12:08.617Z",
-      "commit": "73c16abbddac78a1c0e6904e9747e148e76033e1"
+      "capturedAt": "2026-12-12T15:04:27.764Z",
+      "commit": "0e84796628c6fafcfdf13b6af292ce7b21ac8ed5"
     },
     {
       "id": "rustore/onboarding-jlpt-ru",
       "store": "rustore",
       "file": "rustore/onboarding-jlpt--ru.png",
-      "sha256": "a27971b94981689e8864dd3fb279e01ba0b359b9f80fc7a9a231e2a57ac1e5a6",
+      "sha256": "96e4386358c188b70a2cae7b2b2b549979b6dff8264c7081ebc89d7e6b4d8d32",
       "bytes": 350927,
       "width": 390,
       "height": 844,
@@ -241,15 +241,15 @@
       "locale": "ru-RU",
       "channel": null,
       "proof": "stamped",
-      "capturedAt": "2026-12-12T10:12:54.984Z",
-      "commit": "73c16abbddac78a1c0e6904e9747e148e76033e1"
+      "capturedAt": "2026-12-12T15:05:05.347Z",
+      "commit": "0e84796628c6fafcfdf13b6af292ce7b21ac8ed5"
     },
     {
       "id": "rustore/phone-home-ru",
       "store": "rustore",
       "file": "rustore/phone-home--ru.png",
-      "sha256": "15e26fe51b6e02f7bc06a4bd7f250ee70c47e9bb2f70f62ddab3322261c32239",
-      "bytes": 175362,
+      "sha256": "503e03c813c4de2cee1a9f5496e3546b05258247d9654951767c71dca502d7c3",
+      "bytes": 174845,
       "width": 390,
       "height": 844,
       "frame": "home--home--mobile--ru-RU",
@@ -257,14 +257,14 @@
       "locale": "ru-RU",
       "channel": null,
       "proof": "stamped",
-      "capturedAt": "2026-12-12T10:12:00.471Z",
-      "commit": "73c16abbddac78a1c0e6904e9747e148e76033e1"
+      "capturedAt": "2026-12-12T15:04:20.881Z",
+      "commit": "0e84796628c6fafcfdf13b6af292ce7b21ac8ed5"
     },
     {
       "id": "rustore/sets-ru",
       "store": "rustore",
       "file": "rustore/sets--ru.png",
-      "sha256": "aa54e4da9ad4977b6bf58df1ec02084a22c1469dd91ab45e8eb7b664356417a3",
+      "sha256": "d0f56ba73cb6ab56964e0985e32eb4f3525e5afdc6ef36e5b3967dc4b47b67ed",
       "bytes": 194739,
       "width": 390,
       "height": 844,
@@ -273,8 +273,8 @@
       "locale": "ru-RU",
       "channel": null,
       "proof": "stamped",
-      "capturedAt": "2026-12-12T10:13:36.173Z",
-      "commit": "73c16abbddac78a1c0e6904e9747e148e76033e1"
+      "capturedAt": "2026-12-12T15:05:38.543Z",
+      "commit": "0e84796628c6fafcfdf13b6af292ce7b21ac8ed5"
     }
   ]
 }
