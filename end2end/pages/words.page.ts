@@ -71,6 +71,8 @@ export class WordsPage extends BasePage {
   readonly audioTab: Locator;
   readonly audioFileInput: Locator;
   readonly longRecordStartBtn: Locator;
+  readonly longRecordStopBtn: Locator;
+  readonly longRecordPanel: Locator;
   readonly audioDropZone: Locator;
 
   // Word detail (uwuwu#2264 — mobile actions/scales + example translation)
@@ -170,6 +172,8 @@ export class WordsPage extends BasePage {
       'input[type="file"][accept*="audio"]',
     );
     this.longRecordStartBtn = page.getByTestId("words-long-record-start-btn");
+    this.longRecordStopBtn = page.getByTestId("words-long-record-stop-btn");
+    this.longRecordPanel = page.getByTestId("words-long-record-panel");
     this.audioDropZone = page.getByTestId("words-audio-drop-zone");
 
     // Word detail (uwuwu#2264)
@@ -612,6 +616,32 @@ export class WordsPage extends BasePage {
       Math.abs(buttonBox!.x - referenceBox!.x),
       `${name}: левый край кнопки ${buttonBox!.x.toFixed(1)}px, ориентира ${referenceBox!.x.toFixed(1)}px`,
     ).toBeLessThanOrEqual(1);
+  }
+
+  /**
+   * After clicking «ЗАПИСАТЬ» the long-record panel must land in a
+   * handled state: recording started (stop button) or the capture
+   * failure surfaced as a warning alert. The alert carries no
+   * test-id in AudioInputStage, so it is located by its component
+   * class — the only marker the markup offers. A panel that blanks
+   * or hangs on the click fails the poll.
+   */
+  async expectRecordClickHandled(): Promise<void> {
+    const recordErrorAlert = this.drawer.locator(".alert-warning");
+    await expect
+      .poll(
+        async () => {
+          const stop = await this.longRecordStopBtn.isVisible();
+          const alert = await recordErrorAlert
+            .first()
+            .isVisible()
+            .catch(() => false);
+          return stop || alert;
+        },
+        { timeout: 10_000, message: "клик по «ЗАПИСАТЬ» не обработан панелью" },
+      )
+      .toBe(true);
+    await expect(this.longRecordPanel).toBeVisible();
   }
 
   /** Disabled filled button keeps a product-readable opacity (uwuwu#2264). */

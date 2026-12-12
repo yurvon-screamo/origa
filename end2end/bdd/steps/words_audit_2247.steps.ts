@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { When, Then } from "../fixtures";
-import { WordsPage } from "../../pages";
+import { KanjiPage, WordsPage } from "../../pages";
 
 /**
  * Audit uwuwu#2247 (task #2264): the add-words drawer and the word detail
@@ -122,3 +122,46 @@ Then("перевод карточки примера выровнен влево
   const wordsPage = new WordsPage(page);
   await wordsPage.expectExampleTranslationLeftAligned();
 });
+
+/**
+ * Tester probes (uwuwu#2264, Testing stage): the painted boxes must
+ * stay working buttons, the mobile override must hold at the exact
+ * 1023px media edge, and the kanji detail must not resurrect its
+ * top-bar scales on mobile (the override is scoped to word detail).
+ */
+
+When("пользователь нажимает кнопку «ОТМЕНА» в превью", async ({ page }) => {
+  const wordsPage = new WordsPage(page);
+  await wordsPage.cancelAddModal();
+});
+
+Then("окно добавления закрыто", async ({ page }) => {
+  const wordsPage = new WordsPage(page);
+  await expect(
+    wordsPage.drawer,
+    "после ОТМЕНА окно добавления не закрылось",
+  ).not.toBeVisible({ timeout: 5000 });
+  await expect(wordsPage.addButton).toBeVisible({ timeout: 5000 });
+});
+
+When("пользователь нажимает кнопку «ЗАПИСАТЬ»", async ({ page }) => {
+  const wordsPage = new WordsPage(page);
+  await wordsPage.longRecordStartBtn.click();
+});
+
+Then("панель записи обработала клик", async ({ page }) => {
+  const wordsPage = new WordsPage(page);
+  await wordsPage.expectRecordClickHandled();
+});
+
+When("пользователь сужает окно до ширины 1023px", async ({ page }) => {
+  await page.setViewportSize({ width: 1023, height: 844 });
+});
+
+Then(
+  "мобильная деталь кандзи показывает шкалы героя и прячет верхнюю строку",
+  async ({ page }) => {
+    const kanjiPage = new KanjiPage(page);
+    await kanjiPage.expectMobileDetailHeroScalesOnly();
+  },
+);
