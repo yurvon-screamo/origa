@@ -8,15 +8,7 @@ pub fn WordTranslations(
 ) -> impl IntoView {
     view! {
         <div class="word-translations" data-testid=move || test_id.get()>
-            <ul class="word-translations-list">
-                {move || {
-                    translations
-                        .get()
-                        .into_iter()
-                        .map(|t| view! { <li class="word-translations-item">{t}</li> })
-                        .collect::<Vec<_>>()
-                }}
-            </ul>
+            <p class="word-translations-text">{move || translations.get().join(", ")}</p>
             <Show when=move || description.get().is_some_and(|d| !d.is_empty())>
                 <div class="word-translations-desc">
                     {move || description.get().unwrap_or_default()}

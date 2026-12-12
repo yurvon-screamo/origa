@@ -82,6 +82,13 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     locale: "ru-RU",
     preset: "acquaintance-hand",
   },
+  "lesson-acquaintance-long-translations": {
+    id: "lesson-acquaintance-long-translations",
+    title: "Урок: знакомство — длинный список переводов потоком",
+    route: "/lesson",
+    locale: "ru-RU",
+    preset: "acquaintance-hand",
+  },
   "lesson-example": {
     id: "lesson-example",
     title: "Урок: знакомство и ответ",

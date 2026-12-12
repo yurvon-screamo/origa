@@ -18,7 +18,7 @@ use crate::pages::shared::{
 use crate::repository::HybridUserRepository;
 use crate::ui_components::{
     AudioButtons, CardActionBar, DeleteConfirmModal, FsrsMetrics, FuriganaText, Text, TextSize,
-    TranslatorText, TypographyVariant,
+    TranslatorText, TypographyVariant, WordTranslations,
 };
 use origa::domain::{Card as DomainCard, NativeLanguage, StudyCard, User};
 use origa::traits::UserRepository;
@@ -242,18 +242,10 @@ pub fn WordDetail() -> impl IntoView {
                     {move || td_string!(i18n.get_locale(), words.detail_translation_section).to_string()}
                 </div>
                 <div class="word-detail-translations-card" data-testid="word-detail-translation">
-                    <For
-                        each=move || translations.get()
-                        key=|t: &String| t.clone()
-                        children=move |t: String| {
-                            view! {
-                                <div class="word-detail-translation-row">
-                                    <Text size=TextSize::Default variant=TypographyVariant::Primary>
-                                        {t}
-                                    </Text>
-                                </div>
-                            }
-                        }
+                    <WordTranslations
+                        translations=Signal::derive(move || translations.get())
+                        description=Signal::derive(|| None::<String>)
+                        test_id=Signal::derive(|| "word-detail-translations".to_string())
                     />
                     <Show when=move || description.get().is_some()>
                         <div class="word-detail-description">

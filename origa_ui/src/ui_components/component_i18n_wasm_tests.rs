@@ -533,7 +533,7 @@ async fn level_selector_unselected_is_default() {
 // ═══════════════════════════════════════════════════════════════════════
 
 #[wasm_bindgen_test]
-async fn word_translations_renders_list_items() {
+async fn word_translations_renders_flow_text() {
     let wrapper = create_wrapper();
     mount_to_wrapper(&wrapper, || {
         view! {
@@ -547,14 +547,24 @@ async fn word_translations_renders_list_items() {
     tick().await;
 
     let items = wrapper
-        .query_selector_all("[data-testid=\"wt1\"] .word-translations-item")
+        .query_selector_all("[data-testid=\"wt1\"] li")
         .unwrap()
         .length();
-    assert_eq!(items, 1, "1 translation → 1 list item; got: {items}");
+    assert_eq!(
+        items, 0,
+        "translations must not render as list items; got: {items}"
+    );
+    let text = wrapper
+        .query_selector("[data-testid=\"wt1\"] .word-translations-text")
+        .unwrap()
+        .expect("flow text element must exist")
+        .text_content()
+        .unwrap_or_default();
+    assert_eq!(text, "кошка");
 }
 
 #[wasm_bindgen_test]
-async fn word_translations_multiple_items() {
+async fn word_translations_multiple_joined_by_comma() {
     let wrapper = create_wrapper();
     mount_to_wrapper(&wrapper, || {
         view! {
@@ -572,10 +582,20 @@ async fn word_translations_multiple_items() {
     tick().await;
 
     let items = wrapper
-        .query_selector_all("[data-testid=\"wt2\"] .word-translations-item")
+        .query_selector_all("[data-testid=\"wt2\"] li")
         .unwrap()
         .length();
-    assert_eq!(items, 3, "3 translations → 3 list items; got: {items}");
+    assert_eq!(
+        items, 0,
+        "translations must form one flow text, not a list; got: {items}"
+    );
+    let text = wrapper
+        .query_selector("[data-testid=\"wt2\"] .word-translations-text")
+        .unwrap()
+        .expect("flow text element must exist")
+        .text_content()
+        .unwrap_or_default();
+    assert_eq!(text, "тихий, спокойный, мирный");
 }
 
 #[wasm_bindgen_test]
