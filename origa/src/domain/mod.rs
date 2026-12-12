@@ -52,16 +52,18 @@ pub use jlpt_progress::{
 };
 pub use knowledge::NewCardPolicy;
 pub use knowledge::{
-    Card, CardType, CounterBindingItem, CounterBindingMemory, CounterCard, CreateFromTextResult,
-    DailyHistoryItem, ExampleCard, ExampleKanjiWord, GrammarInfo, GrammarQuizCard, GrammarRuleCard,
-    InsightsLog, KanjiCard, KnowledgeSet, LessonCard, LessonCardView, LessonData,
-    LessonEmptyDiagnosis, LessonRandomizer, LessonViewGenerator, MAX_LESSON_SIZE, MultiQuizResult,
-    PhraseCard, QuizCard, QuizMode, QuizOption, StudyCard, VocabularyCard, WORD_ALIASES,
-    WORD_CANDIDATES, WordIdentityCleanupReport, WordIdentityScanGroup, WordIdentityScanReport,
-    WordKey, YesNoCard, diagnose_empty_lesson, estimate_completion_date,
-    install_precompute_for_cards, refresh_phrase_views, scan_duplicate_cards, word_key,
+    Card, CardType, CounterBindingItem, CounterBindingMemory, CounterCard, DailyHistoryItem,
+    ExampleCard, ExampleKanjiWord, GrammarInfo, GrammarQuizCard, GrammarRuleCard, InsightsLog,
+    KanjiCard, KnowledgeSet, LessonCard, LessonCardView, LessonData, LessonEmptyDiagnosis,
+    LessonRandomizer, LessonViewGenerator, MAX_LESSON_SIZE, MultiQuizResult, PhraseCard, QuizCard,
+    QuizMode, QuizOption, StudyCard, VocabularyCard, WORD_ALIASES, WORD_CANDIDATES,
+    WordIdentityCleanupReport, WordIdentityScanGroup, WordIdentityScanReport, WordKey, YesNoCard,
+    diagnose_empty_lesson, estimate_completion_date, install_precompute_for_cards,
+    refresh_phrase_views, scan_duplicate_cards, word_key,
 };
-pub(crate) use knowledge::{MAX_COMPANION_WORDS, distribute_new_cards, jlpt_sort_key};
+pub(crate) use knowledge::{
+    CreateFromTextResult, MAX_COMPANION_WORDS, distribute_new_cards, jlpt_sort_key,
+};
 pub use stats::{RatingRatio, TodayOverview, compute_rating_ratio, compute_today_overview};
 
 /// Re-exported so the UI can stay layering-clean: presentation code reaches

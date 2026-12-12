@@ -135,7 +135,9 @@ impl<'a, R: UserRepository> CreateVocabularyCardUseCase<'a, R> {
                 })
             },
             ManualFormDecision::CreateArticle(_) => {
-                unreachable!("registry article handled above; fallback re-decides without pairs")
+                // Достижимо только при рассинхроне проводки выше: безопасный
+                // фолбэк — обычный путь анализа, без паники и ошибки наружу.
+                self.create_from_analysis(user, result)
             },
             ManualFormDecision::CreateFromAnalysis => self.create_from_analysis(user, result),
         }

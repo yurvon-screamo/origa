@@ -100,15 +100,14 @@ fn forms(reading: &str, godan: bool) -> Vec<(&'static str, String)> {
 // Таблицы ручного ввода форм (uwuwu#1795, срезы 0-2): 396 вводов M1,
 // 574 пары `manual_form_pairs.tsv`, обе сводки по состоянию словаря.
 
-use std::collections::HashSet;
-
-use crate::domain::{NativeLanguage, PartOfSpeech, User, tokenize_text};
+use crate::domain::{NativeLanguage, PartOfSpeech, User, VocabularyCard, tokenize_text};
 use crate::use_cases::CreateVocabularyCardUseCase;
 use crate::use_cases::manual_form_decision::{
     DeckVerb, FormClass, classify_form, curated_pairs, parse_manual_form_pairs,
 };
 use crate::use_cases::tests::fixtures::{InMemoryUserRepository, real_dictionaries_or_skip};
 use crate::use_cases::writing_forms::{lemma_primary_reading, lemma_readings};
+use rstest::rstest;
 
 fn repo() -> InMemoryUserRepository {
     InMemoryUserRepository::with_user(User::new(
@@ -143,7 +142,8 @@ fn is_verb(word: &str) -> bool {
 /// Конечные формы и дубли — Skip; реестр — статья X; e-row вне реестра
 /// создаёт только точную статью (чтение карты == набранная кана).
 #[tokio::test]
-async fn manual_form_pairs_574_behavior() {
+async fn manual_form_table_574_rows_match_form_class_expectations() {
+    // Arrange
     real_dictionaries_or_skip!();
     let rows = parse_manual_form_pairs(include_str!("../../manual_form_pairs.tsv"));
     assert_eq!(rows.len(), 574);
@@ -152,6 +152,8 @@ async fn manual_form_pairs_574_behavior() {
     let mut final_rows = 0usize;
     let mut dup_rows = 0usize;
     let mut registry_rows = 0usize;
+    let mut independent_rows = 0usize;
+    let mut no_translation_rows = 0usize;
 
     for (w, pair) in &rows {
         let t = &pair.typed_kana;
@@ -204,6 +206,12 @@ async fn manual_form_pairs_574_behavior() {
                 vec![x.clone()],
                 "registry must create X: {w} + {t}"
             );
+        } else if prov == "erow/no-translation" {
+            no_translation_rows += 1;
+            assert!(
+                with_deck.is_empty(),
+                "e-row without translation must stay uncreated: {w} + {t}, created {with_deck:?}"
+            );
         } else if prov.starts_with("erow/") {
             // E-row вне реестра и коллизий: создать может только точная
             // статья (чтение созданной карты == набранная кана).
@@ -215,15 +223,41 @@ async fn manual_form_pairs_574_behavior() {
                 );
                 assert_ne!(key, w, "e-row must not recreate deck word: {w} + {t}");
             }
+        } else if prov == "independent" {
+            independent_rows += 1;
+            // Независимая строка: слово колоды на результат не влияет —
+            // создаётся то же, что на пустой колоде. Реестр по кане
+            // впереди классов: на ключах реестра — статья X.
+            let registry_article = curated_pairs()
+                .iter()
+                .find(|pair| &pair.typed_kana == t)
+                .map(|pair| pair.article.clone());
+            match registry_article {
+                Some(article) => assert_eq!(
+                    with_deck,
+                    vec![article],
+                    "independent row on registry kana must create article: {w} + {t}"
+                ),
+                None => assert_eq!(
+                    with_deck, base_keys,
+                    "independent row must match empty-deck base: {w} + {t} (X={x})"
+                ),
+            }
         }
     }
 
+    // Assert
     assert_eq!(empty_creates, 444, "empty deck creates");
     assert_eq!(final_rows, 144, "final-form rows in no-dict provenance");
     assert_eq!(dup_rows, 41, "dup rows in no-dict provenance");
     assert_eq!(registry_rows, 8, "registry rows");
-    eprintln!(
-        "manual_form_pairs_574: empty=444 final={final_rows} dup={dup_rows} registry={registry_rows}"
+    assert_eq!(
+        independent_rows, 268,
+        "independent rows in no-dict provenance"
+    );
+    assert_eq!(
+        no_translation_rows, 67,
+        "e-row no-translation rows in no-dict provenance"
     );
 }
 
@@ -231,6 +265,7 @@ async fn manual_form_pairs_574_behavior() {
 /// `JmdictFurigana.txt` с sudachi-фолбэком при пустых чтениях.
 #[tokio::test]
 async fn manual_form_prod_classification_counts() {
+    // Arrange
     real_dictionaries_or_skip!();
     let path = crate::corpus::cdn_dir()
         .join("dictionaries")
@@ -257,6 +292,8 @@ async fn manual_form_prod_classification_counts() {
     };
 
     let rows = parse_manual_form_pairs(include_str!("../../manual_form_pairs.tsv"));
+
+    // Act
     let (mut erow, mut fin, mut nonverb, mut indep) = (0usize, 0usize, 0usize, 0usize);
     for (w, pair) in &rows {
         if !is_verb(w) {
@@ -284,8 +321,10 @@ async fn manual_form_prod_classification_counts() {
 /// нативных чтениях. Расхождение с продом — ровно 28 строк.
 #[tokio::test]
 async fn manual_form_nodict_classification_counts() {
+    // Arrange
     real_dictionaries_or_skip!();
     let rows = parse_manual_form_pairs(include_str!("../../manual_form_pairs.tsv"));
+    // Act
     let mut buckets: std::collections::HashMap<&'static str, usize> =
         std::collections::HashMap::new();
     for (w, pair) in &rows {
@@ -326,7 +365,10 @@ async fn manual_form_nodict_classification_counts() {
 /// карточку; потенциал создаёт только точную статью.
 #[tokio::test]
 async fn manual_form_396_no_foreign_cards() {
+    // Arrange
     real_dictionaries_or_skip!();
+
+    // Act
     let mut final_created = 0usize;
     let mut potential_created_exact = 0usize;
     let mut potential_total = 0usize;
@@ -367,80 +409,116 @@ async fn manual_form_396_no_foreign_cards() {
             }
         }
     }
+    // Assert
     assert_eq!(final_created, 0);
     eprintln!("396 table: potential {potential_created_exact}/{potential_total} exact-created");
 }
 
-/// Пины среза 1: реестр, сохранённое правило, негативы, многочтение.
+/// Реестр по набранной кане создаёт статью и на пустой колоде,
+/// и при слове колоды рядом.
+#[rstest]
+#[case::makeru("巻く", "まける", "負ける")]
+#[case::ireru("煎る", "いれる", "入れる")]
+#[case::oreru("織る", "おれる", "折れる")]
+#[case::shikeru("敷く", "しける", "湿気る")]
 #[tokio::test]
-async fn manual_form_pins_1795() {
+async fn registry_kana_creates_article_on_empty_and_nonempty_deck(
+    #[case] deck_word: &str,
+    #[case] kana: &str,
+    #[case] article: &str,
+) {
     real_dictionaries_or_skip!();
 
-    // Реестр на пустой колоде и при слове в колоде.
-    for (deck_word, kana, article) in [
-        ("巻く", "まける", "負ける"),
-        ("煎る", "いれる", "入れる"),
-        ("織る", "おれる", "折れる"),
-        ("敷く", "しける", "湿気る"),
-    ] {
-        let r = repo();
-        let uc = CreateVocabularyCardUseCase::new(&r);
-        assert_eq!(
-            created_keys(&uc, kana).await,
-            vec![article],
-            "empty deck registry: {kana}"
-        );
-        let r = repo();
-        let uc = CreateVocabularyCardUseCase::new(&r);
-        let _ = uc.execute(deck_word.to_string()).await.unwrap();
-        assert_eq!(
-            created_keys(&uc, kana).await,
-            vec![article],
-            "deck registry: {deck_word} + {kana}"
-        );
-    }
+    // Arrange
+    let empty_repo = repo();
+    let empty_uc = CreateVocabularyCardUseCase::new(&empty_repo);
+    let deck_repo = repo();
+    let deck_uc = CreateVocabularyCardUseCase::new(&deck_repo);
+    let _ = deck_uc.execute(deck_word.to_string()).await.unwrap();
 
-    // Конечные формы уходят в Skip, включая санкционированные потери.
-    for (known, typed) in [
-        ("帰る", "かえって"),
-        ("寝る", "ねた"),
-        ("移る", "うつろう"),
-        ("見る", "みたい"),
-        ("待つ", "まとう"),
-        ("読む", "よんだ"),
-    ] {
-        let r = repo();
-        let uc = CreateVocabularyCardUseCase::new(&r);
-        let _ = uc.execute(known.to_string()).await.unwrap();
-        let created = created_keys(&uc, typed).await;
-        assert!(
-            created.is_empty(),
-            "final must skip: {known} + {typed} -> {created:?}"
-        );
-    }
+    // Act
+    let on_empty = created_keys(&empty_uc, kana).await;
+    let with_deck = created_keys(&deck_uc, kana).await;
 
-    // Сохранённые позитивы: точная статья и кана-статья как сегодня.
-    for (known, typed, expected_key) in [
-        ("並ぶ", "ならべる", "並べる"),
-        ("書く", "かける", "かける"),
-        ("取る", "とれる", "とれる"),
-        ("絹", "きのう", "昨日"),
-    ] {
-        let r = repo();
-        let uc = CreateVocabularyCardUseCase::new(&r);
-        let _ = uc.execute(known.to_string()).await.unwrap();
-        assert_eq!(
-            created_keys(&uc, typed).await,
-            vec![expected_key],
-            "exact article must create: {known} + {typed}"
-        );
-    }
+    // Assert
+    assert_eq!(on_empty, vec![article], "empty deck registry: {kana}");
+    assert_eq!(
+        with_deck,
+        vec![article],
+        "deck registry: {deck_word} + {kana}"
+    );
+}
 
-    // Многочтение: обе формы 入る — Skip (в нативном контуре чтение одно,
-    // дубль/форма всё равно не должен создавать чужую карточку сверх дедапа).
+/// Конечная форма известного глагола не заводит карточку —
+/// включая санкционированные потери статьи.
+#[rstest]
+#[case::kaette("帰る", "かえって")]
+#[case::neta("寝る", "ねた")]
+#[case::utsurou("移る", "うつろう")]
+#[case::mitai("見る", "みたい")]
+#[case::matou("待つ", "まとう")]
+#[case::yonda("読む", "よんだ")]
+#[tokio::test]
+async fn final_form_of_known_verb_skips_card_creation(#[case] known: &str, #[case] typed: &str) {
+    real_dictionaries_or_skip!();
+
+    // Arrange
+    let r = repo();
+    let uc = CreateVocabularyCardUseCase::new(&r);
+    let _ = uc.execute(known.to_string()).await.unwrap();
+
+    // Act
+    let created = created_keys(&uc, typed).await;
+
+    // Assert
+    assert!(
+        created.is_empty(),
+        "final must skip: {known} + {typed} -> {created:?}"
+    );
+}
+
+/// Точная статья рядом с известным словом по-прежнему создаётся:
+/// потенциальная форма со словарным чтением и кана-статья как сегодня.
+#[rstest]
+#[case::naraberu("並ぶ", "ならべる", "並べる")]
+#[case::kakeru("書く", "かける", "かける")]
+#[case::toreru("取る", "とれる", "とれる")]
+#[case::kinu("絹", "きのう", "昨日")]
+#[tokio::test]
+async fn exact_article_next_to_known_word_still_creates_card(
+    #[case] known: &str,
+    #[case] typed: &str,
+    #[case] expected_key: &str,
+) {
+    real_dictionaries_or_skip!();
+
+    // Arrange
+    let r = repo();
+    let uc = CreateVocabularyCardUseCase::new(&r);
+    let _ = uc.execute(known.to_string()).await.unwrap();
+
+    // Act
+    let created = created_keys(&uc, typed).await;
+
+    // Assert
+    assert_eq!(
+        created,
+        vec![expected_key],
+        "exact article must create: {known} + {typed}"
+    );
+}
+
+/// Формы многочтенийного глагола не заводят чужую карточку.
+#[tokio::test]
+async fn multi_reading_verb_forms_skip_card_creation() {
+    real_dictionaries_or_skip!();
+
+    // Arrange
     let r = repo();
     let uc = CreateVocabularyCardUseCase::new(&r);
     let _ = uc.execute("入る".to_string()).await.unwrap();
+
+    // Act & Assert
     for typed in ["はいる", "はいって"] {
         let created = created_keys(&uc, typed).await;
         assert!(
@@ -448,10 +526,37 @@ async fn manual_form_pins_1795() {
             "入る form must skip: {typed} -> {created:?}"
         );
     }
+}
 
-    // Множество ключей реестра стабильно (4 ключа / 8 строк пинятся в юнит-тесте модуля).
-    let registry_kana: HashSet<&str> = ["おれる", "しける", "まける", "いれる"]
-        .into_iter()
-        .collect();
-    assert_eq!(registry_kana.len(), 4);
+/// Каждая статья реестра имеет перевод на всех четырёх родных языках:
+/// дрейф корпуса по одному языку краснеет здесь, а не уходит в тихий
+/// warn-фолбэк реестра в проде.
+#[tokio::test]
+async fn registry_articles_have_translation_in_every_native_language() {
+    real_dictionaries_or_skip!();
+
+    // Arrange
+    let articles: Vec<String> = {
+        let mut set = std::collections::HashSet::new();
+        for pair in curated_pairs() {
+            set.insert(pair.article);
+        }
+        set.into_iter().collect()
+    };
+    assert_eq!(articles.len(), 4, "registry articles: {articles:?}");
+
+    // Act & Assert
+    for lang in [
+        NativeLanguage::Russian,
+        NativeLanguage::English,
+        NativeLanguage::Korean,
+        NativeLanguage::Vietnamese,
+    ] {
+        for article in &articles {
+            assert!(
+                VocabularyCard::from_known_word(article, &lang).is_ok(),
+                "registry article {article} must have a {lang:?} translation"
+            );
+        }
+    }
 }
