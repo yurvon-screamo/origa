@@ -571,10 +571,23 @@ async fn modal_without_footer_renders_no_footer_wrapper() {
 // Keyboard-overlay branch (uwuwu#1873, owner decision "visualViewport
 // сразу"): while the modal is open, `--modal-vv-height` is published
 // on :root from visualViewport.height, feeding the third max-height
-// step in input.css. Run this filter alone for the mutation check —
-// in a full session an earlier leaked mount may already have set it.
+// step in input.css. The Arrange step removes the property first:
+// earlier tests in the group session leak mounted modals whose
+// trackers already published it, so without the clear this assert
+// cannot attribute the value to the modal mounted here — and the
+// tracker-off mutation would stay green in the group session.
 #[wasm_bindgen_test]
 async fn modal_open_publishes_visual_viewport_height_on_root() {
+    let window = web_sys::window().expect("window");
+    let root = window
+        .document()
+        .expect("document")
+        .document_element()
+        .expect("document element");
+    if let Some(el) = root.dyn_ref::<web_sys::HtmlElement>() {
+        let _ = el.style().remove_property("--modal-vv-height");
+    }
+
     let wrapper = create_wrapper();
     let (set_open, get_open) = shared_cell::<RwSignal<bool>>();
     mount_to_wrapper(&wrapper, move || {
@@ -602,10 +615,17 @@ async fn modal_open_publishes_visual_viewport_height_on_root() {
                 .unwrap_or_default()
         })
         .unwrap_or_default();
-    let vv_px = vv_raw.trim_end_matches("px").parse::<f64>().unwrap_or(0.0);
+    let vv_px: f64 = vv_raw
+        .trim_end_matches("px")
+        .parse()
+        .expect("published --modal-vv-height must be a px number");
+    let expected = web_sys::window()
+        .and_then(|w| w.visual_viewport())
+        .map(|vv| vv.height())
+        .expect("visualViewport must exist in the test browser");
     assert!(
-        vv_px > 0.0,
-        "open modal must publish --modal-vv-height on :root, got '{vv_raw}'"
+        (vv_px - expected).abs() <= 2.0,
+        "published --modal-vv-height must equal visualViewport.height ({expected}), got '{vv_raw}'"
     );
 
     is_open.set(false);

@@ -10,11 +10,6 @@ import {
 } from "../helpers/placeholder.ts";
 
 /**
- * Reads the comment field's focus-relevant computed look. Kept
- * self-contained and named: Playwright serializes it by source into the
- * browser context, so it must not close over anything.
- */
-/**
  * Short-viewport fit probe (uwuwu#1873): the modal box, its close
  * button and the pinned action row must sit inside the visible area,
  * and the body between them must actually scroll. Self-contained for
@@ -45,6 +40,35 @@ function readShortViewportFit() {
   };
 }
 
+/** `--modal-vv-height` as published on :root vs the live visualViewport (uwuwu#1873). */
+function readVisualViewportVar() {
+  const root = document.documentElement;
+  return {
+    varRaw: getComputedStyle(root).getPropertyValue("--modal-vv-height"),
+    vvHeight: window.visualViewport?.height ?? null,
+  };
+}
+
+/**
+ * Sets `--modal-vv-height` by hand and reads the modal's computed cap.
+ * A CSS rename of the variable in the third max-height step falls back
+ * to `100dvh`, so the parsed cap must track the value set here.
+ */
+function readModalCapAtVar(varValue: string) {
+  document.documentElement.style.setProperty("--modal-vv-height", varValue);
+  const modal = document.querySelector('[data-testid="feedback-modal"]');
+  if (!modal) return null;
+  return {
+    maxHeight: getComputedStyle(modal).maxHeight,
+    height: modal.getBoundingClientRect().height,
+  };
+}
+
+/**
+ * Reads the comment field's focus-relevant computed look. Kept
+ * self-contained and named: Playwright serializes it by source into the
+ * browser context, so it must not close over anything.
+ */
 function readFieldLook() {
   const ta = document.querySelector(
     '[data-testid="feedback-message-input"]',
@@ -167,6 +191,55 @@ export class FeedbackPage extends BasePage {
         geo.bodyScrollHeight,
         "the body content overflows the capped body at this height",
       ).toBeGreaterThan(geo.bodyClientHeight);
+    }).toPass({ timeout: 10_000 });
+  }
+
+  /**
+   * uwuwu#1873 keyboard-overlay dynamics: after a viewport resize the
+   * tracker must republish `--modal-vv-height` from visualViewport.
+   * Removing the resize/scroll listeners leaves the stale value and
+   * this probe goes red.
+   */
+  async expectVisualViewportVarTracksResize(): Promise<void> {
+    await expect(async () => {
+      const probe = await this.page.evaluate(readVisualViewportVar);
+      expect(probe.vvHeight, "visualViewport present").toBeTruthy();
+      const published = parseFloat(probe.varRaw);
+      expect(
+        published,
+        `published --modal-vv-height tracks visualViewport.height, got '${probe.varRaw}'`,
+      ).toBeGreaterThan(0);
+      expect(
+        Math.abs(published - probe.vvHeight!),
+        "published value follows the resized visual viewport",
+      ).toBeLessThanOrEqual(2);
+    }).toPass({ timeout: 10_000 });
+  }
+
+  /**
+   * uwuwu#1873 consumption pin: the modal's computed max-height must
+   * follow a manually published `--modal-vv-height`. The cap is
+   * `var(--modal-vv-height) - safe-area - 32px`; headless safe-area
+   * insets are 0, so 200px publishes a 168px cap. A rename of the
+   * variable in input.css falls back to `100dvh` and this goes red.
+   */
+  async expectModalCapFollowsVisualViewportValue(): Promise<void> {
+    await expect(async () => {
+      const probe = await this.page.evaluate(readModalCapAtVar, "200px");
+      expect(probe, "modal present").toBeTruthy();
+      const cap = parseFloat(probe!.maxHeight);
+      expect(
+        cap,
+        `computed max-height follows --modal-vv-height=200px, got '${probe!.maxHeight}'`,
+      ).toBeGreaterThan(160);
+      expect(
+        cap,
+        "computed max-height is 200px - 32px reserve",
+      ).toBeLessThanOrEqual(170);
+      expect(
+        probe!.height,
+        "rendered box height respects the computed cap",
+      ).toBeLessThanOrEqual(cap + 2);
     }).toPass({ timeout: 10_000 });
   }
 
