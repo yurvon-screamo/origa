@@ -42,11 +42,8 @@ pub fn ConfirmModal(
             is_open=is_open
             title=title
             class=Signal::derive(|| "confirm-modal-root".to_string())
-        >
-            <div class="confirm-modal">
-                <Text size=TextSize::Default variant=TypographyVariant::Muted>
-                    {move || message.get()}
-                </Text>
+            footer=std::sync::Arc::new(move || {
+                view! {
                 <div class="confirm-modal-actions">
                     <Button
                         test_id=cancel_test_id
@@ -72,6 +69,14 @@ pub fn ConfirmModal(
                         }}
                     </Button>
                 </div>
+                }
+                .into_any()
+            })
+        >
+            <div class="confirm-modal">
+                <Text size=TextSize::Default variant=TypographyVariant::Muted>
+                    {move || message.get()}
+                </Text>
             </div>
         </Modal>
     }
