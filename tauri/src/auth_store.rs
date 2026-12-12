@@ -410,10 +410,12 @@ mod tests {
     struct FakeState {
         data: HashMap<String, String>,
         fail_get_backend: bool,
+        fail_get_backend_keys: HashSet<String>,
         fail_get_decrypt: bool,
         fail_decrypt_keys: HashSet<String>,
         fail_set_keys: HashSet<String>,
         fail_delete: bool,
+        fail_delete_keys: HashSet<String>,
         corrupt_on_set: bool,
         get_calls: usize,
     }
@@ -461,7 +463,7 @@ mod tests {
             if state.fail_get_decrypt || state.fail_decrypt_keys.contains(key) {
                 return Err(AuthStoreError::Decrypt("bad tag".to_string()));
             }
-            if state.fail_get_backend {
+            if state.fail_get_backend || state.fail_get_backend_keys.contains(key) {
                 return Err(AuthStoreError::Backend("backend down".to_string()));
             }
             Ok(state.data.get(key).cloned())
@@ -483,7 +485,7 @@ mod tests {
 
         fn delete(&self, key: &str) -> Result<(), AuthStoreError> {
             let mut state = self.state.lock().expect("fake lock");
-            if state.fail_delete {
+            if state.fail_delete || state.fail_delete_keys.contains(key) {
                 return Err(AuthStoreError::Backend("delete failed".to_string()));
             }
             state.data.remove(key);
@@ -662,5 +664,107 @@ mod tests {
         });
         let store = primary(secure, Fake::new(&[(K, "old")]));
         assert!(store.set(K, "new").is_err());
+    }
+
+    #[test]
+    fn tombstone_hit_returns_none_and_cleans_legacy() {
+        // Deleted session (logout) with a stale legacy copy: the get must
+        // serve None (never the legacy value) and remove the legacy key.
+        let secure = Fake::new(&[(tombstone_key(K).as_str(), "1")]);
+        let legacy = Fake::new(&[(K, "legacy-value")]);
+        let store = primary(secure, legacy.clone());
+        assert_eq!(store.get(K).unwrap(), None);
+        assert_eq!(
+            legacy.stored(K),
+            None,
+            "tombstoned get cleans the legacy key up"
+        );
+    }
+
+    #[test]
+    fn backend_error_on_tombstone_read_never_reads_legacy() {
+        // Secure main key misses cleanly, but reading the tombstone itself
+        // fails with Backend: fail-closed Err, legacy never consulted
+        // (a miss here must not fall through to migration).
+        let secure = Fake::with(&[], |s| {
+            s.fail_get_backend_keys.insert(tombstone_key(K));
+        });
+        let legacy = Fake::new(&[(K, "legacy-value")]);
+        let store = primary(secure, legacy.clone());
+        let err = store
+            .get(K)
+            .expect_err("backend error on tombstone read must propagate");
+        assert!(matches!(err, AuthStoreError::Backend(_)));
+        assert_eq!(
+            legacy.get_calls(),
+            0,
+            "legacy must not be consulted after a tombstone Backend error"
+        );
+    }
+
+    #[test]
+    fn set_clears_tombstone_and_serves_new_value() {
+        // A fresh login after logout: set must clear the tombstone so the
+        // new session is served, and drop the stale legacy copy.
+        let secure = Fake::new(&[(tombstone_key(K).as_str(), "1")]);
+        let legacy = Fake::new(&[(K, "stale")]);
+        let store = primary(secure.clone(), legacy.clone());
+        store.set(K, "new-session").expect("login set succeeds");
+        assert_eq!(secure.stored(&tombstone_key(K)), None, "tombstone cleared");
+        assert_eq!(legacy.stored(K), None, "stale legacy copy dropped");
+        assert_eq!(store.get(K).unwrap().as_deref(), Some("new-session"));
+    }
+
+    #[test]
+    fn set_verify_mismatch_is_error_and_legacy_untouched() {
+        // Secure write lands corrupted bytes: the verify read mismatches,
+        // set must fail and the previous legacy session must survive.
+        let secure = Fake::with(&[], |s| s.corrupt_on_set = true);
+        let legacy = Fake::new(&[(K, "old")]);
+        let store = primary(secure, legacy.clone());
+        let err = store
+            .set(K, "new")
+            .expect_err("verify mismatch must fail the set");
+        assert!(matches!(err, AuthStoreError::Backend(_)));
+        assert_eq!(
+            legacy.stored(K).as_deref(),
+            Some("old"),
+            "previous session survives a failed set"
+        );
+    }
+
+    #[test]
+    fn delete_secure_failure_propagates_and_legacy_untouched() {
+        // Secure delete fails: logout is NOT confirmed (Err), the secure
+        // record stays, and legacy is not touched either.
+        let secure = Fake::with(&[(K, "secure-value")], |s| {
+            s.fail_delete_keys.insert(K.to_string());
+        });
+        let legacy = Fake::new(&[(K, "legacy-value")]);
+        let store = primary(secure.clone(), legacy.clone());
+        let err = store
+            .delete(K)
+            .expect_err("secure delete failure must propagate");
+        assert!(matches!(err, AuthStoreError::Backend(_)));
+        assert_eq!(secure.stored(K).as_deref(), Some("secure-value"));
+        assert_eq!(legacy.stored(K).as_deref(), Some("legacy-value"));
+    }
+
+    #[test]
+    fn migrate_with_failing_legacy_delete_still_serves_secure_value() {
+        // Migration verifies into secure, but the legacy delete fails:
+        // the value is still served from legacy this launch, and the
+        // next get hits secure (authoritative) despite the stale copy.
+        let secure = Fake::new(&[]);
+        let legacy = Fake::with(&[(K, "legacy-value")], |s| s.fail_delete = true);
+        let store = primary(secure.clone(), legacy.clone());
+        assert_eq!(store.get(K).unwrap().as_deref(), Some("legacy-value"));
+        assert_eq!(secure.stored(K).as_deref(), Some("legacy-value"));
+        assert_eq!(
+            legacy.stored(K).as_deref(),
+            Some("legacy-value"),
+            "failed legacy delete leaves the stale copy behind"
+        );
+        assert_eq!(store.get(K).unwrap().as_deref(), Some("legacy-value"));
     }
 }

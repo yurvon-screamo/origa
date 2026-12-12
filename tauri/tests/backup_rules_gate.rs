@@ -78,6 +78,92 @@ fn full_backup_content_excludes_auth_json_at_root() {
         rules.contains(r#"<exclude domain="root" path="auth.json"/>"#),
         "full_backup_content.xml must exclude auth.json at domain root:\n{rules}"
     );
+    assert!(
+        !rules.contains(r#"domain="file""#),
+        "domain file is getFilesDir(); auth.json lives at the package root \
+         (domain root), symmetrically to data_extraction_rules.xml:\n{rules}"
+    );
+}
+
+#[test]
+fn secure_auth_kv_kotlin_keeps_ciphertext_out_of_backup() {
+    // Tester pin (uwuwu#1903, S6 contract): the Android secure backend has
+    // no host-side unit tests (it needs the emulator), so the properties
+    // that keep the session out of backup and fail-closed are pinned
+    // structurally here — a regression to a backup-visible directory or a
+    // dropped fsync must turn this gate red, not a device canary.
+    let kv = read("gen/android/app/src/main/java/net/uwuwu/origa/SecureAuthKv.kt");
+    // Live-code-line anchored (not a substring anywhere): the file header
+    // comment names noBackupFilesDir, so a whole-file contains would stay
+    // green after a regression to filesDir (reviewer round-1 pattern).
+    let has_live_nobackup_line = kv.lines().any(|line| {
+        let trimmed = line.trim();
+        !trimmed.starts_with("//") && trimmed.contains("context().noBackupFilesDir")
+    });
+    assert!(
+        has_live_nobackup_line,
+        "SecureAuthKv must store ciphertext under noBackupFilesDir \
+         (outside Auto Backup / device transfer by platform definition):\n{kv}"
+    );
+    assert!(
+        kv.contains("AndroidKeyStore") && kv.contains("\"origa_auth_kv\""),
+        "SecureAuthKv key must live in AndroidKeyStore under the origa_auth_kv alias:\n{kv}"
+    );
+    assert!(
+        kv.contains("AES/GCM/NoPadding") && kv.contains("AEADBadTagException"),
+        "SecureAuthKv must be AES-GCM and map tag failure to DecryptException \
+         (Rust AuthStoreError::Decrypt):\n{kv}"
+    );
+    let sync_at = kv
+        .find("out.fd.sync()")
+        .expect("SecureAuthKv.set must fsync the temp file before rename");
+    let rename_at = kv
+        .find("renameTo(target)")
+        .expect("SecureAuthKv.set must atomically rename the synced temp file");
+    assert!(
+        sync_at < rename_at,
+        "fd.sync() must precede renameTo: a bare rename can survive a power \
+         loss as a zero-length ciphertext (Decrypt wipe on next launch)"
+    );
+    for backup_visible in ["getExternalFilesDir", "externalCacheDir", "cacheDir"] {
+        assert!(
+            !kv.contains(backup_visible),
+            "SecureAuthKv must not write session ciphertext to {backup_visible} \
+             (backup-visible location):\n{kv}"
+        );
+    }
+}
+
+#[test]
+fn ios_keychain_items_are_this_device_only() {
+    // Tester pin (uwuwu#1903, S3 contract): the iOS Keychain backend is
+    // cfg(ios)-only and untestable on the host; its backup exclusion rests
+    // on the accessibility attribute. Pin it structurally so a change to a
+    // migratable accessibility level turns this gate red instead of
+    // silently putting the session into iCloud/device backups.
+    let ios = read("src/secure_kv_ios.rs");
+    assert!(
+        ios.contains("kSecAttrAccessibleWhenUnlockedThisDeviceOnly"),
+        "iOS Keychain items must use WhenUnlockedThisDeviceOnly \
+         (never migrated via backup/restore):\n{ios}"
+    );
+    // NB: no bare "kSecAttrAccessibleWhenUnlocked" entry — it is a prefix of
+    // the ThisDeviceOnly constant and would false-positive on correct code.
+    for migratable in [
+        "kSecAttrAccessibleAfterFirstUnlock",
+        "kSecAttrAccessibleAlwaysThisDeviceOnly",
+    ] {
+        assert!(
+            !ios.contains(migratable),
+            "iOS Keychain must not use migratable accessibility {migratable} \
+             (session would enter backups):\n{ios}"
+        );
+    }
+    assert!(
+        ios.contains("NSURLIsExcludedFromBackupKey"),
+        "the legacy auth.json must be excluded from iOS backup before the \
+         first legacy read (migration window, COMMON-2):\n{ios}"
+    );
 }
 
 #[test]
