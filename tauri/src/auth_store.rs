@@ -765,6 +765,14 @@ mod tests {
             Some("legacy-value"),
             "failed legacy delete leaves the stale copy behind"
         );
+        // Second get must be a secure hit, not a re-migration: legacy
+        // reads must not increase (test review round 4, Low).
+        let legacy_reads_before = legacy.get_calls();
         assert_eq!(store.get(K).unwrap().as_deref(), Some("legacy-value"));
+        assert_eq!(
+            legacy.get_calls(),
+            legacy_reads_before,
+            "secure authoritative on second get — legacy not consulted again"
+        );
     }
 }

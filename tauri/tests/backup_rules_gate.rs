@@ -105,12 +105,25 @@ fn secure_auth_kv_kotlin_keeps_ciphertext_out_of_backup() {
         "SecureAuthKv must store ciphertext under noBackupFilesDir \
          (outside Auto Backup / device transfer by platform definition):\n{kv}"
     );
+    // Live-line anchored like the noBackupFilesDir assert above: the file
+    // header doc comment names AndroidKeyStore, so whole-file substrings
+    // would stay green through a store regression (test review round 4).
     assert!(
-        kv.contains("AndroidKeyStore") && kv.contains("\"origa_auth_kv\""),
+        live_lines_containing(&kv, "AndroidKeyStore")
+            .next()
+            .is_some()
+            && live_lines_containing(&kv, "\"origa_auth_kv\"")
+                .next()
+                .is_some(),
         "SecureAuthKv key must live in AndroidKeyStore under the origa_auth_kv alias:\n{kv}"
     );
     assert!(
-        kv.contains("AES/GCM/NoPadding") && kv.contains("AEADBadTagException"),
+        live_lines_containing(&kv, "AES/GCM/NoPadding")
+            .next()
+            .is_some()
+            && live_lines_containing(&kv, "AEADBadTagException")
+                .next()
+                .is_some(),
         "SecureAuthKv must be AES-GCM and map tag failure to DecryptException \
          (Rust AuthStoreError::Decrypt):\n{kv}"
     );
@@ -196,6 +209,20 @@ fn jni_forname_signature_exists_on_android() {
     }
 }
 
+/// A line that is code, not a comment: excludes `//`, `/*` and block
+/// comment interior lines (`* ...`). Structural pins must anchor here —
+/// a whole-file substring is satisfied by the file's own doc comment.
+fn is_live_line(line: &str) -> bool {
+    let trimmed = line.trim();
+    !(trimmed.starts_with("//") || trimmed.starts_with("/*") || trimmed.starts_with('*'))
+}
+
+fn live_lines_containing<'a>(haystack: &'a str, needle: &str) -> impl Iterator<Item = &'a str> {
+    haystack
+        .lines()
+        .filter(move |line| is_live_line(line) && line.contains(needle))
+}
+
 #[test]
 fn ios_keychain_items_are_this_device_only() {
     // Tester pin (uwuwu#1903, S3 contract): the iOS Keychain backend is
@@ -203,28 +230,48 @@ fn ios_keychain_items_are_this_device_only() {
     // on the accessibility attribute. Pin it structurally so a change to a
     // migratable accessibility level turns this gate red instead of
     // silently putting the session into iCloud/device backups.
+    //
+    // Strengthened after test review (round 4, Common): the positive
+    // assert was a whole-file substring satisfied by the doc comment, and
+    // the negative list missed bare `kSecAttrAccessibleAlways` — mutating
+    // declaration + use site to Always stayed green. Positive is now
+    // anchored to live declaration AND use lines; the negative check is
+    // by exact identifier token on live lines, which also disarms the
+    // prefix trap (bare WhenUnlocked vs ...ThisDeviceOnly) that forced
+    // the old list to skip entries.
     let ios = read("src/secure_kv_ios.rs");
+    let live_uses: Vec<&str> =
+        live_lines_containing(&ios, "kSecAttrAccessibleWhenUnlockedThisDeviceOnly").collect();
     assert!(
-        ios.contains("kSecAttrAccessibleWhenUnlockedThisDeviceOnly"),
-        "iOS Keychain items must use WhenUnlockedThisDeviceOnly \
-         (never migrated via backup/restore):\n{ios}"
+        live_uses.len() >= 2,
+        "iOS Keychain items must use WhenUnlockedThisDeviceOnly on live \
+         declaration and use lines (never migrated via backup/restore); \
+         found {} live lines:\n{ios}",
+        live_uses.len()
     );
-    // NB: no bare "kSecAttrAccessibleWhenUnlocked" entry — it is a prefix of
-    // the ThisDeviceOnly constant and would false-positive on correct code.
-    for migratable in [
-        "kSecAttrAccessibleAfterFirstUnlock",
+    const MIGRATABLE_TOKENS: [&str; 5] = [
+        "kSecAttrAccessibleAlways",
         "kSecAttrAccessibleAlwaysThisDeviceOnly",
-    ] {
-        assert!(
-            !ios.contains(migratable),
-            "iOS Keychain must not use migratable accessibility {migratable} \
-             (session would enter backups):\n{ios}"
-        );
+        "kSecAttrAccessibleAfterFirstUnlock",
+        "kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly",
+        "kSecAttrAccessibleWhenUnlocked",
+    ];
+    for line in ios.lines().filter(|line| is_live_line(line)) {
+        for token in line.split(|c: char| !(c.is_alphanumeric() || c == '_')) {
+            assert!(
+                !MIGRATABLE_TOKENS.contains(&token),
+                "iOS Keychain must not use migratable accessibility {token} \
+                 (session would enter backups):\n{ios}"
+            );
+        }
     }
     assert!(
-        ios.contains("NSURLIsExcludedFromBackupKey"),
-        "the legacy auth.json must be excluded from iOS backup before the \
-         first legacy read (migration window, COMMON-2):\n{ios}"
+        live_lines_containing(&ios, "NSURLIsExcludedFromBackupKey")
+            .next()
+            .is_some(),
+        "the legacy auth.json must be excluded from iOS backup on a live \
+         code line before the first legacy read (migration window, \
+         COMMON-2):\n{ios}"
     );
 }
 
