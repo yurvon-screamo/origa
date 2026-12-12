@@ -1605,6 +1605,267 @@ async fn quiz_options_multi_toggle_selects() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════
+// Quiz action hierarchy (uwuwu#2252, audit uwuwu#2247): the skip action
+// and equal answers must not wear the primary fill; the multi marker
+// keeps the 8px grid gap from the option text; the submit label is mono.
+// ═══════════════════════════════════════════════════════════════════════
+
+fn computed_style_prop(element: &web_sys::Element, property: &str) -> String {
+    web_sys::window()
+        .expect("window in browser test")
+        .get_computed_style(element)
+        .expect("getComputedStyle resolves")
+        .expect("element has a computed style")
+        .get_property_value(property)
+        .expect("property is a string")
+}
+
+fn multi_quiz_fixture() -> origa::domain::QuizCard {
+    use origa::domain::{Card, Question, QuizCard, QuizMode, VocabularyCard};
+    let vocab = VocabularyCard::new_with_pos(
+        Question::new("cat".to_string()).unwrap(),
+        None,
+        Some(Question::new("ねこ".to_string()).unwrap()),
+    );
+    QuizCard::new(
+        Card::Vocabulary(vocab),
+        quiz_options_fixture(),
+        QuizMode::Multi,
+    )
+}
+
+#[wasm_bindgen_test]
+async fn quiz_action_hierarchy_multi_submit_empty_is_neutral_mono_dark_text() {
+    use super::quiz_card::{QuizCardView, QuizVariant};
+
+    inject_lesson_stylesheet();
+    let wrapper = create_wrapper();
+    let selected_options = RwSignal::new(HashSet::new());
+    let selected_signal: Signal<HashSet<usize>> = selected_options.into();
+    mount_with_i18n(&wrapper, move || {
+        view! {
+            <QuizCardView
+                quiz_card=multi_quiz_fixture()
+                show_result=Signal::from(false)
+                selected_option=None
+                on_select_option=Callback::new(|_: usize| ())
+                on_dont_know=Callback::new(|_: ()| ())
+                dont_know_selected=Signal::from(false)
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+                quiz_variant=QuizVariant::Reading
+                selected_options=selected_signal
+                multi_submitted=Signal::from(false)
+                multi_result=None
+                on_toggle=Callback::new(|_: usize| ())
+                on_submit=Callback::new(|_: ()| ())
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let submit = wrapper
+        .query_selector("[data-testid=\"quiz-submit-btn\"]")
+        .unwrap()
+        .expect("multi submit button renders");
+
+    // Empty pick = the skip action: neutral paper fill, NOT the primary
+    // black fill (--fg-black, rgb(26, 25, 21)) the filled «Проверить»
+    // state lawfully carries.
+    let empty_bg = computed_style_prop(&submit, "background-color");
+    assert_eq!(
+        empty_bg, "rgb(253, 251, 247)",
+        "empty multi submit must be neutral (--bg-paper), not the primary black fill; got {empty_bg}"
+    );
+    let empty_color = computed_style_prop(&submit, "color");
+    assert_eq!(
+        empty_color, "rgb(26, 25, 21)",
+        "empty multi submit label must be dark text on the paper fill; got {empty_color}"
+    );
+    let empty_class = submit.class_name();
+    assert!(
+        empty_class.contains("quiz-option-neutral"),
+        "empty multi submit reuses the neutral skip styling; got: {empty_class}"
+    );
+    assert!(
+        !empty_class.contains("bg-[var(--fg-black)]"),
+        "empty multi submit must not carry the primary fill class; got: {empty_class}"
+    );
+    // Mono label in both states (no serif on «Не знаю» / «Проверить»).
+    let font = computed_style_prop(&submit, "font-family");
+    assert!(
+        font.contains("IBM Plex Mono") && !font.contains("Cormorant"),
+        "submit label must be the mono UI font, not serif; got: {font}"
+    );
+
+    // Non-empty pick = the lawful primary: black fill class, paper text.
+    selected_options.set(HashSet::from([0usize]));
+    tick().await;
+    let filled_class = submit.class_name();
+    assert!(
+        filled_class.contains("bg-[var(--fg-black)]"),
+        "non-empty multi submit keeps the primary fill; got: {filled_class}"
+    );
+    assert!(
+        !filled_class.contains("quiz-option-neutral"),
+        "non-empty multi submit must not stay neutral; got: {filled_class}"
+    );
+    let filled_color = computed_style_prop(&submit, "color");
+    assert_eq!(
+        filled_color, "rgb(253, 251, 247)",
+        "filled submit label must be paper text on the black fill; got {filled_color}"
+    );
+    let filled_font = computed_style_prop(&submit, "font-family");
+    assert!(
+        filled_font.contains("IBM Plex Mono") && !filled_font.contains("Cormorant"),
+        "«Проверить» must be the mono UI font, not serif; got: {filled_font}"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn quiz_action_hierarchy_yesno_pair_shares_fill_and_border() {
+    inject_lesson_stylesheet();
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <YesNoCardView
+                yesno_card=yesno_fixture(true)
+                show_result=Signal::from(false)
+                selected_answer=None
+                on_answer=Callback::new(|_: bool| {})
+                on_dont_know=Callback::new(|()| {})
+                dont_know_selected=Signal::from(false)
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let no_button = wrapper
+        .query_selector("[data-testid=\"yesno-no-btn\"]")
+        .unwrap()
+        .expect("НЕТ button renders");
+    let yes_button = wrapper
+        .query_selector("[data-testid=\"yesno-yes-btn\"]")
+        .unwrap()
+        .expect("ДА button renders");
+
+    assert_eq!(
+        computed_style_prop(&yes_button, "background-color"),
+        computed_style_prop(&no_button, "background-color"),
+        "НЕТ and ДА must share one fill (neither is the primary action)"
+    );
+    assert_eq!(
+        computed_style_prop(&yes_button, "border-color"),
+        computed_style_prop(&no_button, "border-color"),
+        "НЕТ and ДА must share one border color (no double-frame asymmetry)"
+    );
+    // The shared fill is the neutral paper, not the olive primary
+    // (--accent-olive, rgb(61, 69, 53)) the old ДА variant carried.
+    assert_ne!(
+        computed_style_prop(&yes_button, "background-color"),
+        "rgb(61, 69, 53)",
+        "ДА must not carry the olive primary fill"
+    );
+    assert_eq!(
+        computed_style_prop(&yes_button, "background-color"),
+        "rgb(253, 251, 247)",
+        "the shared НЕТ/ДА fill must be the neutral paper (--bg-paper), \
+         not a shared primary fill"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn quiz_action_hierarchy_multi_marker_keeps_grid_gap_from_text() {
+    inject_lesson_stylesheet();
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <QuizOptionsMulti
+                options=quiz_options_fixture()
+                selected_options=HashSet::from([0usize])
+                on_toggle=Callback::new(|_: usize| {})
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let option = wrapper
+        .query_selector("[data-testid=\"quiz-option-0\"]")
+        .unwrap()
+        .expect("selected multi option renders");
+    let marker = option
+        .query_selector(".quiz-option-marker")
+        .unwrap()
+        .expect("the selection marker slot renders inside the option");
+    let text = marker
+        .next_element_sibling()
+        .expect("the option text follows the marker in flow");
+    // Grid step is 8px: the marker never touches the text.
+    let gap = text.get_bounding_client_rect().left() - marker.get_bounding_client_rect().right();
+    assert!(
+        gap >= 7.5,
+        "marker-to-text gap must be at least the 8px grid step; got {gap}"
+    );
+}
+
+// Tester pin (uwuwu#2252): the marker slot is reserved for every option,
+// selected or not, so toggling a pick never shifts the option text.
+#[wasm_bindgen_test]
+async fn quiz_action_hierarchy_marker_slot_reserved_when_unselected() {
+    inject_lesson_stylesheet();
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <QuizOptionsMulti
+                options=quiz_options_fixture()
+                selected_options=HashSet::from([0usize])
+                on_toggle=Callback::new(|_: usize| {})
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let text_offset = |index: usize| {
+        let option = wrapper
+            .query_selector(&format!("[data-testid=\"quiz-option-{index}\"]"))
+            .unwrap()
+            .unwrap_or_else(|| panic!("multi option {index} renders"));
+        let marker = option
+            .query_selector(".quiz-option-marker")
+            .unwrap()
+            .unwrap_or_else(|| panic!("option {index} keeps its marker slot"));
+        // The harness injects raw input.css (@tailwind unprocessed), so
+        // w-3/h-3 have no layout effect here: pin the width classes
+        // directly, geometry alone cannot see the reserved slot width.
+        let marker_class = marker.class_name();
+        assert!(
+            marker_class.contains("w-3") && marker_class.contains("h-3"),
+            "option {index} marker slot must reserve the w-3/h-3 box; got: {marker_class}"
+        );
+        let marker_rect = marker.get_bounding_client_rect();
+        let text = marker
+            .next_element_sibling()
+            .unwrap_or_else(|| panic!("option {index} text follows the marker slot"));
+        text.get_bounding_client_rect().left() - marker_rect.left()
+    };
+    let selected_offset = text_offset(0);
+    let unselected_offset = text_offset(1);
+    assert!(
+        (selected_offset - unselected_offset).abs() <= 1.0,
+        "option text must sit at the same offset whether selected or not \
+         (selected {selected_offset}, unselected {unselected_offset})"
+    );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
 // YesNoCardView (rendering with a reversed-vocab card)
 // ═══════════════════════════════════════════════════════════════════════
 
@@ -7227,6 +7488,224 @@ async fn example_reveal_button_lives_inside_centered_group() {
     assert!(
         centered.contains(Some(button.unchecked_ref::<web_sys::Node>())),
         "the reveal must be a child of the centered group, not a bottom-pinned Card sibling"
+    );
+}
+
+/// uwuwu#2253: in audio mode the question side's main action is a
+/// large central Play button (`data-testid=play`) INSIDE the card —
+/// the header button in the tags row is hidden until the answer side.
+/// Text mode keeps the old shape: no `play`, header button present.
+#[wasm_bindgen_test]
+async fn example_audio_play_button_lives_inside_the_card() {
+    if crate::loaders::example_loader::load_example_detail(0)
+        .await
+        .is_err()
+    {
+        crate::test_support::log_corpus_skip(
+            "example audio play placement: CDN corpus snapshot older than code (example detail unavailable)",
+        );
+        return;
+    }
+
+    let mount_card = |audio: bool, show_answer: RwSignal<bool>| {
+        let wrapper = create_wrapper();
+        mount_with_i18n(&wrapper, move || {
+            let ctx = lesson_context();
+            ctx.is_muted.set(true);
+            provide_context(ctx);
+            view! {
+                <super::example_recall_card::ExampleRecallCard
+                    sentence_id=0
+                    audio=audio
+                    known_kanji=Signal::derive(std::collections::HashSet::new)
+                    show_answer=Signal::from(show_answer)
+                    on_show_answer=Callback::new(|_| ())
+                    on_advance=Callback::new(|_| ())
+                />
+            }
+            .into_any()
+        });
+        wrapper
+    };
+
+    // Audio mode, question side: `play` inside the card, no header button.
+    let show_answer = RwSignal::new(false);
+    let wrapper = mount_card(true, show_answer);
+    tick().await;
+    let played = wait_until(
+        || {
+            wrapper
+                .query_selector("[data-testid=\"play\"]")
+                .unwrap()
+                .is_some()
+        },
+        40,
+        250,
+    )
+    .await;
+    assert!(played, "audio mode must render the central play button");
+    let play_btn = wrapper
+        .query_selector("[data-testid=\"play\"]")
+        .unwrap()
+        .expect("play button");
+    let card = wrapper
+        .query_selector("[data-testid=\"lesson-example-recall-card\"]")
+        .unwrap()
+        .expect("example card");
+    assert!(
+        card.contains(Some(play_btn.unchecked_ref::<web_sys::Node>())),
+        "the play button must live INSIDE the card, not in the tags row"
+    );
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"lesson-example-audio\"]")
+            .unwrap()
+            .is_none(),
+        "the header button stays hidden on the audio question side"
+    );
+
+    // Answer side: the central button goes away, the header button returns.
+    show_answer.set(true);
+    tick().await;
+    let flipped = wait_until(
+        || {
+            wrapper
+                .query_selector("[data-testid=\"lesson-example-audio\"]")
+                .unwrap()
+                .is_some()
+        },
+        40,
+        250,
+    )
+    .await;
+    assert!(flipped, "the header button returns on the answer side");
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"play\"]")
+            .unwrap()
+            .is_none(),
+        "the central play button unmounts on the answer side"
+    );
+
+    // Text mode: no central play at all, header button on the question side.
+    let wrapper = mount_card(false, RwSignal::new(false));
+    tick().await;
+    let rendered = wait_until(
+        || {
+            wrapper
+                .query_selector("[data-testid=\"lesson-example-ja\"]")
+                .unwrap()
+                .is_some()
+        },
+        40,
+        250,
+    )
+    .await;
+    assert!(rendered, "text mode question side rendered");
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"play\"]")
+            .unwrap()
+            .is_none(),
+        "text mode has no central play button"
+    );
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"lesson-example-audio\"]")
+            .unwrap()
+            .is_some(),
+        "text mode keeps the header audio button"
+    );
+}
+
+/// Result-review round for #2253 (slice 1 lesson scenario): clicking
+/// Skip on the writing card must take the same transition as
+/// completing the drawing — the answer side opens (rating buttons),
+/// on_show_answer fires, and Skip itself never rates. The kanji card
+/// fixture is deserialized directly (the `KanjiCard::new` kradfile
+/// gate is bypassed; readings degrade to None per field).
+#[wasm_bindgen_test]
+async fn writing_card_skip_button_opens_the_answer_side() {
+    let card: origa::domain::Card = serde_json::from_str(r#"{"Kanji":{"kanji":{"text":"食"}}}"#)
+        .expect("kanji card fixture deserializes");
+
+    let shown = RwSignal::new(false);
+    let rated = RwSignal::new(0u32);
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, move || {
+        view! {
+            <super::writing_card::WritingCard
+                card=card.clone()
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(std::collections::HashSet::new)
+                disabled=Signal::from(false)
+                on_rate=Callback::new(move |_: origa::domain::Rating| {
+                    rated.update(|n| *n += 1);
+                })
+                on_show_answer=Callback::new(move |_: ()| shown.set(true))
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    // The question side mounts the practice with its Skip button
+    // (visible in loading and error states alike, so no art seed is
+    // needed for this contract).
+    let skip_ready = wait_until(
+        || {
+            wrapper
+                .query_selector("[data-testid=\"writing-practice-skip-btn\"]")
+                .unwrap()
+                .is_some()
+        },
+        40,
+        250,
+    )
+    .await;
+    assert!(
+        skip_ready,
+        "the writing card must render its Skip button; DOM: {}",
+        wrapper.inner_html()
+    );
+
+    wrapper
+        .query_selector("[data-testid=\"writing-practice-skip-btn\"]")
+        .unwrap()
+        .expect("skip button")
+        .dyn_into::<web_sys::HtmlElement>()
+        .unwrap()
+        .click();
+    tick().await;
+
+    let answered = wait_until(
+        || {
+            shown.get_untracked()
+                && wrapper
+                    .query_selector("[data-testid=\"lesson-rating-btn-good\"]")
+                    .unwrap()
+                    .is_some()
+        },
+        40,
+        250,
+    )
+    .await;
+    assert!(
+        answered,
+        "Skip must open the answer side with the rating buttons; DOM: {}",
+        wrapper.inner_html()
+    );
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"writing-practice-skip-btn\"]")
+            .unwrap()
+            .is_none(),
+        "the practice (and its Skip) unmounts on the answer side"
+    );
+    assert_eq!(
+        rated.get_untracked(),
+        0,
+        "Skip never rates by itself — the learner rates after seeing the answer"
     );
 }
 
