@@ -135,6 +135,35 @@ fn secure_auth_kv_kotlin_keeps_ciphertext_out_of_backup() {
 }
 
 #[test]
+fn proguard_keeps_jni_visible_secure_auth_kv() {
+    // Tester pin (uwuwu#1903, S6 live find): the release build minifies
+    // (build.gradle.kts release isMinifyEnabled=true). SecureAuthKv's
+    // get/set/delete/init are reachable only from Rust via JNI by class
+    // and method NAME, so R8 strips the whole class body as unreferenced
+    // (verified live in the CI release APK dex: class present, zero
+    // methods) — every auth_store call then fails Backend fail-closed:
+    // no migration, no persisted login session on release Android.
+    // The keep rules must pin the class and its JNI-visible members
+    // against both stripping and renaming.
+    let proguard = read("gen/android/app/proguard-rules.pro");
+    assert!(
+        proguard.contains("-keep class net.uwuwu.origa.SecureAuthKv"),
+        "proguard-rules.pro must -keep SecureAuthKv (JNI-resolved by name; \
+         R8 strips it in release without the rule):\n{proguard}"
+    );
+    assert!(
+        proguard.contains("-keep class net.uwuwu.origa.SecureAuthKv$DecryptException")
+            || proguard.contains("SecureAuthKv$DecryptException { *; }")
+            || proguard.contains("SecureAuthKv$DecryptException {*;}")
+            || proguard.contains("-keep class net.uwuwu.origa.SecureAuthKv { *; }")
+            || proguard.contains("-keep class net.uwuwu.origa.SecureAuthKv {*; }")
+            || proguard.contains("-keep class net.uwuwu.origa.SecureAuthKv { *; }"),
+        "proguard-rules.pro must keep SecureAuthKv's DecryptException \
+         (the Rust side maps it by name to AuthStoreError::Decrypt):\n{proguard}"
+    );
+}
+
+#[test]
 fn ios_keychain_items_are_this_device_only() {
     // Tester pin (uwuwu#1903, S3 contract): the iOS Keychain backend is
     // cfg(ios)-only and untestable on the host; its backup exclusion rests
