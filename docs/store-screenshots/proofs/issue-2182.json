@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "47fef2a6421625a8456c7575e47ec48b4238b5a6",
-  "baseCommit": "6e67f88e01b73a8c7f00ebe55939c65532c82e32",
-  "capturedAt": "2026-12-12T07:19:16.713Z",
+  "captureCommit": "7c8a4de561261b296daa2a0738ad6940bdadca2f",
+  "baseCommit": "8fd144eadeb339b1c749a5ef20919f0c03237f2c",
+  "capturedAt": "2026-12-12T10:18:31.091Z",
   "frames": {
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": true,
@@ -30,7 +30,7 @@
       "pixelDigest": "9b7994c65c1d368089fbbf072b65854e2c59279e88d26d5d87bc04c80f7e5c50"
     },
     "kanji--kanji-add-drawer--desktop--ru-RU": {
-      "changed": false,
+      "changed": true,
       "pixelDigest": "e6cb2324236de4aac6163595cdf2b85362b43dc770414c440ae32f5050da5571"
     },
     "kanji--kanji-add-drawer--mobile--ru-RU": {
@@ -50,11 +50,11 @@
       "pixelDigest": "2beaa578d1d4111bcdeccfaa4b732b890c960aee26c35b99ca464a3626db280f"
     },
     "lesson-example--acquaintance-example--desktop--ru-RU": {
-      "changed": false,
+      "changed": true,
       "pixelDigest": "c4039b819f1df2b3c1f5183aca24c222da5811606ea6647e43e2ed50d64338fd"
     },
     "lesson-example--acquaintance-example--mobile--ru-RU": {
-      "changed": false,
+      "changed": true,
       "pixelDigest": "67bc1eb6f613c9926be0950fe348ef63d42ecc93e711f525e203de7dbe5cd8b4"
     },
     "onboarding-steps--step-apps--desktop--ru-RU": {
