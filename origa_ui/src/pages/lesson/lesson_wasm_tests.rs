@@ -4724,6 +4724,117 @@ mod acquaintance_presentation {
     }
 
     #[wasm_bindgen_test]
+    async fn word_slide_with_long_translation_list_renders_flow_text_not_column() {
+        // Arrange: слайд слова с восемью переводами (симптом uwuwu#920) —
+        // презентационный слой получает уже собранный список и обязан
+        // показать его потоком через запятую, а не столбиком li.
+        let ctx = acq_context(AcquaintanceStage::Presentation);
+        let card_id = Ulid::new();
+        ctx.state.update(|state| {
+            state.hand = Some(hand_of(card_id, origa::domain::CardType::Vocabulary))
+        });
+        ctx.slides.set(vec![AcquaintanceSlideData::Vocabulary {
+            card_id,
+            word: "地".to_string(),
+            pos_label: None,
+            translations: vec![
+                "земля".to_string(),
+                "почва".to_string(),
+                "суша".to_string(),
+                "материк".to_string(),
+                "место".to_string(),
+                "локация".to_string(),
+                "основание".to_string(),
+                "база".to_string(),
+            ],
+        }]);
+
+        // Act
+        let wrapper = create_wrapper();
+        let c2 = ctx.clone();
+        mount_with_i18n(&wrapper, move || {
+            provide_context(c2.clone());
+            view! { <div><AcquaintanceHeaderStrip /><AcquaintanceView /></div> }.into_any()
+        });
+        tick().await;
+
+        // Assert: один потоковый текст из восьми переводов, ни одного li,
+        // подписи «нет перевода» нет.
+        let container = wrapper
+            .query_selector("[data-testid=\"acquaintance-translations\"]")
+            .unwrap()
+            .expect("flow container for a long translation list");
+        assert_eq!(
+            container.query_selector_all("li").unwrap().length(),
+            0,
+            "translations must not render as a column of list items"
+        );
+        assert_eq!(
+            container.text_content().unwrap_or_default().trim(),
+            "земля, почва, суша, материк, место, локация, основание, база"
+        );
+        assert!(
+            wrapper
+                .query_selector("[data-testid=\"acquaintance-no-translation\"]")
+                .unwrap()
+                .is_none(),
+            "non-empty translations must not show the no-translation label"
+        );
+    }
+
+    #[wasm_bindgen_test]
+    async fn word_slide_without_translations_shows_no_translation_label() {
+        // Arrange: пустой список переводов (словарь не дал ни одного или
+        // построение слайда ушло в пустую ветку) — карточка обязана явно
+        // сказать «нет перевода», а не показывать пустой блок.
+        let ctx = acq_context(AcquaintanceStage::Presentation);
+        let card_id = Ulid::new();
+        ctx.state.update(|state| {
+            state.hand = Some(hand_of(card_id, origa::domain::CardType::Vocabulary))
+        });
+        ctx.slides.set(vec![AcquaintanceSlideData::Vocabulary {
+            card_id,
+            word: "読む".to_string(),
+            pos_label: None,
+            translations: Vec::new(),
+        }]);
+
+        // Act
+        let wrapper = create_wrapper();
+        let c2 = ctx.clone();
+        mount_with_i18n(&wrapper, move || {
+            provide_context(c2.clone());
+            view! { <div><AcquaintanceHeaderStrip /><AcquaintanceView /></div> }.into_any()
+        });
+        tick().await;
+
+        // Assert: подпись «нет перевода» с test-id uwuwu#2250 есть и не
+        // пуста, потокового контейнера нет, сам слайд слова на месте.
+        let label = wrapper
+            .query_selector("[data-testid=\"acquaintance-no-translation\"]")
+            .unwrap()
+            .expect("explicit no-translation label for an empty list");
+        assert!(
+            !label.text_content().unwrap_or_default().trim().is_empty(),
+            "no-translation label must carry visible text"
+        );
+        assert!(
+            wrapper
+                .query_selector("[data-testid=\"acquaintance-translations\"]")
+                .unwrap()
+                .is_none(),
+            "empty translations must not render a flow container"
+        );
+        assert!(
+            wrapper
+                .query_selector("[data-testid=\"acquaintance-word-slide\"]")
+                .unwrap()
+                .is_some(),
+            "the word slide itself stays rendered"
+        );
+    }
+
+    #[wasm_bindgen_test]
     async fn header_strip_has_no_audio_button_only_progress_strip() {
         // Arrange: слайд слова — кнопка озвучки существует, но живёт
         // внутри карточки, а не в стрипе хедера (баг-репорт: кнопка

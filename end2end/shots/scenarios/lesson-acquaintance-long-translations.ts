@@ -50,6 +50,14 @@ export const lessonAcquaintanceLongTranslationsScenario: ShotScenario = {
           // dictionary senses of 地 joined into one comma-joined text.
           await expect(translations.locator("li")).toHaveCount(0);
           await expect(translations).toContainText("земля, почва, суша");
+          // Cap W-9 pin (uwuwu#920): the slide receives the dictionary list
+          // routed through the domain constructor, so exactly the first
+          // seven senses reach the card — the eighth (база) must not
+          // appear here (it stays visible only on the uncapped word
+          // detail page).
+          await expect(translations).toHaveText(
+            "земля, почва, суша, материк, место, локация, основание",
+          );
           await waitForFontsReady(page);
           await sink.shot("word-presentation-long", {
             marker: "acquaintance-word-slide",
