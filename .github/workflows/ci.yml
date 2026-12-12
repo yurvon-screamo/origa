@@ -1402,6 +1402,98 @@ jobs:
                   path: origa_ui/dist/
                   retention-days: 1
 
+    # Named ADR-054 exception, mirrored from e2e-build: builds the app
+    # WITH analytics pinned to the dev website id (extracted from
+    # origa_ui/build_config.rs below — no literal in this file) so the
+    # onboarding-telemetry e2e leg executes the funnel scenario instead
+    # of probe-skipping it on the muted dist. The artifact feeds ONLY
+    # that leg (never build-tauri/build-macos, which keep using the
+    # muted wasm-dist), hence the run_e2e gate: tauri-only PRs, where
+    # e2e is skipped, do not pay for this build.
+    e2e-build-analytics:
+        name: E2E Build (analytics)
+        permissions:
+            contents: read
+        needs: [changes, cdn-download]
+        if: needs.changes.outputs.run_e2e == 'true'
+        runs-on: ubuntu-24.04
+        timeout-minutes: 30
+        env:
+            ORIGA_CDN_BASE_URL: http://localhost:8080
+            TRAILBASE_URL: http://localhost:4000
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+
+            - name: Read dev Umami website id from origa_ui/build_config.rs
+              id: umami-dev-id
+              run: |
+                  # Single source of truth (same pattern as the
+                  # TrailBase-version read in the e2e job): the dev id
+                  # constant lives in build_config.rs; rotating it there
+                  # moves this build mechanically. Fail loud unless
+                  # exactly one UUID-shaped value is found — a silent
+                  # empty pin would fall back to the context default.
+                  mapfile -t ids < <(sed -n 's/.*DEFAULT_UMAMI_DEV_WEBSITE_ID[^"]*"\([^"]*\)".*/\1/p' origa_ui/build_config.rs)
+                  if [[ ${#ids[@]} -ne 1 || ! "${ids[0]}" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+                      echo "::error::origa_ui/build_config.rs must declare exactly one 'DEFAULT_UMAMI_DEV_WEBSITE_ID' UUID (got: ${ids[*]:-nothing})"
+                      exit 1
+                  fi
+                  echo "id=${ids[0]}" >> "$GITHUB_OUTPUT"
+
+            - name: Refresh APT indexes
+              run: sudo apt-get update
+            - name: Cache APT packages
+              if: github.ref_type != 'tag'
+              uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+              with:
+                  packages: ${{ env.GTK_SYSTEM_PACKAGES }}
+                  version: 1.1
+            - name: Install system packages (tag runs)
+              if: github.ref_type == 'tag'
+              run: >-
+                  sudo apt-get install -y --no-install-recommends
+                  ${{ env.GTK_SYSTEM_PACKAGES }}
+
+            - name: Setup Rust
+              uses: ./.github/actions/setup-rust
+              with:
+                  targets: wasm32-unknown-unknown
+
+            - name: Setup Frontend
+              uses: ./.github/actions/setup-frontend
+              with:
+                  tools: trunk
+
+            - name: Build landing CSS
+              working-directory: origa_landing
+              run: npm ci && npm run build:css
+
+            - name: Download CDN artifact
+              uses: actions/download-artifact@v8
+              with:
+                  name: cdn-data
+                  path: cdn/
+
+            - name: Build WASM
+              run: cd origa_ui && trunk build --release
+              env:
+                  ORIGA_CDN_BASE_URL: http://localhost:8080
+                  TRAILBASE_URL: http://localhost:4000
+                  # Analytics ON for this contour only, pinned to the
+                  # dev website: the collector passes beacons through
+                  # to the real tracker host, so the destination id is
+                  # what keeps CI data out of production analytics
+                  # (ADR-054 amendment). No UMAMI_DISABLED here.
+                  UMAMI_WEBSITE_ID: ${{ steps.umami-dev-id.outputs.id }}
+
+            - name: Upload WASM artifact
+              uses: actions/upload-artifact@v7
+              with:
+                  name: wasm-dist-analytics
+                  path: origa_ui/dist/
+                  retention-days: 1
+
     # Runs the Android app on an emulator — the only CI net for the class of
     # startup bugs that compile fine and build fine but crash on launch
     # (born from the tao 0.35 ndk-context break, ADR-063). Builds a debug
@@ -1651,7 +1743,7 @@ jobs:
         name: E2E ${{ matrix.group }}
         permissions:
             contents: read
-        needs: [changes, e2e-build, e2e-matrix-guard]
+        needs: [changes, e2e-build, e2e-build-analytics, e2e-matrix-guard]
         if: needs.changes.outputs.run_e2e == 'true'
         runs-on: ubuntu-24.04
         timeout-minutes: 30
@@ -1664,6 +1756,7 @@ jobs:
                     - grammar-kanji
                     - profile-sync
                     - onboarding-lesson
+                    - onboarding-telemetry
                     - stress
         env:
             ORIGA_CDN_BASE_URL: http://localhost:8080
@@ -1679,6 +1772,16 @@ jobs:
               uses: actions/download-artifact@v8
               with:
                   name: wasm-dist
+                  path: origa_ui/dist/
+
+            # Telemetry leg only: overwrite the muted dist with the
+            # analytics build from e2e-build-analytics (same file set).
+            # Must run AFTER the common wasm-dist download above.
+            - name: Download analytics WASM artifact (telemetry leg)
+              if: matrix.group == 'onboarding-telemetry'
+              uses: actions/download-artifact@v8
+              with:
+                  name: wasm-dist-analytics
                   path: origa_ui/dist/
 
             - name: Download CDN artifact
@@ -1813,6 +1916,19 @@ jobs:
                       npx playwright test --project=bdd \
                         --grep "features/(onboarding|onboarding_scoring|lesson|lesson_empty_state|phrases_onboarding|feedback|feedback_translation|counter|counter_page|insets|kbd_hints)\.feature\.spec\.js"
                       ;;
+                    onboarding-telemetry)
+                      # Funnel scenario on the analytics dist (downloaded
+                      # above over the muted one). CLI reporters replace
+                      # the config list for this leg only: blob still
+                      # lands in the default blob-report/ (e2e-report
+                      # unchanged), json goes to the named file via
+                      # PLAYWRIGHT_JSON_OUTPUT_NAME — never stdout,
+                      # where webServer logs would corrupt it. The
+                      # assert step below turns a probe-skip red.
+                      PLAYWRIGHT_JSON_OUTPUT_NAME=telemetry-report.json \
+                      npx playwright test --project=bdd --reporter=blob,json \
+                        --grep "features/telemetry\.feature\.spec\.js"
+                      ;;
                     stress)
                       # Full-corpus N1 scenarios: each seeds ~11k cards
                       # through the real onboarding import, so the group
@@ -1822,6 +1938,48 @@ jobs:
                         --grep "features/n1_stress\.feature\.spec\.js"
                       ;;
                   esac
+
+            # Anti-skip assert (telemetry leg only): Playwright's exit
+            # code does not fail on a skipped test, and the funnel
+            # scenario probe-skips on a muted build — exactly the
+            # silent hole this contour closes. Require the named
+            # scenario spec passed and stats.skipped == 0 in the JSON
+            # report the leg wrote. always() so a failed test step does
+            # not hide the assert; a missing/unparseable report fails.
+            - name: Assert telemetry scenario executed (not skipped)
+              if: ${{ always() && matrix.group == 'onboarding-telemetry' }}
+              working-directory: end2end
+              run: |
+                  node --input-type=module -e "
+                  import { readFileSync } from 'node:fs';
+                  const title = 'Шаги онбординга доставляются в Umami как события';
+                  let report;
+                  try {
+                    report = JSON.parse(readFileSync('telemetry-report.json', 'utf8'));
+                  } catch (e) {
+                    console.error('::error::telemetry-report.json missing or unparseable: ' + e.message);
+                    process.exit(1);
+                  }
+                  const specs = [];
+                  const walk = (suite) => {
+                    for (const spec of suite.specs ?? []) specs.push(spec);
+                    for (const child of suite.suites ?? []) walk(child);
+                  };
+                  for (const top of report.suites ?? []) walk(top);
+                  const funnel = specs.filter((s) => s.title === title);
+                  // Playwright JSON semantics (verified locally): a passed
+                  // test carries test.status 'expected' and
+                  // results[].status 'passed'; a probe-skip carries
+                  // 'skipped' in both and bumps stats.skipped.
+                  const outcomes = funnel.flatMap((s) => (s.tests ?? []).map((t) => t.status));
+                  const resultStatuses = funnel.flatMap((s) => (s.tests ?? []).flatMap((t) => (t.results ?? []).map((r) => r.status)));
+                  const skipped = report.stats?.skipped;
+                  if (funnel.length !== 1 || outcomes.length !== 1 || outcomes[0] !== 'expected' || resultStatuses.length !== 1 || resultStatuses[0] !== 'passed' || skipped !== 0) {
+                    console.error('::error::funnel scenario must execute passed with skipped=0; got specs=' + funnel.length + ' outcomes=' + JSON.stringify(outcomes) + ' results=' + JSON.stringify(resultStatuses) + ' stats.skipped=' + skipped);
+                    process.exit(1);
+                  }
+                  console.log('Telemetry anti-skip assert OK: funnel scenario passed, skipped=0');
+                  "
 
             - name: Upload blob report
               if: always()
@@ -2039,6 +2197,7 @@ jobs:
                 landing-test,
                 wasm-test,
                 e2e-build,
+                e2e-build-analytics,
                 e2e-matrix-guard,
                 e2e,
                 e2e-report,
@@ -2090,6 +2249,7 @@ jobs:
                   gate "landing-test" "${{ needs.landing-test.result }}" "${{ needs.changes.outputs.run_landing_test }}"
                   gate "wasm-test" "${{ needs.wasm-test.result }}" "${{ needs.changes.outputs.run_wasm_test }}"
                   gate "e2e-build" "${{ needs.e2e-build.result }}" "${{ needs.changes.outputs.run_e2e_build }}"
+                  gate "e2e-build-analytics" "${{ needs.e2e-build-analytics.result }}" "${{ needs.changes.outputs.run_e2e }}"
                   gate "e2e-matrix-guard" "${{ needs.e2e-matrix-guard.result }}" "${{ needs.changes.outputs.run_e2e_matrix_guard }}"
                   gate "e2e" "${{ needs.e2e.result }}" "${{ needs.changes.outputs.run_e2e }}"
                   gate "e2e-report" "${{ needs.e2e-report.result }}" "${{ needs.changes.outputs.run_e2e }}"
