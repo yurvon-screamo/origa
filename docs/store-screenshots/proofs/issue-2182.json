@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "7c8a4de561261b296daa2a0738ad6940bdadca2f",
-  "baseCommit": "8fd144eadeb339b1c749a5ef20919f0c03237f2c",
-  "capturedAt": "2026-12-12T10:18:31.091Z",
+  "captureCommit": "974540d63f4751794ed46fb26dd82a4551844ef9",
+  "baseCommit": "198659bfe0d5b4060c53c9ab0dbfd3e062e32a04",
+  "capturedAt": "2026-12-12T14:16:30.158Z",
   "frames": {
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": true,
@@ -30,11 +30,11 @@
       "pixelDigest": "9b7994c65c1d368089fbbf072b65854e2c59279e88d26d5d87bc04c80f7e5c50"
     },
     "kanji--kanji-add-drawer--desktop--ru-RU": {
-      "changed": true,
+      "changed": false,
       "pixelDigest": "e6cb2324236de4aac6163595cdf2b85362b43dc770414c440ae32f5050da5571"
     },
     "kanji--kanji-add-drawer--mobile--ru-RU": {
-      "changed": true,
+      "changed": false,
       "pixelDigest": "2c479e376be10ce840006db160baf415434232531568acf3af598de03404eb1a"
     },
     "kanji--kanji-detail-tabs--mobile--ru-RU": {
@@ -50,11 +50,11 @@
       "pixelDigest": "2beaa578d1d4111bcdeccfaa4b732b890c960aee26c35b99ca464a3626db280f"
     },
     "lesson-example--acquaintance-example--desktop--ru-RU": {
-      "changed": true,
+      "changed": false,
       "pixelDigest": "c4039b819f1df2b3c1f5183aca24c222da5811606ea6647e43e2ed50d64338fd"
     },
     "lesson-example--acquaintance-example--mobile--ru-RU": {
-      "changed": true,
+      "changed": false,
       "pixelDigest": "67bc1eb6f613c9926be0950fe348ef63d42ecc93e711f525e203de7dbe5cd8b4"
     },
     "onboarding-steps--step-apps--desktop--ru-RU": {
@@ -135,7 +135,7 @@
     },
     "words--words--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "f0039c8752da4bc10366b66b7f5ef17e0dca37413c5521db688752423c7d6c66"
+      "pixelDigest": "65589cfcfc80ed14a9714877b3ef18d7bba848fc7a2204ee280521bc8e98494e"
     },
     "words--words--mobile--en-US": {
       "changed": true,
@@ -151,7 +151,7 @@
     },
     "words--words-full--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "f0039c8752da4bc10366b66b7f5ef17e0dca37413c5521db688752423c7d6c66"
+      "pixelDigest": "65589cfcfc80ed14a9714877b3ef18d7bba848fc7a2204ee280521bc8e98494e"
     },
     "words--words-full--mobile--en-US": {
       "changed": false,
