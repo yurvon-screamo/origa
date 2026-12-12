@@ -103,6 +103,37 @@ When("пользователь устанавливает мобильный э�
   await feedbackPage.setMobileViewport();
 });
 
+When("пользователь устанавливает короткий экран урока", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await feedbackPage.setShortViewport();
+});
+
+Then(
+  "окно формы целиком в видимой области, а тело прокручивается",
+  async ({ page }) => {
+    const feedbackPage = new FeedbackPage(page);
+    await feedbackPage.expectShortViewportFit();
+  },
+);
+
+When("пользователь уменьшает экран урока до короткого", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await feedbackPage.setShortViewport();
+});
+
+Then("переменная видимой высоты следует за ресайзом окна", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await feedbackPage.expectVisualViewportVarTracksResize();
+});
+
+Then(
+  "высотная крышка окна следует за переменной видимой высоты",
+  async ({ page }) => {
+    const feedbackPage = new FeedbackPage(page);
+    await feedbackPage.expectModalCapFollowsVisualViewportValue();
+  },
+);
+
 Then("кнопки формы растянуты пополам на всю ширину окна", async ({ page }) => {
   const feedbackPage = new FeedbackPage(page);
   await feedbackPage.expectActions5050FullWidth();
