@@ -8,13 +8,13 @@
   "width": 390,
   "height": 844,
   "fullPage": false,
-  "bytes": 97198,
-  "sha256": "ba3e68d4c25a455719e3f40f564644a84b02a3232e55a1ac65ae00a8c26ed24d",
-  "capturedAt": "2026-12-12T02:09:53.289Z",
-  "commit": "b6cde121953263eeebbd13cf5d8d434760caabfa",
+  "bytes": 101677,
+  "sha256": "fa031348478a9e51e23567c72a3588ef5921ff8ff5f6b527d6617e7d5008d7a5",
+  "capturedAt": "2026-12-12T15:47:33.763Z",
+  "commit": "022e75f4c7a3d68bbeff8bc323d6a0052580d8ca",
   "baseURL": "http://localhost:1810",
   "cdnBaseUrl": "http://localhost:8470",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r6/lesson-unification--acquaintance-training-answer-1--mobile-ba3e68d4.png",
-  "uploadedSha256": "ba3e68d4c25a455719e3f40f564644a84b02a3232e55a1ac65ae00a8c26ed24d",
-  "uploadedAt": "2026-12-12T02:17:11.237Z"
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-unification--acquaintance-training-answer-1--mobile-fa031348.png",
+  "uploadedSha256": "fa031348478a9e51e23567c72a3588ef5921ff8ff5f6b527d6617e7d5008d7a5",
+  "uploadedAt": "2026-12-12T15:49:12.581Z"
 }
