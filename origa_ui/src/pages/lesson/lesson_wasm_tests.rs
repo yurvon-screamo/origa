@@ -2506,7 +2506,7 @@ async fn feedback_strip_lenient_pass_is_success_and_lists_missed() {
         view! {
             <QuizFeedbackStrip
                 verdict=LedgerVerdict::LenientPass
-                count=Some((1, 2))
+                count=Some((0, 2))
                 rows=vec![
                     LedgerRow {
                         text: "たべる".to_string(),
