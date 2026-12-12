@@ -435,6 +435,16 @@ export const inventory: readonly CoverageRow[] = [
     status: "covered",
   },
   {
+    id: "variation:acquaintance-long-translations",
+    kind: "variation",
+    route: "/lesson",
+    source: "WordTranslations",
+    scenario: "lesson-acquaintance-long-translations",
+    screens: ["word-presentation-long"],
+    viewports: BOTH,
+    status: "covered",
+  },
+  {
     id: "variation:acquaintance-kanji-presentation",
     kind: "variation",
     route: "/lesson",

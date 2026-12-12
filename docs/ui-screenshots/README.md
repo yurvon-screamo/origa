@@ -8,6 +8,8 @@
 
 | Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| word-presentation-long | lesson-acquaintance-long-translations | mobile | ru-RU | 390×844 | 2026-12-12T01:57:34.556Z | 74c574a2 | не загружен |
+| word-presentation-long | lesson-acquaintance-long-translations | desktop | ru-RU | 1280×800 | 2026-12-12T01:57:23.721Z | 74c574a2 | не загружен |
 | words-full | words | mobile | en-US | 390×846 | 2026-12-11T13:23:05.460Z | 1d9e7c16 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words-full--mobile-07600aa0.png) |
 | words | words | mobile | en-US | 390×844 | 2026-12-11T13:23:05.347Z | 1d9e7c16 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words--mobile-730a3717.png) |
 | words-full | words | desktop | en-US | 1280×800 | 2026-12-11T13:22:56.204Z | 1d9e7c16 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words-full--desktop-e18ddd50.png) |

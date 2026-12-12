@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "lesson-acquaintance-long-translations",
+  "screen": "word-presentation-long",
+  "route": "/lesson",
+  "viewport": "desktop",
+  "locale": "ru-RU",
+  "width": 1280,
+  "height": 800,
+  "fullPage": false,
+  "bytes": 222257,
+  "sha256": "50ca3e3c94c5ad25e361d1fe6440666416d8c5acc1a0da3049fe77c4a0b342bf",
+  "capturedAt": "2026-12-12T01:57:23.721Z",
+  "commit": "74c574a2be0b0d9a324f0ad2f41cbf892b5ff741",
+  "baseURL": "http://localhost:2158",
+  "cdnBaseUrl": "http://localhost:8818",
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
+}
