@@ -146,8 +146,12 @@ npm run shots -- index                                   # rebuild the registry 
 npm run shots -- coverage                                # inventory rows: covered / gap / excluded
 npm run shots -- coverage --run /tmp/opencode/shots/<label>  # compare frames with the manifest
 
-npm run shots -- store --out /tmp/opencode/shots/<label>  # keep baseline PNGs for review diffs
+npm run shots -- store --out /tmp/opencode/shots/<label>  # local one-off only; not in a proof PR
 ```
+
+A PR that changes the interface captures against a base and writes a proof:
+`npm run shots -- capture --scenario home,... --label store-refresh --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`.
+The harness pins `Date.prototype.getHours` and the displayed user name so the greeting does not vary between runs; the wall clock itself is untouched, so due dates still work. Pixels are compared with the tracked frames by their digest without the `origa-proof` chunk: only changed frames enter the registry and the index, the rest stay byte-for-byte. A second run with the same `--base`/`--proof` merges verdicts into one file. The gate contract lives in `docs/store-screenshots/README.md`.
 
 `--run` читает печать `origa-proof` (commit/screen) из байтов PNG и сверяет её с HEAD чекаута по родству и между кадрами; поле `commit` манифеста информационное. Кадр без печати, с расходящимся sha256 или отрицательная запись (пустой `file`, маркер не установился) красный. Каждый `sink.shot(name, { marker })` обязан назвать test-id (или `css=`-селектор): синк ждёт сплеш detached и маркер видимым с порогом 0.8×min(бокс, вьюпорт), снимает с `animations: "disabled"`. Гейт не читает маркер напрямую — только отрицательную запись. Печать не защищает от перепечатки PNG; `--base-url`/dist печатают HEAD чекаута, а не снятый бандл.
 
@@ -199,9 +203,10 @@ TrailBase in `end2end/trailbase-fixture` and sets the admin password, the
 CDN is served on its derived port (8080 in CI, or the production CDN when
 there is no local corpus), the app on its derived port (1420 in CI;
 `trunk serve` locally, the built `origa_ui/dist` when `CI=true`). The files land in
-`/tmp/opencode/shots/<label>/`; `shots -- store` copies the baseline PNGs
-into `docs/ui-screenshots/images/` for PR diffs (owner's word 26.11,
-uwuwu#1671 — supersedes issue #797 for those baselines).
+`/tmp/opencode/shots/<label>/`; `shots -- store` copies the whole run into
+`docs/ui-screenshots/images/` and is a local one-off command only — a proof PR
+uses `capture --base` instead, which rewrites only changed frames. Baseline
+PNGs stay in git (owner's word 26.11, uwuwu#1671 — supersedes issue #797).
 
 The suite is run by hand for now: its infrastructure no longer depends
 on the developer's machine, but the onboarding flow of a fresh profile is
