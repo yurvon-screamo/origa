@@ -51,6 +51,14 @@ export const onboardingImportProgressScenario: ShotScenario = {
     });
     expect(fillWidth).toBeGreaterThan(0);
 
+    // Counted phase carries its value in aria (2261 review): valuenow is
+    // clamped to valuemax, so AT never announces more than the total.
+    const ariaNow = Number(await bar.getAttribute("aria-valuenow"));
+    const ariaMax = Number(await bar.getAttribute("aria-valuemax"));
+    expect(ariaMax).toBeGreaterThan(0);
+    expect(ariaNow).toBeGreaterThanOrEqual(0);
+    expect(ariaNow).toBeLessThanOrEqual(ariaMax);
+
     await page.waitForTimeout(500);
     await sink.shot("progress", { marker: "onboarding-import-progress" });
 

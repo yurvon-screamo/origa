@@ -439,6 +439,29 @@ async fn jlpt_step_title_has_comma_and_exactly_one_native_radio_checked() {
         Some("N5"),
         "the native radio must carry the level name as its accessible name"
     );
+    // Every radio in the group must carry its own accessible name (2261
+    // review): a screen reader steps through the group by name, so a
+    // copy-pasted or missing label on any other level is the same defect.
+    let mut aria_labels: Vec<String> = Vec::new();
+    for i in 0..radios.length() {
+        let input = radios
+            .item(i)
+            .unwrap()
+            .unchecked_into::<web_sys::HtmlInputElement>();
+        let aria = input.get_attribute("aria-label").unwrap_or_default();
+        assert!(
+            !aria.is_empty(),
+            "every jlpt-level radio must carry a non-empty aria-label"
+        );
+        aria_labels.push(aria);
+    }
+    aria_labels.sort();
+    aria_labels.dedup();
+    assert_eq!(
+        aria_labels.len(),
+        6,
+        "each of the six radios must carry a distinct level name; got {aria_labels:?}"
+    );
 
     // Act: pick N5 by clicking its row, then N3 — the mark must move.
     step.query_selector("[data-testid=\"jlpt-option-n5\"]")
@@ -547,6 +570,16 @@ async fn import_progress_bar_state_covers_pre_event_window_saving_and_counted_ph
         super::import_progress_bar_state(true, Some(saving)),
         ImportProgressBarState::Indeterminate,
         "the saving phase has no countable total"
+    );
+    let zero_total = ImportProgressEvent {
+        phase: ImportPhase::FetchSets,
+        done: 0,
+        total: 0,
+    };
+    assert_eq!(
+        super::import_progress_bar_state(true, Some(zero_total)),
+        ImportProgressBarState::Indeterminate,
+        "a zero-total tick has no countable value (and must not divide by zero)"
     );
     assert_eq!(
         super::import_progress_bar_state(true, Some(counted)),
