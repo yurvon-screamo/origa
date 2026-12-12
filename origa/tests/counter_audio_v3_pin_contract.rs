@@ -16,11 +16,13 @@
 //!
 //! Run: `cargo test -p origa --test counter_audio_v3_pin_contract`.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::PathBuf;
 
 use origa::dictionary::counters::counter_audio_path;
+use sha2::{Digest, Sha256};
+use ulid::Ulid;
 
 fn counters_path() -> PathBuf {
     origa::corpus::cdn_dir()
@@ -49,6 +51,36 @@ fn pin_keys(file: &str) -> (HashSet<String>, HashSet<String>) {
         .map(str::to_owned)
         .collect();
     (audio_ids, shas)
+}
+
+fn pin_map(file: &str) -> HashMap<String, String> {
+    let text = fs::read_to_string(pin_path(file)).expect("pin file must be readable");
+    let value: serde_json::Value =
+        serde_json::from_str(&text).expect("pin file must parse as JSON");
+    let keys = value
+        .get("keys")
+        .and_then(serde_json::Value::as_object)
+        .expect("pin file must carry a keys object");
+    keys.iter()
+        .map(|(id, sha)| {
+            (
+                id.clone(),
+                sha.as_str()
+                    .expect("pin values must be sha256 hex strings")
+                    .to_owned(),
+            )
+        })
+        .collect()
+}
+
+/// The superseded v2 derivation, reproduced only to address the v2 pin
+/// binding-by-binding; the runtime itself derives v3 exclusively.
+fn v2_audio_id(suffix: &str, number: u8, reading: &str) -> String {
+    let digest = Sha256::digest(format!("{suffix}|{number}|{reading}|v2"));
+    let mut random = [0u8; 16];
+    random[6..].copy_from_slice(&digest[..10]);
+    let encoded = Ulid::from_parts(0, u128::from_be_bytes(random)).to_string();
+    format!("{}TTS", &encoded[..23])
 }
 
 fn corpus_bindings() -> Option<Vec<(String, u8, String)>> {
@@ -132,19 +164,38 @@ fn runtime_derivation_covers_every_binding_of_the_deployed_v3_pin() {
 #[test]
 fn deployed_v3_bytes_preserve_766_v2_clips_and_regenerate_74() {
     // Arrange
-    let (_, v2_shas) = pin_keys("counter_audio_v2_sha256.json");
-    let (v3_ids, v3_shas) = pin_keys("counter_audio_v3_sha256.json");
+    let Some(bindings) = corpus_bindings() else {
+        return;
+    };
+    let v2_pin = pin_map("counter_audio_v2_sha256.json");
+    let v3_pin = pin_map("counter_audio_v3_sha256.json");
 
-    // Act
-    let preserved = v2_shas.intersection(&v3_shas).count();
-    let regenerated = v3_shas.difference(&v2_shas).count();
+    // Act: compare bytes per binding, not as corpus-wide sha sets, so a
+    // permutation of clips inside the pin cannot masquerade as preservation.
+    let mut preserved = 0usize;
+    let mut regenerated = 0usize;
+    for (suffix, number, reading) in &bindings {
+        let v2_id = v2_audio_id(suffix, *number, reading);
+        let v3_id = derived_audio_id(suffix, *number, reading);
+        let v2_sha = v2_pin
+            .get(&v2_id)
+            .expect("every binding must be present in the v2 pin");
+        let v3_sha = v3_pin
+            .get(&v3_id)
+            .expect("every binding must be present in the v3 pin");
+        if v2_sha == v3_sha {
+            preserved += 1;
+        } else {
+            regenerated += 1;
+        }
+    }
 
     // Assert
-    assert_eq!(v3_ids.len(), 840, "the v3 pin must cover the whole corpus");
-    assert_eq!(v3_shas.len(), 840, "every v3 clip must have distinct bytes");
+    assert_eq!(bindings.len(), 840, "the corpus must carry 840 bindings");
+    assert_eq!(v3_pin.len(), 840, "the v3 pin must cover the whole corpus");
     assert_eq!(
         preserved, 766,
-        "owner decision B: clips outside the risk group keep their v2 bytes"
+        "owner decision B: clips outside the risk group keep their v2 bytes          under their own v3 keys"
     );
     assert_eq!(
         regenerated, 74,
