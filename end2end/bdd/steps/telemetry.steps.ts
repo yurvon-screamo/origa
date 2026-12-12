@@ -6,7 +6,10 @@ import {
   skipWhenUmamiTrackerAbsent,
   type UmamiEventCollector,
 } from "../../helpers/analytics";
-import { completeOnboardingToScoring } from "../../helpers/onboarding";
+import {
+  completeOnboardingToScoring,
+  isOnboardingShown,
+} from "../../helpers/onboarding";
 
 // Collector for the telemetry scenario below. Scenario-scoped: playwright-bdd
 // runs scenarios of a file sequentially within a worker (same pattern as the
@@ -38,6 +41,27 @@ Given("перехват запросов аналитики Umami", async ({ pag
   // Installed before any onboarding walk: only requests issued after this
   // call are captured, so nothing from the fixture login pollutes the log.
   umamiCollector = await collectUmamiEvents(page);
+  // Race with the page fixture: it auto-navigates the fresh user to
+  // /onboarding BEFORE this Given runs, and on a fast dist the
+  // intro_start beacon is already gone by the time the route above is
+  // installed (two local dist runs lost exactly that first event while
+  // the rest of the funnel arrived). Restart the walk under the
+  // collector: clear the in-tab start-dedup key (sessionStorage
+  // `umami_last_start_step`, telemetry.rs) and reload, so the intro
+  // mount re-emits intro_start into the interception. The dedup itself
+  // is untouched — mid-walk remounts still emit once.
+  await page.evaluate(() =>
+    window.sessionStorage.removeItem("umami_last_start_step"),
+  );
+  await page.reload({ waitUntil: "domcontentloaded" });
+  // The reload returns at domcontentloaded, before the WASM boot: wait
+  // for the wizard mount so the next Given's tracker probe (script tag
+  // injected at boot) and the intro_start emission both happen after
+  // the interception is in place.
+  expect(
+    await isOnboardingShown(page),
+    "onboarding wizard must be shown after the collector reload",
+  ).toBe(true);
 });
 
 Given("новый пользователь с включённой аналитикой", async ({ page }) => {
