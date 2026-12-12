@@ -249,12 +249,12 @@
 | detail-viewport | word-examples | desktop | ru-RU | 1280×800 | 2026-12-11T10:01:20.815Z | 9f67d0f9 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/word-examples--detail-viewport--desktop-747b6871.png) |
 | detail-viewport | word-examples | mobile | ru-RU | 390×844 | 2026-12-11T10:01:37.594Z | 9f67d0f9 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/word-examples--detail-viewport--mobile-e8c3de10.png) |
 | words | words | desktop | en-US | 1280×800 | 2026-12-12T14:16:40.368Z | 974540d6 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words--desktop-188cb5d5.png) |
-| words | words | desktop | ru-RU | 1280×800 | 2026-12-12T14:16:23.219Z | 974540d6 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/words--words--desktop-53b8e95c.png) |
+| words | words | desktop | ru-RU | 1280×800 | 2026-12-12T17:20:53.695Z | 2c291a2d | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/words--words--desktop-53b8e95c.png) |
 | words | words | mobile | en-US | 390×844 | 2026-12-12T14:16:46.668Z | 974540d6 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words--mobile-730a3717.png) |
 | words | words | mobile | ru-RU | 390×844 | 2026-12-12T14:16:29.641Z | 974540d6 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/words--words--mobile-11554806.png) |
 | words | words | mobile | vi-VN | 390×844 | 2026-11-28T16:34:10.639Z | b8b559f7 | не загружен |
 | words-full | words | desktop | en-US | 1280×800 | 2026-12-12T14:16:40.546Z | 974540d6 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words-full--desktop-e18ddd50.png) |
-| words-full | words | desktop | ru-RU | 1280×800 | 2026-12-12T14:16:23.405Z | 974540d6 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/words--words-full--desktop-1689481f.png) |
+| words-full | words | desktop | ru-RU | 1280×800 | 2026-12-12T17:20:53.889Z | 2c291a2d | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/words--words-full--desktop-1689481f.png) |
 | words-full | words | mobile | en-US | 390×846 | 2026-12-12T11:34:54.230Z | 9d9ec5d4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words-full--mobile-07600aa0.png) |
 | words-full | words | mobile | ru-RU | 390×894 | 2026-12-12T11:32:10.769Z | 9d9ec5d4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/words--words-full--mobile-31bce1da.png) |
 | words-full | words | mobile | vi-VN | 390×844 | 2026-11-28T16:34:10.751Z | b8b559f7 | не загружен |

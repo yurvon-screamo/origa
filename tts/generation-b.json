@@ -1,0 +1,20 @@
+{
+  "config_id": "b",
+  "code_commit": "d9e41aac89fd00b3d71497fddb287b7f24613712",
+  "model_revision": "c39ce5ba981572cb187443877ff559dfb246ce63",
+  "emo_vector": [0, 0, 0, 0, 0, 0, 0, 1],
+  "duration_factor": 1.1,
+  "do_sample": true,
+  "temperature": 0.8,
+  "top_p": 0.8,
+  "top_k": 30,
+  "num_beams": 3,
+  "seed_policy": "sha256(key|attempt)",
+  "use_random": false,
+  "g1b": {
+    "rms_db": [-28, -14],
+    "peak": 0.95,
+    "spm": [0.1, 0.4],
+    "field": [0.02, 0.4]
+  }
+}
