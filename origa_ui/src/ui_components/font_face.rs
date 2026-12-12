@@ -52,6 +52,12 @@ struct FaceSpec {
 // the glyphs; subsetting them in keeps Cyrillic UI text from falling back to a
 // system font). See ADR-030.
 const LATIN_CYRILLIC_RANGE: &str = "U+0000-007F,U+00A0-00FF,U+0100-017F,U+0400-052F,U+1C80-1C88,U+1E00-1EFF,U+2000-206F,U+20A0-20CF,U+20B4,U+2100-214F,U+2DE0-2DFF,U+A640-A69F";
+// Body font (uwuwu#2118): Latin/Cyrillic plus the Vietnamese letters
+// ơ/ư (U+01A0-01A1, U+01AF-01B0) that Latin-Extended-A stops short of —
+// the generator subsets them in explicitly (kind
+// latin_cyrillic_vietnamese_variable in scripts/subset_fonts.py), so the
+// declared range must name them or VI text bypasses the face entirely.
+const NOTO_SANS_RANGE: &str = "U+0000-007F,U+00A0-00FF,U+0100-017F,U+01A0-01A1,U+01AF-01B0,U+0400-052F,U+1C80-1C88,U+1E00-1EFF,U+2000-206F,U+20A0-20CF,U+20B4,U+2100-214F,U+2DE0-2DFF,U+A640-A69F";
 const CJK_RANGE: &str = "U+3000-303F,U+3040-30FF,U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF,U+FF00-FFEF";
 // Hangul for Noto Sans KR (jamo + compatibility jamo + syllables). The woff2
 // is subset to the syllables actually used by the KO locale/translations;
@@ -74,6 +80,22 @@ const FACES: &[FaceSpec] = &[
         style: "italic",
         display: "swap",
         unicode_range: LATIN_CYRILLIC_RANGE,
+    },
+    FaceSpec {
+        logical: "noto-sans-latin",
+        family: "Noto Sans",
+        weight: "100 900",
+        style: "normal",
+        display: "swap",
+        unicode_range: NOTO_SANS_RANGE,
+    },
+    FaceSpec {
+        logical: "noto-sans-italic",
+        family: "Noto Sans",
+        weight: "100 900",
+        style: "italic",
+        display: "swap",
+        unicode_range: NOTO_SANS_RANGE,
     },
     FaceSpec {
         logical: "ibm-plex-mono-300",

@@ -154,10 +154,10 @@ fn CategoryTile(
                     // The label wraps if a locale outgrows the tile
                     // (never truncates — the name is the content); the
                     // N/M figure stays one line top-right.
-                    <span class="min-w-0 font-mono text-[11px] uppercase leading-snug tracking-[0.15em] text-[var(--fg-muted)]">
+                    <span class="min-w-0 font-body text-[11px] uppercase leading-snug tracking-[0.15em] text-[var(--fg-muted)]">
                         {move || label.get()}
                     </span>
-                    <span class="ml-auto shrink-0 whitespace-nowrap font-mono text-[13px] text-[var(--fg-black)]">
+                    <span class="ml-auto shrink-0 whitespace-nowrap font-body text-[13px] text-[var(--fg-black)]">
                         {move || stats.get()}
                     </span>
                 </div>

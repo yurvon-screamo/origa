@@ -17,6 +17,8 @@
     "guard:matrix": "node scripts/check-ci-matrix.mjs",
     "shots": "node scripts/shots.ts",
     "exam:canary": "playwright test --config=playwright.screenshots.config.ts exam-canary",
+    "font:probe:landing": "node scripts/landing-font-probe.mjs",
+    "font:visual:landing": "node scripts/landing-visual-check.mjs",
     "test:unit": "node --test --experimental-test-module-mocks \"*.test.ts\" \"helpers/**/*.test.ts\" \"shots/**/*.test.ts\"",
     "lint": "eslint bdd pages helpers fixtures shots scripts/shots.ts *.ts --no-error-on-unmatched-pattern"
   },

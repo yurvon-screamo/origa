@@ -65,7 +65,7 @@ pub fn QuizFeedbackStrip(
                         format!("background: {accent}")
                     }
                 ></span>
-                <span class="text-xs font-mono uppercase tracking-[0.1em] font-semibold" style=format!(
+                <span class="text-xs font-body uppercase tracking-[0.1em] font-semibold" style=format!(
                     "color: {accent}"
                 )>
                     {verdict_label(i18n, verdict)}
@@ -130,7 +130,7 @@ fn LedgerTableRow(
     };
     let tag_view = tag.map(|t| {
         view! {
-            <span class="text-[10px] font-mono uppercase tracking-[0.1em] px-1.5 py-0.5 border border-[var(--border-dark)] text-[var(--fg-muted)]">
+            <span class="text-[10px] font-body uppercase tracking-[0.1em] px-1.5 py-0.5 border border-[var(--border-dark)] text-[var(--fg-muted)]">
                 {t}
             </span>
         }
@@ -159,7 +159,7 @@ fn LedgerTableRow(
                 >
                     {mark}
                 </span>
-                <span class="text-[10px] font-mono uppercase tracking-[0.1em] text-[var(--fg-muted)]">
+                <span class="text-[10px] font-body uppercase tracking-[0.1em] text-[var(--fg-muted)]">
                     {row_label(i18n, row.kind)}
                 </span>
             </span>

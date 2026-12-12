@@ -360,7 +360,7 @@ pub fn CountersDetail() -> impl IntoView {
                                                         text=word.clone()
                                                         known_kanji=HashSet::new()
                                                     />
-                                                    <p class="mt-1 text-left font-mono text-[var(--fg-muted)]">
+                                                    <p class="mt-1 text-left font-body text-[var(--fg-muted)]">
                                                         {meaning}
                                                     </p>
                                                 </div>

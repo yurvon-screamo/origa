@@ -121,7 +121,7 @@ def test_grammar_is_not_immutable():
         "dictionaries/metadata.json",
         "fonts/noto-sans-jp-400-a1fd00ef.woff2",
         "fonts/cormorant-garamond-87e70f35.woff2",
-        "fonts/dm-mono-400-9509bd30.woff2",
+        "fonts/noto-sans-latin-8f156ea6.woff2",
     ],
 )
 def test_immutable_assets(path: str):

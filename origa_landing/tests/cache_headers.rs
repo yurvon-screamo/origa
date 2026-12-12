@@ -156,13 +156,23 @@ fn landing_font_urls() -> Vec<String> {
 #[tokio::test]
 async fn every_input_css_font_face_resolves_to_committed_file() {
     let urls = landing_font_urls();
+    // 17 faces since the Noto Sans migration (uwuwu#2118): Cormorant
+    // cyrillic_latin x6 + vietnamese x6, Noto Sans x2, JP, KR, IBM Plex Mono.
     assert!(
-        urls.len() >= 10,
-        "input.css references {} landing fonts; expected at least the 10 \
+        urls.len() >= 17,
+        "input.css references {} landing fonts; expected at least the 17 \
          shipped ones — did the @font-face block move or get renamed?",
         urls.len()
     );
-
+    // The mono role (code blocks) must keep a declared IBM Plex Mono face —
+    // without it `code` silently falls to the system monospace (ADR-028).
+    assert!(
+        urls.iter().any(|u| u.contains("ibm-plex-mono")),
+        "input.css lost the IBM Plex Mono @font-face (mono role for code)"
+    );
+    // Every shipped file must be a real woff2 (magic `wOF2`), not an HTML
+    // error page or a truncated download committed by mistake.
+    let public_dir = concat!(env!("CARGO_MANIFEST_DIR"), "/public");
     let mut broken = Vec::new();
     for path in &urls {
         let (status, cc) = status_and_cache_control(path).await;
@@ -170,7 +180,14 @@ async fn every_input_css_font_face_resolves_to_committed_file() {
             broken.push(format!(
                 "{path}: status {status} (file missing from public/?):"
             ));
-        } else if cc.as_deref() != Some("public, max-age=31536000, immutable") {
+            continue;
+        }
+        let bytes = std::fs::read(format!("{public_dir}{path}"))
+            .expect("served font file must exist under public/");
+        if !bytes.starts_with(b"wOF2") {
+            broken.push(format!("{path}: first bytes are not the wOF2 magic"));
+        }
+        if cc.as_deref() != Some("public, max-age=31536000, immutable") {
             broken.push(format!("{path}: not immutable ({cc:?})"));
         }
     }

@@ -52,7 +52,7 @@ pub(in crate::pages::kanji) fn KanjiDetailHeroCard(
             <Show when=move || has_radicals>
                 <div style="margin-top:12px">
                     <span
-                        style="font-family:var(--font-mono);font-size:var(--text-2xs,11px);\
+                        style="font-family:var(--font-body);font-size:var(--text-2xs,11px);\
                                text-transform:uppercase;letter-spacing:0.1em;\
                                color:var(--fg-muted);margin-right:8px"
                     >

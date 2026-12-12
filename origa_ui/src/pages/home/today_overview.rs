@@ -127,7 +127,7 @@ pub fn TodayOverviewCard(
 
                     <Show when=move || has_due.get()>
                         <span
-                            class="font-mono text-[12px] text-[var(--fg-muted)] whitespace-nowrap shrink-0"
+                            class="font-body text-[12px] text-[var(--fg-muted)] whitespace-nowrap shrink-0"
                             data-testid=move || format!("{}-due-count", test_id.get())
                         >
                             {move || {
@@ -140,7 +140,7 @@ pub fn TodayOverviewCard(
 
                     <div class="ml-auto">
                         <Show when=move || forecast.get().days_remaining.is_some()>
-                            <span class="font-mono text-[12px] text-[var(--fg-muted)] whitespace-nowrap shrink-0">
+                            <span class="font-body text-[12px] text-[var(--fg-muted)] whitespace-nowrap shrink-0">
                                 {move || {
                                     let fc = forecast.get();
                                     let days = fc.days_remaining.unwrap_or(0);
@@ -155,7 +155,7 @@ pub fn TodayOverviewCard(
                         </Show>
 
                         <Show when=move || forecast.get().is_all_studied>
-                            <span class="font-mono text-[12px] text-[var(--accent-olive)]">
+                            <span class="font-body text-[12px] text-[var(--accent-olive)]">
                                 {t!(i18n, home.all_studied)}
                             </span>
                         </Show>

@@ -279,7 +279,7 @@ Linux-каналы: `.deb` (Debian/Ubuntu) + `.rpm` (RHEL/Fedora) — оба с 
 
 - Коммит без тестов / `unwrap()` в production / `#[async_trait]` / `#[allow(dead_code)]`
 - `println!` / `console.log` в production / удаление тестов
-- Sans-serif шрифты (только Cormorant Garamond + IBM Plex Mono)
+- Чужие шрифты (Inter, Roboto и т.п.): только Cormorant Garamond (заголовки), Noto Sans (основной текст), IBM Plex Mono (код и техданные) по ролям из DESIGN.md
 - `border-radius` на основных UI / `box-shadow` с blur (только жёсткие offset-тени)
 - Процессный мусор в репе: ворклоги, планы, хендоффы, выгрузки аудитов, stale-бэкапы,
   разовые срезы — их дом тело задачи и вики (гейт `docs-hygiene` в ci.yml)

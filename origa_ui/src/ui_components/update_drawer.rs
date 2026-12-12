@@ -65,7 +65,7 @@ pub fn UpdateDrawer(
                         {t!(i18n, ui.update_available)}
                     </Heading>
 
-                    <div class="flex items-center gap-3 font-mono text-sm">
+                    <div class="flex items-center gap-3 font-body text-sm">
                         <span class="text-[var(--fg-muted)]">{current_version}</span>
                         <span class="text-[var(--fg-muted)]">"→"</span>
                         <span class="font-semibold text-[var(--accent-olive)]">{new_version}</span>

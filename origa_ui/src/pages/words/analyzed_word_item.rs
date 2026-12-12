@@ -107,7 +107,7 @@ pub fn AnalyzedWordItem(
                         <span class=format!("{} opacity-60 group-hover:opacity-100 transition-opacity", icon_class_stored.get_value())
                               inner_html=status_icon_stored.get_value()
                         />
-                        <span class="text-[var(--text-label-sm)] text-[var(--accent-sage)] uppercase tracking-[0.1em] font-mono">
+                        <span class="text-[var(--text-label-sm)] text-[var(--accent-sage)] uppercase tracking-[0.1em] font-body">
                             {t!(i18n, words.already_added)}
                         </span>
                     </Show>

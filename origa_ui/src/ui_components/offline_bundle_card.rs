@@ -128,7 +128,7 @@ pub fn OfflineBundleCard(#[prop(optional, into)] test_id: Signal<String>) -> imp
                         })
                         test_id="bundle-progress"
                     />
-                    <p class="text-xs text-[var(--fg-muted)] font-mono truncate">
+                    <p class="text-xs text-[var(--fg-muted)] font-body truncate">
                         {move || progress.get().current_file}
                     </p>
                 </div>
@@ -137,7 +137,7 @@ pub fn OfflineBundleCard(#[prop(optional, into)] test_id: Signal<String>) -> imp
             <Show when=move || is_downloaded.get()>
                 <div class="flex items-center gap-2 text-sm text-[var(--fg-muted)]">
                     <span class="font-mono">"\u{2713}"</span>
-                    <span class="font-mono">{t!(i18n, profile.bundle_downloaded)}</span>
+                    <span class="font-body">{t!(i18n, profile.bundle_downloaded)}</span>
                 </div>
             </Show>
 
@@ -199,8 +199,8 @@ pub fn OfflineBundleCard(#[prop(optional, into)] test_id: Signal<String>) -> imp
                                 Some(view! {
                                     <div class="flex items-center gap-2 text-sm text-[var(--fg-muted)]">
                                         <span class="font-mono animate-pulse">"..."</span>
-                                        <span class="font-mono">{t!(i18n, profile.card_cache_running)}</span>
-                                        <span class="font-mono text-xs">{detail}</span>
+                                        <span class="font-body">{t!(i18n, profile.card_cache_running)}</span>
+                                        <span class="font-body text-xs">{detail}</span>
                                     </div>
                                 }.into_any())
                             },
@@ -208,7 +208,7 @@ pub fn OfflineBundleCard(#[prop(optional, into)] test_id: Signal<String>) -> imp
                                 Some(view! {
                                     <div class="flex items-center gap-2 text-sm text-[var(--fg-muted)]">
                                         <span class="font-mono">"\u{2713}"</span>
-                                        <span class="font-mono">{t!(i18n, profile.card_cache_complete)}</span>
+                                        <span class="font-body">{t!(i18n, profile.card_cache_complete)}</span>
                                     </div>
                                 }.into_any())
                             },

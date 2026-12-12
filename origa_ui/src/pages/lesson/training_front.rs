@@ -99,7 +99,7 @@ pub(super) fn TrainingFrontSlide(
                                         >
                                             <Icon icon=icondata::LuVolume2 width="1.5em" height="1.5em" />
                                         </button>
-                                        <p class="font-mono text-lg text-[var(--fg-muted)]">
+                                        <p class="font-body text-lg text-[var(--fg-muted)]">
                                             {t!(i18n, lesson.listen_word)}
                                         </p>
                                     </Show>
@@ -108,7 +108,7 @@ pub(super) fn TrainingFrontSlide(
                                 .into_any()
                         } else if reverse {
                             view! {
-                                <p class="font-mono text-3xl text-[var(--fg-black)]">
+                                <p class="font-body text-3xl text-[var(--fg-black)]">
                                     {translations.join(", ")}
                                 </p>
                             }

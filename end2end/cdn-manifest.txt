@@ -1215,6 +1215,8 @@ fonts/ibm-plex-mono-300-ed5e311f.woff2
 fonts/ibm-plex-mono-400-81ddc57a.woff2
 fonts/ibm-plex-mono-400-italic-517950ef.woff2
 fonts/ibm-plex-mono-500-da5700a8.woff2
+fonts/noto-sans-italic-c09a6eae.woff2
 fonts/noto-sans-jp-400-41a4227e.woff2
 fonts/noto-sans-kr-400-adffe30e.woff2
+fonts/noto-sans-latin-8f156ea6.woff2
 # FONTS-END
