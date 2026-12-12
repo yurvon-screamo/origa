@@ -1,7 +1,13 @@
-import { expect } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { When, Then } from "../fixtures";
 import { PhrasesPage, WordsPage } from "../../pages";
-import { waitUntilStable } from "../../helpers/wait";
+import { waitForFontsReady, waitUntilStable } from "../../helpers/wait";
+import {
+  measureRubyGap,
+  measureRubyOverlap,
+  measureRubySegments,
+  measureWordPitch,
+} from "../../helpers/kinsoku.ts";
 
 When("пользователь открывает страницу фраз", async ({ page }) => {
   const phrasesPage = new PhrasesPage(page);
@@ -99,6 +105,117 @@ Then("текст фраз содержит фуригану", async ({ page }) =
     kanjiCard.locator(".furigana-ruby").first(),
     "kanji-bearing phrase card must render furigana ruby",
   ).toBeVisible({ timeout: 120_000 });
+});
+
+// uwuwu#2258 ruby-layout oracle on the phrases cards (the token-ruby
+// path). The kanji-bearing card selection mirrors the furigana step
+// above (#584): first card may be all-kana by legitimate data order.
+async function kanjiPhraseCard(page: Page): Promise<Locator> {
+  const card = page
+    .getByTestId("phrases-card-item")
+    .filter({ hasText: KANJI_RE })
+    .first();
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  await expect(
+    card.locator(".furigana-ruby").first(),
+    "kanji-bearing phrase card must render furigana ruby",
+  ).toBeVisible({ timeout: 120_000 });
+  // CJK webfonts load with font-display: block (ADR-028): before they
+  // land, line boxes are measured on fallback metrics and the ruby
+  // overlap oracle reads the pre-fix geometry (uwuwu#2258 CI flake,
+  // received 6px). fonts.ready marks the settled state (helpers/wait).
+  await waitForFontsReady(page);
+  return card;
+}
+
+Then("фуригана фразы не пересекает строку выше", async ({ page }) => {
+  // Mobile width forces the sentence onto several lines — on desktop a
+  // short card can legitimately stay on one line and the overlap check
+  // would pass vacuously (uwuwu#2258 verification strategy).
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const card = await kanjiPhraseCard(page);
+  const overlap = await measureRubyOverlap(card, { byCell: false });
+  expect(
+    overlap,
+    "аннотация фуриганы пересекает строку выше на карточке фразы",
+  ).toBeLessThanOrEqual(1);
+});
+
+Then("между аннотациями фразы есть зазор", async ({ page }) => {
+  // The first kanji card may carry a single ruby (花火…そろそろでしょうか
+  // has exactly one). Measure EVERY kanji card in the sample and take the
+  // minimum (uwuwu#2258 review round 1, Low-2): stopping at the first
+  // measurable card would miss a stuck pair on any later card.
+  await kanjiPhraseCard(page);
+  const cards = page
+    .getByTestId("phrases-card-item")
+    .filter({ hasText: KANJI_RE });
+  const count = Math.min(await cards.count(), 10);
+  let gap: number | null = null;
+  for (let i = 0; i < count; i++) {
+    const cardGap = await measureRubyGap(cards.nth(i));
+    if (cardGap !== null) {
+      gap = gap === null ? cardGap : Math.min(gap, cardGap);
+    }
+  }
+  expect(
+    gap,
+    "ни на одной из первых кандзи-карточек нет двух аннотаций в одной строке — зазор не измерим",
+  ).not.toBeNull();
+  expect(
+    gap!,
+    "соседние аннотации фуриганы слипаются без зазора",
+  ).toBeGreaterThan(0);
+});
+
+Then("шаг глифов слов фразы не шире нормы", async ({ page }) => {
+  // Card order floats with the fresh test user (Ulid sort — see the
+  // furigana step above, #584): the first kanji card may carry only
+  // single-kanji segments, so scan the kanji cards like the gap step and
+  // assert the norm on every multi-kanji word found (uwuwu#2258 round 5
+  // CI flake: first card had no multi-kanji segment). Requiring at least
+  // one measured word overall keeps the Low-3 pin.
+  await kanjiPhraseCard(page);
+  const cards = page
+    .getByTestId("phrases-card-item")
+    .filter({ hasText: KANJI_RE });
+  const count = Math.min(await cards.count(), 10);
+  let measured = 0;
+  for (let i = 0; i < count; i++) {
+    const card = cards.nth(i);
+    const segments = await measureRubySegments(card);
+    const surfaces = [
+      ...new Set(
+        segments
+          .filter(
+            (seg) =>
+              seg.surface.length >= 2 &&
+              /^[\u4E00-\u9FFF]+$/u.test(seg.surface),
+          )
+          .map((seg) => seg.surface),
+      ),
+    ];
+    if (surfaces.length === 0) continue;
+    const reports = await measureWordPitch(card, surfaces);
+    for (const report of reports) {
+      expect(report.found, `слово ${report.word} не найдено на карточке`).toBe(
+        true,
+      );
+      // A word split by a line wrap reports pitchEm null (diagnostic
+      // only); the norm applies to one-line occurrences.
+      if (report.pitchEm === null) continue;
+      measured++;
+      expect(
+        report.pitchEm,
+        `средний шаг слова ${report.word} шире нормы ${report.allowedEm}em`,
+      ).toBeLessThanOrEqual(report.allowedEm);
+    }
+  }
+  expect(
+    measured,
+    "ни в одной из первых кандзи-карточек нет много кандзи слов в одну строку — шаг не измерен",
+  ).toBeGreaterThan(0);
 });
 
 When("ищет фразы {string}", async ({ page }, query: string) => {

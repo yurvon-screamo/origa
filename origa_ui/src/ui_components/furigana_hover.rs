@@ -31,6 +31,29 @@ fn segment_has_kanji(text: &str) -> bool {
     text.chars().any(|c| c.is_kanji())
 }
 
+/// Adaptive `rt` size class (uwuwu#2258): target size =
+/// clamp(base glyphs / reading kana, 0.45em, 0.6em), quantized DOWN to the
+/// CSS bucket classes `.furigana-rt-60/-55/-50/-45` in `input.css`, each
+/// carrying its own `max(<step>em, 9px)` readability floor (the renderer
+/// does not know px). Quantizing down keeps the average pitch of the base
+/// glyphs inside the 1.25em norm (see the task body, H3 table): a long
+/// reading over few kanji shrinks instead of stretching the word apart.
+/// One bucket table for every UI renderer — plain, hover, example and
+/// token paths all call this.
+pub(crate) fn furigana_rt_class(text: &str, reading: &str) -> String {
+    let base_glyphs = text.chars().count();
+    let reading_kana = reading.chars().count();
+    if base_glyphs == 0 || reading_kana == 0 {
+        return "furigana-rt".to_string();
+    }
+    let target = (base_glyphs as f64 / reading_kana as f64).clamp(0.45, 0.6);
+    let bucket = [60, 55, 50, 45]
+        .into_iter()
+        .find(|step| target * 100.0 >= *step as f64 - 1e-9)
+        .unwrap_or(45);
+    format!("furigana-rt furigana-rt-{bucket}")
+}
+
 pub(crate) fn render_segment_with_hover(
     text: String,
     reading: Option<String>,
@@ -65,10 +88,15 @@ pub(crate) fn render_segment_with_hover(
         return render_plain_segment(text, reading, is_known).into_any();
     }
 
+    let rt_class = reading
+        .as_deref()
+        .map(|r| furigana_rt_class(&text, r))
+        .unwrap_or_else(|| "furigana-rt".to_string());
     let reading_view = reading.map(|r| {
+        let rt_class = rt_class.clone();
         view! {
             <rp>"("</rp>
-            <rt class="furigana-rt">{r}</rt>
+            <rt class=rt_class>{r}</rt>
             <rp>")"</rp>
         }
         .into_any()
@@ -161,11 +189,12 @@ pub(crate) fn render_plain_segment(
             } else {
                 "furigana-ruby anima-furigana-show"
             };
+            let rt_class = furigana_rt_class(&text, &reading);
             view! {
                 <ruby class=class>
                     {text}
                     <rp>"("</rp>
-                    <rt class="furigana-rt">{reading}</rt>
+                    <rt class=rt_class>{reading}</rt>
                     <rp>")"</rp>
                 </ruby>
             }
@@ -227,6 +256,85 @@ mod tests {
         for sc in &chars {
             assert_eq!(sc.kind, SegmentCharKind::Other);
         }
+    }
+
+    // uwuwu#2258 bucket table (H3): target = clamp(glyphs/kana, .45, .6)
+    // quantized down. 駐車場 segments 1 glyph over 3/2/3 kana.
+    #[test]
+    fn rt_class_quantizes_ratio_down_to_buckets() {
+        // 2 glyphs / 4 kana = 0.50 -> 50 (建物 at the 0.5em step, pitch 1.0)
+        assert_eq!(
+            furigana_rt_class("建物", "タテモノ"),
+            "furigana-rt furigana-rt-50"
+        );
+        // 1 glyph / 3 kana = 0.33 -> clamped 0.45 floor step
+        assert_eq!(
+            furigana_rt_class("駐", "チュウ"),
+            "furigana-rt furigana-rt-45"
+        );
+        // 1 glyph / 2 kana = 0.50 -> 50
+        assert_eq!(
+            furigana_rt_class("車", "シャ"),
+            "furigana-rt furigana-rt-50"
+        );
+        // 1 glyph / 2 kana = 0.50 -> 50
+        assert_eq!(
+            furigana_rt_class("猫", "ネコ"),
+            "furigana-rt furigana-rt-50"
+        );
+        // 3 glyphs / 5 kana = 0.60 -> 60 (委員会 merged already fits)
+        assert_eq!(
+            furigana_rt_class("委員会", "イインカイ"),
+            "furigana-rt furigana-rt-60"
+        );
+        // 2 glyphs / 3 kana = 0.666 -> clamp 0.60
+        assert_eq!(
+            furigana_rt_class("食べ", "たべ"),
+            "furigana-rt furigana-rt-60"
+        );
+        // 5 glyphs / 9 kana = 0.555 -> quantize down to 55
+        assert_eq!(
+            furigana_rt_class("あいうえお", "アイウエオカキクケ"),
+            "furigana-rt furigana-rt-55"
+        );
+    }
+
+    // uwuwu#2258 tester boundary pins: quantization goes DOWN to the
+    // step at or below the target — ratios just under a step must not
+    // round up, or the average pitch leaves the 1.25em norm.
+    #[test]
+    fn rt_class_quantizes_down_just_below_each_step() {
+        // 6 glyphs / 11 kana = 0.545 -> 50, not the nearer 55.
+        assert_eq!(
+            furigana_rt_class(&"あ".repeat(6), &"ア".repeat(11)),
+            "furigana-rt furigana-rt-50"
+        );
+        // 7 glyphs / 12 kana = 0.583 -> 55, not the nearer 60.
+        assert_eq!(
+            furigana_rt_class(&"あ".repeat(7), &"ア".repeat(12)),
+            "furigana-rt furigana-rt-55"
+        );
+        // 12 glyphs / 25 kana = 0.48 -> 45, not the nearer 50.
+        assert_eq!(
+            furigana_rt_class(&"あ".repeat(12), &"ア".repeat(25)),
+            "furigana-rt furigana-rt-45"
+        );
+        // 4 glyphs / 9 kana = 0.444 -> below the 0.45 clamp floor -> 45.
+        assert_eq!(
+            furigana_rt_class(&"あ".repeat(4), &"ア".repeat(9)),
+            "furigana-rt furigana-rt-45"
+        );
+        // Exact step ratio stays on the step: 11 glyphs / 20 kana = 0.55.
+        assert_eq!(
+            furigana_rt_class(&"あ".repeat(11), &"ア".repeat(20)),
+            "furigana-rt furigana-rt-55"
+        );
+    }
+
+    #[test]
+    fn rt_class_falls_back_without_reading_or_base() {
+        assert_eq!(furigana_rt_class("猫", ""), "furigana-rt");
+        assert_eq!(furigana_rt_class("", "ネコ"), "furigana-rt");
     }
 
     #[test]

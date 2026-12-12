@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 use crate::pages::lesson::LessonContext;
+use crate::ui_components::furigana_hover::furigana_rt_class;
 use crate::ui_components::{MarkdownText, MarkdownVariant};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -355,11 +356,12 @@ pub fn TranslatorText(
                         let show_base = base_form != surface;
 
                         let surface_view = if has_kanji {
+                            let rt_class = furigana_rt_class(&surface, &reading);
                             view! {
                                 <ruby class="furigana-ruby">
                                     {surface.clone()}
                                     <rp>"("</rp>
-                                    <rt class="furigana-rt">{reading.clone()}</rt>
+                                    <rt class=rt_class>{reading.clone()}</rt>
                                     <rp>")"</rp>
                                 </ruby>
                             }.into_any()

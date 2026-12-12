@@ -2065,22 +2065,70 @@ button .kbd-hint {
   display: inline;
 }
 
+/* uwuwu#2258 ruby contract — every Japanese inline-text surface carries
+   the same three rules (probe headless Chromium, 20px base):
+   - `line-break: strict` keeps UAX #14 strict kinsoku so a small kana
+     never starts a line. Requires a non-empty lang on the element or an
+     ancestor (origa_ui/index.html sets lang="ru"); explicit `strict`
+     applies regardless. `word-break: normal` is deliberately NOT in this
+     shared rule: markdown tables (uwuwu#2257) pin `keep-all` on cells,
+     and a `normal` on an inner span would override that inheritance and
+     re-break the chains the table rule exists to protect. Only
+     `.word-presentation` (never inside a table cell) sets it.
+   - `.furigana-ruby` line-height 1.9 is the annotation reserve: the
+     line box grows only on lines that actually carry ruby, so an `rt`
+     of line N+1 never crosses the base glyphs of line N (measured
+     overlap 6px -> 0px at 1.9; 1.6 was not enough). Cascade note
+     (uwuwu#2258 review round 1): this rule sets line-height directly on
+     the ruby element, so inside markdown tables it beats the inherited
+     value of the table rule `.markdown-table-scroll td { line-height: 2 }`
+     (uwuwu#2257) regardless of specificity — inheritance loses to any
+     direct rule. Ruby lines in tables therefore carry the 1.9 reserve,
+     not 2; 1.9 was probe-proven sufficient, and the table BDD
+     (uwuwu#2257) is the guard after the two branches merge.
+   - `.furigana-rt` padding-inline is the inter-annotation gap: neighbouring
+     segments abut at segment width = max(base, annotation), so without
+     padding the ink of adjacent readings touches (measured gap 0px ->
+     ~2px at 0.1em, pitch of 駐車場 1.20em stays inside the 1.30em norm).
+   - Rt buckets `.furigana-rt-60/-55/-50/-45` are the adaptive sizes from
+     `furigana_hover::furigana_rt_class` (uwuwu#2258): each step carries
+     the 9px readability floor via max(), which the renderer cannot know. */
+.furigana-text,
+.translator-text,
+.word-presentation {
+  overflow-wrap: normal;
+  line-break: strict;
+}
+
+.word-presentation {
+  word-break: normal;
+}
+
 .furigana-ruby {
   ruby-align: center;
+  line-height: 1.9;
 }
 
 .furigana-rt {
-  font-size: 0.6em;
+  font-size: max(0.6em, 9px);
+  padding-inline: 0.1em;
   color: var(--fg-muted);
 }
 
-/* Large Japanese words: keep UAX #14 strict kinsoku so a small kana never
-   starts a line. Requires a non-empty lang on the element or an ancestor
-   (origa_ui/index.html sets lang="ru"). */
-.word-presentation {
-  overflow-wrap: normal;
-  word-break: normal;
-  line-break: strict;
+.furigana-rt-60 {
+  font-size: max(0.6em, 9px);
+}
+
+.furigana-rt-55 {
+  font-size: max(0.55em, 9px);
+}
+
+.furigana-rt-50 {
+  font-size: max(0.5em, 9px);
+}
+
+.furigana-rt-45 {
+  font-size: max(0.45em, 9px);
 }
 
 /* <rt> holds ruby readings (an annotation), not base text — exclude it from
