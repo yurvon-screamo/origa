@@ -33,13 +33,15 @@ type CfDict = *mut c_void;
 type os_status = i32;
 
 #[link(name = "Security", kind = "framework")]
-#[link(name = "CoreFoundation", kind = "framework")]
 unsafe extern "C" {
     fn SecItemAdd(attributes: CfRef, result: *mut CfRef) -> os_status;
     fn SecItemCopyMatching(query: CfRef, result: *mut CfRef) -> os_status;
     fn SecItemUpdate(query: CfRef, attributes_to_update: CfRef) -> os_status;
     fn SecItemDelete(query: CfRef) -> os_status;
+}
 
+#[link(name = "CoreFoundation", kind = "framework")]
+unsafe extern "C" {
     fn CFStringCreateWithCString(alloc: CfRef, c_str: *const c_char, encoding: u32) -> CfRef;
     fn CFDataCreate(alloc: CfRef, bytes: *const u8, length: usize) -> CfRef;
     fn CFDataGetLength(data: CfRef) -> usize;
