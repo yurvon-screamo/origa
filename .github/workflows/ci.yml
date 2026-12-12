@@ -715,7 +715,7 @@ jobs:
             - name: Cache APT packages
               # No tag-ref saves (issue #803) — rationale at Cache Gradle.
               if: github.ref_type != 'tag'
-              uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+              uses: awalsh128/cache-apt-pkgs-action@v2.0.3
               with:
                   packages: ${{ env.GTK_SYSTEM_PACKAGES }}
                   version: 1.1  # bumped: apt cache restored stale .pc files after runner image update (glib-2.0.pc missing)
@@ -998,7 +998,7 @@ jobs:
             - name: Cache APT packages
               # No tag-ref saves (issue #803) — rationale at Cache Gradle.
               if: github.ref_type != 'tag'
-              uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+              uses: awalsh128/cache-apt-pkgs-action@v2.0.3
               with:
                   packages: ${{ env.GTK_SYSTEM_PACKAGES }}
                   version: 1.1  # bumped: apt cache restored stale .pc files after runner image update (glib-2.0.pc missing)
@@ -1190,7 +1190,7 @@ jobs:
             - name: Cache APT packages
               # No tag-ref saves (issue #803) — rationale at Cache Gradle.
               if: github.ref_type != 'tag'
-              uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+              uses: awalsh128/cache-apt-pkgs-action@v2.0.3
               with:
                   packages: ${{ env.GTK_SYSTEM_PACKAGES }}
                   version: 1.1  # bumped: apt cache restored stale .pc files after runner image update (glib-2.0.pc missing)
@@ -1351,7 +1351,7 @@ jobs:
             - name: Cache APT packages
               # No tag-ref saves (issue #803) — rationale at Cache Gradle.
               if: github.ref_type != 'tag'
-              uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+              uses: awalsh128/cache-apt-pkgs-action@v2.0.3
               with:
                   packages: ${{ env.GTK_SYSTEM_PACKAGES }}
                   version: 1.1  # bumped: apt cache restored stale .pc files after runner image update (glib-2.0.pc missing)
@@ -1433,7 +1433,7 @@ jobs:
             - name: Cache APT packages
               # No tag-ref saves (issue #803) — rationale at Cache Gradle.
               if: github.ref_type != 'tag'
-              uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+              uses: awalsh128/cache-apt-pkgs-action@v2.0.3
               with:
                   packages: protobuf-compiler
                   version: 1.1  # bumped: apt cache restored stale .pc files after runner image update (glib-2.0.pc missing)
