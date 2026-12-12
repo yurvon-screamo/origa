@@ -7,7 +7,7 @@
 //! destabilizes the handler on dev-active machines: debug builds from task
 //! worktrees overwrite it, the factory removes the worktree afterwards →
 //! dead handler → the OAuth browser callback dies outside the webview → the
-//! user stays on the login page. Every distribution channel (deb/rpm/AUR)
+//! user stays on the login page. Every distribution channel (deb/rpm)
 //! registers the scheme statically via the bundled `Origa.desktop`
 //! (`MimeType=x-scheme-handler/origa`), so the runtime path adds nothing for
 //! packaged installs; retiring it also removes the

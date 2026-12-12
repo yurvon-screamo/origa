@@ -532,9 +532,10 @@ fn check_for_update_gates_endpoint_check_behind_is_dev() {
     );
 }
 
-/// Regression guard for the AUR heuristic (ADR-065): on systems with neither
-/// dpkg nor rpm (Arch & co., where the app arrives via AUR and is updated by
-/// the AUR helper), `check_for_update` must skip the endpoint check — the
+/// Regression guard for the pacman heuristic (ADR-065): on systems with
+/// neither dpkg nor rpm (Arch & co., where the app arrives as a locally built
+/// pacman package with no in-app update path), `check_for_update` must skip
+/// the endpoint check — the
 /// subsequent install would be guaranteed to fail (`pkexec dpkg`/`rpm -U`
 /// cannot run), so the banner would be a dead end.
 ///
