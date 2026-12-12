@@ -137,6 +137,10 @@ export function createSink(page: Page, options: SinkOptions): ShotSink {
         return failed;
       }
 
+      // Rest state: a walk that clicked its way here parks the pointer
+      // over some control, and :hover fills would pose as the resting
+      // design in the frame (precedent: scenarios moving to (2, 2)).
+      await page.mouse?.move(2, 2);
       const capturedAt = new Date().toISOString();
       const captured = await page.screenshot({
         animations: "disabled",
