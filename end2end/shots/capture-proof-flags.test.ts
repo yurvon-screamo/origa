@@ -50,6 +50,24 @@ test("a proof outside the proofs folder is refused", () => {
   assert.match(result.output, /docs\/store-screenshots\/proofs/);
 });
 
+test("a proof with a non-numeric suffix is refused", () => {
+  for (const proof of [
+    "docs/store-screenshots/proofs/issue-2182-tester.json",
+    "docs/store-screenshots/proofs/issue.json",
+  ]) {
+    const result = cli(
+      "--scenario",
+      "home",
+      "--base",
+      "HEAD",
+      "--proof",
+      proof,
+    );
+    assert.equal(result.status, 1, proof);
+    assert.match(result.output, /issue-<номер задачи>/, proof);
+  }
+});
+
 test("--proof with --no-registry is refused", () => {
   const result = cli(
     "--scenario",
