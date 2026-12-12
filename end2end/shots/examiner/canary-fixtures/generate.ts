@@ -74,7 +74,9 @@ async function main(): Promise<number> {
     entry.viewport !== SOURCE.viewport ||
     entry.locale !== SOURCE.locale
   ) {
-    throw new Error(`registry entry drifted from the pinned source: ${sourceName}`);
+    throw new Error(
+      `registry entry drifted from the pinned source: ${sourceName}`,
+    );
   }
   const sourceBytes = await readFile(join(imagesDir, sourceName));
   const sourceSha256 = sha256Hex(sourceBytes);
@@ -104,7 +106,8 @@ async function main(): Promise<number> {
               const img = new Image();
               await new Promise<void>((resolve, reject) => {
                 img.onload = () => resolve();
-                img.onerror = () => reject(new Error("source image failed to load"));
+                img.onerror = () =>
+                  reject(new Error("source image failed to load"));
                 img.src = src;
               });
               const canvas = document.createElement("canvas");
@@ -160,14 +163,18 @@ async function main(): Promise<number> {
         width: size.width,
         height: size.height,
       });
-      console.log(`  ${mutation.id}: ${mutation.file} sha256=${sha256Hex(bytes).slice(0, 8)}`);
+      console.log(
+        `  ${mutation.id}: ${mutation.file} sha256=${sha256Hex(bytes).slice(0, 8)}`,
+      );
     }
     await writeFile(
       join(here, "manifest.json"),
       `${JSON.stringify({ version: 1, fixtures }, null, 2)}\n`,
       "utf-8",
     );
-    console.log(`manifest.json: ${fixtures.length} fixtures, source ${sourceName} (${sourceSha256.slice(0, 8)})`);
+    console.log(
+      `manifest.json: ${fixtures.length} fixtures, source ${sourceName} (${sourceSha256.slice(0, 8)})`,
+    );
     return 0;
   } finally {
     await browser.close();

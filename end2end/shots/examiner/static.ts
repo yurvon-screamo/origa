@@ -98,16 +98,23 @@ export interface ShardSpec {
  */
 export function selectFrames(
   frames: readonly StaticFrame[],
-  options: { readonly files?: readonly string[]; readonly shard?: ShardSpec } = {},
+  options: {
+    readonly files?: readonly string[];
+    readonly shard?: ShardSpec;
+  } = {},
 ): StaticFrame[] {
   let selected = [...frames];
   if (options.files && options.files.length > 0) {
     const wanted = new Set(options.files.map((file) => basename(file)));
     selected = selected.filter((frame) => wanted.has(basename(frame.file)));
   } else if (options.shard && options.shard.total > 1) {
-    const scenarios = [...new Set(selected.map((frame) => frame.scenario))].sort();
+    const scenarios = [
+      ...new Set(selected.map((frame) => frame.scenario)),
+    ].sort();
     const mine = new Set(
-      scenarios.filter((_, index) => index % options.shard!.total === options.shard!.index),
+      scenarios.filter(
+        (_, index) => index % options.shard!.total === options.shard!.index,
+      ),
     );
     selected = selected.filter((frame) => mine.has(frame.scenario));
   }
@@ -371,14 +378,26 @@ export function renderStaticReport(
   renderTier("Жёсткие находки", tiers.hard);
   renderTier("Мягкие находки", tiers.soft);
 
-  pushListSection(lines, "Вопросы без ответа", unanswered, (item) =>
-    `\`${item.scenario}/${item.screen} [${item.viewport}]\`: ${item.questionLabel} (${item.questionId})`,
+  pushListSection(
+    lines,
+    "Вопросы без ответа",
+    unanswered,
+    (item) =>
+      `\`${item.scenario}/${item.screen} [${item.viewport}]\`: ${item.questionLabel} (${item.questionId})`,
   );
-  pushListSection(lines, "Ошибки модели", tiers.errors, (record) =>
-    `\`${record.screen.scenario}/${record.screen.screen} [${record.screen.viewport}]\`: ${record.error}`,
+  pushListSection(
+    lines,
+    "Ошибки модели",
+    tiers.errors,
+    (record) =>
+      `\`${record.screen.scenario}/${record.screen.screen} [${record.screen.viewport}]\`: ${record.error}`,
   );
-  pushListSection(lines, "Вне тест-модели (не экзаменованы)", skipped, (frame) =>
-    `\`${frame.scenario}/${frame.screen} [${frame.viewport}/${frame.locale}]\` — ${basename(frame.file)}`,
+  pushListSection(
+    lines,
+    "Вне тест-модели (не экзаменованы)",
+    skipped,
+    (frame) =>
+      `\`${frame.scenario}/${frame.screen} [${frame.viewport}/${frame.locale}]\` — ${basename(frame.file)}`,
   );
   return `${lines.join("\n")}\n`;
 }

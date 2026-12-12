@@ -16,7 +16,13 @@
  */
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { promisify } from "node:util";
-import { appendFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import {
+  appendFile,
+  mkdir,
+  readdir,
+  readFile,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { config as loadDotenv } from "dotenv";
@@ -203,7 +209,9 @@ function parseShard(raw: string | undefined): ShardSpec | undefined {
   if (!raw) return undefined;
   const match = /^(\d+)\/(\d+)$/.exec(raw);
   if (!match) {
-    throw new Error(`--shard must look like <index>/<total>, received: "${raw}"`);
+    throw new Error(
+      `--shard must look like <index>/<total>, received: "${raw}"`,
+    );
   }
   const index = Number(match[1]);
   const total = Number(match[2]);
@@ -216,7 +224,9 @@ function parseShard(raw: string | undefined): ShardSpec | undefined {
 function parseExamMargin(options: Options): number {
   const raw = options.examHardMargin ?? HARD_MARGIN;
   if (!Number.isFinite(raw) || raw < 0 || raw > 0.5) {
-    throw new Error(`--hard-margin must be a number between 0 and 0.5, received: ${raw}`);
+    throw new Error(
+      `--hard-margin must be a number between 0 and 0.5, received: ${raw}`,
+    );
   }
   return raw;
 }
@@ -471,7 +481,9 @@ async function examStaticCommand(options: Options): Promise<number> {
     );
   }
   if (!Number.isInteger(options.concurrency) || options.concurrency < 1) {
-    throw new Error(`--concurrency must be a positive integer, received: ${options.concurrency}`);
+    throw new Error(
+      `--concurrency must be a positive integer, received: ${options.concurrency}`,
+    );
   }
 
   const examModel = await loadExamModel(
@@ -566,7 +578,9 @@ async function selectExamFrames(options: Options): Promise<StaticFrame[]> {
     frames = [];
   } else {
     if (options.staticFiles.length > 0) {
-      const known = new Set(allFrames.map((frame) => frame.file.split("/").at(-1)));
+      const known = new Set(
+        allFrames.map((frame) => frame.file.split("/").at(-1)),
+      );
       const unknown = options.staticFiles.filter(
         (file) => !known.has(file.split("/").at(-1)),
       );

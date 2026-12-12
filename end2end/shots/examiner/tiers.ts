@@ -64,9 +64,7 @@ function tierOf(
     return options.choiceHard ? "hard" : "soft";
   }
   if (verdict.pTrue === null) return null;
-  return verdict.pTrue >= verdict.threshold + options.margin
-    ? "hard"
-    : "soft";
+  return verdict.pTrue >= verdict.threshold + options.margin ? "hard" : "soft";
 }
 
 function toTieredFinding(
@@ -88,8 +86,7 @@ function toTieredFinding(
         : verdict.label,
     pTrue: verdict.kind === "choice" ? verdict.pWinner : verdict.pTrue,
     threshold: verdict.kind === "noul" ? verdict.threshold : 0,
-    hardEdge:
-      verdict.kind === "noul" ? verdict.threshold + margin : null,
+    hardEdge: verdict.kind === "noul" ? verdict.threshold + margin : null,
   };
 }
 

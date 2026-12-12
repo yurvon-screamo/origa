@@ -29,7 +29,9 @@ function frame(overrides: Partial<StaticFrame> = {}): StaticFrame {
   };
 }
 
-function noulVerdict(overrides: Partial<Extract<ExamVerdict, { kind: "noul" }>> = {}): ExamVerdict {
+function noulVerdict(
+  overrides: Partial<Extract<ExamVerdict, { kind: "noul" }>> = {},
+): ExamVerdict {
   return {
     kind: "noul",
     questionId: "text-overlap",
@@ -56,7 +58,12 @@ function record(overrides: Partial<ExamRecord> = {}): ExamRecord {
       height: 800,
       fullPage: false,
     },
-    examiner: { model: "d3:2b", checklist: "ck", numCtx: 16384, threshold: 0.75 },
+    examiner: {
+      model: "d3:2b",
+      checklist: "ck",
+      numCtx: 16384,
+      threshold: 0.75,
+    },
     dom: { chars: 0, nodes: 0, truncatedNodes: 0 },
     usage: { inputTokens: 3000, outputTokens: 0 },
     latencyMs: 1000,
@@ -100,7 +107,9 @@ test("choice mismatches are soft unless choiceHard is set", () => {
   assert.equal(soft.soft.length, 1);
   assert.equal(isHardFailure(soft), false);
 
-  const hard = classifyTiers([record({ verdicts: [choice] })], { choiceHard: true });
+  const hard = classifyTiers([record({ verdicts: [choice] })], {
+    choiceHard: true,
+  });
   assert.equal(hard.hard.length, 1);
 });
 
@@ -117,17 +126,41 @@ test("unanswered questions and model errors are hard failures", () => {
 
 test("selectFrames filters by file basename and shards by scenario", () => {
   const frames = [
-    frame({ scenario: "b-scenario", screen: "s1", file: "/x/b-scenario--s1--desktop--ru-RU.png" }),
-    frame({ scenario: "a-scenario", screen: "s1", file: "/x/a-scenario--s1--desktop--ru-RU.png" }),
-    frame({ scenario: "a-scenario", screen: "s2", file: "/x/a-scenario--s2--desktop--ru-RU.png" }),
-    frame({ scenario: "c-scenario", screen: "s1", file: "/x/c-scenario--s1--desktop--ru-RU.png" }),
+    frame({
+      scenario: "b-scenario",
+      screen: "s1",
+      file: "/x/b-scenario--s1--desktop--ru-RU.png",
+    }),
+    frame({
+      scenario: "a-scenario",
+      screen: "s1",
+      file: "/x/a-scenario--s1--desktop--ru-RU.png",
+    }),
+    frame({
+      scenario: "a-scenario",
+      screen: "s2",
+      file: "/x/a-scenario--s2--desktop--ru-RU.png",
+    }),
+    frame({
+      scenario: "c-scenario",
+      screen: "s1",
+      file: "/x/c-scenario--s1--desktop--ru-RU.png",
+    }),
   ];
-  const byFile = selectFrames(frames, { files: ["docs/ui-screenshots/images/b-scenario--s1--desktop--ru-RU.png"] });
-  assert.deepEqual(byFile.map((f) => f.scenario), ["b-scenario"]);
+  const byFile = selectFrames(frames, {
+    files: ["docs/ui-screenshots/images/b-scenario--s1--desktop--ru-RU.png"],
+  });
+  assert.deepEqual(
+    byFile.map((f) => f.scenario),
+    ["b-scenario"],
+  );
 
   const shard0 = selectFrames(frames, { shard: { index: 0, total: 2 } });
   const shard1 = selectFrames(frames, { shard: { index: 1, total: 2 } });
-  assert.deepEqual([...new Set(shard0.map((f) => f.scenario))], ["a-scenario", "c-scenario"]);
+  assert.deepEqual(
+    [...new Set(shard0.map((f) => f.scenario))],
+    ["a-scenario", "c-scenario"],
+  );
   assert.deepEqual([...new Set(shard1.map((f) => f.scenario))], ["b-scenario"]);
   assert.equal(shard0.length + shard1.length, frames.length);
 });
@@ -151,10 +184,14 @@ test("the summary lists every examined frame, not only findings", () => {
   const clean = record({
     verdicts: [noulVerdict({ pTrue: 0.1, flagged: false })],
   });
-  const markdown = renderStaticReport([record(), clean], [frame({ scenario: "outside", screen: "x" })], {
-    label: "probe",
-    modelTag: "d3:2b",
-  });
+  const markdown = renderStaticReport(
+    [record(), clean],
+    [frame({ scenario: "outside", screen: "x" })],
+    {
+      label: "probe",
+      modelTag: "d3:2b",
+    },
+  );
   assert.ok(markdown.includes("Сводка по кадрам"));
   const summaryRows = markdown
     .split("\n")
@@ -184,12 +221,15 @@ test("a frame outside the model is an explicit skip, inside it is examined", asy
       usage: { inputTokens: 10, outputTokens: 0 },
     };
   };
-  const skipped = await examStaticFrame(frame({ scenario: "nope", screen: "x" }), {
-    examModel,
-    modelTag: "d3:2b",
-    ollamaUrl: "http://localhost:1",
-    askD3Impl: askD3Impl as never,
-  });
+  const skipped = await examStaticFrame(
+    frame({ scenario: "nope", screen: "x" }),
+    {
+      examModel,
+      modelTag: "d3:2b",
+      ollamaUrl: "http://localhost:1",
+      askD3Impl: askD3Impl as never,
+    },
+  );
   assert.equal(skipped, null);
   assert.equal(seen.length, 0);
 });
