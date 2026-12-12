@@ -16,8 +16,9 @@ import subprocess
 import sys
 import zlib
 from datetime import datetime, timezone
+from collections import Counter
 from pathlib import Path
-from typing import Final
+from typing import Final, NamedTuple
 
 import _cdn_cache
 import _cdn_corpus
@@ -322,6 +323,187 @@ def compute_files_to_upload(
     return compare_manifests(local_manifest, remote_manifest)
 
 
+# --- Multi-origin drift gate (uwuwu #423) -----------------------------------
+#
+# A deploy from a stale local corpus silently rolls production back to old
+# content (incidents 11.11 versioned files, 12.11 sync dirs). The gate:
+# warn about paths that already exist in production with a different hash
+# (MODIFIED — production may be newer), and optionally refuse the deploy
+# when the changed set leaves the operator-declared --expect-only scope.
+# manifest.json is never part of the scope: publishing it is mandatory for
+# every successful deploy.
+
+
+def classify_changed_paths(
+    local_manifest: dict[str, object],
+    remote_manifest: dict[str, object] | None,
+) -> tuple[list[str], list[str]]:
+    """Split local files into (NEW, MODIFIED) against the remote manifest.
+
+    NEW = path absent from remote; MODIFIED = path present in remote with a
+    different hash. Computed by hash comparison regardless of ``--force``
+    (under force the changed set is every local file, but unchanged files
+    are not MODIFIED). ``remote=None`` outside dry-run (first deploy) means
+    every path is NEW.
+    """
+    local_files = local_manifest["files"]
+    assert isinstance(local_files, dict)
+    if remote_manifest is None:
+        return list(local_files), []
+    remote_files = remote_manifest.get("files", {})
+    assert isinstance(remote_files, dict)
+    new = [p for p in local_files if p not in remote_files]
+    modified = [
+        p for p, h in local_files.items() if p in remote_files and remote_files[p] != h
+    ]
+    return new, modified
+
+
+def print_multi_origin_warning(modified: list[str]) -> None:
+    """UC-1: name every MODIFIED path before any upload (stderr)."""
+    if not modified:
+        return
+    print(
+        "\nWARNING: прод может быть новее локального корпуса (multi-origin) "
+        "— подтверди направление",
+        file=sys.stderr,
+    )
+    for path in sorted(modified):
+        print(f"  MODIFIED {path}", file=sys.stderr)
+    print(
+        "  Деплой продолжается: это предупреждение, а не отказ "
+        "(--expect-only даёт жёсткий контур).",
+        file=sys.stderr,
+    )
+
+
+def normalize_expect_only_prefixes(
+    raw_prefixes: list[str] | None,
+) -> list[str]:
+    """Fail-closed normalization of ``--expect-only`` prefixes.
+
+    Strips a trailing ``/`` and leading ``./``; empty prefix, ``.``,
+    absolute paths, backslashes and empty/``.``/``..`` segments are refused
+    with ValueError before any deploy work happens.
+    """
+    normalized: list[str] = []
+    for raw in raw_prefixes or []:
+        prefix = raw.strip()
+        while prefix.startswith("./"):
+            prefix = prefix[2:]
+        prefix = prefix.rstrip("/")
+        if (
+            not prefix
+            or prefix == "."
+            or prefix.startswith("/")
+            or "\\" in prefix
+            or any(seg in ("", ".", "..") for seg in prefix.split("/"))
+        ):
+            raise ValueError(f"invalid --expect-only prefix: {raw!r}")
+        normalized.append(prefix)
+    return normalized
+
+
+def _path_in_scope(path: str, prefixes: list[str]) -> bool:
+    # Prefixes arrive normalized from main; rstrip keeps direct callers with
+    # a trailing-slash prefix honest too.
+    return any(
+        path == p.rstrip("/") or path.startswith(p.rstrip("/") + "/") for p in prefixes
+    )
+
+
+def expect_only_violations(paths: list[str], prefixes: list[str]) -> list[str]:
+    """Paths outside every ``--expect-only`` prefix (empty when no prefixes)."""
+    if not prefixes:
+        return []
+    return sorted(p for p in paths if not _path_in_scope(p, prefixes))
+
+
+def enforce_expect_only(
+    paths: list[str], prefixes: list[str], scope_label: str
+) -> None:
+    """Refuse the deploy (exit 1) when ``paths`` leave the declared scope."""
+    violations = expect_only_violations(paths, prefixes)
+    if not violations:
+        return
+    print(
+        f"ERROR: --expect-only refusal ({scope_label}): changed-сет выходит "
+        "за заявленный скоуп; деплой остановлен до заливки "
+        "(ничего не залито):",
+        file=sys.stderr,
+    )
+    for path in violations:
+        print(f"  OUT-OF-SCOPE {path}", file=sys.stderr)
+    sys.exit(1)
+
+
+class SyncDirPlan(NamedTuple):
+    """Preflight plan for one SYNC_DIR plus its comparison mode."""
+
+    dir_name: str
+    plan: _cdn_s3.SyncPlan
+    size_only: bool
+
+
+def build_sync_plans(
+    cdn_dir: Path, ignore_mtime: bool = False, force: bool = False
+) -> dict[str, SyncDirPlan]:
+    """Build the sync diff for every present SYNC_DIR before any upload.
+
+    Lists remote once per family (skipped under ``force``, as before) and
+    keeps the listing snapshot inside each plan for the Step 5 execution.
+    """
+    plans: dict[str, SyncDirPlan] = {}
+    for dir_name in SYNC_DIRS:
+        local_dir = cdn_dir / dir_name
+        if not local_dir.is_dir():
+            continue
+        effective = ignore_mtime or dir_name in SIZE_ONLY_SYNC_DIRS
+        remote = {} if force else _cdn_s3.list_remote_objects(dir_name)
+        plan = _cdn_s3.build_sync_plan(
+            local_dir,
+            dir_name,
+            remote,
+            ignore_mtime=effective,
+            force=force,
+            exclude_prefixes=_child_sync_dir_prefixes(dir_name),
+        )
+        plans[dir_name] = SyncDirPlan(dir_name=dir_name, plan=plan, size_only=effective)
+    return plans
+
+
+def print_sync_preflight_summary(plans: dict[str, SyncDirPlan]) -> None:
+    """Per-family would-upload counts with reasons, before any upload."""
+    print("\nSync preflight (before Step 4):")
+    for entry in plans.values():
+        counts = Counter(e.reason for e in entry.plan.entries)
+        mode = "size-only" if entry.size_only else "size+mtime"
+        reasons = ", ".join(f"{r}={counts[r]}" for r in sorted(counts))
+        line = (
+            f"  {entry.dir_name}/ [{mode}] would upload "
+            f"{len(entry.plan.entries)} file(s), skipped={entry.plan.skipped}"
+        )
+        if reasons:
+            line += f" ({reasons})"
+        if entry.size_only:
+            line += " — size-only: сигнатура отстающего сида по mtime не применяется"
+        elif counts.get(_cdn_s3.SYNC_REASON_SAME_SIZE_NEWER_MTIME):
+            line += (
+                f" — WARNING: same-size-newer-mtime="
+                f"{counts[_cdn_s3.SYNC_REASON_SAME_SIZE_NEWER_MTIME]}"
+                " (возможна сигнатура отстающего сида)"
+            )
+        print(line)
+
+
+def unified_deploy_keys(changed: list[str], plans: dict[str, SyncDirPlan]) -> set[str]:
+    """Versioned changed ∪ sync would-upload keys, deduped by key."""
+    keys = set(changed)
+    for entry in plans.values():
+        keys.update(entry.plan.keys)
+    return keys
+
+
 def validate_grammar_if_changed(changed: list[str]) -> None:
     """Fail-loud gate: validate grammar_v3.json before it ships (#501).
 
@@ -383,7 +565,12 @@ def _child_sync_dir_prefixes(dir_name: str) -> list[str]:
 
 
 def sync_directories(
-    cdn_dir: Path, dry_run: bool, ignore_mtime: bool = False, force: bool = False
+    cdn_dir: Path,
+    dry_run: bool,
+    ignore_mtime: bool = False,
+    force: bool = False,
+    plans: dict[str, SyncDirPlan] | None = None,
+    uploaded_keys: set[str] | None = None,
 ) -> None:
     """Sync all SYNC_DIRS; size-only change detection for truly-static ones.
 
@@ -395,6 +582,12 @@ def sync_directories(
     ``force`` (CLI ``--force``) skips the diff and re-uploads every sync-dir
     file — the recovery path for a same-size content edit in a size-only
     directory.
+
+    ``plans`` (built by :func:`build_sync_plans` in the preflight gate,
+    uwuwu #423) executes the already-computed diff without re-listing
+    remote; ``uploaded_keys`` are versioned keys Step 4 already uploaded
+    (versioned ∩ sync overlap) and are excluded from the execution so a
+    stale listing snapshot cannot re-upload them as duplicates.
     """
     print("\nSyncing directories:")
     for dir_name in SYNC_DIRS:
@@ -410,6 +603,22 @@ def sync_directories(
         # under the parent's Cache-Control header.
         cache_control = _cdn_cache.cache_control_for(dir_name + "/")
         child_excludes = _child_sync_dir_prefixes(dir_name)
+        planned = plans.get(dir_name) if plans else None
+        if planned is not None:
+            marker = " (size-only)" if planned.size_only else ""
+            print(f"  {dir_name}/  [{cache_control}]{marker}")
+            _cdn_s3.sync_directory(
+                local_dir,
+                dir_name,
+                cache_control,
+                dry_run,
+                planned.size_only,
+                force=force,
+                exclude_prefixes=child_excludes,
+                plan=planned.plan,
+                exclude_keys=frozenset(uploaded_keys or ()),
+            )
+            continue
         effective = ignore_mtime or dir_name in SIZE_ONLY_SYNC_DIRS
         marker = " (size-only)" if effective else ""
         print(f"  {dir_name}/  [{cache_control}]{marker}")
@@ -962,6 +1171,18 @@ def main() -> None:
         help="Also list unchanged files in the comparison step (default: quiet)",
     )
     parser.add_argument(
+        "--expect-only",
+        action="append",
+        default=None,
+        metavar="PREFIX",
+        help="Repeatable. Refuse the deploy (exit 1, before any upload) when "
+        "the changed set — versioned files plus sync would-upload keys — "
+        "contains a path outside every given prefix (e.g. "
+        "--expect-only dictionary/). manifest.json is never in scope: "
+        "publishing it is mandatory for every successful deploy. "
+        "Incompatible with --force-all.",
+    )
+    parser.add_argument(
         "--ignore-mtime",
         action="store_true",
         help="Force size-only comparison in ALL synced directories "
@@ -973,6 +1194,19 @@ def main() -> None:
     )
     args = parser.parse_args()
     dry_run = args.dry_run
+    expect_only_raw: list[str] = args.expect_only or []
+
+    # --force-all uploads the whole corpus without any remote read, so an
+    # --expect-only scope could never be evaluated on that path: refuse the
+    # contradictory combination loudly instead of silently ignoring the flag.
+    if args.force_all and expect_only_raw:
+        print(
+            "ERROR: --force-all противоречит --expect-only: recovery-путь "
+            "заливает весь корпус без remote-сверки, скоуп там не исполняется; "
+            "деплой остановлен (ничего не залито)",
+            file=sys.stderr,
+        )
+        sys.exit(1)
 
     # --force-all: bypass all remote reads, upload everything from cdn/ via boto3
     if args.force_all:
@@ -986,6 +1220,7 @@ def main() -> None:
                 ("--force", args.force),
                 ("--dry-run", args.dry_run),
                 ("--verbose", args.verbose),
+                ("--expect-only", bool(expect_only_raw)),
             )
             if enabled
         ]
@@ -1006,6 +1241,12 @@ def main() -> None:
         if problems != 0:
             sys.exit(1)
         return
+
+    try:
+        expect_prefixes = normalize_expect_only_prefixes(expect_only_raw)
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        sys.exit(1)
 
     if dry_run:
         print("=== DRY RUN ===\n")
@@ -1080,7 +1321,37 @@ def main() -> None:
         for path in sorted(unchanged):
             print(f"    = {path}")
 
-    # Step 3.5: Validate grammar corpus if this deploy ships it
+    # Multi-origin gate (uwuwu #423), fixed sequence before any upload:
+    # warning -> fast versioned scope check -> sync preflight plans ->
+    # unified scope check -> grammar validation -> Step 4. Dry-run never
+    # runs the gate (remote=None there is a known lie, NFT-1).
+    sync_plans: dict[str, SyncDirPlan] = {}
+    if dry_run:
+        print("  гейт отключён в dry-run (remote=None)")
+    else:
+        if args.force:
+            print(
+                "  оператор явно приказал force: предупреждение multi-origin отключено",
+                file=sys.stderr,
+            )
+        else:
+            _new_paths, modified_paths = classify_changed_paths(
+                manifest, remote_manifest
+            )
+            print_multi_origin_warning(modified_paths)
+        enforce_expect_only(changed, expect_prefixes, "versioned")
+        sync_plans = build_sync_plans(
+            cdn_dir, ignore_mtime=args.ignore_mtime, force=args.force
+        )
+        print_sync_preflight_summary(sync_plans)
+        enforce_expect_only(
+            sorted(unified_deploy_keys(changed, sync_plans)),
+            expect_prefixes,
+            "unified (versioned+sync)",
+        )
+
+    # Validate grammar corpus if this deploy ships it (after the gate:
+    # no point validating a deploy the gate already refused).
     validate_grammar_if_changed(changed)
 
     # Step 4: Upload changed versioned files
@@ -1089,7 +1360,17 @@ def main() -> None:
 
     # Step 5: Sync directories
     print("\nStep 5: Syncing directories...")
-    sync_directories(cdn_dir, dry_run, args.ignore_mtime, force=args.force)
+    if dry_run:
+        sync_directories(cdn_dir, dry_run, args.ignore_mtime, force=args.force)
+    else:
+        sync_directories(
+            cdn_dir,
+            dry_run,
+            args.ignore_mtime,
+            force=args.force,
+            plans=sync_plans,
+            uploaded_keys=set(changed),
+        )
 
     # Step 6: Upload manifest
     print("\nStep 6: Uploading manifest...")
