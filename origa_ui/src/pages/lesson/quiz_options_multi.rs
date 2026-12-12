@@ -84,7 +84,7 @@ fn MultiOptionButton(
             <Show when=move || selected_options.get_value().contains(&index)>
                 <span class="absolute top-1 left-1 w-3 h-3 bg-[var(--accent-olive)]"></span>
             </Show>
-            <span class="kbd-hint absolute top-1 right-2 text-[var(--fg-muted)] text-xs font-mono opacity-50 pointer-events-none">
+            <span class="kbd-hint absolute top-1 right-2 text-[var(--fg-muted)] text-xs font-mono pointer-events-none">
                 {key_hint}
             </span>
         </button>
