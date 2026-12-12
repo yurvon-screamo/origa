@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 19696,
-  "sha256": "fcf2a06915e2194fe24030af90cc6ede71d8c7cf0fd9e66a6a312cdd5f77dc77",
-  "capturedAt": "2026-12-11T14:10:02.961Z",
-  "commit": "762eee473f2f4490273c8892895db5173a388e79",
-  "baseURL": "http://localhost:2302",
-  "cdnBaseUrl": "http://localhost:8962",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/feedback-form--feedback-modal-reasons--desktop-aa7d9549.png",
-  "uploadedSha256": "aa7d95498679d7112d180afd8ac53efc811f51e7826805419e3bd24c4732159d",
-  "uploadedAt": "2026-12-02T10:32:42.783Z"
+  "bytes": 19525,
+  "sha256": "9935f4110b4bef44eac31c59bff63eeecbbec8cbe810ff6a5ccc211020438512",
+  "capturedAt": "2026-12-11T17:31:29.350Z",
+  "commit": "7e2299c935253511f414e341681a8f85ceb41967",
+  "baseURL": "http://localhost:2728",
+  "cdnBaseUrl": "http://localhost:9388",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2254-hotkeys/feedback-form--feedback-modal-reasons--desktop-26848d7f.png",
+  "uploadedSha256": "26848d7f4576bf3c5f8bbe6a9bdbba327e1494c731f96817bcfc137dd5a6d46d",
+  "uploadedAt": "2026-12-11T02:53:20.292Z"
 }
