@@ -16,7 +16,7 @@
  */
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { config as loadDotenv } from "dotenv";
@@ -31,6 +31,24 @@ import {
   resolveCdnSource,
 } from "../shots/config.ts";
 import { readExamRecords, resetExamTraces } from "../shots/examiner/examine.ts";
+import { loadExamModel } from "../shots/examiner/model.ts";
+import {
+  canaryFrames,
+  loadCanaryFixtures,
+  registryFrame,
+  renderStaticReport,
+  runStaticExam,
+  selectFrames,
+  verifyFramePins,
+  type ShardSpec,
+  type StaticFrame,
+} from "../shots/examiner/static.ts";
+import {
+  classifyTiers,
+  isHardFailure,
+  CHOICE_HARD_DEFAULT,
+  HARD_MARGIN,
+} from "../shots/examiner/tiers.ts";
 import {
   collectFindings,
   collectUnanswered,
@@ -86,6 +104,22 @@ interface Options {
   run?: string;
   /** True even when --run carries no value. */
   runProvided: boolean;
+  /** exam-static: registry PNG files to examine (empty = the whole registry). */
+  staticFiles: string[];
+  /** exam-static: also examine the static canary fixtures. */
+  canary: boolean;
+  /** exam-static: examine only the canary fixtures (an empty PR selection). */
+  canaryOnly: boolean;
+  /** exam-static: `<index>/<total>` scenario shard. */
+  shard?: string;
+  /** exam-static: fail the run on hard-tier findings (default: informational). */
+  examHard: boolean;
+  /** exam-static: hard-tier margin above the question thresholds. */
+  examHardMargin?: number;
+  /** exam-static: treat choice mismatches as hard findings. */
+  examChoiceHard: boolean;
+  /** exam-static: bounded concurrency (local calibration; CI stays sequential). */
+  concurrency: number;
 }
 
 /** Parses `--key value`, `--key=value` and boolean flags. */
@@ -149,7 +183,42 @@ function parseOptions(argv: string[]): Options {
     fileIssues: flags.has("file-issues"),
     run: last("run"),
     runProvided: flags.has("run") || values.has("run"),
+    staticFiles: all("file")
+      .flatMap((value) => value.split(","))
+      .map((value) => value.trim())
+      .filter(Boolean),
+    canary: flags.has("canary"),
+    canaryOnly: flags.has("canary-only"),
+    shard: last("shard"),
+    examHard: flags.has("hard"),
+    examHardMargin: last("hard-margin")
+      ? Number(last("hard-margin"))
+      : undefined,
+    examChoiceHard: flags.has("choice-hard"),
+    concurrency: last("concurrency") ? Number(last("concurrency")) : 1,
   };
+}
+
+function parseShard(raw: string | undefined): ShardSpec | undefined {
+  if (!raw) return undefined;
+  const match = /^(\d+)\/(\d+)$/.exec(raw);
+  if (!match) {
+    throw new Error(`--shard must look like <index>/<total>, received: "${raw}"`);
+  }
+  const index = Number(match[1]);
+  const total = Number(match[2]);
+  if (total < 1 || index < 0 || index >= total) {
+    throw new Error(`--shard ${raw} is out of range`);
+  }
+  return { index, total };
+}
+
+function parseExamMargin(options: Options): number {
+  const raw = options.examHardMargin ?? HARD_MARGIN;
+  if (!Number.isFinite(raw) || raw < 0 || raw > 0.5) {
+    throw new Error(`--hard-margin must be a number between 0 and 0.5, received: ${raw}`);
+  }
+  return raw;
 }
 
 function headCommit(): string {
@@ -378,6 +447,134 @@ async function examReportCommand(
   return errors.length > 0 || unanswered.length > 0 ? 1 : 0;
 }
 
+/**
+ * The static exam of the committed registry (the CI contour).
+ *
+ * Selection: `--file` list (a PR diff) or the whole registry, narrowed
+ * by `--shard <i>/<n>` (nightly matrix); `--canary-only` swaps the
+ * registry frames for the static canary fixtures. Defaults are
+ * informational (exit 0, hard findings as `::warning::`); `--hard`
+ * (or `EXAMINER_HARD=1`) fails the run on hard-tier findings,
+ * unanswered questions and model errors.
+ */
+async function examStaticCommand(options: Options): Promise<number> {
+  const margin = parseExamMargin(options);
+  const choiceHard =
+    options.examChoiceHard ||
+    process.env.EXAMINER_CHOICE_HARD === "1" ||
+    CHOICE_HARD_DEFAULT;
+  const hardMode = options.examHard || process.env.EXAMINER_HARD === "1";
+  const timeoutMs = Number(process.env.EXAMINER_TIMEOUT_MS ?? 600_000);
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    throw new Error(
+      `EXAMINER_TIMEOUT_MS must be a positive number, received: ${process.env.EXAMINER_TIMEOUT_MS}`,
+    );
+  }
+  if (!Number.isInteger(options.concurrency) || options.concurrency < 1) {
+    throw new Error(`--concurrency must be a positive integer, received: ${options.concurrency}`);
+  }
+
+  const examModel = await loadExamModel(
+    join(end2endRoot, "shots/examiner/model.json"),
+  );
+  const entries = await readRegistry(registryDir(repoRoot));
+  const imagesDir = join(repoRoot, "docs", "ui-screenshots", "images");
+  const allFrames = entries.map((entry) => registryFrame(entry, imagesDir));
+
+  let frames: StaticFrame[];
+  if (options.canaryOnly) {
+    frames = [];
+  } else {
+    if (options.staticFiles.length > 0) {
+      const known = new Set(allFrames.map((frame) => frame.file.split("/").at(-1)));
+      const unknown = options.staticFiles.filter(
+        (file) => !known.has(file.split("/").at(-1)),
+      );
+      if (unknown.length > 0) {
+        console.error(`Неизвестные кадры реестра: ${unknown.join(", ")}`);
+        return 1;
+      }
+    }
+    frames = selectFrames(allFrames, {
+      files: options.staticFiles.length > 0 ? options.staticFiles : undefined,
+      shard: parseShard(options.shard),
+    });
+  }
+  if (options.canary || options.canaryOnly) {
+    const fixtures = await loadCanaryFixtures(
+      join(end2endRoot, "shots/examiner/canary-fixtures"),
+    );
+    frames = [...frames, ...canaryFrames(fixtures)];
+  }
+  if (frames.length === 0) {
+    console.error(
+      "exam-static: выборка пуста — укажите --file, --shard или --canary-only",
+    );
+    return 1;
+  }
+
+  try {
+    await verifyFramePins(frames);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    return 1;
+  }
+
+  const ollamaUrl = process.env.OLLAMA_URL ?? "http://localhost:11434";
+  await mkdir(options.out, { recursive: true });
+  const tracePath = join(options.out, "exam-static.jsonl");
+  await writeFile(tracePath, "", "utf-8");
+  let done = 0;
+  const { records, skipped } = await runStaticExam(
+    frames,
+    {
+      examModel,
+      modelTag: options.examModel,
+      ollamaUrl,
+      timeoutMs,
+      concurrency: options.concurrency,
+    },
+    async (record) => {
+      await appendFile(tracePath, `${JSON.stringify(record)}\n`, "utf-8");
+      done += 1;
+      console.log(
+        `  [${done}/${frames.length}] ${record.screen.scenario}/${record.screen.screen} [${record.screen.viewport}] ${record.latencyMs} мс${record.error ? ` ошибка: ${record.error}` : ""}`,
+      );
+    },
+  );
+
+  const tierOptions = { margin, choiceHard };
+  const report = renderStaticReport(
+    records,
+    skipped,
+    { label: options.label, modelTag: options.examModel },
+    tierOptions,
+  );
+  const reportPath = join(options.out, "exam-report.md");
+  await writeFile(reportPath, report, "utf-8");
+
+  const tiers = classifyTiers(records, tierOptions);
+  const unanswered = collectUnanswered(records);
+  const totalLatencyMs = records.reduce((sum, r) => sum + r.latencyMs, 0);
+  console.log(
+    `\nСтатический экзамен: кадров ${records.length}, вызовов модели ${records.length}, суммарно ${totalLatencyMs} мс, жёстких ${tiers.hard.length}, мягких ${tiers.soft.length}, без ответа ${unanswered.length}, ошибок ${tiers.errors.length}, вне модели ${skipped.length} (режим: ${hardMode ? "hard" : "informational"})`,
+  );
+  for (const item of tiers.hard) {
+    const line = `${item.scenario}/${item.screen} [${item.viewport}] ${item.questionLabel} (${item.questionId}) p=${item.pTrue === null ? "?" : item.pTrue.toFixed(3)}`;
+    if (hardMode) console.error(`  ✗ ${line}`);
+    else console.log(`::warning::examiner hard: ${line}`);
+  }
+  for (const item of tiers.soft) {
+    console.log(
+      `  ⚑ (мягкая) ${item.scenario}/${item.screen} [${item.viewport}] ${item.questionLabel} (${item.questionId}) p=${item.pTrue === null ? "?" : item.pTrue.toFixed(3)}`,
+    );
+  }
+  console.log(`Отчёт: ${reportPath}`);
+
+  if (!hardMode) return 0;
+  return isHardFailure(tiers) ? 1 : 0;
+}
+
 interface FiledCount {
   created: number;
   skipped: number;
@@ -589,6 +786,17 @@ function usage(): number {
   npm run shots -- capture --scenario <id>[,<id>] [options]
   npm run shots -- store --out <dir> [--run <dir>]
   npm run shots -- index
+  npm run shots -- exam-static [--file <png>...] [--shard <i>/<n>] [--canary-only] [--hard]
+
+Опции exam-static (статический экзамен закоммиченного реестра, CI-контур):
+  --file <png>         кадр реестра (повторяемо или через запятую); без --file — весь реестр
+  --shard <i>/<n>      шард по сценариям для матрицы ночного прогона
+  --canary             добавить статическую canary-выборку (canary-fixtures)
+  --canary-only        только canary-выборка (пустая PR-выборка)
+  --hard               падать на жёстких находках (по умолчанию информационный режим)
+  --hard-margin <n>    запас жёсткого яруса над порогами вопросов
+  --choice-hard        несовпадение choice — жёсткая находка
+  --concurrency <n>    параллельных вызовов модели (калибровка; CI — 1)
 
 Опция coverage --run сверяет инвентарь с манифестами прогона: печать harness в байтах PNG против HEAD по родству и между кадрами, sha256 файла, отрицательные записи. Поле commit в манифесте информационное.
 Команда store копирует PNG прогона в docs/ui-screenshots/images под стабильными именами — кадрам нужен диф в PR.
@@ -629,6 +837,8 @@ async function main(): Promise<number> {
         return await storeCommand(parseOptions(rest));
       case "capture":
         return await captureCommand(parseOptions(rest));
+      case "exam-static":
+        return await examStaticCommand(parseOptions(rest));
       case "index":
         return await indexCommand();
       default:

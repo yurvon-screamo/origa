@@ -263,6 +263,17 @@ jobs:
               steps.components.outputs.wasm == 'true' ||
               steps.components.outputs.python == 'true' ||
               steps.components.outputs.ci == 'true' }}
+            # Static registry examiner (task #2097): PR-only by design —
+            # on tags/dispatch there is no merge-base diff to select
+            # frames from, so the job must never fall back to the canary
+            # on the release path. No tests_only/docs_only exclusions:
+            # an examiner-test-only PR must run the very contour the
+            # canary fallback exists for (a legal skip with green Gate
+            # would be the #791 class).
+            run_examiner: >-
+              ${{ github.event_name == 'pull_request' &&
+              (steps.components.outputs.examiner == 'true' ||
+              steps.components.outputs.ci == 'true') }}
         steps:
             # PR-only: on tags/dispatch the step is skipped, its outputs
             # stay empty, and the `github.event_name != 'pull_request'`
@@ -341,6 +352,18 @@ jobs:
                           - packaging/**
                       e2e:
                           - end2end/**
+                      examiner:
+                          # The static registry exam's actual inputs
+                          # (task #2097): the frames and their records,
+                          # the examiner code, the CLI entry point and
+                          # the dependency manifest `npm ci` installs.
+                          # A trigger narrower than these inputs is the
+                          # #791 class (invariant 3 in the header).
+                          - docs/ui-screenshots/**
+                          - end2end/shots/examiner/**
+                          - end2end/scripts/shots.ts
+                          - end2end/package.json
+                          - end2end/package-lock.json
                       utils:
                           - utils/**
                       tts:
@@ -2016,6 +2039,100 @@ jobs:
                       ORIGA_CDN_REGION=${{ vars.ORIGA_CDN_REGION }}
                       TRAILBASE_URL=https://${{ vars.ORIGA_APP_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}
 
+    # Static exam of the committed registry frames (task #2097,
+    # ADR-088): the frames a PR brings are examined by the local d3
+    # model without a live capture — no corpus, no WASM build, no
+    # secrets (dependabot PRs run it too). An empty frame selection
+    # (examiner-code-only PR) falls back to the static canary fixtures
+    # so the "still catches defects" property is proven on every run.
+    # Starts informational (EXAMINER_HARD=0: hard findings are
+    # ::warning:: plus the artifact); flipping to hard mode is a
+    # one-line env change after the runner calibration proof.
+    examiner:
+        name: Screen Examiner (static registry)
+        permissions:
+            contents: read
+        needs: [changes]
+        if: needs.changes.outputs.run_examiner == 'true'
+        runs-on: ubuntu-24.04
+        timeout-minutes: 90
+        env:
+            OLLAMA_HOST: http://127.0.0.1:11434
+            EXAMINER_HARD: "0"
+            # Digest of d3:2b pulled below; a tag drift is a loud red,
+            # never a silent model swap.
+            D3_DIGEST: e1b3991aa4806936d30a6d624b234aca3f99ba89d61d6d3a17ee81739f94dafa
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version: "22"
+
+            - name: Install Node.js dependencies
+              working-directory: end2end
+              run: npm ci
+
+            - name: Cache Ollama models
+              uses: actions/cache@v6
+              with:
+                  path: ~/.ollama/models
+                  key: ollama-d3-${{ env.D3_DIGEST }}
+
+            - name: Install pinned Ollama and pull d3:2b
+              run: |
+                  mkdir -p "$HOME/.ollama-dist"
+                  curl -fsSL --retry 3 --retry-delay 10 \
+                    -o /tmp/ollama.tar.zst \
+                    "https://github.com/ollama/ollama/releases/download/v0.40.10/ollama-linux-amd64.tar.zst"
+                  tar --zstd -xf /tmp/ollama.tar.zst -C "$HOME/.ollama-dist"
+                  export PATH="$HOME/.ollama-dist/bin:$PATH"
+                  ollama --version | grep -q "0.40.10" || { echo "::error::unexpected Ollama version"; exit 1; }
+                  nohup ollama serve > /tmp/ollama-serve.log 2>&1 &
+                  for i in $(seq 1 30); do
+                    curl -fs http://127.0.0.1:11434/api/tags >/dev/null 2>&1 && break
+                    sleep 2
+                  done
+                  ollama pull d3:2b
+                  got="$(curl -fs http://127.0.0.1:11434/api/tags | python3 -c "import json,sys; print(next(m['digest'] for m in json.load(sys.stdin)['models'] if m['name']=='d3:2b'))")"
+                  if [[ "$got" != "$D3_DIGEST" ]]; then
+                    echo "::error::d3:2b digest drift: pulled $got, pinned $D3_DIGEST"
+                    exit 1
+                  fi
+
+            - name: Run static exam on changed frames (or canary fallback)
+              run: |
+                  base="$(git merge-base "origin/${{ github.base_ref }}" HEAD)"
+                  mapfile -t files < <(git diff --name-only "$base" HEAD -- 'docs/ui-screenshots/images/*.png')
+                  deleted="$(git diff --name-only --diff-filter=D "$base" HEAD -- 'docs/ui-screenshots/images/*.png')"
+                  if [[ -n "$deleted" ]]; then
+                    echo "Deleted frames (log only, nothing to examine):"
+                    echo "$deleted"
+                  fi
+                  args=(exam-static --label "pr-${{ github.event.number }}" --out "$RUNNER_TEMP/exam-static")
+                  if [[ ${#files[@]} -eq 0 ]]; then
+                    echo "No changed registry frames — running the static canary fixtures"
+                    args+=(--canary-only)
+                  else
+                    for f in "${files[@]}"; do
+                      args+=(--file "$f")
+                    done
+                  fi
+                  cd end2end
+                  node scripts/shots.ts "${args[@]}"
+
+            - name: Upload exam report
+              if: always()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: examiner-report
+                  path: ${{ runner.temp }}/exam-static/
+                  retention-days: 30
+
     check:
         name: CI Gate
         permissions:
@@ -2042,6 +2159,7 @@ jobs:
                 e2e-matrix-guard,
                 e2e,
                 e2e-report,
+                examiner,
                 android-smoke,
                 build-tauri,
                 build-macos,
@@ -2093,6 +2211,7 @@ jobs:
                   gate "e2e-matrix-guard" "${{ needs.e2e-matrix-guard.result }}" "${{ needs.changes.outputs.run_e2e_matrix_guard }}"
                   gate "e2e" "${{ needs.e2e.result }}" "${{ needs.changes.outputs.run_e2e }}"
                   gate "e2e-report" "${{ needs.e2e-report.result }}" "${{ needs.changes.outputs.run_e2e }}"
+                  gate "examiner" "${{ needs.examiner.result }}" "${{ needs.changes.outputs.run_examiner }}"
                   gate "android-smoke" "${{ needs.android-smoke.result }}" "${{ needs.changes.outputs.run_android_smoke }}"
                   gate "build-tauri" "${{ needs.build-tauri.result }}" "${{ needs.changes.outputs.run_build_tauri }}"
                   # build-macos legs are actor-filtered inside the reusable

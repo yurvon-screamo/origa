@@ -1,0 +1,95 @@
+name: Screen Examiner Nightly
+
+# Full static exam of the committed registry (task #2097, ADR-088):
+# every frame of docs/ui-screenshots/ through the local d3 model,
+# sharded by scenario across a matrix. This is the drift net for
+# master: a screen that broke without a frame-touching PR still goes
+# red here within a day. The PR-time selection lives in ci.yml
+# (job `examiner`, inside the Gate); this workflow is deliberately
+# OUTSIDE that Gate (precedent: weekly-quality.yml) — a red night is
+# a signal to file and fix, not a merge blocker.
+#
+# Starts informational (EXAMINER_HARD=0, hard findings as
+# ::warning::); the flip to hard mode follows the runner calibration
+# proof recorded in task #2097 — one env line in both workflows.
+on:
+    schedule:
+        # Daily 03:23 UTC. The minute is deliberately non-zero: GitHub
+        # deprioritizes scheduled workflows that fire at the top of
+        # the hour.
+        - cron: "23 3 * * *"
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    exam-nightly:
+        name: Examiner shard ${{ matrix.shard }}/8
+        runs-on: ubuntu-24.04
+        timeout-minutes: 180
+        strategy:
+            fail-fast: false
+            matrix:
+                shard: [0, 1, 2, 3, 4, 5, 6, 7]
+        env:
+            OLLAMA_HOST: http://127.0.0.1:11434
+            EXAMINER_HARD: "0"
+            # Digest of d3:2b pulled below; a tag drift is a loud red,
+            # never a silent model swap.
+            D3_DIGEST: e1b3991aa4806936d30a6d624b234aca3f99ba89d61d6d3a17ee81739f94dafa
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version: "22"
+
+            - name: Install Node.js dependencies
+              working-directory: end2end
+              run: npm ci
+
+            - name: Cache Ollama models
+              uses: actions/cache@v6
+              with:
+                  path: ~/.ollama/models
+                  key: ollama-d3-${{ env.D3_DIGEST }}
+
+            - name: Install pinned Ollama and pull d3:2b
+              run: |
+                  mkdir -p "$HOME/.ollama-dist"
+                  curl -fsSL --retry 3 --retry-delay 10 \
+                    -o /tmp/ollama.tar.zst \
+                    "https://github.com/ollama/ollama/releases/download/v0.40.10/ollama-linux-amd64.tar.zst"
+                  tar --zstd -xf /tmp/ollama.tar.zst -C "$HOME/.ollama-dist"
+                  export PATH="$HOME/.ollama-dist/bin:$PATH"
+                  ollama --version | grep -q "0.40.10" || { echo "::error::unexpected Ollama version"; exit 1; }
+                  nohup ollama serve > /tmp/ollama-serve.log 2>&1 &
+                  for i in $(seq 1 30); do
+                    curl -fs http://127.0.0.1:11434/api/tags >/dev/null 2>&1 && break
+                    sleep 2
+                  done
+                  ollama pull d3:2b
+                  got="$(curl -fs http://127.0.0.1:11434/api/tags | python3 -c "import json,sys; print(next(m['digest'] for m in json.load(sys.stdin)['models'] if m['name']=='d3:2b'))")"
+                  if [[ "$got" != "$D3_DIGEST" ]]; then
+                    echo "::error::d3:2b digest drift: pulled $got, pinned $D3_DIGEST"
+                    exit 1
+                  fi
+
+            - name: Run static exam (shard ${{ matrix.shard }}/8)
+              working-directory: end2end
+              run: |
+                  node scripts/shots.ts exam-static \
+                    --label "nightly-shard-${{ matrix.shard }}" \
+                    --shard "${{ matrix.shard }}/8" \
+                    --out "$RUNNER_TEMP/exam-static"
+
+            - name: Upload shard report
+              if: always()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: examiner-nightly-${{ matrix.shard }}
+                  path: ${{ runner.temp }}/exam-static/
+                  retention-days: 30

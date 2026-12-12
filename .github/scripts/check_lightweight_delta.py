@@ -53,6 +53,13 @@ DOCS_EXTRA_FLAGS = (
     "run_python_tests",
 )
 KEEP_RUNNING = ("run_lint", "run_e2e_matrix_guard")
+# Deliberate exception to the non-PR force-full rule (task #2097): the
+# static registry examiner selects frames from a merge-base diff,
+# which does not exist on tags/dispatch — there it stays off instead
+# of falling back to the canary on the release path. It also carries
+# no tests_only/docs_only exclusions: an examiner-test-only PR must
+# run the contour the canary fallback exists for.
+PR_ONLY_FLAGS = ("run_examiner",)
 JOB_OVERRIDES = {
     "run_macos_check": "macos-check",
     "run_ios_check": "ios-check",
@@ -219,6 +226,11 @@ def evaluate(
     text = str(expr).strip()
     if text.startswith("${{") and text.endswith("}}"):
         text = text[3:-2].strip()
+    text = re.sub(
+        r"github\.event_name == 'pull_request'",
+        "True" if case.is_pr else "False",
+        text,
+    )
     text = re.sub(
         r"github\.event_name != 'pull_request'",
         "False" if case.is_pr else "True",
@@ -415,11 +427,21 @@ def check_scenario(wf: dict, all_filters: dict[str, list[str]], case: Case) -> N
         assert actual is expected, (
             f"{case.name}: {flag} = {actual}, expected {expected}"
         )
+    for flag in PR_ONLY_FLAGS:
+        # No delta-class exclusions by design: the class must never
+        # change a PR-only flag (see the constant's comment).
+        base = evaluate(
+            outputs[flag], components, {"tests_only": False, "docs_only": False}, case
+        )
+        actual = evaluate(outputs[flag], components, effective, case)
+        assert actual is base, (
+            f"{case.name}: {flag} = {actual}, expected {base} (class-independent)"
+        )
 
 
 def check_wiring(wf: dict) -> None:
     gate = "\n".join(str(s.get("run") or "") for s in wf["jobs"]["check"]["steps"])
-    for flag in HEAVY_FLAGS + DOCS_EXTRA_FLAGS + KEEP_RUNNING:
+    for flag in HEAVY_FLAGS + DOCS_EXTRA_FLAGS + KEEP_RUNNING + PR_ONLY_FLAGS:
         job = job_for(flag)
         assert job in wf["jobs"], f"no job for {flag}"
         if_wf = str(wf["jobs"][job].get("if"))
@@ -431,12 +453,18 @@ def check_wiring(wf: dict) -> None:
     non_pr = Case("non-PR", (), is_pr=False)
     for flag in outputs:
         if flag.startswith("run_"):
-            assert evaluate(
+            result = evaluate(
                 outputs[flag],
-                ALL_COMPONENTS,
+                ALL_COMPONENTS | {"examiner"},
                 {"tests_only": False, "docs_only": False},
                 non_pr,
-            ), f"{flag}: non-PR events must force a full run"
+            )
+            if flag in PR_ONLY_FLAGS:
+                assert result is False, (
+                    f"{flag}: PR-only by design, non-PR must stay off"
+                )
+            else:
+                assert result, f"{flag}: non-PR events must force a full run"
 
 
 def check_runner() -> None:
@@ -520,10 +548,11 @@ def main() -> None:
                 "docs/ui-screenshots/README.md",
             ),
             plain_class,
-            expect_components={"store_shots"},
+            expect_components={"store_shots", "examiner"},
             expect_flags={
                 "run_cdn_download": True,
                 "run_python_tests": True,
+                "run_examiner": True,
                 "run_lint": False,
             },
         ),
