@@ -30,7 +30,7 @@ async function waitForDictIndicatorGone(page: Page): Promise<void> {
   );
 }
 
-async function waitForStepChange(
+export async function waitForStepChange(
   page: Page,
   previousCardId: string | null,
 ): Promise<void> {

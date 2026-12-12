@@ -2,6 +2,7 @@ use crate::dictionary::furigana_dict::{
     FuriganaEntry, FuriganaStore, ReadingSpan, get_furigana_dict,
 };
 use crate::domain::OrigaError;
+use crate::domain::furigana::preferred_entry;
 use crate::domain::tokenizer::{TokenInfo, tokenize_text};
 use serde::{Deserialize, Serialize};
 
@@ -138,7 +139,7 @@ fn resolve_annotation(token: InternalToken, dict: &FuriganaStore) -> AnnotatedSp
         } => {
             let entries = dict.lookup_word(&lookup_text);
 
-            if let Some(best) = entries.first() {
+            if let Some(best) = preferred_entry(&lookup_text, &entries) {
                 AnnotatedSpan {
                     text: surface,
                     reading: Some(best.reading.clone()),
@@ -162,7 +163,7 @@ fn resolve_annotation(token: InternalToken, dict: &FuriganaStore) -> AnnotatedSp
         },
         InternalToken::Merged { text } => {
             let entries = dict.lookup_word(&text);
-            if let Some(best) = entries.first() {
+            if let Some(best) = preferred_entry(&text, &entries) {
                 AnnotatedSpan {
                     text,
                     reading: Some(best.reading.clone()),
@@ -243,6 +244,66 @@ mod tests {
     // The annotator must pick the FIRST entry (most common = あした), not
     // reorder based on Lindera's phonological_surface_form which can return
     // the literary reading あす.
+    fn teki_dict() -> FuriganaStore {
+        // Corpus order: かたき first, てき second (uwuwu#1982).
+        let content = "\
+敵|かたき|0:かたき
+敵|てき|0:てき
+";
+        FuriganaStore::Owned(
+            crate::dictionary::furigana_dict::FuriganaDictionary::from_text(content).unwrap(),
+        )
+    }
+
+    /// uwuwu#1982: in a sentence without context pairs the Single path must
+    /// resolve 敵 to its curated reading てき, not the first entry かたき.
+    #[test]
+    fn teki_single_token_uses_teki_despite_first_entry() {
+        let dict = teki_dict();
+        let token = InternalToken::Single {
+            surface: "敵".to_string(),
+            lookup_text: "敵".to_string(),
+            reading_hint: Some("テキ".to_string()),
+        };
+
+        let span = resolve_annotation(token, &dict);
+
+        assert_eq!(span.reading.as_deref(), Some("てき"));
+    }
+
+    /// uwuwu#1982 key pin: the curated table is indexed by the `lookup_word`
+    /// key (`lookup_text`), not the token surface — a surface that differs
+    /// from the lemma must still resolve through the lemma's entry.
+    #[test]
+    fn teki_single_token_key_is_lookup_text_not_surface() {
+        let dict = teki_dict();
+        let token = InternalToken::Single {
+            surface: "敵に".to_string(),
+            lookup_text: "敵".to_string(),
+            reading_hint: Some("テキ".to_string()),
+        };
+
+        let span = resolve_annotation(token, &dict);
+
+        assert_eq!(span.text, "敵に");
+        assert_eq!(span.reading.as_deref(), Some("てき"));
+    }
+
+    /// uwuwu#1982: the Merged branch applies the same curated choice.
+    #[test]
+    fn teki_merged_token_uses_teki() {
+        let dict = teki_dict();
+
+        let span = resolve_annotation(
+            InternalToken::Merged {
+                text: "敵".to_string(),
+            },
+            &dict,
+        );
+
+        assert_eq!(span.reading.as_deref(), Some("てき"));
+    }
+
     #[test]
     fn annotate_text_picks_most_frequent_reading_for_multi_reading_word() {
         // Build a local dictionary to avoid depending on test execution

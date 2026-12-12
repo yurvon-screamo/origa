@@ -100,6 +100,8 @@
 | word-training-audio-front | lesson-acquaintance-word | mobile | ru-RU | 390×844 | 2026-12-12T15:46:56.289Z | 022e75f4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-acquaintance-word--word-training-audio-front--mobile-bdbd8d20.png) |
 | word-training-front | lesson-acquaintance-word | desktop | ru-RU | 1280×800 | 2026-12-12T15:46:34.072Z | 022e75f4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-acquaintance-word--word-training-front--desktop-4fe27e7e.png) |
 | word-training-front | lesson-acquaintance-word | mobile | ru-RU | 390×844 | 2026-12-12T15:46:41.911Z | 022e75f4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-acquaintance-word--word-training-front--mobile-c5ee1b3d.png) |
+| word-presentation | lesson-acquaintance-word-reading | desktop | ru-RU | 1280×800 | 2026-12-11T14:20:44.122Z | d0672a7f | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1982/lesson-acquaintance-word-reading--word-presentation--desktop-c3149f66.png) |
+| word-presentation | lesson-acquaintance-word-reading | mobile | ru-RU | 390×844 | 2026-12-11T14:20:50.005Z | d0672a7f | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1982/lesson-acquaintance-word-reading--word-presentation--mobile-f10f6126.png) |
 | audio-recall-answer | lesson-audio-recall | desktop | ru-RU | 1280×800 | 2026-12-05T20:26:25.026Z | 06def7c4 | не загружен |
 | audio-recall-answer | lesson-audio-recall | mobile | ru-RU | 390×844 | 2026-12-05T20:32:40.557Z | 06def7c4 | не загружен |
 | audio-recall-question | lesson-audio-recall | desktop | ru-RU | 1280×800 | 2026-12-05T20:26:24.861Z | 06def7c4 | не загружен |
