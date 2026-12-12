@@ -54,7 +54,7 @@ pub fn QuizOptions(
                                         glue_punctuation=true
                                     />
                                 </Text>
-                                <span class="kbd-hint absolute top-1 right-2 text-[var(--fg-muted)] text-xs font-mono opacity-50 pointer-events-none">
+                                <span class="kbd-hint absolute top-1 right-2 text-[var(--fg-muted)] text-xs font-mono pointer-events-none">
                                     {key_hint}
                                 </span>
                             </button>
