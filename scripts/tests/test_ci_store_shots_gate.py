@@ -62,7 +62,14 @@ def test_store_only_delta_seeds_the_artifact_and_keeps_the_suite(files):
         name: evaluate(outputs[name], components, classes, case)
         for name in ("run_cdn_download", "run_python_tests", "run_lint")
     }
-    assert components == {"store_shots"}
+    # A ui-screenshots delta also matches the `examiner` component
+    # (task #2097): the static registry exam reads the same tree.
+    expected_components = (
+        {"store_shots", "examiner"}
+        if files[0].startswith("docs/ui-screenshots/")
+        else {"store_shots"}
+    )
+    assert components == expected_components
     assert flags == {
         "run_cdn_download": True,
         "run_python_tests": True,
