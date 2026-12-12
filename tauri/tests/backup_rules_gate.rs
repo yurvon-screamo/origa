@@ -169,6 +169,34 @@ fn proguard_keeps_jni_visible_secure_auth_kv() {
 }
 
 #[test]
+fn jni_forname_signature_exists_on_android() {
+    // Tester pin (uwuwu#1903, delta round 2 live find): resolve_class in
+    // secure_kv_android.rs (and the same helper pattern in
+    // share_intake.rs) called Class.forName with the signature
+    // "(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/lang/Class;" —
+    // that overload does NOT exist (android.jar java/lang/Class carries
+    // only the 1-arg and 3-arg (String,boolean,ClassLoader) forms), so
+    // GetStaticMethodID threw NoSuchMethodError on every auth_store call
+    // and the secure backend returned Backend fail-closed on ALL builds:
+    // no migration, no persisted session (live on emulator API 35:
+    // zero auth-file syscalls under strace). The 3-arg form is the only
+    // loader-taking overload that exists; pin both call sites to it.
+    for source in ["src/secure_kv_android.rs", "src/share_intake.rs"] {
+        let rs = read(source);
+        assert!(
+            rs.contains("(Ljava/lang/String;ZLjava/lang/ClassLoader;)Ljava/lang/Class;"),
+            "{source} must resolve classes via the existing 3-arg \
+             Class.forName(String, boolean, ClassLoader) signature:\n{rs}"
+        );
+        assert!(
+            !rs.contains("(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/lang/Class;"),
+            "{source} must not call the nonexistent 2-arg Class.forName \
+             overload (NoSuchMethodError on every JNI resolve):\n{rs}"
+        );
+    }
+}
+
+#[test]
 fn ios_keychain_items_are_this_device_only() {
     // Tester pin (uwuwu#1903, S3 contract): the iOS Keychain backend is
     // cfg(ios)-only and untestable on the host; its backup exclusion rests
