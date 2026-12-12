@@ -1,5 +1,5 @@
 use super::svg_parser::{PathCommand, parse_svg_path_commands};
-use super::{HINT_LINE_WIDTH, STROKE_LINE_WIDTH, SVG_SCALE};
+use super::{HINT_LINE_WIDTH, LOGICAL_SIZE, STROKE_LINE_WIDTH, SVG_SCALE};
 use js_sys::Array;
 use wasm_bindgen::JsValue;
 use web_sys::CanvasRenderingContext2d;
@@ -45,13 +45,30 @@ pub fn redraw_canvas(
     strokes: &[super::StrokeData],
     current_index: usize,
     canvas_size: u32,
+    show_hint: bool,
 ) {
+    // Absolute transform contract (uwuwu#2253 slice 2): the buffer is
+    // twice the logical space, so every redraw starts from identity,
+    // clears the WHOLE buffer, then installs the buffer/logical
+    // factor. An absolute `set_transform` (never `scale`) keeps
+    // repeated redraws from accumulating the factor.
+    let factor = canvas_size as f64 / LOGICAL_SIZE as f64;
+    let _ = ctx.set_transform(1.0, 0.0, 0.0, 1.0, 0.0, 0.0);
     ctx.clear_rect(0.0, 0.0, canvas_size as f64, canvas_size as f64);
+    let _ = ctx.set_transform(factor, 0.0, 0.0, factor, 0.0, 0.0);
     for (i, stroke) in strokes.iter().enumerate() {
         if i < current_index {
             draw_completed_stroke(ctx, &stroke.d);
         } else if i == current_index {
-            draw_hint_stroke(ctx, &stroke.d);
+            // Hint on (slice 1): the current stroke also draws solid —
+            // the learner sees the whole outline, not just the next step.
+            if show_hint {
+                draw_completed_stroke(ctx, &stroke.d);
+            } else {
+                draw_hint_stroke(ctx, &stroke.d);
+            }
+        } else if show_hint {
+            draw_completed_stroke(ctx, &stroke.d);
         }
     }
 }
