@@ -5,6 +5,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import java.io.File
+import java.io.FileOutputStream
 import java.net.URLEncoder
 import java.security.KeyStore
 import javax.crypto.AEADBadTagException
@@ -103,7 +104,14 @@ object SecureAuthKv {
         val blob = cipher.iv + cipherText
         val target = fileFor(key)
         val temp = File(target.parentFile, target.name + ".tmp")
-        temp.writeBytes(blob)
+        // fsync before the rename: a power loss after a bare rename
+        // could otherwise leave a zero-length ciphertext behind,
+        // which the next read would treat as undecryptable (uwuwu#1903).
+        FileOutputStream(temp).use { out ->
+            out.write(blob)
+            out.flush()
+            out.fd.sync()
+        }
         if (!temp.renameTo(target)) {
             temp.copyTo(target, overwrite = true)
             temp.delete()

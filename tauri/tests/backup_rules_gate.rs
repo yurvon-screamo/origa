@@ -46,14 +46,24 @@ fn manifest_wires_both_backup_rule_formats() {
 #[test]
 fn data_extraction_rules_exclude_auth_json_at_root() {
     let rules = read("gen/android/app/src/main/res/xml/data_extraction_rules.xml");
-    let excludes = rules
-        .matches(r#"<exclude domain="root" path="auth.json"/>"#)
-        .count();
-    assert!(
-        excludes >= 2,
-        "data_extraction_rules.xml must exclude auth.json (domain root) in \
-         both cloud-backup and device-transfer, found {excludes}:\n{rules}"
-    );
+    // Per-section counts (review round 1 closure, plan review): a bare
+    // whole-file count would pass with both excludes inside cloud-backup
+    // and device-transfer silently uncovered.
+    for section in ["cloud-backup", "device-transfer"] {
+        let open = format!("<{section}>");
+        let close = format!("</{section}>");
+        let body = rules
+            .split(&open)
+            .nth(1)
+            .and_then(|rest| rest.split(&close).next())
+            .unwrap_or_else(|| {
+                panic!("data_extraction_rules.xml must contain a <{section}> block:\n{rules}")
+            });
+        assert!(
+            body.contains(r#"<exclude domain="root" path="auth.json"/>"#),
+            "data_extraction_rules.xml <{section}> must exclude auth.json (domain root):\n{rules}"
+        );
+    }
     assert!(
         !rules.contains(r#"domain="file""#),
         "domain file is getFilesDir(); auth.json lives at the package root \
@@ -73,10 +83,16 @@ fn full_backup_content_excludes_auth_json_at_root() {
 #[test]
 fn main_activity_initializes_secure_auth_kv() {
     let activity = read(MAIN_ACTIVITY);
+    // Anchored to a real call line, not a substring anywhere: a mention
+    // in a comment must not satisfy the gate (plan review round).
+    let has_call_line = activity.lines().any(|line| {
+        let trimmed = line.trim();
+        !trimmed.starts_with("//") && trimmed.contains("SecureAuthKv.init(applicationContext)")
+    });
     assert!(
-        activity.contains("SecureAuthKv.init"),
-        "MainActivity.onCreate must call SecureAuthKv.init(applicationContext); \
-         a tauri android init regeneration must turn this gate red, not \
-         silently break secure-store login"
+        has_call_line,
+        "MainActivity.onCreate must call SecureAuthKv.init(applicationContext) \
+         on a live code line; a tauri android init regeneration must turn \
+         this gate red, not silently break secure-store login"
     );
 }

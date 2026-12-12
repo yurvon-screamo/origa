@@ -146,7 +146,20 @@ impl SecurePrimary {
     fn get_miss(&self, key: &str) -> Result<Option<String>, AuthStoreError> {
         match self.secure.get(&tombstone_key(key)) {
             Err(AuthStoreError::Decrypt(msg)) => {
-                let _ = self.secure.delete(&tombstone_key(key));
+                // An undecryptable tombstone must NOT be deleted: a
+                // following secure miss would find no tombstone and
+                // resurrect the legacy session this tombstone exists
+                // to suppress (logout with a failed legacy cleanup).
+                // Rewrite a valid tombstone instead; this call still
+                // fails closed, and the next get reads the rewritten
+                // tombstone as Ok(None) + legacy cleanup. A successful
+                // login set clears the tombstone either way.
+                if let Err(e) = self.secure.set(&tombstone_key(key), "1") {
+                    tracing::error!(
+                        "[auth-store] tombstone rewrite for '{key}' failed: {e}; \
+                         leaving the undecryptable record in place (fail-closed)"
+                    );
+                }
                 Err(AuthStoreError::Decrypt(msg))
             },
             Err(e) => Err(e),
@@ -330,7 +343,9 @@ pub fn auth_store_get(app: AppHandle, key: String) -> Result<Option<String>, Str
     build_store(&app).get(&key).map_err(|e| e.to_string())
 }
 
-/// Writes `value` for `key` and fsyncs to disk before returning.
+/// Writes `value` for `key`, durable before returning: desktop fsyncs
+/// via the plugin store save; Android fsyncs the ciphertext file before
+/// the atomic rename (SecureAuthKv.set); iOS relies on the Keychain.
 #[tauri::command]
 pub fn auth_store_set(app: AppHandle, key: String, value: String) -> Result<(), String> {
     build_store(&app)
@@ -396,6 +411,7 @@ mod tests {
         data: HashMap<String, String>,
         fail_get_backend: bool,
         fail_get_decrypt: bool,
+        fail_decrypt_keys: HashSet<String>,
         fail_set_keys: HashSet<String>,
         fail_delete: bool,
         corrupt_on_set: bool,
@@ -442,7 +458,7 @@ mod tests {
         fn get(&self, key: &str) -> Result<Option<String>, AuthStoreError> {
             let mut state = self.state.lock().expect("fake lock");
             state.get_calls += 1;
-            if state.fail_get_decrypt {
+            if state.fail_get_decrypt || state.fail_decrypt_keys.contains(key) {
                 return Err(AuthStoreError::Decrypt("bad tag".to_string()));
             }
             if state.fail_get_backend {
@@ -543,6 +559,41 @@ mod tests {
             Some("legacy-value"),
             "legacy copy untouched by wipe"
         );
+    }
+
+    #[test]
+    fn tombstone_decrypt_failure_never_resurrects_legacy() {
+        // Logout left a tombstone + a stale legacy copy; later the
+        // tombstone ciphertext itself became undecryptable. The
+        // tombstone record must survive (rewritten valid), the get
+        // must fail closed, and legacy must never be served — not on
+        // this call and not on the next one.
+        // Main key record is gone (secure miss), tombstone undecryptable.
+        let secure = Fake::with(&[(tombstone_key(K).as_str(), "1")], |s| {
+            s.fail_decrypt_keys.insert(tombstone_key(K));
+        });
+        let legacy = Fake::new(&[(K, "legacy-value")]);
+        let store = primary(secure.clone(), legacy.clone());
+        let err = store
+            .get(K)
+            .expect_err("undecryptable tombstone must fail closed");
+        assert!(matches!(err, AuthStoreError::Decrypt(_)));
+        assert_eq!(
+            secure.stored(&tombstone_key(K)).as_deref(),
+            Some("1"),
+            "tombstone record must not be deleted on its own Decrypt error"
+        );
+        assert_eq!(
+            legacy.get_calls(),
+            0,
+            "legacy never consulted when the tombstone cannot be read"
+        );
+        // Next get: tombstone was rewritten valid by the Fake set, but
+        // decryption still fails for the key — still fail-closed, the
+        // legacy session does not resurrect.
+        let err = store.get(K).expect_err("second get must also fail closed");
+        assert!(matches!(err, AuthStoreError::Decrypt(_)));
+        assert_eq!(legacy.stored(K).as_deref(), Some("legacy-value"));
     }
 
     #[test]
