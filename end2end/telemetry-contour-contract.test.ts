@@ -95,24 +95,43 @@ const funnelReport = (overrides: {
   testStatus?: string;
   resultStatus?: string;
   skipped?: number;
-}): Record<string, unknown> => ({
-  suites: [
-    {
-      specs: [
-        {
-          title: overrides.title ?? funnelTitle,
-          tests: [
-            {
-              status: overrides.testStatus ?? "expected",
-              results: [{ status: overrides.resultStatus ?? "passed" }],
-            },
-          ],
-        },
-      ],
-    },
-  ],
-  stats: { skipped: overrides.skipped ?? 0 },
-});
+  bareDuplicateSpec?: boolean;
+  resultlessSecondTest?: boolean;
+  resultsPerTest?: number;
+}): Record<string, unknown> => {
+  const title = overrides.title ?? funnelTitle;
+  const testStatus = overrides.testStatus ?? "expected";
+  const oneTest = {
+    status: testStatus,
+    results: Array.from({ length: overrides.resultsPerTest ?? 1 }, () => ({
+      status: overrides.resultStatus ?? "passed",
+    })),
+  };
+  // A second spec with no tests (and a second test with no results)
+  // duplicates exactly one level of the report tree: funnel.length and
+  // outcomes.length can then be violated while every downstream length
+  // and status stays correct — the isolation the length clauses need.
+  const oneSpec = {
+    title,
+    tests: [
+      oneTest,
+      ...(overrides.resultlessSecondTest
+        ? [{ status: testStatus, results: [] }]
+        : []),
+    ],
+  };
+  return {
+    suites: [
+      {
+        specs: [
+          oneSpec,
+          ...(overrides.bareDuplicateSpec ? [{ title, tests: [] }] : []),
+        ],
+      },
+    ],
+    stats: { skipped: overrides.skipped ?? 0 },
+  };
+};
 
 const devWebsiteId = (buildConfig: string): string => {
   const declared = buildConfig.match(
@@ -241,6 +260,28 @@ test("anti-skip assert fails on results[].status alone", () => {
     run.status,
     0,
     "results[].status !== passed must fail the leg",
+  );
+});
+
+// Length clauses: duplicate specs/tests/results with every status
+// correct — only the exact-length checks of the ci.yml condition catch
+// these, so deleting one length clause reddens exactly its case.
+test("anti-skip assert fails on a duplicated funnel spec", () => {
+  const run = runAssert(funnelReport({ bareDuplicateSpec: true }));
+  assert.notEqual(run.status, 0, "funnel.length !== 1 must fail the leg");
+});
+
+test("anti-skip assert fails on a duplicated test in the funnel spec", () => {
+  const run = runAssert(funnelReport({ resultlessSecondTest: true }));
+  assert.notEqual(run.status, 0, "outcomes.length !== 1 must fail the leg");
+});
+
+test("anti-skip assert fails on a duplicated result in the funnel test", () => {
+  const run = runAssert(funnelReport({ resultsPerTest: 2 }));
+  assert.notEqual(
+    run.status,
+    0,
+    "resultStatuses.length !== 1 must fail the leg",
   );
 });
 
