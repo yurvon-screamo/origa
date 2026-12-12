@@ -2,6 +2,7 @@ use super::acquaintance_state::{AcquaintanceContext, AcquaintanceSlideData};
 use super::grammar_details_expand::GrammarDetailsExpand;
 use super::grammar_example::first_example_markdown;
 use super::kanji_card_details::KanjiCardDetails;
+use crate::i18n::*;
 use crate::ui_components::{
     FuriganaText, MarkdownText, MarkdownVariant, example_fences_to_paragraphs,
 };
@@ -19,6 +20,7 @@ pub(super) fn TrainingAnswerSlide(
     reverse: bool,
 ) -> impl IntoView {
     let known_kanji = ctx.known_kanji;
+    let i18n = use_i18n();
     view! {
         <div class="text-center space-y-3" data-testid="acquaintance-training-answer">
             {move || {
@@ -33,6 +35,13 @@ pub(super) fn TrainingAnswerSlide(
                 };
                 match slide {
                     AcquaintanceSlideData::Vocabulary { word, translations, .. } => {
+                        // uwuwu#2250: пустой вектор переводов — подпись
+                        // в обеих ветках ответа вместо пустого места.
+                        let translations_text = if translations.is_empty() {
+                            t_string!(i18n, common.no_translation).to_string()
+                        } else {
+                            translations.join(", ")
+                        };
                         if reverse {
                             view! {
                                 <p class="font-serif text-5xl text-[var(--fg-black)] word-presentation">
@@ -60,14 +69,14 @@ pub(super) fn TrainingAnswerSlide(
                                     />
                                 </p>
                                 <p class="font-mono text-2xl text-[var(--fg-black)] pt-1">
-                                    {translations.join(", ")}
+                                    {translations_text}
                                 </p>
                             }
                                 .into_any()
                         } else {
                             view! {
                                 <p class="font-mono text-2xl text-[var(--fg-black)]">
-                                    {translations.join(", ")}
+                                    {translations_text}
                                 </p>
                             }
                                 .into_any()

@@ -109,7 +109,13 @@ pub(super) fn TrainingFrontSlide(
                         } else if reverse {
                             view! {
                                 <p class="font-mono text-3xl text-[var(--fg-black)]">
-                                    {translations.join(", ")}
+                                    {if translations.is_empty() {
+                                        // uwuwu#2250: пустой вопрос обратного
+                                        // фронта — подпись, а не пустота.
+                                        t_string!(i18n, common.no_translation).to_string()
+                                    } else {
+                                        translations.join(", ")
+                                    }}
                                 </p>
                             }
                                 .into_any()
