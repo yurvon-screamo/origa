@@ -57,16 +57,30 @@ struct ProgressDisplay {
     bar_style: String,
 }
 
-fn format_progress(p: ProgressInfo, eta_text: Option<String>) -> ProgressDisplay {
+/// Volume unit pair `(unit, speed unit)` for the current locale
+/// (uwuwu#2265: RU renders «МБ»/«МБ/с», the rest «MB»/«MB/s»).
+fn progress_units(locale: Locale) -> (&'static str, &'static str) {
+    match locale {
+        Locale::ru => ("МБ", "МБ/с"),
+        _ => ("MB", "MB/s"),
+    }
+}
+
+fn format_progress(
+    p: ProgressInfo,
+    eta_text: Option<String>,
+    unit: &str,
+    speed_unit: &str,
+) -> ProgressDisplay {
     const BYTES_PER_MB: f64 = 1_048_576.0;
     let loaded_mb = p.loaded_bytes as f64 / BYTES_PER_MB;
 
     if p.total_bytes == 0 {
         let details = if p.speed_bps > 0 {
             let speed_mbps = p.speed_bps as f64 / BYTES_PER_MB;
-            format!("{loaded_mb:.0} MB \u{2022} {speed_mbps:.1} MB/s")
+            format!("{loaded_mb:.0} {unit} \u{2022} {speed_mbps:.1} {speed_unit}")
         } else {
-            format!("{loaded_mb:.0} MB")
+            format!("{loaded_mb:.0} {unit}")
         };
         return ProgressDisplay {
             details,
@@ -82,12 +96,14 @@ fn format_progress(p: ProgressInfo, eta_text: Option<String>) -> ProgressDisplay
         let speed_mbps = p.speed_bps as f64 / BYTES_PER_MB;
         match eta_text {
             Some(eta) if p.eta_seconds > 0 => format!(
-                "{loaded_mb:.0} MB / {total_mb:.0} MB \u{2022} {speed_mbps:.1} MB/s \u{2022} {eta}"
+                "{loaded_mb:.0} {unit} / {total_mb:.0} {unit} \u{2022} {speed_mbps:.1} {speed_unit} \u{2022} {eta}"
             ),
-            _ => format!("{loaded_mb:.0} MB / {total_mb:.0} MB \u{2022} {speed_mbps:.1} MB/s"),
+            _ => format!(
+                "{loaded_mb:.0} {unit} / {total_mb:.0} {unit} \u{2022} {speed_mbps:.1} {speed_unit}"
+            ),
         }
     } else {
-        format!("{loaded_mb:.0} MB / {total_mb:.0} MB \u{2022} {percent}%")
+        format!("{loaded_mb:.0} {unit} / {total_mb:.0} {unit} \u{2022} {percent}%")
     };
 
     ProgressDisplay {
@@ -247,11 +263,12 @@ pub fn LoadingStageItem(
             } else {
                 None
             };
+            let (unit, speed_unit) = progress_units(i18n.get_locale());
             let ProgressDisplay {
                 details,
                 bar_class,
                 bar_style,
-            } = format_progress(p, eta_text);
+            } = format_progress(p, eta_text, unit, speed_unit);
             Some(view! {
                 <div class="mt-2 space-y-1">
                     <div class="progress-track">
@@ -567,7 +584,7 @@ mod tests {
             total_bytes: 0,
             ..Default::default()
         };
-        let display = format_progress(p, None);
+        let display = format_progress(p, None, "MB", "MB/s");
         assert!(display.bar_style.is_empty());
         assert!(display.bar_class.contains("progress-fill--indeterminate"));
         assert!(
@@ -586,7 +603,7 @@ mod tests {
             speed_bps: 1_048_576,
             ..Default::default()
         };
-        let display = format_progress(p, None);
+        let display = format_progress(p, None, "MB", "MB/s");
         assert!(
             display.details.contains("MB/s"),
             "indeterminate must keep speed, got: {}",
@@ -607,7 +624,7 @@ mod tests {
             total_bytes: 10_485_760,
             ..Default::default()
         };
-        let display = format_progress(p, None);
+        let display = format_progress(p, None, "MB", "MB/s");
         assert!(display.details.contains("/ 10 MB"));
         assert!(display.details.contains("50%"));
         assert!(display.bar_style.contains("--progress-width: 50%"));
@@ -623,9 +640,31 @@ mod tests {
             speed_bps: 1_048_576,
             eta_seconds: 5,
         };
-        let display = format_progress(p, Some("~5s".to_string()));
+        let display = format_progress(p, Some("~5s".to_string()), "MB", "MB/s");
         assert!(display.details.contains("MB/s"));
         assert!(display.details.contains("~5s"));
         assert!(display.details.contains("/ 10 MB"));
+    }
+
+    #[test]
+    fn progress_units_ru_is_cyrillic() {
+        assert_eq!(progress_units(Locale::ru), ("МБ", "МБ/с"));
+        assert_eq!(progress_units(Locale::en), ("MB", "MB/s"));
+    }
+
+    #[test]
+    fn format_progress_ru_renders_cyrillic_units() {
+        let p = ProgressInfo {
+            percent: 50,
+            loaded_bytes: 5_242_880,
+            total_bytes: 10_485_760,
+            speed_bps: 1_048_576,
+            eta_seconds: 5,
+        };
+        let (unit, speed_unit) = progress_units(Locale::ru);
+        let display = format_progress(p, Some("~5 с".to_string()), unit, speed_unit);
+        assert!(display.details.contains("МБ"), "got: {}", display.details);
+        assert!(display.details.contains("МБ/с"), "got: {}", display.details);
+        assert!(!display.details.contains("MB"), "got: {}", display.details);
     }
 }

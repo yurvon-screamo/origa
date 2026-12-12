@@ -27,7 +27,7 @@ mod search_matching_tests;
 mod shared_wasm_tests;
 mod toggle_favorite_callback;
 
-pub use card_answer_helper::{format_answer_parts, format_answer_text};
+pub use card_answer_helper::{format_answer_parts, format_answer_text, split_gloss_senses};
 pub use card_counts::CardCounts;
 pub use card_filter::{Filter, FilterBtn};
 pub use card_list_page::{

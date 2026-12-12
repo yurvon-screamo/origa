@@ -110,6 +110,43 @@ fn i18n_placeholders_match_en_in_all_locales() {
     }
 }
 
+/// RU-локаль не смешивает латинский `MB` с кириллическим `МБ` (uwuwu#2265):
+/// единица объёма в русских строках — только `МБ`. Ловит и «MB/s», и «10MB»
+/// без пробела: latin `MB`, не примыкающий с обеих сторон к латинской букве.
+#[test]
+fn i18n_ru_has_no_latin_mb_in_values() {
+    fn has_latin_mb(value: &str) -> bool {
+        let chars: Vec<char> = value.chars().collect();
+        chars.windows(2).enumerate().any(|(i, pair)| {
+            if pair != ['M', 'B'] {
+                return false;
+            }
+            let prev_is_latin =
+                i > 0 && matches!(chars.get(i - 1), Some(c) if c.is_ascii_alphabetic());
+            let next_is_latin = matches!(chars.get(i + 2), Some(c) if c.is_ascii_alphabetic());
+            !prev_is_latin && !next_is_latin
+        })
+    }
+    // Сторож сам себя проверяет на формах, которые раньше проходили мимо.
+    assert!(has_latin_mb("10 MB"));
+    assert!(has_latin_mb("1.5 MB/s"));
+    assert!(has_latin_mb("10MB"));
+    assert!(!has_latin_mb("10 МБ"));
+    assert!(!has_latin_mb("10 МБ/с"));
+    assert!(!has_latin_mb("AMBER"));
+    let (map, _) = locale_map("ru", include_str!("../locales/ru.json"));
+    let mut offenders: Vec<String> = Vec::new();
+    for (key, value) in &map {
+        if has_latin_mb(value) {
+            offenders.push(key.clone());
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "ru: латинский MB в значениях: {offenders:?}"
+    );
+}
+
 /// Untranslated-гейт: значение, совпадающее с en после trim, разрешено только
 /// через allowlist. Сравнение по значению en (не перевода) — allowlist один
 /// на все локали.

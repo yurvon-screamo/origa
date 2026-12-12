@@ -27,6 +27,26 @@ pub fn format_answer_parts(card: &Card, lang: &NativeLanguage) -> (Vec<String>, 
     }
 }
 
+/// Split a corpus gloss into separate senses (uwuwu#2265).
+///
+/// The dictionary glues translations as bullet lines
+/// («- книга\n- страница (листа, книги)\n- основа» — see
+/// `dictionary::vocabulary` `bullets()`), and older/other sources use
+/// the spaced separator « - ». Both forms split here; a hyphen inside
+/// a word («well-known») stays intact because neither separator
+/// matches it. The leading bullet hyphen of each piece is stripped
+/// and empty pieces are dropped. A gloss without a separator yields
+/// one sense (itself, minus a leading hyphen).
+pub fn split_gloss_senses(meaning: &str) -> Vec<String> {
+    meaning
+        .split('\n')
+        .flat_map(|line| line.split(" - "))
+        .map(|piece| piece.trim().trim_start_matches('-').trim())
+        .filter(|piece| !piece.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -44,6 +64,34 @@ mod tests {
         let (translations, description) = format_answer_parts(&card, &NativeLanguage::Russian);
         assert_eq!(translations, vec!["ねこ".to_string()]);
         assert_eq!(description, None);
+    }
+
+    #[test]
+    fn gloss_senses_split_bullet_lines_and_spaced_hyphens() {
+        // Real corpus shape: dictionary bullet lines (本, uwuwu#2247).
+        let expected = vec![
+            "книга".to_string(),
+            "страница (листа, книги)".to_string(),
+            "основа".to_string(),
+            "корень".to_string(),
+        ];
+        let senses = split_gloss_senses("- книга\n- страница (листа, книги)\n- основа\n- корень");
+        assert_eq!(senses, expected);
+        assert!(senses.iter().all(|s| !s.starts_with('-')));
+        // Spaced-hyphen form splits the same way.
+        let senses = split_gloss_senses("- книга - страница (листа, книги) - основа - корень");
+        assert_eq!(senses, expected);
+    }
+
+    #[test]
+    fn gloss_senses_single_sense_and_inner_hyphen_stay_intact() {
+        assert_eq!(split_gloss_senses("книга"), vec!["книга".to_string()]);
+        assert_eq!(
+            split_gloss_senses("- well-known"),
+            vec!["well-known".to_string()]
+        );
+        assert!(split_gloss_senses("").is_empty());
+        assert!(split_gloss_senses("- ").is_empty());
     }
 
     #[test]
