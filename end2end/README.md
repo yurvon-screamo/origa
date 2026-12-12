@@ -91,9 +91,15 @@ Umami отключён в CI-сборке» вне CI пропускается: 
 запуске с `CI=true` без мьюта он упадёт намеренно.
 
 Исключение — сценарий «Шаги онбординга доставляются в Umami как события»
-(ишью #774): ему нужен реальный трекер, поэтому он запускается БЕЗ мьюта
-(локальный `trunk serve` по умолчанию шлёт события в прод-аналитику; при
-чтении воронки в дашборде фильтруйте hostname `localhost`). На mute-сборке
+(ишью #774, файл `telemetry.feature`): ему нужен реальный трекер, поэтому
+он запускается БЕЗ мьюта. В CI его исполняет отдельный контур
+(`e2e-build-analytics` собирает dist с включённой аналитикой, запиненной
+на dev-сайт; лег матрицы `onboarding-telemetry` подмешивает этот dist
+поверх общего muted и JSON-ассёртом требует `passed` при `skipped=0`, так
+что probe-skip на mute-сборке в CI краснеет, а не проходит молча). Локально
+сценарий сам перезапускает страницу под перехватом биконов (фикстура
+уводит свежего пользователя на онбординг до первого шага, и первый
+`intro_start` иначе уходит до установки перехватчика). На mute-сборке
 он скипается probe-ом с внятной диагностикой, а не падает:
 
 ```bash
@@ -147,9 +153,15 @@ CI гоняет BDD пятью группами (`ci.yml`, job `e2e`), кажд�
 npm run shots -- list                                        # каталог экранов
 npm run shots -- coverage                                    # инвентарь: covered / gap / excluded
 npm run shots -- coverage --run <outDir>                     # сверка кадров с манифестом прогона
-npm run shots -- capture --scenario home --label issue-808  # живой прогон
-npm run shots -- store --out /tmp/opencode/shots/issue-808   # базовые PNG в docs/ui-screenshots/images/
+npm run shots -- capture --scenario home --label issue-808  # разовый локальный прогон
 ```
+
+С правкой интерфейса съёмка идёт с proof: добавьте
+`--base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`.
+`capture --base` сам пишет изменившиеся кадры в `docs/ui-screenshots/images/`;
+команда `shots -- store` для гейт-PR не нужна — она копирует весь прогон и
+переписывает неизменённые кадры новыми печатями. Контракт — в
+`docs/store-screenshots/README.md`.
 
 Новый экран = строка в `shots/coverage-inventory.ts` + сценарий + запись в
 `shots/examiner/model.json` в одном коммите. Гейт `coverage.test.ts` работает

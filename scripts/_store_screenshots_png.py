@@ -7,6 +7,7 @@ trusting the manifest alone.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import struct
 import zlib
@@ -23,6 +24,43 @@ def png_size(path: Path) -> tuple[int, int]:
     if header[:8] != b"\x89PNG\r\n\x1a\n":
         raise ValueError(f"not a PNG file: {path}")
     return struct.unpack(">II", header[16:24])
+
+
+def strip_proof(data: bytes) -> bytes:
+    """PNG bytes without the harness stamp, preserving every other chunk."""
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("not a PNG file")
+    chunks = [data[:8]]
+    offset = 8
+    while offset + 12 <= len(data):
+        length = struct.unpack(">I", data[offset : offset + 4])[0]
+        end = offset + 12 + length
+        if end > len(data):
+            raise ValueError("truncated PNG chunk")
+        kind = data[offset + 4 : offset + 8]
+        payload = data[offset + 8 : offset + 8 + length]
+        checksum = struct.unpack(">I", data[offset + 8 + length : end])[0]
+        if zlib.crc32(data[offset + 4 : offset + 8 + length]) != checksum:
+            raise ValueError(f"corrupt PNG chunk {kind!r}")
+        separator = payload.find(b"\x00")
+        is_proof = (
+            kind == b"tEXt"
+            and separator >= 0
+            and payload[:separator] == PROOF_KEYWORD.encode("latin1")
+        )
+        if not is_proof:
+            chunks.append(data[offset:end])
+        if kind == b"IEND":
+            break
+        offset = end
+    return b"".join(chunks)
+
+
+def pixel_digest(path: Path) -> str:
+    """Identity of the pixels: sha256 of the PNG without its proof chunk."""
+    digest = hashlib.sha256()
+    digest.update(strip_proof(path.read_bytes()))
+    return digest.hexdigest()
 
 
 def read_proof(path: Path) -> dict | None:
