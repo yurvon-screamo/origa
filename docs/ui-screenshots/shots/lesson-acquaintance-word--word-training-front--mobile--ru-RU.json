@@ -9,12 +9,12 @@
   "height": 844,
   "fullPage": false,
   "bytes": 107520,
-  "sha256": "6ea79ac77808d61e9f69fe61bb060e5e7ec8e48369b01f59879bc8a9fa1b99d1",
-  "capturedAt": "2026-12-11T16:20:04.436Z",
-  "commit": "f2e94450742561ee58af2c1175834b3a4ecb34a7",
+  "sha256": "caea0095eed2d38505a60b554ae057fcc3482b1b5c70cf7ab98df9c4f52e9623",
+  "capturedAt": "2026-12-12T02:08:49.622Z",
+  "commit": "b6cde121953263eeebbd13cf5d8d434760caabfa",
   "baseURL": "http://localhost:1810",
   "cdnBaseUrl": "http://localhost:8470",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r5/lesson-acquaintance-word--word-training-front--mobile-6ea79ac7.png",
-  "uploadedSha256": "6ea79ac77808d61e9f69fe61bb060e5e7ec8e48369b01f59879bc8a9fa1b99d1",
-  "uploadedAt": "2026-12-11T16:25:21.945Z"
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r6/lesson-acquaintance-word--word-training-front--mobile-caea0095.png",
+  "uploadedSha256": "caea0095eed2d38505a60b554ae057fcc3482b1b5c70cf7ab98df9c4f52e9623",
+  "uploadedAt": "2026-12-12T02:17:03.259Z"
 }

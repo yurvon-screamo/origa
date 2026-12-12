@@ -8,13 +8,13 @@
   "width": 390,
   "height": 844,
   "fullPage": false,
-  "bytes": 99246,
-  "sha256": "587ed6a84c5cab2f75c1e7c6ebcdc7752c6ecb20769fa8b7f2d5e1d1ae45bceb",
-  "capturedAt": "2026-12-11T17:32:40.587Z",
-  "commit": "7e2299c935253511f414e341681a8f85ceb41967",
-  "baseURL": "http://localhost:2728",
-  "cdnBaseUrl": "http://localhost:9388",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2254-hotkeys/acquaintance-counter-slide--counter-training-answer--mobile-7cf93c6b.png",
-  "uploadedSha256": "7cf93c6bceaae3fd2ab08f93ffc0d996c4a82c2f6c93ab47e4415c781ce9a4d1",
-  "uploadedAt": "2026-12-11T02:53:17.819Z"
+  "bytes": 98038,
+  "sha256": "bf915ad69068b6842a382bb9984b3f5ae49909edb1738f870527c0eac9e70867",
+  "capturedAt": "2026-12-12T02:11:11.277Z",
+  "commit": "b6cde121953263eeebbd13cf5d8d434760caabfa",
+  "baseURL": "http://localhost:1810",
+  "cdnBaseUrl": "http://localhost:8470",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r6/acquaintance-counter-slide--counter-training-answer--mobile-bf915ad6.png",
+  "uploadedSha256": "bf915ad69068b6842a382bb9984b3f5ae49909edb1738f870527c0eac9e70867",
+  "uploadedAt": "2026-12-12T02:15:59.159Z"
 }

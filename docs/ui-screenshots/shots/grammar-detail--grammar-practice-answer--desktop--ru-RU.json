@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 241024,
-  "sha256": "ea8f5608484b42a47a81cd28511ad5156a079abe8a6767cb69040b5f955a8911",
-  "capturedAt": "2026-12-11T16:17:18.857Z",
-  "commit": "f2e94450742561ee58af2c1175834b3a4ecb34a7",
+  "bytes": 241026,
+  "sha256": "7d84aa18e4d2619585b820ca1ddf4404f247ce7d296c96dbaf03ac94d3b9dde3",
+  "capturedAt": "2026-12-12T02:06:37.438Z",
+  "commit": "b6cde121953263eeebbd13cf5d8d434760caabfa",
   "baseURL": "http://localhost:1810",
   "cdnBaseUrl": "http://localhost:8470",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r5/grammar-detail--grammar-practice-answer--desktop-ea8f5608.png",
-  "uploadedSha256": "ea8f5608484b42a47a81cd28511ad5156a079abe8a6767cb69040b5f955a8911",
-  "uploadedAt": "2026-12-11T16:24:46.705Z"
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r6/grammar-detail--grammar-practice-answer--desktop-7d84aa18.png",
+  "uploadedSha256": "7d84aa18e4d2619585b820ca1ddf4404f247ce7d296c96dbaf03ac94d3b9dde3",
+  "uploadedAt": "2026-12-12T02:16:16.716Z"
 }

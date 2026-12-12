@@ -9,12 +9,12 @@
   "height": 844,
   "fullPage": false,
   "bytes": 221129,
-  "sha256": "049dedc278e53870eeda99b7e5253cee2d26ba6f21ce229f3c8c627dc5b41404",
-  "capturedAt": "2026-12-11T17:33:43.168Z",
-  "commit": "7e2299c935253511f414e341681a8f85ceb41967",
-  "baseURL": "http://localhost:2728",
-  "cdnBaseUrl": "http://localhost:9388",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/kanji--kanji-list--mobile-36d5d149.png",
-  "uploadedSha256": "36d5d1493c4ed3ed25001bff38f0ffc980288a92cf08a9a3b9bf1c455227e190",
-  "uploadedAt": "2026-12-08T03:42:42.228Z"
+  "sha256": "455aa0e7f0a35de7fadbd8ad95f429c41341822bd9d3c91f13a549fda1191a6e",
+  "capturedAt": "2026-12-12T02:12:44.783Z",
+  "commit": "b6cde121953263eeebbd13cf5d8d434760caabfa",
+  "baseURL": "http://localhost:1810",
+  "cdnBaseUrl": "http://localhost:8470",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r6/kanji--kanji-list--mobile-455aa0e7.png",
+  "uploadedSha256": "455aa0e7f0a35de7fadbd8ad95f429c41341822bd9d3c91f13a549fda1191a6e",
+  "uploadedAt": "2026-12-12T02:16:49.570Z"
 }

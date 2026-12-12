@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 208994,
-  "sha256": "c2a6f2d2b5ffe3a608510694200441c31af7ba57140cf36ff4795168b6a9173e",
-  "capturedAt": "2026-12-11T16:19:34.809Z",
-  "commit": "f2e94450742561ee58af2c1175834b3a4ecb34a7",
+  "bytes": 209003,
+  "sha256": "108e29712b36f3a45ed6aa1d583572a9d7cbecf2c671ca393b392daeb1eb83c1",
+  "capturedAt": "2026-12-12T02:08:42.380Z",
+  "commit": "b6cde121953263eeebbd13cf5d8d434760caabfa",
   "baseURL": "http://localhost:1810",
   "cdnBaseUrl": "http://localhost:8470",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r5/lesson-acquaintance-word--word-training-audio-front--desktop-c2a6f2d2.png",
-  "uploadedSha256": "c2a6f2d2b5ffe3a608510694200441c31af7ba57140cf36ff4795168b6a9173e",
-  "uploadedAt": "2026-12-11T16:25:14.821Z"
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r6/lesson-acquaintance-word--word-training-audio-front--desktop-108e2971.png",
+  "uploadedSha256": "108e29712b36f3a45ed6aa1d583572a9d7cbecf2c671ca393b392daeb1eb83c1",
+  "uploadedAt": "2026-12-12T02:17:01.864Z"
 }

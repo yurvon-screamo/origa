@@ -9,12 +9,12 @@
   "height": 800,
   "fullPage": false,
   "bytes": 258402,
-  "sha256": "432d52eb6953e4901f69313dd7527f8dcf0ec21e8e7d55b61ea44ad5ee2958e2",
-  "capturedAt": "2026-12-11T16:17:23.262Z",
-  "commit": "f2e94450742561ee58af2c1175834b3a4ecb34a7",
+  "sha256": "72bb3ed6756643857566cf19baa77881435fda0da09de4d9b29771663b0451b9",
+  "capturedAt": "2026-12-12T02:06:44.489Z",
+  "commit": "b6cde121953263eeebbd13cf5d8d434760caabfa",
   "baseURL": "http://localhost:1810",
   "cdnBaseUrl": "http://localhost:8470",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r5/grammar-detail--grammar-practice-complete--desktop-432d52eb.png",
-  "uploadedSha256": "432d52eb6953e4901f69313dd7527f8dcf0ec21e8e7d55b61ea44ad5ee2958e2",
-  "uploadedAt": "2026-12-11T16:24:48.208Z"
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r6/grammar-detail--grammar-practice-complete--desktop-72bb3ed6.png",
+  "uploadedSha256": "72bb3ed6756643857566cf19baa77881435fda0da09de4d9b29771663b0451b9",
+  "uploadedAt": "2026-12-12T02:16:26.543Z"
 }
