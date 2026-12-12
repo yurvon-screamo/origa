@@ -55,6 +55,72 @@ async function expectYesnoActionGap(page: Page): Promise<void> {
 }
 
 /**
+ * uwuwu#2251 geometry of the «Радикалы» block on mobile: the header
+ * bbox must not exceed 0.25 of the card width, and the radical glyph
+ * top must align with the first text line box top within one line
+ * height. Desktop keeps the row layout, so the check is gated to
+ * narrow viewports.
+ */
+async function expectRadicalsGeometry(page: Page): Promise<void> {
+  const viewport = page.viewportSize?.() ?? null;
+  if (!viewport || viewport.width >= 640) return;
+  const metrics = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="lesson-card-root"]');
+    const labels = Array.from(
+      document.querySelectorAll(".lesson-detail-label"),
+    );
+    const label = labels.find((el) =>
+      (el.textContent ?? "").includes("Радикалы"),
+    );
+    if (!card || !label) return null;
+    const row = label.parentElement;
+    const chip = row
+      ? Array.from(row.querySelectorAll("div")).find((el) =>
+          el.className.includes("px-2"),
+        )
+      : undefined;
+    if (!chip) return null;
+    const glyph = chip.querySelector("p");
+    const textRoot = chip.querySelector("div div") ?? chip;
+    let lineTop = Number.NaN;
+    let lineHeight = Number.NaN;
+    const walker = document.createTreeWalker(textRoot, NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node) {
+      if ((node.textContent ?? "").trim() !== "") {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const rect = range.getClientRects()[0];
+        if (rect) {
+          lineTop = rect.top;
+          lineHeight = rect.height;
+        }
+        break;
+      }
+      node = walker.nextNode();
+    }
+    return {
+      labelWidth: label.getBoundingClientRect().width,
+      cardWidth: card.getBoundingClientRect().width,
+      glyphTop: glyph?.getBoundingClientRect().top ?? Number.NaN,
+      lineTop,
+      lineHeight,
+    };
+  });
+  // No metrics (unit-test fakes evaluate to nothing): the geometry
+  // contract is proven by the live capture run, not by fakes.
+  if (!metrics) return;
+  expect(
+    metrics.labelWidth,
+    "the «Радикалы» header fits a quarter of the card width",
+  ).toBeLessThanOrEqual(0.25 * metrics.cardWidth);
+  expect(
+    Math.abs(metrics.glyphTop - metrics.lineTop),
+    "the radical glyph aligns with the first description line",
+  ).toBeLessThanOrEqual(metrics.lineHeight);
+}
+
+/**
  * Frames the two result surfaces of the pinned hand: the yes/no result
  * without the pick echo (the verdict alone; a miss shows the answer), and
  * the single-select quiz result — the «тест-режим» surface. Both open the
@@ -80,6 +146,11 @@ export async function visitCard(
     await expectYesnoActionGap(page);
     await yesno.click({ timeout: 4_000 }).catch(() => undefined);
     await page.waitForTimeout(600);
+    // uwuwu#2251: the asked statement stays visible on the result.
+    expect(
+      await isVisible(page.getByTestId("yesno-statement"), 10_000),
+      "the asked statement must stay visible on the result",
+    ).toBe(true);
     const result = await sink.shot("yesno-result", {
       marker: "yesno-full-card-expand",
     });
@@ -93,6 +164,7 @@ export async function visitCard(
       .click({ timeout: 4_000 })
       .catch(() => undefined);
     await page.waitForTimeout(700);
+    await expectRadicalsGeometry(page);
     const expanded = await sink.shot("yesno-result-expanded", {
       marker: "kanji-details-toggle",
     });
@@ -116,6 +188,7 @@ export async function visitCard(
       .click({ timeout: 4_000 })
       .catch(() => undefined);
     await page.waitForTimeout(700);
+    await expectRadicalsGeometry(page);
     const expanded = await sink.shot("quiz-result-expanded", {
       marker: "kanji-details-toggle",
     });

@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import subprocess
+import sys
 import zlib
 from pathlib import Path
 
@@ -27,9 +29,17 @@ from deploy_cdn import (
     RKYV_DEFLATED_SCHEMA_VERSION,
     RKYV_SCHEMA_VERSION,
     VERSIONED_FILES,
+    build_sync_plans,
+    classify_changed_paths,
     collect_versioned_files,
     compare_manifests,
     compute_files_to_upload,
+    enforce_expect_only,
+    expect_only_violations,
+    normalize_expect_only_prefixes,
+    print_multi_origin_warning,
+    print_sync_preflight_summary,
+    unified_deploy_keys,
     deflated_json_blob_freshness_problems,
     deflated_rkyv_blob_freshness_problems,
     generate_manifest,
@@ -958,3 +968,480 @@ def test_dynamic_family_paths_keep_release_updated_tier():
     # The immutable sibling stays immutable: audio files are not tracked,
     # and the test must notice if the rules ever bleed across the family.
     assert cache_control_for("examples/audio/000001.opus") == IMMUTABLE
+
+
+# ---------------------------------------------------------------------------
+# Multi-origin gate (uwuwu #423): classification, --expect-only, preflight
+# ---------------------------------------------------------------------------
+
+
+def test_classify_changed_paths_new_and_modified():
+    local = {"files": {"a.json": "same", "b.json": "local", "c.json": "new"}}
+    remote = {"files": {"a.json": "same", "b.json": "remote"}}
+
+    new, modified = classify_changed_paths(local, remote)
+
+    assert new == ["c.json"]
+    assert modified == ["b.json"]
+
+
+def test_classify_changed_paths_remote_none_all_new():
+    local = {"files": {"a.json": "x"}}
+
+    new, modified = classify_changed_paths(local, None)
+
+    assert new == ["a.json"]
+    assert modified == []
+
+
+def test_classify_force_unchanged_is_not_modified_but_in_scope():
+    # Under --force every local file is "changed", so the scope check sees
+    # the whole corpus — but an unchanged file is not MODIFIED for the
+    # warning classification.
+    local = {"files": {"dictionary/kanji.json": "same", "grammar/g.json": "new"}}
+    remote = {"files": {"dictionary/kanji.json": "same", "grammar/g.json": "old"}}
+
+    _new, modified = classify_changed_paths(local, remote)
+    changed, _unchanged = compute_files_to_upload(local, remote, force=True)
+
+    assert modified == ["grammar/g.json"]
+    assert expect_only_violations(changed, ["grammar/"]) == ["dictionary/kanji.json"]
+
+
+def test_multi_origin_warning_block_names_modified_paths(capsys):
+    print_multi_origin_warning(["dictionary/kanji.json"])
+
+    err = capsys.readouterr().err
+    assert "прод может быть новее локального корпуса (multi-origin)" in err
+    assert "dictionary/kanji.json" in err
+    assert "подтверди направление" in err
+
+
+def test_multi_origin_warning_silent_without_modified(capsys):
+    print_multi_origin_warning([])
+
+    assert capsys.readouterr().err == ""
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        (["dictionary/"], ["dictionary"]),
+        (["./dictionary/"], ["dictionary"]),
+        (["dictionary/kanji.json"], ["dictionary/kanji.json"]),
+        ([], []),
+        (None, []),
+    ],
+)
+def test_normalize_expect_only_ok(raw, expected):
+    assert normalize_expect_only_prefixes(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        [""],
+        ["."],
+        ["./"],
+        ["/abs/path"],
+        ["a/../b"],
+        [".."],
+        ["a//b"],
+        ["a/./b"],
+        ["a\\b"],
+    ],
+)
+def test_normalize_expect_only_fail_closed(raw):
+    with pytest.raises(ValueError):
+        normalize_expect_only_prefixes(raw)
+
+
+def test_expect_only_violations_segment_boundary():
+    prefixes = ["dictionary/"]
+    assert expect_only_violations(["dictionary/kanji.json"], prefixes) == []
+    assert expect_only_violations(["dictionary"], prefixes) == []
+    # Prefix must end on a segment boundary: dictionary2 is outside.
+    assert expect_only_violations(["dictionary2/x.json"], prefixes) == [
+        "dictionary2/x.json"
+    ]
+    # NEW paths outside scope violate too.
+    assert expect_only_violations(["grammar/g.json"], prefixes) == ["grammar/g.json"]
+
+
+def test_enforce_expect_only_exits_1(capsys):
+    with pytest.raises(SystemExit) as excinfo:
+        enforce_expect_only(["grammar/g.json"], ["dictionary"], "versioned")
+
+    assert excinfo.value.code == 1
+    assert "grammar/g.json" in capsys.readouterr().err
+
+
+def test_enforce_expect_only_passes_in_scope():
+    enforce_expect_only(["dictionary/kanji.json"], ["dictionary"], "versioned")
+    enforce_expect_only([], ["dictionary"], "versioned")
+    enforce_expect_only(["anything/x.json"], [], "versioned")
+
+
+def _gate_tmp_corpus(tmp_path: Path) -> None:
+    """Sync dirs for preflight tests: one versioned∩sync overlap file, one
+    mtime-mode family, one size-only family."""
+    overlap = tmp_path / "examples" / "data" / "s0001.json"
+    overlap.parent.mkdir(parents=True)
+    overlap.write_text("[]", encoding="utf-8")
+    precomputed = tmp_path / "phrases" / "precomputed" / "x.bin"
+    precomputed.parent.mkdir(parents=True)
+    precomputed.write_bytes(b"abc")
+    font = tmp_path / "fonts" / "f.woff2"
+    font.parent.mkdir()
+    font.write_bytes(b"data")
+
+
+def _gate_remote_map() -> dict[str, dict[str, object]]:
+    from _cdn_s3 import RemoteObject
+
+    return {
+        # overlap file missing remotely -> new-key plan entry
+        "examples": {},
+        # same size, ancient remote -> same-size-newer-mtime signature
+        "phrases/precomputed": {"phrases/precomputed/x.bin": RemoteObject(3, 0.0)},
+        # size-only family: same size -> skipped, signature inapplicable
+        "fonts": {"fonts/f.woff2": RemoteObject(4, 0.0)},
+    }
+
+
+def test_build_sync_plans_summary_and_unified_dedup(tmp_path, monkeypatch, capsys):
+    import deploy_cdn
+    from _cdn_s3 import SYNC_REASON_SAME_SIZE_NEWER_MTIME
+
+    _gate_tmp_corpus(tmp_path)
+    remote_map = _gate_remote_map()
+    monkeypatch.setattr(
+        deploy_cdn._cdn_s3, "list_remote_objects", lambda p: remote_map.get(p, {})
+    )
+
+    plans = build_sync_plans(tmp_path, ignore_mtime=False, force=False)
+
+    assert plans["phrases/precomputed"].plan.entries[0].reason == (
+        SYNC_REASON_SAME_SIZE_NEWER_MTIME
+    )
+    assert plans["fonts"].size_only is True
+    assert plans["fonts"].plan.entries == ()  # size-only skip, no signature
+
+    unified = unified_deploy_keys(["examples/data/s0001.json"], plans)
+    # versioned ∩ sync overlap counted once, no duplicates
+    assert unified == {"examples/data/s0001.json", "phrases/precomputed/x.bin"}
+
+    print_sync_preflight_summary(plans)
+    out = capsys.readouterr().out
+    assert "phrases/precomputed" in out
+    assert "same-size-newer-mtime=1" in out
+    fonts_line = next(line for line in out.splitlines() if "fonts/" in line)
+    assert "size-only" in fonts_line
+    assert "сигнатура отстающего сида" in fonts_line
+
+
+def test_sync_directories_with_plans_passes_plan_and_uploaded_keys(
+    tmp_path, monkeypatch
+):
+    import deploy_cdn
+
+    _gate_tmp_corpus(tmp_path)
+    remote_map = _gate_remote_map()
+    monkeypatch.setattr(
+        deploy_cdn._cdn_s3, "list_remote_objects", lambda p: remote_map.get(p, {})
+    )
+    plans = build_sync_plans(tmp_path, ignore_mtime=False, force=False)
+
+    received: list[tuple[tuple, dict]] = []
+
+    def fake_sync(*args, **kwargs):
+        received.append((args, kwargs))
+
+    monkeypatch.setattr(deploy_cdn._cdn_s3, "sync_directory", fake_sync)
+
+    deploy_cdn.sync_directories(
+        tmp_path,
+        dry_run=False,
+        ignore_mtime=False,
+        plans=plans,
+        uploaded_keys={"examples/data/s0001.json"},
+    )
+
+    assert received
+    assert all("plan" in kwargs for _args, kwargs in received)
+    assert all(
+        kwargs["exclude_keys"] == frozenset({"examples/data/s0001.json"})
+        for _args, kwargs in received
+    )
+
+
+class _MainGateRig:
+    """Mocks for running deploy_cdn.main() offline (uwuwu #423 gate tests)."""
+
+    def __init__(self, tmp_path, monkeypatch, local_files, remote_files):
+        import deploy_cdn
+
+        self.uploads: list[str] = []
+        self.sync_calls: list[tuple[tuple, dict]] = []
+        self.list_calls: list[str] = []
+
+        _gate_tmp_corpus(tmp_path)
+        monkeypatch.setattr(deploy_cdn._cdn_corpus, "corpus_dir", lambda: tmp_path)
+        monkeypatch.setattr(
+            deploy_cdn,
+            "generate_manifest",
+            lambda cdn_dir: {"version": 1, "files": dict(local_files)},
+        )
+        monkeypatch.setattr(
+            deploy_cdn._cdn_s3,
+            "download_remote_manifest",
+            lambda dry_run: (
+                None if remote_files is None else {"files": dict(remote_files)}
+            ),
+        )
+        monkeypatch.setattr(deploy_cdn, "regenerate_rkyv_blobs", lambda root: None)
+        monkeypatch.setattr(
+            deploy_cdn, "regenerate_precompute_blobs", lambda root: None
+        )
+        monkeypatch.setattr(deploy_cdn, "assert_rkyv_blobs_fresh", lambda cdn: None)
+        monkeypatch.setattr(
+            deploy_cdn.subprocess,
+            "run",
+            lambda *a, **k: subprocess.CompletedProcess(
+                a[0] if a else [], 0, stdout="", stderr=""
+            ),
+        )
+
+        def fake_upload(local_path, key, cache_control, dry_run):
+            self.uploads.append(key)
+
+        def fake_sync(*args, **kwargs):
+            self.sync_calls.append((args, kwargs))
+
+        def fake_list(prefix):
+            self.list_calls.append(prefix)
+            return _gate_remote_map().get(prefix, {})
+
+        monkeypatch.setattr(deploy_cdn._cdn_s3, "upload_file", fake_upload)
+        monkeypatch.setattr(deploy_cdn._cdn_s3, "sync_directory", fake_sync)
+        monkeypatch.setattr(deploy_cdn._cdn_s3, "list_remote_objects", fake_list)
+
+
+def test_main_gate_versioned_violation_exits_before_any_upload(tmp_path, monkeypatch):
+    import deploy_cdn
+
+    rig = _MainGateRig(
+        tmp_path,
+        monkeypatch,
+        local_files={
+            "dictionary/kanji.json": "local",
+            "grammar/grammar_v3.json": "same",
+        },
+        remote_files={
+            "dictionary/kanji.json": "remote-other",
+            "grammar/grammar_v3.json": "same",
+        },
+    )
+    monkeypatch.setattr(sys, "argv", ["deploy_cdn.py", "--expect-only", "grammar/"])
+
+    with pytest.raises(SystemExit) as excinfo:
+        deploy_cdn.main()
+
+    assert excinfo.value.code == 1
+    assert rig.uploads == []
+    assert rig.sync_calls == []
+    assert rig.list_calls == []  # fast check fails before sync listing
+
+
+def test_main_gate_sync_violation_exits_before_any_upload(tmp_path, monkeypatch):
+    import deploy_cdn
+
+    rig = _MainGateRig(
+        tmp_path,
+        monkeypatch,
+        local_files={"dictionary/kanji.json": "same"},
+        remote_files={"dictionary/kanji.json": "same"},
+    )
+    monkeypatch.setattr(sys, "argv", ["deploy_cdn.py", "--expect-only", "dictionary/"])
+
+    with pytest.raises(SystemExit) as excinfo:
+        deploy_cdn.main()
+
+    assert excinfo.value.code == 1
+    assert rig.uploads == []
+    assert rig.sync_calls == []
+    # preflight ran (listing happened exactly once per present family, in
+    # SYNC_DIRS order), refusal came from the unified check
+    assert rig.list_calls == ["examples", "phrases/precomputed", "fonts"]
+
+
+def test_main_gate_success_lists_remote_once_per_family(tmp_path, monkeypatch):
+    import deploy_cdn
+
+    rig = _MainGateRig(
+        tmp_path,
+        monkeypatch,
+        local_files={"dictionary/kanji.json": "newhash"},
+        remote_files={"dictionary/kanji.json": "oldhash"},
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "deploy_cdn.py",
+            "--expect-only",
+            "dictionary/",
+            "--expect-only",
+            "phrases/precomputed/",
+            "--expect-only",
+            "examples/",
+        ],
+    )
+
+    deploy_cdn.main()
+
+    assert "dictionary/kanji.json" in rig.uploads
+    assert "manifest.json" in rig.uploads
+    assert len(rig.sync_calls) == len(rig.list_calls)
+    assert len(rig.list_calls) == len(set(rig.list_calls))  # listed once each
+    for _args, kwargs in rig.sync_calls:
+        assert "plan" in kwargs  # Step 5 executes the prebuilt plan
+        assert kwargs["exclude_keys"] == frozenset({"dictionary/kanji.json"})
+
+
+def test_main_gate_dry_run_line_and_no_listing(tmp_path, monkeypatch, capsys):
+    import deploy_cdn
+
+    rig = _MainGateRig(
+        tmp_path,
+        monkeypatch,
+        local_files={"dictionary/kanji.json": "local"},
+        remote_files=None,
+    )
+    monkeypatch.setattr(sys, "argv", ["deploy_cdn.py", "--dry-run"])
+
+    deploy_cdn.main()
+
+    out = capsys.readouterr().out
+    assert "гейт отключён в dry-run" in out
+    assert rig.list_calls == []
+
+
+def test_main_force_all_with_expect_only_refused_before_dispatch(
+    tmp_path, monkeypatch, capsys
+):
+    import deploy_cdn
+
+    called: list[bool] = []
+    monkeypatch.setattr(
+        deploy_cdn, "_force_all_deploy", lambda dry: called.append(True)
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["deploy_cdn.py", "--force-all", "--expect-only", "dictionary/"],
+    )
+
+    with pytest.raises(SystemExit) as excinfo:
+        deploy_cdn.main()
+
+    assert excinfo.value.code == 1
+    assert called == []
+    assert "--force-all" in capsys.readouterr().err
+
+
+def test_main_verify_remote_conflict_names_expect_only(monkeypatch, capsys):
+    import deploy_cdn
+
+    monkeypatch.setattr(deploy_cdn._cdn_verify, "get_cdn_base_url", lambda: None)
+    monkeypatch.setattr(
+        sys, "argv", ["deploy_cdn.py", "--verify-remote", "--expect-only", "x/"]
+    )
+
+    with pytest.raises(SystemExit):
+        deploy_cdn.main()
+
+    assert "--expect-only" in capsys.readouterr().err
+
+
+def test_main_gate_force_suppresses_warning_and_scopes_all_local_files(
+    tmp_path, monkeypatch, capsys
+):
+    import deploy_cdn
+
+    # dictionary/kanji.json is genuinely MODIFIED (hash differs from
+    # remote), so the UC-1 block would fire if --force did not suppress it;
+    # grammar/grammar_v3.json is hash-identical yet still in the --force
+    # changed set, so a narrow --expect-only scope must still refuse.
+    rig = _MainGateRig(
+        tmp_path,
+        monkeypatch,
+        local_files={
+            "dictionary/kanji.json": "localhash",
+            "grammar/grammar_v3.json": "same",
+        },
+        remote_files={
+            "dictionary/kanji.json": "remotehash",
+            "grammar/grammar_v3.json": "same",
+        },
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["deploy_cdn.py", "--force", "--expect-only", "dictionary/"],
+    )
+
+    with pytest.raises(SystemExit) as excinfo:
+        deploy_cdn.main()
+
+    assert excinfo.value.code == 1
+    assert rig.uploads == []
+    assert rig.sync_calls == []
+    assert rig.list_calls == []  # fast check fails before sync listing
+    err = capsys.readouterr().err
+    assert "оператор явно приказал force" in err
+    assert "MODIFIED" not in err  # block suppressed despite a real MODIFIED path
+    assert "прод может быть новее" not in err
+    assert "grammar/grammar_v3.json" in err  # the out-of-scope unchanged file
+
+
+def test_main_gate_warning_names_modified_before_first_upload(
+    tmp_path, monkeypatch, capsys
+):
+    import deploy_cdn
+
+    rig = _MainGateRig(
+        tmp_path,
+        monkeypatch,
+        local_files={"dictionary/kanji.json": "newhash"},
+        remote_files={"dictionary/kanji.json": "oldhash"},
+    )
+    seen: list[tuple[int, list[str]]] = []
+    original = deploy_cdn.print_multi_origin_warning
+
+    def recording_warning(modified):
+        seen.append((len(rig.uploads), list(modified)))
+        return original(modified)
+
+    monkeypatch.setattr(deploy_cdn, "print_multi_origin_warning", recording_warning)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "deploy_cdn.py",
+            "--expect-only",
+            "dictionary/",
+            "--expect-only",
+            "phrases/precomputed/",
+            "--expect-only",
+            "examples/",
+        ],
+    )
+
+    deploy_cdn.main()
+
+    # UC-1: the block fires exactly once, naming the MODIFIED path, and at
+    # that moment nothing has been uploaded yet.
+    assert seen == [(0, ["dictionary/kanji.json"])]
+    assert "dictionary/kanji.json" in rig.uploads
+    assert "Sync preflight" in capsys.readouterr().out

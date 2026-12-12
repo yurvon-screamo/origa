@@ -163,6 +163,11 @@ components:
     borderRadius: "{rounded.none}"
     padding: "36px"
     maxWidth: "640px"
+    # Высотный контракт (uwuwu#1873): flex-колонка, max-height = видимая
+    # высота минус safe-area-инсеты и запас 32px (vh -> dvh ->
+    # --modal-vv-height от visualViewport, ADR-026). Тело .modal-body
+    # скроллится, footer прибит вне скролла.
+    maxHeight: "calc(var(--modal-vv-height, 100dvh) - safe-area - 32px)"
     shadowOffset: "8px"
     shadowBackground: "{colors.bg-aged}"
 animation:
@@ -463,6 +468,41 @@ Hover-эффект: псевдо-элемент `::before` с
   max-width: 640px;
   width: 90%;
   z-index: 101;
+  /* uwuwu#1873: flex-колонка с высотной крышкой — видимая высота минус
+     safe-area-инсеты и запас 32px. Прогрессивная пара vh -> dvh
+     (ADR-026), затем visualViewport-переменная: Modal ставит
+     --modal-vv-height на :root по событиям resize/scroll только пока
+     модалка открыта (слушатели ставятся по открытию, снимаются по
+     закрытию; переменную убирает последний закрывшийся инстанс,
+     рефкаунт). */
+  --modal-safe: calc(
+    env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px) + 32px
+  );
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - var(--modal-safe));
+  max-height: calc(100dvh - var(--modal-safe));
+  max-height: calc(var(--modal-vv-height, 100dvh) - var(--modal-safe));
+}
+
+.modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 8px;
+  overscroll-behavior: contain;
+}
+
+.modal-footer {
+  flex-shrink: 0;
+  margin-top: 16px;
+  /* Правый 8px повторяет gutter тела: ряд действий flush с правым краем формы. */
+  padding: 16px 8px 8px 0;
+  border-top: 1px solid var(--border-dark);
+}
+
+.modal-footer:empty {
+  display: none;
 }
 ```
 
@@ -470,6 +510,10 @@ Hover-эффект: псевдо-элемент `::before` с
 поддерживает анимации входа/выхода
 (`anima-modal-enter` / `anima-modal-exit`).
 Закрывается по Escape и click на backdrop.
+Шапка и опциональный pinned `footer` (проп компонента `Modal` по
+образцу Drawer) вне скролла; прокручивается только `.modal-body`.
+Пустой footer (внутренний `Show` ничего не рендерит) прячется
+правилом `:empty` — ни границы, ни отступов.
 
 ### Drawer
 

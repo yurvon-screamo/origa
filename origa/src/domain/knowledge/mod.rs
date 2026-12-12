@@ -41,6 +41,7 @@ pub use lesson_builder::{MAX_LESSON_SIZE, NewCardPolicy};
 pub(crate) use lesson_builder::{distribute_new_cards, jlpt_sort_key};
 pub use phrase::PhraseCard;
 pub use stats_tracker::StatsTracker;
+pub(crate) use vocabulary::CreateFromTextResult;
 pub use vocabulary::{VocabularyCard, install_precompute_for_cards};
 pub use word_identity::{
     WordIdentityCleanupReport, WordIdentityScanGroup, WordIdentityScanReport, scan_duplicate_cards,

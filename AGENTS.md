@@ -234,10 +234,12 @@ npm run shots -- index                                         # пересоб�
 npm run shots -- coverage                                      # построчный инвентарь: покрыто/дыра/исключено
 npm run shots -- coverage --run /tmp/opencode/shots/<label>     # сверка кадров, печати proof и вьюпортов с манифестом
 
-npm run shots -- store --out /tmp/opencode/shots/<label>        # скопировать PNG в docs/ui-screenshots/images/
+npm run shots -- store --out /tmp/opencode/shots/<label>        # разовый локальный прогон; в гейт-PR не вызывать
 ```
 
 Проверка доказательства читает печать `origa-proof` из байтов PNG (commit/screen) и сверяет commit с HEAD гейта по родству и между кадрами; поле `commit` манифеста/реестра информационное. Кадр снимается только после того, как маркер экрана установился; пересъёмка на новом коммите меняет sha256 и CDN-ключ даже при той же картинке. Печать не защищает от перепечатки PNG; `--base-url`/dist печатают HEAD чекаута, а не снятый бандл.
+
+Гейт стор-кадров описан в `docs/store-screenshots/README.md`: съёмка с правкой интерфейса идёт через `capture --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`, обновляются только изменившиеся кадры.
 
 - **Проверка окружения до съёмки** (`shots/preflight.ts`): без шрифтов локального корпуса бандл соберётся без `@font-face` (скрины уйдут в sans-serif); чужой слушатель на портах харнеса (три порта выводятся из абсолютного пути чекаута, 1420 / 4000 / 8080 — канонические значения CI; CDN-порт только при локальном корпусе, corpus-less прогон его не биндит) — это ошибки, прогон не стартует; отставший локальный корпус и отсутствие словаря токенизатора — предупреждения.
 - **Куда падают файлы**: съёмка пишет в `/tmp/opencode/shots/<label>/`; базовые кадры для диф-ревью копируются командой `store` в `docs/ui-screenshots/images/`. Старое правило «PNG в git не коммитим (#797)» отменено словом владельца 26.11 (у#1671): «делаем скрины и храним их в репе». Индекс реестра — по-прежнему `docs/ui-screenshots/shots/*.json`, а не PNG.
@@ -258,11 +260,11 @@ Linux-каналы: `.deb` (Debian/Ubuntu) + `.rpm` (RHEL/Fedora) — оба с 
 Инварианты (нарушение = silent skip / дырявый gate; канон — доктрина в шапке ci.yml, номера совпадают):
 
 1. Gate: `skipped` легален ТОЛЬКО при `run_* == false` (path-skip); skip при `run=true` (каскадный отказ upstream) роняет CI Gate — единственный required check, fail-closed под auto-merge. `if: always()` на `check` не удалять.
-2. Условие джобы ⊆ объединение условий её фильтруемых needs (иначе skipped-dependency молча скипает джобу).
+2. Флаг `run_*` джобы влечёт флаг каждой её фильтруемой зависимости (иначе skipped-dependency молча скипает джобу даже при её флаге `true`). Проверяется механически: `.github/scripts/check_filtered_needs.py`, вызванный из `.github/scripts/check_lightweight_delta.py` (канон — шапка `ci.yml`, инвариант 2).
 3. `changes` и `version` не фильтруются: gate ассертит их success-only (упавший detection = красный PR, не зелёный). То же для гвардов, проверяющих всё дерево (docs-hygiene): не фильтруются по путям (#791-класс) — фильтрованный триггер уже проверки по дереву (регистр, разделители). Гвард с фильтром легитимен, только если фильтр не уже входов его проверки (gate-completeness: `run_ci` покрывает `.github/**` — предмет его проверки).
 4. `e2e-report` без своего run-флага: следует за result'ом e2e, в gate ассертится через `run_e2e`.
 
-Новая джоба: `run_*` output в `changes`, `if`, строка в `check.needs` + `gate()`-ассерт; безусловный гвард, проверяющий всё дерево (docs-hygiene) — без `run_*`/`if`, те же `check.needs` + success-only ассерт (гвард с фильтром — только если фильтр не уже входов проверки, см. инвариант 3). Гвард `gate-completeness` (python: `.github/scripts/check_gate_completeness.py`) ассертит полноту `check.needs` механически — новая джоба вне гейта красит PR самим CI.
+Новая джоба: `run_*` output в `changes`, `if`, строка в `check.needs` + `gate()`-ассерт; её флаг должен влечь флаги всех фильтруемых зависимостей (инвариант 2); неизвестная форма `if` — отказ. Безусловный гвард, проверяющий всё дерево (docs-hygiene) — без `run_*`/`if`, те же `check.needs` + success-only ассерт (гвард с фильтром — только если фильтр не уже входов проверки, см. инвариант 3). Гвард `gate-completeness` (python: `.github/scripts/check_gate_completeness.py`) ассертит полноту `check.needs` механически — новая джоба вне гейта красит PR самим CI.
 
 ## Границы
 

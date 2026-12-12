@@ -531,7 +531,7 @@ pub(super) fn PreviewStage(
         </div>
         <div class="flex gap-2 justify-between">
             <Button
-                variant=ButtonVariant::Ghost
+                variant=ButtonVariant::Default
                 on_click=on_cancel
                 test_id="words-drawer-cancel-btn"
             >

@@ -45,6 +45,7 @@ const CONTROLS: Partial<
   yesno: {
     reveal: "yesno-no-btn",
     answer: [
+      "yesno-statement",
       "yesno-full-card-expand",
       "kanji-details-toggle",
       "lesson-card-next-btn",

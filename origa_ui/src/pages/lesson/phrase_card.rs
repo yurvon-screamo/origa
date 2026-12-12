@@ -1,7 +1,5 @@
 use crate::i18n::*;
-use crate::ui_components::{
-    AudioPlayer, MarkdownText, MarkdownVariant, Text, TextSize, TranslatorText, TypographyVariant,
-};
+use crate::ui_components::{AudioPlayer, Text, TextSize, TranslatorText, TypographyVariant};
 use leptos::prelude::*;
 use origa::domain::QuizOption;
 use std::collections::HashSet;
@@ -27,7 +25,6 @@ pub fn PhraseCardView(
     on_dont_know: Callback<()>,
     dont_know_selected: bool,
     phrase_text: Option<String>,
-    phrase_translation: Option<String>,
     #[prop(into)] known_kanji: Signal<HashSet<char>>,
     waiting_for_next: Signal<bool>,
     on_next_card: Callback<()>,
@@ -38,7 +35,6 @@ pub fn PhraseCardView(
     let audio_path = format!("phrases/audio/{}", audio_file);
     let options_stored = StoredValue::new(options);
     let phrase_text_stored = StoredValue::new(phrase_text);
-    let phrase_translation_stored = StoredValue::new(phrase_translation);
 
     let quiz_result = move || {
         if dont_know_selected && show_result.get() {
@@ -114,9 +110,14 @@ pub fn PhraseCardView(
                 autoplay=true
                 test_id=Signal::derive(|| "phrase-audio-player".to_string())
             />
-            <Text size=TextSize::Default variant=TypographyVariant::Muted class="mt-4">
-                {t!(i18n, lesson.choose_answer)}
-            </Text>
+            // The question instruction belongs to the question side
+            // only (uwuwu#2251, audit uwuwu#2247) — mirror of
+            // quiz_card.rs: it must not repeat on the result.
+            <Show when=move || !show_result.get()>
+                <Text size=TextSize::Default variant=TypographyVariant::Muted class="mt-4">
+                    {t!(i18n, lesson.choose_answer)}
+                </Text>
+            </Show>
         </div>
 
             <Show when=move || !show_result.get()>
@@ -128,8 +129,10 @@ pub fn PhraseCardView(
                 />
             </Show>
 
-            // The heard phrase and its translation are the answer-side
-            // card content — they stay in the card, above the ledger.
+            // The heard phrase is the answer-side card content — it
+            // stays in the card, above the ledger. The translation is
+            // shown once by the ledger's correct-answer row (uwuwu#2251);
+            // a separate in-card translation block duplicated it.
             <Show when=move || show_result.get()>
                 {move || match phrase_text_stored.get_value() {
                     Some(text) => {
@@ -142,22 +145,6 @@ pub fn PhraseCardView(
                             </div>
                         }.into_any()
                     },
-                    None => view! { <div/> }.into_any(),
-                }}
-            </Show>
-
-            <Show when=move || show_result.get()>
-                {move || match phrase_translation_stored.get_value() {
-                    Some(translation) => view! {
-                        <div class="mt-2 p-3 bg-[var(--bg-secondary)] text-center">
-                            <MarkdownText
-                                content=Signal::derive(move || translation.clone())
-                                variant=Signal::derive(|| MarkdownVariant::Default)
-                                known_kanji=HashSet::new()
-                                furigana=false
-                            />
-                        </div>
-                    }.into_any(),
                     None => view! { <div/> }.into_any(),
                 }}
             </Show>

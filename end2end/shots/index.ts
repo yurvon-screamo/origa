@@ -7,9 +7,14 @@ import type { RegistryShot } from "./registry.ts";
  * data, and this file is regenerated from them.
  */
 export function renderIndex(entries: RegistryShot[]): string {
+  // The identity of a row, not its capture time. Re-shooting one screen must
+  // never reorder the rows of every other screen in a parallel PR.
   const sorted = [...entries].sort((left, right) => {
-    const byDate = right.capturedAt.localeCompare(left.capturedAt);
-    return byDate !== 0 ? byDate : left.scenario.localeCompare(right.scenario);
+    for (const key of ["scenario", "screen", "viewport", "locale"] as const) {
+      if (left[key] < right[key]) return -1;
+      if (left[key] > right[key]) return 1;
+    }
+    return 0;
   });
 
   const lines: string[] = [
@@ -19,7 +24,7 @@ export function renderIndex(entries: RegistryShot[]): string {
     "",
     "Реестр захватов интерфейса: что снято, когда, из какого коммита и по какой ссылке.",
     "Источник данных — `docs/ui-screenshots/shots/*.json`.",
-    "Базовые PNG для diffs в PR: `docs/ui-screenshots/images/` (команда `shots -- store`).",
+    "Базовые PNG для diffs в PR: `docs/ui-screenshots/images/` (в гейт-PR их пишет `capture --base`; `shots -- store` — разовый локальный прогон).",
     "",
     "| Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |",
     "| --- | --- | --- | --- | --- | --- | --- | --- |",
@@ -44,5 +49,10 @@ export function renderIndex(entries: RegistryShot[]): string {
     "cd end2end && npm run shots -- capture --scenario home --label issue-000 --upload",
   );
   lines.push("```");
+  lines.push("");
+  lines.push(
+    "С правкой интерфейса съёмка идёт с proof: `capture --scenario ... --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`. " +
+      "Реестр и эта таблица обновляются только для кадров, чьи пиксели изменились.",
+  );
   return `${lines.join("\n")}\n`;
 }

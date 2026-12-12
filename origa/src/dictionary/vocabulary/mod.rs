@@ -172,7 +172,8 @@ mod dispatch_tests {
     /// store, access it zero-copy and compare the lookups word by word.
     /// The word key is a stable vocabulary entry, the translations are
     /// asserted only for cross-branch equality — no corpus content is
-    /// hardcoded, so a dictionary refresh cannot break this unit.
+    /// hardcoded, so a dictionary refresh cannot break this unit unless
+    /// it drops the key word itself, which fails loudly below.
     #[test]
     fn archived_view_matches_the_owned_store_for_lookups() {
         // Arrange
@@ -184,7 +185,10 @@ mod dispatch_tests {
         let language = &NativeLanguage::Russian;
         let owned_translations = get_translations(word, language);
         let Some(expected) = owned_translations.as_deref() else {
-            return; // another test installed a dictionary without this word
+            panic!(
+                "installed vocabulary dictionary does not contain {word:?}: \
+                 both slot installers load the same real chunks, so this is corpus drift"
+            );
         };
         assert!(!expected.is_empty(), "corpus entry carries no translations");
 

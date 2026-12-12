@@ -14,6 +14,7 @@ mod import_anki_pack;
 mod import_onboarding_progress;
 mod import_onboarding_sets;
 mod import_onboarding_steps;
+mod manual_form_decision;
 mod mark_card_as_known;
 mod migrate_counters;
 mod migrate_grammar_cards;

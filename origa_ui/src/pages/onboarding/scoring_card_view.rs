@@ -174,7 +174,7 @@ pub fn ScoringCardView(
                                 test_id=Signal::derive(|| "scoring-step-dont-know".to_string())
                             >
                                 {dont_know_label}
-                                <span class="kbd-hint text-xs ml-1">"[1]"</span>
+                                <span class="kbd-hint text-xs">"[1]"</span>
                             </Button>
 
                             <Button
@@ -184,7 +184,7 @@ pub fn ScoringCardView(
                                 test_id=Signal::derive(|| "scoring-step-know".to_string())
                             >
                                 {know_label}
-                                <span class="kbd-hint text-xs ml-1">"[2]"</span>
+                                <span class="kbd-hint text-xs">"[2]"</span>
                             </Button>
                         </div>
                     }
