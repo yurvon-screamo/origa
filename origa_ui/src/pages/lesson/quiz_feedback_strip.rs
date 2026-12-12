@@ -120,9 +120,9 @@ fn LedgerTableRow(
     } else {
         ""
     };
-    let row_accent = accent
-        .map(|c| format!("border-left: 4px solid {c}"))
-        .unwrap_or_default();
+    // No per-row accent border (uwuwu#2251): the strip root alone
+    // carries the verdict-colored 4px left border — a row accent at
+    // the same edge doubled the stripe (audit uwuwu#2247).
     let mark_style = if mark.is_empty() {
         format!("border: 1px dashed {mark_color}; color: {mark_color}")
     } else {
@@ -144,7 +144,6 @@ fn LedgerTableRow(
     view! {
         <div
             class=format!("flex items-center justify-between gap-2 px-3 py-2 border-t border-[var(--border-dark)] {dashed_border}")
-            style=row_accent
         >
             <span class=format!("flex items-center gap-2 min-w-0 {strike}")>
                 <span class="text-lg">
