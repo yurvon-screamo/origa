@@ -195,13 +195,22 @@ def test_build_report_refuses_empty_registry_dir(tmp_path):
 def test_palette_tokens_match_input_css():
     # The classifier set is a closed copy of origa_ui/input.css; a palette
     # drift there must fail here instead of silently auditing stale colors.
+    # The check is symmetric: the hex definitions in CSS (minus the two
+    # documented duplicates below) must equal the TOKENS names, so both a
+    # token dropped from TOKENS and a token added to CSS go red.
     import re
 
     css = (REPO_ROOT / "origa_ui" / "input.css").read_text(encoding="utf-8")
-    for name, hexv, _role in audit.TOKENS:
-        match = re.search(rf"--{re.escape(name)}:\s*(#[0-9a-fA-F]{{6}})", css)
-        assert match is not None, f"{name} missing from input.css"
-        assert match.group(1).lower() == hexv.lower(), name
+    css_hex = {
+        name.lower(): hexv.lower()
+        for name, hexv in re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})\b", css)
+    }
+    # Documented duplicates, not classifier tokens: border-dark repeats
+    # fg-black (#1a1915), token-highlight-active repeats token-highlight.
+    for duplicate in ("border-dark", "token-highlight-active"):
+        css_hex.pop(duplicate, None)
+    token_hex = {name: hexv.lower() for name, hexv, _role in audit.TOKENS}
+    assert css_hex == token_hex
 
 
 def test_flag_v4_second_accent_boundary():
@@ -225,11 +234,14 @@ def test_flag_v4_second_accent_boundary():
     assert "V4" not in m["flags"]
 
 
-def test_low_confidence_boundary_and_empty_histogram():
+def test_low_confidence_boundary_at_seventy_percent():
     # delta<=3 share exactly at the 70% threshold is still confident.
     m = audit.classify_histogram([(rgb("#fdfbf7"), 7000), (rgb("#0000ff"), 3000)])
     assert m["delta3_pct"] == pytest.approx(70.0)
     assert "LOW_CONFIDENCE" not in m["flags"]
+
+
+def test_classify_refuses_empty_histogram():
     with pytest.raises(ValueError, match="empty histogram"):
         audit.classify_histogram([])
 
