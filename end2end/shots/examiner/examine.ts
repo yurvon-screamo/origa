@@ -9,6 +9,7 @@ import {
   type AskD3Result,
   type D3Answer,
   type D3Usage,
+  type QuestionSpec,
 } from "./d3.ts";
 import {
   loadExamModel,
@@ -185,6 +186,39 @@ export function createExaminer(options: ExaminerOptions): Examiner {
   };
 }
 
+/** The screen facts every exam record carries (live entry or static frame). */
+export interface ExamScreenFacts {
+  readonly scenario: string;
+  readonly screen: string;
+  readonly viewport: string;
+  readonly locale: string;
+  readonly route: string;
+  readonly file: string;
+  readonly sha256: string;
+  readonly width: number;
+  readonly height: number;
+  readonly fullPage: boolean;
+}
+
+/** The provenance head of an exam record — shared by the live and static modes. */
+export function examBase(
+  facts: ExamScreenFacts,
+  modelTag: string,
+  numCtx: number,
+  threshold: number,
+): Pick<ExamRecord, "capturedAt" | "screen" | "examiner"> {
+  return {
+    capturedAt: new Date().toISOString(),
+    screen: { ...facts },
+    examiner: {
+      model: modelTag,
+      checklist: checklistFingerprint(),
+      numCtx,
+      threshold,
+    },
+  };
+}
+
 async function runExam(
   page: Page,
   entry: ShotEntry,
@@ -193,27 +227,7 @@ async function runExam(
   numCtx: number,
 ): Promise<ExamRecord> {
   const startedAt = Date.now();
-  const base = {
-    capturedAt: new Date().toISOString(),
-    screen: {
-      scenario: entry.scenario,
-      screen: entry.screen,
-      viewport: entry.viewport,
-      locale: entry.locale,
-      route: entry.route,
-      file: entry.file,
-      sha256: entry.sha256,
-      width: entry.width,
-      height: entry.height,
-      fullPage: entry.fullPage,
-    },
-    examiner: {
-      model: options.modelTag,
-      checklist: checklistFingerprint(),
-      numCtx,
-      threshold: plan.threshold,
-    },
-  };
+  const base = examBase(entry, options.modelTag, numCtx, plan.threshold);
 
   try {
     const nodes = (await page.evaluate(observeVisibleNodes)) as ObservedNode[];
@@ -225,22 +239,7 @@ async function runExam(
     });
     const imageBase64 = (await readFile(entry.file)).toString("base64");
 
-    const questions = new Map(
-      plan.questions.map((question) => [
-        question.id,
-        question.kind === "noul"
-          ? {
-              kind: "noul" as const,
-              instructions: question.instructions,
-              criteria: question.criteria,
-            }
-          : {
-              kind: "choice" as const,
-              instructions: question.instructions,
-              criteria: question.options,
-            },
-      ]),
-    );
+    const questions = questionSpecs(plan.questions);
     const result = await withRetry(() =>
       askD3({
         ollamaUrl: options.ollamaUrl,
@@ -278,6 +277,31 @@ async function runExam(
       error: error instanceof Error ? error.message : String(error),
     };
   }
+}
+
+/**
+ * The d3 question specs of an exam plan — shared by the live and the
+ * static examiner so both modes ask the model identically.
+ */
+export function questionSpecs(
+  questions: readonly ExamQuestion[],
+): Map<string, QuestionSpec> {
+  return new Map(
+    questions.map((question) => [
+      question.id,
+      question.kind === "noul"
+        ? {
+            kind: "noul" as const,
+            instructions: question.instructions,
+            criteria: question.criteria,
+          }
+        : {
+            kind: "choice" as const,
+            instructions: question.instructions,
+            criteria: question.options,
+          },
+    ]),
+  );
 }
 
 /** One retry absorbs a transient local-model hiccup; the second failure is recorded. */

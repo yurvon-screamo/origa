@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "id": "clean",
+      "file": "clean--home--desktop--ru-RU.png",
+      "fileSha256": "e9005f169d0d6aab56decd47152c5d58f723c3d016e6497efa64b8cb92baca97",
+      "sourceSha256": "e9005f169d0d6aab56decd47152c5d58f723c3d016e6497efa64b8cb92baca97",
+      "scenario": "home",
+      "screen": "home",
+      "viewport": "desktop",
+      "locale": "ru-RU",
+      "route": "/home",
+      "expectQuestion": null,
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "id": "overlap",
+      "file": "overlap--home--desktop--ru-RU.png",
+      "fileSha256": "c47144ed099cf010aaf916b94c2d4f4257ddcf96a036984fc533946c33b5ddc4",
+      "sourceSha256": "e9005f169d0d6aab56decd47152c5d58f723c3d016e6497efa64b8cb92baca97",
+      "scenario": "home",
+      "screen": "home",
+      "viewport": "desktop",
+      "locale": "ru-RU",
+      "route": "/home",
+      "expectQuestion": "text-overlap",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "id": "broken",
+      "file": "broken--home--desktop--ru-RU.png",
+      "fileSha256": "98a2836d9096dfc6e0fe45bb1c554305c65050b5e5d09015f68565535df1641b",
+      "sourceSha256": "e9005f169d0d6aab56decd47152c5d58f723c3d016e6497efa64b8cb92baca97",
+      "scenario": "home",
+      "screen": "home",
+      "viewport": "desktop",
+      "locale": "ru-RU",
+      "route": "/home",
+      "expectQuestion": "broken-state",
+      "width": 1280,
+      "height": 800
+    }
+  ]
+}
