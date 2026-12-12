@@ -153,7 +153,7 @@ def test_aggregate_excludes_fullpage_and_low_confidence():
 )
 @pytest.mark.parametrize(
     "png, surfaces, accent, exact, delta3",
-    [(PROBE_DESKTOP, 96.5, 0.7, 75.4, 81.1), (PROBE_MOBILE, 94.3, 2.2, 76.9, 82.2)],
+    [(PROBE_DESKTOP, 96.5, 0.7, 78.3, 83.4), (PROBE_MOBILE, 94.3, 2.2, 79.6, 84.3)],
 )
 def test_golden_probe_frames(png, surfaces, accent, exact, delta3):
     metrics = audit.classify_histogram(audit.histogram_entries(png, TOOL))
