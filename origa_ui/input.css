@@ -779,6 +779,54 @@ button .kbd-hint {
   max-width: 640px;
   width: 90%;
   z-index: 101;
+  /* Height contract (uwuwu#1873): the box never exceeds the visible
+     viewport minus safe-area insets and a 32px reserve (covers the 8px
+     offset shadow ::after below). Progressive vh -> dvh fallback per
+     ADR-026; the third step uses --modal-vv-height, which Modal tracks
+     from visualViewport only while it is OPEN (listeners installed on
+     open, removed on close; the variable is cleared by the last closing
+     instance via refcount), so a soft keyboard overlaying the layout
+     viewport (iOS/WebKit, Android without resizes-content) still
+     shrinks the box. box-sizing: border-box is global, so the reserve
+     math includes padding. */
+  --modal-safe: calc(
+    env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px) + 32px
+  );
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - var(--modal-safe));
+  max-height: calc(100dvh - var(--modal-safe));
+  max-height: calc(var(--modal-vv-height, 100dvh) - var(--modal-safe));
+}
+
+/* Scrollable body between the pinned header and footer: a full copy of
+   the .drawer-body contract, gutter included (padding-right keeps text
+   off the classic scrollbar). overscroll-behavior stops scroll chaining
+   to the page behind the backdrop from the body. */
+.modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 8px;
+  overscroll-behavior: contain;
+}
+
+/* Pinned action bar (optional Modal `footer` slot), по образцу
+   .drawer-footer: sibling of .modal-body, so it never overlaps
+   scrolling content. The 8px right padding mirrors the body's
+   scrollbar gutter, so action rows stay flush with the form's right
+   edge (the #1875 geometry contract the e2e probes assert). An empty
+   footer (e.g. FeedbackModal in its Success state, gated by an inner
+   Show) renders nothing at all. */
+.modal-footer {
+  flex-shrink: 0;
+  margin-top: 16px;
+  padding: 16px 8px 8px 0;
+  border-top: 1px solid var(--border-dark);
+}
+
+.modal-footer:empty {
+  display: none;
 }
 
 .modal-content::after {
