@@ -54,11 +54,24 @@ pub(crate) fn build_acquaintance_slides(
             let study_card = user.knowledge_set().get_card(*card_id)?;
             match study_card.card() {
                 Card::Vocabulary(vocab) => {
-                    let translations = origa::dictionary::vocabulary::get_translations(
+                    let raw = origa::dictionary::vocabulary::get_translations(
                         vocab.word().text(),
                         &native_language,
                     )
                     .unwrap_or_default();
+                    // Cap W-9 lives only in the domain constructor: routing
+                    // the raw dictionary list through it keeps the
+                    // acquaintance slide from bypassing the card cap.
+                    // Err (empty after the constructor's own filter) maps
+                    // to an empty vector, rendered as the explicit
+                    // "no translation" label by WordSlide (uwuwu#920,
+                    // branch parity with uwuwu#2250).
+                    let translations = match origa::domain::CardAnswer::vocabulary(raw, None) {
+                        Ok(origa::domain::CardAnswer::Vocabulary { translations, .. }) => {
+                            translations
+                        },
+                        _ => Vec::new(),
+                    };
                     Some(AcquaintanceSlideData::Vocabulary {
                         card_id: *card_id,
                         word: vocab.word().text().to_string(),

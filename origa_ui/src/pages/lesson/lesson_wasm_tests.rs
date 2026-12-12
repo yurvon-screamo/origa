@@ -743,7 +743,7 @@ async fn grammar_info_badge_leads_with_meaning_and_trails_pattern() {
 // ═══════════════════════════════════════════════════════════════════════
 
 #[wasm_bindgen_test]
-async fn card_answer_display_translations_render_list() {
+async fn card_answer_display_translations_render_flow() {
     let wrapper = create_wrapper();
     mount_to_wrapper(&wrapper, || {
         view! {
@@ -759,10 +759,20 @@ async fn card_answer_display_translations_render_list() {
     tick().await;
 
     let items = wrapper
-        .query_selector_all(".word-translations-item")
+        .query_selector_all(".lesson-answer li")
         .unwrap()
         .length();
-    assert_eq!(items, 2, "two translations → two items; got {items}");
+    assert_eq!(
+        items, 0,
+        "two translations → flow text, not list items; got {items}"
+    );
+    let text = wrapper
+        .query_selector(".lesson-answer .word-translations-text")
+        .unwrap()
+        .expect("flow text element must exist")
+        .text_content()
+        .unwrap_or_default();
+    assert_eq!(text, "кошка, кот");
 }
 
 #[wasm_bindgen_test]
