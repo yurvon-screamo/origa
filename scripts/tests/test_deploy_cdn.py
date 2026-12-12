@@ -1260,10 +1260,9 @@ def test_main_gate_sync_violation_exits_before_any_upload(tmp_path, monkeypatch)
     assert excinfo.value.code == 1
     assert rig.uploads == []
     assert rig.sync_calls == []
-    # preflight ran (listing happened), refusal came from the unified check
-    assert rig.list_calls == ["phrases/precomputed", "fonts", "examples"] or set(
-        rig.list_calls
-    ) == {"phrases/precomputed", "fonts", "examples"}
+    # preflight ran (listing happened exactly once per present family, in
+    # SYNC_DIRS order), refusal came from the unified check
+    assert rig.list_calls == ["examples", "phrases/precomputed", "fonts"]
 
 
 def test_main_gate_success_lists_remote_once_per_family(tmp_path, monkeypatch):

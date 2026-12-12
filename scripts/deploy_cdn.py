@@ -15,8 +15,8 @@ import json
 import subprocess
 import sys
 import zlib
-from datetime import datetime, timezone
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Final, NamedTuple
 
@@ -450,8 +450,10 @@ def build_sync_plans(
 ) -> dict[str, SyncDirPlan]:
     """Build the sync diff for every present SYNC_DIR before any upload.
 
-    Lists remote once per family (skipped under ``force``, as before) and
-    keeps the listing snapshot inside each plan for the Step 5 execution.
+    Lists remote once per family (skipped under ``force``, as before); the
+    listing is consumed while building each plan's entries — the plan itself
+    stores entries and skip count, not the listing snapshot. Step 5 executes
+    the entries without re-listing.
     """
     plans: dict[str, SyncDirPlan] = {}
     for dir_name in SYNC_DIRS:

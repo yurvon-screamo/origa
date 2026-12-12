@@ -674,7 +674,11 @@ def sync_directory(
     re-upload the entire static tree.
 
     ``plan`` (from :func:`build_sync_plan`) executes a pre-built diff without
-    re-listing remote. ``exclude_keys`` drops keys already uploaded by an
+    re-listing remote; when ``plan`` is given it takes full precedence and
+    ``ignore_mtime``/``force``/``exclude_prefixes`` are ignored (they only
+    shape the diff built in the ``plan is None`` branch) — callers must pass
+    a plan built with the same options they mean to apply. ``exclude_keys``
+    drops keys already uploaded by an
     earlier step (versioned ∩ sync overlap, uwuwu #423) so a stale listing
     snapshot cannot force a duplicate upload.
     """
