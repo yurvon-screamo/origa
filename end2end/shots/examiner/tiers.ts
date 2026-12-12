@@ -69,6 +69,30 @@ function tierOf(
     : "soft";
 }
 
+function toTieredFinding(
+  record: ExamRecord,
+  verdict: ExamVerdict,
+  tier: "hard" | "soft",
+  margin: number,
+): TieredFinding {
+  return {
+    tier,
+    scenario: record.screen.scenario,
+    screen: record.screen.screen,
+    viewport: record.screen.viewport,
+    locale: record.screen.locale,
+    questionId: verdict.questionId,
+    questionLabel:
+      verdict.kind === "choice"
+        ? `${verdict.label}: ждали ${verdict.expected.join(" | ")}, увидели «${verdict.actual}»`
+        : verdict.label,
+    pTrue: verdict.kind === "choice" ? verdict.pWinner : verdict.pTrue,
+    threshold: verdict.kind === "noul" ? verdict.threshold : 0,
+    hardEdge:
+      verdict.kind === "noul" ? verdict.threshold + margin : null,
+  };
+}
+
 /** Classifies every verdict of a run into the hard and soft tiers. */
 export function classifyTiers(
   records: readonly ExamRecord[],
@@ -84,25 +108,7 @@ export function classifyTiers(
     for (const verdict of record.verdicts) {
       const tier = tierOf(verdict, resolved);
       if (tier === null) continue;
-      const finding: TieredFinding = {
-        tier,
-        scenario: record.screen.scenario,
-        screen: record.screen.screen,
-        viewport: record.screen.viewport,
-        locale: record.screen.locale,
-        questionId: verdict.questionId,
-        questionLabel:
-          verdict.kind === "choice"
-            ? `${verdict.label}: ждали ${verdict.expected.join(" | ")}, увидели «${verdict.actual}»`
-            : verdict.label,
-        pTrue:
-          verdict.kind === "choice" ? verdict.pWinner : verdict.pTrue,
-        threshold: verdict.kind === "noul" ? verdict.threshold : 0,
-        hardEdge:
-          verdict.kind === "noul"
-            ? verdict.threshold + resolved.margin
-            : null,
-      };
+      const finding = toTieredFinding(record, verdict, tier, resolved.margin);
       (tier === "hard" ? hard : soft).push(finding);
     }
   }

@@ -1,14 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 
-import {
-  askD3,
-  type QuestionSpec,
-} from "./d3.ts";
+import { askD3 } from "./d3.ts";
 import {
   checklistFingerprint,
   isContextOverflow,
   mapVerdicts,
+  questionSpecs,
   withRetry,
   DEFAULT_NUM_CTX,
   type ExamRecord,
@@ -19,7 +17,6 @@ import {
   type ExamModel,
   type ScreenExamPlan,
 } from "./model.ts";
-import type { ExamQuestion } from "./questions.ts";
 import type { RegistryShot } from "../registry.ts";
 import { collectUnanswered } from "./report.ts";
 import { classifyTiers, type TierOptions } from "./tiers.ts";
@@ -150,27 +147,6 @@ export function staticState(frame: StaticFrame): string {
     "Brand fonts: Cormorant Garamond (serif) for headings and DM Mono for interface text — " +
     "plain sans-serif body text indicates a font-loading defect.\n" +
     `Route: ${frame.route}\nLocale: ${frame.locale}\nViewport: ${frame.viewport}\n`
-  );
-}
-
-function questionSpecs(
-  questions: readonly ExamQuestion[],
-): Map<string, QuestionSpec> {
-  return new Map(
-    questions.map((question) => [
-      question.id,
-      question.kind === "noul"
-        ? {
-            kind: "noul" as const,
-            instructions: question.instructions,
-            criteria: question.criteria,
-          }
-        : {
-            kind: "choice" as const,
-            instructions: question.instructions,
-            criteria: question.options,
-          },
-    ]),
   );
 }
 
@@ -351,6 +327,21 @@ export function canaryFrames(
   }));
 }
 
+/** One summary-table row of a record (every examined frame gets one). */
+function frameSummaryRow(record: ExamRecord): string {
+  const maxP = record.verdicts.reduce<number | null>((max, verdict) => {
+    const p = verdict.kind === "noul" ? verdict.pTrue : verdict.pWinner;
+    return p === null ? max : Math.max(max ?? 0, p);
+  }, null);
+  const flagged = record.verdicts.filter((v) => v.flagged).length;
+  const missing = record.verdicts.filter(
+    (v) =>
+      (v.kind === "noul" && v.pTrue === null) ||
+      (v.kind === "choice" && v.actual === null),
+  ).length;
+  return `| ${record.screen.scenario}/${record.screen.screen} | ${record.screen.viewport} | ${record.screen.locale} | ${record.verdicts.length} | ${flagged} | ${missing} | ${record.error ? "да" : "нет"} | ${maxP === null ? "-" : maxP.toFixed(3)} | \`${record.screen.sha256.slice(0, 8)}\` |`;
+}
+
 /**
  * The static markdown report: counters plus a summary row for EVERY
  * examined frame (not only findings), the tiered findings, and the
@@ -383,19 +374,7 @@ export function renderStaticReport(
     "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
   ];
   for (const record of records) {
-    const maxP = record.verdicts.reduce<number | null>((max, verdict) => {
-      const p = verdict.kind === "noul" ? verdict.pTrue : verdict.pWinner;
-      return p === null ? max : Math.max(max ?? 0, p);
-    }, null);
-    const flagged = record.verdicts.filter((v) => v.flagged).length;
-    const missing = record.verdicts.filter(
-      (v) =>
-        (v.kind === "noul" && v.pTrue === null) ||
-        (v.kind === "choice" && v.actual === null),
-    ).length;
-    lines.push(
-      `| ${record.screen.scenario}/${record.screen.screen} | ${record.screen.viewport} | ${record.screen.locale} | ${record.verdicts.length} | ${flagged} | ${missing} | ${record.error ? "да" : "нет"} | ${maxP === null ? "-" : maxP.toFixed(3)} | \`${record.screen.sha256.slice(0, 8)}\` |`,
-    );
+    lines.push(frameSummaryRow(record));
   }
   lines.push("");
 

@@ -9,6 +9,7 @@ import {
   type AskD3Result,
   type D3Answer,
   type D3Usage,
+  type QuestionSpec,
 } from "./d3.ts";
 import {
   loadExamModel,
@@ -225,22 +226,7 @@ async function runExam(
     });
     const imageBase64 = (await readFile(entry.file)).toString("base64");
 
-    const questions = new Map(
-      plan.questions.map((question) => [
-        question.id,
-        question.kind === "noul"
-          ? {
-              kind: "noul" as const,
-              instructions: question.instructions,
-              criteria: question.criteria,
-            }
-          : {
-              kind: "choice" as const,
-              instructions: question.instructions,
-              criteria: question.options,
-            },
-      ]),
-    );
+    const questions = questionSpecs(plan.questions);
     const result = await withRetry(() =>
       askD3({
         ollamaUrl: options.ollamaUrl,
@@ -278,6 +264,31 @@ async function runExam(
       error: error instanceof Error ? error.message : String(error),
     };
   }
+}
+
+/**
+ * The d3 question specs of an exam plan — shared by the live and the
+ * static examiner so both modes ask the model identically.
+ */
+export function questionSpecs(
+  questions: readonly ExamQuestion[],
+): Map<string, QuestionSpec> {
+  return new Map(
+    questions.map((question) => [
+      question.id,
+      question.kind === "noul"
+        ? {
+            kind: "noul" as const,
+            instructions: question.instructions,
+            criteria: question.criteria,
+          }
+        : {
+            kind: "choice" as const,
+            instructions: question.instructions,
+            criteria: question.options,
+          },
+    ]),
+  );
 }
 
 /** One retry absorbs a transient local-model hiccup; the second failure is recorded. */

@@ -65,10 +65,16 @@ jobs:
                     "https://github.com/ollama/ollama/releases/download/v0.40.10/ollama-linux-amd64.tar.zst"
                   tar --zstd -xf /tmp/ollama.tar.zst -C "$HOME/.ollama-dist"
                   export PATH="$HOME/.ollama-dist/bin:$PATH"
-                  ollama --version | grep -q "0.40.10" || { echo "::error::unexpected Ollama version"; exit 1; }
+                  version="$(ollama --version)"
+                  [[ "$version" == *"0.40.10"* ]] || { echo "::error::unexpected Ollama version: $version"; exit 1; }
                   nohup ollama serve > /tmp/ollama-serve.log 2>&1 &
-                  for i in $(seq 1 30); do
-                    curl -fs http://127.0.0.1:11434/api/tags >/dev/null 2>&1 && break
+                  tries=0
+                  until curl -fs http://127.0.0.1:11434/api/tags >/dev/null 2>&1; do
+                    tries=$((tries + 1))
+                    if [[ $tries -gt 30 ]]; then
+                      echo "::error::Ollama server did not come up"
+                      exit 1
+                    fi
                     sleep 2
                   done
                   ollama pull d3:2b
