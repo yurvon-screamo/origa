@@ -133,7 +133,7 @@ partial corpus before anything reaches the immutable CDN prefix.
 
 ### v3 rewrite (uwuwu#2035)
 
-The v1 clips had defects in duration, silent fields, level and voice layout. ASR confirmed wrong readings for part of the corpus; the cause stays a hypothesis. The v2 corpus was deployed first, then ASR found a risk group of 56 readings that sound like other morae. Owner decision 11.12.2026 (variant B): regenerate that group before merge. The final run therefore mints a uniform `v3` namespace: the 56 risk readings are regenerated, the remaining 784 clips keep their deployed v2 audio bytes under the new keys. The payload is `suffix|number|reading|v3`. Rust and Python derive the same key. Do not overwrite v1 or v2 objects.
+The v1 clips had defects in duration, silent fields, level and voice layout. ASR confirmed wrong readings for part of the corpus; the cause stays a hypothesis. The v2 corpus was deployed first, then ASR found a risk group of 56 readings that sound like other morae. Owner decision 11.12.2026 (variant B): regenerate that group before merge. The final run therefore mints a uniform `v3` namespace: 74 risk readings (a superset of the 56) are regenerated, the remaining 766 clips keep their deployed v2 audio bytes under the new keys. The payload is `suffix|number|reading|v3`. Rust and Python derive the same key. Do not overwrite v1 or v2 objects.
 
 Pin the code at commit `d9e41aac89` (index-tts) and the weights at revision
 `c39ce5ba`. On first initialisation IndexTTS2 also downloads auxiliary models

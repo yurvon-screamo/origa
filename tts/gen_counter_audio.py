@@ -192,7 +192,7 @@ class ManifestInputs:
     config: dict
     synth_mode: str
     voice_mode: str
-    previous: dict[str, int]
+    previous: dict[str, dict]
 
 
 @dataclass(frozen=True)
