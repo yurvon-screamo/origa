@@ -242,6 +242,7 @@
     },
     "summary": {
       "title": "Готово к импорту",
+      "importing_title": "Идёт импорт",
       "selected_count": "Выбрано {sets}, {words}",
       "nothing_selected": "Ничего не выбрано для импорта",
       "nothing_hint": "Вернитесь на предыдущие шаги, чтобы выбрать наборы"
