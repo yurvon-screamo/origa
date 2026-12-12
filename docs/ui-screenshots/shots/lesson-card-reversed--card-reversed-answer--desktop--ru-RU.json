@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 254657,
-  "sha256": "df5e80466e19d79ceab580fe533e12668ebd9d7d295742c59ba6ebff4ff11455",
-  "capturedAt": "2026-12-10T23:40:11.939Z",
-  "commit": "484660ea5280df4c619730f406b907be79e008de",
-  "baseURL": "http://localhost:2707",
-  "cdnBaseUrl": "http://localhost:9367",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task2103/lesson-card-reversed--card-reversed-answer--desktop-df5e8046.png",
-  "uploadedSha256": "df5e80466e19d79ceab580fe533e12668ebd9d7d295742c59ba6ebff4ff11455",
-  "uploadedAt": "2026-12-10T23:41:39.739Z"
+  "bytes": 254579,
+  "sha256": "63b1f621eedf33e30bed567114025c682a3cf277f91863b4d373bb9897d75c1d",
+  "capturedAt": "2026-12-11T11:57:29.988Z",
+  "commit": "01ed4e861c40323dbfda655102ee53112f53c354",
+  "baseURL": "http://localhost:2773",
+  "cdnBaseUrl": "http://localhost:9433",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2006-final/lesson-card-reversed--card-reversed-answer--desktop-99e7c68f.png",
+  "uploadedSha256": "99e7c68fb2b6ff971bd949c220ad01001503af1e492b44dc79ab97b36b15bde8",
+  "uploadedAt": "2026-12-06T13:47:51.418Z"
 }
