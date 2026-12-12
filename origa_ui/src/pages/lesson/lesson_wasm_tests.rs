@@ -42,7 +42,6 @@ wasm_bindgen_test_configure!(run_in_browser);
 /// accent. Structural 1px borders (row tag, dashed missed-mark) are
 /// excluded by construction (uwuwu#2251, review C1).
 fn accent_border_count(root: &web_sys::Element) -> usize {
-    let window = web_sys::window().expect("window in browser test");
     let mut count = if computed_border_left_width(root) == "4px" {
         1
     } else {
@@ -61,7 +60,6 @@ fn accent_border_count(root: &web_sys::Element) -> usize {
             }
         }
     }
-    let _ = window;
     count
 }
 
