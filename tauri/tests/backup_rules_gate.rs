@@ -161,6 +161,15 @@ fn proguard_keeps_jni_visible_secure_auth_kv() {
         "proguard-rules.pro must keep SecureAuthKv's DecryptException \
          (the Rust side maps it by name to AuthStoreError::Decrypt):\n{proguard}"
     );
+    // Same mechanism, same fix push (tester NOTICED on the release dex:
+    // takePending renamed to `a`): ShareBuffer is resolved from Rust by
+    // name (share_intake.rs take_android_pending) and needs the same keep.
+    assert!(
+        proguard.contains("-keep class net.uwuwu.origa.ShareBuffer"),
+        "proguard-rules.pro must -keep ShareBuffer (JNI-resolved by name \
+         from share_intake.rs; R8 renames takePending in release \
+         without the rule):\n{proguard}"
+    );
 }
 
 #[test]
