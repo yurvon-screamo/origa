@@ -1,5 +1,7 @@
 use std::collections::HashSet;
 
+use futures::FutureExt as _;
+
 use crate::pages::lesson::LessonContext;
 use crate::ui_components::{MarkdownText, MarkdownVariant};
 use leptos::prelude::*;
@@ -96,6 +98,54 @@ fn token_has_popup(token: &TokenTranslation) -> bool {
     token.pos == PartOfSpeech::Particle
         && VERIFIED_PARTICLE_SURFACES.contains(&token.surface_form.as_str())
         && token.translation.is_some()
+}
+
+/// Terminal budget for the render-side dictionary wait (uwuwu#2250):
+/// the loader phase may not outlive this — on expiry the component
+/// settles on the plain-text render while the detached load owner
+/// keeps going to a terminal state. 30 s is the floor precedent of
+/// `example_loader.rs` (300 polls × 100 ms), twice the measured
+/// warmup on the capture harness.
+pub(crate) const DICT_RENDER_BUDGET_MS: u32 = 30_000;
+
+#[cfg(all(test, target_arch = "wasm32"))]
+static DICT_RENDER_BUDGET_OVERRIDE_MS: std::sync::atomic::AtomicU32 =
+    std::sync::atomic::AtomicU32::new(0);
+
+fn dict_render_budget_ms() -> u32 {
+    #[cfg(all(test, target_arch = "wasm32"))]
+    {
+        let override_ms = DICT_RENDER_BUDGET_OVERRIDE_MS.load(std::sync::atomic::Ordering::Acquire);
+        if override_ms != 0 {
+            return override_ms;
+        }
+    }
+    DICT_RENDER_BUDGET_MS
+}
+
+/// RAII restore for [`set_dict_render_budget_for_test`]: dropping the
+/// guard returns the budget override to its pre-test value.
+#[cfg(all(test, target_arch = "wasm32"))]
+pub(crate) struct DictRenderBudgetTestGuard {
+    prev: u32,
+}
+
+#[cfg(all(test, target_arch = "wasm32"))]
+impl Drop for DictRenderBudgetTestGuard {
+    fn drop(&mut self) {
+        DICT_RENDER_BUDGET_OVERRIDE_MS.store(self.prev, std::sync::atomic::Ordering::Release);
+    }
+}
+
+/// Overrides the render-side dictionary budget for one test; the
+/// returned guard restores the previous value on drop.
+#[cfg(all(test, target_arch = "wasm32"))]
+pub(crate) fn set_dict_render_budget_for_test(ms: u32) -> DictRenderBudgetTestGuard {
+    let guard = DictRenderBudgetTestGuard {
+        prev: DICT_RENDER_BUDGET_OVERRIDE_MS.load(std::sync::atomic::Ordering::Acquire),
+    };
+    DICT_RENDER_BUDGET_OVERRIDE_MS.store(ms, std::sync::atomic::Ordering::Release);
+    guard
 }
 
 /// Render phase of the translator: while the tokenizer dictionary warms
@@ -259,18 +309,36 @@ pub fn TranslatorText(
         }
 
         // Live path: gate on tokenizer readiness (it left the startup
-        // overlay and may still be warming up). A failed load or empty
-        // tokenization settles on the plain-text render — the original
-        // string stays visible instead of a blank span.
-        match ensure_tokenizer_loaded()
-            .await
-            .and_then(|()| tokenize_text(&text_for_spawn))
-        {
-            Ok(tokens) if !tokens.is_empty() => {
-                translations.set(lookup_tokens_translations(&tokens, &lang, &text_for_spawn));
-                phase.set(TranslatorPhase::Ready);
-            },
-            _ => phase.set(TranslatorPhase::PlainText),
+        // overlay and may still be warming up). The load attempt is
+        // detached from the render (uwuwu#2250): a spawn_local owner
+        // runs `ensure_tokenizer_loaded` to a terminal state and
+        // publishes the outcome on a oneshot; this render task races
+        // that signal against the render budget. Expiring the budget
+        // drops only the receiver — the owner is a separate task and
+        // always concludes READY/FAILED, so the shared LOADING state
+        // can never wedge. Timeout or a failed load settles on the
+        // plain-text render — the original string stays visible
+        // instead of a blank span or an eternal spinner.
+        let (done_tx, done_rx) = futures::channel::oneshot::channel::<bool>();
+        spawn_local(async move {
+            let _ = done_tx.send(ensure_tokenizer_loaded().await.is_ok());
+        });
+        let mut done_rx = done_rx.fuse();
+        let mut budget = gloo_timers::future::TimeoutFuture::new(dict_render_budget_ms()).fuse();
+        let loaded = futures::select! {
+            result = done_rx => matches!(result, Ok(true)),
+            _ = budget => false,
+        };
+        if loaded {
+            match tokenize_text(&text_for_spawn) {
+                Ok(tokens) if !tokens.is_empty() => {
+                    translations.set(lookup_tokens_translations(&tokens, &lang, &text_for_spawn));
+                    phase.set(TranslatorPhase::Ready);
+                },
+                _ => phase.set(TranslatorPhase::PlainText),
+            }
+        } else {
+            phase.set(TranslatorPhase::PlainText);
         }
     });
 
