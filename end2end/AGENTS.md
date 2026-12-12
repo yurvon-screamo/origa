@@ -152,6 +152,7 @@ npm run shots -- store --out /tmp/opencode/shots/<label>  # local one-off only; 
 A PR that changes the interface captures against a base and writes a proof:
 `npm run shots -- capture --scenario home,... --label store-refresh --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`.
 The harness pins `Date.prototype.getHours` and the displayed user name so the greeting does not vary between runs; the wall clock itself is untouched, so due dates still work. Pixels are compared with the tracked frames by their digest without the `origa-proof` chunk: only changed frames enter the registry and the index, the rest stay byte-for-byte. A second run with the same `--base`/`--proof` merges verdicts into one file. The gate contract lives in `docs/store-screenshots/README.md`.
+
 Upload facts follow one rule: `capture` without `--upload` keeps the link a
 previous publication left in the registry — the marketing team still reaches
 the old picture — while `shots -- index` drops a link whose `uploadedSha256`
