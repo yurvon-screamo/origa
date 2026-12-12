@@ -13,6 +13,23 @@ import { waitForAppReady } from "./simple-page.ts";
  * Waiting for the eventual target instead would burn the whole ceiling on
  * intermediate slides, where that target legitimately does not exist yet.
  */
+/**
+ * uwuwu#2250: the dictionary indicator must be gone before a frame —
+ * and the wait is bound to the already-mounted card (callers invoke it
+ * only after the slide marker is visible), never to an absent node
+ * before render. Times out loudly: a spinner still up at capture time
+ * is a product state, not something to shoot around.
+ */
+async function waitForDictIndicatorGone(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[data-testid="translator-dict-loading"]') ===
+      null,
+    undefined,
+    { timeout: 45_000 },
+  );
+}
+
 export async function waitForStepChange(
   page: Page,
   previousCardId: string | null,
@@ -44,8 +61,11 @@ async function captureWordPresentation(
       .isVisible()
       .catch(() => false);
     if (wordSlide) {
-      // The marker is visible; fonts are the remaining screenshot
-      // precondition, and they report their own readiness.
+      // The marker is visible (card mounted); now the dictionary
+      // indicator wait is bound to this mounted card (uwuwu#2250).
+      await waitForDictIndicatorGone(page);
+      // Fonts are the remaining screenshot precondition, and they
+      // report their own readiness.
       await waitForFontsReady(page);
       await sink.shot("word-presentation", {
         marker: "acquaintance-word-slide",
@@ -227,6 +247,9 @@ export const lessonAcquaintanceWordScenario: ShotScenario = {
               cornerButton,
               "the corner button returns on the answer side",
             ).toBeVisible();
+            // Answer mounted — the dictionary indicator wait binds to
+            // it now (uwuwu#2250: no spinner over a revealed answer).
+            await waitForDictIndicatorGone(page);
             await waitForFontsReady(page);
             await sink.shot("word-training-answer", {
               marker: "acquaintance-training-answer",

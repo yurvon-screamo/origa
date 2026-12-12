@@ -177,6 +177,7 @@ const { setsScenario } = await import("./scenarios/sets.ts");
 const { homeAccuracyChartScenario } = await import(
   "./scenarios/home-accuracy-chart.ts"
 );
+const { waitForKanjiDiagram } = await import("./scenarios/review-body.ts");
 
 function before(first: string, second: string): void {
   const a = events.indexOf(first);
@@ -244,4 +245,35 @@ test("the accuracy chart frames the chart, not the accordion header", async () =
     `scroll target ${top} does not frame the chart (events: ${events.join(", ")})`,
   );
   before("evaluate:home-accuracy-chart-chart", "shot:accuracy-chart");
+});
+
+test("an empty kanji diagram container fails the frame wait loudly (#2250)", async () => {
+  const emptyContainerPage = {
+    waitForFunction: async () => {
+      throw new Error("timeout");
+    },
+    evaluate: async () => "empty",
+  } as unknown as Page;
+  await assert.rejects(
+    waitForKanjiDiagram(emptyContainerPage),
+    /refusing to frame the empty slot/,
+  );
+
+  // No container on the card: the bounded wait passing silently is
+  // the fast path most cards take — it must not stall or fail.
+  const absentPage = {
+    waitForFunction: async () => {
+      throw new Error("timeout");
+    },
+    evaluate: async () => "absent",
+  } as unknown as Page;
+  await waitForKanjiDiagram(absentPage);
+
+  // Unit fakes without evaluate stay best-effort, as before.
+  const fakeUnitPage = {
+    waitForFunction: async () => {
+      throw new Error("timeout");
+    },
+  } as unknown as Page;
+  await waitForKanjiDiagram(fakeUnitPage);
 });
