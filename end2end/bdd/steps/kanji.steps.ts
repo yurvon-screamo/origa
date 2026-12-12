@@ -8,6 +8,7 @@ import {
   CDN_CACHE_NAME,
   PRECACHE_MARKER,
 } from "../../helpers/cache_contract";
+import { waitPracticeSettled } from "../../helpers/practice_settle";
 
 /**
  * Ceilings from two measurements of this step. In CI (run 48125910709)
@@ -21,10 +22,14 @@ const KANJI_ART_REQUEST_TIMEOUT_MS = 30_000;
 const KANJI_PRECACHE_TIMEOUT_MS = 60_000;
 
 // The phone detail layout mounts a second DOM branch for the writing
-// practice; the canvas carries no testid, so the mobile branch scoping
-// class is the only stable anchor (same exception as the shots scenario).
+// practice with its own test_id prefix (`kanji-detail-writing-mobile`),
+// so every practice element is addressable by data-testid.
 const MOBILE_WRITING_CANVAS =
-  ".kanji-detail-mobile canvas.kanji-drawing-canvas";
+  '[data-testid="kanji-detail-writing-mobile-canvas"]';
+const MOBILE_WRITING_CLEAR =
+  '[data-testid="kanji-detail-writing-mobile-clear-btn"]';
+const MOBILE_WRITING_HINT =
+  '[data-testid="kanji-detail-writing-mobile-hint-btn"]';
 
 async function precacheMarkerPresent(page: Page): Promise<boolean> {
   return page.evaluate(
@@ -277,38 +282,87 @@ When("пользователь открывает вкладку написан�
 Then("холст письма целиком выше нижней панели навигации", async ({ page }) => {
   const canvas = page.locator(MOBILE_WRITING_CANVAS);
   await expect(canvas).toBeVisible({ timeout: 15_000 });
-  const probe = await page.evaluate((selector) => {
+  // uwuwu#2253: the controls row (Clear/Hint) sits BELOW the canvas on
+  // the detail page, so the canvas alone is no longer the lowest
+  // element of the practice block — the acceptance protocol measures
+  // the lowest of (canvas, controls row) against the tab bar. The
+  // branch must be TERMINAL before measuring: while the art loads,
+  // load_error is still false and the controls row already renders
+  // (Hint disabled), so "first visible of clear/hint/error" settles
+  // on the loading layout and races the art resolution. Terminal
+  // signs: the error block visible, or Hint enabled (strokes parsed).
+  // The error branch here is a FAIL, not a measured fallback: this
+  // scenario's kanji art is pinned into the e2e corpus manifest
+  // (kanji_animations/南.svg in end2end/cdn-manifest.txt), so reaching
+  // the error branch in CI means the fixture mirror lost the art —
+  // a broken contour that must go red, not a layout to accept.
+  const settled = await waitPracticeSettled(
+    page,
+    "kanji-detail-writing-mobile-progress",
+    "kanji-detail-writing-mobile-hint-btn",
+  );
+  expect(
+    settled,
+    "the writing practice must settle (art resolved or error shown) within 60s",
+  ).not.toBeNull();
+  expect(
+    settled,
+    "kanji art unavailable in the e2e corpus mirror is a broken fixture contour: " +
+      "the scenario kanji's SVG must be listed in end2end/cdn-manifest.txt " +
+      "(kanji_animations/南.svg) so the CI mirror serves it; measuring the " +
+      "error branch instead would silently unpin the controls row",
+  ).toBe("ready");
+  await expect(page.locator(MOBILE_WRITING_CLEAR)).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.locator(MOBILE_WRITING_HINT)).toBeVisible({
+    timeout: 15_000,
+  });
+  const measuredSelectors = [
+    MOBILE_WRITING_CANVAS,
+    MOBILE_WRITING_CLEAR,
+    MOBILE_WRITING_HINT,
+  ];
+  const probe = await page.evaluate((selectors) => {
     const scrollable =
       document.documentElement.scrollHeight >
       document.documentElement.clientHeight;
     if (scrollable) {
       window.scrollTo(0, document.documentElement.scrollHeight);
     }
-    const c = document.querySelector(selector);
     const bar = document.querySelector('[data-testid="bottom-tab"]');
-    if (!c || !bar) return null;
-    const cr = c.getBoundingClientRect();
+    if (!bar) return null;
+    const rects = selectors.map((selector) => {
+      const el = document.querySelector(selector);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { selector, top: r.top, bottom: r.bottom };
+    });
+    if (rects.some((r) => r === null)) return null;
     const br = bar.getBoundingClientRect();
     return {
       scrollable,
-      canvasTop: cr.top,
-      canvasBottom: cr.bottom,
-      canvasHeight: cr.height,
+      rects: rects.map((r) => r!),
       barTop: br.top,
       viewportHeight: window.innerHeight,
     };
-  }, MOBILE_WRITING_CANVAS);
-  expect(probe, "canvas and bottom tab bar must be rendered").not.toBeNull();
-  const m = probe!;
-  const gap = m.barTop - m.canvasBottom;
+  }, measuredSelectors);
   expect(
-    m.canvasTop,
+    probe,
+    "canvas, controls and bottom tab bar must be rendered",
+  ).not.toBeNull();
+  const m = probe!;
+  const canvasRect = m.rects[0];
+  expect(
+    canvasRect.top,
     "canvas top must be inside the viewport",
   ).toBeGreaterThanOrEqual(0);
-  expect(
-    gap,
-    "canvas must end at least 16px above the bottom tab bar",
-  ).toBeGreaterThanOrEqual(16);
+  for (const rect of m.rects) {
+    expect(
+      m.barTop - rect.bottom,
+      `${rect.selector} must end at least 16px above the bottom tab bar at max scroll (bottom=${rect.bottom.toFixed(1)}, barTop=${m.barTop.toFixed(1)}, scrollable=${m.scrollable})`,
+    ).toBeGreaterThanOrEqual(16);
+  }
 });
 
 Then("поле рисования имеет видимую границу", async ({ page }) => {
@@ -548,6 +602,16 @@ When(
     await kanjiPage.searchDrawerKanji(query);
   },
 );
+
+When("выбирает кандзи {string} в drawer", async ({ page }, kanji: string) => {
+  const kanjiPage = new KanjiPage(page);
+  const item = kanjiPage.drawer
+    .getByTestId("kanji-drawer-item")
+    .filter({ hasText: kanji })
+    .first();
+  await expect(item).toBeVisible({ timeout: 10_000 });
+  await item.click();
+});
 
 Then(
   "в drawer добавления кандзи отображается {string}",
