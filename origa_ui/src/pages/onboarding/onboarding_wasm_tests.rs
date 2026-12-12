@@ -7,11 +7,13 @@ use leptos::task::tick;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_test::*;
 
+use crate::i18n::Locale;
 use crate::pages::onboarding::apps_step::AppsStep;
 use crate::pages::onboarding::intro_step::IntroStep;
 use crate::pages::onboarding::jlpt_step::JlptStep;
 use crate::pages::onboarding::load_step::LoadStep;
 use crate::pages::onboarding::onboarding_state::OnboardingState;
+use crate::pages::onboarding::summary_step::SummaryStep;
 use crate::test_support::{create_wrapper, mount_with_i18n, shared_cell};
 
 wasm_bindgen_test_configure!(run_in_browser);
@@ -248,7 +250,7 @@ async fn jlpt_step_renders_level_options() {
         assert!(found, "level option {code} must render");
     }
     let all_options = step
-        .query_selector_all("[data-testid^=\"jlpt-option-\"]")
+        .query_selector_all("div[data-testid^=\"jlpt-option-\"]")
         .unwrap()
         .length();
     assert_eq!(
@@ -359,5 +361,247 @@ async fn import_progress_line_interpolates_counters_and_bares_the_save_label() {
             "Сохранение…".to_string(),
         ],
         "counting phases interpolate counters; saving is a bare label"
+    );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// JLPT: native radio group + ru title comma (2261)
+// ═══════════════════════════════════════════════════════════════════════
+
+fn checked_radio_count(root: &web_sys::Element) -> u32 {
+    let inputs = root
+        .query_selector_all("input[type=\"radio\"][name=\"jlpt-level\"]")
+        .unwrap();
+    let mut checked = 0;
+    for i in 0..inputs.length() {
+        let input = inputs
+            .item(i)
+            .unwrap()
+            .unchecked_into::<web_sys::HtmlInputElement>();
+        if input.checked() {
+            checked += 1;
+        }
+    }
+    checked
+}
+
+#[wasm_bindgen_test]
+async fn jlpt_step_title_has_comma_and_exactly_one_native_radio_checked() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, move || {
+        let state = RwSignal::new(OnboardingState::new());
+        provide_context(state);
+        view! { <JlptStep test_id="js2261" /> }.into_any()
+    });
+    tick().await;
+    // The ru title is asserted on the key directly: rendered t! text in the
+    // manual test mount does not re-render on locale switches, while the
+    // comma defect lives in the ru string itself.
+    assert_eq!(
+        crate::i18n::td_string!(Locale::ru, onboarding.jlpt.title).to_string(),
+        "Выберите уровень JLPT, которого вы хотите достичь",
+        "ru JLPT title must carry the comma before the clause"
+    );
+
+    let step = wrapper
+        .query_selector("[data-testid=\"js2261\"]")
+        .unwrap()
+        .unwrap();
+    let title = step
+        .query_selector("[data-testid=\"jlpt-step-title\"]")
+        .unwrap()
+        .unwrap()
+        .text_content()
+        .unwrap_or_default();
+    assert!(!title.is_empty(), "title must render");
+
+    let radios = step
+        .query_selector_all("input[type=\"radio\"][name=\"jlpt-level\"]")
+        .unwrap();
+    assert_eq!(
+        radios.length(),
+        6,
+        "six levels must be one native radio group; got {}",
+        radios.length()
+    );
+    assert_eq!(
+        checked_radio_count(&step),
+        1,
+        "default (unknown level) must be the single checked radio"
+    );
+    let n5_radio_aria = step
+        .query_selector("[data-testid=\"jlpt-option-n5-radio\"]")
+        .unwrap()
+        .unwrap()
+        .get_attribute("aria-label");
+    assert_eq!(
+        n5_radio_aria.as_deref(),
+        Some("N5"),
+        "the native radio must carry the level name as its accessible name"
+    );
+    // Every radio in the group must carry its own accessible name (2261
+    // review): a screen reader steps through the group by name, so a
+    // copy-pasted or missing label on any other level is the same defect.
+    let mut aria_labels: Vec<String> = Vec::new();
+    for i in 0..radios.length() {
+        let input = radios
+            .item(i)
+            .unwrap()
+            .unchecked_into::<web_sys::HtmlInputElement>();
+        let aria = input.get_attribute("aria-label").unwrap_or_default();
+        assert!(
+            !aria.is_empty(),
+            "every jlpt-level radio must carry a non-empty aria-label"
+        );
+        aria_labels.push(aria);
+    }
+    aria_labels.sort();
+    aria_labels.dedup();
+    assert_eq!(
+        aria_labels.len(),
+        6,
+        "each of the six radios must carry a distinct level name; got {aria_labels:?}"
+    );
+
+    // Act: pick N5 by clicking its row, then N3 — the mark must move.
+    step.query_selector("[data-testid=\"jlpt-option-n5\"]")
+        .unwrap()
+        .unwrap()
+        .unchecked_into::<web_sys::HtmlElement>()
+        .click();
+    tick().await;
+    assert_eq!(
+        checked_radio_count(&step),
+        1,
+        "exactly one radio stays checked after picking N5"
+    );
+
+    step.query_selector("[data-testid=\"jlpt-option-n3\"]")
+        .unwrap()
+        .unwrap()
+        .unchecked_into::<web_sys::HtmlElement>()
+        .click();
+    tick().await;
+    assert_eq!(
+        checked_radio_count(&step),
+        1,
+        "exactly one radio stays checked after picking N3"
+    );
+    let n3_radio = step
+        .query_selector("[data-testid=\"jlpt-option-n3\"] input[type=\"radio\"]")
+        .unwrap()
+        .unwrap()
+        .unchecked_into::<web_sys::HtmlInputElement>();
+    assert!(
+        n3_radio.checked(),
+        "the N3 radio must be checked after picking N3"
+    );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Summary: title follows the importing flag; bar state is a pure function (2261)
+// ═══════════════════════════════════════════════════════════════════════
+
+#[wasm_bindgen_test]
+async fn summary_step_title_switches_to_importing_while_import_runs() {
+    let wrapper = create_wrapper();
+    let (set_importing, get_importing) = shared_cell::<RwSignal<bool>>();
+    mount_with_i18n(&wrapper, move || {
+        let state = RwSignal::new(OnboardingState::new());
+        provide_context(state);
+        let is_importing = RwSignal::new(false);
+        set_importing.set(Some(is_importing));
+        view! { <SummaryStep is_importing test_id="ss2261" /> }.into_any()
+    });
+    let is_importing = get_importing.get().expect("captured");
+    tick().await;
+
+    let title = || {
+        wrapper
+            .query_selector("[data-testid=\"summary-step-title\"]")
+            .unwrap()
+            .unwrap()
+            .text_content()
+            .unwrap_or_default()
+    };
+    assert_eq!(
+        title(),
+        "Ready to import",
+        "idle title before import starts"
+    );
+
+    is_importing.set(true);
+    tick().await;
+    assert_eq!(
+        title(),
+        "Importing",
+        "title must tell the truth while the import runs, even before the first progress event"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn import_progress_bar_state_covers_pre_event_window_saving_and_counted_phases() {
+    use origa::use_cases::{ImportPhase, ImportProgressEvent};
+
+    use super::ImportProgressBarState;
+
+    let counted = ImportProgressEvent {
+        phase: ImportPhase::Vocabulary,
+        done: 16,
+        total: 89,
+    };
+    let saving = ImportProgressEvent {
+        phase: ImportPhase::Saving,
+        done: 0,
+        total: 1,
+    };
+
+    assert_eq!(
+        super::import_progress_bar_state(false, Some(counted)),
+        ImportProgressBarState::Hidden,
+        "no bar while the import flag is down"
+    );
+    assert_eq!(
+        super::import_progress_bar_state(true, None),
+        ImportProgressBarState::Indeterminate,
+        "pre-event window (tokenizer warmup): bar present, value unknown"
+    );
+    assert_eq!(
+        super::import_progress_bar_state(true, Some(saving)),
+        ImportProgressBarState::Indeterminate,
+        "the saving phase has no countable total"
+    );
+    let zero_total = ImportProgressEvent {
+        phase: ImportPhase::FetchSets,
+        done: 0,
+        total: 0,
+    };
+    assert_eq!(
+        super::import_progress_bar_state(true, Some(zero_total)),
+        ImportProgressBarState::Indeterminate,
+        "a zero-total tick has no countable value (and must not divide by zero)"
+    );
+    assert_eq!(
+        super::import_progress_bar_state(true, Some(counted)),
+        ImportProgressBarState::Counted {
+            done: 16,
+            total: 89,
+            percent: 17,
+        },
+        "a counted phase reports done/total and its percent"
+    );
+    let overflow = ImportProgressEvent {
+        phase: ImportPhase::FetchSets,
+        done: 200,
+        total: 100,
+    };
+    assert_eq!(
+        super::import_progress_bar_state(true, Some(overflow)),
+        ImportProgressBarState::Counted {
+            done: 200,
+            total: 100,
+            percent: 100,
+        },
+        "percent clamps at 100"
     );
 }

@@ -76,14 +76,16 @@ pub fn JlptStep(#[prop(optional, into)] test_id: Signal<String>) -> impl IntoVie
                         let level = *level;
                         let is_selected = Memo::new(move |_| state.get().selected_level == level);
                         let level_for_click = level;
+                        let level_for_change = level;
                         let label = jlpt_label(i18n, &level);
+                        let label_for_aria = label.clone();
                         let description = jlpt_description(i18n, &level);
                         let level_code = label.to_lowercase().replace(" ", "-");
 
                         view! {
                             <div
                                 class=move || {
-                                    let base = "p-4 border cursor-pointer transition-all jlpt-option";
+                                    let base = "p-4 border cursor-pointer transition-all jlpt-option radio-container";
                                     if is_selected.get() {
                                         format!("{} selected", base)
                                     } else {
@@ -95,30 +97,25 @@ pub fn JlptStep(#[prop(optional, into)] test_id: Signal<String>) -> impl IntoVie
                                     select_level.run(level_for_click);
                                 }
                             >
-                                <div class="flex items-center gap-3">
-                                    <div class="flex-1">
-                                        <Text size=TextSize::Default variant=TypographyVariant::Primary>
-                                            {label}
-                                        </Text>
-                                        <Text size=TextSize::Small variant=TypographyVariant::Muted>
-                                            {description}
-                                        </Text>
-                                    </div>
-                                    <div
-                                        class="w-5 h-5 border relative flex-shrink-0 transition-all jlpt-option-radio"
-                                    >
-                                        {move || {
-                                            if is_selected.get() {
-                                                view! {
-                                                    <div
-                                                        class="absolute jlpt-option-radio-check"
-                                                    ></div>
-                                                }.into_any()
-                                            } else {
-                                                ().into_any()
-                                            }
-                                        }}
-                                    </div>
+                                <input
+                                    type="radio"
+                                    name="jlpt-level"
+                                    aria-label=label_for_aria
+                                    class="sr-only jlpt-option-input"
+                                    data-testid=format!("jlpt-option-{}-radio", level_code)
+                                    checked=move || is_selected.get()
+                                    on:change=move |_| {
+                                        select_level.run(level_for_change);
+                                    }
+                                />
+                                <span class="radio-box"></span>
+                                <div class="flex-1">
+                                    <Text size=TextSize::Default variant=TypographyVariant::Primary>
+                                        {label}
+                                    </Text>
+                                    <Text size=TextSize::Small variant=TypographyVariant::Muted>
+                                        {description}
+                                    </Text>
                                 </div>
                             </div>
                         }

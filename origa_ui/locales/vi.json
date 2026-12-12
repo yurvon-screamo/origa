@@ -231,6 +231,7 @@
     },
     "summary": {
       "title": "Sẵn sàng nhập",
+      "importing_title": "Đang nhập",
       "selected_count": "Đã chọn {sets_count} bộ, {words}",
       "nothing_selected": "Chưa chọn gì để nhập",
       "nothing_hint": "Quay lại các bước trước để chọn bộ thẻ",
