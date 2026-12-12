@@ -6,12 +6,16 @@
 //! the account email instead and the name inputs start blank with a
 //! placeholder question.
 
-/// Apple's "Hide My Email" relay domain: the local part is an opaque random
-/// string (e.g. `g55jkfzf5p@privaterelay.appleid.com`).
-const APPLE_RELAY_DOMAIN: &str = "@privaterelay.appleid.com";
+/// Apple's "Hide My Email" relay domains: the local part is an opaque random
+/// string (e.g. `g55jkfzf5p@privaterelay.appleid.com`,
+/// `g55jkfzf5p@private.icloud.com`).
+const APPLE_RELAY_DOMAINS: [&str; 2] = ["@privaterelay.appleid.com", "@private.icloud.com"];
 
 pub fn is_apple_relay_email(email: &str) -> bool {
-    email.to_ascii_lowercase().ends_with(APPLE_RELAY_DOMAIN)
+    let lowered = email.to_ascii_lowercase();
+    APPLE_RELAY_DOMAINS
+        .iter()
+        .any(|domain| lowered.ends_with(domain))
 }
 
 /// Derives the initial `username` (display name) for a brand-new profile.
@@ -57,7 +61,7 @@ pub fn display_name_for(username: &str, email: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        default_username_for_email, display_name_for, editable_username_for,
+        default_username_for_email, display_name_for, editable_username_for, is_apple_relay_email,
         is_untouched_relay_username,
     };
 
@@ -82,6 +86,54 @@ mod tests {
         assert_eq!(
             default_username_for_email("g55jkfzf5p@PrivateRelay.AppleID.com"),
             ""
+        );
+    }
+
+    #[test]
+    fn icloud_relay_email_seeds_empty_name() {
+        assert_eq!(
+            default_username_for_email("g55jkfzf5p@private.icloud.com"),
+            ""
+        );
+        assert!(is_apple_relay_email("g55jkfzf5p@private.icloud.com"));
+    }
+
+    #[test]
+    fn icloud_relay_detection_ignores_domain_case() {
+        assert_eq!(
+            default_username_for_email("g55jkfzf5p@PrIvAtE.iClOuD.cOm"),
+            ""
+        );
+    }
+
+    #[test]
+    fn personal_icloud_email_is_not_a_relay() {
+        assert_eq!(default_username_for_email("ivan@icloud.com"), "ivan");
+        assert!(!is_apple_relay_email("ivan@icloud.com"));
+        assert!(!is_untouched_relay_username("ivan", "ivan@icloud.com"));
+    }
+
+    #[test]
+    fn relay_domain_as_substring_is_not_a_relay() {
+        assert!(!is_apple_relay_email(
+            "x@privaterelay.appleid.com.evil.example"
+        ));
+        assert!(!is_apple_relay_email("x@private.icloud.com.evil.example"));
+    }
+
+    #[test]
+    fn legacy_icloud_relay_prefix_counts_as_untouched() {
+        assert!(is_untouched_relay_username(
+            "g55jkfzf5p",
+            "g55jkfzf5p@private.icloud.com"
+        ));
+        assert_eq!(
+            editable_username_for("g55jkfzf5p", "g55jkfzf5p@private.icloud.com"),
+            ""
+        );
+        assert_eq!(
+            display_name_for("g55jkfzf5p", "g55jkfzf5p@private.icloud.com"),
+            "g55jkfzf5p@private.icloud.com"
         );
     }
 
