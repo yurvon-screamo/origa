@@ -13,26 +13,32 @@ type LoginOptions = Record<string, unknown>;
 const observed: {
   logins: LoginOptions[];
   presets: string[];
+  contexts: Record<string, unknown>[];
   pages: number;
   closes: number;
   initScripts: number;
   storedNames: string[];
+  forcedCoarse: boolean | undefined;
 } = {
   logins: [],
   presets: [],
+  contexts: [],
   pages: 0,
   closes: 0,
   initScripts: 0,
   storedNames: [],
+  forcedCoarse: undefined,
 };
 
 function reset(): void {
   observed.logins.length = 0;
   observed.presets.length = 0;
+  observed.contexts.length = 0;
   observed.pages = 0;
   observed.closes = 0;
   observed.initScripts = 0;
   observed.storedNames.length = 0;
+  observed.forcedCoarse = undefined;
 }
 
 let storedName = "origa";
@@ -88,8 +94,11 @@ const { openShotSession, pinGreetingHours, SHOT_HOST_HOURS, SHOT_HOST_NAME } =
   await import("./session.ts");
 
 const fakeBrowser = {
-  newContext: async (): Promise<BrowserContext> =>
-    ({
+  newContext: async (
+    contextOptions: Record<string, unknown>,
+  ): Promise<BrowserContext> => {
+    observed.contexts.push(contextOptions);
+    return {
       addInitScript: async () => {
         observed.initScripts += 1;
       },
@@ -99,12 +108,16 @@ const fakeBrowser = {
           goto: async () => undefined,
           reload: async () => undefined,
           waitForURL: async () => undefined,
+          evaluate: async () =>
+            observed.forcedCoarse ??
+            observed.contexts.at(-1)?.hasTouch === true,
         } as unknown as Page;
       },
       close: async () => {
         observed.closes += 1;
       },
-    }) as unknown as BrowserContext,
+    } as unknown as BrowserContext;
+  },
 } as unknown as Browser;
 
 function options(
@@ -186,4 +199,34 @@ test("an anonymous scenario never calls the login helper", async () => {
   assert.deepEqual(observed.logins, []);
   assert.deepEqual(observed.presets, []);
   assert.equal(observed.pages, 1);
+});
+
+test("a mobile session emulates touch without switching to mobile mode", async () => {
+  reset();
+
+  const session = await openShotSession(options({ viewport: "mobile" }));
+  await session.close();
+
+  assert.equal(observed.contexts[0]?.hasTouch, true);
+  assert.equal("isMobile" in (observed.contexts[0] ?? {}), false);
+});
+
+test("a desktop session keeps the fine pointer", async () => {
+  reset();
+
+  const session = await openShotSession(options({ viewport: "desktop" }));
+  await session.close();
+
+  assert.equal(observed.contexts[0]?.hasTouch, false);
+});
+
+test("a session closes its context when the pointer mode contradicts the viewport", async () => {
+  reset();
+  observed.forcedCoarse = false;
+
+  await assert.rejects(
+    () => openShotSession(options({ viewport: "mobile" })),
+    /mobile context reports \(pointer: coarse\)=false, expected true/,
+  );
+  assert.equal(observed.closes, 1);
 });
