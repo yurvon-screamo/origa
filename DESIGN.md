@@ -471,8 +471,10 @@ Hover-эффект: псевдо-элемент `::before` с
   /* uwuwu#1873: flex-колонка с высотной крышкой — видимая высота минус
      safe-area-инсеты и запас 32px. Прогрессивная пара vh -> dvh
      (ADR-026), затем visualViewport-переменная: Modal ставит
-     --modal-vv-height на :root по событиям resize/scroll, пока
-     смонтирован, и снимает слушатели и переменную в cleanup. */
+     --modal-vv-height на :root по событиям resize/scroll только пока
+     модалка открыта (слушатели ставятся по открытию, снимаются по
+     закрытию; переменную убирает последний закрывшийся инстанс,
+     рефкаунт). */
   --modal-safe: calc(
     env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px) + 32px
   );
