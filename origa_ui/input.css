@@ -184,6 +184,14 @@ input[type="submit"],
   display: inline;
 }
 
+/* Gap between the button label and the bracket hint: whitespace text
+   nodes in the view macro do not render a visible space, so the margin
+   is the single spacing source for hints inside buttons (uwuwu#2254).
+   Absolute corner hints anchor on `right` and ignore it visually. */
+button .kbd-hint {
+  margin-left: 0.5em;
+}
+
 @media (pointer: coarse) {
   .kbd-hint {
     display: none;
@@ -266,6 +274,15 @@ input[type="submit"],
 .btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+/* Filled variants carry their label on the fill itself: at 0.4 the
+   paper-on-olive pair drops to ~2.1:1. 0.65 keeps ~3.7:1 — a product
+   readability floor for inactive controls (WCAG exempts them), still
+   visibly distinct from the active state (uwuwu#2264). */
+.btn-filled:disabled,
+.btn-olive:disabled {
+  opacity: 0.65;
 }
 
 .btn-filled {
@@ -5740,6 +5757,18 @@ rt {
     display: none;
   }
 
+  /* Word detail reuses the kanji top bar but has no mobile hero duplicate:
+     its scales and actions must stay reachable on narrow widths
+     (uwuwu#2264). Base rules are flex (input.css .card-action-bar /
+     .fsrs-metrics) — restore exactly that, scoped to the word page. */
+  .word-detail-container .kanji-detail-top-bar .card-action-bar {
+    display: flex;
+  }
+
+  .word-detail-container .kanji-detail-top-bar .fsrs-metrics {
+    display: flex;
+  }
+
   /* Compact reading groups on phones: shrink the ON/KUN label column floor
        so reading tags have room to sit side-by-side in a row instead of
        stacking one-per-line. The column stays content-fitted (min-content
@@ -7508,7 +7537,7 @@ textarea.feedback-comment:focus::placeholder {
 }
 
 .word-detail-example-translation {
-  text-align: center;
+  text-align: left;
 }
 
 /* Compact example on the vocabulary answer side (#528) */
