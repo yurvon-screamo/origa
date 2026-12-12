@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "kanji",
+  "screen": "kanji-add-drawer",
+  "route": "/kanji",
+  "viewport": "desktop",
+  "locale": "en-US",
+  "width": 1280,
+  "height": 800,
+  "fullPage": false,
+  "bytes": 47175,
+  "sha256": "11d669f9b9f655f129c5fefb9381703fe3bdf17070658cd1b41fef060e9630c6",
+  "capturedAt": "2026-12-11T16:30:42.346Z",
+  "commit": "084d502dbb206de026bfb8cdd5319ffeb40f7933",
+  "baseURL": "http://localhost:2773",
+  "cdnBaseUrl": "http://localhost:9433",
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
+}

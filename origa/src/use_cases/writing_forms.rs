@@ -201,15 +201,25 @@ fn row(last: char) -> Option<Row> {
     Some(r)
 }
 
-/// Точные написания, которые глагол с такой словарной основой принимает.
-/// Сюда входят словарная форма, прошедшая, て, отрицание, прошедшее
-/// отрицание, ます/ました, вежливое отрицание, たい, потенциальная,
-/// волитивная и обе условные формы (ば и たら). Нет совпадения — нет схлопывания.
-pub fn verb_forms(reading: &str) -> Vec<String> {
+/// Клетка спряжения: метка для классификатора ручного ввода (uwuwu#1795).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum VerbCell {
+    Dictionary,
+    /// Потенциал (`e+る`) и пассив/потенциал итидана (`られる/られた`):
+    /// словарным чтением другой статьи быть может только эта клетка.
+    ERow,
+    /// Остальные клетки — с меткой для сводок (te/ta/nai/.../you).
+    Final(&'static str),
+}
+
+/// Точные написания глагола с метками клеток — единственный источник
+/// таблицы спряжения: `verb_forms` строится из него, классификатор
+/// ручного ввода читает метки отсюда.
+pub(crate) fn verb_cells(reading: &str) -> Vec<(VerbCell, String)> {
     if reading.is_empty() {
         return Vec::new();
     }
-    let mut forms = vec![reading.to_string()];
+    let mut forms = vec![(VerbCell::Dictionary, reading.to_string())];
     let mut chars = reading.chars();
     let Some(last) = chars.next_back() else {
         return forms;
@@ -220,39 +230,50 @@ pub fn verb_forms(reading: &str) -> Vec<String> {
         // Один и тот же знак бывает и в годан (帰る), и в итидан (食べる)
         // спряжении — допускаем оба набора форм.
         forms.extend([
-            format!("{stem}たら"),
-            format!("{stem}た"),
-            format!("{stem}て"),
-            format!("{stem}ない"),
-            format!("{stem}なかった"),
-            format!("{stem}ます"),
-            format!("{stem}ました"),
-            format!("{stem}ません"),
-            format!("{stem}たい"),
-            format!("{stem}られる"),
-            format!("{stem}られた"),
-            format!("{stem}れば"),
-            format!("{stem}よう"),
+            (VerbCell::Final("tara"), format!("{stem}たら")),
+            (VerbCell::Final("ta"), format!("{stem}た")),
+            (VerbCell::Final("te"), format!("{stem}て")),
+            (VerbCell::Final("nai"), format!("{stem}ない")),
+            (VerbCell::Final("nakatta"), format!("{stem}なかった")),
+            (VerbCell::Final("masu"), format!("{stem}ます")),
+            (VerbCell::Final("mashita"), format!("{stem}ました")),
+            (VerbCell::Final("masen"), format!("{stem}ません")),
+            (VerbCell::Final("tai"), format!("{stem}たい")),
+            (VerbCell::ERow, format!("{stem}られる")),
+            (VerbCell::ERow, format!("{stem}られた")),
+            (VerbCell::Final("reba"), format!("{stem}れば")),
+            (VerbCell::Final("you"), format!("{stem}よう")),
         ]);
     }
     if let Some(r) = row(last) {
         forms.extend([
-            format!("{stem}{}ら", r.past),
-            format!("{stem}{}", r.past),
-            format!("{stem}{}", r.te),
-            format!("{stem}{}ない", r.a),
-            format!("{stem}{}なかった", r.a),
-            format!("{stem}{}ます", r.i),
-            format!("{stem}{}ました", r.i),
-            format!("{stem}{}ません", r.i),
-            format!("{stem}{}たい", r.i),
-            format!("{stem}{}る", r.e),
-            format!("{stem}{}た", r.e),
-            format!("{stem}{}ば", r.e),
-            format!("{stem}{}う", r.o),
+            (VerbCell::Final("tara"), format!("{stem}{}ら", r.past)),
+            (VerbCell::Final("ta"), format!("{stem}{}", r.past)),
+            (VerbCell::Final("te"), format!("{stem}{}", r.te)),
+            (VerbCell::Final("nai"), format!("{stem}{}ない", r.a)),
+            (VerbCell::Final("nakatta"), format!("{stem}{}なかった", r.a)),
+            (VerbCell::Final("masu"), format!("{stem}{}ます", r.i)),
+            (VerbCell::Final("mashita"), format!("{stem}{}ました", r.i)),
+            (VerbCell::Final("masen"), format!("{stem}{}ません", r.i)),
+            (VerbCell::Final("tai"), format!("{stem}{}たい", r.i)),
+            (VerbCell::ERow, format!("{stem}{}る", r.e)),
+            (VerbCell::Final("e-ta"), format!("{stem}{}た", r.e)),
+            (VerbCell::Final("e-ba"), format!("{stem}{}ば", r.e)),
+            (VerbCell::Final("you"), format!("{stem}{}う", r.o)),
         ]);
     }
     forms
+}
+
+/// Точные написания, которые глагол с такой словарной основой принимает.
+/// Сюда входят словарная форма, прошедшая, て, отрицание, прошедшее
+/// отрицание, ます/ました, вежливое отрицание, たい, потенциальная,
+/// волитивная и обе условные формы (ば и たら). Нет совпадения — нет схлопывания.
+pub fn verb_forms(reading: &str) -> Vec<String> {
+    verb_cells(reading)
+        .into_iter()
+        .map(|(_, form)| form)
+        .collect()
 }
 
 #[cfg(test)]
