@@ -14,6 +14,37 @@ import {
  * self-contained and named: Playwright serializes it by source into the
  * browser context, so it must not close over anything.
  */
+/**
+ * Short-viewport fit probe (uwuwu#1873): the modal box, its close
+ * button and the pinned action row must sit inside the visible area,
+ * and the body between them must actually scroll. Self-contained for
+ * the same serialization reason as `readFieldLook`.
+ */
+function readShortViewportFit() {
+  const box = (selector: string) => {
+    const el = document.querySelector(selector);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+  };
+  // `.modal-body` carries no data-testid marker (a styled container) —
+  // the class selector is the only handle, as with `.feedback-actions`.
+  const body = document.querySelector(".modal-body") as HTMLElement | null;
+  const submit = document.querySelector('[data-testid="feedback-submit-btn"]');
+  return {
+    innerWidth: window.innerWidth,
+    innerHeight: window.innerHeight,
+    modal: box('[data-testid="feedback-modal"]'),
+    close: box('[data-testid="feedback-modal-close"]'),
+    cancel: box('[data-testid="feedback-cancel-btn"]'),
+    submit: box('[data-testid="feedback-submit-btn"]'),
+    bodyOverflowY: body ? getComputedStyle(body).overflowY : null,
+    bodyClientHeight: body?.clientHeight ?? 0,
+    bodyScrollHeight: body?.scrollHeight ?? 0,
+    submitInBody: submit ? submit.closest(".modal-body") !== null : null,
+  };
+}
+
 function readFieldLook() {
   const ta = document.querySelector(
     '[data-testid="feedback-message-input"]',
@@ -85,6 +116,58 @@ export class FeedbackPage extends BasePage {
   /** The phone viewport of the shot matrix (ADR-073). */
   async setMobileViewport(): Promise<void> {
     await this.page.setViewportSize({ width: 390, height: 844 });
+  }
+
+  /** uwuwu#1873: a landscape/keyboard height (390x400) — the class the red capture proved. */
+  async setShortViewport(): Promise<void> {
+    await this.page.setViewportSize({ width: 390, height: 400 });
+  }
+
+  /**
+   * uwuwu#1873: at a short visible height the whole window — header
+   * with its X and the pinned action row — stays inside the visible
+   * area, and the body between them scrolls. The enter animation
+   * scales the box mid-flight, so the probe retries until it settles.
+   */
+  async expectShortViewportFit(): Promise<void> {
+    await expect(async () => {
+      const geo = await this.page.evaluate(readShortViewportFit);
+      for (const [name, part] of [
+        ["modal box", geo.modal],
+        ["close button", geo.close],
+        ["Cancel", geo.cancel],
+        ["Submit", geo.submit],
+      ] as const) {
+        expect(part, `${name} present`).toBeTruthy();
+        expect(
+          part!.top,
+          `${name} top inside the visible area`,
+        ).toBeGreaterThanOrEqual(-1);
+        expect(
+          part!.bottom,
+          `${name} bottom inside the visible area`,
+        ).toBeLessThanOrEqual(geo.innerHeight + 1);
+        expect(
+          part!.left,
+          `${name} left inside the visible area`,
+        ).toBeGreaterThanOrEqual(-1);
+        expect(
+          part!.right,
+          `${name} right inside the visible area`,
+        ).toBeLessThanOrEqual(geo.innerWidth + 1);
+      }
+      expect(
+        geo.submitInBody,
+        "the action row is pinned outside the scroll body",
+      ).toBe(false);
+      expect(["auto", "scroll"], "the body is the scrollable region").toContain(
+        geo.bodyOverflowY,
+      );
+      expect(
+        geo.bodyScrollHeight,
+        "the body content overflows the capped body at this height",
+      ).toBeGreaterThan(geo.bodyClientHeight);
+    }).toPass({ timeout: 10_000 });
   }
 
   /**

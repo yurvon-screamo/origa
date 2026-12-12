@@ -103,6 +103,19 @@ When("пользователь устанавливает мобильный э�
   await feedbackPage.setMobileViewport();
 });
 
+When("пользователь устанавливает короткий экран урока", async ({ page }) => {
+  const feedbackPage = new FeedbackPage(page);
+  await feedbackPage.setShortViewport();
+});
+
+Then(
+  "окно формы целиком в видимой области, а тело прокручивается",
+  async ({ page }) => {
+    const feedbackPage = new FeedbackPage(page);
+    await feedbackPage.expectShortViewportFit();
+  },
+);
+
 Then("кнопки формы растянуты пополам на всю ширину окна", async ({ page }) => {
   const feedbackPage = new FeedbackPage(page);
   await feedbackPage.expectActions5050FullWidth();

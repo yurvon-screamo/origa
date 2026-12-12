@@ -472,6 +472,146 @@ async fn modal_open_renders_content_backdrop_and_close() {
     );
 }
 
+// uwuwu#1873 height contract: children live in the scrollable
+// `.modal-body`, the footer slot is a sibling outside that body — so
+// the action row cannot scroll away or push the header off-screen
+// when the visible height shrinks (keyboard, landscape).
+#[wasm_bindgen_test]
+async fn modal_open_body_holds_children_and_footer_stays_outside_body() {
+    let wrapper = create_wrapper();
+    let (set_open, get_open) = shared_cell::<RwSignal<bool>>();
+    mount_to_wrapper(&wrapper, move || {
+        let is_open = RwSignal::new(true);
+        set_open.set(Some(is_open));
+        view! {
+            <Modal
+                is_open=is_open
+                title=Signal::derive(|| "T".to_string())
+                footer=std::sync::Arc::new(move || {
+                    view! { <button data-testid="md-body-footer-act">"Do it"</button> }
+                        .into_any()
+                })
+                test_id="md-body"
+            >
+                <p data-testid="md-body-child">"scrollable child"</p>
+            </Modal>
+        }
+        .into_any()
+    });
+    let is_open = get_open.get().expect("captured");
+    tick().await;
+
+    let child = wrapper
+        .query_selector("[data-testid=\"md-body-child\"]")
+        .unwrap()
+        .expect("child must render");
+    let child_body = child
+        .closest(".modal-body")
+        .expect("closest() must not throw");
+    assert!(
+        child_body.is_some(),
+        "children must render inside the scrollable .modal-body"
+    );
+
+    let footer = wrapper
+        .query_selector(".modal-footer")
+        .unwrap()
+        .expect("footer slot must render .modal-footer");
+    assert!(
+        footer.text_content().unwrap().contains("Do it"),
+        "footer slot must render its children"
+    );
+    let footer_body = footer
+        .closest(".modal-body")
+        .expect("closest() must not throw");
+    assert!(
+        footer_body.is_none(),
+        "footer must stay outside the scrollable body (pinned, not scrolled)"
+    );
+
+    is_open.set(false);
+    tick().await;
+}
+
+// A Modal without the footer prop renders no footer wrapper at all —
+// the empty `.modal-footer:empty` rule must not be the only guard for
+// plain consumers (ConfirmModal passes one, bare Modals pass none).
+#[wasm_bindgen_test]
+async fn modal_without_footer_renders_no_footer_wrapper() {
+    let wrapper = create_wrapper();
+    let (set_open, get_open) = shared_cell::<RwSignal<bool>>();
+    mount_to_wrapper(&wrapper, move || {
+        let is_open = RwSignal::new(true);
+        set_open.set(Some(is_open));
+        view! {
+            <Modal is_open=is_open title=Signal::derive(|| "T".to_string()) test_id="md-nf">
+                "plain body"
+            </Modal>
+        }
+        .into_any()
+    });
+    let is_open = get_open.get().expect("captured");
+    tick().await;
+
+    let footer = wrapper.query_selector(".modal-footer");
+    assert!(
+        footer.is_ok_and(|f| f.is_none()),
+        "no footer prop — no .modal-footer element"
+    );
+    let body = wrapper.query_selector(".modal-body");
+    assert!(
+        body.is_ok_and(|b| b.is_some()),
+        "children must still land in .modal-body"
+    );
+
+    is_open.set(false);
+    tick().await;
+}
+
+// Keyboard-overlay branch (uwuwu#1873, owner decision "visualViewport
+// сразу"): while the modal is open, `--modal-vv-height` is published
+// on :root from visualViewport.height, feeding the third max-height
+// step in input.css. Run this filter alone for the mutation check —
+// in a full session an earlier leaked mount may already have set it.
+#[wasm_bindgen_test]
+async fn modal_open_publishes_visual_viewport_height_on_root() {
+    let wrapper = create_wrapper();
+    let (set_open, get_open) = shared_cell::<RwSignal<bool>>();
+    mount_to_wrapper(&wrapper, move || {
+        let is_open = RwSignal::new(true);
+        set_open.set(Some(is_open));
+        view! {
+            <Modal is_open=is_open title=Signal::derive(|| "T".to_string()) test_id="md-vv">"b"</Modal>
+        }
+        .into_any()
+    });
+    let is_open = get_open.get().expect("captured");
+    tick().await;
+
+    let root = web_sys::window()
+        .unwrap()
+        .document()
+        .unwrap()
+        .document_element()
+        .unwrap();
+    let vv_raw = root
+        .dyn_ref::<web_sys::HtmlElement>()
+        .map(|el| {
+            el.style()
+                .get_property_value("--modal-vv-height")
+                .unwrap_or_default()
+        })
+        .unwrap_or_default();
+    let vv_px = vv_raw.trim_end_matches("px").parse::<f64>().unwrap_or(0.0);
+    assert!(
+        vv_px > 0.0,
+        "open modal must publish --modal-vv-height on :root, got '{vv_raw}'"
+    );
+
+    is_open.set(false);
+    tick().await;
+}
+
 #[wasm_bindgen_test]
 async fn modal_close_button_closes_after_animation() {
     let wrapper = create_wrapper();
