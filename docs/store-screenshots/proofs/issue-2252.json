@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "a1f9d519be10fd106243978d4869a1f09a66c48c",
-  "baseCommit": "c077bd44bda2e478bd90dbfff4060f6bdeadab89",
-  "capturedAt": "2026-12-12T18:26:37.189Z",
+  "captureCommit": "e97fd2f031b0510b00955775bd40aa402abdb251",
+  "baseCommit": "44fd74a7ef8b3df33a981932b8fe91e5ee98e4d9",
+  "capturedAt": "2026-12-12T21:39:34.484Z",
   "frames": {
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": true,
@@ -59,43 +59,43 @@
     },
     "lesson-quiz-multi--multi-quiz-question--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "bb871a6b8781777565f171c56e5501094ea7969dc5e492b7e796ddb6f8830cbd"
+      "pixelDigest": "7adeb5e1a25f03cbc9e48ab64907147a2bbf37835a75a266a95a495736c44f8b"
     },
     "lesson-quiz-multi--multi-quiz-question--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "7a02101d0f2de5c4be053550c9b40d232e9cbe497e1fed8da84749f287c29bde"
+      "pixelDigest": "9eabc9373e3ad85ff3ac40dc146385ca7039c6823c21d6d49b629db622e86160"
     },
     "lesson-quiz-multi--multi-quiz-result--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "87905935a4369ad246c500e4f1aeab81d4acd799c2cdc1213979fc2c79505093"
+      "pixelDigest": "3e7ac70eb2c7d0141c9458448f424d065ed83bfae34e4c559bed97d10ea1e30f"
     },
     "lesson-quiz-multi--multi-quiz-result--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "3b6c915c116341a338e6e6366e3230bd8504357e3abecf949c1ae2b987881616"
+      "pixelDigest": "5b40a5e4e04cd643f02863ef7397cfdd94ca0f17e5c4796f1761eb65b120fa48"
     },
     "lesson-reading-quiz--quiz-answer--desktop--ru-RU": {
-      "changed": true,
+      "changed": false,
       "pixelDigest": "d4857ef8756ba7103ef2855d9ef26270d1fc08c85b230e42016021dfe2658471"
     },
     "lesson-reading-quiz--quiz-answer--mobile--ru-RU": {
-      "changed": true,
+      "changed": false,
       "pixelDigest": "ad3b730982ec2e891c59cd092807ae17667cd5f9d23e9a14290dec987eb91bc3"
     },
     "lesson-reading-quiz--quiz-question--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "73b8090535b670dd8a80df736de9f0a3dd2eb96963f8bd1ddbbcc135e580be08"
+      "pixelDigest": "0999955d48ee6d8dafe76205bce7606e992d05aa1f621d1c1205ce53c240529a"
     },
     "lesson-reading-quiz--quiz-question--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "a85b3b062a932348e18e2bf29ffe0a488ccbb2d4ef06cb667d13d74ebf4331ed"
+      "pixelDigest": "9dc3dc437f81ab33f68d11b0cc83099112b26d705844fa31a5b95b05b1008bf9"
     },
     "lesson-reading-quiz--writing-card--desktop--ru-RU": {
-      "changed": true,
-      "pixelDigest": "e17572c322e4a1faf53c2d9b495d0716d068a08c329c92403f640f45484b921b"
+      "changed": false,
+      "pixelDigest": "08866686a2453b829fc033c49a21c82d51f219cbceec3414cceff6549371ff94"
     },
     "lesson-reading-quiz--writing-card--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "5e4578ca628b99efda37612d1a03308a5ec3e42e35bf42a4ebce9791bf31adac"
+      "pixelDigest": "0f0815d95eddefb7ff366ef68b355f2e1a6aaddfa99653865eee92c892ccaff6"
     },
     "lesson-review-body--review-body-normal-3--desktop--ru-RU": {
       "changed": true,
@@ -107,7 +107,7 @@
     },
     "lesson-review-body--review-body-yesno-1--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "dbea90e7cabe18b7c34d29ef213b4db689a75bd83cbe6a53124fae8406fd396d"
+      "pixelDigest": "a9fbaa84d25a459c602130b95a1364ebe7e6f73feee5fe1d417266bc96626da0"
     },
     "lesson-review-body--review-body-yesno-1--mobile--ru-RU": {
       "changed": true,
@@ -119,7 +119,7 @@
     },
     "onboarding-steps--step-apps--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "1d7af8f65072db2eb1dfee53ab34bb23f3e255b4a002f548de7602e726251050"
+      "pixelDigest": "37d5d536b55fbd6794cd80be0be51b63473e41130c99ded432c3e43e2160f240"
     },
     "onboarding-steps--step-intro--desktop--ru-RU": {
       "changed": false,
@@ -162,8 +162,8 @@
       "pixelDigest": "5c171f16364157b99a9541c9090bbc97fe69edc403863292ee05530a96100bdf"
     },
     "sets--sets-filters--desktop--ru-RU": {
-      "changed": true,
-      "pixelDigest": "21229e9c01d082a0cb258c07a3d2945919644a14c85b8be213e4ef770a6450f3"
+      "changed": false,
+      "pixelDigest": "467cf6c50e3a622bec4efa8931a7a3a934bda14611b0d267d15c881af4ffe494"
     },
     "sets--sets-filters--mobile--ru-RU": {
       "changed": false,
@@ -178,8 +178,8 @@
       "pixelDigest": "8ccef727f28af46029607345072d843414e6fd6ffe769891662dbf7ac0c23bad"
     },
     "sets--sets-list--desktop--ru-RU": {
-      "changed": true,
-      "pixelDigest": "e751d31b00c7584c48b40cf957c544c6a1fa077c79f81ed97b3211f3af03a175"
+      "changed": false,
+      "pixelDigest": "a8f0137adfd70e8742dcc858dfdd9d2235db5d1d0040967707d71de5328e1b3f"
     },
     "sets--sets-list--mobile--ru-RU": {
       "changed": false,
