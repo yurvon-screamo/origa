@@ -489,6 +489,189 @@ async fn task2251_radicals_row_stacks_on_mobile_and_chip_aligns_top() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════
+// uwuwu#2251 tester pins: the opposite (question / normal-card) sides
+// of the 2251 guards — the developer tests pin the result sides only.
+// ═══════════════════════════════════════════════════════════════════════
+
+// Slice 2 mirror: hiding the instruction on the result must not hide
+// it on the question side, where it tells the learner what to do.
+#[wasm_bindgen_test]
+async fn task2251_tester_phrase_question_side_keeps_instruction() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <PhraseCardView
+                card_type=super::card_type::CardType::Phrase
+                audio_file="test.opus".to_string()
+                options=vec![
+                    origa::domain::QuizOption::new("Этим летом — море!".to_string(), true, None),
+                ]
+                show_result=Signal::from(false)
+                selected_option=None
+                on_select_option=Callback::new(|_: usize| {})
+                on_dont_know=Callback::new(|()| {})
+                dont_know_selected=false
+                phrase_text=Some("今年の夏は！海！".to_string())
+                known_kanji=Signal::derive(HashSet::new)
+                waiting_for_next=Signal::from(false)
+                on_next_card=Callback::new(|()| {})
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let page = normalized_text(&wrapper.text_content().unwrap_or_default());
+    assert_eq!(
+        count_occurrences(&page, "Choose the correct answer:"),
+        1,
+        "the question instruction must render once on the question side; got: {page}"
+    );
+}
+
+// Slice 4 mirror: the truth mark and strikethrough are result-side
+// reveals — on the question side either would leak the answer before
+// the learner responds.
+#[wasm_bindgen_test]
+async fn task2251_tester_yesno_question_side_has_no_truth_leak() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <YesNoCardView
+                yesno_card=yesno_fixture(false)
+                show_result=Signal::from(false)
+                selected_answer=None
+                on_answer=Callback::new(|_: bool| {})
+                on_dont_know=Callback::new(|()| {})
+                dont_know_selected=Signal::from(false)
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let statement = yesno_statement(&wrapper);
+    let text = statement.text_content().unwrap_or_default();
+    assert!(
+        !text.contains('✓') && !text.contains('✕'),
+        "no truth mark may show before answering; got: {text}"
+    );
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"yesno-truth-mark\"]")
+            .unwrap()
+            .is_none(),
+        "the truth-mark element must not render on the question side"
+    );
+    let style = web_sys::window()
+        .unwrap()
+        .get_computed_style(&statement)
+        .unwrap()
+        .unwrap();
+    assert!(
+        !style
+            .get_property_value("text-decoration-line")
+            .unwrap_or_default()
+            .contains("line-through"),
+        "the claim must not be struck through before answering"
+    );
+}
+
+// Slice 3 mirror: the normal (non-reversed) card keeps its original
+// contract — the Japanese word heading stays H3 above the divider
+// and the «Answer:» label stands under the divider over the
+// translations, exactly once. Moving the label for the reversed
+// card must not break or duplicate it here.
+#[wasm_bindgen_test]
+async fn task2251_tester_normal_answer_label_stays_under_divider() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <LessonCardAnswer
+                question_text="ねこ".to_string()
+                answer_text="кошка".to_string()
+                answer_translations=Some(vec!["кошка".to_string()])
+                answer_description=None
+                is_expanded=RwSignal::new(false)
+                needs_collapse=RwSignal::new(false)
+                content_ref=NodeRef::new()
+                on_toggle=Callback::new(|_: ()| {})
+                is_kanji=false
+                is_phrase=false
+                is_reversed=false
+                is_counter=false
+                on_readings=None
+                kun_readings=None
+                radicals=None
+                example_words=None
+                grammar_info=None
+                known_kanji=Signal::from(HashSet::new())
+                native_language=origa::domain::NativeLanguage::Russian
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+    let settled = wait_until(
+        || {
+            wrapper
+                .query_selector(".heading-h2, .heading-h3")
+                .ok()
+                .flatten()
+                .is_some_and(|h| h.text_content().unwrap_or_default().contains('ね'))
+        },
+        40,
+        25,
+    )
+    .await;
+    assert!(
+        settled,
+        "the normal answer heading must settle; page: {}",
+        wrapper.text_content().unwrap_or_default()
+    );
+
+    let all = wrapper.query_selector_all("*").expect("all elements");
+    let mut label: Option<web_sys::Element> = None;
+    let mut heading: Option<web_sys::Element> = None;
+    for i in 0..all.length() {
+        let Some(el) = all
+            .get(i)
+            .and_then(|n| n.dyn_into::<web_sys::Element>().ok())
+        else {
+            continue;
+        };
+        let text = el.text_content().unwrap_or_default();
+        if text.trim() == "Answer:" {
+            label = Some(el.clone());
+        }
+        if el.class_name().contains("heading-h") && text.contains('ね') {
+            heading = Some(el.clone());
+        }
+    }
+    let label = label.expect("the Answer label must render on a normal card");
+    let heading = heading.expect("the Japanese word heading must render");
+    assert!(
+        heading.class_name().contains("heading-h3"),
+        "the normal answer heading stays H3; got: {}",
+        heading.class_name()
+    );
+    let position = heading.compare_document_position(&label);
+    assert_ne!(
+        position & 4,
+        0,
+        "on a normal card the label follows the heading (under the divider)"
+    );
+    let page = normalized_text(&wrapper.text_content().unwrap_or_default());
+    assert_eq!(
+        count_occurrences(&page, "Answer:"),
+        1,
+        "the label renders exactly once on a normal card; got: {page}"
+    );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
 // KanjiCardDetails: radical translation degradation
 // ═══════════════════════════════════════════════════════════════════════
 
