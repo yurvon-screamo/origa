@@ -184,6 +184,14 @@ input[type="submit"],
   display: inline;
 }
 
+/* Gap between the button label and the bracket hint: whitespace text
+   nodes in the view macro do not render a visible space, so the margin
+   is the single spacing source for hints inside buttons (uwuwu#2254).
+   Absolute corner hints anchor on `right` and ignore it visually. */
+button .kbd-hint {
+  margin-left: 0.5em;
+}
+
 @media (pointer: coarse) {
   .kbd-hint {
     display: none;
