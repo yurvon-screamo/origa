@@ -9,12 +9,12 @@
   "height": 800,
   "fullPage": false,
   "bytes": 447626,
-  "sha256": "1f362628ee9503c3a872be023021f6e333d69b4404a9ab66865d7f3ac22021d4",
-  "capturedAt": "2026-12-12T07:20:09.089Z",
-  "commit": "d8afa1dd6cdf77bbd36404d90da588f79b1d5ed8",
-  "baseURL": "http://localhost:1810",
-  "cdnBaseUrl": "http://localhost:8470",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-store-r7/onboarding-steps--step-progress--desktop-1f362628.png",
-  "uploadedSha256": "1f362628ee9503c3a872be023021f6e333d69b4404a9ab66865d7f3ac22021d4",
-  "uploadedAt": "2026-12-12T07:22:41.749Z"
+  "sha256": "3c25c4cd2372feead12b979dd300f5c8f84f6f8aafcd5bf80b3edc57d6e74369",
+  "capturedAt": "2026-12-11T16:27:37.736Z",
+  "commit": "084d502dbb206de026bfb8cdd5319ffeb40f7933",
+  "baseURL": "http://localhost:2773",
+  "cdnBaseUrl": "http://localhost:9433",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/onboarding-steps--step-progress--desktop-a9f5f8f4.png",
+  "uploadedSha256": "a9f5f8f4b8b00fc960ad80dde1d82000b85836ea3e1e9b05783bac2cc807441b",
+  "uploadedAt": "2026-12-08T03:42:48.056Z"
 }
