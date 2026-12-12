@@ -70,6 +70,21 @@ export class WordsPage extends BasePage {
   // Audio import
   readonly audioTab: Locator;
   readonly audioFileInput: Locator;
+  readonly longRecordStartBtn: Locator;
+  readonly longRecordStopBtn: Locator;
+  readonly longRecordPanel: Locator;
+  readonly audioDropZone: Locator;
+
+  // Word detail (uwuwu#2264 — mobile actions/scales + example translation)
+  readonly wordDetailFsrs: Locator;
+  readonly wordDetailFavoriteBtn: Locator;
+  readonly wordDetailDeleteBtn: Locator;
+  readonly wordDetailMarkKnownBtn: Locator;
+  readonly wordDetailBreadcrumbs: Locator;
+  readonly wordDetailExampleCard: Locator;
+  readonly wordDetailExampleTranslation: Locator;
+  readonly wordDetailWord: Locator;
+  readonly wordDetailExamples: Locator;
 
   // Delete modal
   readonly deleteModal: Locator;
@@ -156,6 +171,29 @@ export class WordsPage extends BasePage {
     this.audioFileInput = this.drawer.locator(
       'input[type="file"][accept*="audio"]',
     );
+    this.longRecordStartBtn = page.getByTestId("words-long-record-start-btn");
+    this.longRecordStopBtn = page.getByTestId("words-long-record-stop-btn");
+    this.longRecordPanel = page.getByTestId("words-long-record-panel");
+    this.audioDropZone = page.getByTestId("words-audio-drop-zone");
+
+    // Word detail (uwuwu#2264)
+    this.wordDetailFsrs = page.getByTestId("word-detail-fsrs");
+    this.wordDetailFavoriteBtn = page.getByTestId(
+      "word-detail-actions-favorite-btn",
+    );
+    this.wordDetailDeleteBtn = page.getByTestId(
+      "word-detail-actions-delete-btn",
+    );
+    this.wordDetailMarkKnownBtn = page.getByTestId(
+      "word-detail-actions-mark-known-btn",
+    );
+    this.wordDetailBreadcrumbs = page.getByTestId("word-detail-breadcrumbs");
+    this.wordDetailExampleCard = page.getByTestId("word-detail-example");
+    this.wordDetailExampleTranslation = page.getByTestId(
+      "word-detail-example-translation",
+    );
+    this.wordDetailWord = page.getByTestId("word-detail-word");
+    this.wordDetailExamples = page.getByTestId("word-detail-examples");
 
     // Delete modal
     this.deleteModal = page.getByTestId("words-delete-modal");
@@ -534,6 +572,194 @@ export class WordsPage extends BasePage {
 
   async clickLoadMore(): Promise<void> {
     await this.loadMoreButton.click();
+  }
+
+  // --- uwuwu#2264 audit fixes (drawer buttons, mobile detail) ---
+
+  /**
+   * A button reads as a button only if its resting box is painted: a
+   * non-transparent background, or a border whose colour differs from the
+   * drawer surface behind it. The Ghost variant (transparent on both) is
+   * exactly the defect — a labelled text floating in the drawer padding.
+   */
+  async expectBoxedButton(button: Locator, name: string): Promise<void> {
+    await expect(button).toBeVisible({ timeout: 5000 });
+    const painted = await button.evaluate((el) => {
+      const computed = getComputedStyle(el);
+      const background = computed.backgroundColor;
+      const transparent = (color: string) =>
+        color === "transparent" || color === "rgba(0, 0, 0, 0)";
+      if (!transparent(background)) return true;
+      if (transparent(computed.borderTopColor)) return false;
+      // A visible border must differ from the drawer surface itself.
+      const drawer = el.closest('[data-testid="words-add-drawer"]');
+      const surface = drawer ? getComputedStyle(drawer).backgroundColor : "";
+      return computed.borderTopColor !== surface;
+    });
+    expect(
+      painted,
+      `${name}: кнопка без фона и без видимой границы (Ghost на покое)`,
+    ).toBe(true);
+  }
+
+  /** Guard only (green before and after the fix): same box, same grid. */
+  async expectLeftEdgeAligned(
+    button: Locator,
+    reference: Locator,
+    name: string,
+  ): Promise<void> {
+    const buttonBox = await button.boundingBox();
+    const referenceBox = await reference.boundingBox();
+    expect(buttonBox, `${name}: кнопка не отрендерена`).not.toBeNull();
+    expect(referenceBox, `${name}: ориентир не отрендерен`).not.toBeNull();
+    expect(
+      Math.abs(buttonBox!.x - referenceBox!.x),
+      `${name}: левый край кнопки ${buttonBox!.x.toFixed(1)}px, ориентира ${referenceBox!.x.toFixed(1)}px`,
+    ).toBeLessThanOrEqual(1);
+  }
+
+  /**
+   * After clicking «ЗАПИСАТЬ» the long-record panel must land in a
+   * handled state: recording started (stop button) or the capture
+   * failure surfaced as a warning alert. The alert carries no
+   * test-id in AudioInputStage, so it is located by its component
+   * class — the only marker the markup offers. A panel that blanks
+   * or hangs on the click fails the poll.
+   */
+  async expectRecordClickHandled(): Promise<void> {
+    const recordErrorAlert = this.drawer.locator(".alert-warning");
+    await expect
+      .poll(
+        async () => {
+          const stop = await this.longRecordStopBtn.isVisible();
+          const alert = await recordErrorAlert
+            .first()
+            .isVisible()
+            .catch(() => false);
+          return stop || alert;
+        },
+        { timeout: 10_000, message: "клик по «ЗАПИСАТЬ» не обработан панелью" },
+      )
+      .toBe(true);
+    await expect(this.longRecordPanel).toBeVisible();
+  }
+
+  /** Disabled filled button keeps a product-readable opacity (uwuwu#2264). */
+  async expectAnalyzeOpacityAtLeast(minimum: number): Promise<void> {
+    await expect(this.drawerAnalyzeBtn).toBeVisible({ timeout: 5000 });
+    await expect(this.drawerAnalyzeBtn).toBeDisabled();
+    const opacity = await this.drawerAnalyzeBtn.evaluate((el) =>
+      Number(getComputedStyle(el).opacity),
+    );
+    expect(
+      opacity,
+      `неактивная кнопка анализа: opacity ${opacity} ниже порога ${minimum}`,
+    ).toBeGreaterThanOrEqual(minimum);
+  }
+
+  /** Opens the detail of the first word card. */
+  async openFirstWordDetail(): Promise<void> {
+    const card = this.page.getByTestId("words-card-item").first();
+    await card.waitFor({ state: "visible", timeout: 5000 });
+    await card.click();
+    await expect(this.wordDetailBreadcrumbs).toBeVisible({ timeout: 10_000 });
+  }
+
+  /**
+   * At whatever width the page currently has, the word detail must carry
+   * its scales and actions visibly, with every box inside the viewport
+   * (the top bar squeezed past the right edge is the known failure mode).
+   */
+  async expectDetailActionsVisible(): Promise<void> {
+    const viewport = this.page.viewportSize();
+    expect(viewport, "размер вьюпорта не задан").not.toBeNull();
+    const targets: Array<[string, Locator]> = [
+      ["шкалы FSRS", this.wordDetailFsrs],
+      ["избранное", this.wordDetailFavoriteBtn],
+      ["известно", this.wordDetailMarkKnownBtn],
+      ["удаление", this.wordDetailDeleteBtn],
+      ["хлебные крошки", this.wordDetailBreadcrumbs],
+    ];
+    for (const [name, locator] of targets) {
+      await expect(locator, `${name}: скрыт на текущей ширине`).toBeVisible({
+        timeout: 5000,
+      });
+      const box = await locator.boundingBox();
+      expect(box, `${name}: нет bbox`).not.toBeNull();
+      expect(
+        box!.x + box!.width,
+        `${name}: правый край ${box!.x + box!.width}px за вьюпортом ${viewport!.width}px`,
+      ).toBeLessThanOrEqual(viewport!.width + 1);
+      expect(box!.x, `${name}: левый край за вьюпортом`).toBeGreaterThanOrEqual(
+        -1,
+      );
+    }
+  }
+
+  /**
+   * Opens a word detail by direct navigation (the shots harness route):
+   * the examples chunk keys on the route word, so a word with proven
+   * examples (あさ) keeps this independent of which surface the drawer
+   * happened to file the added card under.
+   */
+  async openWordDetailDirect(word: string): Promise<void> {
+    await this.page.goto(`/words/${encodeURIComponent(word)}`);
+    await expect(this.wordDetailWord).toBeVisible({ timeout: 30_000 });
+  }
+
+  /**
+   * Example translation follows the card text alignment (left).
+   *
+   * Two pins: the computed alignment of the rendered translation when
+   * the corpus carries example cards (local corpus), and the stylesheet
+   * rule itself — the CI e2e pin (end2end/cdn-manifest.txt) ships no
+   * `examples/` files, so no card ever renders there and the rule is
+   * the only observable carrier of the alignment decision.
+   */
+  async expectExampleTranslationLeftAligned(): Promise<void> {
+    const translation = this.wordDetailExampleTranslation.first();
+    const rendered = await translation
+      .waitFor({ state: "visible", timeout: 5_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (rendered) {
+      const alignment = await translation.evaluate((el) => {
+        const computed = getComputedStyle(el);
+        const card = el.closest('[data-testid="word-detail-example"]');
+        return {
+          translation: computed.textAlign,
+          card: card ? getComputedStyle(card).textAlign : null,
+        };
+      });
+      expect(
+        alignment.translation,
+        `перевод выровнен как «${alignment.translation}», карточка — «${alignment.card}»`,
+      ).toBe("left");
+      return;
+    }
+    const ruleAlign = await this.page.evaluate(() => {
+      for (const sheet of document.styleSheets) {
+        let rules: CSSRuleList;
+        try {
+          rules = sheet.cssRules;
+        } catch {
+          continue;
+        }
+        for (const rule of rules) {
+          if (
+            rule instanceof CSSStyleRule &&
+            rule.selectorText === ".word-detail-example-translation"
+          ) {
+            return rule.style.textAlign;
+          }
+        }
+      }
+      return null;
+    });
+    expect(
+      ruleAlign,
+      "правило .word-detail-example-translation не найдено или не задаёт text-align",
+    ).toBe("left");
   }
 
   /** uwuwu#1874: the Japanese example is a content hint, not a label. */
