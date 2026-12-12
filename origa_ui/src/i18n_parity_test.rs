@@ -147,6 +147,51 @@ fn i18n_ru_has_no_latin_mb_in_values() {
     );
 }
 
+/// RU-термины чтений в локали — строчные «онъёми»/«кунъёми», а не машинные
+/// латинские `ON`/`KUN` и не капс «ОН»/«КУН» (uwuwu#2265, BDD сценарий 1):
+/// те же ключи рендерятся и тегом квиза, и заголовками кандзи-страницы, а
+/// CSS-uppercase на теге квиза снят именно под строчную форму.
+#[test]
+fn i18n_ru_reading_terms_are_localized() {
+    fn has_latin_tag(value: &str) -> bool {
+        ["ON", "KUN"].iter().any(|tag| {
+            value.match_indices(tag).any(|(i, _)| {
+                let before = value[..i].chars().last();
+                let after = value[i + tag.len()..].chars().next();
+                !matches!(before, Some(c) if c.is_ascii_alphabetic())
+                    && !matches!(after, Some(c) if c.is_ascii_alphabetic())
+            })
+        })
+    }
+    // Сторож сам себя проверяет.
+    assert!(has_latin_tag("метка ON здесь"));
+    assert!(has_latin_tag("KUN"));
+    assert!(!has_latin_tag("онъёми"));
+    assert!(!has_latin_tag("ACTION"));
+    assert!(!has_latin_tag("KUNG FU"));
+
+    let (map, _) = locale_map("ru", include_str!("../locales/ru.json"));
+    assert_eq!(
+        map.get("kanji_page.on_reading").map(String::as_str),
+        Some("онъёми"),
+        "ru kanji_page.on_reading обязан быть строчным термином"
+    );
+    assert_eq!(
+        map.get("kanji_page.kun_reading").map(String::as_str),
+        Some("кунъёми"),
+        "ru kanji_page.kun_reading обязан быть строчным термином"
+    );
+    let offenders: Vec<&String> = map
+        .iter()
+        .filter(|(_, value)| has_latin_tag(value))
+        .map(|(key, _)| key)
+        .collect();
+    assert!(
+        offenders.is_empty(),
+        "ru: латинские ON/KUN в значениях: {offenders:?}"
+    );
+}
+
 /// Untranslated-гейт: значение, совпадающее с en после trim, разрешено только
 /// через allowlist. Сравнение по значению en (не перевода) — allowlist один
 /// на все локали.

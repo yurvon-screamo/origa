@@ -95,6 +95,22 @@ mod tests {
     }
 
     #[test]
+    fn gloss_senses_mixed_separator_forms_and_empty_pieces() {
+        // Mixed corpus shapes in one gloss: spaced hyphens on one line,
+        // bullet lines after — both cut, empties dropped (uwuwu#2265).
+        assert_eq!(
+            split_gloss_senses("- книга - страница (листа, книги)\n- основа"),
+            vec!["книга", "страница (листа, книги)", "основа"]
+        );
+        assert_eq!(
+            split_gloss_senses("- книга\n\n- страница\n- "),
+            vec!["книга", "страница"]
+        );
+        // Leading/trailing whitespace around a lone sense is trimmed.
+        assert_eq!(split_gloss_senses("  книга  "), vec!["книга"]);
+    }
+
+    #[test]
     fn answer_text_reversed_vocab_returns_reverse_side() {
         let vocab = VocabularyCard::new_with_pos(
             Question::new("cat".to_string()).unwrap(),
