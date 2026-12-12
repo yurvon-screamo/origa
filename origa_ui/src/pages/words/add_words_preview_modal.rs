@@ -1,5 +1,5 @@
 use crate::core::share_intake::{self, ShareWire};
-use crate::i18n::{t, use_i18n};
+use crate::i18n::{format_new_count, format_word_count, t, use_i18n};
 use crate::pages::words::add_words_preview_modal_handlers::create_preview_modal_handlers;
 use crate::pages::words::add_words_preview_modal_state::{
     AnalysisStage, InputMode, PreviewModalState, addable_base_forms, analysis_stage,
@@ -507,8 +507,8 @@ pub(super) fn PreviewStage(
             <Text size=TextSize::Small variant=TypographyVariant::Muted>
                 {move || {
                     i18n.get_keys().words().found_words().inner().to_string()
-                        .replacen("{}", &analyzed_words_count.to_string(), 1)
-                        .replacen("{}", &new_words_count.to_string(), 1)
+                        .replace("{words}", &format_word_count(i18n, analyzed_words_count))
+                        .replace("{new}", &format_new_count(i18n, new_words_count))
                 }}
             </Text>
         </div>

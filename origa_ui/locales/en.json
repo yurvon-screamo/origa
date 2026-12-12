@@ -35,7 +35,18 @@
     "language_aria_label": "Select language",
     "more_details": "More details",
     "username_placeholder": "How should we call you?",
-    "choose_file": "Choose file"
+    "choose_file": "Choose file",
+    "counters": {
+      "word_one": "{count} word",
+      "word_few": "{count} words",
+      "word_many": "{count} words",
+      "set_one": "{count} set",
+      "set_few": "{count} sets",
+      "set_many": "{count} sets",
+      "new_one": "{count} new",
+      "new_few": "{count} new",
+      "new_many": "{count} new"
+    }
   },
   "app": {
     "logging_in": "Logging in..."
@@ -231,16 +242,9 @@
     },
     "summary": {
       "title": "Ready to import",
-      "selected_count": "Selected {sets_count} sets, {words}",
+      "selected_count": "Selected {sets}, {words}",
       "nothing_selected": "Nothing selected for import",
-      "nothing_hint": "Go back to previous steps to select sets",
-      "no_words_count": "0 words",
-      "word_single": "{count} word",
-      "word_dual": "{count} words",
-      "word_plural": "{count} words",
-      "set_single": "{count} set",
-      "set_dual": "{count} sets",
-      "set_plural": "{count} sets"
+      "nothing_hint": "Go back to previous steps to select sets"
     }
   },
   "acquaintance": {
@@ -455,7 +459,7 @@
     "enter_japanese": "Enter text in Japanese",
     "analyze": "Analyze",
     "analyzing": "Analyzing...",
-    "found_words": "Found {} words ({} new)",
+    "found_words": "Found {words} ({new})",
     "cancel": "Cancel",
     "creating": "Creating...",
     "add_selected": "Add selected",
@@ -610,7 +614,7 @@
     "header": "Card sets",
     "all": "All",
     "import_set": "Import set",
-    "import_sets": "Import {} sets",
+    "import_sets": "Import {sets}",
     "importing": "Importing...",
     "import_button": "Import",
     "cancel": "Cancel",
@@ -618,10 +622,9 @@
     "loading_words": "Loading word list...",
     "loading_sets": "Loading word lists...",
     "no_words": "No words to import",
-    "found_words": "Found {} words: {} new, {} will be skipped, {} without translation",
+    "found_words": "Found {words}: {new}, {skipped} will be skipped, {untranslated} without translation",
     "tooltip_no_dictionary": "Not in the dictionary — cannot be imported",
     "tooltip_duplicate_in_selection": "Another form of this word is already in the selection",
-    "words_count": "{} words",
     "search_sets": "Search sets...",
     "all_types": "All types",
     "all_levels": "All levels",

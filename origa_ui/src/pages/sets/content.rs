@@ -2,7 +2,7 @@ use super::filters::{ImportFilter, LevelFilter, TypeFilter, available_set_types}
 use super::import_set_preview_modal::ImportSetPreviewModal;
 use super::sets_level_group::SetsLevelGroup;
 use super::types::{SetInfo, set_info_from_meta};
-use crate::i18n::{t, use_i18n};
+use crate::i18n::{format_set_count, t, use_i18n};
 use crate::loaders::WellKnownSetLoaderImpl;
 use crate::pages::shared::LoadMoreButton;
 use crate::repository::HybridUserRepository;
@@ -347,7 +347,7 @@ pub fn SetsContent() -> impl IntoView {
                                     }
                                 })
                             >
-                                {move || i18n.get_keys().sets().import_sets().inner().to_string().replacen("{}", &selected_sets.get().len().to_string(), 1)}
+                                {move || i18n.get_keys().sets().import_sets().inner().to_string().replace("{sets}", &format_set_count(i18n, selected_sets.get().len()))}
                             </Button>
                             <Button
                                 variant=ButtonVariant::Ghost

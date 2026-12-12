@@ -35,7 +35,18 @@
     "language_aria_label": "Chọn ngôn ngữ",
     "more_details": "Xem thêm",
     "username_placeholder": "Chúng tôi nên gọi bạn là gì?",
-    "choose_file": "Chọn tệp"
+    "choose_file": "Chọn tệp",
+    "counters": {
+      "word_one": "{count} từ",
+      "word_few": "{count} từ",
+      "word_many": "{count} từ",
+      "set_one": "{count} bộ",
+      "set_few": "{count} bộ",
+      "set_many": "{count} bộ",
+      "new_one": "{count} từ mới",
+      "new_few": "{count} từ mới",
+      "new_many": "{count} từ mới"
+    }
   },
   "app": {
     "logging_in": "Đang đăng nhập..."
@@ -231,16 +242,9 @@
     },
     "summary": {
       "title": "Sẵn sàng nhập",
-      "selected_count": "Đã chọn {sets_count} bộ, {words}",
+      "selected_count": "Đã chọn {sets}, {words}",
       "nothing_selected": "Chưa chọn gì để nhập",
-      "nothing_hint": "Quay lại các bước trước để chọn bộ thẻ",
-      "no_words_count": "0 từ",
-      "word_single": "{count} từ",
-      "word_dual": "{count} từ",
-      "word_plural": "{count} từ",
-      "set_single": "{count} bộ",
-      "set_dual": "{count} bộ",
-      "set_plural": "{count} bộ"
+      "nothing_hint": "Quay lại các bước trước để chọn bộ thẻ"
     }
   },
   "acquaintance": {
@@ -455,7 +459,7 @@
     "enter_japanese": "Nhập văn bản tiếng Nhật",
     "analyze": "Phân tích",
     "analyzing": "Đang phân tích...",
-    "found_words": "Tìm thấy {} từ ({} từ mới)",
+    "found_words": "Tìm thấy {words} ({new})",
     "cancel": "Hủy",
     "creating": "Đang tạo...",
     "add_selected": "Thêm mục đã chọn",
@@ -610,7 +614,7 @@
     "header": "Bộ thẻ",
     "all": "Tất cả",
     "import_set": "Nhập bộ thẻ",
-    "import_sets": "Nhập {} bộ",
+    "import_sets": "Nhập {sets}",
     "importing": "Đang nhập...",
     "import_button": "Nhập",
     "cancel": "Hủy",
@@ -618,10 +622,9 @@
     "loading_words": "Đang tải danh sách từ...",
     "loading_sets": "Đang tải danh sách từ...",
     "no_words": "Không có từ để nhập",
-    "found_words": "Tìm thấy {} từ: {} từ mới, {} sẽ bị bỏ qua, {} không có bản dịch",
+    "found_words": "Tìm thấy {words}: {new}, {skipped} sẽ bị bỏ qua, {untranslated} không có bản dịch",
     "tooltip_no_dictionary": "Không có trong từ điển — không thể nhập",
     "tooltip_duplicate_in_selection": "Một dạng khác của từ này đã có trong phần chọn",
-    "words_count": "{} từ",
     "search_sets": "Tìm bộ thẻ...",
     "all_types": "Mọi loại",
     "all_levels": "Mọi cấp độ",
