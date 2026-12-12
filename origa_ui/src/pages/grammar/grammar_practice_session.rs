@@ -361,7 +361,7 @@ pub fn GrammarPracticeSession(
                                 known_kanji=known_kanji.get_value()
                             />
                         }}
-                        <span class="kbd-hint ml-1">"[1]"</span>
+                        <span class="kbd-hint">"[1]"</span>
                     </button>
                     <button
                         class=move || option_class(1)
@@ -374,7 +374,7 @@ pub fn GrammarPracticeSession(
                                 known_kanji=known_kanji.get_value()
                             />
                         }}
-                        <span class="kbd-hint ml-1">"[2]"</span>
+                        <span class="kbd-hint">"[2]"</span>
                     </button>
                     <button
                         class=move || option_class(2)
@@ -387,7 +387,7 @@ pub fn GrammarPracticeSession(
                                 known_kanji=known_kanji.get_value()
                             />
                         }}
-                        <span class="kbd-hint ml-1">"[3]"</span>
+                        <span class="kbd-hint">"[3]"</span>
                     </button>
                     <button
                         class=move || option_class(3)
@@ -400,7 +400,7 @@ pub fn GrammarPracticeSession(
                                 known_kanji=known_kanji.get_value()
                             />
                         }}
-                        <span class="kbd-hint ml-1">"[4]"</span>
+                        <span class="kbd-hint">"[4]"</span>
                     </button>
                 </div>
 
