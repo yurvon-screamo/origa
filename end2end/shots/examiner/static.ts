@@ -3,7 +3,7 @@ import { basename, join } from "node:path";
 
 import { askD3 } from "./d3.ts";
 import {
-  checklistFingerprint,
+  examBase,
   isContextOverflow,
   mapVerdicts,
   questionSpecs,
@@ -179,27 +179,7 @@ export async function examStaticFrame(
   const numCtx = options.numCtx ?? DEFAULT_NUM_CTX;
   const ask = options.askD3Impl ?? askD3;
   const startedAt = Date.now();
-  const base = {
-    capturedAt: new Date().toISOString(),
-    screen: {
-      scenario: frame.scenario,
-      screen: frame.screen,
-      viewport: frame.viewport,
-      locale: frame.locale,
-      route: frame.route,
-      file: frame.file,
-      sha256: frame.sha256,
-      width: frame.width,
-      height: frame.height,
-      fullPage: frame.fullPage,
-    },
-    examiner: {
-      model: options.modelTag,
-      checklist: checklistFingerprint(),
-      numCtx,
-      threshold: plan.threshold,
-    },
-  };
+  const base = examBase(frame, options.modelTag, numCtx, plan.threshold);
   try {
     const data = await readFile(frame.file);
     assertPngPin(frame, data);
@@ -391,32 +371,29 @@ export function renderStaticReport(
   renderTier("Жёсткие находки", tiers.hard);
   renderTier("Мягкие находки", tiers.soft);
 
-  if (unanswered.length > 0) {
-    lines.push("## Вопросы без ответа", "");
-    for (const item of unanswered) {
-      lines.push(
-        `- \`${item.scenario}/${item.screen} [${item.viewport}]\`: ${item.questionLabel} (${item.questionId})`,
-      );
-    }
-    lines.push("");
-  }
-  if (tiers.errors.length > 0) {
-    lines.push("## Ошибки модели", "");
-    for (const record of tiers.errors) {
-      lines.push(
-        `- \`${record.screen.scenario}/${record.screen.screen} [${record.screen.viewport}]\`: ${record.error}`,
-      );
-    }
-    lines.push("");
-  }
-  if (skipped.length > 0) {
-    lines.push("## Вне тест-модели (не экзаменованы)", "");
-    for (const frame of skipped) {
-      lines.push(
-        `- \`${frame.scenario}/${frame.screen} [${frame.viewport}/${frame.locale}]\` — ${basename(frame.file)}`,
-      );
-    }
-    lines.push("");
-  }
+  pushListSection(lines, "Вопросы без ответа", unanswered, (item) =>
+    `\`${item.scenario}/${item.screen} [${item.viewport}]\`: ${item.questionLabel} (${item.questionId})`,
+  );
+  pushListSection(lines, "Ошибки модели", tiers.errors, (record) =>
+    `\`${record.screen.scenario}/${record.screen.screen} [${record.screen.viewport}]\`: ${record.error}`,
+  );
+  pushListSection(lines, "Вне тест-модели (не экзаменованы)", skipped, (frame) =>
+    `\`${frame.scenario}/${frame.screen} [${frame.viewport}/${frame.locale}]\` — ${basename(frame.file)}`,
+  );
   return `${lines.join("\n")}\n`;
+}
+
+/** Appends one `## title` bullet section (skipped when empty). */
+function pushListSection<T>(
+  lines: string[],
+  title: string,
+  items: readonly T[],
+  render: (item: T) => string,
+): void {
+  if (items.length === 0) return;
+  lines.push(`## ${title}`, "");
+  for (const item of items) {
+    lines.push(`- ${render(item)}`);
+  }
+  lines.push("");
 }

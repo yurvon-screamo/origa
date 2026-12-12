@@ -186,6 +186,39 @@ export function createExaminer(options: ExaminerOptions): Examiner {
   };
 }
 
+/** The screen facts every exam record carries (live entry or static frame). */
+export interface ExamScreenFacts {
+  readonly scenario: string;
+  readonly screen: string;
+  readonly viewport: string;
+  readonly locale: string;
+  readonly route: string;
+  readonly file: string;
+  readonly sha256: string;
+  readonly width: number;
+  readonly height: number;
+  readonly fullPage: boolean;
+}
+
+/** The provenance head of an exam record — shared by the live and static modes. */
+export function examBase(
+  facts: ExamScreenFacts,
+  modelTag: string,
+  numCtx: number,
+  threshold: number,
+): Pick<ExamRecord, "capturedAt" | "screen" | "examiner"> {
+  return {
+    capturedAt: new Date().toISOString(),
+    screen: { ...facts },
+    examiner: {
+      model: modelTag,
+      checklist: checklistFingerprint(),
+      numCtx,
+      threshold,
+    },
+  };
+}
+
 async function runExam(
   page: Page,
   entry: ShotEntry,
@@ -194,27 +227,7 @@ async function runExam(
   numCtx: number,
 ): Promise<ExamRecord> {
   const startedAt = Date.now();
-  const base = {
-    capturedAt: new Date().toISOString(),
-    screen: {
-      scenario: entry.scenario,
-      screen: entry.screen,
-      viewport: entry.viewport,
-      locale: entry.locale,
-      route: entry.route,
-      file: entry.file,
-      sha256: entry.sha256,
-      width: entry.width,
-      height: entry.height,
-      fullPage: entry.fullPage,
-    },
-    examiner: {
-      model: options.modelTag,
-      checklist: checklistFingerprint(),
-      numCtx,
-      threshold: plan.threshold,
-    },
-  };
+  const base = examBase(entry, options.modelTag, numCtx, plan.threshold);
 
   try {
     const nodes = (await page.evaluate(observeVisibleNodes)) as ObservedNode[];
