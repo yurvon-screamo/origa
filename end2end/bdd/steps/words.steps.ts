@@ -52,6 +52,34 @@ Then("результатов анализа одна строка", async ({ pag
   await wordsPage.expectSingleAnalyzedWord();
 });
 
+/**
+ * Семья «основа + い-форма» в одном вводе (uwuwu#1865): счётчик превью
+ * считает её одной новой карточкой, основа помечена дублем и не выбирается —
+ * заводится канон.
+ */
+Then(
+  "в превью одна новая карточка, а основа помечена дублем",
+  async ({ page }) => {
+    const wordsPage = new WordsPage(page);
+    await expect(page.getByTestId("words-drawer-preview")).toHaveText(
+      /Найдено 1 слов \(1 новых\)/,
+    );
+    await expect(wordsPage.analyzedWordItems).toHaveCount(2);
+    const baseRow = wordsPage.analyzedWordItems
+      .filter({ has: page.getByTestId("analyzed-duplicate-badge") })
+      .first();
+    const iformRow = wordsPage.analyzedWordItems
+      .filter({ hasNot: page.getByTestId("analyzed-duplicate-badge") })
+      .first();
+    await expect(baseRow).toContainText(
+      "Другая форма этого слова уже есть во вводе",
+    );
+    await expect(iformRow).toContainText("Новое слово");
+    await expect(baseRow.locator('input[type="checkbox"]')).not.toBeChecked();
+    await expect(iformRow.locator('input[type="checkbox"]')).toBeChecked();
+  },
+);
+
 Then(
   "среди результатов анализа есть слово {string}",
   async ({ page }, word: string) => {
@@ -428,6 +456,66 @@ Given(
   "в колоде пользователя четыре написания одного слова с разными отзывами",
   async ({ page }) => {
     await seedHistoricalDeck(page, HISTORICAL_FORMS, 1);
+  },
+);
+
+// Историческая пара «основа + い-форма» (uwuwu#1865): старая сборка писала
+// обе карточки. Память сильнее у основы, чтобы перенос памяти был виден.
+Given(
+  "в колоде пользователя историческая пара {string} и {string} с разными отзывами",
+  async ({ page }, base: string, canonical: string) => {
+    await seedHistoricalDeck(
+      page,
+      [
+        {
+          id: "01JCA000000000000000000011",
+          word: base,
+          reps: 5,
+          stability: 5.0,
+        },
+        {
+          id: "01JCA000000000000000000012",
+          word: canonical,
+          reps: 1,
+          stability: 2.0,
+        },
+      ],
+      1,
+    );
+  },
+);
+
+Then(
+  "после старта в сохранённой колоде одна карточка {string} с объединённой памятью",
+  async ({ page }, word: string) => {
+    await expect
+      .poll(
+        async () => {
+          const stored = await readStoredUser(page).catch(() => null);
+          return stored
+            ? persistedCards(stored.value).filter(
+                (card) => card.card?.Vocabulary,
+              ).length
+            : -1;
+        },
+        { timeout: 8_000, message: "first startup must keep the merged deck" },
+      )
+      .toBe(1);
+
+    const stored = await readStoredUser(page);
+    const vocabulary = persistedCards(stored.value).filter(
+      (card) => card.card?.Vocabulary,
+    );
+    expect(vocabulary).toHaveLength(1);
+    const card = vocabulary[0];
+    expect(card.card?.Vocabulary?.word?.text).toBe(word);
+    // The canonical card is the weakest seed; both reps and the newest FSRS
+    // state must come from the losing surface.
+    expect(card.memory_history?.reps).toBe(5);
+    expect(card.memory_history?.current_state?.stability?.value).toBeCloseTo(
+      5.0,
+      2,
+    );
   },
 );
 

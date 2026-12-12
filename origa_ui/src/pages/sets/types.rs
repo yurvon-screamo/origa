@@ -2,9 +2,15 @@
 pub struct PreviewWord {
     pub word: String,
     pub meaning: Option<String>,
-    /// Import-path classification (see `WordImportOutcome`): drives the
-    /// status icon, the tooltip, and whether the word is selectable.
+    /// Import-path classification for the current selection (see
+    /// `WordImportOutcome`): drives the status icon, the tooltip, and
+    /// whether the word is selectable.
     pub outcome: origa::domain::WordImportOutcome,
+    /// Classification of the word alone, before the selection collapse.
+    pub base_outcome: origa::domain::WordImportOutcome,
+    /// Dictionary lemma; the selection collapse groups rows by its canonical
+    /// form.
+    pub lemma: Option<String>,
     pub set_id: String,
     pub set_title: String,
 }

@@ -5,7 +5,7 @@ mod furigana_annotator;
 pub mod furigana_context;
 mod furigana_tokens;
 pub(crate) mod grammar;
-mod import_preview;
+pub(crate) mod import_preview;
 pub mod insights;
 mod japanese;
 mod jft_cando;
@@ -40,7 +40,9 @@ pub use grammar::quiz_generation::{
     generate_grammar_practice_questions,
 };
 pub use grammar::{detect_format_map_rules, detect_grammar_rules_in_text, detect_keyword_rules};
-pub use import_preview::{WordImportClassifier, WordImportOutcome, WordImportPreview};
+pub use import_preview::{
+    WordImportClassifier, WordImportOutcome, WordImportPreview, resolve_selection_outcomes,
+};
 pub use japanese::{JapaneseChar, JapaneseText};
 pub use japanese::{hiragana_to_katakana, katakana_to_hiragana, split_japanese_sentences};
 pub use jft_cando::{
@@ -58,8 +60,9 @@ pub use knowledge::{
     LessonRandomizer, LessonViewGenerator, MAX_LESSON_SIZE, MultiQuizResult, PhraseCard, QuizCard,
     QuizMode, QuizOption, StudyCard, VocabularyCard, WORD_ALIASES, WORD_CANDIDATES,
     WordIdentityCleanupReport, WordIdentityScanGroup, WordIdentityScanReport, WordKey, YesNoCard,
-    diagnose_empty_lesson, estimate_completion_date, install_precompute_for_cards,
-    refresh_phrase_views, scan_duplicate_cards, word_key,
+    canonical_surface, diagnose_empty_lesson, estimate_completion_date,
+    install_precompute_for_cards, keeps_in_batch, refresh_phrase_views, scan_duplicate_cards,
+    variants_of, word_key,
 };
 pub(crate) use knowledge::{
     CreateFromTextResult, MAX_COMPANION_WORDS, distribute_new_cards, jlpt_sort_key,

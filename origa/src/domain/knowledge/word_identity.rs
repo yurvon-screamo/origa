@@ -153,9 +153,30 @@ pub(super) fn resolve_example_groups(
 
     for ((key, sentence_id), mut ids) in groups {
         ids.sort_unstable();
-        let winner = ids[0];
+        // An example follows its word onto the checked key only together
+        // with a real vocabulary merge: a card under the canonical spelling
+        // must exist. Otherwise the surviving example stays as typed —
+        // rebasing would attach it to a word the deck does not own, and the
+        // companion pass would then create a second example.
+        let can_rebase = has_vocabulary_card(set, &key);
+        // The winner is the example under a surface the family card owns,
+        // whatever the rebase verdict: with a lone variant card the own
+        // example must survive, otherwise the competitors rebase into an
+        // orphan and the companion pass creates a second example.
+        let winner = ids
+            .iter()
+            .copied()
+            .find(|id| {
+                set.get_card(*id).is_some_and(|sc| {
+                    matches!(sc.card(), Card::Example(example) if has_vocabulary_card(set, example.word()))
+                })
+            })
+            .unwrap_or(ids[0]);
         for loser in ids.iter().copied().filter(|id| *id != winner) {
             remove_into_winner(set, winner, loser, report);
+        }
+        if !can_rebase {
+            continue;
         }
         if let Some(winner_card) = set.study_cards.get_mut(&winner) {
             let Card::Example(example) = winner_card.card() else {
@@ -167,6 +188,12 @@ pub(super) fn resolve_example_groups(
             }
         }
     }
+}
+
+fn has_vocabulary_card(set: &super::KnowledgeSet, surface: &str) -> bool {
+    set.study_cards().iter().any(
+        |(_, sc)| matches!(sc.card(), Card::Vocabulary(vocab) if vocab.word().text() == surface),
+    )
 }
 
 fn remove_into_winner(

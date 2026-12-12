@@ -153,6 +153,13 @@ A PR that changes the interface captures against a base and writes a proof:
 `npm run shots -- capture --scenario home,... --label store-refresh --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`.
 The harness pins `Date.prototype.getHours` and the displayed user name so the greeting does not vary between runs; the wall clock itself is untouched, so due dates still work. Pixels are compared with the tracked frames by their digest without the `origa-proof` chunk: only changed frames enter the registry and the index, the rest stay byte-for-byte. A second run with the same `--base`/`--proof` merges verdicts into one file. The gate contract lives in `docs/store-screenshots/README.md`.
 
+Upload facts follow one rule: `capture` without `--upload` keeps the link a
+previous publication left in the registry — the marketing team still reaches
+the old picture — while `shots -- index` drops a link whose `uploadedSha256`
+no longer matches the entry's `sha256`: the index must not advertise a frame
+the repository no longer holds. Publishing (`--upload`) writes all three
+fields together.
+
 `--run` читает печать `origa-proof` (commit/screen) из байтов PNG и сверяет её с HEAD чекаута по родству и между кадрами; поле `commit` манифеста информационное. Кадр без печати, с расходящимся sha256 или отрицательная запись (пустой `file`, маркер не установился) красный. Каждый `sink.shot(name, { marker })` обязан назвать test-id (или `css=`-селектор): синк ждёт сплеш detached и маркер видимым с порогом 0.8×min(бокс, вьюпорт), снимает с `animations: "disabled"`. Гейт не читает маркер напрямую — только отрицательную запись. Печать не защищает от перепечатки PNG; `--base-url`/dist печатают HEAD чекаута, а не снятый бандл.
 
 `capture` checks the environment first (`shots/preflight.ts`): a missing

@@ -1591,6 +1591,8 @@ fn favorite_card_appears_once_when_due_known() {
     );
 }
 
+mod identity_tests;
+
 mod companion_vocab_cards {
     use super::*;
     use crate::corpus::real_dictionaries_or_skip;
@@ -1704,27 +1706,6 @@ mod companion_vocab_cards {
             .filter(|study| matches!(study.card(), Card::Vocabulary(card) if card.word().text() == "食べる"))
             .count();
         assert_eq!(matching, 1);
-    }
-
-    #[test]
-    fn create_card_accepts_canonical_next_to_historical_variant() {
-        // Arrange
-        let mut knowledge_set = KnowledgeSet::new();
-        knowledge_set
-            .study_cards
-            .insert(ulid::Ulid::new(), StudyCard::new(create_vocab_card("祭り")));
-
-        // Act
-        let canonical = create_vocab_card("祭");
-        let added = knowledge_set.create_card(canonical.clone());
-        let variant = knowledge_set.create_card(create_vocab_card("祭り"));
-
-        // Assert
-        assert!(
-            added.is_ok(),
-            "canonical word must not be blocked by a variant"
-        );
-        assert!(matches!(variant, Err(OrigaError::DuplicateCard { .. })));
     }
 
     #[test]
@@ -2704,54 +2685,6 @@ fn merge_transfers_loser_memory_when_winner_arrives_with_the_tombstone() {
 }
 
 #[test]
-fn cleanup_rebases_a_single_example_card_and_counts_it() {
-    // Arrange
-    let mut set = KnowledgeSet::new();
-    set.study_cards.insert(
-        ulid::Ulid::new(),
-        StudyCard::new(Card::Example(ExampleCard::new("祭り", 7))),
-    );
-
-    // Act
-    let report = set.cleanup_word_identity();
-
-    // Assert
-    assert_eq!(report.groups_merged, 0);
-    assert_eq!(report.examples_rebased, 1);
-    let example = set.study_cards().values().next().unwrap();
-    assert!(
-        matches!(example.card(), Card::Example(card) if card.word() == "祭" && card.sentence_id() == 7)
-    );
-}
-
-#[test]
-fn cleanup_resolves_duplicate_example_cards_by_key_and_sentence_id() {
-    // Arrange
-    let mut set = KnowledgeSet::new();
-    let first = ulid::Ulid::new();
-    let second = ulid::Ulid::new();
-    set.study_cards.insert(
-        first,
-        StudyCard::new(Card::Example(ExampleCard::new("祭り", 7))),
-    );
-    set.study_cards.insert(
-        second,
-        StudyCard::new(Card::Example(ExampleCard::new("祭", 7))),
-    );
-
-    // Act
-    let report = set.cleanup_word_identity();
-
-    // Assert
-    let winner = first.min(second);
-    let loser = first.max(second);
-    assert_eq!(report.removed, vec![loser]);
-    assert!(set.deleted_cards().contains(&loser));
-    assert!(set.study_cards().contains_key(&winner));
-    assert_eq!(set.study_cards().len(), 1);
-}
-
-#[test]
 fn deleting_a_companion_suppresses_its_key_variant_on_recreation() {
     real_dictionaries_or_skip!();
 
@@ -2798,7 +2731,7 @@ fn bulk_import_rejects_variant_when_canonical_exists() {
 }
 
 #[test]
-fn bulk_import_accepts_canonical_when_only_a_variant_exists() {
+fn bulk_import_rejects_the_canonical_when_only_a_variant_exists() {
     // Arrange
     let mut set = KnowledgeSet::new();
     set.study_cards
@@ -2809,9 +2742,9 @@ fn bulk_import_accepts_canonical_when_only_a_variant_exists() {
     let added = set.create_card(create_vocab_card("祭"));
 
     // Assert
-    assert!(added.is_ok());
+    assert!(matches!(added, Err(OrigaError::DuplicateCard { .. })));
     set.end_bulk_import();
-    assert_eq!(set.study_cards().len(), 2);
+    assert_eq!(set.study_cards().len(), 1);
 }
 
 #[test]

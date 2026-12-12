@@ -305,6 +305,58 @@ async fn preview_stage_with_analysis_selection_leaves_known_word_unchecked_and_b
     );
 }
 
+/// Пара «основа + い-форма» в одном вводе: счётчики модалки считают
+/// семью один раз («найдено 1 / новых 1»), строка-дубль не выбирается.
+#[wasm_bindgen_test]
+async fn preview_stage_counts_a_family_once_and_leaves_the_duplicate_unchecked() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, move || {
+        let mut iform = analyzed_word(false, Some("синий".to_string()));
+        iform.base_form = "青い".to_string();
+        let words = vec![duplicate_word("青"), iform];
+        let selected: RwSignal<HashSet<String>> = RwSignal::new(addable_base_forms(&words));
+        assert_eq!(
+            selected.get_untracked(),
+            HashSet::from(["青い".to_string()]),
+            "only the canonical surface is addable"
+        );
+        view! {
+            <PreviewStage
+                analyzed_words=words
+                selected_words=selected
+                known_kanji=HashSet::new()
+                is_creating=RwSignal::new(false)
+                on_word_toggle=Callback::new(|_| {})
+                on_cancel=Callback::new(|_: MouseEvent| {})
+                on_create=Callback::new(|_| {})
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let summary = wrapper
+        .query_selector("[data-testid=\"words-drawer-preview\"]")
+        .expect("query selector must be valid")
+        .expect("the preview container must render");
+    let text = summary.text_content().unwrap_or_default();
+    assert!(
+        text.contains("Found 1 words (1 new)"),
+        "the summary must count the family once, got: {text}"
+    );
+    let nodes = wrapper
+        .query_selector_all("[data-testid=\"words-drawer-item\"] input[type=\"checkbox\"]")
+        .expect("query selector must be valid");
+    assert_eq!(nodes.length(), 2, "two rows render a checkbox");
+    let checkboxes: Vec<web_sys::HtmlInputElement> = (0..nodes.length())
+        .filter_map(|index| nodes.item(index))
+        .map(|node| node.unchecked_into::<web_sys::HtmlInputElement>())
+        .collect();
+    assert_eq!(checkboxes.len(), 2);
+    assert!(!checkboxes[0].checked(), "the duplicate row is unchecked");
+    assert!(checkboxes[1].checked(), "the canonical row is checked");
+}
+
 #[wasm_bindgen_test]
 async fn add_button_is_enabled_when_a_new_word_is_selected() {
     let wrapper = create_wrapper();
@@ -407,6 +459,19 @@ fn analyzed_word(known: bool, meaning: Option<String>) -> AnalyzedWord {
         is_known: known,
         meaning,
         is_counter: false,
+        duplicate_in_selection: false,
+    }
+}
+
+fn duplicate_word(base_form: &str) -> AnalyzedWord {
+    AnalyzedWord {
+        base_form: base_form.to_string(),
+        reading: String::new(),
+        part_of_speech: origa::domain::PartOfSpeech::Noun,
+        is_known: false,
+        meaning: Some("значение".to_string()),
+        is_counter: false,
+        duplicate_in_selection: true,
     }
 }
 

@@ -14,7 +14,7 @@
   "commit": "57005b9ba188557ecd07f041290863fdb95d1f9e",
   "baseURL": "http://localhost:2302",
   "cdnBaseUrl": "http://localhost:8962",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup--token-popup-report--desktop-12c0ff1c.png",
-  "uploadedSha256": "12c0ff1c4bb9977fb9783b921ace79787e6bda408bac07898df37fcee2304d99",
-  "uploadedAt": "2026-12-04T10:37:58.471Z"
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }

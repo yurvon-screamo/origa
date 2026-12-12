@@ -68,11 +68,13 @@ export const wordsAddScenario: ShotScenario = {
     await expect(page.getByTestId("words-drawer-textarea")).toBeVisible({
       timeout: 10_000,
     });
-    await page.getByTestId("words-drawer-textarea").fill("本");
+    // A base + い-form pair in one input (uwuwu#1865): the family is
+    // counted once and the base row is marked as a selection duplicate.
+    await page.getByTestId("words-drawer-textarea").fill("青 青い");
     await page.getByTestId("words-drawer-analyze-btn").click();
-    await expect(page.getByTestId("words-drawer-item").first()).toBeVisible({
+    await expect(page.getByTestId("analyzed-duplicate-badge")).toBeVisible({
       timeout: 30_000,
     });
-    await sink.shot("words-add-preview", { marker: "words-drawer-item" });
+    await sink.shot("words-add-preview", { marker: "words-drawer-preview" });
   },
 };

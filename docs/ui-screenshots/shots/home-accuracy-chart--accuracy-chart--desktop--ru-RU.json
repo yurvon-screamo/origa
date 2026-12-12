@@ -14,7 +14,7 @@
   "commit": "04f3d76306d2bcf537312d1ebc0905220cb09d16",
   "baseURL": "http://localhost:1420",
   "cdnBaseUrl": "http://localhost:8080",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2098-final/home-accuracy-chart--accuracy-chart--desktop-b34b3aaf.png",
-  "uploadedSha256": "b34b3aaf85cfbe53ab825324e8fb514b8a89f310a573a122ed6212c6311d98da",
-  "uploadedAt": "2026-12-08T20:13:11.283Z"
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }
