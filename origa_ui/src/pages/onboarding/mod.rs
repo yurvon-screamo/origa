@@ -563,25 +563,8 @@ pub fn Onboarding() -> impl IntoView {
                                 })
                                 test_id=Signal::derive(|| "onboarding-confirm".to_string())
                                 class=Signal::derive(|| "onboarding-confirm-modal".to_string())
-                            >
-                                <div class="flex flex-col gap-4">
-                                    <Text size=TextSize::Small variant=TypographyVariant::Muted>
-                                        {move || {
-                                            let locale = i18n.get_locale();
-                                            match pending_scoring_action.get() {
-                                                Some(PendingAction::KnowAll) => {
-                                                    td_string!(locale, onboarding.scoring.know_all_confirm_body).to_string()
-                                                },
-                                                Some(PendingAction::Skip) => {
-                                                    td_string!(locale, onboarding.scoring.skip_confirm_body).to_string()
-                                                },
-                                                Some(PendingAction::IntroSkip) => {
-                                                    td_string!(locale, onboarding.intro.skip_confirm_body).to_string()
-                                                },
-                                                None => String::new(),
-                                            }
-                                        }}
-                                    </Text>
+                                footer=std::sync::Arc::new(move || {
+                                    view! {
                                     <div class="flex justify-end gap-3 onboarding-confirm-actions">
                                         <Button
                                             variant=ButtonVariant::Ghost
@@ -630,6 +613,28 @@ pub fn Onboarding() -> impl IntoView {
                                             }}
                                         </Button>
                                     </div>
+                                    }
+                                    .into_any()
+                                })
+                            >
+                                <div class="flex flex-col gap-4">
+                                    <Text size=TextSize::Small variant=TypographyVariant::Muted>
+                                        {move || {
+                                            let locale = i18n.get_locale();
+                                            match pending_scoring_action.get() {
+                                                Some(PendingAction::KnowAll) => {
+                                                    td_string!(locale, onboarding.scoring.know_all_confirm_body).to_string()
+                                                },
+                                                Some(PendingAction::Skip) => {
+                                                    td_string!(locale, onboarding.scoring.skip_confirm_body).to_string()
+                                                },
+                                                Some(PendingAction::IntroSkip) => {
+                                                    td_string!(locale, onboarding.intro.skip_confirm_body).to_string()
+                                                },
+                                                None => String::new(),
+                                            }
+                                        }}
+                                    </Text>
                                 </div>
                             </Modal>
 
