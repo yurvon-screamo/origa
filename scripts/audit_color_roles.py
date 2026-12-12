@@ -18,6 +18,11 @@ their shares are not comparable with viewport frames of the same screen.
 
 Usage:
     python3 scripts/audit_color_roles.py --out /tmp/audit.json --md /tmp/audit.md
+
+The registry is mixed-provenance (frames captured on many commits), so meta
+deliberately carries no single capture commit: the per-frame ``commit`` field
+in each record is the provenance. A missing or empty registry directory is a
+loud error, never a zero-frame report.
 """
 
 from __future__ import annotations
@@ -213,10 +218,37 @@ def histogram_entries(png: Path, tool: str) -> list[tuple[tuple[int, int, int], 
     return parse_histogram_output(proc.stdout)
 
 
+# Registry record contract: every shots/*.json record must carry these fields.
+# fullPage in particular has no safe default: a missing flag would silently
+# pull fullPage frames into the viewport aggregates.
+REQUIRED_RECORD_FIELDS = (
+    "scenario",
+    "screen",
+    "viewport",
+    "locale",
+    "route",
+    "commit",
+    "fullPage",
+)
+
+
 def build_report(shots_dir: Path, images_dir: Path, tool: str) -> dict:
+    if not shots_dir.is_dir():
+        raise SystemExit(f"shots registry directory not found: {shots_dir}")
+    if not images_dir.is_dir():
+        raise SystemExit(f"images directory not found: {images_dir}")
+    record_paths = sorted(shots_dir.glob("*.json"))
+    if not record_paths:
+        raise SystemExit(f"shots registry is empty (no *.json records): {shots_dir}")
     records = []
-    for record_path in sorted(shots_dir.glob("*.json")):
+    for record_path in record_paths:
         record = json.loads(record_path.read_text(encoding="utf-8"))
+        missing = [f for f in REQUIRED_RECORD_FIELDS if f not in record]
+        if missing:
+            raise SystemExit(
+                f"registry record {record_path.name} misses required fields: "
+                + ", ".join(missing)
+            )
         png = images_dir / (record_path.stem + ".png")
         if not png.exists():
             raise SystemExit(f"missing image for registry record: {png}")
@@ -224,13 +256,13 @@ def build_report(shots_dir: Path, images_dir: Path, tool: str) -> dict:
         records.append(
             {
                 "file": png.name,
-                "scenario": record.get("scenario", ""),
-                "screen": record.get("screen", ""),
-                "viewport": record.get("viewport", ""),
-                "locale": record.get("locale", ""),
-                "route": record.get("route", ""),
-                "commit": record.get("commit", ""),
-                "fullPage": bool(record.get("fullPage", False)),
+                "scenario": record["scenario"],
+                "screen": record["screen"],
+                "viewport": record["viewport"],
+                "locale": record["locale"],
+                "route": record["route"],
+                "commit": record["commit"],
+                "fullPage": bool(record["fullPage"]),
                 **metrics,
             }
         )

@@ -152,10 +152,60 @@ def test_aggregate_excludes_fullpage_and_low_confidence():
     reason="probe frames not present in this checkout",
 )
 @pytest.mark.parametrize(
-    "png, surfaces, accent",
-    [(PROBE_DESKTOP, 96.5, 0.7), (PROBE_MOBILE, 94.3, 2.2)],
+    "png, surfaces, accent, exact, delta3",
+    [(PROBE_DESKTOP, 96.5, 0.7, 75.4, 81.1), (PROBE_MOBILE, 94.3, 2.2, 76.9, 82.2)],
 )
-def test_golden_probe_frames(png, surfaces, accent):
+def test_golden_probe_frames(png, surfaces, accent, exact, delta3):
     metrics = audit.classify_histogram(audit.histogram_entries(png, TOOL))
     assert metrics["surfaces_pct"] == pytest.approx(surfaces, abs=0.2)
     assert metrics["role_pct"]["accent"] == pytest.approx(accent, abs=0.2)
+    assert metrics["exact_pct"] == pytest.approx(exact, abs=0.2)
+    assert metrics["delta3_pct"] == pytest.approx(delta3, abs=0.2)
+
+
+def test_flag_boundaries_are_pinned():
+    # V1 is strict: accent exactly 10% of frame does not fire.
+    m = audit.classify_histogram([(rgb("#fdfbf7"), 9000), (rgb("#a65d3f"), 1000)])
+    assert m["role_pct"]["accent"] == pytest.approx(10.0)
+    assert "V1" not in m["flags"]
+    # V2 is strict: paper exactly 60% within surfaces does not fire.
+    m = audit.classify_histogram([(rgb("#fdfbf7"), 6000), (rgb("#f7f4ee"), 4000)])
+    assert m["paper_within_surfaces_pct"] == pytest.approx(60.0)
+    assert "V2" not in m["flags"]
+    # V3 is inclusive: secondary exactly equal to paper fires.
+    m = audit.classify_histogram([(rgb("#fdfbf7"), 5000), (rgb("#f7f4ee"), 5000)])
+    assert m["secondary_within_surfaces_pct"] == pytest.approx(
+        m["paper_within_surfaces_pct"]
+    )
+    assert "V3" in m["flags"]
+
+
+def test_build_report_refuses_missing_registry_dir(tmp_path):
+    with pytest.raises(SystemExit, match="not found"):
+        audit.build_report(tmp_path / "nope", tmp_path, "magick")
+
+
+def test_build_report_refuses_empty_registry_dir(tmp_path):
+    shots = tmp_path / "shots"
+    shots.mkdir()
+    with pytest.raises(SystemExit, match="empty"):
+        audit.build_report(shots, tmp_path, "magick")
+
+
+def test_build_report_refuses_record_missing_required_field(tmp_path):
+    import json
+
+    shots = tmp_path / "shots"
+    shots.mkdir()
+    record = {
+        "scenario": "s",
+        "screen": "x",
+        "viewport": "desktop",
+        "locale": "ru-RU",
+        "route": "/",
+        "commit": "abc",
+        # fullPage deliberately absent: no safe default exists for it.
+    }
+    (shots / "one.json").write_text(json.dumps(record), encoding="utf-8")
+    with pytest.raises(SystemExit, match="fullPage"):
+        audit.build_report(shots, tmp_path, "magick")
