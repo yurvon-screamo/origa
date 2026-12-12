@@ -1,4 +1,11 @@
 mod auth_store;
+// Secure auth KV backends (uwuwu#1903): AndroidKeyStore (Kotlin
+// SecureAuthKv over JNI) and iOS Keychain FFI. Desktop keeps the plugin
+// store backend in auth_store itself.
+#[cfg(target_os = "android")]
+mod secure_kv_android;
+#[cfg(target_os = "ios")]
+mod secure_kv_ios;
 // Anonymous installation identifier for Sentry release-health sessions
 // (see the ADR-036 addendum). Plain std::fs helpers — no AppHandle — so
 // the module stays unit-testable.
