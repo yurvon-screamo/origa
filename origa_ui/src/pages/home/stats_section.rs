@@ -40,7 +40,17 @@ pub fn StatsSection(
                         td_string!(locale, home.stats_section_title)
                     }}
                 </span>
-                <span class="text-sm transition-transform" class:rotate-180=expanded aria-hidden="true">
+                <span
+                    class="text-sm transition-transform"
+                    style=move || {
+                        if expanded.get() {
+                            "transform: rotate(180deg);"
+                        } else {
+                            "transform: rotate(0deg);"
+                        }
+                    }
+                    aria-hidden="true"
+                >
                     "▼"
                 </span>
             </button>
