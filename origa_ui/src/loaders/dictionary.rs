@@ -17,21 +17,70 @@ use origa::traits::CdnProvider;
 /// gate on this instead. 0 = idle, 1 = loading, 2 = ready, 3 = failed.
 static TOKENIZER_STATE: AtomicU8 = AtomicU8::new(0);
 
-const TOKENIZER_IDLE: u8 = 0;
-const TOKENIZER_LOADING: u8 = 1;
-const TOKENIZER_READY: u8 = 2;
-const TOKENIZER_FAILED: u8 = 3;
+pub(crate) const TOKENIZER_IDLE: u8 = 0;
+pub(crate) const TOKENIZER_LOADING: u8 = 1;
+pub(crate) const TOKENIZER_READY: u8 = 2;
+pub(crate) const TOKENIZER_FAILED: u8 = 3;
 
-/// Awaits tokenizer readiness, loading it on demand. Concurrent callers
-/// coalesce onto the in-flight load (yield-loop wait); a caller arriving
-/// after a failed load retries it.
-pub async fn ensure_tokenizer_loaded() -> Result<(), OrigaError> {
-    if is_dictionary_loaded() {
-        TOKENIZER_STATE.store(TOKENIZER_READY, Ordering::Relaxed);
-        return Ok(());
+/// Test seam (uwuwu#2250): when set, the cell replaces the effective
+/// tokenizer state in EVERY readiness decision of this module — the
+/// entry check, the waiter loop and the `load_dictionary` early exit —
+/// so a neighbour test that already warmed the process-wide `OnceLock`
+/// dictionary cannot return `Ok` past a forced state. `u8::MAX` means
+/// no override. Writes go to both the cell and the real state, so the
+/// peek below observes exactly what a (buggy) writer would publish.
+#[cfg(all(test, target_arch = "wasm32"))]
+static TOKENIZER_TEST_STATE: AtomicU8 = AtomicU8::new(u8::MAX);
+
+#[cfg(all(test, target_arch = "wasm32"))]
+fn test_state_override() -> Option<u8> {
+    let value = TOKENIZER_TEST_STATE.load(Ordering::Acquire);
+    (value != u8::MAX).then_some(value)
+}
+
+#[cfg(not(all(test, target_arch = "wasm32")))]
+fn test_state_override() -> Option<u8> {
+    None
+}
+
+/// Effective lifecycle state: the test cell when forced, otherwise the
+/// real `TOKENIZER_STATE`.
+fn effective_tokenizer_state() -> u8 {
+    test_state_override().unwrap_or_else(|| TOKENIZER_STATE.load(Ordering::Acquire))
+}
+
+/// Whether the dictionary counts as ready. A forced test state is
+/// authoritative — in particular a forced LOADING/FAILED reads as not
+/// ready even when the `OnceLock` segmenter is already warmed.
+fn tokenizer_ready() -> bool {
+    effective_tokenizer_state() == TOKENIZER_READY
+        || (test_state_override().is_none() && is_dictionary_loaded())
+}
+
+fn set_tokenizer_state(state: u8, ordering: Ordering) {
+    #[cfg(all(test, target_arch = "wasm32"))]
+    if test_state_override().is_some() {
+        TOKENIZER_TEST_STATE.store(state, ordering);
     }
+    TOKENIZER_STATE.store(state, ordering);
+}
 
-    let took_over = TOKENIZER_STATE
+/// Claims the load-owner role from IDLE or FAILED (the only states a
+/// fresh attempt may start from); any other state means another task
+/// owns the load. Under a forced test state the claim is simulated
+/// against the effective state — the real atomic may hold READY from
+/// a neighbour's warmup while the cell says FAILED.
+fn try_claim_tokenizer_load() -> bool {
+    if test_state_override().is_some() {
+        return match effective_tokenizer_state() {
+            TOKENIZER_IDLE | TOKENIZER_FAILED => {
+                set_tokenizer_state(TOKENIZER_LOADING, Ordering::Release);
+                true
+            },
+            _ => false,
+        };
+    }
+    TOKENIZER_STATE
         .compare_exchange(
             TOKENIZER_IDLE,
             TOKENIZER_LOADING,
@@ -46,10 +95,68 @@ pub async fn ensure_tokenizer_loaded() -> Result<(), OrigaError> {
                 Ordering::AcqRel,
                 Ordering::Acquire,
             )
-            .is_ok();
-    if took_over {
+            .is_ok()
+}
+
+/// RAII restore for [`force_tokenizer_state_for_test`]: dropping the
+/// guard returns the cell and the real state to their pre-test values,
+/// so no neighbour test in the group session observes the forced state
+/// (the `UnreachableGuard` precedent in `kanji_drawing_wasm_tests`).
+#[cfg(all(test, target_arch = "wasm32"))]
+pub(crate) struct TokenizerStateTestGuard {
+    prev_override: u8,
+    prev_real: u8,
+}
+
+#[cfg(all(test, target_arch = "wasm32"))]
+impl Drop for TokenizerStateTestGuard {
+    fn drop(&mut self) {
+        TOKENIZER_TEST_STATE.store(self.prev_override, Ordering::Release);
+        TOKENIZER_STATE.store(self.prev_real, Ordering::Release);
+    }
+}
+
+/// Forces the effective tokenizer state for one test; the returned
+/// guard restores both cells on drop.
+#[cfg(all(test, target_arch = "wasm32"))]
+pub(crate) fn force_tokenizer_state_for_test(state: u8) -> TokenizerStateTestGuard {
+    let guard = TokenizerStateTestGuard {
+        prev_override: TOKENIZER_TEST_STATE.load(Ordering::Acquire),
+        prev_real: TOKENIZER_STATE.load(Ordering::Acquire),
+    };
+    TOKENIZER_TEST_STATE.store(state, Ordering::Release);
+    guard
+}
+
+/// Reads the effective state a production writer would publish to —
+/// the same value every readiness decision in this module observes.
+#[cfg(all(test, target_arch = "wasm32"))]
+pub(crate) fn peek_tokenizer_state_for_test() -> u8 {
+    effective_tokenizer_state()
+}
+
+/// Publishes a terminal state into the forced cell (and the real
+/// state) — the exit ramp for a test that parked a background waiter
+/// in the loader loop: without it the detached waiter would spin on
+/// `yield_to_browser` for the rest of the group session after the
+/// guard drops (uwuwu#2250 review Low).
+#[cfg(all(test, target_arch = "wasm32"))]
+pub(crate) fn set_tokenizer_state_for_test(state: u8) {
+    set_tokenizer_state(state, Ordering::Release);
+}
+
+/// Awaits tokenizer readiness, loading it on demand. Concurrent callers
+/// coalesce onto the in-flight load (yield-loop wait); a caller arriving
+/// after a failed load retries it.
+pub async fn ensure_tokenizer_loaded() -> Result<(), OrigaError> {
+    if tokenizer_ready() {
+        set_tokenizer_state(TOKENIZER_READY, Ordering::Relaxed);
+        return Ok(());
+    }
+
+    if try_claim_tokenizer_load() {
         let result = load_dictionary().await;
-        TOKENIZER_STATE.store(
+        set_tokenizer_state(
             if result.is_ok() {
                 TOKENIZER_READY
             } else {
@@ -65,11 +172,11 @@ pub async fn ensure_tokenizer_loaded() -> Result<(), OrigaError> {
     // retries).
     loop {
         yield_to_browser().await;
-        if is_dictionary_loaded() {
-            TOKENIZER_STATE.store(TOKENIZER_READY, Ordering::Relaxed);
+        if tokenizer_ready() {
+            set_tokenizer_state(TOKENIZER_READY, Ordering::Relaxed);
             return Ok(());
         }
-        match TOKENIZER_STATE.load(Ordering::Acquire) {
+        match effective_tokenizer_state() {
             TOKENIZER_READY => return Ok(()),
             TOKENIZER_FAILED => {
                 return Err(OrigaError::TokenizerError {
@@ -86,10 +193,10 @@ pub async fn ensure_tokenizer_loaded() -> Result<(), OrigaError> {
 /// loaded for the process — `OnceLock` semantics). Called on logout so a
 /// fresh session re-attempts after a transient failure.
 pub fn reset_tokenizer_lifecycle() {
-    if is_dictionary_loaded() {
-        TOKENIZER_STATE.store(TOKENIZER_READY, Ordering::Relaxed);
+    if tokenizer_ready() {
+        set_tokenizer_state(TOKENIZER_READY, Ordering::Relaxed);
     } else {
-        TOKENIZER_STATE.store(TOKENIZER_IDLE, Ordering::Relaxed);
+        set_tokenizer_state(TOKENIZER_IDLE, Ordering::Relaxed);
     }
 }
 
@@ -145,7 +252,7 @@ fn is_inflatable(file_name: &str) -> bool {
 /// Peak WASM heap stays bounded by `sum(raw processed so far) + deflated
 /// current file + its transient JS copy during the cache write`.
 pub async fn load_dictionary() -> Result<(), OrigaError> {
-    if is_dictionary_loaded() {
+    if tokenizer_ready() {
         tracing::debug!("📖 Dictionary already loaded");
         return Ok(());
     }
