@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 515306,
-  "sha256": "6d752788763e08b057b35d09c466d9525c4132e8be637c9403000bf12f9ea0d5",
-  "capturedAt": "2026-12-11T16:20:28.883Z",
-  "commit": "f2e94450742561ee58af2c1175834b3a4ecb34a7",
-  "baseURL": "http://localhost:1810",
-  "cdnBaseUrl": "http://localhost:8470",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r5/lesson-unification--lesson-complete--desktop-6d752788.png",
-  "uploadedSha256": "6d752788763e08b057b35d09c466d9525c4132e8be637c9403000bf12f9ea0d5",
-  "uploadedAt": "2026-12-11T16:25:28.282Z"
+  "bytes": 515339,
+  "sha256": "ff3961cf233cb71da5b1c977507562a09bfdabe18bbb22dc9ba1d515b32badad",
+  "capturedAt": "2026-12-11T17:30:46.879Z",
+  "commit": "7e2299c935253511f414e341681a8f85ceb41967",
+  "baseURL": "http://localhost:2728",
+  "cdnBaseUrl": "http://localhost:9388",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2254-hotkeys/lesson-unification--lesson-complete--desktop-27f4b8bc.png",
+  "uploadedSha256": "27f4b8bc212b48b1b4e622051cec3348496113003cb79cceee167887d48a2c00",
+  "uploadedAt": "2026-12-11T02:53:32.893Z"
 }
