@@ -2,6 +2,8 @@ use crate::dictionary::furigana_dict::{
     FuriganaEntry, FuriganaStore, ReadingSpan, get_furigana_dict,
 };
 use crate::domain::OrigaError;
+use crate::domain::furigana::curated_entry;
+use crate::domain::hiragana_to_katakana;
 use crate::domain::tokenizer::{TokenInfo, tokenize_text};
 use serde::{Deserialize, Serialize};
 
@@ -30,6 +32,7 @@ enum InternalToken {
     },
     Merged {
         text: String,
+        reading_hint: Option<String>,
     },
 }
 
@@ -92,7 +95,15 @@ fn build_internal_tokens(tokens: &[TokenInfo], dict: &FuriganaStore) -> Vec<Inte
             buffer_start += 1;
         } else {
             let text = concat_surfaces(&tokens[buffer_start..longest_end]);
-            result.push(InternalToken::Merged { text });
+            // Constituent token readings survive the merge (uwuwu#2259):
+            // the concatenated surface hint lets the merged branch pick a
+            // contextual entry instead of always taking the first one.
+            let hint: String = tokens[buffer_start..longest_end]
+                .iter()
+                .map(|t| t.phonological_surface_form())
+                .collect();
+            let reading_hint = if hint.is_empty() { None } else { Some(hint) };
+            result.push(InternalToken::Merged { text, reading_hint });
             buffer_start = longest_end;
         }
 
@@ -129,6 +140,62 @@ fn concat_surfaces(tokens: &[TokenInfo]) -> String {
         .collect()
 }
 
+/// Whether a dictionary entry agrees with the token's surface reading
+/// `hint` (already katakana-normalized), under any of the uwuwu#2259
+/// relations: equal readings, the hint is a stem prefix of the lemma
+/// reading, the lemma reading prefixes the hint, or the hint starts
+/// with the entry's kanji-span text (godan stem alternation: token
+/// 行っ with hint イッ against 行く|いく|0:い).
+fn hint_matches(hint: &str, entry: &FuriganaEntry) -> bool {
+    if hint.is_empty() {
+        return false;
+    }
+    let reading = hiragana_to_katakana(&entry.reading);
+    if reading == hint || reading.starts_with(hint) || hint.starts_with(&reading) {
+        return true;
+    }
+    let kanji_part: String = entry
+        .reading_spans
+        .iter()
+        .map(|s| hiragana_to_katakana(&s.text))
+        .collect();
+    !kanji_part.is_empty() && hint.starts_with(&kanji_part)
+}
+
+/// Picks the entry for one token (uwuwu#2259 choice contract): the
+/// curated preferred entry (uwuwu#1982) wins outright; otherwise the
+/// first entry whose reading agrees with the token hint. `None` means
+/// no entry matched — the caller renders the hint itself, or nothing
+/// when there is no hint, never a guessed first entry.
+fn choose_entry<'a>(
+    key: &str,
+    entries: &'a [FuriganaEntry],
+    hint: Option<&str>,
+) -> Option<&'a FuriganaEntry> {
+    if let Some(best) = curated_entry(key, entries) {
+        return Some(best);
+    }
+    let hint = hint.filter(|h| !h.is_empty())?;
+    let hint = hiragana_to_katakana(hint);
+    entries.iter().find(|entry| hint_matches(&hint, entry))
+}
+
+fn span_from_entry(text: String, best: &FuriganaEntry) -> AnnotatedSpan {
+    AnnotatedSpan {
+        text,
+        reading: Some(best.reading.clone()),
+        reading_spans: best
+            .reading_spans
+            .iter()
+            .map(|s| ReadingSpan {
+                start_index: s.start_index,
+                end_index: s.end_index,
+                text: s.text.clone(),
+            })
+            .collect(),
+    }
+}
+
 fn resolve_annotation(token: InternalToken, dict: &FuriganaStore) -> AnnotatedSpan {
     match token {
         InternalToken::Single {
@@ -138,50 +205,24 @@ fn resolve_annotation(token: InternalToken, dict: &FuriganaStore) -> AnnotatedSp
         } => {
             let entries = dict.lookup_word(&lookup_text);
 
-            if let Some(best) = entries.first() {
-                AnnotatedSpan {
-                    text: surface,
-                    reading: Some(best.reading.clone()),
-                    reading_spans: best
-                        .reading_spans
-                        .iter()
-                        .map(|s| ReadingSpan {
-                            start_index: s.start_index,
-                            end_index: s.end_index,
-                            text: s.text.clone(),
-                        })
-                        .collect(),
-                }
-            } else {
-                AnnotatedSpan {
+            match choose_entry(&lookup_text, &entries, reading_hint.as_deref()) {
+                Some(best) => span_from_entry(surface, best),
+                None => AnnotatedSpan {
                     text: surface,
                     reading: reading_hint,
                     reading_spans: vec![],
-                }
+                },
             }
         },
-        InternalToken::Merged { text } => {
+        InternalToken::Merged { text, reading_hint } => {
             let entries = dict.lookup_word(&text);
-            if let Some(best) = entries.first() {
-                AnnotatedSpan {
+            match choose_entry(&text, &entries, reading_hint.as_deref()) {
+                Some(best) => span_from_entry(text, best),
+                None => AnnotatedSpan {
                     text,
-                    reading: Some(best.reading.clone()),
-                    reading_spans: best
-                        .reading_spans
-                        .iter()
-                        .map(|s| ReadingSpan {
-                            start_index: s.start_index,
-                            end_index: s.end_index,
-                            text: s.text.clone(),
-                        })
-                        .collect(),
-                }
-            } else {
-                AnnotatedSpan {
-                    text,
-                    reading: None,
+                    reading: reading_hint,
                     reading_spans: vec![],
-                }
+                },
             }
         },
     }
@@ -240,11 +281,12 @@ mod tests {
 
     // 明日 has multiple readings: あした (most common), あす (literary),
     // みょうにち (formal). JmdictFurigana.txt lists them in frequency order.
-    // The annotator must pick the FIRST entry (most common = あした), not
-    // reorder based on Lindera's phonological_surface_form which can return
-    // the literary reading あす.
+    // The sentence annotator follows the tokenizer hint (uwuwu#2259):
+    // Sudachi chose the lemma in context, so its surface reading アス
+    // outranks dictionary frequency here. The single-word path keeps the
+    // first entry (あした) — frequency is right where there is no context.
     #[test]
-    fn annotate_text_picks_most_frequent_reading_for_multi_reading_word() {
+    fn annotate_text_picks_contextual_reading_for_multi_reading_word() {
         // Build a local dictionary to avoid depending on test execution
         // order — the global OnceLock may already be populated by other
         // test modules with inline data that doesn't include 明日.
@@ -267,14 +309,131 @@ mod tests {
         let span = resolve_annotation(token, &dict);
 
         let reading = span.reading.as_ref().expect("明日 should have a reading");
-        // The reading_hint was アス (literary) — the annotator must NOT
-        // use it and must pick the first dictionary entry instead.
+        // The reading_hint アス matches the あす entry exactly (uwuwu#2259
+        // step 2a), so the contextual reading wins over frequency order.
         // The annotator keeps the source reading; segment construction
         // normalizes it to katakana for consumers (uwuwu#1783).
         assert_eq!(
-            reading, "あした",
-            "明日 should use the most frequent reading あした, got {}",
+            reading, "あす",
+            "明日 in context should use the hint-matched reading あす, got {}",
             reading
         );
+    }
+
+    fn fixture_dict(content: &str) -> FuriganaStore {
+        FuriganaStore::Owned(
+            crate::dictionary::furigana_dict::FuriganaDictionary::from_text(content).unwrap(),
+        )
+    }
+
+    fn single(surface: &str, lookup: &str, hint: Option<&str>) -> InternalToken {
+        InternalToken::Single {
+            surface: surface.to_string(),
+            lookup_text: lookup.to_string(),
+            reading_hint: hint.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn resolve_single_matches_godan_stem_alternation_by_kanji_part() {
+        // Token 行っ (hint イッ) against lemma 行く: no exact/prefix match
+        // on the whole reading, but the hint starts with the kanji-part
+        // イ of the first entry's span (uwuwu#2259 step 2d).
+        let dict = fixture_dict("行く|いく|0:い\n行く|ゆく|0:ゆ\n");
+        let span = resolve_annotation(single("行っ", "行く", Some("イッ")), &dict);
+
+        assert_eq!(span.reading.as_deref(), Some("いく"));
+        assert_eq!(span.reading_spans.len(), 1);
+        assert_eq!(span.reading_spans[0].text, "い");
+    }
+
+    #[test]
+    fn resolve_single_matches_inflected_stem_by_lemma_prefix() {
+        // Token 食べ (hint タベ) against lemma 食べる|たべる|0:た: the lemma
+        // reading starts with the hint (uwuwu#2259 step 2b), so the entry
+        // wins and its span binds タ to 食 only.
+        let dict = fixture_dict("食べる|たべる|0:た\n");
+        let span = resolve_annotation(single("食べ", "食べる", Some("タベ")), &dict);
+
+        assert_eq!(span.reading.as_deref(), Some("たべる"));
+        assert_eq!(span.reading_spans.len(), 1);
+        assert_eq!(span.reading_spans[0].text, "た");
+        assert_eq!(
+            (
+                span.reading_spans[0].start_index,
+                span.reading_spans[0].end_index
+            ),
+            (0, 0)
+        );
+    }
+
+    #[test]
+    fn resolve_single_without_match_renders_hint_over_whole_token() {
+        // No entry agrees with the hint: the hint itself renders over the
+        // whole token surface, with no partial span slicing (uwuwu#2259
+        // step 3). A guessed first entry would teach わし here.
+        let dict = fixture_dict("私|わし|0:わし\n");
+        let span = resolve_annotation(single("私", "私", Some("ワタクシ")), &dict);
+
+        assert_eq!(span.reading.as_deref(), Some("ワタクシ"));
+        assert!(span.reading_spans.is_empty());
+    }
+
+    #[test]
+    fn resolve_single_without_match_or_hint_carries_no_reading() {
+        // Empty hint and no match: no reading at all, never the first
+        // dictionary entry (uwuwu#2259 step 3).
+        let dict = fixture_dict("私|わし|0:わし\n");
+        let span = resolve_annotation(single("私", "私", None), &dict);
+
+        assert_eq!(span.reading, None);
+        assert!(span.reading_spans.is_empty());
+    }
+
+    #[test]
+    fn resolve_curated_entry_beats_hint_match() {
+        // Priority (uwuwu#1982 slot, uwuwu#2259 step 1): the curated
+        // preferred reading wins even when the hint matches another entry.
+        let dict = fixture_dict("敵|かたき|0:かたき\n敵|てき|0:てき\n");
+        let span = resolve_annotation(single("敵", "敵", Some("カタキ")), &dict);
+
+        assert_eq!(span.reading.as_deref(), Some("てき"));
+    }
+
+    #[test]
+    fn resolve_merged_without_match_renders_concatenated_hint_over_group() {
+        // 今日は merged against the greeting entry こんにちは: constituent
+        // hints キョウ+ハ do not match it, so the concatenated hint renders
+        // over the whole group (owner decision 12.12.2026).
+        let dict = fixture_dict("今日は|こんにちは|0:こん;1:にち\n");
+        let span = resolve_annotation(
+            InternalToken::Merged {
+                text: "今日は".to_string(),
+                reading_hint: Some("キョウハ".to_string()),
+            },
+            &dict,
+        );
+
+        assert_eq!(span.reading.as_deref(), Some("キョウハ"));
+        assert!(span.reading_spans.is_empty());
+    }
+
+    #[test]
+    fn resolve_merged_matching_hint_keeps_entry_spans() {
+        // A genuine greeting context: concatenated hints match the entry
+        // exactly, so the entry and its per-kanji spans render as before.
+        let dict = fixture_dict("今日は|こんにちは|0:こん;1:にち\n");
+        let span = resolve_annotation(
+            InternalToken::Merged {
+                text: "今日は".to_string(),
+                reading_hint: Some("コンニチハ".to_string()),
+            },
+            &dict,
+        );
+
+        assert_eq!(span.reading.as_deref(), Some("こんにちは"));
+        assert_eq!(span.reading_spans.len(), 2);
+        assert_eq!(span.reading_spans[0].text, "こん");
+        assert_eq!(span.reading_spans[1].text, "にち");
     }
 }
