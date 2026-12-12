@@ -12,6 +12,9 @@ both geo branches — see §7, Domain. Amendment resolved (2026-11-06/08): the
 issuance outage was root-caused to Bunny Scriptable DNS (NODATA via Google
 DNS), `umami.origa` moved to a plain zone CNAME for both geo branches
 (variant A, ADR-072 in the uwuwu wiki; task 202611060809) — see §7, Domain.
+Amended again (2026-12-12, task #2106): one named CI contour runs WITH
+analytics — the onboarding funnel scenario (§5.1) executes in CI on a
+dedicated analytics build pinned to the dev website id; see §2.
 
 ## Context
 
@@ -77,6 +80,22 @@ open-source core, hosted by the creators.
 Release builds (`tauri.yml` `build-frontend`) and the production web Docker
 build do NOT set the flag → analytics ON. **No release tag may be cut
 between the injector landing and the CSP change (both shipped together).**
+
+**Named exception (2026-12-12, task #2106):** the `e2e-build-analytics`
+job mirrors `e2e-build` WITHOUT the mute flag and pins
+`UMAMI_WEBSITE_ID` to the dev website, extracted by a job step from
+`DEFAULT_UMAMI_DEV_WEBSITE_ID` in `origa_ui/build_config.rs` (no literal
+in `ci.yml`). Its `wasm-dist-analytics` artifact feeds ONLY the
+`onboarding-telemetry` e2e leg (the §5.1 funnel scenario) — never
+`build-tauri`/`build-macos`, which keep consuming the muted
+`wasm-dist`; the build is gated by `run_e2e`, so PRs that skip e2e do
+not pay for it. Accepted coupling: the leg now depends on the real
+tracker's availability — events fired before `window.umami` appears sit
+in the pending queue (§5.1, 10 s give-up), so a slow or down
+`umami.origa` instance reddens that leg and the CI Gate on unrelated
+PRs. That is the deliberate price of executing (not skipping) the
+scenario against the real tracker; the beacons land in the dev
+website, not production, because of the pin.
 
 ### 3. Tauri CSP extension
 
@@ -196,14 +215,20 @@ table above is the mapping. Every event carries event-data properties
   arrival, so no onboarding event is lost to the load race. If the tracker
   never appears (ad blocker, muted build) the queue is discarded.
 
-**Verification**: local-only BDD scenario «Шаги онбординга доставляются в
-Umami как события» (`smoke.feature`, issue #774) intercepts the real
-`POST /api/send` beacons and asserts the ordered funnel + properties; it
-skips on muted builds (runtime probe), so the e2e matrix invariant holds.
-The standing release checkpoint (Realtime dashboard check below) applies
-unchanged. When reading the funnel in the Umami dashboard, filter out
-hostname `localhost` — dev runs and this scenario legitimately inject
-synthetic funnels into production analytics.
+**Verification**: BDD scenario «Шаги онбординга доставляются в Umami как
+события» (`telemetry.feature`, issue #774; since 2026-12-12 task #2106
+it lives there, not in `smoke.feature`) intercepts the real
+`POST /api/send` beacons and asserts the ordered funnel + properties. In
+CI it EXECUTES on the analytics dist (§2 exception, leg
+`onboarding-telemetry`): the leg overwrites the muted dist with
+`wasm-dist-analytics` and an assert step over the leg's JSON report
+requires the scenario `passed` with `stats.skipped == 0`, so the
+runtime probe-skip on a wrong (muted) dist fails loudly instead of
+passing silently. Outside that leg (muted local runs) the probe still
+skips the scenario. The standing release checkpoint (Realtime
+dashboard check below) applies unchanged. The CI contour's synthetic
+funnels land in the DEV website (pinned dev id, §2); a local unmuted
+run follows the `build_config.rs` context default.
 
 **Volume**: ~2–3K additional events/month estimated (≈300 onboarding
 entries × 7–10 events, abandonment included) — low-frequency relative to
