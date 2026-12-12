@@ -18,3 +18,5 @@ mod mark_card_as_known;
 mod onboarding;
 mod phrase;
 mod yesno_journey;
+
+mod manual_form_tables;
