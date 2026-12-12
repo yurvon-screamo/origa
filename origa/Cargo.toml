@@ -52,6 +52,10 @@ rustfft.workspace = true
 ort = { workspace = true, features = ["alternative-backend", "webgpu"] }
 ort-web.workspace = true
 rusqlite = { workspace = true, features = ["bundled", "serialize", "ffi-sqlite-wasm-rs"] }
+# Feature-unification carrier (uwuwu#923): rusqlite does not forward
+# sqlite-wasm-rs/wasm-bindgen, and without it the wasm link fails on the
+# undefined rust_sqlite_wasm_host_* symbols. Not used directly in code.
+sqlite-wasm-rs = { version = ">=0.5.1, <0.7.0", default-features = false, features = ["wasm-bindgen"] }
 rustfft = { workspace = true, features = ["wasm_simd"] }
 wasm-bindgen = { workspace = true }
 wasm-bindgen-futures = { workspace = true }
