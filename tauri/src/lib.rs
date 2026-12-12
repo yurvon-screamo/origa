@@ -451,7 +451,10 @@ fn start_release_health_session(app: &tauri::App) {
 /// to fire into a void.
 ///
 /// Routing (each layer carries the filter that reproduces the legacy
-/// combined `layer()` behaviour deprecated in sentry-tracing 0.49.6):
+/// combined `layer()` behaviour deprecated in sentry-tracing 0.49.6;
+/// the legacy layer also carried span capture, mirrored here by
+/// `SpanLayer` — ADR-036 keeps performance tracing ON):
+/// - spans → Sentry transactions/spans via `SpanLayer` at `INFO` and above
 /// - `ERROR` → Sentry event (issue) via `ErrorLayer` + structured log
 /// - `WARN`/`INFO` → breadcrumb via `BreadcrumbLayer` + structured log
 /// - structured logs via `LogLayer` at `INFO` and above (`logs` feature)
@@ -461,12 +464,13 @@ fn start_release_health_session(app: &tauri::App) {
 /// terminal, and writing to stdout/stderr may pollute the system log or be silently
 /// dropped depending on the WebView configuration.
 fn init_tracing() {
-    use sentry::integrations::tracing::{BreadcrumbLayer, ErrorLayer, LogLayer};
+    use sentry::integrations::tracing::{BreadcrumbLayer, ErrorLayer, LogLayer, SpanLayer};
     use tracing::Level;
     use tracing_subscriber::filter::{LevelFilter, filter_fn};
     use tracing_subscriber::{Layer, layer::SubscriberExt, util::SubscriberInitExt};
 
     let registry = tracing_subscriber::registry()
+        .with(SpanLayer::new().with_filter(LevelFilter::INFO))
         .with(BreadcrumbLayer::new().with_filter(filter_fn(|metadata| {
             matches!(*metadata.level(), Level::WARN | Level::INFO)
         })))

@@ -7,7 +7,7 @@
 # WITHOUT this file and diff against this list (slice acceptance).
 #
 # RANKED advisories allowed under owner variant A (owner word verbatim
-# 12.12.2026: "Do it as you recommend" - recorded in task #923 body):
+# 12.12.2026: «Делай как рекомендуешь» - recorded in task #923 body):
 # the same six IDs hit two zip versions in the tree:
 #  - zip 2.4.2: build-only via icu_provider_source <- leptos_i18n_build
 #    (origa_ui build-dependency). Reads ICU data files of crates at build
