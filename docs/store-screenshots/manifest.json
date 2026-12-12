@@ -8,8 +8,8 @@
       "id": "app-store/ipad-words-ru",
       "store": "app-store",
       "file": "app-store/ipad-words--ru.png",
-      "sha256": "b48dd5ea96566ddf2db2f3b65fef7c58b3cf73caec05f605e08c1a22522d1422",
-      "bytes": 471808,
+      "sha256": "5af3936cfd16e8ffe08bb85bd0f94481162a961a036e09de2a5677ad56b216bc",
+      "bytes": 608420,
       "width": 1280,
       "height": 800,
       "frame": "words--words--desktop--ru-RU",
@@ -17,8 +17,8 @@
       "locale": "ru-RU",
       "channel": "app-store-ipad",
       "proof": "stamped",
-      "capturedAt": "2026-12-12T14:16:23.219Z",
-      "commit": "974540d63f4751794ed46fb26dd82a4551844ef9"
+      "capturedAt": "2026-12-12T16:58:06.703Z",
+      "commit": "f4f9864ec423eea508fdfe1386f4eb32eafec961"
     },
     {
       "id": "app-store/iphone-grammar-ru",
