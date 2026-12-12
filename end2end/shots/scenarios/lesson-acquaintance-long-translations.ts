@@ -4,7 +4,6 @@ import { waitForFontsReady } from "../../helpers/wait.ts";
 import { descriptors } from "../catalog.ts";
 import type { ShotScenario } from "../scenario.ts";
 import { readStoredUser, writeStoredUser } from "../seed.ts";
-import type { ShotSink } from "../types.ts";
 import { waitForAppReady } from "./simple-page.ts";
 
 /**
