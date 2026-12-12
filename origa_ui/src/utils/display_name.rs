@@ -138,6 +138,35 @@ mod tests {
     }
 
     #[test]
+    fn icloud_lookalike_subdomain_and_custom_name_boundaries() {
+        // A subdomain merely ending in the relay text is not a relay domain:
+        // the `@` prefix in the domain constants is load-bearing.
+        assert!(!is_apple_relay_email("ivan@notprivate.icloud.com"));
+        assert_eq!(
+            default_username_for_email("ivan@notprivate.icloud.com"),
+            "ivan"
+        );
+        // Legacy untouched detection is case-insensitive on the domain too.
+        assert!(is_untouched_relay_username(
+            "g55jkfzf5p",
+            "g55jkfzf5p@PRIVATE.ICLOUD.COM"
+        ));
+        assert_eq!(
+            editable_username_for("g55jkfzf5p", "g55jkfzf5p@PRIVATE.ICLOUD.COM"),
+            ""
+        );
+        // A name the user actually chose on an icloud relay account is kept.
+        assert_eq!(
+            editable_username_for("Мария", "g55jkfzf5p@private.icloud.com"),
+            "Мария"
+        );
+        assert_eq!(
+            display_name_for("Мария", "g55jkfzf5p@private.icloud.com"),
+            "Мария"
+        );
+    }
+
+    #[test]
     fn email_without_at_sign_seeds_whole_string() {
         assert_eq!(default_username_for_email("no-at-sign"), "no-at-sign");
     }
