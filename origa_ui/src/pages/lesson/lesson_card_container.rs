@@ -20,7 +20,7 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 
 use leptos_use::use_event_listener;
-use origa::domain::{CardAnswer, LessonCardView, Rating};
+use origa::domain::{LessonCardView, Rating};
 use ulid::Ulid;
 
 #[component]
@@ -427,23 +427,6 @@ pub fn LessonCardContainer() -> impl IntoView {
                             let selected_option = state.selected_quiz_option;
                             let card_type = CardType::from(&card);
                             let phrase_text = card.question(&native_language.get()).ok().map(|q| q.text().to_string());
-                            let phrase_translation = {
-                                let lang = native_language.get();
-                                match card.answer(&lang).ok() {
-                                    Some(CardAnswer::Vocabulary {
-                                        translations,
-                                        description,
-                                    }) => Some(crate::utils::text_format::format_vocabulary_answer(
-                                        &translations,
-                                        &description,
-                                    )),
-                                    Some(CardAnswer::Text(s)) => {
-                                        Some(crate::utils::text_format::split_sentences_to_markdown(&s))
-                                    },
-                                    Some(CardAnswer::GrammarNuances { .. }) => None,
-                                    None => Some(String::new()),
-                                }
-                            };
 
                             Some(view! {
                                 <PhraseCardView
@@ -456,7 +439,6 @@ pub fn LessonCardContainer() -> impl IntoView {
                                     on_dont_know=on_quiz_dont_know
                                     dont_know_selected=state.dont_know_selected
                                     phrase_text=phrase_text
-                                    phrase_translation=phrase_translation
                                     known_kanji=known_kanji_sig
                                     waiting_for_next=waiting_for_next_sig
                                     on_next_card=on_next_card
