@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "3e471b74f4131f7f0ecd5cb4c4260afdc34873ba",
-  "baseCommit": "180824326f76dc28982dce016c7679a459beca50",
-  "capturedAt": "2026-12-12T16:33:47.550Z",
+  "captureCommit": "8bdd9fd6212c4b49f8ecda76928fa86dba842bef",
+  "baseCommit": "c077bd44bda2e478bd90dbfff4060f6bdeadab89",
+  "capturedAt": "2026-12-12T18:21:53.663Z",
   "frames": {
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": false,
@@ -55,7 +55,7 @@
     },
     "lesson-example--acquaintance-example--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "46558bf828b2e6e51e3e5152e6a8e3c8bbda3a498fe2629de4a14c27a61f5c7d"
+      "pixelDigest": "d666aec09af837dd8dd083d79d6fe5b53c411e2c77461d856fef8b5d5de1a766"
     },
     "onboarding-steps--step-apps--desktop--ru-RU": {
       "changed": false,
