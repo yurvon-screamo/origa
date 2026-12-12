@@ -14,7 +14,7 @@
   "commit": "01ed4e861c40323dbfda655102ee53112f53c354",
   "baseURL": "http://localhost:2773",
   "cdnBaseUrl": "http://localhost:9433",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-quiz-multi--multi-quiz-result--mobile-ce1bd76a.png",
-  "uploadedSha256": "ce1bd76a9228825fd31676f531ae4f70f58f1a050a807595a870f860ea16eb45",
-  "uploadedAt": "2026-11-28T12:36:46.440Z"
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }

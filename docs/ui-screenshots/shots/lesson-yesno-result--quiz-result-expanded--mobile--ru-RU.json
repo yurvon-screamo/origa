@@ -14,7 +14,7 @@
   "commit": "01ed4e861c40323dbfda655102ee53112f53c354",
   "baseURL": "http://localhost:2773",
   "cdnBaseUrl": "http://localhost:9433",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-yesno-result--quiz-result-expanded--mobile-deb6b046.png",
-  "uploadedSha256": "deb6b046c6852fe6c21ba1f331467236a3fcd35799af5bb0b3165e3f18bd0b61",
-  "uploadedAt": "2026-11-28T12:38:36.303Z"
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }
