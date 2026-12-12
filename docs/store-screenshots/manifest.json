@@ -8,7 +8,7 @@
       "id": "app-store/ipad-words-ru",
       "store": "app-store",
       "file": "app-store/ipad-words--ru.png",
-      "sha256": "b20d98dff25528c692862075510725f5c9e07475d98aeb0abffcee6e7065ef4c",
+      "sha256": "cc3277eb70001f34e2019fa94f7cdb016d389220a2630b9e20e40b9f93688e1d",
       "bytes": 608219,
       "width": 1280,
       "height": 800,
@@ -17,8 +17,8 @@
       "locale": "ru-RU",
       "channel": "app-store-ipad",
       "proof": "stamped",
-      "capturedAt": "2026-12-12T18:19:44.584Z",
-      "commit": "8bdd9fd6212c4b49f8ecda76928fa86dba842bef"
+      "capturedAt": "2026-12-12T21:38:20.702Z",
+      "commit": "bbadfedfa660d65b611c63272b444e8e79338c44"
     },
     {
       "id": "app-store/iphone-grammar-ru",
@@ -72,7 +72,7 @@
       "id": "app-store/iphone-lesson-ru",
       "store": "app-store",
       "file": "app-store/iphone-lesson--ru.png",
-      "sha256": "4d7fe739768d96be89f5bc8041f27d9a59116d40da5ba67afcd6d37d96102b00",
+      "sha256": "3a5495d6bbb14dabac2186f778cac6a97dceebacdb9ae9615ae3061d124cd535",
       "bytes": 114003,
       "width": 390,
       "height": 844,
@@ -81,14 +81,14 @@
       "locale": "ru-RU",
       "channel": "app-store-iphone-ru",
       "proof": "stamped",
-      "capturedAt": "2026-12-12T18:20:58.195Z",
-      "commit": "8bdd9fd6212c4b49f8ecda76928fa86dba842bef"
+      "capturedAt": "2026-12-12T21:39:36.584Z",
+      "commit": "bbadfedfa660d65b611c63272b444e8e79338c44"
     },
     {
       "id": "app-store/iphone-words-en",
       "store": "app-store",
       "file": "app-store/iphone-words--en.png",
-      "sha256": "03c72488d1e866bac4248020545c33ee4b2bab78db03e53b21e12ba1cc5c7487",
+      "sha256": "cac66b598ddca7ccb9f00f2f6d69cb520c1d9d2348d6842bf15f74f6b6b69eec",
       "bytes": 150657,
       "width": 390,
       "height": 844,
@@ -97,14 +97,14 @@
       "locale": "en-US",
       "channel": "app-store-iphone-en",
       "proof": "stamped",
-      "capturedAt": "2026-12-12T18:22:33.862Z",
-      "commit": "8bdd9fd6212c4b49f8ecda76928fa86dba842bef"
+      "capturedAt": "2026-12-12T21:41:30.467Z",
+      "commit": "bbadfedfa660d65b611c63272b444e8e79338c44"
     },
     {
       "id": "app-store/iphone-words-ru",
       "store": "app-store",
       "file": "app-store/iphone-words--ru.png",
-      "sha256": "792fe572fdf7743b86fa536a2cda326d42bf557d0c1adf6d5586005f03266ba4",
+      "sha256": "f012344897edf29f8782798fe784bda7815c27f0e05b91371c2a08c88d359724",
       "bytes": 137673,
       "width": 390,
       "height": 844,
@@ -113,8 +113,8 @@
       "locale": "ru-RU",
       "channel": "app-store-iphone-ru",
       "proof": "stamped",
-      "capturedAt": "2026-12-12T18:19:54.827Z",
-      "commit": "8bdd9fd6212c4b49f8ecda76928fa86dba842bef"
+      "capturedAt": "2026-12-12T21:38:29.969Z",
+      "commit": "bbadfedfa660d65b611c63272b444e8e79338c44"
     },
     {
       "id": "app-store/mac-home-ru",
@@ -168,7 +168,7 @@
       "id": "google-play/phone-words-full-en",
       "store": "google-play",
       "file": "google-play/phone-words-full--en.png",
-      "sha256": "d58ea4095df91404383141361beb5c6971ed22350d2ab7302ac4f789996181ad",
+      "sha256": "7042f0a976883bc6b7af8d5a642dd8b8a494050620ecb10c876805a3983206bf",
       "bytes": 150677,
       "width": 390,
       "height": 846,
@@ -177,8 +177,8 @@
       "locale": "en-US",
       "channel": "play",
       "proof": "stamped",
-      "capturedAt": "2026-12-12T18:22:33.925Z",
-      "commit": "8bdd9fd6212c4b49f8ecda76928fa86dba842bef"
+      "capturedAt": "2026-12-12T21:41:30.536Z",
+      "commit": "bbadfedfa660d65b611c63272b444e8e79338c44"
     },
     {
       "id": "microsoft-store/desktop-grammar-ru",
