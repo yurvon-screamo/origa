@@ -101,6 +101,7 @@ fn forms(reading: &str, godan: bool) -> Vec<(&'static str, String)> {
 // 574 пары `manual_form_pairs.tsv`, обе сводки по состоянию словаря.
 
 use crate::domain::{NativeLanguage, PartOfSpeech, User, VocabularyCard, tokenize_text};
+use crate::traits::UserRepository;
 use crate::use_cases::CreateVocabularyCardUseCase;
 use crate::use_cases::manual_form_decision::{
     DeckVerb, FormClass, classify_form, curated_pairs, parse_manual_form_pairs,
@@ -315,6 +316,20 @@ async fn manual_form_prod_classification_counts() {
         (192, 195, 187, 0),
         "prod classification"
     );
+
+    // Многочтенийная лемма в прод-состоянии: оба чтения 入る (いる/はいる
+    // в живом JmdictFurigana.txt) — словарные чтения, не независимые строки.
+    let deck_iru = vec![DeckVerb {
+        lemma: "入る".to_string(),
+        readings: prod_readings("入る"),
+    }];
+    for typed in ["いる", "はいる"] {
+        assert_eq!(
+            classify_form(typed, &deck_iru),
+            FormClass::DictionaryReading,
+            "prod reading of 入る: {typed}"
+        );
+    }
 }
 
 /// Срез 0, no-dict состояние: те же 574 чистым классификатором на
@@ -518,7 +533,9 @@ async fn multi_reading_verb_forms_skip_card_creation() {
     let uc = CreateVocabularyCardUseCase::new(&r);
     let _ = uc.execute("入る".to_string()).await.unwrap();
 
-    // Act & Assert
+    // Act & Assert — в нативном контуре словарь фуриганы не установлен,
+    // `lemma_readings(入る)` даёт только はいる; чтение いる пинится на
+    // прод-классификации ниже (tester, uwuwu#1795).
     for typed in ["はいる", "はいって"] {
         let created = created_keys(&uc, typed).await;
         assert!(
@@ -526,6 +543,80 @@ async fn multi_reading_verb_forms_skip_card_creation() {
             "入る form must skip: {typed} -> {created:?}"
         );
     }
+}
+
+/// Повторный ввод реестровой каны (двойной клик пользователя) не плодит
+/// вторую карточку: вторая попытка уходит в skipped_duplicates.
+#[tokio::test]
+async fn registry_kana_entered_twice_creates_article_only_once() {
+    real_dictionaries_or_skip!();
+
+    // Arrange
+    let r = repo();
+    let uc = CreateVocabularyCardUseCase::new(&r);
+    let first = created_keys(&uc, "まける").await;
+    assert_eq!(first, vec!["負ける"], "first entry creates the article");
+
+    // Act
+    let res = uc.execute("まける".to_string()).await.unwrap();
+
+    // Assert
+    assert!(
+        res.created_cards.is_empty(),
+        "second entry must not recreate"
+    );
+    assert!(
+        !res.skipped_duplicates.is_empty(),
+        "second entry is reported as a duplicate skip"
+    );
+    let user = r
+        .get_current_user()
+        .await
+        .unwrap()
+        .expect("current user exists");
+    assert_eq!(user.knowledge_set().study_cards().len(), 1);
+}
+
+/// Реестровая кана при уже лежащей в колоде статье реестра не заводит
+/// вторую карточку и не создаёт чужую статью анализа.
+#[tokio::test]
+async fn registry_kana_with_article_already_in_deck_creates_no_second_card() {
+    real_dictionaries_or_skip!();
+
+    // Arrange
+    let r = repo();
+    let uc = CreateVocabularyCardUseCase::new(&r);
+    let _ = uc.execute("負ける".to_string()).await.unwrap();
+
+    // Act
+    let res = uc.execute("まける".to_string()).await.unwrap();
+
+    // Assert
+    assert!(res.created_cards.is_empty(), "article already in deck");
+    assert_eq!(res.skipped_duplicates, vec!["まける".to_string()]);
+    let user = r
+        .get_current_user()
+        .await
+        .unwrap()
+        .expect("current user exists");
+    assert_eq!(user.knowledge_set().study_cards().len(), 1);
+}
+
+/// Ввод с пробелами по краям — обычный пользовательский шум: реестр
+/// по набранной кане срабатывает после trim.
+#[tokio::test]
+async fn registry_kana_with_surrounding_whitespace_creates_article() {
+    real_dictionaries_or_skip!();
+
+    // Arrange
+    let r = repo();
+    let uc = CreateVocabularyCardUseCase::new(&r);
+
+    // Act
+    let created = created_keys(&uc, " まける ").await;
+
+    // Assert
+    assert_eq!(created, vec!["負ける"]);
 }
 
 /// Каждая статья реестра имеет перевод на всех четырёх родных языках:

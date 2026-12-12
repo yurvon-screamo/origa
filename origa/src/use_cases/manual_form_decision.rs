@@ -290,6 +290,93 @@ mod tests {
     }
 
     #[test]
+    fn classify_form_distinguishes_cells_of_a_known_verb() {
+        // Arrange
+        let deck = vec![DeckVerb {
+            lemma: "並ぶ".to_string(),
+            readings: vec!["ならぶ".to_string()],
+        }];
+
+        // Act & Assert
+        assert_eq!(
+            classify_form("ならぶ", &deck),
+            FormClass::DictionaryReading,
+            "dictionary reading of the deck verb"
+        );
+        assert_eq!(
+            classify_form("ならべる", &deck),
+            FormClass::ERowPotential,
+            "potential form of the deck verb"
+        );
+        assert_eq!(
+            classify_form("ならんだ", &deck),
+            FormClass::FinalForm,
+            "past form of the deck verb"
+        );
+        assert_eq!(
+            classify_form("ねこ", &deck),
+            FormClass::Independent,
+            "unrelated kana is no form of the deck verb"
+        );
+    }
+
+    #[test]
+    fn registry_article_already_in_deck_falls_through_to_known_form_skip() {
+        // Arrange — the registry article itself is already a deck word:
+        // the registry must not create it a second time (X ≠ W guard).
+        let deck = vec![DeckVerb {
+            lemma: "負ける".to_string(),
+            readings: vec!["まける".to_string()],
+        }];
+        let pairs = vec![CuratedPair {
+            typed_kana: "まける".to_string(),
+            article: "負ける".to_string(),
+            provenance: REGISTRY_PROVENANCE.to_string(),
+        }];
+
+        // Act
+        let decision = decide("まける", &analysis_of(&[]), &deck, &pairs);
+
+        // Assert
+        assert_eq!(decision, ManualFormDecision::SkipAsKnownForm);
+    }
+
+    #[test]
+    fn registry_kana_with_surrounding_whitespace_still_creates_article() {
+        // Arrange
+        let pairs = curated_pairs();
+
+        // Act
+        let decision = decide(" まける ", &analysis_of(&[]), &[], &pairs);
+
+        // Assert
+        assert_eq!(
+            decision,
+            ManualFormDecision::CreateArticle("負ける".to_string())
+        );
+    }
+
+    // Позитивная ветка точной статьи (ERow + is_exact_article → Create)
+    // пинится journey-тестом exact_article_next_to_known_word_still_creates_card
+    // на реальных словарях: чистая единица зависит от установленного
+    // словаря фуриганы (lemma_primary_reading) и потому хрупка (tester).
+
+    #[test]
+    fn erow_typed_without_exact_article_skips_as_known_form() {
+        // Arrange
+        let deck = vec![DeckVerb {
+            lemma: "並ぶ".to_string(),
+            readings: vec!["ならぶ".to_string()],
+        }];
+
+        // Act
+        let decision = decide("ならべる", &analysis_of(&["争う"]), &deck, &[]);
+
+        // Assert
+        assert_eq!(decision, ManualFormDecision::SkipAsKnownForm);
+    }
+
+    #[test]
     fn curated_pairs_selects_exactly_the_registry_rows() {
         let pairs = curated_pairs();
         let keys: Vec<&str> = pairs.iter().map(|pair| pair.typed_kana.as_str()).collect();
