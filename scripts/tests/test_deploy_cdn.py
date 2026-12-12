@@ -1352,3 +1352,85 @@ def test_main_verify_remote_conflict_names_expect_only(monkeypatch, capsys):
         deploy_cdn.main()
 
     assert "--expect-only" in capsys.readouterr().err
+
+
+def test_main_gate_force_suppresses_warning_and_scopes_all_local_files(
+    tmp_path, monkeypatch, capsys
+):
+    import deploy_cdn
+
+    # Both files are hash-identical to remote: nothing is MODIFIED, yet under
+    # --force every local file is "changed", so a narrow --expect-only scope
+    # must still refuse (grammar/ is outside dictionary/). The UC-1 block is
+    # replaced by the single force line.
+    rig = _MainGateRig(
+        tmp_path,
+        monkeypatch,
+        local_files={
+            "dictionary/kanji.json": "same",
+            "grammar/grammar_v3.json": "same",
+        },
+        remote_files={
+            "dictionary/kanji.json": "same",
+            "grammar/grammar_v3.json": "same",
+        },
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["deploy_cdn.py", "--force", "--expect-only", "dictionary/"],
+    )
+
+    with pytest.raises(SystemExit) as excinfo:
+        deploy_cdn.main()
+
+    assert excinfo.value.code == 1
+    assert rig.uploads == []
+    assert rig.sync_calls == []
+    assert rig.list_calls == []  # fast check fails before sync listing
+    err = capsys.readouterr().err
+    assert "оператор явно приказал force" in err
+    assert "MODIFIED" not in err
+    assert "grammar/grammar_v3.json" in err  # the out-of-scope unchanged file
+
+
+def test_main_gate_warning_names_modified_before_first_upload(
+    tmp_path, monkeypatch, capsys
+):
+    import deploy_cdn
+
+    rig = _MainGateRig(
+        tmp_path,
+        monkeypatch,
+        local_files={"dictionary/kanji.json": "newhash"},
+        remote_files={"dictionary/kanji.json": "oldhash"},
+    )
+    seen: list[tuple[int, list[str]]] = []
+    original = deploy_cdn.print_multi_origin_warning
+
+    def recording_warning(modified):
+        seen.append((len(rig.uploads), list(modified)))
+        return original(modified)
+
+    monkeypatch.setattr(deploy_cdn, "print_multi_origin_warning", recording_warning)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "deploy_cdn.py",
+            "--expect-only",
+            "dictionary/",
+            "--expect-only",
+            "phrases/precomputed/",
+            "--expect-only",
+            "examples/",
+        ],
+    )
+
+    deploy_cdn.main()
+
+    # UC-1: the block fires exactly once, naming the MODIFIED path, and at
+    # that moment nothing has been uploaded yet.
+    assert seen == [(0, ["dictionary/kanji.json"])]
+    assert "dictionary/kanji.json" in rig.uploads
+    assert "Sync preflight" in capsys.readouterr().out
