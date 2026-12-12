@@ -8,9 +8,12 @@
 //! Visual etalon: the phrase card — the QUESTION side shows plain
 //! furigana (reading only, like every question side); the ANSWER side
 //! re-renders the sentence through the token translator (`TranslatorText`)
-//! above a divider with the translation under it; the audio button sits
-//! in the tags row above the card (top-right), the binary rating buttons
-//! render BELOW the card exactly like `RatingButtons`.
+//! above a divider with the translation under it; the binary rating
+//! buttons render BELOW the card exactly like `RatingButtons`. Audio
+//! mode (#2253): the question side's main action is a large central
+//! Play button inside the card (`data-testid=play`); the compact
+//! header button in the tags row above the card shows only on the
+//! answer side (and in text mode, as before).
 
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -110,12 +113,16 @@ pub fn ExampleRecallCard(
     view! {
         // Tags row above the card — the shared lesson-card pattern:
         // the card-type tag on the left, the sentence audio button at
-        // the TOP-RIGHT corner (owner request: the question side holds
-        // nothing but the sentence, so the button follows the uniform
-        // top-right placement of every other card).
+        // the TOP-RIGHT corner. #2253: in audio mode the question
+        // side's main action moved INTO the card (the central `play`
+        // button below), so the header button shows there only on
+        // the answer side — one main action per side, like the audio
+        // trainer. Text mode keeps the header button as before.
         <div class="flex items-center gap-2 flex-wrap min-w-0 mb-2 px-1">
             <Tag>{t!(i18n, lesson.example_tag)}</Tag>
-            <Show when=move || example.get().is_some()>
+            <Show when=move || {
+                example.get().is_some() && !(audio && !show_answer.get())
+            }>
                 <div class="ml-auto">
                     {move || {
                         let we = example.get().expect("checked by Show");
@@ -172,11 +179,26 @@ pub fn ExampleRecallCard(
                         // (auto-TTS + the speaker button) and its text
                         // stays hidden until the reveal.
                         if audio {
+                            // #2253: the central Play button lives INSIDE
+                            // the card under the listen copy — the same
+                            // AudioButtons component (generation guard +
+                            // TTS fallback) as the header button, just
+                            // large and centered (`data-testid=play`).
+                            // Autoplay on mount is unchanged above; this
+                            // button is the explicit replay.
                             return view! {
                                 <div class="example-recall-ja" data-testid="lesson-example-ja">
                                     <Text size=TextSize::Default variant=TypographyVariant::Muted>
                                         {t!(i18n, lesson.example_listen)}
                                     </Text>
+                                    <div class="mt-4 flex justify-center">
+                                        <AudioButtons
+                                            text=we.detail.text
+                                            audio_path=Some(example_audio_path(sentence_id))
+                                            class=Signal::derive(|| "example-audio-play".to_string())
+                                            test_id=Signal::derive(|| "play".to_string())
+                                        />
+                                    </div>
                                 </div>
                             }
                             .into_any();
