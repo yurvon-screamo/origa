@@ -1039,7 +1039,17 @@ def test_normalize_expect_only_ok(raw, expected):
 
 @pytest.mark.parametrize(
     "raw",
-    [[""], ["."], ["./"], ["/abs/path"], ["a/../b"], [".."], ["a//b"], ["a/./b"]],
+    [
+        [""],
+        ["."],
+        ["./"],
+        ["/abs/path"],
+        ["a/../b"],
+        [".."],
+        ["a//b"],
+        ["a/./b"],
+        ["a\\b"],
+    ],
 )
 def test_normalize_expect_only_fail_closed(raw):
     with pytest.raises(ValueError):
@@ -1359,19 +1369,19 @@ def test_main_gate_force_suppresses_warning_and_scopes_all_local_files(
 ):
     import deploy_cdn
 
-    # Both files are hash-identical to remote: nothing is MODIFIED, yet under
-    # --force every local file is "changed", so a narrow --expect-only scope
-    # must still refuse (grammar/ is outside dictionary/). The UC-1 block is
-    # replaced by the single force line.
+    # dictionary/kanji.json is genuinely MODIFIED (hash differs from
+    # remote), so the UC-1 block would fire if --force did not suppress it;
+    # grammar/grammar_v3.json is hash-identical yet still in the --force
+    # changed set, so a narrow --expect-only scope must still refuse.
     rig = _MainGateRig(
         tmp_path,
         monkeypatch,
         local_files={
-            "dictionary/kanji.json": "same",
+            "dictionary/kanji.json": "localhash",
             "grammar/grammar_v3.json": "same",
         },
         remote_files={
-            "dictionary/kanji.json": "same",
+            "dictionary/kanji.json": "remotehash",
             "grammar/grammar_v3.json": "same",
         },
     )
@@ -1390,7 +1400,8 @@ def test_main_gate_force_suppresses_warning_and_scopes_all_local_files(
     assert rig.list_calls == []  # fast check fails before sync listing
     err = capsys.readouterr().err
     assert "оператор явно приказал force" in err
-    assert "MODIFIED" not in err
+    assert "MODIFIED" not in err  # block suppressed despite a real MODIFIED path
+    assert "прод может быть новее" not in err
     assert "grammar/grammar_v3.json" in err  # the out-of-scope unchanged file
 
 
