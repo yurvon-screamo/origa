@@ -75,7 +75,10 @@ pub fn KanjiCardDetails(
         <Show when=move || details_expanded.get()>
             <div class="my-6 space-y-4 max-w-max mx-auto">
                 <Show when=move || radicals_stored.get_value().is_some()>
-                    <div class="flex gap-4 items-start text-left">
+                    // uwuwu#2251: on mobile the label column ate ~35% of
+                    // the card width — stack the label over the chips
+                    // below sm, keep the row from sm up.
+                    <div class="flex flex-col sm:flex-row gap-4 items-start text-left">
                         <div class="lesson-detail-label">
                             <Text size=TextSize::Default variant=TypographyVariant::Muted>
                                 {t!(i18n, lesson.radicals)}
@@ -110,7 +113,7 @@ pub fn KanjiCardDetails(
                                                 }
                                             });
                                         view! {
-                                            <div class="flex items-center gap-2 px-2 py-1 bg-secondary/30 rounded">
+                                            <div class="flex items-start gap-2 px-2 py-1 bg-secondary/30 rounded">
                                                 <Text size=TextSize::Large class="text-primary">
                                                     {radical.symbol}
                                                 </Text>

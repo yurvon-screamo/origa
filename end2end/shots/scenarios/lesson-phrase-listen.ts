@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 
 import { descriptors } from "../catalog.ts";
@@ -208,6 +208,36 @@ async function capturePairedAnswer(page: Page, sink: ShotSink): Promise<void> {
   // if any header control leaves the viewport.
   await next.evaluate((element) => element.scrollIntoView({ block: "center" }));
   await assertLessonHeaderInViewport(page);
+  // uwuwu#2251: the result side must not repeat the question
+  // instruction, and the translation (the ledger's correct-answer row)
+  // must appear exactly once across card + strip.
+  const cardText = await page
+    .locator('[data-testid="lesson-card-root"]')
+    .innerText();
+  expect(
+    cardText,
+    "the choose-answer instruction must not repeat on the result",
+  ).not.toContain("Выберите правильный ответ:");
+  const stripText = await page
+    .locator('[data-testid="quiz-feedback-strip"]')
+    .innerText();
+  const stripLines = stripText
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+  // Strip layout: verdict line, translation lines, row label line.
+  const translation = stripLines.slice(1, -1).join(" ");
+  expect(translation, "the ledger carries the translation").not.toBe("");
+  const normalize = (value: string): string =>
+    value
+      .split(/\s+/)
+      .filter((part) => part !== "")
+      .join(" ");
+  const pageText = normalize(`${cardText}\n${stripText}`);
+  expect(
+    pageText.split(normalize(translation)).length - 1,
+    "the translation is shown exactly once",
+  ).toBe(1);
   const answerText = await phraseAnswerBaseText(page);
   if (!(PAIRED_TEXTS as readonly string[]).includes(answerText)) {
     throw new Error(
