@@ -2609,6 +2609,121 @@ mod acquaintance_training {
         );
     }
 
+    /// Пара фронт/ответ грамматики (uwuwu#2259 срез 2): обе стороны
+    /// рендерят JP-строку из одного токенного источника, поэтому чтения
+    /// на обеих сторонах совпадают; перевод присутствует отдельным
+    /// абзацем; JP-строка ответа — без emphasis-маркеров (названная
+    /// потеря ветки запинена здесь, а не молча).
+    #[wasm_bindgen_test]
+    async fn training_grammar_front_and_answer_share_token_readings() {
+        // Arrange: грамматическая карта, JP-пример с emphasis-маркерами
+        let ctx = acq_context(AcquaintanceStage::Training);
+        let card_id = Ulid::new();
+        ctx.state.update(|state| {
+            state.hand = Some(
+                origa::domain::AcquaintanceHand::new(vec![(
+                    card_id,
+                    origa::domain::CardType::Grammar,
+                )])
+                .unwrap(),
+            )
+        });
+        ctx.slides.set(vec![AcquaintanceSlideData::Grammar {
+            card_id,
+            rule_id: Ulid::new(),
+            pattern: "～は～です".to_string(),
+            short_description: "Утверждение".to_string(),
+            how_to_form: String::new(),
+            examples: "```\n彼は**学生**です。\nHe is a student.\n```".to_string(),
+            explanation: String::new(),
+            common_mistakes: vec![],
+            notes: vec![],
+        }]);
+
+        let wrapper = create_wrapper();
+        let c2 = ctx.clone();
+        mount_with_i18n(&wrapper, move || {
+            provide_context(c2.clone());
+            view! { <TrainingBody ctx=c2.clone() /> }.into_any()
+        });
+        tick().await;
+
+        fn joined_rt_texts(root: &web_sys::Element) -> String {
+            let nodes = root.query_selector_all("rt").expect("rt query");
+            let mut out = String::new();
+            for index in 0..nodes.length() {
+                if let Some(node) = nodes.get(index) {
+                    out.push_str(&node.text_content().unwrap_or_default());
+                }
+            }
+            out
+        }
+
+        let front_settled = wait_until(
+            || {
+                wrapper
+                    .query_selector("[data-testid=\"acquaintance-training-front\"] rt")
+                    .ok()
+                    .flatten()
+                    .is_some()
+            },
+            40,
+            25,
+        )
+        .await;
+        assert!(front_settled, "front translator must settle with ruby");
+        let front_el = wrapper
+            .query_selector("[data-testid=\"acquaintance-training-front\"]")
+            .unwrap()
+            .expect("front renders");
+        let front_readings = joined_rt_texts(&front_el);
+
+        // Act: раскрыть ответ
+        wrapper
+            .query_selector("[data-testid=\"acquaintance-reveal-btn\"]")
+            .unwrap()
+            .unwrap()
+            .dyn_into::<web_sys::HtmlElement>()
+            .unwrap()
+            .click();
+        tick().await;
+
+        let answer_settled = wait_until(
+            || {
+                wrapper
+                    .query_selector("[data-testid=\"acquaintance-training-answer\"] rt")
+                    .ok()
+                    .flatten()
+                    .is_some()
+            },
+            40,
+            25,
+        )
+        .await;
+        assert!(answer_settled, "answer furigana must settle with ruby");
+        let answer_el = wrapper
+            .query_selector("[data-testid=\"acquaintance-training-answer\"]")
+            .unwrap()
+            .expect("answer renders");
+        let answer_text = answer_el.text_content().unwrap_or_default();
+
+        // Assert: один источник — чтения сторон совпадают по токенам;
+        // перевод на месте; emphasis-маркеров в JP-строке ответа нет.
+        assert_eq!(
+            joined_rt_texts(&answer_el),
+            front_readings,
+            "front and answer must share token readings"
+        );
+        assert!(
+            answer_text.contains("He is a student."),
+            "translation paragraph must render in the answer; got: {answer_text}"
+        );
+        assert!(
+            !answer_text.contains('*'),
+            "answer JP line renders without emphasis markers (named loss pinned); got: {answer_text}"
+        );
+    }
+
     #[wasm_bindgen_test]
     async fn training_reverse_front_hides_audio_button_until_answer() {
         // Arrange: рука из слова, переведённая в Reverse доменными вызовами

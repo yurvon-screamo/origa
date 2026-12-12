@@ -1,9 +1,10 @@
 use super::acquaintance_state::{AcquaintanceContext, AcquaintanceSlideData};
 use super::grammar_details_expand::GrammarDetailsExpand;
-use super::grammar_example::first_example_markdown;
+use super::grammar_example::grammar_example_answer_parts;
 use super::kanji_card_details::KanjiCardDetails;
 use crate::ui_components::{
     FuriganaText, MarkdownText, MarkdownVariant, example_fences_to_paragraphs,
+    strip_emphasis_markers,
 };
 use leptos::prelude::*;
 use std::collections::HashSet;
@@ -113,9 +114,24 @@ pub(super) fn TrainingAnswerSlide(
                         // не дублирует его. Заголовок ответа — локализованное
                         // описание (sd), паттерн — вторичная mono-строка
                         // (#503 UX иерархия).
-                        let example = first_example_markdown(&examples);
-                        let front_was_pattern = example.is_none();
-                        let examples_stored = StoredValue::new(example.unwrap_or_default());
+                        let parts = grammar_example_answer_parts(&examples);
+                        let front_was_pattern = parts.is_none();
+                        let (jp_line, translation_lines) =
+                            parts.unwrap_or_else(|| (String::new(), Vec::new()));
+                        // Единый источник пары фронт/ответ (uwuwu#2259
+                        // срез 2): JP-строка ответа рендерится теми же
+                        // precomputed-токенами, что фронт (TranslatorText),
+                        // emphasis-маркеры снимаются той же строкой, что на
+                        // фронте, — потеря JP-emphasis на ответе осознанна
+                        // и запинена wasm-парой. Перевод — отдельным
+                        // абзацем через пересобранный fence, чтобы
+                        // экранирование литералов fence_body_to_paragraph
+                        // не потерялось, а emphasis перевода сохранился.
+                        let jp_stored = StoredValue::new(strip_emphasis_markers(&jp_line));
+                        let translation_fence = StoredValue::new(format!(
+                            "```\n{}\n```",
+                            translation_lines.join("\n")
+                        ));
                         let pattern_stored = StoredValue::new(pattern);
                         // «Подробнее» — тот же компонент, что в обычном уроке
                         // (lesson_card_answer): полный разбор правила по
@@ -135,10 +151,18 @@ pub(super) fn TrainingAnswerSlide(
                                 </p>
                             </Show>
                             <Show when=move || !front_was_pattern>
+                                <p class="font-serif text-xl text-[var(--fg-black)]">
+                                    <FuriganaText
+                                        text=jp_stored.get_value()
+                                        known_kanji=known_kanji.get_untracked()
+                                        native_language=ctx.native_language.get_untracked()
+                                        prefer_precomputed_tokens=true
+                                    />
+                                </p>
                                 <MarkdownText
                                     content=Signal::derive(move || {
                                         example_fences_to_paragraphs(
-                                            &examples_stored.get_value(),
+                                            &translation_fence.get_value(),
                                         )
                                     })
                                     known_kanji=known_kanji.get_untracked()

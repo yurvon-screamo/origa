@@ -39,7 +39,9 @@ const GRAMMAR_SOURCE: &str = "grammar/grammar_v3.json";
 const GRAMMAR_PIN: &str = include_str!("../../origa/tests/fixtures/cdn_grammar_v3.sha256");
 const SAMPLE_RULES: &str = r#"{"rules":[
 {"title":"平和"},{"title":"努力"},{"title":"明日"},
-{"title":"会社員"},{"title":"図書館"},{"title":"銀行"},{"title":"月曜日"}
+{"title":"会社員"},{"title":"図書館"},{"title":"銀行"},{"title":"月曜日"},
+{"title":"今日は月曜日じゃありません。",
+ "examples":"```\n今日は月曜日じゃありません。\nСегодня не понедельник.\n```"}
 ]}"#;
 
 /// (kanji surface, reading produced by the current annotator). Only
@@ -109,7 +111,13 @@ fn corpus_pin_drifted(root: &Path, label: &str) -> bool {
     !origa::corpus::corpus_pin_matches(label, &source, &seen, pinned)
 }
 
-fn assert_anchor_readings(deflated: &[u8], source: &str) {
+/// `ashita_expected` differs by construction point (uwuwu#2259): the
+/// delivered blob was built by the pre-#2259 annotator (first entry
+/// あした) and stays that way until the owner redeploys — flipping this
+/// anchor belongs to that deploy's fixture PR. A fresh rebuild goes
+/// through the sentence annotator, where the token hint アス now wins
+/// (あす), exactly like the runtime sentence path.
+fn assert_anchor_readings(deflated: &[u8], source: &str, ashita_expected: &str) {
     let (view, header) =
         access_precompute_deflated(deflated).unwrap_or_else(|e| panic!("{source}: decode: {e:?}"));
     assert_eq!(
@@ -121,8 +129,13 @@ fn assert_anchor_readings(deflated: &[u8], source: &str) {
     for (key, entry) in view.entries.iter() {
         for span in entry.furigana_spans.iter() {
             let surface = span.text.as_str();
-            let Some((_, expected)) = ANCHORS.iter().find(|(word, _)| *word == surface) else {
+            let Some((_, anchor)) = ANCHORS.iter().find(|(word, _)| *word == surface) else {
                 continue;
+            };
+            let expected = if surface == "明日" {
+                ashita_expected
+            } else {
+                *anchor
             };
             seen.insert(surface);
             let reading = span
@@ -132,7 +145,7 @@ fn assert_anchor_readings(deflated: &[u8], source: &str) {
                 .as_str();
             assert_eq!(
                 reading,
-                *expected,
+                expected,
                 "{source}: {surface} (key {:?}) reading",
                 key.as_str()
             );
@@ -183,7 +196,7 @@ fn delivered_grammar_blob_renders_anchor_readings_in_hiragana() {
         return;
     }
     let deflated = fs::read(&path).unwrap_or_else(|e| panic!("reading {}: {e}", path.display()));
-    assert_anchor_readings(&deflated, &path.display().to_string());
+    assert_anchor_readings(&deflated, &path.display().to_string(), "あした");
 }
 
 /// Throwaway corpus with Drop cleanup — a red assertion must not leave
@@ -254,10 +267,53 @@ fn forced_rebuild_uses_hiragana_for_dictionary_words() {
     let text = output_text(&built);
     assert!(built.status.success(), "{text}");
     assert!(
-        text.contains("7 entries derived"),
-        "expected the forced build to derive seven entries, got: {text}"
+        text.contains("9 entries derived"),
+        "expected the forced build to derive nine entries, got: {text}"
     );
     let blob = corpus.root.join(GRAMMAR_BLOB);
     let rebuilt = fs::read(&blob).expect("builder must write the grammar blob");
-    assert_anchor_readings(&rebuilt, "rebuilt blob");
+    assert_anchor_readings(&rebuilt, "rebuilt blob", "あす");
+    assert_kyou_reading_in_rebuilt_blob(&rebuilt);
+}
+
+/// uwuwu#2259 slice 3: the merged group 今日は must not resolve to the
+/// greeting entry こんにちは in a "today is not Monday" sentence. The
+/// merged branch now follows the concatenated token hints (キョウ+ハ),
+/// which do not match the greeting entry, so the fallback renders the
+/// hint over the group. The delivered-blob twin of this case is NOT
+/// asserted here: the shipped blob stays stale until the owner redeploys
+/// (accepted remainder named in the task body).
+fn assert_kyou_reading_in_rebuilt_blob(deflated: &[u8]) {
+    let (view, _header) = access_precompute_deflated(deflated).expect("decode rebuilt blob");
+    let mut seen = false;
+    for (key, entry) in view.entries.iter() {
+        if !key.as_str().contains("今日は月曜日じゃありません。") {
+            continue;
+        }
+        for span in entry.furigana_spans.iter() {
+            if span.text.as_str() != "今日は" {
+                continue;
+            }
+            seen = true;
+            let reading = span
+                .reading
+                .as_ref()
+                .expect("今日は span must carry a reading")
+                .as_str();
+            assert!(
+                reading.contains("キョウ"),
+                "rebuilt blob: 今日は (key {:?}) reading must contain キョウ, got {reading}",
+                key.as_str()
+            );
+            assert!(
+                !reading.contains("コン") && !reading.contains("こん"),
+                "rebuilt blob: 今日は (key {:?}) must not keep the greeting reading, got {reading}",
+                key.as_str()
+            );
+        }
+    }
+    assert!(
+        seen,
+        "rebuilt blob: no 今日は span under a 今日は月曜日じゃありません。 key"
+    );
 }
