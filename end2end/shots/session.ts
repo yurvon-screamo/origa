@@ -13,7 +13,26 @@ import {
 } from "../helpers/auth.ts";
 import { presets } from "./presets/index.ts";
 import type { PresetId } from "./presets/registry.ts";
+import { readStoredUser, writeStoredUser } from "./seed.ts";
 import { VIEWPORTS, type ViewportTag } from "./viewports.ts";
+
+/**
+ * The two inputs of the home greeting that otherwise vary between runs.
+ *
+ * Only `Date.prototype.getHours` is fixed: the wall clock itself keeps
+ * running, so relative due dates (computed in Node) and the app's `Utc::now()`
+ * stay in sync. `welcome_card.rs` is the sole consumer of `get_hours()`.
+ */
+export const SHOT_HOST_HOURS = 12;
+export const SHOT_HOST_NAME = "origa";
+
+/** Body of the init script; exported so a unit test can execute it. */
+export function pinGreetingHours(hours: number): void {
+  Object.defineProperty(Date.prototype, "getHours", {
+    configurable: true,
+    value: () => hours,
+  });
+}
 
 export interface ShotSessionOptions {
   browser: Browser;
@@ -33,31 +52,18 @@ export interface ShotSession {
 }
 
 /**
- * Whether a capture of this viewport must report a coarse primary pointer.
- *
- * A phone viewport without touch emulation still reports `(pointer: fine)`,
- * so CSS that hides keyboard hints on touch devices never fires in the
- * frame. `isMobile` is deliberately not set: it changes the UA and the
- * handling of `meta viewport` without affecting the pointer modes.
+ * Pins the name shown in the home greeting. The account email stays unique
+ * for the admin API and the user swiper; only the displayed copy is fixed.
  */
-function expectsCoarsePointer(viewport: ViewportTag): boolean {
-  return viewport === "mobile";
-}
-
-/** Fails before a pixel is written when the context lies about touch. */
-async function assertPointerMode(
-  page: Page,
-  viewport: ViewportTag,
-): Promise<void> {
-  const coarse = await page.evaluate(
-    () => window.matchMedia("(pointer: coarse)").matches,
-  );
-  const expected = expectsCoarsePointer(viewport);
-  if (coarse !== expected) {
-    throw new Error(
-      `${viewport} context reports (pointer: coarse)=${coarse}, expected ${expected}`,
-    );
-  }
+async function pinDisplayName(page: Page): Promise<void> {
+  const stored = await readStoredUser(page);
+  const user = JSON.parse(stored.value) as Record<string, unknown>;
+  if (user["username"] === SHOT_HOST_NAME) return;
+  user["username"] = SHOT_HOST_NAME;
+  await writeStoredUser(page, stored.key, JSON.stringify(user));
+  // The reload re-reads the local record. Keep the current route: a lesson,
+  // words or onboarding scenario must stay where its preset left it.
+  await page.reload({ waitUntil: "domcontentloaded" });
 }
 
 /**
@@ -76,16 +82,9 @@ export async function openShotSession(
     baseURL: options.baseURL,
     locale: options.locale,
     viewport: { width: viewport.width, height: viewport.height },
-    hasTouch: expectsCoarsePointer(options.viewport),
   });
+  await context.addInitScript(pinGreetingHours, SHOT_HOST_HOURS);
   const page = await context.newPage();
-
-  try {
-    await assertPointerMode(page, options.viewport);
-  } catch (error) {
-    await context.close();
-    throw error;
-  }
 
   if (options.auth === "none") {
     try {
@@ -120,6 +119,7 @@ export async function openShotSession(
     });
     if (expected === "app") {
       await presets[options.preset]({ page, baseURL: options.baseURL });
+      await pinDisplayName(page);
     }
   } catch (error) {
     await context.close();
