@@ -13,8 +13,10 @@ import { test } from "node:test";
  * had a test of its own:
  *
  * - the dev-id extraction step reads DEFAULT_UMAMI_DEV_WEBSITE_ID from
- *   origa_ui/build_config.rs (exactly one UUID, fail loud) so the
- *   analytics build pins the dev website mechanically;
+ *   origa_ui/build_config.rs (exactly one UUID, fail loud) and the
+ *   analytics build's only UMAMI_WEBSITE_ID line consumes that step's
+ *   output — no dev or prod literal in ci.yml — so the analytics build
+ *   pins the dev website mechanically;
  * - the anti-skip assert step runs the leg's named JSON report and
  *   requires the funnel spec passed with skipped=0 — Playwright's exit
  *   code does not fail on a skipped test, so a wrong-dist leg would
@@ -112,15 +114,71 @@ const funnelReport = (overrides: {
   stats: { skipped: overrides.skipped ?? 0 },
 });
 
-test("dev-id extraction step reads the build_config.rs constant verbatim", () => {
-  const buildConfig = readFileSync(
-    new URL("../origa_ui/build_config.rs", import.meta.url),
-    "utf8",
-  );
+const devWebsiteId = (buildConfig: string): string => {
   const declared = buildConfig.match(
     /DEFAULT_UMAMI_DEV_WEBSITE_ID[^"]*"([0-9a-f-]{36})"/,
   );
   assert.ok(declared, "build_config.rs lost its dev website id constant");
+  return declared[1];
+};
+
+test("analytics build consumes the extracted dev id, never a literal", () => {
+  const buildConfig = readFileSync(
+    new URL("../origa_ui/build_config.rs", import.meta.url),
+    "utf8",
+  );
+  const prod = buildConfig.match(
+    /DEFAULT_UMAMI_WEBSITE_ID[^"]*"([0-9a-f-]{36})"/,
+  );
+  assert.ok(prod, "build_config.rs lost its production website id constant");
+
+  // Exactly one consumption line, and it forwards the extraction step's
+  // output — a literal pin here (dev or prod) would silently re-route
+  // CI beacons, prod literals straight into production analytics.
+  const consumption = ciYml
+    .split("\n")
+    .filter((line) =>
+      line.includes("UMAMI_WEBSITE_ID: ${{ steps.umami-dev-id.outputs.id }}"),
+    );
+  assert.equal(
+    consumption.length,
+    1,
+    "the analytics build must consume steps.umami-dev-id.outputs.id exactly once",
+  );
+  assert.doesNotMatch(
+    ciYml,
+    new RegExp(prod[1]),
+    "the production website id must never appear in ci.yml",
+  );
+  assert.doesNotMatch(
+    ciYml,
+    new RegExp(devWebsiteId(buildConfig)),
+    "the dev website id must stay a value extracted from build_config.rs, not a ci.yml literal",
+  );
+});
+
+test("dev-id extraction step reads the build_config.rs constant verbatim", (t) => {
+  const probe = spawnSync("bash", ["--version"], { encoding: "utf8" });
+  if (probe.error || probe.status !== 0) {
+    // The extraction step is POSIX bash; on win32 without Git Bash in
+    // PATH the spawn fails with a null status and empty stderr, which
+    // reads as an empty failure. Skip loudly there instead — the CI
+    // gate runs ubuntu, where a missing bash must fail the test.
+    assert.ok(
+      process.platform === "win32",
+      `bash probe failed on ${process.platform}: ${probe.error?.message ?? probe.stderr ?? ""}`,
+    );
+    t.skip(
+      "bash not available in PATH on win32; extraction step is POSIX-only",
+    );
+    return;
+  }
+
+  const buildConfig = readFileSync(
+    new URL("../origa_ui/build_config.rs", import.meta.url),
+    "utf8",
+  );
+  const declared = [null, devWebsiteId(buildConfig)];
 
   const dir = mkdtempSync(join(tmpdir(), "telemetry-devid-"));
   try {
@@ -157,6 +215,33 @@ test("anti-skip assert fails when the funnel probe-skips on a muted dist", () =>
     }),
   );
   assert.notEqual(run.status, 0, "a skipped funnel must fail the leg");
+});
+
+// Each remaining case flips exactly one signal of the six-part assert
+// (spec count, tests[].status, results[].status, stats.skipped) while
+// the others stay correct, so deleting any single clause of the ci.yml
+// condition reddens its own case instead of hiding behind the others.
+test("anti-skip assert fails on stats.skipped alone", () => {
+  const run = runAssert(funnelReport({ skipped: 1 }));
+  assert.notEqual(run.status, 0, "stats.skipped !== 0 must fail the leg");
+});
+
+test("anti-skip assert fails on tests[].status alone", () => {
+  const run = runAssert(funnelReport({ testStatus: "skipped" }));
+  assert.notEqual(
+    run.status,
+    0,
+    "tests[].status !== expected must fail the leg",
+  );
+});
+
+test("anti-skip assert fails on results[].status alone", () => {
+  const run = runAssert(funnelReport({ resultStatus: "skipped" }));
+  assert.notEqual(
+    run.status,
+    0,
+    "results[].status !== passed must fail the leg",
+  );
 });
 
 test("anti-skip assert fails when the report is missing", () => {
