@@ -7036,6 +7036,224 @@ async fn example_reveal_button_lives_inside_centered_group() {
     );
 }
 
+/// uwuwu#2253: in audio mode the question side's main action is a
+/// large central Play button (`data-testid=play`) INSIDE the card —
+/// the header button in the tags row is hidden until the answer side.
+/// Text mode keeps the old shape: no `play`, header button present.
+#[wasm_bindgen_test]
+async fn example_audio_play_button_lives_inside_the_card() {
+    if crate::loaders::example_loader::load_example_detail(0)
+        .await
+        .is_err()
+    {
+        crate::test_support::log_corpus_skip(
+            "example audio play placement: CDN corpus snapshot older than code (example detail unavailable)",
+        );
+        return;
+    }
+
+    let mount_card = |audio: bool, show_answer: RwSignal<bool>| {
+        let wrapper = create_wrapper();
+        mount_with_i18n(&wrapper, move || {
+            let ctx = lesson_context();
+            ctx.is_muted.set(true);
+            provide_context(ctx);
+            view! {
+                <super::example_recall_card::ExampleRecallCard
+                    sentence_id=0
+                    audio=audio
+                    known_kanji=Signal::derive(std::collections::HashSet::new)
+                    show_answer=Signal::from(show_answer)
+                    on_show_answer=Callback::new(|_| ())
+                    on_advance=Callback::new(|_| ())
+                />
+            }
+            .into_any()
+        });
+        wrapper
+    };
+
+    // Audio mode, question side: `play` inside the card, no header button.
+    let show_answer = RwSignal::new(false);
+    let wrapper = mount_card(true, show_answer);
+    tick().await;
+    let played = wait_until(
+        || {
+            wrapper
+                .query_selector("[data-testid=\"play\"]")
+                .unwrap()
+                .is_some()
+        },
+        40,
+        250,
+    )
+    .await;
+    assert!(played, "audio mode must render the central play button");
+    let play_btn = wrapper
+        .query_selector("[data-testid=\"play\"]")
+        .unwrap()
+        .expect("play button");
+    let card = wrapper
+        .query_selector("[data-testid=\"lesson-example-recall-card\"]")
+        .unwrap()
+        .expect("example card");
+    assert!(
+        card.contains(Some(play_btn.unchecked_ref::<web_sys::Node>())),
+        "the play button must live INSIDE the card, not in the tags row"
+    );
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"lesson-example-audio\"]")
+            .unwrap()
+            .is_none(),
+        "the header button stays hidden on the audio question side"
+    );
+
+    // Answer side: the central button goes away, the header button returns.
+    show_answer.set(true);
+    tick().await;
+    let flipped = wait_until(
+        || {
+            wrapper
+                .query_selector("[data-testid=\"lesson-example-audio\"]")
+                .unwrap()
+                .is_some()
+        },
+        40,
+        250,
+    )
+    .await;
+    assert!(flipped, "the header button returns on the answer side");
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"play\"]")
+            .unwrap()
+            .is_none(),
+        "the central play button unmounts on the answer side"
+    );
+
+    // Text mode: no central play at all, header button on the question side.
+    let wrapper = mount_card(false, RwSignal::new(false));
+    tick().await;
+    let rendered = wait_until(
+        || {
+            wrapper
+                .query_selector("[data-testid=\"lesson-example-ja\"]")
+                .unwrap()
+                .is_some()
+        },
+        40,
+        250,
+    )
+    .await;
+    assert!(rendered, "text mode question side rendered");
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"play\"]")
+            .unwrap()
+            .is_none(),
+        "text mode has no central play button"
+    );
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"lesson-example-audio\"]")
+            .unwrap()
+            .is_some(),
+        "text mode keeps the header audio button"
+    );
+}
+
+/// Result-review round for #2253 (slice 1 lesson scenario): clicking
+/// Skip on the writing card must take the same transition as
+/// completing the drawing — the answer side opens (rating buttons),
+/// on_show_answer fires, and Skip itself never rates. The kanji card
+/// fixture is deserialized directly (the `KanjiCard::new` kradfile
+/// gate is bypassed; readings degrade to None per field).
+#[wasm_bindgen_test]
+async fn writing_card_skip_button_opens_the_answer_side() {
+    let card: origa::domain::Card = serde_json::from_str(r#"{"Kanji":{"kanji":{"text":"食"}}}"#)
+        .expect("kanji card fixture deserializes");
+
+    let shown = RwSignal::new(false);
+    let rated = RwSignal::new(0u32);
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, move || {
+        view! {
+            <super::writing_card::WritingCard
+                card=card.clone()
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(std::collections::HashSet::new)
+                disabled=Signal::from(false)
+                on_rate=Callback::new(move |_: origa::domain::Rating| {
+                    rated.update(|n| *n += 1);
+                })
+                on_show_answer=Callback::new(move |_: ()| shown.set(true))
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    // The question side mounts the practice with its Skip button
+    // (visible in loading and error states alike, so no art seed is
+    // needed for this contract).
+    let skip_ready = wait_until(
+        || {
+            wrapper
+                .query_selector("[data-testid=\"writing-practice-skip-btn\"]")
+                .unwrap()
+                .is_some()
+        },
+        40,
+        250,
+    )
+    .await;
+    assert!(
+        skip_ready,
+        "the writing card must render its Skip button; DOM: {}",
+        wrapper.inner_html()
+    );
+
+    wrapper
+        .query_selector("[data-testid=\"writing-practice-skip-btn\"]")
+        .unwrap()
+        .expect("skip button")
+        .dyn_into::<web_sys::HtmlElement>()
+        .unwrap()
+        .click();
+    tick().await;
+
+    let answered = wait_until(
+        || {
+            shown.get_untracked()
+                && wrapper
+                    .query_selector("[data-testid=\"lesson-rating-btn-good\"]")
+                    .unwrap()
+                    .is_some()
+        },
+        40,
+        250,
+    )
+    .await;
+    assert!(
+        answered,
+        "Skip must open the answer side with the rating buttons; DOM: {}",
+        wrapper.inner_html()
+    );
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"writing-practice-skip-btn\"]")
+            .unwrap()
+            .is_none(),
+        "the practice (and its Skip) unmounts on the answer side"
+    );
+    assert_eq!(
+        rated.get_untracked(),
+        0,
+        "Skip never rates by itself — the learner rates after seeing the answer"
+    );
+}
+
 mod counter_pack_contract {
     use super::*;
     use crate::pages::lesson::counter_bindings_session::CounterBindingsSession;

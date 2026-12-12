@@ -75,18 +75,16 @@ export const lessonExampleAudioScenario: ShotScenario = {
           .isVisible()
           .catch(() => false);
         if (unavailable) return [];
-        if (
-          !(await isVisible(
-            current.getByTestId("lesson-example-audio"),
-            AUDIO_WAIT_MS,
-          ))
-        ) {
+        // #2253: the audio-mode marker is the central `play` button
+        // inside the card; the header button (`lesson-example-audio`)
+        // shows only on the answer side and would be a wrong wait here.
+        if (!(await isVisible(current.getByTestId("play"), AUDIO_WAIT_MS))) {
           return [];
         }
         if (await questionReadsAsText(current)) return [];
         await current.waitForTimeout(700);
         const frame = await sink.shot("example-audio-question", {
-          marker: "lesson-example-audio",
+          marker: "play",
         });
         if (frame.file === "") return [];
         done.add("example-audio-question");

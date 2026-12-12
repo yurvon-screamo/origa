@@ -3000,6 +3000,34 @@ rt {
   height: min(320px, 85vw);
 }
 
+/* Lesson writing card only (uwuwu#2253 slice 2): the canvas fills the
+   card instead of sitting as a 320px square in ~1130px of card. The
+   54svh ceiling keeps the whole stack (instruction + canvas +
+   controls) inside an 800px viewport without scrolling; on mobile
+   the 100% term makes the canvas the full card content width.
+   `height: auto` is mandatory: the base rule's explicit height would
+   otherwise override aspect-ratio and squash the canvas vertically. */
+.kanji-drawing-canvas--large {
+  width: min(460px, 100%, 54svh);
+  height: auto;
+  aspect-ratio: 1;
+}
+
+/* Slice 1 instruction over the canvas and the controls row under it. */
+.kanji-drawing-instruction {
+  text-align: center;
+  color: var(--fg-muted);
+  font-size: var(--text-label);
+  letter-spacing: 0.05em;
+}
+
+.kanji-drawing-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
 .kanji-drawing-error {
   text-align: center;
   padding: 40px;
@@ -4131,6 +4159,22 @@ rt {
 
 .audio-btn:disabled {
   opacity: 0.3;
+}
+
+/* Central Play of the lesson example audio card (uwuwu#2253): the
+   AudioButtons wrapper carries this class, the button inside goes
+   large and round — the audio-trainer etalon (`audio-player-btn`). */
+.example-audio-play .audio-btn {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 1px solid var(--border-light);
+  background: var(--bg-paper);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  cursor: pointer;
 }
 
 .card-history-modal {

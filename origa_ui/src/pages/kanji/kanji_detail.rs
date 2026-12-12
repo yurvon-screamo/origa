@@ -414,7 +414,10 @@ pub fn KanjiDetail() -> impl IntoView {
                         <div class="kanji-detail-practice-cell">
                             <div class="kanji-detail-section-card">
                                 <div class="kanji-detail-section-title">{writing_practice_title}</div>
-                                <KanjiDrawingPractice kanji=kanji_stored.get_value() />
+                                <KanjiDrawingPractice
+                                    kanji=kanji_stored.get_value()
+                                    test_id="kanji-detail-writing"
+                                />
                             </div>
                         </div>
 
@@ -527,7 +530,10 @@ pub fn KanjiDetail() -> impl IntoView {
                                 />
                             </div>
                             <div class="kanji-detail-section">
-                                <KanjiDrawingPractice kanji=kanji_stored.get_value() />
+                                <KanjiDrawingPractice
+                                    kanji=kanji_stored.get_value()
+                                    test_id="kanji-detail-writing-mobile"
+                                />
                             </div>
                         </Show>
                     </div>
