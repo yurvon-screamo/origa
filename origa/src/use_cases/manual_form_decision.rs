@@ -289,8 +289,15 @@ mod tests {
         assert_eq!(decision, ManualFormDecision::SkipAsKnownForm);
     }
 
-    #[test]
-    fn classify_form_distinguishes_cells_of_a_known_verb() {
+    #[rstest::rstest]
+    #[case::dictionary_reading("ならぶ", FormClass::DictionaryReading)]
+    #[case::erow_potential("ならべる", FormClass::ERowPotential)]
+    #[case::final_form("ならんだ", FormClass::FinalForm)]
+    #[case::independent("ねこ", FormClass::Independent)]
+    fn classify_form_distinguishes_cells_of_a_known_verb(
+        #[case] typed: &str,
+        #[case] expected: FormClass,
+    ) {
         // Arrange
         let deck = vec![DeckVerb {
             lemma: "並ぶ".to_string(),
@@ -298,26 +305,7 @@ mod tests {
         }];
 
         // Act & Assert
-        assert_eq!(
-            classify_form("ならぶ", &deck),
-            FormClass::DictionaryReading,
-            "dictionary reading of the deck verb"
-        );
-        assert_eq!(
-            classify_form("ならべる", &deck),
-            FormClass::ERowPotential,
-            "potential form of the deck verb"
-        );
-        assert_eq!(
-            classify_form("ならんだ", &deck),
-            FormClass::FinalForm,
-            "past form of the deck verb"
-        );
-        assert_eq!(
-            classify_form("ねこ", &deck),
-            FormClass::Independent,
-            "unrelated kana is no form of the deck verb"
-        );
+        assert_eq!(classify_form(typed, &deck), expected, "typed: {typed}");
     }
 
     #[test]

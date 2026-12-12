@@ -262,6 +262,25 @@ async fn manual_form_table_574_rows_match_form_class_expectations() {
     );
 }
 
+/// Чтения слова в прод-состоянии: живой `JmdictFurigana.txt`, sudachi-фолбэк.
+fn prod_readings_of(
+    dict: &crate::dictionary::furigana_dict::FuriganaDictionary,
+    word: &str,
+) -> Vec<String> {
+    let mut readings: Vec<String> = dict
+        .lookup_word(word)
+        .into_iter()
+        .map(|e| crate::domain::katakana_to_hiragana(&e.reading))
+        .filter(|r| !r.is_empty())
+        .collect();
+    if readings.is_empty() {
+        readings = lemma_readings(word);
+    }
+    readings.sort();
+    readings.dedup();
+    readings
+}
+
 /// Срез 0, прод-состояние: чистая классификация на чтениях живого
 /// `JmdictFurigana.txt` с sudachi-фолбэком при пустых чтениях.
 #[tokio::test]
@@ -277,20 +296,7 @@ async fn manual_form_prod_classification_counts() {
     };
     let dict = crate::dictionary::furigana_dict::build_furigana_dict_from_text(&content)
         .expect("furigana dict builds");
-    let prod_readings = |word: &str| -> Vec<String> {
-        let mut readings: Vec<String> = dict
-            .lookup_word(word)
-            .into_iter()
-            .map(|e| crate::domain::katakana_to_hiragana(&e.reading))
-            .filter(|r| !r.is_empty())
-            .collect();
-        if readings.is_empty() {
-            readings = lemma_readings(word);
-        }
-        readings.sort();
-        readings.dedup();
-        readings
-    };
+    let prod_readings = |word: &str| prod_readings_of(&dict, word);
 
     let rows = parse_manual_form_pairs(include_str!("../../manual_form_pairs.tsv"));
 
@@ -316,13 +322,29 @@ async fn manual_form_prod_classification_counts() {
         (192, 195, 187, 0),
         "prod classification"
     );
+}
 
-    // Многочтенийная лемма в прод-состоянии: оба чтения 入る (いる/はいる
-    // в живом JmdictFurigana.txt) — словарные чтения, не независимые строки.
+/// Многочтенийная лемма в прод-состоянии: оба чтения `入る` (`いる`/`はいる`
+/// в живом JmdictFurigana.txt) — словарные чтения, не независимые строки.
+#[tokio::test]
+async fn manual_form_prod_classification_multi_reading_verb_readings_are_dictionary_readings() {
+    // Arrange
+    real_dictionaries_or_skip!();
+    let path = crate::corpus::cdn_dir()
+        .join("dictionaries")
+        .join("JmdictFurigana.txt");
+    let Ok(content) = std::fs::read_to_string(&path) else {
+        eprintln!("skip: furigana text not found at {}", path.display());
+        return;
+    };
+    let dict = crate::dictionary::furigana_dict::build_furigana_dict_from_text(&content)
+        .expect("furigana dict builds");
     let deck_iru = vec![DeckVerb {
         lemma: "入る".to_string(),
-        readings: prod_readings("入る"),
+        readings: prod_readings_of(&dict, "入る"),
     }];
+
+    // Act & Assert
     for typed in ["いる", "はいる"] {
         assert_eq!(
             classify_form(typed, &deck_iru),
@@ -554,20 +576,32 @@ async fn registry_kana_entered_twice_creates_article_only_once() {
     // Arrange
     let r = repo();
     let uc = CreateVocabularyCardUseCase::new(&r);
-    let first = created_keys(&uc, "まける").await;
-    assert_eq!(first, vec!["負ける"], "first entry creates the article");
 
-    // Act
+    // Act — first entry
+    let first = uc.execute("まける".to_string()).await.unwrap();
+    let first_keys: Vec<String> = first
+        .created_cards
+        .iter()
+        .map(|sc| sc.card().content_key().to_string())
+        .collect();
+
+    // Act — second entry of the same kana
     let res = uc.execute("まける".to_string()).await.unwrap();
 
     // Assert
+    assert_eq!(
+        first_keys,
+        vec!["負ける".to_string()],
+        "first entry creates the article"
+    );
     assert!(
         res.created_cards.is_empty(),
         "second entry must not recreate"
     );
-    assert!(
-        !res.skipped_duplicates.is_empty(),
-        "second entry is reported as a duplicate skip"
+    assert_eq!(
+        res.skipped_duplicates,
+        vec!["まける".to_string()],
+        "second entry is reported as a duplicate skip of the typed kana"
     );
     let user = r
         .get_current_user()
