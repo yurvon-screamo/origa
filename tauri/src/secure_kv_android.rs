@@ -99,12 +99,21 @@ fn resolve_class<'local>(env: &mut JNIEnv<'local>) -> Result<JClass<'local>, Aut
     let class_name = env
         .new_string(CLASS_NAME)
         .map_err(|e| AuthStoreError::Backend(format!("JNI new_string failed: {e}")))?;
+    // NB: the 2-arg forName(String, ClassLoader) overload does not
+    // exist on Android (desktop JDK only) — GetStaticMethodID threw
+    // NoSuchMethodError on every resolve (tester S6 round 2). The
+    // 3-arg form with initialize=true is the only loader-taking
+    // overload android.jar carries.
     let class_obj = env
         .call_static_method(
             "java/lang/Class",
             "forName",
-            "(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/lang/Class;",
-            &[JValue::Object(&class_name), JValue::Object(&class_loader)],
+            "(Ljava/lang/String;ZLjava/lang/ClassLoader;)Ljava/lang/Class;",
+            &[
+                JValue::Object(&class_name),
+                JValue::Bool(jni::sys::JNI_TRUE),
+                JValue::Object(&class_loader),
+            ],
         )
         .map_err(|e| map_java_error(env, e))?
         .l()
