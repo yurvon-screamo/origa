@@ -137,9 +137,10 @@ async fn absent_highlight_marks_nothing_in_example_render() {
     );
 }
 
-/// Superset of the search-matching fixture (`pages::shared` tests): the
-/// furigana dictionary slot is process-global, so whichever fixture
-/// installs first must carry every word any test reads through it.
+/// Byte-identical twin of the search-matching fixture
+/// (`pages::shared` tests): the furigana dictionary slot is
+/// process-global, so whichever fixture installs first wins — keep the
+/// two strings identical (see the note there).
 const TEKI_FIXTURE: &str = "食べる|たべる|0:た\n大人|おとな|0-1:おとな\n大人|だいにん|0-1:だいにん\n敵|かたき|0:かたき\n敵|てき|0:てき\n";
 
 fn ensure_teki_fixture() {

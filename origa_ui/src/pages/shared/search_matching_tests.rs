@@ -124,10 +124,12 @@ mod tests {
 
     /// One shared fixture for every reading test: the dictionary slot is
     /// a process-global OnceLock, so the first install wins and all test
-    /// words must live in this single fixture. No other origa_ui test
-    /// installs a furigana dictionary; if one ever does, its entries
-    /// displace these and the reading assertions below fail with a
-    /// word-by-word diff pointing at the fixture conflict.
+    /// words must live in this single fixture. The wasm oracle in
+    /// `ui_components::example_ruby_text_wasm_tests` (`TEKI_FIXTURE`)
+    /// installs the byte-identical superset into the same slot — the two
+    /// strings must stay identical, whichever installs first; if they
+    /// diverge, the reading assertions below fail with a word-by-word
+    /// diff pointing at the fixture conflict.
     const FIXTURE: &str = "食べる|たべる|0:た\n大人|おとな|0-1:おとな\n大人|だいにん|0-1:だいにん\n敵|かたき|0:かたき\n敵|てき|0:てき\n";
 
     fn ensure_furigana_fixture() {

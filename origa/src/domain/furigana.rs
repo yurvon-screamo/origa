@@ -93,10 +93,6 @@ pub fn furiganize_segments(
         .collect())
 }
 
-/// Resolves the furigana of a whole string treated as one dictionary
-/// word. Mirrors the `Single` branch of the annotator's
-/// `resolve_annotation` (katakana-normalized reading, span layout), but
-/// skips tokenization: the caller guarantees the text is already a lemma.
 /// Curated preferred readings, keyed by the exact `lookup_word` key.
 /// One row (uwuwu#1982): 敵's dictionary lists かたき first, but every
 /// corpus surface agrees on てき — Sudachi tokenizes it as テキ in and out
@@ -126,6 +122,10 @@ pub(crate) fn preferred_entry<'a>(
     entries.first()
 }
 
+/// Resolves the furigana of a whole string treated as one dictionary
+/// word. Mirrors the `Single` branch of the annotator's
+/// `resolve_annotation` (katakana-normalized reading, span layout), but
+/// skips tokenization: the caller guarantees the text is already a lemma.
 fn annotate_single_word(text: &str, dict: &FuriganaStore) -> Option<AnnotatedSpan> {
     let entries = dict.lookup_word(text);
     let best = preferred_entry(text, &entries)?;
