@@ -35,7 +35,18 @@
     "language_aria_label": "Выберите язык",
     "more_details": "Подробнее",
     "username_placeholder": "Как вас зовут?",
-    "choose_file": "Выбрать файл"
+    "choose_file": "Выбрать файл",
+    "counters": {
+      "word_one": "{count} слово",
+      "word_few": "{count} слова",
+      "word_many": "{count} слов",
+      "set_one": "{count} набор",
+      "set_few": "{count} набора",
+      "set_many": "{count} наборов",
+      "new_one": "{count} новое",
+      "new_few": "{count} новых",
+      "new_many": "{count} новых"
+    }
   },
   "app": {
     "logging_in": "Вход..."
@@ -233,16 +244,7 @@
       "title": "Готово к импорту",
       "selected_count": "Выбрано {sets}, {words}",
       "nothing_selected": "Ничего не выбрано для импорта",
-      "nothing_hint": "Вернитесь на предыдущие шаги, чтобы выбрать наборы",
-      "word_single": "{count} слово",
-      "word_dual": "{count} слова",
-      "word_plural": "{count} слов",
-      "set_single": "{count} набор",
-      "set_dual": "{count} набора",
-      "set_plural": "{count} наборов",
-      "new_single": "{count} новое",
-      "new_dual": "{count} новых",
-      "new_plural": "{count} новых"
+      "nothing_hint": "Вернитесь на предыдущие шаги, чтобы выбрать наборы"
     }
   },
   "acquaintance": {
@@ -620,7 +622,7 @@
     "loading_words": "Загрузка списка слов...",
     "loading_sets": "Загрузка списков слов...",
     "no_words": "Нет слов для импорта",
-    "found_words": "Найдено {words}: {new}, {skipped} будет пропущено, {untranslated} без перевода",
+    "found_words": "Найдено {words}: {new}, пропущено {skipped}, {untranslated} без перевода",
     "tooltip_no_dictionary": "Нет в словаре — импорт невозможен",
     "tooltip_duplicate_in_selection": "Другая форма этого слова уже в выборке",
     "search_sets": "Поиск наборов...",

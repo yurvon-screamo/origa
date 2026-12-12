@@ -35,7 +35,18 @@
     "language_aria_label": "Select language",
     "more_details": "More details",
     "username_placeholder": "How should we call you?",
-    "choose_file": "Choose file"
+    "choose_file": "Choose file",
+    "counters": {
+      "word_one": "{count} word",
+      "word_few": "{count} words",
+      "word_many": "{count} words",
+      "set_one": "{count} set",
+      "set_few": "{count} sets",
+      "set_many": "{count} sets",
+      "new_one": "{count} new",
+      "new_few": "{count} new",
+      "new_many": "{count} new"
+    }
   },
   "app": {
     "logging_in": "Logging in..."
@@ -233,16 +244,7 @@
       "title": "Ready to import",
       "selected_count": "Selected {sets}, {words}",
       "nothing_selected": "Nothing selected for import",
-      "nothing_hint": "Go back to previous steps to select sets",
-      "word_single": "{count} word",
-      "word_dual": "{count} words",
-      "word_plural": "{count} words",
-      "set_single": "{count} set",
-      "set_dual": "{count} sets",
-      "set_plural": "{count} sets",
-      "new_single": "{count} new",
-      "new_dual": "{count} new",
-      "new_plural": "{count} new"
+      "nothing_hint": "Go back to previous steps to select sets"
     }
   },
   "acquaintance": {

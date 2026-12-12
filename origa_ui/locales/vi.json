@@ -35,7 +35,18 @@
     "language_aria_label": "Chọn ngôn ngữ",
     "more_details": "Xem thêm",
     "username_placeholder": "Chúng tôi nên gọi bạn là gì?",
-    "choose_file": "Chọn tệp"
+    "choose_file": "Chọn tệp",
+    "counters": {
+      "word_one": "{count} từ",
+      "word_few": "{count} từ",
+      "word_many": "{count} từ",
+      "set_one": "{count} bộ",
+      "set_few": "{count} bộ",
+      "set_many": "{count} bộ",
+      "new_one": "{count} từ mới",
+      "new_few": "{count} từ mới",
+      "new_many": "{count} từ mới"
+    }
   },
   "app": {
     "logging_in": "Đang đăng nhập..."
@@ -233,16 +244,7 @@
       "title": "Sẵn sàng nhập",
       "selected_count": "Đã chọn {sets}, {words}",
       "nothing_selected": "Chưa chọn gì để nhập",
-      "nothing_hint": "Quay lại các bước trước để chọn bộ thẻ",
-      "word_single": "{count} từ",
-      "word_dual": "{count} từ",
-      "word_plural": "{count} từ",
-      "set_single": "{count} bộ",
-      "set_dual": "{count} bộ",
-      "set_plural": "{count} bộ",
-      "new_single": "{count} từ mới",
-      "new_dual": "{count} từ mới",
-      "new_plural": "{count} từ mới"
+      "nothing_hint": "Quay lại các bước trước để chọn bộ thẻ"
     }
   },
   "acquaintance": {

@@ -84,10 +84,10 @@ pub fn counted_phrase(locale: Locale, count: usize, forms: [&str; 3]) -> String 
 /// «N слово / слова / слов» in the current locale (0 uses the many-form,
 /// which reads «0 слов» / «0 words» in every shipped locale).
 pub fn format_word_count(i18n: I18nContext<Locale>, count: usize) -> String {
-    let summary = i18n.get_keys_untracked().onboarding().summary();
-    let single = summary.word_single().inner().to_string();
-    let dual = summary.word_dual().inner().to_string();
-    let plural = summary.word_plural().inner().to_string();
+    let counters = i18n.get_keys_untracked().common().counters();
+    let single = counters.word_one().inner().to_string();
+    let dual = counters.word_few().inner().to_string();
+    let plural = counters.word_many().inner().to_string();
     counted_phrase(
         i18n.get_locale_untracked(),
         count,
@@ -97,10 +97,10 @@ pub fn format_word_count(i18n: I18nContext<Locale>, count: usize) -> String {
 
 /// «N набор / набора / наборов» in the current locale.
 pub fn format_set_count(i18n: I18nContext<Locale>, count: usize) -> String {
-    let summary = i18n.get_keys_untracked().onboarding().summary();
-    let single = summary.set_single().inner().to_string();
-    let dual = summary.set_dual().inner().to_string();
-    let plural = summary.set_plural().inner().to_string();
+    let counters = i18n.get_keys_untracked().common().counters();
+    let single = counters.set_one().inner().to_string();
+    let dual = counters.set_few().inner().to_string();
+    let plural = counters.set_many().inner().to_string();
     counted_phrase(
         i18n.get_locale_untracked(),
         count,
@@ -110,10 +110,10 @@ pub fn format_set_count(i18n: I18nContext<Locale>, count: usize) -> String {
 
 /// «N новое / новых» — the adjectival counter for freshly found words.
 pub fn format_new_count(i18n: I18nContext<Locale>, count: usize) -> String {
-    let summary = i18n.get_keys_untracked().onboarding().summary();
-    let single = summary.new_single().inner().to_string();
-    let dual = summary.new_dual().inner().to_string();
-    let plural = summary.new_plural().inner().to_string();
+    let counters = i18n.get_keys_untracked().common().counters();
+    let single = counters.new_one().inner().to_string();
+    let dual = counters.new_few().inner().to_string();
+    let plural = counters.new_many().inner().to_string();
     counted_phrase(
         i18n.get_locale_untracked(),
         count,
