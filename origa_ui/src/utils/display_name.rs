@@ -138,7 +138,7 @@ mod tests {
     }
 
     #[test]
-    fn icloud_lookalike_subdomain_and_custom_name_boundaries() {
+    fn icloud_lookalike_subdomain_is_not_a_relay() {
         // A subdomain merely ending in the relay text is not a relay domain:
         // the `@` prefix in the domain constants is load-bearing.
         assert!(!is_apple_relay_email("ivan@notprivate.icloud.com"));
@@ -146,7 +146,10 @@ mod tests {
             default_username_for_email("ivan@notprivate.icloud.com"),
             "ivan"
         );
-        // Legacy untouched detection is case-insensitive on the domain too.
+    }
+
+    #[test]
+    fn icloud_legacy_relay_detection_ignores_domain_case() {
         assert!(is_untouched_relay_username(
             "g55jkfzf5p",
             "g55jkfzf5p@PRIVATE.ICLOUD.COM"
@@ -155,7 +158,10 @@ mod tests {
             editable_username_for("g55jkfzf5p", "g55jkfzf5p@PRIVATE.ICLOUD.COM"),
             ""
         );
-        // A name the user actually chose on an icloud relay account is kept.
+    }
+
+    #[test]
+    fn custom_name_on_icloud_relay_account_is_kept() {
         assert_eq!(
             editable_username_for("Мария", "g55jkfzf5p@private.icloud.com"),
             "Мария"
