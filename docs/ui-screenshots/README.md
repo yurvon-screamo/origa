@@ -8,6 +8,10 @@
 
 | Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| detail-viewport | word-examples | mobile | ru-RU | 390×844 | 2026-12-12T12:22:54.435Z | d548258d | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/word-examples--detail-viewport--mobile-e8c3de10.png) |
+| detail-full | word-examples | mobile | ru-RU | 390×963 | 2026-12-12T12:22:54.220Z | d548258d | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/word-examples--detail-full--mobile-e8c3de10.png) |
+| detail-viewport | word-examples | desktop | ru-RU | 1280×800 | 2026-12-12T12:22:37.797Z | d548258d | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/word-examples--detail-viewport--desktop-747b6871.png) |
+| detail-full | word-examples | desktop | ru-RU | 1280×800 | 2026-12-12T12:22:37.540Z | d548258d | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/word-examples--detail-full--desktop-747b6871.png) |
 | words-full | words | mobile | en-US | 390×846 | 2026-12-12T10:16:21.494Z | c5d508ca | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words-full--mobile-07600aa0.png) |
 | words | words | mobile | en-US | 390×844 | 2026-12-12T10:16:21.397Z | c5d508ca | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words--mobile-730a3717.png) |
 | words-full | words | desktop | en-US | 1280×800 | 2026-12-12T10:16:13.121Z | c5d508ca | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words-full--desktop-e18ddd50.png) |
@@ -122,10 +126,6 @@
 | card-reversed-front | lesson-card-reversed | mobile | ru-RU | 390×844 | 2026-12-11T11:57:48.000Z | 01ed4e86 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006-final/lesson-card-reversed--card-reversed-front--mobile-4442e4a9.png) |
 | card-reversed-answer | lesson-card-reversed | desktop | ru-RU | 1280×800 | 2026-12-11T11:57:29.988Z | 01ed4e86 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006-final/lesson-card-reversed--card-reversed-answer--desktop-99e7c68f.png) |
 | card-reversed-front | lesson-card-reversed | desktop | ru-RU | 1280×800 | 2026-12-11T11:57:28.993Z | 01ed4e86 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2006-final/lesson-card-reversed--card-reversed-front--desktop-57465637.png) |
-| detail-viewport | word-examples | mobile | ru-RU | 390×844 | 2026-12-11T10:01:37.594Z | 9f67d0f9 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/word-examples--detail-viewport--mobile-e8c3de10.png) |
-| detail-full | word-examples | mobile | ru-RU | 396×856 | 2026-12-11T10:01:37.443Z | 9f67d0f9 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/word-examples--detail-full--mobile-e8c3de10.png) |
-| detail-viewport | word-examples | desktop | ru-RU | 1280×800 | 2026-12-11T10:01:20.815Z | 9f67d0f9 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/word-examples--detail-viewport--desktop-747b6871.png) |
-| detail-full | word-examples | desktop | ru-RU | 1280×800 | 2026-12-11T10:01:20.543Z | 9f67d0f9 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/word-examples--detail-full--desktop-747b6871.png) |
 | words-add-preview | words-add | mobile | ru-RU | 390×844 | 2026-12-11T10:01:03.049Z | 9f67d0f9 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/words-add--words-add-preview--mobile-ed0ff463.png) |
 | words-add-audio | words-add | mobile | ru-RU | 390×844 | 2026-12-11T10:01:02.908Z | 9f67d0f9 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/words-add--words-add-audio--mobile-68cd787d.png) |
 | words-add-image | words-add | mobile | ru-RU | 390×844 | 2026-12-11T10:01:02.843Z | 9f67d0f9 | [png](https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/words-add--words-add-image--mobile-d48f6bc2.png) |
