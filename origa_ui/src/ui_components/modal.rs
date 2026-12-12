@@ -36,53 +36,96 @@ fn clear_modal_vv_height() {
     }
 }
 
-/// Installs the visualViewport listeners for one mounted Modal and
-/// registers their removal (plus the `--modal-vv-height` reset) in
-/// `on_cleanup`. Extracted from `Modal` to keep the component's own
-/// complexity budget (qlty function-complexity).
+/// Number of Modal instances currently holding visualViewport tracking
+/// (mirrors the scroll-lock refcount idiom in `utils::scroll_lock`). The
+/// `--modal-vv-height` variable is document-global, so only the last
+/// closing instance may clear it — an earlier closer must not roll the
+/// cap back to plain `dvh` while a sibling modal is still open (exactly
+/// the keyboard-overlay case the variable exists for).
 #[cfg(target_arch = "wasm32")]
-fn track_visual_viewport() {
-    // visualViewport tracking (uwuwu#1873): mirror the visible height
-    // into `--modal-vv-height` on resize/scroll while this Modal is
-    // mounted; cleanup removes both listeners and the variable, so the
-    // plain `dvh` cap applies whenever no modal is open. Closures live
-    // in `StoredValue::new_local` (the ConnectivityStore idiom): a bare
-    // `Closure<dyn Fn>` is not Send/Sync and cannot be captured by the
-    // cleanup closure.
-    use wasm_bindgen::closure::Closure;
-    use web_sys::js_sys::Function;
+static VV_OPEN_COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-    if let Some(vv) = web_sys::window().and_then(|window| window.visual_viewport()) {
-        sync_modal_vv_height(&vv);
+/// Releases one open slot; clears the variable when the last holder
+/// releases. Saturating: an unbalanced release never underflows.
+#[cfg(target_arch = "wasm32")]
+fn release_vv_open_slot() {
+    use std::sync::atomic::Ordering;
 
-        let make_handler = || {
-            Closure::wrap(Box::new(move |_ev: web_sys::Event| {
-                if let Some(window) = web_sys::window() {
-                    if let Some(vv) = window.visual_viewport() {
-                        sync_modal_vv_height(&vv);
-                    }
-                }
-            }) as Box<dyn Fn(web_sys::Event)>)
-        };
-        let on_resize = make_handler();
-        let on_scroll = make_handler();
-        let resize_ptr = Function::from(on_resize.as_ref().clone());
-        let scroll_ptr = Function::from(on_scroll.as_ref().clone());
-        let _ = vv.add_event_listener_with_callback("resize", &resize_ptr);
-        let _ = vv.add_event_listener_with_callback("scroll", &scroll_ptr);
-
-        let stored_closures = StoredValue::new_local(Some((on_resize, on_scroll)));
-        let stored_ptrs = StoredValue::new_local(Some((resize_ptr, scroll_ptr)));
-        on_cleanup(move || {
-            if let Some((resize_ptr, scroll_ptr)) = stored_ptrs.get_value() {
-                let _ = vv.remove_event_listener_with_callback("resize", &resize_ptr);
-                let _ = vv.remove_event_listener_with_callback("scroll", &scroll_ptr);
-            }
-            stored_closures.set_value(None);
-            stored_ptrs.set_value(None);
-            clear_modal_vv_height();
-        });
+    let current = VV_OPEN_COUNT.load(Ordering::SeqCst);
+    if current == 0 {
+        return;
     }
+    if current == 1 {
+        if VV_OPEN_COUNT
+            .compare_exchange(1, 0, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+        {
+            clear_modal_vv_height();
+        }
+        return;
+    }
+    VV_OPEN_COUNT.fetch_sub(1, Ordering::SeqCst);
+}
+
+/// Tracks the visual viewport only while this Modal is OPEN (uwuwu#1873,
+/// lifecycle fixed per result review): installed by the `is_open`
+/// transition, removed by the Effect cleanup on close/unmount, so the
+/// many always-mounted closed instances (per-card DeleteConfirmModal,
+/// the root FeedbackModal) carry no listeners and write nothing to
+/// `:root` while closed. Closures live in `StoredValue::new_local`
+/// (the ConnectivityStore idiom): a bare `Closure<dyn Fn>` is not
+/// Send/Sync and cannot be captured by the cleanup closure. Extracted
+/// from `Modal` to keep the component's own complexity budget (qlty
+/// function-complexity).
+fn track_visual_viewport_while_open(is_open: RwSignal<bool>) {
+    Effect::new(move |_| {
+        if !is_open.get() {
+            return;
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            use std::sync::atomic::Ordering;
+            use wasm_bindgen::closure::Closure;
+            use web_sys::js_sys::Function;
+
+            if let Some(vv) = web_sys::window().and_then(|window| window.visual_viewport()) {
+                sync_modal_vv_height(&vv);
+
+                let make_handler = || {
+                    Closure::wrap(Box::new(move |_ev: web_sys::Event| {
+                        if let Some(window) = web_sys::window() {
+                            if let Some(vv) = window.visual_viewport() {
+                                sync_modal_vv_height(&vv);
+                            }
+                        }
+                    }) as Box<dyn Fn(web_sys::Event)>)
+                };
+                let on_resize = make_handler();
+                let on_scroll = make_handler();
+                let resize_ptr = Function::from(on_resize.as_ref().clone());
+                let scroll_ptr = Function::from(on_scroll.as_ref().clone());
+                let _ = vv.add_event_listener_with_callback("resize", &resize_ptr);
+                let _ = vv.add_event_listener_with_callback("scroll", &scroll_ptr);
+
+                VV_OPEN_COUNT.fetch_add(1, Ordering::SeqCst);
+                let stored_closures = StoredValue::new_local(Some((on_resize, on_scroll)));
+                let stored_ptrs = StoredValue::new_local(Some((resize_ptr, scroll_ptr)));
+                on_cleanup(move || {
+                    if let Some((resize_ptr, scroll_ptr)) = stored_ptrs.get_value() {
+                        let _ = vv.remove_event_listener_with_callback("resize", &resize_ptr);
+                        let _ = vv.remove_event_listener_with_callback("scroll", &scroll_ptr);
+                    }
+                    stored_closures.set_value(None);
+                    stored_ptrs.set_value(None);
+                    release_vv_open_slot();
+                });
+            }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let _ = is_open;
+        }
+    });
 }
 
 #[component]
@@ -112,8 +155,7 @@ pub fn Modal(
     let children = StoredValue::new(children);
     let footer = StoredValue::new(footer);
 
-    #[cfg(target_arch = "wasm32")]
-    track_visual_viewport();
+    track_visual_viewport_while_open(is_open);
     let is_closing = RwSignal::new(false);
     let on_close_clone = on_close;
 

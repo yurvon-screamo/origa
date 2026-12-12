@@ -582,6 +582,10 @@ pub fn Onboarding() -> impl IntoView {
                                         <Button
                                             variant=ButtonVariant::Olive
                                             on_click=Callback::new(move |_: leptos::ev::MouseEvent| {
+                                                // The modal closes synchronously on the first
+                                                // click, but a double-click can still land here
+                                                // before unmount: gate on the in-flight flag so
+                                                // only one skip checkpoint can be started.
                                                 if is_skipping.get() {
                                                     return;
                                                 }
