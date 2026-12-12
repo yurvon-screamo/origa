@@ -1,0 +1,66 @@
+# cargo-audit config (uwuwu#923, slice 5). cargo-audit reads ONLY
+# .cargo/audit.toml (repo-root audit.toml is silently ignored - verified
+# by experiment 12.12.2026). Each ignore entry names one advisory ID with
+# crate+version at recording time, reachability branch and a review
+# condition. There is no per-entry reason field in cargo-audit schema,
+# so the reason is the TOML comment. Stale-entry control: re-run audit
+# WITHOUT this file and diff against this list (slice acceptance).
+#
+# RANKED advisories allowed under owner variant A (owner word verbatim
+# 12.12.2026: "Do it as you recommend" - recorded in task #923 body):
+# the same six IDs hit two zip versions in the tree:
+#  - zip 2.4.2: build-only via icu_provider_source <- leptos_i18n_build
+#    (origa_ui build-dependency). Reads ICU data files of crates at build
+#    time; no attacker-controlled archive is extracted. Upstream icu
+#    stack has no zip>=9 path. Review when icu_provider_source moves
+#    to a fixed zip or leaves the build graph.
+#  - zip 4.6.1: tauri-plugin-updater 2.12 (desktop). The updater verifies
+#    the minisign signature (minisign-verify + pubkey in
+#    tauri/tauri.conf.json) BEFORE unpacking the update asset, so a
+#    malicious archive cannot reach zip extraction. Review when the
+#    updater stack is bumped (removing zip via precise 2.14.1 cascade
+#    was explicitly deferred by the owner to a separate row).
+[advisories]
+ignore = [
+    "RUSTSEC-2026-0367", # zip 2.4.2 + 4.6.1 (see header)
+    "RUSTSEC-2026-0368", # zip 2.4.2 + 4.6.1 (see header)
+    "RUSTSEC-2026-0369", # zip 2.4.2 + 4.6.1 (see header)
+    "RUSTSEC-2026-0429", # zip 2.4.2 + 4.6.1 (see header)
+    "RUSTSEC-2026-0545", # zip 2.4.2 + 4.6.1 (see header)
+    "RUSTSEC-2026-0548", # zip 2.4.2 + 4.6.1 (see header)
+
+# WARNING class (unmaintained/unsound), recorded 12.12.2026 after
+# slices 1-3. Review condition for every entry below: drop the entry
+# when the crate leaves Cargo.lock or is bumped past the advisory;
+# re-check on each dependency bump. Unmaintained entries have no fix
+# (upstream abandoned); unsound entries need the specific API misuse
+# pattern, not merely presence in the lockfile.
+    "RUSTSEC-2025-0141", # bincode 1.3.3 (unmaintained)
+    "RUSTSEC-2026-0543", # chrono 0.4.45 (unmaintained)
+    "RUSTSEC-2026-0105", # core2 0.4.0 (unmaintained)
+    "RUSTSEC-2025-0057", # fxhash 0.2.1 (unmaintained)
+    "RUSTSEC-2024-0436", # paste 1.0.15 (unmaintained)
+    "RUSTSEC-2026-0441", # pin-utils 0.1.0 (unmaintained)
+    "RUSTSEC-2024-0370", # proc-macro-error 1.0.4 (unmaintained)
+    "RUSTSEC-2026-0173", # proc-macro-error2 2.0.1 (unmaintained)
+    "RUSTSEC-2025-0081", # unic-char-property 0.9.0 (unmaintained)
+    "RUSTSEC-2025-0075", # unic-char-range 0.9.0 (unmaintained)
+    "RUSTSEC-2025-0080", # unic-common 0.9.0 (unmaintained)
+    "RUSTSEC-2025-0100", # unic-ucd-ident 0.9.0 (unmaintained)
+    "RUSTSEC-2025-0098", # unic-ucd-version 0.9.0 (unmaintained)
+    "RUSTSEC-2024-0449", # unsafe-libyaml 0.2.11 (unmaintained)
+    "RUSTSEC-2026-0371", # zbus_names 4.3.1 (unmaintained)
+    "RUSTSEC-2026-0370", # zvariant 5.10.0 (unmaintained)
+    "RUSTSEC-2026-0372", # zvariant_derive 5.10.0 (unmaintained)
+    "RUSTSEC-2026-0221", # event-listener 5.4.1 (unsound)
+    "RUSTSEC-2024-0429", # glib 0.18.5 (unsound)
+    "RUSTSEC-2026-0097", # rand 0.8.5 (unsound)
+    "RUSTSEC-2026-0486", # rustix 1.1.4 (unsound)
+    "RUSTSEC-2026-0386", # tokio 1.53.1 (unsound)
+]
+
+# Yanked-version warnings have no advisory ID and cannot be listed in
+# ignore; they stay informational (cargo-audit reports them as allowed
+# warnings). Recorded 12.12.2026: async-executor 1.14.0, chacha20 0.10.1, core2 0.4.0, pin-project-lite 0.2.17, serde 1.0.229, serde_core 1.0.229, serde_derive 1.0.229, spin 0.9.8, uds_windows 1.2.0.
+# Review: these pins resolve only because they are already in the lock;
+# on any re-resolve prefer their successors.
