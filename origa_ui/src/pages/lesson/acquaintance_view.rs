@@ -410,7 +410,7 @@ fn TransitionScreen(ctx: AcquaintanceContext) -> impl IntoView {
                 test_id=Signal::derive(|| "acquaintance-to-reviews-btn".to_string())
             >
                 <span>{move || i18n.get_keys().acquaintance().to_reviews().inner().to_string()}</span>
-                <span class="kbd-hint text-[var(--fg-light)]">
+                <span class="kbd-hint">
                     {t!(i18n, lesson.space_key)}
                 </span>
             </Button>
@@ -969,7 +969,7 @@ fn ActionBar(ctx: AcquaintanceContext) -> impl IntoView {
                     test_id=Signal::derive(|| "acquaintance-next-btn".to_string())
                 >
                     <span>{t!(i18n, lesson.next)}</span>
-                    <span class="kbd-hint text-[var(--fg-light)]">
+                    <span class="kbd-hint">
                         {t!(i18n, lesson.space_key)}
                     </span>
                 </Button>

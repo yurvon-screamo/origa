@@ -1811,7 +1811,7 @@ jobs:
                       ;;
                     onboarding-lesson)
                       npx playwright test --project=bdd \
-                        --grep "features/(onboarding|onboarding_scoring|lesson|lesson_empty_state|phrases_onboarding|feedback|feedback_translation|counter|counter_page|insets)\.feature\.spec\.js"
+                        --grep "features/(onboarding|onboarding_scoring|lesson|lesson_empty_state|phrases_onboarding|feedback|feedback_translation|counter|counter_page|insets|kbd_hints)\.feature\.spec\.js"
                       ;;
                     stress)
                       # Full-corpus N1 scenarios: each seeds ~11k cards

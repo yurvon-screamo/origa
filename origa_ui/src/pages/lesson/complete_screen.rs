@@ -221,7 +221,7 @@ pub fn LessonCompleteScreen(is_completed: RwSignal<bool>, review_count: usize) -
                 </div>
             </Card>
 
-            <div class="flex gap-3 justify-center">
+            <div class="flex flex-wrap gap-3 justify-center">
                 <Button
                     test_id=Signal::derive(|| "lesson-next-btn".to_string())
                     variant=Signal::derive(|| ButtonVariant::Filled)
