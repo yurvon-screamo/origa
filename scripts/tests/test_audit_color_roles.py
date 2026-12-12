@@ -1,0 +1,278 @@
+"""Tests for scripts/audit_color_roles.py (issue #2033).
+
+Two layers per the approved plan:
+
+- CI layer: pure-python classifier unit tests on synthetic histograms.
+  Always run in the python-tests job (no system packages there).
+- Integration layer: golden probe frames through the real ImageMagick
+  histogram. Skipped when neither magick nor convert is installed;
+  CI intentionally does not run it, local runs verify the golden numbers.
+"""
+
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+
+import pytest
+
+import audit_color_roles as audit
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+PROBE_DIR = REPO_ROOT / "docs" / "ui-screenshots" / "images"
+PROBE_DESKTOP = (
+    PROBE_DIR / "acquaintance-counter-slide--counter-presentation--desktop--ru-RU.png"
+)
+PROBE_MOBILE = (
+    PROBE_DIR / "acquaintance-counter-slide--counter-presentation--mobile--ru-RU.png"
+)
+TOOL = shutil.which("magick") or shutil.which("convert")
+
+
+def rgb(hexv: str) -> tuple[int, int, int]:
+    return tuple(int(hexv[i : i + 2], 16) for i in (1, 3, 5))
+
+
+def test_classify_synthetic_shares_and_no_flags():
+    entries = [
+        (rgb("#fdfbf7"), 6000),  # bg-paper, dominant exact
+        (rgb("#f7f4ee"), 3000),  # bg-cream, secondary exact
+        (rgb("#3d4535"), 500),  # accent-olive exact
+        (rgb("#1a1915"), 500),  # fg-black exact
+    ]
+    m = audit.classify_histogram(entries)
+    assert m["total_pixels"] == 10000
+    assert m["role_pct"]["dominant"] == pytest.approx(60.0)
+    assert m["role_pct"]["secondary"] == pytest.approx(30.0)
+    assert m["role_pct"]["accent"] == pytest.approx(5.0)
+    assert m["role_pct"]["dark"] == pytest.approx(5.0)
+    assert m["surfaces_pct"] == pytest.approx(90.0)
+    assert m["paper_within_surfaces_pct"] == pytest.approx(66.6667, abs=0.001)
+    assert m["secondary_within_surfaces_pct"] == pytest.approx(33.3333, abs=0.001)
+    assert m["exact_pct"] == pytest.approx(100.0)
+    assert m["delta3_pct"] == pytest.approx(100.0)
+    assert m["accent_exact_share_of_accent"] == pytest.approx(100.0)
+    assert m["flags"] == []
+
+
+def test_flag_v1_accent_over_ten_percent():
+    entries = [(rgb("#fdfbf7"), 8000), (rgb("#a65d3f"), 2000)]
+    m = audit.classify_histogram(entries)
+    assert m["role_pct"]["accent"] == pytest.approx(20.0)
+    assert "V1" in m["flags"]
+
+
+def test_flags_v2_v3_secondary_dominates_surfaces():
+    entries = [(rgb("#fdfbf7"), 3000), (rgb("#ede8dd"), 7000)]
+    m = audit.classify_histogram(entries)
+    assert m["paper_within_surfaces_pct"] == pytest.approx(30.0)
+    assert "V2" in m["flags"]
+    assert "V3" in m["flags"]
+
+
+def test_flag_v4_two_coequal_accents():
+    entries = [
+        (rgb("#fdfbf7"), 9400),
+        (rgb("#3d4535"), 300),  # olive 3%
+        (rgb("#a65d3f"), 300),  # terracotta 3%, ratio 1.0 < 2
+    ]
+    m = audit.classify_histogram(entries)
+    assert "V4" in m["flags"]
+
+
+def test_no_v4_when_one_accent_dominates():
+    entries = [
+        (rgb("#fdfbf7"), 9400),
+        (rgb("#3d4535"), 400),  # olive 4%
+        (rgb("#a65d3f"), 200),  # terracotta 2%, ratio 2.0 not < 2
+    ]
+    m = audit.classify_histogram(entries)
+    assert "V4" not in m["flags"]
+
+
+def test_low_confidence_when_far_from_palette():
+    entries = [(rgb("#0000ff"), 9000), (rgb("#fdfbf7"), 1000)]
+    m = audit.classify_histogram(entries)
+    assert m["delta3_pct"] == pytest.approx(10.0)
+    assert "LOW_CONFIDENCE" in m["flags"]
+
+
+def test_antialiased_accent_is_not_exact():
+    # One step away from accent-olive (#3d4535): within delta<=3 of the
+    # token (classified as accent) but not an exact fill.
+    near_olive = (62, 70, 54)
+    entries = [(rgb("#fdfbf7"), 9000), (near_olive, 1000)]
+    m = audit.classify_histogram(entries)
+    assert m["role_pct"]["accent"] == pytest.approx(10.0)
+    assert m["exact_role_pct"]["accent"] == pytest.approx(0.0)
+    assert m["delta3_pct"] == pytest.approx(100.0)
+    assert m["accent_exact_share_of_accent"] == pytest.approx(0.0)
+
+
+def test_parse_histogram_output_lines():
+    text = (
+        "         18452: (26,25,21) #1A1915 srgb(26,25,21)\n"
+        "            60: (27,26,22) #1B1A16 srgb(27,26,22)\n"
+        "some other line\n"
+    )
+    entries = audit.parse_histogram_output(text)
+    assert entries == [((26, 25, 21), 18452), ((27, 26, 22), 60)]
+
+
+def _frame(
+    viewport: str, accent: float, paper_within: float, full_page=False, flags=()
+):
+    return {
+        "viewport": viewport,
+        "fullPage": full_page,
+        "flags": list(flags),
+        "role_pct": {"accent": accent},
+        "paper_within_surfaces_pct": paper_within,
+    }
+
+
+def test_aggregate_excludes_fullpage_and_low_confidence():
+    frames = [
+        _frame("desktop", 1.0, 90.0),
+        _frame("desktop", 3.0, 70.0),
+        _frame("desktop", 50.0, 10.0, full_page=True),  # excluded: fullPage
+        _frame("desktop", 60.0, 5.0, flags=["LOW_CONFIDENCE"]),  # excluded
+        _frame("mobile", 2.0, 80.0),
+    ]
+    agg = audit.aggregate(frames)
+    assert agg["frames_included"] == 3
+    assert agg["desktop"]["frames"] == 2
+    assert agg["desktop"]["median_accent_pct"] == pytest.approx(2.0)
+    assert agg["mobile"]["median_accent_pct"] == pytest.approx(2.0)
+
+
+@pytest.mark.skipif(TOOL is None, reason="neither magick nor convert installed")
+@pytest.mark.skipif(
+    not PROBE_DESKTOP.exists() or not PROBE_MOBILE.exists(),
+    reason="probe frames not present in this checkout",
+)
+@pytest.mark.parametrize(
+    "png, surfaces, accent, exact, delta3",
+    [(PROBE_DESKTOP, 96.5, 0.7, 78.3, 83.4), (PROBE_MOBILE, 94.3, 2.2, 79.6, 84.3)],
+)
+def test_golden_probe_frames(png, surfaces, accent, exact, delta3):
+    metrics = audit.classify_histogram(audit.histogram_entries(png, TOOL))
+    assert metrics["surfaces_pct"] == pytest.approx(surfaces, abs=0.2)
+    assert metrics["role_pct"]["accent"] == pytest.approx(accent, abs=0.2)
+    assert metrics["exact_pct"] == pytest.approx(exact, abs=0.2)
+    assert metrics["delta3_pct"] == pytest.approx(delta3, abs=0.2)
+
+
+def test_flag_boundaries_are_pinned():
+    # V1 is strict: accent exactly 10% of frame does not fire.
+    m = audit.classify_histogram([(rgb("#fdfbf7"), 9000), (rgb("#a65d3f"), 1000)])
+    assert m["role_pct"]["accent"] == pytest.approx(10.0)
+    assert "V1" not in m["flags"]
+    # V2 is strict: paper exactly 60% within surfaces does not fire.
+    m = audit.classify_histogram([(rgb("#fdfbf7"), 6000), (rgb("#f7f4ee"), 4000)])
+    assert m["paper_within_surfaces_pct"] == pytest.approx(60.0)
+    assert "V2" not in m["flags"]
+    # V3 is inclusive: secondary exactly equal to paper fires.
+    m = audit.classify_histogram([(rgb("#fdfbf7"), 5000), (rgb("#f7f4ee"), 5000)])
+    assert m["secondary_within_surfaces_pct"] == pytest.approx(
+        m["paper_within_surfaces_pct"]
+    )
+    assert "V3" in m["flags"]
+
+
+def test_build_report_refuses_missing_registry_dir(tmp_path):
+    with pytest.raises(SystemExit, match="not found"):
+        audit.build_report(tmp_path / "nope", tmp_path, "magick")
+
+
+def test_build_report_refuses_empty_registry_dir(tmp_path):
+    shots = tmp_path / "shots"
+    shots.mkdir()
+    with pytest.raises(SystemExit, match="empty"):
+        audit.build_report(shots, tmp_path, "magick")
+
+
+def test_palette_tokens_match_input_css():
+    # The classifier set is a closed copy of origa_ui/input.css; a palette
+    # drift there must fail here instead of silently auditing stale colors.
+    # The check is symmetric: the hex definitions in CSS (minus the two
+    # documented duplicates below) must equal the TOKENS names, so both a
+    # token dropped from TOKENS and a token added to CSS go red.
+    import re
+
+    css = (REPO_ROOT / "origa_ui" / "input.css").read_text(encoding="utf-8")
+    css_hex = {
+        name.lower(): hexv.lower()
+        for name, hexv in re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})\b", css)
+    }
+    # Documented duplicates, not classifier tokens: border-dark repeats
+    # fg-black (#1a1915), token-highlight-active repeats token-highlight.
+    for duplicate in ("border-dark", "token-highlight-active"):
+        css_hex.pop(duplicate, None)
+    token_hex = {name: hexv.lower() for name, hexv, _role in audit.TOKENS}
+    assert css_hex == token_hex
+
+
+def test_flag_v4_second_accent_boundary():
+    # Second accent exactly 2% fires when the ratio is below 2.
+    m = audit.classify_histogram(
+        [
+            (rgb("#fdfbf7"), 9600),
+            (rgb("#3d4535"), 200),  # olive 2%
+            (rgb("#a65d3f"), 200),  # terracotta 2%, ratio 1.0
+        ]
+    )
+    assert "V4" in m["flags"]
+    # Second accent just below 2% does not fire, however coequal it looks.
+    m = audit.classify_histogram(
+        [
+            (rgb("#fdfbf7"), 9602),
+            (rgb("#3d4535"), 200),
+            (rgb("#a65d3f"), 198),
+        ]
+    )
+    assert "V4" not in m["flags"]
+
+
+def test_low_confidence_boundary_at_seventy_percent():
+    # delta<=3 share exactly at the 70% threshold is still confident.
+    m = audit.classify_histogram([(rgb("#fdfbf7"), 7000), (rgb("#0000ff"), 3000)])
+    assert m["delta3_pct"] == pytest.approx(70.0)
+    assert "LOW_CONFIDENCE" not in m["flags"]
+
+
+def test_classify_refuses_empty_histogram():
+    with pytest.raises(ValueError, match="empty histogram"):
+        audit.classify_histogram([])
+
+
+def test_parse_histogram_comma_counts():
+    entries = audit.parse_histogram_output(
+        "   1,024,000: (253,251,247) #FDFBF7 srgb(253,251,247)\n"
+    )
+    assert entries == [((253, 251, 247), 1024000)]
+
+
+def test_find_tool_refuses_silently_missing_imagemagick(monkeypatch):
+    monkeypatch.setattr(audit.shutil, "which", lambda _name: None)
+    with pytest.raises(SystemExit, match="ImageMagick not found"):
+        audit.find_tool()
+
+
+def test_build_report_refuses_record_missing_required_field(tmp_path):
+    import json
+
+    shots = tmp_path / "shots"
+    shots.mkdir()
+    record = {
+        "scenario": "s",
+        "screen": "x",
+        "viewport": "desktop",
+        "locale": "ru-RU",
+        "route": "/",
+        "commit": "abc",
+        # fullPage deliberately absent: no safe default exists for it.
+    }
+    (shots / "one.json").write_text(json.dumps(record), encoding="utf-8")
+    with pytest.raises(SystemExit, match="fullPage"):
+        audit.build_report(shots, tmp_path, "magick")
