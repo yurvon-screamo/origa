@@ -91,6 +91,23 @@ test("a noul finding below the hard edge is soft, at or above it is hard", () =>
   assert.ok(isHardFailure(above));
 });
 
+test("soft-only questions stay soft at any p (calibration, task #2097)", () => {
+  const broken = classifyTiers([
+    record({
+      verdicts: [
+        noulVerdict({
+          questionId: "broken-state",
+          label: "Пустой или сломанный экран",
+          pTrue: 0.99,
+          threshold: 0.75,
+        }),
+      ],
+    }),
+  ]);
+  assert.equal(broken.hard.length, 0);
+  assert.equal(broken.soft.length, 1);
+});
+
 test("choice mismatches are soft unless choiceHard is set", () => {
   const choice: ExamVerdict = {
     kind: "choice",
