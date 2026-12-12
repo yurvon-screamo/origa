@@ -165,41 +165,51 @@ Then("между аннотациями фразы есть зазор", async (
 });
 
 Then("шаг глифов слов фразы не шире нормы", async ({ page }) => {
-  const card = await kanjiPhraseCard(page);
-  const segments = await measureRubySegments(card);
-  const surfaces = [
-    ...new Set(
-      segments
-        .filter(
-          (seg) =>
-            seg.surface.length >= 2 && /^[\u4E00-\u9FFF]+$/u.test(seg.surface),
-        )
-        .map((seg) => seg.surface),
-    ),
-  ];
-  expect(
-    surfaces.length,
-    "на карточке фразы нет много кандзи сегментов — шаг не измерим",
-  ).toBeGreaterThan(0);
-  const reports = await measureWordPitch(card, surfaces);
+  // Card order floats with the fresh test user (Ulid sort — see the
+  // furigana step above, #584): the first kanji card may carry only
+  // single-kanji segments, so scan the kanji cards like the gap step and
+  // assert the norm on every multi-kanji word found (uwuwu#2258 round 5
+  // CI flake: first card had no multi-kanji segment). Requiring at least
+  // one measured word overall keeps the Low-3 pin.
+  await kanjiPhraseCard(page);
+  const cards = page
+    .getByTestId("phrases-card-item")
+    .filter({ hasText: KANJI_RE });
+  const count = Math.min(await cards.count(), 10);
   let measured = 0;
-  for (const report of reports) {
-    expect(report.found, `слово ${report.word} не найдено на карточке`).toBe(
-      true,
-    );
-    // A word split by a line wrap reports pitchEm null (diagnostic only);
-    // the norm applies to one-line occurrences (uwuwu#2258 Low-3: never
-    // let the step pass with zero measured words).
-    if (report.pitchEm === null) continue;
-    measured++;
-    expect(
-      report.pitchEm,
-      `средний шаг слова ${report.word} шире нормы ${report.allowedEm}em`,
-    ).toBeLessThanOrEqual(report.allowedEm);
+  for (let i = 0; i < count; i++) {
+    const card = cards.nth(i);
+    const segments = await measureRubySegments(card);
+    const surfaces = [
+      ...new Set(
+        segments
+          .filter(
+            (seg) =>
+              seg.surface.length >= 2 &&
+              /^[\u4E00-\u9FFF]+$/u.test(seg.surface),
+          )
+          .map((seg) => seg.surface),
+      ),
+    ];
+    if (surfaces.length === 0) continue;
+    const reports = await measureWordPitch(card, surfaces);
+    for (const report of reports) {
+      expect(report.found, `слово ${report.word} не найдено на карточке`).toBe(
+        true,
+      );
+      // A word split by a line wrap reports pitchEm null (diagnostic
+      // only); the norm applies to one-line occurrences.
+      if (report.pitchEm === null) continue;
+      measured++;
+      expect(
+        report.pitchEm,
+        `средний шаг слова ${report.word} шире нормы ${report.allowedEm}em`,
+      ).toBeLessThanOrEqual(report.allowedEm);
+    }
   }
   expect(
     measured,
-    "ни одно много кандзи слово карточки не легло в одну строку — шаг не измерен",
+    "ни в одной из первых кандзи-карточек нет много кандзи слов в одну строку — шаг не измерен",
   ).toBeGreaterThan(0);
 });
 
