@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { When, Then } from "../fixtures";
 import { PhrasesPage, WordsPage } from "../../pages";
-import { waitUntilStable } from "../../helpers/wait";
+import { waitForFontsReady, waitUntilStable } from "../../helpers/wait";
 import {
   measureRubyGap,
   measureRubyOverlap,
@@ -120,6 +120,11 @@ async function kanjiPhraseCard(page: Page): Promise<Locator> {
     card.locator(".furigana-ruby").first(),
     "kanji-bearing phrase card must render furigana ruby",
   ).toBeVisible({ timeout: 120_000 });
+  // CJK webfonts load with font-display: block (ADR-028): before they
+  // land, line boxes are measured on fallback metrics and the ruby
+  // overlap oracle reads the pre-fix geometry (uwuwu#2258 CI flake,
+  // received 6px). fonts.ready marks the settled state (helpers/wait).
+  await waitForFontsReady(page);
   return card;
 }
 
