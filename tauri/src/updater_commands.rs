@@ -80,7 +80,7 @@ pub enum UpdatePolicy {
 /// to the host test table: the module is not compiled on those targets, so
 /// their policy is a documented `Skip`, not reachable code.
 ///
-/// AUR (Linux without dpkg/rpm) is the #701-class case this table pins: the
+/// Arch/pacman (Linux without dpkg/rpm) is the #701-class case this table pins: the
 /// check itself would succeed and surface a banner whose install is
 /// guaranteed to fail.
 pub fn update_policy(
@@ -99,7 +99,9 @@ pub fn update_policy(
             if has_system_package_tool(dpkg_available, rpm_available) {
                 UpdatePolicy::Check
             } else {
-                UpdatePolicy::Skip("no dpkg/rpm on this system (e.g. AUR): install would fail")
+                UpdatePolicy::Skip(
+                    "no dpkg/rpm on this system (e.g. Arch/pacman): install would fail",
+                )
             }
         },
         // No updater plugin is registered on these platforms: macOS updates
@@ -138,7 +140,7 @@ pub async fn check_for_update(
     #[cfg(not(target_os = "linux"))]
     let (dpkg_available, rpm_available) = (false, false);
 
-    // Dev builds and platforms without a working install path (AUR: no
+    // Dev builds and platforms without a working install path (Arch/pacman: no
     // dpkg/rpm) skip here — the reasons live in `update_policy`'s table.
     match update_policy(platform, tauri::is_dev(), dpkg_available, rpm_available) {
         UpdatePolicy::Skip(reason) => {
@@ -273,12 +275,12 @@ mod tests {
     #[case::linux_deb_checks(HostPlatform::Linux, false, true, false, UpdatePolicy::Check)]
     #[case::linux_rpm_checks(HostPlatform::Linux, false, false, true, UpdatePolicy::Check)]
     #[case::linux_deb_and_rpm_checks(HostPlatform::Linux, false, true, true, UpdatePolicy::Check)]
-    #[case::linux_aur_without_tools_skips(
+    #[case::linux_pacman_without_tools_skips(
         HostPlatform::Linux,
         false,
         false,
         false,
-        UpdatePolicy::Skip("no dpkg/rpm on this system (e.g. AUR): install would fail")
+        UpdatePolicy::Skip("no dpkg/rpm on this system (e.g. Arch/pacman): install would fail")
     )]
     #[case::linux_dev_skips_before_the_probe(
         HostPlatform::Linux,
