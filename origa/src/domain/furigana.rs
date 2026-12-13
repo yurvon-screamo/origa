@@ -906,6 +906,44 @@ mod tests {
         assert_eq!(span.reading.as_deref(), Some("ほん"));
     }
 
+    /// uwuwu#2423 fallback: a curated word whose dictionary snapshot no
+    /// longer carries the preferred reading keeps the first entry
+    /// instead of losing its furigana entirely.
+    #[test]
+    fn single_word_curated_word_without_preferred_entry_falls_back_to_first_entry() {
+        // Arrange
+        let dict = FuriganaStore::Owned(
+            crate::dictionary::furigana_dict::FuriganaDictionary::from_text("本|もと|0:もと\n")
+                .unwrap(),
+        );
+
+        // Act
+        let span = annotate_single_word("本", &dict).unwrap();
+
+        // Assert
+        assert_eq!(span.reading.as_deref(), Some("もと"));
+    }
+
+    /// uwuwu#2423 katakana norm: the table stores hiragana readings, but
+    /// a dictionary entry carrying the preferred reading in katakana
+    /// must still match after the norm.
+    #[test]
+    fn single_word_curated_word_with_katakana_entry_resolves_to_preferred() {
+        // Arrange
+        let dict = FuriganaStore::Owned(
+            crate::dictionary::furigana_dict::FuriganaDictionary::from_text(
+                "本|もと|0:もと\n本|ホン|0:ホン\n",
+            )
+            .unwrap(),
+        );
+
+        // Act
+        let span = annotate_single_word("本", &dict).unwrap();
+
+        // Assert
+        assert_eq!(span.reading.as_deref(), Some("ホン"));
+    }
+
     /// uwuwu#2423 class pins: every word the slice-0 probe proved (first
     /// shown meaning's entry reading differs from the dictionary's first
     /// entry) resolves to the first meaning's reading on the single-word
