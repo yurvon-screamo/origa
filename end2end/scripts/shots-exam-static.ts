@@ -231,13 +231,13 @@ export async function examStaticCommand(
   const tierRecords = records.filter(
     (record) => !canaryNames.has(basename(record.screen.file)),
   );
-  const report = renderStaticReport(
+  const report = renderStaticReport({
     records,
     skipped,
-    { label: options.label, modelTag: options.examModel },
+    meta: { label: options.label, modelTag: options.examModel },
     tierOptions,
-    tierRecords,
-  );
+    tierClassRecords: tierRecords,
+  });
   const reportPath = join(options.out, "exam-report.md");
   await writeFile(reportPath, report, "utf-8");
   const tiers = classifyTiers(tierRecords, tierOptions);

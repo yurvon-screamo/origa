@@ -218,14 +218,14 @@ test("the summary lists every examined frame, not only findings", () => {
   const clean = record({
     verdicts: [noulVerdict({ pTrue: 0.1, flagged: false })],
   });
-  const markdown = renderStaticReport(
-    [record(), clean],
-    [frame({ scenario: "outside", screen: "x" })],
-    {
+  const markdown = renderStaticReport({
+    records: [record(), clean],
+    skipped: [frame({ scenario: "outside", screen: "x" })],
+    meta: {
       label: "probe",
       modelTag: "d3:2b",
     },
-  );
+  });
   assert.ok(markdown.includes("Сводка по кадрам"));
   const summaryRows = markdown
     .split("\n")
@@ -303,13 +303,12 @@ test("report tier counters classify only the tier records, not canary fixtures",
   const clean = record({
     verdicts: [noulVerdict({ pTrue: 0.1, flagged: false })],
   });
-  const markdown = renderStaticReport(
-    [canary, clean],
-    [],
-    { label: "probe", modelTag: "d3:2b" },
-    {},
-    [clean],
-  );
+  const markdown = renderStaticReport({
+    records: [canary, clean],
+    skipped: [],
+    meta: { label: "probe", modelTag: "d3:2b" },
+    tierClassRecords: [clean],
+  });
   assert.ok(markdown.includes("Жёстких находок: 0"));
   // The summary table still lists every examined frame.
   assert.ok(markdown.includes("home/home"));

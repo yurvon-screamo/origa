@@ -356,16 +356,6 @@ export interface CanaryExpectationFailure {
   readonly actual: string;
 }
 
-/**
- * Asserts the canary manifest expectations against the records.
- *
- * The fallback's proof is «still catches defects», so its exit comes
- * from these expectations, not from the tier predicate: a mutation
- * fixture must be flagged by its expected question (at any tier —
- * broken-state is flagged but soft-only by calibration), the clean
- * control must carry no flagged verdict at all. A fixture whose
- * record is missing or errored is a failure, never a pass.
- */
 /** The expectation failure of one fixture, or `null` when it held. */
 function canaryFailure(
   fixture: CanaryFixture,
@@ -405,6 +395,16 @@ function canaryFailure(
     : null;
 }
 
+/**
+ * Asserts the canary manifest expectations against the records.
+ *
+ * The fallback's proof is «still catches defects», so its exit comes
+ * from these expectations, not from the tier predicate: a mutation
+ * fixture must be flagged by its expected question (at any tier —
+ * broken-state is flagged but soft-only by calibration), the clean
+ * control must carry no flagged verdict at all. A fixture whose
+ * record is missing or errored is a failure, never a pass.
+ */
 export function checkCanaryExpectations(
   fixtures: readonly CanaryFixture[],
   records: readonly ExamRecord[],
@@ -425,19 +425,24 @@ export function checkCanaryExpectations(
  * examined frame (not only findings), the tiered findings, and the
  * out-of-model skips.
  */
-export function renderStaticReport(
-  records: readonly ExamRecord[],
-  skipped: readonly StaticFrame[],
-  meta: { readonly label: string; readonly modelTag: string },
-  tierOptions: TierOptions = {},
+export interface StaticReportOptions {
+  readonly records: readonly ExamRecord[];
+  readonly skipped: readonly StaticFrame[];
+  readonly meta: { readonly label: string; readonly modelTag: string };
+  readonly tierOptions?: TierOptions;
   /**
    * Records the tier counters classify (defaults to all records).
    * The CLI passes the tier records (canary fixtures excluded) so the
    * counters match the exit semantics; the summary table still lists
    * every examined frame.
    */
-  tierClassRecords: readonly ExamRecord[] = records,
-): string {
+  readonly tierClassRecords?: readonly ExamRecord[];
+}
+
+export function renderStaticReport(options: StaticReportOptions): string {
+  const { records, skipped, meta } = options;
+  const tierOptions = options.tierOptions ?? {};
+  const tierClassRecords = options.tierClassRecords ?? records;
   const tiers = classifyTiers(tierClassRecords, tierOptions);
   const unanswered = collectUnanswered(tierClassRecords);
   const modelCalls = records.length;

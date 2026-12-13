@@ -82,6 +82,11 @@ EXAMINER_INPUT_FILES = (
     # its path must reach the PR examiner job like every other input.
     "end2end/scripts/shots-exam-static.ts",
     "end2end/scripts/shots.ts",
+    # Direct runtime imports of the static contour outside examiner/**:
+    # readRegistry (shots-exam-static.ts) and sha256Hex (static.ts) —
+    # review round 3, task #2097.
+    "end2end/shots/registry.ts",
+    "end2end/shots/manifest.ts",
     "end2end/shots/examiner/static.ts",
     "end2end/shots/examiner/tiers.ts",
     "end2end/shots/examiner/canary-fixtures/manifest.json",

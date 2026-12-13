@@ -363,6 +363,8 @@ jobs:
                           - end2end/shots/examiner/**
                           - end2end/scripts/shots.ts
                           - end2end/scripts/shots-exam-static.ts
+                          - end2end/shots/registry.ts
+                          - end2end/shots/manifest.ts
                           - end2end/package.json
                           - end2end/package-lock.json
                       utils:
