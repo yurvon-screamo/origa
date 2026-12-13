@@ -1645,7 +1645,7 @@ fn multi_quiz_fixture() -> origa::domain::QuizCard {
 }
 
 #[wasm_bindgen_test]
-async fn quiz_action_hierarchy_multi_submit_empty_is_neutral_mono_dark_text() {
+async fn quiz_action_hierarchy_multi_submit_empty_is_neutral_body_dark_text() {
     use super::quiz_card::{QuizCardView, QuizVariant};
 
     inject_lesson_stylesheet();
@@ -1702,11 +1702,12 @@ async fn quiz_action_hierarchy_multi_submit_empty_is_neutral_mono_dark_text() {
         !empty_class.contains("bg-[var(--fg-black)]"),
         "empty multi submit must not carry the primary fill class; got: {empty_class}"
     );
-    // Mono label in both states (no serif on «Не знаю» / «Проверить»).
+    // Body label in both states (uwuwu#2118: button labels are body text,
+    // not the mono role; still no serif on «Не знаю» / «Проверить»).
     let font = computed_style_prop(&submit, "font-family");
     assert!(
-        font.contains("IBM Plex Mono") && !font.contains("Cormorant"),
-        "submit label must be the mono UI font, not serif; got: {font}"
+        font.contains("Noto Sans") && !font.contains("Cormorant"),
+        "submit label must be the Noto Sans body font, not serif; got: {font}"
     );
 
     // Non-empty pick = the lawful primary: black fill class, paper text.
@@ -1728,8 +1729,8 @@ async fn quiz_action_hierarchy_multi_submit_empty_is_neutral_mono_dark_text() {
     );
     let filled_font = computed_style_prop(&submit, "font-family");
     assert!(
-        filled_font.contains("IBM Plex Mono") && !filled_font.contains("Cormorant"),
-        "«Проверить» must be the mono UI font, not serif; got: {filled_font}"
+        filled_font.contains("Noto Sans") && !filled_font.contains("Cormorant"),
+        "«Проверить» must be the Noto Sans body font, not serif; got: {filled_font}"
     );
 }
 
