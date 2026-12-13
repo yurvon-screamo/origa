@@ -271,8 +271,8 @@
 | words-add-image | words-add | mobile | ru-RU | 390×844 | 2026-12-13T12:00:31.412Z | 0a548b0c | не загружен |
 | words-add-input | words-add | desktop | ru-RU | 1280×800 | 2026-12-13T12:00:24.762Z | 0a548b0c | не загружен |
 | words-add-input | words-add | mobile | ru-RU | 390×844 | 2026-12-13T12:00:31.213Z | 0a548b0c | не загружен |
-| words-add-preview | words-add | desktop | ru-RU | 1280×800 | 2026-12-13T12:00:25.212Z | 0a548b0c | не загружен |
-| words-add-preview | words-add | mobile | ru-RU | 390×844 | 2026-12-13T12:00:31.679Z | 0a548b0c | не загружен |
+| words-add-preview | words-add | desktop | ru-RU | 1280×800 | 2026-12-13T18:54:25.552Z | f720d723 | не загружен |
+| words-add-preview | words-add | mobile | ru-RU | 390×844 | 2026-12-13T18:54:33.551Z | f720d723 | не загружен |
 | grid-full | words-grid | desktop | ru-RU | 1280×800 | 2026-12-06T08:01:26.510Z | 57005b9b | не загружен |
 | grid-full | words-grid | mobile | ru-RU | 390×894 | 2026-12-06T08:03:10.607Z | 57005b9b | не загружен |
 | grid-viewport | words-grid | desktop | ru-RU | 1280×800 | 2026-12-06T08:01:26.756Z | 57005b9b | не загружен |
