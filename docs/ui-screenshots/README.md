@@ -122,9 +122,9 @@
 | lesson-empty | lesson-empty | desktop | ru-RU | 1280×800 | 2026-12-11T08:56:00.698Z | 1c7bffa1 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2262-pr2/lesson-empty--lesson-empty--desktop-74affc2c.png) |
 | lesson-empty | lesson-empty | mobile | ru-RU | 390×844 | 2026-12-11T08:56:09.590Z | 1c7bffa1 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2262-pr2/lesson-empty--lesson-empty--mobile-d6b2099b.png) |
 | acquaintance-example | lesson-example | desktop | en-US | 1280×800 | 2026-12-12T11:35:32.066Z | 9d9ec5d4 | не загружен |
-| acquaintance-example | lesson-example | desktop | ru-RU | 1280×800 | 2026-12-13T18:48:57.631Z | 3fad45ce | не загружен |
+| acquaintance-example | lesson-example | desktop | ru-RU | 1280×800 | 2026-12-13T11:35:22.422Z | 64a0cd98 | не загружен |
 | acquaintance-example | lesson-example | mobile | en-US | 390×844 | 2026-12-12T11:35:41.364Z | 9d9ec5d4 | не загружен |
-| acquaintance-example | lesson-example | mobile | ru-RU | 390×844 | 2026-12-13T18:49:06.452Z | 3fad45ce | не загружен |
+| acquaintance-example | lesson-example | mobile | ru-RU | 390×844 | 2026-12-13T11:35:30.619Z | 64a0cd98 | не загружен |
 | example-audio-question | lesson-example-audio | desktop | ru-RU | 1280×800 | 2026-12-12T18:21:30.500Z | 8297d965 | не загружен |
 | example-audio-question | lesson-example-audio | mobile | ru-RU | 390×844 | 2026-12-12T18:22:26.016Z | 8297d965 | не загружен |
 | example-answer | lesson-example-recall | desktop | ru-RU | 1280×800 | 2026-12-11T03:47:16.257Z | 00be0722 | не загружен |
@@ -271,8 +271,8 @@
 | words-add-image | words-add | mobile | ru-RU | 390×844 | 2026-12-13T12:00:31.412Z | 0a548b0c | не загружен |
 | words-add-input | words-add | desktop | ru-RU | 1280×800 | 2026-12-13T12:00:24.762Z | 0a548b0c | не загружен |
 | words-add-input | words-add | mobile | ru-RU | 390×844 | 2026-12-13T12:00:31.213Z | 0a548b0c | не загружен |
-| words-add-preview | words-add | desktop | ru-RU | 1280×800 | 2026-12-13T18:50:03.230Z | 3fad45ce | не загружен |
-| words-add-preview | words-add | mobile | ru-RU | 390×844 | 2026-12-13T18:50:11.662Z | 3fad45ce | не загружен |
+| words-add-preview | words-add | desktop | ru-RU | 1280×800 | 2026-12-13T12:00:25.212Z | 0a548b0c | не загружен |
+| words-add-preview | words-add | mobile | ru-RU | 390×844 | 2026-12-13T12:00:31.679Z | 0a548b0c | не загружен |
 | grid-full | words-grid | desktop | ru-RU | 1280×800 | 2026-12-06T08:01:26.510Z | 57005b9b | не загружен |
 | grid-full | words-grid | mobile | ru-RU | 390×894 | 2026-12-06T08:03:10.607Z | 57005b9b | не загружен |
 | grid-viewport | words-grid | desktop | ru-RU | 1280×800 | 2026-12-06T08:01:26.756Z | 57005b9b | не загружен |
