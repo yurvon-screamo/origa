@@ -1098,8 +1098,9 @@ jobs:
             # ecosystem), so bun.lock pins rot silently below advisory
             # fix versions (#916 class). Fail-fast before the cargo
             # steps: `bun audit` needs no node_modules and exits
-            # non-zero exactly when a pin sits below a known fix
-            # version; the output above names the package + advisory.
+            # non-zero when it finds an advisory (a network failure
+            # also exits non-zero — fail-closed, accepted on Design);
+            # the step log names the package + advisory if any.
             - name: Setup Bun for landing audit
               uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
@@ -1109,7 +1110,7 @@ jobs:
               working-directory: origa_landing
               run: |
                   if ! bun audit; then
-                      echo "::error::origa_landing bun.lock pins a package below a known advisory fix version — run 'bun audit fix' in origa_landing, re-sync both lockfiles, and commit (see origa_landing/AGENTS.md)"
+                      echo "::error::bun audit failed — see the step output above; if it names an advisory below its fix version, run 'bun audit fix' in origa_landing, re-sync both lockfiles, and commit (see origa_landing/AGENTS.md)"
                       exit 1
                   fi
 
