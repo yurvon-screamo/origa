@@ -1,5 +1,6 @@
 mod add_counter_cards;
 mod analyze_text_for_cards;
+mod anki_identity;
 mod cleanup_word_identity;
 mod complete_acquaintance_hand;
 mod complete_onboarding_scoring;
@@ -27,6 +28,7 @@ mod seed_counters;
 mod seed_ready_phrases;
 mod select_acquaintance_hand;
 mod select_cards_to_lesson;
+mod selection_duplicates;
 mod sync;
 mod take_acquaintance_replacement;
 mod toggle_favorite;
