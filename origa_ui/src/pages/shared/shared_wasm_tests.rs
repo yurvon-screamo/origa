@@ -351,7 +351,14 @@ async fn daily_load_list_native_radio_group() {
     aria_labels.sort();
     assert_eq!(
         aria_labels,
-        vec!["Balanced", "Insane", "Intensive", "Light", "Maximum", "Minimal"],
+        vec![
+            "Balanced",
+            "Insane",
+            "Intensive",
+            "Light",
+            "Maximum",
+            "Minimal"
+        ],
         "accessible names must be the en option labels"
     );
 
