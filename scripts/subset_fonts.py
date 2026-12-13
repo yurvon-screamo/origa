@@ -463,14 +463,21 @@ CYRILLIC_MUST_HAVE = (
 VIET_MUST_HAVE = "ăâđêôơưếạọ"
 
 
+def _require_glyphs(face: Path, required: str, label: str) -> None:
+    """Fail loud when one generated face lacks any of `required` glyphs."""
+    from fontTools.ttLib import TTFont
+
+    cmap = TTFont(face).getBestCmap()
+    missing = [c for c in required if ord(c) not in cmap]
+    if missing:
+        sys.exit(f"{label}: {missing} missing from {face.name}")
+
+
 def verify_glyph_coverage() -> None:
     from fontTools.ttLib import TTFont
 
     noto = next(FONTS_OUT.glob("noto-sans-jp-400-*.woff2"))
-    cmap = TTFont(noto).getBestCmap()
-    missing = [c for c in MUST_HAVE if ord(c) not in cmap]
-    if missing:
-        sys.exit(f"Coverage regression: {missing} missing from {noto.name}")
+    _require_glyphs(noto, MUST_HAVE, "Coverage regression")
     print(f"Coverage OK: {len(MUST_HAVE)} must-have glyphs present in {noto.name}")
 
     # Body-font invariant (uwuwu#2118): BOTH generated Noto Sans faces —
@@ -482,29 +489,15 @@ def verify_glyph_coverage() -> None:
         if not files:
             sys.exit(f"Coverage regression: no generated file for {logical}")
         for face in files:
-            face_cmap = TTFont(face).getBestCmap()
-            for label, required in (
-                ("Cyrillic", CYRILLIC_MUST_HAVE),
-                ("Vietnamese", VIET_MUST_HAVE),
-            ):
-                missing = [c for c in required if ord(c) not in face_cmap]
-                if missing:
-                    sys.exit(
-                        f"{label} coverage regression: {missing} missing "
-                        f"from {face.name}"
-                    )
+            _require_glyphs(face, CYRILLIC_MUST_HAVE, "Cyrillic coverage regression")
+            _require_glyphs(face, VIET_MUST_HAVE, "Vietnamese coverage regression")
             print(
                 f"Cyrillic+Vietnamese coverage OK in {face.name} "
                 f"({len(CYRILLIC_MUST_HAVE)} + {len(VIET_MUST_HAVE)} glyphs)"
             )
 
     mono = next(FONTS_OUT.glob("ibm-plex-mono-400-*.woff2"))
-    mono_cmap = TTFont(mono).getBestCmap()
-    cyrillic_missing = [c for c in CYRILLIC_MUST_HAVE if ord(c) not in mono_cmap]
-    if cyrillic_missing:
-        sys.exit(
-            f"Cyrillic coverage regression: {cyrillic_missing} missing from {mono.name}"
-        )
+    _require_glyphs(mono, CYRILLIC_MUST_HAVE, "Cyrillic coverage regression")
     print(
         f"Cyrillic coverage OK: {len(CYRILLIC_MUST_HAVE)} must-have glyphs present in {mono.name}"
     )
