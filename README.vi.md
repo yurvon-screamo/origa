@@ -87,18 +87,26 @@ Linux — `.deb` và `.rpm` cập nhật ngay trong ứng dụng. Trên Arch, h�
 
 ```sh
 mkdir -p /tmp/origa-arch && cd /tmp/origa-arch
+curl -LO https://github.com/yurvon-screamo/origa/releases/download/TAG/Origa_x86_64.rpm
 cat > PKGBUILD <<'EOF'
 pkgname=origa-bin
 pkgver=VERSION
 pkgrel=1
+pkgdesc="Origa desktop (local build from release rpm)"
 arch=('x86_64')
+url="https://origa.uwuwu.net"
+license=('LicenseRef-BSL-1.1')
 depends=('webkit2gtk-4.1' 'gtk3')
+provides=('origa')
+conflicts=('origa')
+options=('!strip')
 source=("Origa_${pkgver}.rpm::https://github.com/yurvon-screamo/origa/releases/download/TAG/Origa_x86_64.rpm")
 sha256sums=('SKIP')
 package() {
   bsdtar -xf "${srcdir}/Origa_${pkgver}.rpm" -C "${pkgdir}"
 }
 EOF
+sed -i "s/sha256sums=('SKIP')/sha256sums=('$(sha256sum Origa_x86_64.rpm | cut -d' ' -f1)')/" PKGBUILD
 makepkg
 sudo pacman -U origa-bin-*.pkg.tar.zst
 ```
