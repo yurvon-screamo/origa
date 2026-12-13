@@ -28,14 +28,19 @@
 | examples-list | examples | mobile | ru-RU | 390×844 | 2026-12-11T03:46:09.985Z | 00be0722 | не загружен |
 | feedback-modal-filled | feedback-form | desktop | ru-RU | 1280×800 | 2026-12-11T17:31:29.499Z | 7e2299c9 | не загружен |
 | feedback-modal-filled | feedback-form | mobile | ru-RU | 390×844 | 2026-12-11T17:31:47.084Z | 7e2299c9 | не загружен |
+| feedback-modal-filled | feedback-form | mobile-short | ru-RU | 390×400 | 2026-12-13T15:50:23.876Z | a8233788 | не загружен |
 | feedback-modal-focus | feedback-form | desktop | ru-RU | 1280×800 | 2026-12-11T17:31:29.431Z | 7e2299c9 | не загружен |
 | feedback-modal-focus | feedback-form | mobile | ru-RU | 390×844 | 2026-12-11T17:31:47.045Z | 7e2299c9 | не загружен |
+| feedback-modal-focus | feedback-form | mobile-short | ru-RU | 390×400 | 2026-12-13T15:50:23.826Z | a8233788 | не загружен |
 | feedback-modal-reasons | feedback-form | desktop | ru-RU | 1280×800 | 2026-12-11T17:31:29.350Z | 7e2299c9 | не загружен |
 | feedback-modal-reasons | feedback-form | mobile | ru-RU | 390×844 | 2026-12-11T17:31:46.995Z | 7e2299c9 | не загружен |
+| feedback-modal-reasons | feedback-form | mobile-short | ru-RU | 390×400 | 2026-12-13T15:50:23.760Z | a8233788 | не загружен |
 | feedback-modal-subject | feedback-form | desktop | ru-RU | 1280×800 | 2026-12-11T17:31:29.231Z | 7e2299c9 | не загружен |
 | feedback-modal-subject | feedback-form | mobile | ru-RU | 390×844 | 2026-12-11T17:31:46.892Z | 7e2299c9 | не загружен |
+| feedback-modal-subject | feedback-form | mobile-short | ru-RU | 390×400 | 2026-12-13T15:50:23.660Z | a8233788 | не загружен |
 | lesson-header-report-disabled | feedback-form | desktop | ru-RU | 1280×800 | 2026-12-11T17:31:28.660Z | 7e2299c9 | не загружен |
 | lesson-header-report-disabled | feedback-form | mobile | ru-RU | 390×844 | 2026-12-11T17:31:46.587Z | 7e2299c9 | не загружен |
+| lesson-header-report-disabled | feedback-form | mobile-short | ru-RU | 390×400 | 2026-12-13T15:50:23.393Z | a8233788 | не загружен |
 | grammar-delete-modal | grammar-detail | desktop | ru-RU | 1280×800 | 2026-12-12T15:44:53.541Z | 022e75f4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/grammar-detail--grammar-delete-modal--desktop-dfe62dd9.png) |
 | grammar-delete-modal | grammar-detail | mobile | ru-RU | 390×844 | 2026-12-12T15:45:05.663Z | 022e75f4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/grammar-detail--grammar-delete-modal--mobile-a14d5f43.png) |
 | grammar-detail-overview | grammar-detail | desktop | ru-RU | 1280×800 | 2026-12-12T15:44:51.250Z | 022e75f4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/grammar-detail--grammar-detail-overview--desktop-05481235.png) |
@@ -122,9 +127,9 @@
 | lesson-empty | lesson-empty | desktop | ru-RU | 1280×800 | 2026-12-11T08:56:00.698Z | 1c7bffa1 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2262-pr2/lesson-empty--lesson-empty--desktop-74affc2c.png) |
 | lesson-empty | lesson-empty | mobile | ru-RU | 390×844 | 2026-12-11T08:56:09.590Z | 1c7bffa1 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2262-pr2/lesson-empty--lesson-empty--mobile-d6b2099b.png) |
 | acquaintance-example | lesson-example | desktop | en-US | 1280×800 | 2026-12-12T11:35:32.066Z | 9d9ec5d4 | не загружен |
-| acquaintance-example | lesson-example | desktop | ru-RU | 1280×800 | 2026-12-13T11:35:22.422Z | 64a0cd98 | не загружен |
+| acquaintance-example | lesson-example | desktop | ru-RU | 1280×800 | 2026-12-13T19:25:45.623Z | 7ca63025 | не загружен |
 | acquaintance-example | lesson-example | mobile | en-US | 390×844 | 2026-12-12T11:35:41.364Z | 9d9ec5d4 | не загружен |
-| acquaintance-example | lesson-example | mobile | ru-RU | 390×844 | 2026-12-13T11:35:30.619Z | 64a0cd98 | не загружен |
+| acquaintance-example | lesson-example | mobile | ru-RU | 390×844 | 2026-12-13T19:25:52.932Z | 7ca63025 | не загружен |
 | example-audio-question | lesson-example-audio | desktop | ru-RU | 1280×800 | 2026-12-12T18:21:30.500Z | 8297d965 | не загружен |
 | example-audio-question | lesson-example-audio | mobile | ru-RU | 390×844 | 2026-12-12T18:22:26.016Z | 8297d965 | не загружен |
 | example-answer | lesson-example-recall | desktop | ru-RU | 1280×800 | 2026-12-11T03:47:16.257Z | 00be0722 | не загружен |
@@ -254,12 +259,12 @@
 | detail-viewport | word-examples | desktop | ru-RU | 1280×800 | 2026-12-12T12:22:37.797Z | d548258d | не загружен |
 | detail-viewport | word-examples | mobile | ru-RU | 390×844 | 2026-12-12T12:22:54.435Z | d548258d | не загружен |
 | words | words | desktop | en-US | 1280×800 | 2026-12-13T12:00:52.142Z | 0a548b0c | не загружен |
-| words | words | desktop | ru-RU | 1280×800 | 2026-12-13T11:58:42.980Z | 0a548b0c | не загружен |
+| words | words | desktop | ru-RU | 1280×800 | 2026-12-13T19:25:13.545Z | 7ca63025 | не загружен |
 | words | words | mobile | en-US | 390×844 | 2026-12-13T12:00:58.723Z | 0a548b0c | не загружен |
 | words | words | mobile | ru-RU | 390×844 | 2026-12-13T11:58:53.566Z | 0a548b0c | не загружен |
 | words | words | mobile | vi-VN | 390×844 | 2026-11-28T16:34:10.639Z | b8b559f7 | не загружен |
 | words-full | words | desktop | en-US | 1280×800 | 2026-12-13T12:00:52.395Z | 0a548b0c | не загружен |
-| words-full | words | desktop | ru-RU | 1280×800 | 2026-12-13T11:58:43.362Z | 0a548b0c | не загружен |
+| words-full | words | desktop | ru-RU | 1280×800 | 2026-12-13T19:25:13.744Z | 7ca63025 | не загружен |
 | words-full | words | mobile | en-US | 390×846 | 2026-12-13T08:41:40.106Z | 2a4ae817 | не загружен |
 | words-full | words | mobile | ru-RU | 390×894 | 2026-12-13T08:38:16.743Z | 2a4ae817 | не загружен |
 | words-full | words | mobile | vi-VN | 390×844 | 2026-11-28T16:34:10.751Z | b8b559f7 | не загружен |

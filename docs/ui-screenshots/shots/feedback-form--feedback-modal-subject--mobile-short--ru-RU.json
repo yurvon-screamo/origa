@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "feedback-form",
+  "screen": "feedback-modal-subject",
+  "route": "/lesson",
+  "viewport": "mobile-short",
+  "locale": "ru-RU",
+  "width": 390,
+  "height": 400,
+  "fullPage": false,
+  "bytes": 9482,
+  "sha256": "2e9b5f69b198d8de29b591a635833ff5da2ea53fcdc1568c236d088aed6b842a",
+  "capturedAt": "2026-12-13T15:50:23.660Z",
+  "commit": "a82337883e9b025cbbf25d847cd69efd80952270",
+  "baseURL": "http://localhost:2521",
+  "cdnBaseUrl": "http://localhost:9181",
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
+}

@@ -60,7 +60,7 @@ export interface ShotSession {
  * handling of `meta viewport` without affecting the pointer modes.
  */
 function expectsCoarsePointer(viewport: ViewportTag): boolean {
-  return viewport === "mobile";
+  return viewport === "mobile" || viewport === "mobile-short";
 }
 
 /** Fails before a pixel is written when the context lies about touch. */
