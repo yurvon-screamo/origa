@@ -218,6 +218,51 @@ mod tests {
         assert_gated(text, "行っ", "行く", "イッ");
     }
 
+    fn gated_tokens(text: &str, surface: &str) -> Vec<TokenInfo> {
+        tokenize_text(text)
+            .unwrap()
+            .into_iter()
+            .filter(|t| t.orthographic_surface_form() == surface)
+            .collect()
+    }
+
+    fn assert_all_gated(text: &str, surface: &str, lemma: &str, reading: &str, expected: usize) {
+        let tokens = gated_tokens(text, surface);
+        assert_eq!(tokens.len(), expected, "text: {text}");
+        for token in &tokens {
+            assert_eq!(token.orthographic_base_form(), lemma, "text: {text}");
+            assert_eq!(token.phonological_surface_form(), reading, "text: {text}");
+            assert_eq!(token.part_of_speech(), &PartOfSpeech::Verb, "text: {text}");
+        }
+        let surfaces: String = tokenize_text(text)
+            .unwrap()
+            .iter()
+            .map(|t| t.orthographic_surface_form())
+            .collect();
+        assert_eq!(surfaces, text, "surface sequence must stay intact: {text}");
+    }
+
+    #[test]
+    fn itta_tokens_both_flip_when_gated_surface_repeats_in_one_sentence() {
+        // Arrange
+        crate::corpus::real_dictionaries_or_skip!();
+        let text = "私も行ったし、彼も行った。";
+
+        // Act & Assert
+        assert_all_gated(text, "行っ", "行く", "イッ", 2);
+    }
+
+    #[test]
+    fn gated_tokens_of_both_correction_rows_flip_in_one_sentence() {
+        // Arrange
+        crate::corpus::real_dictionaries_or_skip!();
+        let text = "彼はジョニーという名で通っていたし、私も行った。";
+
+        // Act & Assert
+        assert_all_gated(text, "通っ", "通る", "トオッ", 1);
+        assert_all_gated(text, "行っ", "行く", "イッ", 1);
+    }
+
     #[rstest]
     #[case::yobina_de("この先生は「おじさん」という呼び名で通っている。", "通る", "トオッ")]
     #[case::na_de("彼はジョニーという名で通っていた。", "通る", "トオッ")]
