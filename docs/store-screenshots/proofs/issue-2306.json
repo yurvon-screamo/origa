@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "81b2127bc63376e23d0e16341cd03ef085fb3e77",
-  "baseCommit": "38ead09286841bd4f0f64bf8b6c44ec8ca7bb061",
-  "capturedAt": "2026-12-13T15:44:15.076Z",
+  "captureCommit": "133f1f77a48d13a1a850d4efea6aea61bdd792c0",
+  "baseCommit": "042e9d22b6c55ab938b0c8747f1fb7313ddeda44",
+  "capturedAt": "2026-12-13T18:01:05.228Z",
   "frames": {
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": false,
@@ -55,11 +55,11 @@
     },
     "lesson-example--acquaintance-example--desktop--ru-RU": {
       "changed": false,
-      "pixelDigest": "cfc4634bd0c2f80ff5b469ef31d7d2c73b543afcc5d462624c06f0cddb66ef80"
+      "pixelDigest": "1f194323482d8b6f2ca237656c7c25fa1c7e588b26a657cf548a3ce3c23bf4c2"
     },
     "lesson-example--acquaintance-example--mobile--ru-RU": {
       "changed": false,
-      "pixelDigest": "328226bf94291f6d2dcbf27a9ab810cba32009fcc88eafeae8b9efa2ccd5a39e"
+      "pixelDigest": "342930dc1191c407819bd81db1af5dc88b0861375dea76763aeee8c4600afaca"
     },
     "onboarding-steps--step-apps--desktop--ru-RU": {
       "changed": false,
