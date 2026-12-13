@@ -10,11 +10,20 @@ from __future__ import annotations
 
 import hashlib
 import json
+import posixpath
+import re
 import subprocess
 from pathlib import Path
 from typing import Final, Iterable
 
-from _store_screenshots_git import git, git_show_bytes, git_show_json
+from _store_screenshots_git import (
+    diff_paths_between,
+    git,
+    git_show_bytes,
+    git_show_json,
+    git_show_text,
+    object_present,
+)
 from _store_screenshots_png import pixel_digest, png_size, read_proof
 from _store_screenshots_proof import read_proof_file
 
@@ -56,6 +65,25 @@ def is_ui_change(path: str) -> bool:
     if not name.startswith(UI_ROOT):
         return False
     if any(name.startswith(prefix) for prefix in NON_VISUAL):
+        return False
+    if name.endswith(("_test.rs", "_tests.rs", ".md", ".sh", ".c")):
+        return False
+    return True
+
+
+def is_visual_input(path: str) -> bool:
+    """Whether a changed path can alter capture pixels (task #2306).
+
+    `origa_ui/**` via `is_ui_change`, plus the `origa/**` core the UI links
+    (`origa_ui/Cargo.toml`: `workspace = true`) outside the same
+    non-visual classes: tests, docs and shell/C helpers.
+    """
+    if is_ui_change(path):
+        return True
+    name = path.replace("\\", "/")
+    if not name.startswith("origa/"):
+        return False
+    if name.startswith("origa/tests/"):
         return False
     if name.endswith(("_test.rs", "_tests.rs", ".md", ".sh", ".c")):
         return False
@@ -587,5 +615,251 @@ def proof_issues(
         if key not in slotted:
             issues.extend(
                 _slotless_frame_issues(root, base, proof, key, verdict, moved)
+            )
+    return sorted(set(issues))
+
+
+# --- Reproducibility from HEAD (task #2306) ---------------------------------
+# A slot is reproducible when neither its capture inputs nor a visual core/UI
+# input changed between its anchor tree and HEAD. The anchor is the latest
+# committed proof verdict for the frame, falling back to the manifest commit.
+
+END2END_CATALOG: Final[str] = "end2end/shots/catalog.ts"
+SHOTS_CLI: Final[str] = "end2end/scripts/shots.ts"
+SCENARIOS_DIR: Final[str] = "end2end/shots/scenarios"
+PRESETS_DIR: Final[str] = "end2end/shots/presets"
+# Shared harness files every capture runs through, re-derived on the tree
+# after #2182 (capture-selective.ts and proof.ts included).
+SHARED_INPUTS: Final[tuple[str, ...]] = (
+    "end2end/shots/catalog.ts",
+    "end2end/shots/scenario.ts",
+    "end2end/shots/types.ts",
+    "end2end/shots/pin.ts",
+    "end2end/shots/viewports.ts",
+    "end2end/shots/config.ts",
+    "end2end/shots/bundle.ts",
+    "end2end/shots/capture.ts",
+    "end2end/shots/capture-selective.ts",
+    "end2end/shots/proof.ts",
+    "end2end/shots/runner.ts",
+    "end2end/shots/session.ts",
+    "end2end/shots/seed.ts",
+    "end2end/shots/manifest.ts",
+    "end2end/shots/registry.ts",
+    "end2end/shots/preflight.ts",
+    "end2end/shots/index.ts",
+)
+# Barrels are closure leaves: following their imports would pull every
+# scenario and preset into every slot, voiding the per-scenario cost bound.
+BARREL_LEAVES: Final[frozenset[str]] = frozenset(
+    {
+        f"{SCENARIOS_DIR}/index.ts",
+        f"{PRESETS_DIR}/index.ts",
+        f"{PRESETS_DIR}/registry.ts",
+    }
+)
+IMPORT_RE: Final[re.Pattern[str]] = re.compile(
+    r"""(?:\bfrom\s+|\bimport\s+)["']([^"']+)["']"""
+)
+
+
+def _descriptor_block(text: str, scenario: str) -> str | None:
+    """The `descriptors` block of one scenario, brace-matched."""
+    escaped = re.escape(scenario)
+    match = re.search(
+        r'(?:^|\n)\s*(?:"' + escaped + r'"|' + escaped + r")\s*:\s*\{",
+        text,
+    )
+    if match is None:
+        return None
+    depth = 0
+    quote: str | None = None
+    for index in range(match.end() - 1, len(text)):
+        char = text[index]
+        if quote is not None:
+            if char == quote and text[index - 1] != "\\":
+                quote = None
+        elif char in "\"'`":
+            quote = char
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return text[match.end() - 1 : index + 1]
+    return None
+
+
+def preset_id(text: str | None, scenario: str) -> str | None:
+    """Preset id declared for a scenario in a catalog.ts text, if any."""
+    if text is None:
+        return None
+    block = _descriptor_block(text, scenario)
+    if block is None:
+        return None
+    match = re.search(r"""preset:\s*["']([^"']+)["']""", block)
+    return match.group(1) if match else None
+
+
+def preset_relpath(preset: str) -> str:
+    return f"{PRESETS_DIR}/{preset}.ts"
+
+
+def _resolve_import(importer: str, spec: str) -> str | None:
+    if not spec.startswith("."):
+        return None
+    resolved = posixpath.normpath(posixpath.join(posixpath.dirname(importer), spec))
+    if resolved == ".." or resolved.startswith("../"):
+        return None
+    if not resolved.endswith((".ts", ".tsx", ".js", ".json")):
+        resolved += ".ts"
+    if resolved.endswith(".test.ts"):
+        return None
+    return resolved
+
+
+def _cached_text(root: Path, ref: str, path: str, cache: dict) -> str | None:
+    key = (ref, path)
+    if key not in cache:
+        cache[key] = git_show_text(root, ref, path)
+    return cache[key]
+
+
+def _import_closure(
+    root: Path, ref: str, starts: Iterable[str], cache: dict
+) -> set[str]:
+    """Transitive relative imports from the start set in one tree."""
+    seen: set[str] = set()
+    stack = list(starts)
+    while stack:
+        path = stack.pop()
+        if path in seen or path.endswith(".test.ts"):
+            continue
+        text = _cached_text(root, ref, path, cache)
+        if text is None:
+            continue
+        seen.add(path)
+        if path in BARREL_LEAVES:
+            continue
+        for spec in IMPORT_RE.findall(text):
+            target = _resolve_import(path, spec)
+            if target is not None and target not in seen:
+                stack.append(target)
+    return seen
+
+
+def _slot_starts(scenario: str, preset: str | None) -> set[str]:
+    starts = set(SHARED_INPUTS)
+    starts.add(SHOTS_CLI)
+    starts.add(f"{SCENARIOS_DIR}/{scenario}.ts")
+    if preset:
+        starts.add(preset_relpath(preset))
+    return starts
+
+
+def _proof_records(root: Path) -> list[tuple[str, dict]]:
+    """Committed proofs as (relpath, payload); a damaged proof is loud."""
+    directory = root / PROOFS_DIR
+    if not directory.is_dir():
+        return []
+    records: list[tuple[str, dict]] = []
+    for path in sorted(directory.glob("*.json")):
+        proof = read_proof_file(path)
+        if proof is not None:
+            records.append((f"{PROOFS_DIR}/{path.name}", proof))
+    return records
+
+
+def slot_anchor(
+    root: Path, frame: str, manifest_commit: str, proofs: list[tuple[str, dict]]
+) -> str | None:
+    """Effective anchor: first candidate present in this checkout.
+
+    Proof candidates order totally by capturedAt desc, captureCommit desc,
+    then proof path desc; the manifest commit is the last fallback. Absent
+    proof candidates are skipped silently; None means no anchor at all.
+    """
+    candidates = [
+        (str(proof["capturedAt"]), str(proof["captureCommit"]), relpath)
+        for relpath, proof in proofs
+        if frame in proof["frames"]
+    ]
+    candidates.sort(reverse=True)
+    ordered = [commit for _, commit, _ in candidates]
+    if manifest_commit:
+        ordered.append(manifest_commit)
+    for commit in ordered:
+        if object_present(root, commit):
+            return commit
+    return None
+
+
+def _slot_touched_inputs(
+    root: Path,
+    scenario: str,
+    anchor: str,
+    caches: dict,
+) -> list[str]:
+    """Changed paths since the anchor that are inputs of this scenario.
+
+    The preset is read on HEAD and on the anchor; inputs are the union.
+    `caches` carries the text/closure/diff memo dicts across slots.
+    """
+    inputs: set[str] = set()
+    for ref in ("HEAD", anchor):
+        preset = preset_id(
+            _cached_text(root, ref, END2END_CATALOG, caches["text"]), scenario
+        )
+        starts = _slot_starts(scenario, preset)
+        key = (ref, tuple(sorted(starts)))
+        if key not in caches["closure"]:
+            caches["closure"][key] = _import_closure(root, ref, starts, caches["text"])
+        inputs |= caches["closure"][key]
+    if anchor not in caches["diff"]:
+        caches["diff"][anchor] = diff_paths_between(root, anchor)
+    return sorted(
+        path
+        for path in caches["diff"][anchor]
+        if path in inputs or is_visual_input(path)
+    )
+
+
+def reproducibility_issues(root: Path) -> list[str]:
+    """Red per slot whose capture inputs changed since its anchor tree.
+
+    Diff-only PR gates miss a slot captured from code that later changed on
+    master; this check compares the anchor tree with HEAD directly, so it
+    fires even when the PR diff never touched the slot. Unreachable anchors
+    alone are not a finding — only changed inputs are.
+    """
+    manifest_path = root / MANIFEST_RELPATH
+    if not manifest_path.is_file():
+        return []
+    entries = {
+        str(entry["id"]): entry for entry in read_json(manifest_path).get("entries", [])
+    }
+    proofs = _proof_records(root)
+    caches: dict = {"text": {}, "closure": {}, "diff": {}}
+    issues: list[str] = []
+    for slot in load_catalog(root)["slots"]:
+        slot_id = str(slot["id"])
+        frame = str(slot["frame"])
+        scenario = frame.split("--", 1)[0]
+        entry = entries.get(slot_id)
+        manifest_commit = str(entry.get("commit", "")) if entry else ""
+        anchor = slot_anchor(root, frame, manifest_commit, proofs)
+        if anchor is None:
+            issues.append(
+                f"slot {slot_id}: no anchor commit in this checkout - "
+                "recapture the slot"
+            )
+            continue
+        touched = _slot_touched_inputs(root, scenario, anchor, caches)
+        if touched:
+            shown = ", ".join(touched[:5])
+            extra = f" (+{len(touched) - 5} more)" if len(touched) > 5 else ""
+            issues.append(
+                f"slot {slot_id}: not reproducible from {anchor[:8]} - "
+                f"capture inputs changed: {shown}{extra}"
             )
     return sorted(set(issues))
