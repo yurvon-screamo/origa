@@ -89,6 +89,9 @@
   --font-serif:
     "Cormorant Garamond", "Noto Sans JP", "Noto Sans KR", sans-serif;
   --font-mono: "IBM Plex Mono", "Noto Sans JP", "Noto Sans KR", monospace;
+  /* Body/label voice (uwuwu#2118): variable Noto Sans, CJK fallbacks after.
+     Mono role is code/technical data only now. */
+  --font-body: "Noto Sans", "Noto Sans JP", "Noto Sans KR", sans-serif;
 
   /* Rounded */
   --rounded-none: 0px;
@@ -123,7 +126,7 @@
 }
 
 body {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   background-color: var(--bg-cream);
   color: var(--fg-black);
   line-height: 1.6;
@@ -206,6 +209,10 @@ button .kbd-hint {
   font-family: var(--font-mono);
 }
 
+.font-body {
+  font-family: var(--font-body);
+}
+
 .paper-texture::before {
   content: "";
   position: fixed;
@@ -217,7 +224,7 @@ button .kbd-hint {
 }
 
 .btn {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -354,7 +361,7 @@ button .kbd-hint {
 }
 
 .input-field {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   letter-spacing: 0.05em;
   padding: 14px 18px;
@@ -438,7 +445,7 @@ button .kbd-hint {
 }
 
 .tag {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm);
   letter-spacing: 0.2em;
   text-transform: uppercase;
@@ -734,7 +741,7 @@ button .kbd-hint {
 }
 
 .badge {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   letter-spacing: 0.05em;
   padding: 4px 10px;
@@ -946,7 +953,7 @@ button .kbd-hint {
 }
 
 .dropdown-trigger {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1008,7 +1015,7 @@ button .kbd-hint {
 }
 
 .dropdown-item {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1043,7 +1050,7 @@ button .kbd-hint {
   padding: 8px 12px;
   border: 1px solid var(--border-dark);
   background: var(--bg-paper);
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   letter-spacing: 0.05em;
 }
@@ -1265,7 +1272,7 @@ button .kbd-hint {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   background: var(--bg-paper);
   transition:
@@ -1286,7 +1293,7 @@ button .kbd-hint {
 }
 
 .stepper-label {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1320,7 +1327,7 @@ button .kbd-hint {
 }
 
 .tab {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1370,7 +1377,7 @@ button .kbd-hint {
 }
 
 .tabs--underline .tab {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm, 11px);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1410,7 +1417,7 @@ button .kbd-hint {
 }
 
 .tabs--scrollable .tab {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm, 11px);
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1455,7 +1462,7 @@ button .kbd-hint {
   background: var(--fg-black);
   color: var(--bg-paper);
   padding: 8px 12px;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   letter-spacing: 0.05em;
   white-space: normal;
@@ -1628,7 +1635,7 @@ button .kbd-hint {
 }
 
 .table th {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs);
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -1640,7 +1647,7 @@ button .kbd-hint {
 }
 
 .table td {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   padding: 12px 16px;
   border-bottom: 1px solid var(--border-light);
@@ -1661,7 +1668,7 @@ button .kbd-hint {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   letter-spacing: 0.05em;
   background: var(--bg-paper);
@@ -1703,7 +1710,7 @@ button .kbd-hint {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   cursor: pointer;
   transition:
@@ -1731,7 +1738,7 @@ button .kbd-hint {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1756,7 +1763,7 @@ button .kbd-hint {
 }
 
 .search-input {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   padding: 14px 18px 14px 48px;
   border: 1px solid var(--border-dark);
@@ -1903,7 +1910,7 @@ button .kbd-hint {
 }
 
 .bottom-tab-item-label {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm);
   letter-spacing: 0.05em;
   line-height: 1;
@@ -1956,7 +1963,7 @@ button .kbd-hint {
   align-items: center;
   gap: 12px;
   padding: 12px 24px;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -1999,7 +2006,7 @@ button .kbd-hint {
 }
 
 .sidebar-item-label {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   line-height: 1;
 }
@@ -2070,17 +2077,19 @@ button .kbd-hint {
      and a `normal` on an inner span would override that inheritance and
      re-break the chains the table rule exists to protect. Only
      `.word-presentation` (never inside a table cell) sets it.
-   - `.furigana-ruby` line-height 1.9 is the annotation reserve: the
+   - `.furigana-ruby` line-height 2 is the annotation reserve: the
      line box grows only on lines that actually carry ruby, so an `rt`
      of line N+1 never crosses the base glyphs of line N (measured
-     overlap 6px -> 0px at 1.9; 1.6 was not enough). Cascade note
-     (uwuwu#2258 review round 1): this rule sets line-height directly on
-     the ruby element, so inside markdown tables it beats the inherited
-     value of the table rule `.markdown-table-scroll td { line-height: 2 }`
-     (uwuwu#2257) regardless of specificity — inheritance loses to any
-     direct rule. Ruby lines in tables therefore carry the 1.9 reserve,
-     not 2; 1.9 was probe-proven sufficient, and the table BDD
-     (uwuwu#2257) is the guard after the two branches merge.
+     overlap 6px -> 0px at 1.9 under the pre-#1149 segmentation; the
+     tokenizer segmentation merged in #1149 re-measured 2px at 1.9 in
+     the CI dist build, so the reserve follows the table rule at 2).
+     Cascade note (uwuwu#2258 review round 1): this rule sets
+     line-height directly on the ruby element, so inside markdown
+     tables it beats the inherited value of the table rule
+     `.markdown-table-scroll td { line-height: 2 }` (uwuwu#2257)
+     regardless of specificity — inheritance loses to any direct rule.
+     Ruby lines in tables therefore carry the same 2 reserve, and the
+     table BDD (uwuwu#2257) is the guard after the two branches merge.
    - `.furigana-rt` padding-inline is the inter-annotation gap: neighbouring
      segments abut at segment width = max(base, annotation), so without
      padding the ink of adjacent readings touches (measured gap 0px ->
@@ -2101,7 +2110,7 @@ button .kbd-hint {
 
 .furigana-ruby {
   ruby-align: center;
-  line-height: 1.9;
+  line-height: 2;
 }
 
 .furigana-rt {
@@ -2195,7 +2204,7 @@ rt {
 }
 
 .kanji-popup-desc {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   color: var(--fg-muted);
 }
@@ -2231,7 +2240,7 @@ rt {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.8em;
   opacity: 1;
 }
@@ -2310,20 +2319,20 @@ rt {
 }
 
 .token-popup-reading {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   color: var(--fg-muted);
 }
 
 .token-popup-grammar {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm);
   color: var(--accent-olive);
   margin-top: var(--space-xs);
 }
 
 .token-popup-grammar-description {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-xs);
   color: var(--fg-muted);
   margin-top: var(--space-xs);
@@ -2340,7 +2349,7 @@ rt {
 /* Quick-add and report share the popup action style (#528+). */
 .token-popup-report,
 .token-popup-add {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm);
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -2509,7 +2518,7 @@ rt {
 }
 
 .markdown-text {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   color: var(--fg-black);
   line-height: 1.6;
   overflow-wrap: break-word;
@@ -2749,7 +2758,7 @@ rt {
 }
 
 .loading-overlay-message {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -3085,7 +3094,7 @@ rt {
 .kanji-drawing-error {
   text-align: center;
   padding: 40px;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   letter-spacing: 0.15em;
   color: var(--error);
@@ -3638,7 +3647,7 @@ rt {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -3670,14 +3679,14 @@ rt {
 
 /* Alert */
 .alert-title {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm);
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
 .alert-message {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm);
   letter-spacing: 0.05em;
   color: var(--fg-muted);
@@ -3690,14 +3699,14 @@ rt {
 }
 
 .toast-title {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm);
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
 .toast-message {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm);
   letter-spacing: 0.05em;
   color: var(--fg-muted);
@@ -3712,14 +3721,14 @@ rt {
 }
 
 .progress-label {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   letter-spacing: 0.15em;
   text-transform: uppercase;
 }
 
 .progress-value {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
 }
 
@@ -3980,14 +3989,14 @@ rt {
 
 /* Accordion */
 .accordion-title {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
 .accordion-body {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   color: var(--fg-muted);
 }
@@ -4034,7 +4043,7 @@ rt {
 
 /* Banner text */
 .banner-text {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -4045,7 +4054,7 @@ rt {
   text-align: center;
   padding: 40px;
   color: var(--fg-muted);
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -4065,7 +4074,7 @@ rt {
 }
 
 .tab-button-text {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm);
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -4139,7 +4148,7 @@ rt {
 
 .reading-rare-hint {
   margin-top: 6px;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs, 11px);
   text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -4262,7 +4271,7 @@ rt {
 }
 
 .card-history-date {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
 }
 
@@ -4270,7 +4279,7 @@ rt {
   display: flex;
   align-items: center;
   gap: 16px;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   text-align: center;
 }
@@ -4278,7 +4287,7 @@ rt {
 .card-history-empty {
   padding: 32px;
   text-align: center;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   color: var(--fg-muted);
 }
@@ -4372,18 +4381,18 @@ rt {
 }
 
 .ocr-stage-title {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   font-weight: 500;
 }
 
 .ocr-stage-status {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
 }
 
 .ocr-stage-description {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   color: var(--fg-muted);
 }
@@ -4486,7 +4495,7 @@ rt {
 }
 
 .update-drawer-title {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--accent-olive);
@@ -4499,7 +4508,7 @@ rt {
 }
 
 .update-drawer-info {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-body);
   color: var(--fg-muted);
 }
@@ -5190,14 +5199,14 @@ rt {
 }
 
 .status-delta {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 11px;
   letter-spacing: 0.05em;
   margin-left: auto;
 }
 
 .status-label {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -5298,7 +5307,7 @@ rt {
   align-items: center;
   flex: 1;
   gap: 8px;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs, 11px);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -5387,7 +5396,7 @@ rt {
 }
 
 .grammar-detail-hero-form {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-sm, 16px);
   line-height: 1.4;
   color: var(--fg-muted);
@@ -5468,7 +5477,7 @@ rt {
 }
 
 .grammar-detail-section-title {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm, 11px);
   letter-spacing: 0.08em;
   text-transform: none;
@@ -5514,7 +5523,7 @@ rt {
 
 .grammar-nuance-arrow {
   color: var(--fg-muted);
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm, 11px);
 }
 
@@ -5607,14 +5616,14 @@ rt {
    localized heading (#503 UX hierarchy). */
 .grammar-related-chip-pattern {
   display: block;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm, 11px);
   color: var(--fg-muted);
   margin-top: 2px;
 }
 
 .grammar-related-chip-level {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm, 11px);
   color: var(--fg-muted);
   letter-spacing: 0.08em;
@@ -5639,7 +5648,7 @@ rt {
 }
 
 .grammar-badge-pattern {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   text-transform: none;
   letter-spacing: normal;
   color: var(--fg-muted);
@@ -5698,7 +5707,7 @@ rt {
   align-items: center;
   flex: 1;
   gap: 8px;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs, 11px);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -5866,7 +5875,7 @@ rt {
 }
 
 .kanji-detail-section-title {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm, 11px);
   letter-spacing: 0.08em;
   text-transform: none;
@@ -5906,14 +5915,14 @@ rt {
 }
 
 .kanji-vocab-item-reading {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-sm, 16px);
   color: var(--fg-black);
   margin-bottom: 2px;
 }
 
 .kanji-vocab-item-meaning {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs, 11px);
   color: var(--fg-muted);
   letter-spacing: 0.02em;
@@ -6020,7 +6029,7 @@ rt {
 }
 
 .kanji-grid-tile-meaning {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 9px;
   color: var(--fg-muted);
   text-transform: uppercase;
@@ -6124,14 +6133,14 @@ rt {
 }
 
 .kanji-card-answer {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-sm, 16px);
   color: var(--fg-black);
   line-height: 1.4;
 }
 
 .kanji-card-compact-readings {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-xs, 14px);
   color: var(--fg-muted);
   line-height: 1.4;
@@ -6144,7 +6153,7 @@ rt {
 }
 
 .kanji-card-radicals {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs, 11px);
   color: var(--fg-muted);
   text-transform: uppercase;
@@ -6215,7 +6224,7 @@ rt {
 }
 
 .counter-grid-tile-meaning {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 9px;
   color: var(--fg-muted);
   text-transform: uppercase;
@@ -6371,14 +6380,14 @@ rt {
 }
 
 .counter-card-answer {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-sm, 16px);
   color: var(--fg-black);
   line-height: 1.4;
 }
 
 .counter-card-bindings {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-xs, 14px);
   color: var(--fg-muted);
   line-height: 1.4;
@@ -6428,7 +6437,7 @@ rt {
   align-items: center;
   flex: 1;
   gap: 8px;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-sm, 14px);
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -6506,14 +6515,14 @@ rt {
 }
 
 .counter-detail-hero-meaning {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-sm, 16px);
   color: var(--fg-black);
   line-height: 1.4;
 }
 
 .counter-detail-hero-bindings {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-xs, 14px);
   color: var(--fg-muted);
   letter-spacing: 0.05em;
@@ -6554,7 +6563,7 @@ rt {
 }
 
 .counter-detail-section-title {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-2xs, 11px);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -6690,7 +6699,7 @@ rt {
 }
 
 .word-card-meaning {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-sm, 16px);
   color: var(--fg-black);
   line-height: 1.4;
@@ -6724,7 +6733,7 @@ rt {
 }
 
 .word-translations-text {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-sm, 16px);
   color: var(--fg-black);
   line-height: 1.5;
@@ -6818,10 +6827,16 @@ rt {
   flex-shrink: 0;
 }
 
+/* uwuwu#2118: line-height 1.55 (was 1.3) — the kana-only lines between
+   ruby segments overflow their line box on fallback-font metrics
+   (CI dist build), and the next line's annotation measured 2px into
+   the line above (oracle limit 1px, phrases_onboarding BDD). Local
+   webfont metrics fit the 1.3 box, so the overlap only shows on the
+   runner's fallback stack. */
 .phrase-card-phrase {
   font-family: var(--font-serif);
   font-size: var(--text-lg, 20px);
-  line-height: 1.3;
+  line-height: 1.55;
   color: var(--fg-black);
   flex: 1;
   min-width: 0;
@@ -7145,7 +7160,7 @@ rt {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -7168,7 +7183,7 @@ rt {
 }
 
 .label-muted {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm);
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -7205,7 +7220,7 @@ rt {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm);
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -7233,7 +7248,7 @@ rt {
   cursor: pointer;
   text-decoration: underline;
   text-transform: uppercase;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm);
   letter-spacing: 0.15em;
   background: none;
@@ -7263,7 +7278,7 @@ rt {
 }
 
 .danger-zone-title {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm);
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -7315,7 +7330,7 @@ rt {
 }
 
 .legal-card__title {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm);
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -7330,7 +7345,7 @@ rt {
 }
 
 .legal-links__item {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label-sm);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -7377,14 +7392,14 @@ rt {
 }
 
 .feedback-subject__reading {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   color: var(--fg-muted);
   margin-top: 4px;
 }
 
 .feedback-subject__context {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   color: var(--fg-muted);
   margin-top: 4px;
@@ -7401,7 +7416,7 @@ rt {
 }
 
 .feedback-label {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -7410,7 +7425,7 @@ rt {
 
 .feedback-offline-hint,
 .feedback-info {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   color: var(--fg-muted);
   border-left: 4px solid var(--accent-gold);
@@ -7419,7 +7434,7 @@ rt {
 }
 
 .feedback-error {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   color: var(--error);
   border-left: 4px solid var(--error);
@@ -7467,7 +7482,7 @@ rt {
 }
 
 .feedback-reason__label {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   letter-spacing: 0.05em;
 }
@@ -7598,7 +7613,7 @@ textarea.feedback-comment:focus::placeholder {
 }
 
 .feedback-success__note {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-label);
   color: var(--fg-muted);
   text-align: center;

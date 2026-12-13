@@ -179,7 +179,12 @@ export function probeCorpus(
   return null;
 }
 
-/** Whether the built bundle injects `@font-face` for Cormorant and ships the woff2 files. */
+/**
+ * Whether the built bundle injects `@font-face` for Cormorant and ships the
+ * woff2 files — including the Noto Sans body face (uwuwu#2118): without the
+ * `noto-sans-latin*.woff2` file in `dist/public/fonts` the frames would be
+ * captured with the system sans body even though the Cormorant check passes.
+ */
 function bundleHasBrandedFonts(distDir: string): boolean {
   try {
     const fontFiles = existsSync(join(distDir, "public", "fonts"))
@@ -188,6 +193,9 @@ function bundleHasBrandedFonts(distDir: string): boolean {
         )
       : [];
     if (fontFiles.length === 0) return false;
+    if (!fontFiles.some((name) => name.startsWith("noto-sans-latin"))) {
+      return false;
+    }
     return readdirSync(distDir)
       .filter((name) => name.endsWith(".css"))
       .some((name) => {
