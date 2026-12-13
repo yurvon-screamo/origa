@@ -731,12 +731,29 @@ def _cached_text(root: Path, ref: str, path: str, cache: dict) -> str | None:
     return cache[key]
 
 
+def _expand_spec(
+    root: Path,
+    ref: str,
+    importer: str,
+    spec: str,
+    state: dict,
+) -> None:
+    """Push the first present resolution candidate of one import spec."""
+    for target in _resolve_candidates(importer, spec):
+        if target.endswith(".test.ts") or target in state["seen"]:
+            continue
+        if _cached_text(root, ref, target, state["cache"]) is not None:
+            state["stack"].append(target)
+            return
+
+
 def _import_closure(
     root: Path, ref: str, starts: Iterable[str], cache: dict
 ) -> set[str]:
     """Transitive relative imports from the start set in one tree."""
-    seen: set[str] = set()
-    stack = list(starts)
+    state: dict = {"cache": cache, "seen": set(), "stack": list(starts)}
+    seen: set[str] = state["seen"]
+    stack: list[str] = state["stack"]
     while stack:
         path = stack.pop()
         if path in seen or path.endswith(".test.ts"):
@@ -748,12 +765,7 @@ def _import_closure(
         if path in BARREL_LEAVES:
             continue
         for spec in IMPORT_RE.findall(text):
-            for target in _resolve_candidates(path, spec):
-                if target.endswith(".test.ts") or target in seen:
-                    continue
-                if _cached_text(root, ref, target, cache) is not None:
-                    stack.append(target)
-                    break
+            _expand_spec(root, ref, path, spec, state)
     return seen
 
 
