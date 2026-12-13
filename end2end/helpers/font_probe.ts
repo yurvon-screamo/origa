@@ -16,7 +16,7 @@
  * expected family. A probe that cannot fail is not evidence.
  */
 
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { waitForFontsReady } from "./wait.ts";
 
 export interface PlatformFontRecord {
@@ -142,30 +142,6 @@ export async function platformFontsForNode(
 }
 
 /**
- * Same probe addressed by a Playwright locator (text engines, chained
- * filters) instead of CSS: the node is tagged with a temporary attribute
- * the CDP query can find, then untagged. The tag is removed even on
- * failure so a later probe never sees a stale mark.
- */
-export async function platformFontsForLocator(
-  page: Page,
-  locator: Locator,
-): Promise<PlatformFontRecord[]> {
-  const target = locator.first();
-  await target.waitFor({ state: "visible" });
-  await waitForFontsReady(page);
-  const attr = "data-font-probe-target";
-  await target.evaluate((el, name) => el.setAttribute(name, "1"), attr);
-  try {
-    return await queryPlatformFonts(page, `[${attr}="1"]`);
-  } finally {
-    await target
-      .evaluate((el, name) => el.removeAttribute(name), attr)
-      .catch(() => undefined);
-  }
-}
-
-/**
  * Full probe assertion: the node at `selector` was painted by a loaded
  * custom webfont of family `familyName`. Returns the records for callers
  * that also want the negative direction (e.g. "/vi heading has no
@@ -179,17 +155,5 @@ export async function expectCustomFont(
 ): Promise<PlatformFontRecord[]> {
   const records = await platformFontsForNode(page, selector);
   assertCustomFont(records, familyName, `"${selector}"`, options);
-  return records;
-}
-
-/** Locator-addressed twin of {@link expectCustomFont}. */
-export async function expectCustomFontForLocator(
-  page: Page,
-  locator: Locator,
-  familyName: string,
-  options: CustomFontOptions = {},
-): Promise<PlatformFontRecord[]> {
-  const records = await platformFontsForLocator(page, locator);
-  assertCustomFont(records, familyName, "locator target", options);
   return records;
 }
