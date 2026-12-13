@@ -8,14 +8,17 @@ import type { ShotScenario } from "../scenario.ts";
  * The word detail page of a translated word.
  *
  * The page shows the dictionary entry with its examples — the screen the
- * example-sentence feature (issue #528) landed on.
+ * example-sentence feature (issue #528) landed on. The default word is
+ * the uwuwu#920 screenshot word with eight RU translations, so the
+ * committed frames prove the comma-joined flow on the detail page (a
+ * one-translation default proved nothing); SHOT_WORD still overrides.
  */
 export const wordExamplesScenario: ShotScenario = {
   ...descriptors["word-examples"],
   async run({ page }, sink) {
     await gotoWordsRoute(
       page,
-      `/words/${encodeURIComponent(process.env.SHOT_WORD ?? "あさ")}`,
+      `/words/${encodeURIComponent(process.env.SHOT_WORD ?? "地")}`,
       "word-detail-word",
     );
     // The section renders nothing while the examples chunk is in flight;

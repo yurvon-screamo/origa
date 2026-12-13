@@ -22,6 +22,7 @@ import { lessonGrammarMutatedScenario } from "./lesson-grammar-mutated.ts";
 import { lessonGrammarQuizScenario } from "./lesson-grammar-quiz.ts";
 import { lessonAcquaintanceKanjiScenario } from "./lesson-acquaintance-kanji.ts";
 import { lessonAcquaintanceWordScenario } from "./lesson-acquaintance-word.ts";
+import { lessonAcquaintanceLongTranslationsScenario } from "./lesson-acquaintance-long-translations.ts";
 import { lessonAudioRecallScenario } from "./lesson-audio-recall.ts";
 import { lessonExampleAudioScenario } from "./lesson-example-audio.ts";
 import { lessonPhraseListenScenario } from "./lesson-phrase-listen.ts";
@@ -71,6 +72,8 @@ export const implementations: Record<string, ShotScenario> = {
   [lessonAcquaintanceGrammarScenario.id]: lessonAcquaintanceGrammarScenario,
   [lessonAcquaintanceKanjiScenario.id]: lessonAcquaintanceKanjiScenario,
   [lessonAcquaintanceWordScenario.id]: lessonAcquaintanceWordScenario,
+  [lessonAcquaintanceLongTranslationsScenario.id]:
+    lessonAcquaintanceLongTranslationsScenario,
   [lessonUnificationScenario.id]: lessonUnificationScenario,
   [lessonReviewBodyScenario.id]: lessonReviewBodyScenario,
   [lessonReadingQuizScenario.id]: lessonReadingQuizScenario,
