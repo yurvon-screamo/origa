@@ -1,5 +1,5 @@
 use crate::core::share_intake::{self, ShareWire};
-use crate::i18n::{t, use_i18n};
+use crate::i18n::{format_new_count, format_word_count, t, use_i18n};
 use crate::pages::words::add_words_preview_modal_handlers::create_preview_modal_handlers;
 use crate::pages::words::add_words_preview_modal_state::{
     AnalysisStage, InputMode, PreviewModalState, addable_base_forms, analysis_stage,
@@ -498,17 +498,23 @@ pub(super) fn PreviewStage(
     on_create: Callback<()>,
 ) -> impl IntoView {
     let i18n = use_i18n();
-    let analyzed_words_count = analyzed_words.len();
-    let new_words_count = analyzed_words.iter().filter(|w| !w.is_known).count();
+    // Counters describe distinct words: a row that duplicates another form
+    // of the same word in this input is not a second find.
+    let distinct_words: Vec<&AnalyzedWord> = analyzed_words
+        .iter()
+        .filter(|word| !word.duplicate_in_selection)
+        .collect();
+    let analyzed_words_count = distinct_words.len();
+    let new_words_count = distinct_words.iter().filter(|w| !w.is_known).count();
     let addable_forms = addable_base_forms(&analyzed_words);
 
     view! {
-        <div>
+        <div data-testid="words-drawer-preview">
             <Text size=TextSize::Small variant=TypographyVariant::Muted>
                 {move || {
                     i18n.get_keys().words().found_words().inner().to_string()
-                        .replacen("{}", &analyzed_words_count.to_string(), 1)
-                        .replacen("{}", &new_words_count.to_string(), 1)
+                        .replace("{words}", &format_word_count(i18n, analyzed_words_count))
+                        .replace("{new}", &format_new_count(i18n, new_words_count))
                 }}
             </Text>
         </div>
@@ -531,7 +537,7 @@ pub(super) fn PreviewStage(
         </div>
         <div class="flex gap-2 justify-between">
             <Button
-                variant=ButtonVariant::Ghost
+                variant=ButtonVariant::Default
                 on_click=on_cancel
                 test_id="words-drawer-cancel-btn"
             >

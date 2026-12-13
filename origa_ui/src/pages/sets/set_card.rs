@@ -1,5 +1,5 @@
 use super::types::SetInfo;
-use crate::i18n::{t, use_i18n};
+use crate::i18n::{format_word_count, t, use_i18n};
 use crate::ui_components::{
     Button, ButtonSize, ButtonVariant, Card, Checkbox, Heading, HeadingLevel, MarkdownText, Tag,
     TagVariant, Text, TextSize, Tooltip, TypographyVariant,
@@ -76,7 +76,7 @@ pub fn SetCard(
             <div class="flex items-center justify-between mt-auto gap-2 flex-wrap">
                 <div class="flex items-center gap-2 min-w-0 flex-wrap">
                     <Text size=Signal::derive(|| TextSize::Small) variant=Signal::derive(|| TypographyVariant::Muted)>
-                        {word_count.map(|c| i18n.get_keys().sets().words_count().inner().to_string().replacen("{}", &c.to_string(), 1)).unwrap_or_default()}
+                        {word_count.map(|c| format_word_count(i18n, c)).unwrap_or_default()}
                     </Text>
                     <Show when=move || is_irodori>
                         <Tag

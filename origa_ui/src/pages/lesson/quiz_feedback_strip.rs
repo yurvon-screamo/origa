@@ -4,7 +4,7 @@ use leptos::prelude::*;
 use std::collections::HashSet;
 
 use super::quiz_ledger::{LedgerRow, LedgerRowKind, LedgerVerdict};
-use super::quiz_ledger_labels::{row_label, verdict_label};
+use super::quiz_ledger_labels::{reading_tag_label, row_label, verdict_label};
 
 /// The quiz feedback strip — the structured answer ledger below the
 /// lesson card (task 3SekkMiYYW, direction B): an aged-paper band with
@@ -120,18 +120,22 @@ fn LedgerTableRow(
     } else {
         ""
     };
-    let row_accent = accent
-        .map(|c| format!("border-left: 4px solid {c}"))
-        .unwrap_or_default();
+    // No per-row accent border (uwuwu#2251): the strip root alone
+    // carries the verdict-colored 4px left border — a row accent at
+    // the same edge doubled the stripe (audit uwuwu#2247).
     let mark_style = if mark.is_empty() {
         format!("border: 1px dashed {mark_color}; color: {mark_color}")
     } else {
         format!("background: {mark_color}; color: var(--bg-paper)")
     };
+    // The tag is localized (ON/KUN -> the locale's reading term, uwuwu#2265)
+    // and deliberately NOT uppercased: CSS `uppercase` would mangle the
+    // RU term «онъёми» into «ОНЪЁМИ».
     let tag_view = tag.map(|t| {
+        let label = reading_tag_label(i18n, &t);
         view! {
-            <span class="text-[10px] font-mono uppercase tracking-[0.1em] px-1.5 py-0.5 border border-[var(--border-dark)] text-[var(--fg-muted)]">
-                {t}
+            <span class="text-[10px] font-mono tracking-[0.1em] px-1.5 py-0.5 border border-[var(--border-dark)] text-[var(--fg-muted)]">
+                {label}
             </span>
         }
             .into_any()
@@ -140,7 +144,6 @@ fn LedgerTableRow(
     view! {
         <div
             class=format!("flex items-center justify-between gap-2 px-3 py-2 border-t border-[var(--border-dark)] {dashed_border}")
-            style=row_accent
         >
             <span class=format!("flex items-center gap-2 min-w-0 {strike}")>
                 <span class="text-lg">

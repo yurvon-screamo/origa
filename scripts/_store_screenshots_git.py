@@ -22,6 +22,34 @@ def head_commit(root: Path) -> str:
     return git(root, "rev-parse", "HEAD")
 
 
+def git_show_bytes(root: Path, ref: str, relpath: str) -> bytes | None:
+    """Read any file from a ref; only an absent file is None.
+
+    Binary frames go through here so an unchanged slot can be restored from
+    the base byte-for-byte instead of being re-encoded by the harness.
+    """
+    probe = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--verify", ref],
+        capture_output=True,
+    )
+    if probe.returncode != 0:
+        raise subprocess.CalledProcessError(
+            probe.returncode, ["git", "rev-parse", "--verify", ref]
+        )
+    present = subprocess.run(
+        ["git", "-C", str(root), "cat-file", "-e", f"{ref}:{relpath}"],
+        capture_output=True,
+    )
+    if present.returncode != 0:
+        return None
+    result = subprocess.run(
+        ["git", "-C", str(root), "show", f"{ref}:{relpath}"],
+        capture_output=True,
+        check=True,
+    )
+    return result.stdout
+
+
 def git_show_json(root: Path, ref: str, relpath: str) -> dict | None:
     """Read a JSON file from a ref; only an absent file is None.
 

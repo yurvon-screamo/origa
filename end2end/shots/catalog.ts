@@ -82,6 +82,21 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     locale: "ru-RU",
     preset: "acquaintance-hand",
   },
+  "lesson-acquaintance-word-reading": {
+    id: "lesson-acquaintance-word-reading",
+    title:
+      "Урок: чтение слова знакомства — вопросная сторона и пример совпадают (敵)",
+    route: "/lesson",
+    locale: "ru-RU",
+    preset: "acquaintance-hand",
+  },
+  "lesson-acquaintance-long-translations": {
+    id: "lesson-acquaintance-long-translations",
+    title: "Урок: знакомство — длинный список переводов потоком",
+    route: "/lesson",
+    locale: "ru-RU",
+    preset: "acquaintance-hand",
+  },
   "lesson-example": {
     id: "lesson-example",
     title: "Урок: знакомство и ответ",
@@ -394,6 +409,11 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     route: "/lesson",
     locale: "ru-RU",
     preset: "due-card-forms",
+    lessonSeed: {
+      seed: 3,
+      expect: { kind: "normal", withinCards: 1, atCard: 1 },
+      note: "the due-card-forms hand is one known verb; seed 3 deals the Reversed view on card 1 — a translation prompt with no CJK (Reversed and GrammarMutated share the normal marker)",
+    },
   },
   "lesson-grammar-mutated": {
     id: "lesson-grammar-mutated",
@@ -401,6 +421,11 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     route: "/lesson",
     locale: "ru-RU",
     preset: "due-card-forms",
+    lessonSeed: {
+      seed: 1,
+      expect: { kind: "normal", withinCards: 1, atCard: 1 },
+      note: "the due-card-forms hand is the verb and the ～ます rule; seed 1 deals the inflected prompt and its rule disclosure on card 1 (the disclosure, not the shared normal marker, discriminates from Reversed)",
+    },
   },
   "lesson-grammar-quiz": {
     id: "lesson-grammar-quiz",
@@ -408,6 +433,11 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     route: "/lesson",
     locale: "ru-RU",
     preset: "due-grammar-quiz",
+    lessonSeed: {
+      seed: 2,
+      expect: { kind: "grammar-quiz", withinCards: 1, atCard: 1 },
+      note: "seed 2 deals the GrammarQuiz view on card 1 (rule ～ます, base word 読む); seeds 1/3/4 draw the plain Normal view",
+    },
   },
 };
 

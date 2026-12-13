@@ -2,13 +2,13 @@ use super::super::shared::{
     CardStatus, DeleteRequest, create_delete_callback, create_mark_as_known_callback,
     format_answer_text,
 };
-use super::kanji_detail_parts::{KanjiDetailHeroCard, MobileOverview};
+use super::kanji_detail_parts::{GlossSenseList, KanjiDetailHeroCard, MobileOverview};
 use crate::i18n::use_i18n;
 use crate::repository::HybridUserRepository;
 use crate::ui_components::{
     CardActionBar, DeleteConfirmModal, FsrsMetrics, FuriganaText, KanjiDrawingPractice,
-    KanjiViewMode, KanjiWritingSection, LoadingOverlay, MarkdownText, ReadingGroup, TabItem, Tabs,
-    Tag, Text, TextSize, TypographyVariant,
+    KanjiViewMode, KanjiWritingSection, LoadingOverlay, ReadingGroup, TabItem, Tabs, Tag, Text,
+    TextSize, TypographyVariant,
 };
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -397,7 +397,7 @@ pub fn KanjiDetail() -> impl IntoView {
                                                                     <FuriganaText text=word.clone() known_kanji=known_kanji.get()/>
                                                                 </div>
                                                                 <div class="kanji-vocab-item-meaning">
-                                                                    <MarkdownText content=Signal::derive(move || meaning.clone()) known_kanji=known_kanji.get()/>
+                                                                    <GlossSenseList meaning=meaning.clone() known_kanji=known_kanji/>
                                                                 </div>
                                                             </div>
                                                         </div>
@@ -414,7 +414,10 @@ pub fn KanjiDetail() -> impl IntoView {
                         <div class="kanji-detail-practice-cell">
                             <div class="kanji-detail-section-card">
                                 <div class="kanji-detail-section-title">{writing_practice_title}</div>
-                                <KanjiDrawingPractice kanji=kanji_stored.get_value() />
+                                <KanjiDrawingPractice
+                                    kanji=kanji_stored.get_value()
+                                    test_id="kanji-detail-writing"
+                                />
                             </div>
                         </div>
 
@@ -527,7 +530,10 @@ pub fn KanjiDetail() -> impl IntoView {
                                 />
                             </div>
                             <div class="kanji-detail-section">
-                                <KanjiDrawingPractice kanji=kanji_stored.get_value() />
+                                <KanjiDrawingPractice
+                                    kanji=kanji_stored.get_value()
+                                    test_id="kanji-detail-writing-mobile"
+                                />
                             </div>
                         </Show>
                     </div>

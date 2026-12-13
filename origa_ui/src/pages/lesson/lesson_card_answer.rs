@@ -69,7 +69,27 @@ pub fn LessonCardAnswer(
                 when=move || is_kanji
                 fallback=move || {
                     view! {
-                        <Heading level=HeadingLevel::H3 class="mb-2">
+                        // Reversed card (uwuwu#2251): the answer is the
+                        // Japanese word in the heading below — the
+                        // «Answer:» label belongs over it, not over the
+                        // translations under the divider. The kanji
+                        // branch never reaches here (this fallback is
+                        // the non-kanji side).
+                        <Show when=move || is_reversed>
+                            <div class="text-[var(--text-label-sm)] uppercase tracking-[0.1em] text-[var(--fg-muted)] mb-1">
+                                <Text size=TextSize::Small variant=TypographyVariant::Muted>
+                                    {t!(i18n, lesson.answer)}
+                                </Text>
+                            </div>
+                        </Show>
+                        <Heading
+                            level=if is_reversed {
+                                HeadingLevel::H2
+                            } else {
+                                HeadingLevel::H3
+                            }
+                            class="mb-2"
+                        >
                             <Show
                                 when=move || is_reversed
                                 fallback=move || {
@@ -140,11 +160,18 @@ pub fn LessonCardAnswer(
                         fallback=move || {
                             view! {
                                 <div class="flex flex-col gap-1 text-left">
-                                    <div class="text-[var(--text-label-sm)] uppercase tracking-[0.1em] text-[var(--fg-muted)]">
-                                        <Text size=TextSize::Small variant=TypographyVariant::Muted>
-                                            {t!(i18n, lesson.answer)}
-                                        </Text>
-                                    </div>
+                                    // Normal card: the answer under the
+                                    // divider IS the translation, so the
+                                    // label stands here. Reversed card:
+                                    // the label already stands over the
+                                    // Japanese heading above (uwuwu#2251).
+                                    <Show when=move || !is_reversed>
+                                        <div class="text-[var(--text-label-sm)] uppercase tracking-[0.1em] text-[var(--fg-muted)]">
+                                            <Text size=TextSize::Small variant=TypographyVariant::Muted>
+                                                {t!(i18n, lesson.answer)}
+                                            </Text>
+                                        </div>
+                                    </Show>
                                     <Show
                                         when=move || answer_translations_stored.get_value().is_some()
                                         fallback=move || {

@@ -131,6 +131,105 @@ cd /path/to/repo && scripts/.venv/bin/python scripts/deploy_cdn.py
 `_cdn_cache.py` / `deploy_cdn.py`; the converter's completeness gate rejects a
 partial corpus before anything reaches the immutable CDN prefix.
 
+### v3 rewrite (uwuwu#2035)
+
+The v1 clips had defects in duration, silent fields, level and voice layout. ASR confirmed wrong readings for part of the corpus; the cause stays a hypothesis. The v2 corpus was deployed first, then ASR found a risk group of 56 readings that sound like other morae. Owner decision 11.12.2026 (variant B): regenerate that group before merge. The final run therefore mints a uniform `v3` namespace: 74 risk readings (a superset of the 56) are regenerated, the remaining 766 clips keep their deployed v2 audio bytes under the new keys. The payload is `suffix|number|reading|v3`. Rust and Python derive the same key. Do not overwrite v1 or v2 objects.
+
+Pin the code at commit `d9e41aac89` (index-tts) and the weights at revision
+`c39ce5ba`. On first initialisation IndexTTS2 also downloads auxiliary models
+into `checkpoints/hf_cache`: `w2v-bert-2.0`, `campplus_cn_common.bin` and
+`bigvgan`. Pre-download them before the supervisor run. They are not covered
+by the weights revision pin.
+
+Keep transformers 4.52.1, tokenizers 0.21.0, huggingface_hub 0.36.2
+and descript-audiotools 0.7.2 in `pylib/`. Use the XPU torch from the existing
+translator environment.
+
+Write `generation.json` with `config_id`, `code_commit`, `model_revision`,
+`emo_vector`, `duration_factor`, the sampling settings, the seed policy and the
+G1b thresholds. The generator reads this file. It also reads `--synth-mode`
+(`kana` or `kanji`), `--voice-mode` (`per_reading`, `per_suffix`, `fixed_1`),
+`--sample`, and `--attempt`. Each manifest row stores `voice_index`,
+`synth_text`, `duration`, `attempt`, `seed` and `config_id`. The manifest keeps
+the accumulated `attempt` values on a supervisor restart.
+
+`generation-b.json` in this directory is the pinned configuration of the
+selected candidate: one neutral reference, index 1, kana input. The full
+deployed corpus is pinned by key and encoded SHA-256 in
+`counter_audio_v3_sha256.json` (the v2 file pins the superseded deployment); the generator manifest also keeps `seed`,
+`voice_index`, `synth_text`, `duration`, `attempt` and `config_id` per row.
+
+Run each candidate in its own directory:
+
+```bash
+PYTHONPATH=$PWD/pylib /path/to/venv/bin/python /path/to/repo/tts/gen_counter_audio.py \
+  --cdn-dir ~/origa-cdn --pool ref_pool --checkpoints "$PWD/checkpoints" \
+  --out out/candidate-b --config /path/to/repo/tts/generation-b.json \
+  --synth-mode kana --voice-mode fixed_1 --sample /path/to/sample30.json
+# The post-processor writes WAVs only and exits non-zero on a saturated take.
+# Build the converter manifest from the rows it accepted, or the completeness
+# gate sees a partial corpus.
+python3 /path/to/repo/tts/postprocess_counter_audio.py \
+  --cdn-dir ~/origa-cdn --version v3 --src-dir out/candidate-b \
+  --out-dir out/candidate-b-processed --report post-b.json \
+  --sample /path/to/sample30.json
+python3 - <<'PYEOF'
+import json
+rows = [r for r in json.load(open('post-b.json')) if r['status'] == 'ok']
+json.dump(rows, open('out/candidate-b-processed/full_corpus.json', 'w'), ensure_ascii=False, indent=2)
+PYEOF
+bash /path/to/repo/tts/convert_opus.sh out/candidate-b-processed/full_corpus.json \
+  out/candidate-b-processed opus-b
+python3 /path/to/repo/tts/gate_counter_audio.py \
+  --cdn-dir ~/origa-cdn --version v3 --opus-dir opus-b --report gate-b.json \
+  --report-only --sample /path/to/sample30.json
+python3 /path/to/repo/tts/asr_gate.py \
+  --cdn-dir ~/origa-cdn --version v3 --opus-dir opus-b \
+  --furigana ~/origa-cdn/dictionaries/JmdictFurigana.txt --report asr-b.json \
+  --work-dir asr-cache-b --sample /path/to/sample30.json
+```
+
+Use a fresh `--work-dir` per candidate. The ASR cache key includes the opus
+hash, so one directory is safe, but a separate directory keeps audits apart.
+
+The post-processor raises the level to -20 dBFS, caps the pre-codec peak at
+-1 dBFS, then fixes the fields. It sends a saturated take to a retry. It never
+lowers that take. The gate decodes the final opus with ffmpeg. The ASR control
+uses Ollama `ibm/granite5-speech:2b` at `/v1/audio/transcriptions`. It reports
+readings, not a hard verdict: on native controls it misses 5 of 40 clips.
+
+### Full run, retry and deploy
+
+Run the generator without `--sample` for all 840 readings. Rebuild
+`full_corpus.json` from the accepted post-process rows, convert, then gate all
+840 clips. A failed take goes to a retry: delete its raw WAV, processed WAV and
+opus, raise its `attempt` in `out/final/manifest.json`, and rerun the generator
+without `--sample` (it skips clips that already have a valid WAV). For a skipped
+clip the manifest restores `attempt`, `voice_index`, `synth_text`, `duration`,
+`seed` and `config_id` from the prior manifest row; it refuses loudly if a field
+is missing or disagrees with the current flags, so a retry cannot re-attribute a
+generated clip. Use at most four attempts; keep the last failed decoded opus for
+the owner's list if the limit is reached.
+
+After the gate reports 840/840, record the encoded SHA-256 and upload only the
+new keys:
+
+```bash
+python3 /path/to/repo/tts/record_opus_sha256.py \
+  --manifest out/final/manifest.json --opus-dir opus-final
+/path/to/repo/scripts/.venv/bin/python /path/to/repo/tts/deploy_counter_audio.py \
+  --manifest out/final/manifest.json --opus-dir opus-final --dry-run
+/path/to/repo/scripts/.venv/bin/python /path/to/repo/tts/deploy_counter_audio.py \
+  --manifest out/final/manifest.json --opus-dir opus-final   # profile origa-t3; boto3 lives in the scripts venv (uv sync)
+```
+
+Verify HEAD of all 840 paths from `counter_audio_path`: 200 and
+`public, max-age=31536000, immutable`; compare GET bodies against
+`counter_audio_v3_sha256.json`. Do not touch v1 or v2 objects. The shared
+`convert_opus.sh` is unchanged; an existing opus is skipped, so delete a failed
+opus before the next conversion. Replacement under an already deployed key is
+not a safe retry: the object is immutable and edge nodes may hold the old bytes.
+
 ## Failure model (root-caused via `leak_diag.py`)
 
 - **OOM cascade**: exception unwinding does NOT free tensors a failed

@@ -182,6 +182,24 @@ async fn typing_text_and_submitting_shows_success() {
         subject.expect("query ok").is_none(),
         "success state replaces the form"
     );
+
+    // Success gates the pinned footer off (`Show state != Success` in
+    // FeedbackModal): the `.modal-footer` wrapper must stay empty so
+    // the `.modal-footer:empty` rule hides it (uwuwu#1873 Low-2).
+    let footer = wrapper
+        .query_selector(".modal-footer")
+        .expect("query ok")
+        .expect("footer wrapper rendered");
+    let footer_text = footer.text_content().unwrap_or_default();
+    assert!(
+        footer_text.trim().is_empty(),
+        "success state must leave the pinned footer empty (got {footer_text:?})"
+    );
+    let submit = wrapper.query_selector("[data-testid=\"feedback-submit-btn\"]");
+    assert!(
+        submit.expect("query ok").is_none(),
+        "success state must not render the submit action"
+    );
 }
 
 #[wasm_bindgen_test]

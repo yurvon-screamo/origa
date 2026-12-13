@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { When, Then } from "../fixtures";
 import { LessonPage, WordsPage } from "../../pages";
+import { expectCenteredInLessonCard } from "../../helpers/lesson-centering.ts";
 
 /**
  * Steps for the diagnosed lesson empty state (deck exhaustion, daily
@@ -18,6 +19,14 @@ Then("счётчик прогресса урока скрыт", async ({ page })
   await expect(lessonPage.lessonProgressText).toBeHidden();
   await expect(page.getByTestId("acquaintance-strip")).toBeHidden();
 });
+
+// Short-state centering guard (uwuwu#2262) — see expectCenteredInLessonCard.
+Then(
+  "пустое состояние урока центрировано в карточке урока",
+  async ({ page }) => {
+    await expectCenteredInLessonCard(page, "lesson-empty-state");
+  },
+);
 
 Then("отображается кнопка импорта наборов", async ({ page }) => {
   const lessonPage = new LessonPage(page);

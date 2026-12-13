@@ -8,13 +8,13 @@
   "width": 390,
   "height": 844,
   "fullPage": false,
-  "bytes": 212254,
-  "sha256": "a18c26fc15bc6d11b7ce5fa33a143d561233dbf9a938f61c0cda0f82c7ceee4a",
-  "capturedAt": "2026-12-05T21:46:02.864Z",
-  "commit": "ca053403b0a0b5a85561b6e05eb1f3070a5c686b",
-  "baseURL": "http://localhost:2746",
-  "cdnBaseUrl": "http://localhost:9406",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-reading-quiz--quiz-question--mobile-6b60c56c.png",
-  "uploadedSha256": "6b60c56c6c384937a88345e9ea0e7bca6ce61a71d529749a51888439827b1b2a",
-  "uploadedAt": "2026-12-01T10:58:18.810Z"
+  "bytes": 203077,
+  "sha256": "cef6f4b00a5f1423364bf7384e5b2e85a6071cf85dd40f4f0c1d6604351c8ec9",
+  "capturedAt": "2026-12-12T21:39:31.251Z",
+  "commit": "e97fd2f031b0510b00955775bd40aa402abdb251",
+  "baseURL": "http://localhost:12420",
+  "cdnBaseUrl": "http://localhost:18420",
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }

@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 295261,
-  "sha256": "d064c3d255d4798cfb5f47ab12466a6b0f311f44450c803d0e13f3f45ded6227",
-  "capturedAt": "2026-11-30T01:05:10.838Z",
-  "commit": "a0d215a83717da40e9267b0c6eafd7d854d25cf6",
-  "baseURL": "http://localhost:1454",
-  "cdnBaseUrl": "http://localhost:8086",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/lesson-quiz-multi--multi-quiz-result--desktop-437450ab.png",
-  "uploadedSha256": "437450ab6410fb9fcc5c4ff13dae14ceae60b01c0b192194a51ac1a9a8af82f1",
-  "uploadedAt": "2026-11-28T12:36:44.621Z"
+  "bytes": 281005,
+  "sha256": "a35ccccb5b4639a8a119a6f7095714b188e96d17c19e68a7a102961b0e6cebef",
+  "capturedAt": "2026-12-13T10:31:49.546Z",
+  "commit": "b1a084ab7927d506517c5176a82a3a360581207d",
+  "baseURL": "http://localhost:1540",
+  "cdnBaseUrl": "http://localhost:8200",
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }

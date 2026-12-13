@@ -23,7 +23,7 @@ pub fn NextCardButton(on_next_card: Callback<()>) -> impl IntoView {
                 test_id=Signal::derive(|| "lesson-card-next-btn".to_string())
             >
                 <span>{t!(i18n, lesson.next)}</span>
-                <span class="kbd-hint text-[var(--fg-light)]">{t!(i18n, lesson.space_key)}</span>
+                <span class="kbd-hint">{t!(i18n, lesson.space_key)}</span>
             </Button>
         </div>
     }

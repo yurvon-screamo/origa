@@ -36,6 +36,17 @@ export const kanjiScenario: ShotScenario = {
         timeout: 30_000,
       });
       await sink.shot("kanji-detail-tabs", { marker: "kanji-detail-tabs" });
+      // MobileOverview evidence (uwuwu#2265): the tabs frame above cuts
+      // the example list at the first gloss, so the split-gloss list
+      // needs a fullPage frame. Vocab items carry no test-id — the CSS
+      // selector is the only way to wait for the example list mount.
+      await expect(page.locator(".kanji-vocab-item").first()).toBeAttached({
+        timeout: 30_000,
+      });
+      await sink.shot("kanji-detail-overview", {
+        fullPage: true,
+        marker: "kanji-detail-tabs",
+      });
     }
   },
 };

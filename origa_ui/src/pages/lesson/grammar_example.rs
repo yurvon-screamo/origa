@@ -23,6 +23,24 @@ pub fn grammar_example_front(examples_markdown: &str) -> Option<String> {
         .map(str::to_string)
 }
 
+/// Разбор первого примера на JP-строку (как есть, с emphasis-маркерами)
+/// и строки перевода: тело первого fence, первая непустая строка —
+/// японское предложение, остальные непустые — перевод. `None` при
+/// пустых/битых examples. Ответ тренировки грамматики рендерит JP-строку
+/// и перевод раздельно (uwuwu#2259 срез 2), чтобы у JP-строки был тот же
+/// токенный источник фуриганы, что у фронта.
+pub fn grammar_example_answer_parts(examples_markdown: &str) -> Option<(String, Vec<String>)> {
+    let fence = first_example_markdown(examples_markdown)?;
+    let body_start = fence.find('\n')? + 1;
+    let body_end = fence[body_start..].rfind("```")? + body_start;
+    let mut lines = fence[body_start..body_end]
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty());
+    let jp = lines.next()?.to_string();
+    Some((jp, lines.map(str::to_string).collect()))
+}
+
 /// Первый пример целиком — code-fence с японской строкой и переводом.
 /// Блок ответа тренировки грамматики; `None` при пустых/битых examples.
 pub fn first_example_markdown(examples_markdown: &str) -> Option<String> {
@@ -126,6 +144,32 @@ mod grammar_example_front_tests {
             grammar_training_front_text("～たことがある", ""),
             "～たことがある"
         );
+    }
+
+    #[test]
+    fn answer_parts_split_japanese_line_and_translation_lines() {
+        // Arrange: JP-строка с emphasis-маркерами, перевод — две строки
+        let examples = "```\n彼は**学生**です。\nHe is a student.\n彼は学生です。\n```\n\n```\n猫がいます。\nThere is a cat.\n```";
+
+        // Act
+        let parts = grammar_example_answer_parts(examples);
+
+        // Assert: JP — первая строка первого fence как есть (маркеры
+        // снимает вызывающий), перевод — остальные строки того же fence.
+        assert_eq!(
+            parts,
+            Some((
+                "彼は**学生**です。".to_string(),
+                vec!["He is a student.".to_string(), "彼は学生です。".to_string()],
+            ))
+        );
+    }
+
+    #[test]
+    fn answer_parts_return_none_when_no_complete_example() {
+        // Arrange / Act / Assert: тот же класс битых данных, что у фронта
+        assert_eq!(grammar_example_answer_parts(""), None);
+        assert_eq!(grammar_example_answer_parts("```\n訳があります"), None);
     }
 
     #[test]

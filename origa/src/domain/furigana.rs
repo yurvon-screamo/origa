@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use crate::dictionary::furigana_dict::{
-    FuriganaStore, ReadingSpan, get_furigana_dict, is_furigana_dict_loaded,
+    FuriganaEntry, FuriganaStore, ReadingSpan, get_furigana_dict, is_furigana_dict_loaded,
 };
 use crate::domain::JapaneseText;
 use crate::domain::furigana_annotator::AnnotatedSpan;
@@ -93,12 +93,48 @@ pub fn furiganize_segments(
         .collect())
 }
 
+/// Curated preferred readings, keyed by the exact `lookup_word` key.
+/// One row (uwuwu#1982): 敵's dictionary lists かたき first, but every
+/// corpus surface agrees on てき — Sudachi tokenizes it as テキ in and out
+/// of context, all example f-pairs read てき, and the kanji frequency is
+/// テキ 128 against かたき 8. Owner-sanctioned narrow fix (11.12.2026);
+/// the class-wide audit lives in uwuwu#2259.
+const PREFERRED_READINGS: &[(&str, &str)] = &[("敵", "てき")];
+
+/// The curated entry for `key` when the dictionary actually carries the
+/// preferred reading, otherwise `None` (the caller falls through to its
+/// next rule; `preferred_entry` falls through to the first entry).
+/// Readings compare after the katakana norm, like every surface.
+pub(crate) fn curated_entry<'a>(
+    key: &str,
+    entries: &'a [FuriganaEntry],
+) -> Option<&'a FuriganaEntry> {
+    let &(_, preferred) = PREFERRED_READINGS.iter().find(|(word, _)| *word == key)?;
+    let preferred = hiragana_to_katakana(preferred);
+    entries
+        .iter()
+        .find(|entry| hiragana_to_katakana(&entry.reading) == preferred)
+}
+
+/// Picks the dictionary entry to render for `key`: the curated preferred
+/// reading when the key has one and the dictionary actually carries it,
+/// otherwise the first entry (the historical behavior, kept for every
+/// not-yet-curated word — e.g. 明日 stays on あした, uwuwu#2259 owns the
+/// class). Readings compare after the katakana norm, like every surface.
+pub(crate) fn preferred_entry<'a>(
+    key: &str,
+    entries: &'a [FuriganaEntry],
+) -> Option<&'a FuriganaEntry> {
+    curated_entry(key, entries).or_else(|| entries.first())
+}
+
 /// Resolves the furigana of a whole string treated as one dictionary
 /// word. Mirrors the `Single` branch of the annotator's
 /// `resolve_annotation` (katakana-normalized reading, span layout), but
 /// skips tokenization: the caller guarantees the text is already a lemma.
 fn annotate_single_word(text: &str, dict: &FuriganaStore) -> Option<AnnotatedSpan> {
-    let best = dict.lookup_word(text).into_iter().next()?;
+    let entries = dict.lookup_word(text);
+    let best = preferred_entry(text, &entries)?;
     Some(AnnotatedSpan {
         text: text.to_string(),
         reading: Some(best.reading.clone()),
@@ -174,20 +210,15 @@ fn apply_reading_spans(
     // they are laid over the token surface. With SudachiDict the surface can
     // be shorter than the dictionary word (and indices are char-based there),
     // so an out-of-range span used to panic mid-poll and kill the wasm
-    // executor. Any span that does not fit the surface exactly is dropped and
-    // the reading is attached to the whole text instead.
+    // executor. Any span that does not fit the surface exactly is dropped,
+    // and the segment carries no reading at all (uwuwu#2259): attaching the
+    // first partial span text to the whole segment taught readings like
+    // フレア over 触, which is worse than no ruby.
     let spans_fit = !spans.is_empty()
         && spans
             .iter()
             .all(|s| s.end_index < chars.len() && s.start_index <= s.end_index);
     if !spans_fit {
-        if let Some(first) = spans.first() {
-            return vec![FuriganaSegment::new(
-                text.to_string(),
-                Some(first.text.clone()),
-                false,
-            )];
-        }
         return vec![FuriganaSegment::new(text.to_string(), None, false)];
     }
 
@@ -320,6 +351,72 @@ mod tests {
         let segments = furiganize_segments("食べ物", &known_kanji).unwrap();
         assert!(!segments.is_empty());
         assert!(segments.iter().any(|s| s.has_reading()));
+    }
+
+    /// Real-corpus furigana store built from the local JmdictFurigana.txt.
+    /// `init_real_dictionaries` does not load the furigana dictionary and
+    /// the process-global slot may already carry an embedded test fixture
+    /// without the word under test — so corpus pins build their own store
+    /// and call the resolver directly. Skips (locally) when unseeded.
+    fn real_furigana_store() -> Option<FuriganaStore> {
+        let path = crate::corpus::cdn_dir().join("dictionaries/JmdictFurigana.txt");
+        if crate::corpus::corpus_absent(&path, "JmdictFurigana dictionary") {
+            return None;
+        }
+        let content = std::fs::read_to_string(&path).expect("JmdictFurigana read (probed above)");
+        Some(FuriganaStore::Owned(
+            crate::dictionary::furigana_dict::FuriganaDictionary::from_text(&content)
+                .expect("JmdictFurigana parses"),
+        ))
+    }
+
+    /// uwuwu#1982: the question side of the 敵 card must teach てき, not the
+    /// dictionary's first entry かたき — the example's context pairs already
+    /// read てき (ADR-084), so the card contradicted itself.
+    #[test]
+    fn teki_word_single_reading_is_teki() {
+        let Some(dict) = real_furigana_store() else {
+            return;
+        };
+
+        let span = annotate_single_word("敵", &dict).expect("敵 is in JmdictFurigana");
+
+        assert_eq!(span.reading.as_deref(), Some("てき"), "span: {span:?}");
+    }
+
+    /// uwuwu#1982 slice 2: the resolver reading for 敵 must hit the
+    /// composite pitch-audio key 敵|てき in the real index, not fall back
+    /// to the bare word clip.
+    #[test]
+    fn teki_word_pitch_lookup_hits_composite_key() {
+        let Some(dict) = real_furigana_store() else {
+            return;
+        };
+        let pitch_path = crate::corpus::cdn_dir().join("pitch/index.json");
+        if crate::corpus::corpus_absent(&pitch_path, "pitch audio index") {
+            return;
+        }
+        let pitch_json = std::fs::read_to_string(&pitch_path).expect("pitch index (probed above)");
+        let index = crate::dictionary::pitch_audio::PitchAudioIndex::from_json(&pitch_json)
+            .expect("pitch index parses");
+
+        let span = annotate_single_word("敵", &dict).expect("敵 is in JmdictFurigana");
+        let reading_hira = crate::domain::katakana_to_hiragana(
+            span.reading.as_deref().expect("敵 resolves a reading"),
+        );
+        let entry = index
+            .find_audio_for_reading("敵", &reading_hira)
+            .expect("pitch entry for 敵");
+        let composite = index
+            .get_entry("敵|てき")
+            .expect("composite key 敵|てき exists in the real pitch index");
+        assert_eq!(
+            entry.file(),
+            composite.file(),
+            "resolver reading {reading_hira} must hit the composite clip, \
+             got bare-word fallback {:?}",
+            index.get_entry("敵").map(|e| e.file())
+        );
     }
 
     #[test]
@@ -642,7 +739,7 @@ mod tests {
     }
 
     #[test]
-    fn apply_reading_spans_span_beyond_surface_degrades_to_full_reading() {
+    fn apply_reading_spans_span_beyond_surface_degrades_to_no_reading() {
         // Regression (grammar drawer N3 crash): a JmdictFurigana entry matched
         // by lemma can carry reading spans indexed against the dictionary
         // word, while the SudachiDict token surface is shorter. Indexing
@@ -657,10 +754,79 @@ mod tests {
         let segments = apply_reading_spans("触", &spans, &known_kanji);
 
         // The span cannot be laid over the surface: degrade to one segment
-        // carrying the whole reading instead of panicking.
+        // without a reading instead of panicking — and instead of attaching
+        // the partial span text フレア to the whole segment (uwuwu#2259),
+        // which taught a wrong reading on screen.
         assert_eq!(segments.len(), 1);
         assert_eq!(segments[0].text(), "触");
-        assert_eq!(segments[0].reading(), Some("フレア"));
+        assert_eq!(segments[0].reading(), None);
+    }
+
+    #[test]
+    fn apply_reading_spans_partial_span_reading_attaches_only_to_kanji_span() {
+        // Slice 4 (uwuwu#2259, owner variant A): the katakana norm stays,
+        // but a partial-span reading binds only to the kanji span of the
+        // entry — ヨ over 読, never over the whole word 読む.
+        let spans = vec![ReadingSpan {
+            start_index: 0,
+            end_index: 0,
+            text: "よ".to_string(),
+        }];
+        let known_kanji: HashSet<char> = HashSet::new();
+        let segments = apply_reading_spans("読む", &spans, &known_kanji);
+
+        assert_eq!(segments.len(), 2);
+        assert_eq!(
+            (segments[0].text(), segments[0].reading()),
+            ("読", Some("ヨ"))
+        );
+        assert_eq!((segments[1].text(), segments[1].reading()), ("む", None));
+    }
+
+    #[test]
+    fn apply_reading_spans_inflected_surface_keeps_span_on_stem() {
+        // Slice 4 (uwuwu#2259): 走ります tokenizes as 走り+ます; the entry
+        // span 0:はし binds to 走 only, the okurigana tail carries nothing.
+        let spans = vec![ReadingSpan {
+            start_index: 0,
+            end_index: 0,
+            text: "はし".to_string(),
+        }];
+        let known_kanji: HashSet<char> = HashSet::new();
+        let segments = apply_reading_spans("走り", &spans, &known_kanji);
+
+        assert_eq!(segments.len(), 2);
+        assert_eq!(
+            (segments[0].text(), segments[0].reading()),
+            ("走", Some("ハシ"))
+        );
+        assert_eq!((segments[1].text(), segments[1].reading()), ("り", None));
+    }
+
+    #[test]
+    fn preferred_entry_curated_row_wins_and_uncurated_word_keeps_first() {
+        fn entry(reading: &str) -> FuriganaEntry {
+            FuriganaEntry {
+                text: String::new(),
+                reading: reading.to_string(),
+                reading_spans: vec![],
+            }
+        }
+
+        let teki_entries = vec![entry("かたき"), entry("てき")];
+        assert_eq!(
+            preferred_entry("敵", &teki_entries).map(|e| e.reading.as_str()),
+            Some("てき"),
+            "uwuwu#1982: 敵 must resolve to the curated てき"
+        );
+
+        let ashita_entries = vec![entry("あした"), entry("あす")];
+        assert_eq!(
+            preferred_entry("明日", &ashita_entries).map(|e| e.reading.as_str()),
+            Some("あした"),
+            "single-word path keeps the first entry for uncurated words"
+        );
+        assert!(preferred_entry("敵", &[]).is_none());
     }
 
     #[test]

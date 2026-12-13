@@ -12,7 +12,7 @@ use crate::dictionary::grammar::get_rules_by_level;
 use crate::dictionary::kanji::get_kanji_list;
 use crate::domain::{
     Card, GrammarRuleCard, JapaneseLevel, KanjiCard, NativeLanguage, OrigaError, StudyCard, User,
-    VocabularyCard, WellKnownSet,
+    VocabularyCard, WellKnownSet, keeps_in_batch,
 };
 use crate::use_cases::import_onboarding_sets::ImportOnboardingResult;
 use crate::use_cases::{ImportPhase, ImportProgressEvent};
@@ -39,6 +39,7 @@ pub(crate) async fn import_vocabulary_from_sets<F, Fut>(
     Fut: Future<Output = ()>,
 {
     let total = sets.len();
+    let mut pending: Vec<VocabularyCard> = Vec::new();
     for (done, (set_id, set)) in sets.into_iter().enumerate() {
         let done = done + 1;
         debug!(set_id = %set_id, words_count = set.words().len(), "Processing set");
@@ -51,12 +52,7 @@ pub(crate) async fn import_vocabulary_from_sets<F, Fut>(
 
         let words_result = VocabularyCard::from_text(&set.words().join(" "), native_language);
         result.skipped_no_translation += words_result.skipped_no_translation.len();
-
-        for vocab_card in words_result.cards {
-            if create_vocabulary_card(user, vocab_card, &mut result.skipped_duplicates).is_ok() {
-                result.created_vocabulary += 1;
-            }
-        }
+        pending.extend(words_result.cards);
         result.imported_set_ids.push(set_id);
 
         if done == total || done % VOCAB_PROGRESS_CHUNK == 0 {
@@ -66,6 +62,23 @@ pub(crate) async fn import_vocabulary_from_sets<F, Fut>(
                 total,
             })
             .await;
+        }
+    }
+
+    // Whole-batch identity collapse: when the sets bring both the base and
+    // the い-form of one word, only the canonical spelling is created. A
+    // lone base form keeps its typed spelling.
+    let batch: HashSet<String> = pending
+        .iter()
+        .map(|card| card.word().text().to_string())
+        .collect();
+    for vocab_card in pending {
+        if !keeps_in_batch(vocab_card.word().text(), &batch) {
+            result.skipped_duplicates += 1;
+            continue;
+        }
+        if create_vocabulary_card(user, vocab_card, &mut result.skipped_duplicates).is_ok() {
+            result.created_vocabulary += 1;
         }
     }
 }

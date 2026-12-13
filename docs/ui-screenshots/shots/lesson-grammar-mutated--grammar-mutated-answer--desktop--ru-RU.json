@@ -9,12 +9,12 @@
   "height": 800,
   "fullPage": false,
   "bytes": 270807,
-  "sha256": "c0a0bd551da0ad0a1b7e33c13cd46e3d289c87007f20f63e59cc3a98d00e643d",
-  "capturedAt": "2026-12-06T13:42:42.500Z",
-  "commit": "5083bc61ec194605747644629d36dac92ae5ea48",
-  "baseURL": "http://localhost:1654",
-  "cdnBaseUrl": "http://localhost:8314",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2006-final/lesson-grammar-mutated--grammar-mutated-answer--desktop-c0a0bd55.png",
-  "uploadedSha256": "c0a0bd551da0ad0a1b7e33c13cd46e3d289c87007f20f63e59cc3a98d00e643d",
-  "uploadedAt": "2026-12-06T13:47:55.764Z"
+  "sha256": "182194f1cdef47738adff33b4a566cae5a196ca71c8ebffd292fad931cb77c62",
+  "capturedAt": "2026-12-10T23:40:56.368Z",
+  "commit": "484660ea5280df4c619730f406b907be79e008de",
+  "baseURL": "http://localhost:2707",
+  "cdnBaseUrl": "http://localhost:9367",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task2103/lesson-grammar-mutated--grammar-mutated-answer--desktop-182194f1.png",
+  "uploadedSha256": "182194f1cdef47738adff33b4a566cae5a196ca71c8ebffd292fad931cb77c62",
+  "uploadedAt": "2026-12-10T23:41:43.180Z"
 }

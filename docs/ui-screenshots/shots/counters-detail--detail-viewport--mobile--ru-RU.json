@@ -9,12 +9,12 @@
   "height": 844,
   "fullPage": false,
   "bytes": 106776,
-  "sha256": "00dd33dc7c176ac0c1387cc08efb368add2d07f32c24ad7b43e27c62c8881548",
-  "capturedAt": "2026-12-06T14:30:21.397Z",
-  "commit": "a4c82dcf493de209adfa5c205de404701e489041",
-  "baseURL": "http://localhost:1843",
-  "cdnBaseUrl": "http://localhost:8503",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/counters-detail--detail-viewport--mobile-290c0c2f.png",
-  "uploadedSha256": "290c0c2faa8482bc9f77966c9d27b55ba380c9c3d8a971471bc2b4f84f3cddaf",
-  "uploadedAt": "2026-11-28T02:28:16.645Z"
+  "sha256": "18f10048bbd3f24d731fea1034feaec0ae125a368a6e0a82a86551e6078af1bf",
+  "capturedAt": "2026-12-13T10:32:22.757Z",
+  "commit": "b1a084ab7927d506517c5176a82a3a360581207d",
+  "baseURL": "http://localhost:1540",
+  "cdnBaseUrl": "http://localhost:8200",
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }

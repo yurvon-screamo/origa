@@ -18,7 +18,7 @@
     "shots": "node scripts/shots.ts",
     "exam:canary": "playwright test --config=playwright.screenshots.config.ts exam-canary",
     "test:unit": "node --test --experimental-test-module-mocks \"*.test.ts\" \"helpers/**/*.test.ts\" \"shots/**/*.test.ts\"",
-    "lint": "eslint bdd pages helpers fixtures shots scripts/shots.ts *.ts --no-error-on-unmatched-pattern"
+    "lint": "eslint bdd pages helpers fixtures shots scripts/shots.ts scripts/shots-exam-static.ts *.ts --no-error-on-unmatched-pattern"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -26,7 +26,7 @@
     "@types/node": "^25.9.3",
     "eslint": "^10.5.0",
     "playwright-bdd": "^9.2.0",
-    "serve": "^14.2.6",
+    "serve": "^14.2.8",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.61.0"
   },

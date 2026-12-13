@@ -106,15 +106,26 @@ test("the committed model is valid and names known scenarios", async () => {
   // layout-misaligned — see exam-canary.spec.ts) stay out until a model
   // or formulation clears its canary.
   const blindSpots = ["wrong-typeface", "text-clipped", "layout-misaligned"];
-  for (const exam of Object.values(model.screens)) {
+  for (const [key, exam] of Object.entries(model.screens)) {
     for (const blind of blindSpots) {
       assert.ok(
         !exam.questions.includes(blind),
         `${blind} is a measured d3 blind spot — enable only with a passing canary`,
       );
     }
+    // token-popup screens ask only two: text-overlap was removed there
+    // by the slice-0 calibration (task #2097) — a designed popup overlay
+    // over content is not a defect, and the static mode cannot tell it
+    // apart from one. Every other screen keeps the core trio.
+    const designedOverlays = [
+      "token-popup:token-popup-report",
+      "token-popup-add:",
+    ];
+    const isDesignedOverlay = designedOverlays.some((prefix) =>
+      key.startsWith(prefix),
+    );
     assert.ok(
-      exam.questions.length >= 3,
+      exam.questions.length >= (isDesignedOverlay ? 2 : 3),
       `screen asks only ${exam.questions.length} questions`,
     );
     for (const id of exam.questions) {

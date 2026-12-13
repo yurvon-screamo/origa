@@ -166,6 +166,15 @@ fn write_text_node(text: &str, in_skip: bool, known_kanji: &HashSet<char>, outpu
         output.push_str(text);
         return;
     }
+    // Whitespace-only nodes (e.g. the softbreak between a bold heading and
+    // an inline-code badge, uwuwu#2257) pass through verbatim: the domain
+    // returns an empty segment list for whitespace without kanji, which
+    // used to swallow the separator between inline elements. Block-level
+    // whitespace between elements is harmless — the browser collapses it.
+    if text.trim().is_empty() {
+        output.push_str(text);
+        return;
+    }
     // Precompute path first (#521): grammar markdown text nodes were keyed
     // offline; the live tokenizer path stays as the fallback for anything
     // else.
@@ -480,6 +489,51 @@ mod tests {
         assert!(output.contains("text"));
         assert!(output.contains("<code>code</code>"));
         assert!(output.contains("more"));
+    }
+
+    #[test]
+    fn furigana_pass_preserves_whitespace_only_text_nodes() {
+        // Regression (uwuwu#2257): the softbreak between a bold heading and
+        // an inline-code badge ("**Вежливость**" / "`～ます`" in the corpus)
+        // is a whitespace-only text node. The furigana pass used to feed it
+        // through the domain, which returns an empty segment list for
+        // whitespace without kanji — the separator vanished and the badge
+        // stuck to the word ("Вежливость～ます").
+        let html = "<p><strong>Вежливость</strong>\n<code>～ます</code></p>";
+        let output = add_furigana_to_html(html, &HashSet::new());
+        assert!(
+            output.contains("</strong>\n<code>～ます</code>"),
+            "whitespace-only node must survive the furigana pass verbatim; got: {output}"
+        );
+    }
+
+    #[test]
+    fn furigana_pass_preserves_other_whitespace_only_nodes() {
+        // Tester widening of the uwuwu#2257 pin: the bug class is any
+        // whitespace-only text node, not just the corpus "\n" softbreak —
+        // spaces/tabs before an inline link or at a paragraph start must
+        // survive verbatim too, or inline elements stick together.
+        let cases: [(&str, &str); 3] = [
+            (
+                "<p><strong>Вежливость</strong>   <code>～ます</code></p>",
+                "</strong>   <code>～ます</code>",
+            ),
+            (
+                "<p><strong>Тема</strong>\t<a href=\"https://example.com\">ссылка</a></p>",
+                "</strong>\t<a href=\"https://example.com\">ссылка</a>",
+            ),
+            (
+                "<p>  <code>～ます</code></p>",
+                "<p>  <code>～ます</code></p>",
+            ),
+        ];
+        for (html, expected) in cases {
+            let output = add_furigana_to_html(html, &HashSet::new());
+            assert!(
+                output.contains(expected),
+                "whitespace-only node must survive verbatim; expected {expected:?} in: {output}"
+            );
+        }
     }
 
     #[test]

@@ -230,6 +230,94 @@ async fn jlpt_progress_card_aria_expanded_toggles_explicit_values() {
     );
 }
 
+#[wasm_bindgen_test]
+async fn jlpt_progress_card_arrow_rotates_when_expanded() {
+    let wrapper = create_wrapper();
+    let _mount = mount_with_router(&wrapper, || {
+        let progress = origa::domain::JlptProgress::new();
+        view! {
+            <JlptProgressCard jlpt_progress=Signal::from(progress) test_id="jp-arrow" />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let arrow = || {
+        wrapper
+            .query_selector("[data-testid=\"jp-arrow-toggle\"] span[aria-hidden=\"true\"]")
+            .unwrap()
+            .unwrap()
+            .dyn_into::<web_sys::HtmlElement>()
+            .unwrap()
+    };
+    let collapsed_style = arrow().get_attribute("style").unwrap_or_default();
+    assert!(
+        collapsed_style.contains("rotate(0deg)"),
+        "collapsed arrow must not be rotated; got: {collapsed_style}"
+    );
+
+    let toggle = wrapper
+        .query_selector("[data-testid=\"jp-arrow-toggle\"]")
+        .unwrap()
+        .unwrap()
+        .dyn_into::<web_sys::HtmlElement>()
+        .unwrap();
+    toggle.click();
+    tick().await;
+
+    let expanded_style = arrow().get_attribute("style").unwrap_or_default();
+    assert!(
+        expanded_style.contains("rotate(180deg)"),
+        "expanded arrow must rotate 180deg; got: {expanded_style}"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn stats_section_arrow_rotates_when_expanded() {
+    use crate::pages::home::StatsSection;
+
+    let wrapper = create_wrapper();
+    let _unmount = leptos::mount::mount_to(wrapper.clone().unchecked_into(), move || {
+        provide_i18n();
+        view! {
+            <StatsSection test_id="ss-arrow">
+                <p>"inner content"</p>
+            </StatsSection>
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let arrow = || {
+        wrapper
+            .query_selector("[data-testid=\"ss-arrow-toggle\"] span[aria-hidden=\"true\"]")
+            .unwrap()
+            .unwrap()
+            .dyn_into::<web_sys::HtmlElement>()
+            .unwrap()
+    };
+    let collapsed_style = arrow().get_attribute("style").unwrap_or_default();
+    assert!(
+        collapsed_style.contains("rotate(0deg)"),
+        "collapsed arrow must not be rotated; got: {collapsed_style}"
+    );
+
+    let toggle = wrapper
+        .query_selector("[data-testid=\"ss-arrow-toggle\"]")
+        .unwrap()
+        .unwrap()
+        .dyn_into::<web_sys::HtmlElement>()
+        .unwrap();
+    toggle.click();
+    tick().await;
+
+    let expanded_style = arrow().get_attribute("style").unwrap_or_default();
+    assert!(
+        expanded_style.contains("rotate(180deg)"),
+        "expanded arrow must rotate 180deg; got: {expanded_style}"
+    );
+}
+
 // ═══════════════════════════════════════════════════════════════════════
 // JlptSkeleton
 // ═══════════════════════════════════════════════════════════════════════

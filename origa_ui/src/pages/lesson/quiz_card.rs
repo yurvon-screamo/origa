@@ -250,8 +250,24 @@ pub fn QuizCardView(
                 <Show when=move || !show_result.get() && is_multi>
                     <button
                         data-testid="quiz-submit-btn"
-                        class="w-full mt-4 p-2 sm:p-4 border text-center transition-all cursor-pointer flex items-center justify-center gap-2 font-serif font-medium border-[var(--fg-black)] bg-[var(--fg-black)] hover:opacity-80"
-                        style="color: var(--bg-paper)"
+                        class=move || {
+                            let base = "w-full mt-4 p-2 sm:p-4 border text-center transition-all cursor-pointer flex items-center justify-center font-mono font-medium";
+                            if selected_options.get().is_empty() {
+                                format!("{} quiz-option-neutral", base)
+                            } else {
+                                format!(
+                                    "{} border-[var(--fg-black)] bg-[var(--fg-black)] hover:opacity-80",
+                                    base
+                                )
+                            }
+                        }
+                        style=move || {
+                            if selected_options.get().is_empty() {
+                                "color: var(--fg-black)"
+                            } else {
+                                "color: var(--bg-paper)"
+                            }
+                        }
                         on:click=move |_| {
                             if selected_options.get().is_empty() {
                                 on_dont_know.run(());
@@ -266,7 +282,7 @@ pub fn QuizCardView(
                         <Show when=move || !selected_options.get().is_empty()>
                             <span>{t!(i18n, lesson.check)}</span>
                         </Show>
-                        <span class="kbd-hint text-xs font-mono opacity-50">
+                        <span class="kbd-hint text-xs font-mono">
                             {t!(i18n, lesson.space_key)}
                         </span>
                     </button>

@@ -27,6 +27,8 @@ export class KanjiPage extends BasePage {
   readonly deleteCancelBtn: Locator;
 
   readonly detailPage: Locator;
+  readonly detailFsrs: Locator;
+  readonly detailFsrsMobile: Locator;
   readonly loadMoreButton: Locator;
 
   readonly detailDeleteModal: Locator;
@@ -60,6 +62,8 @@ export class KanjiPage extends BasePage {
     this.loadMoreButton = page.getByTestId("kanji-load-more-btn");
 
     this.detailPage = page.getByTestId("kanji-detail");
+    this.detailFsrs = page.getByTestId("kanji-detail-fsrs");
+    this.detailFsrsMobile = page.getByTestId("kanji-detail-fsrs-mobile");
 
     this.detailDeleteModal = page.getByTestId("kanji-detail-delete-modal");
     this.detailDeleteConfirmBtn = page.getByTestId(
@@ -136,6 +140,25 @@ export class KanjiPage extends BasePage {
   async expectDetailPageVisible(): Promise<void> {
     await this.page.waitForURL(/\/kanji\//, { timeout: 5_000 });
     await expect(this.detailPage).toBeVisible({ timeout: 5_000 });
+  }
+
+  /**
+   * Mobile kanji detail carries its scales in the hero duplicate
+   * (kanji-detail-fsrs-mobile) while the desktop top bar stays hidden.
+   * Regression guard for uwuwu#2264: the word-detail override that
+   * restores top-bar scales on mobile is scoped to
+   * .word-detail-container — unscoped, it would resurrect this row
+   * and duplicate the scales on kanji mobile.
+   */
+  async expectMobileDetailHeroScalesOnly(): Promise<void> {
+    await expect(
+      this.detailFsrsMobile,
+      "мобильные шкалы кандзи (hero) не видны",
+    ).toBeVisible({ timeout: 10_000 });
+    await expect(
+      this.detailFsrs,
+      "верхняя строка кандзи воскресла на мобильной ширине (дубль шкал)",
+    ).toBeHidden({ timeout: 10_000 });
   }
 
   async goBack(): Promise<void> {

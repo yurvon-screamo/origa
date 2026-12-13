@@ -49,7 +49,7 @@ mod sidebar;
 mod skeleton;
 
 #[cfg(all(target_arch = "wasm32", test))]
-mod component_i18n_wasm_tests;
+pub(crate) mod component_i18n_wasm_tests;
 #[cfg(all(target_arch = "wasm32", test))]
 mod component_wasm_tests;
 #[cfg(all(target_arch = "wasm32", test))]
@@ -64,6 +64,8 @@ mod feedback_wasm_tests;
 mod filter_tag;
 #[cfg(all(target_arch = "wasm32", test))]
 mod form_wasm_tests;
+#[cfg(all(target_arch = "wasm32", test))]
+mod kanji_animation_wasm_tests;
 #[cfg(all(target_arch = "wasm32", test))]
 mod kanji_drawing_wasm_tests;
 #[cfg(all(target_arch = "wasm32", test))]

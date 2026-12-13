@@ -54,6 +54,15 @@ export const lessonQuizMultiScenario: ShotScenario = {
         await expect(current.getByTestId("quiz-feedback-strip")).toBeVisible({
           timeout: 10_000,
         });
+        // uwuwu#2251: exactly one 4px accent border in the strip
+        // subtree — the root's verdict stripe. Ledger rows (selected /
+        // missed / extra) must not add their own 4px accent; 1px
+        // structural borders (row tag, dashed missed-mark) excluded.
+        const accentCount = await accentBorderCount(current);
+        expect(
+          accentCount,
+          "the multi-quiz strip carries a single 4px verdict stripe",
+        ).toBe(1);
         const result = await sink.shot("multi-quiz-result", {
           marker: "quiz-feedback-strip",
         });
@@ -64,6 +73,21 @@ export const lessonQuizMultiScenario: ShotScenario = {
     });
   },
 };
+
+/**
+ * Count of 4px left borders in the feedback strip subtree (the strip
+ * root's verdict stripe is the only legitimate one).
+ */
+async function accentBorderCount(page: Page): Promise<number> {
+  return await page.evaluate(() => {
+    const strip = document.querySelector('[data-testid="quiz-feedback-strip"]');
+    if (!strip) return -1;
+    const elements = [strip, ...strip.querySelectorAll("*")];
+    return elements.filter(
+      (el) => getComputedStyle(el).borderLeftWidth === "4px",
+    ).length;
+  });
+}
 
 /**
  * The selected tiles carry the olive accent class — a stable marker would

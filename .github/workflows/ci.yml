@@ -50,9 +50,10 @@ permissions:
 #    upstream dependency failed/was cancelled and MUST fail the gate.
 #    This is what keeps the single required check fail-closed under
 #    auto-merge. Do NOT remove `if: always()` from the check job.
-# 2. A filtered job's run_* condition must be a subset of the union of
-#    its filtered needs' conditions — otherwise a skipped dependency
-#    silently skips the job even when its own flag is true.
+# 2. A filtered job's run_* condition must imply the run_* flag of each
+#    of its filtered needs — otherwise a skipped dependency silently skips
+#    the job even when its own flag is true. Enforced mechanically by
+#    check_filtered_needs.py, called from check_lightweight_delta.py.
 # 3. `changes` and `version` are never path-filtered: the gate asserts
 #    them success-only (a failed detection run must turn the PR red,
 #    not green). Guards that check the whole tree (docs-hygiene) are
@@ -149,6 +150,9 @@ jobs:
             # The corpus anchor test lives in scripts/tests and resolves
             # $ORIGA_CDN_DIR: a python delta needs the artifact too, or
             # that gate goes red for lack of corpus (skip-free CI).
+            # store_shots runs that same Python suite, so it needs the
+            # artifact too: without it python-tests cascades into a skip
+            # and the gate goes red. Invariant 2 in the header applies.
             run_cdn_download: >-
               ${{ github.event_name != 'pull_request' ||
               (steps.components.outputs.core == 'true' ||
@@ -157,6 +161,7 @@ jobs:
               steps.components.outputs.e2e == 'true' ||
               steps.components.outputs.utils == 'true' ||
               steps.components.outputs.python == 'true' ||
+              steps.components.outputs.store_shots == 'true' ||
               steps.components.outputs.ci == 'true') &&
               steps.delta_class.outputs.docs_only != 'true' }}
             run_test: >-
@@ -258,6 +263,17 @@ jobs:
               steps.components.outputs.wasm == 'true' ||
               steps.components.outputs.python == 'true' ||
               steps.components.outputs.ci == 'true' }}
+            # Static registry examiner (task #2097): PR-only by design —
+            # on tags/dispatch there is no merge-base diff to select
+            # frames from, so the job must never fall back to the canary
+            # on the release path. No tests_only/docs_only exclusions:
+            # an examiner-test-only PR must run the very contour the
+            # canary fallback exists for (a legal skip with green Gate
+            # would be the #791 class).
+            run_examiner: >-
+              ${{ github.event_name == 'pull_request' &&
+              (steps.components.outputs.examiner == 'true' ||
+              steps.components.outputs.ci == 'true') }}
         steps:
             # PR-only: on tags/dispatch the step is skipped, its outputs
             # stay empty, and the `github.event_name != 'pull_request'`
@@ -336,6 +352,21 @@ jobs:
                           - packaging/**
                       e2e:
                           - end2end/**
+                      examiner:
+                          # The static registry exam's actual inputs
+                          # (task #2097): the frames and their records,
+                          # the examiner code, the CLI entry point and
+                          # the dependency manifest `npm ci` installs.
+                          # A trigger narrower than these inputs is the
+                          # #791 class (invariant 3 in the header).
+                          - docs/ui-screenshots/**
+                          - end2end/shots/examiner/**
+                          - end2end/scripts/shots.ts
+                          - end2end/scripts/shots-exam-static.ts
+                          - end2end/shots/registry.ts
+                          - end2end/shots/manifest.ts
+                          - end2end/package.json
+                          - end2end/package-lock.json
                       utils:
                           - utils/**
                       tts:
@@ -822,11 +853,11 @@ jobs:
         permissions:
             contents: read
         # The corpus anchor test resolves $ORIGA_CDN_DIR; without the artifact
-        # it would fail on every python PR. Except store_shots-only deltas,
-        # run_python_tests is a subset of run_cdn_download (python/ci
-        # components were added there), so the dependency does not create an
-        # illegal skipped-dependency cascade. The store_shots gap is tracked
-        # in task #2210.
+        # it would fail on every python PR. run_python_tests is a subset of
+        # run_cdn_download (python/store_shots/ci components were added
+        # there), so the dependency does not create an illegal
+        # skipped-dependency cascade. The subset is enforced by
+        # check_lightweight_delta.py (invariant 2).
         needs: [changes, cdn-download]
         if: needs.changes.outputs.run_python_tests == 'true'
         runs-on: ubuntu-24.04
@@ -1087,6 +1118,27 @@ jobs:
         steps:
             - name: Checkout repository
               uses: actions/checkout@v7
+
+            # bun.lock advisory guard (uwuwu#2356, NFT-1): dependabot
+            # drives only package-lock.json for /origa_landing (npm
+            # ecosystem), so bun.lock pins rot silently below advisory
+            # fix versions (#916 class). Fail-fast before the cargo
+            # steps: `bun audit` needs no node_modules and exits
+            # non-zero when it finds an advisory (a network failure
+            # also exits non-zero — fail-closed, accepted on Design);
+            # the step log names the package + advisory if any.
+            - name: Setup Bun for landing audit
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version: "1.4.2"
+
+            - name: Audit bun.lock advisories (landing)
+              working-directory: origa_landing
+              run: |
+                  if ! bun audit; then
+                      echo "::error::bun audit failed — see the step output above; if it names an advisory below its fix version, run 'bun audit fix' in origa_landing, re-sync both lockfiles, and commit (see origa_landing/AGENTS.md)"
+                      exit 1
+                  fi
 
             - name: Setup Rust
               uses: ./.github/actions/setup-rust
@@ -1397,6 +1449,98 @@ jobs:
                   path: origa_ui/dist/
                   retention-days: 1
 
+    # Named ADR-054 exception, mirrored from e2e-build: builds the app
+    # WITH analytics pinned to the dev website id (extracted from
+    # origa_ui/build_config.rs below — no literal in this file) so the
+    # onboarding-telemetry e2e leg executes the funnel scenario instead
+    # of probe-skipping it on the muted dist. The artifact feeds ONLY
+    # that leg (never build-tauri/build-macos, which keep using the
+    # muted wasm-dist), hence the run_e2e gate: tauri-only PRs, where
+    # e2e is skipped, do not pay for this build.
+    e2e-build-analytics:
+        name: E2E Build (analytics)
+        permissions:
+            contents: read
+        needs: [changes, cdn-download]
+        if: needs.changes.outputs.run_e2e == 'true'
+        runs-on: ubuntu-24.04
+        timeout-minutes: 30
+        env:
+            ORIGA_CDN_BASE_URL: http://localhost:8080
+            TRAILBASE_URL: http://localhost:4000
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+
+            - name: Read dev Umami website id from origa_ui/build_config.rs
+              id: umami-dev-id
+              run: |
+                  # Single source of truth (same pattern as the
+                  # TrailBase-version read in the e2e job): the dev id
+                  # constant lives in build_config.rs; rotating it there
+                  # moves this build mechanically. Fail loud unless
+                  # exactly one UUID-shaped value is found — a silent
+                  # empty pin would fall back to the context default.
+                  mapfile -t ids < <(sed -n 's/.*DEFAULT_UMAMI_DEV_WEBSITE_ID[^"]*"\([^"]*\)".*/\1/p' origa_ui/build_config.rs)
+                  if [[ ${#ids[@]} -ne 1 || ! "${ids[0]}" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+                      echo "::error::origa_ui/build_config.rs must declare exactly one 'DEFAULT_UMAMI_DEV_WEBSITE_ID' UUID (got: ${ids[*]:-nothing})"
+                      exit 1
+                  fi
+                  echo "id=${ids[0]}" >> "$GITHUB_OUTPUT"
+
+            - name: Refresh APT indexes
+              run: sudo apt-get update
+            - name: Cache APT packages
+              if: github.ref_type != 'tag'
+              uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+              with:
+                  packages: ${{ env.GTK_SYSTEM_PACKAGES }}
+                  version: 1.1
+            - name: Install system packages (tag runs)
+              if: github.ref_type == 'tag'
+              run: >-
+                  sudo apt-get install -y --no-install-recommends
+                  ${{ env.GTK_SYSTEM_PACKAGES }}
+
+            - name: Setup Rust
+              uses: ./.github/actions/setup-rust
+              with:
+                  targets: wasm32-unknown-unknown
+
+            - name: Setup Frontend
+              uses: ./.github/actions/setup-frontend
+              with:
+                  tools: trunk
+
+            - name: Build landing CSS
+              working-directory: origa_landing
+              run: npm ci && npm run build:css
+
+            - name: Download CDN artifact
+              uses: actions/download-artifact@v8
+              with:
+                  name: cdn-data
+                  path: cdn/
+
+            - name: Build WASM
+              run: cd origa_ui && trunk build --release
+              env:
+                  ORIGA_CDN_BASE_URL: http://localhost:8080
+                  TRAILBASE_URL: http://localhost:4000
+                  # Analytics ON for this contour only, pinned to the
+                  # dev website: the collector passes beacons through
+                  # to the real tracker host, so the destination id is
+                  # what keeps CI data out of production analytics
+                  # (ADR-054 amendment). No UMAMI_DISABLED here.
+                  UMAMI_WEBSITE_ID: ${{ steps.umami-dev-id.outputs.id }}
+
+            - name: Upload WASM artifact
+              uses: actions/upload-artifact@v7
+              with:
+                  name: wasm-dist-analytics
+                  path: origa_ui/dist/
+                  retention-days: 1
+
     # Runs the Android app on an emulator — the only CI net for the class of
     # startup bugs that compile fine and build fine but crash on launch
     # (born from the tao 0.35 ndk-context break, ADR-063). Builds a debug
@@ -1646,7 +1790,7 @@ jobs:
         name: E2E ${{ matrix.group }}
         permissions:
             contents: read
-        needs: [changes, e2e-build, e2e-matrix-guard]
+        needs: [changes, e2e-build, e2e-build-analytics, e2e-matrix-guard]
         if: needs.changes.outputs.run_e2e == 'true'
         runs-on: ubuntu-24.04
         timeout-minutes: 30
@@ -1659,6 +1803,7 @@ jobs:
                     - grammar-kanji
                     - profile-sync
                     - onboarding-lesson
+                    - onboarding-telemetry
                     - stress
         env:
             ORIGA_CDN_BASE_URL: http://localhost:8080
@@ -1674,6 +1819,16 @@ jobs:
               uses: actions/download-artifact@v8
               with:
                   name: wasm-dist
+                  path: origa_ui/dist/
+
+            # Telemetry leg only: overwrite the muted dist with the
+            # analytics build from e2e-build-analytics (same file set).
+            # Must run AFTER the common wasm-dist download above.
+            - name: Download analytics WASM artifact (telemetry leg)
+              if: matrix.group == 'onboarding-telemetry'
+              uses: actions/download-artifact@v8
+              with:
+                  name: wasm-dist-analytics
                   path: origa_ui/dist/
 
             - name: Download CDN artifact
@@ -1806,7 +1961,20 @@ jobs:
                       ;;
                     onboarding-lesson)
                       npx playwright test --project=bdd \
-                        --grep "features/(onboarding|onboarding_scoring|lesson|lesson_empty_state|phrases_onboarding|feedback|feedback_translation|counter|counter_page|insets)\.feature\.spec\.js"
+                        --grep "features/(onboarding|onboarding_scoring|lesson|lesson_empty_state|phrases_onboarding|feedback|feedback_translation|counter|counter_page|insets|kbd_hints)\.feature\.spec\.js"
+                      ;;
+                    onboarding-telemetry)
+                      # Funnel scenario on the analytics dist (downloaded
+                      # above over the muted one). CLI reporters replace
+                      # the config list for this leg only: blob still
+                      # lands in the default blob-report/ (e2e-report
+                      # unchanged), json goes to the named file via
+                      # PLAYWRIGHT_JSON_OUTPUT_NAME — never stdout,
+                      # where webServer logs would corrupt it. The
+                      # assert step below turns a probe-skip red.
+                      PLAYWRIGHT_JSON_OUTPUT_NAME=telemetry-report.json \
+                      npx playwright test --project=bdd --reporter=blob,json \
+                        --grep "features/telemetry\.feature\.spec\.js"
                       ;;
                     stress)
                       # Full-corpus N1 scenarios: each seeds ~11k cards
@@ -1817,6 +1985,48 @@ jobs:
                         --grep "features/n1_stress\.feature\.spec\.js"
                       ;;
                   esac
+
+            # Anti-skip assert (telemetry leg only): Playwright's exit
+            # code does not fail on a skipped test, and the funnel
+            # scenario probe-skips on a muted build — exactly the
+            # silent hole this contour closes. Require the named
+            # scenario spec passed and stats.skipped == 0 in the JSON
+            # report the leg wrote. always() so a failed test step does
+            # not hide the assert; a missing/unparseable report fails.
+            - name: Assert telemetry scenario executed (not skipped)
+              if: ${{ always() && matrix.group == 'onboarding-telemetry' }}
+              working-directory: end2end
+              run: |
+                  node --input-type=module -e "
+                  import { readFileSync } from 'node:fs';
+                  const title = 'Шаги онбординга доставляются в Umami как события';
+                  let report;
+                  try {
+                    report = JSON.parse(readFileSync('telemetry-report.json', 'utf8'));
+                  } catch (e) {
+                    console.error('::error::telemetry-report.json missing or unparseable: ' + e.message);
+                    process.exit(1);
+                  }
+                  const specs = [];
+                  const walk = (suite) => {
+                    for (const spec of suite.specs ?? []) specs.push(spec);
+                    for (const child of suite.suites ?? []) walk(child);
+                  };
+                  for (const top of report.suites ?? []) walk(top);
+                  const funnel = specs.filter((s) => s.title === title);
+                  // Playwright JSON semantics (verified locally): a passed
+                  // test carries test.status 'expected' and
+                  // results[].status 'passed'; a probe-skip carries
+                  // 'skipped' in both and bumps stats.skipped.
+                  const outcomes = funnel.flatMap((s) => (s.tests ?? []).map((t) => t.status));
+                  const resultStatuses = funnel.flatMap((s) => (s.tests ?? []).flatMap((t) => (t.results ?? []).map((r) => r.status)));
+                  const skipped = report.stats?.skipped;
+                  if (funnel.length !== 1 || outcomes.length !== 1 || outcomes[0] !== 'expected' || resultStatuses.length !== 1 || resultStatuses[0] !== 'passed' || skipped !== 0) {
+                    console.error('::error::funnel scenario must execute passed with skipped=0; got specs=' + funnel.length + ' outcomes=' + JSON.stringify(outcomes) + ' results=' + JSON.stringify(resultStatuses) + ' stats.skipped=' + skipped);
+                    process.exit(1);
+                  }
+                  console.log('Telemetry anti-skip assert OK: funnel scenario passed, skipped=0');
+                  "
 
             - name: Upload blob report
               if: always()
@@ -2011,6 +2221,118 @@ jobs:
                       ORIGA_CDN_REGION=${{ vars.ORIGA_CDN_REGION }}
                       TRAILBASE_URL=https://${{ vars.ORIGA_APP_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}
 
+    # Static exam of the committed registry frames (task #2097,
+    # ADR-088): the frames a PR brings are examined by the local d3
+    # model without a live capture — no corpus, no WASM build, no
+    # secrets (dependabot PRs run it too). An empty frame selection
+    # (examiner-code-only PR) falls back to the static canary fixtures
+    # so the "still catches defects" property is proven on every run.
+    # Hard mode from the start (EXAMINER_HARD=1): slice-0 calibration
+    # separated the tier edge on GPU and CPU; the canary fallback
+    # asserts manifest expectations (not tiers) so a working canary
+    # stays green and a dead one goes red. Rollback to informational
+    # is the one-line env flip back to "0".
+    examiner:
+        name: Screen Examiner (static registry) ${{ matrix.shard }}/6
+        permissions:
+            contents: read
+        needs: [changes]
+        if: needs.changes.outputs.run_examiner == 'true'
+        runs-on: ubuntu-24.04
+        timeout-minutes: 180
+        strategy:
+            fail-fast: false
+            matrix:
+                shard: [0, 1, 2, 3, 4, 5]
+        env:
+            OLLAMA_HOST: http://127.0.0.1:11434
+            # Hard from the first merge: slice-0 calibration (task
+            # #2097) separated the text-overlap hard edge (clean max
+            # 0.372 excl. designed overlays vs mutation 0.947, edge
+            # 0.80) on GPU and CPU alike; the canary fallback asserts
+            # manifest expectations instead of the tier predicate.
+            EXAMINER_HARD: "1"
+            EXAMINER_TIMEOUT_MS: "900000"
+            # Digest of d3:2b pulled below; a tag drift is a loud red,
+            # never a silent model swap.
+            D3_DIGEST: e1b3991aa4806936d30a6d624b234aca3f99ba89d61d6d3a17ee81739f94dafa
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version: "22"
+
+            - name: Install Node.js dependencies
+              working-directory: end2end
+              run: npm ci
+
+            - name: Cache Ollama models
+              uses: actions/cache@v6
+              with:
+                  path: ~/.ollama/models
+                  key: ollama-d3-${{ env.D3_DIGEST }}
+
+            - name: Install pinned Ollama and pull d3:2b
+              run: |
+                  mkdir -p "$HOME/.ollama-dist"
+                  curl -fsSL --retry 3 --retry-delay 10 \
+                    -o /tmp/ollama.tar.zst \
+                    "https://github.com/ollama/ollama/releases/download/v0.40.10/ollama-linux-amd64.tar.zst"
+                  tar --zstd -xf /tmp/ollama.tar.zst -C "$HOME/.ollama-dist"
+                  export PATH="$HOME/.ollama-dist/bin:$PATH"
+                  version="$(ollama --version)"
+                  [[ "$version" == *"0.40.10"* ]] || { echo "::error::unexpected Ollama version: $version"; exit 1; }
+                  nohup ollama serve > /tmp/ollama-serve.log 2>&1 &
+                  tries=0
+                  until curl -fs http://127.0.0.1:11434/api/tags >/dev/null 2>&1; do
+                    tries=$((tries + 1))
+                    if [[ $tries -gt 30 ]]; then
+                      echo "::error::Ollama server did not come up"
+                      exit 1
+                    fi
+                    sleep 2
+                  done
+                  ollama pull d3:2b
+                  got="$(curl -fs http://127.0.0.1:11434/api/tags | python3 -c "import json,sys; print(next(m['digest'] for m in json.load(sys.stdin)['models'] if m['name']=='d3:2b'))")"
+                  if [[ "$got" != "$D3_DIGEST" ]]; then
+                    echo "::error::d3:2b digest drift: pulled $got, pinned $D3_DIGEST"
+                    exit 1
+                  fi
+
+            - name: Run static exam on changed frames (or canary fallback)
+              run: |
+                  base="$(git merge-base "origin/${{ github.base_ref }}" HEAD)"
+                  mapfile -t files < <(git diff --name-only --diff-filter=d "$base" HEAD -- 'docs/ui-screenshots/images/*.png')
+                  deleted="$(git diff --name-only --diff-filter=D "$base" HEAD -- 'docs/ui-screenshots/images/*.png')"
+                  if [[ -n "$deleted" ]]; then
+                    echo "Deleted frames (log only, nothing to examine):"
+                    echo "$deleted"
+                  fi
+                  args=(exam-static --label "pr-${{ github.event.number }}-shard-${{ matrix.shard }}" --shard "${{ matrix.shard }}/6" --allow-empty --out "$RUNNER_TEMP/exam-static")
+                  if [[ ${#files[@]} -eq 0 ]]; then
+                    echo "No changed registry frames — running the static canary fixtures"
+                    args+=(--canary-only)
+                  else
+                    for f in "${files[@]}"; do
+                      args+=(--file "$f")
+                    done
+                  fi
+                  cd end2end
+                  node scripts/shots.ts "${args[@]}"
+
+            - name: Upload exam report
+              if: always()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: examiner-report-${{ matrix.shard }}
+                  path: ${{ runner.temp }}/exam-static/
+                  retention-days: 30
+
     check:
         name: CI Gate
         permissions:
@@ -2034,9 +2356,11 @@ jobs:
                 landing-test,
                 wasm-test,
                 e2e-build,
+                e2e-build-analytics,
                 e2e-matrix-guard,
                 e2e,
                 e2e-report,
+                examiner,
                 android-smoke,
                 build-tauri,
                 build-macos,
@@ -2085,9 +2409,11 @@ jobs:
                   gate "landing-test" "${{ needs.landing-test.result }}" "${{ needs.changes.outputs.run_landing_test }}"
                   gate "wasm-test" "${{ needs.wasm-test.result }}" "${{ needs.changes.outputs.run_wasm_test }}"
                   gate "e2e-build" "${{ needs.e2e-build.result }}" "${{ needs.changes.outputs.run_e2e_build }}"
+                  gate "e2e-build-analytics" "${{ needs.e2e-build-analytics.result }}" "${{ needs.changes.outputs.run_e2e }}"
                   gate "e2e-matrix-guard" "${{ needs.e2e-matrix-guard.result }}" "${{ needs.changes.outputs.run_e2e_matrix_guard }}"
                   gate "e2e" "${{ needs.e2e.result }}" "${{ needs.changes.outputs.run_e2e }}"
                   gate "e2e-report" "${{ needs.e2e-report.result }}" "${{ needs.changes.outputs.run_e2e }}"
+                  gate "examiner" "${{ needs.examiner.result }}" "${{ needs.changes.outputs.run_examiner }}"
                   gate "android-smoke" "${{ needs.android-smoke.result }}" "${{ needs.changes.outputs.run_android_smoke }}"
                   gate "build-tauri" "${{ needs.build-tauri.result }}" "${{ needs.changes.outputs.run_build_tauri }}"
                   # build-macos legs are actor-filtered inside the reusable
