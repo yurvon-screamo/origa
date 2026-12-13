@@ -2393,7 +2393,12 @@ jobs:
             - name: Run static exam on changed frames (or canary fallback)
               run: |
                   base="$(git merge-base "origin/${{ github.base_ref }}" HEAD)"
-                  mapfile -t files < <(git diff --name-only --diff-filter=d "$base" HEAD -- ':(glob)end2end/documentation/features/*/screenshots/*.png')
+                  # Pure renames (R100) keep identical bytes already examined
+                  # on master (nightly); rename+modify is still examined.
+                  # No pathspec on the diff: it would blind rename detection
+                  # (sources live under the old paths) and list every moved
+                  # frame as a plain add.
+                  mapfile -t files < <(git diff --name-status --diff-filter=d "$base" HEAD | awk '$1 != "R100" && $NF ~ /\/screenshots\/[^\/]+\.png$/ {print $NF}')
                   deleted="$(git diff --name-only --diff-filter=D "$base" HEAD -- ':(glob)end2end/documentation/features/*/screenshots/*.png')"
                   if [[ -n "$deleted" ]]; then
                     echo "Deleted frames (log only, nothing to examine):"
