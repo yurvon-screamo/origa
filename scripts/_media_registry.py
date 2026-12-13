@@ -18,10 +18,10 @@ Two vocabularies meet here and must not be mixed up:
   of the capture is UNKNOWN (the files arrived as binaries), so the field is
   ``null`` and ``capturedAtSource`` says so. The date the file entered the
   repository lives in ``addedAt`` (the git commit that added it).
-- ``capturedAt`` in ``docs/ui-screenshots/shots/*.json`` (ADR-067) means the
-  Playwright capture timestamp — a different thing under the same name. The
-  two registries are deliberately separate; this one never claims a capture
-  date it cannot prove.
+- The documentation contour (``end2end/documentation/``, uwuwu#1844) carries
+  no capture timestamp at all — frame provenance is the proof-stamp commit
+  in the PNG. This asset registry likewise never claims a capture date it
+  cannot prove.
 """
 
 from __future__ import annotations

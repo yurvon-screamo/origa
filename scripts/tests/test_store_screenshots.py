@@ -38,12 +38,35 @@ def _png(width: int, height: int) -> bytes:
     return signature + chunk(b"IHDR", ihdr) + chunk(b"IEND", b"")
 
 
+def _stamped(png: bytes, commit: str, screen: str) -> bytes:
+    """Insert the origa-proof tEXt chunk before IEND (harness stamp)."""
+    import json as _json
+
+    payload = b"origa-proof\x00" + _json.dumps(
+        {"schema": 1, "commit": commit, "screen": screen}, separators=(",", ":")
+    ).encode()
+    body = b"tEXt" + payload
+    chunk = struct.pack(">I", len(payload)) + body + struct.pack(">I", zlib.crc32(body))
+    return png[:-12] + chunk + png[-12:]
+
+
+def _frame_path(root: Path, key: str) -> Path:
+    scenario = key.split("--")[0]
+    return root / contract.FEATURES_RELPATH / scenario / "screenshots" / f"{key}.png"
+
+
+def _write_frame(root: Path, key: str, png: bytes, commit: str, screen: str) -> Path:
+    path = _frame_path(root, key)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(_stamped(png, commit, screen))
+    return path
+
+
 def _fixture(tmp_path: Path) -> tuple[Path, dict, bytes]:
     """A one-slot repository with a prepared store frame."""
     root = tmp_path
     frame = "one--one--mobile--ru-RU"
     picture = _png(390, 844)
-    digest = hashlib.sha256(picture).hexdigest()
     slot = {
         "id": "app-store/one",
         "store": "app-store",
@@ -58,27 +81,26 @@ def _fixture(tmp_path: Path) -> tuple[Path, dict, bytes]:
         "stores": [{"id": store, "title": store} for store in contract.EXPECTED_STORES],
         "slots": [slot],
     }
-    shot = {
-        "sha256": digest,
-        "width": 390,
-        "height": 844,
-        "capturedAt": "2026-12-07T00:00:00Z",
-        "commit": "a" * 40,
-        "screen": "one",
-    }
     registry = {"assets": [{"channel": "app-store-iphone-ru", "sha256": "b" * 64}]}
 
     ss.write_json(root / contract.CATALOG_RELPATH, catalog)
-    ss.write_json(root / ss.SHOT_REGISTRY_RELPATH / f"{frame}.json", shot)
     ss.write_json(root / contract.STORE_ASSETS_RELPATH, registry)
-    (root / contract.SHOT_INDEX_RELPATH).write_text(
-        contract.render_index([shot]), encoding="utf-8"
+    _write_frame(root, frame, picture, "a" * 40, "one")
+    ss.write_json(
+        root / ss.MANIFEST_RELPATH,
+        {
+            "schema": 1,
+            "entries": [
+                {
+                    "id": slot["id"],
+                    "capturedAt": "2026-12-07T00:00:00Z",
+                    "commit": "a" * 40,
+                }
+            ],
+        },
     )
-    base = root / ss.BASE_IMAGES_RELPATH / f"{frame}.png"
-    base.parent.mkdir(parents=True, exist_ok=True)
-    base.write_bytes(picture)
     ss.prepare(root, None)
-    return root, slot, picture
+    return root, slot, _stamped(picture, "a" * 40, "one")
 
 
 def test_pixel_digest_matches_the_shared_fixture(tmp_path: Path) -> None:
@@ -190,39 +212,33 @@ def _git_root(tmp_path: Path) -> Path:
         },
     )
     for frame in (frame_a, frame_b):
-        ss.write_json(
-            root / ss.SHOT_REGISTRY_RELPATH / f"{frame}.json",
-            {
-                "sha256": hashlib.sha256(picture).hexdigest(),
-                "width": 390,
-                "height": 844,
-                "capturedAt": "2026-12-07T00:00:00Z",
-                "commit": "a" * 40,
-                "screen": frame.split("--")[1],
-            },
-        )
-        base = root / ss.BASE_IMAGES_RELPATH / f"{frame}.png"
-        base.parent.mkdir(parents=True, exist_ok=True)
-        base.write_bytes(picture)
+        _write_frame(root, frame, picture, "a" * 40, frame.split("--")[1])
     ss.write_json(
         root / contract.STORE_ASSETS_RELPATH,
         {"assets": [{"channel": "app-store-iphone-ru", "sha256": "b" * 64}]},
     )
-    ss.prepare(root, None)
-    entries = [
-        ss.read_json(root / ss.SHOT_REGISTRY_RELPATH / f"{frame}.json")
-        for frame in (frame_a, frame_b)
-    ]
-    (root / contract.SHOT_INDEX_RELPATH).write_text(
-        contract.render_index(entries), encoding="utf-8"
+    ss.write_json(
+        root / ss.MANIFEST_RELPATH,
+        {
+            "schema": 1,
+            "entries": [
+                {
+                    "id": slot["id"],
+                    "capturedAt": "2026-12-07T00:00:00Z",
+                    "commit": "a" * 40,
+                }
+                for slot in slots
+            ],
+        },
     )
+    ss.prepare(root, None)
     git = lambda *args: subprocess.run(  # noqa: E731
         ["git", "-C", str(root), *args], check=True, capture_output=True
     )
     git("init", "-q", "-b", "master")
     git("config", "user.name", "Proof Test")
     git("config", "user.email", "proof@test.local")
-    git("add", "docs")
+    git("add", "docs", "end2end")
     git("commit", "-q", "-m", "base")
     # The reproducibility gate (task #2306) reads the manifest commit as a
     # real tree: point the carrier at the base commit just created.
@@ -321,14 +337,14 @@ def test_a_malformed_commit_is_found(tmp_path: Path) -> None:
     assert any("malformed capture commit" in issue for issue in ss.validate(root))
 
 
-def test_a_commit_outside_the_shot_registry_is_found(tmp_path: Path) -> None:
+def test_a_commit_outside_the_frame_stamp_is_found(tmp_path: Path) -> None:
     root, slot, _ = _fixture(tmp_path)
     path = root / ss.MANIFEST_RELPATH
     manifest = ss.read_json(path)
     manifest["entries"][0]["commit"] = "f" * 40
     ss.write_json(path, manifest)
     assert any(
-        "capture commit differs from the shot registry" in issue
+        "capture commit differs from the documentation frame stamp" in issue
         for issue in ss.validate(root)
     )
 
@@ -347,14 +363,11 @@ def test_frame_drift_is_found(tmp_path: Path) -> None:
     assert any("sha256 differs" in issue for issue in ss.validate(root))
 
 
-def test_shot_registry_drift_is_found(tmp_path: Path) -> None:
+def test_documentation_frame_drift_is_found(tmp_path: Path) -> None:
     root, slot, _ = _fixture(tmp_path)
-    path = root / ss.SHOT_REGISTRY_RELPATH / f"{slot['frame']}.json"
-    shot = ss.read_json(path)
-    shot["sha256"] = "c" * 64
-    ss.write_json(path, shot)
+    _write_frame(root, slot["frame"], _png(390, 900), "a" * 40, "one")
     assert any(
-        "drifted from the shots registry" in issue for issue in ss.validate(root)
+        "drifted from the documentation frame" in issue for issue in ss.validate(root)
     )
 
 
@@ -574,9 +587,9 @@ def test_an_unverified_changed_slot_is_red(tmp_path: Path) -> None:
     assert any("changed without a verdict" in issue for issue in issues)
 
 
-def test_a_registry_only_pr_is_green(tmp_path: Path) -> None:
+def test_a_documentation_only_pr_is_green(tmp_path: Path) -> None:
     root = _git_root(tmp_path)
-    issues = contract.proof_issues(root, "HEAD", ["docs/ui-screenshots/README.md"], [])
+    issues = contract.proof_issues(root, "HEAD", ["end2end/documentation/inventory.toml"], [])
     assert issues == []
 
 
@@ -590,7 +603,7 @@ def test_a_tool_only_pr_is_green(tmp_path: Path) -> None:
     )
 
 
-def test_a_changed_registry_png_of_an_unchanged_frame_is_red(tmp_path: Path) -> None:
+def test_a_changed_documentation_png_of_an_unchanged_frame_is_red(tmp_path: Path) -> None:
     root = _git_root(tmp_path)
     base = subprocess.run(
         ["git", "-C", str(root), "rev-parse", "HEAD"],
@@ -603,9 +616,9 @@ def test_a_changed_registry_png_of_an_unchanged_frame_is_red(tmp_path: Path) -> 
         root, base, {key: {"changed": False, "pixelDigest": "d" * 64}}, scope="full"
     )
     _commit_all(root, "proof")
-    (root / ss.BASE_IMAGES_RELPATH / f"{key}.png").write_bytes(_png(500, 900))
+    _frame_path(root, key).write_bytes(_png(500, 900))
     issues = contract.proof_issues(root, "HEAD", [relpath], [])
-    assert any("images/" in issue for issue in issues)
+    assert any("screenshots/" in issue for issue in issues)
 
 
 def test_an_incomplete_full_proof_is_red(tmp_path: Path) -> None:
@@ -701,7 +714,7 @@ def test_prepare_with_a_partial_proof_restores_slots_without_verdicts(
     current = ss.read_json(root / ss.MANIFEST_RELPATH)
     assert current["entries"] == baseline["entries"]
     assert (root / ss.STORE_DIR / "app-store/one--ru.png").read_bytes() == (
-        root / ss.BASE_IMAGES_RELPATH / f"{key}.png"
+        _frame_path(root, key)
     ).read_bytes()
 
 
@@ -718,12 +731,6 @@ def test_prepare_with_an_empty_run_directory_is_refused(tmp_path: Path) -> None:
     empty.mkdir()
     with pytest.raises(ValueError, match="at least one manifest"):
         ss.prepare_with_proof(root, [empty], relpath, "HEAD")
-
-
-def test_index_drift_is_found(tmp_path: Path) -> None:
-    root, _, _ = _fixture(tmp_path)
-    (root / contract.SHOT_INDEX_RELPATH).write_text("broken", encoding="utf-8")
-    assert any("index differs" in issue for issue in ss.validate(root))
 
 
 def test_a_new_frame_without_a_base_file_is_allowed(
@@ -754,31 +761,19 @@ def test_a_new_frame_without_a_base_file_is_allowed(
     )
     ss.write_json(root / contract.CATALOG_RELPATH, catalog)
     png = _png(1280, 800)
-    ss.write_json(
-        root / ss.SHOT_REGISTRY_RELPATH / f"{new_key}.json",
-        {
-            "commit": capture,
-            "screen": "new",
-            "sha256": hashlib.sha256(png).hexdigest(),
-            "width": 1280,
-            "height": 800,
-            "capturedAt": "2026-12-10T00:00:00Z",
-        },
-    )
+    stamped = _stamped(png, capture, "new")
+    _write_frame(root, new_key, png, capture, "new")
     target = root / ss.STORE_DIR / "app-store/new--ru.png"
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(png)
-    image = root / ss.BASE_IMAGES_RELPATH / f"{new_key}.png"
-    image.parent.mkdir(parents=True, exist_ok=True)
-    image.write_bytes(png)
+    target.write_bytes(stamped)
     manifest = ss.read_json(root / ss.MANIFEST_RELPATH)
     manifest["entries"].append(
         {
             "id": "app-store/new",
             "store": "app-store",
             "file": "app-store/new--ru.png",
-            "sha256": hashlib.sha256(png).hexdigest(),
-            "bytes": len(png),
+            "sha256": hashlib.sha256(stamped).hexdigest(),
+            "bytes": len(stamped),
             "width": 1280,
             "height": 800,
             "frame": new_key,
@@ -876,8 +871,8 @@ def test_check_rejects_an_unverified_slot_with_a_changed_registry_image(
         {"one--one--mobile--ru-RU": {"changed": False, "pixelDigest": "d" * 64}},
         scope="partial",
     )
-    (root / ss.BASE_IMAGES_RELPATH / f"{key}.png").write_bytes(_png(500, 900))
-    _commit_all(root, "partial proof and a stray registry image")
+    _frame_path(root, key).write_bytes(_png(500, 900))
+    _commit_all(root, "partial proof and a stray documentation image")
     issues = ss.check(root, base)
     assert any("changed without a verdict" in issue for issue in issues)
 
@@ -895,28 +890,19 @@ def test_the_changed_frame_block_is_checked(
     key = "one--one--mobile--ru-RU"
     capture = "c" * 40
     png = _png(500, 900)
+    stamped = _stamped(png, capture, "one")
     target = root / ss.STORE_DIR / "app-store/one--ru.png"
-    target.write_bytes(png)
-    image = root / ss.BASE_IMAGES_RELPATH / f"{key}.png"
-    image.write_bytes(png)
-    shot_path = root / ss.SHOT_REGISTRY_RELPATH / f"{key}.json"
-    shot = ss.read_json(shot_path)
-    shot.update(
-        {
-            "commit": capture,
-            "sha256": hashlib.sha256(png).hexdigest(),
-            "width": 500,
-            "height": 900,
-        }
-    )
-    ss.write_json(shot_path, shot)
+    target.write_bytes(stamped)
+    image = _frame_path(root, key)
+    image.parent.mkdir(parents=True, exist_ok=True)
+    image.write_bytes(stamped)
     manifest = ss.read_json(root / ss.MANIFEST_RELPATH)
     entry = manifest["entries"][0]
     entry.update(
         {
             "commit": capture,
-            "sha256": hashlib.sha256(png).hexdigest(),
-            "bytes": len(png),
+            "sha256": hashlib.sha256(stamped).hexdigest(),
+            "bytes": len(stamped),
             "width": 500,
             "height": 900,
         }
@@ -928,9 +914,6 @@ def test_the_changed_frame_block_is_checked(
         {key: {"changed": True, "pixelDigest": hashlib.sha256(png).hexdigest()}},
         scope="partial",
     )
-    monkeypatch.setattr(
-        contract, "read_proof", lambda path: {"commit": capture, "screen": "one"}
-    )
     assert contract.proof_issues(root, "HEAD", [relpath], []) == []
 
     image.write_bytes(_png(501, 900))
@@ -938,15 +921,13 @@ def test_the_changed_frame_block_is_checked(
         "tracked image" in issue
         for issue in contract.proof_issues(root, "HEAD", [relpath], [])
     )
-    image.write_bytes(png)
-    shot["commit"] = "e" * 40
-    ss.write_json(shot_path, shot)
+    image.write_bytes(stamped)
+    _write_frame(root, key, png, "e" * 40, "one")
     assert any(
-        "registry entry" in issue
+        "documentation frame is not from" in issue
         for issue in contract.proof_issues(root, "HEAD", [relpath], [])
     )
-    shot["commit"] = capture
-    ss.write_json(shot_path, shot)
+    image.write_bytes(stamped)
     manifest["entries"][0]["commit"] = "e" * 40
     ss.write_json(root / ss.MANIFEST_RELPATH, manifest)
     assert any(
@@ -960,7 +941,7 @@ def test_the_changed_frame_block_is_checked(
         "pixelDigest" in issue
         for issue in contract.proof_issues(root, "HEAD", [relpath], [])
     )
-    target.write_bytes(png)
+    target.write_bytes(stamped)
     assert contract.proof_issues(root, "HEAD", [relpath], []) == []
 
 
@@ -984,36 +965,8 @@ def test_invalid_proof_scope_is_a_loud_error(tmp_path: Path) -> None:
 
 
 def _extra_frame(root: Path, key: str = "extra--extra--desktop--ru-RU") -> dict:
-    shot = {
-        "schema": 1,
-        "scenario": "extra",
-        "screen": "extra",
-        "route": "/extra",
-        "viewport": "desktop",
-        "locale": "ru-RU",
-        "width": 1280,
-        "height": 800,
-        "fullPage": False,
-        "bytes": len(_png(1280, 800)),
-        "sha256": hashlib.sha256(_png(1280, 800)).hexdigest(),
-        "capturedAt": "2026-12-07T00:00:00Z",
-        "commit": "a" * 40,
-        "baseURL": "http://localhost:1420",
-        "cdnBaseUrl": "http://localhost:8080",
-        "url": None,
-        "uploadedSha256": None,
-        "uploadedAt": None,
-    }
-    ss.write_json(root / ss.SHOT_REGISTRY_RELPATH / f"{key}.json", shot)
-    image = root / ss.BASE_IMAGES_RELPATH / f"{key}.png"
-    image.parent.mkdir(parents=True, exist_ok=True)
-    image.write_bytes(_png(1280, 800))
-    shots_dir = root / ss.SHOT_REGISTRY_RELPATH
-    entries = [ss.read_json(p) for p in sorted(shots_dir.glob("*.json"))]
-    (root / contract.SHOT_INDEX_RELPATH).write_text(
-        contract.render_index(entries), encoding="utf-8"
-    )
-    return shot
+    _write_frame(root, key, _png(1280, 800), "a" * 40, "extra")
+    return {"commit": "a" * 40, "screen": "extra"}
 
 
 def test_check_catches_a_rewritten_slotless_frame(tmp_path: Path) -> None:
@@ -1031,13 +984,13 @@ def test_check_catches_a_rewritten_slotless_frame(tmp_path: Path) -> None:
     }
     _write_proof(root, base, verdicts, scope="full")
     _commit_all(root, "proof")
-    (root / ss.BASE_IMAGES_RELPATH / f"{key}.png").write_bytes(_png(500, 900))
+    _frame_path(root, key).write_bytes(_png(500, 900))
     _commit_all(root, "rewrite slotless image")
     issues = ss.check(root, base)
     assert any(f"frame {key}" in issue and "differs" in issue for issue in issues)
 
 
-def test_check_catches_a_slotless_registry_entry_change(tmp_path: Path) -> None:
+def test_check_catches_a_slotless_frame_change(tmp_path: Path) -> None:
     root = _git_root(tmp_path)
     _extra_frame(root)
     base = _commit_all(root, "add slotless frame")
@@ -1058,7 +1011,7 @@ def test_check_catches_a_slotless_registry_entry_change(tmp_path: Path) -> None:
     assert capture != base
 
 
-def test_a_changed_registry_entry_of_an_unchanged_frame_is_red(
+def test_a_changed_documentation_frame_of_an_unchanged_slot_is_red(
     tmp_path: Path,
 ) -> None:
     root = _git_root(tmp_path)
@@ -1076,12 +1029,9 @@ def test_a_changed_registry_entry_of_an_unchanged_frame_is_red(
         scope="full",
     )
     _commit_all(root, "proof")
-    shot_path = root / ss.SHOT_REGISTRY_RELPATH / f"{key}.json"
-    shot = ss.read_json(shot_path)
-    shot["capturedAt"] = "2026-12-10T00:00:00Z"
-    ss.write_json(shot_path, shot)
+    _write_frame(root, key, _png(390, 900), "a" * 40, "one")
     issues = contract.proof_issues(root, "HEAD", [relpath], [])
-    assert any("shots/" in issue and "differs" in issue for issue in issues)
+    assert any("screenshots/" in issue and "differs" in issue for issue in issues)
 
 
 def test_an_unknown_proof_base_commit_is_a_named_error(tmp_path: Path) -> None:
@@ -1091,15 +1041,15 @@ def test_an_unknown_proof_base_commit_is_a_named_error(tmp_path: Path) -> None:
         contract.proof_issues(root, "HEAD", [relpath], [])
 
 
-def test_deleting_registry_files_is_loud(tmp_path: Path) -> None:
+def test_deleting_documentation_files_is_loud(tmp_path: Path) -> None:
     root = _git_root(tmp_path)
     issues = contract.proof_issues(
         root,
         "HEAD",
         [],
         [
-            "docs/ui-screenshots/images/one--one--mobile--ru-RU.png",
-            "docs/ui-screenshots/shots/one--one--mobile--ru-RU.json",
+            "end2end/documentation/features/one/screenshots/one--one--mobile--ru-RU.png",
+            "docs/store-screenshots/app-store/one--ru.png",
         ],
     )
     assert len([i for i in issues if "deletion" in i]) == 2
@@ -1159,7 +1109,7 @@ def test_an_unverified_slot_with_a_moved_base_asks_to_merge(
     assert not any("changed without a verdict" in issue for issue in issues)
 
 
-def test_check_catches_a_rewritten_slotless_registry_entry(tmp_path: Path) -> None:
+def test_check_catches_a_rewritten_slotless_frame_entry(tmp_path: Path) -> None:
     root = _git_root(tmp_path)
     _extra_frame(root)
     base = _commit_all(root, "add slotless frame")
@@ -1174,14 +1124,11 @@ def test_check_catches_a_rewritten_slotless_registry_entry(tmp_path: Path) -> No
     }
     _write_proof(root, base, verdicts, scope="full")
     _commit_all(root, "proof")
-    shot_path = root / ss.SHOT_REGISTRY_RELPATH / f"{key}.json"
-    shot = ss.read_json(shot_path)
-    shot["capturedAt"] = "2026-12-12T00:00:00Z"
-    ss.write_json(shot_path, shot)
-    _commit_all(root, "rewrite slotless registry entry")
+    _write_frame(root, key, _png(1280, 900), "a" * 40, "extra")
+    _commit_all(root, "rewrite slotless documentation frame")
     issues = ss.check(root, base)
     assert any(
-        f"frame {key}" in issue and "shots/" in issue and "differs" in issue
+        f"frame {key}" in issue and "screenshots/" in issue and "differs" in issue
         for issue in issues
     )
 
@@ -1192,10 +1139,7 @@ def test_a_slotless_changed_frame_digest_is_checked(tmp_path: Path) -> None:
     base = _commit_all(root, "add slotless frame")
     key = "extra--extra--desktop--ru-RU"
     capture = "c" * 40
-    shot_path = root / ss.SHOT_REGISTRY_RELPATH / f"{key}.json"
-    shot = ss.read_json(shot_path)
-    shot["commit"] = capture
-    ss.write_json(shot_path, shot)
+    _write_frame(root, key, _png(1280, 800), capture, "extra")
     verdicts = {
         frame: {"changed": False, "pixelDigest": "d" * 64}
         for frame in ("one--one--mobile--ru-RU", "two--two--mobile--ru-RU")
@@ -1205,10 +1149,10 @@ def test_a_slotless_changed_frame_digest_is_checked(tmp_path: Path) -> None:
         "pixelDigest": hashlib.sha256(_png(1280, 800)).hexdigest(),
     }
     relpath = _write_proof(root, base, verdicts, scope="full")
-    (root / ss.BASE_IMAGES_RELPATH / f"{key}.png").write_bytes(_png(500, 900))
+    _write_frame(root, key, _png(500, 900), capture, "extra")
     issues = contract.proof_issues(root, "HEAD", [relpath], [])
     assert any(f"frame {key}" in issue and "pixelDigest" in issue for issue in issues)
-    assert not any("registry entry is not from" in issue for issue in issues)
+    assert not any("documentation frame is not from" in issue for issue in issues)
 
 
 def test_a_deleted_frame_is_loud(tmp_path: Path) -> None:

@@ -1,7 +1,7 @@
 """Contracts and validation for the store screenshot folder (task #1778).
 
 This module owns the carrier facts: the slot catalog, the manifest, the
-comparison against the shots registry and the ADR-068 media registry, and the
+comparison against the documentation frames and the ADR-068 media registry, and the
 checks that bind a frame to the tree it was captured from. The CLI in
 ``store_screenshots.py`` uses it for preparation and validation.
 """
@@ -31,12 +31,47 @@ SCHEMA: Final[int] = 1
 STORE_DIR: Final[str] = "docs/store-screenshots"
 CATALOG_RELPATH: Final[str] = f"{STORE_DIR}/catalog.json"
 MANIFEST_RELPATH: Final[str] = f"{STORE_DIR}/manifest.json"
-BASE_IMAGES_RELPATH: Final[str] = "docs/ui-screenshots/images"
-SHOT_REGISTRY_RELPATH: Final[str] = "docs/ui-screenshots/shots"
-SHOT_INDEX_RELPATH: Final[str] = "docs/ui-screenshots/README.md"
+FEATURES_RELPATH: Final[str] = "end2end/documentation/features"
 PROOFS_DIR: Final[str] = f"{STORE_DIR}/proofs"
 STORE_README_RELPATH: Final[str] = f"{STORE_DIR}/README.md"
 STORE_ASSETS_RELPATH: Final[str] = "docs/media/store-assets.json"
+
+def frame_image_path(root: Path, key: str) -> Path | None:
+    """The documentation PNG of a frame key, wherever its feature folder is."""
+    matches = sorted((root / FEATURES_RELPATH).glob(f"*/screenshots/{key}.png"))
+    return matches[0] if matches else None
+
+
+def frame_relpath(root: Path, key: str) -> str:
+    """Repo-relative path of a frame PNG (fallback under misc when absent)."""
+    found = frame_image_path(root, key)
+    if found is not None:
+        return found.relative_to(root).as_posix()
+    return f"{FEATURES_RELPATH}/misc/screenshots/{key}.png"
+
+
+def read_shot(root: Path, key: str) -> dict | None:
+    """The shot facts of a documentation frame, derived from its PNG bytes.
+
+    Replaces the demolished JSON registry (uwuwu#1844): sha256 and size from
+    the bytes, commit/screen from the proof stamp when present.
+    """
+    image = frame_image_path(root, key)
+    if image is None:
+        return None
+    width, height = png_size(image)
+    proof = read_proof(image)
+    parts = key.split("--")
+    screen = proof["screen"] if proof else "--".join(parts[1:-2])
+    return {
+        "sha256": sha256_of(image),
+        "width": width,
+        "height": height,
+        "commit": proof["commit"] if proof else "",
+        "screen": screen,
+        "capturedAt": "",
+    }
+
 UI_ROOT: Final[str] = "origa_ui/"
 # Non-visual inputs under the UI root. Everything else — public/ logos,
 # fonts, build.rs, Cargo.toml, Trunk.toml — can change the pixels.
@@ -158,7 +193,7 @@ def catalog_slots(root: Path, catalog: dict) -> tuple[list[str], dict[str, dict]
 
 
 def entry_issues(root: Path, slot_id: str, slot: dict, entry: dict) -> list[str]:
-    """Check one manifest row against its catalog slot and shot registry."""
+    """Check one manifest row against its catalog slot and documentation frame."""
     issues: list[str] = []
     if entry.get("frame") != slot["frame"]:
         issues.append(f"slot {slot_id}: manifest frame drifted from the catalog")
@@ -174,12 +209,11 @@ def entry_issues(root: Path, slot_id: str, slot: dict, entry: dict) -> list[str]
         issues.append(f"slot {slot_id}: no capture time in the manifest")
 
     frame_key = str(slot["frame"])
-    shot_path = root / SHOT_REGISTRY_RELPATH / f"{frame_key}.json"
-    if not shot_path.is_file():
-        return issues + [f"slot {slot_id}: no shot registry entry {frame_key}"]
-    shot = read_json(shot_path)
-    if commit != shot.get("commit"):
-        issues.append(f"slot {slot_id}: capture commit differs from the shot registry")
+    shot = read_shot(root, frame_key)
+    if shot is None:
+        return issues + [f"slot {slot_id}: no documentation frame {frame_key}"]
+    if shot.get("commit") and commit != shot["commit"]:
+        issues.append(f"slot {slot_id}: capture commit differs from the documentation frame stamp")
     target = root / STORE_DIR / slot["file"]
     if not target.is_file():
         return issues + [f"slot {slot_id}: frame file is absent: {slot['file']}"]
@@ -190,7 +224,7 @@ def entry_issues(root: Path, slot_id: str, slot: dict, entry: dict) -> list[str]
     if entry.get("bytes") != target.stat().st_size:
         issues.append(f"slot {slot_id}: frame size in bytes differs from the file")
     if digest != shot["sha256"]:
-        issues.append(f"slot {slot_id}: frame drifted from the shots registry")
+        issues.append(f"slot {slot_id}: frame drifted from the documentation frame")
     if png_size(target) != (shot["width"], shot["height"]):
         issues.append(f"slot {slot_id}: frame size differs from the shot")
 
@@ -227,79 +261,6 @@ def manifest_issues(root: Path, manifest: dict, slots: dict[str, dict]) -> list[
     return issues
 
 
-def render_index(entries: list[dict]) -> str:
-    """The registry view, byte-for-byte as `renderIndex` writes it in TS."""
-    ordered = sorted(
-        entries,
-        key=lambda entry: (
-            str(entry.get("scenario", "")),
-            str(entry.get("screen", "")),
-            str(entry.get("viewport", "")),
-            str(entry.get("locale", "")),
-        ),
-    )
-    lines = [
-        "# Свежие скрины приложения",
-        "",
-        "<!-- Сгенерировано: npm run shots -- index. Не редактировать вручную. -->",
-        "",
-        "Реестр захватов интерфейса: что снято, когда, из какого коммита и по какой ссылке.",
-        "Источник данных — `docs/ui-screenshots/shots/*.json`.",
-        "Базовые PNG для diffs в PR: `docs/ui-screenshots/images/` (в гейт-PR их пишет `capture --base`; `shots -- store` — разовый локальный прогон).",
-        "",
-        "| Экран | Сценарий | Вьюпорт | Локаль | Размер | Снято | Коммит | Ссылка |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- |",
-    ]
-    for entry in ordered:
-        link = f"[png]({entry['url']})" if entry.get("url") else "не загружен"
-        lines.append(
-            "| {} | {} | {} | {} | {}×{} | {} | {} | {} |".format(
-                entry.get("screen", ""),
-                entry.get("scenario", ""),
-                entry.get("viewport", ""),
-                entry.get("locale", ""),
-                entry.get("width", ""),
-                entry.get("height", ""),
-                entry.get("capturedAt", ""),
-                str(entry.get("commit", ""))[:8],
-                link,
-            )
-        )
-    if not ordered:
-        lines.append("| — | — | — | — | — | — | — | — |")
-    lines.extend(
-        [
-            "",
-            "## Как обновить",
-            "",
-            "```bash",
-            "cd end2end && npm run shots -- capture --scenario home --label issue-000 --upload",
-            "```",
-            "",
-            "С правкой интерфейса съёмка идёт с proof: `capture --scenario ... --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`. "
-            "Реестр и эта таблица обновляются только для кадров, чьи пиксели изменились.",
-        ]
-    )
-    return "\n".join(lines) + "\n"
-
-
-def index_issues(root: Path) -> list[str]:
-    """A registry-only PR must keep the generated index in sync (Python gate)."""
-    directory = root / SHOT_REGISTRY_RELPATH
-    entries = (
-        [read_json(path) for path in sorted(directory.glob("*.json"))]
-        if directory.is_dir()
-        else []
-    )
-    expected = render_index(entries)
-    index_path = root / SHOT_INDEX_RELPATH
-    if not index_path.is_file():
-        return [f"registry index is absent: {SHOT_INDEX_RELPATH}"]
-    if index_path.read_text(encoding="utf-8") != expected:
-        return ["registry index differs from renderIndex(registry entries)"]
-    return []
-
-
 def validate(root: Path) -> list[str]:
     """Check the carrier: catalog, files, manifest and shot registry agree."""
     issues, slots = catalog_slots(root, load_catalog(root))
@@ -309,7 +270,7 @@ def validate(root: Path) -> list[str]:
     manifest = read_json(manifest_path)
     if manifest.get("schema") != SCHEMA:
         issues.append(f"manifest schema is {manifest.get('schema')!r}")
-    return issues + manifest_issues(root, manifest, slots) + index_issues(root)
+    return issues + manifest_issues(root, manifest, slots)
 
 
 def _diff_paths(
@@ -323,11 +284,8 @@ def _diff_paths(
     return [line for line in git(root, *command).splitlines() if line]
 
 
-def _frame_paths(key: str) -> set[str]:
-    return {
-        f"{BASE_IMAGES_RELPATH}/{key}.png",
-        f"{SHOT_REGISTRY_RELPATH}/{key}.json",
-    }
+def _frame_paths(root: Path, key: str) -> set[str]:
+    return {frame_relpath(root, key)}
 
 
 def _base_moved_paths(root: Path, proof: dict, base: str) -> set[str]:
@@ -364,7 +322,7 @@ def _deletion_issues(removed: Iterable[str]) -> list[str]:
         if not _is_proof_path(path)
         and path != STORE_README_RELPATH
         and path.startswith(
-            (f"{STORE_DIR}/", f"{SHOT_REGISTRY_RELPATH}/", f"{BASE_IMAGES_RELPATH}/")
+            (f"{STORE_DIR}/", f"{FEATURES_RELPATH}/")
         )
     ]
 
@@ -393,7 +351,7 @@ def _changed_slot_issues(
 ) -> list[str]:
     key = str(slot["frame"])
     slot_id = str(slot["id"])
-    frame_files = _frame_paths(key) | {f"{STORE_DIR}/{slot['file']}"}
+    frame_files = _frame_paths(root, key) | {f"{STORE_DIR}/{slot['file']}"}
     if moved & frame_files:
         return [
             f"base moved for changed frame {key}: merge the base into the branch, "
@@ -405,16 +363,15 @@ def _changed_slot_issues(
     issues: list[str] = []
     if pixel_digest(target) != proof["frames"][key]["pixelDigest"]:
         issues.append(f"slot {slot_id}: frame differs from the proof pixelDigest")
-    image = root / BASE_IMAGES_RELPATH / f"{key}.png"
-    if not image.is_file() or image.read_bytes() != target.read_bytes():
+    image = frame_image_path(root, key)
+    if image is None or image.read_bytes() != target.read_bytes():
         issues.append(f"slot {slot_id}: store frame differs from the tracked image")
     stamp = read_proof(target)
     if stamp is None or stamp.get("commit") != proof["captureCommit"]:
         issues.append(f"slot {slot_id}: frame stamp is not from the proof capture")
-    shot_path = root / SHOT_REGISTRY_RELPATH / f"{key}.json"
-    shot = read_json(shot_path) if shot_path.is_file() else {}
-    if shot.get("commit") != proof["captureCommit"]:
-        issues.append(f"slot {slot_id}: registry entry is not from the proof capture")
+    shot = read_shot(root, key)
+    if shot is None or shot.get("commit") != proof["captureCommit"]:
+        issues.append(f"slot {slot_id}: documentation frame is not from the proof capture")
     if current_entry is None or current_entry.get("commit") != proof["captureCommit"]:
         issues.append(f"slot {slot_id}: manifest entry is not from the proof capture")
     return issues
@@ -428,22 +385,18 @@ def _same_as_base(root: Path, base: str, relpath: str, current: Path) -> bool:
 def _carrier_files(root: Path, slot: dict) -> dict[str, Path]:
     """Every tracked carrier file of one catalog slot, keyed by relpath."""
     key = str(slot["frame"])
+    image = frame_image_path(root, key)
     return {
         f"{STORE_DIR}/{slot['file']}": root / STORE_DIR / slot["file"],
-        f"{BASE_IMAGES_RELPATH}/{key}.png": root / BASE_IMAGES_RELPATH / f"{key}.png",
-        f"{SHOT_REGISTRY_RELPATH}/{key}.json": root
-        / SHOT_REGISTRY_RELPATH
-        / f"{key}.json",
+        frame_relpath(root, key): image if image is not None else root / frame_relpath(root, key),
     }
 
 
 def _frame_carriers(root: Path, key: str) -> dict[str, Path]:
-    """Registry carriers of a frame that has no catalog slot."""
+    """Documentation carriers of a frame that has no catalog slot."""
+    image = frame_image_path(root, key)
     return {
-        f"{BASE_IMAGES_RELPATH}/{key}.png": root / BASE_IMAGES_RELPATH / f"{key}.png",
-        f"{SHOT_REGISTRY_RELPATH}/{key}.json": root
-        / SHOT_REGISTRY_RELPATH
-        / f"{key}.json",
+        frame_relpath(root, key): image if image is not None else root / frame_relpath(root, key),
     }
 
 
@@ -454,7 +407,7 @@ def _unchanged_slot_issues(
     slot_id = str(slot["id"])
     base_entries = ctx["base_entries"]
     moved = ctx["moved"]
-    frame_files = _frame_paths(key) | {f"{STORE_DIR}/{slot['file']}"}
+    frame_files = _frame_paths(root, key) | {f"{STORE_DIR}/{slot['file']}"}
     issues: list[str] = []
     files = _carrier_files(root, slot)
     moved_reported = False
@@ -501,7 +454,7 @@ def _unverified_slot_issues(
     ) or current_entry != ctx["base_entries"].get(slot_id)
     if not changed:
         return []
-    frame_files = _frame_paths(key) | {f"{STORE_DIR}/{slot['file']}"}
+    frame_files = _frame_paths(root, key) | {f"{STORE_DIR}/{slot['file']}"}
     if ctx["moved"] & frame_files:
         return [
             f"base moved for frame {key}: merge the base into the branch, "
@@ -514,7 +467,7 @@ def _slotless_frame_issues(
     root: Path, base: str, proof: dict, key: str, verdict: dict, moved: set[str]
 ) -> list[str]:
     """Verdicts for registry frames behind no catalog slot still bind files."""
-    frame_files = _frame_paths(key)
+    frame_files = _frame_paths(root, key)
     if verdict["changed"]:
         if moved & frame_files:
             return [
@@ -522,15 +475,14 @@ def _slotless_frame_issues(
                 "branch, or recapture with --base"
             ]
         issues: list[str] = []
-        image = root / BASE_IMAGES_RELPATH / f"{key}.png"
+        image = frame_image_path(root, key)
         if not image.is_file():
             issues.append(f"frame {key}: changed frame is absent")
         elif pixel_digest(image) != verdict["pixelDigest"]:
             issues.append(f"frame {key}: frame differs from the proof pixelDigest")
-        shot_path = root / SHOT_REGISTRY_RELPATH / f"{key}.json"
-        shot = read_json(shot_path) if shot_path.is_file() else {}
-        if shot.get("commit") != proof["captureCommit"]:
-            issues.append(f"frame {key}: registry entry is not from the proof capture")
+        shot = read_shot(root, key)
+        if shot is None or shot.get("commit") != proof["captureCommit"]:
+            issues.append(f"frame {key}: documentation frame is not from the proof capture")
         return issues
     issues = []
     reported = False
