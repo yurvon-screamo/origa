@@ -550,7 +550,7 @@ mod tests {
     }
 
     #[test]
-    fn annotate_live_corpus_watashi_token_fallback_reading_is_contextual() {
+    fn annotate_live_corpus_watashi_in_sentence_uses_contextual_entry() {
         // Arrange
         crate::corpus::real_dictionaries_or_skip!();
         let dict = live_dict();
