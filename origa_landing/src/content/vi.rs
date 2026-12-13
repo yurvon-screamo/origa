@@ -215,7 +215,7 @@ pub static CONTENT: Content = Content {
     download_windows: "Windows",
     download_windows_formats: ".exe",
     download_linux: "Linux",
-    download_linux_formats: ".deb, .rpm, AUR",
+    download_linux_formats: ".deb, .rpm",
     download_android: "Android",
     download_android_formats: ".apk",
     download_apple_formats: "Một App Store cho iPhone, iPad và Mac",

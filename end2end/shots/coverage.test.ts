@@ -27,7 +27,7 @@ import {
 } from "./manifest.ts";
 import { readRegistry } from "./registry.ts";
 import { minimalPng } from "./test-png.ts";
-import type { ViewportTag } from "./viewports.ts";
+import { VIEWPORTS, type ViewportTag } from "./viewports.ts";
 
 async function staticInput(): Promise<StaticCheckInput> {
   return await buildStaticInput();
@@ -58,7 +58,7 @@ function stampFor(entry: ShotEntry, override?: Partial<ShotProof>): Buffer {
 function frame(
   scenario: string,
   screen: string,
-  viewport: "desktop" | "mobile",
+  viewport: ViewportTag,
   commit = "abc123",
 ): ShotEntry {
   const file = `/tmp/frame-${scenario}-${screen}-${viewport}-${commit}.png`;
@@ -70,8 +70,8 @@ function frame(
     route: "/home",
     viewport,
     locale: "ru-RU",
-    width: 1280,
-    height: 800,
+    width: VIEWPORTS[viewport].width,
+    height: VIEWPORTS[viewport].height,
     fullPage: false,
     bytes: png.byteLength,
     sha256: sha256Hex(png),
@@ -354,6 +354,39 @@ test("a single viewport without a reason is red", async () => {
     await staticWithRows([row({ viewports: ["mobile"] })]),
   );
   assert.ok(issues.some((issue) => issue.problem.includes("viewportsReason")));
+});
+
+test("the mobile-short tag does not substitute the ADR-073 pair", async () => {
+  for (const viewports of [
+    ["mobile-short"],
+    ["desktop", "mobile-short"],
+  ] as const) {
+    const bare = await checkStatic(
+      await staticWithRows([row({ viewports: [...viewports] })]),
+    );
+    assert.ok(
+      bare.some((issue) => issue.problem.includes("viewportsReason")),
+      `${viewports.join(",")} without a reason passed`,
+    );
+    const reasoned = await checkStatic(
+      await staticWithRows([
+        row({ viewports: [...viewports], viewportsReason: "short height" }),
+      ]),
+    );
+    assert.ok(
+      !reasoned.some((issue) => issue.problem.includes("viewportsReason")),
+      `${viewports.join(",")} with a reason is red`,
+    );
+  }
+  const trio = await checkStatic(
+    await staticWithRows([
+      row({ viewports: ["desktop", "mobile", "mobile-short"] }),
+    ]),
+  );
+  assert.ok(
+    !trio.some((issue) => issue.problem.includes("viewportsReason")),
+    "the full trio without a reason is red",
+  );
 });
 
 test("the report names every gap and every issue", () => {

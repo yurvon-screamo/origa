@@ -7,7 +7,7 @@
 //! destabilizes the handler on dev-active machines: debug builds from task
 //! worktrees overwrite it, the factory removes the worktree afterwards →
 //! dead handler → the OAuth browser callback dies outside the webview → the
-//! user stays on the login page. Every distribution channel (deb/rpm/AUR)
+//! user stays on the login page. Every distribution channel (deb/rpm)
 //! registers the scheme statically via the bundled `Origa.desktop`
 //! (`MimeType=x-scheme-handler/origa`), so the runtime path adds nothing for
 //! packaged installs; retiring it also removes the
@@ -83,7 +83,7 @@ fn linux_scheme_default_forwards_the_url() {
     // scheme together with a URL field code, otherwise GIO silently eats the
     // OAuth callback.
     let mut sources = Vec::new();
-    for dir in ["tauri", "packaging", ".github", "scripts"] {
+    for dir in ["tauri", ".github", "scripts"] {
         collect_text_files(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .parent()
@@ -98,8 +98,7 @@ fn linux_scheme_default_forwards_the_url() {
             .iter()
             .any(|text| declares_scheme(text) && text.contains("%u")),
         "Linux has no runtime deep-link registration, so the static scheme \
-         default must forward the URL: a repo-owned .desktop template or a \
-         packaging patch has to declare `x-scheme-handler/origa` together \
+         default must forward the URL: a repo-owned .desktop template or patch has to declare `x-scheme-handler/origa` together \
          with `%u` in Exec. Plain `Exec=origa-app` drops the OAuth callback \
          URL in GIO (reproduced with `gio open` — the app gets no argv) and \
          leaves the user on the login page (uwuwu#1098)."
