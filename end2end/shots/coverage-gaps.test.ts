@@ -13,6 +13,7 @@ import type {
   ExclusionCode,
 } from "./coverage-types.ts";
 import type { ShotEntry } from "./manifest.ts";
+import { VIEWPORTS, type ViewportTag } from "./viewports.ts";
 
 /**
  * The four rows uwuwu#1736 withdrew to `gap` (frames did not show the
@@ -72,7 +73,7 @@ function stubPng(entry: Pick<ShotEntry, "commit" | "screen">): Buffer {
 
 function frameFor(
   row: CoverageRow,
-  viewport: "desktop" | "mobile",
+  viewport: ViewportTag,
   screen: string,
 ): ShotEntry {
   const entry: ShotEntry = {
@@ -82,8 +83,8 @@ function frameFor(
     route: row.route ?? "/home",
     viewport,
     locale: "ru-RU",
-    width: viewport === "desktop" ? 1280 : 390,
-    height: viewport === "desktop" ? 800 : 844,
+    width: VIEWPORTS[viewport].width,
+    height: VIEWPORTS[viewport].height,
     fullPage: false,
     bytes: 100,
     sha256: "0".repeat(64),

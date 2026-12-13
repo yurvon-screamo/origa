@@ -153,6 +153,29 @@ A PR that changes the interface captures against a base and writes a proof:
 `npm run shots -- capture --scenario home,... --label store-refresh --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`.
 The harness pins `Date.prototype.getHours` and the displayed user name so the greeting does not vary between runs; the wall clock itself is untouched, so due dates still work. Pixels are compared with the tracked frames by their digest without the `origa-proof` chunk: only changed frames enter the registry and the index, the rest stay byte-for-byte. A second run with the same `--base`/`--proof` merges verdicts into one file. The gate contract lives in `docs/store-screenshots/README.md`.
 
+**Short-height viewport (`mobile-short`, 390x400).** The `desktop`/`mobile`
+pair stays the default obligation of every inventory row (ADR-073); the
+`mobile-short` tag is an opt-in third viewport for rows whose surface
+carries a short-height contract — the shared modal class (uwuwu#2435, the
+feedback form first). A row carrying the tag must hold a canonical frame
+for every one of its screens at that height, and the delivery gate
+(`proofFrames`/`checkDelivery` in `npm run test:unit`) goes red naming the
+row when a frame is missing or desynced from the registry. The tag never
+substitutes the pair: a narrowed set without `desktop` **and** `mobile`
+needs a `viewportsReason`. Capture only the short tag so the pair's
+registry entries keep their bytes:
+
+```bash
+npm run shots -- capture --scenario feedback-form --viewports mobile-short --label issue-2435
+npm run shots -- store --out /tmp/opencode/shots/issue-2435
+```
+
+`mobile-short` belongs to the phone class: touch emulation and a coarse
+primary pointer, like `mobile` (`shots/session.ts`). The height contract
+itself is guarded by the BDD short-screen probe
+(`pages/feedback.page.ts`); this gate guards the integrity of the
+canonical record, not a re-capture after a product change.
+
 Upload facts follow one rule: `capture` without `--upload` keeps the link a
 previous publication left in the registry — the marketing team still reaches
 the old picture — while `shots -- index` drops a link whose `uploadedSha256`

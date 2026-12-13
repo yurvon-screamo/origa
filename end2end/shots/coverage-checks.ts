@@ -100,10 +100,15 @@ function checkRow(row: CoverageRow, input: StaticCheckInput): CoverageIssue[] {
   if (row.viewports.length === 0) {
     return [{ row: row.id, problem: "row requires no viewport" }];
   }
+  // The ADR-073 pair is the default obligation: a row is complete
+  // without a reason only with desktop and mobile together. Extra tags
+  // (mobile-short) extend the pair, they never substitute for it.
   const narrow =
-    row.viewports.includes("mobile") !== row.viewports.includes("desktop");
+    !row.viewports.includes("desktop") || !row.viewports.includes("mobile");
   if (narrow && !row.viewportsReason) {
-    return [{ row: row.id, problem: "single viewport needs viewportsReason" }];
+    return [
+      { row: row.id, problem: "narrowed viewport pair needs viewportsReason" },
+    ];
   }
   if (!row.scenario) {
     return row.status === "covered"
