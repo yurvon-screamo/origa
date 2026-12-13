@@ -20,6 +20,9 @@ export class HomePage extends BasePage {
   // JLPT Progress
   readonly jlptProgress: Locator;
   readonly jlptStamp: Locator;
+  readonly jlptDetailsToggle: Locator;
+  // У стрелки аккордеона нет своего test-id — она живёт внутри toggle-кнопки.
+  readonly jlptDetailsArrow: Locator;
 
   // Lesson
   readonly lessonButton: Locator;
@@ -65,6 +68,10 @@ export class HomePage extends BasePage {
     // JLPT Progress
     this.jlptProgress = page.getByTestId("home-jlpt-progress");
     this.jlptStamp = page.getByTestId("home-jlpt-progress-stamp");
+    this.jlptDetailsToggle = page.getByTestId("home-jlpt-progress-toggle");
+    this.jlptDetailsArrow = this.jlptDetailsToggle.locator(
+      'span[aria-hidden="true"]',
+    );
 
     // Lesson
     this.lessonButton = page.getByTestId("home-welcome-lesson");
