@@ -40,17 +40,21 @@ where
 /// Isolated mounts have no CDN loader. Install a minimal vocabulary so particle
 /// tokens take the same popup path as in the app; the first call wins the
 /// `OnceLock`, later calls are no-ops.
-fn install_test_vocabulary() {
+pub(crate) fn install_test_vocabulary() {
     use origa::dictionary::vocabulary::{VocabularyChunkData, init_vocabulary};
 
     let empty = "{}".to_string();
     // 魚 carries a Russian translation so the quick-add creation tests
     // can run the full from_text path against the fixture (uwuwu#1799).
+    // 地 carries nine RU senses so the acquaintance-route cap pin
+    // (uwuwu#920) can prove the slide builder cuts the raw dictionary
+    // list to the W-9 cap of seven through the domain constructor.
     let particles = r#"{
         "が": {"ru": {"t": ["частица, указывающая на подлежащее"], "d": ""}},
         "よ": {"ru": {"t": ["частица, обозначающая вопрос или подтверждение"], "d": ""}},
         "な": {"ru": {"t": ["быть, являться (связка)"], "d": ""}},
-        "魚": {"ru": {"t": ["рыба"], "d": ""}}
+        "魚": {"ru": {"t": ["рыба"], "d": ""}},
+        "地": {"ru": {"t": ["земля", "почва", "суша", "материк", "место", "локация", "основание", "база", "грунт"], "d": ""}}
     }"#;
     let _ = init_vocabulary(VocabularyChunkData {
         chunk_01: particles.to_string(),
@@ -533,7 +537,7 @@ async fn level_selector_unselected_is_default() {
 // ═══════════════════════════════════════════════════════════════════════
 
 #[wasm_bindgen_test]
-async fn word_translations_renders_list_items() {
+async fn word_translations_renders_flow_text() {
     let wrapper = create_wrapper();
     mount_to_wrapper(&wrapper, || {
         view! {
@@ -547,14 +551,24 @@ async fn word_translations_renders_list_items() {
     tick().await;
 
     let items = wrapper
-        .query_selector_all("[data-testid=\"wt1\"] .word-translations-item")
+        .query_selector_all("[data-testid=\"wt1\"] li")
         .unwrap()
         .length();
-    assert_eq!(items, 1, "1 translation → 1 list item; got: {items}");
+    assert_eq!(
+        items, 0,
+        "translations must not render as list items; got: {items}"
+    );
+    let text = wrapper
+        .query_selector("[data-testid=\"wt1\"] .word-translations-text")
+        .unwrap()
+        .expect("flow text element must exist")
+        .text_content()
+        .unwrap_or_default();
+    assert_eq!(text, "кошка");
 }
 
 #[wasm_bindgen_test]
-async fn word_translations_multiple_items() {
+async fn word_translations_multiple_joined_by_comma() {
     let wrapper = create_wrapper();
     mount_to_wrapper(&wrapper, || {
         view! {
@@ -572,10 +586,73 @@ async fn word_translations_multiple_items() {
     tick().await;
 
     let items = wrapper
-        .query_selector_all("[data-testid=\"wt2\"] .word-translations-item")
+        .query_selector_all("[data-testid=\"wt2\"] li")
         .unwrap()
         .length();
-    assert_eq!(items, 3, "3 translations → 3 list items; got: {items}");
+    assert_eq!(
+        items, 0,
+        "translations must form one flow text, not a list; got: {items}"
+    );
+    let text = wrapper
+        .query_selector("[data-testid=\"wt2\"] .word-translations-text")
+        .unwrap()
+        .expect("flow text element must exist")
+        .text_content()
+        .unwrap_or_default();
+    assert_eq!(text, "тихий, спокойный, мирный");
+}
+
+/// Word-detail surface (uwuwu#920): the detail page mounts
+/// `WordTranslations` with `description=None` and no cap — a long list
+/// must render every translation as one flow text. Pins the uncapped
+/// side of the detail contract at the component seam the page uses.
+#[wasm_bindgen_test]
+async fn word_translations_long_list_without_description_renders_all_as_flow() {
+    let wrapper = create_wrapper();
+    mount_to_wrapper(&wrapper, || {
+        view! {
+            <WordTranslations
+                translations=Signal::derive(|| vec![
+                    "земля".to_string(),
+                    "почва".to_string(),
+                    "суша".to_string(),
+                    "материк".to_string(),
+                    "место".to_string(),
+                    "локация".to_string(),
+                    "основание".to_string(),
+                    "база".to_string(),
+                ])
+                description=Signal::derive(|| None::<String>)
+                test_id="wt5"
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let items = wrapper
+        .query_selector_all("[data-testid=\"wt5\"] li")
+        .unwrap()
+        .length();
+    assert_eq!(
+        items, 0,
+        "detail translations must form one flow text, not a list; got: {items}"
+    );
+    let text = wrapper
+        .query_selector("[data-testid=\"wt5\"] .word-translations-text")
+        .unwrap()
+        .expect("flow text element must exist")
+        .text_content()
+        .unwrap_or_default();
+    assert_eq!(
+        text, "земля, почва, суша, материк, место, локация, основание, база",
+        "detail surface is uncapped: all eight senses render"
+    );
+    let desc = wrapper.query_selector("[data-testid=\"wt5\"] .word-translations-desc");
+    assert!(
+        desc.is_ok_and(|e| e.is_none()),
+        "description=None must not render a description block"
+    );
 }
 
 #[wasm_bindgen_test]

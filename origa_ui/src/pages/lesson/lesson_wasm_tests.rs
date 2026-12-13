@@ -1380,7 +1380,7 @@ async fn grammar_info_badge_leads_with_meaning_and_trails_pattern() {
 // ═══════════════════════════════════════════════════════════════════════
 
 #[wasm_bindgen_test]
-async fn card_answer_display_translations_render_list() {
+async fn card_answer_display_translations_render_flow() {
     let wrapper = create_wrapper();
     mount_to_wrapper(&wrapper, || {
         view! {
@@ -1396,10 +1396,20 @@ async fn card_answer_display_translations_render_list() {
     tick().await;
 
     let items = wrapper
-        .query_selector_all(".word-translations-item")
+        .query_selector_all(".lesson-answer li")
         .unwrap()
         .length();
-    assert_eq!(items, 2, "two translations → two items; got {items}");
+    assert_eq!(
+        items, 0,
+        "two translations → flow text, not list items; got {items}"
+    );
+    let text = wrapper
+        .query_selector(".lesson-answer .word-translations-text")
+        .unwrap()
+        .expect("flow text element must exist")
+        .text_content()
+        .unwrap_or_default();
+    assert_eq!(text, "кошка, кот");
 }
 
 #[wasm_bindgen_test]
@@ -3506,6 +3516,203 @@ mod acquaintance_training {
         );
     }
 
+    /// Пара фронт/ответ грамматики (uwuwu#2259 срез 2): обе стороны
+    /// рендерят JP-строку из одного токенного источника, поэтому чтения
+    /// на обеих сторонах совпадают; перевод присутствует отдельным
+    /// абзацем; JP-строка ответа — без emphasis-маркеров (названная
+    /// потеря ветки запинена здесь, а не молча).
+    #[wasm_bindgen_test]
+    async fn training_grammar_front_and_answer_share_token_readings() {
+        use origa::domain::{
+            PartOfSpeech, PrecomputedEntry, PrecomputedToken, install_precomputed_entry,
+            reset_precomputed_store,
+        };
+
+        // Arrange: грамматическая карта, JP-пример с emphasis-маркерами.
+        // Precomputed-запись с намеренно конфликтующими источниками
+        // (спаны несут леммное чтение, токены — контекстное): обе стороны
+        // обязаны рендерить токены, иначе пары разойдутся.
+        install_precomputed_entry(
+            "彼は学生です。",
+            PrecomputedEntry {
+                furigana_spans: vec![origa::domain::AnnotatedSpan {
+                    text: "彼".to_string(),
+                    reading: Some("かれ".to_string()),
+                    reading_spans: vec![origa::dictionary::furigana_dict::ReadingSpan {
+                        start_index: 0,
+                        end_index: 0,
+                        text: "かれ".to_string(),
+                    }],
+                }],
+                tokens: vec![
+                    PrecomputedToken {
+                        surface: "彼".to_string(),
+                        base: "彼".to_string(),
+                        reading: "カレ".to_string(),
+                        pos: PartOfSpeech::Pronoun,
+                    },
+                    PrecomputedToken {
+                        surface: "は".to_string(),
+                        base: "は".to_string(),
+                        reading: "ハ".to_string(),
+                        pos: PartOfSpeech::Particle,
+                    },
+                    PrecomputedToken {
+                        surface: "学生".to_string(),
+                        base: "学生".to_string(),
+                        reading: "ガクセイ".to_string(),
+                        pos: PartOfSpeech::Noun,
+                    },
+                    PrecomputedToken {
+                        surface: "です".to_string(),
+                        base: "です".to_string(),
+                        reading: "デス".to_string(),
+                        pos: PartOfSpeech::AuxiliaryVerb,
+                    },
+                    PrecomputedToken {
+                        surface: "。".to_string(),
+                        base: "。".to_string(),
+                        reading: "。".to_string(),
+                        pos: PartOfSpeech::Symbol,
+                    },
+                ],
+            },
+        );
+        let ctx = acq_context(AcquaintanceStage::Training);
+        let card_id = Ulid::new();
+        ctx.state.update(|state| {
+            state.hand = Some(
+                origa::domain::AcquaintanceHand::new(vec![(
+                    card_id,
+                    origa::domain::CardType::Grammar,
+                )])
+                .unwrap(),
+            )
+        });
+        ctx.slides.set(vec![AcquaintanceSlideData::Grammar {
+            card_id,
+            rule_id: Ulid::new(),
+            pattern: "～は～です".to_string(),
+            short_description: "Утверждение".to_string(),
+            how_to_form: String::new(),
+            examples: "```\n彼は**学生**です。\nHe is a student.\n```".to_string(),
+            explanation: String::new(),
+            common_mistakes: vec![],
+            notes: vec![],
+        }]);
+
+        let wrapper = create_wrapper();
+        let c2 = ctx.clone();
+        mount_with_i18n(&wrapper, move || {
+            provide_context(c2.clone());
+            view! { <TrainingBody ctx=c2.clone() /> }.into_any()
+        });
+        tick().await;
+
+        // Пары (базовый текст сегмента, чтение) по ruby-элементам —
+        // привязка чтение↔токен, а не склеенная строка чтений: joined-текст
+        // пропустил бы регрессию «одно чтение на весь сегмент» (Low-2
+        // ревью результата uwuwu#2259). Текст ruby = база + "(" + чтение
+        // + ")" из rp/rt.
+        fn ruby_pairs(root: &web_sys::Element) -> Vec<(String, String)> {
+            let nodes = root.query_selector_all("ruby").expect("ruby query");
+            let mut out = Vec::new();
+            for index in 0..nodes.length() {
+                let Some(node) = nodes.get(index) else {
+                    continue;
+                };
+                let Some(el) = node.dyn_ref::<web_sys::Element>() else {
+                    continue;
+                };
+                let Ok(Some(rt)) = el.query_selector("rt") else {
+                    continue;
+                };
+                let reading = rt.text_content().unwrap_or_default();
+                let full = el.text_content().unwrap_or_default();
+                let base = full
+                    .strip_suffix(&format!("({reading})"))
+                    .unwrap_or(&full)
+                    .to_string();
+                out.push((base, reading));
+            }
+            out
+        }
+
+        let front_settled = wait_until(
+            || {
+                wrapper
+                    .query_selector("[data-testid=\"acquaintance-training-front\"] rt")
+                    .ok()
+                    .flatten()
+                    .is_some()
+            },
+            40,
+            25,
+        )
+        .await;
+        assert!(front_settled, "front translator must settle with ruby");
+        let front_el = wrapper
+            .query_selector("[data-testid=\"acquaintance-training-front\"]")
+            .unwrap()
+            .expect("front renders");
+        let front_pairs = ruby_pairs(&front_el);
+
+        // Act: раскрыть ответ
+        wrapper
+            .query_selector("[data-testid=\"acquaintance-reveal-btn\"]")
+            .unwrap()
+            .unwrap()
+            .dyn_into::<web_sys::HtmlElement>()
+            .unwrap()
+            .click();
+        tick().await;
+
+        let answer_settled = wait_until(
+            || {
+                wrapper
+                    .query_selector("[data-testid=\"acquaintance-training-answer\"] rt")
+                    .ok()
+                    .flatten()
+                    .is_some()
+            },
+            40,
+            25,
+        )
+        .await;
+        assert!(answer_settled, "answer furigana must settle with ruby");
+        let answer_el = wrapper
+            .query_selector("[data-testid=\"acquaintance-training-answer\"]")
+            .unwrap()
+            .expect("answer renders");
+        let answer_text = answer_el.text_content().unwrap_or_default();
+
+        // Assert: один источник — пары (сегмент, чтение) сторон совпадают
+        // по токенам; перевод на месте; emphasis-маркеров в JP-строке
+        // ответа нет.
+        let answer_pairs = ruby_pairs(&answer_el);
+        assert!(
+            !front_pairs.is_empty(),
+            "front must render ruby pairs; got none"
+        );
+        assert_eq!(
+            answer_pairs, front_pairs,
+            "front and answer must share (segment, reading) pairs"
+        );
+        assert!(
+            front_pairs.contains(&("彼".to_string(), "カレ".to_string())),
+            "token pair for 彼 must bind カレ; got: {front_pairs:?}"
+        );
+        reset_precomputed_store();
+        assert!(
+            answer_text.contains("He is a student."),
+            "translation paragraph must render in the answer; got: {answer_text}"
+        );
+        assert!(
+            !answer_text.contains('*'),
+            "answer JP line renders without emphasis markers (named loss pinned); got: {answer_text}"
+        );
+    }
+
     #[wasm_bindgen_test]
     async fn training_reverse_front_hides_audio_button_until_answer() {
         // Arrange: рука из слова, переведённая в Reverse доменными вызовами
@@ -5166,6 +5373,150 @@ mod acquaintance_presentation {
             text.contains("(нет перевода)") || text.contains("(no translation)"),
             "пустой вектор переводов обязан показать подпись; got: {text}"
         );
+        // uwuwu#920/#2250: подпись несёт явный test-id, а потоковый
+        // контейнер переводов при пустом списке не рендерится.
+        assert!(
+            wrapper
+                .query_selector("[data-testid=\"acquaintance-no-translation\"]")
+                .unwrap()
+                .is_some(),
+            "no-translation label must carry data-testid acquaintance-no-translation"
+        );
+        assert!(
+            wrapper
+                .query_selector("[data-testid=\"acquaintance-translations\"]")
+                .unwrap()
+                .is_none(),
+            "empty translations must not render a flow container"
+        );
+    }
+
+    #[wasm_bindgen_test]
+    async fn word_slide_with_long_translation_list_renders_flow_text_not_column() {
+        // Arrange: слайд слова с восемью переводами (симптом uwuwu#920) —
+        // презентационный слой получает уже собранный список и обязан
+        // показать его потоком через запятую, а не столбиком li.
+        let ctx = acq_context(AcquaintanceStage::Presentation);
+        let card_id = Ulid::new();
+        ctx.state.update(|state| {
+            state.hand = Some(hand_of(card_id, origa::domain::CardType::Vocabulary))
+        });
+        ctx.slides.set(vec![AcquaintanceSlideData::Vocabulary {
+            card_id,
+            word: "地".to_string(),
+            pos_label: None,
+            translations: vec![
+                "земля".to_string(),
+                "почва".to_string(),
+                "суша".to_string(),
+                "материк".to_string(),
+                "место".to_string(),
+                "локация".to_string(),
+                "основание".to_string(),
+                "база".to_string(),
+            ],
+        }]);
+
+        // Act
+        let wrapper = create_wrapper();
+        let c2 = ctx.clone();
+        mount_with_i18n(&wrapper, move || {
+            provide_context(c2.clone());
+            view! { <div><AcquaintanceHeaderStrip /><AcquaintanceView /></div> }.into_any()
+        });
+        tick().await;
+
+        // Assert: один потоковый текст из восьми переводов, ни одного li,
+        // подписи «нет перевода» нет.
+        let container = wrapper
+            .query_selector("[data-testid=\"acquaintance-translations\"]")
+            .unwrap()
+            .expect("flow container for a long translation list");
+        assert_eq!(
+            container.query_selector_all("li").unwrap().length(),
+            0,
+            "translations must not render as a column of list items"
+        );
+        assert_eq!(
+            container.text_content().unwrap_or_default().trim(),
+            "земля, почва, суша, материк, место, локация, основание, база"
+        );
+        assert!(
+            wrapper
+                .query_selector("[data-testid=\"acquaintance-no-translation\"]")
+                .unwrap()
+                .is_none(),
+            "non-empty translations must not show the no-translation label"
+        );
+    }
+
+    /// uwuwu#920, NFT-920-1: знакомство не обходит кап W-9. Сырой
+    /// словарный список (9 RU-значений фикстуры) обязан пройти через
+    /// доменный конструктор на построении слайдов и срезаться до 7 —
+    /// презентация свежего списка напрямую этот маршрут не пинит.
+    #[wasm_bindgen_test]
+    async fn acquaintance_slide_translations_are_capped_by_domain_constructor() {
+        use origa::domain::{Card, NativeLanguage, Question, VocabularyCard};
+
+        // Arrange: общая wasm-фикстура словаря (первый вызов побеждает
+        // OnceLock; в lesson-группе CI её ставит этот тест), юзер с
+        // карточкой слова с девятью переводами.
+        crate::ui_components::component_i18n_wasm_tests::install_test_vocabulary();
+        let raw = origa::dictionary::vocabulary::get_translations("地", &NativeLanguage::Russian)
+            .expect("fixture dictionary must resolve the cap-route word");
+        assert_eq!(
+            raw.len(),
+            9,
+            "precondition: fixture word carries nine raw RU senses"
+        );
+        let mut user = test_user("acq-cap920");
+        let study = user
+            .create_card(Card::Vocabulary(VocabularyCard::new_with_pos(
+                Question::new("地".to_string()).unwrap(),
+                None,
+                None,
+            )))
+            .expect("study card created");
+        let card_id = *study.card_id();
+
+        // Act: построение слайдов — внутри mount, где reactive scope и
+        // executor подняты (init_i18n_context вне mount паникует).
+        let slides_cell: std::rc::Rc<std::cell::RefCell<Option<Vec<AcquaintanceSlideData>>>> =
+            std::rc::Rc::new(std::cell::RefCell::new(None));
+        let cell = std::rc::Rc::clone(&slides_cell);
+        let wrapper = create_wrapper();
+        mount_with_i18n(&wrapper, move || {
+            let i18n = crate::i18n::use_i18n();
+            *cell.borrow_mut() = Some(
+                super::super::acquaintance_slides::build_acquaintance_slides(
+                    &user,
+                    &[card_id],
+                    NativeLanguage::Russian,
+                    &i18n,
+                ),
+            );
+            view! { <div></div> }.into_any()
+        });
+        tick().await;
+        let slides = slides_cell
+            .borrow()
+            .as_ref()
+            .expect("slide builder ran inside the mount")
+            .clone();
+
+        // Assert: слайд слова несёт ровно первые семь значений словаря —
+        // восьмое и девятое на карточку не доходят.
+        assert_eq!(slides.len(), 1, "one vocabulary slide built");
+        match &slides[0] {
+            AcquaintanceSlideData::Vocabulary { translations, .. } => {
+                assert_eq!(
+                    translations.join(", "),
+                    "земля, почва, суша, материк, место, локация, основание",
+                    "acquaintance route must cap raw dictionary senses to seven (W-9)"
+                );
+            },
+            _ => panic!("expected a vocabulary slide"),
+        }
     }
 
     #[wasm_bindgen_test]

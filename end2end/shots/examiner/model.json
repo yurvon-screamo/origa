@@ -76,6 +76,9 @@
     "lesson-acquaintance-word:word-presentation": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
+    "lesson-acquaintance-long-translations:word-presentation-long": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
     "lesson-acquaintance-word:word-training-audio-front": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
