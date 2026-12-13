@@ -5176,6 +5176,22 @@ mod acquaintance_presentation {
             text.contains("(нет перевода)") || text.contains("(no translation)"),
             "пустой вектор переводов обязан показать подпись; got: {text}"
         );
+        // uwuwu#920/#2250: подпись несёт явный test-id, а потоковый
+        // контейнер переводов при пустом списке не рендерится.
+        assert!(
+            wrapper
+                .query_selector("[data-testid=\"acquaintance-no-translation\"]")
+                .unwrap()
+                .is_some(),
+            "no-translation label must carry data-testid acquaintance-no-translation"
+        );
+        assert!(
+            wrapper
+                .query_selector("[data-testid=\"acquaintance-translations\"]")
+                .unwrap()
+                .is_none(),
+            "empty translations must not render a flow container"
+        );
     }
 
     #[wasm_bindgen_test]
@@ -5237,56 +5253,73 @@ mod acquaintance_presentation {
         );
     }
 
+    /// uwuwu#920, NFT-920-1: знакомство не обходит кап W-9. Сырой
+    /// словарный список (9 RU-значений фикстуры) обязан пройти через
+    /// доменный конструктор на построении слайдов и срезаться до 7 —
+    /// презентация свежего списка напрямую этот маршрут не пинит.
     #[wasm_bindgen_test]
-    async fn word_slide_without_translations_shows_no_translation_label() {
-        // Arrange: пустой список переводов (словарь не дал ни одного или
-        // построение слайда ушло в пустую ветку) — карточка обязана явно
-        // сказать «нет перевода», а не показывать пустой блок.
-        let ctx = acq_context(AcquaintanceStage::Presentation);
-        let card_id = Ulid::new();
-        ctx.state.update(|state| {
-            state.hand = Some(hand_of(card_id, origa::domain::CardType::Vocabulary))
-        });
-        ctx.slides.set(vec![AcquaintanceSlideData::Vocabulary {
-            card_id,
-            word: "読む".to_string(),
-            pos_label: None,
-            translations: Vec::new(),
-        }]);
+    async fn acquaintance_slide_translations_are_capped_by_domain_constructor() {
+        use origa::domain::{Card, NativeLanguage, Question, VocabularyCard};
 
-        // Act
+        // Arrange: общая wasm-фикстура словаря (первый вызов побеждает
+        // OnceLock; в lesson-группе CI её ставит этот тест), юзер с
+        // карточкой слова с девятью переводами.
+        crate::ui_components::component_i18n_wasm_tests::install_test_vocabulary();
+        let raw = origa::dictionary::vocabulary::get_translations("地", &NativeLanguage::Russian)
+            .expect("fixture dictionary must resolve the cap-route word");
+        assert_eq!(
+            raw.len(),
+            9,
+            "precondition: fixture word carries nine raw RU senses"
+        );
+        let mut user = test_user("acq-cap920");
+        let study = user
+            .create_card(Card::Vocabulary(VocabularyCard::new_with_pos(
+                Question::new("地".to_string()).unwrap(),
+                None,
+                None,
+            )))
+            .expect("study card created");
+        let card_id = *study.card_id();
+
+        // Act: построение слайдов — внутри mount, где reactive scope и
+        // executor подняты (init_i18n_context вне mount паникует).
+        let slides_cell: std::rc::Rc<std::cell::RefCell<Option<Vec<AcquaintanceSlideData>>>> =
+            std::rc::Rc::new(std::cell::RefCell::new(None));
+        let cell = std::rc::Rc::clone(&slides_cell);
         let wrapper = create_wrapper();
-        let c2 = ctx.clone();
         mount_with_i18n(&wrapper, move || {
-            provide_context(c2.clone());
-            view! { <div><AcquaintanceHeaderStrip /><AcquaintanceView /></div> }.into_any()
+            let i18n = crate::i18n::use_i18n();
+            *cell.borrow_mut() = Some(
+                super::super::acquaintance_slides::build_acquaintance_slides(
+                    &user,
+                    &[card_id],
+                    NativeLanguage::Russian,
+                    &i18n,
+                ),
+            );
+            view! { <div></div> }.into_any()
         });
         tick().await;
+        let slides = slides_cell
+            .borrow()
+            .as_ref()
+            .expect("slide builder ran inside the mount")
+            .clone();
 
-        // Assert: подпись «нет перевода» с test-id uwuwu#2250 есть и не
-        // пуста, потокового контейнера нет, сам слайд слова на месте.
-        let label = wrapper
-            .query_selector("[data-testid=\"acquaintance-no-translation\"]")
-            .unwrap()
-            .expect("explicit no-translation label for an empty list");
-        assert!(
-            !label.text_content().unwrap_or_default().trim().is_empty(),
-            "no-translation label must carry visible text"
-        );
-        assert!(
-            wrapper
-                .query_selector("[data-testid=\"acquaintance-translations\"]")
-                .unwrap()
-                .is_none(),
-            "empty translations must not render a flow container"
-        );
-        assert!(
-            wrapper
-                .query_selector("[data-testid=\"acquaintance-word-slide\"]")
-                .unwrap()
-                .is_some(),
-            "the word slide itself stays rendered"
-        );
+        // Assert: слайд слова несёт ровно первые семь значений словаря —
+        // восьмое и девятое на карточку не доходят.
+        assert_eq!(slides.len(), 1, "one vocabulary slide built");
+        match &slides[0] {
+            AcquaintanceSlideData::Vocabulary { translations, .. } => {
+                assert_eq!(
+                    translations.join(", "),
+                    "земля, почва, суша, материк, место, локация, основание",
+                    "acquaintance route must cap raw dictionary senses to seven (W-9)"
+                );
+            },
+            _ => panic!("expected a vocabulary slide"),
+        }
     }
 
     #[wasm_bindgen_test]
