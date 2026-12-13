@@ -296,6 +296,25 @@ function fixtureRecord(
   });
 }
 
+test("report tier counters classify only the tier records, not canary fixtures", () => {
+  const canary = fixtureRecord("/fixtures/overlap--home--desktop--ru-RU.png", [
+    noulVerdict({ pTrue: 0.947 }),
+  ]);
+  const clean = record({
+    verdicts: [noulVerdict({ pTrue: 0.1, flagged: false })],
+  });
+  const markdown = renderStaticReport(
+    [canary, clean],
+    [],
+    { label: "probe", modelTag: "d3:2b" },
+    {},
+    [clean],
+  );
+  assert.ok(markdown.includes("Жёстких находок: 0"));
+  // The summary table still lists every examined frame.
+  assert.ok(markdown.includes("home/home"));
+});
+
 test("canary expectations pass when each mutation flags its question", () => {
   const overlap = fixture();
   const broken = fixture({

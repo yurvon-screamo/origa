@@ -366,58 +366,56 @@ export interface CanaryExpectationFailure {
  * control must carry no flagged verdict at all. A fixture whose
  * record is missing or errored is a failure, never a pass.
  */
+/** The expectation failure of one fixture, or `null` when it held. */
+function canaryFailure(
+  fixture: CanaryFixture,
+  record: ExamRecord | undefined,
+): CanaryExpectationFailure | null {
+  const fail = (
+    expected: string,
+    actual: string,
+  ): CanaryExpectationFailure => ({
+    fixtureId: fixture.id,
+    file: fixture.file,
+    expected,
+    actual,
+  });
+  const wanted = fixture.expectQuestion ?? "clean (no flags)";
+  if (!record) return fail(wanted, "no record — skipped or not examined");
+  if (record.error !== null)
+    return fail(wanted, `model error: ${record.error}`);
+  if (fixture.expectQuestion !== null) {
+    const verdict = record.verdicts.find(
+      (candidate) => candidate.questionId === fixture.expectQuestion,
+    );
+    if (verdict?.flagged) return null;
+    return fail(
+      `${fixture.expectQuestion} flagged`,
+      verdict
+        ? `not flagged (p=${verdict.kind === "noul" ? (verdict.pTrue ?? "?") : verdict.actual})`
+        : "question not asked",
+    );
+  }
+  const flagged = record.verdicts.filter((verdict) => verdict.flagged);
+  return flagged.length > 0
+    ? fail(
+        "clean (no flags)",
+        `flagged: ${flagged.map((verdict) => verdict.questionId).join(", ")}`,
+      )
+    : null;
+}
+
 export function checkCanaryExpectations(
   fixtures: readonly CanaryFixture[],
   records: readonly ExamRecord[],
 ): CanaryExpectationFailure[] {
   const failures: CanaryExpectationFailure[] = [];
   for (const fixture of fixtures) {
-    const fail = (expected: string, actual: string): void => {
-      failures.push({
-        fixtureId: fixture.id,
-        file: fixture.file,
-        expected,
-        actual,
-      });
-    };
     const record = records.find(
       (candidate) => basename(candidate.screen.file) === basename(fixture.file),
     );
-    if (!record) {
-      fail(
-        fixture.expectQuestion ?? "clean (no flags)",
-        "no record — skipped or not examined",
-      );
-      continue;
-    }
-    if (record.error !== null) {
-      fail(
-        fixture.expectQuestion ?? "clean (no flags)",
-        `model error: ${record.error}`,
-      );
-      continue;
-    }
-    if (fixture.expectQuestion !== null) {
-      const verdict = record.verdicts.find(
-        (candidate) => candidate.questionId === fixture.expectQuestion,
-      );
-      if (!verdict?.flagged) {
-        fail(
-          `${fixture.expectQuestion} flagged`,
-          verdict
-            ? `not flagged (p=${verdict.kind === "noul" ? (verdict.pTrue ?? "?") : verdict.actual})`
-            : "question not asked",
-        );
-      }
-    } else {
-      const flagged = record.verdicts.filter((verdict) => verdict.flagged);
-      if (flagged.length > 0) {
-        fail(
-          "clean (no flags)",
-          `flagged: ${flagged.map((verdict) => verdict.questionId).join(", ")}`,
-        );
-      }
-    }
+    const failure = canaryFailure(fixture, record);
+    if (failure) failures.push(failure);
   }
   return failures;
 }
@@ -432,9 +430,16 @@ export function renderStaticReport(
   skipped: readonly StaticFrame[],
   meta: { readonly label: string; readonly modelTag: string },
   tierOptions: TierOptions = {},
+  /**
+   * Records the tier counters classify (defaults to all records).
+   * The CLI passes the tier records (canary fixtures excluded) so the
+   * counters match the exit semantics; the summary table still lists
+   * every examined frame.
+   */
+  tierClassRecords: readonly ExamRecord[] = records,
 ): string {
-  const tiers = classifyTiers(records, tierOptions);
-  const unanswered = collectUnanswered(records);
+  const tiers = classifyTiers(tierClassRecords, tierOptions);
+  const unanswered = collectUnanswered(tierClassRecords);
   const modelCalls = records.length;
   const totalLatencyMs = records.reduce((sum, r) => sum + r.latencyMs, 0);
   const inputTokens = records.reduce(

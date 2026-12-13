@@ -2209,7 +2209,7 @@ jobs:
     # stays green and a dead one goes red. Rollback to informational
     # is the one-line env flip back to "0".
     examiner:
-        name: Screen Examiner (static registry) ${{ matrix.shard }}/4
+        name: Screen Examiner (static registry) ${{ matrix.shard }}/6
         permissions:
             contents: read
         needs: [changes]
@@ -2219,7 +2219,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                shard: [0, 1, 2, 3]
+                shard: [0, 1, 2, 3, 4, 5]
         env:
             OLLAMA_HOST: http://127.0.0.1:11434
             # Hard from the first merge: slice-0 calibration (task
@@ -2289,7 +2289,7 @@ jobs:
                     echo "Deleted frames (log only, nothing to examine):"
                     echo "$deleted"
                   fi
-                  args=(exam-static --label "pr-${{ github.event.number }}-shard-${{ matrix.shard }}" --shard "${{ matrix.shard }}/4" --allow-empty --out "$RUNNER_TEMP/exam-static")
+                  args=(exam-static --label "pr-${{ github.event.number }}-shard-${{ matrix.shard }}" --shard "${{ matrix.shard }}/6" --allow-empty --out "$RUNNER_TEMP/exam-static")
                   if [[ ${#files[@]} -eq 0 ]]; then
                     echo "No changed registry frames — running the static canary fixtures"
                     args+=(--canary-only)

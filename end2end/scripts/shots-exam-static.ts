@@ -219,18 +219,10 @@ export async function examStaticCommand(
   );
 
   const tierOptions = { margin, choiceHard };
-  const report = renderStaticReport(
-    records,
-    skipped,
-    { label: options.label, modelTag: options.examModel },
-    tierOptions,
-  );
-  const reportPath = join(options.out, "exam-report.md");
-  await writeFile(reportPath, report, "utf-8");
-
   // Canary records prove sensitivity by expectation, not by tier: a
   // working overlap fixture must not paint the job red, and a dead
-  // one must not pass silently.
+  // one must not pass silently. The report counters follow the same
+  // split (canary records excluded from tier classification).
   const ranNames = new Set(frames.map((frame) => basename(frame.file)));
   const ranFixtures = fixtures.filter((fixture) =>
     ranNames.has(basename(fixture.file)),
@@ -239,6 +231,15 @@ export async function examStaticCommand(
   const tierRecords = records.filter(
     (record) => !canaryNames.has(basename(record.screen.file)),
   );
+  const report = renderStaticReport(
+    records,
+    skipped,
+    { label: options.label, modelTag: options.examModel },
+    tierOptions,
+    tierRecords,
+  );
+  const reportPath = join(options.out, "exam-report.md");
+  await writeFile(reportPath, report, "utf-8");
   const tiers = classifyTiers(tierRecords, tierOptions);
   const canaryFailures =
     ranFixtures.length > 0 ? checkCanaryExpectations(ranFixtures, records) : [];
