@@ -37,6 +37,7 @@ import {
   resolveCdnSource,
 } from "../shots/config.ts";
 import { readExamRecords, resetExamTraces } from "../shots/examiner/examine.ts";
+import { examStaticCommand } from "./shots-exam-static.ts";
 import {
   collectFindings,
   collectUnanswered,
@@ -49,6 +50,7 @@ import { runPreflight } from "../shots/preflight.ts";
 import {
   mergeEntry,
   readRegistry,
+  purgeStaleUploadsInDir,
   registryDir,
   type RegistryShot,
   type UploadInfo,
@@ -92,6 +94,24 @@ interface Options {
   run?: string;
   /** True even when --run carries no value. */
   runProvided: boolean;
+  /** exam-static: registry PNG files to examine (empty = the whole registry). */
+  staticFiles: string[];
+  /** exam-static: also examine the static canary fixtures. */
+  canary: boolean;
+  /** exam-static: examine only the canary fixtures (an empty PR selection). */
+  canaryOnly: boolean;
+  /** exam-static: `<index>/<total>` scenario shard. */
+  shard?: string;
+  /** exam-static: fail the run on hard-tier findings (default: informational). */
+  examHard: boolean;
+  /** exam-static: hard-tier margin above the question thresholds. */
+  examHardMargin?: number;
+  /** exam-static: treat choice mismatches as hard findings. */
+  examChoiceHard: boolean;
+  /** exam-static: bounded concurrency (local calibration; CI stays sequential). */
+  concurrency: number;
+  /** exam-static: an empty selection is a passing no-op (matrix shards). */
+  allowEmpty: boolean;
   /** Git ref whose tracked frames are the comparison base. */
   base?: string;
   /** Store proof path, relative to the repository root. */
@@ -161,6 +181,20 @@ function parseOptions(argv: string[]): Options {
     fileIssues: flags.has("file-issues"),
     run: last("run"),
     runProvided: flags.has("run") || values.has("run"),
+    staticFiles: all("file")
+      .flatMap((value) => value.split(","))
+      .map((value) => value.trim())
+      .filter(Boolean),
+    canary: flags.has("canary"),
+    canaryOnly: flags.has("canary-only"),
+    shard: last("shard"),
+    examHard: flags.has("hard"),
+    examHardMargin: last("hard-margin")
+      ? Number(last("hard-margin"))
+      : undefined,
+    examChoiceHard: flags.has("choice-hard"),
+    concurrency: last("concurrency") ? Number(last("concurrency")) : 1,
+    allowEmpty: flags.has("allow-empty"),
     base: last("base"),
     proof: last("proof"),
     scope: last("scope") as ProofScope | undefined,
@@ -575,9 +609,11 @@ async function fileFindings(
 /** Regenerates the human-readable index from the registry. */
 async function indexCommand(): Promise<number> {
   const directory = registryDir(repoRoot);
+  const purged = await purgeStaleUploadsInDir(directory);
   const entries = await readRegistry(directory);
   await writeIndex(directory, entries);
-  console.log(`Индекс обновлён: ${entries.length} записей`);
+  const suffix = purged > 0 ? `; устаревших заливок сброшено: ${purged}` : "";
+  console.log(`Индекс обновлён: ${entries.length} записей${suffix}`);
   return 0;
 }
 
@@ -710,6 +746,18 @@ function usage(): number {
   npm run shots -- capture --scenario <id>[,<id>] [options]
   npm run shots -- store --out <dir> [--run <dir>]
   npm run shots -- index
+  npm run shots -- exam-static [--file <png>...] [--shard <i>/<n>] [--canary-only] [--hard]
+
+Опции exam-static (статический экзамен закоммиченного реестра, CI-контур):
+  --file <png>         кадр реестра (повторяемо или через запятую); без --file — весь реестр
+  --shard <i>/<n>      шард по сценариям для матрицы ночного прогона
+  --canary             добавить статическую canary-выборку (canary-fixtures)
+  --canary-only        только canary-выборка (пустая PR-выборка)
+  --hard               падать на жёстких находках (по умолчанию информационный режим)
+  --hard-margin <n>    запас жёсткого яруса над порогами вопросов
+  --choice-hard        несовпадение choice — жёсткая находка
+  --concurrency <n>    параллельных вызовов модели (калибровка; CI — 1)
+  --allow-empty        пустая выборка — успешный no-op (матричные шарды)
 
 Опция coverage --run сверяет инвентарь с манифестами прогона: печать harness в байтах PNG против HEAD по родству и между кадрами, sha256 файла, отрицательные записи. Поле commit в манифесте информационное.
 Команда store копирует PNG прогона в docs/ui-screenshots/images под стабильными именами — кадрам нужен диф в PR (разовый локальный прогон).
@@ -755,6 +803,11 @@ async function main(): Promise<number> {
         return await storeCommand(parseOptions(rest));
       case "capture":
         return await captureCommand(parseOptions(rest));
+      case "exam-static":
+        return await examStaticCommand(parseOptions(rest), {
+          end2endRoot,
+          repoRoot,
+        });
       case "index":
         return await indexCommand();
       default:

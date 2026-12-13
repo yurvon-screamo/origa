@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "lesson-acquaintance-word-reading",
+  "screen": "word-presentation",
+  "route": "/lesson",
+  "viewport": "mobile",
+  "locale": "ru-RU",
+  "width": 390,
+  "height": 844,
+  "fullPage": false,
+  "bytes": 109321,
+  "sha256": "f10f61269f9b4274266f1225a67182a47358618f0c51670b01878f48d4146820",
+  "capturedAt": "2026-12-11T14:20:50.005Z",
+  "commit": "d0672a7f3e688a9ed061a9f0720276040639e8cf",
+  "baseURL": "http://localhost:1699",
+  "cdnBaseUrl": "http://localhost:8359",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1982/lesson-acquaintance-word-reading--word-presentation--mobile-f10f6126.png",
+  "uploadedSha256": "f10f61269f9b4274266f1225a67182a47358618f0c51670b01878f48d4146820",
+  "uploadedAt": "2026-12-11T14:20:53.307Z"
+}

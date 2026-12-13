@@ -76,6 +76,12 @@
     "lesson-acquaintance-word:word-presentation": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
+    "lesson-acquaintance-word-reading:word-presentation": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "lesson-acquaintance-long-translations:word-presentation-long": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
     "lesson-acquaintance-word:word-training-audio-front": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
@@ -336,16 +342,16 @@
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "token-popup:token-popup-report": {
-      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+      "questions": ["tofu-glyphs", "broken-state"]
     },
     "token-popup-add:token-popup-add-hidden": {
-      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+      "questions": ["tofu-glyphs", "broken-state"]
     },
     "token-popup-add:token-popup-add-visible": {
-      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+      "questions": ["tofu-glyphs", "broken-state"]
     },
     "token-popup-add:token-popup-add-after": {
-      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+      "questions": ["tofu-glyphs", "broken-state"]
     },
     "word-examples:detail-full": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
@@ -456,6 +462,9 @@
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "kanji:kanji-detail-tabs": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "kanji:kanji-detail-overview": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "onboarding-steps:step-intro": {

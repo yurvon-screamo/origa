@@ -1,6 +1,6 @@
 use super::super::shared::{
     CardStatus, DeleteRequest, create_delete_callback, create_mark_as_known_callback,
-    format_answer_text,
+    format_answer_text, split_gloss_senses,
 };
 use crate::i18n::use_i18n;
 use crate::repository::HybridUserRepository;
@@ -360,9 +360,12 @@ pub fn CountersDetail() -> impl IntoView {
                                                         text=word.clone()
                                                         known_kanji=HashSet::new()
                                                     />
-                                                    <p class="mt-1 text-left font-mono text-[var(--fg-muted)]">
-                                                        {meaning}
-                                                    </p>
+                                                    <ul class="mt-1 text-left font-mono text-[var(--fg-muted)] list-none">
+                                                        {split_gloss_senses(&meaning)
+                                                            .into_iter()
+                                                            .map(|sense| view! { <li>{sense}</li> })
+                                                            .collect_view()}
+                                                    </ul>
                                                 </div>
                                             }
                                         }
