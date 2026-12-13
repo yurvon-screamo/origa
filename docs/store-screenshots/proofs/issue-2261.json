@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "bc29b953ee9625b6ec4751eb3549e1e515b88d2c",
-  "baseCommit": "e34653975e75727bc55ae86b3a8a654838d7b1c7",
-  "capturedAt": "2026-12-12T23:51:37.817Z",
+  "captureCommit": "2d8bb275153b989af91d2f1e0eba465698e6c07d",
+  "baseCommit": "73626724d984c42919fe60a6778a13df5459c07c",
+  "capturedAt": "2026-12-13T00:01:15.108Z",
   "frames": {
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": false,
@@ -99,11 +99,11 @@
     },
     "onboarding-steps--step-summary--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "a9cda23c47b5fec21d9c03afd750a69e10ae172605bb9a2b69d3f67927a5d85e"
+      "pixelDigest": "11c054c73c815c181f9effe5d87054bd746eb158dbb421962502c86000d81621"
     },
     "onboarding-steps--step-summary--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "8e440184a27c0d42ba7eb58ad12c5d19a40d730e1bd169c5e0b3ad0921141f7d"
+      "pixelDigest": "941027dd53f7acc8acb64039b00ed53827f4735e28e1b07bc654bea10ae1ae28"
     },
     "sets--sets-filters--desktop--ru-RU": {
       "changed": false,
@@ -115,19 +115,19 @@
     },
     "sets--sets-import-found--desktop--ru-RU": {
       "changed": false,
-      "pixelDigest": "51aab9acb34859cef72437a7fc884da5f4760ea1099c891b7d60cdc8b2b2dd73"
+      "pixelDigest": "107e821c2a6c5d4385fa31fa52431b091a28ab1c5639a1947c5f1e49e08dbc1d"
     },
     "sets--sets-import-found--mobile--ru-RU": {
       "changed": false,
-      "pixelDigest": "8ccef727f28af46029607345072d843414e6fd6ffe769891662dbf7ac0c23bad"
+      "pixelDigest": "980104a5857e033de2e372286bdf46ca91723ee360c09474814655733444cdbb"
     },
     "sets--sets-list--desktop--ru-RU": {
       "changed": false,
-      "pixelDigest": "a8f0137adfd70e8742dcc858dfdd9d2235db5d1d0040967707d71de5328e1b3f"
+      "pixelDigest": "ecc2d60b7aaf02a55ba67584839b022f69139ea64c11e503603454f0f467ddfa"
     },
     "sets--sets-list--mobile--ru-RU": {
       "changed": false,
-      "pixelDigest": "427476e49983aa2a31c2c242d7a9c89f7eede2577a275c1bf8ed82069a2f7804"
+      "pixelDigest": "6dd47f1c5b04cc25f3ec6b2fb36ec35c276e52fa1e593f1debdc894d18f375ed"
     },
     "words--words--desktop--en-US": {
       "changed": false,
