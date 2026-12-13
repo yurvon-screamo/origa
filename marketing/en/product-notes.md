@@ -9,7 +9,7 @@
 - OCR on-device; audio-file transcription on-device on the web, Windows, Linux, iOS and Android (macOS uses the system speech service); live microphone uses the OS service on macOS/iOS/Android and Whisper WASM elsewhere; offline-first after first sign-in + content download.
 - Stack: Rust 2024, Leptos 0.8 (WASM UI + SSR landing), Tauri v2 (desktop+mobile).
 - 200,000+ phrases from native content (visual novels, anime) with original voice acting; N+1 phrase selection.
-- Platforms: Web, Windows (exe/MSIX), Linux (deb/rpm/AUR `origa-bin`), macOS (MAS), iOS (App Store), Android (RuStore + apk).
+- Platforms: Web, Windows (exe/MSIX), Linux (deb/rpm), macOS (MAS), iOS (App Store), Android (RuStore + apk).
 - UI languages: EN, RU, KO, VI (ID/ES planned; TH/MY researched — top-2 JLPT markets).
 - License: BSL 1.1 (not OSI — matters for HN framing; use "source-available", never "open source").
 - Current version: 0.8.0 (counter suffixes); site https://origa.uwuwu.net, web app https://app.origa.uwuwu.net.
