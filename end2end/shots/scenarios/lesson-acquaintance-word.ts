@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 import { answerTrainingForgot } from "../../helpers/lesson.ts";
 import { waitForFontsReady } from "../../helpers/wait.ts";
-import { descriptors } from "../catalog.ts";
+import { descriptors } from "../inventory.gen.ts";
 import type { ShotScenario } from "../scenario.ts";
 import { readStoredUser, writeStoredUser } from "../seed.ts";
 import type { ShotSink } from "../types.ts";

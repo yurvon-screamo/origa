@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { repoRoot } from "../shots/config.ts";
 import { buildStaticInput } from "../shots/coverage-input.ts";
-import { inventory } from "../shots/coverage-inventory.ts";
+import { inventory } from "../shots/inventory.gen.ts";
 import type { ProofContext } from "../shots/coverage-report.ts";
 import {
   checkStatic,
@@ -13,6 +13,7 @@ import {
   provedRows,
   resolveProofFile,
 } from "../shots/coverage.ts";
+import { featureForScenario } from "../shots/frames.ts";
 import { repoImageName, type ShotEntry } from "../shots/manifest.ts";
 
 export interface CommandOptions {
@@ -78,16 +79,17 @@ export async function runStore(
   const entries = (await readManifest(from)).filter(
     (entry) => entry.file !== "",
   );
-  const target = join(repoRoot, "docs/ui-screenshots/images");
-  await mkdir(target, { recursive: true });
+  const target = join(repoRoot, "end2end/documentation/features");
   for (const entry of entries) {
     const source = resolveProofFile(from, entry.file);
     if (source === null) {
       throw new Error(`store: frame outside --out: ${entry.file}`);
     }
-    await copyFile(source, join(target, repoImageName(entry)));
+    const dir = join(target, featureForScenario(entry.scenario), "screenshots");
+    await mkdir(dir, { recursive: true });
+    await copyFile(source, join(dir, repoImageName(entry)));
   }
   console.log(`В репозиторий скопировано кадров: ${entries.length}`);
-  console.log(`Каталог: ${target}`);
+  console.log(`Документационный контур: ${target}`);
   return 0;
 }

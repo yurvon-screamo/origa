@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-import { descriptors } from "../catalog.ts";
+import { descriptors } from "../inventory.gen.ts";
 import type { ShotScenario } from "../scenario.ts";
 
 /** First-run consent: logged in, with the pre-approval script withheld. */

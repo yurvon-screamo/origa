@@ -13,7 +13,7 @@ import {
   type ShotEntry,
 } from "./manifest.ts";
 import { readStoreProof, writeStoreProof } from "./proof.ts";
-import { readRegistry, registryDir } from "./registry.ts";
+import { documentationDir, readFrames } from "./frames.ts";
 import { minimalPng } from "./test-png.ts";
 
 const CAPTURE = "b".repeat(40);
@@ -56,11 +56,11 @@ test("a conflicting proof verdict is refused before any write", async () => {
     git("config", "user.name", "Capture Test");
     git("config", "user.email", "capture@test.local");
     const key = "home--home--desktop--ru-RU";
-    const frameDir = join(root, "docs", "ui-screenshots", "images");
+    const frameDir = join(root, "end2end/documentation/features/home/screenshots");
     await mkdir(frameDir, { recursive: true });
     const baseline = minimalPng(1, 1);
     await writeFile(join(frameDir, `${key}.png`), baseline);
-    git("add", "docs");
+    git("add", "end2end");
     git("commit", "-q", "-m", "base");
     await writeStoreProof(join(root, proofPath), {
       schema: 1,
@@ -109,10 +109,10 @@ test("run entries from another commit are refused before any write", async () =>
     git("config", "user.name", "Capture Test");
     git("config", "user.email", "capture@test.local");
     const key = "home--home--desktop--ru-RU";
-    const frameDir = join(root, "docs", "ui-screenshots", "images");
+    const frameDir = join(root, "end2end/documentation/features/home/screenshots");
     await mkdir(frameDir, { recursive: true });
     await writeFile(join(frameDir, `${key}.png`), minimalPng(1, 1));
-    git("add", "docs");
+    git("add", "end2end");
     git("commit", "-q", "-m", "base");
     const png = stampProof(minimalPng(1, 1), {
       schema: 1,
@@ -161,11 +161,11 @@ test("capture against a base rewrites only the changed frame and proof", async (
     git("config", "user.name", "Capture Test");
     git("config", "user.email", "capture@test.local");
     const key = "home--home--desktop--ru-RU";
-    const frameDir = join(root, "docs", "ui-screenshots", "images");
+    const frameDir = join(root, "end2end/documentation/features/home/screenshots");
     const proofPath = "docs/store-screenshots/proofs/issue-2182.json";
     await mkdir(frameDir, { recursive: true });
     await writeFile(join(frameDir, `${key}.png`), minimalPng(1, 1));
-    git("add", "docs");
+    git("add", "end2end");
     git("commit", "-q", "-m", "base");
     const baseCommit = git("rev-parse", "HEAD");
 
@@ -204,18 +204,18 @@ test("capture against a base rewrites only the changed frame and proof", async (
       await readFile(join(frameDir, "home--changed--desktop--ru-RU.png")),
       different,
     );
-    const registry = await readRegistry(registryDir(root));
+    const frames = await readFrames(documentationDir(root));
     assert.deepEqual(
-      registry.map((row) => row.screen),
-      ["changed"],
+      frames.map((row) => row.screen),
+      ["changed", "home"],
     );
-    assert.equal(registry[0]?.sha256, sha256Hex(different));
-    const index = await readFile(
-      join(root, "docs/ui-screenshots/README.md"),
-      "utf-8",
+    assert.equal(
+      frames.find((row) => row.screen === "changed")?.sha256,
+      sha256Hex(different),
     );
-    assert.match(index, /\| changed \| home \| desktop \| ru-RU \|/);
-    assert.doesNotMatch(index, /\| home \| home \|/);
+    await assert.rejects(
+      readFile(join(root, "docs/ui-screenshots/README.md"), "utf-8"),
+    );
 
     const proof = await readStoreProof(join(root, proofPath));
     assert.equal(proof?.scope, "full");

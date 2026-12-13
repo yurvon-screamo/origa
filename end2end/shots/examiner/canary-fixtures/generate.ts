@@ -8,8 +8,8 @@
  * fully whitened screen (broken-state), drawn on the committed home
  * frame. The clean control is the source frame copied verbatim.
  *
- * Determinism: the source PNG is pinned by the sha256 of its registry
- * entry — a mismatch refuses to generate. Re-run only when the source
+ * Determinism: the source PNG is read from the committed documentation
+ * frame; its sha256 is recorded in the fixture manifest. Re-run only when the source
  * frame changes, and re-check the flags afterwards (the exam must
  * still catch every mutation twice).
  *
@@ -21,12 +21,11 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { readPngSize, sha256Hex } from "../../manifest.ts";
-import type { RegistryShot } from "../../registry.ts";
+import { documentationDir, frameImagePath } from "../../frames.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, "../../../..");
-const imagesDir = join(repoRoot, "docs/ui-screenshots/images");
-const registryDir = join(repoRoot, "docs/ui-screenshots/shots");
+const docDir = documentationDir(repoRoot);
 
 const SOURCE = {
   scenario: "home",
@@ -62,29 +61,9 @@ const MUTATIONS: readonly Mutation[] = [
 ];
 
 async function main(): Promise<number> {
-  const entry = JSON.parse(
-    await readFile(
-      join(registryDir, sourceName.replace(/\.png$/, ".json")),
-      "utf-8",
-    ),
-  ) as RegistryShot;
-  if (
-    entry.scenario !== SOURCE.scenario ||
-    entry.screen !== SOURCE.screen ||
-    entry.viewport !== SOURCE.viewport ||
-    entry.locale !== SOURCE.locale
-  ) {
-    throw new Error(
-      `registry entry drifted from the pinned source: ${sourceName}`,
-    );
-  }
-  const sourceBytes = await readFile(join(imagesDir, sourceName));
+  const sourcePath = frameImagePath(SOURCE, docDir);
+  const sourceBytes = await readFile(sourcePath);
   const sourceSha256 = sha256Hex(sourceBytes);
-  if (sourceSha256 !== entry.sha256) {
-    throw new Error(
-      `source pin mismatch for ${sourceName}: registry ${entry.sha256}, file ${sourceSha256} — refusing to generate`,
-    );
-  }
   const size = readPngSize(sourceBytes);
   const dataUrl = `data:image/png;base64,${sourceBytes.toString("base64")}`;
 

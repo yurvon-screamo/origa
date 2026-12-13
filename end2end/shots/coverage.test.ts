@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { localProofContext } from "../scripts/shots-commands.ts";
 import { repoRoot } from "./config.ts";
 import { buildStaticInput } from "./coverage-input.ts";
-import { inventory } from "./coverage-inventory.ts";
+import { inventory } from "./inventory.gen.ts";
 import {
   checkStatic,
   compareManifest,
@@ -19,13 +19,12 @@ import {
 } from "./coverage.ts";
 import {
   readProof,
-  repoImageName,
   sha256Hex,
   stampProof,
   type ShotEntry,
   type ShotProof,
 } from "./manifest.ts";
-import { readRegistry } from "./registry.ts";
+import { documentationDir, frameImagePath, readFrames } from "./frames.ts";
 import { minimalPng } from "./test-png.ts";
 import type { ViewportTag } from "./viewports.ts";
 
@@ -528,35 +527,27 @@ test("the grammar-detail rows are covered in both viewports", () => {
   assert.ok(answerRow.screens.includes("grammar-practice-complete"));
 });
 
-test("the committed grammar-detail registry proves the three rows", async () => {
-  const images = join(repoRoot, "docs", "ui-screenshots", "images");
-  const registry = await readRegistry(
-    join(repoRoot, "docs", "ui-screenshots", "shots"),
-  );
-  const entries: ShotEntry[] = registry
+test("the committed grammar-detail frames prove the three rows", async () => {
+  const docDir = documentationDir(repoRoot);
+  const frames = await readFrames(docDir);
+  const entries: ShotEntry[] = frames
     .filter((entry) => entry.scenario === "grammar-detail")
     .map((entry) => ({
       ...entry,
       title: entry.scenario,
       viewport: entry.viewport as ViewportTag,
-      file: join(
-        images,
-        repoImageName({ ...entry, viewport: entry.viewport as ViewportTag }),
-      ),
+      file: frameImagePath(entry, docDir),
     }));
   // The unit suite has no reliable git ancestry (CI checks out a synthetic
   // merge); HEAD ancestry is the CLI's external fact. Here the stamp itself
   // is the expected commit — every frame must carry the same real proof.
   const first = readProof(
     await readFile(
-      join(
-        images,
-        repoImageName({ ...entries[0], viewport: entries[0].viewport }),
-      ),
+      frameImagePath(entries[0], docDir),
     ),
   );
   assert.ok(first, "the committed frame carries a proof stamp");
-  const base = localProofContext(images);
+  const base = localProofContext(join(docDir, "features/grammar/screenshots"));
   const ctx: ProofContext = {
     ...base,
     expectedCommit: first.commit,

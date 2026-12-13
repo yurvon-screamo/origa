@@ -4,7 +4,7 @@ import {
   USER_RECORD_URL,
   waitForUserRecordWrite,
 } from "../../helpers/syncwait.ts";
-import { descriptors } from "../catalog.ts";
+import { descriptors } from "../inventory.gen.ts";
 import type { ShotScenario } from "../scenario.ts";
 import type { ShotContext, ShotSink } from "../types.ts";
 import { closePopup, gotoSoon, openToken, settlePopup } from "./token-popup.ts";
@@ -26,7 +26,7 @@ import {
  * word's own token is the out-of-deck candidate, and
  * `expectOfferState` fails loudly if that assumption ever breaks; the
  * `after` chain reopens the same page's token in-page. See
- * `docs/ui-screenshots` for the frames.
+ * `end2end/documentation/features/capture/screenshots/` for the frames.
  */
 export const tokenPopupAddScenario: ShotScenario = {
   ...descriptors["token-popup-add"],

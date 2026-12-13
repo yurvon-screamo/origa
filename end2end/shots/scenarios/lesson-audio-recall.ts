@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { waitForVisible } from "../../helpers/wait.ts";
-import { descriptors } from "../catalog.ts";
+import { descriptors } from "../inventory.gen.ts";
 import { pinnedLessonRoute, requiredPin } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
 import { ADVANCES, isVisible } from "./review-body.ts";
