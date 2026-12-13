@@ -1,6 +1,6 @@
 """Regression pins for the store-screenshots-only CI path.
 
-A PR that changes only store screenshots (``docs/ui-screenshots/**`` or
+A PR that changes only store screenshots (``end2end/documentation/**`` or
 ``docs/store-screenshots/**``) requests ``python-tests``; that job waits for
 ``cdn-download``. If ``store_shots`` is missing from ``run_cdn_download``,
 GitHub skips the dependency and cascades the skip into ``python-tests`` even
@@ -30,8 +30,8 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 CI_FILE = _REPO_ROOT / ".github" / "workflows" / "ci.yml"
 STORE_ONLY_CASES = (
     (
-        "docs/ui-screenshots/images/home--home--desktop--ru-RU.png",
-        "docs/ui-screenshots/README.md",
+        "end2end/documentation/features/home/screenshots/home--home--desktop--ru-RU.png",
+        "end2end/documentation/inventory.toml",
     ),
     ("docs/store-screenshots/feature-graphic.png", "docs/store-screenshots/play.png"),
 )
@@ -62,11 +62,11 @@ def test_store_only_delta_seeds_the_artifact_and_keeps_the_suite(files):
         name: evaluate(outputs[name], components, classes, case)
         for name in ("run_cdn_download", "run_python_tests", "run_lint")
     }
-    # A ui-screenshots delta also matches the `examiner` component
-    # (task #2097): the static registry exam reads the same tree.
+    # A documentation delta also matches the `examiner` component
+    # (task #2097): the static exam reads the same tree.
     expected_components = (
         {"store_shots", "examiner"}
-        if files[0].startswith("docs/ui-screenshots/")
+        if files[0].startswith("end2end/documentation/")
         else {"store_shots"}
     )
     assert components == expected_components
@@ -83,9 +83,12 @@ EXAMINER_INPUT_FILES = (
     "end2end/scripts/shots-exam-static.ts",
     "end2end/scripts/shots.ts",
     # Direct runtime imports of the static contour outside examiner/**:
-    # readRegistry (shots-exam-static.ts) and sha256Hex (static.ts) —
+    # readFrames (shots-exam-static.ts) and sha256Hex (static.ts) —
     # review round 3, task #2097.
-    "end2end/shots/registry.ts",
+    "end2end/shots/frames.ts",
+    "end2end/shots/inventory.gen.ts",
+    "end2end/shots/inventory-toml.ts",
+    "end2end/scripts/gen-inventory.ts",
     "end2end/shots/manifest.ts",
     "end2end/shots/examiner/static.ts",
     "end2end/shots/examiner/tiers.ts",

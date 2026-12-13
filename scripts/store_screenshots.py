@@ -32,12 +32,12 @@ from typing import Iterable, Sequence
 from copy import deepcopy
 
 from _store_screenshots_contract import (
-    BASE_IMAGES_RELPATH,
     MANIFEST_RELPATH,
     PROOFS_DIR,
     SCHEMA,
-    SHOT_REGISTRY_RELPATH,
     STORE_DIR,
+    frame_image_path,
+    read_shot,
     load_catalog,
     png_size,
     proof_issues,
@@ -116,6 +116,10 @@ def prepare(root: Path, run_dirs: Sequence[Path] | None) -> int:
         raise ValueError(
             "--run needs at least one manifest.*.json in the given directories"
         )
+    previous_manifest = read_json(root / MANIFEST_RELPATH) if (root / MANIFEST_RELPATH).is_file() else {}
+    previous_entries = {
+        str(e.get("id")): e for e in previous_manifest.get("entries", [])
+    }
     records: list[dict] = []
     for slot in catalog["slots"]:
         key = slot["frame"]
@@ -130,10 +134,13 @@ def prepare(root: Path, run_dirs: Sequence[Path] | None) -> int:
                     f"the run of {key} is from {commit[:8]}, not HEAD {head[:8]}: recapture"
                 )
         else:
-            source = root / BASE_IMAGES_RELPATH / f"{key}.png"
-            shot = read_json(root / SHOT_REGISTRY_RELPATH / f"{key}.json")
-            captured_at = str(shot.get("capturedAt", ""))
-            commit = str(shot.get("commit", ""))
+            source = frame_image_path(root, key)
+            if source is None:
+                raise ValueError(f"no documentation frame for {key}: capture it first")
+            shot = read_shot(root, key) or {}
+            previous_entry = previous_entries.get(str(slot["id"]), {})
+            captured_at = str(previous_entry.get("capturedAt", ""))
+            commit = str(shot.get("commit") or previous_entry.get("commit", ""))
         write_frame(root, slot, source.read_bytes())
         records.append(
             manifest_record(
@@ -184,13 +191,15 @@ def proof_slot_record(root: Path, slot: dict, proof: dict, ctx: dict) -> dict:
                 )
             captured_at = str(entry.get("capturedAt", ""))
         else:
-            source = root / BASE_IMAGES_RELPATH / f"{key}.png"
-            shot = read_json(root / SHOT_REGISTRY_RELPATH / f"{key}.json")
+            source = frame_image_path(root, key)
+            if source is None:
+                raise ValueError(f"no documentation frame for {key}: capture it first")
+            shot = read_shot(root, key) or {}
             if str(shot.get("commit", "")) != proof["captureCommit"]:
                 raise ValueError(
                     f"the tracked frame {key} is not from the proof capture commit"
                 )
-            captured_at = str(shot.get("capturedAt", ""))
+            captured_at = str(base_entries.get(str(slot["id"]), {}).get("capturedAt", ""))
         write_frame(root, slot, source.read_bytes())
         if pixel_digest(root / STORE_DIR / slot["file"]) != verdict["pixelDigest"]:
             raise ValueError(f"frame {key} differs from its proof pixelDigest")

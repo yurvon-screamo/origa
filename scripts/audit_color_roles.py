@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Audit UI frame colors against palette roles (60-30-10 operational metric).
 
-For every screenshot in the shots registry, classify each pixel (via the
+For every screenshot in the documentation contour, classify each pixel (via the
 ImageMagick histogram) to the nearest palette token by Euclidean RGB
 distance and report role shares with explicit denominators:
 
@@ -19,10 +19,10 @@ their shares are not comparable with viewport frames of the same screen.
 Usage:
     python3 scripts/audit_color_roles.py --out /tmp/audit.json --md /tmp/audit.md
 
-The registry is mixed-provenance (frames captured on many commits), so meta
+The contour is mixed-provenance (frames captured on many commits), so meta
 deliberately carries no single capture commit: the per-frame ``commit`` field
-in each record is the provenance. A missing or empty registry directory is a
-loud error, never a zero-frame report.
+(from the proof stamp) is the provenance. A missing or empty documentation
+directory is a loud error, never a zero-frame report.
 """
 
 from __future__ import annotations
@@ -218,51 +218,43 @@ def histogram_entries(png: Path, tool: str) -> list[tuple[tuple[int, int, int], 
     return parse_histogram_output(proc.stdout)
 
 
-# Registry record contract: every shots/*.json record must carry these fields.
-# fullPage in particular has no safe default: a missing flag would silently
-# pull fullPage frames into the viewport aggregates.
-REQUIRED_RECORD_FIELDS = (
-    "scenario",
-    "screen",
-    "viewport",
-    "locale",
-    "route",
-    "commit",
-    "fullPage",
-)
+def build_report(doc_dir: Path, tool: str) -> dict:
+    """Audit every documentation frame under <doc>/features/*/screenshots/.
 
+    Frame facts are derived from the PNG file name (scenario/screen/
+    viewport/locale), the proof stamp (commit) and the PNG size (fullPage
+    when taller than the viewport) — the JSON registry is gone (uwuwu#1844).
+    """
+    from _store_screenshots_png import png_size, read_proof
 
-def build_report(shots_dir: Path, images_dir: Path, tool: str) -> dict:
-    if not shots_dir.is_dir():
-        raise SystemExit(f"shots registry directory not found: {shots_dir}")
-    if not images_dir.is_dir():
-        raise SystemExit(f"images directory not found: {images_dir}")
-    record_paths = sorted(shots_dir.glob("*.json"))
-    if not record_paths:
-        raise SystemExit(f"shots registry is empty (no *.json records): {shots_dir}")
+    features_dir = doc_dir / "features"
+    if not doc_dir.is_dir() or not features_dir.is_dir():
+        raise SystemExit(f"documentation directory not found: {doc_dir}")
+    png_paths = sorted(features_dir.glob("*/screenshots/*.png"))
+    if not png_paths:
+        raise SystemExit(f"documentation contour is empty (no frames): {doc_dir}")
+    viewport_heights = {"desktop": 800, "mobile": 844, "mobile-short": 400}
     records = []
-    for record_path in record_paths:
-        record = json.loads(record_path.read_text(encoding="utf-8"))
-        missing = [f for f in REQUIRED_RECORD_FIELDS if f not in record]
-        if missing:
-            raise SystemExit(
-                f"registry record {record_path.name} misses required fields: "
-                + ", ".join(missing)
-            )
-        png = images_dir / (record_path.stem + ".png")
-        if not png.exists():
-            raise SystemExit(f"missing image for registry record: {png}")
+    for png in png_paths:
+        parts = png.stem.split("--")
+        if len(parts) < 4:
+            continue
+        scenario, screen = parts[0], "--".join(parts[1:-2])
+        viewport, locale = parts[-2], parts[-1]
+        proof = read_proof(png)
+        _, height = png_size(png)
+        full_page = height > viewport_heights.get(viewport, height)
         metrics = classify_histogram(histogram_entries(png, tool))
         records.append(
             {
                 "file": png.name,
-                "scenario": record["scenario"],
-                "screen": record["screen"],
-                "viewport": record["viewport"],
-                "locale": record["locale"],
-                "route": record["route"],
-                "commit": record["commit"],
-                "fullPage": bool(record["fullPage"]),
+                "scenario": scenario,
+                "screen": screen,
+                "viewport": viewport,
+                "locale": locale,
+                "route": "",
+                "commit": proof["commit"] if proof else "",
+                "fullPage": full_page,
                 **metrics,
             }
         )
@@ -312,17 +304,14 @@ def render_markdown(report: dict) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--shots-dir", type=Path, default=Path("docs/ui-screenshots/shots")
-    )
-    parser.add_argument(
-        "--images-dir", type=Path, default=Path("docs/ui-screenshots/images")
+        "--doc-dir", type=Path, default=Path("end2end/documentation")
     )
     parser.add_argument("--out", type=Path, default=None, help="JSON output path")
     parser.add_argument("--md", type=Path, default=None, help="markdown output path")
     args = parser.parse_args(argv)
 
     tool = find_tool()
-    report = build_report(args.shots_dir, args.images_dir, tool)
+    report = build_report(args.doc_dir, tool)
     payload = json.dumps(report, ensure_ascii=False, indent=1, sort_keys=True) + "\n"
     if args.out:
         args.out.write_text(payload, encoding="utf-8")

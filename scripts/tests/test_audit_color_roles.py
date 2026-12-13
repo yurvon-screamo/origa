@@ -19,7 +19,9 @@ import pytest
 import audit_color_roles as audit
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-PROBE_DIR = REPO_ROOT / "docs" / "ui-screenshots" / "images"
+PROBE_DIR = (
+    REPO_ROOT / "end2end" / "documentation" / "features" / "lesson" / "screenshots"
+)
 PROBE_DESKTOP = (
     PROBE_DIR / "acquaintance-counter-slide--counter-presentation--desktop--ru-RU.png"
 )
@@ -180,16 +182,15 @@ def test_flag_boundaries_are_pinned():
     assert "V3" in m["flags"]
 
 
-def test_build_report_refuses_missing_registry_dir(tmp_path):
+def test_build_report_refuses_missing_doc_dir(tmp_path):
     with pytest.raises(SystemExit, match="not found"):
-        audit.build_report(tmp_path / "nope", tmp_path, "magick")
+        audit.build_report(tmp_path / "nope", "magick")
 
 
-def test_build_report_refuses_empty_registry_dir(tmp_path):
-    shots = tmp_path / "shots"
-    shots.mkdir()
+def test_build_report_refuses_empty_doc_dir(tmp_path):
+    (tmp_path / "features").mkdir()
     with pytest.raises(SystemExit, match="empty"):
-        audit.build_report(shots, tmp_path, "magick")
+        audit.build_report(tmp_path, "magick")
 
 
 def test_palette_tokens_match_input_css():
@@ -257,22 +258,3 @@ def test_find_tool_refuses_silently_missing_imagemagick(monkeypatch):
     monkeypatch.setattr(audit.shutil, "which", lambda _name: None)
     with pytest.raises(SystemExit, match="ImageMagick not found"):
         audit.find_tool()
-
-
-def test_build_report_refuses_record_missing_required_field(tmp_path):
-    import json
-
-    shots = tmp_path / "shots"
-    shots.mkdir()
-    record = {
-        "scenario": "s",
-        "screen": "x",
-        "viewport": "desktop",
-        "locale": "ru-RU",
-        "route": "/",
-        "commit": "abc",
-        # fullPage deliberately absent: no safe default exists for it.
-    }
-    (shots / "one.json").write_text(json.dumps(record), encoding="utf-8")
-    with pytest.raises(SystemExit, match="fullPage"):
-        audit.build_report(shots, tmp_path, "magick")
