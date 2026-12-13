@@ -14,7 +14,7 @@
   "commit": "2a9268f5211703badf5258e8165e5c17b876ca64",
   "baseURL": "http://localhost:1891",
   "cdnBaseUrl": "http://localhost:8551",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/onboarding-steps--step-summary--desktop-96897dbf.png",
+  "uploadedSha256": "96897dbf3b6cc82828dac3bc59d21d7c1089951388ba039cbe2d48160df43d4a",
+  "uploadedAt": "2026-12-08T03:42:48.665Z"
 }

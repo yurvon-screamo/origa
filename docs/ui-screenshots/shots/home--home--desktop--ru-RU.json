@@ -14,7 +14,7 @@
   "commit": "52125f9fb149bc1edda5faa2758caaece33bacf3",
   "baseURL": "http://localhost:2698",
   "cdnBaseUrl": "http://localhost:9358",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/home--home--desktop-9e838e95.png",
+  "uploadedSha256": "9e838e95f7ed68fef9d18c66bfca5ff9464a54043463a053ef457f1766cb7b62",
+  "uploadedAt": "2026-12-08T03:42:38.818Z"
 }

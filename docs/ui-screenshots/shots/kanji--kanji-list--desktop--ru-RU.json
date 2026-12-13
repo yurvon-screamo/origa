@@ -14,7 +14,7 @@
   "commit": "974540d63f4751794ed46fb26dd82a4551844ef9",
   "baseURL": "http://localhost:2494",
   "cdnBaseUrl": "http://localhost:9154",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/kanji--kanji-list--desktop-0cc6a930.png",
+  "uploadedSha256": "0cc6a930a44b6f6cc190cd6af6fa409bad94313dd6f4505f616b734cedd1c91a",
+  "uploadedAt": "2026-12-08T03:42:40.814Z"
 }

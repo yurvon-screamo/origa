@@ -14,7 +14,7 @@
   "commit": "9d9ec5d4b8e755d144f7d94696dc9e00e2cbd0e6",
   "baseURL": "http://localhost:2302",
   "cdnBaseUrl": "http://localhost:8962",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/onboarding-steps--step-jlpt--mobile-6a56d0af.png",
+  "uploadedSha256": "6a56d0af10e1805355f2ce11ba419864bfdd5d28fe16731e02261e84de11fdcd",
+  "uploadedAt": "2026-12-08T03:42:50.745Z"
 }
