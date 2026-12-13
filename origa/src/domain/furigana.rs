@@ -353,6 +353,72 @@ mod tests {
         assert!(segments.iter().any(|s| s.has_reading()));
     }
 
+    /// Real-corpus furigana store built from the local JmdictFurigana.txt.
+    /// `init_real_dictionaries` does not load the furigana dictionary and
+    /// the process-global slot may already carry an embedded test fixture
+    /// without the word under test — so corpus pins build their own store
+    /// and call the resolver directly. Skips (locally) when unseeded.
+    fn real_furigana_store() -> Option<FuriganaStore> {
+        let path = crate::corpus::cdn_dir().join("dictionaries/JmdictFurigana.txt");
+        if crate::corpus::corpus_absent(&path, "JmdictFurigana dictionary") {
+            return None;
+        }
+        let content = std::fs::read_to_string(&path).expect("JmdictFurigana read (probed above)");
+        Some(FuriganaStore::Owned(
+            crate::dictionary::furigana_dict::FuriganaDictionary::from_text(&content)
+                .expect("JmdictFurigana parses"),
+        ))
+    }
+
+    /// uwuwu#1982: the question side of the 敵 card must teach てき, not the
+    /// dictionary's first entry かたき — the example's context pairs already
+    /// read てき (ADR-084), so the card contradicted itself.
+    #[test]
+    fn teki_word_single_reading_is_teki() {
+        let Some(dict) = real_furigana_store() else {
+            return;
+        };
+
+        let span = annotate_single_word("敵", &dict).expect("敵 is in JmdictFurigana");
+
+        assert_eq!(span.reading.as_deref(), Some("てき"), "span: {span:?}");
+    }
+
+    /// uwuwu#1982 slice 2: the resolver reading for 敵 must hit the
+    /// composite pitch-audio key 敵|てき in the real index, not fall back
+    /// to the bare word clip.
+    #[test]
+    fn teki_word_pitch_lookup_hits_composite_key() {
+        let Some(dict) = real_furigana_store() else {
+            return;
+        };
+        let pitch_path = crate::corpus::cdn_dir().join("pitch/index.json");
+        if crate::corpus::corpus_absent(&pitch_path, "pitch audio index") {
+            return;
+        }
+        let pitch_json = std::fs::read_to_string(&pitch_path).expect("pitch index (probed above)");
+        let index = crate::dictionary::pitch_audio::PitchAudioIndex::from_json(&pitch_json)
+            .expect("pitch index parses");
+
+        let span = annotate_single_word("敵", &dict).expect("敵 is in JmdictFurigana");
+        let reading_hira = crate::domain::katakana_to_hiragana(
+            span.reading.as_deref().expect("敵 resolves a reading"),
+        );
+        let entry = index
+            .find_audio_for_reading("敵", &reading_hira)
+            .expect("pitch entry for 敵");
+        let composite = index
+            .get_entry("敵|てき")
+            .expect("composite key 敵|てき exists in the real pitch index");
+        assert_eq!(
+            entry.file(),
+            composite.file(),
+            "resolver reading {reading_hira} must hit the composite clip, \
+             got bare-word fallback {:?}",
+            index.get_entry("敵").map(|e| e.file())
+        );
+    }
+
     #[test]
     fn should_furiganize_hiragana_without_reading() {
         crate::corpus::real_dictionaries_or_skip!();

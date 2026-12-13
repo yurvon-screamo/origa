@@ -310,6 +310,17 @@ button .kbd-hint {
   border-color: var(--accent-olive);
 }
 
+/* Import button stays readable while disabled during the import run:
+   the global 0.4 opacity leaves the olive label unreadable (2261). */
+.onboarding-import-btn:disabled {
+  opacity: 0.75;
+}
+
+.onboarding-import-progress {
+  width: 260px;
+  max-width: 100%;
+}
+
 .btn-ghost {
   background: transparent;
   border-color: transparent;
@@ -872,14 +883,10 @@ button .kbd-hint {
   flex-direction: column;
 }
 
-/* Декоративная тень в стиле твоего приложения */
-.drawer-content::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  background: var(--bg-aged);
-  border: 1px solid var(--border-dark);
-}
+/* A hard-offset pseudo frame cannot live here: a drawer is pinned to the
+   viewport edges, so every outward offset lands outside the screen and its
+   lower line cuts through the pinned footer. The drawer's own border is the
+   single frame; the border still reads as paper against the backdrop. */
 
 /* Мобильная версия: выезжает снизу, 80% высоты */
 @media (max-width: 639px) {
@@ -890,14 +897,9 @@ button .kbd-hint {
     height: 80%;
     border-bottom: none;
     animation: drawerSlideInBottom 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-  }
-
-  .drawer-content::after {
-    top: -8px;
-    left: 8px;
-    right: -8px;
-    height: 100%;
+    /* ADR-026 floor: the last tile row and the pinned footer must clear
+       the gesture area even when the browser reports a zero inset. */
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), 16px);
   }
 }
 
@@ -911,13 +913,6 @@ button .kbd-hint {
     max-width: 800px;
     border-right: none;
     animation: drawerSlideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  }
-
-  .drawer-content::after {
-    top: 8px;
-    left: -8px;
-    bottom: -8px;
-    width: 100%;
   }
 }
 
@@ -940,7 +935,7 @@ button .kbd-hint {
 .drawer-footer {
   flex-shrink: 0;
   margin-top: 16px;
-  padding: 16px 0 8px;
+  padding: 16px 0;
   border-top: 1px solid var(--border-dark);
 }
 
@@ -1252,7 +1247,7 @@ button .kbd-hint {
 .stepper {
   display: flex;
   align-items: center;
-  gap: 0;
+  gap: 4px;
   width: 100%;
 }
 
@@ -1264,8 +1259,8 @@ button .kbd-hint {
 }
 
 .stepper-number {
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
   border: 1px solid var(--border-dark);
   display: flex;
   align-items: center;
@@ -3748,8 +3743,21 @@ rt {
 
 /* Stepper */
 @media (min-width: 1280px) {
+  .stepper {
+    gap: 8px;
+  }
+
+  .stepper-number {
+    width: 36px;
+    height: 36px;
+  }
+
   .stepper-label {
     display: block;
+  }
+
+  .stepper-line {
+    min-width: 8px;
   }
 }
 
@@ -5028,17 +5036,25 @@ rt {
   background: var(--bg-warm);
 }
 
-.jlpt-option-radio {
-  border: 1px solid var(--border-dark);
+/* The native radio stays focusable (arrow-key group navigation): hide it
+   with the sr-only clip instead of the radio-container `display: none`,
+   which would remove it from the tab order (2261). */
+.jlpt-option input.jlpt-option-input {
+  display: block;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
-.jlpt-option.selected .jlpt-option-radio {
-  border: 1px solid var(--accent-olive);
-}
-
-.jlpt-option-radio-check {
-  inset: 3px;
-  background: var(--fg-black);
+.jlpt-option input.jlpt-option-input:focus-visible + .radio-box {
+  outline: 2px solid var(--accent-olive);
+  outline-offset: 2px;
 }
 
 /* CardActionBar */
@@ -5988,11 +6004,13 @@ rt {
   color: var(--fg-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.2;
   margin-top: 4px;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .kanji-grid-tile-check {
@@ -6181,11 +6199,13 @@ rt {
   color: var(--fg-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.2;
   margin-top: 4px;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .counter-grid-tile-check {

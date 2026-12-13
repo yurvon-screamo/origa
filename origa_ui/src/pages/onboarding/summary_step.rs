@@ -71,7 +71,10 @@ fn get_type_icon(set_type: &str) -> Option<String> {
 }
 
 #[component]
-pub fn SummaryStep(#[prop(optional, into)] test_id: Signal<String>) -> impl IntoView {
+pub fn SummaryStep(
+    #[prop(optional, into)] is_importing: Signal<bool>,
+    #[prop(optional, into)] test_id: Signal<String>,
+) -> impl IntoView {
     let i18n = use_i18n();
     let test_id_val = move || {
         let val = test_id.get();
@@ -132,7 +135,14 @@ pub fn SummaryStep(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
         <div class="summary-step" data-testid=test_id_val>
             <div class="text-center mb-6">
                 <Text size=TextSize::Large variant=TypographyVariant::Primary test_id=Signal::derive(|| "summary-step-title".to_string())>
-                    {t!(i18n, onboarding.summary.title)}
+                    {move || {
+                        let summary = i18n.get_keys().onboarding().summary();
+                        if is_importing.get() {
+                            summary.importing_title().inner().to_string()
+                        } else {
+                            summary.title().inner().to_string()
+                        }
+                    }}
                 </Text>
                 <div class="mt-2">
                     <Text size=TextSize::Default variant=TypographyVariant::Muted test_id=Signal::derive(|| "summary-step-stats".to_string())>

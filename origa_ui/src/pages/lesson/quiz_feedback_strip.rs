@@ -4,7 +4,7 @@ use leptos::prelude::*;
 use std::collections::HashSet;
 
 use super::quiz_ledger::{LedgerRow, LedgerRowKind, LedgerVerdict};
-use super::quiz_ledger_labels::{row_label, verdict_label};
+use super::quiz_ledger_labels::{reading_tag_label, row_label, verdict_label};
 
 /// The quiz feedback strip — the structured answer ledger below the
 /// lesson card (task 3SekkMiYYW, direction B): an aged-paper band with
@@ -128,10 +128,14 @@ fn LedgerTableRow(
     } else {
         format!("background: {mark_color}; color: var(--bg-paper)")
     };
+    // The tag is localized (ON/KUN -> the locale's reading term, uwuwu#2265)
+    // and deliberately NOT uppercased: CSS `uppercase` would mangle the
+    // RU term «онъёми» into «ОНЪЁМИ».
     let tag_view = tag.map(|t| {
+        let label = reading_tag_label(i18n, &t);
         view! {
-            <span class="text-[10px] font-mono uppercase tracking-[0.1em] px-1.5 py-0.5 border border-[var(--border-dark)] text-[var(--fg-muted)]">
-                {t}
+            <span class="text-[10px] font-mono tracking-[0.1em] px-1.5 py-0.5 border border-[var(--border-dark)] text-[var(--fg-muted)]">
+                {label}
             </span>
         }
             .into_any()
