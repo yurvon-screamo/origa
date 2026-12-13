@@ -18,9 +18,8 @@ pub fn CounterItem(
 
     let is_known = known_counters.contains(counter_entry.suffix());
 
-    let first_meaning = Memo::new(move |_| {
-        let gloss = origa::dictionary::counters::gloss_for(counter_entry, native_language.get());
-        truncate_meaning(gloss, 12)
+    let description = Memo::new(move |_| {
+        origa::dictionary::counters::gloss_for(counter_entry, native_language.get()).to_string()
     });
 
     view! {
@@ -54,23 +53,10 @@ pub fn CounterItem(
             } else {
                 "counter-grid-tile-char"
             }}>{counter_entry.suffix()}</span>
-            <span class="counter-grid-tile-meaning">{move || first_meaning.get()}</span>
+            <span class="counter-grid-tile-meaning">{move || description.get()}</span>
             <Show when=move || is_selected.get()>
                 <span class="counter-grid-tile-check">"✓"</span>
             </Show>
         </div>
-    }
-}
-
-/// Однострочное превью глоссы — зеркало `truncate_meaning` кандзи-плитки.
-fn truncate_meaning(text: &str, max_len: usize) -> String {
-    if text.len() <= max_len {
-        text.to_string()
-    } else {
-        let mut end = max_len;
-        while !text.is_char_boundary(end) && end > 0 {
-            end -= 1;
-        }
-        format!("{}…", &text[..end])
     }
 }
