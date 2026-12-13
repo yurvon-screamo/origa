@@ -1,5 +1,6 @@
 use crate::domain::{Card, OrigaError, VocabularyCard};
 use crate::traits::UserRepository;
+use crate::use_cases::anki_identity::collapse_pending_cards;
 use rusqlite::Connection;
 use serde_json::Value;
 use std::io::{Cursor, Read};
@@ -127,24 +128,29 @@ impl<'a, R: UserRepository> ImportAnkiPackUseCase<'a, R> {
         // local user, so the unclosed bracket has no effect).
         user.begin_bulk_import();
 
+        let mut pending: Vec<VocabularyCard> = Vec::new();
         for anki_card in cards {
             let question = anki_card.word.clone();
             let result = VocabularyCard::from_text(&question, user.native_language());
-
-            for vocab_card in result.cards {
-                let card = Card::Vocabulary(vocab_card);
-                match user.create_card(card) {
-                    Ok(_) => total_created += 1,
-                    Err(OrigaError::DuplicateCard { question: q }) => {
-                        debug!(word = %q, "Duplicate card, skipping");
-                        skipped.push(q);
-                    },
-                    Err(e) => return Err(e),
-                }
-            }
+            pending.extend(result.cards);
             for s in &result.skipped_no_translation {
                 warn!(word = %s, "Translation not found, skipping");
                 skipped.push(s.clone());
+            }
+        }
+
+        // Whole-pack identity collapse: a pack that carries both the base
+        // and the い-form of one word yields one canonical card.
+        let (pending, dropped) = collapse_pending_cards(pending);
+        skipped.extend(dropped);
+        for vocab_card in pending {
+            match user.create_card(Card::Vocabulary(vocab_card)) {
+                Ok(_) => total_created += 1,
+                Err(OrigaError::DuplicateCard { question: q }) => {
+                    debug!(word = %q, "Duplicate card, skipping");
+                    skipped.push(q);
+                },
+                Err(e) => return Err(e),
             }
         }
 

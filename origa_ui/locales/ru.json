@@ -32,6 +32,7 @@
     "processing": "Обработка...",
     "tooltip_known": "Уже в словаре",
     "tooltip_new": "Новое слово",
+    "tooltip_duplicate_in_input": "Другая форма этого слова уже есть во вводе",
     "language_aria_label": "Выберите язык",
     "more_details": "Подробнее",
     "username_placeholder": "Как вас зовут?",

@@ -1,3 +1,4 @@
+use super::selection_duplicates::mark_selection_duplicates;
 use super::writing_forms::{hiragana_reading, lemma_forms, verb_forms};
 use super::writing_list::is_writing_list_mode;
 use crate::{
@@ -19,6 +20,11 @@ pub struct AnalyzedWord {
     /// не словарным словом. UI маркирует строку бейджем типа.
     #[serde(default)]
     pub is_counter: bool,
+    /// Строка — не представитель своей семьи в этом вводе: семейство уже
+    /// заведено другой строкой (青 при 青い). Счётные строки в проход не
+    /// входят — суффикс 人 и слово 人 живут разными картами.
+    #[serde(default)]
+    pub duplicate_in_selection: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -224,6 +230,7 @@ impl<'a, R: UserRepository> AnalyzeTextForCardsUseCase<'a, R> {
                 is_known: knowledge.is_known,
                 meaning: knowledge.meaning,
                 is_counter: false,
+                duplicate_in_selection: false,
             });
         }
 
@@ -267,8 +274,11 @@ impl<'a, R: UserRepository> AnalyzeTextForCardsUseCase<'a, R> {
                 is_known: user_knows_counter(&user, &suffix),
                 meaning: Some(meaning),
                 is_counter: true,
+                duplicate_in_selection: false,
             });
         }
+
+        mark_selection_duplicates(&mut words);
 
         let total_found = words.len();
         let known_count = words.iter().filter(|w| w.is_known).count();
