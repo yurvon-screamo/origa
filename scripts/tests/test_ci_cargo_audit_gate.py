@@ -147,18 +147,33 @@ def test_config_only_pr_triggers_run_cargo_audit():
     assert evaluate(expr, components, classes, case) is True
 
 
+def _continue_on_error_disabled(node: dict) -> bool:
+    """True when continue-on-error is absent or explicitly false.
+
+    Normalized across spellings: YAML parses bare `true` to bool, but
+    `"true"` and `${{ true }}` arrive as strings — GitHub treats those
+    as enabled too, so only None / False / "false" count as disabled.
+    """
+    value = node.get("continue-on-error")
+    return (
+        value is None
+        or value is False
+        or (isinstance(value, str) and value.strip().lower() == "false")
+    )
+
+
 def test_audit_job_is_fail_closed():
-    """No continue-on-error at job or step level.
+    """No continue-on-error at job or step level, in any spelling.
 
     With it, a red `cargo audit` surfaces as `success` in
     needs.cargo-audit.result: the gate passes and NFT-1 is dead while
     every other pin stays green.
     """
-    assert _job().get("continue-on-error") is not True, (
-        "the cargo-audit job must not carry continue-on-error: true"
+    assert _continue_on_error_disabled(_job()), (
+        "the cargo-audit job must not enable continue-on-error (any spelling)"
     )
-    assert _step("Audit dependencies").get("continue-on-error") is not True, (
-        "the audit step must not carry continue-on-error: true"
+    assert _continue_on_error_disabled(_step("Audit dependencies")), (
+        "the audit step must not enable continue-on-error (any spelling)"
     )
 
 
