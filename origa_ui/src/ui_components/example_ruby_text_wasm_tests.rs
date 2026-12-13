@@ -189,7 +189,7 @@ async fn teki_word_and_example_readings_agree() {
         .unwrap()
         .inner_html();
     assert!(
-        question_html.contains("<rt class=\"furigana-rt\">テキ</rt>"),
+        question_html.contains("<rt class=\"furigana-rt furigana-rt-50\">テキ</rt>"),
         "question side must teach テキ; got: {question_html}"
     );
     assert!(
@@ -203,7 +203,7 @@ async fn teki_word_and_example_readings_agree() {
         .unwrap()
         .inner_html();
     assert!(
-        example_html.contains("<rt class=\"furigana-rt\">テキ</rt>"),
+        example_html.contains("<rt class=\"furigana-rt furigana-rt-50\">テキ</rt>"),
         "example context reading テキ must render over 敵; got: {example_html}"
     );
 }
