@@ -83,6 +83,22 @@ async fn new_user_from_regular_email_seeds_email_prefix_as_name() {
 }
 
 #[wasm_bindgen_test]
+async fn new_user_from_icloud_relay_email_seeds_empty_name() {
+    let user = new_user_for_locale(Locale::en, "g55jkfzf5p@private.icloud.com");
+
+    assert_eq!(
+        user.username(),
+        "",
+        "an Apple relay local part is opaque noise and must not become the display name"
+    );
+    assert_eq!(
+        user.email(),
+        "g55jkfzf5p@private.icloud.com",
+        "the relay email stays the account identity"
+    );
+}
+
+#[wasm_bindgen_test]
 async fn new_user_from_apple_relay_email_seeds_empty_name() {
     let user = new_user_for_locale(Locale::en, "g55jkfzf5p@privaterelay.appleid.com");
 
