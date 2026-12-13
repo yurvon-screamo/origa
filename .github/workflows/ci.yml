@@ -1119,6 +1119,27 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@v7
 
+            # bun.lock advisory guard (uwuwu#2356, NFT-1): dependabot
+            # drives only package-lock.json for /origa_landing (npm
+            # ecosystem), so bun.lock pins rot silently below advisory
+            # fix versions (#916 class). Fail-fast before the cargo
+            # steps: `bun audit` needs no node_modules and exits
+            # non-zero when it finds an advisory (a network failure
+            # also exits non-zero — fail-closed, accepted on Design);
+            # the step log names the package + advisory if any.
+            - name: Setup Bun for landing audit
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version: "1.4.2"
+
+            - name: Audit bun.lock advisories (landing)
+              working-directory: origa_landing
+              run: |
+                  if ! bun audit; then
+                      echo "::error::bun audit failed — see the step output above; if it names an advisory below its fix version, run 'bun audit fix' in origa_landing, re-sync both lockfiles, and commit (see origa_landing/AGENTS.md)"
+                      exit 1
+                  fi
+
             - name: Setup Rust
               uses: ./.github/actions/setup-rust
 
