@@ -651,6 +651,8 @@ SHARED_INPUTS: Final[tuple[str, ...]] = (
 )
 # Barrels are closure leaves: following their imports would pull every
 # scenario and preset into every slot, voiding the per-scenario cost bound.
+# `end2end/pages/index.ts` is NOT a leaf: directory imports (`../pages`)
+# reach page objects only through its re-exports, so they expand.
 BARREL_LEAVES: Final[frozenset[str]] = frozenset(
     {
         f"{SCENARIOS_DIR}/index.ts",
@@ -705,17 +707,21 @@ def preset_relpath(preset: str) -> str:
     return f"{PRESETS_DIR}/{preset}.ts"
 
 
-def _resolve_import(importer: str, spec: str) -> str | None:
+def _resolve_candidates(importer: str, spec: str) -> list[str]:
+    """Relative spec to candidate paths in resolution order.
+
+    A file spec resolves to itself; an extensionless spec tries the sibling
+    file first (`./x.page` → `x.page.ts`), then the directory barrel
+    (`../pages` → `pages/index.ts`, whose re-exports the closure expands).
+    """
     if not spec.startswith("."):
-        return None
-    resolved = posixpath.normpath(posixpath.join(posixpath.dirname(importer), spec))
-    if resolved == ".." or resolved.startswith("../"):
-        return None
-    if not resolved.endswith((".ts", ".tsx", ".js", ".json")):
-        resolved += ".ts"
-    if resolved.endswith(".test.ts"):
-        return None
-    return resolved
+        return []
+    base = posixpath.normpath(posixpath.join(posixpath.dirname(importer), spec))
+    if base == ".." or base.startswith("../"):
+        return []
+    if base.endswith((".ts", ".tsx", ".js", ".json")):
+        return [base]
+    return [f"{base}.ts", f"{base}/index.ts"]
 
 
 def _cached_text(root: Path, ref: str, path: str, cache: dict) -> str | None:
@@ -742,9 +748,12 @@ def _import_closure(
         if path in BARREL_LEAVES:
             continue
         for spec in IMPORT_RE.findall(text):
-            target = _resolve_import(path, spec)
-            if target is not None and target not in seen:
-                stack.append(target)
+            for target in _resolve_candidates(path, spec):
+                if target.endswith(".test.ts") or target in seen:
+                    continue
+                if _cached_text(root, ref, target, cache) is not None:
+                    stack.append(target)
+                    break
     return seen
 
 

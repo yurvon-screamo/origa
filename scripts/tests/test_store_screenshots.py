@@ -1294,7 +1294,10 @@ def _repro_root(tmp_path: Path) -> tuple[Path, str]:
                 'import "../shots/session.ts";\nimport "../shots/scenarios/index.ts";\n'
             ),
             "end2end/shots/session.ts": 'import "./helper.ts";\n',
-            "end2end/shots/helper.ts": "export const helper = 1;\n",
+            "end2end/shots/helper.ts": (
+                'import { OnboardingPage } from "../pages";\n'
+                "export const helper = OnboardingPage;\n"
+            ),
             "end2end/shots/scenarios/one.ts": (
                 'import { descriptors } from "../catalog.ts";\n'
                 "export const oneScenario = descriptors.one;\n"
@@ -1312,6 +1315,16 @@ def _repro_root(tmp_path: Path) -> tuple[Path, str]:
                 'export type PresetId = "p-one" | "p-two";\n'
             ),
             "end2end/pages/one.page.ts": "export const onePage = 1;\n",
+            "end2end/pages/index.ts": (
+                'export { OnboardingPage } from "./onboarding.page";\n'
+                'export { HomePage } from "./home.page";\n'
+            ),
+            "end2end/pages/onboarding.page.ts": (
+                'import { BasePage } from "./base.page";\n'
+                "export const OnboardingPage = BasePage;\n"
+            ),
+            "end2end/pages/home.page.ts": "export const HomePage = 1;\n",
+            "end2end/pages/base.page.ts": "export const BasePage = 0;\n",
         },
     )
     harness = _commit_all(root, "harness")
@@ -1371,6 +1384,67 @@ def test_a_helper_reached_only_through_session_is_an_input(tmp_path: Path) -> No
     issues = contract.reproducibility_issues(root)
     assert any("app-store/one" in issue for issue in issues)
     assert any("app-store/two" in issue for issue in issues)
+
+
+def test_resolve_candidates_cover_directory_imports() -> None:
+    assert contract._resolve_candidates(
+        "end2end/helpers/onboarding.ts", "../pages"
+    ) == ["end2end/pages.ts", "end2end/pages/index.ts"]
+    assert contract._resolve_candidates(
+        "end2end/shots/scenarios/words.ts", "../catalog.ts"
+    ) == ["end2end/shots/catalog.ts"]
+    assert contract._resolve_candidates(
+        "end2end/pages/home.page.ts", "./base.page"
+    ) == ["end2end/pages/base.page.ts", "end2end/pages/base.page/index.ts"]
+    assert contract._resolve_candidates("end2end/shots/x.ts", "@playwright/test") == []
+
+
+def test_a_page_object_via_directory_import_is_an_input(tmp_path: Path) -> None:
+    """Live shape: helper imports `../pages`; the barrel re-exports expand."""
+    root, _ = _repro_root(tmp_path)
+    path = root / "end2end/pages/onboarding.page.ts"
+    path.write_text(
+        'import { BasePage } from "./base.page";\n'
+        "export const OnboardingPage = BasePage + 1;\n",
+        encoding="utf-8",
+    )
+    _commit_all(root, "page object change")
+    issues = contract.reproducibility_issues(root)
+    assert any(
+        "app-store/one" in issue and "onboarding.page.ts" in issue for issue in issues
+    )
+    assert any(
+        "app-store/two" in issue and "onboarding.page.ts" in issue for issue in issues
+    )
+
+
+def test_live_closures_include_page_objects() -> None:
+    """Live tree pin: directory imports reach page objects for six scenarios.
+
+    onboarding-steps captures through the raw Page API: its scenario and
+    preset import no page object, so its closure honestly has none.
+    """
+    root = ss.repo_root()
+    cache: dict = {}
+    text = contract._cached_text(root, "HEAD", contract.END2END_CATALOG, cache)
+    for scenario in (
+        "home",
+        "words",
+        "kanji",
+        "grammar-page",
+        "lesson-example",
+        "sets",
+    ):
+        preset = contract.preset_id(text, scenario)
+        closure = contract._import_closure(
+            root, "HEAD", contract._slot_starts(scenario, preset), cache
+        )
+        assert "end2end/pages/onboarding.page.ts" in closure, scenario
+    preset = contract.preset_id(text, "onboarding-steps")
+    closure = contract._import_closure(
+        root, "HEAD", contract._slot_starts("onboarding-steps", preset), cache
+    )
+    assert not any(path.startswith("end2end/pages/") for path in closure)
 
 
 def test_a_neighbour_scenario_change_stays_out_of_the_closure(
