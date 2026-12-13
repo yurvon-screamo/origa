@@ -48,7 +48,21 @@ pub async fn run_before_content(repository: &HybridUserRepository) {
 
     match CleanupWordIdentityUseCase::new(repository).execute().await {
         Ok(report) if report.groups_merged > 0 || report.examples_rebased > 0 => {
-            tracing::info!(?report, "Word identity merged")
+            tracing::info!(?report, "Word identity merged");
+            // Counters only: no user words leave the device. The event name
+            // stays constant, the numbers are tags — one issue, not one per
+            // counter triple.
+            let merged = report.groups_merged.to_string();
+            let rebased = report.examples_rebased.to_string();
+            let removed = report.removed.len().to_string();
+            crate::sentry::capture_message(
+                "word_identity_cleanup",
+                &[
+                    ("groups_merged", merged.as_str()),
+                    ("examples_rebased", rebased.as_str()),
+                    ("removed", removed.as_str()),
+                ],
+            );
         },
         Ok(_) => {},
         Err(e) => tracing::warn!("Word identity cleanup failed: {e}"),

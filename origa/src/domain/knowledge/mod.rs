@@ -1,4 +1,5 @@
 mod card;
+mod companion_candidates;
 mod counter;
 mod daily_history;
 mod empty_diagnosis;
@@ -46,7 +47,10 @@ pub use vocabulary::{VocabularyCard, install_precompute_for_cards};
 pub use word_identity::{
     WordIdentityCleanupReport, WordIdentityScanGroup, WordIdentityScanReport, scan_duplicate_cards,
 };
-pub use word_identity_key::{WORD_ALIASES, WORD_CANDIDATES, WordKey, word_key};
+pub use word_identity_key::{
+    WORD_ALIASES, WORD_CANDIDATES, WordKey, canonical_surface, keeps_in_batch, variants_of,
+    word_key,
+};
 
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -113,9 +117,9 @@ pub struct KnowledgeSet {
 }
 
 /// Dedup index maintained while a bulk import is active. Exact keys reject
-/// identical surfaces; word keys reject a variant when a card with the same
-/// checked key exists. A canonical surface is always allowed next to a
-/// historical variant — the startup cleanup merges the pair later.
+/// identical surfaces; word keys reject any member of a family whose card is
+/// already indexed, canonical spelling included (uwuwu#1865). One checked
+/// family is one card on every creation path.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 struct ImportDedupIndex {
     exact: HashSet<ImportDedupKey>,
@@ -147,15 +151,15 @@ impl ImportDedupIndex {
         }
     }
 
+    /// One checked family is one card: a member is rejected when any card
+    /// of the same key is already indexed, whichever spelling it carries.
     fn rejects(&self, card: &Card) -> bool {
         if self.exact.contains(&ImportDedupKey::new(card)) {
             return true;
         }
         if let Card::Vocabulary(vocab) = card {
             let key = word_key(vocab.word().text());
-            if !key.is_canonical_surface(vocab.word().text())
-                && self.word_keys.contains(key.as_str())
-            {
+            if self.word_keys.contains(key.as_str()) {
                 return true;
             }
         }
@@ -432,17 +436,17 @@ impl KnowledgeSet {
             .collect()
     }
 
-    /// A variant cannot be created beside an existing card with the same
-    /// checked key. The canonical spelling is exempt: a historical variant
-    /// must not block adding the dictionary word (uwuwu#1759).
-    fn variant_key_conflict(&self, card: &Card) -> bool {
+    /// One checked family is one card: a member of a family — the
+    /// canonical spelling or a variant — is rejected when any card with the
+    /// same key is already in the deck. The historical #1759 exemption (a
+    /// canonical spelling may stand next to a variant) is retired: with the
+    /// い-form families it was exactly the path that created a second card
+    /// (uwuwu#1865).
+    fn family_key_conflict(&self, card: &Card) -> bool {
         let Card::Vocabulary(vocab) = card else {
             return false;
         };
         let key = word_key(vocab.word().text());
-        if key.is_canonical_surface(vocab.word().text()) {
-            return false;
-        }
         self.study_cards.values().any(|existing| {
             matches!(existing.card(), Card::Vocabulary(other) if word_key(other.word().text()) == key)
         })
@@ -467,7 +471,7 @@ impl KnowledgeSet {
             },
 
             _ => false,
-        }) || self.variant_key_conflict(card)
+        }) || self.family_key_conflict(card)
         {
             return Err(OrigaError::DuplicateCard {
                 question: card.content_key(),
@@ -645,7 +649,7 @@ impl KnowledgeSet {
         };
 
         let mut created = Vec::new();
-        for word in kanji_info.popular_words().iter().take(MAX_COMPANION_WORDS) {
+        for word in companion_candidates::companion_candidates(kanji_info.popular_words()) {
             // Guard: removed-слова аудита словаря компаньонами
             // не создаются ни в одном пайплайне.
             if is_removed_companion_word(word) {
@@ -696,7 +700,8 @@ impl KnowledgeSet {
     /// otherwise the smallest Ulid. Memory from all losers is merged into
     /// the winner; losers are removed with an id tombstone but without
     /// touching the dismissed-companion blocklist. No vocabulary card
-    /// content is rewritten; example cards follow their word's key. Sync
+    /// content is rewritten; example cards follow their word's key only
+    /// when the canonical vocabulary card exists. Sync
     /// calls the same resolver so a remote variant cannot win by merge order.
     pub fn cleanup_word_identity(&mut self) -> WordIdentityCleanupReport {
         self.cleanup_impl(true)
