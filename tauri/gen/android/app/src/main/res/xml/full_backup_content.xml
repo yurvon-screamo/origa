@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- uwuwu#1903: pre-API-31 form of the auth.json exclusion (domain
+     "root" = package dataDir root, where tauri-plugin-store writes
+     auth.json). Ignored on API 31+ in favour of dataExtractionRules. -->
+<full-backup-content>
+    <exclude domain="root" path="auth.json"/>
+</full-backup-content>
