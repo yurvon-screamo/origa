@@ -230,6 +230,8 @@ fn resolve_annotation(token: InternalToken, dict: &FuriganaStore) -> AnnotatedSp
 
 #[cfg(test)]
 mod tests {
+    use rstest::rstest;
+
     use super::*;
 
     /// Embedded furigana dictionary (corpus-free); the tokenizer fixture
@@ -385,6 +387,58 @@ mod tests {
         FuriganaStore::Owned(
             crate::dictionary::furigana_dict::FuriganaDictionary::from_text(content).unwrap(),
         )
+    }
+
+    fn annotate_with_local_dict(text: &str, dict: &FuriganaStore) -> Vec<AnnotatedSpan> {
+        let tokens = tokenize_text(text).unwrap();
+        build_internal_tokens(&tokens, dict)
+            .into_iter()
+            .map(|t| resolve_annotation(t, dict))
+            .collect()
+    }
+
+    #[rstest]
+    #[case::watashi_mo("私も行った。", "いく")]
+    #[case::watashi_ga("私が行った。", "いく")]
+    #[case::sagyou_wo("作業を行った。", "おこなう")]
+    #[case::shigoto_wo("仕事を行った。", "おこなう")]
+    fn itta_span_reading_follows_contextual_lemma(#[case] text: &str, #[case] expected: &str) {
+        crate::corpus::real_dictionaries_or_skip!();
+        let dict = fixture_dict("行く|いく|0:い\n行う|おこなう|0:おこな\n");
+
+        let spans = annotate_with_local_dict(text, &dict);
+        let itta = spans
+            .iter()
+            .find(|s| s.text == "行っ")
+            .unwrap_or_else(|| panic!("span 行っ missing in {text}: {spans:?}"));
+        assert_eq!(itta.reading.as_deref(), Some(expected), "text: {text}");
+
+        // Segment level (acceptance pin): the reading rendered over 行 is
+        // the lemma's kanji-part reading in katakana, never the other lemma.
+        let segments =
+            crate::domain::furigana::spans_to_segments(spans, &std::collections::HashSet::new());
+        let kanji_segment = segments
+            .iter()
+            .find(|s| s.text() == "行")
+            .unwrap_or_else(|| panic!("segment 行 missing in {text}: {segments:?}"));
+        let expected_segment_reading = if expected == "いく" {
+            "イ"
+        } else {
+            "オコナ"
+        };
+        assert_eq!(
+            kanji_segment.reading(),
+            Some(expected_segment_reading),
+            "text: {text}"
+        );
+        if expected == "いく" {
+            assert!(
+                segments
+                    .iter()
+                    .all(|s| !s.reading().unwrap_or_default().contains("オコナ")),
+                "no オコナ segment may survive in {text}: {segments:?}"
+            );
+        }
     }
 
     fn single(surface: &str, lookup: &str, hint: Option<&str>) -> InternalToken {
