@@ -8,13 +8,13 @@
   "width": 390,
   "height": 844,
   "fullPage": false,
-  "bytes": 354694,
-  "sha256": "9635cdacb7bcb1ab353b43a51a5da3f4cc422f7ec54e30af1013144015c9e307",
-  "capturedAt": "2026-12-13T00:00:20.855Z",
-  "commit": "2d8bb275153b989af91d2f1e0eba465698e6c07d",
+  "bytes": 354699,
+  "sha256": "2c8104abffe2e746f76c3575eab37bb298a1b6c31ba90f75f087329f8edc7c24",
+  "capturedAt": "2026-12-13T08:36:03.876Z",
+  "commit": "c49b2535f7bd7706eaa8226926212dda779d884b",
   "baseURL": "http://localhost:2188",
   "cdnBaseUrl": "http://localhost:8848",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/onboarding-steps--step-jlpt--mobile-6a56d0af.png",
-  "uploadedSha256": "6a56d0af10e1805355f2ce11ba419864bfdd5d28fe16731e02261e84de11fdcd",
-  "uploadedAt": "2026-12-08T03:42:50.745Z"
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }

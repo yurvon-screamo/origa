@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 473155,
-  "sha256": "27670c893bed0bd6e419f7b659b31d87978432c1bafb5d7e238b50df00adeb47",
-  "capturedAt": "2026-12-12T22:39:43.085Z",
-  "commit": "2a9268f5211703badf5258e8165e5c17b876ca64",
-  "baseURL": "http://localhost:1891",
-  "cdnBaseUrl": "http://localhost:8551",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/sets--sets-list--desktop-5e3ed1df.png",
-  "uploadedSha256": "5e3ed1df190f760a0c188b1e21d4331fa52fd978f5bd778aa9ae3d4be83e756f",
-  "uploadedAt": "2026-12-08T03:42:53.256Z"
+  "bytes": 473005,
+  "sha256": "5e0bec218756c650e1c23f0eef5b1ee0976a87889c7003302f26fb27ad5c146e",
+  "capturedAt": "2026-12-13T08:36:27.734Z",
+  "commit": "c49b2535f7bd7706eaa8226926212dda779d884b",
+  "baseURL": "http://localhost:2188",
+  "cdnBaseUrl": "http://localhost:8848",
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }

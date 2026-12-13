@@ -9,12 +9,12 @@
   "height": 844,
   "fullPage": false,
   "bytes": 242849,
-  "sha256": "cf7f77584fc4cd4936d7fd2cbdcb58baf24bcbbbf1556050972a3c6b1c68b375",
-  "capturedAt": "2026-12-13T00:03:55.543Z",
-  "commit": "2d8bb275153b989af91d2f1e0eba465698e6c07d",
+  "sha256": "b90e7bd15948f637dea7feeb94b7d858b613056122b74150b07e80161982a9f5",
+  "capturedAt": "2026-12-13T08:38:30.157Z",
+  "commit": "c49b2535f7bd7706eaa8226926212dda779d884b",
   "baseURL": "http://localhost:2188",
   "cdnBaseUrl": "http://localhost:8848",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2262-pr2/counter-scoring--card-after--mobile-e850fe9d.png",
-  "uploadedSha256": "e850fe9d7647f97f4dc128f1d61da84c4fd191e915ec5bcd35d79f3007b90a87",
-  "uploadedAt": "2026-12-11T08:56:40.637Z"
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }
