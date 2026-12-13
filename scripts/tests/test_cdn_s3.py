@@ -23,8 +23,13 @@ import pytest
 import _cdn_s3
 from _cdn_s3 import (
     MULTIPART_THRESHOLD_BYTES,
+    SYNC_REASON_FORCE,
+    SYNC_REASON_NEW_KEY,
+    SYNC_REASON_SAME_SIZE_NEWER_MTIME,
+    SYNC_REASON_SIZE_DIFFERS,
     RemoteObject,
     _transfer_config,
+    build_sync_plan,
     content_type_for,
     list_remote_objects,
     sync_directory,
@@ -401,6 +406,95 @@ def test_sync_directory_uses_normalized_prefix_key(tmp_path, monkeypatch):
     sync_directory(local_dir, "fonts/", "immutable", dry_run=False)
 
     assert [key for _, key, _, _ in calls] == ["fonts/x.woff2"]
+
+
+# ---------------------------------------------------------------------------
+# build_sync_plan — pure diff with reasons (uwuwu #423 preflight gate)
+# ---------------------------------------------------------------------------
+
+
+def test_build_sync_plan_reasons_and_skips(tmp_path):
+    local_dir = _build_sync_dir(tmp_path)
+    future = 9_999_999_999.0
+    remote = {
+        "assets/a.woff2": RemoteObject(4, future),  # same size, remote newer -> skip
+        "assets/sub/c.bin": RemoteObject(999, future),  # size differs
+        "assets/一.svg": RemoteObject(4, 0.0),  # same size, local newer
+    }
+
+    plan = build_sync_plan(local_dir, "assets", remote)
+
+    by_key = {e.key: e.reason for e in plan.entries}
+    assert by_key["assets/b.json"] == SYNC_REASON_NEW_KEY
+    assert by_key["assets/sub/c.bin"] == SYNC_REASON_SIZE_DIFFERS
+    assert by_key["assets/一.svg"] == SYNC_REASON_SAME_SIZE_NEWER_MTIME
+    assert "assets/a.woff2" not in by_key
+    assert "assets/README.md" not in by_key
+    assert plan.skipped == 1
+    assert all(e.local_path.is_file() and e.size > 0 for e in plan.entries)
+
+
+def test_build_sync_plan_size_only_mode_has_no_mtime_signature(tmp_path):
+    # ignore_mtime (size-only policy): same-size newer-mtime files are
+    # skipped, never scheduled with the stale-seed signature reason.
+    local_dir = tmp_path / "d"
+    local_dir.mkdir()
+    (local_dir / "a.opus").write_bytes(b"exact-8")
+
+    plan = build_sync_plan(
+        local_dir, "d", {"d/a.opus": RemoteObject(7, 0.0)}, ignore_mtime=True
+    )
+
+    assert plan.entries == ()
+    assert plan.skipped == 1
+
+
+def test_build_sync_plan_force_schedules_everything_with_force_reason(tmp_path):
+    local_dir = _build_sync_dir(tmp_path)
+    future = 9_999_999_999.0
+    remote = {"assets/a.woff2": RemoteObject(4, future)}
+
+    plan = build_sync_plan(local_dir, "assets", remote, force=True)
+
+    assert plan.entries
+    assert all(e.reason == SYNC_REASON_FORCE for e in plan.entries)
+    assert "assets/README.md" not in plan.keys
+
+
+def test_build_sync_plan_excludes_child_subtree(tmp_path):
+    local_dir = _build_sync_dir(tmp_path)
+
+    plan = build_sync_plan(local_dir, "assets", {}, exclude_prefixes=["sub/"])
+
+    assert "assets/sub/c.bin" not in plan.keys
+    assert "assets/b.json" in plan.keys
+
+
+def test_sync_directory_with_plan_does_not_relist_remote(tmp_path, monkeypatch):
+    # The preflight gate lists remote once; execution from the plan must
+    # not list again (uwuwu #423), and exclude_keys drops Step-4 keys.
+    local_dir = _build_sync_dir(tmp_path)
+    plan = build_sync_plan(local_dir, "assets", {})
+    calls, fake_upload = _record_uploads()
+    monkeypatch.setattr(_cdn_s3, "upload_file", fake_upload)
+
+    def fail_list(prefix: str) -> dict[str, RemoteObject]:
+        raise AssertionError("plan execution must not re-list remote")
+
+    monkeypatch.setattr(_cdn_s3, "list_remote_objects", fail_list)
+
+    sync_directory(
+        local_dir,
+        "assets",
+        "public",
+        dry_run=False,
+        plan=plan,
+        exclude_keys=frozenset({"assets/b.json"}),
+    )
+
+    keys = [key for _, key, _, _ in calls]
+    assert "assets/b.json" not in keys  # already uploaded on Step 4
+    assert "assets/a.woff2" in keys
 
 
 # ---------------------------------------------------------------------------

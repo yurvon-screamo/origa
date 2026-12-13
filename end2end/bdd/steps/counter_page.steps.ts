@@ -145,3 +145,36 @@ Then("страница счётчиков снова пуста", async ({ page 
     timeout: 20_000,
   });
 });
+
+Then("карточка счётчика не уже 340px", async ({ page }) => {
+  const card = page.getByTestId("counter-card-item").first();
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  const box = await card.boundingBox();
+  expect(box, "counter card must be rendered").not.toBeNull();
+  expect(
+    box!.width,
+    "card width at desktop (uwuwu#2256)",
+  ).toBeGreaterThanOrEqual(340);
+});
+
+Then("бейдж карточки счётчика в одну строку", async ({ page }) => {
+  const tag = page.locator('[data-testid^="counter-card-status-"]').first();
+  await expect(tag).toBeVisible({ timeout: 15_000 });
+  const lines = await tag.evaluate((el) => el.getClientRects().length);
+  expect(lines, "status badge must not wrap (uwuwu#2256)").toBe(1);
+});
+
+Then("описание карточки счётчика не больше двух строк", async ({ page }) => {
+  const answer = page.locator('[data-testid^="counter-card-answer-"]').first();
+  await expect(answer).toBeVisible({ timeout: 15_000 });
+  const lines = await answer.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return Array.from(range.getClientRects()).filter((rect) => rect.height > 0)
+      .length;
+  });
+  expect(
+    lines,
+    "gloss must fit in at most two lines (uwuwu#2256)",
+  ).toBeLessThanOrEqual(2);
+});

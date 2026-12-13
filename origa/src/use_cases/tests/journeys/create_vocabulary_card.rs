@@ -122,8 +122,6 @@ async fn manual_form_of_a_known_word_creates_no_foreign_card(
 #[rstest]
 #[case::kinu("絹", "きのう")]
 #[case::narabu("並ぶ", "ならべる")]
-#[case::hajimeru("始める", "はじめて")]
-#[case::hiku("引く", "ひこう")]
 #[tokio::test]
 async fn manual_independent_word_next_to_a_known_word_is_created(
     #[case] known: &str,
@@ -139,7 +137,9 @@ async fn manual_independent_word_next_to_a_known_word_is_created(
     // Act
     let result = use_case.execute(typed.to_string()).await.unwrap();
 
-    // Assert — NFT-3: 昨日, 並べる, 初めて, 飛行 are their own articles.
+    // Assert — NFT-3: 昨日, 並べる are their own articles.
+    // (`始める + はじめて` and `引く + ひこう` are sanctioned final-form
+    // Skips since uwuwu#1795 — see manual_form_tables.)
     assert_eq!(result.created_cards.len(), 1, "typed: {typed}");
     let user = repo.get_current_user().await.unwrap().unwrap();
     assert_eq!(

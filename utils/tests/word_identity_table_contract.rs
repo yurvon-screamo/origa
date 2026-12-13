@@ -1,4 +1,4 @@
-//! Contract for the checked word key (uwuwu#1759).
+//! Contract for the checked word key (uwuwu#1759, uwuwu#1865).
 //!
 //! Re-derives the frozen alias table from the canonical CDN corpus and
 //! compares it with the committed source; rebuild procedure — in the repo
@@ -6,8 +6,21 @@
 //! drift from the committed pin is a `[skip]` with a marker locally, not a
 //! red test on a foreign PR; in CI the same drift and corpus absence fail
 //! loudly because the artifact supplies both (ADR-080 / ADR-083).
+//!
+//! The table has five sources, each re-derived here:
+//!
+//! * tokenizer alias rule `#1759` — base form and checked variants;
+//! * `A` — base and い-form share a reading;
+//! * `B` — い-form reads as a base reading plus い, and the first three
+//!   English glosses of the base meet the glosses of the い-form at word
+//!   level (service words filtered);
+//! * `T` — same gloss gate, base is a single kanji key;
+//! * `R` — the い-form reads as a kun-reading of the base kanji.
+//!
+//! Curated exceptions and reversals are listed below; they are part of the
+//! contract, not an escape hatch.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::io::Read;
@@ -53,6 +66,48 @@ const VERDICTS: [(&str, &str); 13] = [
     ("たべました", "食べる"),
     ("食べました", "食べる"),
 ];
+
+/// Pairs the gates would take but whose merge would move another word.
+const CURATED_EXCEPTIONS: [(&str, &str); 12] = [
+    ("大", "大い"),
+    ("懶", "懶い"),
+    ("朱", "朱い"),
+    ("長", "長い"),
+    ("永", "永い"),
+    ("報", "報い"),
+    ("行", "行い"),
+    ("意地悪", "意地悪い"),
+    ("円", "円い"),
+    ("旨", "旨い"),
+    ("番", "番い"),
+    ("故", "故い"),
+];
+
+/// Group B pair that enters through the reading rule instead.
+const ROUTED_TO_R: (&str, &str) = ("酸", "酸い");
+
+/// Curated rows whose canonical is the base, not the い-form.
+const REVERSALS: [(&str, &str); 3] = [("兄い", "兄"), ("真っ白い", "真っ白"), ("真白い", "真白")];
+
+/// Curated い-form row the reading rule misses: かたい, にくい, がたい do not
+/// derive from the kun-reading むずかしい of 難.
+const CURATED_R_ROW: (&str, &str) = ("難", "難い");
+
+/// Service words of the gloss gate.
+const GLOSS_STOP_WORDS: [&str; 15] = [
+    "a", "an", "the", "of", "to", "in", "with", "or", "and", "for", "be", "is", "it", "on", "by",
+];
+
+const EXPECTED_CLASS: usize = 188;
+const EXPECTED_GROUP_A: usize = 88;
+const EXPECTED_GROUP_B: usize = 45;
+const EXPECTED_GROUP_C: usize = 55;
+const EXPECTED_B_GATE: usize = 40;
+const EXPECTED_T_POOL: usize = 39;
+const EXPECTED_T: usize = 35;
+const EXPECTED_R_POOL: usize = 78;
+const EXPECTED_R_REMAINING: usize = 33;
+const EXPECTED_ALIASES: usize = 240;
 
 fn hex(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len() * 2);
@@ -263,13 +318,314 @@ fn accepted(variant: &str) -> Option<String> {
 
 const FORM_VARIANTS: [&str; 3] = ["たべる", "たべました", "食べました"];
 
-#[test]
-fn word_identity_table_matches_the_corpus() {
-    let root = origa::corpus::cdn_dir();
-    if corpus_drifted(&root) || !init_corpus(&root) {
-        return;
+/// Raw corpus view for the pair rules: the app store is not used here so
+/// the contract stays independent of loader details.
+struct CorpusIndex {
+    glosses: HashMap<String, Vec<String>>,
+    readings: HashMap<String, HashSet<String>>,
+    kun_readings: HashMap<String, Vec<String>>,
+}
+
+fn load_index(root: &Path) -> CorpusIndex {
+    let mut glosses = HashMap::new();
+    for n in 1..=11 {
+        let text = fs::read_to_string(root.join(format!("dictionary/chunk_{n:02}.json")))
+            .unwrap_or_else(|e| panic!("chunk_{n:02}.json: {e}"));
+        let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+        let chunk: HashMap<String, serde_json::Value> =
+            serde_json::from_str(text).unwrap_or_else(|e| panic!("chunk_{n:02}.json: {e}"));
+        for (word, entry) in chunk {
+            let list = entry
+                .pointer("/en/t")
+                .and_then(serde_json::Value::as_array)
+                .map(|items| {
+                    items
+                        .iter()
+                        .filter_map(serde_json::Value::as_str)
+                        .map(str::to_string)
+                        .collect()
+                })
+                .unwrap_or_default();
+            glosses.insert(word, list);
+        }
     }
 
+    let mut readings: HashMap<String, HashSet<String>> = HashMap::new();
+    let furigana = fs::read_to_string(root.join("dictionaries/JmdictFurigana.txt"))
+        .expect("JmdictFurigana.txt");
+    for line in furigana.lines() {
+        let mut fields = line.split('|');
+        let Some(word) = fields.next() else { continue };
+        let Some(reading) = fields.next() else {
+            continue;
+        };
+        if word.is_empty() || reading.is_empty() {
+            continue;
+        }
+        readings
+            .entry(word.to_string())
+            .or_default()
+            .insert(reading.to_string());
+    }
+
+    let mut kun_readings = HashMap::new();
+    let kanji_json = fs::read_to_string(root.join("dictionary/kanji.json")).expect("kanji.json");
+    let kanji: serde_json::Value =
+        serde_json::from_str(&kanji_json).unwrap_or_else(|e| panic!("kanji.json: {e}"));
+    for entry in kanji["kanji"].as_array().expect("kanji array") {
+        let Some(surface) = entry["kanji"].as_str() else {
+            continue;
+        };
+        let readings = entry["kun_readings"]
+            .as_array()
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(serde_json::Value::as_str)
+                    .map(str::to_string)
+                    .collect()
+            })
+            .unwrap_or_default();
+        kun_readings.insert(surface.to_string(), readings);
+    }
+
+    CorpusIndex {
+        glosses,
+        readings,
+        kun_readings,
+    }
+}
+
+impl CorpusIndex {
+    fn glosses_of(&self, word: &str) -> Vec<String> {
+        self.glosses
+            .get(word)
+            .map(|list| list.iter().map(|text| normalize_gloss(text)).collect())
+            .unwrap_or_default()
+    }
+
+    fn gloss_set(&self, word: &str) -> HashSet<String> {
+        self.glosses_of(word).into_iter().collect()
+    }
+
+    fn is_key(&self, word: &str) -> bool {
+        self.glosses.contains_key(word)
+    }
+
+    fn readings_of(&self, word: &str) -> HashSet<String> {
+        self.readings.get(word).cloned().unwrap_or_default()
+    }
+
+    fn is_single_kanji_key(&self, word: &str) -> bool {
+        word.chars().count() == 1 && !kanji_of(word).is_empty()
+    }
+
+    fn reads_as_kun_stem(&self, base: &str, iform: &str) -> bool {
+        let Some(kun) = self.kun_readings.get(base) else {
+            return false;
+        };
+        let readings = self.readings_of(iform);
+        kun.iter().any(|reading| {
+            let stem = reading.split('.').next().unwrap_or(reading);
+            if stem.is_empty() {
+                return false;
+            }
+            let mut shortened = stem.to_string();
+            shortened.pop();
+            readings.contains(stem)
+                || readings.contains(&format!("{stem}い"))
+                || readings.contains(&format!("{shortened}い"))
+        })
+    }
+
+    /// Group B gate: one of the first three base glosses repeats verbatim
+    /// among the glosses of the い-form.
+    fn gloss_gate_whole(&self, base: &str, iform: &str) -> bool {
+        let first: Vec<String> = self.glosses_of(base).into_iter().take(3).collect();
+        let iform_glosses = self.gloss_set(iform);
+        first.iter().any(|gloss| iform_glosses.contains(gloss))
+    }
+
+    /// Group T gate: word-level comparison, first three base glosses
+    /// against all glosses of the い-form, service words filtered.
+    fn gloss_gate_words(&self, base: &str, iform: &str) -> bool {
+        let first: Vec<String> = self.glosses_of(base).into_iter().take(3).collect();
+        gloss_words(&first)
+            .iter()
+            .any(|word| gloss_words(&self.glosses_of(iform)).contains(word))
+    }
+}
+
+fn gloss_words(glosses: &[String]) -> HashSet<String> {
+    let mut out = HashSet::new();
+    for gloss in glosses {
+        let mut word = String::new();
+        for ch in gloss.chars().chain(std::iter::once(' ')) {
+            if ch.is_ascii_alphabetic() {
+                word.push(ch);
+                continue;
+            }
+            if word.len() >= 3 && !GLOSS_STOP_WORDS.contains(&word.as_str()) {
+                out.insert(word.clone());
+            }
+            word.clear();
+        }
+    }
+    out
+}
+
+fn is_curated_exception(pair: (&str, &str)) -> bool {
+    CURATED_EXCEPTIONS.contains(&pair)
+}
+
+fn is_reversal(pair: (&str, &str)) -> bool {
+    REVERSALS
+        .iter()
+        .any(|(iform, base)| *iform == pair.1 && *base == pair.0)
+}
+
+fn strip_iform(word: &str) -> Option<&str> {
+    word.strip_suffix('い').filter(|base| !base.is_empty())
+}
+
+/// Pairs of rules A, B, T and R, plus the curated 難い row.
+fn derived_pair_aliases(index: &CorpusIndex) -> BTreeSet<(String, String)> {
+    let mut candidates: Vec<(String, String)> = index
+        .glosses
+        .keys()
+        .filter_map(|word| {
+            let base = strip_iform(word)?;
+            if word.chars().count() < 2 || !index.is_key(base) || kanji_of(base).is_empty() {
+                return None;
+            }
+            if index.gloss_set(word).is_disjoint(&index.gloss_set(base)) {
+                return None;
+            }
+            Some((base.to_string(), word.clone()))
+        })
+        .collect();
+    candidates.sort();
+    assert_eq!(candidates.len(), EXPECTED_CLASS, "い-form pair class");
+
+    let (mut group_a, mut group_b, mut group_c) = (Vec::new(), Vec::new(), Vec::new());
+    for (base, iform) in candidates {
+        let base_readings = index.readings_of(&base);
+        let iform_readings = index.readings_of(&iform);
+        if !base_readings.is_disjoint(&iform_readings) {
+            group_a.push((base, iform));
+        } else if base_readings
+            .iter()
+            .any(|reading| iform_readings.contains(&format!("{reading}い")))
+        {
+            group_b.push((base, iform));
+        } else {
+            group_c.push((base, iform));
+        }
+    }
+    assert_eq!(
+        (group_a.len(), group_b.len(), group_c.len()),
+        (EXPECTED_GROUP_A, EXPECTED_GROUP_B, EXPECTED_GROUP_C),
+        "A/B/C split"
+    );
+
+    let (b_gate, b_fail): (Vec<_>, Vec<_>) = group_b
+        .into_iter()
+        .partition(|(base, iform)| index.gloss_gate_whole(base, iform));
+    assert_eq!(b_gate.len(), EXPECTED_B_GATE, "group B gloss gate");
+
+    let mut pool: Vec<(String, String)> = group_c
+        .into_iter()
+        .chain(b_fail)
+        .filter(|(base, _)| index.is_single_kanji_key(base))
+        .collect();
+    pool.sort();
+    pool.dedup();
+    assert_eq!(pool.len(), EXPECTED_T_POOL, "group T pool");
+
+    let group_t: Vec<(String, String)> = pool
+        .into_iter()
+        .filter(|(base, iform)| index.gloss_gate_words(base, iform))
+        .collect();
+    assert_eq!(group_t.len(), EXPECTED_T, "group T gloss gate");
+
+    let mut aliases: BTreeSet<(String, String)> = group_a
+        .into_iter()
+        .chain(b_gate)
+        .filter(|(base, iform)| {
+            !is_curated_exception((base.as_str(), iform.as_str()))
+                && !is_reversal((base.as_str(), iform.as_str()))
+                && (base.as_str(), iform.as_str()) != ROUTED_TO_R
+        })
+        .collect();
+    let ab_count = aliases.len();
+    assert_eq!(ab_count, 121, "groups A and B");
+    for (iform, base) in REVERSALS {
+        assert!(
+            aliases.insert((iform.to_string(), base.to_string())),
+            "reversal {iform}/{base}"
+        );
+    }
+    aliases.extend(group_t);
+
+    let mut families: HashSet<(String, String)> = HashSet::new();
+    for (variant, canonical) in &aliases {
+        let (left, right) = if variant < canonical {
+            (variant.clone(), canonical.clone())
+        } else {
+            (canonical.clone(), variant.clone())
+        };
+        families.insert((left, right));
+    }
+
+    let mut r_pool: Vec<(String, String)> = index
+        .glosses
+        .keys()
+        .filter_map(|iform| {
+            let base = strip_iform(iform)?;
+            if !index.is_key(base)
+                || !index.is_single_kanji_key(base)
+                || !index.reads_as_kun_stem(base, iform)
+            {
+                return None;
+            }
+            Some((base.to_string(), iform.clone()))
+        })
+        .collect();
+    r_pool.sort();
+    assert_eq!(r_pool.len(), EXPECTED_R_POOL, "group R pool");
+
+    let remaining: Vec<(String, String)> = r_pool
+        .into_iter()
+        .filter(|(base, iform)| {
+            let family = if base < iform {
+                (base.clone(), iform.clone())
+            } else {
+                (iform.clone(), base.clone())
+            };
+            !families.contains(&family)
+        })
+        .collect();
+    assert_eq!(remaining.len(), EXPECTED_R_REMAINING, "group R rest");
+
+    let r_rows: Vec<(String, String)> = remaining
+        .into_iter()
+        .filter(|(base, iform)| !is_curated_exception((base.as_str(), iform.as_str())))
+        .collect();
+    assert_eq!(
+        r_rows.len(),
+        EXPECTED_R_REMAINING - CURATED_R_EXCLUDED,
+        "group R rows"
+    );
+    aliases.extend(r_rows);
+    aliases.insert((CURATED_R_ROW.0.to_string(), CURATED_R_ROW.1.to_string()));
+    aliases
+}
+
+/// Six R exceptions: four of the rule plus 長 and 行, which the T gate
+/// rejects; 兄い/兄 is already in the table as a reversal.
+const CURATED_R_EXCLUDED: usize = 6;
+
+fn derived_tokenizer_aliases() -> (BTreeSet<(String, String)>, BTreeSet<String>) {
     let mut universe: BTreeSet<String> = BTreeSet::new();
     for kanji in get_all_kanji() {
         if let Ok(info) = get_kanji_info(&kanji.to_string()) {
@@ -278,28 +634,70 @@ fn word_identity_table_matches_the_corpus() {
     }
     universe.extend(FORM_VARIANTS.iter().map(|word| word.to_string()));
 
-    let mut expected_aliases = BTreeSet::new();
-    let mut expected_candidates = BTreeSet::new();
+    let mut aliases = BTreeSet::new();
+    let mut candidates = BTreeSet::new();
     for surface in &universe {
         match accepted(surface) {
             Some(canonical) => {
-                expected_aliases.insert((surface.clone(), canonical));
+                aliases.insert((surface.clone(), canonical));
             },
             None if maps_to_other_card(surface) => {
-                expected_candidates.insert(surface.clone());
+                candidates.insert(surface.clone());
             },
             None => {},
         }
     }
+    (aliases, candidates)
+}
 
-    let actual_aliases: BTreeSet<(String, String)> = origa::domain::WORD_ALIASES
-        .iter()
-        .map(|(a, c)| (a.to_string(), c.to_string()))
-        .collect();
-    let actual_candidates: BTreeSet<String> = origa::domain::WORD_CANDIDATES
-        .iter()
-        .map(|word| word.to_string())
-        .collect();
+#[test]
+fn word_identity_table_matches_the_corpus() {
+    let root = origa::corpus::cdn_dir();
+    if corpus_drifted(&root) || !init_corpus(&root) {
+        return;
+    }
+
+    let (actual_aliases, actual_candidates): (BTreeSet<_>, BTreeSet<_>) = {
+        let aliases = origa::domain::WORD_ALIASES
+            .iter()
+            .map(|(a, c)| (a.to_string(), c.to_string()))
+            .collect();
+        let candidates = origa::domain::WORD_CANDIDATES
+            .iter()
+            .map(|word| word.to_string())
+            .collect();
+        (aliases, candidates)
+    };
+    assert_eq!(
+        actual_aliases.len(),
+        EXPECTED_ALIASES,
+        "checked alias table"
+    );
+
+    let (tokenizer_aliases, expected_candidates) = derived_tokenizer_aliases();
+    assert_eq!(
+        tokenizer_aliases.len(),
+        53,
+        "tokenizer alias rule (#1759) count"
+    );
+
+    let index = load_index(&root);
+    let pair_aliases = derived_pair_aliases(&index);
+
+    let mut expected_aliases = tokenizer_aliases;
+    for pair in &pair_aliases {
+        assert!(
+            expected_aliases.insert(pair.clone()),
+            "pair {} / {} is derived twice",
+            pair.0,
+            pair.1
+        );
+    }
+    assert_eq!(
+        expected_aliases.len(),
+        EXPECTED_ALIASES,
+        "derived table size"
+    );
 
     if std::env::var("WORD_ALIASES_PRINT").is_ok_and(|value| !value.is_empty()) {
         for (variant, canonical) in &expected_aliases {
@@ -316,4 +714,47 @@ fn word_identity_table_matches_the_corpus() {
         actual_candidates, expected_candidates,
         "unresolved candidate list"
     );
+}
+
+#[test]
+fn curated_exceptions_stay_apart_and_reversals_merge() {
+    for (variant, canonical) in CURATED_EXCEPTIONS {
+        assert_ne!(
+            origa::domain::word_key(variant),
+            origa::domain::word_key(canonical),
+            "{variant} and {canonical} must stay apart"
+        );
+    }
+    for (variant, canonical) in REVERSALS {
+        assert_eq!(
+            origa::domain::word_key(variant).as_str(),
+            canonical,
+            "{variant} must resolve to {canonical}"
+        );
+    }
+    assert_eq!(
+        origa::domain::word_key(CURATED_R_ROW.0).as_str(),
+        CURATED_R_ROW.1,
+        "curated R row"
+    );
+}
+
+#[test]
+fn alias_table_has_no_chains() {
+    let variants: HashSet<&str> = origa::domain::WORD_ALIASES
+        .iter()
+        .map(|(variant, _)| *variant)
+        .collect();
+    for (variant, canonical) in origa::domain::WORD_ALIASES {
+        let key = origa::domain::word_key(canonical);
+        assert_eq!(
+            key.as_str(),
+            *canonical,
+            "canonical {canonical} must be a fixed point"
+        );
+        assert!(
+            !variants.contains(canonical),
+            "canonical {canonical} of {variant} is itself a variant"
+        );
+    }
 }

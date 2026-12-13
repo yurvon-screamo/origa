@@ -286,9 +286,14 @@ mod tests {
     #[tokio::test]
     async fn cleanup_saves_when_only_example_cards_change() {
         // Arrange: no vocabulary duplicates, but one example card still
-        // carries a variant surface that must be rebased to its key.
+        // carries a variant surface that must be rebased to its key. The
+        // family card 祭 exists — an example without it stays as typed.
         let mut user = User::new("m@e.st".to_string(), NativeLanguage::Russian, None);
         user.mark_onboarding_completed();
+        user.create_card(Card::Vocabulary(VocabularyCard::new(
+            Question::new("祭".to_string()).unwrap(),
+        )))
+        .expect("family card creation must succeed");
         user.knowledge_set_mut().study_cards_mut_for_test().insert(
             Ulid::new(),
             StudyCard::new(Card::Example(ExampleCard::new("祭り", 7))),
@@ -309,7 +314,12 @@ mod tests {
         assert_eq!(report.examples_rebased, 1);
         assert_eq!(repository.saves.get(), 1);
         let saved = repository.inner.get_current_user().await.unwrap().unwrap();
-        let example = saved.knowledge_set().study_cards().values().next().unwrap();
+        let example = saved
+            .knowledge_set()
+            .study_cards()
+            .values()
+            .find(|sc| matches!(sc.card(), Card::Example(_)))
+            .expect("example card must survive");
         assert!(
             matches!(example.card(), Card::Example(card) if card.word() == "祭" && card.sentence_id() == 7)
         );

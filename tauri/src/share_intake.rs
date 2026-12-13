@@ -242,13 +242,20 @@ fn take_android_pending() -> Option<ShareWire> {
             e
         })
         .ok()?;
+    // NB: the 2-arg forName(String, ClassLoader) overload does not
+    // exist on Android (desktop JDK only) — GetStaticMethodID threw
+    // NoSuchMethodError on every resolve, silently killing share
+    // intake (tester S6 round 2, same mechanism as secure_kv_android).
+    // The 3-arg form with initialize=true is the only loader-taking
+    // overload android.jar carries.
     let class = env
         .call_static_method(
             "java/lang/Class",
             "forName",
-            "(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/lang/Class;",
+            "(Ljava/lang/String;ZLjava/lang/ClassLoader;)Ljava/lang/Class;",
             &[
                 jni::objects::JValue::Object(&class_name),
+                jni::objects::JValue::Bool(jni::sys::JNI_TRUE),
                 jni::objects::JValue::Object(&class_loader),
             ],
         )

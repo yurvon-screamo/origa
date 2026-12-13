@@ -141,7 +141,7 @@ pub fn LongRecordPanel(
                     let start_disposed = disposed;
                     view! {
                         <Button
-                            variant=ButtonVariant::Ghost
+                            variant=ButtonVariant::Olive
                             on_click=Callback::new(move |_: leptos::ev::MouseEvent| {
                                 start_recording(
                                     start_i18n,

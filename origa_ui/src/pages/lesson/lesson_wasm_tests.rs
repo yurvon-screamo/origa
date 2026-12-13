@@ -35,6 +35,643 @@ use crate::test_support::{
 wasm_bindgen_test_configure!(run_in_browser);
 
 // ═══════════════════════════════════════════════════════════════════════
+// uwuwu#2251: answer-screen defects (audit uwuwu#2247)
+// ═══════════════════════════════════════════════════════════════════════
+
+/// Count elements in the subtree whose computed left border is the 4px
+/// accent. Structural 1px borders (row tag, dashed missed-mark) are
+/// excluded by construction (uwuwu#2251, review C1).
+fn accent_border_count(root: &web_sys::Element) -> usize {
+    let mut count = if computed_border_left_width(root) == "4px" {
+        1
+    } else {
+        0
+    };
+    if let Ok(all) = root.query_selector_all("*") {
+        for i in 0..all.length() {
+            let Some(el) = all
+                .get(i)
+                .and_then(|n| n.dyn_into::<web_sys::Element>().ok())
+            else {
+                continue;
+            };
+            if computed_border_left_width(&el) == "4px" {
+                count += 1;
+            }
+        }
+    }
+    count
+}
+
+fn computed_border_left_width(element: &web_sys::Element) -> String {
+    web_sys::window()
+        .expect("window in browser test")
+        .get_computed_style(element)
+        .expect("computed style resolves")
+        .expect("style exists")
+        .get_property_value("border-left-width")
+        .unwrap_or_default()
+}
+
+fn normalized_text(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn count_occurrences(haystack: &str, needle: &str) -> usize {
+    if needle.is_empty() {
+        return 0;
+    }
+    haystack.match_indices(needle).count()
+}
+
+// Slice 1: only the strip root keeps the verdict-colored 4px border;
+// ledger rows lose their per-row accent (all row kinds — single, multi,
+// yes/no, phrase). The single incorrect outcome is the audit frame.
+#[wasm_bindgen_test]
+async fn task2251_strip_single_incorrect_has_one_accent_border() {
+    // The accent is a CSS var — inject the real stylesheet so computed
+    // border widths resolve like in the shipped app.
+    inject_lesson_stylesheet();
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <QuizFeedbackStrip
+                verdict=LedgerVerdict::Incorrect
+                rows=vec![
+                    LedgerRow {
+                        text: "のむ".to_string(),
+                        tag: Some("ON".to_string()),
+                        kind: LedgerRowKind::YourAnswerWrong,
+                    },
+                    LedgerRow {
+                        text: "たべる".to_string(),
+                        tag: None,
+                        kind: LedgerRowKind::CorrectAnswer,
+                    },
+                ]
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let strip = wrapper
+        .query_selector("[data-testid=\"quiz-feedback-strip\"]")
+        .ok()
+        .flatten()
+        .expect("strip must render");
+    assert_eq!(
+        accent_border_count(&strip),
+        1,
+        "exactly one 4px accent border in the strip subtree (the root); got text: {}",
+        strip.text_content().unwrap_or_default()
+    );
+    assert_eq!(
+        computed_border_left_width(&strip),
+        "4px",
+        "the strip root itself keeps the verdict border"
+    );
+}
+
+// Slice 1, multi-quiz scope (review C2): selected-correct, missed
+// (dashed + tag) and extra-selected rows — still exactly one accent.
+#[wasm_bindgen_test]
+async fn task2251_strip_multi_rows_have_one_accent_border() {
+    inject_lesson_stylesheet();
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <QuizFeedbackStrip
+                verdict=LedgerVerdict::Errors
+                count=Some((1, 2))
+                rows=vec![
+                    LedgerRow {
+                        text: "シツ".to_string(),
+                        tag: Some("ON".to_string()),
+                        kind: LedgerRowKind::SelectedCorrect,
+                    },
+                    LedgerRow {
+                        text: "むろ".to_string(),
+                        tag: Some("KUN".to_string()),
+                        kind: LedgerRowKind::Missed,
+                    },
+                    LedgerRow {
+                        text: "ギュウ".to_string(),
+                        tag: None,
+                        kind: LedgerRowKind::ExtraSelected,
+                    },
+                ]
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let strip = wrapper
+        .query_selector("[data-testid=\"quiz-feedback-strip\"]")
+        .ok()
+        .flatten()
+        .expect("strip must render");
+    assert_eq!(
+        accent_border_count(&strip),
+        1,
+        "multi rows must not add accent borders; got text: {}",
+        strip.text_content().unwrap_or_default()
+    );
+}
+
+// Slice 2: the listening result shows neither the question instruction
+// nor a second copy of the translation. The correct option text is the
+// multi-sentence translation; equality is normalized visible text
+// (review L1).
+#[wasm_bindgen_test]
+async fn task2251_phrase_result_has_no_instruction_and_translation_once() {
+    const TRANSLATION: &str = "Этим летом — море! Поехали к морю!";
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <PhraseCardView
+                card_type=super::card_type::CardType::Phrase
+                audio_file="test.opus".to_string()
+                options=vec![
+                    origa::domain::QuizOption::new(TRANSLATION.to_string(), true, None),
+                    origa::domain::QuizOption::new("Зимой — лыжи.".to_string(), false, None),
+                ]
+                show_result=Signal::from(true)
+                selected_option=Some(0)
+                on_select_option=Callback::new(|_: usize| {})
+                on_dont_know=Callback::new(|()| {})
+                dont_know_selected=false
+                phrase_text=Some("今年の夏は！海！".to_string())
+                known_kanji=Signal::derive(HashSet::new)
+                waiting_for_next=Signal::from(false)
+                on_next_card=Callback::new(|()| {})
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let page = normalized_text(&wrapper.text_content().unwrap_or_default());
+    assert!(
+        !page.contains("Choose the correct answer:"),
+        "the question instruction must not repeat on the result; got: {page}"
+    );
+    assert_eq!(
+        count_occurrences(&page, &normalized_text(TRANSLATION)),
+        1,
+        "the translation must be shown exactly once; got: {page}"
+    );
+}
+
+// Slice 3: on a reversed card the «Answer:» label stands over the
+// Japanese answer heading (raised to H2), translations below the
+// divider stay unlabeled.
+#[wasm_bindgen_test]
+async fn task2251_reversed_answer_label_precedes_japanese_heading() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <LessonCardAnswer
+                question_text="読む".to_string()
+                answer_text="читать".to_string()
+                answer_translations=Some(vec!["читать".to_string()])
+                answer_description=None
+                is_expanded=RwSignal::new(false)
+                needs_collapse=RwSignal::new(false)
+                content_ref=NodeRef::new()
+                on_toggle=Callback::new(|_: ()| {})
+                is_kanji=false
+                is_phrase=false
+                is_reversed=true
+                is_counter=false
+                on_readings=None
+                kun_readings=None
+                radicals=None
+                example_words=None
+                grammar_info=None
+                known_kanji=Signal::from(HashSet::new())
+                native_language=origa::domain::NativeLanguage::Russian
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+    // MarkdownText settles asynchronously (tokenizer) — wait for the
+    // heading glyphs like the other answer-render tests do.
+    // The Heading component always renders an <h1> element — the level
+    // is the heading-hN class, so settle on the class, not the tag.
+    let settled = wait_until(
+        || {
+            wrapper
+                .query_selector(".heading-h2, .heading-h3")
+                .ok()
+                .flatten()
+                .is_some_and(|h| h.text_content().unwrap_or_default().contains('読'))
+        },
+        40,
+        25,
+    )
+    .await;
+    assert!(
+        settled,
+        "the reversed answer heading must settle; page: {}",
+        wrapper.text_content().unwrap_or_default()
+    );
+
+    let all = wrapper.query_selector_all("*").expect("all elements");
+    let mut label: Option<web_sys::Element> = None;
+    let mut heading: Option<web_sys::Element> = None;
+    for i in 0..all.length() {
+        let Some(el) = all
+            .get(i)
+            .and_then(|n| n.dyn_into::<web_sys::Element>().ok())
+        else {
+            continue;
+        };
+        let text = el.text_content().unwrap_or_default();
+        let trimmed = text.trim();
+        if trimmed == "Answer:" {
+            label = Some(el.clone());
+        }
+        // Furigana ruby may interleave readings between the glyphs, so
+        // match the kanji and the kana separately, not the substring.
+        if el.class_name().contains("heading-h") && text.contains('読') && text.contains('む') {
+            heading = Some(el.clone());
+        }
+    }
+    let label = label.expect("the Answer label must render");
+    let heading = heading.expect("the Japanese answer heading must render");
+    assert!(
+        heading.class_name().contains("heading-h2"),
+        "the reversed answer heading is H2 (heading-h2 class), like the front question; got: {}",
+        heading.class_name()
+    );
+    // DOCUMENT_POSITION_FOLLOWING (4): the heading follows the label.
+    let position = label.compare_document_position(&heading);
+    assert_ne!(
+        position & 4,
+        0,
+        "the «Answer:» label must precede the Japanese answer in the DOM"
+    );
+    let page = wrapper.text_content().unwrap_or_default();
+    assert_eq!(
+        count_occurrences(&normalized_text(&page), "Answer:"),
+        1,
+        "the label renders exactly once; got: {page}"
+    );
+}
+
+fn yesno_statement(wrapper: &web_sys::Element) -> web_sys::Element {
+    wrapper
+        .query_selector("[data-testid=\"yesno-statement\"]")
+        .unwrap()
+        .expect("the statement must be visible on the result")
+}
+
+// Slice 4 (audit-sanctioned variant A): a correct claim stays visible
+// on the result, marked ✓, not struck through.
+#[wasm_bindgen_test]
+async fn task2251_yesno_correct_claim_visible_with_check_mark() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <YesNoCardView
+                yesno_card=yesno_fixture(true)
+                show_result=Signal::from(true)
+                selected_answer=Some(false)
+                on_answer=Callback::new(|_: bool| {})
+                on_dont_know=Callback::new(|()| {})
+                dont_know_selected=Signal::from(false)
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let statement = yesno_statement(&wrapper);
+    let text = statement.text_content().unwrap_or_default();
+    assert!(
+        text.contains("✓"),
+        "a correct claim carries the ✓ truth mark; got: {text}"
+    );
+    let style = web_sys::window()
+        .unwrap()
+        .get_computed_style(&statement)
+        .unwrap()
+        .unwrap();
+    assert!(
+        !style
+            .get_property_value("text-decoration-line")
+            .unwrap_or_default()
+            .contains("line-through"),
+        "a correct claim is not struck through"
+    );
+}
+
+// Slice 4: a false claim stays visible, struck through with the ✕ mark.
+#[wasm_bindgen_test]
+async fn task2251_yesno_false_claim_struck_through_with_cross_mark() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <YesNoCardView
+                yesno_card=yesno_fixture(false)
+                show_result=Signal::from(true)
+                selected_answer=Some(true)
+                on_answer=Callback::new(|_: bool| {})
+                on_dont_know=Callback::new(|()| {})
+                dont_know_selected=Signal::from(false)
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let statement = yesno_statement(&wrapper);
+    let text = statement.text_content().unwrap_or_default();
+    assert!(
+        text.contains("✕"),
+        "a false claim carries the ✕ mark; got: {text}"
+    );
+    let style = web_sys::window()
+        .unwrap()
+        .get_computed_style(&statement)
+        .unwrap()
+        .unwrap();
+    assert!(
+        style
+            .get_property_value("text-decoration-line")
+            .unwrap_or_default()
+            .contains("line-through"),
+        "a false claim is struck through"
+    );
+}
+
+// Slice 5 (class contract; geometry is proven in the shots scenario):
+// the radicals row stacks on mobile and the chip aligns to the top.
+#[wasm_bindgen_test]
+async fn task2251_radicals_row_stacks_on_mobile_and_chip_aligns_top() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <KanjiCardDetails
+                kanji="私".to_string()
+                name="я".to_string()
+                radicals=Some(vec![RadicalDisplay {
+                    symbol: '禾',
+                    name: "зерно".to_string(),
+                    description: "растение с колосьями".to_string(),
+                }])
+                example_words=None
+                on_readings=None
+                kun_readings=None
+                known_kanji=Signal::derive(HashSet::new)
+                native_language=origa::domain::NativeLanguage::Russian
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    wrapper
+        .query_selector("[data-testid=\"kanji-details-toggle\"]")
+        .unwrap()
+        .expect("details toggle must render")
+        .unchecked_into::<web_sys::HtmlElement>()
+        .click();
+    tick().await;
+
+    let page = wrapper.text_content().unwrap_or_default();
+    let divs = wrapper.query_selector_all("div").unwrap();
+    let mut row: Option<web_sys::Element> = None;
+    let mut chip: Option<web_sys::Element> = None;
+    for i in 0..divs.length() {
+        let Some(el) = divs
+            .get(i)
+            .and_then(|n| n.dyn_into::<web_sys::Element>().ok())
+        else {
+            continue;
+        };
+        let class = el.class_name();
+        let text = el.text_content().unwrap_or_default();
+        if row.is_none() && class.contains("flex") && text.contains("禾") {
+            row = Some(el.clone());
+        }
+        if chip.is_none()
+            && class.contains("flex")
+            && class.contains("px-2")
+            && text.contains("禾")
+            && text.contains("зерно")
+        {
+            chip = Some(el);
+        }
+    }
+    let row = row.expect("the radicals row must render");
+    let row_class = row.class_name();
+    assert!(
+        row_class.contains("flex-col") && row_class.contains("sm:flex-row"),
+        "the radicals row stacks below sm and rows from sm up; got class: {row_class}, page: {page}"
+    );
+
+    let chip = chip.expect("the radical chip must render");
+    let chip_class = chip.class_name();
+    assert!(
+        chip_class.contains("items-start") && !chip_class.contains("items-center"),
+        "the radical chip aligns the glyph to the top; got class: {chip_class}"
+    );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// uwuwu#2251 tester pins: the opposite (question / normal-card) sides
+// of the 2251 guards — the developer tests pin the result sides only.
+// ═══════════════════════════════════════════════════════════════════════
+
+// Slice 2 mirror: hiding the instruction on the result must not hide
+// it on the question side, where it tells the learner what to do.
+#[wasm_bindgen_test]
+async fn task2251_tester_phrase_question_side_keeps_instruction() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <PhraseCardView
+                card_type=super::card_type::CardType::Phrase
+                audio_file="test.opus".to_string()
+                options=vec![
+                    origa::domain::QuizOption::new("Этим летом — море!".to_string(), true, None),
+                ]
+                show_result=Signal::from(false)
+                selected_option=None
+                on_select_option=Callback::new(|_: usize| {})
+                on_dont_know=Callback::new(|()| {})
+                dont_know_selected=false
+                phrase_text=Some("今年の夏は！海！".to_string())
+                known_kanji=Signal::derive(HashSet::new)
+                waiting_for_next=Signal::from(false)
+                on_next_card=Callback::new(|()| {})
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let page = normalized_text(&wrapper.text_content().unwrap_or_default());
+    assert_eq!(
+        count_occurrences(&page, "Choose the correct answer:"),
+        1,
+        "the question instruction must render once on the question side; got: {page}"
+    );
+}
+
+// Slice 4 mirror: the truth mark and strikethrough are result-side
+// reveals — on the question side either would leak the answer before
+// the learner responds.
+#[wasm_bindgen_test]
+async fn task2251_tester_yesno_question_side_has_no_truth_leak() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <YesNoCardView
+                yesno_card=yesno_fixture(false)
+                show_result=Signal::from(false)
+                selected_answer=None
+                on_answer=Callback::new(|_: bool| {})
+                on_dont_know=Callback::new(|()| {})
+                dont_know_selected=Signal::from(false)
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let statement = yesno_statement(&wrapper);
+    let text = statement.text_content().unwrap_or_default();
+    assert!(
+        !text.contains('✓') && !text.contains('✕'),
+        "no truth mark may show before answering; got: {text}"
+    );
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"yesno-truth-mark\"]")
+            .unwrap()
+            .is_none(),
+        "the truth-mark element must not render on the question side"
+    );
+    let style = web_sys::window()
+        .unwrap()
+        .get_computed_style(&statement)
+        .unwrap()
+        .unwrap();
+    assert!(
+        !style
+            .get_property_value("text-decoration-line")
+            .unwrap_or_default()
+            .contains("line-through"),
+        "the claim must not be struck through before answering"
+    );
+}
+
+// Slice 3 mirror: the normal (non-reversed) card keeps its original
+// contract — the Japanese word heading stays H3 above the divider
+// and the «Answer:» label stands under the divider over the
+// translations, exactly once. Moving the label for the reversed
+// card must not break or duplicate it here.
+#[wasm_bindgen_test]
+async fn task2251_tester_normal_answer_label_stays_under_divider() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <LessonCardAnswer
+                question_text="ねこ".to_string()
+                answer_text="кошка".to_string()
+                answer_translations=Some(vec!["кошка".to_string()])
+                answer_description=None
+                is_expanded=RwSignal::new(false)
+                needs_collapse=RwSignal::new(false)
+                content_ref=NodeRef::new()
+                on_toggle=Callback::new(|_: ()| {})
+                is_kanji=false
+                is_phrase=false
+                is_reversed=false
+                is_counter=false
+                on_readings=None
+                kun_readings=None
+                radicals=None
+                example_words=None
+                grammar_info=None
+                known_kanji=Signal::from(HashSet::new())
+                native_language=origa::domain::NativeLanguage::Russian
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+    let settled = wait_until(
+        || {
+            wrapper
+                .query_selector(".heading-h2, .heading-h3")
+                .ok()
+                .flatten()
+                .is_some_and(|h| h.text_content().unwrap_or_default().contains('ね'))
+        },
+        40,
+        25,
+    )
+    .await;
+    assert!(
+        settled,
+        "the normal answer heading must settle; page: {}",
+        wrapper.text_content().unwrap_or_default()
+    );
+
+    let all = wrapper.query_selector_all("*").expect("all elements");
+    let mut label: Option<web_sys::Element> = None;
+    let mut heading: Option<web_sys::Element> = None;
+    for i in 0..all.length() {
+        let Some(el) = all
+            .get(i)
+            .and_then(|n| n.dyn_into::<web_sys::Element>().ok())
+        else {
+            continue;
+        };
+        let text = el.text_content().unwrap_or_default();
+        if text.trim() == "Answer:" {
+            label = Some(el.clone());
+        }
+        if el.class_name().contains("heading-h") && text.contains('ね') {
+            heading = Some(el.clone());
+        }
+    }
+    let label = label.expect("the Answer label must render on a normal card");
+    let heading = heading.expect("the Japanese word heading must render");
+    assert!(
+        heading.class_name().contains("heading-h3"),
+        "the normal answer heading stays H3; got: {}",
+        heading.class_name()
+    );
+    let position = heading.compare_document_position(&label);
+    assert_ne!(
+        position & 4,
+        0,
+        "on a normal card the label follows the heading (under the divider)"
+    );
+    let page = normalized_text(&wrapper.text_content().unwrap_or_default());
+    assert_eq!(
+        count_occurrences(&page, "Answer:"),
+        1,
+        "the label renders exactly once on a normal card; got: {page}"
+    );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
 // KanjiCardDetails: radical translation degradation
 // ═══════════════════════════════════════════════════════════════════════
 
@@ -743,7 +1380,7 @@ async fn grammar_info_badge_leads_with_meaning_and_trails_pattern() {
 // ═══════════════════════════════════════════════════════════════════════
 
 #[wasm_bindgen_test]
-async fn card_answer_display_translations_render_list() {
+async fn card_answer_display_translations_render_flow() {
     let wrapper = create_wrapper();
     mount_to_wrapper(&wrapper, || {
         view! {
@@ -759,10 +1396,20 @@ async fn card_answer_display_translations_render_list() {
     tick().await;
 
     let items = wrapper
-        .query_selector_all(".word-translations-item")
+        .query_selector_all(".lesson-answer li")
         .unwrap()
         .length();
-    assert_eq!(items, 2, "two translations → two items; got {items}");
+    assert_eq!(
+        items, 0,
+        "two translations → flow text, not list items; got {items}"
+    );
+    let text = wrapper
+        .query_selector(".lesson-answer .word-translations-text")
+        .unwrap()
+        .expect("flow text element must exist")
+        .text_content()
+        .unwrap_or_default();
+    assert_eq!(text, "кошка, кот");
 }
 
 #[wasm_bindgen_test]
@@ -968,6 +1615,267 @@ async fn quiz_options_multi_toggle_selects() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════
+// Quiz action hierarchy (uwuwu#2252, audit uwuwu#2247): the skip action
+// and equal answers must not wear the primary fill; the multi marker
+// keeps the 8px grid gap from the option text; the submit label is mono.
+// ═══════════════════════════════════════════════════════════════════════
+
+fn computed_style_prop(element: &web_sys::Element, property: &str) -> String {
+    web_sys::window()
+        .expect("window in browser test")
+        .get_computed_style(element)
+        .expect("getComputedStyle resolves")
+        .expect("element has a computed style")
+        .get_property_value(property)
+        .expect("property is a string")
+}
+
+fn multi_quiz_fixture() -> origa::domain::QuizCard {
+    use origa::domain::{Card, Question, QuizCard, QuizMode, VocabularyCard};
+    let vocab = VocabularyCard::new_with_pos(
+        Question::new("cat".to_string()).unwrap(),
+        None,
+        Some(Question::new("ねこ".to_string()).unwrap()),
+    );
+    QuizCard::new(
+        Card::Vocabulary(vocab),
+        quiz_options_fixture(),
+        QuizMode::Multi,
+    )
+}
+
+#[wasm_bindgen_test]
+async fn quiz_action_hierarchy_multi_submit_empty_is_neutral_mono_dark_text() {
+    use super::quiz_card::{QuizCardView, QuizVariant};
+
+    inject_lesson_stylesheet();
+    let wrapper = create_wrapper();
+    let selected_options = RwSignal::new(HashSet::new());
+    let selected_signal: Signal<HashSet<usize>> = selected_options.into();
+    mount_with_i18n(&wrapper, move || {
+        view! {
+            <QuizCardView
+                quiz_card=multi_quiz_fixture()
+                show_result=Signal::from(false)
+                selected_option=None
+                on_select_option=Callback::new(|_: usize| ())
+                on_dont_know=Callback::new(|_: ()| ())
+                dont_know_selected=Signal::from(false)
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+                quiz_variant=QuizVariant::Reading
+                selected_options=selected_signal
+                multi_submitted=Signal::from(false)
+                multi_result=None
+                on_toggle=Callback::new(|_: usize| ())
+                on_submit=Callback::new(|_: ()| ())
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let submit = wrapper
+        .query_selector("[data-testid=\"quiz-submit-btn\"]")
+        .unwrap()
+        .expect("multi submit button renders");
+
+    // Empty pick = the skip action: neutral paper fill, NOT the primary
+    // black fill (--fg-black, rgb(26, 25, 21)) the filled «Проверить»
+    // state lawfully carries.
+    let empty_bg = computed_style_prop(&submit, "background-color");
+    assert_eq!(
+        empty_bg, "rgb(253, 251, 247)",
+        "empty multi submit must be neutral (--bg-paper), not the primary black fill; got {empty_bg}"
+    );
+    let empty_color = computed_style_prop(&submit, "color");
+    assert_eq!(
+        empty_color, "rgb(26, 25, 21)",
+        "empty multi submit label must be dark text on the paper fill; got {empty_color}"
+    );
+    let empty_class = submit.class_name();
+    assert!(
+        empty_class.contains("quiz-option-neutral"),
+        "empty multi submit reuses the neutral skip styling; got: {empty_class}"
+    );
+    assert!(
+        !empty_class.contains("bg-[var(--fg-black)]"),
+        "empty multi submit must not carry the primary fill class; got: {empty_class}"
+    );
+    // Mono label in both states (no serif on «Не знаю» / «Проверить»).
+    let font = computed_style_prop(&submit, "font-family");
+    assert!(
+        font.contains("IBM Plex Mono") && !font.contains("Cormorant"),
+        "submit label must be the mono UI font, not serif; got: {font}"
+    );
+
+    // Non-empty pick = the lawful primary: black fill class, paper text.
+    selected_options.set(HashSet::from([0usize]));
+    tick().await;
+    let filled_class = submit.class_name();
+    assert!(
+        filled_class.contains("bg-[var(--fg-black)]"),
+        "non-empty multi submit keeps the primary fill; got: {filled_class}"
+    );
+    assert!(
+        !filled_class.contains("quiz-option-neutral"),
+        "non-empty multi submit must not stay neutral; got: {filled_class}"
+    );
+    let filled_color = computed_style_prop(&submit, "color");
+    assert_eq!(
+        filled_color, "rgb(253, 251, 247)",
+        "filled submit label must be paper text on the black fill; got {filled_color}"
+    );
+    let filled_font = computed_style_prop(&submit, "font-family");
+    assert!(
+        filled_font.contains("IBM Plex Mono") && !filled_font.contains("Cormorant"),
+        "«Проверить» must be the mono UI font, not serif; got: {filled_font}"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn quiz_action_hierarchy_yesno_pair_shares_fill_and_border() {
+    inject_lesson_stylesheet();
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <YesNoCardView
+                yesno_card=yesno_fixture(true)
+                show_result=Signal::from(false)
+                selected_answer=None
+                on_answer=Callback::new(|_: bool| {})
+                on_dont_know=Callback::new(|()| {})
+                dont_know_selected=Signal::from(false)
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let no_button = wrapper
+        .query_selector("[data-testid=\"yesno-no-btn\"]")
+        .unwrap()
+        .expect("НЕТ button renders");
+    let yes_button = wrapper
+        .query_selector("[data-testid=\"yesno-yes-btn\"]")
+        .unwrap()
+        .expect("ДА button renders");
+
+    assert_eq!(
+        computed_style_prop(&yes_button, "background-color"),
+        computed_style_prop(&no_button, "background-color"),
+        "НЕТ and ДА must share one fill (neither is the primary action)"
+    );
+    assert_eq!(
+        computed_style_prop(&yes_button, "border-color"),
+        computed_style_prop(&no_button, "border-color"),
+        "НЕТ and ДА must share one border color (no double-frame asymmetry)"
+    );
+    // The shared fill is the neutral paper, not the olive primary
+    // (--accent-olive, rgb(61, 69, 53)) the old ДА variant carried.
+    assert_ne!(
+        computed_style_prop(&yes_button, "background-color"),
+        "rgb(61, 69, 53)",
+        "ДА must not carry the olive primary fill"
+    );
+    assert_eq!(
+        computed_style_prop(&yes_button, "background-color"),
+        "rgb(253, 251, 247)",
+        "the shared НЕТ/ДА fill must be the neutral paper (--bg-paper), \
+         not a shared primary fill"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn quiz_action_hierarchy_multi_marker_keeps_grid_gap_from_text() {
+    inject_lesson_stylesheet();
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <QuizOptionsMulti
+                options=quiz_options_fixture()
+                selected_options=HashSet::from([0usize])
+                on_toggle=Callback::new(|_: usize| {})
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let option = wrapper
+        .query_selector("[data-testid=\"quiz-option-0\"]")
+        .unwrap()
+        .expect("selected multi option renders");
+    let marker = option
+        .query_selector(".quiz-option-marker")
+        .unwrap()
+        .expect("the selection marker slot renders inside the option");
+    let text = marker
+        .next_element_sibling()
+        .expect("the option text follows the marker in flow");
+    // Grid step is 8px: the marker never touches the text.
+    let gap = text.get_bounding_client_rect().left() - marker.get_bounding_client_rect().right();
+    assert!(
+        gap >= 7.5,
+        "marker-to-text gap must be at least the 8px grid step; got {gap}"
+    );
+}
+
+// Tester pin (uwuwu#2252): the marker slot is reserved for every option,
+// selected or not, so toggling a pick never shifts the option text.
+#[wasm_bindgen_test]
+async fn quiz_action_hierarchy_marker_slot_reserved_when_unselected() {
+    inject_lesson_stylesheet();
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <QuizOptionsMulti
+                options=quiz_options_fixture()
+                selected_options=HashSet::from([0usize])
+                on_toggle=Callback::new(|_: usize| {})
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let text_offset = |index: usize| {
+        let option = wrapper
+            .query_selector(&format!("[data-testid=\"quiz-option-{index}\"]"))
+            .unwrap()
+            .unwrap_or_else(|| panic!("multi option {index} renders"));
+        let marker = option
+            .query_selector(".quiz-option-marker")
+            .unwrap()
+            .unwrap_or_else(|| panic!("option {index} keeps its marker slot"));
+        // The harness injects raw input.css (@tailwind unprocessed), so
+        // w-3/h-3 have no layout effect here: pin the width classes
+        // directly, geometry alone cannot see the reserved slot width.
+        let marker_class = marker.class_name();
+        assert!(
+            marker_class.contains("w-3") && marker_class.contains("h-3"),
+            "option {index} marker slot must reserve the w-3/h-3 box; got: {marker_class}"
+        );
+        let marker_rect = marker.get_bounding_client_rect();
+        let text = marker
+            .next_element_sibling()
+            .unwrap_or_else(|| panic!("option {index} text follows the marker slot"));
+        text.get_bounding_client_rect().left() - marker_rect.left()
+    };
+    let selected_offset = text_offset(0);
+    let unselected_offset = text_offset(1);
+    assert!(
+        (selected_offset - unselected_offset).abs() <= 1.0,
+        "option text must sit at the same offset whether selected or not \
+         (selected {selected_offset}, unselected {unselected_offset})"
+    );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
 // YesNoCardView (rendering with a reversed-vocab card)
 // ═══════════════════════════════════════════════════════════════════════
 
@@ -1154,11 +2062,12 @@ async fn yesno_card_view_correct_hides_correct_answer_line() {
     );
 }
 
-// A correct claim equals the revealed answer — keeping the statement on
-// the result side would print the same text twice (user report: «chosen
-// answer — ПРАВИЛЬНО — the same answer again»). The statement must go.
+// uwuwu#2251 (audit uwuwu#2247) supersedes the old hiding doctrine: a
+// correct claim stays visible on the result — the learner must see what
+// was asked even when they answered wrong on a true statement. The
+// revealed answer below stays too; the ✓ mark carries the truth.
 #[wasm_bindgen_test]
-async fn yesno_card_view_correct_claim_hides_statement_on_result() {
+async fn yesno_card_view_correct_claim_stays_on_result() {
     let wrapper = create_wrapper();
     mount_with_i18n(&wrapper, || {
         view! {
@@ -1181,8 +2090,8 @@ async fn yesno_card_view_correct_claim_hides_statement_on_result() {
         wrapper
             .query_selector("[data-testid=\"yesno-statement\"]")
             .unwrap()
-            .is_none(),
-        "a correct claim must not duplicate the revealed answer"
+            .is_some(),
+        "a correct claim must stay visible on the result (uwuwu#2247)"
     );
     let answer = wrapper.query_selector(".lesson-answer");
     assert!(
@@ -1608,7 +2517,6 @@ async fn phrase_card_view_renders_options_and_quiz_tags() {
                 on_dont_know=Callback::new(|()| {})
                 dont_know_selected=false
                 phrase_text=Some("これはペンです".to_string())
-                phrase_translation=Some("Это ручка".to_string())
                 known_kanji=Signal::derive(HashSet::new)
                 waiting_for_next=Signal::from(false)
                 on_next_card=Callback::new(|()| {})
@@ -1658,7 +2566,6 @@ async fn phrase_card_view_result_shows_next_button() {
                 on_dont_know=Callback::new(|()| {})
                 dont_know_selected=false
                 phrase_text=Some("これはペンです".to_string())
-                phrase_translation=Some("Это ручка".to_string())
                 known_kanji=Signal::derive(HashSet::new)
                 waiting_for_next=Signal::from(true)
                 on_next_card=Callback::new(|()| {})
@@ -2609,6 +3516,203 @@ mod acquaintance_training {
         );
     }
 
+    /// Пара фронт/ответ грамматики (uwuwu#2259 срез 2): обе стороны
+    /// рендерят JP-строку из одного токенного источника, поэтому чтения
+    /// на обеих сторонах совпадают; перевод присутствует отдельным
+    /// абзацем; JP-строка ответа — без emphasis-маркеров (названная
+    /// потеря ветки запинена здесь, а не молча).
+    #[wasm_bindgen_test]
+    async fn training_grammar_front_and_answer_share_token_readings() {
+        use origa::domain::{
+            PartOfSpeech, PrecomputedEntry, PrecomputedToken, install_precomputed_entry,
+            reset_precomputed_store,
+        };
+
+        // Arrange: грамматическая карта, JP-пример с emphasis-маркерами.
+        // Precomputed-запись с намеренно конфликтующими источниками
+        // (спаны несут леммное чтение, токены — контекстное): обе стороны
+        // обязаны рендерить токены, иначе пары разойдутся.
+        install_precomputed_entry(
+            "彼は学生です。",
+            PrecomputedEntry {
+                furigana_spans: vec![origa::domain::AnnotatedSpan {
+                    text: "彼".to_string(),
+                    reading: Some("かれ".to_string()),
+                    reading_spans: vec![origa::dictionary::furigana_dict::ReadingSpan {
+                        start_index: 0,
+                        end_index: 0,
+                        text: "かれ".to_string(),
+                    }],
+                }],
+                tokens: vec![
+                    PrecomputedToken {
+                        surface: "彼".to_string(),
+                        base: "彼".to_string(),
+                        reading: "カレ".to_string(),
+                        pos: PartOfSpeech::Pronoun,
+                    },
+                    PrecomputedToken {
+                        surface: "は".to_string(),
+                        base: "は".to_string(),
+                        reading: "ハ".to_string(),
+                        pos: PartOfSpeech::Particle,
+                    },
+                    PrecomputedToken {
+                        surface: "学生".to_string(),
+                        base: "学生".to_string(),
+                        reading: "ガクセイ".to_string(),
+                        pos: PartOfSpeech::Noun,
+                    },
+                    PrecomputedToken {
+                        surface: "です".to_string(),
+                        base: "です".to_string(),
+                        reading: "デス".to_string(),
+                        pos: PartOfSpeech::AuxiliaryVerb,
+                    },
+                    PrecomputedToken {
+                        surface: "。".to_string(),
+                        base: "。".to_string(),
+                        reading: "。".to_string(),
+                        pos: PartOfSpeech::Symbol,
+                    },
+                ],
+            },
+        );
+        let ctx = acq_context(AcquaintanceStage::Training);
+        let card_id = Ulid::new();
+        ctx.state.update(|state| {
+            state.hand = Some(
+                origa::domain::AcquaintanceHand::new(vec![(
+                    card_id,
+                    origa::domain::CardType::Grammar,
+                )])
+                .unwrap(),
+            )
+        });
+        ctx.slides.set(vec![AcquaintanceSlideData::Grammar {
+            card_id,
+            rule_id: Ulid::new(),
+            pattern: "～は～です".to_string(),
+            short_description: "Утверждение".to_string(),
+            how_to_form: String::new(),
+            examples: "```\n彼は**学生**です。\nHe is a student.\n```".to_string(),
+            explanation: String::new(),
+            common_mistakes: vec![],
+            notes: vec![],
+        }]);
+
+        let wrapper = create_wrapper();
+        let c2 = ctx.clone();
+        mount_with_i18n(&wrapper, move || {
+            provide_context(c2.clone());
+            view! { <TrainingBody ctx=c2.clone() /> }.into_any()
+        });
+        tick().await;
+
+        // Пары (базовый текст сегмента, чтение) по ruby-элементам —
+        // привязка чтение↔токен, а не склеенная строка чтений: joined-текст
+        // пропустил бы регрессию «одно чтение на весь сегмент» (Low-2
+        // ревью результата uwuwu#2259). Текст ruby = база + "(" + чтение
+        // + ")" из rp/rt.
+        fn ruby_pairs(root: &web_sys::Element) -> Vec<(String, String)> {
+            let nodes = root.query_selector_all("ruby").expect("ruby query");
+            let mut out = Vec::new();
+            for index in 0..nodes.length() {
+                let Some(node) = nodes.get(index) else {
+                    continue;
+                };
+                let Some(el) = node.dyn_ref::<web_sys::Element>() else {
+                    continue;
+                };
+                let Ok(Some(rt)) = el.query_selector("rt") else {
+                    continue;
+                };
+                let reading = rt.text_content().unwrap_or_default();
+                let full = el.text_content().unwrap_or_default();
+                let base = full
+                    .strip_suffix(&format!("({reading})"))
+                    .unwrap_or(&full)
+                    .to_string();
+                out.push((base, reading));
+            }
+            out
+        }
+
+        let front_settled = wait_until(
+            || {
+                wrapper
+                    .query_selector("[data-testid=\"acquaintance-training-front\"] rt")
+                    .ok()
+                    .flatten()
+                    .is_some()
+            },
+            40,
+            25,
+        )
+        .await;
+        assert!(front_settled, "front translator must settle with ruby");
+        let front_el = wrapper
+            .query_selector("[data-testid=\"acquaintance-training-front\"]")
+            .unwrap()
+            .expect("front renders");
+        let front_pairs = ruby_pairs(&front_el);
+
+        // Act: раскрыть ответ
+        wrapper
+            .query_selector("[data-testid=\"acquaintance-reveal-btn\"]")
+            .unwrap()
+            .unwrap()
+            .dyn_into::<web_sys::HtmlElement>()
+            .unwrap()
+            .click();
+        tick().await;
+
+        let answer_settled = wait_until(
+            || {
+                wrapper
+                    .query_selector("[data-testid=\"acquaintance-training-answer\"] rt")
+                    .ok()
+                    .flatten()
+                    .is_some()
+            },
+            40,
+            25,
+        )
+        .await;
+        assert!(answer_settled, "answer furigana must settle with ruby");
+        let answer_el = wrapper
+            .query_selector("[data-testid=\"acquaintance-training-answer\"]")
+            .unwrap()
+            .expect("answer renders");
+        let answer_text = answer_el.text_content().unwrap_or_default();
+
+        // Assert: один источник — пары (сегмент, чтение) сторон совпадают
+        // по токенам; перевод на месте; emphasis-маркеров в JP-строке
+        // ответа нет.
+        let answer_pairs = ruby_pairs(&answer_el);
+        assert!(
+            !front_pairs.is_empty(),
+            "front must render ruby pairs; got none"
+        );
+        assert_eq!(
+            answer_pairs, front_pairs,
+            "front and answer must share (segment, reading) pairs"
+        );
+        assert!(
+            front_pairs.contains(&("彼".to_string(), "カレ".to_string())),
+            "token pair for 彼 must bind カレ; got: {front_pairs:?}"
+        );
+        reset_precomputed_store();
+        assert!(
+            answer_text.contains("He is a student."),
+            "translation paragraph must render in the answer; got: {answer_text}"
+        );
+        assert!(
+            !answer_text.contains('*'),
+            "answer JP line renders without emphasis markers (named loss pinned); got: {answer_text}"
+        );
+    }
+
     #[wasm_bindgen_test]
     async fn training_reverse_front_hides_audio_button_until_answer() {
         // Arrange: рука из слова, переведённая в Reverse доменными вызовами
@@ -2665,6 +3769,161 @@ mod acquaintance_training {
                 .unwrap()
                 .is_some(),
             "Reverse-ответ: японская сторона видна — кнопка доступна"
+        );
+    }
+
+    /// uwuwu#2250, срез 1: обратный фронт тренировки при пустом векторе
+    /// переводов показывает подпись, а не пустой вопрос.
+    #[wasm_bindgen_test]
+    async fn reverse_front_with_no_translations_shows_no_translation_label() {
+        // Arrange: рука слова, переведённая в Reverse доменными вызовами
+        let ctx = acq_context(AcquaintanceStage::Training);
+        let card_id = Ulid::new();
+        let mut hand = origa::domain::AcquaintanceHand::new(vec![(
+            card_id,
+            origa::domain::CardType::Vocabulary,
+        )])
+        .unwrap();
+        for _ in 0..3 {
+            hand.record_answer(card_id, true).unwrap();
+        }
+        assert!(hand.advance_subphase_if_words_done());
+        ctx.state.update(|state| state.hand = Some(hand));
+        ctx.slides.set(vec![AcquaintanceSlideData::Vocabulary {
+            card_id,
+            word: "読む".to_string(),
+            pos_label: None,
+            translations: vec![],
+        }]);
+
+        // Act
+        let wrapper = create_wrapper();
+        let c2 = ctx.clone();
+        mount_with_i18n(&wrapper, move || {
+            provide_context(c2.clone());
+            view! { <div><AcquaintanceHeaderStrip /><AcquaintanceView /></div> }.into_any()
+        });
+        tick().await;
+
+        // Assert
+        let front = wrapper
+            .query_selector("[data-testid=\"acquaintance-training-front\"]")
+            .unwrap()
+            .expect("training front renders");
+        let text = front.text_content().unwrap_or_default();
+        assert!(
+            text.contains("(нет перевода)") || text.contains("(no translation)"),
+            "пустой вопрос обратного фронта обязан показать подпись; got: {text}"
+        );
+    }
+
+    /// uwuwu#2250, срез 1: ответ тренировки (forward) при пустом векторе
+    /// переводов показывает подпись под словом.
+    #[wasm_bindgen_test]
+    async fn training_answer_with_no_translations_shows_no_translation_label() {
+        // Arrange
+        let ctx = acq_context(AcquaintanceStage::Training);
+        let card_id = Ulid::new();
+        ctx.state.update(|state| {
+            state.hand = Some(
+                origa::domain::AcquaintanceHand::new(vec![(
+                    card_id,
+                    origa::domain::CardType::Vocabulary,
+                )])
+                .unwrap(),
+            )
+        });
+        ctx.slides.set(vec![AcquaintanceSlideData::Vocabulary {
+            card_id,
+            word: "読む".to_string(),
+            pos_label: None,
+            translations: vec![],
+        }]);
+
+        // Act
+        let wrapper = create_wrapper();
+        let c2 = ctx.clone();
+        mount_with_i18n(&wrapper, move || {
+            provide_context(c2.clone());
+            view! { <div><AcquaintanceHeaderStrip /><AcquaintanceView /></div> }.into_any()
+        });
+        tick().await;
+        wrapper
+            .query_selector("[data-testid=\"acquaintance-reveal-btn\"]")
+            .unwrap()
+            .unwrap()
+            .dyn_into::<web_sys::HtmlElement>()
+            .unwrap()
+            .click();
+        tick().await;
+
+        // Assert
+        let answer = wrapper
+            .query_selector("[data-testid=\"acquaintance-training-answer\"]")
+            .unwrap()
+            .expect("training answer renders after reveal");
+        let text = answer.text_content().unwrap_or_default();
+        assert!(
+            text.contains("(нет перевода)") || text.contains("(no translation)"),
+            "пустой ответ тренировки обязан показать подпись; got: {text}"
+        );
+    }
+
+    /// uwuwu#2250 (tester): ответ аудио-фронта при пустом векторе
+    /// переводов показывает слово и подпись «нет перевода».
+    #[wasm_bindgen_test]
+    async fn training_audio_front_answer_with_no_translations_shows_label() {
+        // Arrange: как в training_answer_*, но аудио-фронт выставлен руками.
+        let ctx = acq_context(AcquaintanceStage::Training);
+        let card_id = Ulid::new();
+        ctx.state.update(|state| {
+            state.hand = Some(
+                origa::domain::AcquaintanceHand::new(vec![(
+                    card_id,
+                    origa::domain::CardType::Vocabulary,
+                )])
+                .unwrap(),
+            )
+        });
+        ctx.slides.set(vec![AcquaintanceSlideData::Vocabulary {
+            card_id,
+            word: "読む".to_string(),
+            pos_label: None,
+            translations: vec![],
+        }]);
+
+        // Act
+        let wrapper = create_wrapper();
+        let c2 = ctx.clone();
+        mount_with_i18n(&wrapper, move || {
+            provide_context(c2.clone());
+            view! { <div><AcquaintanceHeaderStrip /><AcquaintanceView /></div> }.into_any()
+        });
+        tick().await;
+        ctx.audio_front.set(true);
+        tick().await;
+        wrapper
+            .query_selector("[data-testid=\"acquaintance-reveal-btn\"]")
+            .unwrap()
+            .unwrap()
+            .dyn_into::<web_sys::HtmlElement>()
+            .unwrap()
+            .click();
+        tick().await;
+
+        // Assert: слово + подпись, а не пустое место под словом.
+        let answer = wrapper
+            .query_selector("[data-testid=\"acquaintance-training-answer\"]")
+            .unwrap()
+            .expect("training answer renders after reveal");
+        let text = answer.text_content().unwrap_or_default();
+        assert!(
+            text.contains("読む"),
+            "ответ аудио-фронта показывает слово; got: {text}"
+        );
+        assert!(
+            text.contains("(нет перевода)") || text.contains("(no translation)"),
+            "пустой ответ аудио-фронта обязан показать подпись; got: {text}"
         );
     }
 
@@ -4075,6 +5334,189 @@ mod acquaintance_presentation {
                 .is_some(),
             "наведение/тап на кандзи открывает превью"
         );
+    }
+
+    /// uwuwu#2250, срез 1: у слова нет перевода в словаре — карточка
+    /// презентации обязана показать явную подпись, а не пустую область.
+    #[wasm_bindgen_test]
+    async fn word_slide_with_no_translations_shows_no_translation_label() {
+        // Arrange
+        let ctx = acq_context(AcquaintanceStage::Presentation);
+        let card_id = Ulid::new();
+        ctx.state.update(|state| {
+            state.hand = Some(hand_of(card_id, origa::domain::CardType::Vocabulary))
+        });
+        ctx.slides.set(vec![AcquaintanceSlideData::Vocabulary {
+            card_id,
+            word: "読む".to_string(),
+            pos_label: None,
+            translations: vec![],
+        }]);
+
+        // Act
+        let wrapper = create_wrapper();
+        let c2 = ctx.clone();
+        mount_with_i18n(&wrapper, move || {
+            provide_context(c2.clone());
+            view! { <div><AcquaintanceHeaderStrip /><AcquaintanceView /></div> }.into_any()
+        });
+        tick().await;
+
+        // Assert: подпись «нет перевода» (локаль тестового браузера не
+        // фиксирована — принимаем ru/en форму ключа common.no_translation)
+        let slide = wrapper
+            .query_selector("[data-testid=\"acquaintance-word-slide\"]")
+            .unwrap()
+            .expect("word slide renders");
+        let text = slide.text_content().unwrap_or_default();
+        assert!(
+            text.contains("(нет перевода)") || text.contains("(no translation)"),
+            "пустой вектор переводов обязан показать подпись; got: {text}"
+        );
+        // uwuwu#920/#2250: подпись несёт явный test-id, а потоковый
+        // контейнер переводов при пустом списке не рендерится.
+        assert!(
+            wrapper
+                .query_selector("[data-testid=\"acquaintance-no-translation\"]")
+                .unwrap()
+                .is_some(),
+            "no-translation label must carry data-testid acquaintance-no-translation"
+        );
+        assert!(
+            wrapper
+                .query_selector("[data-testid=\"acquaintance-translations\"]")
+                .unwrap()
+                .is_none(),
+            "empty translations must not render a flow container"
+        );
+    }
+
+    #[wasm_bindgen_test]
+    async fn word_slide_with_long_translation_list_renders_flow_text_not_column() {
+        // Arrange: слайд слова с восемью переводами (симптом uwuwu#920) —
+        // презентационный слой получает уже собранный список и обязан
+        // показать его потоком через запятую, а не столбиком li.
+        let ctx = acq_context(AcquaintanceStage::Presentation);
+        let card_id = Ulid::new();
+        ctx.state.update(|state| {
+            state.hand = Some(hand_of(card_id, origa::domain::CardType::Vocabulary))
+        });
+        ctx.slides.set(vec![AcquaintanceSlideData::Vocabulary {
+            card_id,
+            word: "地".to_string(),
+            pos_label: None,
+            translations: vec![
+                "земля".to_string(),
+                "почва".to_string(),
+                "суша".to_string(),
+                "материк".to_string(),
+                "место".to_string(),
+                "локация".to_string(),
+                "основание".to_string(),
+                "база".to_string(),
+            ],
+        }]);
+
+        // Act
+        let wrapper = create_wrapper();
+        let c2 = ctx.clone();
+        mount_with_i18n(&wrapper, move || {
+            provide_context(c2.clone());
+            view! { <div><AcquaintanceHeaderStrip /><AcquaintanceView /></div> }.into_any()
+        });
+        tick().await;
+
+        // Assert: один потоковый текст из восьми переводов, ни одного li,
+        // подписи «нет перевода» нет.
+        let container = wrapper
+            .query_selector("[data-testid=\"acquaintance-translations\"]")
+            .unwrap()
+            .expect("flow container for a long translation list");
+        assert_eq!(
+            container.query_selector_all("li").unwrap().length(),
+            0,
+            "translations must not render as a column of list items"
+        );
+        assert_eq!(
+            container.text_content().unwrap_or_default().trim(),
+            "земля, почва, суша, материк, место, локация, основание, база"
+        );
+        assert!(
+            wrapper
+                .query_selector("[data-testid=\"acquaintance-no-translation\"]")
+                .unwrap()
+                .is_none(),
+            "non-empty translations must not show the no-translation label"
+        );
+    }
+
+    /// uwuwu#920, NFT-920-1: знакомство не обходит кап W-9. Сырой
+    /// словарный список (9 RU-значений фикстуры) обязан пройти через
+    /// доменный конструктор на построении слайдов и срезаться до 7 —
+    /// презентация свежего списка напрямую этот маршрут не пинит.
+    #[wasm_bindgen_test]
+    async fn acquaintance_slide_translations_are_capped_by_domain_constructor() {
+        use origa::domain::{Card, NativeLanguage, Question, VocabularyCard};
+
+        // Arrange: общая wasm-фикстура словаря (первый вызов побеждает
+        // OnceLock; в lesson-группе CI её ставит этот тест), юзер с
+        // карточкой слова с девятью переводами.
+        crate::ui_components::component_i18n_wasm_tests::install_test_vocabulary();
+        let raw = origa::dictionary::vocabulary::get_translations("地", &NativeLanguage::Russian)
+            .expect("fixture dictionary must resolve the cap-route word");
+        assert_eq!(
+            raw.len(),
+            9,
+            "precondition: fixture word carries nine raw RU senses"
+        );
+        let mut user = test_user("acq-cap920");
+        let study = user
+            .create_card(Card::Vocabulary(VocabularyCard::new_with_pos(
+                Question::new("地".to_string()).unwrap(),
+                None,
+                None,
+            )))
+            .expect("study card created");
+        let card_id = *study.card_id();
+
+        // Act: построение слайдов — внутри mount, где reactive scope и
+        // executor подняты (init_i18n_context вне mount паникует).
+        let slides_cell: std::rc::Rc<std::cell::RefCell<Option<Vec<AcquaintanceSlideData>>>> =
+            std::rc::Rc::new(std::cell::RefCell::new(None));
+        let cell = std::rc::Rc::clone(&slides_cell);
+        let wrapper = create_wrapper();
+        mount_with_i18n(&wrapper, move || {
+            let i18n = crate::i18n::use_i18n();
+            *cell.borrow_mut() = Some(
+                super::super::acquaintance_slides::build_acquaintance_slides(
+                    &user,
+                    &[card_id],
+                    NativeLanguage::Russian,
+                    &i18n,
+                ),
+            );
+            view! { <div></div> }.into_any()
+        });
+        tick().await;
+        let slides = slides_cell
+            .borrow()
+            .as_ref()
+            .expect("slide builder ran inside the mount")
+            .clone();
+
+        // Assert: слайд слова несёт ровно первые семь значений словаря —
+        // восьмое и девятое на карточку не доходят.
+        assert_eq!(slides.len(), 1, "one vocabulary slide built");
+        match &slides[0] {
+            AcquaintanceSlideData::Vocabulary { translations, .. } => {
+                assert_eq!(
+                    translations.join(", "),
+                    "земля, почва, суша, материк, место, локация, основание",
+                    "acquaintance route must cap raw dictionary senses to seven (W-9)"
+                );
+            },
+            _ => panic!("expected a vocabulary slide"),
+        }
     }
 
     #[wasm_bindgen_test]
@@ -6400,6 +7842,224 @@ async fn example_reveal_button_lives_inside_centered_group() {
     );
 }
 
+/// uwuwu#2253: in audio mode the question side's main action is a
+/// large central Play button (`data-testid=play`) INSIDE the card —
+/// the header button in the tags row is hidden until the answer side.
+/// Text mode keeps the old shape: no `play`, header button present.
+#[wasm_bindgen_test]
+async fn example_audio_play_button_lives_inside_the_card() {
+    if crate::loaders::example_loader::load_example_detail(0)
+        .await
+        .is_err()
+    {
+        crate::test_support::log_corpus_skip(
+            "example audio play placement: CDN corpus snapshot older than code (example detail unavailable)",
+        );
+        return;
+    }
+
+    let mount_card = |audio: bool, show_answer: RwSignal<bool>| {
+        let wrapper = create_wrapper();
+        mount_with_i18n(&wrapper, move || {
+            let ctx = lesson_context();
+            ctx.is_muted.set(true);
+            provide_context(ctx);
+            view! {
+                <super::example_recall_card::ExampleRecallCard
+                    sentence_id=0
+                    audio=audio
+                    known_kanji=Signal::derive(std::collections::HashSet::new)
+                    show_answer=Signal::from(show_answer)
+                    on_show_answer=Callback::new(|_| ())
+                    on_advance=Callback::new(|_| ())
+                />
+            }
+            .into_any()
+        });
+        wrapper
+    };
+
+    // Audio mode, question side: `play` inside the card, no header button.
+    let show_answer = RwSignal::new(false);
+    let wrapper = mount_card(true, show_answer);
+    tick().await;
+    let played = wait_until(
+        || {
+            wrapper
+                .query_selector("[data-testid=\"play\"]")
+                .unwrap()
+                .is_some()
+        },
+        40,
+        250,
+    )
+    .await;
+    assert!(played, "audio mode must render the central play button");
+    let play_btn = wrapper
+        .query_selector("[data-testid=\"play\"]")
+        .unwrap()
+        .expect("play button");
+    let card = wrapper
+        .query_selector("[data-testid=\"lesson-example-recall-card\"]")
+        .unwrap()
+        .expect("example card");
+    assert!(
+        card.contains(Some(play_btn.unchecked_ref::<web_sys::Node>())),
+        "the play button must live INSIDE the card, not in the tags row"
+    );
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"lesson-example-audio\"]")
+            .unwrap()
+            .is_none(),
+        "the header button stays hidden on the audio question side"
+    );
+
+    // Answer side: the central button goes away, the header button returns.
+    show_answer.set(true);
+    tick().await;
+    let flipped = wait_until(
+        || {
+            wrapper
+                .query_selector("[data-testid=\"lesson-example-audio\"]")
+                .unwrap()
+                .is_some()
+        },
+        40,
+        250,
+    )
+    .await;
+    assert!(flipped, "the header button returns on the answer side");
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"play\"]")
+            .unwrap()
+            .is_none(),
+        "the central play button unmounts on the answer side"
+    );
+
+    // Text mode: no central play at all, header button on the question side.
+    let wrapper = mount_card(false, RwSignal::new(false));
+    tick().await;
+    let rendered = wait_until(
+        || {
+            wrapper
+                .query_selector("[data-testid=\"lesson-example-ja\"]")
+                .unwrap()
+                .is_some()
+        },
+        40,
+        250,
+    )
+    .await;
+    assert!(rendered, "text mode question side rendered");
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"play\"]")
+            .unwrap()
+            .is_none(),
+        "text mode has no central play button"
+    );
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"lesson-example-audio\"]")
+            .unwrap()
+            .is_some(),
+        "text mode keeps the header audio button"
+    );
+}
+
+/// Result-review round for #2253 (slice 1 lesson scenario): clicking
+/// Skip on the writing card must take the same transition as
+/// completing the drawing — the answer side opens (rating buttons),
+/// on_show_answer fires, and Skip itself never rates. The kanji card
+/// fixture is deserialized directly (the `KanjiCard::new` kradfile
+/// gate is bypassed; readings degrade to None per field).
+#[wasm_bindgen_test]
+async fn writing_card_skip_button_opens_the_answer_side() {
+    let card: origa::domain::Card = serde_json::from_str(r#"{"Kanji":{"kanji":{"text":"食"}}}"#)
+        .expect("kanji card fixture deserializes");
+
+    let shown = RwSignal::new(false);
+    let rated = RwSignal::new(0u32);
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, move || {
+        view! {
+            <super::writing_card::WritingCard
+                card=card.clone()
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(std::collections::HashSet::new)
+                disabled=Signal::from(false)
+                on_rate=Callback::new(move |_: origa::domain::Rating| {
+                    rated.update(|n| *n += 1);
+                })
+                on_show_answer=Callback::new(move |_: ()| shown.set(true))
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    // The question side mounts the practice with its Skip button
+    // (visible in loading and error states alike, so no art seed is
+    // needed for this contract).
+    let skip_ready = wait_until(
+        || {
+            wrapper
+                .query_selector("[data-testid=\"writing-practice-skip-btn\"]")
+                .unwrap()
+                .is_some()
+        },
+        40,
+        250,
+    )
+    .await;
+    assert!(
+        skip_ready,
+        "the writing card must render its Skip button; DOM: {}",
+        wrapper.inner_html()
+    );
+
+    wrapper
+        .query_selector("[data-testid=\"writing-practice-skip-btn\"]")
+        .unwrap()
+        .expect("skip button")
+        .dyn_into::<web_sys::HtmlElement>()
+        .unwrap()
+        .click();
+    tick().await;
+
+    let answered = wait_until(
+        || {
+            shown.get_untracked()
+                && wrapper
+                    .query_selector("[data-testid=\"lesson-rating-btn-good\"]")
+                    .unwrap()
+                    .is_some()
+        },
+        40,
+        250,
+    )
+    .await;
+    assert!(
+        answered,
+        "Skip must open the answer side with the rating buttons; DOM: {}",
+        wrapper.inner_html()
+    );
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"writing-practice-skip-btn\"]")
+            .unwrap()
+            .is_none(),
+        "the practice (and its Skip) unmounts on the answer side"
+    );
+    assert_eq!(
+        rated.get_untracked(),
+        0,
+        "Skip never rates by itself — the learner rates after seeing the answer"
+    );
+}
+
 mod counter_pack_contract {
     use super::*;
     use crate::pages::lesson::counter_bindings_session::CounterBindingsSession;
@@ -6679,7 +8339,7 @@ mod counter_pack_contract {
 
         assert_eq!(
             binding_audio_path("本", 1, "いっぽん"),
-            "counters/audio/0000000000VM1C06BD9N2EDTTS.opus"
+            "counters/audio/0000000000PDGQF71X2WG9STTS.opus"
         );
         assert_ne!(
             binding_audio_path("本", 1, "いっぽん"),

@@ -194,6 +194,52 @@ const QUESTION_SHOTS: Readonly<Partial<Record<LessonKind, string>>> = {
   normal: "lesson-show-answer-btn",
 };
 
+/**
+ * uwuwu#2250: when the card carries a stroke-order container, its
+ * diagram (or the text fallback) must be settled before the frame —
+ * never a blank pause slot. A container absent on most cards passes
+ * instantly. But a container that is present and still empty after
+ * the bounded wait fails loudly (test-review Low on #2250): silently
+ * framing the empty slot would bake the missing-diagram symptom
+ * into a baseline. Raw selector by sanction: the animation
+ * container carries no data-testid. Exported for the unit pin.
+ */
+export async function waitForKanjiDiagram(page: Page): Promise<void> {
+  if (typeof page.waitForFunction !== "function") return;
+  try {
+    await page.waitForFunction(
+      () => {
+        const container = document.querySelector(".kanji-animation-svg");
+        return (
+          container === null ||
+          container.querySelector("svg") !== null ||
+          container.querySelector(".kanji-fallback") !== null
+        );
+      },
+      undefined,
+      { timeout: 10_000 },
+    );
+    return;
+  } catch {
+    // Bounded wait exhausted: re-check the live state below. The
+    // unit-test fake page has no evaluate — there the walk stays
+    // best-effort, as before.
+  }
+  if (typeof page.evaluate !== "function") return;
+  const state: string = await page.evaluate(() => {
+    const container = document.querySelector(".kanji-animation-svg");
+    if (container === null) return "absent";
+    if (container.querySelector("svg") !== null) return "svg";
+    if (container.querySelector(".kanji-fallback") !== null) return "fallback";
+    return "empty";
+  });
+  if (state === "empty") {
+    throw new Error(
+      "kanji diagram container present but neither svg nor fallback settled within 10s — refusing to frame the empty slot (uwuwu#2250)",
+    );
+  }
+}
+
 /** Frames the question side of a card when its kind has a row proof; returns whether a frame landed. */
 async function frameQuestion(
   page: Page,
@@ -205,6 +251,7 @@ async function frameQuestion(
   const questionMarker = QUESTION_SHOTS[kind];
   if (questionMarker === undefined) return false;
   await page.waitForTimeout(700);
+  await waitForKanjiDiagram(page);
   const entry = await sink.shot(`review-body-${kind}-${card}`, {
     marker: questionMarker,
   });

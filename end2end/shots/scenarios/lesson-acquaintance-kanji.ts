@@ -47,6 +47,17 @@ export const lessonAcquaintanceKanjiScenario: ShotScenario = {
           // below the fold — give the layout a beat before the shot.
           await page.waitForTimeout(400);
         }
+        // uwuwu#2250: the stroke diagram must be drawn, not in a blank
+        // pause phase. Raw selector by sanction: the svg inside the
+        // animation container carries no data-testid of its own.
+        await page.waitForFunction(
+          () =>
+            document.querySelector(
+              '[data-testid="acquaintance-kanji-animation"] svg',
+            ) !== null,
+          undefined,
+          { timeout: 30_000 },
+        );
         await sink.shot("kanji-presentation", {
           fullPage: true,
           marker: "acquaintance-view",

@@ -40,7 +40,7 @@ pub fn LessonEmptyState(diagnosis: RwSignal<Option<LessonEmptyDiagnosis>>) -> im
 
     view! {
         <Show when=move || diagnosis.get().is_some()>
-            <div data-testid="lesson-empty-state" class="py-8 max-w-xl mx-auto">
+            <div data-testid="lesson-empty-state" class="flex-1 flex flex-col justify-center py-8 max-w-xl mx-auto">
                 <Card class=Signal::derive(|| "p-6 flex flex-col gap-4".to_string())>
                     <Text size=TextSize::Default variant=TypographyVariant::Muted>
                         {t!(i18n, lesson.empty_title)}

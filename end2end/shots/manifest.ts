@@ -133,6 +133,38 @@ export function sha256Hex(data: Buffer): string {
 }
 
 /**
+ * Removes the harness stamp from a PNG without touching any other chunk.
+ *
+ * The stamp is the only part of a frame that changes on every capture run;
+ * the rest of the bytes are the pixels. The gate uses this to decide whether
+ * a re-capture actually changed a screen instead of only its provenance.
+ */
+export function stripProof(png: Buffer): Buffer {
+  let offset = 8;
+  const chunks: Buffer[] = [Buffer.from(png.subarray(0, 8))];
+  while (offset + 12 <= png.length) {
+    const length = png.readUInt32BE(offset);
+    const type = png.toString("latin1", offset + 4, offset + 8);
+    const keyword = png.toString("latin1", offset + 8, offset + 8 + length);
+    if (!(type === "tEXt" && keyword.startsWith("origa-proof\u0000"))) {
+      chunks.push(Buffer.from(png.subarray(offset, offset + 12 + length)));
+    }
+    if (type === "IEND") break;
+    offset += 12 + length;
+  }
+  return Buffer.concat(chunks);
+}
+
+/**
+ * Identity of the pixels of a capture: SHA-256 of the PNG without its proof
+ * chunk. The Python side of the gate computes the same digest; the shared
+ * fixture in `shots/fixtures/pixel-digest.json` keeps both in sync.
+ */
+export function pixelDigest(png: Buffer): string {
+  return sha256Hex(stripProof(png));
+}
+
+/**
  * Pixel dimensions of a PNG, read from the IHDR chunk.
  *
  * The capture does not trust the requested viewport: the file on disk is

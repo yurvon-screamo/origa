@@ -1,9 +1,12 @@
-use super::writing_forms::{lemma_forms, lemma_primary_reading, lemma_readings};
+use super::manual_form_decision::{
+    DeckVerb, ManualFormDecision, classify_form, curated_pairs, decide,
+};
+use super::writing_forms::lemma_readings;
 use crate::domain::{
-    Card, JapaneseChar, OrigaError, PartOfSpeech, StudyCard, User, VocabularyCard, tokenize_text,
+    Card, CreateFromTextResult, OrigaError, PartOfSpeech, StudyCard, User, VocabularyCard,
+    tokenize_text,
 };
 use crate::traits::UserRepository;
-use std::collections::HashSet;
 use tracing::{debug, info, warn};
 
 pub struct CreateVocabularyCardResult {
@@ -17,18 +20,16 @@ pub struct CreateVocabularyCardUseCase<'a, R: UserRepository> {
     repository: &'a R,
 }
 
-/// Набран ли вручную один из написаний слова, уже лежащего в колоде?
-/// Сравнение по точным формам, а не по Sudachi-лемме введённого отрезка.
-/// Хираганная словарная форма глагола, уже лежащего в колоде (かく при 書く).
-/// Даже если Sudachi нашёл для неё другую статью (斯く), это тот же словарный
-/// выбор пользователя, а не новое слово.
-fn is_known_dictionary_form(user: &User, text: &str) -> bool {
-    let typed = text.trim();
+/// Глаголы колоды для классификатора ручного ввода: только POS `Verb`
+/// («Только глаголы спрягаются»: 絹 не должен поглощать きのう, NFT-3).
+/// Чтения — те же, что в проде (`lemma_readings`: словарь фуриганы,
+/// иначе sudachi-фолбэк).
+fn deck_verbs(user: &User) -> Vec<DeckVerb> {
     user.knowledge_set()
         .study_cards()
         .values()
         .filter_map(|card| match card.card() {
-            Card::Vocabulary(v) => Some(v.word().text()),
+            Card::Vocabulary(v) => Some(v.word().text().to_string()),
             _ => None,
         })
         .filter(|word| {
@@ -40,35 +41,11 @@ fn is_known_dictionary_form(user: &User, text: &str) -> bool {
                 })
                 .unwrap_or(false)
         })
-        .any(|word| lemma_readings(word).iter().any(|reading| reading == typed))
-}
-
-fn is_known_writing_form(user: &User, text: &str) -> bool {
-    let typed = text.trim();
-    if typed.is_empty() || !typed.chars().all(|c| c.is_hiragana()) {
-        return false;
-    }
-    let known_forms: HashSet<String> = user
-        .knowledge_set()
-        .study_cards()
-        .values()
-        .filter_map(|card| match card.card() {
-            Card::Vocabulary(v) => Some(v.word().text()),
-            _ => None,
+        .map(|lemma| DeckVerb {
+            readings: lemma_readings(&lemma),
+            lemma,
         })
-        .filter(|word| {
-            // Только глаголы спрягаются: 絹 не должен поглощать きのう (NFT-3).
-            tokenize_text(word)
-                .map(|tokens| {
-                    tokens
-                        .first()
-                        .is_some_and(|t| t.part_of_speech() == &PartOfSpeech::Verb)
-                })
-                .unwrap_or(false)
-        })
-        .flat_map(|word| lemma_forms(word, true))
-        .collect();
-    known_forms.contains(typed)
+        .collect()
 }
 
 impl<'a, R: UserRepository> CreateVocabularyCardUseCase<'a, R> {
@@ -108,28 +85,96 @@ impl<'a, R: UserRepository> CreateVocabularyCardUseCase<'a, R> {
             "Creating vocabulary card"
         );
 
-        let result = VocabularyCard::from_text(&question_text, user.native_language());
+        let result: CreateFromTextResult =
+            VocabularyCard::from_text(&question_text, user.native_language());
 
-        // Ручной ввод формой хираганой слова, уже стоящего в колоде, не должен
-        // заводить чужую словарную статью (読む + よんだ → не 呼ぶ). Если же
-        // набранное само является словарной статьёй (ならべる при 並ぶ в колоде),
-        // оно остаётся самостоятельным словом (NFT-3).
+        // Ручной ввод хираганой разводится по клетке формы (uwuwu#1795):
+        // реестр по набранной кане — первым, конечная форма известного
+        // глагола — всегда Skip (読む + よんだ → не 呼ぶ), потенциальная
+        // форма сохраняет ветку точной статьи (ならべる при 並ぶ).
         let typed = question_text.trim();
-        let is_exact_article = result
-            .cards
-            .iter()
-            .any(|card| lemma_primary_reading(card.word().text()) == typed);
-        if is_known_dictionary_form(user, &question_text)
-            || (!is_exact_article && is_known_writing_form(user, &question_text))
-        {
-            info!(user_id = %user.id(), word = %question_text, "Writing form of a known word, skipping");
-            return Ok(CreateVocabularyCardResult {
-                created_cards: Vec::new(),
-                skipped_no_translation: Vec::new(),
-                skipped_duplicates: vec![question_text],
-            });
+        let deck = deck_verbs(user);
+        let pairs = curated_pairs();
+        let form_class = classify_form(typed, &deck);
+        let mut decision = decide(typed, &result, &deck, &pairs);
+
+        if let ManualFormDecision::CreateArticle(article) = &decision {
+            match VocabularyCard::from_known_word(article, user.native_language()) {
+                Ok(vocab_card) => {
+                    info!(
+                        user_id = %user.id(),
+                        word = %question_text,
+                        article = %article,
+                        form_class = form_class.as_str(),
+                        "Manual entry resolved by kana registry"
+                    );
+                    return self.create_single_card(user, Card::Vocabulary(vocab_card));
+                },
+                Err(e @ OrigaError::VocabularyNotFound { .. }) => {
+                    warn!(user_id = %user.id(), article = %article, error = %e,
+                        "Registry article not found for native language, falling back to form decision");
+                    decision = decide(typed, &result, &deck, &[]);
+                },
+                Err(e) => return Err(e),
+            }
         }
 
+        match decision {
+            ManualFormDecision::SkipAsDuplicate | ManualFormDecision::SkipAsKnownForm => {
+                let reason = match decision {
+                    ManualFormDecision::SkipAsDuplicate => "duplicate",
+                    _ => "known-form",
+                };
+                info!(user_id = %user.id(), word = %question_text,
+                    form_class = form_class.as_str(), reason,
+                    "Writing form of a known word, skipping");
+                Ok(CreateVocabularyCardResult {
+                    created_cards: Vec::new(),
+                    skipped_no_translation: Vec::new(),
+                    skipped_duplicates: vec![question_text],
+                })
+            },
+            ManualFormDecision::CreateArticle(_) => {
+                // Достижимо только при рассинхроне проводки выше: безопасный
+                // фолбэк — обычный путь анализа, без паники и ошибки наружу.
+                self.create_from_analysis(user, result)
+            },
+            ManualFormDecision::CreateFromAnalysis => self.create_from_analysis(user, result),
+        }
+    }
+
+    fn create_single_card(
+        &self,
+        user: &mut User,
+        card: Card,
+    ) -> Result<CreateVocabularyCardResult, OrigaError> {
+        let mut created_cards = Vec::new();
+        let mut skipped_duplicates = Vec::new();
+        match user.create_card(card) {
+            Ok(study_card) => created_cards.push(study_card),
+            Err(OrigaError::DuplicateCard { question }) => {
+                warn!(user_id = %user.id(), word = %question, "Card already exists, skipping");
+                skipped_duplicates.push(question);
+            },
+            Err(e) => return Err(e),
+        }
+        info!(
+            user_id = %user.id(),
+            created_count = created_cards.len(),
+            "Vocabulary cards created"
+        );
+        Ok(CreateVocabularyCardResult {
+            created_cards,
+            skipped_no_translation: Vec::new(),
+            skipped_duplicates,
+        })
+    }
+
+    fn create_from_analysis(
+        &self,
+        user: &mut User,
+        result: CreateFromTextResult,
+    ) -> Result<CreateVocabularyCardResult, OrigaError> {
         for word in &result.skipped_no_translation {
             warn!(user_id = %user.id(), word = %word, "Translation not found, skipping");
         }
