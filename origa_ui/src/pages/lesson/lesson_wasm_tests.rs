@@ -3513,7 +3513,61 @@ mod acquaintance_training {
     /// потеря ветки запинена здесь, а не молча).
     #[wasm_bindgen_test]
     async fn training_grammar_front_and_answer_share_token_readings() {
-        // Arrange: грамматическая карта, JP-пример с emphasis-маркерами
+        use origa::domain::{
+            PartOfSpeech, PrecomputedEntry, PrecomputedToken, install_precomputed_entry,
+            reset_precomputed_store,
+        };
+
+        // Arrange: грамматическая карта, JP-пример с emphasis-маркерами.
+        // Precomputed-запись с намеренно конфликтующими источниками
+        // (спаны несут леммное чтение, токены — контекстное): обе стороны
+        // обязаны рендерить токены, иначе пары разойдутся.
+        install_precomputed_entry(
+            "彼は学生です。",
+            PrecomputedEntry {
+                furigana_spans: vec![origa::domain::AnnotatedSpan {
+                    text: "彼".to_string(),
+                    reading: Some("かれ".to_string()),
+                    reading_spans: vec![origa::dictionary::furigana_dict::ReadingSpan {
+                        start_index: 0,
+                        end_index: 0,
+                        text: "かれ".to_string(),
+                    }],
+                }],
+                tokens: vec![
+                    PrecomputedToken {
+                        surface: "彼".to_string(),
+                        base: "彼".to_string(),
+                        reading: "カレ".to_string(),
+                        pos: PartOfSpeech::Pronoun,
+                    },
+                    PrecomputedToken {
+                        surface: "は".to_string(),
+                        base: "は".to_string(),
+                        reading: "ハ".to_string(),
+                        pos: PartOfSpeech::Particle,
+                    },
+                    PrecomputedToken {
+                        surface: "学生".to_string(),
+                        base: "学生".to_string(),
+                        reading: "ガクセイ".to_string(),
+                        pos: PartOfSpeech::Noun,
+                    },
+                    PrecomputedToken {
+                        surface: "です".to_string(),
+                        base: "です".to_string(),
+                        reading: "デス".to_string(),
+                        pos: PartOfSpeech::AuxiliaryVerb,
+                    },
+                    PrecomputedToken {
+                        surface: "。".to_string(),
+                        base: "。".to_string(),
+                        reading: "。".to_string(),
+                        pos: PartOfSpeech::Symbol,
+                    },
+                ],
+            },
+        );
         let ctx = acq_context(AcquaintanceStage::Training);
         let card_id = Ulid::new();
         ctx.state.update(|state| {
@@ -3545,13 +3599,31 @@ mod acquaintance_training {
         });
         tick().await;
 
-        fn joined_rt_texts(root: &web_sys::Element) -> String {
-            let nodes = root.query_selector_all("rt").expect("rt query");
-            let mut out = String::new();
+        // Пары (базовый текст сегмента, чтение) по ruby-элементам —
+        // привязка чтение↔токен, а не склеенная строка чтений: joined-текст
+        // пропустил бы регрессию «одно чтение на весь сегмент» (Low-2
+        // ревью результата uwuwu#2259). Текст ruby = база + "(" + чтение
+        // + ")" из rp/rt.
+        fn ruby_pairs(root: &web_sys::Element) -> Vec<(String, String)> {
+            let nodes = root.query_selector_all("ruby").expect("ruby query");
+            let mut out = Vec::new();
             for index in 0..nodes.length() {
-                if let Some(node) = nodes.get(index) {
-                    out.push_str(&node.text_content().unwrap_or_default());
-                }
+                let Some(node) = nodes.get(index) else {
+                    continue;
+                };
+                let Some(el) = node.dyn_ref::<web_sys::Element>() else {
+                    continue;
+                };
+                let Ok(Some(rt)) = el.query_selector("rt") else {
+                    continue;
+                };
+                let reading = rt.text_content().unwrap_or_default();
+                let full = el.text_content().unwrap_or_default();
+                let base = full
+                    .strip_suffix(&format!("({reading})"))
+                    .unwrap_or(&full)
+                    .to_string();
+                out.push((base, reading));
             }
             out
         }
@@ -3573,7 +3645,7 @@ mod acquaintance_training {
             .query_selector("[data-testid=\"acquaintance-training-front\"]")
             .unwrap()
             .expect("front renders");
-        let front_readings = joined_rt_texts(&front_el);
+        let front_pairs = ruby_pairs(&front_el);
 
         // Act: раскрыть ответ
         wrapper
@@ -3604,13 +3676,23 @@ mod acquaintance_training {
             .expect("answer renders");
         let answer_text = answer_el.text_content().unwrap_or_default();
 
-        // Assert: один источник — чтения сторон совпадают по токенам;
-        // перевод на месте; emphasis-маркеров в JP-строке ответа нет.
-        assert_eq!(
-            joined_rt_texts(&answer_el),
-            front_readings,
-            "front and answer must share token readings"
+        // Assert: один источник — пары (сегмент, чтение) сторон совпадают
+        // по токенам; перевод на месте; emphasis-маркеров в JP-строке
+        // ответа нет.
+        let answer_pairs = ruby_pairs(&answer_el);
+        assert!(
+            !front_pairs.is_empty(),
+            "front must render ruby pairs; got none"
         );
+        assert_eq!(
+            answer_pairs, front_pairs,
+            "front and answer must share (segment, reading) pairs"
+        );
+        assert!(
+            front_pairs.contains(&("彼".to_string(), "カレ".to_string())),
+            "token pair for 彼 must bind カレ; got: {front_pairs:?}"
+        );
+        reset_precomputed_store();
         assert!(
             answer_text.contains("He is a student."),
             "translation paragraph must render in the answer; got: {answer_text}"

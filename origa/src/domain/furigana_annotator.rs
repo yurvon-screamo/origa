@@ -436,4 +436,80 @@ mod tests {
         assert_eq!(span.reading_spans[0].text, "こん");
         assert_eq!(span.reading_spans[1].text, "にち");
     }
+
+    /// Live-corpus dictionary (Low-1 of the result review, uwuwu#2259):
+    /// the fixture pins above prove the mechanism deterministically; the
+    /// two tests below pin the same behavior on the real
+    /// JmdictFurigana entries the plan's slice-0 probes measured.
+    fn live_dict() -> FuriganaStore {
+        let path = crate::corpus::cdn_dir().join("dictionaries/JmdictFurigana.txt");
+        let content = std::fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("reading live furigana corpus {}: {e}", path.display()));
+        FuriganaStore::Owned(
+            crate::dictionary::furigana_dict::FuriganaDictionary::from_text(&content).unwrap(),
+        )
+    }
+
+    fn annotate_with_dict(text: &str, dict: &FuriganaStore) -> Vec<AnnotatedSpan> {
+        let tokens = tokenize_text(text).unwrap();
+        build_internal_tokens(&tokens, dict)
+            .into_iter()
+            .map(|token| resolve_annotation(token, dict))
+            .collect()
+    }
+
+    #[test]
+    fn annotate_live_corpus_inflected_verb_matches_lemma_entry() {
+        // Arrange: real corpus + real tokenizer (guard skips loudly when
+        // the local corpus seed is absent, per the corpus contract).
+        crate::corpus::real_dictionaries_or_skip!();
+        let dict = live_dict();
+
+        // Act
+        let spans = annotate_with_dict("食べます", &dict);
+
+        // Assert: token 食べ (hint タベ) resolves to the live entry
+        // 食べる|たべる|0:た — reading bound to 食 only.
+        let tabe = spans
+            .iter()
+            .find(|s| s.text == "食べ")
+            .expect("食べる stem span");
+        assert_eq!(tabe.reading.as_deref(), Some("たべる"));
+        assert_eq!(tabe.reading_spans.len(), 1);
+        assert_eq!(
+            (
+                tabe.reading_spans[0].start_index,
+                tabe.reading_spans[0].end_index,
+                tabe.reading_spans[0].text.as_str(),
+            ),
+            (0, 0, "た")
+        );
+    }
+
+    #[test]
+    fn annotate_live_corpus_godan_stem_matches_first_entry() {
+        // Arrange
+        crate::corpus::real_dictionaries_or_skip!();
+        let dict = live_dict();
+
+        // Act
+        let spans = annotate_with_dict("行きます", &dict);
+
+        // Assert: token 行き (base 行く, hint イキ) resolves to the live
+        // first entry 行く|いく|0:い — reading bound to 行 only.
+        let iki = spans
+            .iter()
+            .find(|s| s.text == "行き")
+            .expect("行く stem span");
+        assert_eq!(iki.reading.as_deref(), Some("いく"));
+        assert_eq!(iki.reading_spans.len(), 1);
+        assert_eq!(
+            (
+                iki.reading_spans[0].start_index,
+                iki.reading_spans[0].end_index,
+                iki.reading_spans[0].text.as_str(),
+            ),
+            (0, 0, "い")
+        );
+    }
 }
