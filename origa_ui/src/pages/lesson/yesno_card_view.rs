@@ -216,7 +216,7 @@ pub fn YesNoCardView(
 
                     <Button
                         test_id=Signal::derive(|| "yesno-yes-btn".to_string())
-                        variant=Signal::derive(|| ButtonVariant::Olive)
+                        variant=Signal::derive(|| ButtonVariant::Default)
                         disabled=Signal::derive(move || show_result.get())
                         on_click=Callback::new(move |_| on_answer.run(true))
                     >

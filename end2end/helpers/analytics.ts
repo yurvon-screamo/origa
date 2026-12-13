@@ -28,6 +28,12 @@ export async function expectUmamiTrackerAbsent(page: Page): Promise<void> {
  * runtime probe, not a build-gate assertion: telemetry-delivery scenarios
  * need the real tracker, so a muted build is a legitimate skip, not a
  * failure.
+ *
+ * Exception: in CI the funnel scenario (telemetry.feature) runs on the
+ * analytics dist from e2e-build-analytics, where the tracker is present —
+ * a skip there means the wrong dist was served, so the ci.yml leg adds a
+ * JSON anti-skip assert (passed + skipped=0) that turns this probe's skip
+ * red. Locally the probe still serves muted runs (README).
  */
 export async function skipWhenUmamiTrackerAbsent(page: Page): Promise<void> {
   const trackerPresent =
