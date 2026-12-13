@@ -6806,10 +6806,16 @@ rt {
   flex-shrink: 0;
 }
 
+/* uwuwu#2118: line-height 1.55 (was 1.3) — the kana-only lines between
+   ruby segments overflow their line box on fallback-font metrics
+   (CI dist build), and the next line's annotation measured 2px into
+   the line above (oracle limit 1px, phrases_onboarding BDD). Local
+   webfont metrics fit the 1.3 box, so the overlap only shows on the
+   runner's fallback stack. */
 .phrase-card-phrase {
   font-family: var(--font-serif);
   font-size: var(--text-lg, 20px);
-  line-height: 1.3;
+  line-height: 1.55;
   color: var(--fg-black);
   flex: 1;
   min-width: 0;
