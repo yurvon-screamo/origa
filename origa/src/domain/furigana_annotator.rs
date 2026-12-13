@@ -189,6 +189,8 @@ fn resolve_annotation(token: InternalToken, dict: &FuriganaStore) -> AnnotatedSp
 
 #[cfg(test)]
 mod tests {
+    use rstest::rstest;
+
     use super::*;
 
     /// Embedded furigana dictionary (corpus-free); the tokenizer fixture
@@ -276,5 +278,40 @@ mod tests {
             "明日 should use the most frequent reading あした, got {}",
             reading
         );
+    }
+
+    fn ikonau_local_dict() -> FuriganaStore {
+        let content = "\
+行く|いく|0:い
+行う|おこなう|0:おこな
+";
+        FuriganaStore::Owned(
+            crate::dictionary::furigana_dict::FuriganaDictionary::from_text(content).unwrap(),
+        )
+    }
+
+    fn annotate_with_local_dict(text: &str, dict: &FuriganaStore) -> Vec<AnnotatedSpan> {
+        let tokens = tokenize_text(text).unwrap();
+        build_internal_tokens(&tokens, dict)
+            .into_iter()
+            .map(|t| resolve_annotation(t, dict))
+            .collect()
+    }
+
+    #[rstest]
+    #[case::watashi_mo("私も行った。", "いく")]
+    #[case::watashi_ga("私が行った。", "いく")]
+    #[case::sagyou_wo("作業を行った。", "おこなう")]
+    #[case::shigoto_wo("仕事を行った。", "おこなう")]
+    fn itta_span_reading_follows_contextual_lemma(#[case] text: &str, #[case] expected: &str) {
+        crate::corpus::real_dictionaries_or_skip!();
+        let dict = ikonau_local_dict();
+
+        let spans = annotate_with_local_dict(text, &dict);
+        let itta = spans
+            .iter()
+            .find(|s| s.text == "行っ")
+            .unwrap_or_else(|| panic!("span 行っ missing in {text}: {spans:?}"));
+        assert_eq!(itta.reading.as_deref(), Some(expected), "text: {text}");
     }
 }
