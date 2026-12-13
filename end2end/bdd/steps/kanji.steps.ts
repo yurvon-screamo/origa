@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { Given, When, Then } from "../fixtures";
-import { KanjiPage } from "../../pages";
+import { KanjiPage, ProfilePage } from "../../pages";
 import { enrichedContentGate } from "../../helpers/corpus_pin";
 import { contrastRatio } from "../../helpers/contrast";
 import {
@@ -529,10 +529,48 @@ When("выбирает уровни кандзи N5 и N4", async ({ page }) => 
 // JP record — a probe that cannot fail is not evidence.
 const KANJI_CHAR_PROBE =
   '[data-testid="kanji-card-item"] .kanji-card-kanji-char';
+// Native gloss leaf: renders in the profile language (RU gloss by default,
+// VI diacritics / KO hangul after a language switch) — the body-text probe
+// target for the locale map (plan uwuwu#2118: RU/VI → Noto Sans, KO → KR).
+const KANJI_GLOSS_PROBE =
+  '[data-testid="kanji-card-item"] .kanji-card-answer';
 
 Then("CJK шрифты загружены", async ({ page }) => {
   await expect(page.getByTestId("kanji-page")).toBeVisible();
   await expectCustomFont(page, KANJI_CHAR_PROBE, "Noto Sans JP");
+  // RU body positive: the gloss must be painted by the loaded Noto Sans
+  // webfont, not merely declare it in the stack (mismatched FaceSpec
+  // logicals degrade to a silent system sans — the ADR-030 class).
+  await expectCustomFont(page, KANJI_GLOSS_PROBE, "Noto Sans");
+});
+
+Given(
+  "пользователь выбрал вьетнамский язык интерфейса",
+  async ({ page }) => {
+    const profilePage = new ProfilePage(page);
+    await profilePage.goto();
+    await profilePage.selectLanguage("vietnamese");
+    await profilePage.waitForAutoSave();
+    await new KanjiPage(page).goto();
+  },
+);
+
+Given("пользователь выбрал корейский язык интерфейса", async ({ page }) => {
+  const profilePage = new ProfilePage(page);
+  await profilePage.goto();
+  await profilePage.selectLanguage("korean");
+  await profilePage.waitForAutoSave();
+  await new KanjiPage(page).goto();
+});
+
+Then("тело кандзи отрисовано Noto Sans", async ({ page }) => {
+  await expect(page.getByTestId("kanji-page")).toBeVisible();
+  await expectCustomFont(page, KANJI_GLOSS_PROBE, "Noto Sans");
+});
+
+Then("тело кандзи отрисовано Noto Sans KR", async ({ page }) => {
+  await expect(page.getByTestId("kanji-page")).toBeVisible();
+  await expectCustomFont(page, KANJI_GLOSS_PROBE, "Noto Sans KR");
 });
 
 Given("шрифтовые файлы заблокированы на маршруте", async ({ page }) => {
