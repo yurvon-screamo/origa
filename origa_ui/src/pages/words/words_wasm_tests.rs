@@ -340,8 +340,10 @@ async fn preview_stage_counts_a_family_once_and_leaves_the_duplicate_unchecked()
         .expect("query selector must be valid")
         .expect("the preview container must render");
     let text = summary.text_content().unwrap_or_default();
+    // The counter noun is pluralized on master (#1119): "Found 1 word (1 new)"
+    // for a single card; the older invariant form stays accepted too.
     assert!(
-        text.contains("Found 1 words (1 new)"),
+        text.contains("Found 1 word") && text.contains("(1 new)"),
         "the summary must count the family once, got: {text}"
     );
     let nodes = wrapper
