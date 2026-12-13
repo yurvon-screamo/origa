@@ -23,10 +23,12 @@ from __future__ import annotations
 import argparse
 import gc
 import hashlib
+import random
 import json
 import os
 import sys
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 os.environ.setdefault("HF_HOME", os.path.expanduser("~/.cache/huggingface"))
@@ -34,6 +36,10 @@ os.environ.setdefault("HF_HOME", os.path.expanduser("~/.cache/huggingface"))
 import soundfile as sf_lib  # noqa: E402
 import torch  # noqa: E402
 import torchaudio  # noqa: E402
+
+from counter_audio_signal import load_readings  # noqa: E402
+
+MIN_VALID_SECONDS = 0.5
 
 
 def _sf_load(filepath: str, *args, **kwargs):
@@ -53,43 +59,6 @@ torchaudio.load = _sf_load  # type: ignore[assignment]
 torchaudio.save = _sf_save  # type: ignore[assignment]
 
 from indextts.infer_v2_5 import IndexTTS2  # noqa: E402
-
-CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
-MIN_VALID_SECONDS = 0.5
-
-
-def audio_id(suffix: str, number: int, reading: str) -> str:
-    """26-char Crockford ULID with a fixed ``TTS`` marker and zero timestamp.
-
-    The randomness is the low 80 bits of SHA-256 over the three content
-    fields, encoded exactly like ``ulid::Ulid::from_parts(0, u128)`` does in
-    Rust; the last three chars are replaced by the marker. ``origa`` derives
-    the same key at render time (``dictionary::counters::counter_audio_path``).
-    """
-    payload = f"{suffix}|{number}|{reading}".encode("utf-8")
-    random_80 = int.from_bytes(hashlib.sha256(payload).digest()[:10], "big")
-    encoded = "".join(CROCKFORD[(random_80 >> (5 * i)) & 31] for i in range(15, -1, -1))
-    return f"0000000000{encoded[:13]}TTS"
-
-
-def load_readings(cdn_dir: Path) -> list[dict]:
-    """Flatten ``counters/counters.json`` into one row per binding reading."""
-    data = json.loads(
-        (cdn_dir / "counters" / "counters.json").read_text(encoding="utf-8")
-    )
-    rows = []
-    for entry in data["counters"]:
-        for item in entry["readings"]:
-            reading = item["reading"]
-            rows.append(
-                {
-                    "id": audio_id(entry["suffix"], item["number"], reading),
-                    "suffix": entry["suffix"],
-                    "number": item["number"],
-                    "reading": reading,
-                }
-            )
-    return rows
 
 
 def load_ref_pool(pool_dir: Path) -> list[str]:
@@ -116,10 +85,49 @@ def is_valid_clip(path: Path) -> bool:
         return False
 
 
-def voice_index(row: dict, pool_size: int) -> int:
-    """Stable voice per reading from the id, independent of corpus ordering."""
-    digest = hashlib.sha256(row["id"].encode("utf-8")).digest()
+def voice_index(row: dict, pool_size: int, mode: str = "per_reading") -> int:
+    """Stable voice per reading (v1 layout), per suffix (г) or a fixed ref."""
+    if mode == "fixed_1":
+        return 1 % pool_size
+    key = row["id"] if mode == "per_reading" else str(row["suffix"])
+    digest = hashlib.sha256(key.encode("utf-8")).digest()
     return int.from_bytes(digest[:2], "big") % pool_size
+
+
+def clip_seed(clip_id: str, attempt: int) -> int:
+    """Deterministic per-key, per-attempt seed; stored in the manifest."""
+    digest = hashlib.sha256(f"{clip_id}|{attempt}".encode("utf-8")).digest()
+    return int.from_bytes(digest[:8], "big")
+
+
+KANJI_NUMBERS = "零一二三四五六七八九"
+
+
+def number_kanji(number: int) -> str:
+    """Written numeral for the kanji-text candidate; 0 means the question word."""
+    if number == 0:
+        return "何"
+    if number < 10:
+        return KANJI_NUMBERS[number]
+    tens = "" if number < 20 else KANJI_NUMBERS[number // 10]
+    ones = KANJI_NUMBERS[number % 10] if number % 10 else ""
+    return tens + "十" + ones
+
+
+def synth_text(row: dict, mode: str) -> str:
+    return (
+        f"{number_kanji(int(row['number']))}{row['suffix']}"
+        if mode == "kanji"
+        else str(row["reading"])
+    )
+
+
+def load_config(path: str) -> dict:
+    """Generation settings live outside the code; a missing file is a hard abort."""
+    config_path = Path(path)
+    if not config_path.is_file():
+        sys.exit(f"generation config not found: {config_path}")
+    return json.loads(config_path.read_text(encoding="utf-8"))
 
 
 def parse_args() -> argparse.Namespace:
@@ -132,6 +140,25 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--total-shards", type=int, default=1)
     parser.add_argument("--gc-every", type=int, default=5)
     parser.add_argument("--limit", type=int, default=0, help="0 = full corpus")
+    parser.add_argument(
+        "--config", required=True, help="generation.json with pinned settings"
+    )
+    parser.add_argument("--synth-mode", choices=("kana", "kanji"), default="kana")
+    parser.add_argument(
+        "--voice-mode",
+        choices=("per_reading", "per_suffix", "fixed_1"),
+        default="per_reading",
+    )
+    parser.add_argument("--attempt", type=int, default=1)
+    parser.add_argument(
+        "--version",
+        choices=("v1", "v2", "v3"),
+        default="v3",
+        help="audio key namespace; v3 is the corpus regenerated after uwuwu#2035 round 2",
+    )
+    parser.add_argument(
+        "--sample", type=Path, help="JSON list of [suffix, number] pairs"
+    )
     return parser.parse_args()
 
 
@@ -156,15 +183,72 @@ def release_xpu() -> None:
             pass
 
 
-def generate(model: IndexTTS2, ref_pool: list[str], out_dir: Path, row: dict) -> bool:
+@dataclass(frozen=True)
+class ManifestInputs:
+    """Pinned inputs needed to rebuild a manifest row for an already valid clip."""
+
+    out_dir: Path
+    ref_pool: list[str]
+    config: dict
+    synth_mode: str
+    voice_mode: str
+    previous: dict[str, dict]
+
+
+@dataclass(frozen=True)
+class RunFlags:
+    """Pinned settings of the current invocation, used only to verify a prior run."""
+
+    pool_size: int
+    config: dict
+    synth_mode: str
+    voice_mode: str
+
+
+@dataclass(frozen=True)
+class GenContext:
+    """Pinned generation inputs passed through the retry loop."""
+
+    model: IndexTTS2
+    ref_pool: list[str]
+    out_dir: Path
+    config: dict
+    synth_mode: str
+    voice_mode: str
+
+
+def generate(ctx: GenContext, row: dict) -> bool:
+    model, ref_pool = ctx.model, ctx.ref_pool
+    out_dir, config = ctx.out_dir, ctx.config
+    synth_mode, voice_mode = ctx.synth_mode, ctx.voice_mode
     path = out_dir / f"{row['id']}.wav"
+    text = synth_text(row, synth_mode)
+    seed = clip_seed(str(row["id"]), int(row["attempt"]))
+    voice = voice_index(row, len(ref_pool), voice_mode)
+    random.seed(seed)
+    torch.manual_seed(seed)
+    kwargs = {
+        key: config[key]
+        for key in ("do_sample", "temperature", "top_p", "top_k", "num_beams")
+        if key in config
+    }
     try:
         model.infer(
-            spk_audio_prompt=ref_pool[voice_index(row, len(ref_pool))],
-            text=row["reading"],
+            spk_audio_prompt=ref_pool[voice],
+            text=text,
             lang="JA",
             output_path=str(path),
+            emo_vector=config.get("emo_vector"),
+            use_random=False,
+            duration_factor=float(config.get("duration_factor", 1.0)),
+            text_normalization=True,
+            **kwargs,
         )
+        row["synth_text"] = text
+        row["seed"] = seed
+        row["voice_index"] = voice
+        row["duration"] = float(sf_lib.info(path).duration)
+        row["config_id"] = config["config_id"]
         return True
     except Exception as error:  # noqa: BLE001 — log-and-continue is the contract
         print(f"FAIL {row['id']} ({row['reading']}): {error}", flush=True)
@@ -173,80 +257,130 @@ def generate(model: IndexTTS2, ref_pool: list[str], out_dir: Path, row: dict) ->
         return False
 
 
-def first_pass(
-    model: IndexTTS2,
-    ref_pool: list[str],
-    out_dir: Path,
-    rows: list[dict],
-    gc_every: int,
-) -> tuple[int, int]:
+def run_pass(
+    ctx: GenContext, rows: list[dict], gc_every: int = 0, retry: bool = False
+) -> int:
+    """One generation pass; a retry omits progress logging and periodic GC."""
     done = fail = consecutive = 0
     started = time.perf_counter()
     for row in rows:
-        if is_valid_clip(out_dir / f"{row['id']}.wav"):
+        if is_valid_clip(ctx.out_dir / f"{row['id']}.wav"):
             continue
-        if generate(model, ref_pool, out_dir, row):
+        ok = generate(ctx, row)
+        consecutive = 0 if ok else consecutive + 1
+        if ok:
             done += 1
-            consecutive = 0
         else:
             fail += 1
-            consecutive += 1
-            if consecutive >= 5:
-                sys.exit(1)
-        if (done + fail) % gc_every == 0:
+        if consecutive >= 5:
+            sys.exit(1)
+        if gc_every and (done + fail) % gc_every == 0:
             release_xpu()
-        if done % 10 == 0 and done:
+        if not retry and done % 10 == 0 and done:
             elapsed = time.perf_counter() - started
             print(
                 f"done={done} fail={fail} rate={done / elapsed * 60:.0f}/min",
                 flush=True,
             )
-    return done, fail
-
-
-def retry_pass(
-    model: IndexTTS2, ref_pool: list[str], out_dir: Path, rows: list[dict]
-) -> int:
-    fail = consecutive = 0
-    for row in rows:
-        path = out_dir / f"{row['id']}.wav"
-        if is_valid_clip(path):
-            continue
-        if generate(model, ref_pool, out_dir, row):
-            consecutive = 0
-        else:
-            fail += 1
-            consecutive += 1
-            if consecutive >= 5:
-                sys.exit(1)
     return fail
+
+
+def previous_rows(manifest_path: Path) -> dict[str, dict]:
+    """Full manifest rows of a prior run; duplicates keep the first entry."""
+    if not manifest_path.is_file():
+        return {}
+    entries = json.loads(manifest_path.read_text(encoding="utf-8"))
+    return {str(entry["id"]): entry for entry in reversed(entries) if entry.get("id")}
+
+
+def manifest_fields(row: dict, previous: dict, flags: RunFlags) -> dict:
+    """Recover generation facts from the previous manifest, never from flags.
+
+    A skipped WAV was generated by an earlier run. Its seed, voice, synth text
+    and config belong to that run; deriving them from the current flags would
+    quietly attribute a clip to a different take. A missing field or a drift
+    is a loud refusal — use a fresh --out to regenerate.
+    """
+    required = ("attempt", "seed", "voice_index", "synth_text", "config_id", "duration")
+    expected = {
+        "attempt": previous.get("attempt"),
+        "seed": clip_seed(str(row["id"]), int(previous.get("attempt", 0))),
+        "voice_index": voice_index(row, flags.pool_size, flags.voice_mode),
+        "synth_text": synth_text(row, flags.synth_mode),
+        "config_id": flags.config["config_id"],
+        "duration": previous.get("duration"),
+    }
+    problems = [
+        key for key in required if key not in previous or previous[key] != expected[key]
+    ]
+    if problems:
+        sys.exit(
+            f"{row['id']}: prior manifest lacks or disagrees on "
+            f"{', '.join(problems)}; use a fresh --out instead of re-attributing"
+        )
+    return {key: previous[key] for key in required}
+
+
+def restore_generated_fields(
+    rows: list[dict], inputs: ManifestInputs, attempt: int
+) -> None:
+    """A skipped valid clip keeps the fields of the run that made it."""
+    flags = RunFlags(
+        len(inputs.ref_pool), inputs.config, inputs.synth_mode, inputs.voice_mode
+    )
+    for row in rows:
+        previous = inputs.previous.get(str(row["id"]))
+        if not is_valid_clip(inputs.out_dir / f"{row['id']}.wav"):
+            row["attempt"] = int(previous["attempt"]) if previous else attempt
+            continue
+        # No prior row is a missing-field drift: manifest_fields refuses loudly.
+        row.update(manifest_fields(row, previous or {}, flags))
 
 
 def main() -> None:
     args = parse_args()
-    full_rows = load_readings(Path(args.cdn_dir).expanduser())
+    full_rows = load_readings(Path(args.cdn_dir).expanduser(), args.version)
     rows = full_rows[args.shard :: args.total_shards]
+    if args.sample:
+        wanted = {
+            (str(pair[0]), int(pair[1]))
+            for pair in json.loads(args.sample.read_text(encoding="utf-8"))
+        }
+        rows = [row for row in rows if (row["suffix"], row["number"]) in wanted]
+        full_rows = rows
     if args.limit > 0:
         rows = rows[: args.limit]
+    config = load_config(args.config)
     ref_pool = load_ref_pool(Path(args.pool))
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     # The converter's completeness gate needs the full corpus. Write it before
     # generation so a supervisor restart on OOM still leaves a valid audit
     # trail (the rows are deterministic, independent of what was generated).
+    manifest_path = out_dir / "manifest.json"
+    previous = previous_rows(manifest_path)
+    inputs = ManifestInputs(
+        out_dir, ref_pool, config, args.synth_mode, args.voice_mode, previous
+    )
+    restore_generated_fields(full_rows, inputs, args.attempt)
     if args.shard == 0:
-        (out_dir / "manifest.json").write_text(
+        manifest_path.write_text(
             json.dumps(full_rows, ensure_ascii=False, indent=2), encoding="utf-8"
         )
     print(f"{len(rows)} readings, pool={len(ref_pool)} refs", flush=True)
 
     model = build_model(args.checkpoints)
-    _done, fail = first_pass(model, ref_pool, out_dir, rows, args.gc_every)
+    ctx = GenContext(model, ref_pool, out_dir, config, args.synth_mode, args.voice_mode)
+    fail = run_pass(ctx, rows, args.gc_every)
     if fail:
-        fail = retry_pass(model, ref_pool, out_dir, rows)
+        fail = run_pass(ctx, rows, retry=True)
     if fail:
         sys.exit(1)
 
+    if args.shard == 0:
+        manifest_path.write_text(
+            json.dumps(full_rows, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
     (out_dir / f"manifest-{args.shard}.json").write_text(
         json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8"
     )
