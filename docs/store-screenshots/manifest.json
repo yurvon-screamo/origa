@@ -72,7 +72,7 @@
       "id": "app-store/iphone-lesson-ru",
       "store": "app-store",
       "file": "app-store/iphone-lesson--ru.png",
-      "sha256": "0665b90139b460392f56a768567f537e8a215bdae2ea52be0d473ae1eb40c120",
+      "sha256": "5ce714ce8e1b8236d07e684b894a82ddf7f4cce45f73da1453fae7f3c8661391",
       "bytes": 113987,
       "width": 390,
       "height": 844,
@@ -81,8 +81,8 @@
       "locale": "ru-RU",
       "channel": "app-store-iphone-ru",
       "proof": "stamped",
-      "capturedAt": "2026-12-13T08:39:25.777Z",
-      "commit": "2a4ae817f06576da07d2d4c083289640acd372d0"
+      "capturedAt": "2026-12-13T18:49:06.452Z",
+      "commit": "3fad45ceeff1ac979989bb88a10347c9f63688ee"
     },
     {
       "id": "app-store/iphone-words-en",
