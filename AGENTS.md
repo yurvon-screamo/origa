@@ -27,7 +27,7 @@ end2end/     — Playwright E2E тесты
 utils/       — CLI утилиты
 scripts/     — Python скрипты обработки данных
 marketing/   — воркспейс маркетинг-агента (исполняемое; доки — docs/marketing/)
-docs/        — продуктовые доки (decisions/, marketing/, media/, ui-screenshots/, .factcheck/)
+docs/        — продуктовые доки (decisions/, marketing/, media/, .factcheck/)
 models/      — ML модели
 ```
 
@@ -222,27 +222,27 @@ python scripts/refresh_cache_control.py             # применить (server
 
 ## UI-скриншоты
 
-Скриншоты интерфейса снимает один инструмент — `end2end/shots/` (ADR-067). Свой скрипт снятия НЕ пиши: новый экран = запись в каталог сценариев; новый сценарий обязан нести ≥1 examined screen в `end2end/shots/examiner/model.json` тем же коммитом, иначе красится CI (детали и локальная проверка — `end2end/AGENTS.md`, § Screen examiner).
+Скриншоты интерфейса снимает один инструмент — `end2end/shots/` (ADR-067). Документационный контур живёт в `end2end/documentation/`: `inventory.toml` — единый источник истины (сценарии + состояния), папка на фичу с README, Gherkin и PNG в `features/<фича>/screenshots/` (uwuwu#1844). Свой скрипт снятия НЕ пиши: новый экран = строка состояния в `inventory.toml` (+ перегенерация `npm run shots -- gen-inventory`); новый сценарий обязан нести ≥1 examined screen в `end2end/shots/examiner/model.json` тем же коммитом, иначе красится CI (детали и локальная проверка — `end2end/AGENTS.md`, § Screen examiner).
 
 ```bash
 cd end2end
-npm run shots -- list                                          # каталог экранов
+npm run shots -- list                                          # каталог экранов (из inventory.toml)
 npm run shots -- capture --scenario home --label issue-808      # снимок (desktop 1280×800 + mobile 390×844)
 npm run shots -- capture --scenario home --label issue-808 --upload   # + заливка в CDN и ссылки
-npm run shots -- index                                         # пересобрать индекс реестра
+npm run shots -- gen-inventory                                 # перегенерировать inventory.gen.ts из inventory.toml
 npm run shots -- coverage                                      # построчный инвентарь: покрыто/дыра/исключено
 npm run shots -- coverage --run /tmp/opencode/shots/<label>     # сверка кадров, печати proof и вьюпортов с манифестом
 
 npm run shots -- store --out /tmp/opencode/shots/<label>        # разовый локальный прогон; в гейт-PR не вызывать
 ```
 
-Проверка доказательства читает печать `origa-proof` из байтов PNG (commit/screen) и сверяет commit с HEAD гейта по родству и между кадрами; поле `commit` манифеста/реестра информационное. Кадр снимается только после того, как маркер экрана установился; пересъёмка на новом коммите меняет sha256 и CDN-ключ даже при той же картинке. Печать не защищает от перепечатки PNG; `--base-url`/dist печатают HEAD чекаута, а не снятый бандл.
+Проверка доказательства читает печать `origa-proof` из байтов PNG (commit/screen) и сверяет commit с HEAD гейта по родству и между кадрами; поле `commit` манифеста информационное. Кадр снимается только после того, как маркер экрана установился; пересъёмка на новом коммите меняет sha256 и CDN-ключ даже при той же картинке. Печать не защищает от перепечатки PNG; `--base-url`/dist печатают HEAD чекаута, а не снятый бандл.
 
 Гейт стор-кадров описан в `docs/store-screenshots/README.md`: съёмка с правкой интерфейса идёт через `capture --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`, обновляются только изменившиеся кадры.
 
 - **Проверка окружения до съёмки** (`shots/preflight.ts`): без шрифтов локального корпуса бандл соберётся без `@font-face` (скрины уйдут в sans-serif); чужой слушатель на портах харнеса (три порта выводятся из абсолютного пути чекаута, 1420 / 4000 / 8080 — канонические значения CI; CDN-порт только при локальном корпусе, corpus-less прогон его не биндит) — это ошибки, прогон не стартует; отставший локальный корпус и отсутствие словаря токенизатора — предупреждения.
-- **Куда падают файлы**: съёмка пишет в `/tmp/opencode/shots/<label>/`; базовые кадры для диф-ревью копируются командой `store` в `docs/ui-screenshots/images/`. Старое правило «PNG в git не коммитим (#797)» отменено словом владельца 26.11 (у#1671): «делаем скрины и храним их в репе». Индекс реестра — по-прежнему `docs/ui-screenshots/shots/*.json`, а не PNG.
-- **Реестр**: `docs/ui-screenshots/shots/*.json` (по файлу на снимок) + генерируемый индекс `docs/ui-screenshots/README.md`. В записи — размеры, sha256, время, коммит, адрес сборки и ссылка на CDN.
+- **Куда падают файлы**: съёмка пишет в `/tmp/opencode/shots/<label>/`; базовые кадры для диф-ревью живут в `end2end/documentation/features/<фича>/screenshots/` под стабильными frame-именами (capture и `store` пишут сразу туда). Старое правило «PNG в git не коммитим (#797)» отменено словом владельца 26.11 (у#1671): «делаем скрины и храним их в репе».
+- **Инвентарь**: `end2end/documentation/inventory.toml` — сценарии (`[[scenarios]]`, включая пины урока) и состояния (`[[states]]`, включая опубликованные CDN-ссылки `[[states.published]]`); `end2end/shots/inventory.gen.ts` — его генерируемая проекция (правка ТОЛЬКО через `npm run shots -- gen-inventory`). Контрактный тест `shots/documentation-contract.test.ts` держит связку инвентарь↔папки↔README/feature↔PNG↔размеры; отдельного workflow `documentation.yml` он не гейтит merge, но тот же тест идёт в gating `test:unit`.
 - **Заливка**: ключ content-addressed — `pr-screenshots/{label}/{scenario}--{screen}--{viewport}-{sha8}.png`, `immutable` допустим именно потому, что ключ содержит хеш (доктрина `scripts/_cdn_cache.py`, прецедент #182). Профиль AWS — `[origa-t3]`.
 - **Пайп фабрики** требует скрины в отчёте и в теле PR — бери их отсюда, а не пиши свой сценарий.
 
@@ -254,7 +254,7 @@ CD: 2 Docker images (GHCR) + Railway deploy (2 services).
 Targets: Windows x86_64, Linux x86_64, macOS aarch64. Релиз при push `master` + tag `v*.*.*`.
 Linux-каналы: `.deb` (Debian/Ubuntu) + `.rpm` (RHEL/Fedora) — оба с ин-апп self-updater (pkexec); Arch — локальная сборка пакета из релизного rpm (makepkg + pacman -U; in-app check пропускается без dpkg/rpm). Flatpak убран (ADR-065, supersedes ADR-064), AppImage убран (ADR-064).
 
-**Path-based job filtering** (`ci.yml`, PR-only): джоба `changes` (dorny/paths-filter, SHA-pinned) превращает изменённые компоненты в per-job флаги `run_*`; джобы скипаются через `if: needs.changes.outputs.run_<job> == 'true'`. Компоненты: `core` (origa/**, Cargo.*, build_defaults.rs, .cargo/**, .dockerignore, .taurignore, lint-конфиги), `wasm` (origa_ui), `landing`, `tauri` (+tauri-plugin-aswebauth), `e2e` (end2end), `examiner` (docs/ui-screenshots/**, end2end/shots/examiner/**, end2end/scripts/shots.ts, end2end/scripts/shots-exam-static.ts, end2end/shots/registry.ts, end2end/shots/manifest.ts, end2end/package.json+lock; только PR, без delta-эксклюзий → статическая canary-выборка при пустой выборке кадров), `utils`, `tts` (tts/** → Lint), `python` (scripts/**, translator/**), `ci` (.github, .opencode, Makefile → полный прогон). `run_lint` покрывает все qlty-цели (доктрина ci.yml, инвариант #5): Lint = cargo fmt/clippy + qlty check (дельта, кросс-языковой линтер+форматтер гейт). Релизные теги и workflow_dispatch форсируют полный прогон. `docs-hygiene` — гейт процессного мусора вне path-фильтра (гвард всего дерева не фильтруется по путям, #791-класс): работает на каждом PR, docs-only PR гоняет ровно его из содержательных джоб. Сам запрет и его классы — в «🚫 НИКОГДА»; механические подписи — в джобе `docs-hygiene` ci.yml.
+**Path-based job filtering** (`ci.yml`, PR-only): джоба `changes` (dorny/paths-filter, SHA-pinned) превращает изменённые компоненты в per-job флаги `run_*`; джобы скипаются через `if: needs.changes.outputs.run_<job> == 'true'`. Компоненты: `core` (origa/**, Cargo.*, build_defaults.rs, .cargo/**, .dockerignore, .taurignore, lint-конфиги), `wasm` (origa_ui), `landing`, `tauri` (+tauri-plugin-aswebauth), `e2e` (end2end), `examiner` (end2end/documentation/**, end2end/shots/examiner/**, end2end/scripts/shots.ts, end2end/scripts/shots-exam-static.ts, end2end/scripts/gen-inventory.ts, end2end/shots/frames.ts, end2end/shots/inventory.gen.ts, end2end/shots/inventory-toml.ts, end2end/shots/manifest.ts, end2end/package.json+lock; только PR, без delta-эксклюзий → статическая canary-выборка при пустой выборке кадров), `utils`, `tts` (tts/** → Lint), `python` (scripts/**, translator/**), `ci` (.github, .opencode, Makefile → полный прогон). `run_lint` покрывает все qlty-цели (доктрина ci.yml, инвариант #5): Lint = cargo fmt/clippy + qlty check (дельта, кросс-языковой линтер+форматтер гейт). Релизные теги и workflow_dispatch форсируют полный прогон. `docs-hygiene` — гейт процессного мусора вне path-фильтра (гвард всего дерева не фильтруется по путям, #791-класс): работает на каждом PR, docs-only PR гоняет ровно его из содержательных джоб. Сам запрет и его классы — в «🚫 НИКОГДА»; механические подписи — в джобе `docs-hygiene` ci.yml.
 
 Инварианты (нарушение = silent skip / дырявый gate; канон — доктрина в шапке ci.yml, номера совпадают):
 
