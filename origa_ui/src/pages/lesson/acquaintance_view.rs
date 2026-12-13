@@ -14,8 +14,8 @@ use crate::i18n::*;
 use crate::pages::grammar::nuances_section::NuancesSection;
 use crate::ui_components::{
     AudioButtons, Button, ButtonVariant, Card, ConfirmModal, FuriganaText, KanjiAnimation,
-    MarkdownText, MarkdownVariant, ReadingItem, Tag, example_fences_to_paragraphs,
-    is_speech_supported, speak_word,
+    MarkdownText, MarkdownVariant, ReadingItem, Tag, WordTranslations,
+    example_fences_to_paragraphs, is_speech_supported, speak_word,
 };
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -585,38 +585,26 @@ fn WordSlide(
                     with_kanji_tooltip=true
                 />
             </p>
-            <ul class="space-y-1 pt-2">
-                {move || {
-                    let values = translations_stored.get_value();
-                    // Пустой вектор переводов (uwuwu#2250): явная подпись
-                    // вместо пустой области под словом.
-                    if values.is_empty() {
-                        return std::iter::once(
-                            view! {
-                                <li
-                                    class="font-mono text-sm text-[var(--fg-black)]"
-                                    data-testid="acquaintance-no-translation"
-                                >
-                                    {t!(i18n, common.no_translation)}
-                                </li>
-                            }
-                            .into_any(),
-                        )
-                        .collect_view();
+            <div class="pt-2">
+                <Show
+                    when=move || !translations_stored.get_value().is_empty()
+                    fallback=move || {
+                        view! {
+                            <p
+                                class="font-mono text-sm text-[var(--fg-black)]"
+                                data-testid="acquaintance-no-translation"
+                            >
+                                {t!(i18n, common.no_translation)}
+                            </p>
+                        }
                     }
-                    values
-                        .into_iter()
-                        .map(|translation| {
-                            view! {
-                                <li class="font-mono text-sm text-[var(--fg-black)]">
-                                    {translation}
-                                </li>
-                            }
-                            .into_any()
-                        })
-                        .collect_view()
-                }}
-            </ul>
+                >
+                    <WordTranslations
+                        translations=Signal::derive(move || translations_stored.get_value())
+                        test_id=Signal::derive(|| "acquaintance-translations".to_string())
+                    />
+                </Show>
+            </div>
             <WordExampleLine
                 word=word_stored.get_value()
                 prominent=true
