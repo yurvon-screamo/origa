@@ -987,6 +987,26 @@ mod tests {
         assert_eq!(span.reading.as_deref(), Some("ほん"), "span: {span:?}");
     }
 
+    /// uwuwu#2423 corpus pin on the screen's own entry point: the
+    /// furiganize_segments fast path (the path FuriganaText renders)
+    /// delegates to the single-word resolver and serves ホン for 本.
+    #[test]
+    fn hon_word_furiganize_segments_reading_is_hon_in_live_corpus() {
+        // Arrange
+        crate::corpus::real_dictionaries_or_skip!();
+        let known_kanji: HashSet<char> = HashSet::new();
+
+        // Act
+        let segments = furiganize_segments("本", &known_kanji).unwrap();
+
+        // Assert
+        let readings: String = segments
+            .iter()
+            .filter_map(FuriganaSegment::reading)
+            .collect();
+        assert_eq!(readings, "ホン", "segments: {segments:?}");
+    }
+
     /// uwuwu#2423 drift guard: every single-word table row's reading
     /// must exist in the live JmdictFurigana for that word. A corpus
     /// snapshot swap that drops a reading fails here loudly by word.
