@@ -123,7 +123,17 @@ async function kanjiPhraseCard(page: Page): Promise<Locator> {
   // CJK webfonts load with font-display: block (ADR-028): before they
   // land, line boxes are measured on fallback metrics and the ruby
   // overlap oracle reads the pre-fix geometry (uwuwu#2258 CI flake,
-  // received 6px). fonts.ready marks the settled state (helpers/wait).
+  // received 6px). fonts.ready marks the settled state (helpers/wait),
+  // but on a slow runner it can resolve before the JP face even starts
+  // loading (the ruby is laid out, the face is not requested yet) —
+  // explicitly load the faces the measurement depends on first
+  // (received 2px in CI at 49144899566/49154586086, 0px locally).
+  await page.evaluate(async () => {
+    await Promise.all([
+      document.fonts.load('20px "Noto Sans JP"', "漢あア"),
+      document.fonts.load('20px "Cormorant Garamond"', "漢あア"),
+    ]);
+  });
   await waitForFontsReady(page);
   return card;
 }
