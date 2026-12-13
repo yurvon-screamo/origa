@@ -32,6 +32,7 @@
     "processing": "처리하는 중...",
     "tooltip_known": "이미 사전에 있음",
     "tooltip_new": "새 단어",
+    "tooltip_duplicate_in_input": "이 단어의 다른 형태가 이미 입력에 있습니다",
     "language_aria_label": "언어 선택",
     "more_details": "자세히 보기",
     "username_placeholder": "어떻게 불러드릴까요?",

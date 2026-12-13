@@ -32,6 +32,7 @@
     "processing": "Đang xử lý...",
     "tooltip_known": "Đã có trong từ điển",
     "tooltip_new": "Từ mới",
+    "tooltip_duplicate_in_input": "Một dạng khác của từ này đã có trong nội dung nhập",
     "language_aria_label": "Chọn ngôn ngữ",
     "more_details": "Xem thêm",
     "username_placeholder": "Chúng tôi nên gọi bạn là gì?",
