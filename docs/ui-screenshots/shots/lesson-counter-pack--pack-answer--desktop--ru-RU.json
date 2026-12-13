@@ -14,7 +14,7 @@
   "commit": "40236eaceb2b6fdda64e8c7f969e361b697d64e3",
   "baseURL": "http://localhost:2854",
   "cdnBaseUrl": "http://localhost:9514",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-counter-pack--pack-answer--desktop-e2018a90.png",
-  "uploadedSha256": "e2018a90d512a348d3d8f423197b5d83b940f1770b1c99d7be41a185fd1843f8",
-  "uploadedAt": "2026-12-01T10:58:06.200Z"
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }
