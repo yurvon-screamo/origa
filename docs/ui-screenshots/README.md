@@ -57,17 +57,17 @@
 | grid-viewport | grammar-page | mobile | en-US | 390×844 | 2026-12-12T11:35:21.896Z | 9d9ec5d4 | не загружен |
 | grid-viewport | grammar-page | mobile | ru-RU | 390×844 | 2026-12-12T21:32:32.359Z | e97fd2f0 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/grammar-page--grid-viewport--mobile-d390ffd6.png) |
 | home | home | desktop | en-US | 1280×800 | 2026-12-12T11:34:25.643Z | 9d9ec5d4 | не загружен |
-| home | home | desktop | ru-RU | 1280×800 | 2026-12-12T14:15:04.864Z | 974540d6 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/home--home--desktop-9e838e95.png) |
+| home | home | desktop | ru-RU | 1280×800 | 2026-12-12T19:12:34.856Z | 52125f9f | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/home--home--desktop-9e838e95.png) |
 | home | home | mobile | en-US | 390×844 | 2026-12-12T11:34:37.114Z | 9d9ec5d4 | не загружен |
-| home | home | mobile | ru-RU | 390×844 | 2026-12-12T14:15:14.571Z | 974540d6 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/home--home--mobile-22f709eb.png) |
-| accuracy-chart | home-accuracy-chart | desktop | ru-RU | 1280×800 | 2026-12-12T15:45:31.938Z | 022e75f4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/home-accuracy-chart--accuracy-chart--desktop-75fd02db.png) |
-| accuracy-chart | home-accuracy-chart | mobile | ru-RU | 390×844 | 2026-12-12T15:45:56.166Z | 022e75f4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/home-accuracy-chart--accuracy-chart--mobile-582fca88.png) |
+| home | home | mobile | ru-RU | 390×844 | 2026-12-12T19:12:41.820Z | 52125f9f | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/home--home--mobile-22f709eb.png) |
+| accuracy-chart | home-accuracy-chart | desktop | ru-RU | 1280×800 | 2026-12-11T04:34:14.687Z | 32c70610 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2098-final/home-accuracy-chart--accuracy-chart--desktop-b34b3aaf.png) |
+| accuracy-chart | home-accuracy-chart | mobile | ru-RU | 390×844 | 2026-12-11T04:34:41.156Z | 32c70610 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2098-final/home-accuracy-chart--accuracy-chart--mobile-2153fa5b.png) |
 | due-counter | home-due-counter | desktop | ru-RU | 1280×800 | 2026-12-06T08:27:16.460Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/home-due-counter--due-counter--desktop-543e68e4.png) |
 | due-counter | home-due-counter | mobile | ru-RU | 390×844 | 2026-12-06T08:29:16.603Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/home-due-counter--due-counter--mobile-a3346b84.png) |
 | due-day-one | home-due-counter | desktop | ru-RU | 1280×800 | 2026-12-06T08:26:57.838Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/home-due-counter--due-day-one--desktop-11393cf8.png) |
 | due-day-one | home-due-counter | mobile | ru-RU | 390×844 | 2026-12-06T08:29:11.989Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/home-due-counter--due-day-one--mobile-2086ed6d.png) |
-| home-jlpt-details | home-jlpt-details | desktop | ru-RU | 1280×800 | 2026-12-06T08:35:38.071Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/home-jlpt-details--home-jlpt-details--desktop-20834f3b.png) |
-| home-jlpt-details | home-jlpt-details | mobile | ru-RU | 390×844 | 2026-12-06T08:37:38.939Z | 57005b9b | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/home-jlpt-details--home-jlpt-details--mobile-a5902490.png) |
+| home-jlpt-details | home-jlpt-details | desktop | ru-RU | 1280×800 | 2026-12-11T04:35:06.544Z | 32c70610 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/home-jlpt-details--home-jlpt-details--desktop-20834f3b.png) |
+| home-jlpt-details | home-jlpt-details | mobile | ru-RU | 390×844 | 2026-12-11T04:35:31.078Z | 32c70610 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/home-jlpt-details--home-jlpt-details--mobile-a5902490.png) |
 | home-jft | jft-card | desktop | ru-RU | 1280×800 | 2026-12-11T08:17:18.312Z | 0117a8ca | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/jft-card--home-jft--desktop-f84c0b37.png) |
 | home-jft | jft-card | mobile | ru-RU | 390×844 | 2026-12-11T08:17:59.470Z | 0117a8ca | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-merge/jft-card--home-jft--mobile-896ccd3d.png) |
 | sets-jft-badge | jft-card | desktop | ru-RU | 1280×800 | 2026-12-11T08:17:22.347Z | 0117a8ca | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/jft-card--sets-jft-badge--desktop-7d816765.png) |

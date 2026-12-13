@@ -109,6 +109,17 @@ pub fn AccuracyChartCard(
 
     let empty_text = Signal::derive(move || td_string!(i18n.get_locale(), chart.empty).to_string());
 
+    // Тот же приём, что у ActivityChart: viewBox 400 на mobile иначе SVG,
+    // растянутый на карточку ~342 px, сжимает подписи осей вдвое (uwuwu#2263).
+    let is_mobile = RwSignal::new(false);
+    Effect::new(move |_| {
+        let width = web_sys::window()
+            .and_then(|w| w.inner_width().ok())
+            .and_then(|v: wasm_bindgen::JsValue| v.as_f64())
+            .unwrap_or(800.0);
+        is_mobile.set(width < 768.0);
+    });
+
     view! {
         <section data-testid=move || test_id.get()>
             <p class="text-xs text-[var(--fg-muted)] uppercase tracking-widest mb-4">
@@ -119,13 +130,26 @@ pub fn AccuracyChartCard(
             </p>
 
             <Card shadow=true class=Signal::derive(|| "p-6".to_string())>
-                <MultiLineChart
-                    lines=lines
-                    width=600
-                    height=280
-                    empty_text=empty_text
-                    test_id=Signal::derive(move || format!("{}-chart", section_prefix()))
-                />
+                <Show when=move || is_mobile.get()>
+                    <MultiLineChart
+                        lines=lines
+                        width=400
+                        height=280
+                        empty_text=empty_text
+                        value_suffix=Signal::derive(|| "%".to_string())
+                        test_id=Signal::derive(move || format!("{}-chart", section_prefix()))
+                    />
+                </Show>
+                <Show when=move || !is_mobile.get()>
+                    <MultiLineChart
+                        lines=lines
+                        width=600
+                        height=280
+                        empty_text=empty_text
+                        value_suffix=Signal::derive(|| "%".to_string())
+                        test_id=Signal::derive(move || format!("{}-chart", section_prefix()))
+                    />
+                </Show>
             </Card>
         </section>
     }
