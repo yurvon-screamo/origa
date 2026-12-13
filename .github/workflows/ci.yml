@@ -2203,20 +2203,32 @@ jobs:
     # secrets (dependabot PRs run it too). An empty frame selection
     # (examiner-code-only PR) falls back to the static canary fixtures
     # so the "still catches defects" property is proven on every run.
-    # Starts informational (EXAMINER_HARD=0: hard findings are
-    # ::warning:: plus the artifact); flipping to hard mode is a
-    # one-line env change after the runner calibration proof.
+    # Hard mode from the start (EXAMINER_HARD=1): slice-0 calibration
+    # separated the tier edge on GPU and CPU; the canary fallback
+    # asserts manifest expectations (not tiers) so a working canary
+    # stays green and a dead one goes red. Rollback to informational
+    # is the one-line env flip back to "0".
     examiner:
-        name: Screen Examiner (static registry)
+        name: Screen Examiner (static registry) ${{ matrix.shard }}/4
         permissions:
             contents: read
         needs: [changes]
         if: needs.changes.outputs.run_examiner == 'true'
         runs-on: ubuntu-24.04
-        timeout-minutes: 90
+        timeout-minutes: 180
+        strategy:
+            fail-fast: false
+            matrix:
+                shard: [0, 1, 2, 3]
         env:
             OLLAMA_HOST: http://127.0.0.1:11434
-            EXAMINER_HARD: "0"
+            # Hard from the first merge: slice-0 calibration (task
+            # #2097) separated the text-overlap hard edge (clean max
+            # 0.372 excl. designed overlays vs mutation 0.947, edge
+            # 0.80) on GPU and CPU alike; the canary fallback asserts
+            # manifest expectations instead of the tier predicate.
+            EXAMINER_HARD: "1"
+            EXAMINER_TIMEOUT_MS: "900000"
             # Digest of d3:2b pulled below; a tag drift is a loud red,
             # never a silent model swap.
             D3_DIGEST: e1b3991aa4806936d30a6d624b234aca3f99ba89d61d6d3a17ee81739f94dafa
@@ -2271,13 +2283,13 @@ jobs:
             - name: Run static exam on changed frames (or canary fallback)
               run: |
                   base="$(git merge-base "origin/${{ github.base_ref }}" HEAD)"
-                  mapfile -t files < <(git diff --name-only "$base" HEAD -- 'docs/ui-screenshots/images/*.png')
+                  mapfile -t files < <(git diff --name-only --diff-filter=d "$base" HEAD -- 'docs/ui-screenshots/images/*.png')
                   deleted="$(git diff --name-only --diff-filter=D "$base" HEAD -- 'docs/ui-screenshots/images/*.png')"
                   if [[ -n "$deleted" ]]; then
                     echo "Deleted frames (log only, nothing to examine):"
                     echo "$deleted"
                   fi
-                  args=(exam-static --label "pr-${{ github.event.number }}" --out "$RUNNER_TEMP/exam-static")
+                  args=(exam-static --label "pr-${{ github.event.number }}-shard-${{ matrix.shard }}" --shard "${{ matrix.shard }}/4" --allow-empty --out "$RUNNER_TEMP/exam-static")
                   if [[ ${#files[@]} -eq 0 ]]; then
                     echo "No changed registry frames — running the static canary fixtures"
                     args+=(--canary-only)
@@ -2293,7 +2305,7 @@ jobs:
               if: always()
               uses: actions/upload-artifact@v7
               with:
-                  name: examiner-report
+                  name: examiner-report-${{ matrix.shard }}
                   path: ${{ runner.temp }}/exam-static/
                   retention-days: 30
 

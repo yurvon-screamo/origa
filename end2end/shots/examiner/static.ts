@@ -4,6 +4,7 @@ import { basename, join } from "node:path";
 import { askD3 } from "./d3.ts";
 import {
   examBase,
+  examPreamble,
   isContextOverflow,
   mapVerdicts,
   questionSpecs,
@@ -91,10 +92,12 @@ export interface ShardSpec {
 /**
  * Selects frames for one run.
  *
- * `files` (PNG paths or basenames, as a CI diff produces) wins over
- * the shard filter. The shard filter groups by scenario — the sorted
- * scenario list is dealt round-robin — so a shard's frames stay
- * grouped by scenario and the partition is stable across runs.
+ * `files` (PNG paths or basenames, as a CI diff produces) filters
+ * first; the shard filter then applies on top (a sharded PR job
+ * combines both). Sharding groups by scenario and balances by frame
+ * count — scenarios sorted by descending count (name tie-break) are
+ * dealt greedily to the least-loaded shard — so shard sizes stay
+ * close even when scenario counts vary widely. Stable across runs.
  */
 export function selectFrames(
   frames: readonly StaticFrame[],
@@ -107,16 +110,29 @@ export function selectFrames(
   if (options.files && options.files.length > 0) {
     const wanted = new Set(options.files.map((file) => basename(file)));
     selected = selected.filter((frame) => wanted.has(basename(frame.file)));
-  } else if (options.shard && options.shard.total > 1) {
-    const scenarios = [
-      ...new Set(selected.map((frame) => frame.scenario)),
-    ].sort();
-    const mine = new Set(
-      scenarios.filter(
-        (_, index) => index % options.shard!.total === options.shard!.index,
-      ),
+  }
+  if (options.shard && options.shard.total > 1) {
+    const { index, total } = options.shard;
+    const counts = new Map<string, number>();
+    for (const frame of selected) {
+      counts.set(frame.scenario, (counts.get(frame.scenario) ?? 0) + 1);
+    }
+    const loads = new Array<number>(total).fill(0);
+    const assignment = new Map<string, number>();
+    const ordered = [...counts.entries()].sort(
+      (left, right) => right[1] - left[1] || left[0].localeCompare(right[0]),
     );
-    selected = selected.filter((frame) => mine.has(frame.scenario));
+    for (const [scenario, count] of ordered) {
+      let best = 0;
+      for (let shard = 1; shard < total; shard++) {
+        if (loads[shard] < loads[best]) best = shard;
+      }
+      assignment.set(scenario, best);
+      loads[best] += count;
+    }
+    selected = selected.filter(
+      (frame) => assignment.get(frame.scenario) === index,
+    );
   }
   return selected.sort(
     (left, right) =>
@@ -149,10 +165,7 @@ export async function verifyFramePins(
 /** The model state of a static frame: registry facts, no DOM. */
 export function staticState(frame: StaticFrame): string {
   return (
-    "You are examining a screenshot of Origa, a Japanese-language learning web app.\n" +
-    "The interface language is Russian; Japanese text (kanji and kana) is content, not a defect.\n" +
-    "Brand fonts: Cormorant Garamond (serif) for headings and DM Mono for interface text — " +
-    "plain sans-serif body text indicates a font-loading defect.\n" +
+    examPreamble(frame.locale) +
     `Route: ${frame.route}\nLocale: ${frame.locale}\nViewport: ${frame.viewport}\n`
   );
 }
@@ -237,7 +250,7 @@ export interface StaticRunResult {
 export async function runStaticExam(
   frames: readonly StaticFrame[],
   options: StaticExamOptions & { readonly concurrency?: number },
-  onRecord?: (record: ExamRecord, frame: StaticFrame) => void,
+  onRecord?: (record: ExamRecord, frame: StaticFrame) => void | Promise<void>,
 ): Promise<StaticRunResult> {
   const concurrency = Math.max(1, options.concurrency ?? 1);
   const results: (ExamRecord | null)[] = new Array(frames.length).fill(null);
@@ -248,7 +261,7 @@ export async function runStaticExam(
       if (index >= frames.length) return;
       const frame = frames[index];
       results[index] = await examStaticFrame(frame, options);
-      if (results[index]) onRecord?.(results[index]!, frame);
+      if (results[index]) await onRecord?.(results[index]!, frame);
     }
   }
   await Promise.all(
@@ -327,6 +340,86 @@ function frameSummaryRow(record: ExamRecord): string {
       (v.kind === "choice" && v.actual === null),
   ).length;
   return `| ${record.screen.scenario}/${record.screen.screen} | ${record.screen.viewport} | ${record.screen.locale} | ${record.verdicts.length} | ${flagged} | ${missing} | ${record.error ? "да" : "нет"} | ${maxP === null ? "-" : maxP.toFixed(3)} | \`${record.screen.sha256.slice(0, 8)}\` |`;
+}
+
+/** Basenames of the fixture PNGs — the records the tier exit must ignore. */
+export function canaryFileNames(
+  fixtures: readonly CanaryFixture[],
+): ReadonlySet<string> {
+  return new Set(fixtures.map((fixture) => basename(fixture.file)));
+}
+
+export interface CanaryExpectationFailure {
+  readonly fixtureId: string;
+  readonly file: string;
+  readonly expected: string;
+  readonly actual: string;
+}
+
+/**
+ * Asserts the canary manifest expectations against the records.
+ *
+ * The fallback's proof is «still catches defects», so its exit comes
+ * from these expectations, not from the tier predicate: a mutation
+ * fixture must be flagged by its expected question (at any tier —
+ * broken-state is flagged but soft-only by calibration), the clean
+ * control must carry no flagged verdict at all. A fixture whose
+ * record is missing or errored is a failure, never a pass.
+ */
+export function checkCanaryExpectations(
+  fixtures: readonly CanaryFixture[],
+  records: readonly ExamRecord[],
+): CanaryExpectationFailure[] {
+  const failures: CanaryExpectationFailure[] = [];
+  for (const fixture of fixtures) {
+    const fail = (expected: string, actual: string): void => {
+      failures.push({
+        fixtureId: fixture.id,
+        file: fixture.file,
+        expected,
+        actual,
+      });
+    };
+    const record = records.find(
+      (candidate) => basename(candidate.screen.file) === basename(fixture.file),
+    );
+    if (!record) {
+      fail(
+        fixture.expectQuestion ?? "clean (no flags)",
+        "no record — skipped or not examined",
+      );
+      continue;
+    }
+    if (record.error !== null) {
+      fail(
+        fixture.expectQuestion ?? "clean (no flags)",
+        `model error: ${record.error}`,
+      );
+      continue;
+    }
+    if (fixture.expectQuestion !== null) {
+      const verdict = record.verdicts.find(
+        (candidate) => candidate.questionId === fixture.expectQuestion,
+      );
+      if (!verdict?.flagged) {
+        fail(
+          `${fixture.expectQuestion} flagged`,
+          verdict
+            ? `not flagged (p=${verdict.kind === "noul" ? (verdict.pTrue ?? "?") : verdict.actual})`
+            : "question not asked",
+        );
+      }
+    } else {
+      const flagged = record.verdicts.filter((verdict) => verdict.flagged);
+      if (flagged.length > 0) {
+        fail(
+          "clean (no flags)",
+          `flagged: ${flagged.map((verdict) => verdict.questionId).join(", ")}`,
+        );
+      }
+    }
+  }
+  return failures;
 }
 
 /**

@@ -156,12 +156,28 @@ export interface Examiner {
   examineScreen(page: Page, entry: ShotEntry): Promise<ExamRecord | null>;
 }
 
-const STATE_PREAMBLE =
-  "You are examining a screenshot of Origa, a Japanese-language learning web app.\n" +
-  "The interface language is Russian; Japanese text (kanji and kana) is content, not a defect.\n" +
-  "Brand fonts: Cormorant Garamond (serif) for headings and DM Mono for interface text — " +
-  "plain sans-serif body text indicates a font-loading defect.\n" +
-  "Visible page elements:\n";
+const LOCALE_LANGUAGES: Readonly<Record<string, string>> = {
+  "ru-RU": "Russian",
+  "en-US": "English",
+  "vi-VN": "Vietnamese",
+  "ko-KR": "Korean",
+};
+
+/**
+ * The shared exam preamble — the single source for the live and the
+ * static mode, so brand-font wording cannot drift between them.
+ * The interface language follows the frame's locale (the registry
+ * holds en-US/vi-VN frames a hardcoded «Russian» would misdescribe).
+ */
+export function examPreamble(locale: string): string {
+  const language = LOCALE_LANGUAGES[locale] ?? locale;
+  return (
+    "You are examining a screenshot of Origa, a Japanese-language learning web app.\n" +
+    `The interface language is ${language}; Japanese text (kanji and kana) is content, not a defect.\n` +
+    "Brand fonts: Cormorant Garamond (serif) for headings and DM Mono for interface text — " +
+    "plain sans-serif body text indicates a font-loading defect.\n"
+  );
+}
 
 export function createExaminer(options: ExaminerOptions): Examiner {
   const numCtx = options.numCtx ?? DEFAULT_NUM_CTX;
@@ -244,7 +260,8 @@ async function runExam(
       askD3({
         ollamaUrl: options.ollamaUrl,
         model: options.modelTag,
-        state: STATE_PREAMBLE + dom.text,
+        state:
+          examPreamble(entry.locale) + "Visible page elements:\n" + dom.text,
         images: [imageBase64],
         questions,
         numCtx,

@@ -9,9 +9,9 @@ name: Screen Examiner Nightly
 # OUTSIDE that Gate (precedent: weekly-quality.yml) — a red night is
 # a signal to file and fix, not a merge blocker.
 #
-# Starts informational (EXAMINER_HARD=0, hard findings as
-# ::warning::); the flip to hard mode follows the runner calibration
-# proof recorded in task #2097 — one env line in both workflows.
+# Hard mode from the first merge (EXAMINER_HARD=1): slice-0
+# calibration separated the tier edge on GPU and CPU (task #2097);
+# rollback to informational is the one-line env flip back to "0".
 on:
     schedule:
         # Daily 03:23 UTC. The minute is deliberately non-zero: GitHub
@@ -34,7 +34,8 @@ jobs:
                 shard: [0, 1, 2, 3, 4, 5, 6, 7]
         env:
             OLLAMA_HOST: http://127.0.0.1:11434
-            EXAMINER_HARD: "0"
+            EXAMINER_HARD: "1"
+            EXAMINER_TIMEOUT_MS: "900000"
             # Digest of d3:2b pulled below; a tag drift is a loud red,
             # never a silent model swap.
             D3_DIGEST: e1b3991aa4806936d30a6d624b234aca3f99ba89d61d6d3a17ee81739f94dafa
