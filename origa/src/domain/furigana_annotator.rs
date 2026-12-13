@@ -351,6 +351,33 @@ mod tests {
             .find(|s| s.text == "行っ")
             .unwrap_or_else(|| panic!("span 行っ missing in {text}: {spans:?}"));
         assert_eq!(itta.reading.as_deref(), Some(expected), "text: {text}");
+
+        // Segment level (acceptance pin): the reading rendered over 行 is
+        // the lemma's kanji-part reading in katakana, never the other lemma.
+        let segments =
+            crate::domain::furigana::spans_to_segments(spans, &std::collections::HashSet::new());
+        let kanji_segment = segments
+            .iter()
+            .find(|s| s.text() == "行")
+            .unwrap_or_else(|| panic!("segment 行 missing in {text}: {segments:?}"));
+        let expected_segment_reading = if expected == "いく" {
+            "イ"
+        } else {
+            "オコナ"
+        };
+        assert_eq!(
+            kanji_segment.reading(),
+            Some(expected_segment_reading),
+            "text: {text}"
+        );
+        if expected == "いく" {
+            assert!(
+                segments
+                    .iter()
+                    .all(|s| !s.reading().unwrap_or_default().contains("オコナ")),
+                "no オコナ segment may survive in {text}: {segments:?}"
+            );
+        }
     }
 
     fn single(surface: &str, lookup: &str, hint: Option<&str>) -> InternalToken {

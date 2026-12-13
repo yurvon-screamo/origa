@@ -1,3 +1,4 @@
+mod lemma_corrections;
 mod part_of_speech;
 pub(crate) mod precomputed;
 pub mod translation;
@@ -197,42 +198,6 @@ pub fn tokenize_text(text: &str) -> Result<Vec<TokenInfo>, OrigaError> {
     Ok(result)
 }
 
-/// Homograph lemma corrections (uwuwu#2377): surfaces whose past-tense form
-/// is shared by two verb lemmas and where Sudachi's best lattice path picks
-/// the wrong one in a specific preceding-particle context. Each row flips
-/// the lemma to `flip_lemma` when the token immediately before the gated
-/// surface is one of `flip_particles`. Proven on the live corpus only:
-///
-/// - `行っ`: flip `行う` -> `行く` after は/が/も/で (私も行った, 自転車で
-///   行った); after object `を` the best lemma `行う` stays (作業を行った).
-/// - `通っ`: flip `通う` -> `通る` after で (名で通っていた, 呼び名で
-///   通っている); after に/へ the best lemma stands (小学校に通った).
-///   に is ambiguous in the corpus (試験に通った also keeps the best-path
-///   lemma), so no preceding-token rule separates the two — accepted.
-///
-/// Candidates without a corpus example of the flipped direction (断っ,
-/// 放っ, 勝っ, 欲し, 降り) deliberately stay out of the table.
-struct LemmaCorrection {
-    surface: &'static str,
-    flip_lemma: &'static str,
-    flip_particles: &'static [&'static str],
-}
-
-const LEMMA_CORRECTIONS: &[LemmaCorrection] = &[
-    LemmaCorrection {
-        surface: "行っ",
-        flip_lemma: "行く",
-        flip_particles: &["は", "が", "も", "で"],
-    },
-    LemmaCorrection {
-        surface: "通っ",
-        flip_lemma: "通る",
-        flip_particles: &["で"],
-    },
-];
-
-const LEMMA_CORRECTION_NBEST: usize = 8;
-
 fn flush_segment(
     segment: &str,
     is_japanese: bool,
@@ -248,114 +213,13 @@ fn flush_segment(
                 .map_err(|e| OrigaError::TokenizerError {
                     reason: e.to_string(),
                 })?;
-        let corrections = gated_lemma_corrections(segmenter, segment, &tokens);
-        for (index, token) in tokens.iter_mut().enumerate() {
-            let mut info = token_to_token_info(token);
-            if let Some(alt) = corrections.get(&index) {
-                info.orthographic_base_form = alt.orthographic_base_form.clone();
-                info.phonological_base_form = alt.phonological_base_form.clone();
-                info.phonological_surface_form = alt.phonological_surface_form.clone();
-            }
-            result.push(info);
-        }
+        let converted = lemma_corrections::convert_tokens(segmenter, segment, &mut tokens);
+        result.extend(converted);
     } else {
         let is_whitespace = segment.chars().all(|c| c.is_whitespace());
         result.push(non_japanese_token(segment, is_whitespace));
     }
     Ok(())
-}
-
-/// Lemma re-selection for gated homograph surfaces (uwuwu#2377). The gate
-/// scans only the best path's surfaces, so `segment_nbest` runs solely on
-/// segments that contain a table surface — never on the hot WASM path for
-/// ordinary text. An alternative path is accepted only when its surface
-/// sequence is identical to the best path's; from it, just the gated token's
-/// base/phonological forms are taken (POS and all other tokens stay with the
-/// best path). `unique=false` is required: unique mode collapses paths with
-/// identical boundaries and POS, which would hide the same-POS alternative.
-fn gated_lemma_corrections<'a>(
-    segmenter: &lindera::segmenter::Segmenter,
-    segment: &'a str,
-    tokens: &[lindera::token::Token<'a>],
-) -> std::collections::HashMap<usize, TokenInfo> {
-    let mut corrections = std::collections::HashMap::new();
-    let best_surfaces: Vec<&str> = tokens.iter().map(|t| t.surface.as_ref()).collect();
-    let needed = flip_targets(tokens, &best_surfaces);
-    if needed.is_empty() {
-        return corrections;
-    }
-
-    let Ok(mut paths) =
-        segmenter.segment_nbest(segment.into(), LEMMA_CORRECTION_NBEST, false, None)
-    else {
-        return corrections;
-    };
-    for (index, rule) in needed {
-        if let Some(info) = alternative_token_info(&mut paths, index, rule, &best_surfaces) {
-            corrections.insert(index, info);
-        }
-    }
-    corrections
-}
-
-/// Gated token positions whose preceding surface flips the lemma.
-fn flip_targets<'a>(
-    tokens: &[lindera::token::Token<'a>],
-    best_surfaces: &[&str],
-) -> Vec<(usize, &'static LemmaCorrection)> {
-    let mut needed = Vec::new();
-    for (index, token) in tokens.iter().enumerate() {
-        let Some(rule) = LEMMA_CORRECTIONS
-            .iter()
-            .find(|r| r.surface == token.surface.as_ref())
-        else {
-            continue;
-        };
-        let Some(prev) = index.checked_sub(1).map(|p| best_surfaces[p]) else {
-            continue;
-        };
-        if rule.flip_particles.contains(&prev) {
-            needed.push((index, rule));
-        }
-    }
-    needed
-}
-
-/// First n-best path with the best path's surface sequence whose token at
-/// `index` carries the rule's flip lemma, converted to `TokenInfo`.
-fn alternative_token_info<'a>(
-    paths: &mut [(Vec<lindera::token::Token<'a>>, i64)],
-    index: usize,
-    rule: &LemmaCorrection,
-    best_surfaces: &[&str],
-) -> Option<TokenInfo> {
-    for (path, _cost) in paths.iter_mut() {
-        if !surfaces_match(path, best_surfaces) {
-            continue;
-        }
-        let alt_token = &mut path[index];
-        if alt_lemma(alt_token) == rule.flip_lemma {
-            return Some(token_to_token_info(alt_token));
-        }
-    }
-    None
-}
-
-fn surfaces_match<'a>(path: &[lindera::token::Token<'a>], best_surfaces: &[&str]) -> bool {
-    path.len() == best_surfaces.len()
-        && path
-            .iter()
-            .zip(best_surfaces.iter())
-            .all(|(t, s)| t.surface.as_ref() == *s)
-}
-
-fn alt_lemma(token: &mut lindera::token::Token<'_>) -> String {
-    let normalized = token.get("normalized_form").unwrap_or_default();
-    if normalized == "*" || normalized.is_empty() {
-        token.surface.to_string()
-    } else {
-        normalized.to_string()
-    }
 }
 
 /// Convert a lindera `Token` (SudachiDict schema) into our `TokenInfo`.
@@ -574,8 +438,6 @@ fn find_splittable_suffix(surface: &str) -> Option<(String, &'static str, PartOf
 
 #[cfg(test)]
 mod tests {
-    use rstest::rstest;
-
     use super::*;
 
     #[test]
@@ -985,91 +847,5 @@ mod tests {
                 "the vocabulary token must cover the whole word"
             );
         }
-    }
-
-    #[rstest]
-    #[case::watashi_mo("私も行った。")]
-    #[case::watashi_ga("私が行った。")]
-    #[case::futari_de("二人で行った。")]
-    fn itta_token_after_subject_particle_has_iku_lemma(#[case] text: &str) {
-        crate::corpus::real_dictionaries_or_skip!();
-
-        let tokens = tokenize_text(text).unwrap();
-        let itta = tokens
-            .iter()
-            .find(|t| t.orthographic_surface_form() == "行っ")
-            .unwrap_or_else(|| panic!("token 行っ missing in {text}: {tokens:?}"));
-        assert_eq!(itta.orthographic_base_form(), "行く", "text: {text}");
-        assert_eq!(itta.phonological_surface_form(), "イッ", "text: {text}");
-        assert_eq!(itta.part_of_speech(), &PartOfSpeech::Verb, "text: {text}");
-    }
-
-    #[rstest]
-    #[case::sagyou_wo("作業を行った。")]
-    #[case::shigoto_wo("仕事を行った。")]
-    fn itta_token_after_object_particle_keeps_okonau_lemma(#[case] text: &str) {
-        crate::corpus::real_dictionaries_or_skip!();
-
-        let tokens = tokenize_text(text).unwrap();
-        let itta = tokens
-            .iter()
-            .find(|t| t.orthographic_surface_form() == "行っ")
-            .unwrap_or_else(|| panic!("token 行っ missing in {text}: {tokens:?}"));
-        assert_eq!(itta.orthographic_base_form(), "行う", "text: {text}");
-        assert_eq!(itta.phonological_surface_form(), "オコナッ", "text: {text}");
-        assert_eq!(itta.part_of_speech(), &PartOfSpeech::Verb, "text: {text}");
-    }
-
-    #[rstest]
-    #[case::gakkou_ni("学校に行った。")]
-    #[case::bare_start("行った。")]
-    fn itta_token_in_default_context_keeps_best_lemma(#[case] text: &str) {
-        crate::corpus::real_dictionaries_or_skip!();
-
-        let tokens = tokenize_text(text).unwrap();
-        let itta = tokens
-            .iter()
-            .find(|t| t.orthographic_surface_form() == "行っ")
-            .unwrap_or_else(|| panic!("token 行っ missing in {text}: {tokens:?}"));
-        assert_eq!(itta.orthographic_base_form(), "行く", "text: {text}");
-        assert_eq!(itta.phonological_surface_form(), "イッ", "text: {text}");
-    }
-
-    #[rstest]
-    #[case::yobina_de("この先生は「おじさん」という呼び名で通っている。", "通る", "トオッ")]
-    #[case::na_de("彼はジョニーという名で通っていた。", "通る", "トオッ")]
-    fn totta_token_after_name_de_has_tooru_lemma(
-        #[case] text: &str,
-        #[case] lemma: &str,
-        #[case] reading: &str,
-    ) {
-        crate::corpus::real_dictionaries_or_skip!();
-
-        let tokens = tokenize_text(text).unwrap();
-        let totta = tokens
-            .iter()
-            .find(|t| t.orthographic_surface_form() == "通っ")
-            .unwrap_or_else(|| panic!("token 通っ missing in {text}: {tokens:?}"));
-        assert_eq!(totta.orthographic_base_form(), lemma, "text: {text}");
-        assert_eq!(totta.phonological_surface_form(), reading, "text: {text}");
-    }
-
-    #[rstest]
-    #[case::shougakkou_ni("私は名古屋の小学校に通った。", "通う", "カヨッ")]
-    #[case::dourou_wo("彼は高速道路を通ってやってきた。", "通る", "トオッ")]
-    fn totta_token_outside_name_de_keeps_best_lemma(
-        #[case] text: &str,
-        #[case] lemma: &str,
-        #[case] reading: &str,
-    ) {
-        crate::corpus::real_dictionaries_or_skip!();
-
-        let tokens = tokenize_text(text).unwrap();
-        let totta = tokens
-            .iter()
-            .find(|t| t.orthographic_surface_form() == "通っ")
-            .unwrap_or_else(|| panic!("token 通っ missing in {text}: {tokens:?}"));
-        assert_eq!(totta.orthographic_base_form(), lemma, "text: {text}");
-        assert_eq!(totta.phonological_surface_form(), reading, "text: {text}");
     }
 }
