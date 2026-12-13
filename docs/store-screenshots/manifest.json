@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-13T23:44:09.637071+00:00",
-  "source": "repo-baseline",
-  "label": "repo-baseline",
+  "generatedAt": "2026-12-12T11:36:26.178079+00:00",
+  "source": "harness-run",
+  "label": "issue-1873-store4-en,issue-1873-store4-ru",
   "entries": [
     {
       "id": "app-store/ipad-words-ru",
