@@ -112,17 +112,16 @@ pub fn run() {
     // sentry transport uses `rustls-no-provider` and reuses this ring provider.
     // The guard must outlive `tauri::Builder::run` — kept on the stack, dropped
     // only when `run()` returns (i.e. process exit). See ADR-036.
-    // 1. Initialize Sentry FIRST — it creates the global Hub that
-    //    `sentry::integrations::tracing::layer()` relies on to dispatch
-    //    events/logs/breadcrumbs. The tracing subscriber (step 2) must be
-    //    registered AFTER the Hub exists, otherwise tracing events fire
-    //    into a void.
+    // 1. Initialize Sentry FIRST — it creates the global Hub that the
+    //    sentry-tracing layers rely on to dispatch events/logs/breadcrumbs.
+    //    The tracing subscriber (step 2) must be registered AFTER the Hub
+    //    exists, otherwise tracing events fire into a void.
     let _sentry_guard = init_sentry();
 
-    // 2. Register the tracing subscriber with the Sentry layer. The
-    //    sentry-tracing layer routes `tracing::error!` → Sentry events,
-    //    `tracing::warn!/info!` → breadcrumbs, and (with `enable_logs`)
-    //    structured logs — instead of silently dropping them.
+    // 2. Register the tracing subscriber with the Sentry layers. They route
+    //    `tracing::error!` → Sentry events, `tracing::warn!/info!` →
+    //    breadcrumbs, and INFO-and-above → structured logs — instead of
+    //    silently dropping them.
     init_tracing();
 
     let builder = register_plugins(tauri::Builder::default());
@@ -446,22 +445,37 @@ fn start_release_health_session(app: &tauri::App) {
 
 /// Register the tracing subscriber with a Sentry layer.
 ///
-/// **Must be called AFTER `init_sentry()`** — the `sentry::integrations::tracing::layer()`
-/// dispatches events through the global Hub created by `sentry::init`. Registering
-/// the subscriber before the Hub exists causes tracing events to fire into a void.
+/// **Must be called AFTER `init_sentry()`** — the sentry-tracing layers
+/// dispatch events through the global Hub created by `sentry::init`.
+/// Registering the subscriber before the Hub exists causes tracing events
+/// to fire into a void.
 ///
-/// The Sentry layer routes tracing events as follows (with `logs` feature):
-/// - `ERROR` → Sentry event (issue) + structured log
-/// - `WARN`/`INFO` → breadcrumb + structured log
+/// Routing (each layer carries the filter that reproduces the legacy
+/// combined `layer()` behaviour deprecated in sentry-tracing 0.49.6;
+/// the legacy layer also carried span capture, mirrored here by
+/// `SpanLayer` — ADR-036 keeps performance tracing ON):
+/// - spans → Sentry transactions/spans via `SpanLayer` at `INFO` and above
+/// - `ERROR` → Sentry event (issue) via `ErrorLayer` + structured log
+/// - `WARN`/`INFO` → breadcrumb via `BreadcrumbLayer` + structured log
+/// - structured logs via `LogLayer` at `INFO` and above (`logs` feature)
 /// - `DEBUG`/`TRACE` → ignored
 ///
 /// The `fmt` layer (stdout/stderr) is desktop-only: on iOS/Android there is no
 /// terminal, and writing to stdout/stderr may pollute the system log or be silently
 /// dropped depending on the WebView configuration.
 fn init_tracing() {
-    use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
+    use sentry::integrations::tracing::{BreadcrumbLayer, ErrorLayer, LogLayer, SpanLayer};
+    use tracing::Level;
+    use tracing_subscriber::filter::{LevelFilter, filter_fn};
+    use tracing_subscriber::{Layer, layer::SubscriberExt, util::SubscriberInitExt};
 
-    let registry = tracing_subscriber::registry().with(sentry::integrations::tracing::layer());
+    let registry = tracing_subscriber::registry()
+        .with(SpanLayer::new().with_filter(LevelFilter::INFO))
+        .with(BreadcrumbLayer::new().with_filter(filter_fn(|metadata| {
+            matches!(*metadata.level(), Level::WARN | Level::INFO)
+        })))
+        .with(ErrorLayer::new().with_filter(LevelFilter::ERROR))
+        .with(LogLayer::new().with_filter(LevelFilter::INFO));
 
     #[cfg(desktop)]
     let registry = registry.with(tracing_subscriber::fmt::layer());
@@ -506,7 +520,6 @@ fn init_sentry() -> Option<sentry::ClientInitGuard> {
             .release(env!("SENTRY_RELEASE"))
             .environment(env!("SENTRY_ENVIRONMENT"))
             .send_default_pii(false)
-            .enable_logs(true)
             .traces_sample_rate(1.0)
             .in_app_include(["origa", "origa_ui", "origa_app"]),
     );
