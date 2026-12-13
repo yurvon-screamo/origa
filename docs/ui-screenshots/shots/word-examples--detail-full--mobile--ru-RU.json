@@ -14,7 +14,7 @@
   "commit": "9f67d0f9e27adb0b0b7317b23d5e3c743bac2e2a",
   "baseURL": "http://localhost:2413",
   "cdnBaseUrl": "http://localhost:9073",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1691-final/word-examples--detail-full--mobile-e8c3de10.png",
-  "uploadedSha256": "e8c3de10eb9865b1f1bb0bd89ba4a706f7fb60419f8b103dd647c1f212720789",
-  "uploadedAt": "2026-11-28T02:29:31.856Z"
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }

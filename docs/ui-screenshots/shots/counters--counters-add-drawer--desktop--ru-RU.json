@@ -14,7 +14,7 @@
   "commit": "40236eaceb2b6fdda64e8c7f969e361b697d64e3",
   "baseURL": "http://localhost:2854",
   "cdnBaseUrl": "http://localhost:9514",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1800d/counters--counters-add-drawer--desktop-14bf37dd.png",
-  "uploadedSha256": "14bf37dd1e15a5837da9d7ed76359a14373f3ceea4d6bb1036ed3d6e1367f350",
-  "uploadedAt": "2026-12-02T10:32:36.907Z"
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }
