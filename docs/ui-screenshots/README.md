@@ -49,17 +49,17 @@
 | grammar-practice-question | grammar-detail | desktop | ru-RU | 1280×800 | 2026-12-12T15:44:51.434Z | 022e75f4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/grammar-detail--grammar-practice-question--desktop-8c3231a3.png) |
 | grammar-practice-question | grammar-detail | mobile | ru-RU | 390×844 | 2026-12-12T15:45:00.339Z | 022e75f4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/grammar-detail--grammar-practice-question--mobile-68ba3e51.png) |
 | grid-full | grammar-page | desktop | en-US | 1280×800 | 2026-12-12T11:35:15.358Z | 9d9ec5d4 | не загружен |
-| grid-full | grammar-page | desktop | ru-RU | 1280×800 | 2026-12-13T18:06:02.309Z | 24ec755d | не загружен |
+| grid-full | grammar-page | desktop | ru-RU | 1280×800 | 2026-12-13T19:36:59.516Z | af466f4f | не загружен |
 | grid-full | grammar-page | mobile | en-US | 390×1097 | 2026-12-12T11:35:21.770Z | 9d9ec5d4 | не загружен |
-| grid-full | grammar-page | mobile | ru-RU | 390×1122 | 2026-12-13T18:06:08.101Z | 24ec755d | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/grammar-page--grid-full--mobile-690ec229.png) |
+| grid-full | grammar-page | mobile | ru-RU | 390×1122 | 2026-12-13T19:37:05.296Z | af466f4f | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/grammar-page--grid-full--mobile-690ec229.png) |
 | grid-viewport | grammar-page | desktop | en-US | 1280×800 | 2026-12-12T11:35:15.591Z | 9d9ec5d4 | не загружен |
-| grid-viewport | grammar-page | desktop | ru-RU | 1280×800 | 2026-12-13T18:06:02.499Z | 24ec755d | не загружен |
+| grid-viewport | grammar-page | desktop | ru-RU | 1280×800 | 2026-12-13T19:36:59.687Z | af466f4f | не загружен |
 | grid-viewport | grammar-page | mobile | en-US | 390×844 | 2026-12-12T11:35:21.896Z | 9d9ec5d4 | не загружен |
-| grid-viewport | grammar-page | mobile | ru-RU | 390×844 | 2026-12-13T18:06:08.242Z | 24ec755d | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/grammar-page--grid-viewport--mobile-d390ffd6.png) |
+| grid-viewport | grammar-page | mobile | ru-RU | 390×844 | 2026-12-13T19:37:05.613Z | af466f4f | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/grammar-page--grid-viewport--mobile-d390ffd6.png) |
 | home | home | desktop | en-US | 1280×800 | 2026-12-12T11:34:25.643Z | 9d9ec5d4 | не загружен |
-| home | home | desktop | ru-RU | 1280×800 | 2026-12-13T18:05:22.705Z | 24ec755d | не загружен |
+| home | home | desktop | ru-RU | 1280×800 | 2026-12-13T19:36:18.285Z | af466f4f | не загружен |
 | home | home | mobile | en-US | 390×844 | 2026-12-12T11:34:37.114Z | 9d9ec5d4 | не загружен |
-| home | home | mobile | ru-RU | 390×844 | 2026-12-13T18:05:29.670Z | 24ec755d | не загружен |
+| home | home | mobile | ru-RU | 390×844 | 2026-12-13T19:36:25.472Z | af466f4f | не загружен |
 | accuracy-chart | home-accuracy-chart | desktop | ru-RU | 1280×800 | 2026-12-11T04:34:14.687Z | 32c70610 | не загружен |
 | accuracy-chart | home-accuracy-chart | mobile | ru-RU | 390×844 | 2026-12-11T04:34:41.156Z | 32c70610 | не загружен |
 | due-counter | home-due-counter | desktop | ru-RU | 1280×800 | 2026-12-06T08:27:16.460Z | 57005b9b | не загружен |
@@ -73,16 +73,16 @@
 | sets-jft-badge | jft-card | desktop | ru-RU | 1280×800 | 2026-12-11T08:17:22.347Z | 0117a8ca | не загружен |
 | sets-jft-badge | jft-card | mobile | ru-RU | 390×844 | 2026-12-11T08:18:03.374Z | 0117a8ca | не загружен |
 | kanji-add-drawer | kanji | desktop | en-US | 1280×800 | 2026-12-12T11:35:01.515Z | 9d9ec5d4 | не загружен |
-| kanji-add-drawer | kanji | desktop | ru-RU | 1280×800 | 2026-12-13T18:05:50.933Z | 24ec755d | не загружен |
+| kanji-add-drawer | kanji | desktop | ru-RU | 1280×800 | 2026-12-13T19:36:46.559Z | af466f4f | не загружен |
 | kanji-add-drawer | kanji | mobile | en-US | 390×844 | 2026-12-12T11:35:08.342Z | 9d9ec5d4 | не загружен |
-| kanji-add-drawer | kanji | mobile | ru-RU | 390×844 | 2026-12-13T18:05:56.472Z | 24ec755d | не загружен |
-| kanji-detail-overview | kanji | mobile | ru-RU | 390×1722 | 2026-12-13T18:05:56.892Z | 24ec755d | не загружен |
+| kanji-add-drawer | kanji | mobile | ru-RU | 390×844 | 2026-12-13T19:36:53.060Z | af466f4f | не загружен |
+| kanji-detail-overview | kanji | mobile | ru-RU | 390×1726 | 2026-12-13T19:36:53.370Z | af466f4f | не загружен |
 | kanji-detail-tabs | kanji | mobile | en-US | 390×844 | 2026-12-12T11:35:08.568Z | 9d9ec5d4 | не загружен |
-| kanji-detail-tabs | kanji | mobile | ru-RU | 390×844 | 2026-12-13T18:05:56.768Z | 24ec755d | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/kanji--kanji-detail-tabs--mobile-cf27fcd4.png) |
+| kanji-detail-tabs | kanji | mobile | ru-RU | 390×844 | 2026-12-13T19:36:53.250Z | af466f4f | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/kanji--kanji-detail-tabs--mobile-cf27fcd4.png) |
 | kanji-list | kanji | desktop | en-US | 1280×800 | 2026-12-12T11:35:00.690Z | 9d9ec5d4 | не загружен |
-| kanji-list | kanji | desktop | ru-RU | 1280×800 | 2026-12-13T18:05:50.102Z | 24ec755d | не загружен |
+| kanji-list | kanji | desktop | ru-RU | 1280×800 | 2026-12-13T19:36:45.850Z | af466f4f | не загружен |
 | kanji-list | kanji | mobile | en-US | 390×844 | 2026-12-12T11:35:07.666Z | 9d9ec5d4 | не загружен |
-| kanji-list | kanji | mobile | ru-RU | 390×844 | 2026-12-13T18:05:55.885Z | 24ec755d | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/kanji--kanji-list--mobile-36d5d149.png) |
+| kanji-list | kanji | mobile | ru-RU | 390×844 | 2026-12-13T19:36:52.430Z | af466f4f | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/kanji--kanji-list--mobile-36d5d149.png) |
 | kanji-writing-practice | kanji-writing-practice | desktop | ru-RU | 1280×1615 | 2026-12-13T10:32:29.337Z | b1a084ab | не загружен |
 | kanji-writing-practice | kanji-writing-practice | mobile | ru-RU | 390×1152 | 2026-12-13T10:32:42.431Z | b1a084ab | не загружен |
 | grammar-answer | lesson-acquaintance-grammar | desktop | ru-RU | 1280×800 | 2026-12-12T15:46:08.456Z | 022e75f4 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-acquaintance-grammar--grammar-answer--desktop-3e6b1dac.png) |
@@ -122,9 +122,9 @@
 | lesson-empty | lesson-empty | desktop | ru-RU | 1280×800 | 2026-12-11T08:56:00.698Z | 1c7bffa1 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2262-pr2/lesson-empty--lesson-empty--desktop-74affc2c.png) |
 | lesson-empty | lesson-empty | mobile | ru-RU | 390×844 | 2026-12-11T08:56:09.590Z | 1c7bffa1 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2262-pr2/lesson-empty--lesson-empty--mobile-d6b2099b.png) |
 | acquaintance-example | lesson-example | desktop | en-US | 1280×800 | 2026-12-12T11:35:32.066Z | 9d9ec5d4 | не загружен |
-| acquaintance-example | lesson-example | desktop | ru-RU | 1280×800 | 2026-12-13T18:06:16.997Z | 24ec755d | не загружен |
+| acquaintance-example | lesson-example | desktop | ru-RU | 1280×800 | 2026-12-13T19:37:14.217Z | af466f4f | не загружен |
 | acquaintance-example | lesson-example | mobile | en-US | 390×844 | 2026-12-12T11:35:41.364Z | 9d9ec5d4 | не загружен |
-| acquaintance-example | lesson-example | mobile | ru-RU | 390×844 | 2026-12-13T18:06:26.046Z | 24ec755d | не загружен |
+| acquaintance-example | lesson-example | mobile | ru-RU | 390×844 | 2026-12-13T19:37:23.082Z | af466f4f | не загружен |
 | example-audio-question | lesson-example-audio | desktop | ru-RU | 1280×800 | 2026-12-12T18:21:30.500Z | 8297d965 | не загружен |
 | example-audio-question | lesson-example-audio | mobile | ru-RU | 390×844 | 2026-12-12T18:22:26.016Z | 8297d965 | не загружен |
 | example-answer | lesson-example-recall | desktop | ru-RU | 1280×800 | 2026-12-11T03:47:16.257Z | 00be0722 | не загружен |
@@ -201,29 +201,29 @@
 | scoring | onboarding-import-progress | desktop | ru-RU | 1280×800 | 2026-12-13T10:11:41.058Z | 9d889024 | не загружен |
 | scoring | onboarding-import-progress | mobile | ru-RU | 390×844 | 2026-12-13T10:12:00.789Z | 9d889024 | не загружен |
 | step-apps | onboarding-steps | desktop | en-US | 1280×800 | 2026-12-12T11:35:45.819Z | 9d9ec5d4 | не загружен |
-| step-apps | onboarding-steps | desktop | ru-RU | 1280×800 | 2026-12-13T18:06:32.400Z | 24ec755d | не загружен |
+| step-apps | onboarding-steps | desktop | ru-RU | 1280×800 | 2026-12-13T19:37:28.999Z | af466f4f | не загружен |
 | step-apps | onboarding-steps | mobile | en-US | 390×844 | 2026-12-12T11:35:50.408Z | 9d9ec5d4 | не загружен |
-| step-apps | onboarding-steps | mobile | ru-RU | 390×844 | 2026-12-13T18:06:38.366Z | 24ec755d | не загружен |
+| step-apps | onboarding-steps | mobile | ru-RU | 390×844 | 2026-12-13T19:37:34.648Z | af466f4f | не загружен |
 | step-intro | onboarding-steps | desktop | en-US | 1280×800 | 2026-12-12T11:35:44.740Z | 9d9ec5d4 | не загружен |
-| step-intro | onboarding-steps | desktop | ru-RU | 1280×800 | 2026-12-13T18:06:31.488Z | 24ec755d | не загружен |
+| step-intro | onboarding-steps | desktop | ru-RU | 1280×800 | 2026-12-13T19:37:28.043Z | af466f4f | не загружен |
 | step-intro | onboarding-steps | mobile | en-US | 390×844 | 2026-12-12T11:35:49.610Z | 9d9ec5d4 | не загружен |
-| step-intro | onboarding-steps | mobile | ru-RU | 390×844 | 2026-12-13T18:06:37.636Z | 24ec755d | не загружен |
+| step-intro | onboarding-steps | mobile | ru-RU | 390×844 | 2026-12-13T19:37:33.985Z | af466f4f | не загружен |
 | step-jlpt | onboarding-steps | desktop | en-US | 1280×800 | 2026-12-12T11:35:45.488Z | 9d9ec5d4 | не загружен |
-| step-jlpt | onboarding-steps | desktop | ru-RU | 1280×800 | 2026-12-13T18:06:32.135Z | 24ec755d | не загружен |
+| step-jlpt | onboarding-steps | desktop | ru-RU | 1280×800 | 2026-12-13T19:37:28.715Z | af466f4f | не загружен |
 | step-jlpt | onboarding-steps | mobile | en-US | 390×844 | 2026-12-12T11:35:50.187Z | 9d9ec5d4 | не загружен |
-| step-jlpt | onboarding-steps | mobile | ru-RU | 390×844 | 2026-12-13T18:06:38.167Z | 24ec755d | не загружен |
+| step-jlpt | onboarding-steps | mobile | ru-RU | 390×844 | 2026-12-13T19:37:34.449Z | af466f4f | не загружен |
 | step-load | onboarding-steps | desktop | en-US | 1280×800 | 2026-12-12T11:35:45.125Z | 9d9ec5d4 | не загружен |
-| step-load | onboarding-steps | desktop | ru-RU | 1280×800 | 2026-12-13T18:06:31.783Z | 24ec755d | не загружен |
+| step-load | onboarding-steps | desktop | ru-RU | 1280×800 | 2026-12-13T19:37:28.365Z | af466f4f | не загружен |
 | step-load | onboarding-steps | mobile | en-US | 390×844 | 2026-12-12T11:35:49.874Z | 9d9ec5d4 | не загружен |
-| step-load | onboarding-steps | mobile | ru-RU | 390×844 | 2026-12-13T18:06:37.900Z | 24ec755d | не загружен |
+| step-load | onboarding-steps | mobile | ru-RU | 390×844 | 2026-12-13T19:37:34.181Z | af466f4f | не загружен |
 | step-progress | onboarding-steps | desktop | en-US | 1280×800 | 2026-12-12T11:35:46.124Z | 9d9ec5d4 | не загружен |
-| step-progress | onboarding-steps | desktop | ru-RU | 1280×800 | 2026-12-13T18:06:32.616Z | 24ec755d | не загружен |
+| step-progress | onboarding-steps | desktop | ru-RU | 1280×800 | 2026-12-13T19:37:29.182Z | af466f4f | не загружен |
 | step-progress | onboarding-steps | mobile | en-US | 390×844 | 2026-12-12T11:35:50.656Z | 9d9ec5d4 | не загружен |
-| step-progress | onboarding-steps | mobile | ru-RU | 390×844 | 2026-12-13T18:06:38.533Z | 24ec755d | не загружен |
+| step-progress | onboarding-steps | mobile | ru-RU | 390×844 | 2026-12-13T19:37:34.798Z | af466f4f | не загружен |
 | step-summary | onboarding-steps | desktop | en-US | 1280×800 | 2026-12-12T11:35:46.418Z | 9d9ec5d4 | не загружен |
-| step-summary | onboarding-steps | desktop | ru-RU | 1280×800 | 2026-12-13T18:06:32.850Z | 24ec755d | не загружен |
+| step-summary | onboarding-steps | desktop | ru-RU | 1280×800 | 2026-12-13T19:37:29.416Z | af466f4f | не загружен |
 | step-summary | onboarding-steps | mobile | en-US | 390×844 | 2026-12-12T11:35:50.854Z | 9d9ec5d4 | не загружен |
-| step-summary | onboarding-steps | mobile | ru-RU | 390×844 | 2026-12-13T18:06:38.717Z | 24ec755d | не загружен |
+| step-summary | onboarding-steps | mobile | ru-RU | 390×844 | 2026-12-13T19:37:34.965Z | af466f4f | не загружен |
 | lesson-phrase-question-clean | phrase-dash-run | desktop | ru-RU | 1280×800 | 2026-12-06T08:51:10.567Z | 57005b9b | не загружен |
 | lesson-phrase-question-clean | phrase-dash-run | mobile | ru-RU | 390×844 | 2026-12-06T08:53:47.497Z | 57005b9b | не загружен |
 | phrases-list-clean | phrase-dash-run | desktop | ru-RU | 1280×800 | 2026-12-06T08:50:36.304Z | 57005b9b | не загружен |
@@ -233,17 +233,17 @@
 | profile-settings | profile | desktop | ru-RU | 1280×800 | 2026-12-06T08:16:23.455Z | 57005b9b | не загружен |
 | profile-settings | profile | mobile | ru-RU | 390×844 | 2026-12-06T08:18:15.136Z | 57005b9b | не загружен |
 | sets-filters | sets | desktop | en-US | 1280×800 | 2026-12-12T11:36:07.991Z | 9d9ec5d4 | не загружен |
-| sets-filters | sets | desktop | ru-RU | 1280×800 | 2026-12-13T18:06:55.782Z | 24ec755d | не загружен |
+| sets-filters | sets | desktop | ru-RU | 1280×800 | 2026-12-13T19:37:51.531Z | af466f4f | не загружен |
 | sets-filters | sets | mobile | en-US | 390×844 | 2026-12-12T11:36:24.820Z | 9d9ec5d4 | не загружен |
-| sets-filters | sets | mobile | ru-RU | 390×844 | 2026-12-13T18:07:12.648Z | 24ec755d | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/sets--sets-filters--mobile-0f3048cb.png) |
+| sets-filters | sets | mobile | ru-RU | 390×844 | 2026-12-13T19:38:08.880Z | af466f4f | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/sets--sets-filters--mobile-0f3048cb.png) |
 | sets-import-found | sets | desktop | en-US | 1280×800 | 2026-12-12T11:36:08.440Z | 9d9ec5d4 | не загружен |
-| sets-import-found | sets | desktop | ru-RU | 1280×800 | 2026-12-13T18:06:56.250Z | 24ec755d | не загружен |
+| sets-import-found | sets | desktop | ru-RU | 1280×800 | 2026-12-13T19:37:51.931Z | af466f4f | не загружен |
 | sets-import-found | sets | mobile | en-US | 390×844 | 2026-12-12T11:36:25.198Z | 9d9ec5d4 | не загружен |
-| sets-import-found | sets | mobile | ru-RU | 390×844 | 2026-12-13T18:07:12.982Z | 24ec755d | не загружен |
+| sets-import-found | sets | mobile | ru-RU | 390×844 | 2026-12-13T19:38:09.213Z | af466f4f | не загружен |
 | sets-list | sets | desktop | en-US | 1280×800 | 2026-12-12T11:36:07.527Z | 9d9ec5d4 | не загружен |
-| sets-list | sets | desktop | ru-RU | 1280×800 | 2026-12-13T18:06:55.346Z | 24ec755d | не загружен |
+| sets-list | sets | desktop | ru-RU | 1280×800 | 2026-12-13T19:37:51.135Z | af466f4f | не загружен |
 | sets-list | sets | mobile | en-US | 390×844 | 2026-12-12T11:36:24.283Z | 9d9ec5d4 | не загружен |
-| sets-list | sets | mobile | ru-RU | 390×844 | 2026-12-13T18:07:12.327Z | 24ec755d | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/sets--sets-list--mobile-eeed1ca2.png) |
+| sets-list | sets | mobile | ru-RU | 390×844 | 2026-12-13T19:38:08.578Z | af466f4f | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/sets--sets-list--mobile-eeed1ca2.png) |
 | token-popup-report | token-popup | desktop | ru-RU | 1280×800 | 2026-12-11T03:46:32.545Z | 00be0722 | не загружен |
 | token-popup-report | token-popup | mobile | ru-RU | 390×844 | 2026-12-11T03:46:59.166Z | 00be0722 | не загружен |
 | token-popup-add-after | token-popup-add | desktop | ru-RU | 1280×800 | 2026-12-04T10:37:49.572Z | 2c3ef5f6 | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-after--desktop-58be8831.png) |
@@ -253,18 +253,18 @@
 | detail-full | word-examples | mobile | ru-RU | 390×963 | 2026-12-12T12:22:54.220Z | d548258d | не загружен |
 | detail-viewport | word-examples | desktop | ru-RU | 1280×800 | 2026-12-12T12:22:37.797Z | d548258d | не загружен |
 | detail-viewport | word-examples | mobile | ru-RU | 390×844 | 2026-12-12T12:22:54.435Z | d548258d | не загружен |
-| words | words | desktop | en-US | 1280×800 | 2026-12-13T18:07:37.764Z | 24ec755d | не загружен |
-| words | words | desktop | ru-RU | 1280×800 | 2026-12-13T18:05:37.914Z | 24ec755d | не загружен |
-| words | words | desktop | vi-VN | 1280×800 | 2026-12-13T18:08:09.330Z | 24ec755d | не загружен |
-| words | words | mobile | en-US | 390×844 | 2026-12-13T18:07:44.814Z | 24ec755d | не загружен |
-| words | words | mobile | ru-RU | 390×844 | 2026-12-13T18:05:44.585Z | 24ec755d | не загружен |
-| words | words | mobile | vi-VN | 390×844 | 2026-12-13T18:08:16.363Z | 24ec755d | не загружен |
-| words-full | words | desktop | en-US | 1280×800 | 2026-12-13T18:07:37.964Z | 24ec755d | не загружен |
-| words-full | words | desktop | ru-RU | 1280×800 | 2026-12-13T18:05:38.102Z | 24ec755d | не загружен |
-| words-full | words | desktop | vi-VN | 1280×800 | 2026-12-13T18:08:09.529Z | 24ec755d | не загружен |
-| words-full | words | mobile | en-US | 390×844 | 2026-12-13T18:07:44.914Z | 24ec755d | не загружен |
-| words-full | words | mobile | ru-RU | 390×870 | 2026-12-13T18:05:44.668Z | 24ec755d | не загружен |
-| words-full | words | mobile | vi-VN | 390×844 | 2026-12-13T18:08:16.462Z | 24ec755d | не загружен |
+| words | words | desktop | en-US | 1280×800 | 2026-12-13T19:38:34.191Z | af466f4f | не загружен |
+| words | words | desktop | ru-RU | 1280×800 | 2026-12-13T19:36:32.834Z | af466f4f | не загружен |
+| words | words | desktop | vi-VN | 1280×800 | 2026-12-13T19:39:05.561Z | af466f4f | не загружен |
+| words | words | mobile | en-US | 390×844 | 2026-12-13T19:38:41.096Z | af466f4f | не загружен |
+| words | words | mobile | ru-RU | 390×844 | 2026-12-13T19:36:40.000Z | af466f4f | не загружен |
+| words | words | mobile | vi-VN | 390×844 | 2026-12-13T19:39:13.074Z | af466f4f | не загружен |
+| words-full | words | desktop | en-US | 1280×800 | 2026-12-13T19:38:34.379Z | af466f4f | не загружен |
+| words-full | words | desktop | ru-RU | 1280×800 | 2026-12-13T19:36:33.034Z | af466f4f | не загружен |
+| words-full | words | desktop | vi-VN | 1280×800 | 2026-12-13T19:39:05.779Z | af466f4f | не загружен |
+| words-full | words | mobile | en-US | 390×844 | 2026-12-13T19:38:41.196Z | af466f4f | не загружен |
+| words-full | words | mobile | ru-RU | 390×871 | 2026-12-13T19:36:40.083Z | af466f4f | не загружен |
+| words-full | words | mobile | vi-VN | 390×844 | 2026-12-13T19:39:13.244Z | af466f4f | не загружен |
 | words-add-anki | words-add | desktop | ru-RU | 1280×800 | 2026-12-13T12:00:24.862Z | 0a548b0c | не загружен |
 | words-add-anki | words-add | mobile | ru-RU | 390×844 | 2026-12-13T12:00:31.312Z | 0a548b0c | не загружен |
 | words-add-audio | words-add | desktop | ru-RU | 1280×800 | 2026-12-13T12:00:25.062Z | 0a548b0c | не загружен |
