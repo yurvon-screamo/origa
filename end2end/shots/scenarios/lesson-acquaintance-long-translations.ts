@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 import { waitForFontsReady } from "../../helpers/wait.ts";
-import { descriptors } from "../catalog.ts";
+import { descriptors } from "../inventory.gen.ts";
 import type { ShotScenario } from "../scenario.ts";
 import { readStoredUser, writeStoredUser } from "../seed.ts";
 import { waitForAppReady } from "./simple-page.ts";

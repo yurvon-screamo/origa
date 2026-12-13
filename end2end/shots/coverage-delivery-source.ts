@@ -1,10 +1,10 @@
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 
 import { matchesScreen } from "./coverage-checks.ts";
 import type { CoverageRow } from "./coverage-types.ts";
 import { readProof, repoImageName, type ShotProof } from "./manifest.ts";
-import type { RegistryShot } from "./registry.ts";
+import { frameImagePath } from "./frames.ts";
+import type { FrameEntry } from "./frames.ts";
 import { extraViewports } from "./source-scope.ts";
 import { sourceDigestForRow } from "./source-digest.ts";
 import { type ViewportTag } from "./viewports.ts";
@@ -20,10 +20,11 @@ function cureCommand(row: CoverageRow, viewport: ViewportTag): string {
 async function frameProof(
   framesDir: string,
   name: string,
+  entry: FrameEntry,
 ): Promise<ShotProof | null | undefined> {
   let png: Buffer;
   try {
-    png = await readFile(join(framesDir, name));
+    png = await readFile(frameImagePath(entry, framesDir));
   } catch {
     return undefined;
   }
@@ -38,7 +39,7 @@ interface ScopedEntryInput {
   readonly framesDir: string;
   readonly row: CoverageRow;
   readonly viewport: ViewportTag;
-  readonly entry: RegistryShot;
+  readonly entry: FrameEntry;
   readonly expected: string;
   readonly problems: string[];
 }
@@ -49,7 +50,7 @@ async function checkScopedEntry(input: ScopedEntryInput): Promise<void> {
     ...entry,
     viewport: entry.viewport as ViewportTag,
   });
-  const proof = await frameProof(framesDir, name);
+  const proof = await frameProof(framesDir, name, entry);
   if (proof === undefined) return;
   const verdict =
     proof?.sourceDigest === undefined
@@ -70,11 +71,11 @@ async function checkScopedEntry(input: ScopedEntryInput): Promise<void> {
  * the default pair must carry its row's carrier digest in the proof stamp,
  * equal to the digest recomputed from the current tree. Missing, legacy
  * or stale stamps are red with the row, tag and frame named — fail closed.
- * All registry frames of the row at the tag are checked, including every
+ * All documentation frames of the row at the tag are checked, including every
  * screen a prefix pattern claims — not only the first match.
  */
 export async function checkSourceDigests(
-  registry: readonly RegistryShot[],
+  frames: readonly FrameEntry[],
   framesDir: string,
   root: string,
   rows: readonly CoverageRow[],
@@ -86,7 +87,7 @@ export async function checkSourceDigests(
     if (extras.length === 0) continue;
     const expected = await sourceDigestForRow(root, row);
     for (const viewport of extras) {
-      const entries = registry.filter(
+      const entries = frames.filter(
         (entry) =>
           entry.scenario === row.scenario &&
           entry.viewport === viewport &&

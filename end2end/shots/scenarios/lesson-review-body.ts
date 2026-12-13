@@ -1,4 +1,4 @@
-import { descriptors } from "../catalog.ts";
+import { descriptors } from "../inventory.gen.ts";
 import { pinnedLessonRoute, requiredPin } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
 import { captureReviewBody } from "./review-body.ts";

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { detectBakedEndpoints, type BakedEndpoints } from "./bundle.ts";
 import { APP_PORT, repoRoot, TRAILBASE_BASE_URL } from "./config.ts";
 import { createSink } from "./capture.ts";
-import { inventory } from "./coverage-inventory.ts";
+import { inventory } from "./inventory.generated.ts";
 import { scopedDigestProvider } from "./source-digest.ts";
 import type { Examiner } from "./examiner/examine.ts";
 import type { ShotEntry, ShotManifest } from "./manifest.ts";

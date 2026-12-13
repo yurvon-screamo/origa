@@ -52,7 +52,7 @@ import { wordsScenario } from "./words.ts";
 /**
  * The browser-side implementations of the catalog.
  *
- * The metadata lives in `shots/catalog.ts` — this map only adds the
+ * The metadata lives in `shots/inventory.gen.ts` (generated from `end2end/documentation/inventory.toml`) — this map only adds the
  * steps that reach the screen.
  */
 export const implementations: Record<string, ShotScenario> = {

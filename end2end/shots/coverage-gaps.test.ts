@@ -6,7 +6,7 @@ import { crc32 } from "node:zlib";
 import { runCoverage } from "../scripts/shots-commands.ts";
 import { stampProof } from "./manifest.ts";
 import { formatCoverageReport } from "./coverage.ts";
-import { inventory } from "./coverage-inventory.ts";
+import { inventory } from "./inventory.gen.ts";
 import type {
   CoverageRow,
   CoverageStatus,

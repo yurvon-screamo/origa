@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { descriptors } from "../catalog.ts";
+import { descriptors } from "../inventory.gen.ts";
 import {
   loadExamModel,
   parseExamModel,

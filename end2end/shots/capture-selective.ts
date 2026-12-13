@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { renderIndex } from "./index.ts";
+import { documentationDir, frameImagePath, mergeFrame } from "./frames.ts";
 import { pixelDigest, type ShotEntry } from "./manifest.ts";
 import {
   mergeProof,
@@ -12,14 +12,14 @@ import {
   type ProofScope,
   type StoreProof,
 } from "./proof.ts";
-import { mergeEntry, readRegistry, registryDir } from "./registry.ts";
 
 /**
  * Applies a capture against a base ref.
  *
- * A frame whose pixels did not change keeps its tracked PNG and registry
- * entry: only the proof grows. This is the producer half of the store gate —
- * the consumer (`prepare --proof`) and the gate read the same verdicts.
+ * A frame whose pixels did not change keeps its tracked PNG in the
+ * documentation contour: only the proof grows. This is the producer half of
+ * the store gate — the consumer (`prepare --proof`) and the gate read the
+ * same verdicts.
  */
 export interface SelectiveCaptureOptions {
   repoRoot: string;
@@ -40,25 +40,45 @@ export interface SelectiveCaptureResult {
   unchanged: string[];
 }
 
-const IMAGE_DIR = join("docs", "ui-screenshots", "images");
-const INDEX_PATH = join("docs", "ui-screenshots", "README.md");
+const FEATURES_RELPATH = "end2end/documentation/features";
 
-/** Reads a frame from the base ref; only a genuinely absent file is null. */
-function baseFrame(repoRoot: string, ref: string, key: string): Buffer | null {
-  const relpath = `${IMAGE_DIR}/${key}.png`.split("\\").join("/");
+/** Lists the frame paths tracked at a base ref, keyed by frame key. */
+function baseFramePaths(repoRoot: string, ref: string): Map<string, string> {
   const result = spawnSync(
     "git",
-    ["-C", repoRoot, "show", `${ref}:${relpath}`],
-    {
-      maxBuffer: 64 * 1024 * 1024,
-    },
+    ["-C", repoRoot, "ls-tree", "-r", "--name-only", ref, "--", FEATURES_RELPATH],
+    { maxBuffer: 64 * 1024 * 1024, encoding: "utf-8" },
   );
+  if (result.status !== 0) {
+    throw new Error(
+      `git ls-tree ${ref} failed: ${String(result.stderr ?? "").trim()}`,
+    );
+  }
+  const paths = new Map<string, string>();
+  for (const line of result.stdout.split("\n")) {
+    if (!line.endsWith(".png")) continue;
+    const base = line.split("/").pop() as string;
+    paths.set(base.replace(/\.png$/, ""), line);
+  }
+  return paths;
+}
+
+/** Reads a frame from the base ref; only a genuinely absent file is null. */
+function baseFrame(
+  repoRoot: string,
+  ref: string,
+  key: string,
+  paths: Map<string, string>,
+): Buffer | null {
+  const relpath = paths.get(key);
+  if (relpath === undefined) return null;
+  const result = spawnSync("git", ["-C", repoRoot, "show", `${ref}:${relpath}`], {
+    maxBuffer: 64 * 1024 * 1024,
+  });
   if (result.status === 0) return result.stdout;
   const stderr = String(result.stderr ?? "");
   if (
-    /exists on disk, but not in|does not exist|not a valid object name/.test(
-      stderr,
-    )
+    /exists on disk, but not in|does not exist|not a valid object name/.test(stderr)
   ) {
     return null;
   }
@@ -76,9 +96,8 @@ export async function applySelectiveCapture(
       `run entries are from another commit (${stale[0]?.commit?.slice(0, 8)}): use a fresh --out directory`,
     );
   }
-  const directory = registryDir(options.repoRoot);
-  const images = join(options.repoRoot, IMAGE_DIR);
-  await mkdir(images, { recursive: true });
+  const docDir = documentationDir(options.repoRoot);
+  const basePaths = baseFramePaths(options.repoRoot, options.baseRef);
 
   const verdicts: StoreProof["frames"] = {};
   const changed: string[] = [];
@@ -87,7 +106,7 @@ export async function applySelectiveCapture(
   for (const entry of options.entries) {
     const key = proofFrameKey(entry);
     const current = await readFile(entry.file);
-    const base = baseFrame(options.repoRoot, options.baseRef, key);
+    const base = baseFrame(options.repoRoot, options.baseRef, key, basePaths);
     const digest = pixelDigest(current);
     const isChanged = base === null || pixelDigest(base) !== digest;
     verdicts[key] = { changed: isChanged, pixelDigest: digest };
@@ -113,18 +132,12 @@ export async function applySelectiveCapture(
 
   for (const key of changed) {
     const source = sources.get(key)!;
-    await writeFile(join(images, `${key}.png`), source.png);
-    await mergeEntry(
-      directory,
-      source.entry,
-      options.uploadFor?.(source.entry),
-    );
+    const target = frameImagePath(source.entry, docDir);
+    await mkdir(join(target, ".."), { recursive: true });
+    await writeFile(target, source.png);
+    await mergeFrame(docDir, source.entry, options.uploadFor?.(source.entry));
   }
-  await writeFile(
-    join(options.repoRoot, INDEX_PATH),
-    renderIndex(await readRegistry(directory)),
-    "utf-8",
-  );
   await writeStoreProof(join(options.repoRoot, options.proofPath), proof);
   return { proof, changed, unchanged };
 }
+

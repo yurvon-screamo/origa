@@ -204,3 +204,15 @@ into the production TrailBase.
   the conflict in the registry files, but the losing link is gone from
   the file itself. Two agents that capture DIFFERENT screens never touch
   the same file.
+
+## Supersede-дополнение 2026-12-14 (uwuwu#1844): носитель заменён
+
+Части про носители истины superseded перегруппировкой в документационный
+контур: реестр JSON (`docs/ui-screenshots/shots/*.json`) и центральный
+индекс (`docs/ui-screenshots/README.md`) удалены; единый источник истины —
+`end2end/documentation/inventory.toml` (сценарии и состояния), кадры лежат
+в `end2end/documentation/features/<фича>/screenshots/` под прежними
+frame-именами, опубликованные CDN-ссылки живут в `[[states.published]]`.
+Инструмент съёмки (`end2end/shots/`), стабильность frame-ключей и
+CDN-ключи (`pr-screenshots/...-{sha8}.png`) сохраняются без изменений;
+команда `index` удалена, вместо неё `gen-inventory`.
