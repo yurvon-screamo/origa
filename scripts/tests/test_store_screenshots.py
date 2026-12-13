@@ -68,7 +68,7 @@ def _fixture(tmp_path: Path) -> tuple[Path, dict, bytes]:
     }
     registry = {"assets": [{"channel": "app-store-iphone-ru", "sha256": "b" * 64}]}
 
-    ss.write_json(root / ss.CATALOG_RELPATH, catalog)
+    ss.write_json(root / contract.CATALOG_RELPATH, catalog)
     ss.write_json(root / ss.SHOT_REGISTRY_RELPATH / f"{frame}.json", shot)
     ss.write_json(root / contract.STORE_ASSETS_RELPATH, registry)
     (root / contract.SHOT_INDEX_RELPATH).write_text(
@@ -180,7 +180,7 @@ def _git_root(tmp_path: Path) -> Path:
         for name, frame in (("one", frame_a), ("two", frame_b))
     ]
     ss.write_json(
-        root / ss.CATALOG_RELPATH,
+        root / contract.CATALOG_RELPATH,
         {
             "schema": 1,
             "stores": [
@@ -347,9 +347,9 @@ def test_absent_frame_is_found(tmp_path: Path) -> None:
 
 def test_unknown_channel_is_found(tmp_path: Path) -> None:
     root, slot, _ = _fixture(tmp_path)
-    catalog = ss.read_json(root / ss.CATALOG_RELPATH)
+    catalog = ss.read_json(root / contract.CATALOG_RELPATH)
     catalog["slots"][0]["channel"] = "rustore"
-    ss.write_json(root / ss.CATALOG_RELPATH, catalog)
+    ss.write_json(root / contract.CATALOG_RELPATH, catalog)
     assert any("unknown registry channel" in issue for issue in ss.validate(root))
 
 
@@ -381,7 +381,7 @@ def test_unknown_channel_is_found(tmp_path: Path) -> None:
             [ss.MANIFEST_RELPATH],
             ["manifest changed without refreshed store frames"],
         ),
-        ([ss.CATALOG_RELPATH], []),
+        ([contract.CATALOG_RELPATH], []),
         (
             ["docs/store-screenshots/proofs/issue-2182.json"],
             [],
@@ -713,7 +713,7 @@ def test_a_new_frame_without_a_base_file_is_allowed(
     ).stdout.strip()
     capture = "c" * 40
     new_key = "new--new--desktop--ru-RU"
-    catalog = ss.read_json(root / ss.CATALOG_RELPATH)
+    catalog = ss.read_json(root / contract.CATALOG_RELPATH)
     catalog["slots"].append(
         {
             "id": "app-store/new",
@@ -725,7 +725,7 @@ def test_a_new_frame_without_a_base_file_is_allowed(
             "channel": "app-store-iphone-ru",
         }
     )
-    ss.write_json(root / ss.CATALOG_RELPATH, catalog)
+    ss.write_json(root / contract.CATALOG_RELPATH, catalog)
     png = _png(1280, 800)
     ss.write_json(
         root / ss.SHOT_REGISTRY_RELPATH / f"{new_key}.json",
