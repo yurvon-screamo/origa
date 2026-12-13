@@ -61,6 +61,33 @@ describe("customFontRecord", () => {
     );
   });
 
+  it("prefix match still requires a custom font that painted glyphs", () => {
+    // A named instance reported for a *system* face (CDN aborted) must not
+    // pass just because the family name prefixes match.
+    const options = { prefixFamilies: ["Cormorant Garamond"] };
+    assert.equal(
+      customFontRecord(
+        [rec("Cormorant Garamond Light Light", false, 41)],
+        "Cormorant Garamond",
+        options,
+      ),
+      undefined,
+    );
+    assert.equal(
+      customFontRecord(
+        [rec("Cormorant Garamond Light Light", true, 0)],
+        "Cormorant Garamond",
+        options,
+      ),
+      undefined,
+    );
+  });
+
+  it("a custom record wins over a system record with the same family", () => {
+    const records = [rec("Noto Sans", false, 42), rec("Noto Sans", true, 3)];
+    assert.equal(customFontRecord(records, "Noto Sans")?.glyphCount, 3);
+  });
+
   it("assertCustomFont throws with the platform list on failure", () => {
     assert.throws(
       () =>
