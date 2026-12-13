@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "scope": "full",
+  "captureCommit": "df36fed6372ed90357125f949ebae8680d0a258c",
+  "baseCommit": "38ead09286841bd4f0f64bf8b6c44ec8ca7bb061",
+  "capturedAt": "2026-12-13T16:28:11.666Z",
+  "frames": {
+    "words-add--words-add-anki--desktop--ru-RU": {
+      "changed": false,
+      "pixelDigest": "c75d4a752f7be2638807277e5bfe1e8a3cce854fdd4e60943ef37cc6b75a51ad"
+    },
+    "words-add--words-add-anki--mobile--ru-RU": {
+      "changed": false,
+      "pixelDigest": "dd0598a866798026fe18e8499add3008f6c3106fb451ba4544e56dbb08ddc94f"
+    },
+    "words-add--words-add-audio--desktop--ru-RU": {
+      "changed": false,
+      "pixelDigest": "c4149209ef64897c8d6efdb781f02f5477f5238c6b5c832e90b2df90d8303ffe"
+    },
+    "words-add--words-add-audio--mobile--ru-RU": {
+      "changed": false,
+      "pixelDigest": "956678baa9f9d24b19f936c53b76e47cc25374671f9306f88a08233346835f09"
+    },
+    "words-add--words-add-image--desktop--ru-RU": {
+      "changed": false,
+      "pixelDigest": "20a21ac278e642ca3cc6349781b8ede75ca9ac9936961896a516871a8b995fdf"
+    },
+    "words-add--words-add-image--mobile--ru-RU": {
+      "changed": false,
+      "pixelDigest": "6eb92885ca965351d5b815303343ea62e9ebe359aa767a9588ba381b8a3cdc7b"
+    },
+    "words-add--words-add-input--desktop--ru-RU": {
+      "changed": false,
+      "pixelDigest": "701e85f169bd4084ed08c57c721dfde22543fec96be6e9510fd9af265a0f367f"
+    },
+    "words-add--words-add-input--mobile--ru-RU": {
+      "changed": false,
+      "pixelDigest": "5a6a3308207659fed7285694938e199827d453d0657f15594f8f5e8251bcafaf"
+    },
+    "words-add--words-add-preview--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "426b53147045f55f264388f973257517166afff985a329759bdc38fda053e857"
+    },
+    "words-add--words-add-preview--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "4e65ff6c53b60dc58864df26c23775ba5bc538274f6cb29dc248b7a2ca661e45"
+    }
+  }
+}
