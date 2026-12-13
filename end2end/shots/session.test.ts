@@ -214,9 +214,7 @@ test("a mobile session emulates touch without switching to mobile mode", async (
 test("a mobile-short session emulates touch like the phone class", async () => {
   reset();
 
-  const session = await openShotSession(
-    options({ viewport: "mobile-short" }),
-  );
+  const session = await openShotSession(options({ viewport: "mobile-short" }));
   await session.close();
 
   assert.equal(observed.contexts[0]?.hasTouch, true);
