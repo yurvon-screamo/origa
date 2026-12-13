@@ -241,9 +241,7 @@ export async function examStaticCommand(
   );
   const tiers = classifyTiers(tierRecords, tierOptions);
   const canaryFailures =
-    ranFixtures.length > 0
-      ? checkCanaryExpectations(ranFixtures, records)
-      : [];
+    ranFixtures.length > 0 ? checkCanaryExpectations(ranFixtures, records) : [];
   const unanswered = collectUnanswered(tierRecords);
   const totalLatencyMs = records.reduce((sum, r) => sum + r.latencyMs, 0);
   console.log(
