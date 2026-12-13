@@ -83,7 +83,7 @@ fn linux_scheme_default_forwards_the_url() {
     // scheme together with a URL field code, otherwise GIO silently eats the
     // OAuth callback.
     let mut sources = Vec::new();
-    for dir in ["tauri", "packaging", ".github", "scripts"] {
+    for dir in ["tauri", ".github", "scripts"] {
         collect_text_files(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .parent()
@@ -98,8 +98,7 @@ fn linux_scheme_default_forwards_the_url() {
             .iter()
             .any(|text| declares_scheme(text) && text.contains("%u")),
         "Linux has no runtime deep-link registration, so the static scheme \
-         default must forward the URL: a repo-owned .desktop template or a \
-         packaging patch has to declare `x-scheme-handler/origa` together \
+         default must forward the URL: a repo-owned .desktop template or patch has to declare `x-scheme-handler/origa` together \
          with `%u` in Exec. Plain `Exec=origa-app` drops the OAuth callback \
          URL in GIO (reproduced with `gio open` — the app gets no argv) and \
          leaves the user on the login page (uwuwu#1098)."

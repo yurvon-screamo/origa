@@ -25,7 +25,6 @@ origa_landing/  — SSR landing site (Leptos 0.8 + Axum)
 tauri/          — Tauri v2 desktop app
 end2end/     — Playwright E2E тесты
 utils/       — CLI утилиты
-packaging/   — Linux-упаковка: AUR-пакет (rpm-бандл собирает tauri-cli) (ADR-065)
 scripts/     — Python скрипты обработки данных
 marketing/   — воркспейс маркетинг-агента (исполняемое; доки — docs/marketing/)
 docs/        — продуктовые доки (decisions/, marketing/, media/, ui-screenshots/, .factcheck/)
