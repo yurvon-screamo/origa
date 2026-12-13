@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- uwuwu#1903: auth.json (legacy plaintext session store) lives at the
+     package root (dataDir), so the Auto Backup domain is "root", not
+     "file" (getFilesDir). Excluded from both cloud backup and device
+     transfer; see tauri/tests/backup_rules_gate.rs. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="auth.json"/>
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" path="auth.json"/>
+    </device-transfer>
+</data-extraction-rules>
