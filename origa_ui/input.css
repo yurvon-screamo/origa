@@ -2077,17 +2077,19 @@ button .kbd-hint {
      and a `normal` on an inner span would override that inheritance and
      re-break the chains the table rule exists to protect. Only
      `.word-presentation` (never inside a table cell) sets it.
-   - `.furigana-ruby` line-height 1.9 is the annotation reserve: the
+   - `.furigana-ruby` line-height 2 is the annotation reserve: the
      line box grows only on lines that actually carry ruby, so an `rt`
      of line N+1 never crosses the base glyphs of line N (measured
-     overlap 6px -> 0px at 1.9; 1.6 was not enough). Cascade note
-     (uwuwu#2258 review round 1): this rule sets line-height directly on
-     the ruby element, so inside markdown tables it beats the inherited
-     value of the table rule `.markdown-table-scroll td { line-height: 2 }`
-     (uwuwu#2257) regardless of specificity — inheritance loses to any
-     direct rule. Ruby lines in tables therefore carry the 1.9 reserve,
-     not 2; 1.9 was probe-proven sufficient, and the table BDD
-     (uwuwu#2257) is the guard after the two branches merge.
+     overlap 6px -> 0px at 1.9 under the pre-#1149 segmentation; the
+     tokenizer segmentation merged in #1149 re-measured 2px at 1.9 in
+     the CI dist build, so the reserve follows the table rule at 2).
+     Cascade note (uwuwu#2258 review round 1): this rule sets
+     line-height directly on the ruby element, so inside markdown
+     tables it beats the inherited value of the table rule
+     `.markdown-table-scroll td { line-height: 2 }` (uwuwu#2257)
+     regardless of specificity — inheritance loses to any direct rule.
+     Ruby lines in tables therefore carry the same 2 reserve, and the
+     table BDD (uwuwu#2257) is the guard after the two branches merge.
    - `.furigana-rt` padding-inline is the inter-annotation gap: neighbouring
      segments abut at segment width = max(base, annotation), so without
      padding the ink of adjacent readings touches (measured gap 0px ->
@@ -2108,7 +2110,7 @@ button .kbd-hint {
 
 .furigana-ruby {
   ruby-align: center;
-  line-height: 1.9;
+  line-height: 2;
 }
 
 .furigana-rt {
