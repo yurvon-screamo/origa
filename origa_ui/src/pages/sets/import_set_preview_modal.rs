@@ -1,4 +1,4 @@
-use crate::i18n::{t, use_i18n};
+use crate::i18n::{format_new_count, format_set_count, format_word_count, t, use_i18n};
 use crate::pages::sets::set_word_item::SetWordItem;
 use crate::pages::sets::types::PreviewWord;
 use crate::pages::shared::LoadMoreButton;
@@ -141,7 +141,7 @@ pub fn ImportSetPreviewModal(
                 .import_sets()
                 .inner()
                 .to_string()
-                .replacen("{}", &ids.len().to_string(), 1)
+                .replace("{sets}", &format_set_count(i18n, ids.len()))
         }
     });
 
@@ -289,10 +289,10 @@ pub fn ImportSetPreviewModal(
                             <div class="mb-4" data-testid="sets-drawer-found">
                                 <Text size=TextSize::Small variant=TypographyVariant::Muted>
                                     {i18n.get_keys().sets().found_words().inner().to_string()
-                                        .replacen("{}", &import_breakdown.get().0.to_string(), 1)
-                                        .replacen("{}", &import_breakdown.get().1.to_string(), 1)
-                                        .replacen("{}", &import_breakdown.get().2.to_string(), 1)
-                                        .replacen("{}", &import_breakdown.get().3.to_string(), 1)}
+                                        .replace("{words}", &format_word_count(i18n, import_breakdown.get().0))
+                                        .replace("{new}", &format_new_count(i18n, import_breakdown.get().1))
+                                        .replace("{skipped}", &import_breakdown.get().2.to_string())
+                                        .replace("{untranslated}", &import_breakdown.get().3.to_string())}
                                 </Text>
                             </div>
                             <div class="space-y-6">
@@ -315,7 +315,7 @@ pub fn ImportSetPreviewModal(
                                                 <h3 class="font-semibold text-base mb-3 text-gray-700">
                                                     {title}
                                                     <span class="text-gray-400 font-normal ml-2">
-                                                        {i18n.get_keys().sets().words_count().inner().to_string().replacen("{}", &word_count.to_string(), 1)}
+                                                        {format_word_count(i18n, word_count)}
                                                     </span>
                                                 </h3>
                                             }

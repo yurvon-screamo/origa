@@ -112,7 +112,17 @@ fn CategoryDetailSection(
                 <Text size=Signal::from(TextSize::Small)>
                     <span>{t!(i18n, home.more)}</span>
                 </Text>
-                <span class="text-sm transition-transform" class:rotate-180=is_expanded aria-hidden="true">
+                <span
+                    class="text-sm transition-transform"
+                    style=move || {
+                        if is_expanded.get() {
+                            "transform: rotate(180deg);"
+                        } else {
+                            "transform: rotate(0deg);"
+                        }
+                    }
+                    aria-hidden="true"
+                >
                     "▼"
                 </span>
             </button>
