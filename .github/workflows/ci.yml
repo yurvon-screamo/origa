@@ -2392,7 +2392,7 @@ jobs:
 
             - name: Run static exam on changed frames (or canary fallback)
               run: |
-                  base="$(git merge-base "origin/${{ github.base_ref }}" HEAD)"
+                  base="$(git merge-base "origin/${{ github.base_ref || 'master' }}" HEAD)"
                   # Pure renames (R100) keep identical bytes already examined
                   # on master (nightly); rename+modify is still examined.
                   # No pathspec on the diff: it would blind rename detection

@@ -252,23 +252,9 @@ def _git_root(tmp_path: Path) -> Path:
         text=True,
     ).stdout.strip()
     for frame in (frame_a, frame_b):
-        path = root / ss.SHOT_REGISTRY_RELPATH / f"{frame}.json"
-        shot = ss.read_json(path)
-        shot["commit"] = anchor
-        ss.write_json(path, shot)
-    manifest_path = root / ss.MANIFEST_RELPATH
-    manifest = ss.read_json(manifest_path)
-    for entry in manifest["entries"]:
-        entry["commit"] = anchor
-    ss.write_json(manifest_path, manifest)
-    updated = [
-        ss.read_json(root / ss.SHOT_REGISTRY_RELPATH / f"{frame}.json")
-        for frame in (frame_a, frame_b)
-    ]
-    (root / contract.SHOT_INDEX_RELPATH).write_text(
-        contract.render_index(updated), encoding="utf-8"
-    )
-    git("add", "docs")
+        _write_frame(root, frame, picture, anchor, frame.split("--")[1])
+    ss.prepare(root, None)
+    git("add", "docs", "end2end")
     git("commit", "-q", "-m", "anchor")
     return root
 
@@ -1208,23 +1194,11 @@ def _write_files(root: Path, files: dict[str, str]) -> None:
 
 
 def _point_carrier_at(root: Path, commit: str) -> str:
-    """Point shot registry and manifest at a real commit and commit that."""
+    """Point documentation frames and manifest at a real commit."""
     frames = ("one--one--mobile--ru-RU", "two--two--mobile--ru-RU")
-    shots = []
     for frame in frames:
-        path = root / ss.SHOT_REGISTRY_RELPATH / f"{frame}.json"
-        shot = ss.read_json(path)
-        shot["commit"] = commit
-        ss.write_json(path, shot)
-        shots.append(shot)
-    manifest_path = root / ss.MANIFEST_RELPATH
-    manifest = ss.read_json(manifest_path)
-    for entry in manifest["entries"]:
-        entry["commit"] = commit
-    ss.write_json(manifest_path, manifest)
-    (root / contract.SHOT_INDEX_RELPATH).write_text(
-        contract.render_index(shots), encoding="utf-8"
-    )
+        _write_frame(root, frame, _png(390, 844), commit, frame.split("--")[1])
+    ss.prepare(root, None)
     return _commit_all(root, "point carrier")
 
 
@@ -1234,11 +1208,11 @@ def _repro_root(tmp_path: Path) -> tuple[Path, str]:
     _write_files(
         root,
         {
-            "end2end/shots/catalog.ts": (
+            "end2end/shots/inventory.generated.ts": (
                 'import type { PresetId } from "./presets/registry.ts";\n'
                 "export const descriptors = {\n"
-                '  one: { id: "one", preset: "p-one" },\n'
-                '  two: { id: "two", preset: "p-two" },\n'
+                '  "one": { "id": "one", "preset": "p-one" },\n'
+                '  "two": { "id": "two", "preset": "p-two" },\n'
                 "};\n"
             ),
             "end2end/scripts/shots.ts": (
@@ -1250,7 +1224,7 @@ def _repro_root(tmp_path: Path) -> tuple[Path, str]:
                 "export const helper = OnboardingPage;\n"
             ),
             "end2end/shots/scenarios/one.ts": (
-                'import { descriptors } from "../catalog.ts";\n'
+                'import { descriptors } from "../inventory.generated.ts";\n'
                 "export const oneScenario = descriptors.one;\n"
             ),
             "end2end/shots/scenarios/two.ts": "export const twoScenario = 2;\n",
@@ -1342,8 +1316,8 @@ def test_resolve_candidates_cover_directory_imports() -> None:
         "end2end/helpers/onboarding.ts", "../pages"
     ) == ["end2end/pages.ts", "end2end/pages/index.ts"]
     assert contract._resolve_candidates(
-        "end2end/shots/scenarios/words.ts", "../catalog.ts"
-    ) == ["end2end/shots/catalog.ts"]
+        "end2end/shots/scenarios/words.ts", "../inventory.generated.ts"
+    ) == ["end2end/shots/inventory.generated.ts"]
     assert contract._resolve_candidates(
         "end2end/pages/home.page.ts", "./base.page"
     ) == ["end2end/pages/base.page.ts", "end2end/pages/base.page/index.ts"]
@@ -1550,7 +1524,7 @@ def test_preset_id_parses_blocks_with_nested_braces() -> None:
 def test_a_head_side_preset_change_is_red(tmp_path: Path) -> None:
     """The descriptor is read on HEAD too: a new preset is an input."""
     root, _ = _repro_root(tmp_path)
-    catalog = root / "end2end/shots/catalog.ts"
+    catalog = root / "end2end/shots/inventory.generated.ts"
     catalog.write_text(
         catalog.read_text(encoding="utf-8").replace('"p-one"', '"p-two"'),
         encoding="utf-8",

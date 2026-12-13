@@ -854,7 +854,8 @@ route = "/lesson"
 source = "captureFeedback"
 scenario = "feedback-form"
 screens = ["lesson-header-report-disabled", "feedback-modal-subject", "feedback-modal-reasons", "feedback-modal-focus", "feedback-modal-filled"]
-viewports = ["desktop", "mobile"]
+viewports = ["desktop", "mobile", "mobile-short"]
+viewportsReason = "короткая высота 390x400 — класс высотного контракта общей модалки (uwuwu#2435): шапка и pinned footer обязаны остаться в видимой области"
 status = "covered"
 feature = "lesson"
 

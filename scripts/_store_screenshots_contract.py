@@ -586,14 +586,19 @@ def proof_issues(
 # input changed between its anchor tree and HEAD. The anchor is the latest
 # committed proof verdict for the frame, falling back to the manifest commit.
 
-END2END_CATALOG: Final[str] = "end2end/shots/catalog.ts"
+# Descriptor projection of the documentation inventory (uwuwu#1844
+# re-points the #2306 start set from the demolished catalog.ts).
+END2END_CATALOG: Final[str] = "end2end/shots/inventory.generated.ts"
 SHOTS_CLI: Final[str] = "end2end/scripts/shots.ts"
 SCENARIOS_DIR: Final[str] = "end2end/shots/scenarios"
 PRESETS_DIR: Final[str] = "end2end/shots/presets"
 # Shared harness files every capture runs through, re-derived on the tree
 # after #2182 (capture-selective.ts and proof.ts included).
 SHARED_INPUTS: Final[tuple[str, ...]] = (
-    "end2end/shots/catalog.ts",
+    "end2end/shots/inventory.generated.ts",
+    "end2end/shots/inventory-toml.ts",
+    "end2end/documentation/inventory.toml",
+    "end2end/scripts/gen-inventory.ts",
     "end2end/shots/scenario.ts",
     "end2end/shots/types.ts",
     "end2end/shots/pin.ts",
@@ -607,9 +612,8 @@ SHARED_INPUTS: Final[tuple[str, ...]] = (
     "end2end/shots/session.ts",
     "end2end/shots/seed.ts",
     "end2end/shots/manifest.ts",
-    "end2end/shots/registry.ts",
+    "end2end/shots/frames.ts",
     "end2end/shots/preflight.ts",
-    "end2end/shots/index.ts",
 )
 # Barrels are closure leaves: following their imports would pull every
 # scenario and preset into every slot, voiding the per-scenario cost bound.
@@ -655,13 +659,17 @@ def _descriptor_block(text: str, scenario: str) -> str | None:
 
 
 def preset_id(text: str | None, scenario: str) -> str | None:
-    """Preset id declared for a scenario in a catalog.ts text, if any."""
+    """Preset id declared for a scenario in the descriptors text, if any.
+
+    Accepts both the hand-written shape (`preset: "x"`) and the generated
+    projection (`"preset": "x"`, uwuwu#1844).
+    """
     if text is None:
         return None
     block = _descriptor_block(text, scenario)
     if block is None:
         return None
-    match = re.search(r"""preset:\s*["']([^"']+)["']""", block)
+    match = re.search(r"""["']?preset["']?\s*:\s*["']([^"']+)["']""", block)
     return match.group(1) if match else None
 
 

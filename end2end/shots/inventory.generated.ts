@@ -991,8 +991,10 @@ export const inventory: CoverageRow[] = [
     ],
     "viewports": [
       "desktop",
-      "mobile"
+      "mobile",
+      "mobile-short"
     ],
+    "viewportsReason": "короткая высота 390x400 — класс высотного контракта общей модалки (uwuwu#2435): шапка и pinned footer обязаны остаться в видимой области",
     "status": "covered"
   },
   {
@@ -2395,8 +2397,10 @@ export const states: InventoryState[] = [
     ],
     "viewports": [
       "desktop",
-      "mobile"
+      "mobile",
+      "mobile-short"
     ],
+    "viewportsReason": "короткая высота 390x400 — класс высотного контракта общей модалки (uwuwu#2435): шапка и pinned footer обязаны остаться в видимой области",
     "status": "covered",
     "feature": "lesson",
     "published": []
