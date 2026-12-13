@@ -1631,3 +1631,73 @@ def test_removing_the_preset_from_inputs_turns_the_fixture_green(
     assert not any(
         "app-store/one" in issue for issue in contract.reproducibility_issues(root)
     )
+
+
+def test_a_renamed_capture_input_counts_both_names_and_is_red(
+    tmp_path: Path,
+) -> None:
+    """A rename is a change on both sides: the old anchor-side path and the
+    new HEAD-side path are both capture inputs, so the slot is not
+    reproducible from the anchor tree."""
+    root, anchor = _repro_root(tmp_path)
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(root),
+            "mv",
+            "end2end/pages/home.page.ts",
+            "end2end/pages/home-renamed.page.ts",
+        ],
+        check=True,
+        capture_output=True,
+    )
+    index = root / "end2end/pages/index.ts"
+    index.write_text(
+        index.read_text(encoding="utf-8").replace(
+            '"./home.page"', '"./home-renamed.page"'
+        ),
+        encoding="utf-8",
+    )
+    _commit_all(root, "rename home page object")
+
+    from _store_screenshots_git import diff_paths_between
+
+    paths = diff_paths_between(root, anchor)
+    assert "end2end/pages/home.page.ts" in paths
+    assert "end2end/pages/home-renamed.page.ts" in paths
+
+    issues = contract.reproducibility_issues(root)
+    assert any("app-store/one" in issue and "home" in issue for issue in issues)
+    assert any("app-store/two" in issue and "home" in issue for issue in issues)
+
+
+def test_a_deleted_capture_input_is_red_only_for_its_slot(tmp_path: Path) -> None:
+    """Deleting a page object the preset imports breaks reproducibility for
+    that scenario's slots even though the path vanishes from the HEAD
+    closure: the anchor-side closure still names it."""
+    root, _ = _repro_root(tmp_path)
+    (root / "end2end/pages/one.page.ts").unlink()
+    _commit_all(root, "delete one page object")
+    issues = contract.reproducibility_issues(root)
+    assert any("app-store/one" in issue and "one.page.ts" in issue for issue in issues)
+    assert not any("app-store/two" in issue for issue in issues)
+
+
+def test_nonvisual_ui_prefixes_are_not_visual_inputs() -> None:
+    """The NON_VISUAL prefixes under origa_ui stay out of the visual set,
+    while build inputs that bake pixels in (build.rs) stay in."""
+    for path in (
+        "origa_ui/tests/x.rs",
+        "origa_ui/test-fixtures/x.json",
+        "origa_ui/AGENTS.md",
+        "origa_ui/Dockerfile",
+        "origa_ui/.gitignore",
+        "origa_ui/.dockerignore",
+        "origa_ui/crontab",
+        "origa_ui/.stylelintrc.json",
+        "origa_ui/build_config.rs",
+    ):
+        assert not contract.is_visual_input(path), path
+    assert contract.is_visual_input("origa_ui/build.rs")
+    assert contract.is_visual_input("origa_ui/public/logo.svg")
