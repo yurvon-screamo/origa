@@ -50,9 +50,13 @@ try {
         if (kind === "compare") {
           // The comparison table is the widest fixed layout on the page:
           // its grid must render (not collapse/clip away) at both widths.
+          // First cell sits in the header row, which mobile CSS hides
+          // (display:none) — probe a feature cell, visible at both widths.
+          const cell = page.locator(".cmp-grid__cell--feature").first();
+          if ((await cell.count()) > 0) await cell.scrollIntoViewIfNeeded();
           const gridOk =
             (await page.locator(".cmp-grid").count()) > 0 &&
-            (await page.locator(".cmp-grid__cell").first().isVisible());
+            (await cell.isVisible());
           console.log(
             `${gridOk ? "PASS" : "FAIL"} [${loc.code}] compare ${vp.name}: .cmp-grid rendered`,
           );
