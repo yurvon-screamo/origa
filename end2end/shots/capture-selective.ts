@@ -41,6 +41,10 @@ export interface SelectiveCaptureResult {
 }
 
 const FEATURES_RELPATH = "end2end/documentation/features";
+/** Legacy base location (pre-#1844): masters before the documentation
+ * contour keep the tracked frames here; the selective capture reads them
+ * as the comparison base so a pure-move PR proves pixels unchanged. */
+const LEGACY_IMAGES_RELPATH = "docs/ui-screenshots/images";
 
 /** Lists the frame paths tracked at a base ref, keyed by frame key. */
 function baseFramePaths(repoRoot: string, ref: string): Map<string, string> {

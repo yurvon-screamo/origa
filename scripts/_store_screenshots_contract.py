@@ -383,6 +383,12 @@ def _changed_slot_issues(
 
 def _same_as_base(root: Path, base: str, relpath: str, current: Path) -> bool:
     before = git_show_bytes(root, base, relpath)
+    if before is None and relpath.startswith(f"{FEATURES_RELPATH}/"):
+        # Bases predating the documentation contour (uwuwu#1844) keep the
+        # tracked frame at the legacy images path; a pure move is unchanged.
+        before = git_show_bytes(
+            root, base, f"docs/ui-screenshots/images/{Path(relpath).name}"
+        )
     return before is not None and current.is_file() and current.read_bytes() == before
 
 

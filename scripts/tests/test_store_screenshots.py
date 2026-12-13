@@ -1626,3 +1626,34 @@ def test_nonvisual_ui_prefixes_are_not_visual_inputs() -> None:
         assert not contract.is_visual_input(path), path
     assert contract.is_visual_input("origa_ui/build.rs")
     assert contract.is_visual_input("origa_ui/public/logo.svg")
+
+
+def test_same_as_base_reads_the_legacy_images_path(tmp_path: Path) -> None:
+    """A pure move (uwuwu#1844): the base predates documentation/features."""
+    root = tmp_path / "repo"
+    root.mkdir()
+    git = lambda *args: subprocess.run(  # noqa: E731
+        ["git", "-C", str(root), *args], check=True, capture_output=True
+    )
+    git("init", "-q", "-b", "master")
+    git("config", "user.name", "Legacy Test")
+    git("config", "user.email", "legacy@test.local")
+    key = "one--one--mobile--ru-RU"
+    legacy = root / "docs/ui-screenshots/images" / f"{key}.png"
+    legacy.parent.mkdir(parents=True)
+    legacy.write_bytes(_png(390, 844))
+    git("add", "docs")
+    git("commit", "-q", "-m", "legacy base")
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    moved = root / "end2end/documentation/features/one/screenshots" / f"{key}.png"
+    moved.parent.mkdir(parents=True)
+    moved.write_bytes(_png(390, 844))
+    relpath = f"end2end/documentation/features/one/screenshots/{key}.png"
+    assert contract._same_as_base(root, base, relpath, moved)
+    moved.write_bytes(_png(390, 900))
+    assert not contract._same_as_base(root, base, relpath, moved)
