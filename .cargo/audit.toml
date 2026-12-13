@@ -3,7 +3,7 @@
 # by experiment 12.12.2026). Each ignore entry names one advisory ID with
 # crate+version at recording time, reachability branch and a review
 # condition. There is no per-entry reason field in cargo-audit schema,
-# so the reason is the TOML comment. Stale-entry control: re-run audit
+# so the reason is the TOML comment. Positive-control comment (task #2430 scenario 3, temporary). Stale-entry control: re-run audit
 # WITHOUT this file and diff against this list (slice acceptance).
 #
 # RANKED advisories allowed under owner variant A (owner word verbatim
