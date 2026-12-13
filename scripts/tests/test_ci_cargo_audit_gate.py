@@ -13,8 +13,12 @@ audit command itself, the tool pin, or which components trigger it.
   version-pinned tool installed through a SHA-pinned action;
 - ``run_cargo_audit`` must trigger on the audit inputs (``core`` covers
   ``Cargo.lock`` and ``.cargo/audit.toml``) and on the workflow itself
-  (``ci``), and keep the HEAVY guards (owner word 14.12.2026: docs-only
-  and tests-only deltas skip it, push events carry the push guard);
+  (``ci``) — as a disjunction, evaluated through the stand's own
+  expression evaluator — and keep the HEAVY guards (owner word
+  14.12.2026: docs-only and tests-only deltas skip it, push events
+  carry the push guard);
+- the job must be fail-closed: no ``continue-on-error`` at job or step
+  level, or a red audit would surface as success at the gate;
 - the job must sit inside the CI Gate: listed in ``check.needs`` with a
   gate assertion reading ``run_cargo_audit``.
 
@@ -28,7 +32,10 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
 import yaml
+
+from check_lightweight_delta import Case, classes_for, components_for, evaluate
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 CI_FILE = _REPO_ROOT / ".github" / "workflows" / "ci.yml"
@@ -60,12 +67,6 @@ def _step(name: str) -> dict:
     return matches[0]
 
 
-def _run_cargo_audit_output() -> str:
-    outputs = _workflow()["jobs"]["changes"]["outputs"]
-    assert FLAG in outputs, f"{FLAG} output disappeared from the changes job"
-    return " ".join(str(outputs[FLAG]).split())
-
-
 def test_audit_job_runs_bare_cargo_audit():
     """The audit step is exactly `cargo audit` — no -D/--deny flags.
 
@@ -95,25 +96,70 @@ def test_audit_tool_is_version_and_sha_pinned():
     )
 
 
-def test_run_cargo_audit_triggers_on_core_and_ci_with_heavy_guards():
-    """The flag fires on audit inputs + the workflow, skips light deltas.
+def _flag_value(components, classes, *, is_pr=True):
+    expr = _workflow()["jobs"]["changes"]["outputs"][FLAG]
+    case = Case("cargo-audit probe", (), classes, is_pr=is_pr)
+    return evaluate(expr, set(components), classes, case)
 
-    `core` covers Cargo.lock and .cargo/audit.toml (so a config-only PR
-    is gated — scenario 3 of the task); `ci` covers the workflow itself.
-    The HEAVY guards (tests_only / docs_only / push_class) are the owner
-    decision of 14.12.2026 recorded in the task body.
+
+@pytest.mark.parametrize(
+    ("components", "classes", "is_pr", "expected"),
+    [
+        ({"core"}, {"tests_only": False, "docs_only": False}, True, True),
+        ({"ci"}, {"tests_only": False, "docs_only": False}, True, True),
+        (set(), {"tests_only": False, "docs_only": False}, True, False),
+        ({"core"}, {"tests_only": True, "docs_only": False}, True, False),
+        ({"core"}, {"tests_only": False, "docs_only": True}, True, False),
+        (set(), {"tests_only": False, "docs_only": False}, False, True),
+    ],
+)
+def test_run_cargo_audit_trigger_semantics(components, classes, is_pr, expected):
+    """The flag is a disjunction core||ci under the HEAVY guards.
+
+    Evaluated, not text-matched: a component-set assertion cannot tell
+    `||` from `&&`, and `&&` would silently ungate a config-only PR
+    (core without ci — scenario 3 of the task). Push events force the
+    full run regardless of components.
     """
-    expr = _run_cargo_audit_output()
-    components = set(re.findall(r"outputs\.([a-z_]+) == 'true'", expr))
-    assert components == {"core", "ci"}, (
-        f"{FLAG} must trigger on exactly core+ci, got components {sorted(components)}"
+    assert _flag_value(components, classes, is_pr=is_pr) is expected
+
+
+def test_config_only_pr_triggers_run_cargo_audit():
+    """A PR touching only .cargo/audit.toml runs the audit job.
+
+    Scenario 3 of the task, through the real path filters: the config
+    file must land in `core` and flip the flag on.
+    """
+    wf = _workflow()
+    detectors = [
+        s for s in wf["jobs"]["changes"]["steps"] if s.get("id") == "components"
+    ]
+    assert len(detectors) == 1, "expected one component detector in changes"
+    filters = yaml.safe_load(detectors[0]["with"]["filters"])
+    files = (".cargo/audit.toml",)
+    components = components_for(files, filters)
+    classes = classes_for(files, filters)
+    assert "core" in components, (
+        f"audit config must map to core, got {sorted(components)}"
     )
-    for guard in (
-        "steps.delta_class.outputs.tests_only != 'true'",
-        "steps.push_class.outputs.tests_only != 'true'",
-        "steps.delta_class.outputs.docs_only != 'true'",
-    ):
-        assert guard in expr, f"{FLAG} lost its HEAVY guard: {guard}"
+    case = Case("config only", files, classes)
+    expr = wf["jobs"]["changes"]["outputs"][FLAG]
+    assert evaluate(expr, components, classes, case) is True
+
+
+def test_audit_job_is_fail_closed():
+    """No continue-on-error at job or step level.
+
+    With it, a red `cargo audit` surfaces as `success` in
+    needs.cargo-audit.result: the gate passes and NFT-1 is dead while
+    every other pin stays green.
+    """
+    assert _job().get("continue-on-error") is not True, (
+        "the cargo-audit job must not carry continue-on-error: true"
+    )
+    assert _step("Audit dependencies").get("continue-on-error") is not True, (
+        "the audit step must not carry continue-on-error: true"
+    )
 
 
 def test_run_cargo_audit_is_classified_heavy():
