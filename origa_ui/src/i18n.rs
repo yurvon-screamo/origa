@@ -121,12 +121,43 @@ pub fn format_new_count(i18n: I18nContext<Locale>, count: usize) -> String {
     )
 }
 
+/// «N карточку / карточки / карточек» (accusative) — the object of an
+/// impersonal participle («Найдено …», «Создано …») or of «Вы знаете …».
+pub fn format_card_count_acc(i18n: I18nContext<Locale>, count: usize) -> String {
+    let counters = i18n.get_keys_untracked().common().counters();
+    let single = counters.card_acc_one().inner().to_string();
+    let dual = counters.card_acc_few().inner().to_string();
+    let plural = counters.card_acc_many().inner().to_string();
+    counted_phrase(
+        i18n.get_locale_untracked(),
+        count,
+        [&single, &dual, &plural],
+    )
+}
+
+/// «N карточки / карточек» (genitive) — after «из» in «Вы знаете N из M».
+pub fn format_card_count_gen(i18n: I18nContext<Locale>, count: usize) -> String {
+    let counters = i18n.get_keys_untracked().common().counters();
+    let single = counters.card_gen_one().inner().to_string();
+    let dual = counters.card_gen_few().inner().to_string();
+    let plural = counters.card_gen_many().inner().to_string();
+    counted_phrase(
+        i18n.get_locale_untracked(),
+        count,
+        [&single, &dual, &plural],
+    )
+}
+
 #[cfg(test)]
 mod counted_phrase_tests {
     use super::*;
 
     const RU_WORD: [&str; 3] = ["{count} слово", "{count} слова", "{count} слов"];
     const RU_SET: [&str; 3] = ["{count} набор", "{count} набора", "{count} наборов"];
+    // uwuwu#2458: «карточка» accusative (after «Найдено/Создано/Вы знаете»)
+    // and genitive (after «из») triples.
+    const RU_CARD_ACC: [&str; 3] = ["{count} карточку", "{count} карточки", "{count} карточек"];
+    const RU_CARD_GEN: [&str; 3] = ["{count} карточки", "{count} карточек", "{count} карточек"];
 
     #[test]
     fn russian_word_forms_follow_the_declension_table() {
@@ -164,6 +195,141 @@ mod counted_phrase_tests {
         assert_eq!(counted_phrase(Locale::ru, 2, RU_SET), "2 набора");
         assert_eq!(counted_phrase(Locale::ru, 5, RU_SET), "5 наборов");
         assert_eq!(counted_phrase(Locale::ru, 21, RU_SET), "21 набор");
+    }
+
+    #[test]
+    fn russian_card_accusative_forms_follow_the_declension_table() {
+        let cases = [
+            (1, "1 карточку"),
+            (2, "2 карточки"),
+            (3, "3 карточки"),
+            (5, "5 карточек"),
+            (11, "11 карточек"),
+            (12, "12 карточек"),
+            (21, "21 карточку"),
+            (22, "22 карточки"),
+            (101, "101 карточку"),
+        ];
+        for (count, expected) in cases {
+            assert_eq!(
+                counted_phrase(Locale::ru, count, RU_CARD_ACC),
+                expected,
+                "count={count}"
+            );
+        }
+    }
+
+    #[test]
+    fn russian_card_genitive_forms_follow_the_declension_table() {
+        let cases = [
+            (1, "1 карточки"),
+            (2, "2 карточек"),
+            (5, "5 карточек"),
+            (11, "11 карточек"),
+            (21, "21 карточки"),
+            (101, "101 карточки"),
+        ];
+        for (count, expected) in cases {
+            assert_eq!(
+                counted_phrase(Locale::ru, count, RU_CARD_GEN),
+                expected,
+                "count={count}"
+            );
+        }
+    }
+
+    fn locale_leaf(raw: &str, path: &[&str]) -> String {
+        let value: serde_json::Value = serde_json::from_str(raw).expect("locale JSON parses");
+        let mut node = &value;
+        for key in path {
+            node = node
+                .get(*key)
+                .unwrap_or_else(|| panic!("missing {}", path.join(".")));
+        }
+        node.as_str()
+            .unwrap_or_else(|| panic!("{} is not a string", path.join(".")))
+            .to_string()
+    }
+
+    /// uwuwu#2458 cold path: the shipped JSON, not test constants, carries
+    /// the card triples and the six counted surfaces with named placeholders.
+    #[test]
+    fn shipped_locales_pin_card_counters_and_counted_surfaces() {
+        type Pin = (&'static [&'static str], &'static str);
+        type LocalePins = (&'static str, &'static str, &'static [Pin]);
+        let cases: &[LocalePins] = &[
+            (
+                "ru",
+                include_str!("../locales/ru.json"),
+                &[
+                    (&["common", "counters", "card_acc_one"], "{count} карточку"),
+                    (&["common", "counters", "card_acc_few"], "{count} карточки"),
+                    (&["common", "counters", "card_acc_many"], "{count} карточек"),
+                    (&["common", "counters", "card_gen_one"], "{count} карточки"),
+                    (&["common", "counters", "card_gen_few"], "{count} карточек"),
+                    (&["common", "counters", "card_gen_many"], "{count} карточек"),
+                    (
+                        &["onboarding", "scoring", "you_know_count"],
+                        "Вы знаете {known_cards} из {total_cards}",
+                    ),
+                    (&["words", "anki_import", "found_cards"], "Найдено {cards}"),
+                    (
+                        &["words", "anki_import", "imported_cards"],
+                        "Импортировано {cards}",
+                    ),
+                    (&["sets", "import_success"], "Успешно создано {cards}"),
+                    (
+                        &["sets", "import_partial"],
+                        "Создано {cards}, пропущено {skipped} (уже есть)",
+                    ),
+                    (
+                        &["sets", "import_with_errors"],
+                        "Создано {cards}, пропущено {skipped}, ошибок: {errors}",
+                    ),
+                ],
+            ),
+            (
+                "en",
+                include_str!("../locales/en.json"),
+                &[
+                    (&["common", "counters", "card_acc_one"], "{count} card"),
+                    (&["common", "counters", "card_acc_few"], "{count} cards"),
+                    (&["common", "counters", "card_acc_many"], "{count} cards"),
+                    (&["common", "counters", "card_gen_one"], "{count} card"),
+                    (&["common", "counters", "card_gen_few"], "{count} cards"),
+                    (&["common", "counters", "card_gen_many"], "{count} cards"),
+                    (
+                        &["onboarding", "scoring", "you_know_count"],
+                        "You know {known_cards} of {total_cards}",
+                    ),
+                    (&["words", "anki_import", "found_cards"], "Found {cards}"),
+                    (
+                        &["words", "anki_import", "imported_cards"],
+                        "Imported {cards}",
+                    ),
+                    (&["sets", "import_success"], "Successfully created {cards}"),
+                    (
+                        &["sets", "import_partial"],
+                        "Created {cards}, skipped {skipped} (already present)",
+                    ),
+                    (
+                        &["sets", "import_with_errors"],
+                        "Created {cards}, skipped {skipped}, errors: {errors}",
+                    ),
+                ],
+            ),
+        ];
+        for (locale, raw, pins) in cases {
+            for (path, expected) in *pins {
+                let actual = locale_leaf(raw, path);
+                assert_eq!(&actual, *expected, "{locale}: {}", path.join("."));
+                assert!(
+                    !actual.contains("{}"),
+                    "{locale}: {} must not keep a positional placeholder",
+                    path.join(".")
+                );
+            }
+        }
     }
 
     #[test]
