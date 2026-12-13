@@ -303,9 +303,7 @@ def render_markdown(report: dict) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--doc-dir", type=Path, default=Path("end2end/documentation")
-    )
+    parser.add_argument("--doc-dir", type=Path, default=Path("end2end/documentation"))
     parser.add_argument("--out", type=Path, default=None, help="JSON output path")
     parser.add_argument("--md", type=Path, default=None, help="markdown output path")
     args = parser.parse_args(argv)

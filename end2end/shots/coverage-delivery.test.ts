@@ -12,10 +12,15 @@ import {
   type DeliveryCounts,
 } from "./coverage-delivery-checks.ts";
 import { buildStaticInput } from "./coverage-input.ts";
-import { inventory } from "./inventory.gen.ts";
+import { inventory } from "./inventory.generated.ts";
 import { repoRoot } from "./config.ts";
 import { sha256Hex, stampProof, type ShotProof } from "./manifest.ts";
-import { documentationDir, frameImagePath, readFrames, type FrameEntry } from "./frames.ts";
+import {
+  documentationDir,
+  frameImagePath,
+  readFrames,
+  type FrameEntry,
+} from "./frames.ts";
 import { minimalPng } from "./test-png.ts";
 
 const docDir = documentationDir(repoRoot);
@@ -199,7 +204,6 @@ test("a missing PNG is red even for a legacy row", async (t) => {
   assert.equal(report.legacy, 0);
   assert.equal(report.invalid, 1);
 });
-
 
 test("scenario-less variations stay exclusions, never coverage", async () => {
   const input = await buildStaticInput();

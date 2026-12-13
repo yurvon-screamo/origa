@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-import { descriptors } from "../inventory.gen.ts";
+import { descriptors } from "../inventory.generated.ts";
 import { waitForScoringReady } from "../../helpers/onboarding.ts";
 import type { ShotScenario } from "../scenario.ts";
 

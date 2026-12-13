@@ -4,7 +4,7 @@ import {
   USER_RECORD_URL,
   waitForUserRecordWrite,
 } from "../../helpers/syncwait.ts";
-import { descriptors } from "../inventory.gen.ts";
+import { descriptors } from "../inventory.generated.ts";
 import type { ShotScenario } from "../scenario.ts";
 import type { ShotContext, ShotSink } from "../types.ts";
 import { closePopup, gotoSoon, openToken, settlePopup } from "./token-popup.ts";

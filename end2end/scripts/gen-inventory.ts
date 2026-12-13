@@ -6,14 +6,24 @@ import type { Inventory } from "../shots/inventory-toml.ts";
 import { parseInventoryToml } from "../shots/inventory-toml.ts";
 
 /**
- * Regenerates `shots/inventory.gen.ts` from `end2end/documentation/inventory.toml`
+ * Regenerates `shots/inventory.generated.ts` from `end2end/documentation/inventory.toml`
  * (uwuwu#1844). The TOML file is the source; the generated module is the
  * typed projection the harness imports. Run via `npm run shots -- gen-inventory`;
  * `--check` only verifies the committed projection matches.
  */
 
-export const INVENTORY_PATH = join(repoRoot, "end2end", "documentation", "inventory.toml");
-export const GEN_PATH = join(repoRoot, "end2end", "shots", "inventory.gen.ts");
+export const INVENTORY_PATH = join(
+  repoRoot,
+  "end2end",
+  "documentation",
+  "inventory.toml",
+);
+export const GEN_PATH = join(
+  repoRoot,
+  "end2end",
+  "shots",
+  "inventory.generated.ts",
+);
 
 export function renderGenModule(inventory: Inventory): string {
   const descriptorEntries = inventory.scenarios.map((scenario) => {
@@ -27,7 +37,8 @@ export function renderGenModule(inventory: Inventory): string {
     if (scenario.auth !== undefined) descriptor.auth = scenario.auth;
     if (scenario.consent !== undefined) descriptor.consent = scenario.consent;
     if (scenario.baseURL !== undefined) descriptor.baseURL = scenario.baseURL;
-    if (scenario.lessonSeed !== undefined) descriptor.lessonSeed = scenario.lessonSeed;
+    if (scenario.lessonSeed !== undefined)
+      descriptor.lessonSeed = scenario.lessonSeed;
     return descriptor;
   });
   const descriptorsSource = descriptorEntries
@@ -46,7 +57,8 @@ export function renderGenModule(inventory: Inventory): string {
       screens: [...state.screens],
       viewports: [...state.viewports],
     };
-    if (state.viewportsReason !== undefined) row.viewportsReason = state.viewportsReason;
+    if (state.viewportsReason !== undefined)
+      row.viewportsReason = state.viewportsReason;
     row.status = state.status;
     if (state.exclusion !== undefined) row.exclusion = state.exclusion;
     if (state.aliasOf !== undefined) row.aliasOf = state.aliasOf;
@@ -63,7 +75,8 @@ export function renderGenModule(inventory: Inventory): string {
     }
   }
   const scenarioFeatures: Record<string, string> = {};
-  for (const scenario of inventory.scenarios) scenarioFeatures[scenario.id] = scenario.feature;
+  for (const scenario of inventory.scenarios)
+    scenarioFeatures[scenario.id] = scenario.feature;
 
   return `// Generated from end2end/documentation/inventory.toml by
 // scripts/gen-inventory.ts — do not edit by hand (uwuwu#1844).

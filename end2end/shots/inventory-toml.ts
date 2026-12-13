@@ -94,7 +94,12 @@ const STATE_KEYS = new Set([
   "aliasOf",
   "feature",
 ]);
-const PUBLISHED_KEYS = new Set(["frame", "url", "uploadedSha256", "uploadedAt"]);
+const PUBLISHED_KEYS = new Set([
+  "frame",
+  "url",
+  "uploadedSha256",
+  "uploadedAt",
+]);
 
 interface RawTable {
   readonly [key: string]: RawValue;
@@ -102,10 +107,7 @@ interface RawTable {
 type RawValue = string | number | boolean | string[] | RawTable;
 
 class TomlError extends Error {
-  constructor(
-    line: number,
-    message: string,
-  ) {
+  constructor(line: number, message: string) {
     super(`inventory.toml:${line}: ${message}`);
     this.name = "TomlError";
   }
@@ -181,13 +183,15 @@ function parseValue(raw: string, line: number): RawValue {
     });
   }
   if (text.startsWith("{")) {
-    if (!text.endsWith("}")) throw new TomlError(line, "unterminated inline table");
+    if (!text.endsWith("}"))
+      throw new TomlError(line, "unterminated inline table");
     const inner = text.slice(1, -1).trim();
     const table: Record<string, RawValue> = {};
     if (inner === "") return table;
     for (const part of splitTopLevel(inner, line)) {
       const eq = part.indexOf("=");
-      if (eq < 0) throw new TomlError(line, `malformed inline entry: ${part.trim()}`);
+      if (eq < 0)
+        throw new TomlError(line, `malformed inline entry: ${part.trim()}`);
       const key = part.slice(0, eq).trim();
       if (key in table) throw new TomlError(line, `duplicate key ${key}`);
       table[key] = parseValue(part.slice(eq + 1), line);
@@ -200,13 +204,23 @@ function parseValue(raw: string, line: number): RawValue {
   throw new TomlError(line, `unsupported value: ${text}`);
 }
 
-function asString(value: RawValue | undefined, line: number, key: string): string {
-  if (typeof value !== "string") throw new TomlError(line, `${key} must be a string`);
+function asString(
+  value: RawValue | undefined,
+  line: number,
+  key: string,
+): string {
+  if (typeof value !== "string")
+    throw new TomlError(line, `${key} must be a string`);
   return value;
 }
 
-function asNumber(value: RawValue | undefined, line: number, key: string): number {
-  if (typeof value !== "number") throw new TomlError(line, `${key} must be an integer`);
+function asNumber(
+  value: RawValue | undefined,
+  line: number,
+  key: string,
+): number {
+  if (typeof value !== "number")
+    throw new TomlError(line, `${key} must be an integer`);
   return value;
 }
 
@@ -215,7 +229,12 @@ function asRecord(
   line: number,
   key: string,
 ): Record<string, RawValue> {
-  if (value === undefined || value === null || typeof value !== "object" || Array.isArray(value)) {
+  if (
+    value === undefined ||
+    value === null ||
+    typeof value !== "object" ||
+    Array.isArray(value)
+  ) {
     throw new TomlError(line, `${key} must be an inline table`);
   }
   return value as Record<string, RawValue>;
@@ -239,7 +258,8 @@ export function parseInventoryToml(text: string): Inventory {
     const line = (lines[index] as string).trim();
     if (line === "" || line.startsWith("#")) continue;
     if (line.startsWith("[[")) {
-      if (!line.endsWith("]]")) throw new TomlError(lineNo, "malformed section header");
+      if (!line.endsWith("]]"))
+        throw new TomlError(lineNo, "malformed section header");
       const name = line.slice(2, -2).trim();
       if (name === "scenarios") {
         section = "scenarios";
@@ -260,20 +280,30 @@ export function parseInventoryToml(text: string): Inventory {
       }
       continue;
     }
-    if (line.startsWith("[")) throw new TomlError(lineNo, "plain sections are outside the subset");
-    if (!current || !section) throw new TomlError(lineNo, "key outside any section");
+    if (line.startsWith("["))
+      throw new TomlError(lineNo, "plain sections are outside the subset");
+    if (!current || !section)
+      throw new TomlError(lineNo, "key outside any section");
     const eq = line.indexOf("=");
     if (eq < 0) throw new TomlError(lineNo, "expected key = value");
     const key = line.slice(0, eq).trim();
     const allowed =
-      section === "scenarios" ? SCENARIO_KEYS : section === "states" ? STATE_KEYS : PUBLISHED_KEYS;
-    if (!allowed.has(key)) throw new TomlError(lineNo, `unknown key ${key} in [[${section}]]`);
-    if (key in current.values) throw new TomlError(lineNo, `duplicate key ${key}`);
+      section === "scenarios"
+        ? SCENARIO_KEYS
+        : section === "states"
+          ? STATE_KEYS
+          : PUBLISHED_KEYS;
+    if (!allowed.has(key))
+      throw new TomlError(lineNo, `unknown key ${key} in [[${section}]]`);
+    if (key in current.values)
+      throw new TomlError(lineNo, `duplicate key ${key}`);
     current.values[key] = parseValue(line.slice(eq + 1), lineNo);
   }
 
   const scenarios = scenarioEntries.map((entry) => toScenario(entry));
-  const states = stateEntries.map(({ entry, published }) => toState(entry, published));
+  const states = stateEntries.map(({ entry, published }) =>
+    toState(entry, published),
+  );
   return { scenarios, states };
 }
 
@@ -287,8 +317,14 @@ function toScenario(entry: RawEntry): InventoryScenario {
     locale: asString(v.locale, line, "locale"),
     preset: asString(v.preset, line, "preset"),
     auth: v.auth === undefined ? undefined : asString(v.auth, line, "auth"),
-    consent: v.consent === undefined ? undefined : asString(v.consent, line, "consent"),
-    baseURL: v.baseURL === undefined ? undefined : asString(v.baseURL, line, "baseURL"),
+    consent:
+      v.consent === undefined
+        ? undefined
+        : asString(v.consent, line, "consent"),
+    baseURL:
+      v.baseURL === undefined
+        ? undefined
+        : asString(v.baseURL, line, "baseURL"),
     feature: asString(v.feature, line, "feature"),
   };
   if (v.lessonSeed === undefined) return base;
@@ -300,7 +336,11 @@ function toScenario(entry: RawEntry): InventoryScenario {
       seed: asNumber(seed.seed, line, "lessonSeed.seed"),
       expect: {
         kind: asString(expect.kind, line, "lessonSeed.expect.kind"),
-        withinCards: asNumber(expect.withinCards, line, "lessonSeed.expect.withinCards"),
+        withinCards: asNumber(
+          expect.withinCards,
+          line,
+          "lessonSeed.expect.withinCards",
+        ),
         atCard:
           expect.atCard === undefined
             ? undefined
@@ -315,15 +355,18 @@ function toState(entry: RawEntry, published: RawEntry[]): InventoryState {
   const v = entry.values;
   const line = entry.line;
   const screens = v.screens;
-  if (!Array.isArray(screens)) throw new TomlError(line, "screens must be an array");
+  if (!Array.isArray(screens))
+    throw new TomlError(line, "screens must be an array");
   const viewports = v.viewports;
-  if (!Array.isArray(viewports)) throw new TomlError(line, "viewports must be an array");
+  if (!Array.isArray(viewports))
+    throw new TomlError(line, "viewports must be an array");
   const state: InventoryState = {
     id: asString(v.id, line, "id"),
     kind: asString(v.kind, line, "kind"),
     route: v.route === undefined ? null : asString(v.route, line, "route"),
     source: asString(v.source, line, "source"),
-    scenario: v.scenario === undefined ? null : asString(v.scenario, line, "scenario"),
+    scenario:
+      v.scenario === undefined ? null : asString(v.scenario, line, "scenario"),
     screens,
     viewports,
     viewportsReason:
@@ -331,14 +374,21 @@ function toState(entry: RawEntry, published: RawEntry[]): InventoryState {
         ? undefined
         : asString(v.viewportsReason, line, "viewportsReason"),
     status: asString(v.status, line, "status"),
-    aliasOf: v.aliasOf === undefined ? undefined : asString(v.aliasOf, line, "aliasOf"),
+    aliasOf:
+      v.aliasOf === undefined
+        ? undefined
+        : asString(v.aliasOf, line, "aliasOf"),
     feature: asString(v.feature, line, "feature"),
     published: published.map((item) => {
       const pv = item.values;
       return {
         frame: asString(pv.frame, item.line, "published.frame"),
         url: asString(pv.url, item.line, "published.url"),
-        uploadedSha256: asString(pv.uploadedSha256, item.line, "published.uploadedSha256"),
+        uploadedSha256: asString(
+          pv.uploadedSha256,
+          item.line,
+          "published.uploadedSha256",
+        ),
         uploadedAt: asString(pv.uploadedAt, item.line, "published.uploadedAt"),
       };
     }),
@@ -382,13 +432,17 @@ export function serializeInventoryToml(inventory: Inventory): string {
     if (scenario.route !== null) lines.push(`route = ${quote(scenario.route)}`);
     lines.push(`locale = ${quote(scenario.locale)}`);
     lines.push(`preset = ${quote(scenario.preset)}`);
-    if (scenario.auth !== undefined) lines.push(`auth = ${quote(scenario.auth)}`);
-    if (scenario.consent !== undefined) lines.push(`consent = ${quote(scenario.consent)}`);
-    if (scenario.baseURL !== undefined) lines.push(`baseURL = ${quote(scenario.baseURL)}`);
+    if (scenario.auth !== undefined)
+      lines.push(`auth = ${quote(scenario.auth)}`);
+    if (scenario.consent !== undefined)
+      lines.push(`consent = ${quote(scenario.consent)}`);
+    if (scenario.baseURL !== undefined)
+      lines.push(`baseURL = ${quote(scenario.baseURL)}`);
     lines.push(`feature = ${quote(scenario.feature)}`);
     if (scenario.lessonSeed !== undefined) {
       const { seed, expect, note } = scenario.lessonSeed;
-      const atCard = expect.atCard === undefined ? "" : `, atCard = ${expect.atCard}`;
+      const atCard =
+        expect.atCard === undefined ? "" : `, atCard = ${expect.atCard}`;
       lines.push(
         `lessonSeed = { seed = ${seed}, expect = { kind = ${quote(expect.kind)}, withinCards = ${expect.withinCards}${atCard} }, note = ${quote(note)} }`,
       );
@@ -401,7 +455,8 @@ export function serializeInventoryToml(inventory: Inventory): string {
     lines.push(`kind = ${quote(state.kind)}`);
     if (state.route !== null) lines.push(`route = ${quote(state.route)}`);
     lines.push(`source = ${quote(state.source)}`);
-    if (state.scenario !== null) lines.push(`scenario = ${quote(state.scenario)}`);
+    if (state.scenario !== null)
+      lines.push(`scenario = ${quote(state.scenario)}`);
     lines.push(`screens = ${stringArray(state.screens)}`);
     lines.push(`viewports = ${stringArray(state.viewports)}`);
     if (state.viewportsReason !== undefined) {
@@ -410,10 +465,14 @@ export function serializeInventoryToml(inventory: Inventory): string {
     lines.push(`status = ${quote(state.status)}`);
     if (state.exclusion !== undefined) {
       const { code, reason, source } = state.exclusion;
-      const sourcePart = source === undefined ? "" : `, source = ${quote(source)}`;
-      lines.push(`exclusion = { code = ${quote(code)}, reason = ${quote(reason)}${sourcePart} }`);
+      const sourcePart =
+        source === undefined ? "" : `, source = ${quote(source)}`;
+      lines.push(
+        `exclusion = { code = ${quote(code)}, reason = ${quote(reason)}${sourcePart} }`,
+      );
     }
-    if (state.aliasOf !== undefined) lines.push(`aliasOf = ${quote(state.aliasOf)}`);
+    if (state.aliasOf !== undefined)
+      lines.push(`aliasOf = ${quote(state.aliasOf)}`);
     lines.push(`feature = ${quote(state.feature)}`);
     for (const frame of state.published) {
       lines.push("");

@@ -370,7 +370,7 @@ jobs:
                           - end2end/scripts/shots-exam-static.ts
                           - end2end/scripts/gen-inventory.ts
                           - end2end/shots/frames.ts
-                          - end2end/shots/inventory.gen.ts
+                          - end2end/shots/inventory.generated.ts
                           - end2end/shots/inventory-toml.ts
                           - end2end/shots/manifest.ts
                           - end2end/package.json

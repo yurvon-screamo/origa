@@ -42,9 +42,12 @@ def _stamped(png: bytes, commit: str, screen: str) -> bytes:
     """Insert the origa-proof tEXt chunk before IEND (harness stamp)."""
     import json as _json
 
-    payload = b"origa-proof\x00" + _json.dumps(
-        {"schema": 1, "commit": commit, "screen": screen}, separators=(",", ":")
-    ).encode()
+    payload = (
+        b"origa-proof\x00"
+        + _json.dumps(
+            {"schema": 1, "commit": commit, "screen": screen}, separators=(",", ":")
+        ).encode()
+    )
     body = b"tEXt" + payload
     chunk = struct.pack(">I", len(payload)) + body + struct.pack(">I", zlib.crc32(body))
     return png[:-12] + chunk + png[-12:]
@@ -562,7 +565,9 @@ def test_an_unverified_changed_slot_is_red(tmp_path: Path) -> None:
 
 def test_a_documentation_only_pr_is_green(tmp_path: Path) -> None:
     root = _git_root(tmp_path)
-    issues = contract.proof_issues(root, "HEAD", ["end2end/documentation/inventory.toml"], [])
+    issues = contract.proof_issues(
+        root, "HEAD", ["end2end/documentation/inventory.toml"], []
+    )
     assert issues == []
 
 
@@ -576,7 +581,9 @@ def test_a_tool_only_pr_is_green(tmp_path: Path) -> None:
     )
 
 
-def test_a_changed_documentation_png_of_an_unchanged_frame_is_red(tmp_path: Path) -> None:
+def test_a_changed_documentation_png_of_an_unchanged_frame_is_red(
+    tmp_path: Path,
+) -> None:
     root = _git_root(tmp_path)
     base = subprocess.run(
         ["git", "-C", str(root), "rev-parse", "HEAD"],

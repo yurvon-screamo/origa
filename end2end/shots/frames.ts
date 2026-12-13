@@ -1,8 +1,18 @@
-import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import {
+  copyFile,
+  mkdir,
+  readdir,
+  readFile,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
 
-import { parseInventoryToml, serializeInventoryToml, type Inventory } from "./inventory-toml.ts";
-import { descriptors, scenarioFeatures } from "./inventory.gen.ts";
+import {
+  parseInventoryToml,
+  serializeInventoryToml,
+  type Inventory,
+} from "./inventory-toml.ts";
+import { descriptors, scenarioFeatures } from "./inventory.generated.ts";
 import {
   readPngSize,
   readProof,
@@ -101,7 +111,9 @@ function parseFrameName(name: string): {
   return { scenario, screen, viewport, locale };
 }
 
-async function publishedByFrame(docDir: string): Promise<Record<string, UploadInfo>> {
+async function publishedByFrame(
+  docDir: string,
+): Promise<Record<string, UploadInfo>> {
   try {
     const inventory = parseInventoryToml(
       await readFile(join(docDir, "inventory.toml"), "utf-8"),
@@ -180,7 +192,9 @@ export async function readFrames(docDir: string): Promise<FrameEntry[]> {
 }
 
 function matchesScreenPattern(pattern: string, screen: string): boolean {
-  return pattern.endsWith("*") ? screen.startsWith(pattern.slice(0, -1)) : pattern === screen;
+  return pattern.endsWith("*")
+    ? screen.startsWith(pattern.slice(0, -1))
+    : pattern === screen;
 }
 
 /**
@@ -198,14 +212,22 @@ export function applyPublishedFact(
     const owned =
       !state.aliasOf &&
       state.scenario === entry.scenario &&
-      state.screens.some((pattern) => matchesScreenPattern(pattern, entry.screen)) &&
+      state.screens.some((pattern) =>
+        matchesScreenPattern(pattern, entry.screen),
+      ) &&
       state.viewports.includes(entry.viewport);
-    if (!owned && !state.published.some((frame) => frame.frame === key)) return state;
+    if (!owned && !state.published.some((frame) => frame.frame === key))
+      return state;
     let published = state.published.filter((frame) => frame.frame !== key);
     if (upload && owned) {
       published = [
         ...published,
-        { frame: key, url: upload.url, uploadedSha256: upload.sha256, uploadedAt: upload.uploadedAt },
+        {
+          frame: key,
+          url: upload.url,
+          uploadedSha256: upload.sha256,
+          uploadedAt: upload.uploadedAt,
+        },
       ];
     }
     return { ...state, published };
@@ -216,7 +238,7 @@ export function applyPublishedFact(
 /**
  * Copies a captured PNG into its feature folder and records the upload
  * facts (when publishing) in `inventory.toml`. The caller regenerates
- * `inventory.gen.ts` once after a batch of merges.
+ * `inventory.generated.ts` once after a batch of merges.
  */
 export async function mergeFrame(
   docDir: string,

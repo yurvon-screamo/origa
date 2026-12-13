@@ -29,7 +29,7 @@ import {
 } from "../shots/proof.ts";
 import { assertCaptureFlags } from "./shots-flags.ts";
 import { localProofContext, runCoverage, runStore } from "./shots-commands.ts";
-import { listDescriptors } from "../shots/inventory.gen.ts";
+import { listDescriptors } from "../shots/inventory.generated.ts";
 import {
   APP_PORT,
   SERVE_MODE,
@@ -351,7 +351,9 @@ async function writeCaptureEntries(
     await mergeFrame(docDir, entry, uploads.get(entry.file));
   }
   await regenerateInventory(false);
-  console.log(`\nКадры обновлены в контуре: ${join(repoRoot, "end2end/documentation/features")}`);
+  console.log(
+    `\nКадры обновлены в контуре: ${join(repoRoot, "end2end/documentation/features")}`,
+  );
 }
 
 function reportCaptureEntries(
@@ -603,8 +605,6 @@ async function fileFindings(
   return result;
 }
 
-
-
 /** Runs the Playwright driver that owns the browser session. */
 async function runDriver(
   options: Options,
@@ -724,7 +724,7 @@ function usage(): number {
   npm run shots -- capture --scenario <id>[,<id>] [options]
   npm run shots -- store --out <dir> [--run <dir>]
   npm run shots -- exam-static [--file <png>...] [--shard <i>/<n>] [--canary-only] [--hard]
-  npm run shots -- gen-inventory   # перегенерировать inventory.gen.ts из inventory.toml
+  npm run shots -- gen-inventory   # перегенерировать inventory.generated.ts из inventory.toml
 
 Опции exam-static (статический экзамен закоммиченного реестра, CI-контур):
   --file <png>         кадр реестра (повторяемо или через запятую); без --file — весь реестр
@@ -783,7 +783,7 @@ async function main(): Promise<number> {
         return await captureCommand(parseOptions(rest));
       case "gen-inventory":
         await regenerateInventory(false);
-        console.log("inventory.gen.ts перегенерирован из inventory.toml");
+        console.log("inventory.generated.ts перегенерирован из inventory.toml");
         return 0;
       case "exam-static":
         return await examStaticCommand(parseOptions(rest), {

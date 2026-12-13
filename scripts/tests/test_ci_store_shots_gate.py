@@ -86,7 +86,7 @@ EXAMINER_INPUT_FILES = (
     # readFrames (shots-exam-static.ts) and sha256Hex (static.ts) —
     # review round 3, task #2097.
     "end2end/shots/frames.ts",
-    "end2end/shots/inventory.gen.ts",
+    "end2end/shots/inventory.generated.ts",
     "end2end/shots/inventory-toml.ts",
     "end2end/scripts/gen-inventory.ts",
     "end2end/shots/manifest.ts",

@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { localProofContext } from "../scripts/shots-commands.ts";
 import { repoRoot } from "./config.ts";
 import { buildStaticInput } from "./coverage-input.ts";
-import { inventory } from "./inventory.gen.ts";
+import { inventory } from "./inventory.generated.ts";
 import {
   checkStatic,
   compareManifest,
@@ -541,11 +541,7 @@ test("the committed grammar-detail frames prove the three rows", async () => {
   // The unit suite has no reliable git ancestry (CI checks out a synthetic
   // merge); HEAD ancestry is the CLI's external fact. Here the stamp itself
   // is the expected commit — every frame must carry the same real proof.
-  const first = readProof(
-    await readFile(
-      frameImagePath(entries[0], docDir),
-    ),
-  );
+  const first = readProof(await readFile(frameImagePath(entries[0], docDir)));
   assert.ok(first, "the committed frame carries a proof stamp");
   const base = localProofContext(join(docDir, "features/grammar/screenshots"));
   const ctx: ProofContext = {

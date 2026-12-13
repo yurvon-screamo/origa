@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 
-import { descriptors } from "../inventory.gen.ts";
+import { descriptors } from "../inventory.generated.ts";
 import { assertNoLoosePhraseCards } from "../presets/phrase-listen.ts";
 import {
   expectPinnedHand,

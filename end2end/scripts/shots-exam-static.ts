@@ -115,7 +115,9 @@ async function selectExamFrames(
         (file) => !known.has(file.split("/").at(-1)),
       );
       if (unknown.length > 0) {
-        throw new Error(`Неизвестные кадры документационного контура: ${unknown.join(", ")}`);
+        throw new Error(
+          `Неизвестные кадры документационного контура: ${unknown.join(", ")}`,
+        );
       }
     }
     frames = selectFrames(allFrames, {

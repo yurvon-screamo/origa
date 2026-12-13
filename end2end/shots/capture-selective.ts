@@ -46,7 +46,16 @@ const FEATURES_RELPATH = "end2end/documentation/features";
 function baseFramePaths(repoRoot: string, ref: string): Map<string, string> {
   const result = spawnSync(
     "git",
-    ["-C", repoRoot, "ls-tree", "-r", "--name-only", ref, "--", FEATURES_RELPATH],
+    [
+      "-C",
+      repoRoot,
+      "ls-tree",
+      "-r",
+      "--name-only",
+      ref,
+      "--",
+      FEATURES_RELPATH,
+    ],
     { maxBuffer: 64 * 1024 * 1024, encoding: "utf-8" },
   );
   if (result.status !== 0) {
@@ -72,13 +81,19 @@ function baseFrame(
 ): Buffer | null {
   const relpath = paths.get(key);
   if (relpath === undefined) return null;
-  const result = spawnSync("git", ["-C", repoRoot, "show", `${ref}:${relpath}`], {
-    maxBuffer: 64 * 1024 * 1024,
-  });
+  const result = spawnSync(
+    "git",
+    ["-C", repoRoot, "show", `${ref}:${relpath}`],
+    {
+      maxBuffer: 64 * 1024 * 1024,
+    },
+  );
   if (result.status === 0) return result.stdout;
   const stderr = String(result.stderr ?? "");
   if (
-    /exists on disk, but not in|does not exist|not a valid object name/.test(stderr)
+    /exists on disk, but not in|does not exist|not a valid object name/.test(
+      stderr,
+    )
   ) {
     return null;
   }
@@ -140,4 +155,3 @@ export async function applySelectiveCapture(
   await writeStoreProof(join(options.repoRoot, options.proofPath), proof);
   return { proof, changed, unchanged };
 }
-

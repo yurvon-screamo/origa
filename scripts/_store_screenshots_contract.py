@@ -27,6 +27,7 @@ PROOFS_DIR: Final[str] = f"{STORE_DIR}/proofs"
 STORE_README_RELPATH: Final[str] = f"{STORE_DIR}/README.md"
 STORE_ASSETS_RELPATH: Final[str] = "docs/media/store-assets.json"
 
+
 def frame_image_path(root: Path, key: str) -> Path | None:
     """The documentation PNG of a frame key, wherever its feature folder is."""
     matches = sorted((root / FEATURES_RELPATH).glob(f"*/screenshots/{key}.png"))
@@ -62,6 +63,7 @@ def read_shot(root: Path, key: str) -> dict | None:
         "screen": screen,
         "capturedAt": "",
     }
+
 
 UI_ROOT: Final[str] = "origa_ui/"
 # Non-visual inputs under the UI root. Everything else — public/ logos,
@@ -185,7 +187,9 @@ def entry_issues(root: Path, slot_id: str, slot: dict, entry: dict) -> list[str]
     if shot is None:
         return issues + [f"slot {slot_id}: no documentation frame {frame_key}"]
     if shot.get("commit") and commit != shot["commit"]:
-        issues.append(f"slot {slot_id}: capture commit differs from the documentation frame stamp")
+        issues.append(
+            f"slot {slot_id}: capture commit differs from the documentation frame stamp"
+        )
     target = root / STORE_DIR / slot["file"]
     if not target.is_file():
         return issues + [f"slot {slot_id}: frame file is absent: {slot['file']}"]
@@ -293,9 +297,7 @@ def _deletion_issues(removed: Iterable[str]) -> list[str]:
         for path in removed
         if not _is_proof_path(path)
         and path != STORE_README_RELPATH
-        and path.startswith(
-            (f"{STORE_DIR}/", f"{FEATURES_RELPATH}/")
-        )
+        and path.startswith((f"{STORE_DIR}/", f"{FEATURES_RELPATH}/"))
     ]
 
 
@@ -343,7 +345,9 @@ def _changed_slot_issues(
         issues.append(f"slot {slot_id}: frame stamp is not from the proof capture")
     shot = read_shot(root, key)
     if shot is None or shot.get("commit") != proof["captureCommit"]:
-        issues.append(f"slot {slot_id}: documentation frame is not from the proof capture")
+        issues.append(
+            f"slot {slot_id}: documentation frame is not from the proof capture"
+        )
     if current_entry is None or current_entry.get("commit") != proof["captureCommit"]:
         issues.append(f"slot {slot_id}: manifest entry is not from the proof capture")
     return issues
@@ -360,7 +364,9 @@ def _carrier_files(root: Path, slot: dict) -> dict[str, Path]:
     image = frame_image_path(root, key)
     return {
         f"{STORE_DIR}/{slot['file']}": root / STORE_DIR / slot["file"],
-        frame_relpath(root, key): image if image is not None else root / frame_relpath(root, key),
+        frame_relpath(root, key): image
+        if image is not None
+        else root / frame_relpath(root, key),
     }
 
 
@@ -368,7 +374,9 @@ def _frame_carriers(root: Path, key: str) -> dict[str, Path]:
     """Documentation carriers of a frame that has no catalog slot."""
     image = frame_image_path(root, key)
     return {
-        frame_relpath(root, key): image if image is not None else root / frame_relpath(root, key),
+        frame_relpath(root, key): image
+        if image is not None
+        else root / frame_relpath(root, key),
     }
 
 
@@ -454,7 +462,9 @@ def _slotless_frame_issues(
             issues.append(f"frame {key}: frame differs from the proof pixelDigest")
         shot = read_shot(root, key)
         if shot is None or shot.get("commit") != proof["captureCommit"]:
-            issues.append(f"frame {key}: documentation frame is not from the proof capture")
+            issues.append(
+                f"frame {key}: documentation frame is not from the proof capture"
+            )
         return issues
     issues = []
     reported = False

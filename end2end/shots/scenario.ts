@@ -1,4 +1,4 @@
-import type { ScenarioDescriptor } from "./inventory.gen.ts";
+import type { ScenarioDescriptor } from "./inventory.generated.ts";
 import type { ShotContext, ShotSink } from "./types.ts";
 
 /**

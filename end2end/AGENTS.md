@@ -142,7 +142,7 @@ the entry point:
 ```bash
 npm run shots -- list                                    # the catalog of screens
 npm run shots -- capture --scenario home --label issue-808 [--upload]
-npm run shots -- gen-inventory                            # regenerate inventory.gen.ts from documentation/inventory.toml
+npm run shots -- gen-inventory                            # regenerate inventory.generated.ts from documentation/inventory.toml
 npm run shots -- coverage                                # inventory rows: covered / gap / excluded
 npm run shots -- coverage --run /tmp/opencode/shots/<label>  # compare frames with the manifest
 
@@ -181,7 +181,7 @@ catalog:
 
 - `documentation/inventory.toml` — the metadata of the screen (id, title,
   route, locale, data state, feature folder). The CLI reads the generated
-  projection `shots/inventory.gen.ts` without loading the browser-side
+  projection `shots/inventory.generated.ts` without loading the browser-side
   modules; edit the TOML, then `npm run shots -- gen-inventory`.
 - `shots/scenarios/<id>.ts` — the steps that reach the screen. It
   spreads its inventory descriptor and adds a `run` step.
