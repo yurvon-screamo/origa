@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "scope": "full",
+  "captureCommit": "b538d9237d11480ee1e1546071ce2726e0856af7",
+  "baseCommit": "0d7c63fca0b01220c0fb934283f7ed305485346d",
+  "capturedAt": "2026-12-13T23:47:10.741Z",
+  "frames": {
+    "onboarding-steps--step-apps--desktop--ru-RU": {
+      "changed": false,
+      "pixelDigest": "793a3da27620e65d6a16352b70aac6c079c413ecebca0369af9f139e37c2ab3e"
+    },
+    "onboarding-steps--step-apps--mobile--ru-RU": {
+      "changed": false,
+      "pixelDigest": "a9df3e5c3ceaf631097ac352846401d671541e16eba6a1510c2ee76f0de8ad24"
+    },
+    "onboarding-steps--step-intro--desktop--ru-RU": {
+      "changed": false,
+      "pixelDigest": "90c5b6bbe3ddfe2147b58b903d0a2f203e8616e802e5e542cd172c786298132c"
+    },
+    "onboarding-steps--step-intro--mobile--ru-RU": {
+      "changed": false,
+      "pixelDigest": "49dec0486efd94fc633740e54e1918b1fb4f7f1d0633f999fb13a6019ab3a708"
+    },
+    "onboarding-steps--step-jlpt--desktop--ru-RU": {
+      "changed": false,
+      "pixelDigest": "eaf71162f65079816c01fd51c37bbece4e19701b25bf7dfba0b3d5db2d010b80"
+    },
+    "onboarding-steps--step-jlpt--mobile--ru-RU": {
+      "changed": false,
+      "pixelDigest": "8f3420a924c0763ff31ac62ce9f863208dffda1543e52ea27d0d26169997b4a3"
+    },
+    "onboarding-steps--step-load--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "53851d3ace9505001a6e4092ea6a0a04fb9efac683003f15b76b35750cc50f92"
+    },
+    "onboarding-steps--step-load--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "094f4e834c6336018f2a8a97e9d3b0cf7d066ea2a8ae12d256ddb4ea83abe1f1"
+    },
+    "onboarding-steps--step-progress--desktop--ru-RU": {
+      "changed": false,
+      "pixelDigest": "3588d0545f00d2c0892271d823fb7c70d1848033e692321ad88f981f62eabff0"
+    },
+    "onboarding-steps--step-progress--mobile--ru-RU": {
+      "changed": false,
+      "pixelDigest": "0c9a9921f1580abc500102cb79869ee6a97a6ee7638325ba9d0bfe4091646400"
+    },
+    "onboarding-steps--step-summary--desktop--ru-RU": {
+      "changed": false,
+      "pixelDigest": "12208180a9689b9439d7629a40ea29fccab4a941c08baa70394ec054a0cb40bb"
+    },
+    "onboarding-steps--step-summary--mobile--ru-RU": {
+      "changed": false,
+      "pixelDigest": "f5efe494156ebfa2b8db6694751ac74450e9c0a6ae65361e9e30ffe36d8df039"
+    }
+  }
+}
