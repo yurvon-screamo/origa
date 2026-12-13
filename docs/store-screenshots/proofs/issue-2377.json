@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "scope": "partial",
+  "captureCommit": "64a0cd987f8aa4a73899a465e7c0807d86574d67",
+  "baseCommit": "6169cf32d99558ee5b204f37f3ff7b5716292d9c",
+  "capturedAt": "2026-12-13T11:35:30.796Z",
+  "frames": {
+    "lesson-example--acquaintance-example--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "1f194323482d8b6f2ca237656c7c25fa1c7e588b26a657cf548a3ce3c23bf4c2"
+    },
+    "lesson-example--acquaintance-example--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "342930dc1191c407819bd81db1af5dc88b0861375dea76763aeee8c4600afaca"
+    }
+  }
+}

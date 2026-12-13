@@ -1,3 +1,4 @@
+mod lemma_corrections;
 mod part_of_speech;
 pub(crate) mod precomputed;
 pub mod translation;
@@ -212,9 +213,8 @@ fn flush_segment(
                 .map_err(|e| OrigaError::TokenizerError {
                     reason: e.to_string(),
                 })?;
-        for token in tokens.iter_mut() {
-            result.push(token_to_token_info(token));
-        }
+        let converted = lemma_corrections::convert_tokens(segmenter, segment, &mut tokens);
+        result.extend(converted);
     } else {
         let is_whitespace = segment.chars().all(|c| c.is_whitespace());
         result.push(non_japanese_token(segment, is_whitespace));
