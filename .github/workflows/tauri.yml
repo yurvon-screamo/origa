@@ -385,13 +385,21 @@ jobs:
 
                       ### Migrating from the retired Flatpak channel (ADR-065)
                       The Flatpak bundle is no longer published. Install the
-                      .deb (Debian/Ubuntu), the .rpm (RHEL/Fedora), or the
-                      AUR package (Arch), and carry your data over with:
+                      .deb (Debian/Ubuntu) or the .rpm (RHEL/Fedora), and
+                      carry your data over with:
 
                       ```sh
                       mkdir -p ~/.local/share
                       cp -a ~/.var/app/net.uwuwu.origa/data/net.uwuwu.origa ~/.local/share/
                       ```
+
+                      On Arch there is no published package: build a local
+                      one from the .rpm (extract it in a staging directory,
+                      build a minimal PKGBUILD with pkgname=origa-bin,
+                      depends webkit2gtk-4.1 and gtk3, and `bsdtar -xf` the
+                      rpm into pkgdir), then `makepkg` and
+                      `sudo pacman -U origa-bin-*.pkg.tar.zst`; remove with
+                      `sudo pacman -R origa-bin`.
 
                       Note: system-voice TTS uses the host speech-dispatcher
                       daemon (needs `speechd` installed and running);

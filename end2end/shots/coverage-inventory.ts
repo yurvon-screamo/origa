@@ -361,7 +361,9 @@ export const inventory: readonly CoverageRow[] = [
       "feedback-modal-focus",
       "feedback-modal-filled",
     ],
-    viewports: BOTH,
+    viewports: [...BOTH, "mobile-short"],
+    viewportsReason:
+      "короткая высота 390x400 — класс высотного контракта общей модалки (uwuwu#2435): шапка и pinned footer обязаны остаться в видимой области",
     status: "covered",
   },
   {

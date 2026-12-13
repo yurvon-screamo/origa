@@ -211,6 +211,19 @@ test("a mobile session emulates touch without switching to mobile mode", async (
   assert.equal("isMobile" in (observed.contexts[0] ?? {}), false);
 });
 
+test("a mobile-short session emulates touch like the phone class", async () => {
+  reset();
+
+  const session = await openShotSession(options({ viewport: "mobile-short" }));
+  await session.close();
+
+  assert.equal(observed.contexts[0]?.hasTouch, true);
+  assert.deepEqual(observed.contexts[0]?.viewport, {
+    width: 390,
+    height: 400,
+  });
+});
+
 test("a desktop session keeps the fine pointer", async () => {
   reset();
 
@@ -227,6 +240,14 @@ test("a session closes its context when the pointer mode contradicts the viewpor
   await assert.rejects(
     () => openShotSession(options({ viewport: "mobile" })),
     /mobile context reports \(pointer: coarse\)=false, expected true/,
+  );
+  assert.equal(observed.closes, 1);
+
+  reset();
+  observed.forcedCoarse = false;
+  await assert.rejects(
+    () => openShotSession(options({ viewport: "mobile-short" })),
+    /mobile-short context reports \(pointer: coarse\)=false, expected true/,
   );
   assert.equal(observed.closes, 1);
 });

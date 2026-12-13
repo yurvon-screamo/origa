@@ -873,7 +873,7 @@
   display: block;
 }
 
-/* Row of action buttons (Windows; Linux .deb/.rpm/AUR; Android RuStore
+/* Row of action buttons (Windows; Linux .deb/.rpm; Android RuStore
    badge + .apk). Scoped sizing: .download-actions .btn (specificity 0,2,0)
    beats .btn's desktop media rule regardless of rule order, so every button
    in the row is the same size. */
