@@ -8,7 +8,7 @@
 
 | Реестр | Что хранит | Кто пишет |
 | --- | --- | --- |
-| `docs/ui-screenshots/shots/*.json` | скрины интерфейса (ADR-067) | `end2end/shots` (`npm run shots -- capture --upload`) |
+| `end2end/documentation/inventory.toml` | скрины интерфейса (ADR-067) | `end2end/shots` (`npm run shots -- capture --upload`) |
 | `docs/media/store-assets.json` | магазинные и маркетинговые ассеты (ADR-068) | `scripts/publish_media.py` |
 
 ## Зоны репозитория
@@ -27,7 +27,7 @@
 | `origa/src/ocr/ocr_example.jpg` | фикстура OCR-теста | да | `origa/src/ocr/tests.rs` |
 | `origa_ui/src/ui_components/kanji_drawing/test_kanji_med_spaced.svg` | фикстура парсера SVG | да | `origa_ui/src/ui_components/kanji_drawing/svg_parser.rs` |
 | `end2end/fixtures/standard_sample1.wav` | фикстура e2e и STT-теста | да | `end2end/bdd/steps/words.steps.ts`, `origa/src/stt/tests.rs` |
-| `docs/ui-screenshots/` | реестр скринов интерфейса: метаданные + ссылки на CDN | да (только метаданные) | `end2end/shots/`; маркетинг и дизайн — источник актуальных картинок |
+| `end2end/documentation/` | документационный контур скринов: инвентарь, README/Gherkin по фичам и PNG | да (только метаданные и кадры) | `end2end/shots/`; маркетинг и дизайн — источник актуальных картинок |
 | `end2end/shots/examiner/canary-fixtures/` | статическая canary-выборка экзаменатора: мутации кадра home (overlap/broken/clean) + манифест с sha256 | да | `end2end/shots/examiner/static.ts` (`exam-static --canary-only`, CI-джоба `examiner`); регенерация — `end2end/shots/examiner/canary-fixtures/generate.ts` |
 | `docs/store-screenshots/` | базовые кадры витрин по подпапкам сторов: App Store, Google Play, RuStore, Microsoft Store | да | `scripts/store_screenshots.py`; подготовка и диф PR |
 | `docs/media/store-assets.json` | реестр магазинных ассетов: ключи, хеши, происхождение | да | `scripts/publish_media.py` |
