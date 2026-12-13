@@ -512,4 +512,77 @@ mod tests {
             (0, 0, "い")
         );
     }
+
+    #[test]
+    fn annotate_live_corpus_today_group_uses_token_readings_not_greeting_entry() {
+        // Arrange: real corpus + real tokenizer; the slice-0 symptom row.
+        crate::corpus::real_dictionaries_or_skip!();
+        let dict = live_dict();
+
+        // Act
+        let spans = annotate_with_dict("今日は月曜日じゃありません。", &dict);
+
+        // Assert: the merged group 今日は follows the constituent token
+        // readings (キョウ+ハ) rendered over the group — never the greeting
+        // entry こんにちは (uwuwu#2259, owner decision 12.12.2026).
+        let today = spans
+            .iter()
+            .find(|s| s.text == "今日は")
+            .expect("今日は merged span");
+        assert_eq!(today.reading.as_deref(), Some("キョウハ"));
+        assert!(today.reading_spans.is_empty());
+    }
+
+    #[test]
+    fn annotate_live_corpus_tomorrow_in_sentence_uses_contextual_entry() {
+        // Arrange
+        crate::corpus::real_dictionaries_or_skip!();
+        let dict = live_dict();
+
+        // Act
+        let spans = annotate_with_dict("明日行きます。", &dict);
+
+        // Assert: in a sentence the tokenizer hint アス picks the あす
+        // entry over the frequency-first あした (uwuwu#2259 step 2a); the
+        // single-word path keeps あした (pinned at preferred_entry).
+        let ashita = spans.iter().find(|s| s.text == "明日").expect("明日 span");
+        assert_eq!(ashita.reading.as_deref(), Some("あす"));
+    }
+
+    #[test]
+    fn annotate_live_corpus_watashi_token_fallback_reading_is_contextual() {
+        // Arrange
+        crate::corpus::real_dictionaries_or_skip!();
+        let dict = live_dict();
+
+        // Act
+        let spans = annotate_with_dict("私は会社員です。", &dict);
+
+        // Assert: token 私 carries hint ワタクシ, which matches the
+        // わたくし entry exactly (step 2a) — so the sentence annotator
+        // renders わたくし, the token source the grammar front/answer
+        // pair now shares, instead of the dictionary-first わたし on one
+        // side and ワタクシ on the other (segment construction normalizes
+        // the script to katakana for the screen).
+        let watashi = spans.iter().find(|s| s.text == "私").expect("私 span");
+        assert_eq!(watashi.reading.as_deref(), Some("わたくし"));
+    }
+
+    #[test]
+    fn resolve_merged_without_hint_carries_no_reading() {
+        // No constituent token readings and no curated entry: the merged
+        // group carries no reading at all, never the guessed first entry
+        // (uwuwu#2259 step 3, merged branch).
+        let dict = fixture_dict("今日は|こんにちは|0:こん;1:にち\n");
+        let span = resolve_annotation(
+            InternalToken::Merged {
+                text: "今日は".to_string(),
+                reading_hint: None,
+            },
+            &dict,
+        );
+
+        assert_eq!(span.reading, None);
+        assert!(span.reading_spans.is_empty());
+    }
 }
