@@ -21,6 +21,18 @@
 -keep class com.google.mlkit.vision.text.japanese.** { *; }
 -keep class com.google.mlkit.vision.text.TextRecognition { *; }
 
+# SecureAuthKv (uwuwu#1903) and ShareBuffer are resolved from Rust over
+# JNI by class and method NAME (Class.forName + call_static_method in
+# secure_kv_android.rs / share_intake.rs); there are no static call
+# sites, so R8 strips/renames them in release builds (isMinifyEnabled=
+# true) — verified live in the release APK dex (SecureAuthKv present as
+# an empty shell, every auth_store call failing Backend fail-closed).
+# Keep both classes with all members against stripping and renaming;
+# DecryptException is mapped by name to AuthStoreError::Decrypt.
+-keep class net.uwuwu.origa.SecureAuthKv { *; }
+-keep class net.uwuwu.origa.SecureAuthKv$DecryptException { *; }
+-keep class net.uwuwu.origa.ShareBuffer { *; }
+
 # If your project uses WebView with JS, uncomment the following
 # and specify the fully qualified class name to the JavaScript interface
 # class:
