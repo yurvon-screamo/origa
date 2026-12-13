@@ -532,8 +532,7 @@ const KANJI_CHAR_PROBE =
 // Native gloss leaf: renders in the profile language (RU gloss by default,
 // VI diacritics / KO hangul after a language switch) — the body-text probe
 // target for the locale map (plan uwuwu#2118: RU/VI → Noto Sans, KO → KR).
-const KANJI_GLOSS_PROBE =
-  '[data-testid="kanji-card-item"] .kanji-card-answer';
+const KANJI_GLOSS_PROBE = '[data-testid="kanji-card-item"] .kanji-card-answer';
 
 Then("CJK шрифты загружены", async ({ page }) => {
   await expect(page.getByTestId("kanji-page")).toBeVisible();
@@ -544,16 +543,13 @@ Then("CJK шрифты загружены", async ({ page }) => {
   await expectCustomFont(page, KANJI_GLOSS_PROBE, "Noto Sans");
 });
 
-Given(
-  "пользователь выбрал вьетнамский язык интерфейса",
-  async ({ page }) => {
-    const profilePage = new ProfilePage(page);
-    await profilePage.goto();
-    await profilePage.selectLanguage("vietnamese");
-    await profilePage.waitForAutoSave();
-    await new KanjiPage(page).goto();
-  },
-);
+Given("пользователь выбрал вьетнамский язык интерфейса", async ({ page }) => {
+  const profilePage = new ProfilePage(page);
+  await profilePage.goto();
+  await profilePage.selectLanguage("vietnamese");
+  await profilePage.waitForAutoSave();
+  await new KanjiPage(page).goto();
+});
 
 Given("пользователь выбрал корейский язык интерфейса", async ({ page }) => {
   const profilePage = new ProfilePage(page);

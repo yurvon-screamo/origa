@@ -51,8 +51,7 @@ export function customFontRecord(
   familyName: string,
   options: CustomFontOptions = {},
 ): PlatformFontRecord | undefined {
-  const prefix =
-    options.prefixFamilies?.includes(familyName) ?? false;
+  const prefix = options.prefixFamilies?.includes(familyName) ?? false;
   return records.find(
     (r) =>
       (r.familyName === familyName ||
