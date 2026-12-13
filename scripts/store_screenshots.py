@@ -33,7 +33,6 @@ from copy import deepcopy
 
 from _store_screenshots_contract import (
     BASE_IMAGES_RELPATH,
-    CATALOG_RELPATH,
     MANIFEST_RELPATH,
     PROOFS_DIR,
     SCHEMA,
