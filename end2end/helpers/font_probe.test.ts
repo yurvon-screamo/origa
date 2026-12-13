@@ -40,6 +40,27 @@ describe("customFontRecord", () => {
     );
   });
 
+  it("prefixFamilies opt-in accepts a named-instance platform name", () => {
+    const records = [rec("Cormorant Garamond Light Light", true, 41)];
+    assert.equal(
+      customFontRecord(records, "Cormorant Garamond")?.glyphCount,
+      undefined,
+    );
+    assert.equal(
+      customFontRecord(records, "Cormorant Garamond", {
+        prefixFamilies: ["Cormorant Garamond"],
+      })?.glyphCount,
+      41,
+    );
+    // Exact families are unaffected: JP never stands in for Latin Noto Sans.
+    assert.equal(
+      customFontRecord([rec("Noto Sans JP", true, 7)], "Noto Sans", {
+        prefixFamilies: ["Cormorant Garamond"],
+      }),
+      undefined,
+    );
+  });
+
   it("assertCustomFont throws with the platform list on failure", () => {
     assert.throws(
       () =>

@@ -16,7 +16,7 @@
  * expected family. A probe that cannot fail is not evidence.
  */
 
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { waitForFontsReady } from "./wait.ts";
 
 export interface PlatformFontRecord {
@@ -29,6 +29,17 @@ interface PlatformFontsResponse {
   fonts?: PlatformFontRecord[];
 }
 
+export interface CustomFontOptions {
+  /**
+   * Families whose platform name is a named instance of the requested
+   * family (Cormorant Garamond Light reports "Cormorant Garamond Light
+   * Light"), matched by prefix. Exact-match families such as the Noto
+   * trio are never passed here — a prefix match would let JP stand in
+   * for the Latin face.
+   */
+  prefixFamilies?: readonly string[];
+}
+
 /**
  * Pure voting rule: the record for `familyName` counts as proof only when it
  * is a custom font that actually painted glyphs. Exact family match — the
@@ -38,9 +49,16 @@ interface PlatformFontsResponse {
 export function customFontRecord(
   records: PlatformFontRecord[],
   familyName: string,
+  options: CustomFontOptions = {},
 ): PlatformFontRecord | undefined {
+  const prefix =
+    options.prefixFamilies?.includes(familyName) ?? false;
   return records.find(
-    (r) => r.familyName === familyName && r.isCustomFont && r.glyphCount > 0,
+    (r) =>
+      (r.familyName === familyName ||
+        (prefix && r.familyName.startsWith(familyName))) &&
+      r.isCustomFont &&
+      r.glyphCount > 0,
   );
 }
 
@@ -53,8 +71,9 @@ export function assertCustomFont(
   records: PlatformFontRecord[],
   familyName: string,
   context: string,
+  options: CustomFontOptions = {},
 ): void {
-  if (!customFontRecord(records, familyName)) {
+  if (!customFontRecord(records, familyName, options)) {
     const seen = records
       .map(
         (r) =>
@@ -77,14 +96,10 @@ const PROBE_RETRY_MS = 200;
  * then fails loudly: an empty result after the wait is an error, never a
  * silent pass.
  */
-export async function platformFontsForNode(
+async function queryPlatformFonts(
   page: Page,
   selector: string,
 ): Promise<PlatformFontRecord[]> {
-  const locator = page.locator(selector).first();
-  await locator.waitFor({ state: "visible" });
-  await waitForFontsReady(page);
-
   const session = await page.context().newCDPSession(page);
   try {
     await session.send("DOM.enable");
@@ -117,6 +132,40 @@ export async function platformFontsForNode(
   }
 }
 
+export async function platformFontsForNode(
+  page: Page,
+  selector: string,
+): Promise<PlatformFontRecord[]> {
+  const locator = page.locator(selector).first();
+  await locator.waitFor({ state: "visible" });
+  await waitForFontsReady(page);
+  return queryPlatformFonts(page, selector);
+}
+
+/**
+ * Same probe addressed by a Playwright locator (text engines, chained
+ * filters) instead of CSS: the node is tagged with a temporary attribute
+ * the CDP query can find, then untagged. The tag is removed even on
+ * failure so a later probe never sees a stale mark.
+ */
+export async function platformFontsForLocator(
+  page: Page,
+  locator: Locator,
+): Promise<PlatformFontRecord[]> {
+  const target = locator.first();
+  await target.waitFor({ state: "visible" });
+  await waitForFontsReady(page);
+  const attr = "data-font-probe-target";
+  await target.evaluate((el, name) => el.setAttribute(name, "1"), attr);
+  try {
+    return await queryPlatformFonts(page, `[${attr}="1"]`);
+  } finally {
+    await target
+      .evaluate((el, name) => el.removeAttribute(name), attr)
+      .catch(() => undefined);
+  }
+}
+
 /**
  * Full probe assertion: the node at `selector` was painted by a loaded
  * custom webfont of family `familyName`. Returns the records for callers
@@ -127,8 +176,21 @@ export async function expectCustomFont(
   page: Page,
   selector: string,
   familyName: string,
+  options: CustomFontOptions = {},
 ): Promise<PlatformFontRecord[]> {
   const records = await platformFontsForNode(page, selector);
-  assertCustomFont(records, familyName, `"${selector}"`);
+  assertCustomFont(records, familyName, `"${selector}"`, options);
+  return records;
+}
+
+/** Locator-addressed twin of {@link expectCustomFont}. */
+export async function expectCustomFontForLocator(
+  page: Page,
+  locator: Locator,
+  familyName: string,
+  options: CustomFontOptions = {},
+): Promise<PlatformFontRecord[]> {
+  const records = await platformFontsForLocator(page, locator);
+  assertCustomFont(records, familyName, "locator target", options);
   return records;
 }

@@ -25,6 +25,11 @@
  */
 import { chromium } from "playwright-core";
 
+import {
+  customFontRecord,
+  platformFontsForNode,
+} from "../helpers/font_probe.ts";
+
 const BASE = process.env.LANDING_BASE_URL || "http://127.0.0.1:3000";
 
 const failures = [];
@@ -39,45 +44,13 @@ async function fontsReady(page) {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
-async function platformFonts(page, selector) {
-  const session = await page.context().newCDPSession(page);
-  try {
-    await session.send("DOM.enable");
-    await session.send("CSS.enable");
-    for (let attempt = 0; attempt < 25; attempt++) {
-      const { root } = await session.send("DOM.getDocument");
-      const { nodeId } = await session.send("DOM.querySelector", {
-        nodeId: root.nodeId,
-        selector,
-      });
-      if (!nodeId) return null;
-      const { fonts } = await session.send("CSS.getPlatformFontsForNode", {
-        nodeId,
-      });
-      if (fonts.length > 0) return fonts;
-      await page.waitForTimeout(200);
-    }
-    return [];
-  } finally {
-    await session.detach().catch(() => {});
-  }
-}
+// Cormorant's static Light file reports the named-instance platform name
+// "Cormorant Garamond Light Light" — the heading check opts into the
+// shared helper's prefix rule for that family only; Noto families stay
+// exact ("Noto Sans JP" must never stand in for "Noto Sans").
+const CORMORANT_PREFIX = { prefixFamilies: ["Cormorant Garamond"] };
 
-// Exact family match, except Cormorant: its static Light file reports the
-// named-instance platform name "Cormorant Garamond Light Light", so the
-// heading check matches by prefix. Noto families stay exact — "Noto Sans
-// JP" must never stand in for "Noto Sans".
-const custom = (records, family) =>
-  records?.find(
-    (r) =>
-      (r.familyName === family ||
-        (family === "Cormorant Garamond" &&
-          r.familyName.startsWith("Cormorant Garamond"))) &&
-      r.isCustomFont &&
-      r.glyphCount > 0,
-  );
-
-async function expectFont(page, selector, family, label) {
+async function expectFont(page, selector, family, label, options = {}) {
   const loc = page.locator(selector).first();
   if ((await loc.count()) === 0) {
     check(label, false, `no node matches ${selector}`);
@@ -86,8 +59,8 @@ async function expectFont(page, selector, family, label) {
   await loc.scrollIntoViewIfNeeded();
   await loc.waitFor({ state: "visible" });
   await fontsReady(page);
-  const records = await platformFonts(page, selector);
-  const hit = custom(records, family);
+  const records = await platformFontsForNode(page, selector);
+  const hit = customFontRecord(records, family, options);
   check(
     label,
     Boolean(hit),
@@ -208,6 +181,7 @@ try {
     ".home-hero__title",
     "Cormorant Garamond",
     "[vi] heading -> Cormorant Garamond",
+    CORMORANT_PREFIX,
   );
   check(
     "[vi] heading has no system-fallback record",
@@ -224,10 +198,10 @@ try {
     .first()
     .waitFor({ state: "visible" });
   await fontsReady(neg);
-  const negRecords = await platformFonts(neg, ".home-hero__subtitle");
+  const negRecords = await platformFontsForNode(neg, ".home-hero__subtitle");
   check(
     "negative control: aborted landing fonts -> no custom Noto Sans",
-    !custom(negRecords, "Noto Sans"),
+    !customFontRecord(negRecords, "Noto Sans"),
     JSON.stringify(negRecords),
   );
   await neg.close();
