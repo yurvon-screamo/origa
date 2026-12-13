@@ -56,7 +56,10 @@ test("a conflicting proof verdict is refused before any write", async () => {
     git("config", "user.name", "Capture Test");
     git("config", "user.email", "capture@test.local");
     const key = "home--home--desktop--ru-RU";
-    const frameDir = join(root, "end2end/documentation/features/home/screenshots");
+    const frameDir = join(
+      root,
+      "end2end/documentation/features/home/screenshots",
+    );
     await mkdir(frameDir, { recursive: true });
     const baseline = minimalPng(1, 1);
     await writeFile(join(frameDir, `${key}.png`), baseline);
@@ -109,7 +112,10 @@ test("run entries from another commit are refused before any write", async () =>
     git("config", "user.name", "Capture Test");
     git("config", "user.email", "capture@test.local");
     const key = "home--home--desktop--ru-RU";
-    const frameDir = join(root, "end2end/documentation/features/home/screenshots");
+    const frameDir = join(
+      root,
+      "end2end/documentation/features/home/screenshots",
+    );
     await mkdir(frameDir, { recursive: true });
     await writeFile(join(frameDir, `${key}.png`), minimalPng(1, 1));
     git("add", "end2end");
@@ -161,7 +167,10 @@ test("capture against a base rewrites only the changed frame and proof", async (
     git("config", "user.name", "Capture Test");
     git("config", "user.email", "capture@test.local");
     const key = "home--home--desktop--ru-RU";
-    const frameDir = join(root, "end2end/documentation/features/home/screenshots");
+    const frameDir = join(
+      root,
+      "end2end/documentation/features/home/screenshots",
+    );
     const proofPath = "docs/store-screenshots/proofs/issue-2182.json";
     await mkdir(frameDir, { recursive: true });
     await writeFile(join(frameDir, `${key}.png`), minimalPng(1, 1));

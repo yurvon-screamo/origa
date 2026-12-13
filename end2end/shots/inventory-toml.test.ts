@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { parseInventoryToml, serializeInventoryToml } from "./inventory-toml.ts";
+import {
+  parseInventoryToml,
+  serializeInventoryToml,
+} from "./inventory-toml.ts";
 
 /** The strict TOML subset parser: anything outside the canonical form is a
  * loud error naming the line, so a hand edit cannot rot silently (#1844). */
@@ -40,23 +43,41 @@ test("parses the canonical subset and serializes it back byte-for-byte", () => {
 });
 
 test("a duplicate key is an error naming the line", () => {
-  const broken = MINIMAL.replace('title = "Главный экран"', 'title = "Главный экран"\ntitle = "Ещё"');
-  assert.throws(() => parseInventoryToml(broken), /inventory\.toml:9: duplicate key title/);
+  const broken = MINIMAL.replace(
+    'title = "Главный экран"',
+    'title = "Главный экран"\ntitle = "Ещё"',
+  );
+  assert.throws(
+    () => parseInventoryToml(broken),
+    /inventory\.toml:9: duplicate key title/,
+  );
 });
 
 test("an unknown key is an error naming the line", () => {
-  const broken = MINIMAL.replace('preset = "fresh"', 'preset = "fresh"\nunknownKey = "x"');
-  assert.throws(() => parseInventoryToml(broken), /inventory\.toml:12: unknown key unknownKey/);
+  const broken = MINIMAL.replace(
+    'preset = "fresh"',
+    'preset = "fresh"\nunknownKey = "x"',
+  );
+  assert.throws(
+    () => parseInventoryToml(broken),
+    /inventory\.toml:12: unknown key unknownKey/,
+  );
 });
 
 test("an unterminated string is an error naming the line", () => {
-  const broken = MINIMAL.replace('title = "Главный экран"', 'title = "Главный экран');
-  assert.throws(() => parseInventoryToml(broken), /inventory\.toml:8: unterminated string/);
+  const broken = MINIMAL.replace(
+    'title = "Главный экран"',
+    'title = "Главный экран',
+  );
+  assert.throws(
+    () => parseInventoryToml(broken),
+    /inventory\.toml:8: unterminated string/,
+  );
 });
 
 test("an unknown section is an error", () => {
   assert.throws(
-    () => parseInventoryToml("[[things]]\nid = \"x\"\n"),
+    () => parseInventoryToml('[[things]]\nid = "x"\n'),
     /inventory\.toml:1: unknown section things/,
   );
 });
@@ -70,7 +91,10 @@ uploadedSha256 = "12345678"
 uploadedAt = "2026-12-14T00:00:00.000Z"
 `;
   const parsed = parseInventoryToml(withPublished);
-  assert.equal(parsed.states[0]?.published[0]?.frame, "home--home--desktop--ru-RU");
+  assert.equal(
+    parsed.states[0]?.published[0]?.frame,
+    "home--home--desktop--ru-RU",
+  );
   assert.equal(serializeInventoryToml(parsed), withPublished);
 });
 

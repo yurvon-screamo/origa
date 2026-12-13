@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-import { descriptors } from "../inventory.gen.ts";
+import { descriptors } from "../inventory.generated.ts";
 import type { ShotScenario } from "../scenario.ts";
 
 /**

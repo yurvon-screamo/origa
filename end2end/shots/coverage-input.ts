@@ -1,10 +1,10 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { listDescriptors } from "./inventory.gen.ts";
+import { listDescriptors } from "./inventory.generated.ts";
 import { repoRoot } from "./config.ts";
 import { parseRoutePatterns } from "./coverage-checks.ts";
-import { inventory } from "./inventory.gen.ts";
+import { inventory } from "./inventory.generated.ts";
 import type { StaticCheckInput } from "./coverage-types.ts";
 
 /** One source of the static-check input for the CLI and the unit suite. */

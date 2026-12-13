@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { descriptors, listDescriptors } from "./inventory.gen.ts";
+import { descriptors, listDescriptors } from "./inventory.generated.ts";
 import { PRESET_IDS } from "./presets/registry.ts";
 
 test("every inventory entry is addressed by its own id", () => {

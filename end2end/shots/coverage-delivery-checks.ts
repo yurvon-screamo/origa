@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 
 import { matchesScreen } from "./coverage-checks.ts";
-import { inventory } from "./inventory.gen.ts";
+import { inventory } from "./inventory.generated.ts";
 import {
   readProof,
   readPngSize,
@@ -84,11 +84,7 @@ function checkBytes(
   }
 }
 
-function checkLink(
-  entry: FrameEntry,
-  name: string,
-  problems: string[],
-): void {
+function checkLink(entry: FrameEntry, name: string, problems: string[]): void {
   if (entry.url === null) {
     if (entry.uploadedSha256 !== null) {
       problems.push(`unpublished frame claims a hash: ${name}`);

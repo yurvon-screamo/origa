@@ -1,7 +1,7 @@
 import { waitForFontsReady, waitForVisible } from "../../helpers/wait.ts";
 import { gotoWordsRoute } from "../words-route.ts";
 
-import { descriptors } from "../inventory.gen.ts";
+import { descriptors } from "../inventory.generated.ts";
 import type { ShotScenario } from "../scenario.ts";
 
 /**

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { descriptors } from "./inventory.gen.ts";
-import { inventory } from "./inventory.gen.ts";
+import { descriptors } from "./inventory.generated.ts";
+import { inventory } from "./inventory.generated.ts";
 
 /**
  * The originally unreachable rows. A silent flip of one of them would

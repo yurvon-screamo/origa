@@ -56,4 +56,4 @@ jobs:
 
             - name: Verify the generated inventory projection is fresh
               working-directory: end2end
-              run: node scripts/shots.ts gen-inventory && git diff --exit-code -- shots/inventory.gen.ts
+              run: node scripts/shots.ts gen-inventory && git diff --exit-code -- shots/inventory.generated.ts

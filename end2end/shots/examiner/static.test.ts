@@ -167,7 +167,9 @@ test("selectFrames filters by file basename and shards by scenario", () => {
     }),
   ];
   const byFile = selectFrames(frames, {
-    files: ["end2end/documentation/features/misc/screenshots/b-scenario--s1--desktop--ru-RU.png"],
+    files: [
+      "end2end/documentation/features/misc/screenshots/b-scenario--s1--desktop--ru-RU.png",
+    ],
   });
   assert.deepEqual(
     byFile.map((f) => f.scenario),

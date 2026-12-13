@@ -64,10 +64,7 @@ export function registryImagePath(
 }
 
 /** Converts a registry entry to a static frame. */
-export function registryFrame(
-  entry: FrameEntry,
-  docDir: string,
-): StaticFrame {
+export function registryFrame(entry: FrameEntry, docDir: string): StaticFrame {
   return {
     scenario: entry.scenario,
     screen: entry.screen,
