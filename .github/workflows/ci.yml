@@ -363,7 +363,6 @@ jobs:
                       tauri:
                           - tauri/**
                           - tauri-plugin-aswebauth/**
-                          - packaging/**
                       e2e:
                           - end2end/**
                       examiner:
@@ -714,6 +713,42 @@ jobs:
                       exit 1
                       ;;
                   esac
+
+            - name: No retired package-channel promise
+              # Task 975: a published Arch package channel for this app
+              # never existed, so every surface that promised it was
+              # retired. This step pins the class, not one file: the
+              # retired channel word (word match, text files only) may
+              # not return anywhere except data (the Whisper tokenizer
+              # vocabulary) and history (ADR-064, which records why the
+              # channel died), and the retired package name may appear
+              # only as the local package name of the documented
+              # rpm-to-pacman procedure in the README locales and the
+              # release-notes template — never as a published channel.
+              # A future mention needs a deliberate allowlist edit here,
+              # in review, not a silent doc line. The two search tokens
+              # are assembled at runtime (printf pieces) so this step
+              # does not match itself in ci.yml — keep it that way.
+              run: |
+                  set -o pipefail
+                  word_token="$(printf 'au''r')"
+                  name_token="$(printf 'origa''-bin')"
+                  set +e
+                  word_hits="$(git grep -I -n -w -i "$word_token" -- . ':!tauri/resources/whisper/tokenizer.json' ':!docs/decisions/ADR-064-flatpak-linux-distribution.md')"
+                  word_code=$?
+                  name_hits="$(git grep -I -n -i "$name_token" -- . ':!README.md' ':!README.ru.md' ':!README.ko.md' ':!README.vi.md' ':!.github/workflows/tauri.yml' ':!tauri/resources/whisper/tokenizer.json')"
+                  name_code=$?
+                  set -e
+                  if [ "$word_code" -gt 1 ] || [ "$name_code" -gt 1 ]; then
+                      echo "::error::Retired-channel checker failed (git grep exit word=$word_code name=$name_code) — the gate cannot verify this tree. Fix the checker; do not skip it."
+                      exit 1
+                  fi
+                  if [ "$word_code" -eq 0 ] || [ "$name_code" -eq 0 ]; then
+                      echo "::error::A retired package channel may not be promised again (task 975): its word may not return outside history/data; its package name may appear only as the local name of the rpm-to-pacman procedure in README locales and the release-notes template. Offenders:"
+                      printf '%s\n' "$word_hits" "$name_hits"
+                      exit 1
+                  fi
+                  exit 0
 
     lint:
         name: Lint

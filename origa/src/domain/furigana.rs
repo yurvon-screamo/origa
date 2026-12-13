@@ -175,7 +175,7 @@ fn token_to_furigana_segment(
     }
 }
 
-fn spans_to_segments(
+pub(crate) fn spans_to_segments(
     spans: Vec<AnnotatedSpan>,
     known_kanji: &HashSet<char>,
 ) -> Vec<FuriganaSegment> {

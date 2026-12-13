@@ -50,6 +50,49 @@ def git_show_bytes(root: Path, ref: str, relpath: str) -> bytes | None:
     return result.stdout
 
 
+def object_present(root: Path, commit: str) -> bool:
+    """Whether a commit object exists in this checkout (ancestry-free)."""
+    result = subprocess.run(
+        ["git", "-C", str(root), "cat-file", "-e", f"{commit}^{{commit}}"],
+        capture_output=True,
+    )
+    return result.returncode == 0
+
+
+def git_show_text(root: Path, ref: str, relpath: str) -> str | None:
+    """Read a text file from a ref; only an absent file is None."""
+    data = git_show_bytes(root, ref, relpath)
+    return None if data is None else data.decode("utf-8")
+
+
+def diff_paths_between(root: Path, anchor: str, head: str = "HEAD") -> set[str]:
+    """Paths differing between two trees, renames counted by both names.
+
+    Two-tree diff on purpose: a squash-merged capture commit need not be an
+    ancestor of HEAD, so the merge-base range forms used elsewhere would
+    silently miss the comparison.
+    """
+    raw = git(root, "diff", "--name-status", "-z", "--find-renames", anchor, head)
+    if not raw:
+        return set()
+    tokens = raw.split("\0")
+    paths: set[str] = set()
+    index = 0
+    while index < len(tokens):
+        status = tokens[index]
+        index += 1
+        if not status:
+            continue
+        if status[0] in ("R", "C"):
+            paths.add(tokens[index])
+            paths.add(tokens[index + 1])
+            index += 2
+        else:
+            paths.add(tokens[index])
+            index += 1
+    return paths
+
+
 def git_show_json(root: Path, ref: str, relpath: str) -> dict | None:
     """Read a JSON file from a ref; only an absent file is None.
 

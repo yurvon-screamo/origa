@@ -42,6 +42,7 @@ from _store_screenshots_contract import (
     png_size,
     proof_issues,
     read_json,
+    reproducibility_issues,
     sha256_of,
     validate,
     write_json,
@@ -308,6 +309,7 @@ def check(root: Path, base: str) -> list[str]:
         validate(root)
         + gate_issues(changed)
         + proof_issues(root, base, changed, deleted)
+        + reproducibility_issues(root)
     )
 
 

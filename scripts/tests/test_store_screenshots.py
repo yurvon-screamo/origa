@@ -224,6 +224,33 @@ def _git_root(tmp_path: Path) -> Path:
     git("config", "user.email", "proof@test.local")
     git("add", "docs")
     git("commit", "-q", "-m", "base")
+    # The reproducibility gate (task #2306) reads the manifest commit as a
+    # real tree: point the carrier at the base commit just created.
+    anchor = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    for frame in (frame_a, frame_b):
+        path = root / ss.SHOT_REGISTRY_RELPATH / f"{frame}.json"
+        shot = ss.read_json(path)
+        shot["commit"] = anchor
+        ss.write_json(path, shot)
+    manifest_path = root / ss.MANIFEST_RELPATH
+    manifest = ss.read_json(manifest_path)
+    for entry in manifest["entries"]:
+        entry["commit"] = anchor
+    ss.write_json(manifest_path, manifest)
+    updated = [
+        ss.read_json(root / ss.SHOT_REGISTRY_RELPATH / f"{frame}.json")
+        for frame in (frame_a, frame_b)
+    ]
+    (root / contract.SHOT_INDEX_RELPATH).write_text(
+        contract.render_index(updated), encoding="utf-8"
+    )
+    git("add", "docs")
+    git("commit", "-q", "-m", "anchor")
     return root
 
 
@@ -813,10 +840,21 @@ def test_check_accepts_a_ui_pr_with_a_new_proof_after_an_old_one_is_deleted(
         frame: {"changed": False, "pixelDigest": "d" * 64}
         for frame in ("one--one--mobile--ru-RU", "two--two--mobile--ru-RU")
     }
-    new = _write_proof(root, base, verdicts, scope="full", suffix=2)
     (root / "origa_ui").mkdir(exist_ok=True)
     (root / "origa_ui/src.rs").write_text("// ui\n", encoding="utf-8")
-    _commit_all(root, "ui change with proof")
+    _commit_all(root, "ui change")
+    # The capture ran at the commit above; the proof lands on top of it.
+    new = _write_proof(root, base, verdicts, scope="full", suffix=2)
+    proof_path = root / new
+    proof = ss.read_json(proof_path)
+    proof["captureCommit"] = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    ss.write_json(proof_path, proof)
+    _commit_all(root, "proof")
     assert ss.check(root, base) == []
     assert new != old
 
@@ -1206,3 +1244,460 @@ def test_a_bad_ref_is_a_git_error_not_an_absent_file(tmp_path: Path) -> None:
 def test_the_tracked_store_folder_is_valid() -> None:
     """The real carrier must stay consistent after any merge."""
     assert ss.validate(ss.repo_root()) == []
+
+
+# --- Reproducibility gate (task #2306) --------------------------------------
+
+
+def _write_files(root: Path, files: dict[str, str]) -> None:
+    for relpath, text in files.items():
+        path = root / relpath
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+
+def _point_carrier_at(root: Path, commit: str) -> str:
+    """Point shot registry and manifest at a real commit and commit that."""
+    frames = ("one--one--mobile--ru-RU", "two--two--mobile--ru-RU")
+    shots = []
+    for frame in frames:
+        path = root / ss.SHOT_REGISTRY_RELPATH / f"{frame}.json"
+        shot = ss.read_json(path)
+        shot["commit"] = commit
+        ss.write_json(path, shot)
+        shots.append(shot)
+    manifest_path = root / ss.MANIFEST_RELPATH
+    manifest = ss.read_json(manifest_path)
+    for entry in manifest["entries"]:
+        entry["commit"] = commit
+    ss.write_json(manifest_path, manifest)
+    (root / contract.SHOT_INDEX_RELPATH).write_text(
+        contract.render_index(shots), encoding="utf-8"
+    )
+    return _commit_all(root, "point carrier")
+
+
+def _repro_root(tmp_path: Path) -> tuple[Path, str]:
+    """A git carrier plus a two-scenario harness, anchored at the harness."""
+    root = _git_root(tmp_path)
+    _write_files(
+        root,
+        {
+            "end2end/shots/catalog.ts": (
+                'import type { PresetId } from "./presets/registry.ts";\n'
+                "export const descriptors = {\n"
+                '  one: { id: "one", preset: "p-one" },\n'
+                '  two: { id: "two", preset: "p-two" },\n'
+                "};\n"
+            ),
+            "end2end/scripts/shots.ts": (
+                'import "../shots/session.ts";\nimport "../shots/scenarios/index.ts";\n'
+            ),
+            "end2end/shots/session.ts": 'import "./helper.ts";\n',
+            "end2end/shots/helper.ts": (
+                'import { OnboardingPage } from "../pages";\n'
+                "export const helper = OnboardingPage;\n"
+            ),
+            "end2end/shots/scenarios/one.ts": (
+                'import { descriptors } from "../catalog.ts";\n'
+                "export const oneScenario = descriptors.one;\n"
+            ),
+            "end2end/shots/scenarios/two.ts": "export const twoScenario = 2;\n",
+            "end2end/shots/scenarios/index.ts": (
+                'import "./one.ts";\nimport "./two.ts";\n'
+            ),
+            "end2end/shots/presets/p-one.ts": (
+                'import "../../pages/one.page.ts";\nexport const pOne = 1;\n'
+            ),
+            "end2end/shots/presets/p-two.ts": "export const pTwo = 2;\n",
+            "end2end/shots/presets/index.ts": "export const presets = {};\n",
+            "end2end/shots/presets/registry.ts": (
+                'export type PresetId = "p-one" | "p-two";\n'
+            ),
+            "end2end/pages/one.page.ts": "export const onePage = 1;\n",
+            "end2end/pages/index.ts": (
+                'export { OnboardingPage } from "./onboarding.page";\n'
+                'export { HomePage } from "./home.page";\n'
+            ),
+            "end2end/pages/onboarding.page.ts": (
+                'import { BasePage } from "./base.page";\n'
+                "export const OnboardingPage = BasePage;\n"
+            ),
+            "end2end/pages/home.page.ts": "export const HomePage = 1;\n",
+            "end2end/pages/base.page.ts": "export const BasePage = 0;\n",
+        },
+    )
+    harness = _commit_all(root, "harness")
+    return root, _point_carrier_at(root, harness)
+
+
+def _write_repro_proof(
+    root: Path, capture: str, captured_at: str, name: str = "issue-2306"
+) -> str:
+    relpath = f"docs/store-screenshots/proofs/{name}.json"
+    frames = {
+        frame: {"changed": False, "pixelDigest": "d" * 64}
+        for frame in ("one--one--mobile--ru-RU", "two--two--mobile--ru-RU")
+    }
+    ss.write_json(
+        root / relpath,
+        {
+            "schema": 1,
+            "scope": "full",
+            "captureCommit": capture,
+            "baseCommit": capture,
+            "capturedAt": captured_at,
+            "frames": frames,
+        },
+    )
+    return relpath
+
+
+def test_reproducibility_is_clean_on_a_fresh_carrier(tmp_path: Path) -> None:
+    root, _ = _repro_root(tmp_path)
+    assert contract.reproducibility_issues(root) == []
+
+
+def test_a_preset_change_after_the_anchor_is_red(tmp_path: Path) -> None:
+    """The #2171 instance: preset changed, PR diff never touched the slot."""
+    root, _ = _repro_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    path = root / "end2end/shots/presets/p-one.ts"
+    path.write_text(path.read_text(encoding="utf-8") + "// changed\n", encoding="utf-8")
+    _commit_all(root, "preset change")
+    issues = contract.reproducibility_issues(root)
+    assert any("app-store/one" in issue and "p-one.ts" in issue for issue in issues)
+    assert not any("app-store/two" in issue for issue in issues)
+    assert any("not reproducible" in issue for issue in ss.check(root, base))
+
+
+def test_a_helper_reached_only_through_session_is_an_input(tmp_path: Path) -> None:
+    root, _ = _repro_root(tmp_path)
+    path = root / "end2end/shots/helper.ts"
+    path.write_text("export const helper = 2;\n", encoding="utf-8")
+    _commit_all(root, "helper change")
+    issues = contract.reproducibility_issues(root)
+    assert any("app-store/one" in issue for issue in issues)
+    assert any("app-store/two" in issue for issue in issues)
+
+
+def test_resolve_candidates_cover_directory_imports() -> None:
+    assert contract._resolve_candidates(
+        "end2end/helpers/onboarding.ts", "../pages"
+    ) == ["end2end/pages.ts", "end2end/pages/index.ts"]
+    assert contract._resolve_candidates(
+        "end2end/shots/scenarios/words.ts", "../catalog.ts"
+    ) == ["end2end/shots/catalog.ts"]
+    assert contract._resolve_candidates(
+        "end2end/pages/home.page.ts", "./base.page"
+    ) == ["end2end/pages/base.page.ts", "end2end/pages/base.page/index.ts"]
+    assert contract._resolve_candidates("end2end/shots/x.ts", "@playwright/test") == []
+
+
+def test_a_page_object_via_directory_import_is_an_input(tmp_path: Path) -> None:
+    """Live shape: helper imports `../pages`; the barrel re-exports expand."""
+    root, _ = _repro_root(tmp_path)
+    path = root / "end2end/pages/onboarding.page.ts"
+    path.write_text(
+        'import { BasePage } from "./base.page";\n'
+        "export const OnboardingPage = BasePage + 1;\n",
+        encoding="utf-8",
+    )
+    _commit_all(root, "page object change")
+    issues = contract.reproducibility_issues(root)
+    assert any(
+        "app-store/one" in issue and "onboarding.page.ts" in issue for issue in issues
+    )
+    assert any(
+        "app-store/two" in issue and "onboarding.page.ts" in issue for issue in issues
+    )
+
+
+def test_live_closures_include_page_objects() -> None:
+    """Live tree pin: directory imports reach page objects for six scenarios.
+
+    onboarding-steps captures through the raw Page API: its scenario and
+    preset import no page object, so its closure honestly has none.
+    """
+    root = ss.repo_root()
+    cache: dict = {}
+    text = contract._cached_text(root, "HEAD", contract.END2END_CATALOG, cache)
+    for scenario in (
+        "home",
+        "words",
+        "kanji",
+        "grammar-page",
+        "lesson-example",
+        "sets",
+    ):
+        preset = contract.preset_id(text, scenario)
+        closure = contract._import_closure(
+            root, "HEAD", contract._slot_starts(scenario, preset), cache
+        )
+        assert "end2end/pages/onboarding.page.ts" in closure, scenario
+    preset = contract.preset_id(text, "onboarding-steps")
+    closure = contract._import_closure(
+        root, "HEAD", contract._slot_starts("onboarding-steps", preset), cache
+    )
+    assert not any(path.startswith("end2end/pages/") for path in closure)
+
+
+def test_a_neighbour_scenario_change_stays_out_of_the_closure(
+    tmp_path: Path,
+) -> None:
+    root, _ = _repro_root(tmp_path)
+    path = root / "end2end/shots/scenarios/two.ts"
+    path.write_text("export const twoScenario = 3;\n", encoding="utf-8")
+    _commit_all(root, "two change")
+    issues = contract.reproducibility_issues(root)
+    assert any("app-store/two" in issue for issue in issues)
+    assert not any("app-store/one" in issue for issue in issues)
+
+
+def test_a_barrel_change_is_an_input_for_every_slot(tmp_path: Path) -> None:
+    root, _ = _repro_root(tmp_path)
+    path = root / "end2end/shots/scenarios/index.ts"
+    path.write_text(path.read_text(encoding="utf-8") + "// barrel\n", encoding="utf-8")
+    _commit_all(root, "barrel change")
+    issues = contract.reproducibility_issues(root)
+    assert any("app-store/one" in issue for issue in issues)
+    assert any("app-store/two" in issue for issue in issues)
+
+
+def test_a_visual_core_change_is_red(tmp_path: Path) -> None:
+    root, _ = _repro_root(tmp_path / "visual")
+    _write_files(root, {"origa/src/lib.rs": "pub fn x() {}\n"})
+    _commit_all(root, "core change")
+    issues = contract.reproducibility_issues(root)
+    assert any("app-store/one" in issue for issue in issues)
+
+
+def test_a_nonvisual_core_change_is_clean(tmp_path: Path) -> None:
+    root, _ = _repro_root(tmp_path / "nonvisual")
+    _write_files(root, {"origa/tests/it.rs": "// test\n"})
+    _commit_all(root, "core test change")
+    assert contract.reproducibility_issues(root) == []
+
+
+def test_is_visual_input_table() -> None:
+    assert contract.is_visual_input("origa_ui/src/a.rs")
+    assert contract.is_visual_input("origa/src/lib.rs")
+    assert not contract.is_visual_input("origa/tests/it.rs")
+    assert not contract.is_visual_input("origa/README.md")
+    assert not contract.is_visual_input("origa/src/x_test.rs")
+    assert not contract.is_visual_input("end2end/shots/scenarios/one.ts")
+    assert not contract.is_visual_input("scripts/store_screenshots.py")
+
+
+def test_a_proof_anchor_shifts_past_an_input_change(tmp_path: Path) -> None:
+    root, _ = _repro_root(tmp_path)
+    path = root / "end2end/shots/presets/p-one.ts"
+    path.write_text(path.read_text(encoding="utf-8") + "// changed\n", encoding="utf-8")
+    capture = _commit_all(root, "preset change")
+    assert any(
+        "app-store/one" in issue for issue in contract.reproducibility_issues(root)
+    )
+    _write_repro_proof(root, capture, "2026-12-14T00:00:00Z")
+    _commit_all(root, "proof")
+    assert contract.reproducibility_issues(root) == []
+
+
+def test_an_unreachable_anchor_with_same_inputs_is_clean(tmp_path: Path) -> None:
+    """NFT-2: ancestry is not the anchor; identical inputs are."""
+    root, anchor_head = _repro_root(tmp_path)
+    git = lambda *args: subprocess.run(  # noqa: E731
+        ["git", "-C", str(root), *args], check=True, capture_output=True
+    )
+    git("checkout", "-q", "-b", "side", anchor_head)
+    _write_files(root, {"docs/side.txt": "side\n"})
+    side = _commit_all(root, "side")
+    git("checkout", "-q", "master")
+    assert (
+        subprocess.run(
+            ["git", "-C", str(root), "merge-base", "--is-ancestor", side, "HEAD"]
+        ).returncode
+        != 0
+    )
+    _write_repro_proof(root, side, "2026-12-14T00:00:00Z")
+    _commit_all(root, "proof")
+    assert contract.reproducibility_issues(root) == []
+
+
+def test_an_absent_proof_anchor_falls_back_to_the_manifest(tmp_path: Path) -> None:
+    root, _ = _repro_root(tmp_path)
+    _write_repro_proof(root, "e" * 40, "2026-12-14T00:00:00Z")
+    _commit_all(root, "squash-merged proof")
+    assert contract.reproducibility_issues(root) == []
+
+
+def test_all_anchors_absent_is_a_loud_finding(tmp_path: Path) -> None:
+    root, _ = _repro_root(tmp_path)
+    _point_carrier_at(root, "e" * 40)
+    issues = contract.reproducibility_issues(root)
+    assert any("no anchor commit" in issue for issue in issues)
+
+
+def test_slot_anchor_orders_proofs_totally_and_falls_back(tmp_path: Path) -> None:
+    root, _ = _repro_root(tmp_path)
+    head = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    frame = "one--one--mobile--ru-RU"
+
+    def proof(captured_at: str, commit: str) -> dict:
+        return {
+            "capturedAt": captured_at,
+            "captureCommit": commit,
+            "frames": {frame: {}},
+        }
+
+    proofs = [
+        (
+            "docs/store-screenshots/proofs/a.json",
+            proof("2026-12-13T00:00:00Z", "e" * 40),
+        ),
+        ("docs/store-screenshots/proofs/b.json", proof("2026-12-14T00:00:00Z", head)),
+    ]
+    assert contract.slot_anchor(root, frame, "f" * 40, proofs) == head
+    # Latest proof absent: the manifest fallback wins when present.
+    assert contract.slot_anchor(root, frame, head, proofs[:1]) == head
+    # Nothing present at all: no anchor.
+    assert contract.slot_anchor(root, frame, "f" * 40, proofs[:1]) is None
+    # Equal capturedAt: captureCommit descending decides.
+    other = "d" * 40
+    _write_files(root, {"docs/note.txt": "x\n"})
+    other = _commit_all(root, "note")
+    tied = [
+        ("docs/store-screenshots/proofs/a.json", proof("2026-12-14T00:00:00Z", head)),
+        ("docs/store-screenshots/proofs/b.json", proof("2026-12-14T00:00:00Z", other)),
+    ]
+    assert contract.slot_anchor(root, frame, "", tied) == max(head, other)
+
+
+def test_preset_id_parses_blocks_with_nested_braces() -> None:
+    text = (
+        "export const descriptors = {\n"
+        '  one: {\n    id: "one",\n    preset: "p-one",\n'
+        '    lessonSeed: { seed: 1, note: "a } brace" },\n  },\n'
+        '  "two": {\n    id: "two",\n    preset: "p-two",\n  },\n'
+        "};\n"
+    )
+    assert contract.preset_id(text, "one") == "p-one"
+    assert contract.preset_id(text, "two") == "p-two"
+    assert contract.preset_id(text, "missing") is None
+    assert contract.preset_id(None, "one") is None
+
+
+def test_a_head_side_preset_change_is_red(tmp_path: Path) -> None:
+    """The descriptor is read on HEAD too: a new preset is an input."""
+    root, _ = _repro_root(tmp_path)
+    catalog = root / "end2end/shots/catalog.ts"
+    catalog.write_text(
+        catalog.read_text(encoding="utf-8").replace('"p-one"', '"p-two"'),
+        encoding="utf-8",
+    )
+    _commit_all(root, "descriptor preset swap")
+    preset = root / "end2end/shots/presets/p-two.ts"
+    preset.write_text("export const pTwo = 3;\n", encoding="utf-8")
+    _commit_all(root, "new preset change")
+    issues = contract.reproducibility_issues(root)
+    assert any("app-store/one" in issue for issue in issues)
+
+
+def test_removing_the_preset_from_inputs_turns_the_fixture_green(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Mutation pin: the red above is caused by the preset path itself."""
+    root, _ = _repro_root(tmp_path)
+    path = root / "end2end/shots/presets/p-one.ts"
+    path.write_text(path.read_text(encoding="utf-8") + "// changed\n", encoding="utf-8")
+    _commit_all(root, "preset change")
+    assert any(
+        "app-store/one" in issue for issue in contract.reproducibility_issues(root)
+    )
+    monkeypatch.setattr(
+        contract,
+        "preset_relpath",
+        lambda preset: "end2end/shots/presets/absent.ts",
+    )
+    assert not any(
+        "app-store/one" in issue for issue in contract.reproducibility_issues(root)
+    )
+
+
+def test_a_renamed_capture_input_counts_both_names_and_is_red(
+    tmp_path: Path,
+) -> None:
+    """A rename is a change on both sides: the old anchor-side path and the
+    new HEAD-side path are both capture inputs, so the slot is not
+    reproducible from the anchor tree."""
+    root, anchor = _repro_root(tmp_path)
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(root),
+            "mv",
+            "end2end/pages/home.page.ts",
+            "end2end/pages/home-renamed.page.ts",
+        ],
+        check=True,
+        capture_output=True,
+    )
+    index = root / "end2end/pages/index.ts"
+    index.write_text(
+        index.read_text(encoding="utf-8").replace(
+            '"./home.page"', '"./home-renamed.page"'
+        ),
+        encoding="utf-8",
+    )
+    _commit_all(root, "rename home page object")
+
+    from _store_screenshots_git import diff_paths_between
+
+    paths = diff_paths_between(root, anchor)
+    assert "end2end/pages/home.page.ts" in paths
+    assert "end2end/pages/home-renamed.page.ts" in paths
+
+    issues = contract.reproducibility_issues(root)
+    assert any("app-store/one" in issue and "home" in issue for issue in issues)
+    assert any("app-store/two" in issue and "home" in issue for issue in issues)
+
+
+def test_a_deleted_capture_input_is_red_only_for_its_slot(tmp_path: Path) -> None:
+    """Deleting a page object the preset imports breaks reproducibility for
+    that scenario's slots even though the path vanishes from the HEAD
+    closure: the anchor-side closure still names it."""
+    root, _ = _repro_root(tmp_path)
+    (root / "end2end/pages/one.page.ts").unlink()
+    _commit_all(root, "delete one page object")
+    issues = contract.reproducibility_issues(root)
+    assert any("app-store/one" in issue and "one.page.ts" in issue for issue in issues)
+    assert not any("app-store/two" in issue for issue in issues)
+
+
+def test_nonvisual_ui_prefixes_are_not_visual_inputs() -> None:
+    """The NON_VISUAL prefixes under origa_ui stay out of the visual set,
+    while build inputs that bake pixels in (build.rs) stay in."""
+    for path in (
+        "origa_ui/tests/x.rs",
+        "origa_ui/test-fixtures/x.json",
+        "origa_ui/AGENTS.md",
+        "origa_ui/Dockerfile",
+        "origa_ui/.gitignore",
+        "origa_ui/.dockerignore",
+        "origa_ui/crontab",
+        "origa_ui/.stylelintrc.json",
+        "origa_ui/build_config.rs",
+    ):
+        assert not contract.is_visual_input(path), path
+    assert contract.is_visual_input("origa_ui/build.rs")
+    assert contract.is_visual_input("origa_ui/public/logo.svg")

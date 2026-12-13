@@ -84,7 +84,6 @@ async fn download_page_renders_clean_umami_event_attributes() {
         "download_android",
         "download_linux",
         "download_linux_rpm",
-        "download_linux_aur",
     ] {
         assert!(
             events.contains(&event),

@@ -214,7 +214,7 @@ function headCommit(): string {
 
 function listCommand(): number {
   console.log(
-    "Сценарии (каждый снимается в паре desktop+mobile; --viewports сужает прогон):",
+    "Сценарии (каждый снимается в паре desktop+mobile; строки инвентаря с короткой высотой дополнительно снимаются на mobile-short; --viewports сужает прогон):",
   );
   for (const descriptor of listDescriptors()) {
     console.log(
@@ -766,7 +766,7 @@ function usage(): number {
 
 Опции capture:
   --scenario <id>      сценарий из каталога (обязательно)
-  --viewports <list>   desktop,mobile (по умолчанию оба)
+  --viewports <list>   desktop,mobile (по умолчанию оба); mobile-short — короткий экран 390x400 для строк инвентаря с этим тегом
   --locale <locale>   ru-RU или en-US (по умолчанию локаль сценария)
   --out <dir>          каталог файлов (по умолчанию /tmp/opencode/shots/<label>)
   --label <label>      метка запуска, попадает в имя объекта CDN
