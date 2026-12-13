@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 
+use super::super::shared::split_gloss_senses;
 use crate::ui_components::{
     FuriganaText, MarkdownText, ReadingGroup, ReadingItem, Tag, Text, TextSize, TypographyVariant,
 };
@@ -70,6 +71,31 @@ pub(in crate::pages::kanji) fn KanjiDetailHeroCard(
     }
 }
 
+/// One example-word gloss as a list of senses (uwuwu#2265): the corpus
+/// glues senses with bullet lines, the UI shows each sense on its own
+/// line. Shared by the desktop vocab cell and `MobileOverview` so the
+/// two renders cannot drift apart.
+#[component]
+pub(in crate::pages::kanji) fn GlossSenseList(
+    meaning: String,
+    #[prop(into)] known_kanji: Signal<HashSet<char>>,
+) -> impl IntoView {
+    view! {
+        <ul class="list-none">
+            {split_gloss_senses(&meaning)
+                .into_iter()
+                .map(|sense| {
+                    view! {
+                        <li>
+                            <MarkdownText content=Signal::derive(move || sense.clone()) known_kanji=known_kanji.get()/>
+                        </li>
+                    }
+                })
+                .collect_view()}
+        </ul>
+    }
+}
+
 #[component]
 pub(in crate::pages::kanji) fn MobileOverview(
     description: Memo<String>,
@@ -120,7 +146,10 @@ pub(in crate::pages::kanji) fn MobileOverview(
                                             <FuriganaText text=word.clone() known_kanji=known_kanji_stored.get_value()/>
                                         </div>
                                         <div class="kanji-vocab-item-meaning">
-                                            <MarkdownText content=Signal::derive(move || meaning.clone()) known_kanji=known_kanji_stored.get_value()/>
+                                            <GlossSenseList
+                                                meaning=meaning.clone()
+                                                known_kanji=Signal::derive(move || known_kanji_stored.get_value())
+                                            />
                                         </div>
                                     </div>
                                 </div>

@@ -281,6 +281,67 @@ mod tests {
 
     // 明日 has multiple readings: あした (most common), あす (literary),
     // みょうにち (formal). JmdictFurigana.txt lists them in frequency order.
+    fn teki_dict() -> FuriganaStore {
+        // Corpus order: かたき first, てき second (uwuwu#1982).
+        let content = "\
+敵|かたき|0:かたき
+敵|てき|0:てき
+";
+        FuriganaStore::Owned(
+            crate::dictionary::furigana_dict::FuriganaDictionary::from_text(content).unwrap(),
+        )
+    }
+
+    /// uwuwu#1982: in a sentence without context pairs the Single path must
+    /// resolve 敵 to its curated reading てき, not the first entry かたき.
+    #[test]
+    fn teki_single_token_uses_teki_despite_first_entry() {
+        let dict = teki_dict();
+        let token = InternalToken::Single {
+            surface: "敵".to_string(),
+            lookup_text: "敵".to_string(),
+            reading_hint: Some("テキ".to_string()),
+        };
+
+        let span = resolve_annotation(token, &dict);
+
+        assert_eq!(span.reading.as_deref(), Some("てき"));
+    }
+
+    /// uwuwu#1982 key pin: the curated table is indexed by the `lookup_word`
+    /// key (`lookup_text`), not the token surface — a surface that differs
+    /// from the lemma must still resolve through the lemma's entry.
+    #[test]
+    fn teki_single_token_key_is_lookup_text_not_surface() {
+        let dict = teki_dict();
+        let token = InternalToken::Single {
+            surface: "敵に".to_string(),
+            lookup_text: "敵".to_string(),
+            reading_hint: Some("テキ".to_string()),
+        };
+
+        let span = resolve_annotation(token, &dict);
+
+        assert_eq!(span.text, "敵に");
+        assert_eq!(span.reading.as_deref(), Some("てき"));
+    }
+
+    /// uwuwu#1982: the Merged branch applies the same curated choice.
+    #[test]
+    fn teki_merged_token_uses_teki() {
+        let dict = teki_dict();
+
+        let span = resolve_annotation(
+            InternalToken::Merged {
+                text: "敵".to_string(),
+                reading_hint: None,
+            },
+            &dict,
+        );
+
+        assert_eq!(span.reading.as_deref(), Some("てき"));
+    }
+
     // The sentence annotator follows the tokenizer hint (uwuwu#2259):
     // Sudachi chose the lemma in context, so its surface reading アス
     // outranks dictionary frequency here. The single-word path keeps the

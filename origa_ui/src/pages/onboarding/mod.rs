@@ -83,6 +83,42 @@ fn import_progress_line(i18n: I18nContext<Locale>, event: ImportProgressEvent) -
         .replace("{total}", &event.total.to_string())
 }
 
+/// Visual state of the import progress bar under the import button. The bar
+/// renders from the importing flag (not from event presence): the tokenizer
+/// warmup before the first tick can last minutes, and the bar must already
+/// be visible — indeterminate — in that window. The `Saving` phase and a
+/// zero-total tick have no countable value either.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ImportProgressBarState {
+    Hidden,
+    Indeterminate,
+    Counted {
+        done: usize,
+        total: usize,
+        percent: usize,
+    },
+}
+
+fn import_progress_bar_state(
+    is_importing: bool,
+    event: Option<ImportProgressEvent>,
+) -> ImportProgressBarState {
+    if !is_importing {
+        return ImportProgressBarState::Hidden;
+    }
+    match event {
+        Some(event) if event.phase != ImportPhase::Saving && event.total > 0 => {
+            let percent = (event.done * 100 / event.total).min(100);
+            ImportProgressBarState::Counted {
+                done: event.done,
+                total: event.total,
+                percent,
+            }
+        },
+        _ => ImportProgressBarState::Indeterminate,
+    }
+}
+
 #[component]
 pub fn Onboarding() -> impl IntoView {
     let i18n = use_i18n();
@@ -401,7 +437,7 @@ pub fn Onboarding() -> impl IntoView {
                             </Show>
 
                             <Show when=move || matches!(state.get().current_step, OnboardingStep::Summary)>
-                                <SummaryStep test_id=Signal::derive(|| "onboarding-summary-step".to_string()) />
+                                <SummaryStep is_importing test_id=Signal::derive(|| "onboarding-summary-step".to_string()) />
                             </Show>
 
                             <Show when=move || matches!(state.get().current_step, OnboardingStep::Scoring)>
@@ -473,11 +509,48 @@ pub fn Onboarding() -> impl IntoView {
                                             on_start_import.run(());
                                         })
                                         disabled=Signal::derive(move || is_importing.get() || !can_proceed.get())
+                                        class="onboarding-import-btn"
                                         test_id="onboarding-import"
                                         attr:data-loading=Signal::derive(move || is_importing.get().to_string())
                                     >
                                         {move || if is_importing.get() { t!(i18n, onboarding.importing).into_any() } else { t!(i18n, onboarding.start_import).into_any() }}
                                     </Button>
+
+                                    <Show when=move || is_importing.get()>
+                                        {move || {
+                                            match import_progress_bar_state(is_importing.get(), import_progress.get()) {
+                                                ImportProgressBarState::Hidden => ().into_any(),
+                                                ImportProgressBarState::Indeterminate => view! {
+                                                    <div
+                                                        class="onboarding-import-progress"
+                                                        data-testid="onboarding-import-progress-bar"
+                                                        role="progressbar"
+                                                    >
+                                                        <div class="progress-track">
+                                                            <div class="progress-fill progress-fill--indeterminate"></div>
+                                                        </div>
+                                                    </div>
+                                                }.into_any(),
+                                                ImportProgressBarState::Counted { done, total, percent } => view! {
+                                                    <div
+                                                        class="onboarding-import-progress"
+                                                        data-testid="onboarding-import-progress-bar"
+                                                        role="progressbar"
+                                                        aria-valuemin="0"
+                                                        aria-valuemax=total.to_string()
+                                                        aria-valuenow=done.min(total).to_string()
+                                                    >
+                                                        <div class="progress-track">
+                                                            <div
+                                                                class="progress-fill"
+                                                                style=format!("--progress-width: {percent}%")
+                                                            ></div>
+                                                        </div>
+                                                    </div>
+                                                }.into_any(),
+                                            }
+                                        }}
+                                    </Show>
 
                                     <Show when=move || is_importing.get() && import_progress.get().is_some()>
                                         <Text size=TextSize::Small variant=TypographyVariant::Muted test_id=Signal::derive(|| "onboarding-import-progress".to_string())>

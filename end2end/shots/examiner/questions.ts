@@ -179,12 +179,18 @@ export const LESSON_QUESTIONS: readonly ExamQuestion[] = [
   {
     kind: "noul",
     id: "quiz-single-highlight",
-    label: "Ровно одна опция помечена после ответа",
+    label: "Опция помечена неверно: ни одной или несколько",
+    // Formulated defect-true like every other question: the original
+    // healthy-true wording inverted the flag (a healthy quiz screen
+    // with exactly one marked option scored p(true) 0.97 and was
+    // reported as a defect — found by the slice-0 static calibration,
+    // task #2097).
     instructions:
-      "This is a quiz screen after an answer was given. Is exactly one option visually marked as the picked or correct one (highlight, border, check), while the others stay plain?",
+      "This is a quiz screen after an answer was given. Is the marking wrong: no option visually marked as the picked or correct one, or several options marked at once?",
     criteria: {
-      true: "Exactly one option is visually marked; all other options are plain.",
-      false: "No option is marked, or several options are marked at once.",
+      true: "No option is marked, or several options are marked at once.",
+      false:
+        "Exactly one option is visually marked; all other options are plain.",
     },
     threshold: 0.75,
   },

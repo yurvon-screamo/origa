@@ -1,0 +1,198 @@
+{
+  "version": 1,
+  "note": "CPU-subset of slice-0 calibration (task #2097): fixed 24 frames re-examined in CPU Ollama mode; clean p(true) tail compared against GPU.",
+  "frames": [
+    {
+      "scenario": "grammar-page",
+      "screen": "grid-full",
+      "viewport": "desktop",
+      "locale": "ru-RU",
+      "file": "grammar-page--grid-full--desktop--ru-RU.png",
+      "sha256": "59c052529039b89af1f65442dc503d8419218fa2eec73079e376c92158e16ba2"
+    },
+    {
+      "scenario": "grammar-page",
+      "screen": "grid-full",
+      "viewport": "mobile",
+      "locale": "ru-RU",
+      "file": "grammar-page--grid-full--mobile--ru-RU.png",
+      "sha256": "7c499c820e1b9ee037c74a3688458aa9b2401f479fd566f1c2d6592f635d8610"
+    },
+    {
+      "scenario": "grammar-page",
+      "screen": "grid-viewport",
+      "viewport": "desktop",
+      "locale": "ru-RU",
+      "file": "grammar-page--grid-viewport--desktop--ru-RU.png",
+      "sha256": "bf00e3acc6b94cbc2e82feb5b1533cd5fe016dde6fc2df9eb8501d7f7b5ab23f"
+    },
+    {
+      "scenario": "grammar-page",
+      "screen": "grid-viewport",
+      "viewport": "mobile",
+      "locale": "ru-RU",
+      "file": "grammar-page--grid-viewport--mobile--ru-RU.png",
+      "sha256": "4ad55c7804393c385d584ae8d2ff5992dbe455ec1f6ed8b31698ce051364a457"
+    },
+    {
+      "scenario": "home",
+      "screen": "home",
+      "viewport": "desktop",
+      "locale": "ru-RU",
+      "file": "home--home--desktop--ru-RU.png",
+      "sha256": "e9005f169d0d6aab56decd47152c5d58f723c3d016e6497efa64b8cb92baca97"
+    },
+    {
+      "scenario": "home",
+      "screen": "home",
+      "viewport": "mobile",
+      "locale": "ru-RU",
+      "file": "home--home--mobile--ru-RU.png",
+      "sha256": "5f39d437cbf83b7a8794f9455c23652920e50b1855b180fd1e73891614fe5997"
+    },
+    {
+      "scenario": "lesson-acquaintance-word",
+      "screen": "word-presentation",
+      "viewport": "desktop",
+      "locale": "ru-RU",
+      "file": "lesson-acquaintance-word--word-presentation--desktop--ru-RU.png",
+      "sha256": "16cca0945185a948ac4a361c6a3fa63b37174218c832d35cbcbeb772c9a786cf"
+    },
+    {
+      "scenario": "lesson-acquaintance-word",
+      "screen": "word-presentation",
+      "viewport": "mobile",
+      "locale": "ru-RU",
+      "file": "lesson-acquaintance-word--word-presentation--mobile--ru-RU.png",
+      "sha256": "6ceb92304586c9e3a2796e053a04bbc92a794a6032a6c6ab4509ddc55f0a73c2"
+    },
+    {
+      "scenario": "lesson-acquaintance-word",
+      "screen": "word-training-answer",
+      "viewport": "desktop",
+      "locale": "ru-RU",
+      "file": "lesson-acquaintance-word--word-training-answer--desktop--ru-RU.png",
+      "sha256": "6b2e76a4ed0d08a1c0eaee756e488023c94d5633ed0572f701855138f19d7563"
+    },
+    {
+      "scenario": "lesson-acquaintance-word",
+      "screen": "word-training-answer",
+      "viewport": "mobile",
+      "locale": "ru-RU",
+      "file": "lesson-acquaintance-word--word-training-answer--mobile--ru-RU.png",
+      "sha256": "1be93c2ec02f9f77efe0716c75aaef5557ec38b6ff8c78632f5c716c408d6f7e"
+    },
+    {
+      "scenario": "lesson-acquaintance-word",
+      "screen": "word-training-audio-front",
+      "viewport": "desktop",
+      "locale": "ru-RU",
+      "file": "lesson-acquaintance-word--word-training-audio-front--desktop--ru-RU.png",
+      "sha256": "c617cf8dd3f7be802e48bfb95b6aee17fed9041f8663ad48f2e74ce22e5a2545"
+    },
+    {
+      "scenario": "lesson-acquaintance-word",
+      "screen": "word-training-audio-front",
+      "viewport": "mobile",
+      "locale": "ru-RU",
+      "file": "lesson-acquaintance-word--word-training-audio-front--mobile--ru-RU.png",
+      "sha256": "eb5d172915baf5996c8b3fc1d7dff03879eb6798ca47ac5bf0e62d897a76cff6"
+    },
+    {
+      "scenario": "lesson-acquaintance-word",
+      "screen": "word-training-front",
+      "viewport": "desktop",
+      "locale": "ru-RU",
+      "file": "lesson-acquaintance-word--word-training-front--desktop--ru-RU.png",
+      "sha256": "bb143dbe78b665af1f98b6424ae01e4cca7e145aef1118561aa68cf9dc412604"
+    },
+    {
+      "scenario": "lesson-acquaintance-word",
+      "screen": "word-training-front",
+      "viewport": "mobile",
+      "locale": "ru-RU",
+      "file": "lesson-acquaintance-word--word-training-front--mobile--ru-RU.png",
+      "sha256": "4a9f074a8e046e8800794b65808eb29bf209c31b39b8da8bb0efa3c8d0ae936b"
+    },
+    {
+      "scenario": "words",
+      "screen": "words",
+      "viewport": "desktop",
+      "locale": "en-US",
+      "file": "words--words--desktop--en-US.png",
+      "sha256": "da7767f181ec9d6a36467909ae9f827d1f91938bc1ed9fe7e5cf8727e31b7d7a"
+    },
+    {
+      "scenario": "words",
+      "screen": "words",
+      "viewport": "desktop",
+      "locale": "ru-RU",
+      "file": "words--words--desktop--ru-RU.png",
+      "sha256": "f5ce124f3702f0b89be8caf68d1159d11387a2494dbf80d1c26c767322a53580"
+    },
+    {
+      "scenario": "words",
+      "screen": "words",
+      "viewport": "mobile",
+      "locale": "en-US",
+      "file": "words--words--mobile--en-US.png",
+      "sha256": "91a274f369cb828068bf04c6dd656e374d7e4752ca1b26038cc29ea325b11ef1"
+    },
+    {
+      "scenario": "words",
+      "screen": "words",
+      "viewport": "mobile",
+      "locale": "ru-RU",
+      "file": "words--words--mobile--ru-RU.png",
+      "sha256": "0757465ec0289ef5a1efd3d4ae2f275aa230b995569db31df7ec49d21ef5b142"
+    },
+    {
+      "scenario": "words",
+      "screen": "words",
+      "viewport": "mobile",
+      "locale": "vi-VN",
+      "file": "words--words--mobile--vi-VN.png",
+      "sha256": "121e1cab521ff464abab0934038ebf73a5a552644ad242be20f33cf2adb25640"
+    },
+    {
+      "scenario": "words",
+      "screen": "words-full",
+      "viewport": "desktop",
+      "locale": "en-US",
+      "file": "words--words-full--desktop--en-US.png",
+      "sha256": "c7bf9adbc6da0403b2e7dfafc3a4cd245512d6af7f58e00f9c095ed83448c275"
+    },
+    {
+      "scenario": "words",
+      "screen": "words-full",
+      "viewport": "desktop",
+      "locale": "ru-RU",
+      "file": "words--words-full--desktop--ru-RU.png",
+      "sha256": "7707d0babfff96655e9a3318692dedbf3019a8885dddca517775dad41e4e9f13"
+    },
+    {
+      "scenario": "words",
+      "screen": "words-full",
+      "viewport": "mobile",
+      "locale": "en-US",
+      "file": "words--words-full--mobile--en-US.png",
+      "sha256": "dee8e50e0d2e2fa1202c9559df96bbf8ff80220ad6691d50c296249fd0c47cac"
+    },
+    {
+      "scenario": "words",
+      "screen": "words-full",
+      "viewport": "mobile",
+      "locale": "ru-RU",
+      "file": "words--words-full--mobile--ru-RU.png",
+      "sha256": "2d39ba30bc554bebcc2e83d226f8a1f8cc3b607eb62170a213375c7ac7b5452e"
+    },
+    {
+      "scenario": "words",
+      "screen": "words-full",
+      "viewport": "mobile",
+      "locale": "vi-VN",
+      "file": "words--words-full--mobile--vi-VN.png",
+      "sha256": "121e1cab521ff464abab0934038ebf73a5a552644ad242be20f33cf2adb25640"
+    }
+  ]
+}
