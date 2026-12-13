@@ -62,12 +62,63 @@ def test_store_only_delta_seeds_the_artifact_and_keeps_the_suite(files):
         name: evaluate(outputs[name], components, classes, case)
         for name in ("run_cdn_download", "run_python_tests", "run_lint")
     }
-    assert components == {"store_shots"}
+    # A ui-screenshots delta also matches the `examiner` component
+    # (task #2097): the static registry exam reads the same tree.
+    expected_components = (
+        {"store_shots", "examiner"}
+        if files[0].startswith("docs/ui-screenshots/")
+        else {"store_shots"}
+    )
+    assert components == expected_components
     assert flags == {
         "run_cdn_download": True,
         "run_python_tests": True,
         "run_lint": False,
     }, "a store-only PR must seed the corpus and run python-tests, not the full lint"
+
+
+EXAMINER_INPUT_FILES = (
+    # The orchestration module extracted in review round 2 (task #2097);
+    # its path must reach the PR examiner job like every other input.
+    "end2end/scripts/shots-exam-static.ts",
+    "end2end/scripts/shots.ts",
+    # Direct runtime imports of the static contour outside examiner/**:
+    # readRegistry (shots-exam-static.ts) and sha256Hex (static.ts) —
+    # review round 3, task #2097.
+    "end2end/shots/registry.ts",
+    "end2end/shots/manifest.ts",
+    "end2end/shots/examiner/static.ts",
+    "end2end/shots/examiner/tiers.ts",
+    "end2end/shots/examiner/canary-fixtures/manifest.json",
+    "end2end/package.json",
+    "end2end/package-lock.json",
+)
+
+
+@pytest.mark.parametrize("file", EXAMINER_INPUT_FILES)
+def test_examiner_inputs_trigger_run_examiner(file):
+    """A PR touching only an examiner input must run the examiner job.
+
+    The trigger must cover the actual inputs (ci.yml invariant 3, the
+    #791 class): a legal path-skip with a green Gate would merge a
+    broken exam-static contour unproven. Pin (tester, #2097): removing
+    `end2end/scripts/shots-exam-static.ts` from the examiner filter
+    (the state at head 3a7d247b0) makes this case red.
+    """
+    wf = _workflow()
+    all_filters = _component_filters(wf)
+    components = components_for([file], all_filters)
+    classes = classes_for([file], all_filters)
+    case = Case("examiner input", [file], classes)
+    assert (
+        evaluate(
+            wf["jobs"]["changes"]["outputs"]["run_examiner"],
+            components,
+            classes,
+            case,
+        )
+        is True
+    ), f"{file} must trigger run_examiner (components={sorted(components)})"
 
 
 def test_guard_accepts_the_real_workflow():
