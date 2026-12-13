@@ -101,31 +101,88 @@ pub fn furiganize_segments(
 /// the class-wide audit lives in uwuwu#2259.
 const PREFERRED_READINGS: &[(&str, &str)] = &[("敵", "てき")];
 
-/// The curated entry for `key` when the dictionary actually carries the
-/// preferred reading, otherwise `None` (the caller falls through to its
-/// next rule; `preferred_entry` falls through to the first entry).
-/// Readings compare after the katakana norm, like every surface.
-pub(crate) fn curated_entry<'a>(
+/// Single-word preferred readings (uwuwu#2423): words where the reading
+/// of the first shown meaning's JMdict entry differs from the furigana
+/// dictionary's first entry, proven by the slice-0 probe over the raw
+/// JMdict XML (report and evidence list in the task body; owner chose
+/// this proven subset 14.12.2026, the unproven remainder is uwuwu#2450).
+/// These rows act only on the single-word path (`annotate_single_word`);
+/// the sentence annotator never sees this table. Sorted by word.
+const SINGLE_WORD_PREFERRED_READINGS: &[(&str, &str)] = &[
+    ("一時", "いちじ"),
+    ("他所", "たしょ"),
+    ("仲間", "なかま"),
+    ("入用", "にゅうよう"),
+    ("凡", "ぼん"),
+    ("助手", "じょしゅ"),
+    ("和", "わ"),
+    ("回る", "まわる"),
+    ("嫉み", "そねみ"),
+    ("嫉む", "そねむ"),
+    ("宿酔", "しゅくすい"),
+    ("山脈", "さんみゃく"),
+    ("巌", "いわお"),
+    ("序", "じょ"),
+    ("廟", "びょう"),
+    ("数", "かず"),
+    ("書", "しょ"),
+    ("本", "ほん"),
+    ("杼", "ひ"),
+    ("梳く", "すく"),
+    ("河岸", "かし"),
+    ("猟", "りょう"),
+    ("目標", "もくひょう"),
+    ("真赤", "まあか"),
+    ("石塊", "せっかい"),
+    ("祖", "そ"),
+    ("秋", "あき"),
+    ("範", "はん"),
+    ("菌", "きん"),
+    ("蝌蚪", "かと"),
+    ("詩", "し"),
+    ("鉤", "かぎ"),
+    ("長刀", "ちょうとう"),
+    ("門", "もん"),
+    ("風", "かぜ"),
+    ("香しい", "かぐわしい"),
+];
+
+fn curated_entry_in<'a>(
+    table: &[(&str, &str)],
     key: &str,
     entries: &'a [FuriganaEntry],
 ) -> Option<&'a FuriganaEntry> {
-    let &(_, preferred) = PREFERRED_READINGS.iter().find(|(word, _)| *word == key)?;
+    let &(_, preferred) = table.iter().find(|(word, _)| *word == key)?;
     let preferred = hiragana_to_katakana(preferred);
     entries
         .iter()
         .find(|entry| hiragana_to_katakana(&entry.reading) == preferred)
 }
 
-/// Picks the dictionary entry to render for `key`: the curated preferred
-/// reading when the key has one and the dictionary actually carries it,
-/// otherwise the first entry (the historical behavior, kept for every
-/// not-yet-curated word — e.g. 明日 stays on あした, uwuwu#2259 owns the
-/// class). Readings compare after the katakana norm, like every surface.
-pub(crate) fn preferred_entry<'a>(
+/// The curated entry for `key` when the dictionary actually carries the
+/// preferred reading, otherwise `None` (the caller falls through to its
+/// next rule; the single-word choice falls through to the first entry).
+/// Readings compare after the katakana norm, like every surface.
+pub(crate) fn curated_entry<'a>(
     key: &str,
     entries: &'a [FuriganaEntry],
 ) -> Option<&'a FuriganaEntry> {
-    curated_entry(key, entries).or_else(|| entries.first())
+    curated_entry_in(PREFERRED_READINGS, key, entries)
+}
+
+/// Single-word entry choice: the #1982 curated row wins when present,
+/// then the uwuwu#2423 single-word row, then the first entry (the
+/// historical behavior, kept for every not-yet-curated word — e.g.
+/// 明日 stays on あした). The sentence annotator keeps using
+/// `curated_entry` + hint matching only, so the single-word rows
+/// never override context. Readings compare after the katakana norm.
+fn single_word_preferred_entry<'a>(
+    key: &str,
+    entries: &'a [FuriganaEntry],
+) -> Option<&'a FuriganaEntry> {
+    curated_entry_in(PREFERRED_READINGS, key, entries)
+        .or_else(|| curated_entry_in(SINGLE_WORD_PREFERRED_READINGS, key, entries))
+        .or_else(|| entries.first())
 }
 
 /// Resolves the furigana of a whole string treated as one dictionary
@@ -134,7 +191,7 @@ pub(crate) fn preferred_entry<'a>(
 /// skips tokenization: the caller guarantees the text is already a lemma.
 fn annotate_single_word(text: &str, dict: &FuriganaStore) -> Option<AnnotatedSpan> {
     let entries = dict.lookup_word(text);
-    let best = preferred_entry(text, &entries)?;
+    let best = single_word_preferred_entry(text, &entries)?;
     Some(AnnotatedSpan {
         text: text.to_string(),
         reading: Some(best.reading.clone()),
@@ -804,7 +861,7 @@ mod tests {
     }
 
     #[test]
-    fn preferred_entry_curated_row_wins_and_uncurated_word_keeps_first() {
+    fn single_word_preferred_entry_curated_row_wins_and_uncurated_word_keeps_first() {
         fn entry(reading: &str) -> FuriganaEntry {
             FuriganaEntry {
                 text: String::new(),
@@ -815,18 +872,142 @@ mod tests {
 
         let teki_entries = vec![entry("かたき"), entry("てき")];
         assert_eq!(
-            preferred_entry("敵", &teki_entries).map(|e| e.reading.as_str()),
+            single_word_preferred_entry("敵", &teki_entries).map(|e| e.reading.as_str()),
             Some("てき"),
             "uwuwu#1982: 敵 must resolve to the curated てき"
         );
 
         let ashita_entries = vec![entry("あした"), entry("あす")];
         assert_eq!(
-            preferred_entry("明日", &ashita_entries).map(|e| e.reading.as_str()),
+            single_word_preferred_entry("明日", &ashita_entries).map(|e| e.reading.as_str()),
             Some("あした"),
             "single-word path keeps the first entry for uncurated words"
         );
-        assert!(preferred_entry("敵", &[]).is_none());
+        assert!(single_word_preferred_entry("敵", &[]).is_none());
+    }
+
+    /// uwuwu#2423: the single-word resolver serves the reading of the
+    /// first shown meaning's entry, not the dictionary's first entry.
+    /// 本 lists もと first, but the first shown meaning reads ほん.
+    #[test]
+    fn single_word_hon_resolves_to_first_meaning_reading() {
+        // Arrange
+        let dict = FuriganaStore::Owned(
+            crate::dictionary::furigana_dict::FuriganaDictionary::from_text(
+                "本|もと|0:もと\n本|ほん|0:ほん\n",
+            )
+            .unwrap(),
+        );
+
+        // Act
+        let span = annotate_single_word("本", &dict).unwrap();
+
+        // Assert
+        assert_eq!(span.reading.as_deref(), Some("ほん"));
+    }
+
+    /// uwuwu#2423 class pins: every word the slice-0 probe proved (first
+    /// shown meaning's entry reading differs from the dictionary's first
+    /// entry) resolves to the first meaning's reading on the single-word
+    /// path. Case args: word, current first reading in JmdictFurigana,
+    /// proven expected reading.
+    #[rstest]
+    #[case::一時("一時", "ひととき", "いちじ")]
+    #[case::他所("他所", "よそ", "たしょ")]
+    #[case::仲間("仲間", "ちゅうげん", "なかま")]
+    #[case::入用("入用", "いりよう", "にゅうよう")]
+    #[case::凡("凡", "おおよそ", "ぼん")]
+    #[case::助手("助手", "たすけて", "じょしゅ")]
+    #[case::和("和", "なぎ", "わ")]
+    #[case::回る("回る", "めぐる", "まわる")]
+    #[case::嫉み("嫉み", "ねたみ", "そねみ")]
+    #[case::嫉む("嫉む", "ねたむ", "そねむ")]
+    #[case::宿酔("宿酔", "ふつかよい", "しゅくすい")]
+    #[case::山脈("山脈", "やまなみ", "さんみゃく")]
+    #[case::巌("巌", "いわ", "いわお")]
+    #[case::序("序", "ついで", "じょ")]
+    #[case::廟("廟", "たまや", "びょう")]
+    #[case::数("数", "しばしば", "かず")]
+    #[case::書("書", "ふみ", "しょ")]
+    #[case::本("本", "もと", "ほん")]
+    #[case::杼("杼", "とちのき", "ひ")]
+    #[case::梳く("梳く", "とく", "すく")]
+    #[case::河岸("河岸", "かわぎし", "かし")]
+    #[case::猟("猟", "かり", "りょう")]
+    #[case::目標("目標", "めじるし", "もくひょう")]
+    #[case::真赤("真赤", "まっか", "まあか")]
+    #[case::石塊("石塊", "いしころ", "せっかい")]
+    #[case::祖("祖", "おや", "そ")]
+    #[case::秋("秋", "とき", "あき")]
+    #[case::範("範", "のり", "はん")]
+    #[case::菌("菌", "きのこ", "きん")]
+    #[case::蝌蚪("蝌蚪", "おたまじゃくし", "かと")]
+    #[case::詩("詩", "うた", "し")]
+    #[case::鉤("鉤", "はり", "かぎ")]
+    #[case::長刀("長刀", "なぎなた", "ちょうとう")]
+    #[case::門("門", "と", "もん")]
+    #[case::風("風", "ふり", "かぜ")]
+    #[case::香しい("香しい", "かんばしい", "かぐわしい")]
+    fn single_word_proven_class_resolves_to_first_meaning_reading(
+        #[case] word: &str,
+        #[case] current_first: &str,
+        #[case] expected: &str,
+    ) {
+        // Arrange
+        let content =
+            format!("{word}|{current_first}|0:{current_first}\n{word}|{expected}|0:{expected}\n");
+        let dict = FuriganaStore::Owned(
+            crate::dictionary::furigana_dict::FuriganaDictionary::from_text(&content).unwrap(),
+        );
+
+        // Act
+        let span = annotate_single_word(word, &dict).unwrap();
+
+        // Assert
+        assert_eq!(
+            span.reading.as_deref(),
+            Some(expected),
+            "uwuwu#2423 proven class: {word}"
+        );
+    }
+
+    /// uwuwu#2423 corpus pin: on the live JmdictFurigana the single-word
+    /// resolver serves ほん for 本 (the dictionary still lists もと first).
+    #[test]
+    fn hon_word_single_reading_is_hon_in_live_corpus() {
+        // Arrange
+        let Some(dict) = real_furigana_store() else {
+            return;
+        };
+
+        // Act
+        let span = annotate_single_word("本", &dict).expect("本 is in JmdictFurigana");
+
+        // Assert
+        assert_eq!(span.reading.as_deref(), Some("ほん"), "span: {span:?}");
+    }
+
+    /// uwuwu#2423 drift guard: every single-word table row's reading
+    /// must exist in the live JmdictFurigana for that word. A corpus
+    /// snapshot swap that drops a reading fails here loudly by word.
+    #[test]
+    fn single_word_table_rows_exist_in_live_corpus() {
+        // Arrange
+        let Some(dict) = real_furigana_store() else {
+            return;
+        };
+
+        // Act / Assert
+        for &(word, reading) in SINGLE_WORD_PREFERRED_READINGS {
+            let expected = hiragana_to_katakana(reading);
+            let entries = dict.lookup_word(word);
+            assert!(
+                entries
+                    .iter()
+                    .any(|entry| hiragana_to_katakana(&entry.reading) == expected),
+                "uwuwu#2423 drift: live JmdictFurigana lacks {word}|{reading}"
+            );
+        }
     }
 
     #[test]

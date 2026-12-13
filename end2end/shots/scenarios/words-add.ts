@@ -70,7 +70,9 @@ export const wordsAddScenario: ShotScenario = {
     });
     // A base + い-form pair in one input (uwuwu#1865): the family is
     // counted once and the base row is marked as a selection duplicate.
-    await page.getByTestId("words-drawer-textarea").fill("青 青い");
+    // 本 joins the input (uwuwu#2423): its preview row must carry the
+    // first-meaning reading ホン, not the dictionary-first モト.
+    await page.getByTestId("words-drawer-textarea").fill("青 青い 本");
     await page.getByTestId("words-drawer-analyze-btn").click();
     await expect(page.getByTestId("analyzed-duplicate-badge")).toBeVisible({
       timeout: 30_000,
