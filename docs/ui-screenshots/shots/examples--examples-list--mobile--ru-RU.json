@@ -14,7 +14,7 @@
   "commit": "00be072270a0b3f8a353a852d7e30092b6e4899e",
   "baseURL": "http://localhost:2404",
   "cdnBaseUrl": "http://localhost:9064",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/examples--examples-list--mobile-8badfbf6.png",
+  "uploadedSha256": "8badfbf6faa3c0657ef5c85d94dc23183a494888baa0b1021085d0f0410dca30",
+  "uploadedAt": "2026-12-02T02:50:59.295Z"
 }
