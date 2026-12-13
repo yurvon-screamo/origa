@@ -9,12 +9,12 @@
   "height": 846,
   "fullPage": true,
   "bytes": 150726,
-  "sha256": "3c1fa67be9bd04737e2bc39841174fc3910b817e2689da557ee614437d1d463b",
-  "capturedAt": "2026-12-13T04:34:51.831Z",
-  "commit": "90f162952ff78278b93f62368950e067074aa8d2",
+  "sha256": "bd400a438a69230f78661b0883a7beafd58f31fe7afed00bc0956e61f52f28ea",
+  "capturedAt": "2026-12-13T08:41:40.106Z",
+  "commit": "2a4ae817f06576da07d2d4c083289640acd372d0",
   "baseURL": "http://localhost:2158",
   "cdnBaseUrl": "http://localhost:8818",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store-en/words--words-full--mobile-07600aa0.png",
-  "uploadedSha256": "07600aa073ff3cc3a107f378f5fbfb1e2b61bd66b1ef4ca19414e212085fb015",
-  "uploadedAt": "2026-12-08T03:53:03.070Z"
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
 }
