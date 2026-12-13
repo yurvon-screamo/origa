@@ -573,6 +573,7 @@ fn WordSlide(
 ) -> impl IntoView {
     let word_stored = StoredValue::new(word.clone());
     let translations_stored = StoredValue::new(translations.clone());
+    let i18n = use_i18n();
 
     view! {
         <div class="text-center space-y-4" data-testid="acquaintance-word-slide">
@@ -586,8 +587,24 @@ fn WordSlide(
             </p>
             <ul class="space-y-1 pt-2">
                 {move || {
-                    translations_stored
-                        .get_value()
+                    let values = translations_stored.get_value();
+                    // Пустой вектор переводов (uwuwu#2250): явная подпись
+                    // вместо пустой области под словом.
+                    if values.is_empty() {
+                        return std::iter::once(
+                            view! {
+                                <li
+                                    class="font-mono text-sm text-[var(--fg-black)]"
+                                    data-testid="acquaintance-no-translation"
+                                >
+                                    {t!(i18n, common.no_translation)}
+                                </li>
+                            }
+                            .into_any(),
+                        )
+                        .collect_view();
+                    }
+                    values
                         .into_iter()
                         .map(|translation| {
                             view! {
@@ -595,6 +612,7 @@ fn WordSlide(
                                     {translation}
                                 </li>
                             }
+                            .into_any()
                         })
                         .collect_view()
                 }}
