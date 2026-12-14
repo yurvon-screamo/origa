@@ -424,12 +424,20 @@ async fn daily_load_list_radios_follow_option_order_with_adjacent_indicator() {
         .query_selector_all("input[type=\"radio\"][name=\"daily-load\"]")
         .unwrap();
     let mut testids: Vec<String> = Vec::new();
+    let mut pairs: Vec<(String, String)> = Vec::new();
     for i in 0..radios.length() {
         let input = radios
             .item(i)
             .unwrap()
             .unchecked_into::<web_sys::HtmlInputElement>();
-        testids.push(input.get_attribute("data-testid").unwrap_or_default());
+        let testid = input.get_attribute("data-testid").unwrap_or_default();
+        // The accessible name must stay bound to its own option in DOM
+        // order: a sorted set passes even if two labels swap places.
+        pairs.push((
+            testid.clone(),
+            input.get_attribute("aria-label").unwrap_or_default(),
+        ));
+        testids.push(testid);
 
         // The checked dot is styled by `input:checked + .radio-box`, so
         // the indicator span must be the input's immediate next sibling
@@ -443,7 +451,13 @@ async fn daily_load_list_radios_follow_option_order_with_adjacent_indicator() {
             "the element after {} must be the radio-box indicator",
             testids.last().map(String::as_str).unwrap_or_default()
         );
-        let container = input.parent_element().expect("radio must sit in a row");
+        // The CSS contract is an ancestor at any depth
+        // (`.radio-container input...`), not the direct parent.
+        let container = input
+            .closest(".radio-container")
+            .ok()
+            .flatten()
+            .expect("radio must sit inside a .radio-container ancestor");
         assert!(
             container.class_list().contains("radio-container"),
             "the radio row must carry the radio-container class"
@@ -460,6 +474,36 @@ async fn daily_load_list_radios_follow_option_order_with_adjacent_indicator() {
             "daily-load-option-maximum-radio",
         ],
         "radios must follow the DailyLoad option order for arrow navigation"
+    );
+    assert_eq!(
+        pairs,
+        vec![
+            (
+                "daily-load-option-minimal-radio".to_string(),
+                "Minimal".to_string()
+            ),
+            (
+                "daily-load-option-light-radio".to_string(),
+                "Light".to_string()
+            ),
+            (
+                "daily-load-option-medium-radio".to_string(),
+                "Balanced".to_string()
+            ),
+            (
+                "daily-load-option-hard-radio".to_string(),
+                "Intensive".to_string()
+            ),
+            (
+                "daily-load-option-heavy-radio".to_string(),
+                "Maximum".to_string()
+            ),
+            (
+                "daily-load-option-maximum-radio".to_string(),
+                "Insane".to_string()
+            ),
+        ],
+        "each radio's accessible name must be its own option label in DOM order (en locale)"
     );
 }
 
