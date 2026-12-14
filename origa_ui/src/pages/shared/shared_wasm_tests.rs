@@ -407,6 +407,62 @@ async fn daily_load_list_native_radio_group() {
     );
 }
 
+#[wasm_bindgen_test]
+async fn daily_load_list_radios_follow_option_order_with_adjacent_indicator() {
+    let wrapper = create_wrapper();
+    let (set_load, _get_load) = shared_cell::<RwSignal<origa::domain::DailyLoad>>();
+    mount_with_i18n(&wrapper, move || {
+        let selected = RwSignal::new(origa::domain::DailyLoad::Light);
+        set_load.set(Some(selected));
+        view! { <DailyLoadList selected_load=selected /> }.into_any()
+    });
+    tick().await;
+
+    // Arrow-key navigation walks the group in DOM order, so the radios
+    // must appear in the option order (Minimal → Insane).
+    let radios = wrapper
+        .query_selector_all("input[type=\"radio\"][name=\"daily-load\"]")
+        .unwrap();
+    let mut testids: Vec<String> = Vec::new();
+    for i in 0..radios.length() {
+        let input = radios
+            .item(i)
+            .unwrap()
+            .unchecked_into::<web_sys::HtmlInputElement>();
+        testids.push(input.get_attribute("data-testid").unwrap_or_default());
+
+        // The checked dot is styled by `input:checked + .radio-box`, so
+        // the indicator span must be the input's immediate next sibling
+        // inside a `.radio-container` ancestor — moving either breaks
+        // the visible mark without breaking the group itself.
+        let sibling = input
+            .next_element_sibling()
+            .expect("radio indicator must follow its input");
+        assert!(
+            sibling.class_list().contains("radio-box"),
+            "the element after {} must be the radio-box indicator",
+            testids.last().map(String::as_str).unwrap_or_default()
+        );
+        let container = input.parent_element().expect("radio must sit in a row");
+        assert!(
+            container.class_list().contains("radio-container"),
+            "the radio row must carry the radio-container class"
+        );
+    }
+    assert_eq!(
+        testids,
+        vec![
+            "daily-load-option-minimal-radio",
+            "daily-load-option-light-radio",
+            "daily-load-option-medium-radio",
+            "daily-load-option-hard-radio",
+            "daily-load-option-heavy-radio",
+            "daily-load-option-maximum-radio",
+        ],
+        "radios must follow the DailyLoad option order for arrow navigation"
+    );
+}
+
 // ═══════════════════════════════════════════════════════════════════════
 // GroupedGrid
 // ═══════════════════════════════════════════════════════════════════════
