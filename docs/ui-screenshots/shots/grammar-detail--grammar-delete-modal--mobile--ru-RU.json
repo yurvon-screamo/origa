@@ -8,13 +8,13 @@
   "width": 390,
   "height": 844,
   "fullPage": false,
-  "bytes": 12204,
-  "sha256": "7c61fa825a9b5cab26824bd71dedc1056931ab585512315b247b9d5046502ee8",
-  "capturedAt": "2026-12-14T01:30:40.227Z",
-  "commit": "10b55981f4b4e1d18dd53d7bb885dbe46c7d942e",
+  "bytes": 13347,
+  "sha256": "6ae6d1b84cc84564e758aeec756f6b88275c5cb973870f64a7b54302c4abfef0",
+  "capturedAt": "2026-12-14T01:58:14.267Z",
+  "commit": "fdabb582a1851b6e03e6e5976588b766906aaa5b",
   "baseURL": "http://localhost:2419",
   "cdnBaseUrl": "http://localhost:9079",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/grammar-detail--grammar-delete-modal--mobile-7c61fa82.png",
-  "uploadedSha256": "7c61fa825a9b5cab26824bd71dedc1056931ab585512315b247b9d5046502ee8",
-  "uploadedAt": "2026-12-14T01:30:56.183Z"
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/grammar-detail--grammar-delete-modal--mobile-6ae6d1b8.png",
+  "uploadedSha256": "6ae6d1b84cc84564e758aeec756f6b88275c5cb973870f64a7b54302c4abfef0",
+  "uploadedAt": "2026-12-14T01:58:27.729Z"
 }

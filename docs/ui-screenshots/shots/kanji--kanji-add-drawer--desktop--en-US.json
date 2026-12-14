@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 47884,
-  "sha256": "db415f712a48f12e0f1c151bd9e528f07d3e493df918142bbebb1f7671ba722e",
-  "capturedAt": "2026-12-14T01:25:44.588Z",
-  "commit": "10b55981f4b4e1d18dd53d7bb885dbe46c7d942e",
+  "bytes": 50718,
+  "sha256": "47fd42cccd2c7c0cfa8f22bb727ad24ab7815cef27c9083395520d93306020b1",
+  "capturedAt": "2026-12-14T01:57:02.061Z",
+  "commit": "fdabb582a1851b6e03e6e5976588b766906aaa5b",
   "baseURL": "http://localhost:2419",
   "cdnBaseUrl": "http://localhost:9079",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/kanji--kanji-add-drawer--desktop-db415f71.png",
-  "uploadedSha256": "db415f712a48f12e0f1c151bd9e528f07d3e493df918142bbebb1f7671ba722e",
-  "uploadedAt": "2026-12-14T01:30:57.446Z"
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/kanji--kanji-add-drawer--desktop-47fd42cc.png",
+  "uploadedSha256": "47fd42cccd2c7c0cfa8f22bb727ad24ab7815cef27c9083395520d93306020b1",
+  "uploadedAt": "2026-12-14T01:58:29.005Z"
 }
