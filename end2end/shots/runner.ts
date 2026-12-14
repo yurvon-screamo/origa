@@ -3,8 +3,10 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { detectBakedEndpoints, type BakedEndpoints } from "./bundle.ts";
-import { APP_PORT, TRAILBASE_BASE_URL } from "./config.ts";
+import { APP_PORT, repoRoot, TRAILBASE_BASE_URL } from "./config.ts";
 import { createSink } from "./capture.ts";
+import { inventory } from "./coverage-inventory.ts";
+import { scopedDigestProvider } from "./source-digest.ts";
 import type { Examiner } from "./examiner/examine.ts";
 import type { ShotEntry, ShotManifest } from "./manifest.ts";
 import { openShotSession } from "./session.ts";
@@ -85,6 +87,12 @@ export async function runScenario(
         cdnBaseUrl,
         commit: options.commit,
         examiner: options.examiner,
+        sourceDigestFor: scopedDigestProvider(
+          repoRoot,
+          inventory,
+          scenario.id,
+          viewport,
+        ),
       });
       await scenario.run(
         {

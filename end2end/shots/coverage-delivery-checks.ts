@@ -10,7 +10,9 @@ import {
   sha256Hex,
   type ShotProof,
 } from "./manifest.ts";
+import { checkSourceDigests } from "./coverage-delivery-source.ts";
 import type { RegistryShot } from "./registry.ts";
+import type { CoverageRow } from "./coverage-types.ts";
 import { VIEWPORTS, type ViewportTag } from "./viewports.ts";
 
 export interface DeliveryCounts {
@@ -160,10 +162,18 @@ async function checkFrame(
   return checkStamp(entry, png, name, problems);
 }
 
+export interface DeliveryOptions {
+  /** Tree the scoped carrier digests are recomputed from (uwuwu#2501). */
+  readonly repoRoot?: string;
+  /** Inventory rows to scope by; defaults to the committed inventory. */
+  readonly rows?: readonly CoverageRow[];
+}
+
 /** Checks every registry row, keeping the stamped/legacy split visible. */
 export async function checkDelivery(
   registry: readonly RegistryShot[],
   framesDir: string,
+  options: DeliveryOptions = {},
 ): Promise<DeliveryCounts> {
   const problems: string[] = [];
   let stamped = 0;
@@ -174,6 +184,15 @@ export async function checkDelivery(
     if (state === "stamped") stamped++;
     else if (state === "legacy") legacy++;
     else invalid++;
+  }
+  if (options.repoRoot) {
+    await checkSourceDigests(
+      registry,
+      framesDir,
+      options.repoRoot,
+      options.rows ?? inventory,
+      problems,
+    );
   }
   return { frames: registry.length, stamped, legacy, invalid, problems };
 }

@@ -173,8 +173,56 @@ npm run shots -- store --out /tmp/opencode/shots/issue-2435
 `mobile-short` belongs to the phone class: touch emulation and a coarse
 primary pointer, like `mobile` (`shots/session.ts`). The height contract
 itself is guarded by the BDD short-screen probe
-(`pages/feedback.page.ts`); this gate guards the integrity of the
-canonical record, not a re-capture after a product change.
+(`pages/feedback.page.ts`); the delivery gate guards the integrity of the
+canonical record and, for frames carrying a named tag outside the pair,
+also forces a re-capture after a product change (next paragraph).
+
+**Forced recapture of named-tag frames (uwuwu#2501).** A frame is in scope
+when its viewport sits outside `DEFAULT_VIEWPORTS` (desktop+mobile) and
+its inventory row carries that tag — today only the five `mobile-short`
+frames of `variation:feedback-form`. Capture stamps the digest of the
+row's carriers into the frame's `origa-proof` chunk (`sourceDigest`,
+written by the sink for scoped frames only); the delivery gate in
+`npm run test:unit` recomputes it from the current tree and goes red
+naming row, tag and frame — fail-closed when the digest is missing —
+until the frame is recaptured with the standard capture. The digest
+travels inside the PNG stamp, so it survives the frame rename of the
+documentation migration (uwuwu#1844); the store gate cuts the proof chunk
+out of its pixel digest, so the field moves nothing there.
+
+Carriers of a row (`shots/source-digest.ts`): `origa_ui/src/**/*.rs` files
+outside test classes containing the row's `source` token; the same files
+by the `marker:` tokens of the row's `sink.shot` calls in its scenario
+(prefix patterns via `matchesScreen`, a bare `*` via every shot) plus full
+screen names as auxiliary tokens; the directory trees of the found files
+(with the same test exclusions inside); the shared roots
+`origa_ui/src/ui_components/**` and `origa_ui/src/pages/shared/**`;
+platform visual inputs by the store precedent (`origa_ui/**` outside
+`src`, `origa/**` outside test classes, per `is_visual_input`); and the
+harness closure — the store contract's `SHARED_INPUTS` starts plus the
+shots CLI, the scenario and its preset, barrel leaves unexpanded,
+`*.test.ts` excluded. Inside a git tree the carrier set is intersected
+with versioned files (`git ls-files --cached --others
+--exclude-standard`): ignored build artifacts staged by
+`origa_ui/build.rs` into `public/fonts/` are corpus content, not tree
+content, and hashing them would make the digest environment-dependent.
+Declared remainder, not a completeness promise: the
+CDN corpus outside git (fonts, dictionaries — the store gate's remainder
+too), transitive Rust component use beyond the roots, trees and platform
+universe, and dynamic harness imports.
+
+The guarantee is executor attestation in the ADR-100 sense: the gate
+catches a forgotten recapture, it does not distinguish a live capture
+from a formally stamped digest. Synthetic PNGs stay forbidden by
+discipline, not by mechanism. A red gate names its cure:
+
+```bash
+npm run shots -- capture --scenario <scenario> --viewports <tag> --label <label>
+```
+
+Adoption order after a scratch probe: scratch edit → red → rollback →
+recapture on the clean tree → green (a stamp taken against the scratch
+tree goes stale the moment the scratch is rolled back).
 
 Upload facts follow one rule: `capture` without `--upload` keeps the link a
 previous publication left in the registry — the marketing team still reaches
