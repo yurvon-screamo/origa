@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "5b9771103dc147ac70c83244c30ae381cefc7cd0",
+  "captureCommit": "40f84a4c8bef588358adbd2f500bc10c2bfad299",
   "baseCommit": "5adf4b1ad8ee3473b8b86d0c9d0d9dad8dbba489",
-  "capturedAt": "2026-12-14T17:26:04.767Z",
+  "capturedAt": "2026-12-14T17:39:36.465Z",
   "frames": {
     "counters--counters-add-drawer--desktop--ru-RU": {
       "changed": true,
@@ -23,11 +23,11 @@
     },
     "feedback-form--feedback-modal-filled--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "1952735fb7c2b33cef02284a9c85b7c23513bab6a81c6dd6999100b598133606"
+      "pixelDigest": "c6c7f8cd23d0a377130ba50d4b12742a4115b0b4cf9eddd34d45b11a49166c26"
     },
     "feedback-form--feedback-modal-filled--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "47b6285c7dbe6d1b26145aeeb497f7f2b46fcc32ef3affe6cde5a85938fa574a"
+      "pixelDigest": "a23eb822dcf0519bafadca978e1d7ca0b5d8556fb79d89c5efb00d5c786d63fb"
     },
     "feedback-form--feedback-modal-filled--mobile-short--ru-RU": {
       "changed": true,
@@ -35,11 +35,11 @@
     },
     "feedback-form--feedback-modal-focus--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "7c8e878889fbf15fc2ddd478dd763e5e7fb7a99222ba9ced4b8416bbd6ed6549"
+      "pixelDigest": "1bccf24aa7af3b6ab81c4ee3eafc859b1d74439fcb9b5ebeeeba3960985b0c21"
     },
     "feedback-form--feedback-modal-focus--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "8a00de639f95ce03227c26913d136f5cabf57f9833ce21655ca6313d337e6bdb"
+      "pixelDigest": "4e7b1dc53b118e343f6c177bb25cd20fdad138efaa80ab3bb38b5f2131c6fe60"
     },
     "feedback-form--feedback-modal-focus--mobile-short--ru-RU": {
       "changed": true,
@@ -47,11 +47,11 @@
     },
     "feedback-form--feedback-modal-reasons--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "2774114bb0f270fa9a1ee19922d3935ec16b302b10f102e3d6a5bc8a15229c0b"
+      "pixelDigest": "3ae2690432e2733d1901e7ad76fed9cf3378eef556e933f7f71c45166f30db92"
     },
     "feedback-form--feedback-modal-reasons--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "c9bae8be8fa42e3e7a98ce21489b8ec4438e587b7aaba55370ea2a6a9262950a"
+      "pixelDigest": "b262f311a3b47b159cf921cc4fd73ca79b22888b55e051878a0cedad21f12396"
     },
     "feedback-form--feedback-modal-reasons--mobile-short--ru-RU": {
       "changed": true,
@@ -59,27 +59,27 @@
     },
     "feedback-form--feedback-modal-subject--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "46270ef39a7aa02cff19d85b50ba9db5d69d310e5d84977fd7481a9013a6fb13"
+      "pixelDigest": "1a4ee40c5ea0fe53d1bbe3c19c78addf8986a7dc2342091b678aa183a280bc55"
     },
     "feedback-form--feedback-modal-subject--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "c11a6600144b99480f16b362255beba75cb39e1ba4e377c7100bfca320c4a283"
+      "pixelDigest": "4649331b3f64f0d3c085ad0c17459d1d372fbc1b1eb217b457848774dac21ea9"
     },
     "feedback-form--feedback-modal-subject--mobile-short--ru-RU": {
       "changed": true,
-      "pixelDigest": "e723931a4fce8830fc39c4e90015fd2cb809c4ed39d239dbc11c383a980116ee"
+      "pixelDigest": "91afaa9db6f46aaa05e5703e73b91ad669ae39402643376e5daed98c9c61829b"
     },
     "feedback-form--lesson-header-report-disabled--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "b0f2664dc7f53800eb01a2a948e60af42cc9df8d6defa10a84212e89abedc850"
+      "pixelDigest": "c9b084e575f61667c10af915ba13f737d77bdba04f09da187f2d38e9f59d450a"
     },
     "feedback-form--lesson-header-report-disabled--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "a23427d016c44b541660cf84f47552e8c8daaea1022d0b5d797753d64f7ad1ca"
+      "pixelDigest": "c0de7f6a194d879cb2ffca6646039b22f31004570a72302d87520db68424291e"
     },
     "feedback-form--lesson-header-report-disabled--mobile-short--ru-RU": {
       "changed": true,
-      "pixelDigest": "51e050b7af97743cec4dea436dddd474cd10d253499381786bbea5cb34680370"
+      "pixelDigest": "9806883061794018253473c083d1c07c48766a2cdfa29d001defe791b94845ec"
     },
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": false,
