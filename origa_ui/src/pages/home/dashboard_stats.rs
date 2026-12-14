@@ -62,6 +62,40 @@ pub fn compute_30day_chart_data(
         .collect()
 }
 
+/// Дата, по которой карта попадает в «Изучали сегодня»: семантический
+/// отзыв сегодня ЛИБО (для счётчика) хотя бы одна связка, оценённая
+/// сегодня, — оценка связки пишет только память ячейки, семантический
+/// `last_review_date` не трогает (uwuwu#2487). Возвращается максимум из
+/// сегодняшних дат — он же ключ сортировки списка.
+fn studied_today_date(
+    sc: &origa::domain::StudyCard,
+    today: chrono::NaiveDate,
+) -> Option<chrono::DateTime<chrono::Utc>> {
+    let is_today = |ts: chrono::DateTime<chrono::Utc>| {
+        chrono::Local
+            .from_utc_datetime(&ts.naive_utc())
+            .date_naive()
+            >= today
+    };
+    let mut latest: Option<chrono::DateTime<chrono::Utc>> = None;
+    let consider = |ts: chrono::DateTime<chrono::Utc>, latest: &mut Option<_>| {
+        if is_today(ts) && latest.is_none_or(|cur| ts > cur) {
+            *latest = Some(ts);
+        }
+    };
+    if let Some(ts) = sc.memory().last_review_date() {
+        consider(ts, &mut latest);
+    }
+    if let Card::Counter(counter) = sc.card() {
+        for binding in counter.bindings() {
+            if let Some(ts) = binding.memory().last_review_date() {
+                consider(ts, &mut latest);
+            }
+        }
+    }
+    latest
+}
+
 pub fn compute_studied_today(
     knowledge_set: &KnowledgeSet,
     lang: &NativeLanguage,
@@ -72,21 +106,12 @@ pub fn compute_studied_today(
         .study_cards()
         .values()
         .filter(|sc| !matches!(CardType::from(sc.card()), CardType::Phrase))
-        .filter(|sc| {
-            sc.memory().last_review_date().is_some_and(|last_review| {
-                let local_date = chrono::Local
-                    .from_utc_datetime(&last_review.naive_utc())
-                    .date_naive();
-                local_date >= today
-            })
-        })
+        .filter_map(|sc| studied_today_date(sc, today).map(|date| (date, sc)))
         .collect();
 
-    cards_today.sort_by(|a, b| {
-        b.memory()
-            .last_review_date()
-            .cmp(&a.memory().last_review_date())
-    });
+    cards_today.sort_by_key(|(date, _)| std::cmp::Reverse(*date));
+
+    let cards_today: Vec<_> = cards_today.into_iter().map(|(_, sc)| sc).collect();
 
     cards_today
         .into_iter()
@@ -231,15 +256,25 @@ fn is_counted_card_type(card_type: CardType) -> bool {
 
 /// Сколько карт ждут повторения: срок повторения уже наступил.
 ///
-/// Предикат — доменный [`MemoryHistory::is_due`]: наступил срок, а статус
-/// карты не важен — помеченные «Уже знаю» тоже считаются (решение
+/// Обычные типы — доменный [`MemoryHistory::is_due`]: наступил срок, а
+/// статус карты не важен — помеченные «Уже знаю» тоже считаются (решение
 /// пользователя, issue #809). Новые карты не считаются: срока у них ещё нет.
+///
+/// Счётный суффикс — по тому же предикату, по которому урок отбирает
+/// пачку: [`CounterCard::is_review_due`] от семантического срока
+/// (uwuwu#2487). Семантический срок счётчика заморожен сидом руки на
+/// «завтра» и ничего не говорит о связках; известные связки («уже знаю»)
+/// осознанно вне ротации (#415), поэтому против буквы #809 долг их не
+/// даёт — долг по смыслу виджета = «покажется в уроке».
 pub fn compute_due_count(knowledge_set: &KnowledgeSet) -> usize {
     knowledge_set
         .study_cards()
         .values()
         .filter(|study_card| is_counted_card_type(CardType::from(study_card.card())))
-        .filter(|study_card| study_card.memory().is_due())
+        .filter(|study_card| match study_card.card() {
+            Card::Counter(counter) => counter.is_review_due(study_card.memory().is_due()),
+            _ => study_card.memory().is_due(),
+        })
         .count()
 }
 
@@ -439,10 +474,17 @@ mod tests {
         assert_eq!(count, 0, "phrases and examples are not counted");
     }
 
+    /// Пин #809 пересмотрен осознанно (uwuwu#2487): долг счётчика идёт по
+    /// предикату отбора урока, а известные связки вне ротации (#415) —
+    /// семантический срок «уже знаю» долг больше не даёт.
     #[test]
-    fn due_count_counts_counter_suffix_cards() {
-        // Arrange: счётный суффикс — считаемый тип карты.
-        let mut user = user_with_card(Card::Counter(CounterCard::new("つ")));
+    fn due_count_skips_counter_with_only_known_bindings() {
+        // Arrange: суффикс, помеченный «уже знаю» целиком (семантика и
+        // все связки получили известную память).
+        origa::dictionary::counters::init_minimal_counters();
+        let mut counter = CounterCard::new("本");
+        counter.ensure_registry_bindings();
+        let mut user = user_with_card(Card::Counter(counter));
         let card_id = *user.knowledge_set().study_cards().keys().next().unwrap();
         known_card(&mut user, card_id);
 
@@ -450,7 +492,80 @@ mod tests {
         let count = compute_due_count(user.knowledge_set());
 
         // Assert
-        assert_eq!(count, 1, "counter suffixes are counted");
+        assert_eq!(
+            count, 0,
+            "known bindings are outside the lesson rotation — no debt"
+        );
+    }
+
+    #[test]
+    fn due_count_counts_counter_with_due_binding() {
+        // Arrange: одна связка с прошедшим сроком (стабильность 3.0 —
+        // не «известная»), семантика ещё новая.
+        let due = (chrono::Utc::now() - chrono::Duration::days(1)).to_rfc3339();
+        let counter: CounterCard = serde_json::from_str(&format!(
+            r#"{{"suffix":"本","bindings":[{{"number":1,"memory":{{"current_state":{{"stability":{{"value":3.0}},"difficulty":{{"value":5.0}},"next_review_date":"{due}","card_state":"Review"}},"reps":1,"lapses":0,"easy_count":0,"good_count":1,"last_review_date":"{due}","last_rating":"Good","consecutive_again":0,"ghost":null,"marked_known_at":null}}}}]}}"#
+        ))
+        .expect("deserialize counter fixture");
+        let mut set = KnowledgeSet::new();
+        set.create_card(Card::Counter(counter))
+            .expect("card created");
+
+        // Act
+        let count = compute_due_count(&set);
+
+        // Assert
+        assert_eq!(count, 1, "a due binding puts the counter into debt");
+    }
+
+    /// Единая фикстура счётчиков (uwuwu#2487): счётчик после руки —
+    /// в долге (новички при наступившем семантическом сроке), рука в
+    /// «сегодня» не попадает (доменный контракт: тренировка — не ревью);
+    /// после пачки новичка-связок со всеми Good долг уходит, а карта
+    /// появляется в «сегодня» ровно один раз — по дате связки.
+    #[test]
+    fn newcomer_counter_pack_moves_from_due_to_studied_today() {
+        // Arrange
+        origa::dictionary::counters::init_minimal_counters();
+        let mut counter = CounterCard::new("本");
+        counter.ensure_registry_bindings();
+        let mut set = KnowledgeSet::new();
+        let created = set
+            .create_card(Card::Counter(counter))
+            .expect("card created");
+        let card_id = *created.card_id();
+        set.complete_acquaintance_hand(&[card_id], chrono::Utc::now() - chrono::Duration::days(1))
+            .expect("hand completion seeds the semantic date");
+
+        // Assert (до пачки): долг видит новичка-связки, «сегодня» — нет.
+        assert_eq!(compute_due_count(&set), 1, "hand-seeded counter is due");
+        assert!(
+            compute_studied_today(&set, &NativeLanguage::English).is_empty(),
+            "the acquaintance hand is training, not a review today"
+        );
+
+        // Act: пачка — все связки оценены Good (первая оценка каждой
+        // идёт сид-путём).
+        let numbers: Vec<u8> = match set.study_cards()[&card_id].card() {
+            Card::Counter(c) => c.bindings().iter().map(|b| b.number()).collect(),
+            other => panic!("expected counter card, got {other:?}"),
+        };
+        for number in numbers {
+            set.rate_counter_binding(card_id, number, Rating::Good)
+                .expect("binding rated");
+        }
+
+        // Assert (после пачки): долга нет, «сегодня» содержит карту один раз.
+        assert_eq!(compute_due_count(&set), 0, "rated pack leaves the debt");
+        let studied = compute_studied_today(&set, &NativeLanguage::English);
+        assert_eq!(
+            studied
+                .iter()
+                .filter(|item| item.card_id == card_id.to_string())
+                .count(),
+            1,
+            "counter appears in studied-today exactly once, by its bindings"
+        );
     }
 
     #[test]

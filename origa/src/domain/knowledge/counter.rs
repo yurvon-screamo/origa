@@ -135,6 +135,12 @@ impl CounterCard {
                     );
                     let memory = self.binding_memory_mut(number)?;
                     memory.seed(seeded);
+                    // Юзер только что оценил эту связку — штамп даты
+                    // правдив (uwuwu#2487): без него первая пачка
+                    // новичка-связок не попадает в «Изучали сегодня».
+                    // FSRS-состояние сида не меняется (тот же seeded
+                    // state, срок завтра), счётчики ревью не растут.
+                    memory.stamp_last_review_date(chrono::Utc::now());
                     return Ok(());
                 }
             }
@@ -412,6 +418,35 @@ mod tests {
             interval_days.is_some_and(|d| d >= 1.0),
             "первая Good обязана давать интервал >= 2 дней, got {interval_days:?}"
         );
+    }
+
+    /// Первая оценка связки Good — сид состояния плюс штамп даты ответа
+    /// (uwuwu#2487): пачка новичка-связок обязана попадать в «Изучали
+    /// сегодня» по дате связки, но сид по-прежнему не является ревью —
+    /// счётчики и FSRS-состояние не меняются.
+    #[test]
+    fn first_good_binding_review_stamps_last_review_date_only() {
+        init_test_counters();
+        let mut card = seeded_card(TEST_HON);
+        let before = chrono::Utc::now();
+        card.apply_binding_review(1, crate::domain::memory::Rating::Good)
+            .unwrap();
+
+        let memory = card.binding_memory(1).unwrap();
+        let stamped = memory
+            .last_review_date()
+            .expect("seeded binding must carry the answer date");
+        assert!(
+            stamped >= before,
+            "stamp is the moment of the answer, got {stamped}"
+        );
+        assert_eq!(memory.reps(), 0, "seed is not a review: no rep counted");
+        assert_eq!(
+            memory.good_review_count(),
+            0,
+            "seed is not a review: no good-count counted"
+        );
+        assert_eq!(memory.last_rating(), None, "seed sets no rating");
     }
 
     #[test]
