@@ -20,7 +20,10 @@
          Intent(MediaStore.ACTION_IMAGE_CAPTURE).resolveActivity() before
          launching; on Android 11+ package visibility makes that resolve
          to null (AppsFilter BLOCKED) unless the intent is declared here,
-         and the chooser silently falls back to the gallery picker. -->
+         and the chooser silently falls back to the gallery picker.
+         This file is hand-maintained inside the generated gen/ tree:
+         regenerating the Android project (tauri android init) drops
+         this block — restore it after any regeneration. -->
     <queries>
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />

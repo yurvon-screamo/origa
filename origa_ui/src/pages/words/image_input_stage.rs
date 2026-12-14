@@ -37,9 +37,10 @@ pub(super) fn stage_item_view(
 }
 
 /// Camera capture affordance of the image tab: a file input with the
-/// `capture` attribute behind a ghost button, both inside one label so a
-/// tap anywhere on it activates the input. Rendered only on mobile
-/// platforms (the gate stays in `ImageInputStage`).
+/// `capture` attribute behind a span carrying the ghost-button classes,
+/// both inside one label so a tap anywhere on it activates the input.
+/// Rendered only on mobile platforms (the gate stays in
+/// `ImageInputStage`).
 #[component]
 pub(super) fn CameraCaptureButton(on_file_change: Callback<leptos::ev::Event>) -> impl IntoView {
     let i18n = use_i18n();

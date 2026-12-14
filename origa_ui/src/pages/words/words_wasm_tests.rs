@@ -899,16 +899,20 @@ async fn camera_input_accept_contains_the_image_wildcard_token() {
     tick().await;
 
     // Act
-    let accept = wrapper
+    let input = wrapper
         .query_selector("[data-testid=\"image-camera-input\"]")
         .unwrap()
-        .expect("the camera capture input must render")
-        .get_attribute("accept")
-        .unwrap_or_default();
+        .expect("the camera capture input must render");
+    let accept = input.get_attribute("accept").unwrap_or_default();
+    let capture = input.get_attribute("capture").unwrap_or_default();
 
     // Assert
     assert!(
         accept.split(',').any(|token| token.trim() == "image/*"),
         "camera input accept must contain the image/* token for the wry capture branch, got: {accept}"
+    );
+    assert_eq!(
+        capture, "environment",
+        "camera input must carry capture=environment or wry's capture branch (captureEnabled) dies silently (uwuwu#2486 review)"
     );
 }
