@@ -495,6 +495,15 @@ Hover-эффект: псевдо-элемент `::before` с
   max-height: calc(var(--modal-vv-height, 100dvh) - var(--modal-safe));
 }
 
+.modal-content::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--bg-paper);
+  border: 1px solid var(--border-dark);
+  z-index: -1;
+}
+
 .modal-body {
   flex: 1;
   min-height: 0;
