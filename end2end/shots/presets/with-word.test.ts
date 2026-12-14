@@ -116,7 +116,7 @@ test("the demo sentence keeps the first-row path of the demo preset", async () =
     "page:wait:30000",
     "count-before:words-card-item",
     "modal:open",
-    "enter:私は本を読みます",
+    "enter:私は本を読みます。中",
     "analyze",
     "row:first:visible:10000",
     "row:select-first",
