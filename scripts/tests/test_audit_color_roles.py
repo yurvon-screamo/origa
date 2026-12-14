@@ -298,3 +298,20 @@ def test_build_report_refuses_unknown_scenario(tmp_path):
     doc = _doc_tree(tmp_path, "ghost--home--desktop--ru-RU.png")
     with pytest.raises(SystemExit, match="not in inventory"):
         audit.build_report(doc, "magick")
+
+
+def test_scenario_routes_do_not_borrow_state_route_for_routeless_last_scenario(
+    tmp_path,
+):
+    # The last [[scenarios]] block runs into [[states]] in the file; a
+    # routeless scenario there must stay routeless instead of borrowing
+    # the first state's route line (Low fix round, uwuwu#1844).
+    doc = tmp_path / "documentation"
+    doc.mkdir()
+    (doc / "inventory.toml").write_text(
+        '[[scenarios]]\nid = "home"\nroute = "/home"\n'
+        '[[scenarios]]\nid = "routeless"\ntitle = "Без маршрута"\n'
+        '[[states]]\nid = "page:home"\nroute = "/state-route"\n',
+        encoding="utf-8",
+    )
+    assert audit._scenario_routes(doc) == {"home": "/home", "routeless": ""}
