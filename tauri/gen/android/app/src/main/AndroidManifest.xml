@@ -16,6 +16,17 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
+    <!-- uwuwu#2486: wry's file-chooser camera branch calls
+         Intent(MediaStore.ACTION_IMAGE_CAPTURE).resolveActivity() before
+         launching; on Android 11+ package visibility makes that resolve
+         to null (AppsFilter BLOCKED) unless the intent is declared here,
+         and the chooser silently falls back to the gallery picker. -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
+
     <!-- uwuwu#1903: targeted exclusion of the legacy plaintext
          auth.json (package-root domain) from Auto Backup / device
          transfer; allowBackup stays unset so synced progress and
