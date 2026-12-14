@@ -2135,3 +2135,75 @@ def test_main_targeted_pitch_audio_mtime_rule_without_ignore_mtime(
     assert "same-size-newer-mtime" in out
     assert rig.list_calls == ["pitch/audio"]
     assert rig.uploads == []
+
+
+# --- Tester pins (#2509): explicitly selected SVGs only are gated —
+# an implausible body outside the selection must not block, and the
+# predicate's BOM/whitespace edges decide plausibility at the gate.
+
+
+def test_svg_body_plausible_rejects_empty_and_whitespace_only(tmp_path):
+    empty = tmp_path / "empty.svg"
+    empty.write_bytes(b"")
+    blank = tmp_path / "blank.svg"
+    blank.write_bytes(b"  \n\t ")
+
+    assert svg_body_plausible(empty) is False
+    assert svg_body_plausible(blank) is False
+
+
+def test_svg_body_plausible_whitespace_before_bom(tmp_path):
+    body = tmp_path / "body.svg"
+    body.write_bytes(b'  \xef\xbb\xbf\n<svg xmlns="x"/>')
+    prolog = tmp_path / "prolog.svg"
+    prolog.write_bytes(b'\xef\xbb\xbf <?xml version="1.0"?><svg xmlns="x"/>')
+
+    assert svg_body_plausible(body) is True
+    assert svg_body_plausible(prolog) is False
+
+
+def test_main_targeted_unselected_implausible_svg_does_not_block_fonts(
+    tmp_path, monkeypatch, capsys
+):
+    import deploy_cdn
+
+    frames = tmp_path / "kanji_frames"
+    frames.mkdir()
+    (frames / "坏.svg").write_text(
+        '<?xml version="1.0"?><svg xmlns="x"/>', encoding="utf-8"
+    )
+    rig = _targeted_rig(tmp_path, monkeypatch, {"fonts": {}})
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["deploy_cdn.py", "--dry-run", "--paths", "fonts/f.woff2"],
+    )
+
+    deploy_cdn.main()
+
+    out = capsys.readouterr().out
+    assert "fonts/f.woff2" in out
+    assert rig.list_calls == ["fonts"]
+    assert rig.uploads == []
+    assert rig.sync_calls == []
+
+
+def test_main_targeted_bom_whitespace_svg_passes_gate(tmp_path, monkeypatch, capsys):
+    import deploy_cdn
+
+    frames = tmp_path / "kanji_frames"
+    frames.mkdir()
+    (frames / "日.svg").write_bytes(b'\xef\xbb\xbf  <svg xmlns="x"/>')
+    rig = _targeted_rig(tmp_path, monkeypatch, {"kanji_frames": {}})
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["deploy_cdn.py", "--dry-run", "--paths", "kanji_frames/日.svg"],
+    )
+
+    deploy_cdn.main()
+
+    out = capsys.readouterr().out
+    assert "kanji_frames/日.svg" in out
+    assert rig.list_calls == ["kanji_frames"]
+    assert rig.uploads == []
