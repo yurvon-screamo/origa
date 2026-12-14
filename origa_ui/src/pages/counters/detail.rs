@@ -360,7 +360,7 @@ pub fn CountersDetail() -> impl IntoView {
                                                         text=word.clone()
                                                         known_kanji=HashSet::new()
                                                     />
-                                                    <ul class="mt-1 text-left font-mono text-[var(--fg-muted)] list-none">
+                                                    <ul class="mt-1 text-left font-body text-[var(--fg-muted)] list-none">
                                                         {split_gloss_senses(&meaning)
                                                             .into_iter()
                                                             .map(|sense| view! { <li>{sense}</li> })

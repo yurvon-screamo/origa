@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "words",
+  "screen": "words",
+  "route": "/words",
+  "viewport": "desktop",
+  "locale": "vi-VN",
+  "width": 1280,
+  "height": 800,
+  "fullPage": false,
+  "bytes": 614373,
+  "sha256": "4aa3d72579334d89abc99b33ceb1c04c424ff7b4193f6530f3a904b72c245c93",
+  "capturedAt": "2026-12-13T22:57:18.104Z",
+  "commit": "8ee3278d15bf3c5ef2bb718503d88f9246a923fc",
+  "baseURL": "http://localhost:1495",
+  "cdnBaseUrl": "http://localhost:8155",
+  "url": null,
+  "uploadedSha256": null,
+  "uploadedAt": null
+}
