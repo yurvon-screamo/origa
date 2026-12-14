@@ -45,7 +45,7 @@ pub fn RuleItem(
             <div class="font-serif font-bold text-sm text-[var(--fg-black)]">
                 {short_description}
             </div>
-            <div class="font-mono text-sm text-[var(--fg-muted)]">
+            <div class="font-body text-sm text-[var(--fg-muted)]">
                 <FuriganaText text=title known_kanji=known_kanji.clone()/>
             </div>
         </div>

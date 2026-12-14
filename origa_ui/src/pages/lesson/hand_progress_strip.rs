@@ -60,7 +60,7 @@ pub fn HandProgressStrip(
                     })
                     .collect_view()
             }}
-            <span class="font-mono text-[10px] shrink-0" data-testid="acquaintance-strip-label">
+            <span class="font-body text-[10px] shrink-0" data-testid="acquaintance-strip-label">
                 {move || label.get()}
             </span>
         </div>

@@ -278,7 +278,7 @@ pub fn CounterBindingsSession(
             <div class="flex-1 flex flex-col justify-center text-center gap-4">
                 <Show when=move || !revealed.get()>
                     <div class="flex items-center justify-center gap-2" data-testid="counter-binding-front">
-                        <span class="font-mono text-5xl text-[var(--fg-black)]">
+                        <span class="font-body text-5xl text-[var(--fg-black)]">
                             {move || number_label(items.with_value(|i| i.get(current.get()).map(|it| it.number())).unwrap_or(u8::MAX))}
                         </span>
                         <span class="text-3xl text-[var(--fg-muted)]">{"×"}</span>
@@ -286,7 +286,7 @@ pub fn CounterBindingsSession(
                             {suffix.with_value(String::clone)}
                         </span>
                     </div>
-                    <p class="font-mono text-[var(--fg-muted)]">{gloss.get_value()}</p>
+                    <p class="font-body text-[var(--fg-muted)]">{gloss.get_value()}</p>
                     <div class="flex justify-center">
                         <RevealAnswerButton
                             test_id="counter-binding-show-answer-btn"
@@ -316,7 +316,7 @@ pub fn CounterBindingsSession(
                                 {reading}
                             </span>
                         </p>
-                        <p class="font-mono text-[var(--fg-muted)]">{gloss.get_value()}</p>
+                        <p class="font-body text-[var(--fg-muted)]">{gloss.get_value()}</p>
 
                         // Полная таблица чтений — под «Развернуть»
                         // (expand/collapse как у объёмных ответов урока);
