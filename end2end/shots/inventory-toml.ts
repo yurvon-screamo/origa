@@ -12,6 +12,15 @@
  * naming the line, so a hand edit outside the subset cannot silently rot.
  */
 
+import {
+  asNumber,
+  asRecord,
+  asString,
+  parseValue,
+  TomlError,
+  type RawValue,
+} from "./inventory-toml-values.ts";
+
 export interface LessonSeedPin {
   readonly seed: number;
   readonly expect: {
@@ -100,145 +109,6 @@ const PUBLISHED_KEYS = new Set([
   "uploadedSha256",
   "uploadedAt",
 ]);
-
-interface RawTable {
-  readonly [key: string]: RawValue;
-}
-type RawValue = string | number | boolean | string[] | RawTable;
-
-class TomlError extends Error {
-  constructor(line: number, message: string) {
-    super(`inventory.toml:${line}: ${message}`);
-    this.name = "TomlError";
-  }
-}
-
-function parseString(raw: string, line: number): string {
-  let out = "";
-  for (let i = 1; i < raw.length; i += 1) {
-    const ch = raw[i] as string;
-    if (ch === '"') {
-      if (raw.slice(i + 1).trim() !== "") {
-        throw new TomlError(line, "characters after closing quote");
-      }
-      return out;
-    }
-    if (ch === "\\") {
-      const next = raw[i + 1];
-      if (next === '"') out += '"';
-      else if (next === "\\") out += "\\";
-      else if (next === "n") out += "\n";
-      else throw new TomlError(line, `unsupported escape \\${next ?? ""}`);
-      i += 1;
-      continue;
-    }
-    out += ch;
-  }
-  throw new TomlError(line, "unterminated string");
-}
-
-function splitTopLevel(raw: string, line: number): string[] {
-  const parts: string[] = [];
-  let depth = 0;
-  let inString = false;
-  let current = "";
-  for (let i = 0; i < raw.length; i += 1) {
-    const ch = raw[i] as string;
-    if (inString) {
-      current += ch;
-      if (ch === "\\") {
-        current += raw[i + 1] ?? "";
-        i += 1;
-      } else if (ch === '"') inString = false;
-      continue;
-    }
-    if (ch === '"') inString = true;
-    else if (ch === "[" || ch === "{") depth += 1;
-    else if (ch === "]" || ch === "}") depth -= 1;
-    if (ch === "," && depth === 0 && !inString) {
-      parts.push(current);
-      current = "";
-      continue;
-    }
-    current += ch;
-  }
-  if (inString) throw new TomlError(line, "unterminated string");
-  if (current.trim() !== "") parts.push(current);
-  return parts;
-}
-
-function parseValue(raw: string, line: number): RawValue {
-  const text = raw.trim();
-  if (text.startsWith('"')) return parseString(text, line);
-  if (text.startsWith("[")) {
-    if (!text.endsWith("]")) throw new TomlError(line, "unterminated array");
-    const inner = text.slice(1, -1).trim();
-    if (inner === "") return [];
-    return splitTopLevel(inner, line).map((part) => {
-      const value = parseValue(part, line);
-      if (typeof value !== "string") {
-        throw new TomlError(line, "array items must be strings");
-      }
-      return value;
-    });
-  }
-  if (text.startsWith("{")) {
-    if (!text.endsWith("}"))
-      throw new TomlError(line, "unterminated inline table");
-    const inner = text.slice(1, -1).trim();
-    const table: Record<string, RawValue> = {};
-    if (inner === "") return table;
-    for (const part of splitTopLevel(inner, line)) {
-      const eq = part.indexOf("=");
-      if (eq < 0)
-        throw new TomlError(line, `malformed inline entry: ${part.trim()}`);
-      const key = part.slice(0, eq).trim();
-      if (key in table) throw new TomlError(line, `duplicate key ${key}`);
-      table[key] = parseValue(part.slice(eq + 1), line);
-    }
-    return table;
-  }
-  if (text === "true") return true;
-  if (text === "false") return false;
-  if (/^-?\d+$/.test(text)) return Number.parseInt(text, 10);
-  throw new TomlError(line, `unsupported value: ${text}`);
-}
-
-function asString(
-  value: RawValue | undefined,
-  line: number,
-  key: string,
-): string {
-  if (typeof value !== "string")
-    throw new TomlError(line, `${key} must be a string`);
-  return value;
-}
-
-function asNumber(
-  value: RawValue | undefined,
-  line: number,
-  key: string,
-): number {
-  if (typeof value !== "number")
-    throw new TomlError(line, `${key} must be an integer`);
-  return value;
-}
-
-function asRecord(
-  value: RawValue | undefined,
-  line: number,
-  key: string,
-): Record<string, RawValue> {
-  if (
-    value === undefined ||
-    value === null ||
-    typeof value !== "object" ||
-    Array.isArray(value)
-  ) {
-    throw new TomlError(line, `${key} must be an inline table`);
-  }
-  return value as Record<string, RawValue>;
-}
 
 interface RawEntry {
   readonly values: Record<string, RawValue>;
@@ -408,81 +278,4 @@ function toState(entry: RawEntry, published: RawEntry[]): InventoryState {
   };
 }
 
-function quote(value: string): string {
-  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n")}"`;
-}
-
-function stringArray(values: readonly string[]): string {
-  return `[${values.map(quote).join(", ")}]`;
-}
-
-/** Serializes the inventory in the one canonical key order of the subset. */
-export function serializeInventoryToml(inventory: Inventory): string {
-  const lines: string[] = [
-    "# Documentation inventory — the single source of truth for shot",
-    "# scenarios and coverage obligations (uwuwu#1844). Edit by hand inside",
-    "# the subset, then regenerate the projection:",
-    "#   npm run shots -- gen-inventory",
-    "",
-  ];
-  for (const scenario of inventory.scenarios) {
-    lines.push("[[scenarios]]");
-    lines.push(`id = ${quote(scenario.id)}`);
-    lines.push(`title = ${quote(scenario.title)}`);
-    if (scenario.route !== null) lines.push(`route = ${quote(scenario.route)}`);
-    lines.push(`locale = ${quote(scenario.locale)}`);
-    lines.push(`preset = ${quote(scenario.preset)}`);
-    if (scenario.auth !== undefined)
-      lines.push(`auth = ${quote(scenario.auth)}`);
-    if (scenario.consent !== undefined)
-      lines.push(`consent = ${quote(scenario.consent)}`);
-    if (scenario.baseURL !== undefined)
-      lines.push(`baseURL = ${quote(scenario.baseURL)}`);
-    lines.push(`feature = ${quote(scenario.feature)}`);
-    if (scenario.lessonSeed !== undefined) {
-      const { seed, expect, note } = scenario.lessonSeed;
-      const atCard =
-        expect.atCard === undefined ? "" : `, atCard = ${expect.atCard}`;
-      lines.push(
-        `lessonSeed = { seed = ${seed}, expect = { kind = ${quote(expect.kind)}, withinCards = ${expect.withinCards}${atCard} }, note = ${quote(note)} }`,
-      );
-    }
-    lines.push("");
-  }
-  for (const state of inventory.states) {
-    lines.push("[[states]]");
-    lines.push(`id = ${quote(state.id)}`);
-    lines.push(`kind = ${quote(state.kind)}`);
-    if (state.route !== null) lines.push(`route = ${quote(state.route)}`);
-    lines.push(`source = ${quote(state.source)}`);
-    if (state.scenario !== null)
-      lines.push(`scenario = ${quote(state.scenario)}`);
-    lines.push(`screens = ${stringArray(state.screens)}`);
-    lines.push(`viewports = ${stringArray(state.viewports)}`);
-    if (state.viewportsReason !== undefined) {
-      lines.push(`viewportsReason = ${quote(state.viewportsReason)}`);
-    }
-    lines.push(`status = ${quote(state.status)}`);
-    if (state.exclusion !== undefined) {
-      const { code, reason, source } = state.exclusion;
-      const sourcePart =
-        source === undefined ? "" : `, source = ${quote(source)}`;
-      lines.push(
-        `exclusion = { code = ${quote(code)}, reason = ${quote(reason)}${sourcePart} }`,
-      );
-    }
-    if (state.aliasOf !== undefined)
-      lines.push(`aliasOf = ${quote(state.aliasOf)}`);
-    lines.push(`feature = ${quote(state.feature)}`);
-    for (const frame of state.published) {
-      lines.push("");
-      lines.push("[[states.published]]");
-      lines.push(`frame = ${quote(frame.frame)}`);
-      lines.push(`url = ${quote(frame.url)}`);
-      lines.push(`uploadedSha256 = ${quote(frame.uploadedSha256)}`);
-      lines.push(`uploadedAt = ${quote(frame.uploadedAt)}`);
-    }
-    lines.push("");
-  }
-  return `${lines.join("\n").trimEnd()}\n`;
-}
+export { serializeInventoryToml } from "./inventory-toml-serialize.ts";

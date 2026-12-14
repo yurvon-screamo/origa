@@ -11,6 +11,7 @@ import {
   parseInventoryToml,
   serializeInventoryToml,
   type Inventory,
+  type InventoryState,
 } from "./inventory-toml.ts";
 import { descriptors, scenarioFeatures } from "./inventory.generated.ts";
 import {
@@ -114,24 +115,27 @@ function parseFrameName(name: string): {
 async function publishedByFrame(
   docDir: string,
 ): Promise<Record<string, UploadInfo>> {
+  // A missing inventory (unit fixtures) means no published links; a broken
+  // one is a loud error — never a silent "nothing was ever published".
+  let text: string;
   try {
-    const inventory = parseInventoryToml(
-      await readFile(join(docDir, "inventory.toml"), "utf-8"),
-    );
-    const published: Record<string, UploadInfo> = {};
-    for (const state of inventory.states) {
-      for (const frame of state.published) {
-        published[frame.frame] = {
-          url: frame.url,
-          sha256: frame.uploadedSha256,
-          uploadedAt: frame.uploadedAt,
-        };
-      }
-    }
-    return published;
-  } catch {
-    return {};
+    text = await readFile(join(docDir, "inventory.toml"), "utf-8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
+    throw error;
   }
+  const inventory = parseInventoryToml(text);
+  const published: Record<string, UploadInfo> = {};
+  for (const state of inventory.states) {
+    for (const frame of state.published) {
+      published[frame.frame] = {
+        url: frame.url,
+        sha256: frame.uploadedSha256,
+        uploadedAt: frame.uploadedAt,
+      };
+    }
+  }
+  return published;
 }
 
 /** Reads every committed frame in the documentation contour. */
@@ -191,10 +195,68 @@ export async function readFrames(docDir: string): Promise<FrameEntry[]> {
   return entries;
 }
 
-function matchesScreenPattern(pattern: string, screen: string): boolean {
+export function matchesScreenPattern(pattern: string, screen: string): boolean {
   return pattern.endsWith("*")
     ? screen.startsWith(pattern.slice(0, -1))
     : pattern === screen;
+}
+
+/** Forbidden vocabulary of the human-facing README/feature texts. */
+export const FORBIDDEN_TEXT_PATTERNS: readonly RegExp[] = [
+  /\.(ts|tsx|js|jsx|py|rs)\b/,
+  /\b(ScenarioDescriptor|CoverageRow|FrameEntry|ShotEntry|lessonSeed|walkPinnedHand)\b/,
+  /(^|\n)\s*(import|export|interface|function|const|let|class)\s/,
+];
+
+/** States claiming a frame: covered, non-alias, scenario/screen/viewport match. */
+export function owningStatesForFrame(
+  frame: { scenario: string; screen: string; viewport: string },
+  states: readonly InventoryState[],
+): InventoryState[] {
+  return states.filter(
+    (state) =>
+      state.status === "covered" &&
+      state.aliasOf === undefined &&
+      state.scenario === frame.scenario &&
+      state.viewports.includes(frame.viewport) &&
+      state.screens.some((pattern) =>
+        matchesScreenPattern(pattern, frame.screen),
+      ),
+  );
+}
+
+/** Frame keys occurring more than once (the same PNG copied into two folders). */
+export function duplicateFrameKeys(
+  frames: readonly {
+    scenario: string;
+    screen: string;
+    viewport: string;
+    locale: string;
+  }[],
+): string[] {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const frame of frames) {
+    const key = frameKey(frame);
+    if (seen.has(key)) duplicates.add(key);
+    seen.add(key);
+  }
+  return [...duplicates].sort();
+}
+
+/** Dimension problem of a frame against viewports.ts, or null when it fits. */
+export function frameSizeProblem(
+  viewportTag: string,
+  width: number,
+  height: number,
+): string | null {
+  const viewport = VIEWPORTS[viewportTag as ViewportTag];
+  if (viewport === undefined) return `unknown viewport: ${viewportTag}`;
+  if (width !== viewport.width)
+    return `width ${width} != viewport ${viewport.width}`;
+  if (height < viewport.height)
+    return `height ${height} below viewport ${viewport.height}`;
+  return null;
 }
 
 /**
@@ -248,15 +310,23 @@ export async function mergeFrame(
   const target = frameImagePath(entry, docDir);
   await mkdir(join(target, ".."), { recursive: true });
   await copyFile(entry.file, target);
+  const tomlPath = join(docDir, "inventory.toml");
+  let tomlText: string | null = null;
   try {
-    const tomlPath = join(docDir, "inventory.toml");
-    const inventory = parseInventoryToml(await readFile(tomlPath, "utf-8"));
+    tomlText = await readFile(tomlPath, "utf-8");
+  } catch (error) {
+    // A checkout without an inventory (unit fixtures) keeps just the PNG;
+    // every other failure — and any parse/write error below — is loud: a
+    // lost published fact must never read as a successful publish.
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  if (tomlText !== null) {
+    const inventory = parseInventoryToml(tomlText);
     const updated = applyPublishedFact(inventory, entry, upload);
-    if (updated !== inventory) {
-      await writeFile(tomlPath, serializeInventoryToml(updated), "utf-8");
+    const serialized = serializeInventoryToml(updated);
+    if (serialized !== tomlText) {
+      await writeFile(tomlPath, serialized, "utf-8");
     }
-  } catch {
-    // A checkout without an inventory (unit fixtures) keeps just the PNG.
   }
   const png = await readFile(target);
   const size = readPngSize(png);

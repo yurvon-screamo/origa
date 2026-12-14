@@ -273,7 +273,7 @@ function validateCaptureOptions(options: Options): string | null {
     return "--proof должен быть docs/store-screenshots/proofs/issue-<номер задачи>[-<n>].json";
   }
   if (options.proof && !options.registry) {
-    return "--proof несовместим с --no-registry: proof требует реестра кадров";
+    return "--proof несовместим с --no-registry: proof пишет кадры в документационный контур";
   }
   return null;
 }
@@ -343,6 +343,10 @@ async function writeCaptureEntries(
       `\nProof: ${options.proof} — изменено кадров ${result.changed.length}, без изменений ${result.unchanged.length}`,
     );
     for (const key of result.changed) console.log(`  + ${key}`);
+    // mergeFrame may have updated published links in inventory.toml;
+    // the generated projection must follow in the same run, or the
+    // documentation contract goes red until a manual gen-inventory.
+    await regenerateInventory(false);
     return;
   }
   if (!options.registry) return;
@@ -722,12 +726,12 @@ function usage(): number {
   npm run shots -- list
   npm run shots -- coverage [--run <outDir>]
   npm run shots -- capture --scenario <id>[,<id>] [options]
-  npm run shots -- store --out <dir> [--run <dir>]
+  npm run shots -- store --out <dir> [--run <dir>]   # deprecated: разовый локальный прогон, не для гейт-PR
   npm run shots -- exam-static [--file <png>...] [--shard <i>/<n>] [--canary-only] [--hard]
   npm run shots -- gen-inventory   # перегенерировать inventory.generated.ts из inventory.toml
 
-Опции exam-static (статический экзамен закоммиченного реестра, CI-контур):
-  --file <png>         кадр реестра (повторяемо или через запятую); без --file — весь реестр
+Опции exam-static (статический экзамен закоммиченного документационного контура, CI-контур):
+  --file <png>         кадр контура (повторяемо или через запятую); без --file — весь контур
   --shard <i>/<n>      шард по сценариям для матрицы ночного прогона
   --canary             добавить статическую canary-выборку (canary-fixtures)
   --canary-only        только canary-выборка (пустая PR-выборка)
@@ -738,12 +742,12 @@ function usage(): number {
   --allow-empty        пустая выборка — успешный no-op (матричные шарды)
 
 Опция coverage --run сверяет инвентарь с манифестами прогона: печать harness в байтах PNG против HEAD по родству и между кадрами, sha256 файла, отрицательные записи. Поле commit в манифесте информационное.
-Команда store копирует PNG прогона в end2end/documentation/features/<фича>/screenshots под стабильными именами — кадрам нужен диф в PR (разовый локальный прогон).
+Команда store (deprecated) копирует PNG прогона в end2end/documentation/features/<фича>/screenshots под стабильными именами — кадрам нужен диф в PR (разовый локальный прогон); штатный путь правки интерфейса — capture --base/--proof ниже.
 
 Правка интерфейса идёт через capture --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json: сравниваются пиксели с базовыми кадрами, кадры документационного контура обновляются только для изменившихся кадров, остальные файлы остаются байт-в-байт. Флаг --scope partial — только для PR без правки интерфейса.
 
 Опции capture:
-  --scenario <id>      сценарий из каталога (обязательно)
+  --scenario <id>      сценарий из инвентаря (обязательно)
   --viewports <list>   desktop,mobile (по умолчанию оба); mobile-short — короткий экран 390x400 для строк инвентаря с этим тегом
   --locale <locale>   ru-RU или en-US (по умолчанию локаль сценария)
   --out <dir>          каталог файлов (по умолчанию /tmp/opencode/shots/<label>)

@@ -129,3 +129,120 @@ test("an unpublished recapture drops the stale published link", async (t) => {
   assert.equal(frames[0]?.url, null);
   assert.equal(frames[0]?.sha256, sha256Hex(second));
 });
+
+/** Negative fixtures for the documentation contract classes (uwuwu#1844
+ * review): the live-tree contract proves presence; these prove the checks
+ * actually fire on each desync class. */
+
+import {
+  FORBIDDEN_TEXT_PATTERNS,
+  duplicateFrameKeys,
+  frameSizeProblem,
+  owningStatesForFrame,
+} from "./frames.ts";
+import type { InventoryState } from "./inventory-toml.ts";
+
+function state(overrides: Partial<InventoryState> = {}): InventoryState {
+  return {
+    id: "page:home",
+    kind: "page",
+    route: "/home",
+    source: "Home",
+    scenario: "home",
+    screens: ["home"],
+    viewports: ["desktop", "mobile"],
+    status: "covered",
+    feature: "home",
+    published: [],
+    ...overrides,
+  };
+}
+
+test("contract fixture: a frame with no owning state is an orphan", () => {
+  const states = [state()];
+  assert.equal(
+    owningStatesForFrame(
+      { scenario: "words", screen: "words", viewport: "desktop" },
+      states,
+    ).length,
+    0,
+  );
+  assert.equal(
+    owningStatesForFrame(
+      { scenario: "home", screen: "home", viewport: "mobile-short" },
+      states,
+    ).length,
+    0,
+    "viewport outside the row is not owned",
+  );
+});
+
+test("contract fixture: wildcard, alias and excluded ownership rules", () => {
+  const wildcard = state({
+    id: "variation:card",
+    kind: "variation",
+    screens: ["card-*"],
+  });
+  assert.equal(
+    owningStatesForFrame(
+      { scenario: "home", screen: "card-7", viewport: "desktop" },
+      [wildcard],
+    ).length,
+    1,
+  );
+  const alias = state({ id: "page:root", aliasOf: "/home" });
+  assert.equal(
+    owningStatesForFrame(
+      { scenario: "home", screen: "home", viewport: "desktop" },
+      [alias],
+    ).length,
+    0,
+    "alias rows own no frames",
+  );
+  const excluded = state({
+    id: "excluded:x",
+    status: "excluded",
+    scenario: null,
+  });
+  assert.equal(
+    owningStatesForFrame(
+      { scenario: "home", screen: "home", viewport: "desktop" },
+      [excluded],
+    ).length,
+    0,
+  );
+});
+
+test("contract fixture: duplicate frame keys on disk are detected", () => {
+  const frame = {
+    scenario: "home",
+    screen: "home",
+    viewport: "desktop",
+    locale: "ru-RU",
+  };
+  assert.deepEqual(duplicateFrameKeys([frame, frame]), [
+    "home--home--desktop--ru-RU",
+  ]);
+  assert.deepEqual(duplicateFrameKeys([frame]), []);
+});
+
+test("contract fixture: wrong dimensions and unknown viewports are problems", () => {
+  assert.equal(frameSizeProblem("desktop", 1280, 800), null);
+  assert.equal(
+    frameSizeProblem("desktop", 1280, 1600),
+    null,
+    "fullPage taller is fine",
+  );
+  assert.match(frameSizeProblem("desktop", 390, 800) ?? "", /width/);
+  assert.match(frameSizeProblem("mobile", 390, 400) ?? "", /height/);
+  assert.match(frameSizeProblem("phablet", 390, 844) ?? "", /unknown viewport/);
+});
+
+test("contract fixture: forbidden vocabulary is caught in human texts", () => {
+  const hits = (text: string) =>
+    FORBIDDEN_TEXT_PATTERNS.some((pattern) => pattern.test(text));
+  assert.ok(hits("Смотри shots/catalog.ts на диске"));
+  assert.ok(hits("Тип ScenarioDescriptor описывает экран"));
+  assert.ok(hits('import { x } from "./y.ts";'));
+  assert.ok(!hits("Пользователь видит форму входа и кнопку продолжения"));
+});

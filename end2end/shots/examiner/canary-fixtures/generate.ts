@@ -64,6 +64,17 @@ async function main(): Promise<number> {
   const sourcePath = frameImagePath(SOURCE, docDir);
   const sourceBytes = await readFile(sourcePath);
   const sourceSha256 = sha256Hex(sourceBytes);
+  // Tripwire (pre-#1844 the JSON registrysha pinned the source frame):
+  // regenerating from a changed source must be a conscious act — update
+  // the pin only after re-checking that the exam still flags every
+  // mutation twice (see the header comment).
+  const EXPECTED_SOURCE_SHA256 =
+    "2fbbe2a8c3cbc4d2d44bab161069ab28cc129639b496d57627c67b4304f0083a";
+  if (sourceSha256 !== EXPECTED_SOURCE_SHA256) {
+    throw new Error(
+      `source pin mismatch for ${sourceName}: expected ${EXPECTED_SOURCE_SHA256.slice(0, 8)}, frame ${sourceSha256.slice(0, 8)} — refusing to generate; if the home frame legitimately changed, re-check the canary flags and update the pin`,
+    );
+  }
   const size = readPngSize(sourceBytes);
   const dataUrl = `data:image/png;base64,${sourceBytes.toString("base64")}`;
 

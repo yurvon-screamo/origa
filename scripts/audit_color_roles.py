@@ -225,6 +225,50 @@ def histogram_entries(png: Path, tool: str) -> list[tuple[tuple[int, int, int], 
     return parse_histogram_output(proc.stdout)
 
 
+def _viewport_heights(doc_dir: Path) -> dict[str, int]:
+    """Viewport heights parsed from shots/viewports.ts — the single source.
+
+    A missing or unparseable declaration is a loud error, never a guessed
+    default: fullPage classification silently wrong is the failure this
+    audit exists to prevent.
+    """
+    import re
+
+    viewports_ts = doc_dir.parent / "shots" / "viewports.ts"
+    if not viewports_ts.is_file():
+        raise SystemExit(f"viewports.ts not found: {viewports_ts}")
+    text = viewports_ts.read_text(encoding="utf-8")
+    heights = {
+        (quoted or bare): int(height)
+        for quoted, bare, height in re.findall(
+            r'(?:"([\w-]+)"|(\w[\w-]*))\s*:\s*\{[^}]*height:\s*(\d+)', text
+        )
+    }
+    if not heights:
+        raise SystemExit(f"no viewport heights parsed from {viewports_ts}")
+    return heights
+
+
+def _scenario_routes(doc_dir: Path) -> dict[str, str]:
+    """Scenario id -> route from documentation/inventory.toml (loud if absent)."""
+    import re
+
+    inventory = doc_dir / "inventory.toml"
+    if not inventory.is_file():
+        raise SystemExit(f"inventory.toml not found: {inventory}")
+    text = inventory.read_text(encoding="utf-8")
+    routes: dict[str, str] = {}
+    for block in re.split(r"\[\[scenarios\]\]", text)[1:]:
+        sid = re.search(r'^id = "([^"]+)"', block, re.M)
+        if not sid:
+            raise SystemExit("inventory.toml: a [[scenarios]] block without id")
+        route = re.search(r'^route = "([^"]*)"', block, re.M)
+        routes[sid.group(1)] = route.group(1) if route else ""
+    if not routes:
+        raise SystemExit(f"no scenarios parsed from {inventory}")
+    return routes
+
+
 def build_report(doc_dir: Path, tool: str) -> dict:
     """Audit every documentation frame under <doc>/features/*/screenshots/.
 
@@ -240,17 +284,29 @@ def build_report(doc_dir: Path, tool: str) -> dict:
     png_paths = sorted(features_dir.glob("*/screenshots/*.png"))
     if not png_paths:
         raise SystemExit(f"documentation contour is empty (no frames): {doc_dir}")
-    viewport_heights = {"desktop": 800, "mobile": 844, "mobile-short": 400}
+    viewport_heights = _viewport_heights(doc_dir)
+    routes = _scenario_routes(doc_dir)
     records = []
     for png in png_paths:
         parts = png.stem.split("--")
         if len(parts) < 4:
-            continue
+            raise SystemExit(
+                f"malformed frame name (want scenario--screen--viewport--locale): {png.name}"
+            )
         scenario, screen = parts[0], "--".join(parts[1:-2])
         viewport, locale = parts[-2], parts[-1]
+        if viewport not in viewport_heights:
+            raise SystemExit(
+                f"unknown viewport {viewport!r} in {png.name} "
+                f"(viewports.ts declares: {', '.join(sorted(viewport_heights))})"
+            )
+        if scenario not in routes:
+            raise SystemExit(
+                f"frame {png.name}: scenario {scenario!r} is not in inventory.toml"
+            )
         proof = read_proof(png)
         _, height = png_size(png)
-        full_page = height > viewport_heights.get(viewport, height)
+        full_page = height > viewport_heights[viewport]
         metrics = classify_histogram(histogram_entries(png, tool))
         records.append(
             {
@@ -259,7 +315,7 @@ def build_report(doc_dir: Path, tool: str) -> dict:
                 "screen": screen,
                 "viewport": viewport,
                 "locale": locale,
-                "route": "",
+                "route": routes[scenario],
                 "commit": proof["commit"] if proof else "",
                 "fullPage": full_page,
                 **metrics,

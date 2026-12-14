@@ -108,6 +108,20 @@ def write_frame(root: Path, slot: dict, data: bytes) -> Path:
     return target
 
 
+def _baseline_frame(
+    root: Path, slot: dict, key: str, previous_entries: dict
+) -> tuple[Path, str, str]:
+    """Repo-baseline source frame plus its provenance (stamp, else manifest)."""
+    source = frame_image_path(root, key)
+    if source is None:
+        raise ValueError(f"no documentation frame for {key}: capture it first")
+    shot = read_shot(root, key) or {}
+    previous_entry = previous_entries.get(str(slot["id"]), {})
+    captured_at = str(previous_entry.get("capturedAt", ""))
+    commit = str(shot.get("commit") or previous_entry.get("commit", ""))
+    return source, captured_at, commit
+
+
 def prepare(root: Path, run_dirs: Sequence[Path] | None) -> int:
     """Lay out one baseline frame per catalog slot and write the manifest."""
     catalog = load_catalog(root)
@@ -139,13 +153,9 @@ def prepare(root: Path, run_dirs: Sequence[Path] | None) -> int:
                     f"the run of {key} is from {commit[:8]}, not HEAD {head[:8]}: recapture"
                 )
         else:
-            source = frame_image_path(root, key)
-            if source is None:
-                raise ValueError(f"no documentation frame for {key}: capture it first")
-            shot = read_shot(root, key) or {}
-            previous_entry = previous_entries.get(str(slot["id"]), {})
-            captured_at = str(previous_entry.get("capturedAt", ""))
-            commit = str(shot.get("commit") or previous_entry.get("commit", ""))
+            source, captured_at, commit = _baseline_frame(
+                root, slot, key, previous_entries
+            )
         write_frame(root, slot, source.read_bytes())
         records.append(
             manifest_record(

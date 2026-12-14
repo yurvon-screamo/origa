@@ -258,3 +258,43 @@ def test_find_tool_refuses_silently_missing_imagemagick(monkeypatch):
     monkeypatch.setattr(audit.shutil, "which", lambda _name: None)
     with pytest.raises(SystemExit, match="ImageMagick not found"):
         audit.find_tool()
+
+
+def _doc_tree(tmp_path: Path, frame_name: str) -> Path:
+    doc = tmp_path / "documentation"
+    shots = tmp_path / "shots"
+    shots.mkdir(parents=True)
+    (shots / "viewports.ts").write_text(
+        "export const VIEWPORTS = {\n"
+        '  desktop: { tag: "desktop", width: 1280, height: 800 },\n'
+        '  mobile: { tag: "mobile", width: 390, height: 844 },\n'
+        '  "mobile-short": { tag: "mobile-short", width: 390, height: 400 },\n'
+        "};\n",
+        encoding="utf-8",
+    )
+    (doc / "features" / "home" / "screenshots").mkdir(parents=True)
+    (doc / "features" / "home" / "screenshots" / frame_name).write_bytes(b"x")
+    (doc / "inventory.toml").write_text(
+        '[[scenarios]]\nid = "home"\ntitle = "Главный экран"\n'
+        'route = "/home"\nlocale = "ru-RU"\npreset = "fresh"\nfeature = "home"\n',
+        encoding="utf-8",
+    )
+    return doc
+
+
+def test_build_report_refuses_malformed_frame_name(tmp_path):
+    doc = _doc_tree(tmp_path, "broken.png")
+    with pytest.raises(SystemExit, match="malformed frame name"):
+        audit.build_report(doc, "magick")
+
+
+def test_build_report_refuses_unknown_viewport(tmp_path):
+    doc = _doc_tree(tmp_path, "home--home--phablet--ru-RU.png")
+    with pytest.raises(SystemExit, match="unknown viewport"):
+        audit.build_report(doc, "magick")
+
+
+def test_build_report_refuses_unknown_scenario(tmp_path):
+    doc = _doc_tree(tmp_path, "ghost--home--desktop--ru-RU.png")
+    with pytest.raises(SystemExit, match="not in inventory"):
+        audit.build_report(doc, "magick")

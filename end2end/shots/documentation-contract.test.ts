@@ -4,7 +4,11 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { repoRoot } from "./config.ts";
-import { documentationDir, frameKey } from "./frames.ts";
+import {
+  FORBIDDEN_TEXT_PATTERNS,
+  documentationDir,
+  frameKey,
+} from "./frames.ts";
 import {
   descriptors,
   scenarioFeatures,
@@ -29,11 +33,7 @@ import { VIEWPORTS, type ViewportTag } from "./viewports.ts";
 
 const docDir = documentationDir(repoRoot);
 
-const FORBIDDEN: readonly RegExp[] = [
-  /\.(ts|tsx|js|jsx|py|rs)\b/,
-  /\b(ScenarioDescriptor|CoverageRow|FrameEntry|ShotEntry|lessonSeed|walkPinnedHand)\b/,
-  /(^|\n)\s*(import|export|interface|function|const|let|class)\s/,
-];
+const FORBIDDEN = FORBIDDEN_TEXT_PATTERNS;
 
 function tagOf(id: string): string {
   return id.replace(":", "-");
