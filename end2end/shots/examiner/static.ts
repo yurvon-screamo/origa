@@ -18,27 +18,28 @@ import {
   type ExamModel,
   type ScreenExamPlan,
 } from "./model.ts";
-import type { RegistryShot } from "../registry.ts";
+import { frameImagePath } from "../frames.ts";
+import type { FrameEntry } from "../frames.ts";
 import { collectUnanswered } from "./report.ts";
 import { classifyTiers, type TierOptions } from "./tiers.ts";
 
 /**
- * The static examiner: examines the committed registry frames
- * (`docs/ui-screenshots/`) without a live page — the CI contour.
+ * The static examiner: examines the committed documentation frames
+ * (`end2end/documentation/`) without a live page — the CI contour.
  *
  * It reuses the live examiner's contracts (`questionsForScreen`,
  * `askD3`, `mapVerdicts`) and produces the same `ExamRecord` shape,
  * so the report tooling reads both modes. The state sent to the model
- * carries route/locale/viewport from the registry entry instead of a
- * DOM snapshot: the registry PNG is the artifact under drift, and the
+ * carries route/locale/viewport from the frame entry instead of a
+ * DOM snapshot: the committed PNG is the artifact under drift, and the
  * DOM of the capturing run no longer exists.
  *
- * A frame whose bytes do not match the pinned sha256 of its registry
+ * A frame whose bytes do not match the pinned sha256 of its frame
  * entry is a loud refusal (`assertPngPin`), never a silent skip: the
  * pin is what binds the verdict to the committed bytes.
  */
 
-/** One frame to examine statically (registry entry or canary fixture). */
+/** One frame to examine statically (frame entry or canary fixture). */
 export interface StaticFrame {
   readonly scenario: string;
   readonly screen: string;
@@ -54,29 +55,23 @@ export interface StaticFrame {
   readonly fullPage: boolean;
 }
 
-/** PNG path of a registry entry inside `docs/ui-screenshots/images`. */
+/** PNG path of a frame entry inside the documentation contour. */
 export function registryImagePath(
-  entry: Pick<RegistryShot, "scenario" | "screen" | "viewport" | "locale">,
-  imagesDir: string,
+  entry: Pick<FrameEntry, "scenario" | "screen" | "viewport" | "locale">,
+  docDir: string,
 ): string {
-  return join(
-    imagesDir,
-    `${entry.scenario}--${entry.screen}--${entry.viewport}--${entry.locale}.png`,
-  );
+  return frameImagePath(entry, docDir);
 }
 
 /** Converts a registry entry to a static frame. */
-export function registryFrame(
-  entry: RegistryShot,
-  imagesDir: string,
-): StaticFrame {
+export function registryFrame(entry: FrameEntry, docDir: string): StaticFrame {
   return {
     scenario: entry.scenario,
     screen: entry.screen,
     viewport: entry.viewport,
     locale: entry.locale,
     route: entry.route,
-    file: registryImagePath(entry, imagesDir),
+    file: registryImagePath(entry, docDir),
     sha256: entry.sha256,
     width: entry.width,
     height: entry.height,

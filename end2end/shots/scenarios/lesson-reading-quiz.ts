@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { descriptors } from "../catalog.ts";
+import { descriptors } from "../inventory.generated.ts";
 import { LOCAL_CDN_PORT } from "../config.ts";
 import {
   expectPinnedGoals,

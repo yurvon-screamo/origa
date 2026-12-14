@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { waitForFontsReady } from "../../helpers/wait.ts";
-import { descriptors } from "../catalog.ts";
+import { descriptors } from "../inventory.generated.ts";
 import type { ShotScenario } from "../scenario.ts";
 import type { ShotContext } from "../types.ts";
 import type { ShotSink } from "../types.ts";
