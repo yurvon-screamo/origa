@@ -245,17 +245,17 @@ proc_trailbase_verdict() {
 }
 
 # Corpus dir by the serve chain of end2end/shots/config.ts resolveCdnSource:
-# ORIGA_CDN_CACHE_DIR ?? ORIGA_CDN_DIR ?? ~/origa-cdn — the `??` semantics
-# are set-or-unset (an explicitly SET-EMPTY var does NOT fall through, it
-# just fails the existence check), then existence decides. Prints the dir
-# and exits 0 when a live corpus exists; exits 1 otherwise (content comes
-# from the production CDN — documented, read-only). The exit code IS the
-# predicate for the callers (warn_corpus, guard_e2e, env_check).
+# first non-empty of ORIGA_CDN_CACHE_DIR, ORIGA_CDN_DIR, then ~/origa-cdn —
+# an empty string counts as unset at every level (canon origa/src/corpus.rs,
+# ADR-024), then existence decides. Prints the dir and exits 0 when a live
+# corpus exists; exits 1 otherwise (content comes from the production CDN —
+# documented, read-only). The exit code IS the predicate for the callers
+# (warn_corpus, guard_e2e, env_check).
 corpus_dir() {
 	_cd_dir=""
-	if [ "${ORIGA_CDN_CACHE_DIR+set}" = "set" ]; then
+	if [ -n "${ORIGA_CDN_CACHE_DIR:-}" ]; then
 		_cd_dir=$ORIGA_CDN_CACHE_DIR
-	elif [ "${ORIGA_CDN_DIR+set}" = "set" ]; then
+	elif [ -n "${ORIGA_CDN_DIR:-}" ]; then
 		_cd_dir=$ORIGA_CDN_DIR
 	else
 		_cd_dir=${HOME:-}/origa-cdn
