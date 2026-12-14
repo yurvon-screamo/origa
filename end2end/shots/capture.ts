@@ -28,6 +28,11 @@ export interface SinkOptions {
   examiner?: Examiner;
   /** Test hook; the harness always uses the 15 s budget. */
   markerTimeout?: number;
+  /**
+   * Carrier digest of the frame's inventory row (uwuwu#2501), stamped into
+   * scoped frames only; null keeps the stamp exactly as before.
+   */
+  sourceDigestFor?: (screen: string) => Promise<string | null> | string | null;
 }
 
 const MARKER_TIMEOUT = 15_000;
@@ -146,10 +151,13 @@ export function createSink(page: Page, options: SinkOptions): ShotSink {
         animations: "disabled",
         fullPage,
       });
+      const sourceDigest =
+        (await options.sourceDigestFor?.(name)) ?? undefined;
       const stamped = stampProof(captured, {
         schema: 1,
         commit: options.commit,
         screen: name,
+        ...(sourceDigest === undefined ? {} : { sourceDigest }),
       });
       await writeFile(file, stamped);
       const size = readPngSize(stamped);

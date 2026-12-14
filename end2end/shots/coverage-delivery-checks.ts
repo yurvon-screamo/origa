@@ -11,6 +11,11 @@ import {
   type ShotProof,
 } from "./manifest.ts";
 import type { RegistryShot } from "./registry.ts";
+import {
+  extraViewports,
+  sourceDigestForRow,
+} from "./source-digest.ts";
+import type { CoverageRow } from "./coverage-types.ts";
 import { VIEWPORTS, type ViewportTag } from "./viewports.ts";
 
 export interface DeliveryCounts {
@@ -160,10 +165,82 @@ async function checkFrame(
   return checkStamp(entry, png, name, problems);
 }
 
+export interface DeliveryOptions {
+  /** Tree the scoped carrier digests are recomputed from (uwuwu#2501). */
+  readonly repoRoot?: string;
+  /** Inventory rows to scope by; defaults to the committed inventory. */
+  readonly rows?: readonly CoverageRow[];
+}
+
+function cureCommand(row: CoverageRow, viewport: ViewportTag): string {
+  return (
+    `recapture with npm run shots -- capture --scenario ${row.scenario}` +
+    ` --viewports ${viewport} --label <label>`
+  );
+}
+
+/**
+ * Forced recapture (uwuwu#2501): a frame scoped by a named tag outside the
+ * default pair must carry its row's carrier digest in the proof stamp,
+ * equal to the digest recomputed from the current tree. Missing, legacy
+ * or stale stamps are red with the row, tag and frame named — fail closed.
+ */
+async function checkSourceDigests(
+  registry: readonly RegistryShot[],
+  framesDir: string,
+  root: string,
+  rows: readonly CoverageRow[],
+  problems: string[],
+): Promise<void> {
+  for (const row of rows.filter((item) => item.status === "covered")) {
+    if (!row.scenario) continue;
+    const extras = extraViewports(row);
+    if (extras.length === 0) continue;
+    const expected = await sourceDigestForRow(root, row);
+    for (const viewport of extras) {
+      for (const screen of row.screens) {
+        const entry = registry.find(
+          (candidate) =>
+            candidate.scenario === row.scenario &&
+            candidate.viewport === viewport &&
+            candidate.locale === "ru-RU" &&
+            matchesScreen(screen, candidate.screen),
+        );
+        if (!entry) continue;
+        const name = imageName(entry);
+        let png: Buffer;
+        try {
+          png = await readFile(join(framesDir, name));
+        } catch {
+          continue; // the missing PNG is already red above
+        }
+        let proof: ShotProof | null;
+        try {
+          proof = readProof(png);
+        } catch {
+          continue; // the corrupt stamp is already red above
+        }
+        if (proof?.sourceDigest === undefined) {
+          problems.push(
+            `source digest missing for row ${row.id} [${viewport}] ` +
+              `frame ${name}: ${cureCommand(row, viewport)}`,
+          );
+        } else if (proof.sourceDigest !== expected) {
+          problems.push(
+            `source digest stale for row ${row.id} [${viewport}] ` +
+              `frame ${name}: ${cureCommand(row, viewport)}`,
+          );
+        }
+      }
+    }
+  }
+}
+
 /** Checks every registry row, keeping the stamped/legacy split visible. */
 export async function checkDelivery(
   registry: readonly RegistryShot[],
   framesDir: string,
+  options: DeliveryOptions = {},
 ): Promise<DeliveryCounts> {
   const problems: string[] = [];
   let stamped = 0;
@@ -174,6 +251,15 @@ export async function checkDelivery(
     if (state === "stamped") stamped++;
     else if (state === "legacy") legacy++;
     else invalid++;
+  }
+  if (options.repoRoot) {
+    await checkSourceDigests(
+      registry,
+      framesDir,
+      options.repoRoot,
+      options.rows ?? inventory,
+      problems,
+    );
   }
   return { frames: registry.length, stamped, legacy, invalid, problems };
 }
