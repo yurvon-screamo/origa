@@ -240,7 +240,7 @@ Product-owner decisions (documented in `docs/landing-content-plan.md` §10) + DE
 2. Respect competitors — never disparage (no "X is bad"; only "X is best for Y, Origa for Z").
 3. No exaggerations / superlatives / forbidden words (see `@marketer` brand voice: no "revolutionary", "seamless", "cutting-edge", etc.).
 4. No emoji in technical/release writing (README, release notes). README currently uses emoji headers — that is a pre-existing repo convention and is retained.
-5. Fonts: Cormorant Garamond + DM Mono only (DESIGN.md) — not affected by content SEO.
+5. Fonts: Cormorant Garamond + Noto Sans + IBM Plex Mono by role (DESIGN.md) — not affected by content SEO.
 6. RU: "вы", slightly more detailed, keep technical terms (JLPT, FSRS, N+1).
 7. Test assertions (hard): RU desc contains `лексика`/`кандзи`; KO featureList contains `한자`; VI HowTo name contains `tiếng Nhật`; default title unchanged.
 

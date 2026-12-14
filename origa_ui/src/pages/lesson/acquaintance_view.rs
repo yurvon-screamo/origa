@@ -394,7 +394,7 @@ fn TransitionScreen(ctx: AcquaintanceContext) -> impl IntoView {
             <div class="font-serif text-4xl text-[var(--fg-black)] leading-snug">
                 {move || i18n.get_keys().acquaintance().completed_title().inner().to_string()}
             </div>
-            <p class="font-mono text-sm text-[var(--fg-muted)] max-w-md leading-relaxed">
+            <p class="font-body text-sm text-[var(--fg-muted)] max-w-md leading-relaxed">
                 {move || {
                     i18n
                         .get_keys()
@@ -591,7 +591,7 @@ fn WordSlide(
                     fallback=move || {
                         view! {
                             <p
-                                class="font-mono text-sm text-[var(--fg-black)]"
+                                class="font-body text-sm text-[var(--fg-black)]"
                                 data-testid="acquaintance-no-translation"
                             >
                                 {t!(i18n, common.no_translation)}
@@ -694,7 +694,7 @@ fn GrammarSlide(
             <p class="font-serif text-4xl text-[var(--fg-black)] leading-snug word-presentation">
                 {stored_pattern.get_value()}
             </p>
-            <p class="font-mono text-lg text-[var(--fg-muted)]">
+            <p class="font-body text-lg text-[var(--fg-muted)]">
                 {stored_short.get_value()}
             </p>
             // Определение (explanation) идёт сразу за коротким описанием:
@@ -1044,7 +1044,7 @@ fn CounterSlide(
             })>
                 {stored_suffix.get_value()}
             </p>
-            <p class="font-mono text-lg text-[var(--fg-muted)] text-center">
+            <p class="font-body text-lg text-[var(--fg-muted)] text-center">
                 {stored_meaning.get_value()}
             </p>
             <CounterReadingsTable
