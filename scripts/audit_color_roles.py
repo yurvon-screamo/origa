@@ -16,6 +16,13 @@ with top1/top2 ratio < 2, LOW_CONFIDENCE when delta<=3 share < 70%.
 fullPage frames are measured and labelled but excluded from aggregates;
 their shares are not comparable with viewport frames of the same screen.
 
+Media frames outside the token palette (gradients, illustrations) are
+excluded from aggregates by construction. This is a documented exception,
+not a statistical artefact: owner's decision, origa#2438, branch A
+(2026-12-14). LOW_CONFIDENCE (delta<=3 share below 70%) is only the
+operational criterion that recognises such frames. This exception imposes
+no token discipline on media design.
+
 Usage:
     python3 scripts/audit_color_roles.py --out /tmp/audit.json --md /tmp/audit.md
 
