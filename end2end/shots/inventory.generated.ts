@@ -2442,21 +2442,21 @@ export const states: InventoryState[] = [
     "published": [
       {
         "frame": "token-popup-add--token-popup-add-after--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-after--desktop-58be8831.png",
-        "uploadedSha256": "58be8831507bec85951b5c8984386dfc96ece73baccb6f1ac52dab824dd1ead8",
-        "uploadedAt": "2026-12-04T10:37:57.342Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2456-final/token-popup-add--token-popup-add-after--desktop-7ab6fa64.png",
+        "uploadedSha256": "7ab6fa649c282108d26fb36a0d3f2eb25876b593db516c0b021a83fe4610d446",
+        "uploadedAt": "2026-12-14T00:17:20.679Z"
       },
       {
         "frame": "token-popup-add--token-popup-add-hidden--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-hidden--desktop-b572f0cc.png",
-        "uploadedSha256": "b572f0cc34c5376af2b99a31307590db3ebe53cfb8abf016d2be7f259dea9ef9",
-        "uploadedAt": "2026-12-04T10:37:54.729Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2456-final/token-popup-add--token-popup-add-hidden--desktop-583b778c.png",
+        "uploadedSha256": "583b778c83770457a1fcc79b7f238c4c7b3403331de4e4f5b1a654644c9ea941",
+        "uploadedAt": "2026-12-14T00:17:19.121Z"
       },
       {
         "frame": "token-popup-add--token-popup-add-visible--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-visible--desktop-ce6b7768.png",
-        "uploadedSha256": "ce6b7768950ea2e4c458f3bb28050d5b336573ab599dcd4e116f4a55d34740fe",
-        "uploadedAt": "2026-12-04T10:37:56.017Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2456-final/token-popup-add--token-popup-add-visible--desktop-c57709dd.png",
+        "uploadedSha256": "c57709dd384fdd8987f63227710b6e52d971c2ca975e31ec1c4bfa13b6350114",
+        "uploadedAt": "2026-12-14T00:17:19.814Z"
       }
     ]
   },
@@ -3649,19 +3649,19 @@ export const publishedByFrame: Record<
     "uploadedAt": "2026-12-12T15:48:49.118Z"
   },
   "token-popup-add--token-popup-add-after--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-after--desktop-58be8831.png",
-    "uploadedSha256": "58be8831507bec85951b5c8984386dfc96ece73baccb6f1ac52dab824dd1ead8",
-    "uploadedAt": "2026-12-04T10:37:57.342Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2456-final/token-popup-add--token-popup-add-after--desktop-7ab6fa64.png",
+    "uploadedSha256": "7ab6fa649c282108d26fb36a0d3f2eb25876b593db516c0b021a83fe4610d446",
+    "uploadedAt": "2026-12-14T00:17:20.679Z"
   },
   "token-popup-add--token-popup-add-hidden--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-hidden--desktop-b572f0cc.png",
-    "uploadedSha256": "b572f0cc34c5376af2b99a31307590db3ebe53cfb8abf016d2be7f259dea9ef9",
-    "uploadedAt": "2026-12-04T10:37:54.729Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2456-final/token-popup-add--token-popup-add-hidden--desktop-583b778c.png",
+    "uploadedSha256": "583b778c83770457a1fcc79b7f238c4c7b3403331de4e4f5b1a654644c9ea941",
+    "uploadedAt": "2026-12-14T00:17:19.121Z"
   },
   "token-popup-add--token-popup-add-visible--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-visible--desktop-ce6b7768.png",
-    "uploadedSha256": "ce6b7768950ea2e4c458f3bb28050d5b336573ab599dcd4e116f4a55d34740fe",
-    "uploadedAt": "2026-12-04T10:37:56.017Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2456-final/token-popup-add--token-popup-add-visible--desktop-c57709dd.png",
+    "uploadedSha256": "c57709dd384fdd8987f63227710b6e52d971c2ca975e31ec1c4bfa13b6350114",
+    "uploadedAt": "2026-12-14T00:17:19.814Z"
   },
   "lesson-acquaintance-word--word-presentation--desktop--ru-RU": {
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-acquaintance-word--word-presentation--desktop-f5debe9f.png",
