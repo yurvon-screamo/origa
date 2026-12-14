@@ -1966,20 +1966,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "counters",
-    "published": [
-      {
-        "frame": "counters--counters-list--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/counters--counters-list--desktop-e0ffe33f.png",
-        "uploadedSha256": "e0ffe33f2eebe28da7123286ce26be41ea410bf69fb248f06c2437bf968d97d9",
-        "uploadedAt": "2026-12-14T17:32:16.159Z"
-      },
-      {
-        "frame": "counters--counters-list--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/counters--counters-list--mobile-4d3df62f.png",
-        "uploadedSha256": "4d3df62fa6e3855502616c8bc2b3bfa1cccbc7f0cf5b995179ca1a800132f9a0",
-        "uploadedAt": "2026-12-14T17:32:17.508Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "page:kanji-detail",
@@ -2013,20 +2000,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "kanji",
-    "published": [
-      {
-        "frame": "kanji--kanji-list--desktop--en-US",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/kanji--kanji-list--desktop-995e7c03.png",
-        "uploadedSha256": "995e7c03bb7c6946fe705ad7eb9e92c4acbd2151c7f86aa48b517f68d87905a7",
-        "uploadedAt": "2026-12-14T17:32:29.307Z"
-      },
-      {
-        "frame": "kanji--kanji-list--mobile--en-US",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/kanji--kanji-list--mobile-3602857a.png",
-        "uploadedSha256": "3602857accdd98b7e1eb681616736d52867a928759c2fe6fd8fe057eeb9894f6",
-        "uploadedAt": "2026-12-14T17:32:30.602Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "page:lesson",
@@ -2111,20 +2085,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "sets",
-    "published": [
-      {
-        "frame": "sets--sets-list--desktop--en-US",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/sets--sets-list--desktop-95682257.png",
-        "uploadedSha256": "956822573f1e2c7b82af99ed681efa021d715b2eaf105176554f5ac599a388cf",
-        "uploadedAt": "2026-12-14T17:32:33.203Z"
-      },
-      {
-        "frame": "sets--sets-list--mobile--en-US",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/sets--sets-list--mobile-aef0ea7d.png",
-        "uploadedSha256": "aef0ea7db5ba91092512be357f75ba06a7acc3a6d3b085e712f3a7631937ae2b",
-        "uploadedAt": "2026-12-14T17:32:35.062Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "variation:home-due-counter",
@@ -2249,68 +2210,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "words",
-    "published": [
-      {
-        "frame": "words-add--words-add-input--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-input--desktop-e88279f8.png",
-        "uploadedSha256": "e88279f8f25ddad206687a04593ba877f5095aa02b3480301eaed43cb1bb962b",
-        "uploadedAt": "2026-12-14T17:32:37.537Z"
-      },
-      {
-        "frame": "words-add--words-add-anki--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-anki--desktop-515b4d2d.png",
-        "uploadedSha256": "515b4d2d5f19888f2380eeaaf05d930d440102be1e4454ce644c043e2cb4e3a7",
-        "uploadedAt": "2026-12-14T17:32:38.656Z"
-      },
-      {
-        "frame": "words-add--words-add-image--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-image--desktop-cb29905c.png",
-        "uploadedSha256": "cb29905c8278fda5b631b26da542f726ac88e17e36c3164256b1bd07e9ec2a8d",
-        "uploadedAt": "2026-12-14T17:32:39.326Z"
-      },
-      {
-        "frame": "words-add--words-add-audio--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-audio--desktop-b5e1c6e9.png",
-        "uploadedSha256": "b5e1c6e95d24499bb87255b59be7eeaf21398101b813c68300b2099d2139371b",
-        "uploadedAt": "2026-12-14T17:32:39.855Z"
-      },
-      {
-        "frame": "words-add--words-add-preview--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-preview--desktop-160c1654.png",
-        "uploadedSha256": "160c165484155eb76290db880536382943ea480882707e227afac6e64ddecccd",
-        "uploadedAt": "2026-12-14T17:32:40.374Z"
-      },
-      {
-        "frame": "words-add--words-add-input--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-input--mobile-7c8d517b.png",
-        "uploadedSha256": "7c8d517bd8d009ffc243c7262dc3219843ffb6864f82dc8ae788eae2605c7d58",
-        "uploadedAt": "2026-12-14T17:32:40.903Z"
-      },
-      {
-        "frame": "words-add--words-add-anki--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-anki--mobile-25bf0abd.png",
-        "uploadedSha256": "25bf0abd4af2fd716fdc915355aae30982eab437a376ec907fd15ead1d095b4d",
-        "uploadedAt": "2026-12-14T17:32:41.502Z"
-      },
-      {
-        "frame": "words-add--words-add-image--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-image--mobile-a463818b.png",
-        "uploadedSha256": "a463818b1881dfa4f538f18cb501d786109810c46d48bb654d8f2582e45bdfe3",
-        "uploadedAt": "2026-12-14T17:32:41.964Z"
-      },
-      {
-        "frame": "words-add--words-add-audio--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-audio--mobile-0c21f9ac.png",
-        "uploadedSha256": "0c21f9acac79e53aef0e330cf351100679bdebf828bbd6d0d1a4f01fb12ca478",
-        "uploadedAt": "2026-12-14T17:32:42.720Z"
-      },
-      {
-        "frame": "words-add--words-add-preview--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-preview--mobile-539fa72b.png",
-        "uploadedSha256": "539fa72b51b911d317b4acb8bfbe84df3abdb090d6f53ad28768bd61e4300478",
-        "uploadedAt": "2026-12-14T17:32:43.493Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "variation:counters-add-drawer",
@@ -2327,20 +2227,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "counters",
-    "published": [
-      {
-        "frame": "counters--counters-add-drawer--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/counters--counters-add-drawer--desktop-f4d18d24.png",
-        "uploadedSha256": "f4d18d249eab9d0fad859b72957cd42d9de0774bc0b638aa3f308398dcf403b9",
-        "uploadedAt": "2026-12-14T17:32:16.931Z"
-      },
-      {
-        "frame": "counters--counters-add-drawer--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/counters--counters-add-drawer--mobile-a47d2522.png",
-        "uploadedSha256": "a47d2522391aa74ba3a2e6b4175a88ad60f27e63da1d7acfda54c65bd933b228",
-        "uploadedAt": "2026-12-14T17:32:17.999Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "variation:kanji-add-modal",
@@ -2357,32 +2244,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "kanji",
-    "published": [
-      {
-        "frame": "kanji--kanji-add-drawer--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh/kanji--kanji-add-drawer--desktop-2f02a0f5.png",
-        "uploadedSha256": "2f02a0f562006d1460451f2a83e9f84f55228f960c81dfa91c347a7d0a810059",
-        "uploadedAt": "2026-12-14T17:25:38.496Z"
-      },
-      {
-        "frame": "kanji--kanji-add-drawer--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh/kanji--kanji-add-drawer--mobile-36decb2d.png",
-        "uploadedSha256": "36decb2d2a3c8d52065e2a4366ef043edf4394025404a73e8fe515d5e6509b34",
-        "uploadedAt": "2026-12-14T17:25:39.585Z"
-      },
-      {
-        "frame": "kanji--kanji-add-drawer--desktop--en-US",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/kanji--kanji-add-drawer--desktop-9d141b87.png",
-        "uploadedSha256": "9d141b87740620597ad1fb285734921776ff59275090ace391116d04007f41f3",
-        "uploadedAt": "2026-12-14T17:32:29.911Z"
-      },
-      {
-        "frame": "kanji--kanji-add-drawer--mobile--en-US",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/kanji--kanji-add-drawer--mobile-b487657c.png",
-        "uploadedSha256": "b487657c144c01ab42d6cc066c98c5504a411a29aafba65a98d75c91db6d5b2f",
-        "uploadedAt": "2026-12-14T17:32:31.129Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "variation:kanji-detail-tabs",
@@ -2400,20 +2262,7 @@ export const states: InventoryState[] = [
     "viewportsReason": "табы кандзи — мобильная навигация; на desktop блок скрыт CSS",
     "status": "covered",
     "feature": "kanji",
-    "published": [
-      {
-        "frame": "kanji--kanji-detail-tabs--mobile--en-US",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/kanji--kanji-detail-tabs--mobile-30adf1f9.png",
-        "uploadedSha256": "30adf1f9ce4be010f046790d9594ba3bf2cedfc2de311f92af0c8631fe36dbad",
-        "uploadedAt": "2026-12-14T17:32:31.755Z"
-      },
-      {
-        "frame": "kanji--kanji-detail-overview--mobile--en-US",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/kanji--kanji-detail-overview--mobile-cead23eb.png",
-        "uploadedSha256": "cead23eb6bfbebab8229b2a99e6d7edd9737175333983ef74014467e09d91cab",
-        "uploadedAt": "2026-12-14T17:32:32.413Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "variation:grammar-practice",
@@ -2487,44 +2336,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "sets",
-    "published": [
-      {
-        "frame": "sets--sets-import-found--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh/sets--sets-import-found--desktop-0c0dda8e.png",
-        "uploadedSha256": "0c0dda8ec1f2486d5fcc8d8c8ba72a7142fd2f652cf1f7257c63b2eb5a146487",
-        "uploadedAt": "2026-12-14T17:25:59.794Z"
-      },
-      {
-        "frame": "sets--sets-import-found--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh/sets--sets-import-found--mobile-b9263431.png",
-        "uploadedSha256": "b9263431e45b6be270c68871c4d125628b43094afb639c484cfab22f2354d2dc",
-        "uploadedAt": "2026-12-14T17:26:01.804Z"
-      },
-      {
-        "frame": "sets--sets-filters--desktop--en-US",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/sets--sets-filters--desktop-b79e06c4.png",
-        "uploadedSha256": "b79e06c4b3d39d8749bf211d2a22404c1cf2353cb308fd7b431d78ca68f68ccf",
-        "uploadedAt": "2026-12-14T17:32:33.811Z"
-      },
-      {
-        "frame": "sets--sets-import-found--desktop--en-US",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/sets--sets-import-found--desktop-bd0334ab.png",
-        "uploadedSha256": "bd0334abea50893c1f51e1a7087a540224030ba601b59c1cda74887c87c21ead",
-        "uploadedAt": "2026-12-14T17:32:34.343Z"
-      },
-      {
-        "frame": "sets--sets-filters--mobile--en-US",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/sets--sets-filters--mobile-34f21b2e.png",
-        "uploadedSha256": "34f21b2e957837cac47f9e6febec76a3eaccbe701f115befa1af80611d9f7560",
-        "uploadedAt": "2026-12-14T17:32:36.368Z"
-      },
-      {
-        "frame": "sets--sets-import-found--mobile--en-US",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/sets--sets-import-found--mobile-9044438c.png",
-        "uploadedSha256": "9044438c29bec1ace546afb9bd289cc3a073fe4f360c84075e78a80d47cdcbb6",
-        "uploadedAt": "2026-12-14T17:32:37.065Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "variation:onboarding-counter-scoring",
@@ -2603,98 +2415,7 @@ export const states: InventoryState[] = [
     "viewportsReason": "короткая высота 390x400 — класс высотного контракта общей модалки (uwuwu#2435): шапка и pinned footer обязаны остаться в видимой области",
     "status": "covered",
     "feature": "lesson",
-    "published": [
-      {
-        "frame": "feedback-form--lesson-header-report-disabled--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--lesson-header-report-disabled--desktop-4830b69a.png",
-        "uploadedSha256": "4830b69a704bf6e7177bf83f092863d91bb6dc0ea71a281cedc7f461bdf8f24e",
-        "uploadedAt": "2026-12-14T17:28:53.724Z"
-      },
-      {
-        "frame": "feedback-form--feedback-modal-subject--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-subject--desktop-69e2e4a3.png",
-        "uploadedSha256": "69e2e4a36b0de52d2aff6b7b3f7abdd7a5cee175399d7a7e6ee99b0cf99c5276",
-        "uploadedAt": "2026-12-14T17:28:54.236Z"
-      },
-      {
-        "frame": "feedback-form--feedback-modal-reasons--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-reasons--desktop-3b22b3bd.png",
-        "uploadedSha256": "3b22b3bd29667caee87f0fb2d643fbc12da101ea70f3f6a0bc6dc81d222d7566",
-        "uploadedAt": "2026-12-14T17:28:55.193Z"
-      },
-      {
-        "frame": "feedback-form--feedback-modal-focus--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-focus--desktop-8bd34cac.png",
-        "uploadedSha256": "8bd34cac6909c12b170d54b5649fd63eaafd64c39b14cd5d5ede661d2cd96c6f",
-        "uploadedAt": "2026-12-14T17:28:55.686Z"
-      },
-      {
-        "frame": "feedback-form--feedback-modal-filled--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-filled--desktop-069bd20c.png",
-        "uploadedSha256": "069bd20ca1af917e014ec5f7c65be4cea265b90909cc92b9c84b1e8f356e2ec9",
-        "uploadedAt": "2026-12-14T17:28:56.165Z"
-      },
-      {
-        "frame": "feedback-form--lesson-header-report-disabled--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--lesson-header-report-disabled--mobile-fe36a6be.png",
-        "uploadedSha256": "fe36a6becfd65c184247aa9182d1e7a6ef8cc66152987a3a2f4f3da5fe73105f",
-        "uploadedAt": "2026-12-14T17:28:56.727Z"
-      },
-      {
-        "frame": "feedback-form--feedback-modal-subject--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-subject--mobile-8c654ef2.png",
-        "uploadedSha256": "8c654ef2fdb721e026712129cdd6c636b776eadb8a0fe06616a4ea1b57df6909",
-        "uploadedAt": "2026-12-14T17:28:57.286Z"
-      },
-      {
-        "frame": "feedback-form--feedback-modal-reasons--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-reasons--mobile-f1ac75b5.png",
-        "uploadedSha256": "f1ac75b5db1b36d1aacce3521aff34925096f31e0cfd6e8dd8c7e6763f369513",
-        "uploadedAt": "2026-12-14T17:28:57.961Z"
-      },
-      {
-        "frame": "feedback-form--feedback-modal-focus--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-focus--mobile-df5f3b3c.png",
-        "uploadedSha256": "df5f3b3cd45cc721fce06cf13d868c2b0a2322494742e185c9a68b822105fce5",
-        "uploadedAt": "2026-12-14T17:28:58.555Z"
-      },
-      {
-        "frame": "feedback-form--feedback-modal-filled--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-filled--mobile-6d61c28a.png",
-        "uploadedSha256": "6d61c28a505eb84a87035e1a8c971140dde21bb7fa08c636f461a89c106535ae",
-        "uploadedAt": "2026-12-14T17:28:59.068Z"
-      },
-      {
-        "frame": "feedback-form--lesson-header-report-disabled--mobile-short--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--lesson-header-report-disabled--mobile-short-b43c660f.png",
-        "uploadedSha256": "b43c660fe407b4326ad86308160e3bf577c47973b00eac7cccc377213c529938",
-        "uploadedAt": "2026-12-14T17:32:18.579Z"
-      },
-      {
-        "frame": "feedback-form--feedback-modal-subject--mobile-short--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-subject--mobile-short-821c3cbe.png",
-        "uploadedSha256": "821c3cbe32ea6769537f82feecc35cbd3536a8be04eb0fed9e5ea39064eef72c",
-        "uploadedAt": "2026-12-14T17:32:19.060Z"
-      },
-      {
-        "frame": "feedback-form--feedback-modal-reasons--mobile-short--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-reasons--mobile-short-26f256ed.png",
-        "uploadedSha256": "26f256ed3729c00dc305167381b62e96e58c99fa9d2e3b6c26e99c4fcfc9a89c",
-        "uploadedAt": "2026-12-14T17:32:19.568Z"
-      },
-      {
-        "frame": "feedback-form--feedback-modal-focus--mobile-short--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-focus--mobile-short-825f3bc8.png",
-        "uploadedSha256": "825f3bc8827175db4e25e6541ff061e373ff657331341b681c2177b6e6334efc",
-        "uploadedAt": "2026-12-14T17:32:20.156Z"
-      },
-      {
-        "frame": "feedback-form--feedback-modal-filled--mobile-short--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-filled--mobile-short-ea8af228.png",
-        "uploadedSha256": "ea8af228d8c35d1d338bc78e676f6900a132558eac13bd0abcffd76c7ce96df8",
-        "uploadedAt": "2026-12-14T17:32:20.648Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "variation:token-popup",
@@ -3879,26 +3600,6 @@ export const publishedByFrame: Record<
     "uploadedSha256": "5fffa95cef24c5bd82e01adffab72836bb6bb5dbed89481ab74b83ce8ac8dbed",
     "uploadedAt": "2026-12-14T17:32:25.019Z"
   },
-  "counters--counters-list--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/counters--counters-list--desktop-e0ffe33f.png",
-    "uploadedSha256": "e0ffe33f2eebe28da7123286ce26be41ea410bf69fb248f06c2437bf968d97d9",
-    "uploadedAt": "2026-12-14T17:32:16.159Z"
-  },
-  "counters--counters-list--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/counters--counters-list--mobile-4d3df62f.png",
-    "uploadedSha256": "4d3df62fa6e3855502616c8bc2b3bfa1cccbc7f0cf5b995179ca1a800132f9a0",
-    "uploadedAt": "2026-12-14T17:32:17.508Z"
-  },
-  "kanji--kanji-list--desktop--en-US": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/kanji--kanji-list--desktop-995e7c03.png",
-    "uploadedSha256": "995e7c03bb7c6946fe705ad7eb9e92c4acbd2151c7f86aa48b517f68d87905a7",
-    "uploadedAt": "2026-12-14T17:32:29.307Z"
-  },
-  "kanji--kanji-list--mobile--en-US": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/kanji--kanji-list--mobile-3602857a.png",
-    "uploadedSha256": "3602857accdd98b7e1eb681616736d52867a928759c2fe6fd8fe057eeb9894f6",
-    "uploadedAt": "2026-12-14T17:32:30.602Z"
-  },
   "lesson-unification--acquaintance-presentation--desktop--ru-RU": {
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-unification--acquaintance-presentation--desktop-25b8e4fb.png",
     "uploadedSha256": "25b8e4fbd8c0a09876279d27addd71f1bc4e84d296ee4f0c2e429fc2773b201d",
@@ -3939,106 +3640,6 @@ export const publishedByFrame: Record<
     "uploadedSha256": "d8b978f171e03867e20cdc65e202e23e344353e8bb5bcf6317861b38023f043a",
     "uploadedAt": "2026-12-12T15:49:13.703Z"
   },
-  "sets--sets-list--desktop--en-US": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/sets--sets-list--desktop-95682257.png",
-    "uploadedSha256": "956822573f1e2c7b82af99ed681efa021d715b2eaf105176554f5ac599a388cf",
-    "uploadedAt": "2026-12-14T17:32:33.203Z"
-  },
-  "sets--sets-list--mobile--en-US": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/sets--sets-list--mobile-aef0ea7d.png",
-    "uploadedSha256": "aef0ea7db5ba91092512be357f75ba06a7acc3a6d3b085e712f3a7631937ae2b",
-    "uploadedAt": "2026-12-14T17:32:35.062Z"
-  },
-  "words-add--words-add-input--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-input--desktop-e88279f8.png",
-    "uploadedSha256": "e88279f8f25ddad206687a04593ba877f5095aa02b3480301eaed43cb1bb962b",
-    "uploadedAt": "2026-12-14T17:32:37.537Z"
-  },
-  "words-add--words-add-anki--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-anki--desktop-515b4d2d.png",
-    "uploadedSha256": "515b4d2d5f19888f2380eeaaf05d930d440102be1e4454ce644c043e2cb4e3a7",
-    "uploadedAt": "2026-12-14T17:32:38.656Z"
-  },
-  "words-add--words-add-image--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-image--desktop-cb29905c.png",
-    "uploadedSha256": "cb29905c8278fda5b631b26da542f726ac88e17e36c3164256b1bd07e9ec2a8d",
-    "uploadedAt": "2026-12-14T17:32:39.326Z"
-  },
-  "words-add--words-add-audio--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-audio--desktop-b5e1c6e9.png",
-    "uploadedSha256": "b5e1c6e95d24499bb87255b59be7eeaf21398101b813c68300b2099d2139371b",
-    "uploadedAt": "2026-12-14T17:32:39.855Z"
-  },
-  "words-add--words-add-preview--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-preview--desktop-160c1654.png",
-    "uploadedSha256": "160c165484155eb76290db880536382943ea480882707e227afac6e64ddecccd",
-    "uploadedAt": "2026-12-14T17:32:40.374Z"
-  },
-  "words-add--words-add-input--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-input--mobile-7c8d517b.png",
-    "uploadedSha256": "7c8d517bd8d009ffc243c7262dc3219843ffb6864f82dc8ae788eae2605c7d58",
-    "uploadedAt": "2026-12-14T17:32:40.903Z"
-  },
-  "words-add--words-add-anki--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-anki--mobile-25bf0abd.png",
-    "uploadedSha256": "25bf0abd4af2fd716fdc915355aae30982eab437a376ec907fd15ead1d095b4d",
-    "uploadedAt": "2026-12-14T17:32:41.502Z"
-  },
-  "words-add--words-add-image--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-image--mobile-a463818b.png",
-    "uploadedSha256": "a463818b1881dfa4f538f18cb501d786109810c46d48bb654d8f2582e45bdfe3",
-    "uploadedAt": "2026-12-14T17:32:41.964Z"
-  },
-  "words-add--words-add-audio--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-audio--mobile-0c21f9ac.png",
-    "uploadedSha256": "0c21f9acac79e53aef0e330cf351100679bdebf828bbd6d0d1a4f01fb12ca478",
-    "uploadedAt": "2026-12-14T17:32:42.720Z"
-  },
-  "words-add--words-add-preview--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-preview--mobile-539fa72b.png",
-    "uploadedSha256": "539fa72b51b911d317b4acb8bfbe84df3abdb090d6f53ad28768bd61e4300478",
-    "uploadedAt": "2026-12-14T17:32:43.493Z"
-  },
-  "counters--counters-add-drawer--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/counters--counters-add-drawer--desktop-f4d18d24.png",
-    "uploadedSha256": "f4d18d249eab9d0fad859b72957cd42d9de0774bc0b638aa3f308398dcf403b9",
-    "uploadedAt": "2026-12-14T17:32:16.931Z"
-  },
-  "counters--counters-add-drawer--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/counters--counters-add-drawer--mobile-a47d2522.png",
-    "uploadedSha256": "a47d2522391aa74ba3a2e6b4175a88ad60f27e63da1d7acfda54c65bd933b228",
-    "uploadedAt": "2026-12-14T17:32:17.999Z"
-  },
-  "kanji--kanji-add-drawer--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh/kanji--kanji-add-drawer--desktop-2f02a0f5.png",
-    "uploadedSha256": "2f02a0f562006d1460451f2a83e9f84f55228f960c81dfa91c347a7d0a810059",
-    "uploadedAt": "2026-12-14T17:25:38.496Z"
-  },
-  "kanji--kanji-add-drawer--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh/kanji--kanji-add-drawer--mobile-36decb2d.png",
-    "uploadedSha256": "36decb2d2a3c8d52065e2a4366ef043edf4394025404a73e8fe515d5e6509b34",
-    "uploadedAt": "2026-12-14T17:25:39.585Z"
-  },
-  "kanji--kanji-add-drawer--desktop--en-US": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/kanji--kanji-add-drawer--desktop-9d141b87.png",
-    "uploadedSha256": "9d141b87740620597ad1fb285734921776ff59275090ace391116d04007f41f3",
-    "uploadedAt": "2026-12-14T17:32:29.911Z"
-  },
-  "kanji--kanji-add-drawer--mobile--en-US": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/kanji--kanji-add-drawer--mobile-b487657c.png",
-    "uploadedSha256": "b487657c144c01ab42d6cc066c98c5504a411a29aafba65a98d75c91db6d5b2f",
-    "uploadedAt": "2026-12-14T17:32:31.129Z"
-  },
-  "kanji--kanji-detail-tabs--mobile--en-US": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/kanji--kanji-detail-tabs--mobile-30adf1f9.png",
-    "uploadedSha256": "30adf1f9ce4be010f046790d9594ba3bf2cedfc2de311f92af0c8631fe36dbad",
-    "uploadedAt": "2026-12-14T17:32:31.755Z"
-  },
-  "kanji--kanji-detail-overview--mobile--en-US": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/kanji--kanji-detail-overview--mobile-cead23eb.png",
-    "uploadedSha256": "cead23eb6bfbebab8229b2a99e6d7edd9737175333983ef74014467e09d91cab",
-    "uploadedAt": "2026-12-14T17:32:32.413Z"
-  },
   "grammar-detail--grammar-practice-question--desktop--ru-RU": {
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/grammar-detail--grammar-practice-question--desktop-a720c1a7.png",
     "uploadedSha256": "a720c1a7ac9ae6162907318da407683bf94afbf18f11e33b545ffe8ef5018f87",
@@ -4058,111 +3659,6 @@ export const publishedByFrame: Record<
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/grammar-detail--grammar-delete-modal--mobile-60f7edf5.png",
     "uploadedSha256": "60f7edf50e07d858c100abda871dab8365b61294c97ca2e832fd6a4a602029f5",
     "uploadedAt": "2026-12-14T17:32:28.400Z"
-  },
-  "sets--sets-import-found--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh/sets--sets-import-found--desktop-0c0dda8e.png",
-    "uploadedSha256": "0c0dda8ec1f2486d5fcc8d8c8ba72a7142fd2f652cf1f7257c63b2eb5a146487",
-    "uploadedAt": "2026-12-14T17:25:59.794Z"
-  },
-  "sets--sets-import-found--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh/sets--sets-import-found--mobile-b9263431.png",
-    "uploadedSha256": "b9263431e45b6be270c68871c4d125628b43094afb639c484cfab22f2354d2dc",
-    "uploadedAt": "2026-12-14T17:26:01.804Z"
-  },
-  "sets--sets-filters--desktop--en-US": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/sets--sets-filters--desktop-b79e06c4.png",
-    "uploadedSha256": "b79e06c4b3d39d8749bf211d2a22404c1cf2353cb308fd7b431d78ca68f68ccf",
-    "uploadedAt": "2026-12-14T17:32:33.811Z"
-  },
-  "sets--sets-import-found--desktop--en-US": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/sets--sets-import-found--desktop-bd0334ab.png",
-    "uploadedSha256": "bd0334abea50893c1f51e1a7087a540224030ba601b59c1cda74887c87c21ead",
-    "uploadedAt": "2026-12-14T17:32:34.343Z"
-  },
-  "sets--sets-filters--mobile--en-US": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/sets--sets-filters--mobile-34f21b2e.png",
-    "uploadedSha256": "34f21b2e957837cac47f9e6febec76a3eaccbe701f115befa1af80611d9f7560",
-    "uploadedAt": "2026-12-14T17:32:36.368Z"
-  },
-  "sets--sets-import-found--mobile--en-US": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/sets--sets-import-found--mobile-9044438c.png",
-    "uploadedSha256": "9044438c29bec1ace546afb9bd289cc3a073fe4f360c84075e78a80d47cdcbb6",
-    "uploadedAt": "2026-12-14T17:32:37.065Z"
-  },
-  "feedback-form--lesson-header-report-disabled--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--lesson-header-report-disabled--desktop-4830b69a.png",
-    "uploadedSha256": "4830b69a704bf6e7177bf83f092863d91bb6dc0ea71a281cedc7f461bdf8f24e",
-    "uploadedAt": "2026-12-14T17:28:53.724Z"
-  },
-  "feedback-form--feedback-modal-subject--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-subject--desktop-69e2e4a3.png",
-    "uploadedSha256": "69e2e4a36b0de52d2aff6b7b3f7abdd7a5cee175399d7a7e6ee99b0cf99c5276",
-    "uploadedAt": "2026-12-14T17:28:54.236Z"
-  },
-  "feedback-form--feedback-modal-reasons--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-reasons--desktop-3b22b3bd.png",
-    "uploadedSha256": "3b22b3bd29667caee87f0fb2d643fbc12da101ea70f3f6a0bc6dc81d222d7566",
-    "uploadedAt": "2026-12-14T17:28:55.193Z"
-  },
-  "feedback-form--feedback-modal-focus--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-focus--desktop-8bd34cac.png",
-    "uploadedSha256": "8bd34cac6909c12b170d54b5649fd63eaafd64c39b14cd5d5ede661d2cd96c6f",
-    "uploadedAt": "2026-12-14T17:28:55.686Z"
-  },
-  "feedback-form--feedback-modal-filled--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-filled--desktop-069bd20c.png",
-    "uploadedSha256": "069bd20ca1af917e014ec5f7c65be4cea265b90909cc92b9c84b1e8f356e2ec9",
-    "uploadedAt": "2026-12-14T17:28:56.165Z"
-  },
-  "feedback-form--lesson-header-report-disabled--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--lesson-header-report-disabled--mobile-fe36a6be.png",
-    "uploadedSha256": "fe36a6becfd65c184247aa9182d1e7a6ef8cc66152987a3a2f4f3da5fe73105f",
-    "uploadedAt": "2026-12-14T17:28:56.727Z"
-  },
-  "feedback-form--feedback-modal-subject--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-subject--mobile-8c654ef2.png",
-    "uploadedSha256": "8c654ef2fdb721e026712129cdd6c636b776eadb8a0fe06616a4ea1b57df6909",
-    "uploadedAt": "2026-12-14T17:28:57.286Z"
-  },
-  "feedback-form--feedback-modal-reasons--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-reasons--mobile-f1ac75b5.png",
-    "uploadedSha256": "f1ac75b5db1b36d1aacce3521aff34925096f31e0cfd6e8dd8c7e6763f369513",
-    "uploadedAt": "2026-12-14T17:28:57.961Z"
-  },
-  "feedback-form--feedback-modal-focus--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-focus--mobile-df5f3b3c.png",
-    "uploadedSha256": "df5f3b3cd45cc721fce06cf13d868c2b0a2322494742e185c9a68b822105fce5",
-    "uploadedAt": "2026-12-14T17:28:58.555Z"
-  },
-  "feedback-form--feedback-modal-filled--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-filled--mobile-6d61c28a.png",
-    "uploadedSha256": "6d61c28a505eb84a87035e1a8c971140dde21bb7fa08c636f461a89c106535ae",
-    "uploadedAt": "2026-12-14T17:28:59.068Z"
-  },
-  "feedback-form--lesson-header-report-disabled--mobile-short--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--lesson-header-report-disabled--mobile-short-b43c660f.png",
-    "uploadedSha256": "b43c660fe407b4326ad86308160e3bf577c47973b00eac7cccc377213c529938",
-    "uploadedAt": "2026-12-14T17:32:18.579Z"
-  },
-  "feedback-form--feedback-modal-subject--mobile-short--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-subject--mobile-short-821c3cbe.png",
-    "uploadedSha256": "821c3cbe32ea6769537f82feecc35cbd3536a8be04eb0fed9e5ea39064eef72c",
-    "uploadedAt": "2026-12-14T17:32:19.060Z"
-  },
-  "feedback-form--feedback-modal-reasons--mobile-short--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-reasons--mobile-short-26f256ed.png",
-    "uploadedSha256": "26f256ed3729c00dc305167381b62e96e58c99fa9d2e3b6c26e99c4fcfc9a89c",
-    "uploadedAt": "2026-12-14T17:32:19.568Z"
-  },
-  "feedback-form--feedback-modal-focus--mobile-short--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-focus--mobile-short-825f3bc8.png",
-    "uploadedSha256": "825f3bc8827175db4e25e6541ff061e373ff657331341b681c2177b6e6334efc",
-    "uploadedAt": "2026-12-14T17:32:20.156Z"
-  },
-  "feedback-form--feedback-modal-filled--mobile-short--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/feedback-form--feedback-modal-filled--mobile-short-ea8af228.png",
-    "uploadedSha256": "ea8af228d8c35d1d338bc78e676f6900a132558eac13bd0abcffd76c7ce96df8",
-    "uploadedAt": "2026-12-14T17:32:20.648Z"
   },
   "token-popup-add--token-popup-add-after--desktop--ru-RU": {
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2456-final/token-popup-add--token-popup-add-after--desktop-7ab6fa64.png",
