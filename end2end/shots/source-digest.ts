@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -368,6 +369,38 @@ async function harnessCarriers(
   }
 }
 
+/**
+ * Versioned files of a git tree (tracked, staged and untracked-but-not-
+ * ignored). Intersecting the carriers with this set keeps the digest a
+ * function of the committed tree: ignored build artifacts staged by
+ * `origa_ui/build.rs` into `public/fonts/` exist on a developer machine
+ * after a trunk build and nowhere else, and hashing them would make the
+ * gate disagree between environments over corpus content that is already
+ * the declared remainder. Null outside a git tree (fixtures).
+ */
+export function versionedFiles(root: string): Set<string> | null {
+  const result = spawnSync(
+    "git",
+    [
+      "-C",
+      root,
+      "ls-files",
+      "--cached",
+      "--others",
+      "--exclude-standard",
+      "-z",
+    ],
+    { encoding: "utf-8", maxBuffer: 64 * 1024 * 1024 },
+  );
+  if (result.status !== 0 || !result.stdout) return null;
+  return new Set(
+    result.stdout
+      .split("\0")
+      .filter((name) => name !== "")
+      .map((name) => posix(name)),
+  );
+}
+
 export async function rowCarriers(
   root: string,
   row: CoverageRow,
@@ -376,7 +409,12 @@ export async function rowCarriers(
   await tokenCarriers(root, row, carriers);
   await platformCarriers(root, carriers);
   await harnessCarriers(root, row, carriers);
-  return [...carriers].sort();
+  const versioned = versionedFiles(root);
+  const kept =
+    versioned === null
+      ? [...carriers]
+      : [...carriers].filter((rel) => versioned.has(rel));
+  return kept.sort();
 }
 
 /** Deterministic sha256 over sorted «path, file sha256» pairs. */

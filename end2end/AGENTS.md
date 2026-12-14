@@ -201,7 +201,12 @@ platform visual inputs by the store precedent (`origa_ui/**` outside
 `src`, `origa/**` outside test classes, per `is_visual_input`); and the
 harness closure — the store contract's `SHARED_INPUTS` starts plus the
 shots CLI, the scenario and its preset, barrel leaves unexpanded,
-`*.test.ts` excluded. Declared remainder, not a completeness promise: the
+`*.test.ts` excluded. Inside a git tree the carrier set is intersected
+with versioned files (`git ls-files --cached --others
+--exclude-standard`): ignored build artifacts staged by
+`origa_ui/build.rs` into `public/fonts/` are corpus content, not tree
+content, and hashing them would make the digest environment-dependent.
+Declared remainder, not a completeness promise: the
 CDN corpus outside git (fonts, dictionaries — the store gate's remainder
 too), transitive Rust component use beyond the roots, trees and platform
 universe, and dynamic harness imports.

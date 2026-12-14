@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -227,6 +228,21 @@ test("every carrier channel reddens the digest, non-carriers do not", async (t) 
       `${rel} should ${reddens ? "redden" : "stay green"}`,
     );
   }
+});
+
+test("ignored build artifacts under a git tree never enter the digest", async (t) => {
+  const root = await fixtureTree(t);
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", root, ...args], { encoding: "utf-8" });
+  await put(root, ".gitignore", "origa_ui/public/fonts/\n");
+  await put(root, "origa_ui/public/fonts/staged.woff2", "font v1\n");
+  git("init", "-q");
+  git("add", "-A");
+  const before = await sourceDigestForRow(root, FEEDBACK_ROW);
+  await put(root, "origa_ui/public/fonts/staged.woff2", "font v2\n");
+  assert.equal(await sourceDigestForRow(root, FEEDBACK_ROW), before);
+  await put(root, "origa_ui/build.rs", "changed platform input\n");
+  assert.notEqual(await sourceDigestForRow(root, FEEDBACK_ROW), before);
 });
 
 test("a synthetic second row is scoped through the same provider, no gate edit", async (t) => {
