@@ -24,11 +24,17 @@ function firstInt(text: string): number {
   return Number.parseInt(match[0], 10);
 }
 
-/** The last two integers of a progress label: the total is the last. */
+/**
+ * The total of a progress label. Plain form is «done/total»; the split
+ * form with a phrase tail is «core_done/core + phrase_done/phrase_total»
+ * (lesson_progress.rs), whose last integer is only the phrase section —
+ * the total is the sum of both denominators.
+ */
 function progressTotal(text: string): number {
-  const ints = text.match(/\d+/g) ?? [];
-  if (ints.length < 2) throw new Error(`progress label has no total: ${text}`);
-  return Number.parseInt(ints[ints.length - 1], 10);
+  const ints = (text.match(/\d+/g) ?? []).map((n) => Number.parseInt(n, 10));
+  if (ints.length === 2) return ints[1];
+  if (ints.length === 4) return ints[1] + ints[3];
+  throw new Error(`progress label has no readable total: ${text}`);
 }
 
 /**
@@ -120,6 +126,18 @@ export const countersLessonScenario: ShotScenario = {
       studiedText,
       "the rated counter pack lands in studied today",
     ).toContain("本");
+    // The docstring's debt claim, asserted: after the lesson the due
+    // badge is gone (or reads zero), never the pre-lesson 2.
+    const dueAfter = page.getByTestId("home-today-overview-due-count");
+    await expect
+      .poll(
+        async () => {
+          if (!(await dueAfter.isVisible().catch(() => false))) return 0;
+          return firstInt((await dueAfter.textContent()) ?? "0");
+        },
+        { timeout: 30_000 },
+      )
+      .toBe(0);
     // The widget container is taller than the viewport and sits below
     // the fold — frame its caption line instead (the same widget, the
     // marker settles in view after the scroll).
