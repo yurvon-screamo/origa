@@ -53,7 +53,11 @@ Then("компактная плотность шапки слов выключе
 When(
   "пользователь выбирает язык интерфейса {string}",
   async ({ page }, language: string) => {
-    if (language !== "english" && language !== "vietnamese") {
+    if (
+      language !== "english" &&
+      language !== "vietnamese" &&
+      language !== "korean"
+    ) {
       throw new Error(`Unsupported UI language in this scenario: ${language}`);
     }
     const profilePage = new ProfilePage(page);
@@ -64,7 +68,8 @@ When(
 
 Then("язык {string} применён", async ({ page }, language: string) => {
   const profilePage = new ProfilePage(page);
-  const slug = language === "english" ? "en" : "vi";
+  const slug =
+    language === "english" ? "en" : language === "korean" ? "ko" : "vi";
   const toggle = page.getByTestId("profile-lang-toggle");
   await expect(toggle.getByTestId(`lang-toggle-${slug}`)).toHaveAttribute(
     "aria-current",
@@ -77,7 +82,7 @@ Then("язык {string} применён", async ({ page }, language: string) =>
       timeout: 15_000,
       intervals: [50, 100, 250],
     })
-    .toMatch(/saved|сохранено|đã lưu/i);
+    .toMatch(/saved|сохранено|đã lưu|저장 중|저장됨/i);
 });
 
 Then("лейбл {string} виден в шапке слов", async ({ page }, label: string) => {
