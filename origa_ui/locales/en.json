@@ -46,7 +46,13 @@
       "set_many": "{count} sets",
       "new_one": "{count} new",
       "new_few": "{count} new",
-      "new_many": "{count} new"
+      "new_many": "{count} new",
+      "card_acc_one": "{count} card",
+      "card_acc_few": "{count} cards",
+      "card_acc_many": "{count} cards",
+      "card_gen_one": "{count} card",
+      "card_gen_few": "{count} cards",
+      "card_gen_many": "{count} cards"
     }
   },
   "app": {
@@ -223,7 +229,7 @@
       "great": "Great!",
       "no_new_cards": "No new cards to assess",
       "all_new": "All cards are new — time to study!",
-      "you_know_count": "You know {known} of {total} cards",
+      "you_know_count": "You know {known_cards} of {total_cards}",
       "press_finish": "Press \"Finish\" to start learning",
       "section": {
         "grammar": "Grammar",
@@ -501,9 +507,9 @@
       "cards_not_found": "Cards not found",
       "extraction_error": "Card extraction error: {}",
       "import_error": "Import error: {}",
-      "found_cards": "Found {} cards",
+      "found_cards": "Found {cards}",
       "import_complete": "Import complete",
-      "imported_cards": "Imported {} cards",
+      "imported_cards": "Imported {cards}",
       "try_again": "Try again"
     },
     "audio": {
@@ -640,9 +646,9 @@
     "imported_tag": "Imported",
     "jft_badge": "JFT-Basic / SSW prep",
     "level_label": "Level {}",
-    "import_success": "Successfully created {} cards",
-    "import_partial": "Created {} cards, skipped {} (already exist)",
-    "import_with_errors": "Created {} cards, skipped {}, errors: {}",
+    "import_success": "Successfully created {cards}",
+    "import_partial": "Created {cards}, skipped {skipped} (already present)",
+    "import_with_errors": "Created {cards}, skipped {skipped}, errors: {errors}",
     "import_complete_title": "Import complete",
     "reimport": "Re-import",
     "offline_title": "No connection",
