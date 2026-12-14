@@ -2,9 +2,12 @@
 
 The builder below emits the smallest dex the checker parses: header,
 string/type/method ids, class defs, class data (uleb128-encoded methods
-with diff indices, like a real dex) and code items. Method "has code"
-is modelled the way R8 shells present: either ``code_off == 0`` or a
-code item whose ``insns_size`` (u32 at code_off+12) is zero.
+with diff indices, like a real dex) and code items. A method's state is
+three-valued, mirroring the R8 shell shapes the checker must catch:
+``True`` = live code item (``insns_size > 0``), ``False`` = ``code_off
+== 0``, ``"zero"`` = code item present but ``insns_size == 0`` (u32 at
+code_off+12) — the second half of the shell contract, pinned by
+``test_zero_insns_code_item_counts_as_shell``.
 """
 
 from __future__ import annotations
@@ -31,8 +34,10 @@ MLKIT_OPTIONS = "Lcom/google/mlkit/vision/text/japanese/JapaneseTextRecognizerOp
 MLKIT_BUILDER = MLKIT_OPTIONS[:-1] + "$Builder;"
 MLKIT_RECOGNITION = "Lcom/google/mlkit/vision/text/TextRecognition;"
 
-# (method name, has_code) per class for a fully living dex.
-LIVE_METHODS: dict[str, list[tuple[str, bool]]] = {
+# (method name, state) per class for a fully living dex.
+# State: True = live body, False = code_off == 0, "zero" = insns_size == 0.
+MethodState = bool | str
+LIVE_METHODS: dict[str, list[tuple[str, MethodState]]] = {
     SECURE: [("init", True), ("get", True), ("set", True), ("delete", True)],
     DECRYPT: [("<init>", True)],
     SHARE: [("takePending", True)],
@@ -54,14 +59,14 @@ def _uleb128(value: int) -> bytes:
             return bytes(out)
 
 
-def _code_item(has_code: bool) -> bytes:
+def _code_item(live: bool) -> bytes:
     # registers_size, insns_size(u16), outs_size, tries_size,
     # debug_info_off, insns_size(u32 @+12), one insn unit.
-    insns = 1 if has_code else 0
+    insns = 1 if live else 0
     return struct.pack("<HHHHIIH", 1, insns, 0, 0, 0, insns, 0x000E)
 
 
-def build_dex(classes: dict[str, list[tuple[str, bool]]]) -> bytes:
+def build_dex(classes: dict[str, list[tuple[str, MethodState]]]) -> bytes:
     """Build a minimal dex holding the given classes/methods."""
     strings: list[str] = []
 
@@ -127,10 +132,16 @@ def build_dex(classes: dict[str, list[tuple[str, bool]]]) -> bytes:
             )
             for group in (direct, virtual):
                 previous = 0
-                for name, has_code in group:
+                for name, state in group:
                     idx = method_pos[(class_pos, name)]
                     body += _uleb128(idx - previous) + _uleb128(0x1)  # public
-                    offset = code_offsets.get((class_pos, name), 0) if has_code else 0
+                    # "zero" still points at a real code item; only False
+                    # (code_off == 0) emits offset 0.
+                    offset = (
+                        code_offsets.get((class_pos, name), 0)
+                        if state is not False
+                        else 0
+                    )
                     body += _uleb128(offset)
                     previous = idx
             class_data_blobs.append(bytes(body))
@@ -140,9 +151,9 @@ def build_dex(classes: dict[str, list[tuple[str, bool]]]) -> bytes:
         new_offsets: dict[tuple[int, str], int] = {}
         new_blobs: dict[tuple[int, str], bytes] = {}
         for class_pos, (_, class_methods) in enumerate(classes.items()):
-            for name, has_code in class_methods:
-                if has_code:
-                    blob = _code_item(True)
+            for name, state in class_methods:
+                if state is not False:
+                    blob = _code_item(state is True)
                     new_offsets[(class_pos, name)] = running
                     new_blobs[(class_pos, name)] = blob
                     running += len(blob)
@@ -197,7 +208,9 @@ def write_archive(tmp_path: Path, dex_by_name: dict[str, bytes]) -> Path:
     return archive
 
 
-def without_code(classes: dict[str, list[tuple[str, bool]]], descriptor: str) -> dict:
+def without_code(
+    classes: dict[str, list[tuple[str, MethodState]]], descriptor: str
+) -> dict:
     copy = {key: list(value) for key, value in classes.items()}
     copy[descriptor] = [(name, False) for name, _ in copy[descriptor]]
     return copy
@@ -253,14 +266,14 @@ def test_archive_without_dex_is_red(tmp_path: Path) -> None:
     assert errors and "no classes*.dex" in errors[0]
 
 
-def test_missing_mlkot_class_is_named(tmp_path: Path) -> None:
+def test_missing_mlkit_class_is_named(tmp_path: Path) -> None:
     classes = {k: v for k, v in LIVE_METHODS.items() if k != MLKIT_BUILDER}
     archive = write_archive(tmp_path, {"classes.dex": build_dex(classes)})
     errors = checker.check_archive(archive)
     assert any(MLKIT_BUILDER in e for e in errors), errors
 
 
-def test_mlkot_shell_is_named(tmp_path: Path) -> None:
+def test_mlkit_shell_is_named(tmp_path: Path) -> None:
     dex = build_dex(without_code(LIVE_METHODS, MLKIT_RECOGNITION))
     archive = write_archive(tmp_path, {"classes.dex": dex})
     errors = checker.check_archive(archive)
@@ -268,9 +281,12 @@ def test_mlkot_shell_is_named(tmp_path: Path) -> None:
 
 
 def test_zero_insns_code_item_counts_as_shell(tmp_path: Path) -> None:
-    # code_off != 0 but insns_size == 0: still an R8 shell shape.
+    # code_off != 0 but insns_size == 0 ("zero" state): still an R8
+    # shell shape, distinct from the code_off == 0 form pinned by the
+    # without_code() shell cases above — this is the only case reaching
+    # the checker's insns_size half of the contract.
     classes = {k: list(v) for k, v in LIVE_METHODS.items()}
-    classes[SHARE] = [("takePending", False)]
+    classes[SHARE] = [("takePending", "zero")]
     archive = write_archive(tmp_path, {"classes.dex": build_dex(classes)})
     errors = checker.check_archive(archive)
     assert any(SHARE in e and "takePending" in e for e in errors), errors

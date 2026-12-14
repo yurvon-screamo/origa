@@ -135,18 +135,24 @@ class DexView:
         return found
 
 
-def check_archive(path: Path) -> list[str]:
-    """Return one error string per contract violation (empty = holds)."""
+def _read_dex_blobs(path: Path) -> tuple[list[tuple[str, bytes]], list[str]]:
+    """(dex entries, errors): archive-level failures short-circuit the check."""
     if not zipfile.is_zipfile(path):
-        return [f"{path}: not a zip archive (expected .apk/.aab)"]
+        return [], [f"{path}: not a zip archive (expected .apk/.aab)"]
     dex_blobs: list[tuple[str, bytes]] = []
     with zipfile.ZipFile(path) as archive:
         for name in archive.namelist():
             if DEX_NAME.match(Path(name).name):
                 dex_blobs.append((name, archive.read(name)))
     if not dex_blobs:
-        return [f"{path}: no classes*.dex entries — nothing to check"]
+        return [], [f"{path}: no classes*.dex entries — nothing to check"]
+    return dex_blobs, []
 
+
+def _collect_classes(
+    dex_blobs: list[tuple[str, bytes]],
+) -> tuple[dict[str, dict[str, bool]], list[str]]:
+    """Union of class -> {method: has_code} over all dex files (multidex)."""
     present: dict[str, dict[str, bool]] = {}
     errors: list[str] = []
     for name, blob in dex_blobs:
@@ -159,7 +165,11 @@ def check_archive(path: Path) -> list[str]:
             merged = present.setdefault(descriptor, {})
             for method, has_code in methods.items():
                 merged[method] = merged.get(method, False) or has_code
+    return present, errors
 
+
+def _validate_contract(present: dict[str, dict[str, bool]]) -> list[str]:
+    errors: list[str] = []
     for descriptor, required in REQUIRED.items():
         if descriptor not in present:
             errors.append(f"{descriptor}: class absent from dex (R8 stripped it?)")
@@ -176,6 +186,15 @@ def check_archive(path: Path) -> list[str]:
                     f"{descriptor}: method {method} has no code (empty shell?)"
                 )
     return errors
+
+
+def check_archive(path: Path) -> list[str]:
+    """Return one error string per contract violation (empty = holds)."""
+    dex_blobs, errors = _read_dex_blobs(path)
+    if errors:
+        return errors
+    present, errors = _collect_classes(dex_blobs)
+    return errors + _validate_contract(present)
 
 
 def main(argv: list[str]) -> int:
