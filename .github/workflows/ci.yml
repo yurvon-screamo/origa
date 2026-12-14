@@ -11,7 +11,6 @@ on:
 concurrency:
     group: ci-${{ github.ref }}
     cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
-    queue: max
 
 env:
     CARGO_TERM_COLOR: always
