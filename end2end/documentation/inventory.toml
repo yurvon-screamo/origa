@@ -462,18 +462,6 @@ viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "home"
 
-[[states.published]]
-frame = "home--home--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/home--home--desktop-3e7b4592.png"
-uploadedSha256 = "3e7b4592be1dc34db338d18288bcdd07c6592815cc159ee4f35332106b420c56"
-uploadedAt = "2026-12-14T17:19:38.071Z"
-
-[[states.published]]
-frame = "home--home--mobile--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/home--home--mobile-23af5d63.png"
-uploadedSha256 = "23af5d63cdfc36dfee98eabae2eaa3fbc0f8c4f1abb42360a2f00211e2ad3eef"
-uploadedAt = "2026-12-14T17:19:39.311Z"
-
 [[states]]
 id = "page:profile"
 kind = "page"
@@ -617,54 +605,6 @@ screens = ["acquaintance-presentation", "lesson-complete", "acquaintance-trainin
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"
-
-[[states.published]]
-frame = "lesson-unification--acquaintance-presentation--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--acquaintance-presentation--desktop-c55f534e.png"
-uploadedSha256 = "c55f534e00db700671795abc52b66e359570f8c7e8fe10627b62f7f0b0189e8b"
-uploadedAt = "2026-12-14T17:19:40.543Z"
-
-[[states.published]]
-frame = "lesson-unification--acquaintance-training-answer-1--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--acquaintance-training-answer-1--desktop-2db346b4.png"
-uploadedSha256 = "2db346b496496c4a30b716a1bc9fc6ce1c612240b6a7d1a7bd463287b958284f"
-uploadedAt = "2026-12-14T17:19:41.408Z"
-
-[[states.published]]
-frame = "lesson-unification--acquaintance-training-answer-2--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--acquaintance-training-answer-2--desktop-80b47420.png"
-uploadedSha256 = "80b47420061b6c891f408f7c26ce7910d49c07a26d3ff10fb59689d0618ce4b6"
-uploadedAt = "2026-12-14T17:19:42.058Z"
-
-[[states.published]]
-frame = "lesson-unification--lesson-complete--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--lesson-complete--desktop-f81aa1f7.png"
-uploadedSha256 = "f81aa1f7f926e6e79c5237cded668f3700f45dd4eb96cc884e9e1d2de76fc8ff"
-uploadedAt = "2026-12-14T17:19:42.844Z"
-
-[[states.published]]
-frame = "lesson-unification--acquaintance-presentation--mobile--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--acquaintance-presentation--mobile-e30f2b25.png"
-uploadedSha256 = "e30f2b253b97426132797eb27dba0cb212f3a6b9423382851e7970ccf426ac01"
-uploadedAt = "2026-12-14T17:19:43.825Z"
-
-[[states.published]]
-frame = "lesson-unification--acquaintance-training-answer-1--mobile--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--acquaintance-training-answer-1--mobile-e8571f92.png"
-uploadedSha256 = "e8571f92862a970ff3e71521b2d7e424200dc5a7f2ab752e4f94a15cabbfa0a9"
-uploadedAt = "2026-12-14T17:19:44.409Z"
-
-[[states.published]]
-frame = "lesson-unification--acquaintance-training-answer-2--mobile--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--acquaintance-training-answer-2--mobile-3af44cab.png"
-uploadedSha256 = "3af44cabf2380139a53f771559a195b4d268c52db83d51eed6a650e4ce583fa6"
-uploadedAt = "2026-12-14T17:19:44.930Z"
-
-[[states.published]]
-frame = "lesson-unification--lesson-complete--mobile--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--lesson-complete--mobile-17b3064b.png"
-uploadedSha256 = "17b3064ba79cbe937e2a52de040feaed333563cd025225f9d8c668075171f5c4"
-uploadedAt = "2026-12-14T17:19:45.538Z"
 
 [[states]]
 id = "page:sets"
@@ -866,12 +806,6 @@ screens = ["step-intro", "step-load", "step-jlpt", "step-apps", "step-progress",
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "onboarding"
-
-[[states.published]]
-frame = "onboarding-steps--step-jlpt--mobile--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487d/onboarding-steps--step-jlpt--mobile-7edc158f.png"
-uploadedSha256 = "7edc158f261aa19365ace68510be4ef201c95acecb7fd2240dd867b2943025f1"
-uploadedAt = "2026-12-14T17:23:23.617Z"
 
 [[states]]
 id = "variation:feedback-form"
@@ -1323,18 +1257,6 @@ screens = ["lesson-complete"]
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"
-
-[[states.published]]
-frame = "lesson-unification--lesson-complete--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--lesson-complete--desktop-f81aa1f7.png"
-uploadedSha256 = "f81aa1f7f926e6e79c5237cded668f3700f45dd4eb96cc884e9e1d2de76fc8ff"
-uploadedAt = "2026-12-14T17:19:42.844Z"
-
-[[states.published]]
-frame = "lesson-unification--lesson-complete--mobile--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--lesson-complete--mobile-17b3064b.png"
-uploadedSha256 = "17b3064ba79cbe937e2a52de040feaed333563cd025225f9d8c668075171f5c4"
-uploadedAt = "2026-12-14T17:19:45.538Z"
 
 [[states]]
 id = "variation:lesson-review-body-quiz"

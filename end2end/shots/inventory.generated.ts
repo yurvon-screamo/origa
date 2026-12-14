@@ -1819,20 +1819,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "home",
-    "published": [
-      {
-        "frame": "home--home--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/home--home--desktop-3e7b4592.png",
-        "uploadedSha256": "3e7b4592be1dc34db338d18288bcdd07c6592815cc159ee4f35332106b420c56",
-        "uploadedAt": "2026-12-14T17:19:38.071Z"
-      },
-      {
-        "frame": "home--home--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/home--home--mobile-23af5d63.png",
-        "uploadedSha256": "23af5d63cdfc36dfee98eabae2eaa3fbc0f8c4f1abb42360a2f00211e2ad3eef",
-        "uploadedAt": "2026-12-14T17:19:39.311Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "page:profile",
@@ -2056,56 +2043,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "lesson",
-    "published": [
-      {
-        "frame": "lesson-unification--acquaintance-presentation--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--acquaintance-presentation--desktop-c55f534e.png",
-        "uploadedSha256": "c55f534e00db700671795abc52b66e359570f8c7e8fe10627b62f7f0b0189e8b",
-        "uploadedAt": "2026-12-14T17:19:40.543Z"
-      },
-      {
-        "frame": "lesson-unification--acquaintance-training-answer-1--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--acquaintance-training-answer-1--desktop-2db346b4.png",
-        "uploadedSha256": "2db346b496496c4a30b716a1bc9fc6ce1c612240b6a7d1a7bd463287b958284f",
-        "uploadedAt": "2026-12-14T17:19:41.408Z"
-      },
-      {
-        "frame": "lesson-unification--acquaintance-training-answer-2--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--acquaintance-training-answer-2--desktop-80b47420.png",
-        "uploadedSha256": "80b47420061b6c891f408f7c26ce7910d49c07a26d3ff10fb59689d0618ce4b6",
-        "uploadedAt": "2026-12-14T17:19:42.058Z"
-      },
-      {
-        "frame": "lesson-unification--lesson-complete--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--lesson-complete--desktop-f81aa1f7.png",
-        "uploadedSha256": "f81aa1f7f926e6e79c5237cded668f3700f45dd4eb96cc884e9e1d2de76fc8ff",
-        "uploadedAt": "2026-12-14T17:19:42.844Z"
-      },
-      {
-        "frame": "lesson-unification--acquaintance-presentation--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--acquaintance-presentation--mobile-e30f2b25.png",
-        "uploadedSha256": "e30f2b253b97426132797eb27dba0cb212f3a6b9423382851e7970ccf426ac01",
-        "uploadedAt": "2026-12-14T17:19:43.825Z"
-      },
-      {
-        "frame": "lesson-unification--acquaintance-training-answer-1--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--acquaintance-training-answer-1--mobile-e8571f92.png",
-        "uploadedSha256": "e8571f92862a970ff3e71521b2d7e424200dc5a7f2ab752e4f94a15cabbfa0a9",
-        "uploadedAt": "2026-12-14T17:19:44.409Z"
-      },
-      {
-        "frame": "lesson-unification--acquaintance-training-answer-2--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--acquaintance-training-answer-2--mobile-3af44cab.png",
-        "uploadedSha256": "3af44cabf2380139a53f771559a195b4d268c52db83d51eed6a650e4ce583fa6",
-        "uploadedAt": "2026-12-14T17:19:44.930Z"
-      },
-      {
-        "frame": "lesson-unification--lesson-complete--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--lesson-complete--mobile-17b3064b.png",
-        "uploadedSha256": "17b3064ba79cbe937e2a52de040feaed333563cd025225f9d8c668075171f5c4",
-        "uploadedAt": "2026-12-14T17:19:45.538Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "page:sets",
@@ -2417,14 +2355,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "onboarding",
-    "published": [
-      {
-        "frame": "onboarding-steps--step-jlpt--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487d/onboarding-steps--step-jlpt--mobile-7edc158f.png",
-        "uploadedSha256": "7edc158f261aa19365ace68510be4ef201c95acecb7fd2240dd867b2943025f1",
-        "uploadedAt": "2026-12-14T17:23:23.617Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "variation:feedback-form",
@@ -3056,20 +2987,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "lesson",
-    "published": [
-      {
-        "frame": "lesson-unification--lesson-complete--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--lesson-complete--desktop-f81aa1f7.png",
-        "uploadedSha256": "f81aa1f7f926e6e79c5237cded668f3700f45dd4eb96cc884e9e1d2de76fc8ff",
-        "uploadedAt": "2026-12-14T17:19:42.844Z"
-      },
-      {
-        "frame": "lesson-unification--lesson-complete--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--lesson-complete--mobile-17b3064b.png",
-        "uploadedSha256": "17b3064ba79cbe937e2a52de040feaed333563cd025225f9d8c668075171f5c4",
-        "uploadedAt": "2026-12-14T17:19:45.538Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "variation:lesson-review-body-quiz",
@@ -3691,16 +3609,6 @@ export const publishedByFrame: Record<
   string,
   { url: string; uploadedSha256: string; uploadedAt: string }
 > = {
-  "home--home--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/home--home--desktop-3e7b4592.png",
-    "uploadedSha256": "3e7b4592be1dc34db338d18288bcdd07c6592815cc159ee4f35332106b420c56",
-    "uploadedAt": "2026-12-14T17:19:38.071Z"
-  },
-  "home--home--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/home--home--mobile-23af5d63.png",
-    "uploadedSha256": "23af5d63cdfc36dfee98eabae2eaa3fbc0f8c4f1abb42360a2f00211e2ad3eef",
-    "uploadedAt": "2026-12-14T17:19:39.311Z"
-  },
   "grammar-detail--grammar-detail-overview--desktop--ru-RU": {
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/grammar-detail--grammar-detail-overview--desktop-05481235.png",
     "uploadedSha256": "054812358010390163625656e5e4922c6d4e3fa7c2bdf00a9f91d38d689ecf62",
@@ -3710,46 +3618,6 @@ export const publishedByFrame: Record<
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/grammar-detail--grammar-detail-overview--mobile-61249454.png",
     "uploadedSha256": "612494542eb3f3fb94e7f04ae72d2231f14362cbb556541499ae1903034f80e0",
     "uploadedAt": "2026-12-12T15:48:48.522Z"
-  },
-  "lesson-unification--acquaintance-presentation--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--acquaintance-presentation--desktop-c55f534e.png",
-    "uploadedSha256": "c55f534e00db700671795abc52b66e359570f8c7e8fe10627b62f7f0b0189e8b",
-    "uploadedAt": "2026-12-14T17:19:40.543Z"
-  },
-  "lesson-unification--acquaintance-training-answer-1--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--acquaintance-training-answer-1--desktop-2db346b4.png",
-    "uploadedSha256": "2db346b496496c4a30b716a1bc9fc6ce1c612240b6a7d1a7bd463287b958284f",
-    "uploadedAt": "2026-12-14T17:19:41.408Z"
-  },
-  "lesson-unification--acquaintance-training-answer-2--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--acquaintance-training-answer-2--desktop-80b47420.png",
-    "uploadedSha256": "80b47420061b6c891f408f7c26ce7910d49c07a26d3ff10fb59689d0618ce4b6",
-    "uploadedAt": "2026-12-14T17:19:42.058Z"
-  },
-  "lesson-unification--lesson-complete--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--lesson-complete--desktop-f81aa1f7.png",
-    "uploadedSha256": "f81aa1f7f926e6e79c5237cded668f3700f45dd4eb96cc884e9e1d2de76fc8ff",
-    "uploadedAt": "2026-12-14T17:19:42.844Z"
-  },
-  "lesson-unification--acquaintance-presentation--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--acquaintance-presentation--mobile-e30f2b25.png",
-    "uploadedSha256": "e30f2b253b97426132797eb27dba0cb212f3a6b9423382851e7970ccf426ac01",
-    "uploadedAt": "2026-12-14T17:19:43.825Z"
-  },
-  "lesson-unification--acquaintance-training-answer-1--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--acquaintance-training-answer-1--mobile-e8571f92.png",
-    "uploadedSha256": "e8571f92862a970ff3e71521b2d7e424200dc5a7f2ab752e4f94a15cabbfa0a9",
-    "uploadedAt": "2026-12-14T17:19:44.409Z"
-  },
-  "lesson-unification--acquaintance-training-answer-2--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--acquaintance-training-answer-2--mobile-3af44cab.png",
-    "uploadedSha256": "3af44cabf2380139a53f771559a195b4d268c52db83d51eed6a650e4ce583fa6",
-    "uploadedAt": "2026-12-14T17:19:44.930Z"
-  },
-  "lesson-unification--lesson-complete--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487c/lesson-unification--lesson-complete--mobile-17b3064b.png",
-    "uploadedSha256": "17b3064ba79cbe937e2a52de040feaed333563cd025225f9d8c668075171f5c4",
-    "uploadedAt": "2026-12-14T17:19:45.538Z"
   },
   "grammar-detail--grammar-delete-modal--desktop--ru-RU": {
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/grammar-detail--grammar-delete-modal--desktop-dfe62dd9.png",
@@ -3770,11 +3638,6 @@ export const publishedByFrame: Record<
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/grammar-detail--grammar-practice-question--mobile-68ba3e51.png",
     "uploadedSha256": "68ba3e51aa2a14e8080b73950450dfb0c0ffd410a55c166a49ea4af3222c3c46",
     "uploadedAt": "2026-12-12T15:48:49.118Z"
-  },
-  "onboarding-steps--step-jlpt--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/store-refresh-2487d/onboarding-steps--step-jlpt--mobile-7edc158f.png",
-    "uploadedSha256": "7edc158f261aa19365ace68510be4ef201c95acecb7fd2240dd867b2943025f1",
-    "uploadedAt": "2026-12-14T17:23:23.617Z"
   },
   "token-popup-add--token-popup-add-after--desktop--ru-RU": {
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2456-final/token-popup-add--token-popup-add-after--desktop-7ab6fa64.png",
