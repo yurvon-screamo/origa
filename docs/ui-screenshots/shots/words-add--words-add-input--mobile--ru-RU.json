@@ -9,12 +9,12 @@
   "height": 844,
   "fullPage": false,
   "bytes": 15296,
-  "sha256": "e77c87a7f270d4634000c424f2ed2f5cf0c8b14787c76f99cd4cba19514e5040",
-  "capturedAt": "2026-12-14T01:54:23.227Z",
-  "commit": "fdabb582a1851b6e03e6e5976588b766906aaa5b",
+  "sha256": "bc33a2ba29c1182f2b5ea8e35d295cb4014d187c2cc03887179375fcdbcdc774",
+  "capturedAt": "2026-12-14T06:42:01.303Z",
+  "commit": "3a87219d59485039a1efc21e30646fec6f7adad0",
   "baseURL": "http://localhost:2419",
   "cdnBaseUrl": "http://localhost:9079",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-input--mobile-e77c87a7.png",
-  "uploadedSha256": "e77c87a7f270d4634000c424f2ed2f5cf0c8b14787c76f99cd4cba19514e5040",
-  "uploadedAt": "2026-12-14T01:58:38.386Z"
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-input--mobile-bc33a2ba.png",
+  "uploadedSha256": "bc33a2ba29c1182f2b5ea8e35d295cb4014d187c2cc03887179375fcdbcdc774",
+  "uploadedAt": "2026-12-14T06:46:15.036Z"
 }

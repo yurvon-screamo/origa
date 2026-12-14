@@ -56,8 +56,8 @@
       "id": "app-store/iphone-kanji-ru",
       "store": "app-store",
       "file": "app-store/iphone-kanji--ru.png",
-      "sha256": "f39b18fff1bd952616c950b1ba3aed85d405546b90249ad8c0f5f0a04f5a9c04",
-      "bytes": 221165,
+      "sha256": "ff87c40ca3c8d38e6c928107113dfaedc1c02a6d8843fa214100bdd1322c830e",
+      "bytes": 228622,
       "width": 390,
       "height": 844,
       "frame": "kanji--kanji-list--mobile--ru-RU",
@@ -65,8 +65,8 @@
       "locale": "ru-RU",
       "channel": "app-store-iphone-ru",
       "proof": "stamped",
-      "capturedAt": "2026-12-14T01:21:56.424Z",
-      "commit": "10b55981f4b4e1d18dd53d7bb885dbe46c7d942e"
+      "capturedAt": "2026-12-13T22:55:01.978Z",
+      "commit": "8ee3278d15bf3c5ef2bb718503d88f9246a923fc"
     },
     {
       "id": "app-store/iphone-lesson-ru",
@@ -88,8 +88,8 @@
       "id": "app-store/iphone-words-en",
       "store": "app-store",
       "file": "app-store/iphone-words--en.png",
-      "sha256": "5ee5044e2421cc52eca27dc93053c41aa65ee78c9494dbc80b6470e3a753f359",
-      "bytes": 160881,
+      "sha256": "e1e546318eece5b1df5db774662ddf43eddff99fdaac498083ea7b74578c33ce",
+      "bytes": 196849,
       "width": 390,
       "height": 844,
       "frame": "words--words--mobile--en-US",
@@ -97,8 +97,8 @@
       "locale": "en-US",
       "channel": "app-store-iphone-en",
       "proof": "stamped",
-      "capturedAt": "2026-12-14T01:14:15.256Z",
-      "commit": "c03564def92dabb43969433437eda38ef70be8e7"
+      "capturedAt": "2026-12-14T06:33:08.592Z",
+      "commit": "3a87219d59485039a1efc21e30646fec6f7adad0"
     },
     {
       "id": "app-store/iphone-words-ru",
@@ -152,8 +152,8 @@
       "id": "google-play/phone-kanji-ru",
       "store": "google-play",
       "file": "google-play/phone-kanji--ru.png",
-      "sha256": "f39b18fff1bd952616c950b1ba3aed85d405546b90249ad8c0f5f0a04f5a9c04",
-      "bytes": 221165,
+      "sha256": "ff87c40ca3c8d38e6c928107113dfaedc1c02a6d8843fa214100bdd1322c830e",
+      "bytes": 228622,
       "width": 390,
       "height": 844,
       "frame": "kanji--kanji-list--mobile--ru-RU",
@@ -161,15 +161,15 @@
       "locale": "ru-RU",
       "channel": "play",
       "proof": "stamped",
-      "capturedAt": "2026-12-14T01:21:56.424Z",
-      "commit": "10b55981f4b4e1d18dd53d7bb885dbe46c7d942e"
+      "capturedAt": "2026-12-13T22:55:01.978Z",
+      "commit": "8ee3278d15bf3c5ef2bb718503d88f9246a923fc"
     },
     {
       "id": "google-play/phone-words-full-en",
       "store": "google-play",
       "file": "google-play/phone-words-full--en.png",
-      "sha256": "6763729a0fdb640d1115351bdc5210c8200cb33ec0d8e7c7c81d4e9402d808e5",
-      "bytes": 160886,
+      "sha256": "33a73700cd4afc2f55f6b0852e675c13f362b6495bdbf04ab5722ac6e4e27bde",
+      "bytes": 196854,
       "width": 390,
       "height": 844,
       "frame": "words--words-full--mobile--en-US",
@@ -177,8 +177,8 @@
       "locale": "en-US",
       "channel": "play",
       "proof": "stamped",
-      "capturedAt": "2026-12-14T01:14:15.340Z",
-      "commit": "c03564def92dabb43969433437eda38ef70be8e7"
+      "capturedAt": "2026-12-14T06:33:08.691Z",
+      "commit": "3a87219d59485039a1efc21e30646fec6f7adad0"
     },
     {
       "id": "microsoft-store/desktop-grammar-ru",
@@ -216,8 +216,8 @@
       "id": "microsoft-store/desktop-kanji-ru",
       "store": "microsoft-store",
       "file": "microsoft-store/desktop-kanji--ru.png",
-      "sha256": "03f63e06eceffea679acd22650f4e199eec995a68d555955ed113339b67b4401",
-      "bytes": 614237,
+      "sha256": "09dbaf78e59d659e9777c029689535546848ba90d4346386451d27c670225b2b",
+      "bytes": 621419,
       "width": 1280,
       "height": 800,
       "frame": "kanji--kanji-list--desktop--ru-RU",
@@ -225,8 +225,8 @@
       "locale": "ru-RU",
       "channel": null,
       "proof": "stamped",
-      "capturedAt": "2026-12-14T01:21:47.689Z",
-      "commit": "10b55981f4b4e1d18dd53d7bb885dbe46c7d942e"
+      "capturedAt": "2026-12-13T22:54:55.541Z",
+      "commit": "8ee3278d15bf3c5ef2bb718503d88f9246a923fc"
     },
     {
       "id": "rustore/onboarding-jlpt-ru",
@@ -264,8 +264,8 @@
       "id": "rustore/sets-ru",
       "store": "rustore",
       "file": "rustore/sets--ru.png",
-      "sha256": "74a8880cede49d9416861e6fff223ebdbe124d3377be4c97863951efb1ed89ac",
-      "bytes": 195016,
+      "sha256": "3c80bdb3988b579ed90bb7baeafcb0e3c05097c56fcede77c069396dbf5a28ae",
+      "bytes": 198219,
       "width": 390,
       "height": 844,
       "frame": "sets--sets-list--mobile--ru-RU",
@@ -273,8 +273,8 @@
       "locale": "ru-RU",
       "channel": null,
       "proof": "stamped",
-      "capturedAt": "2026-12-14T01:22:36.757Z",
-      "commit": "10b55981f4b4e1d18dd53d7bb885dbe46c7d942e"
+      "capturedAt": "2026-12-13T22:56:20.510Z",
+      "commit": "8ee3278d15bf3c5ef2bb718503d88f9246a923fc"
     }
   ]
 }
