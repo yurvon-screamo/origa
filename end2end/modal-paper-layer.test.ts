@@ -75,6 +75,11 @@ describe("modal paper layer on the paper veil (uwuwu#2451)", () => {
     // Assert
     assert.ok(veil !== null, "missing background on .modal-backdrop");
     assert.equal(
+      veil,
+      "var(--backdrop)",
+      `.modal-backdrop must paint through the --backdrop token, got ${veil}`,
+    );
+    assert.equal(
       resolveColor(veil, tokens),
       paper,
       `.modal-backdrop ${veil} must resolve to the paper token since uwuwu#2451`,
@@ -98,6 +103,26 @@ describe("modal paper layer on the paper veil (uwuwu#2451)", () => {
       declaredValue(elementBody, "background"),
       null,
       ".modal-content must not declare its own background (the ::after shadow paints over it)",
+    );
+
+    // Assert: ::before must exist and cover the window — without
+    // content the pseudo-element is never generated, and without
+    // absolute positioning + inset 0 the surface collapses instead of
+    // covering the window (the aged ::after would fill it again).
+    assert.equal(
+      declaredValue(beforeBody, "content"),
+      '""',
+      ".modal-content::before must declare content so the pseudo-element is generated",
+    );
+    assert.equal(
+      declaredValue(beforeBody, "position"),
+      "absolute",
+      ".modal-content::before must be absolutely positioned over the window",
+    );
+    assert.equal(
+      declaredValue(beforeBody, "inset"),
+      "0",
+      ".modal-content::before must cover the whole window (inset: 0)",
     );
 
     const beforeBackground = declaredValue(beforeBody, "background");
@@ -142,15 +167,19 @@ describe("modal paper layer on the paper veil (uwuwu#2451)", () => {
     );
 
     // Assert: layering order — the shadow sits below the surface.
-    const beforeZ = Number(declaredValue(beforeBody, "z-index"));
-    const afterZ = Number(declaredValue(afterBody, "z-index"));
+    const beforeZValue = declaredValue(beforeBody, "z-index");
+    const afterZValue = declaredValue(afterBody, "z-index");
+    assert.ok(beforeZValue !== null, "::before must declare a numeric z-index");
+    assert.ok(afterZValue !== null, "::after must declare a numeric z-index");
+    const beforeZ = Number(beforeZValue);
+    const afterZ = Number(afterZValue);
     assert.ok(
       Number.isInteger(beforeZ),
-      "::before must declare a numeric z-index",
+      `::before z-index ${beforeZValue} must be numeric`,
     );
     assert.ok(
       Number.isInteger(afterZ),
-      "::after must declare a numeric z-index",
+      `::after z-index ${afterZValue} must be numeric`,
     );
     assert.ok(
       afterZ < beforeZ,
