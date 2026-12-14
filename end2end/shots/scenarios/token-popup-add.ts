@@ -129,8 +129,13 @@ async function proveExactlyOneCard(ctx: {
   page: Page;
   forms: string[];
 }): Promise<void> {
-  // The breadcrumb anchor carries no test-id — the href identifies it.
-  await ctx.page.locator('a[href="/words"]').first().click({ timeout: 10_000 });
+  // Scope to the breadcrumb container: the href alone is duplicated by
+  // the sidebar (hidden below 1024px but first in the DOM, so `.first()`
+  // picks the invisible copy on mobile) and by the mobile bottom bar.
+  await ctx.page
+    .getByTestId("word-detail-breadcrumbs")
+    .locator('a[href="/words"]')
+    .click({ timeout: 10_000 });
   await ctx.page
     .getByTestId("words-grid")
     .waitFor({ state: "visible", timeout: 30_000 });
