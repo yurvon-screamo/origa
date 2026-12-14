@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { repoRoot } from "./config.ts";
-import { checkDelivery, imageName } from "./coverage-delivery-checks.ts";
+import { checkDelivery } from "./coverage-delivery-checks.ts";
 import { inventory } from "./inventory.generated.ts";
 import type { CoverageRow } from "./coverage-types.ts";
 import {
@@ -325,11 +325,7 @@ test("the gate is green with a matching digest and red stale or missing", async 
     screen: "feedback-modal-subject",
     sourceDigest: digest,
   });
-  const goodReport = await checkDelivery(
-    good.entries,
-    good.framesDir,
-    options,
-  );
+  const goodReport = await checkDelivery(good.entries, good.framesDir, options);
   assert.deepEqual(goodReport.problems, []);
 
   const missing = await gateFixture(t, root, {
