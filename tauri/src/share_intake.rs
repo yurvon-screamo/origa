@@ -202,20 +202,35 @@ pub fn get_pending_share() -> Option<ShareWire> {
 /// no panics across the FFI boundary, release builds abort on panic).
 #[cfg(target_os = "android")]
 fn take_android_pending() -> Option<ShareWire> {
-    let vm = crate::android_context::java_vm()?;
+    match take_android_pending_result() {
+        Ok(wire) => wire,
+        Err(e) => {
+            tracing::warn!("[share-intake] Android pending drain failed: {e}");
+            None
+        },
+    }
+}
+
+/// Result form of [`take_android_pending`]: the same resolve + `takePending`
+/// call, but failures surface as `Err` instead of degrading to None. The
+/// product path above keeps its degrade semantics; the selftest JNI probe
+/// (uwuwu#2461) consumes the Err so a dead resolve is observable in CI
+/// instead of silent. `Ok(None)` = buffer empty (resolve and call reached
+/// the Kotlin side — for the probe that is a pass).
+#[cfg(target_os = "android")]
+pub(crate) fn take_android_pending_result() -> Result<Option<ShareWire>, String> {
+    let vm = crate::android_context::java_vm()
+        .ok_or_else(|| "JavaVM unavailable (ndk-context not published)".to_string())?;
     let mut env = vm
         .attach_current_thread()
-        .map_err(|e| {
-            tracing::warn!("[share-intake] JNI thread attach failed: {e:?}");
-            e
-        })
-        .ok()?;
+        .map_err(|e| format!("JNI thread attach failed: {e:?}"))?;
 
     // FindClass from an attached native thread uses the system class
     // loader, which cannot see app classes — resolve ShareBuffer through
     // the Application's classLoader instead (JNI Tips: class resolution
     // off the Java stack).
-    let app_context = crate::android_context::app_context()?;
+    let app_context = crate::android_context::app_context()
+        .ok_or_else(|| "Application context unavailable".to_string())?;
     let class_loader = env
         .call_method(
             app_context,
@@ -223,25 +238,13 @@ fn take_android_pending() -> Option<ShareWire> {
             "()Ljava/lang/ClassLoader;",
             &[],
         )
-        .map_err(|e| {
-            tracing::warn!("[share-intake] getClassLoader failed: {e:?}");
-            e
-        })
-        .ok()?
+        .map_err(|e| format!("getClassLoader failed: {e:?}"))?
         .l()
-        .map_err(|e| {
-            tracing::warn!("[share-intake] getClassLoader returned non-object: {e:?}");
-            e
-        })
-        .ok()?;
+        .map_err(|e| format!("getClassLoader returned non-object: {e:?}"))?;
 
     let class_name = env
         .new_string("net.uwuwu.origa.ShareBuffer")
-        .map_err(|e| {
-            tracing::warn!("[share-intake] new_string failed: {e:?}");
-            e
-        })
-        .ok()?;
+        .map_err(|e| format!("new_string failed: {e:?}"))?;
     // NB: the 2-arg forName(String, ClassLoader) overload does not
     // exist on Android (desktop JDK only) — GetStaticMethodID threw
     // NoSuchMethodError on every resolve, silently killing share
@@ -259,49 +262,31 @@ fn take_android_pending() -> Option<ShareWire> {
                 jni::objects::JValue::Object(&class_loader),
             ],
         )
-        .map_err(|e| {
-            tracing::warn!("[share-intake] Class.forName failed: {e:?}");
-            e
-        })
-        .ok()?
+        .map_err(|e| format!("Class.forName failed: {e:?}"))?
         .l()
-        .map_err(|e| {
-            tracing::warn!("[share-intake] forName returned non-object: {e:?}");
-            e
-        })
-        .ok()?;
+        .map_err(|e| format!("forName returned non-object: {e:?}"))?;
 
     let class: jni::objects::JClass = class.into();
     let json_value = env
         .call_static_method(&class, "takePending", "()Ljava/lang/String;", &[])
-        .map_err(|e| {
-            tracing::warn!("[share-intake] takePending JNI call failed: {e:?}");
-            e
-        })
-        .ok()?
+        .map_err(|e| format!("takePending JNI call failed: {e:?}"))?
         .l()
-        .map_err(|e| {
-            tracing::warn!("[share-intake] takePending returned non-object: {e:?}");
-            e
-        })
-        .ok()?;
+        .map_err(|e| format!("takePending returned non-object: {e:?}"))?;
+    // takePending returns null on an empty buffer — the probe's `empty`
+    // status. The product wrapper maps this to None, as before.
+    if json_value.is_null() {
+        return Ok(None);
+    }
     // Ownership transfer: JObject::into() → JString consumes the local
     // ref (a from_raw + alive JObject would double-delete on drop).
     let jstring: jni::objects::JString = json_value.into();
     let json: String = env
         .get_string(&jstring)
-        .map_err(|e| {
-            tracing::warn!("[share-intake] JNI string conversion failed: {e:?}");
-            e
-        })
-        .ok()?
+        .map_err(|e| format!("JNI string conversion failed: {e:?}"))?
         .into();
     serde_json::from_str::<ShareWire>(&json)
-        .map_err(|e| {
-            tracing::warn!("[share-intake] ShareBuffer JSON decode failed: {e:?}");
-            e
-        })
-        .ok()
+        .map(Some)
+        .map_err(|e| format!("ShareBuffer JSON decode failed: {e:?}"))
 }
 
 /// Warm delivery: emits to the mounted frontend listener. Cold-start

@@ -84,6 +84,7 @@ test("the explicit command table covers every invoke the mock models", () => {
       "check_for_update",
       "share_listener_ready",
       "get_pending_share",
+      "jni_selftest_probe",
     ],
   );
 });
@@ -118,6 +119,11 @@ test("known commands resolve with their modeled values", async () => {
   ]) {
     assert.equal(await invoke(cmd), null);
   }
+  // The JNI probe resolves with the native ok-payload (uwuwu#2461), not null.
+  assert.equal(
+    await invoke("jni_selftest_probe"),
+    "SecureAuthKv=ok ShareBuffer=empty",
+  );
   // Every name in the table must have its own handler: a name without one
   // is an unknown invoke, never a silent null.
   for (const cmd of KNOWN_INVOKES) await invoke(cmd);
