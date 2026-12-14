@@ -36,6 +36,44 @@ pub(super) fn stage_item_view(
     }
 }
 
+/// Camera capture affordance of the image tab: a file input with the
+/// `capture` attribute behind a span carrying the ghost-button classes,
+/// both inside one label so a tap anywhere on it activates the input.
+/// Rendered only on mobile platforms (the gate stays in
+/// `ImageInputStage`).
+#[component]
+pub(super) fn CameraCaptureButton(on_file_change: Callback<leptos::ev::Event>) -> impl IntoView {
+    let i18n = use_i18n();
+    view! {
+        <label class="cursor-pointer">
+            // accept must stay exactly "image/*": wry's Android file
+            // chooser takes its camera branch (ACTION_IMAGE_CAPTURE) only
+            // when acceptTypes contains "image/*"; a flat
+            // png/jpeg/webp list silently degrades capture to a gallery
+            // picker (uwuwu#2486). The OCR gate filters types downstream.
+            <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                class="hidden"
+                on:change=move |ev| on_file_change.run(ev)
+                data-testid="image-camera-input"
+            />
+            // A span, not a real <button>: a nested interactive element
+            // swallows the label activation, so the tap never reaches the
+            // input (uwuwu#2486, live probes S0). Same classes the ghost
+            // Button renders; span is non-focusable, like every other
+            // label drop zone in the add-words tabs.
+            <span
+                class="btn btn-ghost anima-focus-ring anima-press"
+                data-testid="image-camera-btn"
+            >
+                <span class="btn-text">{t!(i18n, words.image.take_photo)}</span>
+            </span>
+        </label>
+    }
+}
+
 #[component]
 pub fn ImageInputStage(
     #[prop(optional, into)] class: Signal<String>,
@@ -295,22 +333,9 @@ pub fn ImageInputStage(
                                         "android" | "ios"
                                     ) {
                                         Some(view! {
-                                            <label class="cursor-pointer">
-                                                <input
-                                                    type="file"
-                                                    accept="image/png,image/jpeg,image/webp"
-                                                    capture="environment"
-                                                    class="hidden"
-                                                    on:change=on_file_change
-                                                    data-testid="image-camera-input"
-                                                />
-                                                <Button
-                                                    variant=ButtonVariant::Ghost
-                                                    test_id="image-camera-btn"
-                                                >
-                                                    {t!(i18n, words.image.take_photo)}
-                                                </Button>
-                                            </label>
+                                            <CameraCaptureButton
+                                                on_file_change=Callback::new(on_file_change)
+                                            />
                                         }.into_any())
                                     } else {
                                         None
