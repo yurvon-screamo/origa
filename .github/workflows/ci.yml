@@ -422,6 +422,15 @@ jobs:
                           # (prettier) and match no other component; they
                           # ride the ci component (full run, rare changes).
                           - .opencode/**
+                          # Marketing hub (#2536): a hub-only PR matches
+                          # no other component (the .opencode/** above is
+                          # the root one), so run_lint would be false and
+                          # the Lint bun-audit gate below would never run
+                          # on the PRs that mutate hub's bun.lock. This
+                          # line is the filter half of that gate; its
+                          # trigger half is the run_ci condition on the
+                          # audit steps in the lint job — keep both.
+                          - marketing/.opencode/hub/**
                           # Root dev-contour task runner (incident
                           # uwuwu#1449): Makefile edits must get a full
                           # run, never a legal skip (#791 class); same
@@ -778,6 +787,37 @@ jobs:
                   # Full history: the qlty gate below computes its findings
                   # against the merge-base with origin/master (--upstream).
                   fetch-depth: 0
+
+            # bun.lock advisory guard, marketing hub contour (uwuwu#2536,
+            # NFT-1): nobody drives hub's bun.lock (dependabot has no bun
+            # ecosystem), so its pins rot silently below advisory fix
+            # versions (#916 class). Same fail-closed shape as the landing
+            # (#2356) and end2end (#2457) audit steps: `bun audit` exits
+            # non-zero on an advisory (and on a network failure — accepted,
+            # but the run_ci trigger below limits that blast radius to
+            # hub/ci deltas instead of every PR that runs Lint).
+            # katex is forced by hub's package.json overrides
+            # (>=0.18.2 <0.19) because micromark-extension-math@3.1.0
+            # requires katex ^0.16.0 and no newer upstream release of
+            # md-to-telegram / micromark-extension-math exists — a plain
+            # `bun audit fix` is range-blocked here. The setup-bun pin +
+            # bun-version below are the third copy of the pin (landing
+            # and end2end audit steps carry the other two) — bump all
+            # three places manually, together with a scratch re-probe.
+            - name: Setup Bun for marketing hub audit
+              if: needs.changes.outputs.run_ci == 'true'
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version: "1.4.2"
+
+            - name: Audit bun.lock advisories (marketing hub)
+              if: needs.changes.outputs.run_ci == 'true'
+              working-directory: marketing/.opencode/hub
+              run: |
+                  if ! bun audit; then
+                      echo "::error::bun audit failed in marketing/.opencode/hub - see the step output above; if it names an advisory below its fix version: run 'bun audit fix' in marketing/.opencode/hub and commit bun.lock; if that is blocked by the micromark-extension-math range (katex ^0.16.0), raise overrides.katex in marketing/.opencode/hub/package.json keeping the '>=0.18.2 <0.19' form (shift both bounds deliberately), run 'bun install' in marketing/.opencode/hub, and commit package.json + bun.lock"
+                      exit 1
+                  fi
 
             - name: Platform cfg guard (warning-only)
               # Informational guard for the #701 class (task 20261104060604,
@@ -1856,9 +1896,10 @@ jobs:
             # when it finds an advisory (a network failure also exits
             # non-zero — fail-closed, accepted on Design); the step
             # log names the package + advisory if any. The setup-bun
-            # pin + bun-version below are written a second time (the
-            # landing audit step above carries the first) — bump both
-            # places manually, together with a scratch re-probe.
+            # pin + bun-version below are written a third time (the
+            # landing and marketing-hub audit steps carry the other
+            # two) — bump all three places manually, together with a
+            # scratch re-probe.
             - name: Setup Bun for end2end audit
               uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
