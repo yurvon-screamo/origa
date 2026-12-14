@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 31772,
-  "sha256": "0d1664563a663b5591b2a8949c564490bde7cc08cc10101d607a1b8bd7ca5ecd",
-  "capturedAt": "2026-12-13T12:00:25.062Z",
-  "commit": "0a548b0ccefd3af2b387e37f0244deb93a1a0076",
-  "baseURL": "http://localhost:1429",
-  "cdnBaseUrl": "http://localhost:8089",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "bytes": 31761,
+  "sha256": "857df4ac58e0e913f127a0e89ea670bae99fbd719f9753be7db6eb46338c0648",
+  "capturedAt": "2026-12-14T01:22:49.136Z",
+  "commit": "10b55981f4b4e1d18dd53d7bb885dbe46c7d942e",
+  "baseURL": "http://localhost:2419",
+  "cdnBaseUrl": "http://localhost:9079",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-audio--desktop-857df4ac.png",
+  "uploadedSha256": "857df4ac58e0e913f127a0e89ea670bae99fbd719f9753be7db6eb46338c0648",
+  "uploadedAt": "2026-12-14T01:31:06.183Z"
 }

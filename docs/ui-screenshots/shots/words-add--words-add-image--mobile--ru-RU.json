@@ -9,12 +9,12 @@
   "height": 844,
   "fullPage": false,
   "bytes": 23459,
-  "sha256": "cae4e126c67ccf07a903972dd1088c7144d81b28d8edf194963adf95a0dfe623",
-  "capturedAt": "2026-12-13T12:00:31.412Z",
-  "commit": "0a548b0ccefd3af2b387e37f0244deb93a1a0076",
-  "baseURL": "http://localhost:1429",
-  "cdnBaseUrl": "http://localhost:8089",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "sha256": "922058ed98c47fded806ed0bd73c96893a8dd271853846236031db375c9fed9d",
+  "capturedAt": "2026-12-14T01:22:59.419Z",
+  "commit": "10b55981f4b4e1d18dd53d7bb885dbe46c7d942e",
+  "baseURL": "http://localhost:2419",
+  "cdnBaseUrl": "http://localhost:9079",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-image--mobile-922058ed.png",
+  "uploadedSha256": "922058ed98c47fded806ed0bd73c96893a8dd271853846236031db375c9fed9d",
+  "uploadedAt": "2026-12-14T01:31:08.258Z"
 }

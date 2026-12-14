@@ -9,12 +9,12 @@
   "height": 844,
   "fullPage": false,
   "bytes": 14411,
-  "sha256": "84a70de9add6d1f57c6184c683cd3eadcce65dcbe6d0d2a261a958c958322046",
-  "capturedAt": "2026-12-13T12:00:31.213Z",
-  "commit": "0a548b0ccefd3af2b387e37f0244deb93a1a0076",
-  "baseURL": "http://localhost:1429",
-  "cdnBaseUrl": "http://localhost:8089",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "sha256": "a3ff44684f3de4d8a3910db889c3137719c1ec4d666ed2c958bf8fe97e1a9ddd",
+  "capturedAt": "2026-12-14T01:22:59.252Z",
+  "commit": "10b55981f4b4e1d18dd53d7bb885dbe46c7d942e",
+  "baseURL": "http://localhost:2419",
+  "cdnBaseUrl": "http://localhost:9079",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-input--mobile-a3ff4468.png",
+  "uploadedSha256": "a3ff44684f3de4d8a3910db889c3137719c1ec4d666ed2c958bf8fe97e1a9ddd",
+  "uploadedAt": "2026-12-14T01:31:07.220Z"
 }

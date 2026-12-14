@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "kanji",
+  "screen": "kanji-detail-overview",
+  "route": "/kanji",
+  "viewport": "mobile",
+  "locale": "en-US",
+  "width": 390,
+  "height": 2135,
+  "fullPage": true,
+  "bytes": 227390,
+  "sha256": "225cd188125b11db4a7c88647227f1b9e4b692a777814951f5af68fd449b8729",
+  "capturedAt": "2026-12-14T01:25:51.532Z",
+  "commit": "10b55981f4b4e1d18dd53d7bb885dbe46c7d942e",
+  "baseURL": "http://localhost:2419",
+  "cdnBaseUrl": "http://localhost:9079",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/kanji--kanji-detail-overview--mobile-225cd188.png",
+  "uploadedSha256": "225cd188125b11db4a7c88647227f1b9e4b692a777814951f5af68fd449b8729",
+  "uploadedAt": "2026-12-14T01:31:00.100Z"
+}

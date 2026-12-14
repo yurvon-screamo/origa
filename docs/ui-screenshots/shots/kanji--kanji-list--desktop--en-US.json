@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 611630,
-  "sha256": "0c274e671d4e51f46f739c71d585a6158a22fcb106c20c37156921326e33e8b2",
-  "capturedAt": "2026-12-12T11:35:00.690Z",
-  "commit": "9d9ec5d4b8e755d144f7d94696dc9e00e2cbd0e6",
-  "baseURL": "http://localhost:2302",
-  "cdnBaseUrl": "http://localhost:8962",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "bytes": 611719,
+  "sha256": "bae52f1302f79de96882c8e7a51291d4522bceed28ab6104cd9e85cb6ffec489",
+  "capturedAt": "2026-12-14T01:25:43.910Z",
+  "commit": "10b55981f4b4e1d18dd53d7bb885dbe46c7d942e",
+  "baseURL": "http://localhost:2419",
+  "cdnBaseUrl": "http://localhost:9079",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/kanji--kanji-list--desktop-bae52f13.png",
+  "uploadedSha256": "bae52f1302f79de96882c8e7a51291d4522bceed28ab6104cd9e85cb6ffec489",
+  "uploadedAt": "2026-12-14T01:30:56.939Z"
 }

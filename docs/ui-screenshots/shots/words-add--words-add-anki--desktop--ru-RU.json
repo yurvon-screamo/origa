@@ -8,13 +8,13 @@
   "width": 1280,
   "height": 800,
   "fullPage": false,
-  "bytes": 20658,
-  "sha256": "03a6bed7eeed98f8765d3c1d683c3e06bfd3e8f19dbb11e4d6b58c2abe8c6c0f",
-  "capturedAt": "2026-12-13T12:00:24.862Z",
-  "commit": "0a548b0ccefd3af2b387e37f0244deb93a1a0076",
-  "baseURL": "http://localhost:1429",
-  "cdnBaseUrl": "http://localhost:8089",
-  "url": null,
-  "uploadedSha256": null,
-  "uploadedAt": null
+  "bytes": 20649,
+  "sha256": "710a54f99f285eb0903b49c1d41e83f29bd13987ab00cdeb742f4496546d41f9",
+  "capturedAt": "2026-12-14T01:22:48.936Z",
+  "commit": "10b55981f4b4e1d18dd53d7bb885dbe46c7d942e",
+  "baseURL": "http://localhost:2419",
+  "cdnBaseUrl": "http://localhost:9079",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-anki--desktop-710a54f9.png",
+  "uploadedSha256": "710a54f99f285eb0903b49c1d41e83f29bd13987ab00cdeb742f4496546d41f9",
+  "uploadedAt": "2026-12-14T01:31:05.068Z"
 }
