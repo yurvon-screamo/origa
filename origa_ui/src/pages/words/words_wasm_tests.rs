@@ -916,3 +916,44 @@ async fn camera_input_accept_contains_the_image_wildcard_token() {
         "camera input must carry capture=environment or wry's capture branch (captureEnabled) dies silently (uwuwu#2486 review)"
     );
 }
+
+/// Tester pin (uwuwu#2486): the extracted component must forward the
+/// input's `change` event to the parent handler — the click/accept
+/// pins above pass even if the `on:change` wiring is dropped during a
+/// later refactor of `CameraCaptureButton`, which would leave the
+/// camera opening but the photo never reaching the OCR flow.
+#[wasm_bindgen_test]
+async fn camera_input_change_reaches_the_file_handler() {
+    // Arrange
+    let (set_changes, get_changes) = shared_cell::<RwSignal<u32>>();
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, move || {
+        let changes = RwSignal::new(0u32);
+        set_changes.set(Some(changes));
+        view! {
+            <CameraCaptureButton
+                on_file_change=Callback::new(move |_| changes.update(|c| *c += 1))
+            />
+        }
+        .into_any()
+    });
+    let changes = get_changes.get().expect("captured changes signal");
+    tick().await;
+    let input = wrapper
+        .query_selector("[data-testid=\"image-camera-input\"]")
+        .unwrap()
+        .expect("the camera capture input must render");
+
+    // Act
+    input
+        .dispatch_event(&web_sys::Event::new("change").unwrap())
+        .unwrap();
+    tick().await;
+
+    // Assert
+    assert!(
+        changes.get() >= 1,
+        "a change event on the camera input must reach the parent \
+         on_file_change handler (uwuwu#2486 tester pin)"
+    );
+}
