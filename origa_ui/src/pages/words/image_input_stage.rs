@@ -36,6 +36,33 @@ pub(super) fn stage_item_view(
     }
 }
 
+/// Camera capture affordance of the image tab: a file input with the
+/// `capture` attribute behind a ghost button, both inside one label so a
+/// tap anywhere on it activates the input. Rendered only on mobile
+/// platforms (the gate stays in `ImageInputStage`).
+#[component]
+pub(super) fn CameraCaptureButton(on_file_change: Callback<leptos::ev::Event>) -> impl IntoView {
+    let i18n = use_i18n();
+    view! {
+        <label class="cursor-pointer">
+            <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                capture="environment"
+                class="hidden"
+                on:change=move |ev| on_file_change.run(ev)
+                data-testid="image-camera-input"
+            />
+            <Button
+                variant=ButtonVariant::Ghost
+                test_id="image-camera-btn"
+            >
+                {t!(i18n, words.image.take_photo)}
+            </Button>
+        </label>
+    }
+}
+
 #[component]
 pub fn ImageInputStage(
     #[prop(optional, into)] class: Signal<String>,
@@ -295,22 +322,9 @@ pub fn ImageInputStage(
                                         "android" | "ios"
                                     ) {
                                         Some(view! {
-                                            <label class="cursor-pointer">
-                                                <input
-                                                    type="file"
-                                                    accept="image/png,image/jpeg,image/webp"
-                                                    capture="environment"
-                                                    class="hidden"
-                                                    on:change=on_file_change
-                                                    data-testid="image-camera-input"
-                                                />
-                                                <Button
-                                                    variant=ButtonVariant::Ghost
-                                                    test_id="image-camera-btn"
-                                                >
-                                                    {t!(i18n, words.image.take_photo)}
-                                                </Button>
-                                            </label>
+                                            <CameraCaptureButton
+                                                on_file_change=Callback::new(on_file_change)
+                                            />
                                         }.into_any())
                                     } else {
                                         None
