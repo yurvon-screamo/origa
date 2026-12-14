@@ -1,7 +1,7 @@
 {
-  "baseCommit": "15e77d3560b42450e98aede7954985577a7633ee",
-  "captureCommit": "4acc6596fdc3dc44fb31c7a5219cf6ea33fa2d9c",
-  "capturedAt": "2026-12-14T10:46:37.627840Z",
+  "baseCommit": "8456e9a8eebd8c6e14ffa970cb48c25af1ebe0f3",
+  "captureCommit": "8e585c19acf109d8de20996862173a633c63de21",
+  "capturedAt": "2026-12-14T11:52:03.530169Z",
   "frames": {
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": false,
