@@ -134,6 +134,45 @@ running instance.
 3. Tests run against all three services
 4. `global-teardown.ts` kills TrailBase process
 
+## Lockfiles and the bun audit gate
+
+`end2end/` keeps two official lockfiles for one dependency tree:
+`package-lock.json` (what CI installs with `npm ci`) and `bun.lock`
+(local bun builds). Keep them in sync: bump in `package.json`, regenerate
+both lockfiles, commit both. Dependabot maintains `/end2end` for npm only
+(`.github/dependabot.yml`), so `bun.lock` has no automatic owner — without a
+mechanical check its pins silently rot below advisory fix versions (the #916
+class, uwuwu#2457).
+
+The guard (NFT-1, uwuwu#2457): the `bun audit` step in the
+`e2e-matrix-guard` job of `.github/workflows/ci.yml` (fail-fast, right after
+checkout, bun pinned in the workflow) goes red when a bun-tree pin sits below
+a known fix version; current pins pass green. The audit judges by fix
+version, not by lockfile identity. The step is fail-closed: no network to
+the advisory database means a red job, never a silent pass.
+
+Fixing a red step: run `bun audit fix` in `end2end/`. If it reports blocked
+by a dependent's range (the consumers' ranges do not admit the fix version),
+bump the direct consumers instead — the probe for uwuwu#2457 found that
+raising `eslint` and `typescript-eslint` released `minimatch` to 11.x in
+both managers, while nested npm `overrides` left `minimatch@10.2.5` in the
+bun tree and the audit red. Then re-sync both lockfiles and commit.
+
+Do not force `serve-handler` onto a modern `minimatch` with a global
+override: `serve-handler` calls `require('minimatch')` as a function, and
+`minimatch` 11.x CJS exports a non-callable object. Its pinned
+`minimatch@3.1.5` sits outside the current advisory ranges and does not
+block a green audit; forcing it would need a test case that actually
+reaches the call in `sourceMatches` (a scratch `serve.json` rewrite), not
+just a plain `serve` start.
+
+Removal condition: if a future forcing mechanism (override or targeted pin)
+is added here, remove it in a separate PR once upstream ranges admit the
+fix version and the audit is green without it. The bun version lives only
+in `ci.yml` (both audit steps share the pin) and is bumped manually,
+together with a re-probe (green on current pins, red on a downgraded pin
+in a scratch copy).
+
 ## Screenshot Tool
 
 `end2end/shots/` owns every UI screenshot of the repository. The CLI is
