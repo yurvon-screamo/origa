@@ -216,11 +216,11 @@
 | step-jlpt | onboarding-steps | desktop | en-US | 1280×800 | 2026-12-12T11:35:45.488Z | 9d9ec5d4 | не загружен |
 | step-jlpt | onboarding-steps | desktop | ru-RU | 1280×800 | 2026-12-13T22:55:39.490Z | 8ee3278d | не загружен |
 | step-jlpt | onboarding-steps | mobile | en-US | 390×844 | 2026-12-12T11:35:50.187Z | 9d9ec5d4 | не загружен |
-| step-jlpt | onboarding-steps | mobile | ru-RU | 390×844 | 2026-12-13T22:55:45.273Z | 8ee3278d | не загружен |
+| step-jlpt | onboarding-steps | mobile | ru-RU | 390×844 | 2026-12-14T01:43:20.204Z | 5e638de7 | не загружен |
 | step-load | onboarding-steps | desktop | en-US | 1280×800 | 2026-12-12T11:35:45.125Z | 9d9ec5d4 | не загружен |
-| step-load | onboarding-steps | desktop | ru-RU | 1280×800 | 2026-12-13T23:50:15.642Z | 305ef979 | не загружен |
+| step-load | onboarding-steps | desktop | ru-RU | 1280×800 | 2026-12-14T01:43:12.523Z | 5e638de7 | не загружен |
 | step-load | onboarding-steps | mobile | en-US | 390×844 | 2026-12-12T11:35:49.874Z | 9d9ec5d4 | не загружен |
-| step-load | onboarding-steps | mobile | ru-RU | 390×844 | 2026-12-13T23:50:21.725Z | 305ef979 | не загружен |
+| step-load | onboarding-steps | mobile | ru-RU | 390×844 | 2026-12-14T01:43:19.637Z | 5e638de7 | не загружен |
 | step-progress | onboarding-steps | desktop | en-US | 1280×800 | 2026-12-12T11:35:46.124Z | 9d9ec5d4 | не загружен |
 | step-progress | onboarding-steps | desktop | ru-RU | 1280×800 | 2026-12-13T22:55:39.989Z | 8ee3278d | не загружен |
 | step-progress | onboarding-steps | mobile | en-US | 390×844 | 2026-12-12T11:35:50.656Z | 9d9ec5d4 | не загружен |
