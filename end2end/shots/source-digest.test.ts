@@ -83,7 +83,7 @@ async function fixtureTree(t: TestContext): Promise<string> {
     "origa_ui/index.html": "<html></html>\n",
     "origa/src/lib.rs": "pub fn core() {}\n",
     "origa/tests/core_test.rs": "test\n",
-    "end2end/shots/catalog.ts": [
+    "end2end/shots/inventory.generated.ts": [
       "export const descriptors = {",
       '  "feedback-form": { id: "feedback-form", preset: "due-corpus" },',
       '  "second-form": { id: "second-form", preset: "fresh" },',
