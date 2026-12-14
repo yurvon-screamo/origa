@@ -251,9 +251,9 @@
 | sets-list | sets | mobile | ru-RU | 390×844 | 2026-12-13T22:56:20.510Z | 8ee3278d | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-1981-store/sets--sets-list--mobile-eeed1ca2.png) |
 | token-popup-report | token-popup | desktop | ru-RU | 1280×800 | 2026-12-11T03:46:32.545Z | 00be0722 | не загружен |
 | token-popup-report | token-popup | mobile | ru-RU | 390×844 | 2026-12-11T03:46:59.166Z | 00be0722 | не загружен |
-| token-popup-add-after | token-popup-add | desktop | ru-RU | 1280×800 | 2026-12-04T10:37:49.572Z | 2c3ef5f6 | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-after--desktop-58be8831.png) |
-| token-popup-add-hidden | token-popup-add | desktop | ru-RU | 1280×800 | 2026-12-04T10:37:44.026Z | 2c3ef5f6 | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-hidden--desktop-b572f0cc.png) |
-| token-popup-add-visible | token-popup-add | desktop | ru-RU | 1280×800 | 2026-12-04T10:37:47.396Z | 2c3ef5f6 | [png](https://s3.origa.uwuwu.net/pr-screenshots/issue-1799/token-popup-add--token-popup-add-visible--desktop-ce6b7768.png) |
+| token-popup-add-after | token-popup-add | desktop | ru-RU | 1280×800 | 2026-12-14T00:16:45.714Z | 883f3cc6 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2456-final/token-popup-add--token-popup-add-after--desktop-7ab6fa64.png) |
+| token-popup-add-hidden | token-popup-add | desktop | ru-RU | 1280×800 | 2026-12-14T00:16:40.595Z | 883f3cc6 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2456-final/token-popup-add--token-popup-add-hidden--desktop-583b778c.png) |
+| token-popup-add-visible | token-popup-add | desktop | ru-RU | 1280×800 | 2026-12-14T00:16:43.661Z | 883f3cc6 | [png](https://s3.origa.uwuwu.net/pr-screenshots/task-2456-final/token-popup-add--token-popup-add-visible--desktop-c57709dd.png) |
 | detail-full | word-examples | desktop | ru-RU | 1280×800 | 2026-12-12T12:22:37.540Z | d548258d | не загружен |
 | detail-full | word-examples | mobile | ru-RU | 390×963 | 2026-12-12T12:22:54.220Z | d548258d | не загружен |
 | detail-viewport | word-examples | desktop | ru-RU | 1280×800 | 2026-12-12T12:22:37.797Z | d548258d | не загружен |
