@@ -114,6 +114,22 @@ test("e2e-matrix-guard audits the end2end bun.lock before npm ci", () => {
     job.slice(audit, setupNode).includes("working-directory: end2end"),
     "audit step must run in the end2end directory",
   );
+  // Fail-open attributes live in the step header, outside the run body
+  // the execution pins below can see: `continue-on-error: true` (or an
+  // `if:` that skips the step) would keep every assertion here green
+  // while a red audit stopped reddening the job — NFT-1 dead silently.
+  const stepLines = job.slice(audit, setupNode).split("\n");
+  const runAt = stepLines.findIndex((line) => line.trim() === "run: |");
+  assert.ok(runAt > 0, "audit step lost its run block");
+  const header = stepLines.slice(0, runAt);
+  assert.ok(
+    !header.some((line) => /^\s*continue-on-error:/.test(line)),
+    "audit step must not carry continue-on-error (fail-open)",
+  );
+  assert.ok(
+    !header.some((line) => /^\s*if:/.test(line)),
+    "audit step must not carry an if: gate (unconditional fail-fast)",
+  );
 });
 
 test("end2end audit setup-bun pin matches the landing audit pin", () => {
