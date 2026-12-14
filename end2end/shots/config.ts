@@ -177,16 +177,19 @@ export interface CdnSource {
 /**
  * Resolves where the app takes its CDN content from.
  *
- * A local corpus wins (same bytes the developer sees). Without one — a
- * fresh factory worktree has no `cdn/`, it is gitignored — the production
- * CDN serves the content instead. The URL is compiled into the bundle
- * (`build.rs` → `rustc-env`), so it is a build-time decision.
+ * A local corpus wins (same bytes the developer sees): the first non-empty
+ * of `ORIGA_CDN_CACHE_DIR`, `ORIGA_CDN_DIR`, then the home default. An empty
+ * string counts as unset at every level (canon `origa/src/corpus.rs`,
+ * ADR-024). Without a local corpus — a fresh factory worktree has no
+ * `cdn/`, it is gitignored — the production CDN serves the content instead.
+ * The URL is compiled into the bundle (`build.rs` → `rustc-env`), so it is a
+ * build-time decision.
  */
 export function resolveCdnSource(
   env: NodeJS.ProcessEnv = process.env,
 ): CdnSource {
   const cacheDir =
-    env.ORIGA_CDN_CACHE_DIR ?? env.ORIGA_CDN_DIR ?? defaultCdnCacheDir;
+    env.ORIGA_CDN_CACHE_DIR || env.ORIGA_CDN_DIR || defaultCdnCacheDir;
   if (existsSync(cacheDir)) {
     return {
       baseUrl: `http://localhost:${LOCAL_CDN_PORT}`,
