@@ -687,9 +687,11 @@ async fn studied_today_list_renders_caption() {
         .query_selector("[data-testid=\"home-studied-today-caption\"]")
         .ok()
         .flatten();
+    let caption = caption.expect("the studied-today caption must render even for an empty list");
+    let caption_text = caption.text_content().unwrap_or_default();
     assert!(
-        caption.is_some(),
-        "the studied-today caption must render even for an empty list"
+        caption_text.contains("counters by binding"),
+        "the caption must carry its locale text, not an empty node; got: {caption_text}"
     );
 }
 

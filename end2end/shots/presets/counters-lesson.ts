@@ -45,7 +45,14 @@ export async function countersLesson(context: PresetContext): Promise<void> {
     if (card.memory_history) card.memory_history.last_review_date = stamp;
   }
 
-  const memory = dueMemory(now, stamp);
+  // The seeded pair is due (next review yesterday) but was NOT studied
+  // today: its last review stamp is yesterday, so the live
+  // studied-today increment of identity (в) is measurable — neither
+  // card may appear in the widget before the lesson (uwuwu#2487,
+  // test-review Low). Pre-existing profile cards keep the `now` stamp
+  // above (LWW ordering against the server copy).
+  const yesterday = iso(now - day);
+  const memory = dueMemory(now, yesterday);
   cards[COUNTER_CARD_ID] = {
     card_id: COUNTER_CARD_ID,
     card: {
@@ -68,7 +75,7 @@ export async function countersLesson(context: PresetContext): Promise<void> {
         pos: null,
       },
     },
-    memory_history: dueMemory(now, stamp),
+    memory_history: dueMemory(now, yesterday),
     is_favorite: false,
     perfect_streak_since_known: 0,
     favorite_changed_at: null,

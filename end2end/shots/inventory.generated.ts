@@ -2926,44 +2926,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "lesson",
-    "published": [
-      {
-        "frame": "counters-lesson--home-before--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2487-doc/counters-lesson--home-before--desktop-e14e8690.png",
-        "uploadedSha256": "e14e8690a9992e91299d7582e2dd4c39fe947b8733f826f117ef85097cab88fe",
-        "uploadedAt": "2026-12-14T17:17:15.604Z"
-      },
-      {
-        "frame": "counters-lesson--lesson-complete--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2487-doc/counters-lesson--lesson-complete--desktop-14f24c73.png",
-        "uploadedSha256": "14f24c7327e95b470ea921839d4da27b6963ead6b7238ba4e8a130a622f50a89",
-        "uploadedAt": "2026-12-14T17:17:16.807Z"
-      },
-      {
-        "frame": "counters-lesson--home-after--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2487-doc/counters-lesson--home-after--desktop-a997123e.png",
-        "uploadedSha256": "a997123ee2c9309066b6e19514abdbcdd9b8083a4e9ce2590125d807fd408832",
-        "uploadedAt": "2026-12-14T17:17:17.844Z"
-      },
-      {
-        "frame": "counters-lesson--home-before--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2487-doc/counters-lesson--home-before--mobile-879ed22d.png",
-        "uploadedSha256": "879ed22dbc1fad7ce99b198a8ed6e103608d2a36c1c445adecd5a8c5969debaa",
-        "uploadedAt": "2026-12-14T17:17:18.424Z"
-      },
-      {
-        "frame": "counters-lesson--lesson-complete--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2487-doc/counters-lesson--lesson-complete--mobile-8d15f91a.png",
-        "uploadedSha256": "8d15f91a026d27fa25032082d8f74b3b4e72399787d577672cbe6dc6c733c2ab",
-        "uploadedAt": "2026-12-14T17:17:19.439Z"
-      },
-      {
-        "frame": "counters-lesson--home-after--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2487-doc/counters-lesson--home-after--mobile-55ea1d45.png",
-        "uploadedSha256": "55ea1d451faff036f2ad215c0b359a69e099e5803cd8d7b21ccb9a41789248ce",
-        "uploadedAt": "2026-12-14T17:17:20.270Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "variation:lesson-counter-pack",
@@ -3765,36 +3728,6 @@ export const publishedByFrame: Record<
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/acquaintance-counter-slide--counter-training-answer--mobile-762066b1.png",
     "uploadedSha256": "762066b11f8497fbc71b95386ee3e5b321e6fad5e573a15c5fd03b597f102060",
     "uploadedAt": "2026-12-12T15:48:42.622Z"
-  },
-  "counters-lesson--home-before--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2487-doc/counters-lesson--home-before--desktop-e14e8690.png",
-    "uploadedSha256": "e14e8690a9992e91299d7582e2dd4c39fe947b8733f826f117ef85097cab88fe",
-    "uploadedAt": "2026-12-14T17:17:15.604Z"
-  },
-  "counters-lesson--lesson-complete--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2487-doc/counters-lesson--lesson-complete--desktop-14f24c73.png",
-    "uploadedSha256": "14f24c7327e95b470ea921839d4da27b6963ead6b7238ba4e8a130a622f50a89",
-    "uploadedAt": "2026-12-14T17:17:16.807Z"
-  },
-  "counters-lesson--home-after--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2487-doc/counters-lesson--home-after--desktop-a997123e.png",
-    "uploadedSha256": "a997123ee2c9309066b6e19514abdbcdd9b8083a4e9ce2590125d807fd408832",
-    "uploadedAt": "2026-12-14T17:17:17.844Z"
-  },
-  "counters-lesson--home-before--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2487-doc/counters-lesson--home-before--mobile-879ed22d.png",
-    "uploadedSha256": "879ed22dbc1fad7ce99b198a8ed6e103608d2a36c1c445adecd5a8c5969debaa",
-    "uploadedAt": "2026-12-14T17:17:18.424Z"
-  },
-  "counters-lesson--lesson-complete--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2487-doc/counters-lesson--lesson-complete--mobile-8d15f91a.png",
-    "uploadedSha256": "8d15f91a026d27fa25032082d8f74b3b4e72399787d577672cbe6dc6c733c2ab",
-    "uploadedAt": "2026-12-14T17:17:19.439Z"
-  },
-  "counters-lesson--home-after--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2487-doc/counters-lesson--home-after--mobile-55ea1d45.png",
-    "uploadedSha256": "55ea1d451faff036f2ad215c0b359a69e099e5803cd8d7b21ccb9a41789248ce",
-    "uploadedAt": "2026-12-14T17:17:20.270Z"
   },
   "lesson-review-body--review-body-quiz-1--desktop--ru-RU": {
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-1--desktop-dafb8130.png",

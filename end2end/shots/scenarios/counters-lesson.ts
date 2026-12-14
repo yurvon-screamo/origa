@@ -30,7 +30,7 @@ function firstInt(text: string): number {
  * (lesson_progress.rs), whose last integer is only the phrase section —
  * the total is the sum of both denominators.
  */
-function progressTotal(text: string): number {
+export function progressTotal(text: string): number {
   const ints = (text.match(/\d+/g) ?? []).map((n) => Number.parseInt(n, 10));
   if (ints.length === 2) return ints[1];
   if (ints.length === 4) return ints[1] + ints[3];
@@ -55,6 +55,20 @@ export const countersLessonScenario: ShotScenario = {
       firstInt((await dueBefore.textContent()) ?? ""),
       "home debt before the lesson is the seeded word + counter",
     ).toBe(2);
+    // Identity (в) is measured live: the preset stamps the pair with
+    // yesterday, so neither seeded card is in studied-today before
+    // the lesson — their post-lesson presence below is the increment.
+    const studiedBefore = page.getByTestId("home-recent-study");
+    await studiedBefore.waitFor({ state: "visible", timeout: 120_000 });
+    const studiedBeforeText = (await studiedBefore.textContent()) ?? "";
+    expect(
+      studiedBeforeText,
+      "the due word is not studied today yet",
+    ).not.toContain("猫");
+    expect(
+      studiedBeforeText,
+      "the due counter is not studied today yet",
+    ).not.toContain("本");
     await page.waitForTimeout(700);
     await sink.shot("home-before", {
       marker: "home-today-overview-due-count",
