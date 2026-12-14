@@ -89,3 +89,35 @@ fn image_capture_queries_intent_sits_inside_a_queries_block() {
          {queries_close}), found at {action_at} (uwuwu#2486):\n{live}"
     );
 }
+
+#[test]
+fn image_capture_action_sits_inside_an_intent_wrapper_in_queries() {
+    // Test-review Low (uwuwu#2486 delta): a bare <action> directly under
+    // <queries> without its <intent> wrapper satisfies both asserts
+    // above while resolveActivity still returns null — the queries
+    // schema is queries > intent > action, so pin the wrapper order
+    // inside the extracted block, not just substring presence.
+    let live = manifest_without_comments();
+    let block = live
+        .split("<queries>")
+        .nth(1)
+        .and_then(|rest| rest.split("</queries>").next())
+        .unwrap_or_else(|| panic!("AndroidManifest.xml must contain a <queries> block:\n{live}"));
+    let intent_open = block.find("<intent>").unwrap_or_else(|| {
+        panic!("the <queries> block must wrap its action in <intent>:\n{block}")
+    });
+    let action_at = block
+        .find(r#"android:name="android.media.action.IMAGE_CAPTURE""#)
+        .unwrap_or_else(|| {
+            panic!("the <queries> block must declare the IMAGE_CAPTURE action:\n{block}")
+        });
+    let intent_close = block
+        .find("</intent>")
+        .unwrap_or_else(|| panic!("the <intent> wrapper in <queries> must be closed:\n{block}"));
+    assert!(
+        intent_open < action_at && action_at < intent_close,
+        "the IMAGE_CAPTURE action must sit inside an <intent> wrapper \
+         within <queries> (intent at {intent_open}, action at \
+         {action_at}, /intent at {intent_close}) (uwuwu#2486):\n{block}"
+    );
+}
