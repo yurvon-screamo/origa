@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "4c94cb037eff870715c3e16a2dd9c25a27c5b448",
+  "captureCommit": "2ec3d0729ab55804e2335091c982c280fd1b5abe",
   "baseCommit": "8456e9a8eebd8c6e14ffa970cb48c25af1ebe0f3",
-  "capturedAt": "2026-12-14T12:21:09.316Z",
+  "capturedAt": "2026-12-14T12:33:04.222Z",
   "frames": {
     "words-add--words-add-anki--desktop--ru-RU": {
       "changed": true,
@@ -39,11 +39,11 @@
     },
     "words-add--words-add-preview--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "5008127965f372dbb694b941b52d5552690705e598ce7487fc4c24bf1ff6b545"
+      "pixelDigest": "0dfea257e812b12d7365cb4e4df244ea7db18f5b89eab5e9bb5d94bb36aaf924"
     },
     "words-add--words-add-preview--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "a893178e7ee8b37e120c611fe43bf83bd97b21181a7674d4c24d81882cd95325"
+      "pixelDigest": "fc01e060eb33b3fabfc824c06ac2bc19e3d1e6682ad05b9748e7f054aa58a267"
     }
   }
 }
