@@ -128,8 +128,9 @@ fi
 listener_verdict e2e app own notlocal
 eq "refusal sets GUARD_WHY" "свой сервер собран с непроверенным или прод TrailBase" "$GUARD_WHY"
 
-# ---- corpus serve chain (L2: exact `??` parity with resolveCdnSource —
-# a SET-EMPTY var does not fall through; first SET var wins, then existence).
+# ---- corpus serve chain (L2: parity with resolveCdnSource — an empty
+# string counts as unset at every level, canon origa/src/corpus.rs;
+# first NON-EMPTY var wins, then existence decides).
 # Cases run sequentially at the top level: env is set per case, corpus_dir
 # is called directly (its $() is plain command substitution — no env edits
 # inside subshells).
@@ -142,16 +143,24 @@ ok "corpus cache-dir wins (exit 0 as predicate)" corpus_dir
 eq "corpus cache-dir prints" "$_tmp/seed" "$(corpus_dir)"
 
 export ORIGA_CDN_CACHE_DIR="$_tmp/nope" ORIGA_CDN_DIR="$_tmp/dir"
-ko "corpus set-but-missing: no fallback, refuses (parity with ??)" corpus_dir
+ko "corpus set-but-missing: no fallback, refuses" corpus_dir
 eq "corpus set-but-missing prints nothing" "" "$(corpus_dir)"
+
+export ORIGA_CDN_CACHE_DIR="" ORIGA_CDN_DIR="$_tmp/dir"
+ok "corpus empty cache falls through to live dir" corpus_dir
+eq "corpus empty cache prints the dir" "$_tmp/dir" "$(corpus_dir)"
 
 unset ORIGA_CDN_CACHE_DIR
 export ORIGA_CDN_DIR="$_tmp/dir"
 ok "corpus dir fallback when cache unset" corpus_dir
 
-unset ORIGA_CDN_DIR
+export ORIGA_CDN_CACHE_DIR="" ORIGA_CDN_DIR=""
 HOME="$_tmp/home"
 export HOME
+ok "corpus both empty fall through to the home seed" corpus_dir
+eq "corpus both empty prints the home dir" "$_tmp/home/origa-cdn" "$(corpus_dir)"
+
+unset ORIGA_CDN_CACHE_DIR ORIGA_CDN_DIR
 ok "corpus home seed" corpus_dir
 
 HOME="$_tmp/nohome"
