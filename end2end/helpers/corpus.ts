@@ -21,11 +21,10 @@ function nonEmpty(value: string | undefined): string | undefined {
  * onboarding, so the word this helper reads must come from the same place.
  * An empty string counts as unset at every level.
  *
- * The chain is not imported from `resolveCdnSource` because that helper has
- * `??` semantics (an empty `ORIGA_CDN_CACHE_DIR` blocks fallthrough), demotes
- * a missing directory to the production CDN with `cacheDir: null`, and gates
- * on `existsSync` — all three hide the resolved address this helper must
- * name loudly when the corpus is absent.
+ * The chain is not imported from `resolveCdnSource` because that helper
+ * demotes a missing directory to the production CDN with `cacheDir: null`
+ * and gates on `existsSync` — both hide the resolved address this helper
+ * must name loudly when the corpus is absent.
  *
  * The home level follows `origa/src/corpus.rs`: `HOME`, then `USERPROFILE`,
  * and with both unset/empty the relative fallback `origa-cdn` (unlike

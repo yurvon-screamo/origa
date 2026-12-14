@@ -28,9 +28,29 @@ export interface SinkOptions {
   examiner?: Examiner;
   /** Test hook; the harness always uses the 15 s budget. */
   markerTimeout?: number;
+  /**
+   * Carrier digest of the frame's inventory row (uwuwu#2501), stamped into
+   * scoped frames only; null keeps the stamp exactly as before.
+   */
+  sourceDigestFor?: (screen: string) => Promise<string | null> | string | null;
 }
 
 const MARKER_TIMEOUT = 15_000;
+
+/** Stamps provenance into a capture; scoped frames also carry their row digest. */
+async function stampedFrame(
+  captured: Buffer,
+  options: SinkOptions,
+  screen: string,
+): Promise<Buffer> {
+  const sourceDigest = (await options.sourceDigestFor?.(screen)) ?? undefined;
+  return stampProof(captured, {
+    schema: 1,
+    commit: options.commit,
+    screen,
+    ...(sourceDigest === undefined ? {} : { sourceDigest }),
+  });
+}
 
 interface EntryFacts {
   name: string;
@@ -146,11 +166,7 @@ export function createSink(page: Page, options: SinkOptions): ShotSink {
         animations: "disabled",
         fullPage,
       });
-      const stamped = stampProof(captured, {
-        schema: 1,
-        commit: options.commit,
-        screen: name,
-      });
+      const stamped = await stampedFrame(captured, options, name);
       await writeFile(file, stamped);
       const size = readPngSize(stamped);
       const entry = baseEntry({

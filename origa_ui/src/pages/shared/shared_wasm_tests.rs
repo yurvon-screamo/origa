@@ -270,6 +270,243 @@ async fn daily_load_list_click_switches_selection() {
     );
 }
 
+fn daily_load_checked_radio_count(root: &web_sys::Element) -> u32 {
+    let inputs = root
+        .query_selector_all("input[type=\"radio\"][name=\"daily-load\"]")
+        .unwrap();
+    let mut checked = 0;
+    for i in 0..inputs.length() {
+        let input = inputs
+            .item(i)
+            .unwrap()
+            .unchecked_into::<web_sys::HtmlInputElement>();
+        if input.checked() {
+            checked += 1;
+        }
+    }
+    checked
+}
+
+#[wasm_bindgen_test]
+async fn daily_load_list_native_radio_group() {
+    let wrapper = create_wrapper();
+    let (set_load, get_load) = shared_cell::<RwSignal<origa::domain::DailyLoad>>();
+    mount_with_i18n(&wrapper, move || {
+        let selected = RwSignal::new(origa::domain::DailyLoad::Medium);
+        set_load.set(Some(selected));
+        view! { <DailyLoadList selected_load=selected /> }.into_any()
+    });
+    let selected = get_load.get().expect("captured");
+    tick().await;
+
+    let radios = wrapper
+        .query_selector_all("input[type=\"radio\"][name=\"daily-load\"]")
+        .unwrap();
+    assert_eq!(
+        radios.length(),
+        6,
+        "six daily-load options must be one native radio group; got {}",
+        radios.length()
+    );
+    assert_eq!(
+        daily_load_checked_radio_count(&wrapper),
+        1,
+        "exactly one daily-load radio must be checked"
+    );
+    let medium_radio = wrapper
+        .query_selector("[data-testid=\"daily-load-option-medium-radio\"]")
+        .unwrap()
+        .unwrap()
+        .unchecked_into::<web_sys::HtmlInputElement>();
+    assert!(
+        medium_radio.checked(),
+        "the Medium radio must be checked for the initially selected load"
+    );
+
+    // Every radio must carry its own accessible name equal to its option
+    // label (2467): a screen reader steps through the group by name, so a
+    // copy-pasted or missing label on any option is the same defect class
+    // as in 2261 review. The mount locale is en, so the label set is exact.
+    let mut aria_labels: Vec<String> = Vec::new();
+    for i in 0..radios.length() {
+        let input = radios
+            .item(i)
+            .unwrap()
+            .unchecked_into::<web_sys::HtmlInputElement>();
+        let aria = input.get_attribute("aria-label").unwrap_or_default();
+        assert!(
+            !aria.is_empty(),
+            "every daily-load radio must carry a non-empty aria-label"
+        );
+        aria_labels.push(aria);
+    }
+    let mut sorted = aria_labels.clone();
+    sorted.sort();
+    sorted.dedup();
+    assert_eq!(
+        sorted.len(),
+        6,
+        "each of the six radios must carry a distinct accessible name; got {aria_labels:?}"
+    );
+    aria_labels.sort();
+    assert_eq!(
+        aria_labels,
+        vec![
+            "Balanced",
+            "Insane",
+            "Intensive",
+            "Light",
+            "Maximum",
+            "Minimal"
+        ],
+        "accessible names must be the en option labels"
+    );
+
+    // Act: pick Heavy by clicking its row — the mark must move.
+    wrapper
+        .query_selector("[data-testid=\"daily-load-option-heavy\"]")
+        .unwrap()
+        .unwrap()
+        .unchecked_into::<web_sys::HtmlElement>()
+        .click();
+    tick().await;
+    assert_eq!(selected.get(), origa::domain::DailyLoad::Heavy);
+    assert_eq!(
+        daily_load_checked_radio_count(&wrapper),
+        1,
+        "exactly one radio stays checked after picking Heavy by row"
+    );
+    let heavy_radio = wrapper
+        .query_selector("[data-testid=\"daily-load-option-heavy-radio\"]")
+        .unwrap()
+        .unwrap()
+        .unchecked_into::<web_sys::HtmlInputElement>();
+    assert!(
+        heavy_radio.checked(),
+        "the Heavy radio must be checked after picking it by row"
+    );
+
+    // Act: pick Minimal by clicking its native radio — its change must
+    // drive the same signal.
+    wrapper
+        .query_selector("[data-testid=\"daily-load-option-minimal-radio\"]")
+        .unwrap()
+        .unwrap()
+        .unchecked_into::<web_sys::HtmlElement>()
+        .click();
+    tick().await;
+    assert_eq!(
+        selected.get(),
+        origa::domain::DailyLoad::Minimal,
+        "radio click must switch the signal"
+    );
+    assert_eq!(
+        daily_load_checked_radio_count(&wrapper),
+        1,
+        "exactly one radio stays checked after picking Minimal by radio"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn daily_load_list_radios_follow_option_order_with_adjacent_indicator() {
+    let wrapper = create_wrapper();
+    let (set_load, _get_load) = shared_cell::<RwSignal<origa::domain::DailyLoad>>();
+    mount_with_i18n(&wrapper, move || {
+        let selected = RwSignal::new(origa::domain::DailyLoad::Light);
+        set_load.set(Some(selected));
+        view! { <DailyLoadList selected_load=selected /> }.into_any()
+    });
+    tick().await;
+
+    // Arrow-key navigation walks the group in DOM order, so the radios
+    // must appear in the option order (Minimal → Insane).
+    let radios = wrapper
+        .query_selector_all("input[type=\"radio\"][name=\"daily-load\"]")
+        .unwrap();
+    let mut testids: Vec<String> = Vec::new();
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    for i in 0..radios.length() {
+        let input = radios
+            .item(i)
+            .unwrap()
+            .unchecked_into::<web_sys::HtmlInputElement>();
+        let testid = input.get_attribute("data-testid").unwrap_or_default();
+        // The accessible name must stay bound to its own option in DOM
+        // order: a sorted set passes even if two labels swap places.
+        pairs.push((
+            testid.clone(),
+            input.get_attribute("aria-label").unwrap_or_default(),
+        ));
+        testids.push(testid);
+
+        // The checked dot is styled by `input:checked + .radio-box`, so
+        // the indicator span must be the input's immediate next sibling
+        // inside a `.radio-container` ancestor — moving either breaks
+        // the visible mark without breaking the group itself.
+        let sibling = input
+            .next_element_sibling()
+            .expect("radio indicator must follow its input");
+        assert!(
+            sibling.class_list().contains("radio-box"),
+            "the element after {} must be the radio-box indicator",
+            testids.last().map(String::as_str).unwrap_or_default()
+        );
+        // The CSS contract is an ancestor at any depth
+        // (`.radio-container input...`), not the direct parent.
+        let container = input
+            .closest(".radio-container")
+            .ok()
+            .flatten()
+            .expect("radio must sit inside a .radio-container ancestor");
+        assert!(
+            container.class_list().contains("radio-container"),
+            "the radio row must carry the radio-container class"
+        );
+    }
+    assert_eq!(
+        testids,
+        vec![
+            "daily-load-option-minimal-radio",
+            "daily-load-option-light-radio",
+            "daily-load-option-medium-radio",
+            "daily-load-option-hard-radio",
+            "daily-load-option-heavy-radio",
+            "daily-load-option-maximum-radio",
+        ],
+        "radios must follow the DailyLoad option order for arrow navigation"
+    );
+    assert_eq!(
+        pairs,
+        vec![
+            (
+                "daily-load-option-minimal-radio".to_string(),
+                "Minimal".to_string()
+            ),
+            (
+                "daily-load-option-light-radio".to_string(),
+                "Light".to_string()
+            ),
+            (
+                "daily-load-option-medium-radio".to_string(),
+                "Balanced".to_string()
+            ),
+            (
+                "daily-load-option-hard-radio".to_string(),
+                "Intensive".to_string()
+            ),
+            (
+                "daily-load-option-heavy-radio".to_string(),
+                "Maximum".to_string()
+            ),
+            (
+                "daily-load-option-maximum-radio".to_string(),
+                "Insane".to_string()
+            ),
+        ],
+        "each radio's accessible name must be its own option label in DOM order (en locale)"
+    );
+}
+
 // ═══════════════════════════════════════════════════════════════════════
 // GroupedGrid
 // ═══════════════════════════════════════════════════════════════════════

@@ -96,6 +96,34 @@ test("a settled marker produces a stamped frame", async () => {
   assert.equal(result.sha256, "abc123");
 });
 
+test("a scoped source digest is stamped, a null digest leaves the stamp plain", async () => {
+  const digest = "a".repeat(64);
+  for (const [provided, expected] of [
+    [digest, digest],
+    [null, undefined],
+  ] as const) {
+    const outDir = await mkdtemp(join(tmpdir(), "shots-capture-digest-"));
+    const sink = createSink(fakePage({}), {
+      outDir,
+      scenario: "feedback-form",
+      title: "feedback",
+      route: "/lesson",
+      viewport: "mobile-short",
+      locale: "ru-RU",
+      baseURL: "http://localhost:1420",
+      cdnBaseUrl: "http://localhost:8080",
+      commit: "abc123",
+      markerTimeout: 50,
+      sourceDigestFor: async () => provided,
+    });
+    const entry = await sink.shot("feedback-modal-subject", {
+      marker: "feedback-modal",
+    });
+    const proof = readProof(await readFile(entry.file));
+    assert.equal(proof?.sourceDigest, expected);
+  }
+});
+
 test("a marker below the fold produces a negative entry", async () => {
   const result = await sinkShot({ top: 900, bottom: 1180 });
   assert.equal(result.file, "");

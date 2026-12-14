@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 import { runAcquaintancePresentation } from "../../helpers/lesson.ts";
 
-import { descriptors } from "../catalog.ts";
+import { descriptors } from "../inventory.generated.ts";
 import { readStoredUser, writeStoredUser } from "../seed.ts";
 import type { ShotScenario } from "../scenario.ts";
 

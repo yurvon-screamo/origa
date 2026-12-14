@@ -247,6 +247,20 @@ jobs:
               steps.delta_class.outputs.tests_only != 'true' &&
               steps.push_class.outputs.tests_only != 'true' &&
               steps.delta_class.outputs.docs_only != 'true' }}
+            # cargo-audit inputs are Cargo.lock and .cargo/audit.toml
+            # (both in core) plus this workflow itself (ci). HEAVY class
+            # per owner word 14.12.2026 (task #2430): docs_only and
+            # tests_only deltas skip it, push events carry the push_class
+            # guard. The audit judges only the committed Cargo.lock; a
+            # manifest-only PR without a lock bump passes until the lock
+            # is committed (accepted boundary, task #2430).
+            run_cargo_audit: >-
+              ${{ github.event_name != 'pull_request' ||
+              (steps.components.outputs.core == 'true' ||
+              steps.components.outputs.ci == 'true') &&
+              steps.delta_class.outputs.tests_only != 'true' &&
+              steps.push_class.outputs.tests_only != 'true' &&
+              steps.delta_class.outputs.docs_only != 'true' }}
             run_python_tests: >-
               ${{ github.event_name != 'pull_request' ||
               (steps.components.outputs.python == 'true' ||
@@ -351,18 +365,26 @@ jobs:
                           - tauri-plugin-aswebauth/**
                       e2e:
                           - end2end/**
+                          # The documentation contour is not e2e input: its
+                          # frames/inventory are covered by the examiner and
+                          # store_shots components plus the non-gating
+                          # documentation workflow (uwuwu#1844).
+                          - '!end2end/documentation/**'
                       examiner:
-                          # The static registry exam's actual inputs
+                          # The static documentation exam's actual inputs
                           # (task #2097): the frames and their records,
                           # the examiner code, the CLI entry point and
                           # the dependency manifest `npm ci` installs.
                           # A trigger narrower than these inputs is the
                           # #791 class (invariant 3 in the header).
-                          - docs/ui-screenshots/**
+                          - end2end/documentation/**
                           - end2end/shots/examiner/**
                           - end2end/scripts/shots.ts
                           - end2end/scripts/shots-exam-static.ts
-                          - end2end/shots/registry.ts
+                          - end2end/scripts/gen-inventory.ts
+                          - end2end/shots/frames.ts
+                          - end2end/shots/inventory.generated.ts
+                          - end2end/shots/inventory-toml.ts
                           - end2end/shots/manifest.ts
                           - end2end/package.json
                           - end2end/package-lock.json
@@ -384,7 +406,7 @@ jobs:
                           # PR — the #791 class of a guard narrower than its
                           # own input.
                           - docs/store-screenshots/**
-                          - docs/ui-screenshots/**
+                          - end2end/documentation/**
                           - scripts/store_screenshots.py
                           - scripts/_store_screenshots_contract.py
                           - scripts/tests/test_store_screenshots.py
@@ -660,7 +682,7 @@ jobs:
               # landing-docs claim record (uwuwu#1902 / merged origa#1042
               # edited it twice); its fate is the owner's open decision
               # (uwuwu#1901 flag), so it stays unsigned. The shots
-              # registry (docs/ui-screenshots) and the landing docs
+              # documentation frames (end2end/documentation) and the landing docs
               # (origa_landing/content/docs) are live surfaces. Prose-class
               # names without these signatures (devlog.md, journal.md) are
               # the review layer, not this gate.
@@ -1011,6 +1033,35 @@ jobs:
               run: |
                   python3 -m pip install --quiet pyyaml
                   python3 .github/scripts/check_gate_completeness.py
+
+    # cargo-audit gate over .cargo/audit.toml (task #2430, NFT-1):
+    # ranked advisories outside the allowlist fail the job. Bare
+    # `cargo audit` on purpose: the warning class (unmaintained /
+    # unsound / yanked) must stay informational, so no -D/--deny
+    # flags. cargo-audit reads the config only from .cargo/audit.toml
+    # and judges only the committed Cargo.lock.
+    # Prebuilt binary via install-action (SHA-pinned, version pinned
+    # in the tool spec); the `cargo install --locked` fallback stays
+    # unused while the prebuilt asset exists for the pinned version.
+    cargo-audit:
+        name: Cargo Audit
+        permissions:
+            contents: read
+        needs: [changes]
+        if: needs.changes.outputs.run_cargo_audit == 'true'
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+
+            - name: Install cargo-audit
+              uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+              with:
+                  tool: cargo-audit@0.22.2
+
+            - name: Audit dependencies
+              run: cargo audit
 
     cdn-download:
         name: Download CDN
@@ -2365,16 +2416,21 @@ jobs:
 
             - name: Run static exam on changed frames (or canary fallback)
               run: |
-                  base="$(git merge-base "origin/${{ github.base_ref }}" HEAD)"
-                  mapfile -t files < <(git diff --name-only --diff-filter=d "$base" HEAD -- 'docs/ui-screenshots/images/*.png')
-                  deleted="$(git diff --name-only --diff-filter=D "$base" HEAD -- 'docs/ui-screenshots/images/*.png')"
+                  base="$(git merge-base "origin/${{ github.base_ref || 'master' }}" HEAD)"
+                  # Pure renames (R100) keep identical bytes already examined
+                  # on master (nightly); rename+modify is still examined.
+                  # No pathspec on the diff: it would blind rename detection
+                  # (sources live under the old paths) and list every moved
+                  # frame as a plain add.
+                  mapfile -t files < <(git diff --name-status --diff-filter=d "$base" HEAD | awk '$1 != "R100" && $NF ~ /\/screenshots\/[^\/]+\.png$/ {print $NF}')
+                  deleted="$(git diff --name-only --diff-filter=D "$base" HEAD -- ':(glob)end2end/documentation/features/*/screenshots/*.png')"
                   if [[ -n "$deleted" ]]; then
                     echo "Deleted frames (log only, nothing to examine):"
                     echo "$deleted"
                   fi
                   args=(exam-static --label "pr-${{ github.event.number }}-shard-${{ matrix.shard }}" --shard "${{ matrix.shard }}/6" --allow-empty --out "$RUNNER_TEMP/exam-static")
                   if [[ ${#files[@]} -eq 0 ]]; then
-                    echo "No changed registry frames — running the static canary fixtures"
+                    echo "No changed documentation frames — running the static canary fixtures"
                     args+=(--canary-only)
                   else
                     for f in "${files[@]}"; do
@@ -2425,6 +2481,7 @@ jobs:
                 build-macos,
                 docker-build-landing,
                 docker-build-ui,
+                cargo-audit,
             ]
         if: always()
         runs-on: ubuntu-latest
@@ -2482,5 +2539,6 @@ jobs:
                   gate "build-macos" "${{ needs.build-macos.result }}" "${{ needs.changes.outputs.run_build_macos == 'true' && github.actor != 'dependabot[bot]' }}"
                   gate "docker-build-landing" "${{ needs.docker-build-landing.result }}" "${{ needs.changes.outputs.run_docker_landing }}"
                   gate "docker-build-ui" "${{ needs.docker-build-ui.result }}" "${{ needs.changes.outputs.run_docker_ui }}"
+                  gate "cargo-audit" "${{ needs.cargo-audit.result }}" "${{ needs.changes.outputs.run_cargo_audit }}"
 
             - run: echo "All checks passed"

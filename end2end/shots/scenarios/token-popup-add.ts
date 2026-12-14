@@ -4,7 +4,7 @@ import {
   USER_RECORD_URL,
   waitForUserRecordWrite,
 } from "../../helpers/syncwait.ts";
-import { descriptors } from "../catalog.ts";
+import { descriptors } from "../inventory.generated.ts";
 import type { ShotScenario } from "../scenario.ts";
 import type { ShotContext, ShotSink } from "../types.ts";
 import { closePopup, gotoSoon, openToken, settlePopup } from "./token-popup.ts";
@@ -26,7 +26,7 @@ import {
  * word's own token is the out-of-deck candidate, and
  * `expectOfferState` fails loudly if that assumption ever breaks; the
  * `after` chain reopens the same page's token in-page. See
- * `docs/ui-screenshots` for the frames.
+ * `end2end/documentation/features/capture/screenshots/` for the frames.
  */
 export const tokenPopupAddScenario: ShotScenario = {
   ...descriptors["token-popup-add"],
@@ -129,8 +129,13 @@ async function proveExactlyOneCard(ctx: {
   page: Page;
   forms: string[];
 }): Promise<void> {
-  // The breadcrumb anchor carries no test-id — the href identifies it.
-  await ctx.page.locator('a[href="/words"]').first().click({ timeout: 10_000 });
+  // Scope to the breadcrumb container: the href alone is duplicated by
+  // the sidebar (hidden below 1024px but first in the DOM, so `.first()`
+  // picks the invisible copy on mobile) and by the mobile bottom bar.
+  await ctx.page
+    .getByTestId("word-detail-breadcrumbs")
+    .locator('a[href="/words"]')
+    .click({ timeout: 10_000 });
   await ctx.page
     .getByTestId("words-grid")
     .waitFor({ state: "visible", timeout: 30_000 });

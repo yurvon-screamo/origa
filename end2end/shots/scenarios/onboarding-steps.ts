@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-import { descriptors } from "../catalog.ts";
+import { descriptors } from "../inventory.generated.ts";
 import type { ShotScenario } from "../scenario.ts";
 
 /**
@@ -50,6 +50,21 @@ export const onboardingStepsScenario: ShotScenario = {
       timeout: 15_000,
     });
     await sink.shot("step-load", { marker: "onboarding-load-step" });
+
+    // Keyboard path: the native radio group must move the mark with the
+    // arrow key from the default (Light) to the next option (2467).
+    await page.getByTestId("daily-load-option-light-radio").focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(
+      page.getByTestId("daily-load-option-medium-radio"),
+    ).toBeChecked();
+    // No single test-id can express "all checked radios in the group".
+    const loadCheckedCount = await page
+      .locator(
+        '[data-testid="onboarding-load-step"] input[type="radio"]:checked',
+      )
+      .count();
+    expect(loadCheckedCount).toBe(1);
 
     await page.getByTestId("onboarding-next").click();
     await expect(page.getByTestId("onboarding-jlpt-step")).toBeVisible({

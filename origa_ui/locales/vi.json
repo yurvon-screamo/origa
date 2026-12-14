@@ -46,7 +46,13 @@
       "set_many": "{count} bộ",
       "new_one": "{count} từ mới",
       "new_few": "{count} từ mới",
-      "new_many": "{count} từ mới"
+      "new_many": "{count} từ mới",
+      "card_acc_one": "{count} thẻ",
+      "card_acc_few": "{count} thẻ",
+      "card_acc_many": "{count} thẻ",
+      "card_gen_one": "{count} thẻ",
+      "card_gen_few": "{count} thẻ",
+      "card_gen_many": "{count} thẻ"
     }
   },
   "app": {
@@ -223,7 +229,7 @@
       "great": "Tuyệt vời!",
       "no_new_cards": "Không có thẻ mới để đánh giá",
       "all_new": "Tất cả các thẻ đều mới — đến giờ học rồi!",
-      "you_know_count": "Bạn biết {known} trong {total} thẻ",
+      "you_know_count": "Bạn biết {known_cards} trong {total_cards}",
       "press_finish": "Nhấn \"Hoàn tất\" để bắt đầu học",
       "section": {
         "grammar": "Ngữ pháp",
@@ -501,9 +507,9 @@
       "cards_not_found": "Không tìm thấy thẻ",
       "extraction_error": "Lỗi trích xuất thẻ: {}",
       "import_error": "Lỗi nhập: {}",
-      "found_cards": "Tìm thấy {} thẻ",
+      "found_cards": "Tìm thấy {cards}",
       "import_complete": "Nhập hoàn tất",
-      "imported_cards": "Đã nhập {} thẻ",
+      "imported_cards": "Đã nhập {cards}",
       "try_again": "Thử lại"
     },
     "audio": {
@@ -640,9 +646,9 @@
     "imported_tag": "Đã nhập",
     "jft_badge": "Luyện thi JFT-Basic (SSW)",
     "level_label": "Cấp độ {}",
-    "import_success": "Đã tạo thành công {} thẻ",
-    "import_partial": "Đã tạo {} thẻ, bỏ qua {} (đã tồn tại)",
-    "import_with_errors": "Đã tạo {} thẻ, bỏ qua {}, lỗi: {}",
+    "import_success": "Đã tạo thành công {cards}",
+    "import_partial": "Đã tạo {cards}, bỏ qua {skipped} (đã tồn tại)",
+    "import_with_errors": "Đã tạo {cards}, bỏ qua {skipped}, lỗi: {errors}",
     "import_complete_title": "Nhập hoàn tất",
     "reimport": "Nhập lại",
     "offline_title": "Không có kết nối",

@@ -29,7 +29,7 @@ import {
 } from "../shots/proof.ts";
 import { assertCaptureFlags } from "./shots-flags.ts";
 import { localProofContext, runCoverage, runStore } from "./shots-commands.ts";
-import { listDescriptors } from "../shots/catalog.ts";
+import { listDescriptors } from "../shots/inventory.generated.ts";
 import {
   APP_PORT,
   SERVE_MODE,
@@ -38,23 +38,20 @@ import {
 } from "../shots/config.ts";
 import { readExamRecords, resetExamTraces } from "../shots/examiner/examine.ts";
 import { examStaticCommand } from "./shots-exam-static.ts";
+import { regenerateInventory } from "./gen-inventory.ts";
 import {
   collectFindings,
   collectUnanswered,
   renderIssueDraft,
   renderReport,
 } from "../shots/examiner/report.ts";
-import { renderIndex } from "../shots/index.ts";
 import type { ShotEntry, ShotManifest } from "../shots/manifest.ts";
 import { runPreflight } from "../shots/preflight.ts";
 import {
-  mergeEntry,
-  readRegistry,
-  purgeStaleUploadsInDir,
-  registryDir,
-  type RegistryShot,
+  documentationDir,
+  mergeFrame,
   type UploadInfo,
-} from "../shots/registry.ts";
+} from "../shots/frames.ts";
 import {
   DEFAULT_VIEWPORTS,
   VIEWPORTS,
@@ -82,7 +79,7 @@ interface Options {
   label: string;
   upload: boolean;
   baseUrl?: string;
-  /** Skip the registry update (a throwaway capture). */
+  /** Skip writing frames into the documentation contour (a throwaway capture). */
   registry: boolean;
   /** Examine every captured screen with the local d3 decision model. */
   examine: boolean;
@@ -276,7 +273,7 @@ function validateCaptureOptions(options: Options): string | null {
     return "--proof должен быть docs/store-screenshots/proofs/issue-<номер задачи>[-<n>].json";
   }
   if (options.proof && !options.registry) {
-    return "--proof несовместим с --no-registry: proof требует реестра кадров";
+    return "--proof несовместим с --no-registry: proof пишет кадры в документационный контур";
   }
   return null;
 }
@@ -325,7 +322,7 @@ async function proofCommits(options: Options): Promise<ProofCommits> {
   return { baseCommit, captureCommit };
 }
 
-/** Writes either a proof-selected or a full registry, never both. */
+/** Writes either a proof-selected or a full documentation update, never both. */
 async function writeCaptureEntries(
   options: Options,
   entries: ShotEntry[],
@@ -346,15 +343,21 @@ async function writeCaptureEntries(
       `\nProof: ${options.proof} — изменено кадров ${result.changed.length}, без изменений ${result.unchanged.length}`,
     );
     for (const key of result.changed) console.log(`  + ${key}`);
+    // mergeFrame may have updated published links in inventory.toml;
+    // the generated projection must follow in the same run, or the
+    // documentation contract goes red until a manual gen-inventory.
+    await regenerateInventory(false);
     return;
   }
   if (!options.registry) return;
-  const directory = registryDir(repoRoot);
+  const docDir = documentationDir(repoRoot);
   for (const entry of entries) {
-    await mergeEntry(directory, entry, uploads.get(entry.file));
+    await mergeFrame(docDir, entry, uploads.get(entry.file));
   }
-  await writeIndex(directory, await readRegistry(directory));
-  console.log(`\nРеестр обновлён: ${join(repoRoot, "docs", "ui-screenshots")}`);
+  await regenerateInventory(false);
+  console.log(
+    `\nКадры обновлены в контуре: ${join(repoRoot, "end2end/documentation/features")}`,
+  );
 }
 
 function reportCaptureEntries(
@@ -606,27 +609,6 @@ async function fileFindings(
   return result;
 }
 
-/** Regenerates the human-readable index from the registry. */
-async function indexCommand(): Promise<number> {
-  const directory = registryDir(repoRoot);
-  const purged = await purgeStaleUploadsInDir(directory);
-  const entries = await readRegistry(directory);
-  await writeIndex(directory, entries);
-  const suffix = purged > 0 ? `; устаревших заливок сброшено: ${purged}` : "";
-  console.log(`Индекс обновлён: ${entries.length} записей${suffix}`);
-  return 0;
-}
-
-/** Regenerates the human-readable index from the registry. */
-async function writeIndex(
-  directory: string,
-  entries: RegistryShot[],
-): Promise<void> {
-  const target = join(repoRoot, "docs", "ui-screenshots");
-  await mkdir(target, { recursive: true });
-  await writeFile(join(target, "README.md"), renderIndex(entries), "utf-8");
-}
-
 /** Runs the Playwright driver that owns the browser session. */
 async function runDriver(
   options: Options,
@@ -744,12 +726,12 @@ function usage(): number {
   npm run shots -- list
   npm run shots -- coverage [--run <outDir>]
   npm run shots -- capture --scenario <id>[,<id>] [options]
-  npm run shots -- store --out <dir> [--run <dir>]
-  npm run shots -- index
+  npm run shots -- store --out <dir> [--run <dir>]   # deprecated: разовый локальный прогон, не для гейт-PR
   npm run shots -- exam-static [--file <png>...] [--shard <i>/<n>] [--canary-only] [--hard]
+  npm run shots -- gen-inventory   # перегенерировать inventory.generated.ts из inventory.toml
 
-Опции exam-static (статический экзамен закоммиченного реестра, CI-контур):
-  --file <png>         кадр реестра (повторяемо или через запятую); без --file — весь реестр
+Опции exam-static (статический экзамен закоммиченного документационного контура, CI-контур):
+  --file <png>         кадр контура (повторяемо или через запятую); без --file — весь контур
   --shard <i>/<n>      шард по сценариям для матрицы ночного прогона
   --canary             добавить статическую canary-выборку (canary-fixtures)
   --canary-only        только canary-выборка (пустая PR-выборка)
@@ -760,12 +742,12 @@ function usage(): number {
   --allow-empty        пустая выборка — успешный no-op (матричные шарды)
 
 Опция coverage --run сверяет инвентарь с манифестами прогона: печать harness в байтах PNG против HEAD по родству и между кадрами, sha256 файла, отрицательные записи. Поле commit в манифесте информационное.
-Команда store копирует PNG прогона в docs/ui-screenshots/images под стабильными именами — кадрам нужен диф в PR (разовый локальный прогон).
+Команда store (deprecated) копирует PNG прогона в end2end/documentation/features/<фича>/screenshots под стабильными именами — кадрам нужен диф в PR (разовый локальный прогон); штатный путь правки интерфейса — capture --base/--proof ниже.
 
-Правка интерфейса идёт через capture --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json: сравниваются пиксели с базовыми кадрами, реестр и индекс обновляются только для изменившихся кадров, остальные файлы остаются байт-в-байт. Флаг --scope partial — только для PR без правки интерфейса.
+Правка интерфейса идёт через capture --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json: сравниваются пиксели с базовыми кадрами, кадры документационного контура обновляются только для изменившихся кадров, остальные файлы остаются байт-в-байт. Флаг --scope partial — только для PR без правки интерфейса.
 
 Опции capture:
-  --scenario <id>      сценарий из каталога (обязательно)
+  --scenario <id>      сценарий из инвентаря (обязательно)
   --viewports <list>   desktop,mobile (по умолчанию оба); mobile-short — короткий экран 390x400 для строк инвентаря с этим тегом
   --locale <locale>   ru-RU или en-US (по умолчанию локаль сценария)
   --out <dir>          каталог файлов (по умолчанию /tmp/opencode/shots/<label>)
@@ -775,7 +757,7 @@ function usage(): number {
   --proof <path>       proof PR: docs/store-screenshots/proofs/issue-<n>.json
   --scope <full|partial>  объём proof (по умолчанию full)
   --upload             залить в CDN и напечатать ссылки
-  --no-registry        не обновлять реестр (разовый прогон)
+  --no-registry        не писать кадры в документационный контур (разовый прогон)
   --examine            экзамен каждого снятого экрана локальной d3 (shots/examiner)
   --exam-model <tag>   тег модели d3 (по умолчанию d3:2b)
   --file-issues        завести ишью по находкам (требует --upload; метка ai-manual-test)
@@ -803,13 +785,15 @@ async function main(): Promise<number> {
         return await storeCommand(parseOptions(rest));
       case "capture":
         return await captureCommand(parseOptions(rest));
+      case "gen-inventory":
+        await regenerateInventory(false);
+        console.log("inventory.generated.ts перегенерирован из inventory.toml");
+        return 0;
       case "exam-static":
         return await examStaticCommand(parseOptions(rest), {
           end2endRoot,
           repoRoot,
         });
-      case "index":
-        return await indexCommand();
       default:
         return usage();
     }
