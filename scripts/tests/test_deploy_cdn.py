@@ -28,6 +28,7 @@ from deploy_cdn import (
     RKYV_BLOB_SOURCES,
     RKYV_DEFLATED_SCHEMA_VERSION,
     RKYV_SCHEMA_VERSION,
+    TARGETED_SYNC_DIRS,
     VERSIONED_FILES,
     build_sync_plans,
     classify_changed_paths,
@@ -36,7 +37,13 @@ from deploy_cdn import (
     compute_files_to_upload,
     enforce_expect_only,
     expect_only_violations,
+    filter_sync_plan_to_scope,
+    intersecting_sync_dirs,
     normalize_expect_only_prefixes,
+    normalize_paths_prefixes,
+    svg_body_plausible,
+    targeted_allowed_dirs,
+    targeted_refusal_keys,
     print_multi_origin_warning,
     print_sync_preflight_summary,
     unified_deploy_keys,
@@ -1445,3 +1452,487 @@ def test_main_gate_warning_names_modified_before_first_upload(
     assert seen == [(0, ["dictionary/kanji.json"])]
     assert "dictionary/kanji.json" in rig.uploads
     assert "Sync preflight" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------------------
+# Targeted mode (--paths, uwuwu #2509)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        (["fonts/"], ["fonts"]),
+        (["./fonts/f.woff2"], ["fonts/f.woff2"]),
+        (["pitch/audio/"], ["pitch/audio"]),
+        ([], []),
+        (None, []),
+    ],
+)
+def test_normalize_paths_ok(raw, expected):
+    assert normalize_paths_prefixes(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        [""],
+        ["."],
+        ["./"],
+        ["/abs/path"],
+        ["a/../b"],
+        [".."],
+        ["a//b"],
+        ["a/./b"],
+        ["a\\b"],
+    ],
+)
+def test_normalize_paths_fail_closed(raw):
+    with pytest.raises(ValueError):
+        normalize_paths_prefixes(raw)
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [["fonts/*.woff2"], ["fonts/f?.woff2"], ["fonts/[ab].woff2"], ["*"]],
+)
+def test_normalize_paths_refuses_glob_with_hint(raw):
+    with pytest.raises(ValueError) as excinfo:
+        normalize_paths_prefixes(raw)
+
+    message = str(excinfo.value)
+    assert "--paths" in message
+    assert "glob" in message
+
+
+def test_normalize_expect_only_error_wording_unchanged():
+    with pytest.raises(ValueError) as excinfo:
+        normalize_expect_only_prefixes([""])
+
+    assert str(excinfo.value) == "invalid --expect-only prefix: ''"
+
+
+def test_targeted_allowlist_is_size_only_plus_pitch_audio():
+    assert TARGETED_SYNC_DIRS == {
+        "examples/audio",
+        "counters/audio",
+        "fonts",
+        "kanji_animations",
+        "kanji_frames",
+        "ndlocr",
+        "phrases/audio",
+        "whisper",
+        "pitch/audio",
+    }
+
+
+def test_targeted_allowed_dirs_intersection():
+    assert targeted_allowed_dirs(["fonts/"]) == ["fonts"]
+    assert targeted_allowed_dirs(["pitch/audio/x.opus"]) == ["pitch/audio"]
+    # Nested selection intersects the parent too, but only the allowlist
+    # child is plannable; the parent walk excludes the audio subtree.
+    assert targeted_allowed_dirs(["examples/audio/x.opus"]) == ["examples/audio"]
+    assert "examples" in intersecting_sync_dirs(["examples/audio/x.opus"])
+    assert targeted_allowed_dirs(["phrases/data/"]) == []
+    assert targeted_allowed_dirs(["fonts2/x.woff2"]) == []  # segment boundary
+
+
+def _targeted_tmp_corpus(tmp_path: Path) -> None:
+    (tmp_path / "fonts").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "fonts" / "f.woff2").write_bytes(b"data")
+    chunk = tmp_path / "phrases" / "data" / "chunk.json"
+    chunk.parent.mkdir(parents=True, exist_ok=True)
+    chunk.write_text("{}", encoding="utf-8")
+    example = tmp_path / "examples" / "data" / "s0001.json"
+    example.parent.mkdir(parents=True, exist_ok=True)
+    example.write_text("[]", encoding="utf-8")
+    audio = tmp_path / "examples" / "audio" / "000001.opus"
+    audio.parent.mkdir(parents=True, exist_ok=True)
+    audio.write_bytes(b"opus")
+
+
+def test_targeted_refusals_versioned_manifest_and_forbidden_family(tmp_path):
+    _targeted_tmp_corpus(tmp_path)
+
+    versioned = targeted_refusal_keys(tmp_path, ["dictionary/kanji.json"])
+    assert [key for key, _reason in versioned] == ["dictionary/kanji.json"]
+    assert "versioned" in versioned[0][1]
+
+    manifest = targeted_refusal_keys(tmp_path, ["manifest.json"])
+    assert [key for key, _reason in manifest] == ["manifest.json"]
+
+    forbidden = targeted_refusal_keys(tmp_path, ["phrases/data/"])
+    assert [key for key, _reason in forbidden] == ["phrases/data/chunk.json"]
+    assert "phrases/data" in forbidden[0][1]
+
+    # Versioned ∩ sync overlap refuses as versioned, not as a sync family.
+    overlap = targeted_refusal_keys(tmp_path, ["examples/data/s0001.json"])
+    assert [key for key, _reason in overlap] == ["examples/data/s0001.json"]
+    assert "versioned" in overlap[0][1]
+
+
+def test_targeted_refusals_none_for_allowed_and_nested_audio(tmp_path):
+    _targeted_tmp_corpus(tmp_path)
+
+    assert targeted_refusal_keys(tmp_path, ["fonts/"]) == []
+    # examples/audio selection: the parent examples walk excludes the
+    # audio subtree, so no examples/ local file falls into the selection.
+    assert targeted_refusal_keys(tmp_path, ["examples/audio/000001.opus"]) == []
+
+
+def test_filter_sync_plan_to_scope_segment_boundary():
+    from _cdn_s3 import SyncPlan, SyncPlanEntry
+
+    def entry(key):
+        return SyncPlanEntry(
+            key=key, local_path=Path(key), reason="new-key", local_mtime=0.0, size=1
+        )
+
+    plan = SyncPlan(
+        prefix="fonts",
+        entries=(
+            entry("fonts/f.woff2"),
+            entry("fonts/g.woff2"),
+            entry("fonts2/x.woff2"),
+        ),
+    )
+
+    filtered = filter_sync_plan_to_scope(plan, ["fonts/f.woff2"])
+
+    assert [e.key for e in filtered.entries] == ["fonts/f.woff2"]
+
+
+def test_svg_body_plausible_predicate(tmp_path):
+    good = tmp_path / "good.svg"
+    good.write_bytes(b'\xef\xbb\xbf  <svg xmlns="x"/>')
+    prolog = tmp_path / "prolog.svg"
+    prolog.write_text('<?xml version="1.0"?><svg xmlns="x"/>', encoding="utf-8")
+
+    assert svg_body_plausible(good) is True
+    assert svg_body_plausible(prolog) is False
+
+
+def test_build_sync_plans_only_dirs_lists_once(tmp_path, monkeypatch):
+    import deploy_cdn
+
+    _gate_tmp_corpus(tmp_path)
+    remote_map = _gate_remote_map()
+    listed: list[str] = []
+
+    def fake_list(prefix):
+        listed.append(prefix)
+        return remote_map.get(prefix, {})
+
+    monkeypatch.setattr(deploy_cdn._cdn_s3, "list_remote_objects", fake_list)
+
+    plans = build_sync_plans(tmp_path, only_dirs=["fonts"])
+
+    assert list(plans) == ["fonts"]
+    assert listed == ["fonts"]
+
+
+def _targeted_rig(tmp_path, monkeypatch, remote_map):
+    """_MainGateRig plus exploding Step 0 / manifest fakes: targeted mode
+    must never call them (uwuwu #2509)."""
+    import deploy_cdn
+
+    rig = _MainGateRig(tmp_path, monkeypatch, local_files={}, remote_files={})
+
+    def exploding(name):
+        def _boom(*args, **kwargs):
+            raise AssertionError(f"{name} must not be called in targeted mode")
+
+        return _boom
+
+    for name in (
+        "generate_manifest",
+        "regenerate_rkyv_blobs",
+        "regenerate_precompute_blobs",
+        "assert_rkyv_blobs_fresh",
+        "generate_kanji_art_manifest",
+        "upload_manifest",
+    ):
+        monkeypatch.setattr(deploy_cdn, name, exploding(name))
+
+    def fake_list(prefix):
+        rig.list_calls.append(prefix)
+        return remote_map.get(prefix, {})
+
+    monkeypatch.setattr(deploy_cdn._cdn_s3, "list_remote_objects", fake_list)
+    return rig
+
+
+def _synced_keys(rig) -> list[str]:
+    keys: list[str] = []
+    for _args, kwargs in rig.sync_calls:
+        plan = kwargs.get("plan")
+        if plan is not None:
+            keys.extend(entry.key for entry in plan.entries)
+    return keys
+
+
+def _add_extra_font(tmp_path: Path) -> None:
+    font = tmp_path / "fonts" / "g.woff2"
+    font.parent.mkdir(parents=True, exist_ok=True)
+    font.write_bytes(b"extra!")
+
+
+def test_main_targeted_dry_run_prints_selected_only_and_uploads_nothing(
+    tmp_path, monkeypatch, capsys
+):
+    import deploy_cdn
+
+    rig = _targeted_rig(tmp_path, monkeypatch, {"fonts": {}})
+    _add_extra_font(tmp_path)
+    monkeypatch.setattr(
+        sys, "argv", ["deploy_cdn.py", "--dry-run", "--paths", "fonts/f.woff2"]
+    )
+
+    deploy_cdn.main()
+
+    out = capsys.readouterr().out
+    assert "fonts/f.woff2" in out
+    assert "[public, max-age=31536000, immutable]" in out  # fonts tier
+    assert "неотобранный дрейф пересечённых семейств: 1" in out
+    assert rig.uploads == []
+    assert rig.sync_calls == []  # dry-run prints itself, executes nothing
+    assert rig.list_calls == ["fonts"]
+
+
+def test_main_targeted_real_phase_syncs_exactly_selected(tmp_path, monkeypatch, capsys):
+    import deploy_cdn
+
+    rig = _targeted_rig(tmp_path, monkeypatch, {"fonts": {}})
+    _add_extra_font(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["deploy_cdn.py", "--paths", "fonts/f.woff2"])
+
+    deploy_cdn.main()
+
+    assert _synced_keys(rig) == ["fonts/f.woff2"]
+    assert rig.uploads == []  # no versioned/manifest upload_file path at all
+    assert "manifest.json не опубликован" in capsys.readouterr().out
+    assert rig.list_calls == ["fonts"]
+
+
+def test_main_targeted_force_lists_nothing_and_counts_unselected_files(
+    tmp_path, monkeypatch, capsys
+):
+    import deploy_cdn
+    from _cdn_s3 import RemoteObject
+
+    # Same sizes remotely: without --force both fonts would be skipped.
+    remote = {
+        "fonts": {
+            "fonts/f.woff2": RemoteObject(4, 0.0),
+            "fonts/g.woff2": RemoteObject(6, 0.0),
+        }
+    }
+    rig = _targeted_rig(tmp_path, monkeypatch, remote)
+    _add_extra_font(tmp_path)
+    monkeypatch.setattr(
+        sys, "argv", ["deploy_cdn.py", "--paths", "fonts/f.woff2", "--force"]
+    )
+
+    deploy_cdn.main()
+
+    assert rig.list_calls == []  # force: no listing in any phase
+    assert _synced_keys(rig) == ["fonts/f.woff2"]
+    out = capsys.readouterr().out
+    assert "неотобранных файлов пересечённых семейств: 1" in out
+
+
+@pytest.mark.parametrize("extra", [[], ["--dry-run"]])
+def test_main_targeted_force_dry_run_also_lists_nothing(
+    tmp_path, monkeypatch, capsys, extra
+):
+    import deploy_cdn
+
+    rig = _targeted_rig(tmp_path, monkeypatch, {"fonts": {}})
+    monkeypatch.setattr(
+        sys, "argv", ["deploy_cdn.py", "--paths", "fonts/f.woff2", "--force", *extra]
+    )
+
+    deploy_cdn.main()
+
+    assert rig.list_calls == []
+    assert rig.uploads == []
+
+
+def test_main_targeted_forbidden_family_refused_before_listing(
+    tmp_path, monkeypatch, capsys
+):
+    import deploy_cdn
+
+    chunk = tmp_path / "phrases" / "data" / "chunk.json"
+    chunk.parent.mkdir(parents=True, exist_ok=True)
+    chunk.write_text("{}", encoding="utf-8")
+    rig = _targeted_rig(tmp_path, monkeypatch, {})
+    monkeypatch.setattr(sys, "argv", ["deploy_cdn.py", "--paths", "phrases/data/"])
+
+    with pytest.raises(SystemExit) as excinfo:
+        deploy_cdn.main()
+
+    assert excinfo.value.code == 1
+    assert rig.list_calls == []
+    assert rig.sync_calls == []
+    assert rig.uploads == []
+    assert "phrases/data/chunk.json" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "argv_path,named",
+    [
+        ("dictionary/kanji.json", "dictionary/kanji.json"),
+        ("manifest.json", "manifest.json"),
+    ],
+)
+def test_main_targeted_versioned_and_manifest_refused(
+    tmp_path, monkeypatch, capsys, argv_path, named
+):
+    import deploy_cdn
+
+    rig = _targeted_rig(tmp_path, monkeypatch, {})
+    monkeypatch.setattr(sys, "argv", ["deploy_cdn.py", "--paths", argv_path])
+
+    with pytest.raises(SystemExit) as excinfo:
+        deploy_cdn.main()
+
+    assert excinfo.value.code == 1
+    assert rig.list_calls == []
+    assert rig.sync_calls == []
+    assert rig.uploads == []
+    assert named in capsys.readouterr().err
+
+
+def test_main_targeted_empty_selection_exits_1(tmp_path, monkeypatch, capsys):
+    import deploy_cdn
+
+    rig = _targeted_rig(tmp_path, monkeypatch, {"fonts": {}})
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["deploy_cdn.py", "--dry-run", "--paths", "fonts/missing.woff2"],
+    )
+
+    with pytest.raises(SystemExit) as excinfo:
+        deploy_cdn.main()
+
+    assert excinfo.value.code == 1
+    assert rig.sync_calls == []
+    assert rig.uploads == []
+    assert "пустой выбор" in capsys.readouterr().err
+
+
+def test_main_targeted_expect_only_guards_selected_set(tmp_path, monkeypatch, capsys):
+    import deploy_cdn
+
+    rig = _targeted_rig(tmp_path, monkeypatch, {"fonts": {}})
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "deploy_cdn.py",
+            "--paths",
+            "fonts/f.woff2",
+            "--expect-only",
+            "dictionary/",
+        ],
+    )
+
+    with pytest.raises(SystemExit) as excinfo:
+        deploy_cdn.main()
+
+    assert excinfo.value.code == 1
+    assert rig.sync_calls == []
+    assert rig.uploads == []
+    err = capsys.readouterr().err
+    assert "(targeted)" in err
+    assert "fonts/f.woff2" in err
+
+
+def test_main_targeted_force_all_refused_before_dispatch(tmp_path, monkeypatch, capsys):
+    import deploy_cdn
+
+    called: list[bool] = []
+    monkeypatch.setattr(
+        deploy_cdn, "_force_all_deploy", lambda dry: called.append(True)
+    )
+    monkeypatch.setattr(
+        sys, "argv", ["deploy_cdn.py", "--force-all", "--paths", "fonts/"]
+    )
+
+    with pytest.raises(SystemExit) as excinfo:
+        deploy_cdn.main()
+
+    assert excinfo.value.code == 1
+    assert called == []
+    assert "--paths" in capsys.readouterr().err
+
+
+def test_main_targeted_verify_remote_refused_before_dispatch(monkeypatch, capsys):
+    import deploy_cdn
+
+    called: list[bool] = []
+    monkeypatch.setattr(
+        deploy_cdn._cdn_verify, "verify_remote", lambda url: called.append(True)
+    )
+    monkeypatch.setattr(
+        deploy_cdn._cdn_verify, "get_cdn_base_url", lambda: "https://x.invalid"
+    )
+    monkeypatch.setattr(
+        sys, "argv", ["deploy_cdn.py", "--verify-remote", "--paths", "fonts/"]
+    )
+
+    with pytest.raises(SystemExit) as excinfo:
+        deploy_cdn.main()
+
+    assert excinfo.value.code == 1
+    assert called == []
+    err = capsys.readouterr().err
+    assert "--verify-remote" in err
+    assert "--paths" in err
+
+
+def test_main_targeted_implausible_selected_svg_refused_before_listing(
+    tmp_path, monkeypatch, capsys
+):
+    import deploy_cdn
+
+    frames = tmp_path / "kanji_frames"
+    frames.mkdir()
+    (frames / "日.svg").write_text(
+        '<?xml version="1.0"?><svg xmlns="x"/>', encoding="utf-8"
+    )
+    rig = _targeted_rig(tmp_path, monkeypatch, {})
+    monkeypatch.setattr(
+        sys, "argv", ["deploy_cdn.py", "--dry-run", "--paths", "kanji_frames/"]
+    )
+
+    with pytest.raises(SystemExit) as excinfo:
+        deploy_cdn.main()
+
+    assert excinfo.value.code == 1
+    assert rig.list_calls == []
+    assert rig.sync_calls == []
+    assert rig.uploads == []
+    assert "日.svg" in capsys.readouterr().err
+
+
+def test_main_targeted_plausible_selected_svg_passes(tmp_path, monkeypatch, capsys):
+    import deploy_cdn
+
+    frames = tmp_path / "kanji_frames"
+    frames.mkdir()
+    (frames / "日.svg").write_text('<svg xmlns="x"/>', encoding="utf-8")
+    rig = _targeted_rig(tmp_path, monkeypatch, {"kanji_frames": {}})
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["deploy_cdn.py", "--dry-run", "--paths", "kanji_frames/日.svg"],
+    )
+
+    deploy_cdn.main()
+
+    assert "kanji_frames/日.svg" in capsys.readouterr().out
+    assert rig.list_calls == ["kanji_frames"]
+    assert rig.uploads == []

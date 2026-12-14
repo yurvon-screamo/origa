@@ -192,6 +192,15 @@ SIZE_ONLY_SYNC_DIRS: Final[frozenset[str]] = frozenset(
     }
 )
 
+# Allowlist for the targeted ``--paths`` mode (uwuwu #2509, owner decision
+# 14.12.2026 "only stable families"): the size-only families plus
+# ``pitch/audio`` (hash-named opus, content-addressed). A new sync family
+# enters targeted mode only through an explicit edit here with a reason —
+# mutable chunks (``phrases/data/``, ``phrases/precomputed/``, the
+# non-audio part of ``examples/``) ship through a full deploy with a
+# published manifest only.
+TARGETED_SYNC_DIRS: Final[frozenset[str]] = SIZE_ONLY_SYNC_DIRS | {"pitch/audio"}
+
 # Kanji JLPT bundles — deployed as individual files (not in SYNC_DIRS because
 # they're generated top-level files in cdn/, not in a subdirectory)
 KANJI_BUNDLE_FILES = [
@@ -377,14 +386,18 @@ def print_multi_origin_warning(modified: list[str]) -> None:
     )
 
 
-def normalize_expect_only_prefixes(
-    raw_prefixes: list[str] | None,
+def _normalize_scope_prefixes(
+    raw_prefixes: list[str] | None, flag: str, *, reject_glob: bool = False
 ) -> list[str]:
-    """Fail-closed normalization of ``--expect-only`` prefixes.
+    """Fail-closed normalization shared by ``--expect-only`` and ``--paths``.
 
     Strips a trailing ``/`` and leading ``./``; empty prefix, ``.``,
     absolute paths, backslashes and empty/``.``/``..`` segments are refused
-    with ValueError before any deploy work happens.
+    with ValueError before any deploy work happens. ``reject_glob`` (used
+    for ``--paths``) additionally refuses ``* ? [ ]`` with a hint, because
+    targeted scope is a directory prefix or an exact key, never a pattern.
+    Error wording for ``--expect-only`` stays byte-identical to the
+    original dedicated normalizer.
     """
     normalized: list[str] = []
     for raw in raw_prefixes or []:
@@ -392,6 +405,11 @@ def normalize_expect_only_prefixes(
         while prefix.startswith("./"):
             prefix = prefix[2:]
         prefix = prefix.rstrip("/")
+        if reject_glob and any(ch in prefix for ch in "*?[]"):
+            raise ValueError(
+                f"invalid {flag} prefix: {raw!r} "
+                "(glob is not supported: use a directory prefix or an exact key)"
+            )
         if (
             not prefix
             or prefix == "."
@@ -399,9 +417,21 @@ def normalize_expect_only_prefixes(
             or "\\" in prefix
             or any(seg in ("", ".", "..") for seg in prefix.split("/"))
         ):
-            raise ValueError(f"invalid --expect-only prefix: {raw!r}")
+            raise ValueError(f"invalid {flag} prefix: {raw!r}")
         normalized.append(prefix)
     return normalized
+
+
+def normalize_expect_only_prefixes(
+    raw_prefixes: list[str] | None,
+) -> list[str]:
+    """Fail-closed normalization of ``--expect-only`` prefixes."""
+    return _normalize_scope_prefixes(raw_prefixes, "--expect-only")
+
+
+def normalize_paths_prefixes(raw_prefixes: list[str] | None) -> list[str]:
+    """Fail-closed normalization of ``--paths`` prefixes (glob refused)."""
+    return _normalize_scope_prefixes(raw_prefixes, "--paths", reject_glob=True)
 
 
 def _path_in_scope(path: str, prefixes: list[str]) -> bool:
@@ -437,6 +467,102 @@ def enforce_expect_only(
     sys.exit(1)
 
 
+# --- Targeted mode (--paths, uwuwu #2509) ------------------------------------
+#
+# Upload exactly the selected keys of the stable sync families, with the
+# _cdn_cache policy, without Step 0, without any manifest write or publish.
+# Refusal is by scope membership, not by diff status: a versioned key,
+# manifest.json, or a local file of a non-allowlist sync family inside the
+# selection refuses before any listing or upload (so --force opens no
+# bypass).
+
+
+def _scopes_intersect(a: str, b: str) -> bool:
+    """True when a directory prefix and a path prefix overlap either way."""
+    return a == b or a.startswith(b + "/") or b.startswith(a + "/")
+
+
+def intersecting_sync_dirs(
+    selection: list[str], candidates: list[str] | None = None
+) -> list[str]:
+    """SYNC_DIRs (in SYNC_DIRS order) intersecting any selection prefix."""
+    return [
+        d
+        for d in (candidates if candidates is not None else SYNC_DIRS)
+        if any(_scopes_intersect(d, p) for p in selection)
+    ]
+
+
+def targeted_allowed_dirs(selection: list[str]) -> list[str]:
+    """Allowlist families intersecting the selection, in SYNC_DIRS order."""
+    return [d for d in intersecting_sync_dirs(selection) if d in TARGETED_SYNC_DIRS]
+
+
+def _local_sync_keys(cdn_dir: Path, dir_name: str) -> list[str]:
+    """Local keys of one sync family, mirroring ``build_sync_plan``'s walk
+    (``README.md`` skipped, child SYNC_DIR subtrees excluded)."""
+    local_dir = cdn_dir / dir_name
+    if not local_dir.is_dir():
+        return []
+    excludes = _child_sync_dir_prefixes(dir_name)
+    keys: list[str] = []
+    for local_path in sorted(local_dir.rglob("*")):
+        if not local_path.is_file() or local_path.name == "README.md":
+            continue
+        rel = local_path.relative_to(local_dir).as_posix()
+        if any(rel.startswith(e) for e in excludes):
+            continue
+        keys.append(f"{dir_name}/{rel}")
+    return keys
+
+
+def targeted_refusal_keys(cdn_dir: Path, selection: list[str]) -> list[tuple[str, str]]:
+    """(key, reason) pairs that refuse targeted mode, sorted by key.
+
+    A key is refused by mere membership in the selection: versioned keys
+    (``collect_versioned_files``), ``manifest.json``, and local files of
+    intersecting non-allowlist sync families. Versioned wins over the
+    sync-family reason for the versioned ∩ sync overlap.
+    """
+    refusals: dict[str, str] = {}
+    for key in collect_versioned_files(cdn_dir):
+        if _path_in_scope(key, selection):
+            refusals[key] = (
+                "versioned (manifest-tracked) key: targeted mode never "
+                "uploads it; a full deploy with a published manifest ships it"
+            )
+    if _path_in_scope("manifest.json", selection):
+        refusals["manifest.json"] = (
+            "manifest.json is published only by a full deploy; targeted "
+            "mode never writes or publishes a manifest"
+        )
+    forbidden = [
+        d for d in intersecting_sync_dirs(selection) if d not in TARGETED_SYNC_DIRS
+    ]
+    for dir_name in forbidden:
+        for key in _local_sync_keys(cdn_dir, dir_name):
+            if _path_in_scope(key, selection) and key not in refusals:
+                refusals[key] = (
+                    f"sync family {dir_name!r} is outside the targeted "
+                    "allowlist (stable families only, uwuwu #2509); a full "
+                    "deploy with a published manifest ships it"
+                )
+    return sorted(refusals.items())
+
+
+def filter_sync_plan_to_scope(
+    plan: "_cdn_s3.SyncPlan", selection: list[str]
+) -> "_cdn_s3.SyncPlan":
+    """Keep only the plan entries whose key falls inside the selection."""
+    return _cdn_s3.SyncPlan(
+        prefix=plan.prefix,
+        entries=tuple(
+            entry for entry in plan.entries if _path_in_scope(entry.key, selection)
+        ),
+        skipped=plan.skipped,
+    )
+
+
 class SyncDirPlan(NamedTuple):
     """Preflight plan for one SYNC_DIR plus its comparison mode."""
 
@@ -446,17 +572,25 @@ class SyncDirPlan(NamedTuple):
 
 
 def build_sync_plans(
-    cdn_dir: Path, ignore_mtime: bool = False, force: bool = False
+    cdn_dir: Path,
+    ignore_mtime: bool = False,
+    force: bool = False,
+    only_dirs: list[str] | None = None,
 ) -> dict[str, SyncDirPlan]:
     """Build the sync diff for every present SYNC_DIR before any upload.
 
     Lists remote once per family (skipped under ``force``, as before); the
     listing is consumed while building each plan's entries — the plan itself
     stores entries and skip count, not the listing snapshot. Step 5 executes
-    the entries without re-listing.
+    the entries without re-listing. ``only_dirs`` restricts the diff to the
+    named families (targeted ``--paths`` mode, uwuwu #2509); the default
+    ``None`` covers every SYNC_DIR, so existing callers are unchanged.
     """
+    wanted = set(only_dirs) if only_dirs is not None else None
     plans: dict[str, SyncDirPlan] = {}
     for dir_name in SYNC_DIRS:
+        if wanted is not None and dir_name not in wanted:
+            continue
         local_dir = cdn_dir / dir_name
         if not local_dir.is_dir():
             continue
@@ -1084,6 +1218,38 @@ def _force_all_deploy(dry_run: bool) -> None:
     print("\nForce-all deploy complete!", flush=True)
 
 
+def svg_body_plausible(svg_path: Path) -> bool:
+    """True when the SVG body starts with ``<svg`` after BOM/whitespace —
+    the client-side ``is_plausible_svg`` invariant (see
+    :func:`assert_kanji_art_plausible`)."""
+    head = svg_path.read_bytes()[:32]
+    head = head.lstrip().lstrip(b"\xef\xbb\xbf").lstrip()
+    return head.startswith(b"<svg")
+
+
+def assert_selected_kanji_art_plausible(cdn_dir: Path, selection: list[str]) -> None:
+    """Targeted-mode plausibility gate (uwuwu #2509): every selected local
+    SVG under the kanji art dirs must satisfy :func:`svg_body_plausible`
+    before any remote listing or upload. Selected SVGs ship under the
+    immutable header, so an implausible body would be rejected by every
+    client forever — the same chain the full-deploy assert guards."""
+    for folder in ("kanji_animations", "kanji_frames"):
+        dir_path = cdn_dir / folder
+        if not dir_path.is_dir():
+            continue
+        for svg_path in sorted(dir_path.glob("*.svg")):
+            key = svg_path.relative_to(cdn_dir).as_posix()
+            if not _path_in_scope(key, selection):
+                continue
+            if not svg_body_plausible(svg_path):
+                print(
+                    f"ERROR: {svg_path}: implausible kanji art body "
+                    "(must start with '<svg'; see is_plausible_svg)",
+                    file=sys.stderr,
+                )
+                sys.exit(1)
+
+
 def assert_kanji_art_plausible(cdn_dir: Path) -> None:
     """Fail the deploy when a kanji art SVG has an implausible body.
 
@@ -1102,9 +1268,7 @@ def assert_kanji_art_plausible(cdn_dir: Path) -> None:
             continue
         for svg_path in sorted(dir_path.glob("*.svg")):
             checked += 1
-            head = svg_path.read_bytes()[:32]
-            head = head.lstrip().lstrip(b"\xef\xbb\xbf").lstrip()
-            if not head.startswith(b"<svg"):
+            if not svg_body_plausible(svg_path):
                 print(
                     f"ERROR: {svg_path}: implausible kanji art body "
                     "(must start with '<svg'; see is_plausible_svg)",
@@ -1135,6 +1299,111 @@ def generate_kanji_art_manifest(cdn_dir: Path) -> None:
     out_path.write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
+
+
+class TargetedDeployOptions(NamedTuple):
+    """CLI switches threaded into :func:`run_targeted_deploy`."""
+
+    dry_run: bool
+    force: bool
+    ignore_mtime: bool
+
+
+def run_targeted_deploy(
+    cdn_dir: Path,
+    selection: list[str],
+    expect_prefixes: list[str],
+    options: TargetedDeployOptions,
+) -> None:
+    """Targeted ``--paths`` mode (uwuwu #2509): upload exactly the selected
+    keys of the intersecting allowlist families. No Step 0, no manifest
+    generation/write/publish, no versioned uploads — see the module gate
+    notes above :func:`targeted_refusal_keys`."""
+    refusals = targeted_refusal_keys(cdn_dir, selection)
+    if refusals:
+        print(
+            "ERROR: --paths refusal: выбор пересекается с запрещёнными "
+            "классами; остановлено до листинга и заливки (ничего не залито):",
+            file=sys.stderr,
+        )
+        for key, reason in refusals:
+            print(f"  REFUSED {key}: {reason}", file=sys.stderr)
+        sys.exit(1)
+
+    assert_selected_kanji_art_plausible(cdn_dir, selection)
+
+    allowed_dirs = targeted_allowed_dirs(selection)
+    # build_sync_plans skips the remote listing under force (remote={}),
+    # so --force lists nothing in either phase; dry-run lists once per
+    # intersecting family because targeted diff is the point of the mode.
+    plans = build_sync_plans(
+        cdn_dir,
+        ignore_mtime=options.ignore_mtime,
+        force=options.force,
+        only_dirs=allowed_dirs,
+    )
+
+    selected_plans: dict[str, SyncDirPlan] = {}
+    selected_entries: list[_cdn_s3.SyncPlanEntry] = []
+    unselected_count = 0
+    for dir_name, planned in plans.items():
+        filtered = filter_sync_plan_to_scope(planned.plan, selection)
+        unselected_count += len(planned.plan.entries) - len(filtered.entries)
+        selected_plans[dir_name] = SyncDirPlan(
+            dir_name=dir_name, plan=filtered, size_only=planned.size_only
+        )
+        selected_entries.extend(filtered.entries)
+
+    selected_keys = [entry.key for entry in selected_entries]
+    # --expect-only guards the selected set only here: drift outside the
+    # selection is the counter below, not a refusal.
+    enforce_expect_only(selected_keys, expect_prefixes, "targeted")
+
+    if not selected_keys:
+        print(
+            "ERROR: --paths: пустой выбор — ни один ключ пересечённых "
+            "семейств не попадает в выбор (ничего не залито); проверь "
+            "--paths либо ключи уже актуальны на CDN",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    print(f"\nTargeted deploy (--paths): {len(selected_keys)} key(s) selected")
+    for entry in selected_entries:
+        cache_control = _cdn_cache.cache_control_for(entry.key)
+        print(f"  {entry.key}  [{cache_control}] ({entry.reason})")
+    if options.force:
+        print(
+            f"  неотобранных файлов пересечённых семейств: {unselected_count} "
+            "(не заливаются)"
+        )
+    else:
+        print(
+            f"  неотобранный дрейф пересечённых семейств: {unselected_count} "
+            "(не заливается)"
+        )
+
+    if options.dry_run:
+        print("  [DRY-RUN] ничего не залито, манифест не публикуется")
+        return
+
+    for dir_name, planned in selected_plans.items():
+        if not planned.plan.entries:
+            continue
+        cache_control = _cdn_cache.cache_control_for(dir_name + "/")
+        marker = " (size-only)" if planned.size_only else ""
+        print(f"  {dir_name}/  [{cache_control}]{marker}")
+        _cdn_s3.sync_directory(
+            cdn_dir / dir_name,
+            dir_name,
+            cache_control,
+            False,
+            planned.size_only,
+            force=options.force,
+            exclude_prefixes=_child_sync_dir_prefixes(dir_name),
+            plan=planned.plan,
+        )
+    print("\nTargeted deploy complete! (manifest.json не опубликован)")
 
 
 def main() -> None:
@@ -1182,7 +1451,24 @@ def main() -> None:
         "contains a path outside every given prefix (e.g. "
         "--expect-only dictionary/). manifest.json is never in scope: "
         "publishing it is mandatory for every successful deploy. "
-        "Incompatible with --force-all.",
+        "Incompatible with --force-all. With --paths, the guard applies "
+        "to the selected set only.",
+    )
+    parser.add_argument(
+        "--paths",
+        action="append",
+        default=None,
+        metavar="PATH",
+        help="Repeatable. Targeted mode (uwuwu #2509): upload exactly the "
+        "selected keys — a directory prefix (segment boundary) or an exact "
+        "key, e.g. --paths fonts/ — with the _cdn_cache Cache-Control "
+        "policy, without Step 0 and without ever writing or publishing "
+        "manifest.json. Only stable sync families are allowed "
+        "(SIZE_ONLY_SYNC_DIRS plus pitch/audio); a selection intersecting "
+        "a versioned key, manifest.json, or a non-allowlist family "
+        "refuses (exit 1) before any listing or upload. Glob characters "
+        "(* ? [ ]) are refused. Empty selection exits 1. "
+        "Incompatible with --force-all and --verify-remote.",
     )
     parser.add_argument(
         "--ignore-mtime",
@@ -1197,6 +1483,7 @@ def main() -> None:
     args = parser.parse_args()
     dry_run = args.dry_run
     expect_only_raw: list[str] = args.expect_only or []
+    paths_raw: list[str] = args.paths or []
 
     # --force-all uploads the whole corpus without any remote read, so an
     # --expect-only scope could never be evaluated on that path: refuse the
@@ -1210,12 +1497,34 @@ def main() -> None:
         )
         sys.exit(1)
 
+    # --force-all contradicts --paths for the same reason it contradicts
+    # --expect-only: it uploads the whole corpus, so a targeted selection
+    # would never be honoured on that path. Refuse before dispatch.
+    if args.force_all and paths_raw:
+        print(
+            "ERROR: --force-all противоречит --paths: recovery-путь "
+            "заливает весь корпус без remote-сверки, точечный выбор там "
+            "не исполняется; деплой остановлен (ничего не залито)",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
     # --force-all: bypass all remote reads, upload everything from cdn/ via boto3
     if args.force_all:
         _force_all_deploy(dry_run)
         return
 
     if args.verify_remote:
+        # Unlike the warn-and-ignore flags below, --paths refuses: a
+        # targeted selection has no meaning in a read-only verify.
+        if paths_raw:
+            print(
+                "ERROR: --verify-remote противоречит --paths: verify "
+                "read-only и ничего не заливает, точечный режим там не "
+                "исполняется; запуск остановлен",
+                file=sys.stderr,
+            )
+            sys.exit(1)
         conflicting = [
             name
             for name, enabled in (
@@ -1246,6 +1555,7 @@ def main() -> None:
 
     try:
         expect_prefixes = normalize_expect_only_prefixes(expect_only_raw)
+        paths_prefixes = normalize_paths_prefixes(paths_raw)
     except ValueError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         sys.exit(1)
@@ -1259,6 +1569,19 @@ def main() -> None:
     if not cdn_dir.is_dir():
         print(f"ERROR: {cdn_dir} not found", file=sys.stderr)
         sys.exit(1)
+
+    # Targeted mode (uwuwu #2509): early branch before Step 0 — no bundles,
+    # no rkyv, no manifest generation/write/publish on this path at all.
+    if paths_prefixes:
+        run_targeted_deploy(
+            cdn_dir,
+            paths_prefixes,
+            expect_prefixes,
+            TargetedDeployOptions(
+                dry_run=dry_run, force=args.force, ignore_mtime=args.ignore_mtime
+            ),
+        )
+        return
 
     # Step 0: Generate bundles (BEFORE manifest so hashes are included)
     print("Step 0: Generating bundles...")
