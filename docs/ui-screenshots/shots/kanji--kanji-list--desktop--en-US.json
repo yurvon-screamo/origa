@@ -9,12 +9,12 @@
   "height": 800,
   "fullPage": false,
   "bytes": 619382,
-  "sha256": "2c7eda979927c3f6ea8bb2280720cdd3d9e916bcfc889244aa694b8f9e0d867c",
-  "capturedAt": "2026-12-14T06:44:24.271Z",
-  "commit": "3a87219d59485039a1efc21e30646fec6f7adad0",
+  "sha256": "b4b82f2d9bc1a4f40e2d1a583bcf518ba203ba342f0d728b3d7e68930ffcfc1f",
+  "capturedAt": "2026-12-14T12:05:02.292Z",
+  "commit": "aaa917f24540d8a480d513945d16f8688fc0b00a",
   "baseURL": "http://localhost:2419",
   "cdnBaseUrl": "http://localhost:9079",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/kanji--kanji-list--desktop-2c7eda97.png",
-  "uploadedSha256": "2c7eda979927c3f6ea8bb2280720cdd3d9e916bcfc889244aa694b8f9e0d867c",
-  "uploadedAt": "2026-12-14T06:45:59.080Z"
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/kanji--kanji-list--desktop-b4b82f2d.png",
+  "uploadedSha256": "b4b82f2d9bc1a4f40e2d1a583bcf518ba203ba342f0d728b3d7e68930ffcfc1f",
+  "uploadedAt": "2026-12-14T12:06:44.339Z"
 }
