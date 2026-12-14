@@ -3,7 +3,7 @@ use crate::core::haptics;
 use crate::hooks::phrase_checker;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use origa::domain::{Card, CardType, LessonCard, LessonCardView, RateMode, Rating};
+use origa::domain::{Card, CardType, LessonCard, RateMode, Rating};
 use origa::traits::UserRepository;
 use origa::use_cases::{CreatePhraseCardUseCase, RateCardWithSideEffectsUseCase};
 use tracing::warn;
@@ -74,43 +74,46 @@ async fn check_and_create_ready_phrases<R: UserRepository>(
     }
 }
 
+/// Advances the lesson by one slot; returns `true` when the slot was
+/// the last one. The slot contributes its progress-bar steps to
+/// `review_count` (uwuwu#2487): a counter pack counts per binding, an
+/// example premiere counts zero (#528 v3) — so the final «Пройдено»
+/// equals the bar's final figure.
+fn apply_lesson_advance(state: &mut super::lesson_state::LessonState) -> bool {
+    let next_index = state.current_index + 1;
+    let total = state.card_ids.len();
+
+    let steps = state
+        .card_ids
+        .get(state.current_index)
+        .and_then(|id| state.cards.get(id))
+        .map(|card| super::lesson_progress::slot_step_count(card.view()))
+        .unwrap_or(1);
+    state.review_count += steps;
+    state.waiting_for_next = false;
+    state.pending_rating = None;
+
+    if next_index >= total {
+        return true;
+    }
+    state.current_index = next_index;
+    state.showing_answer = false;
+    state.selected_quiz_option = None;
+    state.selected_yesno_answer = None;
+    state.dont_know_selected = false;
+    state.selected_quiz_options.clear();
+    state.multi_quiz_submitted = false;
+    state.multi_result = None;
+    false
+}
+
 pub(crate) fn advance_lesson_state(
     lesson_state: RwSignal<super::lesson_state::LessonState>,
     is_completed: RwSignal<bool>,
 ) {
     lesson_state.update(|state| {
-        let next_index = state.current_index + 1;
-        let total = state.card_ids.len();
-
-        // #528 v3: only a due example REVIEW counts; a premiere
-        // companion (the first showing) does not — the completion screen
-        // reflects real reviews only.
-        let is_example_premiere = state
-            .card_ids
-            .get(state.current_index)
-            .and_then(|id| state.cards.get(id))
-            .and_then(|card| match card.view() {
-                LessonCardView::Example { premiere, .. } => Some(*premiere),
-                _ => None,
-            })
-            .unwrap_or(false);
-        if !is_example_premiere {
-            state.review_count += 1;
-        }
-        state.waiting_for_next = false;
-        state.pending_rating = None;
-
-        if next_index >= total {
+        if apply_lesson_advance(state) {
             is_completed.set(true);
-        } else {
-            state.current_index = next_index;
-            state.showing_answer = false;
-            state.selected_quiz_option = None;
-            state.selected_yesno_answer = None;
-            state.dont_know_selected = false;
-            state.selected_quiz_options.clear();
-            state.multi_quiz_submitted = false;
-            state.multi_result = None;
         }
     });
 }
@@ -267,5 +270,102 @@ mod tests {
     fn determine_rate_mode_short_term_vocab_uses_short_term() {
         let card = vocab_lesson_card(true);
         assert_eq!(determine_rate_mode(&card), RateMode::ShortTerm);
+    }
+
+    fn slot(id: Ulid, view: LessonCardView) -> LessonCard {
+        LessonCard::new(id, view, false)
+    }
+
+    fn vocab_view(word: &str) -> LessonCardView {
+        let card: Card = serde_json::from_str(&format!(
+            r#"{{"Vocabulary":{{"word":{{"text":"{word}"}},"reverse_side":null,"pos":null}}}}"#
+        ))
+        .expect("deserialize vocab card fixture");
+        LessonCardView::Normal(card)
+    }
+
+    /// Тождество (а) (uwuwu#2487): на завершённом уроке «Пройдено»
+    /// равно финалу подписи бара — пачка по числу связок, премьера
+    /// примера ноль шагов с обеих сторон.
+    #[test]
+    fn completed_lesson_review_count_equals_bar_total() {
+        use origa::domain::{CounterBindingItem, ExampleCard};
+        use std::collections::HashMap;
+
+        let pack_card = Card::Counter(CounterCard::new("本"));
+        let items: Vec<_> = (1..=3).map(CounterBindingItem::new).collect();
+        let slots = vec![
+            slot(Ulid::new(), vocab_view("слово")),
+            slot(
+                Ulid::new(),
+                LessonCardView::Example {
+                    card: Card::Example(ExampleCard::new("猫", 1)),
+                    sentence_id: 1,
+                    start: 0,
+                    end: 1,
+                    premiere: true,
+                    audio: false,
+                },
+            ),
+            slot(
+                Ulid::new(),
+                LessonCardView::CounterBindings {
+                    card: pack_card,
+                    items,
+                },
+            ),
+            slot(Ulid::new(), vocab_view("ещё")),
+        ];
+        let card_ids: Vec<_> = slots.iter().map(|c| c.card_id()).collect();
+        let cards: HashMap<_, _> = slots.into_iter().map(|c| (c.card_id(), c)).collect();
+        let mut state = super::super::lesson_state::LessonState {
+            cards,
+            card_ids,
+            core_count: 4,
+            ..Default::default()
+        };
+
+        let (_, total, _) = super::super::lesson_progress::display_progress(&state, None);
+        let mut completed = false;
+        for _ in 0..4 {
+            completed = apply_lesson_advance(&mut state);
+        }
+
+        assert!(completed, "the fourth advance finishes the lesson");
+        assert_eq!(
+            state.review_count, 5,
+            "1 + premiere 0 + pack 3 + 1 (journal)"
+        );
+        assert_eq!(state.review_count, total, "«Пройдено» equals the bar total");
+    }
+
+    /// Zero-кейс плана: урок из одной премьеры завершается с нулём —
+    /// отзыва zero-guard отсекает как пустую сессию.
+    #[test]
+    fn premiere_only_lesson_completes_with_zero_review_count() {
+        use origa::domain::ExampleCard;
+        use std::collections::HashMap;
+
+        let premiere = slot(
+            Ulid::new(),
+            LessonCardView::Example {
+                card: Card::Example(ExampleCard::new("猫", 1)),
+                sentence_id: 1,
+                start: 0,
+                end: 1,
+                premiere: true,
+                audio: false,
+            },
+        );
+        let id = premiere.card_id();
+        let mut state = super::super::lesson_state::LessonState {
+            cards: HashMap::from([(id, premiere)]),
+            card_ids: vec![id],
+            core_count: 1,
+            ..Default::default()
+        };
+
+        assert!(apply_lesson_advance(&mut state));
+        assert_eq!(state.review_count, 0);
     }
 }
