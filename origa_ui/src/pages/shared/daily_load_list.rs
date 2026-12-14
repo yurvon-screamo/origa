@@ -78,8 +78,10 @@ pub fn DailyLoadList(selected_load: RwSignal<DailyLoad>) -> impl IntoView {
                     let load = *load;
                     let is_selected = Memo::new(move |_| selected_load.get() == load);
                     let load_for_click = load;
+                    let load_for_change = load;
                     let load_code = format!("{:?}", load).to_lowercase();
                     let label = load_label(&i18n, &load);
+                    let label_for_aria = label.clone();
                     let description = load_description(&i18n, &load);
 
                     view! {
@@ -104,7 +106,7 @@ pub fn DailyLoadList(selected_load: RwSignal<DailyLoad>) -> impl IntoView {
                                 selected_load.set(load_for_click);
                             }
                         >
-                            <div class="flex items-center gap-3">
+                            <div class="flex items-center gap-3 radio-container">
                                 <div class="flex-1">
                                     <Text size=TextSize::Default variant=TypographyVariant::Primary>
                                         {label}
@@ -113,29 +115,18 @@ pub fn DailyLoadList(selected_load: RwSignal<DailyLoad>) -> impl IntoView {
                                         {description}
                                     </Text>
                                 </div>
-                                <div
-                                    class="w-5 h-5 border relative flex-shrink-0 transition-all"
-                                    style=move || {
-                                        if is_selected.get() {
-                                            "border: 1px solid var(--accent-olive)"
-                                        } else {
-                                            "border: 1px solid var(--border-dark)"
-                                        }
+                                <input
+                                    type="radio"
+                                    name="daily-load"
+                                    aria-label=label_for_aria
+                                    class="sr-only daily-load-option-input"
+                                    data-testid=format!("daily-load-option-{}-radio", load_code)
+                                    checked=move || is_selected.get()
+                                    on:change=move |_| {
+                                        selected_load.set(load_for_change);
                                     }
-                                >
-                                    {move || {
-                                        if is_selected.get() {
-                                            view! {
-                                                <div
-                                                    class="absolute"
-                                                    style="inset: 3px; background: var(--fg-black)"
-                                                ></div>
-                                            }.into_any()
-                                        } else {
-                                            ().into_any()
-                                        }
-                                    }}
-                                </div>
+                                />
+                                <span class="radio-box"></span>
                             </div>
                         </div>
                     }
