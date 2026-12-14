@@ -72,10 +72,22 @@ export const wordsAddScenario: ShotScenario = {
     // counted once and the base row is marked as a selection duplicate.
     // 本 joins the input (uwuwu#2423): its preview row must carry the
     // first-meaning reading ホン, not the dictionary-first モト.
-    await page.getByTestId("words-drawer-textarea").fill("青 青い 本");
+    // 中 joins the input (uwuwu#2450): its preview row must carry the
+    // proven reading チュウ, not the dictionary-first ナカ.
+    await page.getByTestId("words-drawer-textarea").fill("青 青い 本 中");
     await page.getByTestId("words-drawer-analyze-btn").click();
     await expect(page.getByTestId("analyzed-duplicate-badge")).toBeVisible({
       timeout: 30_000,
+    });
+    // The fourth row （中） pushes the action buttons below the fold at
+    // 800px (uwuwu#2450 review Low); scroll every scrollable descendant
+    // of the drawer to the bottom so the pinned row and the buttons
+    // share the frame.
+    await page.getByTestId("words-add-drawer").evaluate((el) => {
+      const targets = [el, ...el.querySelectorAll("*")];
+      for (const t of targets) {
+        if (t.scrollHeight > t.clientHeight) t.scrollTop = t.scrollHeight;
+      }
     });
     await sink.shot("words-add-preview", { marker: "words-drawer-preview" });
   },

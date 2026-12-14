@@ -532,6 +532,18 @@ mod tests {
     }
 
     #[test]
+    fn resolve_2450_single_word_table_does_not_override_sentence_hint() {
+        // Surface separation (uwuwu#2450): the proven-class row ちゅう for
+        // 中 must not leak into the sentence path — a token whose context
+        // hint reads なか keeps なか here, while the single-word resolver
+        // serves ちゅう (pinned in furigana.rs).
+        let dict = fixture_dict("中|なか|0:なか\n中|ちゅう|0:ちゅう\n");
+        let span = resolve_annotation(single("中", "中", Some("ナカ")), &dict);
+
+        assert_eq!(span.reading.as_deref(), Some("なか"));
+    }
+
+    #[test]
     fn resolve_merged_without_match_renders_concatenated_hint_over_group() {
         // 今日は merged against the greeting entry こんにちは: constituent
         // hints キョウ+ハ do not match it, so the concatenated hint renders

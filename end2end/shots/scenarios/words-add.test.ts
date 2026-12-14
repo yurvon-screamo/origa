@@ -47,6 +47,9 @@ function context(): ShotContext {
         fill: async (text: string) => {
           calls.push(`fill:${id}:${text}`);
         },
+        evaluate: async () => {
+          calls.push(`evaluate:${id}`);
+        },
         first: () => ({ label: `id:${id}` }),
         label: `id:${id}`,
       }),
@@ -95,10 +98,26 @@ test("the text is filled before the analyze click", async () => {
 
   await wordsAddScenario.run(context(), sink());
 
-  const fill = calls.indexOf("fill:words-drawer-textarea:青 青い 本");
+  const fill = calls.indexOf("fill:words-drawer-textarea:青 青い 本 中");
   const analyze = calls.indexOf("click:words-drawer-analyze-btn");
   assert.ok(fill >= 0, "the textarea fill is missing");
   assert.ok(fill < analyze, "the fill must precede the analyze click");
+});
+
+test("the drawer scrolls to the bottom before the preview frame", async () => {
+  reset();
+
+  await wordsAddScenario.run(context(), sink());
+
+  const gate = calls.indexOf("visible:id:analyzed-duplicate-badge:30000");
+  const scroll = calls.indexOf("evaluate:words-add-drawer");
+  const shot = calls.indexOf("shot:words-add-preview:words-drawer-preview");
+  assert.ok(gate >= 0, "the preview gate is missing");
+  assert.ok(scroll > gate, "the scroll must follow the preview gate");
+  assert.ok(
+    scroll >= 0 && scroll < shot,
+    "the scroll must precede the preview frame",
+  );
 });
 
 test("the five frames settle on their own stage markers", async () => {
