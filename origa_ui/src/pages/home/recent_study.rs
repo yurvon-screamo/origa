@@ -101,7 +101,7 @@ pub fn StudiedTodayList(
                                                 test_id=Signal::derive(String::new)
                                             />
                                             <Show when=move || has_reading>
-                                                <div class="font-mono text-[11px] text-[var(--fg-muted)] mt-0.5">
+                                                <div class="font-body text-[11px] text-[var(--fg-muted)] mt-0.5">
                                                     {move || reading_signal.get()}
                                                 </div>
                                             </Show>

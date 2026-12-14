@@ -251,7 +251,7 @@ pub fn QuizCardView(
                     <button
                         data-testid="quiz-submit-btn"
                         class=move || {
-                            let base = "w-full mt-4 p-2 sm:p-4 border text-center transition-all cursor-pointer flex items-center justify-center font-mono font-medium";
+                            let base = "w-full mt-4 p-2 sm:p-4 border text-center transition-all cursor-pointer flex items-center justify-center font-body font-medium";
                             if selected_options.get().is_empty() {
                                 format!("{} quiz-option-neutral", base)
                             } else {

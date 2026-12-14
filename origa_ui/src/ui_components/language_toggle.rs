@@ -30,7 +30,7 @@ pub fn NativeLanguageToggle(
 
     view! {
         <div
-            class="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.15em]"
+            class="inline-flex items-center gap-2 font-body text-[11px] uppercase tracking-[0.15em]"
             role="group"
             aria-label=move || td_string!(i18n.get_locale(), common.language_aria_label)
             data-testid=test_id_val

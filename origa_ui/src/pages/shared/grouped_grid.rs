@@ -85,7 +85,7 @@ where
                 <div class="border-b border-[var(--border-dark)] mb-4">
                     <Heading
                         level=Signal::derive(|| HeadingLevel::H3)
-                        class=Signal::derive(|| "mb-2 font-mono text-xs uppercase tracking-[0.18em] text-[var(--fg-muted)]".to_string())
+                        class=Signal::derive(|| "mb-2 font-body text-xs uppercase tracking-[0.18em] text-[var(--fg-muted)]".to_string())
                     >
                         {group.label(&i18n)}
                     </Heading>
