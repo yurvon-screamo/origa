@@ -553,14 +553,36 @@ def targeted_refusal_keys(cdn_dir: Path, selection: list[str]) -> list[tuple[str
 def filter_sync_plan_to_scope(
     plan: "_cdn_s3.SyncPlan", selection: list[str]
 ) -> "_cdn_s3.SyncPlan":
-    """Keep only the plan entries whose key falls inside the selection."""
+    """Keep only the plan entries whose key falls inside the selection.
+
+    ``skipped`` is zeroed: the family-wide skip count describes files the
+    filter dropped from execution, not this selection, and carrying it
+    would make ``sync_directory`` progress lines report the whole family's
+    skips against the filtered plan.
+    """
     return _cdn_s3.SyncPlan(
         prefix=plan.prefix,
         entries=tuple(
             entry for entry in plan.entries if _path_in_scope(entry.key, selection)
         ),
-        skipped=plan.skipped,
+        skipped=0,
     )
+
+
+def cache_control_mismatches(pairs: list[tuple[str, str]]) -> list[str]:
+    """Selected keys whose per-key Cache-Control differs from the
+    per-family header the execution pass would stamp (``sync_directory``
+    takes one header per family). Today the two sources agree for every
+    allowlist family; a future per-key exception inside a family (the
+    ``dictionaries/JmdictFurigana.rkyv`` shape) would otherwise silently
+    diverge the printed header from the uploaded one."""
+    mismatches: list[str] = []
+    for key, dir_name in pairs:
+        if _cdn_cache.cache_control_for(key) != _cdn_cache.cache_control_for(
+            dir_name + "/"
+        ):
+            mismatches.append(key)
+    return mismatches
 
 
 class SyncDirPlan(NamedTuple):
@@ -1366,6 +1388,27 @@ def run_targeted_deploy(
             "--paths либо ключи уже актуальны на CDN",
             file=sys.stderr,
         )
+        sys.exit(1)
+
+    # Printed per-key headers below must equal the per-family header the
+    # execution pass stamps; refuse loudly if a future per-key exception
+    # inside an allowlist family would diverge them.
+    mismatched = cache_control_mismatches(
+        [
+            (entry.key, dir_name)
+            for dir_name, planned in selected_plans.items()
+            for entry in planned.plan.entries
+        ]
+    )
+    if mismatched:
+        print(
+            "ERROR: --paths: Cache-Control ключа расходится с заголовком "
+            "семейства (печать и заливка разойдутся); остановлено до "
+            "заливки (ничего не залито):",
+            file=sys.stderr,
+        )
+        for key in mismatched:
+            print(f"  MISMATCH {key}", file=sys.stderr)
         sys.exit(1)
 
     print(f"\nTargeted deploy (--paths): {len(selected_keys)} key(s) selected")

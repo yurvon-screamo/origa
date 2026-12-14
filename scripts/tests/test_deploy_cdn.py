@@ -31,6 +31,7 @@ from deploy_cdn import (
     TARGETED_SYNC_DIRS,
     VERSIONED_FILES,
     build_sync_plans,
+    cache_control_mismatches,
     classify_changed_paths,
     collect_versioned_files,
     compare_manifests,
@@ -1595,11 +1596,15 @@ def test_filter_sync_plan_to_scope_segment_boundary():
             entry("fonts/g.woff2"),
             entry("fonts2/x.woff2"),
         ),
+        skipped=7,
     )
 
     filtered = filter_sync_plan_to_scope(plan, ["fonts/f.woff2"])
 
     assert [e.key for e in filtered.entries] == ["fonts/f.woff2"]
+    # Family-wide skip count must not leak into the filtered plan's
+    # execution progress (review Low, uwuwu #2509).
+    assert filtered.skipped == 0
 
 
 def test_svg_body_plausible_predicate(tmp_path):
@@ -1935,4 +1940,198 @@ def test_main_targeted_plausible_selected_svg_passes(tmp_path, monkeypatch, caps
 
     assert "kanji_frames/日.svg" in capsys.readouterr().out
     assert rig.list_calls == ["kanji_frames"]
+    assert rig.uploads == []
+
+
+# --- Low-round pins (code review #2509): repeatable --paths, force x
+# versioned, positive --expect-only, pitch/audio mtime semantics, empty
+# selection in the real phase, Cache-Control print/execute consistency.
+
+
+def test_cache_control_mismatches_none_for_allowlist_samples():
+    pairs = [
+        ("fonts/f.woff2", "fonts"),
+        ("pitch/audio/a.opus", "pitch/audio"),
+        ("kanji_frames/日.svg", "kanji_frames"),
+    ]
+
+    assert cache_control_mismatches(pairs) == []
+
+
+def test_cache_control_mismatches_detects_divergence(monkeypatch):
+    import deploy_cdn
+
+    monkeypatch.setattr(
+        deploy_cdn._cdn_cache,
+        "cache_control_for",
+        lambda key: "family" if key.endswith("/") else "key",
+    )
+
+    assert cache_control_mismatches([("fonts/f.woff2", "fonts")]) == ["fonts/f.woff2"]
+
+
+def test_main_targeted_cache_control_mismatch_refused_before_sync(
+    tmp_path, monkeypatch, capsys
+):
+    import deploy_cdn
+
+    rig = _targeted_rig(tmp_path, monkeypatch, {"fonts": {}})
+    monkeypatch.setattr(
+        deploy_cdn._cdn_cache,
+        "cache_control_for",
+        lambda key: "family" if key.endswith("/") else "key",
+    )
+    monkeypatch.setattr(sys, "argv", ["deploy_cdn.py", "--paths", "fonts/f.woff2"])
+
+    with pytest.raises(SystemExit) as excinfo:
+        deploy_cdn.main()
+
+    assert excinfo.value.code == 1
+    assert rig.sync_calls == []
+    assert rig.uploads == []
+    assert "fonts/f.woff2" in capsys.readouterr().err
+
+
+def test_main_targeted_repeatable_paths_both_selected(tmp_path, monkeypatch, capsys):
+    import deploy_cdn
+
+    rig = _targeted_rig(tmp_path, monkeypatch, {"fonts": {}})
+    _add_extra_font(tmp_path)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "deploy_cdn.py",
+            "--dry-run",
+            "--paths",
+            "fonts/f.woff2",
+            "--paths",
+            "fonts/g.woff2",
+        ],
+    )
+
+    deploy_cdn.main()
+
+    out = capsys.readouterr().out
+    assert "fonts/f.woff2" in out
+    assert "fonts/g.woff2" in out
+    assert rig.list_calls == ["fonts"]  # one listing per family, not per flag
+    assert rig.uploads == []
+    assert rig.sync_calls == []
+
+
+def test_main_targeted_force_with_versioned_key_still_refused(
+    tmp_path, monkeypatch, capsys
+):
+    import deploy_cdn
+
+    rig = _targeted_rig(tmp_path, monkeypatch, {})
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["deploy_cdn.py", "--force", "--paths", "dictionary/kanji.json"],
+    )
+
+    with pytest.raises(SystemExit) as excinfo:
+        deploy_cdn.main()
+
+    assert excinfo.value.code == 1
+    assert rig.list_calls == []
+    assert rig.sync_calls == []
+    assert rig.uploads == []
+    assert "dictionary/kanji.json" in capsys.readouterr().err
+
+
+def test_main_targeted_expect_only_positive_passes(tmp_path, monkeypatch):
+    import deploy_cdn
+
+    rig = _targeted_rig(tmp_path, monkeypatch, {"fonts": {}})
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "deploy_cdn.py",
+            "--paths",
+            "fonts/f.woff2",
+            "--expect-only",
+            "fonts/",
+        ],
+    )
+
+    deploy_cdn.main()
+
+    assert _synced_keys(rig) == ["fonts/f.woff2"]
+
+
+def test_main_targeted_empty_selection_real_phase_exits_1(
+    tmp_path, monkeypatch, capsys
+):
+    import deploy_cdn
+
+    rig = _targeted_rig(tmp_path, monkeypatch, {"fonts": {}})
+    monkeypatch.setattr(
+        sys, "argv", ["deploy_cdn.py", "--paths", "fonts/missing.woff2"]
+    )
+
+    with pytest.raises(SystemExit) as excinfo:
+        deploy_cdn.main()
+
+    assert excinfo.value.code == 1
+    assert rig.sync_calls == []
+    assert rig.uploads == []
+    assert "пустой выбор" in capsys.readouterr().err
+
+
+def _pitch_audio_corpus(tmp_path: Path) -> None:
+    audio = tmp_path / "pitch" / "audio" / "a.opus"
+    audio.parent.mkdir(parents=True, exist_ok=True)
+    audio.write_bytes(b"opus-data")
+
+
+def test_build_sync_plans_pitch_audio_is_not_size_only(tmp_path, monkeypatch):
+    import deploy_cdn
+    from _cdn_s3 import RemoteObject
+
+    _pitch_audio_corpus(tmp_path)
+    # Same size, ancient remote: the mtime rule schedules the file unless
+    # ignore_mtime is set — pitch/audio is the one allowlist family whose
+    # comparison mode is size+mtime by default.
+    remote = {"pitch/audio/a.opus": RemoteObject(9, 0.0)}
+    monkeypatch.setattr(
+        deploy_cdn._cdn_s3, "list_remote_objects", lambda prefix: remote
+    )
+
+    plans = build_sync_plans(tmp_path, only_dirs=["pitch/audio"])
+    assert plans["pitch/audio"].size_only is False
+    assert [e.key for e in plans["pitch/audio"].plan.entries] == ["pitch/audio/a.opus"]
+
+    ignored = build_sync_plans(tmp_path, ignore_mtime=True, only_dirs=["pitch/audio"])
+    assert ignored["pitch/audio"].size_only is True
+    assert ignored["pitch/audio"].plan.entries == ()
+
+
+def test_main_targeted_pitch_audio_mtime_rule_without_ignore_mtime(
+    tmp_path, monkeypatch, capsys
+):
+    import deploy_cdn
+    from _cdn_s3 import RemoteObject
+
+    rig = _targeted_rig(
+        tmp_path,
+        monkeypatch,
+        {"pitch/audio": {"pitch/audio/a.opus": RemoteObject(9, 0.0)}},
+    )
+    _pitch_audio_corpus(tmp_path)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["deploy_cdn.py", "--dry-run", "--paths", "pitch/audio/a.opus"],
+    )
+
+    deploy_cdn.main()
+
+    out = capsys.readouterr().out
+    assert "pitch/audio/a.opus" in out
+    assert "same-size-newer-mtime" in out
+    assert rig.list_calls == ["pitch/audio"]
     assert rig.uploads == []
