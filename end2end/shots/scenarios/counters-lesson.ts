@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { descriptors } from "../catalog.ts";
+import { descriptors } from "../inventory.generated.ts";
 import type { ShotScenario } from "../scenario.ts";
 import { ADVANCES, REVEALS, advanceStep, settledKind } from "./review-body.ts";
 

@@ -146,7 +146,8 @@ CI гоняет BDD пятью группами (`ci.yml`, job `e2e`), кажд�
 
 ## Скриншот-тесты и инвентарь
 
-Инструмент — `end2end/shots/` (ADR-067), один каталог сценариев. Каждый
+Инструмент — `end2end/shots/` (ADR-067); документационный контур —
+`end2end/documentation/` (inventory.toml + папки фич, uwuwu#1844). Каждый
 сценарий снимает пару desktop 1280×800 + mobile 390×844 (ADR-073); строки
 инвентаря с тегом `mobile-short` дополнительно снимаются на короткой
 высоте 390×400 (контракт короткого экрана общей модалки, uwuwu#2435).
@@ -160,11 +161,13 @@ npm run shots -- capture --scenario home --label issue-808  # разовый л�
 
 С правкой интерфейса съёмка идёт с proof: добавьте
 `--base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`.
-`capture --base` сам пишет изменившиеся кадры в `docs/ui-screenshots/images/`;
+`capture --base` сам пишет изменившиеся кадры в `end2end/documentation/features/<фича>/screenshots/`;
 команда `shots -- store` для гейт-PR не нужна — она копирует весь прогон и
 переписывает неизменённые кадры новыми печатями. Контракт — в
 `docs/store-screenshots/README.md`.
 
-Новый экран = строка в `shots/coverage-inventory.ts` + сценарий + запись в
-`shots/examiner/model.json` в одном коммите. Гейт `coverage.test.ts` работает
-в `e2e-matrix-guard`; кадры без доказывающего манифеста остаются `gap`.
+Новый экран = строка состояния в `end2end/documentation/inventory.toml`
+(плюс `npm run shots -- gen-inventory`) + сценарий + запись в
+`shots/examiner/model.json` в одном коммите. Гейты `coverage.test.ts` и
+`documentation-contract.test.ts` работают в `e2e-matrix-guard`; кадры без
+доказывающего манифеста остаются `gap`.
