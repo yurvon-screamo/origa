@@ -47,6 +47,9 @@ function context(): ShotContext {
         fill: async (text: string) => {
           calls.push(`fill:${id}:${text}`);
         },
+        evaluate: async () => {
+          calls.push(`evaluate:${id}`);
+        },
         first: () => ({ label: `id:${id}` }),
         label: `id:${id}`,
       }),

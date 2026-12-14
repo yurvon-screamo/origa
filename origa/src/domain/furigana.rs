@@ -2134,6 +2134,24 @@ mod tests {
         assert_eq!(span.reading.as_deref(), Some("ほん"), "span: {span:?}");
     }
 
+    /// uwuwu#2450 tester spot check (Sentry RUST-1B replica): on the live
+    /// JmdictFurigana the single-word resolver serves あき for 秋 (the
+    /// dictionary still lists とき first); the row is the #2423 table row,
+    /// no new pin row is added here.
+    #[test]
+    fn aki_word_single_reading_is_aki_in_live_corpus() {
+        // Arrange
+        let Some(dict) = real_furigana_store() else {
+            return;
+        };
+
+        // Act
+        let span = annotate_single_word("秋", &dict).expect("秋 is in JmdictFurigana");
+
+        // Assert
+        assert_eq!(span.reading.as_deref(), Some("あき"), "span: {span:?}");
+    }
+
     /// uwuwu#2423 screen-entry pin: `furiganize_segments` (the path
     /// FuriganaText renders) must serve the first-meaning reading via
     /// its single-word fast path against a dictionary whose first entry
