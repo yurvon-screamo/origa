@@ -242,3 +242,49 @@ test("capture against a base rewrites only the changed frame and proof", async (
     await rm(out, { recursive: true, force: true });
   }
 });
+
+test("capture against a legacy-path base proves the moved frame unchanged", async () => {
+  // Bases predating the documentation contour (uwuwu#1844) keep the tracked
+  // frame at docs/ui-screenshots/images/; the selective capture must find
+  // it there so a pure-move PR proves pixels unchanged instead of changed.
+  const root = await mkdtemp(join(tmpdir(), "selective-legacy-"));
+  const out = await mkdtemp(join(tmpdir(), "selective-legacy-run-"));
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", root, ...args], { encoding: "utf-8" }).trim();
+  try {
+    git("init", "-q", "-b", "master");
+    git("config", "user.name", "Capture Test");
+    git("config", "user.email", "capture@test.local");
+    const key = "home--home--desktop--ru-RU";
+    const legacyDir = join(root, "docs/ui-screenshots/images");
+    await mkdir(legacyDir, { recursive: true });
+    await writeFile(join(legacyDir, `${key}.png`), minimalPng(1, 1));
+    git("add", "docs");
+    git("commit", "-q", "-m", "legacy base");
+    const baseCommit = git("rev-parse", "HEAD");
+
+    const same = stampProof(minimalPng(1, 1), {
+      schema: 1,
+      commit: CAPTURE,
+      screen: "home",
+    });
+    const sameFile = join(out, "same.png");
+    await writeFile(sameFile, same);
+
+    const result = await applySelectiveCapture({
+      repoRoot: root,
+      baseRef: "HEAD",
+      baseCommit,
+      captureCommit: CAPTURE,
+      proofPath: "docs/store-screenshots/proofs/issue-1844.json",
+      scope: "full",
+      entries: [entry("home", sameFile)],
+    });
+
+    assert.deepEqual(result.unchanged, [key]);
+    assert.deepEqual(result.changed, []);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await rm(out, { recursive: true, force: true });
+  }
+});

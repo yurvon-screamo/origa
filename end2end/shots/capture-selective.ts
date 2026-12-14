@@ -48,30 +48,26 @@ const LEGACY_IMAGES_RELPATH = "docs/ui-screenshots/images";
 
 /** Lists the frame paths tracked at a base ref, keyed by frame key. */
 function baseFramePaths(repoRoot: string, ref: string): Map<string, string> {
-  const result = spawnSync(
-    "git",
-    [
-      "-C",
-      repoRoot,
-      "ls-tree",
-      "-r",
-      "--name-only",
-      ref,
-      "--",
-      FEATURES_RELPATH,
-    ],
-    { maxBuffer: 64 * 1024 * 1024, encoding: "utf-8" },
-  );
-  if (result.status !== 0) {
-    throw new Error(
-      `git ls-tree ${ref} failed: ${String(result.stderr ?? "").trim()}`,
-    );
-  }
   const paths = new Map<string, string>();
-  for (const line of result.stdout.split("\n")) {
-    if (!line.endsWith(".png")) continue;
-    const base = line.split("/").pop() as string;
-    paths.set(base.replace(/\.png$/, ""), line);
+  for (const dir of [FEATURES_RELPATH, LEGACY_IMAGES_RELPATH]) {
+    const result = spawnSync(
+      "git",
+      ["-C", repoRoot, "ls-tree", "-r", "--name-only", ref, "--", dir],
+      { maxBuffer: 64 * 1024 * 1024, encoding: "utf-8" },
+    );
+    if (result.status !== 0) {
+      // A base predating the directory simply has no frames there.
+      if (String(result.stderr ?? "").includes("Not a valid object name")) continue;
+      throw new Error(
+        `git ls-tree ${ref} failed: ${String(result.stderr ?? "").trim()}`,
+      );
+    }
+    for (const line of result.stdout.split("\n")) {
+      if (!line.endsWith(".png")) continue;
+      const base = line.split("/").pop() as string;
+      const key = base.replace(/\.png$/, "");
+      if (!paths.has(key)) paths.set(key, line);
+    }
   }
   return paths;
 }
