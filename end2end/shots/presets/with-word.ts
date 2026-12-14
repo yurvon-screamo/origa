@@ -4,9 +4,8 @@ import { WordsPage } from "../../pages/words.page.ts";
 import { fresh } from "./fresh.ts";
 import type { PresetContext } from "./index.ts";
 
-/** The word of the demo profile. The trailing 中 exercises the
- *  uwuwu#2450 pinned reading (ちゅう) in words-add preview frames. */
-const DEMO_WORD = "私は本を読みます。中";
+/** The word of the demo profile. */
+const DEMO_WORD = "私は本を読みます";
 
 /**
  * Add one word through the UI so the app writes a valid Vocabulary card.
