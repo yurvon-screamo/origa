@@ -43,11 +43,18 @@ export interface ShotManifest {
 /**
  * Harness-attested facts bound to the pixels, not to the JSON manifest.
  * Both fields have an independent counterpart at verification time.
+ *
+ * `sourceDigest` (uwuwu#2501) is present only on frames scoped by a named
+ * viewport outside the default pair: the carrier digest of the frame's
+ * inventory row at capture time. It lives in the stamp so it survives the
+ * PNG rename of the documentation migration; the store gate cuts the
+ * proof chunk out of its pixel digest, so the field moves nothing there.
  */
 export interface ShotProof {
   schema: 1;
   commit: string;
   screen: string;
+  sourceDigest?: string;
 }
 
 const PROOF_KEYWORD = "origa-proof";
@@ -92,7 +99,10 @@ function isProof(value: unknown): value is ShotProof {
     typeof proof.commit === "string" &&
     proof.commit !== "" &&
     typeof proof.screen === "string" &&
-    proof.screen !== ""
+    proof.screen !== "" &&
+    (proof.sourceDigest === undefined ||
+      (typeof proof.sourceDigest === "string" &&
+        /^[0-9a-f]{64}$/.test(proof.sourceDigest)))
   );
 }
 

@@ -243,6 +243,10 @@ mod tests {
 大人|おとな|0-1:おとな
 大人|だいじん|0-1:だいじん
 指|ゆび|0:ゆび
+本|もと|0:もと
+本|ほん|0:ほん
+数|しばしば|0:しばしば
+数|かず|0:かず
 ";
         let _ = crate::dictionary::furigana_dict::init_furigana_dict(content);
     }
@@ -516,6 +520,30 @@ mod tests {
     }
 
     #[test]
+    fn resolve_single_word_table_does_not_override_sentence_hint() {
+        // Surface separation (uwuwu#2423): the single-word preferred
+        // ほん for 本 must not leak into the sentence path — a token
+        // whose context hint reads もと keeps もと here, while the
+        // single-word resolver serves ほん (pinned in furigana.rs).
+        let dict = fixture_dict("本|もと|0:もと\n本|ほん|0:ほん\n");
+        let span = resolve_annotation(single("本", "本", Some("モト")), &dict);
+
+        assert_eq!(span.reading.as_deref(), Some("もと"));
+    }
+
+    #[test]
+    fn resolve_2450_single_word_table_does_not_override_sentence_hint() {
+        // Surface separation (uwuwu#2450): the proven-class row ちゅう for
+        // 中 must not leak into the sentence path — a token whose context
+        // hint reads なか keeps なか here, while the single-word resolver
+        // serves ちゅう (pinned in furigana.rs).
+        let dict = fixture_dict("中|なか|0:なか\n中|ちゅう|0:ちゅう\n");
+        let span = resolve_annotation(single("中", "中", Some("ナカ")), &dict);
+
+        assert_eq!(span.reading.as_deref(), Some("なか"));
+    }
+
+    #[test]
     fn resolve_merged_without_match_renders_concatenated_hint_over_group() {
         // 今日は merged against the greeting entry こんにちは: constituent
         // hints キョウ+ハ do not match it, so the concatenated hint renders
@@ -659,7 +687,7 @@ mod tests {
 
         // Assert: in a sentence the tokenizer hint アス picks the あす
         // entry over the frequency-first あした (uwuwu#2259 step 2a); the
-        // single-word path keeps あした (pinned at preferred_entry).
+        // single-word path keeps あした (pinned at the single-word resolver).
         let ashita = spans.iter().find(|s| s.text == "明日").expect("明日 span");
         assert_eq!(ashita.reading.as_deref(), Some("あす"));
     }
