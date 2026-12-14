@@ -125,7 +125,10 @@ export function parseShotCalls(text: string): ShotCall[] {
  * Marker tokens of a row: the marker of every shot whose screen the row
  * claims (prefix patterns via matchesScreen, the bare "*" via all shots).
  */
-export function markersForRow(row: CoverageRow, scenarioText: string): string[] {
+export function markersForRow(
+  row: CoverageRow,
+  scenarioText: string,
+): string[] {
   const calls = parseShotCalls(scenarioText);
   const tokens = new Set<string>();
   for (const call of calls) {
@@ -203,7 +206,9 @@ export async function sharedInputs(root: string): Promise<string[]> {
 function descriptorBlock(text: string, scenario: string): string | null {
   const escaped = scenario.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const match = text.search(
-    new RegExp(`(?:^|\\n)\\s*(?:"${escaped}"|'${escaped}'|${escaped})\\s*:\\s*\\{`),
+    new RegExp(
+      `(?:^|\\n)\\s*(?:"${escaped}"|'${escaped}'|${escaped})\\s*:\\s*\\{`,
+    ),
   );
   if (match < 0) return null;
   const start = text.indexOf("{", match);
@@ -225,7 +230,10 @@ function descriptorBlock(text: string, scenario: string): string | null {
   return null;
 }
 
-async function presetRelpath(root: string, scenario: string): Promise<string | null> {
+async function presetRelpath(
+  root: string,
+  scenario: string,
+): Promise<string | null> {
   const text = await readText(root, "end2end/shots/catalog.ts");
   if (text === null) return null;
   const block = descriptorBlock(text, scenario);
@@ -292,40 +300,48 @@ function isPlatformInput(rel: string): boolean {
  * of the found files, shared visual roots, platform visual inputs and
  * the harness closure (store starts + CLI + scenario + preset).
  */
-export async function rowCarriers(
+async function tokenCarriers(
   root: string,
   row: CoverageRow,
-): Promise<string[]> {
-  const carriers = new Set<string>();
-
+  carriers: Set<string>,
+): Promise<void> {
   const srcFiles = (await walk(root, "origa_ui/src")).filter(
     (rel) => rel.endsWith(".rs") && !isTestClass(rel),
   );
   const scenarioText = row.scenario
-    ? (await readText(root, `${SCENARIO_DIR}/${row.scenario}.ts`)) ?? ""
+    ? ((await readText(root, `${SCENARIO_DIR}/${row.scenario}.ts`)) ?? "")
     : "";
   const tokens = [
     row.source,
     ...markersForRow(row, scenarioText),
     ...screenTokens(row),
   ].filter((token) => token !== "");
+  const needles = tokens.map((token) => Buffer.from(token, "utf-8"));
   const tokenFiles: string[] = [];
   for (const rel of srcFiles) {
     const bytes = await readFile(join(root, rel)).catch(() => null);
     if (bytes === null) continue;
-    if (tokens.some((token) => bytes.includes(Buffer.from(token, "utf-8")))) {
+    if (needles.some((needle) => bytes.includes(needle))) {
       tokenFiles.push(rel);
       carriers.add(rel);
     }
   }
   for (const rel of tokenFiles) {
-    const dir = posix(dirname(rel));
-    for (const child of await walk(root, dir)) {
+    for (const child of await walk(root, posix(dirname(rel)))) {
       if (!isTestClass(child)) carriers.add(child);
     }
   }
-  for (const shared of ["origa_ui/src/ui_components", "origa_ui/src/pages/shared"]) {
-    for (const rel of await walk(root, shared)) carriers.add(rel);
+}
+
+async function platformCarriers(
+  root: string,
+  carriers: Set<string>,
+): Promise<void> {
+  for (const dir of [
+    "origa_ui/src/ui_components",
+    "origa_ui/src/pages/shared",
+  ]) {
+    for (const rel of await walk(root, dir)) carriers.add(rel);
   }
   for (const rel of await walk(root, "origa_ui")) {
     if (isPlatformInput(rel)) carriers.add(rel);
@@ -333,6 +349,13 @@ export async function rowCarriers(
   for (const rel of await walk(root, "origa")) {
     if (isPlatformInput(rel)) carriers.add(rel);
   }
+}
+
+async function harnessCarriers(
+  root: string,
+  row: CoverageRow,
+  carriers: Set<string>,
+): Promise<void> {
   const starts = new Set<string>(await sharedInputs(root));
   starts.add(CLI);
   if (row.scenario) {
@@ -343,6 +366,16 @@ export async function rowCarriers(
   for (const rel of await importClosure(root, [...starts])) {
     if (!rel.endsWith(".test.ts")) carriers.add(rel);
   }
+}
+
+export async function rowCarriers(
+  root: string,
+  row: CoverageRow,
+): Promise<string[]> {
+  const carriers = new Set<string>();
+  await tokenCarriers(root, row, carriers);
+  await platformCarriers(root, carriers);
+  await harnessCarriers(root, row, carriers);
   return [...carriers].sort();
 }
 

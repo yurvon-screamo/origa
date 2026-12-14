@@ -37,6 +37,21 @@ export interface SinkOptions {
 
 const MARKER_TIMEOUT = 15_000;
 
+/** Stamps provenance into a capture; scoped frames also carry their row digest. */
+async function stampedFrame(
+  captured: Buffer,
+  options: SinkOptions,
+  screen: string,
+): Promise<Buffer> {
+  const sourceDigest = (await options.sourceDigestFor?.(screen)) ?? undefined;
+  return stampProof(captured, {
+    schema: 1,
+    commit: options.commit,
+    screen,
+    ...(sourceDigest === undefined ? {} : { sourceDigest }),
+  });
+}
+
 interface EntryFacts {
   name: string;
   fullPage: boolean;
@@ -151,14 +166,7 @@ export function createSink(page: Page, options: SinkOptions): ShotSink {
         animations: "disabled",
         fullPage,
       });
-      const sourceDigest =
-        (await options.sourceDigestFor?.(name)) ?? undefined;
-      const stamped = stampProof(captured, {
-        schema: 1,
-        commit: options.commit,
-        screen: name,
-        ...(sourceDigest === undefined ? {} : { sourceDigest }),
-      });
+      const stamped = await stampedFrame(captured, options, name);
       await writeFile(file, stamped);
       const size = readPngSize(stamped);
       const entry = baseEntry({

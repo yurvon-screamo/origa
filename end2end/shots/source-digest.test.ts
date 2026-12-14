@@ -106,10 +106,12 @@ async function fixtureTree(t: TestContext): Promise<string> {
     ].join("\n"),
     "end2end/shots/scenarios/simple-page.ts": "export const wait = 1;\n",
     "end2end/shots/scenarios/index.ts": 'import "./feedback-form.ts";\n',
-    "end2end/shots/presets/due-corpus.ts": 'import { h } from "./due-helper.ts";\nexport const h;\n',
+    "end2end/shots/presets/due-corpus.ts":
+      'import { h } from "./due-helper.ts";\nexport const h;\n',
     "end2end/shots/presets/due-helper.ts": "export const h = 1;\n",
     "end2end/shots/presets/fresh.ts": "export const fresh = 1;\n",
-    "end2end/shots/presets/registry.ts": 'import { y } from "./only-via-barrel.ts";\nexport const y;\n',
+    "end2end/shots/presets/registry.ts":
+      'import { y } from "./only-via-barrel.ts";\nexport const y;\n',
     "end2end/shots/presets/only-via-barrel.ts": "export const y = 1;\n",
     "end2end/shots/session.ts":
       'import { s } from "./session-helper.ts";\nimport "./session-helper.test.ts";\nexport const s;\n',
@@ -134,9 +136,7 @@ async function digestAfter(
 ): Promise<string> {
   const before = await sourceDigestForRow(root, row);
   await put(root, rel, content);
-  return before === (await sourceDigestForRow(root, row))
-    ? before
-    : "changed";
+  return before === (await sourceDigestForRow(root, row)) ? before : "changed";
 }
 
 test("frame scope is per frame: tag outside the pair and carried by the row", () => {
@@ -154,12 +154,7 @@ test("frame scope is per frame: tag outside the pair and carried by the row", ()
     SECOND_ROW.id,
   );
   assert.equal(
-    scopedRowForFrame(
-      [SECOND_ROW],
-      "second-form",
-      "second-screen",
-      "desktop",
-    ),
+    scopedRowForFrame([SECOND_ROW], "second-form", "second-screen", "desktop"),
     null,
   );
 });
@@ -189,14 +184,26 @@ test("markers attribute by matchesScreen, prefix patterns and the bare wildcard"
 test("every carrier channel reddens the digest, non-carriers do not", async (t) => {
   const cases: Array<[string, string, boolean]> = [
     ["origa_ui/src/feedback/mod.rs", "changed source token\n", true],
-    ["origa_ui/src/pages/lesson/header.rs", "lesson-report-btn changed\n", true],
-    ["origa_ui/src/ui_components/feedback_modal.rs", "feedback-modal changed\n", true],
+    [
+      "origa_ui/src/pages/lesson/header.rs",
+      "lesson-report-btn changed\n",
+      true,
+    ],
+    [
+      "origa_ui/src/ui_components/feedback_modal.rs",
+      "feedback-modal changed\n",
+      true,
+    ],
     ["origa_ui/src/feedback/sink.rs", "tree sibling changed\n", true],
     ["origa_ui/src/ui_components/modal.rs", "shared root changed\n", true],
     ["origa_ui/build.rs", "platform build changed\n", true],
     ["origa_ui/index.html", "platform html changed\n", true],
     ["origa/src/lib.rs", "core changed\n", true],
-    ["end2end/shots/scenarios/simple-page.ts", "scenario import changed\n", true],
+    [
+      "end2end/shots/scenarios/simple-page.ts",
+      "scenario import changed\n",
+      true,
+    ],
     ["end2end/shots/presets/due-helper.ts", "preset import changed\n", true],
     ["end2end/shots/session-helper.ts", "shared import changed\n", true],
     ["end2end/shots/custom-shared.ts", "store shared changed\n", true],
@@ -204,7 +211,11 @@ test("every carrier channel reddens the digest, non-carriers do not", async (t) 
     ["origa_ui/src/pages/lesson/header_tests.rs", "tests changed\n", false],
     ["origa/tests/core_test.rs", "core test changed\n", false],
     ["origa_ui/src/unrelated.rs", "unrelated changed\n", false],
-    ["end2end/shots/presets/only-via-barrel.ts", "barrel-only changed\n", false],
+    [
+      "end2end/shots/presets/only-via-barrel.ts",
+      "barrel-only changed\n",
+      false,
+    ],
     ["end2end/shots/session-helper.test.ts", "unit test changed\n", false],
   ];
   for (const [rel, content, reddens] of cases) {
@@ -293,7 +304,11 @@ test("the gate is green with a matching digest and red stale or missing", async 
     screen: "feedback-modal-subject",
     sourceDigest: digest,
   });
-  const goodReport = await checkDelivery(good.registry, good.framesDir, options);
+  const goodReport = await checkDelivery(
+    good.registry,
+    good.framesDir,
+    options,
+  );
   assert.deepEqual(goodReport.problems, []);
 
   const missing = await gateFixture(t, root, {
@@ -321,7 +336,11 @@ test("the gate is green with a matching digest and red stale or missing", async 
     screen: "feedback-modal-subject",
     sourceDigest: "0".repeat(64),
   });
-  const staleReport = await checkDelivery(stale.registry, stale.framesDir, options);
+  const staleReport = await checkDelivery(
+    stale.registry,
+    stale.framesDir,
+    options,
+  );
   assert.ok(
     staleReport.problems.some((problem) =>
       /source digest stale for row variation:feedback-form \[mobile-short\]/.test(
@@ -337,7 +356,9 @@ test("the gate is green with a matching digest and red stale or missing", async 
     options,
   );
   assert.ok(
-    legacyReport.problems.some((problem) => /source digest missing/.test(problem)),
+    legacyReport.problems.some((problem) =>
+      /source digest missing/.test(problem),
+    ),
   );
 });
 
@@ -363,19 +384,23 @@ test("a carrier edit after capture reddens the live gate naming the row", async 
   );
 });
 
-test("the committed scoped frames carry a current digest", { timeout: 120_000 }, async (t) => {
-  const registry = await readRegistry(
-    join(repoRoot, "docs/ui-screenshots/shots"),
-  );
-  const report = await checkDelivery(
-    registry,
-    join(repoRoot, "docs/ui-screenshots/images"),
-    { repoRoot },
-  );
-  const scoped = report.problems.filter((problem) =>
-    problem.startsWith("source digest"),
-  );
-  t.diagnostic(`scoped problems: ${scoped.length}`);
-  assert.deepEqual(scoped, []);
-  assert.ok(inventory.some((row) => frameInScope(row, "mobile-short")));
-});
+test(
+  "the committed scoped frames carry a current digest",
+  { timeout: 120_000 },
+  async (t) => {
+    const registry = await readRegistry(
+      join(repoRoot, "docs/ui-screenshots/shots"),
+    );
+    const report = await checkDelivery(
+      registry,
+      join(repoRoot, "docs/ui-screenshots/images"),
+      { repoRoot },
+    );
+    const scoped = report.problems.filter((problem) =>
+      problem.startsWith("source digest"),
+    );
+    t.diagnostic(`scoped problems: ${scoped.length}`);
+    assert.deepEqual(scoped, []);
+    assert.ok(inventory.some((row) => frameInScope(row, "mobile-short")));
+  },
+);

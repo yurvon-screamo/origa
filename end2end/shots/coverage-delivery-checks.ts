@@ -11,10 +11,7 @@ import {
   type ShotProof,
 } from "./manifest.ts";
 import type { RegistryShot } from "./registry.ts";
-import {
-  extraViewports,
-  sourceDigestForRow,
-} from "./source-digest.ts";
+import { extraViewports, sourceDigestForRow } from "./source-digest.ts";
 import type { CoverageRow } from "./coverage-types.ts";
 import { VIEWPORTS, type ViewportTag } from "./viewports.ts";
 
@@ -185,6 +182,62 @@ function cureCommand(row: CoverageRow, viewport: ViewportTag): string {
  * equal to the digest recomputed from the current tree. Missing, legacy
  * or stale stamps are red with the row, tag and frame named — fail closed.
  */
+/** Proof of a delivered frame; undefined when the frame or stamp is already red above. */
+async function frameProof(
+  framesDir: string,
+  name: string,
+): Promise<ShotProof | null | undefined> {
+  let png: Buffer;
+  try {
+    png = await readFile(join(framesDir, name));
+  } catch {
+    return undefined;
+  }
+  try {
+    return readProof(png);
+  } catch {
+    return undefined;
+  }
+}
+
+interface ScopedFrameInput {
+  readonly registry: readonly RegistryShot[];
+  readonly framesDir: string;
+  readonly row: CoverageRow;
+  readonly viewport: ViewportTag;
+  readonly screen: string;
+  readonly expected: string;
+  readonly problems: string[];
+}
+
+async function checkScopedFrame(input: ScopedFrameInput): Promise<void> {
+  const { registry, framesDir, row, viewport, screen, expected, problems } =
+    input;
+  const entry = registry.find(
+    (candidate) =>
+      candidate.scenario === row.scenario &&
+      candidate.viewport === viewport &&
+      candidate.locale === "ru-RU" &&
+      matchesScreen(screen, candidate.screen),
+  );
+  if (!entry) return;
+  const name = imageName(entry);
+  const proof = await frameProof(framesDir, name);
+  if (proof === undefined) return;
+  const verdict =
+    proof?.sourceDigest === undefined
+      ? "missing"
+      : proof.sourceDigest !== expected
+        ? "stale"
+        : null;
+  if (verdict !== null) {
+    problems.push(
+      `source digest ${verdict} for row ${row.id} [${viewport}] ` +
+        `frame ${name}: ${cureCommand(row, viewport)}`,
+    );
+  }
+}
+
 async function checkSourceDigests(
   registry: readonly RegistryShot[],
   framesDir: string,
@@ -199,38 +252,15 @@ async function checkSourceDigests(
     const expected = await sourceDigestForRow(root, row);
     for (const viewport of extras) {
       for (const screen of row.screens) {
-        const entry = registry.find(
-          (candidate) =>
-            candidate.scenario === row.scenario &&
-            candidate.viewport === viewport &&
-            candidate.locale === "ru-RU" &&
-            matchesScreen(screen, candidate.screen),
-        );
-        if (!entry) continue;
-        const name = imageName(entry);
-        let png: Buffer;
-        try {
-          png = await readFile(join(framesDir, name));
-        } catch {
-          continue; // the missing PNG is already red above
-        }
-        let proof: ShotProof | null;
-        try {
-          proof = readProof(png);
-        } catch {
-          continue; // the corrupt stamp is already red above
-        }
-        if (proof?.sourceDigest === undefined) {
-          problems.push(
-            `source digest missing for row ${row.id} [${viewport}] ` +
-              `frame ${name}: ${cureCommand(row, viewport)}`,
-          );
-        } else if (proof.sourceDigest !== expected) {
-          problems.push(
-            `source digest stale for row ${row.id} [${viewport}] ` +
-              `frame ${name}: ${cureCommand(row, viewport)}`,
-          );
-        }
+        await checkScopedFrame({
+          registry,
+          framesDir,
+          row,
+          viewport,
+          screen,
+          expected,
+          problems,
+        });
       }
     }
   }
