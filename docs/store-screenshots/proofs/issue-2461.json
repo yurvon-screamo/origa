@@ -1,169 +1,169 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "04e12117eee007180d948ac7b9c3cc54cf66a2b5",
-  "baseCommit": "0c5efcaa68d258203dfdf1d18ec4dedb58118b83",
-  "capturedAt": "2026-12-14T03:22:06.793Z",
+  "captureCommit": "3d677ca1a880e2bb138406eeb5023007fbd42c39",
+  "baseCommit": "552084e1ff2589dcefcad6b8e80cb5d7c171d15d",
+  "capturedAt": "2026-12-14T03:59:28.088Z",
   "frames": {
     "grammar-page--grid-full--desktop--ru-RU": {
-      "changed": true,
-      "pixelDigest": "8ed3f369906610539dec497baa869ae2f1af6fa2c008218ab1c771fb59e168f9"
+      "changed": false,
+      "pixelDigest": "b89448f83eecf04bb1815f76169f4346e235b6ec769a48887fa604c6076f1598"
     },
     "grammar-page--grid-full--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "1d722b67101cc5903ef21f1e3c78a6a87fb120d53a58314cb62cf100bfd439e4"
+      "changed": false,
+      "pixelDigest": "e6a6fedc761f43bb1254ac38cde11af57943205b3573ceb52407570c1e97b4dd"
     },
     "grammar-page--grid-viewport--desktop--ru-RU": {
-      "changed": true,
-      "pixelDigest": "8ed3f369906610539dec497baa869ae2f1af6fa2c008218ab1c771fb59e168f9"
+      "changed": false,
+      "pixelDigest": "b89448f83eecf04bb1815f76169f4346e235b6ec769a48887fa604c6076f1598"
     },
     "grammar-page--grid-viewport--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "1a08882d0ccbb92bc693d089b9929f86974b74ac9973efe64f953a8b37b80110"
+      "changed": false,
+      "pixelDigest": "d5ac43178b0862294dbdc7a7270e88032faf72c4a5c684f736e02a74c78619a8"
     },
     "home--home--desktop--ru-RU": {
-      "changed": true,
-      "pixelDigest": "c46307f133650ae59c067570cff3adc9161ae1571f8e70012209001a656e9f86"
+      "changed": false,
+      "pixelDigest": "9365e768bd3471fa853b07f4d4c86999cbf6ad23aff20ee0f6e47e8c887a9629"
     },
     "home--home--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "acce34a291f15b4fde5873c3c3f3b080e12cc78ce591afe265a2499cbb6ca8d9"
+      "changed": false,
+      "pixelDigest": "e1869808abad427fdbb9b10c9696b0b6c60e233ed65b6a4c68de53c4a7336884"
     },
     "kanji--kanji-add-drawer--desktop--ru-RU": {
-      "changed": true,
-      "pixelDigest": "73b9eca78df905809694a8c0807c20b366a1d5de43e9dac5bdac24c6fae96dad"
+      "changed": false,
+      "pixelDigest": "6136c6ba3fb800f4216c17b35309c42e513b9e32e2e5a3ff84b04d2a00a22021"
     },
     "kanji--kanji-add-drawer--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "ffe94e1ed66d141a1ac93fff5e4f23ac456d921d868b6f3115a641d94bfe4be3"
+      "changed": false,
+      "pixelDigest": "59958297c3c12ea377b248888a852067aa3f7410c124ed5f1c7b2e88a4ecc703"
     },
     "kanji--kanji-detail-overview--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "9fa19a89f0b55ea45e61268b1d498ddf8a7f9c38ac26730dbb14b9874dcf89bd"
+      "changed": false,
+      "pixelDigest": "2a4cf69f769245f142b0a96494204801c9e2d266cd02dfa9d86ac25393b3b26a"
     },
     "kanji--kanji-detail-tabs--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "62fe3762b5feebf7d8b0a21cfa5e7d9fa8afb163c23c9b1d766affc06b9a85cd"
+      "changed": false,
+      "pixelDigest": "0fdf195db8a4a70200976d1052464f1784aa1cdfb1b4778ef5775e843c896996"
     },
     "kanji--kanji-list--desktop--ru-RU": {
-      "changed": true,
-      "pixelDigest": "e55012025bf044a95ea4629340d5159a996b8d1e01201f08f0319ee0b6b69039"
+      "changed": false,
+      "pixelDigest": "c325604a9857382499f2524d0aa442455d86de69c722170100487bd513ef62a6"
     },
     "kanji--kanji-list--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "9111204d44c6074a85ae87bbe28ef11d0f1c19cb41cb1b03b6abf83ab2b980b4"
+      "changed": false,
+      "pixelDigest": "0d64b12c15beb71e97cd46b422f955fcff1aa21be9a87c192766cc669b45c0b9"
     },
     "lesson-example--acquaintance-example--desktop--ru-RU": {
-      "changed": true,
-      "pixelDigest": "1f194323482d8b6f2ca237656c7c25fa1c7e588b26a657cf548a3ce3c23bf4c2"
+      "changed": false,
+      "pixelDigest": "7e0acabd8be1b6a20e79002813891908db7e6e51dee0561e8b1fc648fa7426bc"
     },
     "lesson-example--acquaintance-example--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "342930dc1191c407819bd81db1af5dc88b0861375dea76763aeee8c4600afaca"
+      "changed": false,
+      "pixelDigest": "00778594323f2d31e60b86a5f90e35c8c3826be32a6da9bf608794577ae6e44f"
     },
     "onboarding-steps--step-apps--desktop--ru-RU": {
-      "changed": true,
-      "pixelDigest": "571210b98badb5387250e346f1fb6781781293767b0ac4dc7b33f490334e6ea2"
+      "changed": false,
+      "pixelDigest": "793a3da27620e65d6a16352b70aac6c079c413ecebca0369af9f139e37c2ab3e"
     },
     "onboarding-steps--step-apps--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "5423c1af2041eef837e27af452c8cab9e0cd29b7e4740ac0d7467af5f1db656f"
+      "changed": false,
+      "pixelDigest": "a9df3e5c3ceaf631097ac352846401d671541e16eba6a1510c2ee76f0de8ad24"
     },
     "onboarding-steps--step-intro--desktop--ru-RU": {
-      "changed": true,
-      "pixelDigest": "1b26f1f1aeffdb55d28d1683627fe7401d9b8e0a61582a077e0332f1ee106a3d"
+      "changed": false,
+      "pixelDigest": "90c5b6bbe3ddfe2147b58b903d0a2f203e8616e802e5e542cd172c786298132c"
     },
     "onboarding-steps--step-intro--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "8551a39b21fe78db9855e86975e82f41d809c4d23651fe7ccec183b08aaf3300"
+      "changed": false,
+      "pixelDigest": "49dec0486efd94fc633740e54e1918b1fb4f7f1d0633f999fb13a6019ab3a708"
     },
     "onboarding-steps--step-jlpt--desktop--ru-RU": {
-      "changed": true,
-      "pixelDigest": "f51af17ebc9aab2e6ac514268e1c436be2cc78a69966ea3f479cf1f20fc6e175"
+      "changed": false,
+      "pixelDigest": "eaf71162f65079816c01fd51c37bbece4e19701b25bf7dfba0b3d5db2d010b80"
     },
     "onboarding-steps--step-jlpt--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "6a1c9cab0f74a7cffe281d845742a5342a52f142a1466c5147479f643bfdf63c"
+      "changed": false,
+      "pixelDigest": "8f3420a924c0763ff31ac62ce9f863208dffda1543e52ea27d0d26169997b4a3"
     },
     "onboarding-steps--step-load--desktop--ru-RU": {
-      "changed": true,
-      "pixelDigest": "d02f4b751495ea7d70923a993ad75ce80edc519bf6078d523364458de2245789"
+      "changed": false,
+      "pixelDigest": "5ce5711c927a06c80f486a1c4b11a240f88b8bb004638ea59cbbd88d9fe02cdf"
     },
     "onboarding-steps--step-load--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "54c2b315afaf13d7b60a5c6b206ed342c0e56d266dcdcfbc32b9f600bafe91cd"
+      "changed": false,
+      "pixelDigest": "8188d55ff20660b199e9643d8403a2725a70abc853d75f91db5fa2490191fcaf"
     },
     "onboarding-steps--step-progress--desktop--ru-RU": {
-      "changed": true,
-      "pixelDigest": "529a6e781761f87db254e410547add37c24927862e5918555e001c18b2aca286"
+      "changed": false,
+      "pixelDigest": "3588d0545f00d2c0892271d823fb7c70d1848033e692321ad88f981f62eabff0"
     },
     "onboarding-steps--step-progress--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "736219f311d01405207d646d0546705539e729deb498ce77e741f2105ff6d832"
+      "changed": false,
+      "pixelDigest": "0c9a9921f1580abc500102cb79869ee6a97a6ee7638325ba9d0bfe4091646400"
     },
     "onboarding-steps--step-summary--desktop--ru-RU": {
-      "changed": true,
-      "pixelDigest": "11c054c73c815c181f9effe5d87054bd746eb158dbb421962502c86000d81621"
+      "changed": false,
+      "pixelDigest": "12208180a9689b9439d7629a40ea29fccab4a941c08baa70394ec054a0cb40bb"
     },
     "onboarding-steps--step-summary--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "941027dd53f7acc8acb64039b00ed53827f4735e28e1b07bc654bea10ae1ae28"
+      "changed": false,
+      "pixelDigest": "f5efe494156ebfa2b8db6694751ac74450e9c0a6ae65361e9e30ffe36d8df039"
     },
     "sets--sets-filters--desktop--ru-RU": {
-      "changed": true,
-      "pixelDigest": "467cf6c50e3a622bec4efa8931a7a3a934bda14611b0d267d15c881af4ffe494"
+      "changed": false,
+      "pixelDigest": "ca47bb9034f2f20126d1a3f1914484d772e33b5910bb69ed06ae8641e7c69fd5"
     },
     "sets--sets-filters--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "f584ee40835b1e7a6de657f5c8ffbabe94847eacded3249caefbfcd1059e91a1"
+      "changed": false,
+      "pixelDigest": "1ba9d58e627d012a88f8197d7e3a8381c9ae5b17e6304209a1010a1bdaafd3bd"
     },
     "sets--sets-import-found--desktop--ru-RU": {
-      "changed": true,
-      "pixelDigest": "ee8947c7449f584cfcc6e95348a868825c0959aaa786fdbc0fadf09c68c3b9f7"
+      "changed": false,
+      "pixelDigest": "0dda616e941e4cfa2a5cba400cf229bb69c565da63756d947c0daff42c0c287a"
     },
     "sets--sets-import-found--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "6043b83e74403a28c91aa64b73bd80e73c9117b0a56b4d5615f0655db7002f84"
+      "changed": false,
+      "pixelDigest": "8318e35fc1c8b45073597631f265d028cac6fa0bbc2cc00b1b14e4838c1fa3a7"
     },
     "sets--sets-list--desktop--ru-RU": {
-      "changed": true,
-      "pixelDigest": "ecc2d60b7aaf02a55ba67584839b022f69139ea64c11e503603454f0f467ddfa"
+      "changed": false,
+      "pixelDigest": "aed2f139a325e93e0fb12de3d1ffaffc3cb30b0451fabebbfb2dd7b7dcb239e7"
     },
     "sets--sets-list--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "6dd47f1c5b04cc25f3ec6b2fb36ec35c276e52fa1e593f1debdc894d18f375ed"
+      "changed": false,
+      "pixelDigest": "5a9422a117ce8b01fe5ada2f925629b357d982b132b85a9b8fdfc2bd96566d4a"
     },
     "words--words--desktop--en-US": {
-      "changed": true,
-      "pixelDigest": "4c5355e2eda00ac21e9c60fc9ca616c526049a63b8bd498100b2de17cc73e927"
+      "changed": false,
+      "pixelDigest": "8e99c41f2156dd5b97acbb8828a3910ac93f7d638b6287d9d270ee2155e08397"
     },
     "words--words--desktop--ru-RU": {
-      "changed": true,
-      "pixelDigest": "16d6e6b5148cb3d50e977c446a6ed7a4be539734baddf038393ba1293cf7d3f2"
+      "changed": false,
+      "pixelDigest": "d88dbfbc1ad87f698ba8380ac9e8f0f4acb6dad79de4dd5f6acff1e7b7fea8af"
     },
     "words--words--mobile--en-US": {
       "changed": true,
-      "pixelDigest": "1c0c8620d278641bc3945ab3527ad0c4e1adc324856c68a719881f0da53f7758"
+      "pixelDigest": "22b4ff5e677fd06da28a726f4e7811cb60aaa40627b2317d403e524890c4a9d5"
     },
     "words--words--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "3f2e0812555e6d3fdc97a482308a6207fe9335b519332263e672598e51ad4b4d"
+      "changed": false,
+      "pixelDigest": "9de86e95367eccb8381a7a64bf47e4d9bc0860c7e34530ce4baf3547fb796af6"
     },
     "words--words-full--desktop--en-US": {
-      "changed": true,
-      "pixelDigest": "4c5355e2eda00ac21e9c60fc9ca616c526049a63b8bd498100b2de17cc73e927"
+      "changed": false,
+      "pixelDigest": "8e99c41f2156dd5b97acbb8828a3910ac93f7d638b6287d9d270ee2155e08397"
     },
     "words--words-full--desktop--ru-RU": {
-      "changed": true,
-      "pixelDigest": "16d6e6b5148cb3d50e977c446a6ed7a4be539734baddf038393ba1293cf7d3f2"
+      "changed": false,
+      "pixelDigest": "d88dbfbc1ad87f698ba8380ac9e8f0f4acb6dad79de4dd5f6acff1e7b7fea8af"
     },
     "words--words-full--mobile--en-US": {
       "changed": true,
-      "pixelDigest": "d6090f2fa6279870869eeece7a8eec15fa2e8b9c0eff7e758fdd1e249cd98fef"
+      "pixelDigest": "22b4ff5e677fd06da28a726f4e7811cb60aaa40627b2317d403e524890c4a9d5"
     },
     "words--words-full--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "fdb235f4a15f4df379ddd4b32ed2f45d385c2052a5d60da462fae4d21352268e"
+      "changed": false,
+      "pixelDigest": "3e99d03436d86a2e3f1029aefc26e97249bdf9239eb104ff141734ab78e03114"
     }
   }
 }
