@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "9cbce79e44dc022a029a5e0e4c79aad80fcb02ff",
-  "baseCommit": "e9fd8e7eb14cc5a4f81ff412292423dcf58ea1ef",
-  "capturedAt": "2026-12-14T16:12:58.090Z",
+  "captureCommit": "5b9771103dc147ac70c83244c30ae381cefc7cd0",
+  "baseCommit": "5adf4b1ad8ee3473b8b86d0c9d0d9dad8dbba489",
+  "capturedAt": "2026-12-14T17:26:04.767Z",
   "frames": {
     "counters--counters-add-drawer--desktop--ru-RU": {
       "changed": true,
@@ -23,11 +23,11 @@
     },
     "feedback-form--feedback-modal-filled--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "0db167896a087cae169ecb8288ffb53bcbc982f29b83edbe9caf6e1a6159228e"
+      "pixelDigest": "1952735fb7c2b33cef02284a9c85b7c23513bab6a81c6dd6999100b598133606"
     },
     "feedback-form--feedback-modal-filled--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "6c10e19bd3de3610408f4b8993a5b2515679c4cf9888afb96f4d2c891bfc721d"
+      "pixelDigest": "47b6285c7dbe6d1b26145aeeb497f7f2b46fcc32ef3affe6cde5a85938fa574a"
     },
     "feedback-form--feedback-modal-filled--mobile-short--ru-RU": {
       "changed": true,
@@ -35,11 +35,11 @@
     },
     "feedback-form--feedback-modal-focus--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "ec60ed4d72b17ddaa6b1529fa2a12f2a4bf44243d5be42e11255e5a698d937b8"
+      "pixelDigest": "7c8e878889fbf15fc2ddd478dd763e5e7fb7a99222ba9ced4b8416bbd6ed6549"
     },
     "feedback-form--feedback-modal-focus--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "6cb1f82adfaf3cb95aa772ac3bd420057b6d91241d91b05c3ccb6e68239bca49"
+      "pixelDigest": "8a00de639f95ce03227c26913d136f5cabf57f9833ce21655ca6313d337e6bdb"
     },
     "feedback-form--feedback-modal-focus--mobile-short--ru-RU": {
       "changed": true,
@@ -47,11 +47,11 @@
     },
     "feedback-form--feedback-modal-reasons--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "c555056614befefacf350b9d3bb3f63aabcd85a3cf63b33233d7c8ce5b56378e"
+      "pixelDigest": "2774114bb0f270fa9a1ee19922d3935ec16b302b10f102e3d6a5bc8a15229c0b"
     },
     "feedback-form--feedback-modal-reasons--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "8b503277df4d6773cc2f2717db2dc26eb391b051fb6374c44cecb26513da8904"
+      "pixelDigest": "c9bae8be8fa42e3e7a98ce21489b8ec4438e587b7aaba55370ea2a6a9262950a"
     },
     "feedback-form--feedback-modal-reasons--mobile-short--ru-RU": {
       "changed": true,
@@ -59,27 +59,27 @@
     },
     "feedback-form--feedback-modal-subject--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "353c0e66ef855a7eaaa2d482e2c6066b2888271c4fd9da55fe6188a8a161123d"
+      "pixelDigest": "46270ef39a7aa02cff19d85b50ba9db5d69d310e5d84977fd7481a9013a6fb13"
     },
     "feedback-form--feedback-modal-subject--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "9b70e5b536b7f155ad1a0ba1894fe3db7636b0d24a1602ec6e65566c8193705b"
+      "pixelDigest": "c11a6600144b99480f16b362255beba75cb39e1ba4e377c7100bfca320c4a283"
     },
     "feedback-form--feedback-modal-subject--mobile-short--ru-RU": {
       "changed": true,
-      "pixelDigest": "88dbeaa876c8a36f849232644ae50a287607c5204098e644a73c151d89c6b60b"
+      "pixelDigest": "e723931a4fce8830fc39c4e90015fd2cb809c4ed39d239dbc11c383a980116ee"
     },
     "feedback-form--lesson-header-report-disabled--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "e1c9f379995095e409bc52414cd7d381331f4e42231bd782ab18510bd9f01cca"
+      "pixelDigest": "b0f2664dc7f53800eb01a2a948e60af42cc9df8d6defa10a84212e89abedc850"
     },
     "feedback-form--lesson-header-report-disabled--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "bf3c9dc68b9def40263b3ad5b740025a7005d187108f1b7ef76fbdf9641f3d37"
+      "pixelDigest": "a23427d016c44b541660cf84f47552e8c8daaea1022d0b5d797753d64f7ad1ca"
     },
     "feedback-form--lesson-header-report-disabled--mobile-short--ru-RU": {
       "changed": true,
-      "pixelDigest": "b74755b1813e56d7ffbba3ef3113bfac3133b20075c5640b8819c6602fef3aee"
+      "pixelDigest": "51e050b7af97743cec4dea436dddd474cd10d253499381786bbea5cb34680370"
     },
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": false,
