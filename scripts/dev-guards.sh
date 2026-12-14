@@ -245,9 +245,11 @@ proc_trailbase_verdict() {
 }
 
 # Corpus dir by the serve chain of end2end/shots/config.ts resolveCdnSource:
-# first non-empty of ORIGA_CDN_CACHE_DIR, ORIGA_CDN_DIR, then ~/origa-cdn —
-# an empty string counts as unset at every level (canon origa/src/corpus.rs,
-# ADR-024), then existence decides. Prints the dir and exits 0 when a live
+# first non-empty of ORIGA_CDN_CACHE_DIR, ORIGA_CDN_DIR, then the home level —
+# non-empty HOME, else non-empty USERPROFILE, else the relative origa-cdn
+# (canon origa/src/corpus.rs, ADR-024; an empty string counts as unset at
+# every level, so an empty HOME never yields the root path /origa-cdn) —
+# then existence decides. Prints the dir and exits 0 when a live
 # corpus exists; exits 1 otherwise (content comes from the production CDN —
 # documented, read-only). The exit code IS the predicate for the callers
 # (warn_corpus, guard_e2e, env_check).
@@ -257,8 +259,12 @@ corpus_dir() {
 		_cd_dir=$ORIGA_CDN_CACHE_DIR
 	elif [ -n "${ORIGA_CDN_DIR:-}" ]; then
 		_cd_dir=$ORIGA_CDN_DIR
+	elif [ -n "${HOME:-}" ]; then
+		_cd_dir=$HOME/origa-cdn
+	elif [ -n "${USERPROFILE:-}" ]; then
+		_cd_dir=$USERPROFILE/origa-cdn
 	else
-		_cd_dir=${HOME:-}/origa-cdn
+		_cd_dir=origa-cdn
 	fi
 	if [ -n "$_cd_dir" ] && [ -d "$_cd_dir" ]; then
 		printf '%s\n' "$_cd_dir"

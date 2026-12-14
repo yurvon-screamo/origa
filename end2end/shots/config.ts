@@ -180,7 +180,9 @@ export interface CdnSource {
  * A local corpus wins (same bytes the developer sees): the first non-empty
  * of `ORIGA_CDN_CACHE_DIR`, `ORIGA_CDN_DIR`, then the home default. An empty
  * string counts as unset at every level (canon `origa/src/corpus.rs`,
- * ADR-024). Without a local corpus — a fresh factory worktree has no
+ * ADR-024) — `SHOT_CDN_BASE_URL` included, so both readers of that env
+ * (`resolveCdnSource` and `expectedCdnBaseUrl`) agree on an empty value.
+ * Without a local corpus — a fresh factory worktree has no
  * `cdn/`, it is gitignored — the production CDN serves the content instead.
  * The URL is compiled into the bundle (`build.rs` → `rustc-env`), so it is a
  * build-time decision.
@@ -198,7 +200,7 @@ export function resolveCdnSource(
     };
   }
   return {
-    baseUrl: env.SHOT_CDN_BASE_URL ?? DEFAULT_PROD_CDN_URL,
+    baseUrl: env.SHOT_CDN_BASE_URL || DEFAULT_PROD_CDN_URL,
     cacheDir: null,
     serveLocally: false,
   };
