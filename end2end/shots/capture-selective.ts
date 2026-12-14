@@ -57,7 +57,8 @@ function baseFramePaths(repoRoot: string, ref: string): Map<string, string> {
     );
     if (result.status !== 0) {
       // A base predating the directory simply has no frames there.
-      if (String(result.stderr ?? "").includes("Not a valid object name")) continue;
+      if (String(result.stderr ?? "").includes("Not a valid object name"))
+        continue;
       throw new Error(
         `git ls-tree ${ref} failed: ${String(result.stderr ?? "").trim()}`,
       );
