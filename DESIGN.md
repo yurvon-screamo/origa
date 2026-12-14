@@ -464,8 +464,9 @@ Hover-эффект: псевдо-элемент `::before` с
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  background: var(--bg-paper);
-  border: 1px solid var(--border-dark);
+  /* Поверхность (paper + рамка) — на ::before: transform создаёт
+     stacking context, и фон на самом элементе оказался бы под
+     offset-подложкой ::after (uwuwu#2451). */
   padding: 36px;
   max-width: 640px;
   width: 90%;
