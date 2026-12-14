@@ -40,7 +40,7 @@
       "id": "app-store/iphone-home-ru",
       "store": "app-store",
       "file": "app-store/iphone-home--ru.png",
-      "sha256": "23af5d63cdfc36dfee98eabae2eaa3fbc0f8c4f1abb42360a2f00211e2ad3eef",
+      "sha256": "287ec151c2e7c831a71a15ba9a5886b1e1400813b9c6f9be2c946b4b1be6b21f",
       "bytes": 176630,
       "width": 390,
       "height": 844,
@@ -49,8 +49,8 @@
       "locale": "ru-RU",
       "channel": "app-store-iphone-ru",
       "proof": "stamped",
-      "capturedAt": "2026-12-14T17:18:43.211Z",
-      "commit": "f906e1fa8099c513c4627c4b8ad1a43a5589e43d"
+      "capturedAt": "2026-12-14T18:02:49.011Z",
+      "commit": "74b17dbef6767abec0a07fbb5cbf7b8d9219dd42"
     },
     {
       "id": "app-store/iphone-kanji-ru",
@@ -120,7 +120,7 @@
       "id": "app-store/mac-home-ru",
       "store": "app-store",
       "file": "app-store/mac-home--ru.png",
-      "sha256": "3e7b4592be1dc34db338d18288bcdd07c6592815cc159ee4f35332106b420c56",
+      "sha256": "32c657660e06c198c496ecb6d4c4aba0f201c341a063aadd1807ae995ac40e19",
       "bytes": 352587,
       "width": 1280,
       "height": 800,
@@ -129,8 +129,8 @@
       "locale": "ru-RU",
       "channel": null,
       "proof": "stamped",
-      "capturedAt": "2026-12-14T17:18:32.691Z",
-      "commit": "f906e1fa8099c513c4627c4b8ad1a43a5589e43d"
+      "capturedAt": "2026-12-14T18:02:38.768Z",
+      "commit": "74b17dbef6767abec0a07fbb5cbf7b8d9219dd42"
     },
     {
       "id": "google-play/feature-grammar-ru",
@@ -200,7 +200,7 @@
       "id": "microsoft-store/desktop-home-ru",
       "store": "microsoft-store",
       "file": "microsoft-store/desktop-home--ru.png",
-      "sha256": "3e7b4592be1dc34db338d18288bcdd07c6592815cc159ee4f35332106b420c56",
+      "sha256": "32c657660e06c198c496ecb6d4c4aba0f201c341a063aadd1807ae995ac40e19",
       "bytes": 352587,
       "width": 1280,
       "height": 800,
@@ -209,8 +209,8 @@
       "locale": "ru-RU",
       "channel": null,
       "proof": "stamped",
-      "capturedAt": "2026-12-14T17:18:32.691Z",
-      "commit": "f906e1fa8099c513c4627c4b8ad1a43a5589e43d"
+      "capturedAt": "2026-12-14T18:02:38.768Z",
+      "commit": "74b17dbef6767abec0a07fbb5cbf7b8d9219dd42"
     },
     {
       "id": "microsoft-store/desktop-kanji-ru",
@@ -232,8 +232,8 @@
       "id": "rustore/onboarding-jlpt-ru",
       "store": "rustore",
       "file": "rustore/onboarding-jlpt--ru.png",
-      "sha256": "7edc158f261aa19365ace68510be4ef201c95acecb7fd2240dd867b2943025f1",
-      "bytes": 361287,
+      "sha256": "0561c65df4c861660d2cada0aaafdf851ea5533ceb301a5f676546748bf893e4",
+      "bytes": 361281,
       "width": 390,
       "height": 844,
       "frame": "onboarding-steps--step-jlpt--mobile--ru-RU",
@@ -241,14 +241,14 @@
       "locale": "ru-RU",
       "channel": null,
       "proof": "stamped",
-      "capturedAt": "2026-12-14T17:22:22.058Z",
-      "commit": "f906e1fa8099c513c4627c4b8ad1a43a5589e43d"
+      "capturedAt": "2026-12-13T22:55:45.273Z",
+      "commit": "8ee3278d15bf3c5ef2bb718503d88f9246a923fc"
     },
     {
       "id": "rustore/phone-home-ru",
       "store": "rustore",
       "file": "rustore/phone-home--ru.png",
-      "sha256": "23af5d63cdfc36dfee98eabae2eaa3fbc0f8c4f1abb42360a2f00211e2ad3eef",
+      "sha256": "287ec151c2e7c831a71a15ba9a5886b1e1400813b9c6f9be2c946b4b1be6b21f",
       "bytes": 176630,
       "width": 390,
       "height": 844,
@@ -257,8 +257,8 @@
       "locale": "ru-RU",
       "channel": null,
       "proof": "stamped",
-      "capturedAt": "2026-12-14T17:18:43.211Z",
-      "commit": "f906e1fa8099c513c4627c4b8ad1a43a5589e43d"
+      "capturedAt": "2026-12-14T18:02:49.011Z",
+      "commit": "74b17dbef6767abec0a07fbb5cbf7b8d9219dd42"
     },
     {
       "id": "rustore/sets-ru",
