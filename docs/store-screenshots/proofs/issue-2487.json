@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "c5e6cce4517098f54dae2ba5b3ff2c1825e722eb",
-  "baseCommit": "005343ad0f6881db78ef46a7371775ce5bdec7f2",
-  "capturedAt": "2026-12-14T21:48:57.922Z",
+  "captureCommit": "af99c06afcaaeab96fa5b8ea6ae0d4623b67b58d",
+  "baseCommit": "bba43d83a76d7010b33db81e6ba08ca70b3fd1dc",
+  "capturedAt": "2026-12-14T22:43:56.553Z",
   "frames": {
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": false,
@@ -60,6 +60,38 @@
     "lesson-example--acquaintance-example--mobile--ru-RU": {
       "changed": false,
       "pixelDigest": "00778594323f2d31e60b86a5f90e35c8c3826be32a6da9bf608794577ae6e44f"
+    },
+    "lesson-unification--acquaintance-presentation--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "0adda0a0af2a7861051f5d7a10d0ad8c3cddc7810ecdf6abeca615e3296aa745"
+    },
+    "lesson-unification--acquaintance-presentation--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "5eb3987066e8e5f5a22817ad5d70cf59d176ed4baee9e3f436488122a0e42e43"
+    },
+    "lesson-unification--acquaintance-training-answer-1--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "f99f1bd79341cce80456ac438c98748ea07b0474883aab9bd20abc05b5c0e417"
+    },
+    "lesson-unification--acquaintance-training-answer-1--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "da7339404536399d0d09f6929da5934cfc48aaa20574918b4a7302ba25f453b9"
+    },
+    "lesson-unification--acquaintance-training-answer-2--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "bc4398e2faa7f393a444d1df0434ede01d4134c1e30733cc3ef89998149e6972"
+    },
+    "lesson-unification--acquaintance-training-answer-2--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "7bad5d79bf9519f9504345c62614007231c07620f24ba612efcdc291c03d58ef"
+    },
+    "lesson-unification--lesson-complete--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "47b5e24578ba5d764255f16e8c5f655de67a2725e28c833582d6568153266691"
+    },
+    "lesson-unification--lesson-complete--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "37100d55575fbf050918502e56841e92b7437902741eca569107db43d32e9d11"
     },
     "onboarding-steps--step-apps--desktop--ru-RU": {
       "changed": false,
