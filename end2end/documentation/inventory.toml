@@ -508,15 +508,15 @@ feature = "grammar"
 
 [[states.published]]
 frame = "grammar-detail--grammar-detail-overview--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/grammar-detail--grammar-detail-overview--desktop-05481235.png"
-uploadedSha256 = "054812358010390163625656e5e4922c6d4e3fa7c2bdf00a9f91d38d689ecf62"
-uploadedAt = "2026-12-12T15:48:43.792Z"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/grammar-detail--grammar-detail-overview--desktop-4920aaa4.png"
+uploadedSha256 = "4920aaa460e30e14f6008ec76b9585b678daecd7ec223ef310c257d10543f316"
+uploadedAt = "2026-12-14T17:32:21.218Z"
 
 [[states.published]]
 frame = "grammar-detail--grammar-detail-overview--mobile--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/grammar-detail--grammar-detail-overview--mobile-61249454.png"
-uploadedSha256 = "612494542eb3f3fb94e7f04ae72d2231f14362cbb556541499ae1903034f80e0"
-uploadedAt = "2026-12-12T15:48:48.522Z"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/grammar-detail--grammar-detail-overview--mobile-5fffa95c.png"
+uploadedSha256 = "5fffa95cef24c5bd82e01adffab72836bb6bb5dbed89481ab74b83ce8ac8dbed"
+uploadedAt = "2026-12-14T17:32:25.019Z"
 
 [[states]]
 id = "page:grammar"
@@ -740,28 +740,40 @@ status = "covered"
 feature = "grammar"
 
 [[states.published]]
-frame = "grammar-detail--grammar-delete-modal--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/grammar-detail--grammar-delete-modal--desktop-dfe62dd9.png"
-uploadedSha256 = "dfe62dd9f9b2e09239cfcebd14a4bb0b6c7aa53e2c75eefb09bd613b37b55de9"
-uploadedAt = "2026-12-12T15:48:47.543Z"
-
-[[states.published]]
-frame = "grammar-detail--grammar-delete-modal--mobile--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/grammar-detail--grammar-delete-modal--mobile-a14d5f43.png"
-uploadedSha256 = "a14d5f4347ba54a5600a04212074683a9cab7209aebb59a8bc2a5526a442dbaf"
-uploadedAt = "2026-12-12T15:48:53.670Z"
+frame = "grammar-detail--grammar-detail-overview--desktop--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/grammar-detail--grammar-detail-overview--desktop-4920aaa4.png"
+uploadedSha256 = "4920aaa460e30e14f6008ec76b9585b678daecd7ec223ef310c257d10543f316"
+uploadedAt = "2026-12-14T17:32:21.218Z"
 
 [[states.published]]
 frame = "grammar-detail--grammar-practice-question--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/grammar-detail--grammar-practice-question--desktop-8c3231a3.png"
-uploadedSha256 = "8c3231a3473004ee80034b45a794c8f08aae128f861d371e6548a0a6fd987d8d"
-uploadedAt = "2026-12-12T15:48:44.506Z"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/grammar-detail--grammar-practice-question--desktop-a720c1a7.png"
+uploadedSha256 = "a720c1a7ac9ae6162907318da407683bf94afbf18f11e33b545ffe8ef5018f87"
+uploadedAt = "2026-12-14T17:32:21.824Z"
+
+[[states.published]]
+frame = "grammar-detail--grammar-delete-modal--desktop--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/grammar-detail--grammar-delete-modal--desktop-a8bac75d.png"
+uploadedSha256 = "a8bac75d85504b5e657d2b6902dc1c357a596c2046fb66bd28696942a971b7ff"
+uploadedAt = "2026-12-14T17:32:24.336Z"
+
+[[states.published]]
+frame = "grammar-detail--grammar-detail-overview--mobile--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/grammar-detail--grammar-detail-overview--mobile-5fffa95c.png"
+uploadedSha256 = "5fffa95cef24c5bd82e01adffab72836bb6bb5dbed89481ab74b83ce8ac8dbed"
+uploadedAt = "2026-12-14T17:32:25.019Z"
 
 [[states.published]]
 frame = "grammar-detail--grammar-practice-question--mobile--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/grammar-detail--grammar-practice-question--mobile-68ba3e51.png"
-uploadedSha256 = "68ba3e51aa2a14e8080b73950450dfb0c0ffd410a55c166a49ea4af3222c3c46"
-uploadedAt = "2026-12-12T15:48:49.118Z"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/grammar-detail--grammar-practice-question--mobile-750d876f.png"
+uploadedSha256 = "750d876f334ce1e333f8a18263007b7021679cb4fffe7861dc791b9a3e5ff05d"
+uploadedAt = "2026-12-14T17:32:25.741Z"
+
+[[states.published]]
+frame = "grammar-detail--grammar-delete-modal--mobile--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/grammar-detail--grammar-delete-modal--mobile-60f7edf5.png"
+uploadedSha256 = "60f7edf50e07d858c100abda871dab8365b61294c97ca2e832fd6a4a602029f5"
+uploadedAt = "2026-12-14T17:32:28.400Z"
 
 [[states]]
 id = "variation:sets-import"
@@ -1541,40 +1553,40 @@ status = "covered"
 feature = "grammar"
 
 [[states.published]]
-frame = "grammar-detail--grammar-practice-answer--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/grammar-detail--grammar-practice-answer--desktop-6f8f2511.png"
-uploadedSha256 = "6f8f2511c41bcf99cac15698b42347bbfdbf63a596f2f1cce9e3ce4e6986cb93"
-uploadedAt = "2026-12-12T15:48:46.202Z"
-
-[[states.published]]
-frame = "grammar-detail--grammar-practice-answer--mobile--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/grammar-detail--grammar-practice-answer--mobile-a2bcd9ee.png"
-uploadedSha256 = "a2bcd9ee25be232ebfe8b95d9aec13103d3df493fdf295f1dff553cb8cd929ea"
-uploadedAt = "2026-12-12T15:48:51.400Z"
-
-[[states.published]]
 frame = "grammar-detail--grammar-practice-answer-correct--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/grammar-detail--grammar-practice-answer-correct--desktop-848f5e09.png"
-uploadedSha256 = "848f5e09aebc79daf95d57139faa4758e137794bbd137ccedfc4356669ed8960"
-uploadedAt = "2026-12-12T15:48:45.401Z"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/grammar-detail--grammar-practice-answer-correct--desktop-48423960.png"
+uploadedSha256 = "4842396010c634428a01e2622e5845bbcd2bb303376ae458f90ce09508ebbb11"
+uploadedAt = "2026-12-14T17:32:22.633Z"
 
 [[states.published]]
-frame = "grammar-detail--grammar-practice-answer-correct--mobile--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/grammar-detail--grammar-practice-answer-correct--mobile-9910d994.png"
-uploadedSha256 = "9910d99447392b7ecf65057d74732372e68ccb92b217d0d31f6c5cdfbca1191e"
-uploadedAt = "2026-12-12T15:48:52.057Z"
+frame = "grammar-detail--grammar-practice-answer--desktop--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/grammar-detail--grammar-practice-answer--desktop-8a006470.png"
+uploadedSha256 = "8a0064707446126fc1a8957afb0c1eeb670e323d4e798978eeb5ed5b3294f532"
+uploadedAt = "2026-12-14T17:32:23.267Z"
 
 [[states.published]]
 frame = "grammar-detail--grammar-practice-complete--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/grammar-detail--grammar-practice-complete--desktop-b0b71180.png"
-uploadedSha256 = "b0b71180aea03bb334da642cd5c70af6334ee1ab46a9a9bbc585f9678717fa4f"
-uploadedAt = "2026-12-12T15:48:47.024Z"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/grammar-detail--grammar-practice-complete--desktop-1527a7e8.png"
+uploadedSha256 = "1527a7e8146d952fa39569fb57189db180b1efdab413d4e6631fca1b71a947b4"
+uploadedAt = "2026-12-14T17:32:23.847Z"
+
+[[states.published]]
+frame = "grammar-detail--grammar-practice-answer--mobile--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/grammar-detail--grammar-practice-answer--mobile-15bb0040.png"
+uploadedSha256 = "15bb0040de357925053d25309af5cc90a9922eab7d1901158faa3c3ca2f41688"
+uploadedAt = "2026-12-14T17:32:26.545Z"
+
+[[states.published]]
+frame = "grammar-detail--grammar-practice-answer-correct--mobile--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/grammar-detail--grammar-practice-answer-correct--mobile-c2aff551.png"
+uploadedSha256 = "c2aff551eb0dbed1bc885f6a2af3ba654b5a093489e6149894aed735ae678267"
+uploadedAt = "2026-12-14T17:32:27.148Z"
 
 [[states.published]]
 frame = "grammar-detail--grammar-practice-complete--mobile--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/grammar-detail--grammar-practice-complete--mobile-8992abdd.png"
-uploadedSha256 = "8992abdd178c60b82e69091a0fde5cd7cba29401172fd0e4ca6b02b930ab25a5"
-uploadedAt = "2026-12-12T15:48:53.029Z"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/grammar-detail--grammar-practice-complete--mobile-1e9af15f.png"
+uploadedSha256 = "1e9af15fc4a91908a1c4a0a6ee898431ad022d3af5c8717f1e78512c75430298"
+uploadedAt = "2026-12-14T17:32:27.761Z"
 
 [[states]]
 id = "surface:download-consent"
