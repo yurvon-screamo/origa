@@ -72,7 +72,9 @@ export const wordsAddScenario: ShotScenario = {
     // counted once and the base row is marked as a selection duplicate.
     // 本 joins the input (uwuwu#2423): its preview row must carry the
     // first-meaning reading ホン, not the dictionary-first モト.
-    await page.getByTestId("words-drawer-textarea").fill("青 青い 本");
+    // 中 joins the input (uwuwu#2450): its preview row must carry the
+    // proven reading チュウ, not the dictionary-first ナカ.
+    await page.getByTestId("words-drawer-textarea").fill("青 青い 本 中");
     await page.getByTestId("words-drawer-analyze-btn").click();
     await expect(page.getByTestId("analyzed-duplicate-badge")).toBeVisible({
       timeout: 30_000,
