@@ -340,6 +340,242 @@ mod counted_phrase_tests {
         assert_eq!(counted_phrase(Locale::en, 21, forms), "21 words");
     }
 
+    // uwuwu#2458 (tester): developer pins check constants against
+    // counted_phrase and ru/en JSON leaves separately; these pins compose
+    // the shipped JSON triples through counted_phrase into the full
+    // surface strings, so a wrong triple, a swapped template slot, or a
+    // reintroduced positional "{}" in any locale fails here. ko/vi shipped
+    // templates were not pinned by the developer suite (ru/en only).
+    fn shipped_card_triple(raw: &str, one: &str, few: &str, many: &str) -> [String; 3] {
+        [
+            locale_leaf(raw, &["common", "counters", one]),
+            locale_leaf(raw, &["common", "counters", few]),
+            locale_leaf(raw, &["common", "counters", many]),
+        ]
+    }
+
+    fn counted_from(locale: Locale, count: usize, forms: &[String; 3]) -> String {
+        counted_phrase(locale, count, [&forms[0], &forms[1], &forms[2]])
+    }
+
+    #[test]
+    fn tester_composed_ru_card_surfaces_from_shipped_json() {
+        let raw = include_str!("../locales/ru.json");
+        let acc = shipped_card_triple(raw, "card_acc_one", "card_acc_few", "card_acc_many");
+        let gen_forms = shipped_card_triple(raw, "card_gen_one", "card_gen_few", "card_gen_many");
+        let found = locale_leaf(raw, &["words", "anki_import", "found_cards"]);
+        let imported = locale_leaf(raw, &["words", "anki_import", "imported_cards"]);
+        let success = locale_leaf(raw, &["sets", "import_success"]);
+        let single_cases = [
+            (0, "0 карточек"),
+            (1, "1 карточку"),
+            (2, "2 карточки"),
+            (5, "5 карточек"),
+            (11, "11 карточек"),
+            (12, "12 карточек"),
+            (21, "21 карточку"),
+            (111, "111 карточек"),
+            (112, "112 карточек"),
+            (122, "122 карточки"),
+        ];
+        for (count, cards) in single_cases {
+            let phrase = counted_from(Locale::ru, count, &acc);
+            assert_eq!(phrase, cards, "acc count={count}");
+            assert_eq!(
+                found.replace("{cards}", &phrase),
+                format!("Найдено {cards}"),
+                "found count={count}"
+            );
+            assert_eq!(
+                imported.replace("{cards}", &phrase),
+                format!("Импортировано {cards}"),
+                "imported count={count}"
+            );
+            assert_eq!(
+                success.replace("{cards}", &phrase),
+                format!("Успешно создано {cards}"),
+                "import_success count={count}"
+            );
+        }
+        let you_know = locale_leaf(raw, &["onboarding", "scoring", "you_know_count"]);
+        let you_know_cases = [
+            (1, 21, "Вы знаете 1 карточку из 21 карточки"),
+            (2, 5, "Вы знаете 2 карточки из 5 карточек"),
+            (5, 11, "Вы знаете 5 карточек из 11 карточек"),
+            (11, 21, "Вы знаете 11 карточек из 21 карточки"),
+            (21, 21, "Вы знаете 21 карточку из 21 карточки"),
+            (0, 0, "Вы знаете 0 карточек из 0 карточек"),
+            (1, 1, "Вы знаете 1 карточку из 1 карточки"),
+        ];
+        for (known, total, expected) in you_know_cases {
+            let rendered = you_know
+                .replace("{known_cards}", &counted_from(Locale::ru, known, &acc))
+                .replace(
+                    "{total_cards}",
+                    &counted_from(Locale::ru, total, &gen_forms),
+                );
+            assert_eq!(rendered, expected, "you_know {known}/{total}");
+        }
+        let partial = locale_leaf(raw, &["sets", "import_partial"]);
+        for (created, expected) in [
+            (1, "Создано 1 карточку, пропущено 1 (уже есть)"),
+            (2, "Создано 2 карточки, пропущено 1 (уже есть)"),
+            (5, "Создано 5 карточек, пропущено 1 (уже есть)"),
+            (21, "Создано 21 карточку, пропущено 1 (уже есть)"),
+        ] {
+            let rendered = partial
+                .replace("{cards}", &counted_from(Locale::ru, created, &acc))
+                .replace("{skipped}", "1");
+            assert_eq!(rendered, expected, "import_partial created={created}");
+        }
+        let with_errors = locale_leaf(raw, &["sets", "import_with_errors"]);
+        for (created, skipped, errors, expected) in [
+            (21, 2, 5, "Создано 21 карточку, пропущено 2, ошибок: 5"),
+            (1, 1, 1, "Создано 1 карточку, пропущено 1, ошибок: 1"),
+        ] {
+            let rendered = with_errors
+                .replace("{cards}", &counted_from(Locale::ru, created, &acc))
+                .replace("{skipped}", &skipped.to_string())
+                .replace("{errors}", &errors.to_string());
+            assert_eq!(rendered, expected, "import_with_errors created={created}");
+        }
+    }
+
+    #[test]
+    fn tester_composed_en_card_surfaces_from_shipped_json() {
+        let raw = include_str!("../locales/en.json");
+        let acc = shipped_card_triple(raw, "card_acc_one", "card_acc_few", "card_acc_many");
+        let gen_forms = shipped_card_triple(raw, "card_gen_one", "card_gen_few", "card_gen_many");
+        let you_know = locale_leaf(raw, &["onboarding", "scoring", "you_know_count"]);
+        let rendered = you_know
+            .replace("{known_cards}", &counted_from(Locale::en, 1, &acc))
+            .replace("{total_cards}", &counted_from(Locale::en, 21, &gen_forms));
+        assert_eq!(rendered, "You know 1 card of 21 cards");
+        let found = locale_leaf(raw, &["words", "anki_import", "found_cards"]);
+        for (count, expected) in [
+            (0, "Found 0 cards"),
+            (1, "Found 1 card"),
+            (21, "Found 21 cards"),
+        ] {
+            assert_eq!(
+                found.replace("{cards}", &counted_from(Locale::en, count, &acc)),
+                expected,
+                "found count={count}"
+            );
+        }
+        let partial = locale_leaf(raw, &["sets", "import_partial"]);
+        let rendered = partial
+            .replace("{cards}", &counted_from(Locale::en, 1, &acc))
+            .replace("{skipped}", "1");
+        assert_eq!(rendered, "Created 1 card, skipped 1 (already present)");
+    }
+
+    #[test]
+    fn tester_shipped_ko_vi_card_templates_and_composed_vectors() {
+        let ko = include_str!("../locales/ko.json");
+        for (stem, expected) in [
+            ("card_acc_one", "카드 {count}개"),
+            ("card_acc_few", "카드 {count}개"),
+            ("card_acc_many", "카드 {count}개"),
+            ("card_gen_one", "카드 {count}개"),
+            ("card_gen_few", "카드 {count}개"),
+            ("card_gen_many", "카드 {count}개"),
+        ] {
+            assert_eq!(
+                locale_leaf(ko, &["common", "counters", stem]),
+                expected,
+                "ko {stem}"
+            );
+        }
+        for (path, expected) in [
+            (
+                &["onboarding", "scoring", "you_know_count"][..],
+                "{total_cards} 중 {known_cards}를 알고 있습니다",
+            ),
+            (&["words", "anki_import", "found_cards"][..], "{cards} 발견"),
+            (
+                &["words", "anki_import", "imported_cards"][..],
+                "{cards}를 가져왔습니다",
+            ),
+            (
+                &["sets", "import_success"][..],
+                "{cards}가 성공적으로 생성되었습니다",
+            ),
+            (
+                &["sets", "import_partial"][..],
+                "{cards} 생성, {skipped}개 건너뜀 (이미 있음)",
+            ),
+            (
+                &["sets", "import_with_errors"][..],
+                "{cards} 생성, {skipped}개 건너뜀, 오류: {errors}",
+            ),
+        ] {
+            let actual = locale_leaf(ko, path);
+            assert_eq!(actual, expected, "ko {}", path.join("."));
+            assert!(!actual.contains("{}"), "ko {} positional", path.join("."));
+        }
+        let ko_acc = shipped_card_triple(ko, "card_acc_one", "card_acc_few", "card_acc_many");
+        let ko_gen = shipped_card_triple(ko, "card_gen_one", "card_gen_few", "card_gen_many");
+        let ko_you_know = locale_leaf(ko, &["onboarding", "scoring", "you_know_count"]);
+        assert_eq!(
+            ko_you_know
+                .replace("{known_cards}", &counted_from(Locale::ko, 1, &ko_acc))
+                .replace("{total_cards}", &counted_from(Locale::ko, 21, &ko_gen)),
+            "카드 21개 중 카드 1개를 알고 있습니다"
+        );
+
+        let vi = include_str!("../locales/vi.json");
+        for (stem, expected) in [
+            ("card_acc_one", "{count} thẻ"),
+            ("card_acc_few", "{count} thẻ"),
+            ("card_acc_many", "{count} thẻ"),
+            ("card_gen_one", "{count} thẻ"),
+            ("card_gen_few", "{count} thẻ"),
+            ("card_gen_many", "{count} thẻ"),
+        ] {
+            assert_eq!(
+                locale_leaf(vi, &["common", "counters", stem]),
+                expected,
+                "vi {stem}"
+            );
+        }
+        for (path, expected) in [
+            (
+                &["onboarding", "scoring", "you_know_count"][..],
+                "Bạn biết {known_cards} trong {total_cards}",
+            ),
+            (
+                &["words", "anki_import", "found_cards"][..],
+                "Tìm thấy {cards}",
+            ),
+            (
+                &["words", "anki_import", "imported_cards"][..],
+                "Đã nhập {cards}",
+            ),
+            (&["sets", "import_success"][..], "Đã tạo thành công {cards}"),
+            (
+                &["sets", "import_partial"][..],
+                "Đã tạo {cards}, bỏ qua {skipped} (đã tồn tại)",
+            ),
+            (
+                &["sets", "import_with_errors"][..],
+                "Đã tạo {cards}, bỏ qua {skipped}, lỗi: {errors}",
+            ),
+        ] {
+            let actual = locale_leaf(vi, path);
+            assert_eq!(actual, expected, "vi {}", path.join("."));
+            assert!(!actual.contains("{}"), "vi {} positional", path.join("."));
+        }
+        let vi_acc = shipped_card_triple(vi, "card_acc_one", "card_acc_few", "card_acc_many");
+        let vi_partial = locale_leaf(vi, &["sets", "import_partial"]);
+        assert_eq!(
+            vi_partial
+                .replace("{cards}", &counted_from(Locale::vi, 21, &vi_acc))
+                .replace("{skipped}", "2"),
+            "Đã tạo 21 thẻ, bỏ qua 2 (đã tồn tại)"
+        );
+    }
+
     #[test]
     fn korean_and_vietnamese_use_the_single_form_for_every_count() {
         let ko = ["단어 {count}개", "단어 {count}개", "단어 {count}개"];
