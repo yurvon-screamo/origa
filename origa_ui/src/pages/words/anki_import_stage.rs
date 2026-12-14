@@ -1,5 +1,5 @@
 use crate::core::file_picker::PickerKind;
-use crate::i18n::{t, use_i18n};
+use crate::i18n::{format_card_count_acc, t, use_i18n};
 use crate::pages::words::native_file_button::NativeFilePickerButton;
 use crate::repository::HybridUserRepository;
 use crate::ui_components::{
@@ -449,7 +449,7 @@ pub fn AnkiImportStage(
                     <div class="space-y-4">
                         <div data-testid="anki-import-card-count">
                             <Text size=TextSize::Small variant=TypographyVariant::Muted>
-                                {i18n.get_keys().words().anki_import().found_cards().inner().to_string().replacen("{}", &extracted_cards.get().len().to_string(), 1)}
+                                {i18n.get_keys().words().anki_import().found_cards().inner().to_string().replace("{cards}", &format_card_count_acc(i18n, extracted_cards.get().len()))}
                             </Text>
                         </div>
                         <div
@@ -508,7 +508,7 @@ pub fn AnkiImportStage(
                             title=Signal::derive(move || i18n.get_keys().words().anki_import().import_complete().inner().to_string())
                             message=Signal::derive(move || {
                                 i18n.get_keys().words().anki_import().imported_cards().inner().to_string()
-                                    .replacen("{}", &imported_count.get().to_string(), 1)
+                                    .replace("{cards}", &format_card_count_acc(i18n, imported_count.get()))
                             })
                         />
                     </div>

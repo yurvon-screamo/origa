@@ -26,7 +26,6 @@ dictionary/radicals.json
 dictionary/radicals.rkyv
 dictionary/vocabulary.rkyv
 examples/audio/000000.opus
-examples/audio/014743-v2.opus
 examples/data/s0000.json
 examples/data/s0001.json
 examples/data/s0002.json

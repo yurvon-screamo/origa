@@ -254,8 +254,8 @@ pub fn ScoringStep(
                                     td_string!(locale, onboarding.scoring.all_new).to_string()
                                 } else {
                                     td_string!(locale, onboarding.scoring.you_know_count)
-                                        .replace("{known}", &known.to_string())
-                                        .replace("{total}", &t.to_string())
+                                        .replace("{known_cards}", &format_card_count_acc(i18n, known))
+                                        .replace("{total_cards}", &format_card_count_gen(i18n, t))
                                 }
                             }}
                         </Text>

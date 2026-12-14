@@ -1,4 +1,4 @@
-use crate::i18n::use_i18n;
+use crate::i18n::{format_card_count_acc, use_i18n};
 use crate::ui_components::{ToastData, ToastType};
 use leptos::ev::MouseEvent;
 use leptos::prelude::*;
@@ -72,15 +72,21 @@ pub fn create_import_preview_handlers(
                                 .import_success()
                                 .inner()
                                 .to_string()
-                                .replacen("{}", &result.created_cards.len().to_string(), 1)
+                                .replace(
+                                    "{cards}",
+                                    &format_card_count_acc(i18n, result.created_cards.len()),
+                                )
                         } else {
                             i18n.get_keys_untracked()
                                 .sets()
                                 .import_partial()
                                 .inner()
                                 .to_string()
-                                .replacen("{}", &result.created_cards.len().to_string(), 1)
-                                .replacen("{}", &result.skipped_words.len().to_string(), 1)
+                                .replace(
+                                    "{cards}",
+                                    &format_card_count_acc(i18n, result.created_cards.len()),
+                                )
+                                .replace("{skipped}", &result.skipped_words.len().to_string())
                         }
                     } else {
                         i18n.get_keys_untracked()
@@ -88,9 +94,12 @@ pub fn create_import_preview_handlers(
                             .import_with_errors()
                             .inner()
                             .to_string()
-                            .replacen("{}", &result.created_cards.len().to_string(), 1)
-                            .replacen("{}", &result.skipped_words.len().to_string(), 1)
-                            .replacen("{}", &result.failed_words.len().to_string(), 1)
+                            .replace(
+                                "{cards}",
+                                &format_card_count_acc(i18n, result.created_cards.len()),
+                            )
+                            .replace("{skipped}", &result.skipped_words.len().to_string())
+                            .replace("{errors}", &result.failed_words.len().to_string())
                     };
 
                     toasts.update(|t| {

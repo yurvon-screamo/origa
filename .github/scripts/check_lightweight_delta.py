@@ -45,6 +45,7 @@ HEAVY_FLAGS = (
     "run_android_smoke",
     "run_docker_landing",
     "run_docker_ui",
+    "run_cargo_audit",
 )
 DOCS_EXTRA_FLAGS = (
     "run_cdn_download",
