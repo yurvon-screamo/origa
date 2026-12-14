@@ -9,12 +9,12 @@
   "height": 800,
   "fullPage": false,
   "bytes": 22424,
-  "sha256": "bf2882863f4a7187e21feef24bb8ab44be104b6532fe3351eb9118887f8d6522",
-  "capturedAt": "2026-12-14T12:02:11.419Z",
-  "commit": "aaa917f24540d8a480d513945d16f8688fc0b00a",
+  "sha256": "a77c102b7a3fa1b52272008c107484df1f7bf5d3b7ea60dd3dbc76e9b0d27b07",
+  "capturedAt": "2026-12-14T16:15:11.461Z",
+  "commit": "9cbce79e44dc022a029a5e0e4c79aad80fcb02ff",
   "baseURL": "http://localhost:2419",
   "cdnBaseUrl": "http://localhost:9079",
-  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-anki--desktop-bf288286.png",
-  "uploadedSha256": "bf2882863f4a7187e21feef24bb8ab44be104b6532fe3351eb9118887f8d6522",
-  "uploadedAt": "2026-12-14T12:06:52.970Z"
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/words-add--words-add-anki--desktop-a77c102b.png",
+  "uploadedSha256": "a77c102b7a3fa1b52272008c107484df1f7bf5d3b7ea60dd3dbc76e9b0d27b07",
+  "uploadedAt": "2026-12-14T16:19:43.058Z"
 }
