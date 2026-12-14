@@ -568,6 +568,38 @@ mod tests {
         );
     }
 
+    /// Ветка семантической даты «сегодня» у счётчика (пин тестера,
+    /// uwuwu#2487): карта, оценённая по семантике сегодня и не имеющая
+    /// сегодняшних связок, всё равно попадает в «Изучали сегодня» —
+    /// ровно один раз. Без семантической ветки в `studied_today_date`
+    /// счётчик выпадал бы из списка.
+    #[test]
+    fn studied_today_includes_counter_by_semantic_review_date() {
+        // Arrange
+        let mut user = user_with_card(Card::Counter(CounterCard::new("つ")));
+        let card_id = *user.knowledge_set().study_cards().keys().next().unwrap();
+
+        // Act: только семантическая оценка, связки не тронуты.
+        user.rate_card(
+            card_id,
+            Rating::Good,
+            RateMode::StandardLesson,
+            RatingContext::Explicit,
+        )
+        .expect("semantic rating succeeds");
+
+        // Assert
+        let studied = compute_studied_today(user.knowledge_set(), &NativeLanguage::English);
+        assert_eq!(
+            studied
+                .iter()
+                .filter(|item| item.card_id == card_id.to_string())
+                .count(),
+            1,
+            "counter studied today by its semantic date appears exactly once"
+        );
+    }
+
     #[test]
     fn due_count_never_exceeds_overview_total() {
         // Arrange: две словарные карты с прошедшим сроком и одна фраза с
