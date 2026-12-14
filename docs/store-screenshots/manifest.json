@@ -88,8 +88,8 @@
       "id": "app-store/iphone-words-en",
       "store": "app-store",
       "file": "app-store/iphone-words--en.png",
-      "sha256": "5ee5044e2421cc52eca27dc93053c41aa65ee78c9494dbc80b6470e3a753f359",
-      "bytes": 160881,
+      "sha256": "1629b9afd366d819ebb41908fc53e8873453624eca9a698785dceda72d0c9003",
+      "bytes": 196849,
       "width": 390,
       "height": 844,
       "frame": "words--words--mobile--en-US",
@@ -97,8 +97,8 @@
       "locale": "en-US",
       "channel": "app-store-iphone-en",
       "proof": "stamped",
-      "capturedAt": "2026-12-14T01:14:15.256Z",
-      "commit": "c03564def92dabb43969433437eda38ef70be8e7"
+      "capturedAt": "2026-12-14T08:58:10.161Z",
+      "commit": "9ec77eba31a76309a4e9a0a357a2471ee7b715b1"
     },
     {
       "id": "app-store/iphone-words-ru",
@@ -168,8 +168,8 @@
       "id": "google-play/phone-words-full-en",
       "store": "google-play",
       "file": "google-play/phone-words-full--en.png",
-      "sha256": "6763729a0fdb640d1115351bdc5210c8200cb33ec0d8e7c7c81d4e9402d808e5",
-      "bytes": 160886,
+      "sha256": "af8e5648ba24f709d59291151d4f5103a8674c58a292b85cd7c9342cc753b187",
+      "bytes": 196854,
       "width": 390,
       "height": 844,
       "frame": "words--words-full--mobile--en-US",
@@ -177,8 +177,8 @@
       "locale": "en-US",
       "channel": "play",
       "proof": "stamped",
-      "capturedAt": "2026-12-14T01:14:15.340Z",
-      "commit": "c03564def92dabb43969433437eda38ef70be8e7"
+      "capturedAt": "2026-12-14T08:58:10.243Z",
+      "commit": "9ec77eba31a76309a4e9a0a357a2471ee7b715b1"
     },
     {
       "id": "microsoft-store/desktop-grammar-ru",
@@ -232,8 +232,8 @@
       "id": "rustore/onboarding-jlpt-ru",
       "store": "rustore",
       "file": "rustore/onboarding-jlpt--ru.png",
-      "sha256": "6df2bb1f432a6a1505e9e7fbd5480c3176f772d88202dd4d412fd6a2c137968f",
-      "bytes": 361287,
+      "sha256": "0561c65df4c861660d2cada0aaafdf851ea5533ceb301a5f676546748bf893e4",
+      "bytes": 361281,
       "width": 390,
       "height": 844,
       "frame": "onboarding-steps--step-jlpt--mobile--ru-RU",
@@ -241,8 +241,8 @@
       "locale": "ru-RU",
       "channel": null,
       "proof": "stamped",
-      "capturedAt": "2026-12-14T01:43:20.204Z",
-      "commit": "5e638de700ae5816125089de1cf20c65d69bfcc2"
+      "capturedAt": "2026-12-13T22:55:45.273Z",
+      "commit": "8ee3278d15bf3c5ef2bb718503d88f9246a923fc"
     },
     {
       "id": "rustore/phone-home-ru",
