@@ -114,20 +114,27 @@ test("e2e-matrix-guard audits the end2end bun.lock before npm ci", () => {
     job.slice(audit, setupNode).includes("working-directory: end2end"),
     "audit step must run in the end2end directory",
   );
-  // Fail-open attributes live in the step header, outside the run body
-  // the execution pins below can see: `continue-on-error: true` (or an
-  // `if:` that skips the step) would keep every assertion here green
-  // while a red audit stopped reddening the job — NFT-1 dead silently.
+  // Fail-open attributes live outside the run body the execution pins
+  // below can see: `continue-on-error: true` (or an `if:` that skips
+  // the step) would keep every assertion here green while a red audit
+  // stopped reddening the job — NFT-1 dead silently. YAML key order
+  // in a step is free, so scan the whole step block (name to next
+  // step), anchored on the step-key indent (14 spaces): the run body
+  // sits deeper (18) and stays excluded wherever the keys land.
   const stepLines = job.slice(audit, setupNode).split("\n");
-  const runAt = stepLines.findIndex((line) => line.trim() === "run: |");
-  assert.ok(runAt > 0, "audit step lost its run block");
-  const header = stepLines.slice(0, runAt);
   assert.ok(
-    !header.some((line) => /^\s*continue-on-error:/.test(line)),
+    stepLines.some((line) => line.trim() === "run: |"),
+    "audit step lost its run block",
+  );
+  const stepKey = /^\s{14}(continue-on-error|if):/;
+  assert.ok(
+    !stepLines.some(
+      (line) => stepKey.test(line) && line.includes("continue-on-error"),
+    ),
     "audit step must not carry continue-on-error (fail-open)",
   );
   assert.ok(
-    !header.some((line) => /^\s*if:/.test(line)),
+    !stepLines.some((line) => stepKey.test(line) && line.includes("if:")),
     "audit step must not carry an if: gate (unconditional fail-fast)",
   );
 });
