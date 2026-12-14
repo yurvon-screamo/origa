@@ -4,9 +4,14 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 /**
- * The update drawer sits on an opaque cream veil. Its surface must stay
- * a different color, otherwise the dialog reads as a sheet of the
- * backdrop with only its hairline border to reveal it.
+ * The update drawer now sits on an opaque paper veil — the same color
+ * as its own surface (uwuwu#2451, owner decision 14.12.2026: the veil
+ * token --backdrop moved from bg-cream to bg-paper so overlays meet
+ * the paper-dominant audit criterion). This rewrites the uwuwu#1853
+ * guard, which required the surface to differ from the veil: that
+ * contract is superseded, not weakened silently. The window is now
+ * separated from the veil by its inner border edge — 1px solid
+ * border-dark on .update-drawer-content.
  *
  * The guard job runs unit tests without Playwright browsers, so this
  * check resolves the stylesheet's custom properties directly instead of
@@ -31,6 +36,16 @@ function collectTokens(css: string): Map<string, string> {
     tokens.set(name, value.trim());
   }
   return tokens;
+}
+
+function lastRuleBody(selector: string, css: string): string {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const rules = [
+    ...css.matchAll(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`, "g")),
+  ];
+  const rule = rules.at(-1);
+  assert.ok(rule !== undefined, `missing rule for ${selector}`);
+  return rule[1];
 }
 
 function declaredBackground(
@@ -58,9 +73,11 @@ function resolveColor(value: string, tokens: Map<string, string>): string {
   return resolveColor(resolved, tokens);
 }
 
-describe("update drawer surface on the opaque backdrop", () => {
-  it("keeps the drawer surface distinct from the veil color", () => {
+describe("update drawer surface on the opaque paper backdrop (uwuwu#2451)", () => {
+  it("keeps veil and surface paper, separated by the inner border edge", () => {
     const tokens = collectTokens(stylesheet);
+    const paper = resolveColor("var(--bg-paper)", tokens);
+
     const backdropRule = declaredBackground(
       ".update-drawer-backdrop",
       stylesheet,
@@ -70,6 +87,12 @@ describe("update drawer surface on the opaque backdrop", () => {
       "missing background on .update-drawer-backdrop",
     );
     const backdrop = resolveColor(backdropRule.value, tokens);
+    assert.equal(
+      backdrop,
+      paper,
+      `backdrop ${backdrop} must be the paper token ${paper} since uwuwu#2451`,
+    );
+
     const surfaceDeclarations = [
       declaredBackground(".card", stylesheet),
       declaredBackground(".update-drawer-content", stylesheet),
@@ -82,10 +105,28 @@ describe("update drawer surface on the opaque backdrop", () => {
       next.order > first.order ? next : first,
     );
     const content = resolveColor(surface.value, tokens);
-    assert.notEqual(
+    assert.equal(
       content,
-      backdrop,
-      `drawer surface ${content} must differ from backdrop ${backdrop}`,
+      paper,
+      `drawer surface ${content} must be the paper token ${paper}`,
+    );
+
+    const drawerBody = lastRuleBody(".update-drawer-content", stylesheet);
+    const border = drawerBody.match(/border\s*:\s*([^;]+);/);
+    assert.ok(border !== null, "update drawer must declare a border");
+    const borderParts = border[1].trim().split(/\s+/);
+    assert.equal(borderParts[0], "1px", `border width: ${border[1]}`);
+    assert.equal(borderParts[1], "solid", `border style: ${border[1]}`);
+    assert.equal(
+      borderParts[2],
+      "var(--border-dark)",
+      `border color token: ${border[1]}`,
+    );
+    const edge = resolveColor(borderParts[2], tokens);
+    assert.notEqual(
+      edge,
+      paper,
+      `inner border edge ${edge} must differ from the paper veil ${paper}`,
     );
   });
 });

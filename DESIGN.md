@@ -153,9 +153,11 @@ components:
     textColor: "{colors.bg-paper}"
     borderColor: "{colors.accent-terracotta}"
   modal-backdrop:
-    backgroundColor: "{colors.bg-cream}"
-    # Непрозрачная (uwuwu#1800, вариант А): анимация входа держится на
-    # opacity 1, страница за окном не просвечивает.
+    backgroundColor: "{colors.bg-paper}"
+    # Непрозрачная: анимация входа держится на opacity 1, страница за
+    # окном не просвечивает. Paper вместо cream — uwuwu#2451 (решение
+    # владельца, ветка А #2437): окно на paper-вуали различает рамка
+    # 1px border-dark (у дровера — её внутренняя кромка).
   modal-content:
     backgroundColor: "{colors.bg-paper}"
     borderWidth: "1px"
@@ -453,7 +455,7 @@ Hover-эффект: псевдо-элемент `::before` с
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: var(--bg-cream);
+  background: var(--bg-paper);
   z-index: 100;
 }
 

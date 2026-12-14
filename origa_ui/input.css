@@ -42,7 +42,7 @@
     var(--accent-olive) 40%,
     transparent
   );
-  --backdrop: var(--bg-cream);
+  --backdrop: var(--bg-paper);
   --token-highlight: #d2d5c3;
   --token-highlight-active: #d2d5c3;
 
@@ -886,7 +886,8 @@ button .kbd-hint {
 /* A hard-offset pseudo frame cannot live here: a drawer is pinned to the
    viewport edges, so every outward offset lands outside the screen and its
    lower line cuts through the pinned footer. The drawer's own border is the
-   single frame; the border still reads as paper against the backdrop. */
+   single frame; on the paper backdrop the window reads by its inner border
+   edge, not by a surface contrast. */
 
 /* Мобильная версия: выезжает снизу, 80% высоты */
 @media (max-width: 639px) {
