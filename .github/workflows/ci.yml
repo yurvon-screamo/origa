@@ -54,6 +54,7 @@ permissions:
 #    of its filtered needs — otherwise a skipped dependency silently skips
 #    the job even when its own flag is true. Enforced mechanically by
 #    check_filtered_needs.py, called from check_lightweight_delta.py.
+#    A new job's run_* must also be classified in check_lightweight_delta.py (HEAVY_FLAGS / DOCS_EXTRA_FLAGS / KEEP_RUNNING / PR_ONLY_FLAGS).
 # 3. `changes` and `version` are never path-filtered: the gate asserts
 #    them success-only (a failed detection run must turn the PR red,
 #    not green). Guards that check the whole tree (docs-hygiene) are
