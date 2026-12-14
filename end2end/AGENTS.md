@@ -34,7 +34,7 @@ end2end/
 ├── pages/ {base,login,...}.page.ts → index.ts
 ├── fixtures/                              # admin tokens, test data
 ├── helpers/                               # Navigation, auth, HTTP, cleanup, paths
-├── shots/                                 # Screenshot tool: catalog, scenarios, presets
+├── shots/                                 # Screenshot tool: inventory projection, scenarios, presets
 ├── screenshots-spec/                      # Playwright entry points of the scenarios
 ├── scripts/shots.ts                       # Screenshot CLI, scripts/check-ci-matrix.mjs
 ```
@@ -142,7 +142,7 @@ the entry point:
 ```bash
 npm run shots -- list                                    # the catalog of screens
 npm run shots -- capture --scenario home --label issue-808 [--upload]
-npm run shots -- index                                   # rebuild the registry view
+npm run shots -- gen-inventory                            # regenerate inventory.generated.ts from documentation/inventory.toml
 npm run shots -- coverage                                # inventory rows: covered / gap / excluded
 npm run shots -- coverage --run /tmp/opencode/shots/<label>  # compare frames with the manifest
 
@@ -151,19 +151,19 @@ npm run shots -- store --out /tmp/opencode/shots/<label>  # local one-off only; 
 
 A PR that changes the interface captures against a base and writes a proof:
 `npm run shots -- capture --scenario home,... --label store-refresh --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`.
-The harness pins `Date.prototype.getHours` and the displayed user name so the greeting does not vary between runs; the wall clock itself is untouched, so due dates still work. Pixels are compared with the tracked frames by their digest without the `origa-proof` chunk: only changed frames enter the registry and the index, the rest stay byte-for-byte. A second run with the same `--base`/`--proof` merges verdicts into one file. The gate contract lives in `docs/store-screenshots/README.md`.
+The harness pins `Date.prototype.getHours` and the displayed user name so the greeting does not vary between runs; the wall clock itself is untouched, so due dates still work. Pixels are compared with the tracked frames by their digest without the `origa-proof` chunk: only changed frames are rewritten in the documentation contour, the rest stay byte-for-byte. A second run with the same `--base`/`--proof` merges verdicts into one file. The gate contract lives in `docs/store-screenshots/README.md`.
 
 **Short-height viewport (`mobile-short`, 390x400).** The `desktop`/`mobile`
 pair stays the default obligation of every inventory row (ADR-073); the
 `mobile-short` tag is an opt-in third viewport for rows whose surface
 carries a short-height contract — the shared modal class (uwuwu#2435, the
 feedback form first). A row carrying the tag must hold a canonical frame
-for every one of its screens at that height, and the delivery gate
-(`proofFrames`/`checkDelivery` in `npm run test:unit`) goes red naming the
-row when a frame is missing or desynced from the registry. The tag never
-substitutes the pair: a narrowed set without `desktop` **and** `mobile`
-needs a `viewportsReason`. Capture only the short tag so the pair's
-registry entries keep their bytes:
+for every one of its screens at that height in the documentation contour,
+and the delivery gate (`proofFrames`/`checkDelivery` in `npm run test:unit`
+plus the documentation contract) goes red naming the row when a frame is
+missing. The tag never substitutes the pair: a narrowed set without
+`desktop` **and** `mobile` needs a `viewportsReason`. Capture only the
+short tag so the pair's frames keep their bytes:
 
 ```bash
 npm run shots -- capture --scenario feedback-form --viewports mobile-short --label issue-2435
@@ -224,12 +224,11 @@ Adoption order after a scratch probe: scratch edit → red → rollback →
 recapture on the clean tree → green (a stamp taken against the scratch
 tree goes stale the moment the scratch is rolled back).
 
-Upload facts follow one rule: `capture` without `--upload` keeps the link a
-previous publication left in the registry — the marketing team still reaches
-the old picture — while `shots -- index` drops a link whose `uploadedSha256`
-no longer matches the entry's `sha256`: the index must not advertise a frame
-the repository no longer holds. Publishing (`--upload`) writes all three
-fields together.
+Upload facts follow one rule: `capture` without `--upload` replaces a stale
+published link in `documentation/inventory.toml` (drops it) when the new
+pixels differ — the contour must not advertise a picture the repository no
+longer holds. Publishing (`--upload`) writes the frame, its link and the
+regenerated projection together as one `gen-inventory` step.
 
 `--run` читает печать `origa-proof` (commit/screen) из байтов PNG и сверяет её с HEAD чекаута по родству и между кадрами; поле `commit` манифеста информационное. Кадр без печати, с расходящимся sha256 или отрицательная запись (пустой `file`, маркер не установился) красный. Каждый `sink.shot(name, { marker })` обязан назвать test-id (или `css=`-селектор): синк ждёт сплеш detached и маркер видимым с порогом 0.8×min(бокс, вьюпорт), снимает с `animations: "disabled"`. Гейт не читает маркер напрямую — только отрицательную запись. Печать не защищает от перепечатки PNG; `--base-url`/dist печатают HEAD чекаута, а не снятый бандл.
 
@@ -243,30 +242,32 @@ the served one. Port matching is anchored at the digit boundary, including
 the edge of a 64 KB scan chunk, so a longer port cannot pass as a prefix.
 Then the Playwright
 driver (`screenshots-spec/capture.spec.ts`) takes the screenshots, and the
-CLI writes the captures into the registry
-(`docs/ui-screenshots/shots/`) and prints the markdown block for a pull
+CLI writes the captures into the documentation contour
+(`end2end/documentation/features/<feature>/screenshots/`, with published
+links in `inventory.toml`) and prints the markdown block for a pull
 request body.
 
 **Do not write a new capture script.** A new screen is a new entry in the
 catalog:
 
-- `shots/catalog.ts` — the metadata of the screen (id, title, route,
-  locale, data state). The CLI reads it without loading the
-  browser-side modules.
+- `documentation/inventory.toml` — the metadata of the screen (id, title,
+  route, locale, data state, feature folder). The CLI reads the generated
+  projection `shots/inventory.generated.ts` without loading the browser-side
+  modules; edit the TOML, then `npm run shots -- gen-inventory`.
 - `shots/scenarios/<id>.ts` — the steps that reach the screen. It
-  spreads its catalog descriptor and adds a `run` step.
+  spreads its inventory descriptor and adds a `run` step.
 - `shots/presets/<id>.ts` — the data state the screen is shown in (a
   fresh profile, an imported corpus, a seeded ledger). The set is open by
   design.
 - `shots/scenarios/index.ts` — the map of the implementations.
-- `shots/coverage-inventory.ts` — one row per page, variation and surface; a new screen needs a row before CI is green. The gate reads routes from `origa_ui/src/routes.rs`.
+- `documentation/inventory.toml` `[[states]]` — one row per page, variation and surface; a new screen needs a row before CI is green. The gate reads routes from `origa_ui/src/routes.rs`.
 - `shots/examiner/model.json` — at least one examined screen per
   scenario (the Screen examiner below). Add the entry in the same
   commit: `npm run test:unit` (seconds, no browser) fails on a
   missing entry, and local `npm test` does not run that suite — the
   CI `e2e-matrix-guard` job does.
 
-The screenshots-spec files are thin wrappers around that catalog: they
+The screenshots-spec files are thin wrappers around that inventory: they
 exist so a screen can also be captured by hand. Each wrapper takes the
 expected CDN from `SHOT_CDN_BASE_URL` or the resolved corpus via
 `expectedCdnBaseUrl()` (`shots/config.ts`) — an empty string would break the
@@ -282,7 +283,7 @@ CDN is served on its derived port (8080 in CI, or the production CDN when
 there is no local corpus), the app on its derived port (1420 in CI;
 `trunk serve` locally, the built `origa_ui/dist` when `CI=true`). The files land in
 `/tmp/opencode/shots/<label>/`; `shots -- store` copies the whole run into
-`docs/ui-screenshots/images/` and is a local one-off command only — a proof PR
+`end2end/documentation/features/<feature>/screenshots/` and is a local one-off command only — a proof PR
 uses `capture --base` instead, which rewrites only changed frames. Baseline
 PNGs stay in git (owner's word 26.11, uwuwu#1671 — supersedes issue #797).
 
@@ -296,7 +297,7 @@ weekly job follows that work.
 Which view a lesson card gets is the product's lesson randomizer, and a
 rare view (yesno is a few percent of the hand) is a lottery no reroll
 budget can guarantee. A scenario that needs a view orders the hand: its
-catalog descriptor carries
+inventory descriptor (`documentation/inventory.toml` `[[scenarios]]`) carries
 
 ```ts
 lessonSeed: {
@@ -320,7 +321,7 @@ there are no rerolls for a pinned scenario.
   fall back to card ids, which differ per profile.
 - **Re-pin.** The error names the expected kind. The product changed
   what its lesson build draws; pick a new seed on one profile and write
-  it into the catalog: open a session with the scenario's preset, keep
+  it into `documentation/inventory.toml` (then `gen-inventory`): open a session with the scenario's preset, keep
   the profile snapshot (`readStoredUser`), and for each candidate
   restore the snapshot (`writeStoredUser`), open `/lesson?seed=<n>` and
   walk `within` cards, logging kinds (`detectKind` gives the shared
@@ -331,7 +332,8 @@ there are no rerolls for a pinned scenario.
   `expect.atCard` is the measured 1-based number of the first card of the
   ordered kind, not a guess from the seed: keep that number when the new
   seed deals the same position, otherwise measure it again on both
-  profiles and update the catalog in the same commit.
+  profiles and update `inventory.toml` + regenerate (`gen-inventory`) in
+  the same commit.
 - **What a seed fixes.** The hand of one knowledge set. Two profiles
   hold the same hand under one seed only when their cards differ in
   review dates (`due-words`, `due-hard-words`, `due-corpus` see to it).
@@ -395,9 +397,9 @@ npm run exam:canary   # proves the examiner catches defects on a live screen (ma
 npm run shots -- exam-static --canary-only   # static canary fixtures, no live page
 ```
 
-**Static CI contour** (`exam-static`, task #2097): the committed registry
-frames (`docs/ui-screenshots/`) are examined without a live page — the
-sha256 pin of each entry is verified against the PNG bytes first, the
+**Static CI contour** (`exam-static`, task #2097): the committed documentation
+frames (`end2end/documentation/`) are examined without a live page — the
+sha256 pin of each frame entry is verified against the PNG bytes first, the
 model state carries route/locale/viewport instead of a DOM snapshot, and
 the same `questionsForScreen`/`askD3`/`mapVerdicts` contracts produce the
 same records (`shots/examiner/static.ts`, tiers in `shots/examiner/tiers.ts`:
@@ -411,18 +413,18 @@ control unflagged), never the tier predicate. Both workflows run hard
 `ci.yml` examines the frames changed relative to the merge-base (empty
 selection → the static canary fixtures in `shots/examiner/canary-fixtures/`,
 regenerated by its `generate.ts`), and `.github/workflows/examiner-nightly.yml`
-examines the full registry nightly, sharded by scenario. The live
+examines the full documentation contour nightly, sharded by scenario. The live
 `capture --examine` and the live canary spec stay manual, unchanged.
 
 - `shots/examiner/model.json` — the test model (which screens get
   examined). Committed: the knowledge is versioned next to the code
   (ADR-088). At runtime (`--examine`) a screen absent from the model
   is skipped, not an error. The catalog-level invariant points the
-  other way: every scenario of `shots/catalog.ts` must name at least
+  other way: every scenario of `documentation/inventory.toml` must name at least
   one examined screen. `model.test.ts` fails the unit suite
   (`npm run test:unit`) on a new scenario without one — the
   `e2e-matrix-guard` CI job goes red and the CI Gate fails with it.
-  A new scenario therefore ships as `catalog.ts` +
+  A new scenario therefore ships as an `inventory.toml` `[[scenarios]]` row (+ `gen-inventory`) +
   `scenarios/<id>.ts` + the model entry, in one commit.
 - `shots/examiner/questions.ts` — the defect checklist (clear distinct
   criteria matter: the model only answers what it is asked).

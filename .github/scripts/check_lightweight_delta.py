@@ -141,7 +141,16 @@ def matches_pattern(path: str, pattern: str) -> bool:
 
 
 def matches_any(path: str, patterns: Sequence[str]) -> bool:
-    return any(matches_pattern(path, pattern) for pattern in patterns)
+    # Ordered evaluation, mirroring dorny/paths-filter: a later negated
+    # pattern (`!...`) un-matches what an earlier inclusion matched.
+    matched = False
+    for pattern in patterns:
+        if pattern.startswith("!"):
+            if matches_pattern(path, pattern[1:]):
+                matched = False
+        elif matches_pattern(path, pattern):
+            matched = True
+    return matched
 
 
 def components_for(files: Sequence[str], all_filters: dict[str, list[str]]) -> set[str]:
@@ -545,8 +554,8 @@ def main() -> None:
         Case(
             "store screenshots only",
             (
-                "docs/ui-screenshots/images/home--home--desktop--ru-RU.png",
-                "docs/ui-screenshots/README.md",
+                "end2end/documentation/features/home/screenshots/home--home--desktop--ru-RU.png",
+                "end2end/documentation/inventory.toml",
             ),
             plain_class,
             expect_components={"store_shots", "examiner"},

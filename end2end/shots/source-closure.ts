@@ -15,7 +15,11 @@ const BARREL_LEAVES = new Set([
 // Fallback copy of SHARED_INPUTS from scripts/_store_screenshots_contract.py,
 // used when that file is not under the tree being digested (fixtures).
 const SHARED_FALLBACK = [
-  "catalog.ts",
+  "inventory.generated.ts",
+  "inventory-toml.ts",
+  "inventory-toml-values.ts",
+  "inventory-toml-serialize.ts",
+  "frames.ts",
   "scenario.ts",
   "types.ts",
   "pin.ts",
@@ -29,20 +33,22 @@ const SHARED_FALLBACK = [
   "session.ts",
   "seed.ts",
   "manifest.ts",
-  "registry.ts",
   "preflight.ts",
-  "index.ts",
 ].map((name) => `end2end/shots/${name}`);
+/** Shared harness starts, read from the store contract when it is present. */
+const INVENTORY_TOML = "end2end/documentation/inventory.toml";
+
 /** Shared harness starts, read from the store contract when it is present. */
 export async function sharedInputs(root: string): Promise<string[]> {
   const text = await readText(root, "scripts/_store_screenshots_contract.py");
   const block = text?.match(/SHARED_INPUTS[^=]*=\s*\(([^)]*)\)/)?.[1];
   if (!block) return SHARED_FALLBACK;
   const names = [...block.matchAll(/["']([^"']+)["']/g)].map((m) => m[1]!);
-  return names.length > 0 ? names : SHARED_FALLBACK;
+  const base = names.length > 0 ? names : SHARED_FALLBACK;
+  return base.includes(INVENTORY_TOML) ? base : [...base, INVENTORY_TOML];
 }
 
-/** Brace-matched descriptor block of one scenario in catalog.ts text. */
+/** Brace-matched descriptor block of one scenario in the generated descriptors text. */
 function descriptorBlock(text: string, scenario: string): string | null {
   const escaped = scenario.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const match = text.search(
@@ -74,10 +80,10 @@ export async function presetRelpath(
   root: string,
   scenario: string,
 ): Promise<string | null> {
-  const text = await readText(root, "end2end/shots/catalog.ts");
+  const text = await readText(root, "end2end/shots/inventory.generated.ts");
   if (text === null) return null;
   const block = descriptorBlock(text, scenario);
-  const preset = block?.match(/\bpreset:\s*["']([^"']+)["']/)?.[1];
+  const preset = block?.match(/["']?preset["']?\s*:\s*["']([^"']+)["']/)?.[1];
   return preset ? `${PRESET_DIR}/${preset}.ts` : null;
 }
 

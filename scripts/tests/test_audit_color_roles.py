@@ -19,7 +19,9 @@ import pytest
 import audit_color_roles as audit
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-PROBE_DIR = REPO_ROOT / "docs" / "ui-screenshots" / "images"
+PROBE_DIR = (
+    REPO_ROOT / "end2end" / "documentation" / "features" / "lesson" / "screenshots"
+)
 PROBE_DESKTOP = (
     PROBE_DIR / "acquaintance-counter-slide--counter-presentation--desktop--ru-RU.png"
 )
@@ -180,16 +182,15 @@ def test_flag_boundaries_are_pinned():
     assert "V3" in m["flags"]
 
 
-def test_build_report_refuses_missing_registry_dir(tmp_path):
+def test_build_report_refuses_missing_doc_dir(tmp_path):
     with pytest.raises(SystemExit, match="not found"):
-        audit.build_report(tmp_path / "nope", tmp_path, "magick")
+        audit.build_report(tmp_path / "nope", "magick")
 
 
-def test_build_report_refuses_empty_registry_dir(tmp_path):
-    shots = tmp_path / "shots"
-    shots.mkdir()
+def test_build_report_refuses_empty_doc_dir(tmp_path):
+    (tmp_path / "features").mkdir()
     with pytest.raises(SystemExit, match="empty"):
-        audit.build_report(shots, tmp_path, "magick")
+        audit.build_report(tmp_path, "magick")
 
 
 def test_palette_tokens_match_input_css():
@@ -259,20 +260,58 @@ def test_find_tool_refuses_silently_missing_imagemagick(monkeypatch):
         audit.find_tool()
 
 
-def test_build_report_refuses_record_missing_required_field(tmp_path):
-    import json
-
+def _doc_tree(tmp_path: Path, frame_name: str) -> Path:
+    doc = tmp_path / "documentation"
     shots = tmp_path / "shots"
-    shots.mkdir()
-    record = {
-        "scenario": "s",
-        "screen": "x",
-        "viewport": "desktop",
-        "locale": "ru-RU",
-        "route": "/",
-        "commit": "abc",
-        # fullPage deliberately absent: no safe default exists for it.
-    }
-    (shots / "one.json").write_text(json.dumps(record), encoding="utf-8")
-    with pytest.raises(SystemExit, match="fullPage"):
-        audit.build_report(shots, tmp_path, "magick")
+    shots.mkdir(parents=True)
+    (shots / "viewports.ts").write_text(
+        "export const VIEWPORTS = {\n"
+        '  desktop: { tag: "desktop", width: 1280, height: 800 },\n'
+        '  mobile: { tag: "mobile", width: 390, height: 844 },\n'
+        '  "mobile-short": { tag: "mobile-short", width: 390, height: 400 },\n'
+        "};\n",
+        encoding="utf-8",
+    )
+    (doc / "features" / "home" / "screenshots").mkdir(parents=True)
+    (doc / "features" / "home" / "screenshots" / frame_name).write_bytes(b"x")
+    (doc / "inventory.toml").write_text(
+        '[[scenarios]]\nid = "home"\ntitle = "Главный экран"\n'
+        'route = "/home"\nlocale = "ru-RU"\npreset = "fresh"\nfeature = "home"\n',
+        encoding="utf-8",
+    )
+    return doc
+
+
+def test_build_report_refuses_malformed_frame_name(tmp_path):
+    doc = _doc_tree(tmp_path, "broken.png")
+    with pytest.raises(SystemExit, match="malformed frame name"):
+        audit.build_report(doc, "magick")
+
+
+def test_build_report_refuses_unknown_viewport(tmp_path):
+    doc = _doc_tree(tmp_path, "home--home--phablet--ru-RU.png")
+    with pytest.raises(SystemExit, match="unknown viewport"):
+        audit.build_report(doc, "magick")
+
+
+def test_build_report_refuses_unknown_scenario(tmp_path):
+    doc = _doc_tree(tmp_path, "ghost--home--desktop--ru-RU.png")
+    with pytest.raises(SystemExit, match="not in inventory"):
+        audit.build_report(doc, "magick")
+
+
+def test_scenario_routes_do_not_borrow_state_route_for_routeless_last_scenario(
+    tmp_path,
+):
+    # The last [[scenarios]] block runs into [[states]] in the file; a
+    # routeless scenario there must stay routeless instead of borrowing
+    # the first state's route line (Low fix round, uwuwu#1844).
+    doc = tmp_path / "documentation"
+    doc.mkdir()
+    (doc / "inventory.toml").write_text(
+        '[[scenarios]]\nid = "home"\nroute = "/home"\n'
+        '[[scenarios]]\nid = "routeless"\ntitle = "Без маршрута"\n'
+        '[[states]]\nid = "page:home"\nroute = "/state-route"\n',
+        encoding="utf-8",
+    )
+    assert audit._scenario_routes(doc) == {"home": "/home", "routeless": ""}

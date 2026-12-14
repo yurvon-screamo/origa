@@ -6,8 +6,8 @@ import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { repoRoot } from "./config.ts";
-import { checkDelivery, imageName } from "./coverage-delivery-checks.ts";
-import { inventory } from "./coverage-inventory.ts";
+import { checkDelivery } from "./coverage-delivery-checks.ts";
+import { inventory } from "./inventory.generated.ts";
 import type { CoverageRow } from "./coverage-types.ts";
 import {
   readProof,
@@ -15,8 +15,12 @@ import {
   stampProof,
   type ShotProof,
 } from "./manifest.ts";
-import type { RegistryShot } from "./registry.ts";
-import { readRegistry } from "./registry.ts";
+import {
+  documentationDir,
+  frameImagePath,
+  readFrames,
+  type FrameEntry,
+} from "./frames.ts";
 import { scopedDigestProvider, sourceDigestForRow } from "./source-digest.ts";
 import {
   frameInScope,
@@ -79,7 +83,7 @@ async function fixtureTree(t: TestContext): Promise<string> {
     "origa_ui/index.html": "<html></html>\n",
     "origa/src/lib.rs": "pub fn core() {}\n",
     "origa/tests/core_test.rs": "test\n",
-    "end2end/shots/catalog.ts": [
+    "end2end/shots/inventory.generated.ts": [
       "export const descriptors = {",
       '  "feedback-form": { id: "feedback-form", preset: "due-corpus" },',
       '  "second-form": { id: "second-form", preset: "fresh" },',
@@ -270,7 +274,7 @@ test("a proof with a malformed source digest is rejected loudly", () => {
 
 interface GateFixture {
   readonly framesDir: string;
-  readonly registry: RegistryShot[];
+  readonly entries: FrameEntry[];
 }
 
 async function gateFixture(
@@ -283,7 +287,7 @@ async function gateFixture(
   t.after(() => rm(framesDir, { recursive: true, force: true }));
   const png =
     proof === null ? minimalPng(1, 1) : stampProof(minimalPng(1, 1), proof);
-  const entry: RegistryShot = {
+  const entry: FrameEntry = {
     schema: 1,
     scenario: "feedback-form",
     screen,
@@ -303,9 +307,11 @@ async function gateFixture(
     uploadedSha256: null,
     uploadedAt: null,
   };
-  await writeFile(join(framesDir, imageName(entry)), png);
+  const file = frameImagePath(entry, framesDir);
+  await mkdir(join(file, ".."), { recursive: true });
+  await writeFile(file, png);
   void root;
-  return { framesDir, registry: [entry] };
+  return { framesDir, entries: [entry] };
 }
 
 test("the gate is green with a matching digest and red stale or missing", async (t) => {
@@ -319,11 +325,7 @@ test("the gate is green with a matching digest and red stale or missing", async 
     screen: "feedback-modal-subject",
     sourceDigest: digest,
   });
-  const goodReport = await checkDelivery(
-    good.registry,
-    good.framesDir,
-    options,
-  );
+  const goodReport = await checkDelivery(good.entries, good.framesDir, options);
   assert.deepEqual(goodReport.problems, []);
 
   const missing = await gateFixture(t, root, {
@@ -332,7 +334,7 @@ test("the gate is green with a matching digest and red stale or missing", async 
     screen: "feedback-modal-subject",
   });
   const missingReport = await checkDelivery(
-    missing.registry,
+    missing.entries,
     missing.framesDir,
     options,
   );
@@ -352,7 +354,7 @@ test("the gate is green with a matching digest and red stale or missing", async 
     sourceDigest: "0".repeat(64),
   });
   const staleReport = await checkDelivery(
-    stale.registry,
+    stale.entries,
     stale.framesDir,
     options,
   );
@@ -366,7 +368,7 @@ test("the gate is green with a matching digest and red stale or missing", async 
 
   const legacy = await gateFixture(t, root, null);
   const legacyReport = await checkDelivery(
-    legacy.registry,
+    legacy.entries,
     legacy.framesDir,
     options,
   );
@@ -409,11 +411,11 @@ test("a prefix-pattern row checks every claimed frame, not only the first", asyn
   // Both frames share one frames directory in the real registry; the
   // fixture writes each into its own, so merge the stale one in by hand.
   await writeFile(
-    join(good.framesDir, imageName(stale.registry[0])),
-    await readFile(join(stale.framesDir, imageName(stale.registry[0]))),
+    frameImagePath(stale.entries[0]!, good.framesDir),
+    await readFile(frameImagePath(stale.entries[0]!, stale.framesDir)),
   );
   const report = await checkDelivery(
-    [good.registry[0], stale.registry[0]],
+    [good.entries[0], stale.entries[0]],
     good.framesDir,
     { repoRoot: root, rows: [prefixRow] },
   );
@@ -434,7 +436,7 @@ test("a carrier edit after capture reddens the live gate naming the row", async 
     sourceDigest: digest,
   });
   await put(root, "origa_ui/src/ui_components/feedback_modal.rs", "changed\n");
-  const report = await checkDelivery(frames.registry, frames.framesDir, {
+  const report = await checkDelivery(frames.entries, frames.framesDir, {
     repoRoot: root,
     rows: [FEEDBACK_ROW],
   });
@@ -450,14 +452,10 @@ test(
   "the committed scoped frames carry a current digest",
   { timeout: 120_000 },
   async (t) => {
-    const registry = await readRegistry(
-      join(repoRoot, "docs/ui-screenshots/shots"),
-    );
-    const report = await checkDelivery(
-      registry,
-      join(repoRoot, "docs/ui-screenshots/images"),
-      { repoRoot },
-    );
+    const frames = await readFrames(documentationDir(repoRoot));
+    const report = await checkDelivery(frames, documentationDir(repoRoot), {
+      repoRoot,
+    });
     const scoped = report.problems.filter((problem) =>
       problem.startsWith("source digest"),
     );

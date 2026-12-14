@@ -1,7 +1,7 @@
 name: Screen Examiner Nightly
 
 # Full static exam of the committed registry (task #2097, ADR-088):
-# every frame of docs/ui-screenshots/ through the local d3 model,
+# every frame of end2end/documentation/ through the local d3 model,
 # sharded by scenario across a matrix. This is the drift net for
 # master: a screen that broke without a frame-touching PR still goes
 # red here within a day. The PR-time selection lives in ci.yml

@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 
 import { waitForScoringReady } from "../../helpers/onboarding.ts";
-import { descriptors } from "../catalog.ts";
+import { descriptors } from "../inventory.generated.ts";
 import type { ShotScenario } from "../scenario.ts";
 import { waitForSyncToastToDisappear } from "./simple-page.ts";
 
