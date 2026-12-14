@@ -243,6 +243,10 @@ mod tests {
 大人|おとな|0-1:おとな
 大人|だいじん|0-1:だいじん
 指|ゆび|0:ゆび
+本|もと|0:もと
+本|ほん|0:ほん
+数|しばしば|0:しばしば
+数|かず|0:かず
 ";
         let _ = crate::dictionary::furigana_dict::init_furigana_dict(content);
     }

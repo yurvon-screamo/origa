@@ -149,6 +149,10 @@ mod tests {
             "大人|おとな|0-1:おとな\n",
             "指|ゆび|0:ゆび\n",
             "頭|とう|0:とう\n",
+            "本|もと|0:もと\n",
+            "本|ほん|0:ほん\n",
+            "数|しばしば|0:しばしば\n",
+            "数|かず|0:かず\n",
         );
         // `let _ =` mirrors furigana.rs's setup_furigana_dict: parallel tests
         // race the process-global init — the loser gets "already loaded" and

@@ -1025,24 +1025,54 @@ mod tests {
         assert_eq!(span.reading.as_deref(), Some("ほん"), "span: {span:?}");
     }
 
-    /// uwuwu#2423 corpus pin on the screen's own entry point: the
-    /// furiganize_segments fast path (the path FuriganaText renders)
-    /// delegates to the single-word resolver and serves ホン for 本.
-    #[test]
-    fn hon_word_furiganize_segments_reading_is_hon_in_live_corpus() {
+    /// uwuwu#2423 screen-entry pin: `furiganize_segments` (the path
+    /// FuriganaText renders) must serve the first-meaning reading via
+    /// its single-word fast path against a dictionary whose first entry
+    /// is a different reading. The shared process-wide fixture carries
+    /// both pairs (every racing fixture does — see `setup_furigana_dict`
+    /// and its siblings); the precondition assert fails loudly if the
+    /// global slot holds a dictionary without them. The 数 case also
+    /// guards the delegation itself: the tokenizer hint (スウ) matches
+    /// neither dictionary entry, so the sentence path cannot
+    /// accidentally produce the proven reading カズ.
+    #[rstest]
+    #[case::本("本", "もと", "ほん", "ホン")]
+    #[case::数("数", "しばしば", "かず", "カズ")]
+    fn furiganize_segments_serves_first_meaning_reading_for_curated_word(
+        #[case] word: &str,
+        #[case] dict_first: &str,
+        #[case] proven: &str,
+        #[case] expected: &str,
+    ) {
         // Arrange
+        let _guard = crate::domain::tokenizer::precomputed::STORE_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        reset_precomputed_store();
         crate::corpus::real_dictionaries_or_skip!();
+        setup_furigana_dict();
+        let dict = get_furigana_dict().expect("shared furigana fixture is installed");
+        let entries = dict.lookup_word(word);
+        assert_eq!(
+            entries.first().map(|e| e.reading.as_str()),
+            Some(dict_first),
+            "precondition: global dictionary lists {dict_first} first for {word}: {entries:?}"
+        );
+        assert!(
+            entries.iter().any(|e| e.reading == proven),
+            "precondition: global dictionary carries {word}|{proven}: {entries:?}"
+        );
         let known_kanji: HashSet<char> = HashSet::new();
 
         // Act
-        let segments = furiganize_segments("本", &known_kanji).unwrap();
+        let segments = furiganize_segments(word, &known_kanji).unwrap();
 
         // Assert
         let readings: String = segments
             .iter()
             .filter_map(FuriganaSegment::reading)
             .collect();
-        assert_eq!(readings, "ホン", "segments: {segments:?}");
+        assert_eq!(readings, expected, "segments: {segments:?}");
     }
 
     /// uwuwu#2423 drift guard: every single-word table row's reading
@@ -1203,6 +1233,10 @@ mod tests {
 食べ物|たべもの|0:たべ;2:もの
 大人|おとな|0-1:おとな
 指|ゆび|0:ゆび
+本|もと|0:もと
+本|ほん|0:ほん
+数|しばしば|0:しばしば
+数|かず|0:かず
 ";
             let _ = crate::dictionary::furigana_dict::init_furigana_dict(content);
         }
