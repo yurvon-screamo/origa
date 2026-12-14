@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -17,13 +17,12 @@ import {
 } from "./manifest.ts";
 import type { RegistryShot } from "./registry.ts";
 import { readRegistry } from "./registry.ts";
+import { scopedDigestProvider, sourceDigestForRow } from "./source-digest.ts";
 import {
   frameInScope,
   markersForRow,
-  scopedDigestProvider,
   scopedRowForFrame,
-  sourceDigestForRow,
-} from "./source-digest.ts";
+} from "./source-scope.ts";
 import { minimalPng } from "./test-png.ts";
 
 const FEEDBACK_ROW: CoverageRow = {
@@ -376,6 +375,53 @@ test("the gate is green with a matching digest and red stale or missing", async 
       /source digest missing/.test(problem),
     ),
   );
+});
+
+test("a prefix-pattern row checks every claimed frame, not only the first", async (t) => {
+  const root = await fixtureTree(t);
+  const prefixRow: CoverageRow = {
+    ...FEEDBACK_ROW,
+    screens: ["feedback-modal-*"],
+  };
+  const digest = await sourceDigestForRow(root, prefixRow);
+  const good = await gateFixture(
+    t,
+    root,
+    {
+      schema: 1,
+      commit: "base-commit",
+      screen: "feedback-modal-subject",
+      sourceDigest: digest,
+    },
+    "feedback-modal-subject",
+  );
+  const stale = await gateFixture(
+    t,
+    root,
+    {
+      schema: 1,
+      commit: "base-commit",
+      screen: "feedback-modal-reasons",
+      sourceDigest: "0".repeat(64),
+    },
+    "feedback-modal-reasons",
+  );
+  // Both frames share one frames directory in the real registry; the
+  // fixture writes each into its own, so merge the stale one in by hand.
+  await writeFile(
+    join(good.framesDir, imageName(stale.registry[0])),
+    await readFile(join(stale.framesDir, imageName(stale.registry[0]))),
+  );
+  const report = await checkDelivery(
+    [good.registry[0], stale.registry[0]],
+    good.framesDir,
+    { repoRoot: root, rows: [prefixRow] },
+  );
+  const scoped = report.problems.filter((problem) =>
+    problem.startsWith("source digest"),
+  );
+  assert.equal(scoped.length, 1, scoped.join("\n"));
+  assert.match(scoped[0]!, /feedback-modal-reasons--mobile-short/);
 });
 
 test("a carrier edit after capture reddens the live gate naming the row", async (t) => {

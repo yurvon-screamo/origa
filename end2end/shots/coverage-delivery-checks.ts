@@ -10,8 +10,8 @@ import {
   sha256Hex,
   type ShotProof,
 } from "./manifest.ts";
+import { checkSourceDigests } from "./coverage-delivery-source.ts";
 import type { RegistryShot } from "./registry.ts";
-import { extraViewports, sourceDigestForRow } from "./source-digest.ts";
 import type { CoverageRow } from "./coverage-types.ts";
 import { VIEWPORTS, type ViewportTag } from "./viewports.ts";
 
@@ -167,103 +167,6 @@ export interface DeliveryOptions {
   readonly repoRoot?: string;
   /** Inventory rows to scope by; defaults to the committed inventory. */
   readonly rows?: readonly CoverageRow[];
-}
-
-function cureCommand(row: CoverageRow, viewport: ViewportTag): string {
-  return (
-    `recapture with npm run shots -- capture --scenario ${row.scenario}` +
-    ` --viewports ${viewport} --label <label>`
-  );
-}
-
-/**
- * Forced recapture (uwuwu#2501): a frame scoped by a named tag outside the
- * default pair must carry its row's carrier digest in the proof stamp,
- * equal to the digest recomputed from the current tree. Missing, legacy
- * or stale stamps are red with the row, tag and frame named — fail closed.
- */
-/** Proof of a delivered frame; undefined when the frame or stamp is already red above. */
-async function frameProof(
-  framesDir: string,
-  name: string,
-): Promise<ShotProof | null | undefined> {
-  let png: Buffer;
-  try {
-    png = await readFile(join(framesDir, name));
-  } catch {
-    return undefined;
-  }
-  try {
-    return readProof(png);
-  } catch {
-    return undefined;
-  }
-}
-
-interface ScopedFrameInput {
-  readonly registry: readonly RegistryShot[];
-  readonly framesDir: string;
-  readonly row: CoverageRow;
-  readonly viewport: ViewportTag;
-  readonly screen: string;
-  readonly expected: string;
-  readonly problems: string[];
-}
-
-async function checkScopedFrame(input: ScopedFrameInput): Promise<void> {
-  const { registry, framesDir, row, viewport, screen, expected, problems } =
-    input;
-  const entry = registry.find(
-    (candidate) =>
-      candidate.scenario === row.scenario &&
-      candidate.viewport === viewport &&
-      candidate.locale === "ru-RU" &&
-      matchesScreen(screen, candidate.screen),
-  );
-  if (!entry) return;
-  const name = imageName(entry);
-  const proof = await frameProof(framesDir, name);
-  if (proof === undefined) return;
-  const verdict =
-    proof?.sourceDigest === undefined
-      ? "missing"
-      : proof.sourceDigest !== expected
-        ? "stale"
-        : null;
-  if (verdict !== null) {
-    problems.push(
-      `source digest ${verdict} for row ${row.id} [${viewport}] ` +
-        `frame ${name}: ${cureCommand(row, viewport)}`,
-    );
-  }
-}
-
-async function checkSourceDigests(
-  registry: readonly RegistryShot[],
-  framesDir: string,
-  root: string,
-  rows: readonly CoverageRow[],
-  problems: string[],
-): Promise<void> {
-  for (const row of rows.filter((item) => item.status === "covered")) {
-    if (!row.scenario) continue;
-    const extras = extraViewports(row);
-    if (extras.length === 0) continue;
-    const expected = await sourceDigestForRow(root, row);
-    for (const viewport of extras) {
-      for (const screen of row.screens) {
-        await checkScopedFrame({
-          registry,
-          framesDir,
-          row,
-          viewport,
-          screen,
-          expected,
-          problems,
-        });
-      }
-    }
-  }
 }
 
 /** Checks every registry row, keeping the stamped/legacy split visible. */
