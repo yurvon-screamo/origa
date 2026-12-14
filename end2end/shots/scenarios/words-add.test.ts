@@ -95,7 +95,7 @@ test("the text is filled before the analyze click", async () => {
 
   await wordsAddScenario.run(context(), sink());
 
-  const fill = calls.indexOf("fill:words-drawer-textarea:青 青い 本");
+  const fill = calls.indexOf("fill:words-drawer-textarea:青 青い 本 中");
   const analyze = calls.indexOf("click:words-drawer-analyze-btn");
   assert.ok(fill >= 0, "the textarea fill is missing");
   assert.ok(fill < analyze, "the fill must precede the analyze click");
