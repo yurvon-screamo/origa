@@ -666,6 +666,33 @@ async fn studied_today_list_renders_items_with_count() {
     assert!(text.contains('1'), "the item count must render");
 }
 
+/// Подпись знаменателя виджета (uwuwu#2487, срез 4в): примеры и
+/// счётчики по связкам входят, фразы и знакомство — нет.
+#[wasm_bindgen_test]
+async fn studied_today_list_renders_caption() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <StudiedTodayList
+                items=Signal::from(Vec::<RecentlyStudiedItem>::new())
+                known_kanji=Signal::derive(HashSet::new)
+                test_id="st3"
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let caption = wrapper
+        .query_selector("[data-testid=\"home-studied-today-caption\"]")
+        .ok()
+        .flatten();
+    assert!(
+        caption.is_some(),
+        "the studied-today caption must render even for an empty list"
+    );
+}
+
 // ═══════════════════════════════════════════════════════════════════════
 // JftReadinessCard
 // ═══════════════════════════════════════════════════════════════════════

@@ -2497,6 +2497,15 @@ async fn lesson_complete_screen_renders_stats_and_finish_button() {
             .is_some(),
         "stats block must render"
     );
+    // Подпись знаменателя «Пройдено» (uwuwu#2487, срез 4в): рука,
+    // пачки по связкам, премьеры вне счёта, Again остаётся должной.
+    assert!(
+        screen
+            .query_selector("[data-testid=\"lesson-complete-caption\"]")
+            .unwrap()
+            .is_some(),
+        "the passed-count caption must render under the number"
+    );
 }
 
 // ═══════════════════════════════════════════════════════════════════════
