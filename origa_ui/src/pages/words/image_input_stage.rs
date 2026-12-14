@@ -45,20 +45,30 @@ pub(super) fn CameraCaptureButton(on_file_change: Callback<leptos::ev::Event>) -
     let i18n = use_i18n();
     view! {
         <label class="cursor-pointer">
+            // accept must stay exactly "image/*": wry's Android file
+            // chooser takes its camera branch (ACTION_IMAGE_CAPTURE) only
+            // when acceptTypes contains "image/*"; a flat
+            // png/jpeg/webp list silently degrades capture to a gallery
+            // picker (uwuwu#2486). The OCR gate filters types downstream.
             <input
                 type="file"
-                accept="image/png,image/jpeg,image/webp"
+                accept="image/*"
                 capture="environment"
                 class="hidden"
                 on:change=move |ev| on_file_change.run(ev)
                 data-testid="image-camera-input"
             />
-            <Button
-                variant=ButtonVariant::Ghost
-                test_id="image-camera-btn"
+            // A span, not a real <button>: a nested interactive element
+            // swallows the label activation, so the tap never reaches the
+            // input (uwuwu#2486, live probes S0). Same classes the ghost
+            // Button renders; span is non-focusable, like every other
+            // label drop zone in the add-words tabs.
+            <span
+                class="btn btn-ghost anima-focus-ring anima-press"
+                data-testid="image-camera-btn"
             >
-                {t!(i18n, words.image.take_photo)}
-            </Button>
+                <span class="btn-text">{t!(i18n, words.image.take_photo)}</span>
+            </span>
         </label>
     }
 }
