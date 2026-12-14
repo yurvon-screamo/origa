@@ -76,7 +76,8 @@ class DexView:
         string_ids_off = _u32(data, 60)
         string_count = _u32(data, 56)
         self.strings = [
-            _string_at(data, _u32(data, string_ids_off + 4 * i)) for i in range(string_count)
+            _string_at(data, _u32(data, string_ids_off + 4 * i))
+            for i in range(string_count)
         ]
         type_ids_off = _u32(data, 68)
         type_count = _u32(data, 64)
@@ -171,7 +172,9 @@ def check_archive(path: Path) -> list[str]:
             elif method not in methods:
                 errors.append(f"{descriptor}: method {method} absent")
             elif not methods[method]:
-                errors.append(f"{descriptor}: method {method} has no code (empty shell?)")
+                errors.append(
+                    f"{descriptor}: method {method} has no code (empty shell?)"
+                )
     return errors
 
 

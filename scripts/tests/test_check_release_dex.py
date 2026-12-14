@@ -110,14 +110,21 @@ def build_dex(classes: dict[str, list[tuple[str, bool]]]) -> bytes:
     for _ in range(4):
         class_data_blobs: list[bytes] = []
         for class_pos, (_, class_methods) in enumerate(classes.items()):
-            ordered = sorted(class_methods, key=lambda item: method_pos[(class_pos, item[0])])
+            ordered = sorted(
+                class_methods, key=lambda item: method_pos[(class_pos, item[0])]
+            )
             # Alternate direct (even positions) / virtual (odd) so the
             # per-list diff restart is exercised — a real dex sorts each
             # list by method_idx and diff-encodes from 0 per list.
             direct = ordered[0::2]
             virtual = ordered[1::2]
             body = bytearray()
-            body += _uleb128(0) + _uleb128(0) + _uleb128(len(direct)) + _uleb128(len(virtual))
+            body += (
+                _uleb128(0)
+                + _uleb128(0)
+                + _uleb128(len(direct))
+                + _uleb128(len(virtual))
+            )
             for group in (direct, virtual):
                 previous = 0
                 for name, has_code in group:
@@ -172,9 +179,7 @@ def build_dex(classes: dict[str, list[tuple[str, bool]]]) -> bytes:
         class_data_off = class_data_start + sum(
             len(class_data_blobs[i]) for i in range(class_pos)
         )
-        out += struct.pack(
-            "<8I", class_pos, 0x1, 0, 0, 0, 0, class_data_off, 0
-        )
+        out += struct.pack("<8I", class_pos, 0x1, 0, 0, 0, 0, class_data_off, 0)
     out += string_blobs
     for blob in class_data_blobs:
         out += blob
@@ -272,9 +277,7 @@ def test_zero_insns_code_item_counts_as_shell(tmp_path: Path) -> None:
 
 
 def test_aab_layout_dex_under_subdir_passes(tmp_path: Path) -> None:
-    archive = write_archive(
-        tmp_path, {"base/dex/classes.dex": build_dex(LIVE_METHODS)}
-    )
+    archive = write_archive(tmp_path, {"base/dex/classes.dex": build_dex(LIVE_METHODS)})
     assert checker.check_archive(archive) == []
 
 
