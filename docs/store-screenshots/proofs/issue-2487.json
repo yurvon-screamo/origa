@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "74b17dbef6767abec0a07fbb5cbf7b8d9219dd42",
-  "baseCommit": "5adf4b1ad8ee3473b8b86d0c9d0d9dad8dbba489",
-  "capturedAt": "2026-12-14T18:05:41.191Z",
+  "captureCommit": "962eefb82c49303b8debda08ebaad552f225542c",
+  "baseCommit": "1f922ffc5ab0c1c4fd27a3fe4df57596f3e8e289",
+  "capturedAt": "2026-12-14T19:56:36.780Z",
   "frames": {
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": false,
@@ -31,11 +31,11 @@
     },
     "kanji--kanji-add-drawer--desktop--ru-RU": {
       "changed": false,
-      "pixelDigest": "6136c6ba3fb800f4216c17b35309c42e513b9e32e2e5a3ff84b04d2a00a22021"
+      "pixelDigest": "479f9aaf9195bb73500a6c15cef39cf7f7c7c71834d60d9787e219548db3aafa"
     },
     "kanji--kanji-add-drawer--mobile--ru-RU": {
       "changed": false,
-      "pixelDigest": "59958297c3c12ea377b248888a852067aa3f7410c124ed5f1c7b2e88a4ecc703"
+      "pixelDigest": "d1f33c1981ba9f2ff2b6df542a349da9adda95697cf6dce4f5fc3f137c6f79dc"
     },
     "kanji--kanji-detail-overview--mobile--ru-RU": {
       "changed": false,
@@ -67,23 +67,23 @@
     },
     "lesson-unification--acquaintance-presentation--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "97f654e97a2d1c31089e3d33efec1c2125813f0ae2db35528f958d36a5b22ced"
+      "pixelDigest": "5eb3987066e8e5f5a22817ad5d70cf59d176ed4baee9e3f436488122a0e42e43"
     },
     "lesson-unification--acquaintance-training-answer-1--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "f99f1bd79341cce80456ac438c98748ea07b0474883aab9bd20abc05b5c0e417"
+      "pixelDigest": "b9191ff5f7b89e1e433ee68c2b0990fb95a7e94d69adb7f06693ac537324ccc0"
     },
     "lesson-unification--acquaintance-training-answer-1--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "956278ee1f72592da70a0243af202b0e37355e2d826797e194f85ddcbb3fe6e3"
+      "pixelDigest": "da7339404536399d0d09f6929da5934cfc48aaa20574918b4a7302ba25f453b9"
     },
     "lesson-unification--acquaintance-training-answer-2--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "df59560bb586f83b35a0284e19ac0a990e070cfd9202c6967165d45dc960dcdf"
+      "pixelDigest": "2000efb5be410898640f99a2089b9a8a3dc428f2ddd7205dc57e14b8c0dfc39e"
     },
     "lesson-unification--acquaintance-training-answer-2--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "bb2367f85cc515a39f18ab2572d718e3d1a785c57d27bfc514be5e2c5c83bf46"
+      "pixelDigest": "af861d4a6fb1071a00bda6f849c970b35ccabba0950dba4a1fa3c2498dea4adc"
     },
     "lesson-unification--lesson-complete--desktop--ru-RU": {
       "changed": true,
@@ -151,11 +151,11 @@
     },
     "sets--sets-import-found--desktop--ru-RU": {
       "changed": false,
-      "pixelDigest": "0dda616e941e4cfa2a5cba400cf229bb69c565da63756d947c0daff42c0c287a"
+      "pixelDigest": "cc718e469c4ced73f00f98adc7a0588ed38e5b860194bcfe19e1a7c6fec4a7b2"
     },
     "sets--sets-import-found--mobile--ru-RU": {
       "changed": false,
-      "pixelDigest": "8318e35fc1c8b45073597631f265d028cac6fa0bbc2cc00b1b14e4838c1fa3a7"
+      "pixelDigest": "2681ab8a4772c0d999ea7fbae527786f8d1163e4a070a25647774271189224a6"
     },
     "sets--sets-list--desktop--ru-RU": {
       "changed": false,
