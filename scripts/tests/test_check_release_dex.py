@@ -297,5 +297,66 @@ def test_aab_layout_dex_under_subdir_passes(tmp_path: Path) -> None:
     assert checker.check_archive(archive) == []
 
 
+def test_unparseable_dex_fails_closed(tmp_path: Path) -> None:
+    # A dex the parser cannot read (truncated download, future dex
+    # format) must be red with the file named — never a silent green:
+    # the parse error short-circuits the contract verdict.
+    archive = write_archive(tmp_path, {"classes.dex": build_dex(LIVE_METHODS)[:200]})
+    errors = checker.check_archive(archive)
+    assert any("unparseable dex" in e and "classes.dex" in e for e in errors), errors
+
+
+def test_non_zip_archive_is_red(tmp_path: Path) -> None:
+    archive = tmp_path / "test.apk"
+    archive.write_bytes(b"this is not a zip archive")
+    errors = checker.check_archive(archive)
+    assert any("not a zip archive" in e for e in errors), errors
+
+
+def test_cli_exit_codes_and_error_format(tmp_path: Path, capsys) -> None:
+    # The CI step's contract is the process surface: exit 0 + plain
+    # success line when the contract holds; exit 1 + one ::error:: line
+    # per violation (naming the class) when it does not; exit 2 on
+    # wrong argc. A future edit returning 0 on violations would let a
+    # stripped release publish behind a green step.
+    ok_archive = write_archive(tmp_path, {"classes.dex": build_dex(LIVE_METHODS)})
+    assert checker.main(["check_release_dex.py", str(ok_archive)]) == 0
+    out = capsys.readouterr().out
+    assert "contract holds" in out and "::error::" not in out
+
+    shell = build_dex(without_code(LIVE_METHODS, SHARE))
+    bad_archive = write_archive(tmp_path, {"classes.dex": shell})
+    assert checker.main(["check_release_dex.py", str(bad_archive)]) == 1
+    lines = capsys.readouterr().out.splitlines()
+    assert lines and all(line.startswith("::error::") for line in lines), lines
+    assert any(SHARE in line for line in lines)
+
+    assert checker.main(["check_release_dex.py"]) == 2
+
+
+def test_dex_steps_guard_the_uploads() -> None:
+    # NFT-1 publish-blocking lives in step wiring (uwuwu#2461): the dex
+    # step must precede its upload (a red step skips the upload), and
+    # neither upload may carry `if: always()` — that would publish a
+    # stripped artifact behind a red check. The AAB step keeps the
+    # chain's tag-only blocking posture (owner decision 2A).
+    workflow = (_REPO_ROOT / ".github" / "workflows" / "_build-tauri.yml").read_text(
+        encoding="utf-8"
+    )
+
+    apk_dex = workflow.index("Verify release dex reflective contract (APK)")
+    apk_upload = workflow.index("- name: Upload Android APK")
+    assert apk_dex < apk_upload
+    assert "if: always()" not in workflow[apk_upload : apk_upload + 200]
+
+    aab_dex = workflow.index("Verify release dex reflective contract (AAB)")
+    aab_upload = workflow.index("- name: Upload Android AAB")
+    assert aab_dex < aab_upload
+    assert "if: always()" not in workflow[aab_upload : aab_upload + 200]
+    aab_step = workflow[aab_dex:aab_upload]
+    assert "continue-on-error:" in aab_step
+    assert "github.ref_type != 'tag'" in aab_step
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-q"]))
