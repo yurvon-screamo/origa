@@ -1,10 +1,17 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import {
   APP_SERVER_TIMEOUT,
+  DEFAULT_PROD_CDN_URL,
+  LOCAL_CDN_PORT,
   TRAILBASE_PORT,
+  defaultCdnCacheDir,
   parseTimeout,
+  resolveCdnSource,
   resolveE2ePorts,
 } from "./config.ts";
 
@@ -95,4 +102,88 @@ test("equal service ports are a loud error, not a silent fallback", () => {
 
 test("TRAILBASE_PORT is the resolved constant of this checkout", () => {
   assert.equal(TRAILBASE_PORT, resolveE2ePorts().trailbase);
+});
+
+// resolveCdnSource: an empty env string counts as unset at every level
+// (canon origa/src/corpus.rs, ADR-024; uwuwu#2469). A non-empty missing
+// candidate still stops the chain — existence is checked after selection.
+function liveTempDir(): string {
+  return mkdtempSync(join(tmpdir(), "origa-cdn-source-test-"));
+}
+
+test("resolveCdnSource falls through an empty ORIGA_CDN_CACHE_DIR to a live ORIGA_CDN_DIR", () => {
+  const dir = liveTempDir();
+  try {
+    const source = resolveCdnSource({
+      ORIGA_CDN_CACHE_DIR: "",
+      ORIGA_CDN_DIR: dir,
+    });
+    assert.equal(source.serveLocally, true);
+    assert.equal(source.cacheDir, dir);
+    assert.equal(source.baseUrl, `http://localhost:${LOCAL_CDN_PORT}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("resolveCdnSource with both env vars empty never picks the empty string", () => {
+  const source = resolveCdnSource({
+    ORIGA_CDN_CACHE_DIR: "",
+    ORIGA_CDN_DIR: "",
+  });
+  // The home-corpus outcome is machine-dependent; pin only the invariant:
+  // the empty string is never the candidate.
+  if (source.serveLocally) {
+    assert.equal(source.cacheDir, defaultCdnCacheDir);
+    assert.ok(source.cacheDir !== "");
+  } else {
+    assert.equal(source.cacheDir, null);
+    assert.equal(source.baseUrl, DEFAULT_PROD_CDN_URL);
+  }
+});
+
+test("resolveCdnSource prefers a live ORIGA_CDN_CACHE_DIR", () => {
+  const cacheDir = liveTempDir();
+  const dir = liveTempDir();
+  try {
+    const source = resolveCdnSource({
+      ORIGA_CDN_CACHE_DIR: cacheDir,
+      ORIGA_CDN_DIR: dir,
+    });
+    assert.equal(source.serveLocally, true);
+    assert.equal(source.cacheDir, cacheDir);
+  } finally {
+    rmSync(cacheDir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("resolveCdnSource keeps a non-empty missing ORIGA_CDN_CACHE_DIR from falling back", () => {
+  const dir = liveTempDir();
+  try {
+    const source = resolveCdnSource({
+      ORIGA_CDN_CACHE_DIR: join(dir, "missing-cache"),
+      ORIGA_CDN_DIR: dir,
+    });
+    assert.equal(source.serveLocally, false);
+    assert.equal(source.cacheDir, null);
+    assert.equal(source.baseUrl, DEFAULT_PROD_CDN_URL);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("resolveCdnSource falls through an empty cache dir to a missing ORIGA_CDN_DIR and stops there", () => {
+  const dir = liveTempDir();
+  try {
+    const source = resolveCdnSource({
+      ORIGA_CDN_CACHE_DIR: "",
+      ORIGA_CDN_DIR: join(dir, "missing-dir"),
+    });
+    assert.equal(source.serveLocally, false);
+    assert.equal(source.cacheDir, null);
+    assert.equal(source.baseUrl, DEFAULT_PROD_CDN_URL);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

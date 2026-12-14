@@ -1,0 +1,59 @@
+name: Documentation Contour
+
+# Structural contract of the documentation screenshot contour
+# (end2end/documentation/, uwuwu#1844): inventory.toml is the single source
+# of truth; the contract test proves folders, README/feature indexes, PNGs,
+# dimensions and published links agree with it — no browser, no corpus.
+#
+# Deliberately OUTSIDE the ci.yml Gate (foilcap documentation.yml
+# precedent, uwuwu#1844 owner word): a red run is a signal to fix the
+# contour, not a merge blocker. Promotion to gating is a separate owner
+# decision. The same contract also runs inside the gating test:unit suite
+# (e2e-matrix-guard), so a broken contour cannot merge green through ci.yml
+# when the harness itself changed.
+on:
+    pull_request:
+        paths:
+            - "end2end/documentation/**"
+            - "end2end/shots/**"
+            - "end2end/scripts/gen-inventory.ts"
+            - "end2end/scripts/shots.ts"
+            - ".github/workflows/documentation.yml"
+    push:
+        branches: [master]
+        paths:
+            - "end2end/documentation/**"
+            - "end2end/shots/**"
+            - "end2end/scripts/gen-inventory.ts"
+            - "end2end/scripts/shots.ts"
+            - ".github/workflows/documentation.yml"
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    documentation-contract:
+        name: Documentation contract
+        runs-on: ubuntu-24.04
+        timeout-minutes: 15
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version: "22"
+
+            - name: Install Node.js dependencies
+              working-directory: end2end
+              run: npm ci
+
+            - name: Run the documentation contract tests
+              working-directory: end2end
+              run: node --test --experimental-test-module-mocks shots/documentation-contract.test.ts shots/inventory-toml.test.ts shots/frames.test.ts
+
+            - name: Verify the generated inventory projection is fresh
+              working-directory: end2end
+              run: node scripts/shots.ts gen-inventory && git diff --exit-code -- shots/inventory.generated.ts

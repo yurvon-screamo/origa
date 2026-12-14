@@ -24,10 +24,10 @@ import {
   HARD_MARGIN,
   type TierResult,
 } from "../shots/examiner/tiers.ts";
-import { readRegistry, registryDir } from "../shots/registry.ts";
+import { documentationDir, readFrames } from "../shots/frames.ts";
 
 /**
- * The `exam-static` command: static exam of the committed registry
+ * The `exam-static` command: static exam of the committed documentation frames
  * (the CI contour). Split out of `scripts/shots.ts` so the CLI shell
  * stays thin (task #2097 review round 1).
  *
@@ -99,9 +99,9 @@ async function selectExamFrames(
   frames: StaticFrame[];
   fixtures: readonly CanaryFixture[];
 }> {
-  const entries = await readRegistry(registryDir(ctx.repoRoot));
-  const imagesDir = join(ctx.repoRoot, "docs", "ui-screenshots", "images");
-  const allFrames = entries.map((entry) => registryFrame(entry, imagesDir));
+  const docDir = documentationDir(ctx.repoRoot);
+  const entries = await readFrames(docDir);
+  const allFrames = entries.map((entry) => registryFrame(entry, docDir));
 
   let frames: StaticFrame[];
   if (options.canaryOnly) {
@@ -115,7 +115,9 @@ async function selectExamFrames(
         (file) => !known.has(file.split("/").at(-1)),
       );
       if (unknown.length > 0) {
-        throw new Error(`Неизвестные кадры реестра: ${unknown.join(", ")}`);
+        throw new Error(
+          `Неизвестные кадры документационного контура: ${unknown.join(", ")}`,
+        );
       }
     }
     frames = selectFrames(allFrames, {

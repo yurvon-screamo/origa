@@ -153,9 +153,11 @@ components:
     textColor: "{colors.bg-paper}"
     borderColor: "{colors.accent-terracotta}"
   modal-backdrop:
-    backgroundColor: "{colors.bg-cream}"
-    # Непрозрачная (uwuwu#1800, вариант А): анимация входа держится на
-    # opacity 1, страница за окном не просвечивает.
+    backgroundColor: "{colors.bg-paper}"
+    # Непрозрачная: анимация входа держится на opacity 1, страница за
+    # окном не просвечивает. Paper вместо cream — uwuwu#2451 (решение
+    # владельца, ветка А #2437): окно на paper-вуали различает рамка
+    # 1px border-dark (у дровера — её внутренняя кромка).
   modal-content:
     backgroundColor: "{colors.bg-paper}"
     borderWidth: "1px"
@@ -460,7 +462,7 @@ Hover-эффект: псевдо-элемент `::before` с
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: var(--bg-cream);
+  background: var(--bg-paper);
   z-index: 100;
 }
 
@@ -469,8 +471,9 @@ Hover-эффект: псевдо-элемент `::before` с
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  background: var(--bg-paper);
-  border: 1px solid var(--border-dark);
+  /* Поверхность (paper + рамка) — на ::before: transform создаёт
+     stacking context, и фон на самом элементе оказался бы под
+     offset-подложкой ::after (uwuwu#2451). */
   padding: 36px;
   max-width: 640px;
   width: 90%;
@@ -490,6 +493,15 @@ Hover-эффект: псевдо-элемент `::before` с
   max-height: calc(100vh - var(--modal-safe));
   max-height: calc(100dvh - var(--modal-safe));
   max-height: calc(var(--modal-vv-height, 100dvh) - var(--modal-safe));
+}
+
+.modal-content::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--bg-paper);
+  border: 1px solid var(--border-dark);
+  z-index: -1;
 }
 
 .modal-body {

@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import { checkDelivery, imageName } from "./coverage-delivery-checks.ts";
+import { checkDelivery } from "./coverage-delivery-checks.ts";
 import { sha256Hex, stampProof, type ShotProof } from "./manifest.ts";
-import type { RegistryShot } from "./registry.ts";
+import { frameImagePath, type FrameEntry } from "./frames.ts";
 import { minimalPng } from "./test-png.ts";
 
 const PROOF: ShotProof = { schema: 1, commit: "base-commit", screen: "home" };
@@ -17,22 +17,22 @@ interface Size {
 }
 
 /**
- * A delivered frame whose registry row can be broken after its bytes are
+ * A delivered frame whose frame entry can be broken after its bytes are
  * known, so the hash and CDN-key checks can use the real value. A non-empty
  * size isolates the width and height branches of the viewport check.
  */
 async function frame(
   t: TestContext,
-  mutate: (entry: RegistryShot) => void,
+  mutate: (entry: FrameEntry) => void,
   dir?: string,
   size: Size = { width: 0, height: 0 },
-): Promise<{ dir: string; entry: RegistryShot }> {
+): Promise<{ dir: string; entry: FrameEntry }> {
   const framesDir = dir ?? (await mkdtemp(join(tmpdir(), "delivery-aspect-")));
   if (dir === undefined) {
     t.after(() => rm(framesDir, { recursive: true, force: true }));
   }
   const png = stampProof(minimalPng(size.width, size.height), PROOF);
-  const entry: RegistryShot = {
+  const entry: FrameEntry = {
     schema: 1,
     scenario: "home",
     screen: "home",
@@ -53,13 +53,15 @@ async function frame(
     uploadedAt: null,
   };
   mutate(entry);
-  await writeFile(join(framesDir, imageName(entry)), png);
+  const file = frameImagePath(entry, framesDir);
+  await mkdir(join(file, ".."), { recursive: true });
+  await writeFile(file, png);
   return { dir: framesDir, entry };
 }
 
 interface Aspect {
   readonly fact: string;
-  readonly break: (entry: RegistryShot) => void;
+  readonly break: (entry: FrameEntry) => void;
   readonly expected: RegExp;
   readonly absent?: RegExp;
   readonly size?: Size;

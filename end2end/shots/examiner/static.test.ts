@@ -22,7 +22,7 @@ function frame(overrides: Partial<StaticFrame> = {}): StaticFrame {
     viewport: "desktop",
     locale: "ru-RU",
     route: "/home",
-    file: "/repo/docs/ui-screenshots/images/home--home--desktop--ru-RU.png",
+    file: "/repo/end2end/documentation/features/home/screenshots/home--home--desktop--ru-RU.png",
     sha256: "abc",
     width: 1280,
     height: 800,
@@ -54,7 +54,7 @@ function record(overrides: Partial<ExamRecord> = {}): ExamRecord {
       viewport: "desktop",
       locale: "ru-RU",
       route: "/home",
-      file: "/repo/docs/ui-screenshots/images/home--home--desktop--ru-RU.png",
+      file: "/repo/end2end/documentation/features/home/screenshots/home--home--desktop--ru-RU.png",
       sha256: "abc",
       width: 1280,
       height: 800,
@@ -167,7 +167,9 @@ test("selectFrames filters by file basename and shards by scenario", () => {
     }),
   ];
   const byFile = selectFrames(frames, {
-    files: ["docs/ui-screenshots/images/b-scenario--s1--desktop--ru-RU.png"],
+    files: [
+      "end2end/documentation/features/misc/screenshots/b-scenario--s1--desktop--ru-RU.png",
+    ],
   });
   assert.deepEqual(
     byFile.map((f) => f.scenario),

@@ -1,4 +1,4 @@
-import { descriptors } from "./catalog.ts";
+import { descriptors } from "./inventory.generated.ts";
 /**
  * The kinds a walk can meet in a lesson hand — one source for the
  * detectors (`scenarios/review-body.ts`) and for the orders of the

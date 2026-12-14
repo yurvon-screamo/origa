@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Audit UI frame colors against palette roles (60-30-10 operational metric).
 
-For every screenshot in the shots registry, classify each pixel (via the
+For every screenshot in the documentation contour, classify each pixel (via the
 ImageMagick histogram) to the nearest palette token by Euclidean RGB
 distance and report role shares with explicit denominators:
 
@@ -26,10 +26,10 @@ no token discipline on media design.
 Usage:
     python3 scripts/audit_color_roles.py --out /tmp/audit.json --md /tmp/audit.md
 
-The registry is mixed-provenance (frames captured on many commits), so meta
+The contour is mixed-provenance (frames captured on many commits), so meta
 deliberately carries no single capture commit: the per-frame ``commit`` field
-in each record is the provenance. A missing or empty registry directory is a
-loud error, never a zero-frame report.
+(from the proof stamp) is the provenance. A missing or empty documentation
+directory is a loud error, never a zero-frame report.
 """
 
 from __future__ import annotations
@@ -225,51 +225,102 @@ def histogram_entries(png: Path, tool: str) -> list[tuple[tuple[int, int, int], 
     return parse_histogram_output(proc.stdout)
 
 
-# Registry record contract: every shots/*.json record must carry these fields.
-# fullPage in particular has no safe default: a missing flag would silently
-# pull fullPage frames into the viewport aggregates.
-REQUIRED_RECORD_FIELDS = (
-    "scenario",
-    "screen",
-    "viewport",
-    "locale",
-    "route",
-    "commit",
-    "fullPage",
-)
+def _viewport_heights(doc_dir: Path) -> dict[str, int]:
+    """Viewport heights parsed from shots/viewports.ts — the single source.
+
+    A missing or unparseable declaration is a loud error, never a guessed
+    default: fullPage classification silently wrong is the failure this
+    audit exists to prevent.
+    """
+    import re
+
+    viewports_ts = doc_dir.parent / "shots" / "viewports.ts"
+    if not viewports_ts.is_file():
+        raise SystemExit(f"viewports.ts not found: {viewports_ts}")
+    text = viewports_ts.read_text(encoding="utf-8")
+    heights = {
+        (quoted or bare): int(height)
+        for quoted, bare, height in re.findall(
+            r'(?:"([\w-]+)"|(\w[\w-]*))\s*:\s*\{[^}]*height:\s*(\d+)', text
+        )
+    }
+    if not heights:
+        raise SystemExit(f"no viewport heights parsed from {viewports_ts}")
+    return heights
 
 
-def build_report(shots_dir: Path, images_dir: Path, tool: str) -> dict:
-    if not shots_dir.is_dir():
-        raise SystemExit(f"shots registry directory not found: {shots_dir}")
-    if not images_dir.is_dir():
-        raise SystemExit(f"images directory not found: {images_dir}")
-    record_paths = sorted(shots_dir.glob("*.json"))
-    if not record_paths:
-        raise SystemExit(f"shots registry is empty (no *.json records): {shots_dir}")
+def _scenario_routes(doc_dir: Path) -> dict[str, str]:
+    """Scenario id -> route from documentation/inventory.toml (loud if absent)."""
+    import re
+
+    inventory = doc_dir / "inventory.toml"
+    if not inventory.is_file():
+        raise SystemExit(f"inventory.toml not found: {inventory}")
+    text = inventory.read_text(encoding="utf-8")
+    # The last scenario block runs into [[states]]; bound it there so a
+    # routeless scenario cannot borrow a state's route line (review Low).
+    scenarios_text = text.split("[[states]]", 1)[0]
+    routes: dict[str, str] = {}
+    for block in re.split(r"\[\[scenarios\]\]", scenarios_text)[1:]:
+        sid = re.search(r'^id = "([^"]+)"', block, re.M)
+        if not sid:
+            raise SystemExit("inventory.toml: a [[scenarios]] block without id")
+        route = re.search(r'^route = "([^"]*)"', block, re.M)
+        routes[sid.group(1)] = route.group(1) if route else ""
+    if not routes:
+        raise SystemExit(f"no scenarios parsed from {inventory}")
+    return routes
+
+
+def build_report(doc_dir: Path, tool: str) -> dict:
+    """Audit every documentation frame under <doc>/features/*/screenshots/.
+
+    Frame facts are derived from the PNG file name (scenario/screen/
+    viewport/locale), the proof stamp (commit) and the PNG size (fullPage
+    when taller than the viewport) — the JSON registry is gone (uwuwu#1844).
+    """
+    from _store_screenshots_png import png_size, read_proof
+
+    features_dir = doc_dir / "features"
+    if not doc_dir.is_dir() or not features_dir.is_dir():
+        raise SystemExit(f"documentation directory not found: {doc_dir}")
+    png_paths = sorted(features_dir.glob("*/screenshots/*.png"))
+    if not png_paths:
+        raise SystemExit(f"documentation contour is empty (no frames): {doc_dir}")
+    viewport_heights = _viewport_heights(doc_dir)
+    routes = _scenario_routes(doc_dir)
     records = []
-    for record_path in record_paths:
-        record = json.loads(record_path.read_text(encoding="utf-8"))
-        missing = [f for f in REQUIRED_RECORD_FIELDS if f not in record]
-        if missing:
+    for png in png_paths:
+        parts = png.stem.split("--")
+        if len(parts) < 4:
             raise SystemExit(
-                f"registry record {record_path.name} misses required fields: "
-                + ", ".join(missing)
+                f"malformed frame name (want scenario--screen--viewport--locale): {png.name}"
             )
-        png = images_dir / (record_path.stem + ".png")
-        if not png.exists():
-            raise SystemExit(f"missing image for registry record: {png}")
+        scenario, screen = parts[0], "--".join(parts[1:-2])
+        viewport, locale = parts[-2], parts[-1]
+        if viewport not in viewport_heights:
+            raise SystemExit(
+                f"unknown viewport {viewport!r} in {png.name} "
+                f"(viewports.ts declares: {', '.join(sorted(viewport_heights))})"
+            )
+        if scenario not in routes:
+            raise SystemExit(
+                f"frame {png.name}: scenario {scenario!r} is not in inventory.toml"
+            )
+        proof = read_proof(png)
+        _, height = png_size(png)
+        full_page = height > viewport_heights[viewport]
         metrics = classify_histogram(histogram_entries(png, tool))
         records.append(
             {
                 "file": png.name,
-                "scenario": record["scenario"],
-                "screen": record["screen"],
-                "viewport": record["viewport"],
-                "locale": record["locale"],
-                "route": record["route"],
-                "commit": record["commit"],
-                "fullPage": bool(record["fullPage"]),
+                "scenario": scenario,
+                "screen": screen,
+                "viewport": viewport,
+                "locale": locale,
+                "route": routes[scenario],
+                "commit": proof["commit"] if proof else "",
+                "fullPage": full_page,
                 **metrics,
             }
         )
@@ -318,18 +369,13 @@ def render_markdown(report: dict) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--shots-dir", type=Path, default=Path("docs/ui-screenshots/shots")
-    )
-    parser.add_argument(
-        "--images-dir", type=Path, default=Path("docs/ui-screenshots/images")
-    )
+    parser.add_argument("--doc-dir", type=Path, default=Path("end2end/documentation"))
     parser.add_argument("--out", type=Path, default=None, help="JSON output path")
     parser.add_argument("--md", type=Path, default=None, help="markdown output path")
     args = parser.parse_args(argv)
 
     tool = find_tool()
-    report = build_report(args.shots_dir, args.images_dir, tool)
+    report = build_report(args.doc_dir, tool)
     payload = json.dumps(report, ensure_ascii=False, indent=1, sort_keys=True) + "\n"
     if args.out:
         args.out.write_text(payload, encoding="utf-8")

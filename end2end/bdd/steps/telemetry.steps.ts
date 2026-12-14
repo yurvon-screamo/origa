@@ -93,14 +93,18 @@ Then(
       "перехват должен быть установлен раньше хода",
     ).not.toBeNull();
     // Beacons land asynchronously after the finish click — wait for the last
-    // funnel event before asserting the ordered sequence.
+    // funnel event before asserting the ordered sequence. The budget is
+    // generous on purpose: on a loaded 2-core CI runner the declarative
+    // beacon flush after the home transition can exceed 15s (uwuwu#2458:
+    // four deterministic timeouts with the flow itself complete on the
+    // home page, while the same scenario passes locally in seconds).
     await expect
       .poll(
         () =>
           umamiCollector?.events.some(
             (event) => event.name === "onboarding_complete",
           ) ?? false,
-        { timeout: 15_000 },
+        { timeout: 60_000 },
       )
       .toBe(true);
 

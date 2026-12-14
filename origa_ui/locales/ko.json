@@ -46,7 +46,13 @@
       "set_many": "세트 {count}개",
       "new_one": "새 단어 {count}개",
       "new_few": "새 단어 {count}개",
-      "new_many": "새 단어 {count}개"
+      "new_many": "새 단어 {count}개",
+      "card_acc_one": "카드 {count}개",
+      "card_acc_few": "카드 {count}개",
+      "card_acc_many": "카드 {count}개",
+      "card_gen_one": "카드 {count}개",
+      "card_gen_few": "카드 {count}개",
+      "card_gen_many": "카드 {count}개"
     }
   },
   "app": {
@@ -223,7 +229,7 @@
       "great": "훌륭해요!",
       "no_new_cards": "평가할 새 카드가 없습니다",
       "all_new": "모든 카드가 새 카드입니다 — 공부할 시간이에요!",
-      "you_know_count": "{total}장 중 {known}장을 알고 있습니다",
+      "you_know_count": "{total_cards} 중 {known_cards}를 알고 있습니다",
       "press_finish": "\"완료\"를 눌러 학습을 시작하세요",
       "section": {
         "grammar": "문법",
@@ -501,9 +507,9 @@
       "cards_not_found": "카드를 찾을 수 없습니다",
       "extraction_error": "카드 추출 오류: {}",
       "import_error": "가져오기 오류: {}",
-      "found_cards": "카드 {}개 발견",
+      "found_cards": "{cards} 발견",
       "import_complete": "가져오기 완료",
-      "imported_cards": "카드 {}개를 가져왔습니다",
+      "imported_cards": "{cards}를 가져왔습니다",
       "try_again": "다시 시도"
     },
     "audio": {
@@ -640,9 +646,9 @@
     "imported_tag": "가져옴",
     "jft_badge": "JFT-Basic / SSW 대비",
     "level_label": "레벨 {}",
-    "import_success": "카드 {}개가 성공적으로 생성되었습니다",
-    "import_partial": "카드 {}개 생성, {}개 건너뜀 (이미 있음)",
-    "import_with_errors": "카드 {}개 생성, {}개 건너뜀, 오류: {}",
+    "import_success": "{cards}가 성공적으로 생성되었습니다",
+    "import_partial": "{cards} 생성, {skipped}개 건너뜀 (이미 있음)",
+    "import_with_errors": "{cards} 생성, {skipped}개 건너뜀, 오류: {errors}",
     "import_complete_title": "가져오기 완료",
     "reimport": "다시 가져오기",
     "offline_title": "연결 없음",
