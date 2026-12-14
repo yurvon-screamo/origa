@@ -88,7 +88,7 @@
       "id": "app-store/iphone-words-en",
       "store": "app-store",
       "file": "app-store/iphone-words--en.png",
-      "sha256": "1629b9afd366d819ebb41908fc53e8873453624eca9a698785dceda72d0c9003",
+      "sha256": "c083927ec8bf9d4545fec00d4569158052ae57e631eaa8492404eb0d68418a46",
       "bytes": 196849,
       "width": 390,
       "height": 844,
@@ -97,8 +97,8 @@
       "locale": "en-US",
       "channel": "app-store-iphone-en",
       "proof": "stamped",
-      "capturedAt": "2026-12-14T08:58:10.161Z",
-      "commit": "9ec77eba31a76309a4e9a0a357a2471ee7b715b1"
+      "capturedAt": "2026-12-14T06:30:27.331Z",
+      "commit": "b7e4359ed40a68f269c11d35ef017817f0d15a5c"
     },
     {
       "id": "app-store/iphone-words-ru",
@@ -168,7 +168,7 @@
       "id": "google-play/phone-words-full-en",
       "store": "google-play",
       "file": "google-play/phone-words-full--en.png",
-      "sha256": "af8e5648ba24f709d59291151d4f5103a8674c58a292b85cd7c9342cc753b187",
+      "sha256": "0f9aaad96e034dcf77ebf40889dc882bacd53ca5b00df8c564bb85ef9a5ab5a2",
       "bytes": 196854,
       "width": 390,
       "height": 844,
@@ -177,8 +177,8 @@
       "locale": "en-US",
       "channel": "play",
       "proof": "stamped",
-      "capturedAt": "2026-12-14T08:58:10.243Z",
-      "commit": "9ec77eba31a76309a4e9a0a357a2471ee7b715b1"
+      "capturedAt": "2026-12-14T06:30:27.431Z",
+      "commit": "b7e4359ed40a68f269c11d35ef017817f0d15a5c"
     },
     {
       "id": "microsoft-store/desktop-grammar-ru",

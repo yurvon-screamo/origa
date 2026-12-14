@@ -46,7 +46,13 @@
       "set_many": "{count} наборов",
       "new_one": "{count} новое",
       "new_few": "{count} новых",
-      "new_many": "{count} новых"
+      "new_many": "{count} новых",
+      "card_acc_one": "{count} карточку",
+      "card_acc_few": "{count} карточки",
+      "card_acc_many": "{count} карточек",
+      "card_gen_one": "{count} карточки",
+      "card_gen_few": "{count} карточек",
+      "card_gen_many": "{count} карточек"
     }
   },
   "app": {
@@ -223,7 +229,7 @@
       "great": "Отлично!",
       "no_new_cards": "Нет новых карточек для оценки",
       "all_new": "Все карточки новые — пора учить!",
-      "you_know_count": "Вы знаете {known} из {total} карточек",
+      "you_know_count": "Вы знаете {known_cards} из {total_cards}",
       "press_finish": "Нажмите «Завершить» чтобы начать обучение",
       "section": {
         "grammar": "Грамматика",
@@ -501,9 +507,9 @@
       "cards_not_found": "Карточки не найдены",
       "extraction_error": "Ошибка извлечения карточек: {}",
       "import_error": "Ошибка импорта: {}",
-      "found_cards": "Найдено {} карточек",
+      "found_cards": "Найдено {cards}",
       "import_complete": "Импорт завершён",
-      "imported_cards": "Импортировано {} карточек",
+      "imported_cards": "Импортировано {cards}",
       "try_again": "Попробовать снова"
     },
     "audio": {
@@ -640,9 +646,9 @@
     "imported_tag": "Импортирован",
     "jft_badge": "Подготовка к JFT-Basic (SSW)",
     "level_label": "Уровень {}",
-    "import_success": "Успешно создано {} карточек",
-    "import_partial": "Создано {} карточек, пропущено {} (уже существуют)",
-    "import_with_errors": "Создано {} карточек, пропущено {}, ошибок: {}",
+    "import_success": "Успешно создано {cards}",
+    "import_partial": "Создано {cards}, пропущено {skipped} (уже есть)",
+    "import_with_errors": "Создано {cards}, пропущено {skipped}, ошибок: {errors}",
     "import_complete_title": "Импорт завершён",
     "reimport": "Импортировать снова",
     "offline_title": "Нет соединения",
