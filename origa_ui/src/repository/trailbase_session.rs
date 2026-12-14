@@ -173,6 +173,22 @@ where
     ))
 }
 
+/// Classifies a non-ok `/refresh` answer by STATUS, mirroring the
+/// `classified_error` doctrine for record answers: only a 401 survived
+/// the single-flight discipline proves the refresh token dead. Edge 5xx
+/// and 429 are retryable server failures — mapping them to
+/// `SessionExpired` logged the user out and blocked the sync retry.
+fn classify_refresh_status(status: u16) -> AuthError {
+    let message = format!("Session refresh failed with HTTP {status}");
+    if status == 401 {
+        AuthError::SessionExpired
+    } else if status >= 500 || status == 429 {
+        AuthError::ServerError(message)
+    } else {
+        AuthError::ApiError(message)
+    }
+}
+
 pub fn should_refresh_session(expires_at: u64) -> bool {
     let now = current_timestamp();
     now.saturating_add(REFRESH_THRESHOLD_SECONDS) >= expires_at
@@ -214,7 +230,7 @@ impl TrailBaseClient {
             .await?;
 
         if !response.ok() {
-            return Err(AuthError::SessionExpired);
+            return Err(classify_refresh_status(response.status()));
         }
 
         let token_response: AuthTokenResponse = Self::json(&response)?;
@@ -461,6 +477,35 @@ mod tests {
             1,
             "the refresh op must run exactly once for all simultaneous callers"
         );
+    }
+
+    /// The refresh answer is classified by STATUS (mirrors the
+    /// `classified_error` doctrine for record answers): only a 401 means
+    /// the refresh token is dead. A 5xx/429 from the edge or the server is
+    /// a retryable server failure, never a logout; anything else is a
+    /// plain API error carrying the status.
+    #[rstest::rstest]
+    #[case::unauthorized_is_session_expired(401, "session")]
+    #[case::forbidden_is_api_error(403, "api")]
+    #[case::rate_limited_is_server_error(429, "server")]
+    #[case::server_error_is_server_error(500, "server")]
+    #[case::bad_gateway_is_server_error(502, "server")]
+    fn refresh_status_is_classified_by_status(#[case] status: u16, #[case] expected: &str) {
+        let error = classify_refresh_status(status);
+        match expected {
+            "session" => assert!(
+                matches!(error, AuthError::SessionExpired),
+                "401 must mean the session is dead, got: {error}"
+            ),
+            "server" => assert!(
+                matches!(error, AuthError::ServerError(ref message) if message.contains(&status.to_string())),
+                "{status} must be a retryable server error carrying the status, got: {error}"
+            ),
+            _ => assert!(
+                matches!(error, AuthError::ApiError(ref message) if message.contains(&status.to_string())),
+                "{status} must be an API error carrying the status, got: {error}"
+            ),
+        }
     }
 
     /// A caller arriving while the gate is idle and the session already
