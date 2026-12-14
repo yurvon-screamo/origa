@@ -2207,3 +2207,73 @@ def test_main_targeted_bom_whitespace_svg_passes_gate(tmp_path, monkeypatch, cap
     assert "kanji_frames/日.svg" in out
     assert rig.list_calls == ["kanji_frames"]
     assert rig.uploads == []
+
+
+# --- Test-review delta pins (#2509, Low round): the targeted
+# --ignore-mtime CLI wiring, and the kanji_animations branch of the
+# targeted plausibility gate (both proven uncaught by probe mutations).
+
+
+def test_main_targeted_pitch_audio_ignore_mtime_skips_same_size(
+    tmp_path, monkeypatch, capsys
+):
+    import deploy_cdn
+    from _cdn_s3 import RemoteObject
+
+    rig = _targeted_rig(
+        tmp_path,
+        monkeypatch,
+        {"pitch/audio": {"pitch/audio/a.opus": RemoteObject(9, 0.0)}},
+    )
+    _pitch_audio_corpus(tmp_path)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "deploy_cdn.py",
+            "--dry-run",
+            "--paths",
+            "pitch/audio/a.opus",
+            "--ignore-mtime",
+        ],
+    )
+
+    with pytest.raises(SystemExit) as excinfo:
+        deploy_cdn.main()
+
+    # Size-only comparison under --ignore-mtime: same size means the key
+    # is skipped, the selection is empty, and targeted mode refuses
+    # loudly instead of printing it as selected (contrast the mtime-rule
+    # pin without the flag, which selects the same key).
+    assert excinfo.value.code == 1
+    assert rig.list_calls == ["pitch/audio"]
+    assert rig.sync_calls == []
+    assert rig.uploads == []
+    assert "пустой выбор" in capsys.readouterr().err
+
+
+def test_main_targeted_implausible_animation_svg_refused_before_listing(
+    tmp_path, monkeypatch, capsys
+):
+    import deploy_cdn
+
+    animations = tmp_path / "kanji_animations"
+    animations.mkdir()
+    (animations / "坏.svg").write_text(
+        '<?xml version="1.0"?><svg xmlns="x"/>', encoding="utf-8"
+    )
+    rig = _targeted_rig(tmp_path, monkeypatch, {})
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["deploy_cdn.py", "--dry-run", "--paths", "kanji_animations/"],
+    )
+
+    with pytest.raises(SystemExit) as excinfo:
+        deploy_cdn.main()
+
+    assert excinfo.value.code == 1
+    assert rig.list_calls == []
+    assert rig.sync_calls == []
+    assert rig.uploads == []
+    assert "坏.svg" in capsys.readouterr().err
