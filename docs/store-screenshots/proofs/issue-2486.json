@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "a8baca457f6cf06fa3986b137f1b2749ad00f903",
+  "captureCommit": "b5fc4c7b68562e2de203968855178e0fd3dc3168",
   "baseCommit": "5adf4b1ad8ee3473b8b86d0c9d0d9dad8dbba489",
-  "capturedAt": "2026-12-14T17:29:20.517Z",
+  "capturedAt": "2026-12-14T18:49:09.507Z",
   "frames": {
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": false,
