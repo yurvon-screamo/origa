@@ -22,6 +22,7 @@ use crate::pages::words::WordsHeader;
 use crate::pages::words::add_words_preview_modal::PreviewStage;
 use crate::pages::words::add_words_preview_modal_state::addable_base_forms;
 use crate::pages::words::analyzed_word_item::AnalyzedWordItem;
+use crate::pages::words::image_input_stage::CameraCaptureButton;
 use crate::pages::words::vocabulary_card_item::VocabularyCardItem;
 use crate::pages::words::word_detail::ExampleCard;
 use crate::test_support::{
@@ -827,5 +828,87 @@ async fn example_card_with_wired_language_renders_translator_tokens() {
     assert!(
         rendered_tokens,
         "example sentence must render translator tokens, not the no-language plain fallback (#845)"
+    );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// CameraCaptureButton (image tab camera capture, uwuwu#2486)
+// ═══════════════════════════════════════════════════════════════════════
+
+/// Regression pin for the dead "Take a photo" button: the visible control
+/// sits inside the input's label, and a real nested `<button>` swallows
+/// the label activation — the tap must reach the hidden capture input.
+#[wasm_bindgen_test]
+async fn camera_button_click_reaches_the_capture_input() {
+    // Arrange
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <CameraCaptureButton on_file_change=Callback::new(|_| ()) />
+        }
+        .into_any()
+    });
+    tick().await;
+    let input = wrapper
+        .query_selector("[data-testid=\"image-camera-input\"]")
+        .unwrap()
+        .expect("the camera capture input must render");
+    let clicks = std::rc::Rc::new(std::cell::Cell::new(0u32));
+    let clicks_in = clicks.clone();
+    let spy = wasm_bindgen::closure::Closure::<dyn FnMut(web_sys::Event)>::new(
+        move |ev: web_sys::Event| {
+            ev.prevent_default();
+            clicks_in.set(clicks_in.get() + 1);
+        },
+    );
+    input
+        .add_event_listener_with_callback("click", spy.as_ref().unchecked_ref())
+        .unwrap();
+    let btn = wrapper
+        .query_selector("[data-testid=\"image-camera-btn\"]")
+        .unwrap()
+        .expect("the camera button must render")
+        .unchecked_into::<web_sys::HtmlElement>();
+
+    // Act
+    btn.click();
+    tick().await;
+
+    // Assert
+    assert!(
+        clicks.get() >= 1,
+        "clicking the camera control must activate the hidden capture input via the label (uwuwu#2486)"
+    );
+    drop(spy);
+}
+
+/// Contract with wry's Android file chooser: the capture branch
+/// (ACTION_IMAGE_CAPTURE) is reachable only when accept contains the
+/// `image/*` token — a flat png/jpeg/webp list silently degrades the
+/// camera button to a gallery picker (uwuwu#2486).
+#[wasm_bindgen_test]
+async fn camera_input_accept_contains_the_image_wildcard_token() {
+    // Arrange
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <CameraCaptureButton on_file_change=Callback::new(|_| ()) />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    // Act
+    let accept = wrapper
+        .query_selector("[data-testid=\"image-camera-input\"]")
+        .unwrap()
+        .expect("the camera capture input must render")
+        .get_attribute("accept")
+        .unwrap_or_default();
+
+    // Assert
+    assert!(
+        accept.split(',').any(|token| token.trim() == "image/*"),
+        "camera input accept must contain the image/* token for the wry capture branch, got: {accept}"
     );
 }
