@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "scope": "full",
+  "captureCommit": "e950dc8f2500ea57071e3222c1966e30b8b93059",
+  "baseCommit": "9889d2a454d832c542fd418972aa976eb14ea42d",
+  "capturedAt": "2026-12-14T15:51:25.277Z",
+  "frames": {
+    "home--home--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "49bb80d1be2b1e0f6cb960e62cec06647b487e0cfe8383b906d1ad581040e4d7"
+    },
+    "home--home--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "e0cfee343cee1464abd81259b274fb6d2ce1a5c4fd015df6028f9648b8a73c35"
+    },
+    "lesson-unification--acquaintance-presentation--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "0adda0a0af2a7861051f5d7a10d0ad8c3cddc7810ecdf6abeca615e3296aa745"
+    },
+    "lesson-unification--acquaintance-presentation--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "5eb3987066e8e5f5a22817ad5d70cf59d176ed4baee9e3f436488122a0e42e43"
+    },
+    "lesson-unification--acquaintance-training-answer-1--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "f99f1bd79341cce80456ac438c98748ea07b0474883aab9bd20abc05b5c0e417"
+    },
+    "lesson-unification--acquaintance-training-answer-1--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "10cbda4831a977f84ca1b408e1f63fb227292b04a9d44189304dad5f0c273494"
+    },
+    "lesson-unification--acquaintance-training-answer-2--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "df59560bb586f83b35a0284e19ac0a990e070cfd9202c6967165d45dc960dcdf"
+    },
+    "lesson-unification--acquaintance-training-answer-2--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "1a431735285a3b908e4739596c9cf9a614f4c020edf5e7f2a83b53c03b1e4086"
+    },
+    "lesson-unification--lesson-complete--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "47b5e24578ba5d764255f16e8c5f655de67a2725e28c833582d6568153266691"
+    },
+    "lesson-unification--lesson-complete--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "37100d55575fbf050918502e56841e92b7437902741eca569107db43d32e9d11"
+    }
+  }
+}

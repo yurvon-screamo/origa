@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "counters-lesson",
+  "screen": "lesson-complete",
+  "route": "/home",
+  "viewport": "mobile",
+  "locale": "ru-RU",
+  "width": 390,
+  "height": 844,
+  "fullPage": false,
+  "bytes": 271065,
+  "sha256": "afb9437b1920fa42d5fbf7db0d69db47f5ad6f9bf5b7bea412d141d289343b96",
+  "capturedAt": "2026-12-14T15:48:44.107Z",
+  "commit": "e950dc8f2500ea57071e3222c1966e30b8b93059",
+  "baseURL": "http://localhost:2218",
+  "cdnBaseUrl": "http://localhost:8878",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2487/counters-lesson--lesson-complete--mobile-afb9437b.png",
+  "uploadedSha256": "afb9437b1920fa42d5fbf7db0d69db47f5ad6f9bf5b7bea412d141d289343b96",
+  "uploadedAt": "2026-12-14T15:48:58.339Z"
+}

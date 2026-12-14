@@ -3,6 +3,7 @@ import { acquaintanceCounterSlideScenario } from "./acquaintance-counter-slide.t
 import { consentScenario } from "./consent.ts";
 import { counterScoringScenario } from "./counter-scoring.ts";
 import { countersDetailScenario } from "./counters-detail.ts";
+import { countersLessonScenario } from "./counters-lesson.ts";
 import { countersScenario } from "./counters.ts";
 import { examplesScenario } from "./examples.ts";
 import { feedbackFormScenario } from "./feedback-form.ts";
@@ -82,6 +83,7 @@ export const implementations: Record<string, ShotScenario> = {
   [lessonReadingQuizScenario.id]: lessonReadingQuizScenario,
   [lessonYesnoResultScenario.id]: lessonYesnoResultScenario,
   [lessonCounterPackScenario.id]: lessonCounterPackScenario,
+  [countersLessonScenario.id]: countersLessonScenario,
   [grammarPageScenario.id]: grammarPageScenario,
   [countersDetailScenario.id]: countersDetailScenario,
   [wordsGridScenario.id]: wordsGridScenario,

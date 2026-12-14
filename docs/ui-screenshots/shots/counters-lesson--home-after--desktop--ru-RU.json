@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "scenario": "counters-lesson",
+  "screen": "home-after",
+  "route": "/home",
+  "viewport": "desktop",
+  "locale": "ru-RU",
+  "width": 1280,
+  "height": 800,
+  "fullPage": false,
+  "bytes": 335553,
+  "sha256": "ffc7dfc22530a6d617c24009715feadf2b7483e2605314f9829b5eb48539794a",
+  "capturedAt": "2026-12-14T15:48:25.031Z",
+  "commit": "e950dc8f2500ea57071e3222c1966e30b8b93059",
+  "baseURL": "http://localhost:2218",
+  "cdnBaseUrl": "http://localhost:8878",
+  "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2487/counters-lesson--home-after--desktop-ffc7dfc2.png",
+  "uploadedSha256": "ffc7dfc22530a6d617c24009715feadf2b7483e2605314f9829b5eb48539794a",
+  "uploadedAt": "2026-12-14T15:48:53.744Z"
+}

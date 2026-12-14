@@ -217,6 +217,13 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     locale: "ru-RU",
     preset: "counter-due",
   },
+  "counters-lesson": {
+    id: "counters-lesson",
+    title: "Четыре счётчика одного урока: долг, бар, итог, «сегодня»",
+    route: "/home",
+    locale: "ru-RU",
+    preset: "counters-lesson",
+  },
   "lesson-unification": {
     id: "lesson-unification",
     title: "Единый урок: знакомство, тренировка, тело",

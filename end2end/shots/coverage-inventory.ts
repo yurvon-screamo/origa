@@ -606,6 +606,16 @@ export const inventory: readonly CoverageRow[] = [
     status: "covered",
   },
   {
+    id: "variation:counters-lesson",
+    kind: "variation",
+    route: "/lesson",
+    source: "lesson-complete-screen",
+    scenario: "counters-lesson",
+    screens: ["home-before", "lesson-complete", "home-after"],
+    viewports: BOTH,
+    status: "covered",
+  },
+  {
     id: "variation:lesson-complete",
     kind: "variation",
     route: "/lesson",
