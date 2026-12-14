@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { When, Then } from "../fixtures";
 import { HomePage, LoginPage } from "../../pages";
+import { expectCustomFont } from "../../helpers/font_probe";
 
 // EN-копия для точечных проверок локали (locales/en.json: login.subtitle,
 // home.words/home.phrases). Текст здесь — сам объект проверки, поэтому
@@ -18,6 +19,12 @@ Then("подзаголовок страницы входа на английск
   await expect(loginPage.subtitle).toHaveText(EN_LOGIN_SUBTITLE, {
     timeout: 10_000,
   });
+});
+
+// EN positive of the font probe map (uwuwu#2118): the declared stack alone
+// proves nothing — the subtitle must be painted by the loaded Noto Sans.
+Then("подзаголовок входа отрисован Noto Sans", async ({ page }) => {
+  await expectCustomFont(page, '[data-testid="login-subtitle"]', "Noto Sans");
 });
 
 Then("боковая навигация на английском", async ({ page }) => {

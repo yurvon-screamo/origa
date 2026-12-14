@@ -3,27 +3,44 @@ Origa landing web fonts
 
 Self-hosted subset fonts served same-origin from /fonts/landing/ (see
 origa_landing/style/input.css for the @font-face declarations and the
-download procedure). Both families are licensed under the SIL Open Font
+refresh procedure). All families are licensed under the SIL Open Font
 License, Version 1.1 (included below); redistribution with the license
-text satisfies its terms.
+text satisfies its terms. Roles since the Noto Sans migration
+(uwuwu#2118): Cormorant Garamond headings, Noto Sans body, IBM Plex Mono
+code/tech data, Noto Sans JP/KR CJK coverage.
 
-File map (downloaded via google-webfonts-helper, https://gwfh.mranftl.com):
+File map:
 
+  Cormorant Garamond v21 (google-webfonts-helper subsets):
   cormorant-garamond-v21-cyrillic_latin-300.woff2
   cormorant-garamond-v21-cyrillic_latin-regular.woff2
   cormorant-garamond-v21-cyrillic_latin-italic.woff2
   cormorant-garamond-v21-cyrillic_latin-500.woff2
   cormorant-garamond-v21-cyrillic_latin-600.woff2
   cormorant-garamond-v21-cyrillic_latin-700.woff2
-    Cormorant Garamond v21, combined cyrillic+latin subset.
+    Combined cyrillic+latin subsets, one per weight/style.
+  cormorant-garamond-v21-vietnamese-300.woff2
+  cormorant-garamond-v21-vietnamese-regular.woff2
+  cormorant-garamond-v21-vietnamese-italic.woff2
+  cormorant-garamond-v21-vietnamese-500.woff2
+  cormorant-garamond-v21-vietnamese-600.woff2
+  cormorant-garamond-v21-vietnamese-700.woff2
+    Vietnamese subsets (diacritics for /vi headings).
+  cormorant-garamond-v21-vietnamese-600i.woff2
+    Vietnamese 600 italic, referenced by marketing/templates/ph-s2.html.
     (c) 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)
 
-  dm-mono-v16-latin_latin-ext-300.woff2
-  dm-mono-v16-latin_latin-ext-regular.woff2
-  dm-mono-v16-latin_latin-ext-italic.woff2
-  dm-mono-v16-latin_latin-ext-500.woff2
-    DM Mono v16, combined latin+latin-ext subset.
-    (c) 2020 The DM Mono Project Authors (https://www.github.com/googlefonts/dm-mono)
+  Noto Sans / Noto Sans JP / Noto Sans KR / IBM Plex Mono — copies of the
+  app's generated subsets (scripts/subset_fonts.py in the origa repo,
+  cdn/fonts/ logical names; the hash suffix is the generator's
+  content hash):
+  noto-sans-latin-8f156ea6.woff2        (Noto Sans variable, body)
+  noto-sans-italic-c09a6eae.woff2       (Noto Sans variable italic)
+  noto-sans-jp-400-41a4227e.woff2       (Noto Sans JP)
+  noto-sans-kr-400-adffe30e.woff2       (Noto Sans KR)
+  ibm-plex-mono-400-81ddc57a.woff2      (IBM Plex Mono, mono role)
+    Noto Sans / JP / KR: (c) The Noto Project Authors (github.com/notofonts).
+    IBM Plex Mono: (c) IBM Corp. (github.com/IBM/plex).
 
 -----------------------------------------------------------
 

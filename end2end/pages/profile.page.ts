@@ -73,7 +73,7 @@ export class ProfilePage extends BasePage {
   }
 
   async selectLanguage(
-    lang: "english" | "russian" | "vietnamese",
+    lang: "english" | "russian" | "korean" | "vietnamese",
   ): Promise<void> {
     // Scope to the profile language toggle to avoid matching the same
     // testid on other mounted language toggles (login, onboarding).
@@ -81,6 +81,7 @@ export class ProfilePage extends BasePage {
     const slugs = {
       english: "en",
       russian: "ru",
+      korean: "ko",
       vietnamese: "vi",
     } as const;
     await toggle.getByTestId(`lang-toggle-${slugs[lang]}`).click();
@@ -151,6 +152,6 @@ export class ProfilePage extends BasePage {
         timeout: 15_000,
         intervals: [50, 100, 250],
       })
-      .toMatch(/saved|сохранено|сохранение|saving/i);
+      .toMatch(/saved|сохранено|сохранение|saving|đã lưu|저장 중|저장됨/i);
   }
 }
