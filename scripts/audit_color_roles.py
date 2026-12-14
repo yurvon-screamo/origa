@@ -257,8 +257,11 @@ def _scenario_routes(doc_dir: Path) -> dict[str, str]:
     if not inventory.is_file():
         raise SystemExit(f"inventory.toml not found: {inventory}")
     text = inventory.read_text(encoding="utf-8")
+    # The last scenario block runs into [[states]]; bound it there so a
+    # routeless scenario cannot borrow a state's route line (review Low).
+    scenarios_text = text.split("[[states]]", 1)[0]
     routes: dict[str, str] = {}
-    for block in re.split(r"\[\[scenarios\]\]", text)[1:]:
+    for block in re.split(r"\[\[scenarios\]\]", scenarios_text)[1:]:
         sid = re.search(r'^id = "([^"]+)"', block, re.M)
         if not sid:
             raise SystemExit("inventory.toml: a [[scenarios]] block without id")

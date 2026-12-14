@@ -115,13 +115,72 @@ interface RawEntry {
   readonly line: number;
 }
 
+type SectionName = "scenarios" | "states" | "published";
+
+interface SectionReader {
+  readonly scenarioEntries: RawEntry[];
+  readonly stateEntries: { entry: RawEntry; published: RawEntry[] }[];
+  section: SectionName | null;
+  current: RawEntry | null;
+}
+
+function openSection(
+  reader: SectionReader,
+  name: string,
+  lineNo: number,
+): void {
+  const fresh = (): RawEntry => ({ values: {}, line: lineNo });
+  if (name === "scenarios") {
+    reader.section = "scenarios";
+    reader.current = fresh();
+    reader.scenarioEntries.push(reader.current);
+  } else if (name === "states") {
+    reader.section = "states";
+    reader.current = fresh();
+    reader.stateEntries.push({ entry: reader.current, published: [] });
+  } else if (name === "states.published") {
+    const owner = reader.stateEntries[reader.stateEntries.length - 1];
+    if (!owner) throw new TomlError(lineNo, "published without a state");
+    reader.section = "published";
+    reader.current = fresh();
+    owner.published.push(reader.current);
+  } else {
+    throw new TomlError(lineNo, `unknown section ${name}`);
+  }
+}
+
+function readKeyLine(
+  reader: SectionReader,
+  line: string,
+  lineNo: number,
+): void {
+  const { section, current } = reader;
+  if (!current || !section)
+    throw new TomlError(lineNo, "key outside any section");
+  const eq = line.indexOf("=");
+  if (eq < 0) throw new TomlError(lineNo, "expected key = value");
+  const key = line.slice(0, eq).trim();
+  const allowed =
+    section === "scenarios"
+      ? SCENARIO_KEYS
+      : section === "states"
+        ? STATE_KEYS
+        : PUBLISHED_KEYS;
+  if (!allowed.has(key))
+    throw new TomlError(lineNo, `unknown key ${key} in [[${section}]]`);
+  if (key in current.values)
+    throw new TomlError(lineNo, `duplicate key ${key}`);
+  current.values[key] = parseValue(line.slice(eq + 1), lineNo);
+}
+
 /** Parses the canonical TOML subset; throws `inventory.toml:<line>: …`. */
 export function parseInventoryToml(text: string): Inventory {
-  const scenarioEntries: RawEntry[] = [];
-  const stateEntries: { entry: RawEntry; published: RawEntry[] }[] = [];
-  let section: "scenarios" | "states" | "published" | null = null;
-  let current: RawEntry | null = null;
-
+  const reader: SectionReader = {
+    scenarioEntries: [],
+    stateEntries: [],
+    section: null,
+    current: null,
+  };
   const lines = text.split("\n");
   for (let index = 0; index < lines.length; index += 1) {
     const lineNo = index + 1;
@@ -130,48 +189,16 @@ export function parseInventoryToml(text: string): Inventory {
     if (line.startsWith("[[")) {
       if (!line.endsWith("]]"))
         throw new TomlError(lineNo, "malformed section header");
-      const name = line.slice(2, -2).trim();
-      if (name === "scenarios") {
-        section = "scenarios";
-        current = { values: {}, line: lineNo };
-        scenarioEntries.push(current);
-      } else if (name === "states") {
-        section = "states";
-        current = { values: {}, line: lineNo };
-        stateEntries.push({ entry: current, published: [] });
-      } else if (name === "states.published") {
-        const owner = stateEntries[stateEntries.length - 1];
-        if (!owner) throw new TomlError(lineNo, "published without a state");
-        section = "published";
-        current = { values: {}, line: lineNo };
-        owner.published.push(current);
-      } else {
-        throw new TomlError(lineNo, `unknown section ${name}`);
-      }
+      openSection(reader, line.slice(2, -2).trim(), lineNo);
       continue;
     }
     if (line.startsWith("["))
       throw new TomlError(lineNo, "plain sections are outside the subset");
-    if (!current || !section)
-      throw new TomlError(lineNo, "key outside any section");
-    const eq = line.indexOf("=");
-    if (eq < 0) throw new TomlError(lineNo, "expected key = value");
-    const key = line.slice(0, eq).trim();
-    const allowed =
-      section === "scenarios"
-        ? SCENARIO_KEYS
-        : section === "states"
-          ? STATE_KEYS
-          : PUBLISHED_KEYS;
-    if (!allowed.has(key))
-      throw new TomlError(lineNo, `unknown key ${key} in [[${section}]]`);
-    if (key in current.values)
-      throw new TomlError(lineNo, `duplicate key ${key}`);
-    current.values[key] = parseValue(line.slice(eq + 1), lineNo);
+    readKeyLine(reader, line, lineNo);
   }
 
-  const scenarios = scenarioEntries.map((entry) => toScenario(entry));
-  const states = stateEntries.map(({ entry, published }) =>
+  const scenarios = reader.scenarioEntries.map((entry) => toScenario(entry));
+  const states = reader.stateEntries.map(({ entry, published }) =>
     toState(entry, published),
   );
   return { scenarios, states };

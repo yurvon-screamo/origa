@@ -70,36 +70,45 @@ export function splitTopLevel(raw: string, line: number): string[] {
   return parts;
 }
 
+function parseArrayValue(inner: string, line: number): string[] {
+  if (inner === "") return [];
+  return splitTopLevel(inner, line).map((part) => {
+    const value = parseValue(part, line);
+    if (typeof value !== "string") {
+      throw new TomlError(line, "array items must be strings");
+    }
+    return value;
+  });
+}
+
+function parseInlineTable(
+  inner: string,
+  line: number,
+): Record<string, RawValue> {
+  const table: Record<string, RawValue> = {};
+  if (inner === "") return table;
+  for (const part of splitTopLevel(inner, line)) {
+    const eq = part.indexOf("=");
+    if (eq < 0)
+      throw new TomlError(line, `malformed inline entry: ${part.trim()}`);
+    const key = part.slice(0, eq).trim();
+    if (key in table) throw new TomlError(line, `duplicate key ${key}`);
+    table[key] = parseValue(part.slice(eq + 1), line);
+  }
+  return table;
+}
+
 export function parseValue(raw: string, line: number): RawValue {
   const text = raw.trim();
   if (text.startsWith('"')) return parseString(text, line);
   if (text.startsWith("[")) {
     if (!text.endsWith("]")) throw new TomlError(line, "unterminated array");
-    const inner = text.slice(1, -1).trim();
-    if (inner === "") return [];
-    return splitTopLevel(inner, line).map((part) => {
-      const value = parseValue(part, line);
-      if (typeof value !== "string") {
-        throw new TomlError(line, "array items must be strings");
-      }
-      return value;
-    });
+    return parseArrayValue(text.slice(1, -1).trim(), line);
   }
   if (text.startsWith("{")) {
     if (!text.endsWith("}"))
       throw new TomlError(line, "unterminated inline table");
-    const inner = text.slice(1, -1).trim();
-    const table: Record<string, RawValue> = {};
-    if (inner === "") return table;
-    for (const part of splitTopLevel(inner, line)) {
-      const eq = part.indexOf("=");
-      if (eq < 0)
-        throw new TomlError(line, `malformed inline entry: ${part.trim()}`);
-      const key = part.slice(0, eq).trim();
-      if (key in table) throw new TomlError(line, `duplicate key ${key}`);
-      table[key] = parseValue(part.slice(eq + 1), line);
-    }
-    return table;
+    return parseInlineTable(text.slice(1, -1).trim(), line);
   }
   if (text === "true") return true;
   if (text === "false") return false;

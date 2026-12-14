@@ -7,7 +7,11 @@ import { repoRoot } from "./config.ts";
 import {
   FORBIDDEN_TEXT_PATTERNS,
   documentationDir,
+  duplicateFrameKeys,
   frameKey,
+  frameSizeProblem,
+  matchesScreenPattern,
+  owningStatesForFrame,
 } from "./frames.ts";
 import {
   descriptors,
@@ -20,7 +24,6 @@ import {
 } from "./inventory-toml.ts";
 import { sha256Hex } from "./manifest.ts";
 import { renderGenModule } from "../scripts/gen-inventory.ts";
-import { VIEWPORTS, type ViewportTag } from "./viewports.ts";
 
 /**
  * The documentation contour contract (uwuwu#1844): inventory.toml is the
@@ -37,12 +40,6 @@ const FORBIDDEN = FORBIDDEN_TEXT_PATTERNS;
 
 function tagOf(id: string): string {
   return id.replace(":", "-");
-}
-
-function matchesScreen(pattern: string, screen: string): boolean {
-  return pattern.endsWith("*")
-    ? screen.startsWith(pattern.slice(0, -1))
-    : pattern === screen;
 }
 
 interface DiskFrame {
@@ -72,17 +69,6 @@ async function diskFrames(): Promise<DiskFrame[]> {
     }
   }
   return frames;
-}
-
-function owningStates(frame: DiskFrame) {
-  return states.filter(
-    (state) =>
-      state.status === "covered" &&
-      state.aliasOf === undefined &&
-      state.scenario === frame.scenario &&
-      state.viewports.includes(frame.viewport) &&
-      state.screens.some((pattern) => matchesScreen(pattern, frame.screen)),
-  );
 }
 
 test("inventory.toml is canonical and the generated module matches it", async () => {
@@ -138,10 +124,13 @@ test("every covered state has its frames; every frame has an owner", async () =>
   // A frame may be claimed by a page row and a variation row describing the
   // same screen (16 such pairs in the live inventory); what must not happen
   // is a frame with no owner, or the same frame copied into two folders.
-  const keys = frames.map((frame) => frameKey(frame));
-  assert.equal(new Set(keys).size, keys.length, "duplicate frame key on disk");
+  assert.deepEqual(
+    duplicateFrameKeys(frames),
+    [],
+    "duplicate frame key on disk",
+  );
   for (const frame of frames) {
-    const owners = owningStates(frame);
+    const owners = owningStatesForFrame(frame, states);
     assert.ok(owners.length >= 1, `${frameKey(frame)} has no owning state`);
   }
   for (const state of states) {
@@ -157,7 +146,7 @@ test("every covered state has its frames; every frame has an owner", async () =>
             frame.scenario === state.scenario &&
             frame.viewport === viewport &&
             frame.locale === descriptor.locale &&
-            matchesScreen(screen, frame.screen) &&
+            matchesScreenPattern(screen, frame.screen) &&
             frame.path.includes(
               join("features", folder as string, "screenshots"),
             ),
@@ -174,16 +163,11 @@ test("every covered state has its frames; every frame has an owner", async () =>
 test("frame dimensions follow viewports.ts (fullPage may be taller)", async () => {
   const { readPngSize } = await import("./manifest.ts");
   for (const frame of await diskFrames()) {
-    const viewport = VIEWPORTS[frame.viewport as ViewportTag];
-    assert.ok(
-      viewport,
-      `${frameKey(frame)}: unknown viewport ${frame.viewport}`,
-    );
     const size = readPngSize(await readFile(frame.path));
-    assert.equal(size.width, viewport.width, `${frameKey(frame)} width`);
-    assert.ok(
-      size.height >= viewport.height,
-      `${frameKey(frame)} height below viewport`,
+    assert.equal(
+      frameSizeProblem(frame.viewport, size.width, size.height),
+      null,
+      `${frameKey(frame)} dimensions`,
     );
   }
 });
