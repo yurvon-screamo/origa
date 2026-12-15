@@ -3,7 +3,10 @@ import { Given, Then } from "../fixtures";
 import {
   collectUmamiEvents,
   expectUmamiEventSequence,
+  formatUmamiDiagnostics,
+  pageDiagnostics,
   skipWhenUmamiTrackerAbsent,
+  UmamiWaitTimeoutError,
   type UmamiEventCollector,
 } from "../../helpers/analytics";
 import {
@@ -92,21 +95,39 @@ Then(
       umamiCollector,
       "перехват должен быть установлен раньше хода",
     ).not.toBeNull();
-    // Beacons land asynchronously after the finish click — wait for the last
-    // funnel event before asserting the ordered sequence. The budget is
-    // generous on purpose: on a loaded 2-core CI runner the declarative
-    // beacon flush after the home transition can exceed 15s (uwuwu#2458:
-    // four deterministic timeouts with the flow itself complete on the
-    // home page, while the same scenario passes locally in seconds).
-    await expect
-      .poll(
-        () =>
-          umamiCollector?.events.some(
-            (event) => event.name === "onboarding_complete",
-          ) ?? false,
-        { timeout: 60_000 },
-      )
-      .toBe(true);
+    const collector = umamiCollector!;
+    // Beacons land asynchronously after the finish click — wait
+    // event-driven for the last funnel event before asserting the ordered
+    // sequence (#2594 S0: the route handler settles the wait, no polling
+    // discreteness). The budget is generous on purpose: on a loaded
+    // 2-core CI runner the declarative beacon flush after the home
+    // transition can exceed 15s (uwuwu#2458: four deterministic timeouts
+    // with the flow itself complete on the home page, while the same
+    // scenario passes locally in seconds). TELEMETRY_FORENSIC_MS extends
+    // observation past the main budget for the attribution series only
+    // (S1 protocol: 60000); the outcome stays a failure either way, and
+    // the reject snapshot carries the late-arrival stamp.
+    const forensicMs = Number(process.env.TELEMETRY_FORENSIC_MS ?? 0) || 0;
+    try {
+      await collector.waitForEvent("onboarding_complete", {
+        timeoutMs: 60_000,
+        forensicMs,
+      });
+    } catch (error) {
+      const diagnostics = await pageDiagnostics(
+        page,
+        collector,
+        "onboarding_complete",
+      ).catch(() => null);
+      const snapshot =
+        error instanceof UmamiWaitTimeoutError ? error.snapshot : null;
+      throw new Error(
+        `onboarding_complete не доставлен за основной бюджет: ${error instanceof Error ? error.message : String(error)}` +
+          `; lateArrivalMs=${snapshot?.lateArrivalMs ?? "null"}` +
+          (diagnostics ? `; ${formatUmamiDiagnostics(diagnostics)}` : ""),
+        { cause: error },
+      );
+    }
 
     // Exact equality: the collector holds precisely the funnel, no duplicate
     // starts (intra-step mutations must not re-fire them) and no extras.
@@ -114,23 +135,17 @@ Then(
     // sessionStorage dedup survives reloads, so a duplicate start here
     // means a second wasm session (fresh tab / storage failure), not a
     // reload mid-walk.
-    const navigations = await page.evaluate(() =>
-      performance
-        .getEntriesByType("navigation")
-        .map(
-          (entry) =>
-            `${(entry as PerformanceNavigationTiming).type}:${new URL(entry.name).pathname}`,
-        )
-        .join(","),
-    );
+    const navigations = (
+      await pageDiagnostics(page, collector, "onboarding_complete")
+    ).navigations;
 
-    const names = umamiCollector!.events.map((event) => event.name);
+    const names = collector.events.map((event) => event.name);
     const expectedNames = ONBOARDING_EVENT_FUNNEL.map((event) => event.name);
     expect(
       names,
       `точная воронка: без дублей start и лишних событий; navigations=[${navigations}]`,
     ).toEqual(expectedNames);
 
-    await expectUmamiEventSequence(umamiCollector!, ONBOARDING_EVENT_FUNNEL);
+    await expectUmamiEventSequence(collector, ONBOARDING_EVENT_FUNNEL);
   },
 );
