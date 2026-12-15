@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import { descriptors } from "../inventory.generated.ts";
 import type { ShotScenario } from "../scenario.ts";
 import { ADVANCES, REVEALS, advanceStep, settledKind } from "./review-body.ts";
+import { waitForSyncToastToDisappear } from "./simple-page.ts";
 
 /** Ratings first, Good ahead of Again (the shared list clicks Again). */
 const ADVANCES_GOOD_FIRST = ["lesson-rating-btn-good", ...ADVANCES];
@@ -55,6 +56,9 @@ export const countersLessonScenario: ShotScenario = {
       firstInt((await dueBefore.textContent()) ?? ""),
       "home debt before the lesson is the seeded word + counter",
     ).toBe(2);
+    // The sync toast overlaps the studied-today caption on mobile —
+    // frame only after it leaves (examiner text-overlap, shard 1).
+    await waitForSyncToastToDisappear(page);
     // Identity (в) is measured live: the preset stamps the pair with
     // yesterday, so neither seeded card is in studied-today before
     // the lesson — their post-lesson presence below is the increment.
@@ -158,6 +162,7 @@ export const countersLessonScenario: ShotScenario = {
     await page
       .getByTestId("home-studied-today-caption")
       .scrollIntoViewIfNeeded();
+    await waitForSyncToastToDisappear(page);
     await page.waitForTimeout(700);
     await sink.shot("home-after", {
       marker: "home-studied-today-caption",
