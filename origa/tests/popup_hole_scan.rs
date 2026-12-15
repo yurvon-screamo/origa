@@ -234,6 +234,163 @@ fn popup_holes_empty_across_corpus() {
     scan_all();
 }
 
+/// BDD pin for the original hole (uwuwu#2552): the example sentence
+/// `彼は働き盛りだ。` must tokenize through the production path into a
+/// `働き盛り` token that opens a popup carrying a translation, and the
+/// raw dictionary entry must hold a gloss in all four locales (the
+/// production lookup silently falls back to EN for KO/VI, so a missing
+/// KO/VI gloss would not redden the tokenize+lookup half alone).
+#[test]
+fn hatarakizakari_token_from_example_sentence_has_translation_and_popup() {
+    // Arrange
+    if !ensure_all_dictionaries("popup_hole_scan") {
+        return;
+    }
+    let sentence = "彼は働き盛りだ。";
+
+    // Act
+    let tokens = origa::domain::tokenize_text(sentence).expect("example sentence tokenizes");
+    let translations =
+        origa::domain::lookup_tokens_translations(&tokens, &NativeLanguage::Russian, sentence);
+    let word = translations
+        .iter()
+        .find(|t| t.surface_form == "働き盛り" || t.base_form == "働き盛り");
+
+    // Assert
+    let word = word.unwrap_or_else(|| {
+        panic!(
+            "no 働き盛り token in {sentence:?}; tokens: {:?}",
+            translations
+                .iter()
+                .map(|t| (t.surface_form.clone(), t.base_form.clone(), t.pos.clone()))
+                .collect::<Vec<_>>()
+        )
+    });
+    assert!(
+        token_has_popup(word),
+        "働き盛り must open a popup on the example card"
+    );
+    let translation = word
+        .translation
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| panic!("働き盛り popup translation is empty: {word:?}"));
+    assert!(
+        translation.contains("расцвет"),
+        "働き盛り RU translation must carry the JMdict sense, got: {translation}"
+    );
+    assert!(
+        word.reading == "ハタラキザカリ" || word.reading == "はたらきざかり",
+        "働き盛り reading must be はたらきざかり, got: {}",
+        word.reading
+    );
+
+    // Raw four-locale completeness for the same key (no EN fallback).
+    let chunk_path = cdn_path(&["dictionary", "chunk_11.json"]);
+    let body = std::fs::read_to_string(&chunk_path)
+        .unwrap_or_else(|e| panic!("read {}: {e}", chunk_path.display()));
+    let chunk: serde_json::Value = serde_json::from_str(&body).expect("chunk_11 must parse");
+    let entry = chunk
+        .get("働き盛り")
+        .unwrap_or_else(|| panic!("働き盛り entry missing from chunk_11"));
+    for locale in ["ru", "en", "vi", "ko"] {
+        let glosses = entry
+            .get(locale)
+            .and_then(|l| l.get("t"))
+            .and_then(|t| t.as_array());
+        assert!(
+            glosses.is_some_and(|arr| arr
+                .iter()
+                .any(|g| g.as_str().is_some_and(|s| !s.trim().is_empty()))),
+            "働き盛り entry must have a non-empty {locale} gloss"
+        );
+    }
+}
+
+/// Owner ruling (uwuwu#2552, «3 — имена некликабельны»): a token Sudachi
+/// tags as a proper noun opens no popup, even mid-sentence on the
+/// production tokenize+lookup path.
+#[test]
+fn proper_noun_token_from_sentence_stays_plain_text() {
+    // Arrange
+    if !ensure_all_dictionaries("popup_hole_scan") {
+        return;
+    }
+    let sentence = "田中さんは学生です。";
+
+    // Act
+    let tokens = origa::domain::tokenize_text(sentence).expect("sentence tokenizes");
+    let translations =
+        origa::domain::lookup_tokens_translations(&tokens, &NativeLanguage::Russian, sentence);
+
+    // Assert
+    let named = translations
+        .iter()
+        .find(|t| t.pos == origa::domain::PartOfSpeech::ProperNoun)
+        .unwrap_or_else(|| {
+            panic!(
+                "no ProperNoun token in {sentence:?}; tokens: {:?}",
+                translations
+                    .iter()
+                    .map(|t| (t.surface_form.clone(), t.pos.clone()))
+                    .collect::<Vec<_>>()
+            )
+        });
+    assert!(
+        !token_has_popup(named),
+        "proper noun {} must stay plain text",
+        named.surface_form
+    );
+}
+
+/// Guard-of-the-guard: every allowlist row must carry surface, reading,
+/// POS and a non-empty reason, triples must be unique, and no row may be
+/// a proper noun (those stay plain by the predicate, so an allowlist row
+/// for one would be dead weight masking a predicate regression).
+#[test]
+fn popup_hole_allowlist_rows_have_reasons_and_unique_keys() {
+    // Arrange
+    let path =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/popup_hole_allowlist.tsv");
+    let body =
+        std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
+
+    // Act
+    let rows: Vec<Vec<&str>> = body
+        .lines()
+        .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+        .map(|l| l.split('\t').collect())
+        .collect();
+
+    // Assert
+    assert!(!rows.is_empty(), "allowlist fixture must not be empty");
+    let mut seen: HashSet<(String, String, String)> = HashSet::new();
+    for row in &rows {
+        assert_eq!(
+            row.len(),
+            4,
+            "allowlist row must have 4 tab fields (surface, reading, pos, reason): {row:?}"
+        );
+        assert!(
+            row.iter().take(3).all(|f| !f.trim().is_empty()),
+            "allowlist key fields must be non-empty: {row:?}"
+        );
+        assert!(
+            !row[3].trim().is_empty(),
+            "allowlist row must carry a reason: {row:?}"
+        );
+        assert_ne!(
+            row[2], "ProperNoun",
+            "proper nouns stay plain by predicate and must not be allowlisted: {row:?}"
+        );
+        assert!(
+            seen.insert((row[0].to_string(), row[1].to_string(), row[2].to_string())),
+            "duplicate allowlist triple: {row:?}"
+        );
+    }
+}
+
 /// Raw-locale completeness: every dictionary entry must carry a non-empty
 /// gloss list in all four locales. Production lookup silently falls back
 /// to EN for KO/VI, so this reads the chunk JSON directly.
