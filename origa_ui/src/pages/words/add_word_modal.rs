@@ -95,7 +95,7 @@ pub fn AddWordModal() -> impl IntoView {
                 }}
                 <div class="flex gap-2 justify-end">
                     <Button
-                        variant=ButtonVariant::Ghost
+                        variant=ButtonVariant::Default
                         on_click=on_cancel
                     >
                         {t!(i18n, common.cancel)}

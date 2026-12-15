@@ -640,7 +640,7 @@ pub fn Onboarding() -> impl IntoView {
                                     view! {
                                     <div class="flex justify-end gap-3 onboarding-confirm-actions">
                                         <Button
-                                            variant=ButtonVariant::Ghost
+                                            variant=ButtonVariant::Default
                                             on_click=Callback::new(move |_: leptos::ev::MouseEvent| {
                                                 pending_scoring_action.set(None);
                                                 confirm_modal_open.set(false);

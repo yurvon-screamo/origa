@@ -45,10 +45,9 @@ pub fn DangerZoneCard(
                             </p>
                             <div class="flex gap-3">
                                 <Button
-                                    variant={Signal::derive(|| ButtonVariant::Filled)}
+                                    variant={Signal::derive(|| ButtonVariant::Error)}
                                     on_click={on_delete_account}
                                     disabled=is_deleting
-                                    class=Signal::derive(|| "bg-[var(--error)] hover:bg-[var(--error)]".to_string())
                                     test_id="profile-confirm-delete-btn"
                                 >
                                     {move || if is_deleting.get() {

@@ -81,7 +81,7 @@ pub(super) fn AudioInputStage(
                                 {move || status_text.get().unwrap_or_else(|| i18n.get_keys().words().audio().processing().inner().to_string())}
                             </div>
                             <Button
-                                variant=Signal::derive(|| ButtonVariant::Ghost)
+                                variant=Signal::derive(|| ButtonVariant::Default)
                                 on_click=Callback::new(move |_| {
                                     audio_state.set(AudioState::Idle);
                                     cancel_whisper_loading();
