@@ -16,6 +16,7 @@ function facts(overrides: Partial<PreflightFacts> = {}): PreflightFacts {
     fontsReady: true,
     dictPresent: true,
     distPoisoned: false,
+    coldBuild: false,
     bakedChunks: null,
     expectedTrailbaseUrl: TRAILBASE_BASE_URL,
     corpusProbe: { path: "dictionaries/JmdictFurigana.rkyv", present: true },
@@ -39,6 +40,28 @@ test("a ready environment produces no errors", () => {
   const report = evaluatePreflight(facts());
 
   assert.deepEqual(report.errors, []);
+});
+
+test("a cold build tree only warns, naming the warm-up with the env pair", () => {
+  const report = evaluatePreflight(facts({ coldBuild: true }));
+
+  assert.deepEqual(report.errors, []);
+  assert.equal(report.warnings.length, 1);
+  assert.match(report.warnings[0], /холодное дерево/);
+  assert.ok(report.warnings[0].includes(`TRAILBASE_URL=${TRAILBASE_BASE_URL}`));
+  assert.match(
+    report.warnings[0],
+    /ORIGA_CDN_BASE_URL=http:\/\/localhost:8080/,
+  );
+  assert.match(report.warnings[0], /trunk build/);
+});
+
+test("a warm build tree and a cold dist tree stay silent", () => {
+  assert.deepEqual(evaluatePreflight(facts()).warnings, []);
+  assert.deepEqual(
+    evaluatePreflight(facts({ serveMode: "dist", coldBuild: true })).warnings,
+    [],
+  );
 });
 
 test("a missing corpus font fails the capture", () => {
