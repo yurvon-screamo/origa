@@ -490,6 +490,8 @@ mod tests {
     #[case::rate_limited_is_server_error(429, "server")]
     #[case::server_error_is_server_error(500, "server")]
     #[case::bad_gateway_is_server_error(502, "server")]
+    #[case::not_found_is_api_error(404, "api")]
+    #[case::service_unavailable_is_server_error(503, "server")]
     fn refresh_status_is_classified_by_status(#[case] status: u16, #[case] expected: &str) {
         let error = classify_refresh_status(status);
         match expected {

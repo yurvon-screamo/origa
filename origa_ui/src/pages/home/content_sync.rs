@@ -215,6 +215,70 @@ mod tests {
     }
 
     #[wasm_bindgen_test]
+    async fn session_expired_fetch_is_warn_not_error() {
+        // Arrange
+        log_capture::install();
+        log_capture::take_events();
+        let merge = Arc::new(|| async { Ok(()) });
+        let fetch = Arc::new(|| async { Err(OrigaError::SessionExpired) });
+
+        // Act
+        let result = run_sync_core_with_delay(0, merge, fetch).await;
+
+        // Assert
+        assert!(
+            matches!(result, Err(OrigaError::SessionExpired)),
+            "the fetch-stage classified outcome stays Err(SessionExpired), got: {result:?}"
+        );
+        let events = log_capture::take_events();
+        assert!(
+            events
+                .iter()
+                .any(|(level, message)| *level == tracing::Level::WARN
+                    && message.contains("User data sync failed")),
+            "an expired session on the fetch stage is a breadcrumb, got: {events:?}"
+        );
+        assert!(
+            events
+                .iter()
+                .all(|(level, _)| *level != tracing::Level::ERROR),
+            "an expired session on the fetch stage must not reach Sentry as an error event: {events:?}"
+        );
+    }
+
+    #[wasm_bindgen_test]
+    async fn session_expired_merge_is_never_retried() {
+        // Arrange
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        log_capture::install();
+        log_capture::take_events();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counter = Arc::clone(&calls);
+        let merge = Arc::new(move || {
+            let counter = Arc::clone(&counter);
+            async move {
+                counter.fetch_add(1, Ordering::SeqCst);
+                Err(OrigaError::SessionExpired)
+            }
+        });
+        let fetch = Arc::new(|| async { Ok(None) });
+
+        // Act
+        let result = run_sync_core_with_delay(0, merge, fetch).await;
+
+        // Assert
+        assert!(
+            matches!(result, Err(OrigaError::SessionExpired)),
+            "the classified outcome stays Err(SessionExpired), got: {result:?}"
+        );
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            1,
+            "an expired session needs a re-login, not a second roundtrip"
+        );
+    }
+
+    #[wasm_bindgen_test]
     async fn non_session_merge_error_stays_error() {
         // Arrange
         log_capture::install();
