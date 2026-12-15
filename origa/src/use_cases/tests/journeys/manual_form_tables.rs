@@ -248,7 +248,7 @@ async fn manual_form_table_574_rows_match_form_class_expectations() {
     }
 
     // Assert
-    assert_eq!(empty_creates, 444, "empty deck creates");
+    assert_eq!(empty_creates, 478, "empty deck creates");
     assert_eq!(final_rows, 144, "final-form rows in no-dict provenance");
     assert_eq!(dup_rows, 41, "dup rows in no-dict provenance");
     assert_eq!(registry_rows, 8, "registry rows");
@@ -257,7 +257,7 @@ async fn manual_form_table_574_rows_match_form_class_expectations() {
         "independent rows in no-dict provenance"
     );
     assert_eq!(
-        no_translation_rows, 67,
+        no_translation_rows, 37,
         "e-row no-translation rows in no-dict provenance"
     );
 }

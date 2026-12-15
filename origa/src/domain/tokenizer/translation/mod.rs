@@ -27,6 +27,49 @@ use crate::dictionary::vocabulary::get_translation;
 use crate::domain::NativeLanguage;
 use crate::domain::katakana_to_hiragana;
 
+/// Particles are excluded from `is_vocabulary_word()`, so their dictionary
+/// entries were unreachable. Only surfaces whose article is verified to be
+/// the particle's own sense are listed here: a bare `Particle` POS also covers
+/// homonyms (な as the copula, さ as a syllable name, い as a pronoun). Other
+/// surfaces keep the honest plain render.
+pub const VERIFIED_PARTICLE_SURFACES: &[&str] = &[
+    "は",
+    "が",
+    "を",
+    "に",
+    "で",
+    "と",
+    "の",
+    "か",
+    "よ",
+    "ね",
+    "も",
+    "から",
+    "まで",
+    "へ",
+    "や",
+    "けど",
+    "けれど",
+    "ので",
+    "のに",
+];
+
+/// Whether the UI opens a tap popup for this token. Lives in the domain so
+/// corpus guards can pin the same predicate the UI renders with (uwuwu#2552).
+/// Proper nouns never open a popup (owner ruling, uwuwu#2552): names render
+/// as plain text, so fictional character names need no dictionary article.
+pub fn token_has_popup(token: &TokenTranslation) -> bool {
+    if token.pos == PartOfSpeech::ProperNoun {
+        return false;
+    }
+    if token.pos.is_vocabulary_word() || token.grammar_label.is_some() {
+        return true;
+    }
+    token.pos == PartOfSpeech::Particle
+        && VERIFIED_PARTICLE_SURFACES.contains(&token.surface_form.as_str())
+        && token.translation.is_some()
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct TokenTranslation {
     pub surface_form: String,
@@ -250,5 +293,22 @@ mod tests {
             "テ",
             PartOfSpeech::Particle
         )));
+    }
+    #[test]
+    fn proper_noun_never_opens_popup() {
+        // Owner ruling (uwuwu#2552): proper nouns render as plain text even
+        // when a dictionary article or a grammar label exists.
+        let mut named = TokenTranslation {
+            surface_form: "名古屋".to_string(),
+            base_form: "名古屋".to_string(),
+            reading: "ナゴヤ".to_string(),
+            pos: PartOfSpeech::ProperNoun,
+            translation: Some("Нагоя".to_string()),
+            grammar_label: None,
+            grammar_description: None,
+        };
+        assert!(!token_has_popup(&named));
+        named.grammar_label = Some("имя собственное".to_string());
+        assert!(!token_has_popup(&named));
     }
 }

@@ -98,16 +98,16 @@ const GLOSS_STOP_WORDS: [&str; 15] = [
     "a", "an", "the", "of", "to", "in", "with", "or", "and", "for", "be", "is", "it", "on", "by",
 ];
 
-const EXPECTED_CLASS: usize = 188;
+const EXPECTED_CLASS: usize = 189;
 const EXPECTED_GROUP_A: usize = 88;
 const EXPECTED_GROUP_B: usize = 45;
-const EXPECTED_GROUP_C: usize = 55;
+const EXPECTED_GROUP_C: usize = 56;
 const EXPECTED_B_GATE: usize = 40;
-const EXPECTED_T_POOL: usize = 39;
-const EXPECTED_T: usize = 35;
-const EXPECTED_R_POOL: usize = 78;
-const EXPECTED_R_REMAINING: usize = 33;
-const EXPECTED_ALIASES: usize = 240;
+const EXPECTED_T_POOL: usize = 40;
+const EXPECTED_T: usize = 36;
+const EXPECTED_R_POOL: usize = 79;
+const EXPECTED_R_REMAINING: usize = 34;
+const EXPECTED_ALIASES: usize = 242;
 
 fn hex(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len() * 2);
