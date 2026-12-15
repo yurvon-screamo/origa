@@ -5,6 +5,7 @@
 //! navigational link.
 
 use crate::i18n::{td_string, use_i18n};
+use crate::ui_components::NavRoute;
 use leptos::prelude::*;
 use leptos_icons::Icon;
 use leptos_router::components::A;
@@ -34,7 +35,7 @@ pub fn CategoryProgressGrid(
         >
             <CategoryTile
                 href="/kanji"
-                icon=CategoryIcon::Kanji
+                route=NavRoute::Kanji
                 label=Signal::derive(move || td_string!(i18n.get_locale(), home.kanji_label).to_string())
                 progress=kanji_progress
                 fill_class="bg-[var(--accent-terracotta)]"
@@ -43,7 +44,7 @@ pub fn CategoryProgressGrid(
             />
             <CategoryTile
                 href="/words"
-                icon=CategoryIcon::Words
+                route=NavRoute::Words
                 label=Signal::derive(move || td_string!(i18n.get_locale(), home.words_label).to_string())
                 progress=words_progress
                 fill_class="bg-[var(--accent-sage)]"
@@ -52,7 +53,7 @@ pub fn CategoryProgressGrid(
             />
             <CategoryTile
                 href="/grammar"
-                icon=CategoryIcon::Grammar
+                route=NavRoute::Grammar
                 label=Signal::derive(move || td_string!(i18n.get_locale(), home.grammar_label).to_string())
                 progress=grammar_progress
                 fill_class="bg-[var(--fg-black)]"
@@ -66,7 +67,7 @@ pub fn CategoryProgressGrid(
                 view! {
                     <CategoryTile
                         href="/counters"
-                        icon=CategoryIcon::Counters
+                        route=NavRoute::Counters
                         label=Signal::derive(move || {
                             td_string!(i18n.get_locale(), home.counters_label).to_string()
                         })
@@ -82,13 +83,6 @@ pub fn CategoryProgressGrid(
     }
 }
 
-enum CategoryIcon {
-    Kanji,
-    Words,
-    Grammar,
-    Counters,
-}
-
 /// Frameless stat tile inside the outer JLPT card: no border, no shadow —
 /// grouping is done by the grid, not by a nested card. The hover fill
 /// carries the click affordance (DESIGN.md «Interaction Hierarchy»: no
@@ -97,7 +91,7 @@ enum CategoryIcon {
 #[component]
 fn CategoryTile(
     #[prop(into)] href: Signal<String>,
-    icon: CategoryIcon,
+    route: NavRoute,
     #[prop(into)] label: Signal<String>,
     progress: Signal<CategoryProgress>,
     #[prop(into)] fill_class: Signal<String>,
@@ -116,32 +110,14 @@ fn CategoryTile(
         if val.is_empty() { None } else { Some(val) }
     };
 
-    let icon_view = match icon {
-        CategoryIcon::Kanji => view! {
-            <div class=move || format!("{} font-serif text-[18px] leading-none", icon_color_class.get())>
-                "魚"
-            </div>
-        }
-        .into_any(),
-        CategoryIcon::Words => view! {
-            <div class=move || icon_color_class.get().clone()>
-                <Icon icon=icondata::LuBookOpen width="18" height="18" />
-            </div>
-        }
-        .into_any(),
-        CategoryIcon::Grammar => view! {
-            <div class=move || icon_color_class.get().clone()>
-                <Icon icon=icondata::LuClipboardList width="18" height="18" />
-            </div>
-        }
-        .into_any(),
-        CategoryIcon::Counters => view! {
-            <div class=move || icon_color_class.get().clone()>
-                <Icon icon=icondata::LuHash width="18" height="18" />
-            </div>
-        }
-        .into_any(),
-    };
+    // Glyph comes from the single navigation canon (#2647 slice 1):
+    // the tile, the sidebar and the bottom nav cannot diverge.
+    let icon_view = view! {
+        <div class=move || icon_color_class.get().clone()>
+            <Icon icon=route.icon() width="18" height="18" />
+        </div>
+    }
+    .into_any();
 
     view! {
         <A href=move || href.get() attr:class="block h-full">
