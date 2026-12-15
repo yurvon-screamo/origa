@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "af99c06afcaaeab96fa5b8ea6ae0d4623b67b58d",
-  "baseCommit": "bba43d83a76d7010b33db81e6ba08ca70b3fd1dc",
-  "capturedAt": "2026-12-14T22:43:56.553Z",
+  "captureCommit": "0cfb3fed90b50edfca37323fea7679114daa2e7d",
+  "baseCommit": "4ea23f989719cefc240be3d3e13d98cd11706900",
+  "capturedAt": "2026-12-15T01:11:11.630Z",
   "frames": {
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": false,
@@ -67,11 +67,11 @@
     },
     "lesson-unification--acquaintance-presentation--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "5eb3987066e8e5f5a22817ad5d70cf59d176ed4baee9e3f436488122a0e42e43"
+      "pixelDigest": "97f654e97a2d1c31089e3d33efec1c2125813f0ae2db35528f958d36a5b22ced"
     },
     "lesson-unification--acquaintance-training-answer-1--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "f99f1bd79341cce80456ac438c98748ea07b0474883aab9bd20abc05b5c0e417"
+      "pixelDigest": "6e035383d3cce308c29ce1263d5b271d8a5d06527f2c660f8d52b2f1123f8570"
     },
     "lesson-unification--acquaintance-training-answer-1--mobile--ru-RU": {
       "changed": true,
@@ -79,11 +79,11 @@
     },
     "lesson-unification--acquaintance-training-answer-2--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "bc4398e2faa7f393a444d1df0434ede01d4134c1e30733cc3ef89998149e6972"
+      "pixelDigest": "e9f144ae0ed4d5970aef2b76841fa9a352908550bb6d73757a11d6def991ee32"
     },
     "lesson-unification--acquaintance-training-answer-2--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "7bad5d79bf9519f9504345c62614007231c07620f24ba612efcdc291c03d58ef"
+      "pixelDigest": "d21a6f183bc0b64e65fc61174ac618229007cc18247969f2b0e0310745c4360b"
     },
     "lesson-unification--lesson-complete--desktop--ru-RU": {
       "changed": true,
