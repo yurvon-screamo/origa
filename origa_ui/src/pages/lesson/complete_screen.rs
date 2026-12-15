@@ -12,6 +12,50 @@ use leptos_use::use_event_listener;
 
 const SYNC_TOAST_ID: usize = usize::MAX;
 
+/// Lesson-complete sync error branch: a dead session takes the standard
+/// session termination path (sync toast removed, AuthStore cleared, the
+/// route guard renders Login); every other failure keeps the error toast
+/// with the raw error text, as today.
+async fn handle_lesson_sync_error(
+    toasts: RwSignal<Vec<ToastData>>,
+    i18n: crate::i18n::I18nContext<crate::i18n::Locale>,
+    auth_store: Option<&crate::store::AuthStore>,
+    error: origa::domain::OrigaError,
+) {
+    if matches!(error, origa::domain::OrigaError::SessionExpired) {
+        tracing::warn!(
+            stage = "merge",
+            error = %error,
+            "Lesson complete: sync session expired"
+        );
+        toasts.update(|t| t.retain(|toast| toast.id != SYNC_TOAST_ID));
+        match auth_store {
+            Some(auth_store) => auth_store.handle_session_expiry().await,
+            None => tracing::warn!(
+                "Lesson complete: sync session expired but AuthStore context is unavailable; session not cleared"
+            ),
+        }
+        return;
+    }
+    toasts.update(|t| t.retain(|toast| toast.id != SYNC_TOAST_ID));
+    toasts.update(|t| {
+        t.push(ToastData {
+            id: t.len(),
+            toast_type: ToastType::Error,
+            title: i18n
+                .get_keys_untracked()
+                .lesson()
+                .sync_error()
+                .inner()
+                .to_string(),
+            message: error.to_string(),
+            duration_ms: Some(5000),
+            closable: true,
+        });
+    });
+    tracing::error!("Lesson complete: sync error: {:?}", error);
+}
+
 /// Parks the post-lesson user snapshot for the home page: starts the local
 /// read in parallel with the navigation so the home stats paint on the
 /// first render instead of after a second IndexedDB read (the background
@@ -49,6 +93,7 @@ pub fn LessonCompleteScreen(is_completed: RwSignal<bool>, review_count: usize) -
     };
     let is_syncing = RwSignal::new(false);
     let toasts: RwSignal<Vec<ToastData>> = RwSignal::new(Vec::new());
+    let auth_store = use_context::<crate::store::AuthStore>();
 
     let sync_with_server = {
         let lesson_ctx = lesson_ctx.clone();
@@ -81,6 +126,7 @@ pub fn LessonCompleteScreen(is_completed: RwSignal<bool>, review_count: usize) -
 
             let repo = lesson_ctx.repository.clone();
             let toasts = toasts;
+            let auth_store = auth_store.clone();
             // Unscoped on purpose: the merge must complete even if the
             // user leaves the lesson screen while it is in flight. Safe
             // because after its await the task only writes (writes to
@@ -125,23 +171,7 @@ pub fn LessonCompleteScreen(is_completed: RwSignal<bool>, review_count: usize) -
                         if is_disposed.is_disposed() {
                             return;
                         }
-                        toasts.update(|t| t.retain(|toast| toast.id != SYNC_TOAST_ID));
-                        toasts.update(|t| {
-                            t.push(ToastData {
-                                id: t.len(),
-                                toast_type: ToastType::Error,
-                                title: i18n
-                                    .get_keys_untracked()
-                                    .lesson()
-                                    .sync_error()
-                                    .inner()
-                                    .to_string(),
-                                message: e.to_string(),
-                                duration_ms: Some(5000),
-                                closable: true,
-                            });
-                        });
-                        tracing::error!("Lesson complete: sync error: {:?}", e);
+                        handle_lesson_sync_error(toasts, i18n, auth_store.as_ref(), e).await;
                     },
                 }
                 if is_disposed.is_disposed() {
@@ -254,4 +284,138 @@ pub fn LessonCompleteScreen(is_completed: RwSignal<bool>, review_count: usize) -
         </div>
     }
     .into_any()
+}
+
+#[cfg(all(target_arch = "wasm32", test))]
+mod tests {
+    use super::*;
+    use crate::core::log_capture;
+    use crate::store::AuthStore;
+    use crate::test_support::{capture_toasts_and_i18n, push_sync_sentinel};
+    use leptos::task::tick;
+    use wasm_bindgen_test::*;
+
+    wasm_bindgen_test_configure!(run_in_browser);
+
+    #[wasm_bindgen_test]
+    async fn lesson_helper_expired_session_clears_auth_without_error() {
+        // Arrange
+        let (_wrapper, toasts, i18n) = capture_toasts_and_i18n();
+        push_sync_sentinel(toasts);
+        let auth_store = AuthStore::new();
+        log_capture::install();
+        log_capture::take_events();
+
+        // Act
+        handle_lesson_sync_error(
+            toasts,
+            i18n,
+            Some(&auth_store),
+            origa::domain::OrigaError::SessionExpired,
+        )
+        .await;
+        tick().await;
+
+        // Assert
+        assert!(
+            toasts.get_untracked().is_empty(),
+            "sync toast removed and no error toast on the session branch, got {} toasts",
+            toasts.get_untracked().len()
+        );
+        assert!(
+            !auth_store.is_checking_session.get_untracked(),
+            "session handler settles the checking flag so the route guard renders Login"
+        );
+        assert!(
+            auth_store.user.get_untracked().is_none(),
+            "session handler clears the user so the route guard renders Login"
+        );
+        let events = log_capture::take_events();
+        assert!(
+            events
+                .iter()
+                .all(|(level, _)| *level != tracing::Level::ERROR),
+            "the session branch must not emit an error event: {events:?}"
+        );
+        assert!(
+            events
+                .iter()
+                .any(|(level, message)| *level == tracing::Level::WARN
+                    && message.contains("Lesson complete: sync session expired")),
+            "the session branch leaves a warn breadcrumb: {events:?}"
+        );
+    }
+
+    #[wasm_bindgen_test]
+    async fn lesson_helper_non_session_error_shows_error_toast() {
+        // Arrange
+        let (_wrapper, toasts, i18n) = capture_toasts_and_i18n();
+        push_sync_sentinel(toasts);
+        let auth_store = AuthStore::new();
+        log_capture::install();
+        log_capture::take_events();
+
+        // Act
+        handle_lesson_sync_error(
+            toasts,
+            i18n,
+            Some(&auth_store),
+            origa::domain::OrigaError::RepositoryError {
+                reason: "edge still down".to_string(),
+            },
+        )
+        .await;
+        tick().await;
+
+        // Assert
+        let list = toasts.get_untracked();
+        assert_eq!(list.len(), 1, "exactly the error toast remains");
+        assert_eq!(list[0].toast_type, ToastType::Error);
+        let events = log_capture::take_events();
+        assert!(
+            events
+                .iter()
+                .any(|(level, _)| *level == tracing::Level::ERROR),
+            "a genuine failure stays an error event: {events:?}"
+        );
+    }
+
+    #[wasm_bindgen_test]
+    async fn lesson_helper_expired_without_auth_store_warns() {
+        // Arrange
+        let (_wrapper, toasts, i18n) = capture_toasts_and_i18n();
+        push_sync_sentinel(toasts);
+        log_capture::install();
+        log_capture::take_events();
+
+        // Act
+        handle_lesson_sync_error(
+            toasts,
+            i18n,
+            None,
+            origa::domain::OrigaError::SessionExpired,
+        )
+        .await;
+        tick().await;
+
+        // Assert
+        assert!(
+            toasts.get_untracked().is_empty(),
+            "sync toast removed even without an AuthStore"
+        );
+        let events = log_capture::take_events();
+        assert!(
+            events
+                .iter()
+                .any(|(level, message)| *level == tracing::Level::WARN
+                    && message.contains("AuthStore context is unavailable")),
+            "a missing AuthStore on the session branch must be visible: {events:?}"
+        );
+        assert!(
+            events
+                .iter()
+                .all(|(level, _)| *level != tracing::Level::ERROR),
+            "the session branch must not emit an error event: {events:?}"
+        );
+    }
 }
