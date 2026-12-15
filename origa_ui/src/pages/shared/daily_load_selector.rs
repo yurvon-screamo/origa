@@ -12,7 +12,7 @@ pub fn DailyLoadSelector(
     let i18n = use_i18n();
 
     view! {
-        <div class="flex flex-wrap justify-start gap-3 mt-2">
+        <div class="grid grid-cols-2 gap-3 mt-2">
             <For
                 each=move || DailyLoad::all().to_vec()
                 key=|load| format!("{:?}", load)
@@ -40,6 +40,7 @@ pub fn DailyLoadSelector(
                     view! {
                         <Tooltip text=description>
                             <Button
+                                class=Signal::derive(|| "w-full".to_string())
                                 variant=move || if is_selected() { ButtonVariant::Olive } else { ButtonVariant::Default }
                                 on_click=Callback::new(move |_| {
                                     selected_load.set(load_for_click);

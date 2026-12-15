@@ -185,6 +185,17 @@ async fn daily_load_selector_renders_six_options() {
 
     let count = wrapper.query_selector_all("button.btn").unwrap().length();
     assert_eq!(count, 6, "six daily-load options must render; got {count}");
+
+    // Uniform tempo grid (uwuwu#2564): the six options sit in a
+    // two-column grid, not a ragged flex-wrap run.
+    let in_grid = wrapper
+        .query_selector_all(".grid-cols-2 button")
+        .unwrap()
+        .length();
+    assert_eq!(
+        in_grid, 6,
+        "all six daily-load options must be grid cells; got {in_grid}"
+    );
 }
 
 #[wasm_bindgen_test]

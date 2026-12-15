@@ -108,7 +108,7 @@ pub fn VocabularyCardItem(
                     <FuriganaText text=word known_kanji=known_kanji_for_furigana/>
                 </a>
                 <div class="word-card-content">
-                    <div class="flex justify-end w-full">
+                    <div class="flex justify-start w-full">
                         <Tag variant=Signal::derive(move || status.tag_variant())>
                             {move || status.label(&i18n)}
                         </Tag>
