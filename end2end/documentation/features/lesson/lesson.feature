@@ -107,6 +107,11 @@
     Допустим пользователь открыл экран /lesson
     Тогда пользователь видит: pack-front, pack-answer, pack-answer-table (размеры: desktop, mobile).
 
+  @variation-counters-lesson
+  Сценарий: Четыре счётчика одного урока: долг, бар, итог, «сегодня»
+    Допустим пользователь открыл экран /home
+    Тогда пользователь видит: home-before, lesson-complete, home-after (размеры: desktop, mobile).
+
   @variation-lesson-complete
   Сценарий: Единый урок: знакомство, тренировка, тело
     Допустим пользователь открыл экран /lesson

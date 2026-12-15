@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { acquaintanceHand } from "./acquaintance-hand.ts";
 import { counterScoring } from "./counter-scoring.ts";
 import { counterDue } from "./counter-due.ts";
+import { countersLesson } from "./counters-lesson.ts";
 import { dueCardForms } from "./due-card-forms.ts";
 import { dueCorpus } from "./due-corpus.ts";
 import { dueExamples } from "./due-examples.ts";
@@ -42,6 +43,7 @@ export const presets: Record<PresetId, Preset> = {
   "grammar-practice": grammarPractice,
   "acquaintance-hand": acquaintanceHand,
   "counter-due": counterDue,
+  "counters-lesson": countersLesson,
   "due-card-forms": dueCardForms,
   "due-corpus": dueCorpus,
   "due-examples": dueExamples,

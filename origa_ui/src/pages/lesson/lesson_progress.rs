@@ -13,6 +13,10 @@ use super::lesson_state::LessonState;
 pub(super) fn slot_step_count(view: &LessonCardView) -> usize {
     match view {
         LessonCardView::CounterBindings { items, .. } => items.len().max(1),
+        // Премьера примера (#528 v3, uwuwu#2487): первое знакомство —
+        // не ревью и не шаг урока; бар её не двигает и в знаменатель
+        // не включает (доктрина «not counted in lesson progress»).
+        LessonCardView::Example { premiere: true, .. } => 0,
         _ => 1,
     }
 }
@@ -67,7 +71,20 @@ pub(super) fn display_progress(
         .filter(|_| pack_steps.is_some())
         .map(|k| k.min(pack_steps.unwrap_or(1).saturating_sub(1)))
         .unwrap_or(0);
-    let current = steps_before + step_in_pack + 1;
+    // Вклад текущего слота: внутри пачки — очередной шаг связки,
+    // иначе — шаги самого слота (премьера примера даёт 0: подпись и
+    // заполнение в её показ не растут, uwuwu#2487).
+    let current_slot_steps = if pack_steps.is_some() {
+        step_in_pack + 1
+    } else {
+        state
+            .card_ids
+            .get(state.current_index)
+            .and_then(|id| state.cards.get(id))
+            .map(|card| slot_step_count(card.view()))
+            .unwrap_or(1)
+    };
+    let current = steps_before + current_slot_steps;
     (current, total, core)
 }
 
@@ -217,6 +234,26 @@ mod tests {
         )
     }
 
+    fn premiere_slot() -> (Ulid, LessonCard) {
+        let card = Card::Example(origa::domain::ExampleCard::new("猫", 1));
+        let id = Ulid::new();
+        (
+            id,
+            LessonCard::new(
+                id,
+                LessonCardView::Example {
+                    card,
+                    sentence_id: 1,
+                    start: 0,
+                    end: 1,
+                    premiere: true,
+                    audio: false,
+                },
+                false,
+            ),
+        )
+    }
+
     fn state_from(slots: Vec<(Ulid, LessonCard)>, core_count: usize) -> LessonState {
         let cards: HashMap<_, _> = slots.iter().cloned().collect();
         let card_ids: Vec<_> = slots.into_iter().map(|(id, _)| id).collect();
@@ -287,6 +324,22 @@ mod tests {
         let core_done = current.min(core);
         let phrase_done = current.saturating_sub(core);
         assert_eq!((core_done, phrase_done), (7, 0));
+    }
+
+    /// Premiere of an example (#528 v3, uwuwu#2487): zero steps — the
+    /// denominator excludes it and the counter does not move while it
+    /// is showing; the following pack still counts per binding.
+    #[test]
+    fn example_premiere_contributes_zero_steps() {
+        let slots = vec![normal_slot("слово"), premiere_slot(), pack_slot(3)];
+        let state = state_from(slots, 3);
+        let mut at_premiere = state.clone();
+        at_premiere.current_index = 1;
+        assert_eq!(display_progress(&at_premiere, None), (1, 4, 4));
+        let mut at_pack = state.clone();
+        at_pack.current_index = 2;
+        assert_eq!(display_progress(&at_pack, Some(0)), (2, 4, 4));
+        assert_eq!(display_progress(&at_pack, Some(2)), (4, 4, 4));
     }
 
     /// A degenerate empty pack (unreachable in production — the view
