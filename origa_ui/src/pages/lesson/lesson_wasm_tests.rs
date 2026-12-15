@@ -2510,6 +2510,69 @@ async fn lesson_complete_screen_renders_stats_and_finish_button() {
     );
 }
 
+/// The «Пройдено N» stats card stays width-bounded and centered
+/// (uwuwu#2564 phase 1) instead of stretching as a thin strip across
+/// the whole screen.
+#[wasm_bindgen_test]
+async fn lesson_complete_stats_card_is_width_bounded() {
+    let wrapper = create_wrapper();
+    let _mount = mount_with_router_and_stores(&wrapper, None, || {
+        provide_context(lesson_context());
+        provide_context(StoredValue::new(()));
+        let is_completed = RwSignal::new(true);
+        view! {
+            <crate::pages::lesson::complete_screen::LessonCompleteScreen
+                is_completed=is_completed
+                review_count=5
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let stats = wrapper
+        .query_selector("[data-testid=\"lesson-complete-stats\"]")
+        .unwrap()
+        .expect("stats block must render");
+    let card_class = stats
+        .parent_element()
+        .and_then(|el| el.get_attribute("class"))
+        .unwrap_or_default();
+    assert!(
+        card_class.contains("max-w-xl") && card_class.contains("w-full"),
+        "the complete stats card must be bounded by max-w-xl; got class: {card_class}"
+    );
+}
+
+/// The empty-lesson deck block shares the left axis with its texts
+/// (uwuwu#2564 phase 1): no centered CTA under left-aligned copy.
+#[wasm_bindgen_test]
+async fn lesson_empty_deck_block_aligns_left() {
+    let wrapper = create_wrapper();
+    let _mount = mount_with_router_and_stores(&wrapper, None, || {
+        let diagnosis = RwSignal::new(Some(origa::domain::LessonEmptyDiagnosis {
+            deck_exhausted: true,
+            daily_limit_reached: false,
+            next_review: None,
+        }));
+        view! {
+            <super::empty_state_view::LessonEmptyState diagnosis=diagnosis />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let block = wrapper
+        .query_selector("[data-testid=\"lesson-empty-deck-block\"]")
+        .unwrap()
+        .expect("deck-exhausted block must render for this diagnosis");
+    let class = block.get_attribute("class").unwrap_or_default();
+    assert!(
+        class.contains("items-start") && !class.contains("items-center"),
+        "deck block must align on the left axis; got class: {class}"
+    );
+}
+
 // ═══════════════════════════════════════════════════════════════════════
 // PhraseCardView
 // ═══════════════════════════════════════════════════════════════════════

@@ -8,6 +8,8 @@ mod grammar_detail_hero_card;
 mod grammar_detail_mobile;
 mod grammar_practice_session;
 pub(crate) mod grammar_warnings;
+#[cfg(all(target_arch = "wasm32", test))]
+mod grammar_wasm_tests;
 mod header;
 pub(crate) mod nuances_section;
 pub(crate) mod related_pattern_list;

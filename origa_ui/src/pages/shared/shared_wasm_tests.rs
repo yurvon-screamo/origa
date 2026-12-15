@@ -725,3 +725,69 @@ async fn sync_toast_helpers_push_expected_toast_types() {
     assert_eq!(list.len(), 2);
     assert_eq!(list[1].toast_type, ToastType::Error);
 }
+
+// ═══════════════════════════════════════════════════════════════════════
+// List-card CSS mechanisms (uwuwu#2564 phase 1)
+// ═══════════════════════════════════════════════════════════════════════
+
+fn computed_property(element: &web_sys::Element, property: &str) -> String {
+    web_sys::window()
+        .expect("window in browser test")
+        .get_computed_style(element)
+        .expect("getComputedStyle resolves")
+        .expect("element has a computed style")
+        .get_property_value(property)
+        .expect("computed property is a string")
+}
+
+fn probe_element(wrapper: &web_sys::Element, tag: &str, class: &str) -> web_sys::Element {
+    let doc = web_sys::window()
+        .expect("window in browser test")
+        .document()
+        .expect("document exists");
+    let el = doc.create_element(tag).expect("element creates");
+    el.set_attribute("class", class).expect("class sets");
+    wrapper.append_child(&el).expect("probe appends");
+    el
+}
+
+/// The shared status-badge row aligns left for every list consumer
+/// (grammar, counters, kanji cards) — the mechanism is the
+/// `.card-status-row` rule itself (uwuwu#2564 phase 1).
+#[wasm_bindgen_test]
+async fn card_status_row_computed_justify_is_flex_start() {
+    crate::test_support::inject_app_stylesheet();
+    let wrapper = create_wrapper();
+    let row = probe_element(&wrapper, "div", "card-status-row");
+    // Chrome serializes `justify-content: flex-start` in computed
+    // style as its box-alignment computed value `flow-start`.
+    assert_eq!(
+        computed_property(&row, "justify-content"),
+        "flow-start",
+        "card-status-row must keep the badge on the left edge"
+    );
+}
+
+/// A ruby word is one token: it never splits across lines in prose,
+/// while grammar table cells keep wrapping (uwuwu#2564 phase 1,
+/// mechanism `.furigana-ruby` + `.markdown-table-scroll` exception).
+#[wasm_bindgen_test]
+async fn furigana_ruby_nowrap_outside_tables_only() {
+    crate::test_support::inject_app_stylesheet();
+    let wrapper = create_wrapper();
+
+    let plain = probe_element(&wrapper, "ruby", "furigana-ruby");
+    assert_eq!(
+        computed_property(&plain, "white-space"),
+        "nowrap",
+        "a ruby token must not break between lines in prose"
+    );
+
+    let table = probe_element(&wrapper, "div", "markdown-table-scroll");
+    let in_table = probe_element(&table, "ruby", "furigana-ruby");
+    assert_eq!(
+        computed_property(&in_table, "white-space"),
+        "normal",
+        "table-cell ruby chains must keep wrapping"
+    );
+}
