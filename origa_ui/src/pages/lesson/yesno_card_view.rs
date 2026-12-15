@@ -11,7 +11,9 @@ use super::answer_display::{CardAnswerDisplay, extract_card_answer};
 use super::card_text::{card_question_text, display_question_text};
 use super::card_type::CardType;
 use super::dont_know_button::DontKnowButton;
-use super::lesson_card_header::{CardHeaderAudio, LessonCardHeaderAudioButton, LessonCardTagsQuiz};
+use super::lesson_card_header::{
+    LessonCardHeaderAudioButton, LessonCardTagsQuiz, forward_header_audio,
+};
 use super::lesson_card_shell::LessonCardShell;
 use super::next_card_button::NextCardButton;
 use super::quiz_feedback_strip::QuizFeedbackStrip;
@@ -160,12 +162,10 @@ pub fn YesNoCardView(
     };
 
     let yesno_audio_props = Signal::derive(move || {
-        Some(CardHeaderAudio {
+        Some(forward_header_audio(
             card_type,
-            question_text: display_question.get_value(),
-            is_reversed: false,
-            audio_path: None,
-        })
+            display_question.get_value(),
+        ))
     });
     let tags_row: ChildrenFn = std::sync::Arc::new(move || {
         view! {

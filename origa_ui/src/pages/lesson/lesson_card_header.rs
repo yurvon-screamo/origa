@@ -33,6 +33,17 @@ pub struct CardHeaderAudio {
     pub audio_path: Option<String>,
 }
 
+/// The forward-question header audio every quiz-family card builds
+/// (quiz/yesno shared this literal twice — one home, #2647 qlty).
+pub fn forward_header_audio(card_type: CardType, question_text: String) -> CardHeaderAudio {
+    CardHeaderAudio {
+        card_type,
+        question_text,
+        is_reversed: false,
+        audio_path: None,
+    }
+}
+
 /// Container of the tags row rendered ABOVE a lesson card border: tags on
 /// the left. Header audio no longer lives here (#2647 slice 9): it
 /// renders inside the Card via [`LessonCardHeaderAudioButton`] in the
