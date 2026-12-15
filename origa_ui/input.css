@@ -2131,6 +2131,13 @@ button .kbd-hint {
   white-space: nowrap;
 }
 
+/* Table cells keep the pre-#2564 wrapping (uwuwu#2257 territory):
+   nowrap raises each token's min-content width and wraps full
+   sentence chains the grammar BDD pins to one line on mobile. */
+.markdown-table-scroll .furigana-ruby {
+  white-space: normal;
+}
+
 .furigana-rt {
   font-size: max(0.6em, 9px);
   padding-inline: 0.1em;
