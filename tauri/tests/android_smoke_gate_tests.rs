@@ -34,15 +34,22 @@ case "$*" in
     "shell am start -n net.uwuwu.origa/.MainActivity") : ;;
     "shell pidof net.uwuwu.origa") printf '1234\n' ;;
     "shell am start -a android.intent.action.VIEW -d origa://selftest-ocr")
-        printf 'I origa : [selftest] ocr ok: 日本語\n' >> "$STATE/log" ;;
+        printf 'I origa : [selftest] ocr ok: 日本語\n' >> "$STATE/log"
+        printf '%s' "${STUB_JNI_LINE:-}" >> "$STATE/log" ;;
     "logcat -d") cat "$STATE/log" 2>/dev/null || true ;;
     *) : ;;
 esac
 "#;
 
+/// The jni marker line the stub emits on the selftest deep link: the
+/// green-path ok line (uwuwu#2461 probe queue: OCR, then JNI).
+const JNI_OK_LINE: &str = "I origa : [selftest] jni ok: SecureAuthKv=ok ShareBuffer=empty\n";
+
 struct SmokeRig {
     dir: PathBuf,
     freezer_value: String,
+    jni_line: String,
+    selftest_timeout_s: u64,
 }
 
 impl SmokeRig {
@@ -50,6 +57,13 @@ impl SmokeRig {
     /// script's `put`: "0" on an emulator that accepts the knob, anything
     /// else on a device where it is unavailable or ignored.
     fn new(freezer_value: &str) -> Self {
+        Self::with_jni_line(freezer_value, JNI_OK_LINE)
+    }
+
+    /// `jni_line` is the logcat line the stub appends when the selftest
+    /// deep link fires — an ok line, a `failed:` line, or empty (the probe
+    /// never reports: silence must fail the script, uwuwu#2461).
+    fn with_jni_line(freezer_value: &str, jni_line: &str) -> Self {
         let dir = std::env::temp_dir().join(format!(
             "origa-smoke-gate-{}-{}",
             std::process::id(),
@@ -64,7 +78,16 @@ impl SmokeRig {
         Self {
             dir,
             freezer_value: freezer_value.to_string(),
+            jni_line: jni_line.to_string(),
+            selftest_timeout_s: 10,
         }
+    }
+
+    /// Shorten the selftest wait for the silence scenario (the rig must
+    /// not burn the full budget in a host test).
+    fn with_selftest_timeout(mut self, seconds: u64) -> Self {
+        self.selftest_timeout_s = seconds;
+        self
     }
 
     fn run(&self) -> Output {
@@ -75,10 +98,11 @@ impl SmokeRig {
             .env("ADB", self.dir.join("adb-stub"))
             .env("STUB_STATE_DIR", &self.dir)
             .env("STUB_FREEZER_VALUE", &self.freezer_value)
+            .env("STUB_JNI_LINE", &self.jni_line)
             .env("EMU_LOG", self.dir.join("emulator.log"))
             .env("BOOT_TIMEOUT_S", "5")
             .env("SETTLE_S", "0")
-            .env("SELFTEST_TIMEOUT_S", "10")
+            .env("SELFTEST_TIMEOUT_S", self.selftest_timeout_s.to_string())
             .output()
             .expect("run android_smoke.sh")
     }
@@ -114,8 +138,57 @@ fn smoke_script_runs_the_warm_path_when_the_freezer_knob_applies() {
         "the warm selftest marker must be accepted; stdout={stdout}"
     );
     assert!(
+        stdout.contains("[selftest] jni ok"),
+        "the JNI resolve marker must be accepted on the same selftest link (uwuwu#2461); stdout={stdout}"
+    );
+    assert!(
         rig.reached_install(),
         "the script must reach `install -r` after the knob is verified"
+    );
+}
+
+#[test]
+fn smoke_script_fails_when_the_jni_probe_reports_failed() {
+    // Arrange — the dead-resolve shape of #1903: the probe reports the
+    // failing class instead of going silent.
+    let rig = SmokeRig::with_jni_line(
+        "0",
+        "I origa : [selftest] jni failed: SecureAuthKv: Class.forName failed: NoSuchMethodError\n",
+    );
+
+    // Act
+    let output = rig.run();
+
+    // Assert
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        !output.status.success(),
+        "a `jni failed` marker must fail the smoke run; stderr={stderr}"
+    );
+    assert!(
+        stderr.contains("JNI selftest failed") && stderr.contains("SecureAuthKv"),
+        "the failure must name the JNI probe and the failing class; stderr={stderr}"
+    );
+}
+
+#[test]
+fn smoke_script_fails_when_the_jni_probe_stays_silent() {
+    // Arrange — the probe never reports (listener not mounted / bridge
+    // broken): silence is a failure, never a pass.
+    let rig = SmokeRig::with_jni_line("0", "").with_selftest_timeout(3);
+
+    // Act
+    let output = rig.run();
+
+    // Assert
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        !output.status.success(),
+        "a missing jni marker at the deadline must fail the smoke run; stderr={stderr}"
+    );
+    assert!(
+        stderr.contains("JNI selftest marker never appeared"),
+        "the failure must name the missing JNI marker; stderr={stderr}"
     );
 }
 
