@@ -18,17 +18,17 @@ pub fn GrammarDetailHeroCard(
                 <Tag variant=tag_variant>{tag_label}</Tag>
             </div>
             <div class="grammar-detail-hero-header">
-                <Show when=move || !short_description.get().is_empty()>
-                    <div class="grammar-detail-hero-meaning" data-testid="grammar-detail-meaning">
-                        {move || short_description.get()}
-                    </div>
-                </Show>
                 <div class="grammar-detail-hero-form">
                     <FuriganaText
                         text=title_stored.get_value()
                         known_kanji=known_kanji_stored.get_value()
                     />
                 </div>
+                <Show when=move || !short_description.get().is_empty()>
+                    <div class="grammar-detail-hero-meaning" data-testid="grammar-detail-meaning">
+                        {move || short_description.get()}
+                    </div>
+                </Show>
             </div>
         </div>
     }

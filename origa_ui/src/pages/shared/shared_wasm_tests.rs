@@ -185,6 +185,17 @@ async fn daily_load_selector_renders_six_options() {
 
     let count = wrapper.query_selector_all("button.btn").unwrap().length();
     assert_eq!(count, 6, "six daily-load options must render; got {count}");
+
+    // Uniform tempo grid (uwuwu#2564): the six options sit in a
+    // two-column grid, not a ragged flex-wrap run.
+    let in_grid = wrapper
+        .query_selector_all(".grid-cols-2 button")
+        .unwrap()
+        .length();
+    assert_eq!(
+        in_grid, 6,
+        "all six daily-load options must be grid cells; got {in_grid}"
+    );
 }
 
 #[wasm_bindgen_test]
@@ -713,4 +724,223 @@ async fn sync_toast_helpers_push_expected_toast_types() {
     let list = toasts.get();
     assert_eq!(list.len(), 2);
     assert_eq!(list[1].toast_type, ToastType::Error);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// List-card CSS mechanisms (uwuwu#2564 phase 1)
+// ═══════════════════════════════════════════════════════════════════════
+
+fn computed_property(element: &web_sys::Element, property: &str) -> String {
+    web_sys::window()
+        .expect("window in browser test")
+        .get_computed_style(element)
+        .expect("getComputedStyle resolves")
+        .expect("element has a computed style")
+        .get_property_value(property)
+        .expect("computed property is a string")
+}
+
+fn probe_element(wrapper: &web_sys::Element, tag: &str, class: &str) -> web_sys::Element {
+    let doc = web_sys::window()
+        .expect("window in browser test")
+        .document()
+        .expect("document exists");
+    let el = doc.create_element(tag).expect("element creates");
+    el.set_attribute("class", class).expect("class sets");
+    wrapper.append_child(&el).expect("probe appends");
+    el
+}
+
+/// The `.card-status-row` rule aligns the badge row left. The pin
+/// covers the rule itself on a probe element; list consumers
+/// (grammar, counters, kanji cards) are covered by their render
+/// tests and frames (uwuwu#2564 phase 1).
+#[wasm_bindgen_test]
+async fn card_status_row_computed_justify_is_flex_start() {
+    crate::test_support::inject_app_stylesheet();
+    let wrapper = create_wrapper();
+    let row = probe_element(&wrapper, "div", "card-status-row");
+    // Engines serialize the box-alignment computed value of
+    // `flex-start` differently (Chrome: `flow-start`); pin the
+    // start edge, not one engine's spelling.
+    let justify = computed_property(&row, "justify-content");
+    assert!(
+        justify == "flex-start" || justify == "flow-start",
+        "card-status-row must keep the badge on the left edge; got: {justify}"
+    );
+}
+
+/// A ruby word is one token: it never splits across lines in prose,
+/// while grammar table cells keep wrapping (uwuwu#2564 phase 1,
+/// mechanism `.furigana-ruby` + `.markdown-table-scroll` exception).
+#[wasm_bindgen_test]
+async fn furigana_ruby_nowrap_outside_tables_only() {
+    crate::test_support::inject_app_stylesheet();
+    let wrapper = create_wrapper();
+
+    let plain = probe_element(&wrapper, "ruby", "furigana-ruby");
+    assert_eq!(
+        computed_property(&plain, "white-space"),
+        "nowrap",
+        "a ruby token must not break between lines in prose"
+    );
+
+    let table = probe_element(&wrapper, "div", "markdown-table-scroll");
+    let in_table = probe_element(&table, "ruby", "furigana-ruby");
+    assert_eq!(
+        computed_property(&in_table, "white-space"),
+        "normal",
+        "table-cell ruby chains must keep wrapping"
+    );
+}
+
+fn computed_pseudo_property(element: &web_sys::Element, pseudo: &str, property: &str) -> String {
+    web_sys::window()
+        .expect("window in browser test")
+        .get_computed_style_with_pseudo_elt(element, pseudo)
+        .expect("getComputedStyle(pseudo) resolves")
+        .expect("pseudo-element has a computed style")
+        .get_property_value(property)
+        .expect("computed property is a string")
+}
+
+/// Token popup surface/shadow layering (uwuwu#2564 phase 1): the
+/// surface (paper + 1px frame) lives on ::before at z-index -1 and
+/// the offset shadow on ::after at z-index -2, so the shadow can
+/// never paint over the surface inside the popup's stacking context.
+/// Pin on a probe element carrying the consumer class — the
+/// mechanism is the stylesheet pair; popup mounting itself is
+/// covered by the translator component tests.
+#[wasm_bindgen_test]
+async fn token_popup_surface_before_shadow_after() {
+    crate::test_support::inject_app_stylesheet();
+    let wrapper = create_wrapper();
+    let popup = probe_element(&wrapper, "div", "token-popup");
+    assert_eq!(
+        computed_pseudo_property(&popup, "::before", "z-index"),
+        "-1",
+        "the popup surface must sit on ::before behind the content"
+    );
+    assert_eq!(
+        computed_pseudo_property(&popup, "::before", "background-color"),
+        "rgb(253, 251, 247)",
+        "::before must carry the paper surface (#fdfbf7)"
+    );
+    assert_eq!(
+        computed_pseudo_property(&popup, "::after", "z-index"),
+        "-2",
+        "the popup shadow must sit on ::after behind the surface"
+    );
+    assert_eq!(
+        computed_pseudo_property(&popup, "::after", "background-color"),
+        "rgb(237, 232, 221)",
+        "::after must carry the aged shadow fill (#ede8dd)"
+    );
+}
+
+/// Feedback shadow reserve pair (uwuwu#2564 phase 1): the form keeps
+/// an 8px bottom reserve for the textarea focus shadow and the
+/// modal footer gives the matching 8px from its top margin, so the
+/// form height does not grow on short viewports.
+#[wasm_bindgen_test]
+async fn feedback_shadow_reserve_pair() {
+    crate::test_support::inject_app_stylesheet();
+    let wrapper = create_wrapper();
+    let modal = probe_element(&wrapper, "div", "feedback-modal");
+    let form = probe_element(&modal, "form", "feedback-form");
+    let footer = probe_element(&modal, "div", "modal-footer");
+    assert_eq!(
+        computed_property(&form, "padding-bottom"),
+        "8px",
+        "the feedback form must reserve 8px for the focus shadow"
+    );
+    assert_eq!(
+        computed_property(&footer, "margin-top"),
+        "8px",
+        "the feedback modal footer must free the matching 8px"
+    );
+}
+
+/// Onboarding footer separator (uwuwu#2564 phase 1): the sticky
+/// НАЗАД/ДАЛЕЕ bar carries a dark 1px top border, not the light one
+/// that visually cut the scrolling cards.
+#[wasm_bindgen_test]
+async fn onboarding_actions_top_border_is_dark() {
+    crate::test_support::inject_app_stylesheet();
+    let wrapper = create_wrapper();
+    let bar = probe_element(&wrapper, "div", "onboarding-actions");
+    assert_eq!(
+        computed_property(&bar, "border-top-width"),
+        "1px",
+        "the onboarding footer must carry a 1px top border"
+    );
+    assert_eq!(
+        computed_property(&bar, "border-top-color"),
+        "rgb(26, 25, 21)",
+        "the onboarding footer border must be border-dark (#1a1915)"
+    );
+}
+
+/// Login legal links share the card's centered axis (uwuwu#2564
+/// phase 1): scoped to [data-testid=login-card], the links align
+/// center instead of hugging the left edge.
+#[wasm_bindgen_test]
+async fn login_legal_links_centered_in_login_card() {
+    crate::test_support::inject_app_stylesheet();
+    let wrapper = create_wrapper();
+    let card = probe_element(&wrapper, "div", "");
+    card.set_attribute("data-testid", "login-card")
+        .expect("testid sets");
+    let links = probe_element(&card, "div", "legal-links");
+    assert_eq!(
+        computed_property(&links, "align-items"),
+        "center",
+        "login legal links must align on the centered axis"
+    );
+}
+
+/// Word-detail hero hugs its word (uwuwu#2564 phase 1): width fits
+/// content bounded by the container instead of stretching full-wide.
+/// Chrome resolves `fit-content` to the used px width, so pin the
+/// behavior — in an 800px container a one-kanji hero stays narrow —
+/// rather than the keyword spelling.
+#[wasm_bindgen_test]
+async fn word_detail_hero_hugs_content() {
+    crate::test_support::inject_app_stylesheet();
+    let wrapper = create_wrapper();
+    let container = probe_element(&wrapper, "div", "");
+    container
+        .set_attribute("style", "width: 800px")
+        .expect("style sets");
+    let hero = probe_element(&container, "div", "word-detail-hero-card");
+    hero.set_text_content(Some("私"));
+    let width = computed_property(&hero, "width");
+    let used: f64 = width
+        .strip_suffix("px")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or_else(|| panic!("hero used width must resolve to px; got: {width}"));
+    assert!(
+        used < 800.0,
+        "the word-detail hero must hug its content, not stretch full-wide; got width: {width}"
+    );
+    assert_eq!(
+        computed_property(&hero, "max-width"),
+        "100%",
+        "the word-detail hero must stay bounded by its container"
+    );
+}
+
+/// No stacked divider above the kanji stroke grid (uwuwu#2564
+/// phase 1): the `.kanji-writing-section` rule was removed, so the
+/// section wrapper carries no top border of its own.
+#[wasm_bindgen_test]
+async fn kanji_writing_section_has_no_top_border() {
+    crate::test_support::inject_app_stylesheet();
+    let wrapper = create_wrapper();
+    let section = probe_element(&wrapper, "div", "kanji-writing-section");
+    assert_eq!(
+        computed_property(&section, "border-top-width"),
+        "0px",
+        "kanji-writing-section must not stack its own divider line"
+    );
 }

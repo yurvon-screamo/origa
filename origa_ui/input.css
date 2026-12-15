@@ -758,7 +758,7 @@ button .kbd-hint {
    card width instead of sharing a zero-basis flex cell with the tag. */
 .card-status-row {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
   width: 100%;
 }
 
@@ -2124,6 +2124,18 @@ button .kbd-hint {
 .furigana-ruby {
   ruby-align: center;
   line-height: 2;
+  break-inside: avoid;
+  /* A ruby word is one dictionary token: never split its base across
+     lines (uwuwu#2564 — 毎朝 broke between kanji despite
+     break-inside, which Chromium ignores on fragmented ruby). */
+  white-space: nowrap;
+}
+
+/* Table cells keep the pre-#2564 wrapping (uwuwu#2257 territory):
+   nowrap raises each token's min-content width and wraps full
+   sentence chains the grammar BDD pins to one line on mobile. */
+.markdown-table-scroll .furigana-ruby {
+  white-space: normal;
 }
 
 .furigana-rt {
@@ -2308,10 +2320,21 @@ rt {
   max-width: min(360px, calc(100vw - 32px));
   padding: 16px 20px;
   margin-top: 8px;
-  background: var(--bg-paper);
-  border: 1px solid var(--border-dark);
   z-index: 100;
   transform: translateX(calc(-50% + var(--token-popup-shift, 0px)));
+}
+
+/* Modal shadow mechanism (uwuwu#2564): the element's own background
+   would trap the negative-z shadow inside the stacking context created
+   by transform+z-index, painting it over the surface. Surface goes on
+   ::before (z -1), shadow on ::after (z -2) — same as .modal-content. */
+.token-popup::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--bg-paper);
+  border: 1px solid var(--border-dark);
+  z-index: -1;
 }
 
 .token-popup::after {
@@ -2323,7 +2346,7 @@ rt {
   height: 100%;
   border: 1px solid var(--shadow-color);
   background: var(--bg-aged);
-  z-index: -1;
+  z-index: -2;
 }
 
 .token-popup-surface {
@@ -2465,11 +2488,9 @@ rt {
   stroke: var(--fg-light);
 }
 
-.kanji-writing-section {
-  border-top: 1px solid var(--border-light);
-  padding-top: 16px;
-  margin-top: 16px;
-}
+/* No .kanji-writing-section rule (uwuwu#2564): the section wrapper
+   already carries the separating line; a border-top here stacked
+   empty divider lines above the stroke grid. */
 
 .kanji-writing-grid {
   display: flex;
@@ -3970,7 +3991,7 @@ rt {
   bottom: 0;
   z-index: 10;
   background: var(--bg-cream);
-  border-top: 1px solid var(--border-light);
+  border-top: 1px solid var(--border-dark);
   padding-top: 8px;
   padding-bottom: max(var(--safe-bottom), 8px);
 }
@@ -5564,7 +5585,7 @@ rt {
 
 .grammar-nuance-note-item {
   color: var(--fg-muted);
-  padding-left: 14px;
+  padding-left: 22px;
   position: relative;
 }
 
@@ -6828,14 +6849,15 @@ rt {
 
 .phrase-card-header {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: stretch;
   gap: 8px;
 }
 
 .phrase-card-meta {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 6px;
   flex-shrink: 0;
 }
@@ -7357,6 +7379,17 @@ rt {
   gap: 8px;
 }
 
+/* Login keeps one centered axis (uwuwu#2564): the header and buttons
+   are centered/full-width, the legal links align to the same axis
+   instead of the left edge. Scoped to the login card only. */
+[data-testid="login-card"] .legal-links {
+  align-items: center;
+}
+
+[data-testid="login-card"] .legal-links__item {
+  text-align: center;
+}
+
 .legal-links__item {
   font-family: var(--font-body);
   font-size: var(--text-label-sm);
@@ -7426,6 +7459,17 @@ rt {
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
+  /* Reserve for the textarea focus shadow (4px 4px 0 from
+     .input-field:focus): the scrollable modal body clipped the
+     shadow's bottom edge when the textarea closed the form. The
+     matching 8px is freed from the footer margin below so the form
+     keeps its exact height on short viewports instead of pushing
+     the focus scroll onto the field label (uwuwu#2564 review). */
+  padding-bottom: 8px;
+}
+
+.feedback-modal .modal-footer {
+  margin-top: 8px;
 }
 
 .feedback-label {
@@ -7675,6 +7719,11 @@ textarea.feedback-comment:focus::placeholder {
   background: var(--bg-paper);
   border: 1px solid var(--border-dark);
   padding: 28px 24px;
+  /* Hug the word (uwuwu#2564): a one-word hero stretched to the full
+     760px container left a void to the right; width follows content,
+     bounded by the container. */
+  width: fit-content;
+  max-width: 100%;
 }
 
 .word-detail-hero-word {

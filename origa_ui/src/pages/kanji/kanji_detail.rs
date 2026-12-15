@@ -523,7 +523,7 @@ pub fn KanjiDetail() -> impl IntoView {
                         </Show>
 
                         <Show when=move || active_tab_cell.get() == "writing">
-                            <div class="kanji-detail-section">
+                            <div>
                                 <KanjiWritingSection
                                     kanji=kanji_stored.get_value()
                                     mode=KanjiViewMode::Frames
