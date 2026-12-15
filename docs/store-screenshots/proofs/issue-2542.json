@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "17557661befc08917423d719ef4e24c5d0a46aa9",
-  "baseCommit": "335e2ecd2b1380e840ee03d0aa66ed8e4ab8064d",
-  "capturedAt": "2026-12-15T03:48:25.968Z",
+  "captureCommit": "f589b30ff01a6a4e85202da726effeb293cf99cc",
+  "baseCommit": "d2dbcb8839f68a4b3bccc1e98beba4c01e622739",
+  "capturedAt": "2026-12-15T05:06:05.691Z",
   "frames": {
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": false,
@@ -142,8 +142,8 @@
       "pixelDigest": "d88dbfbc1ad87f698ba8380ac9e8f0f4acb6dad79de4dd5f6acff1e7b7fea8af"
     },
     "words--words--mobile--en-US": {
-      "changed": false,
-      "pixelDigest": "22b4ff5e677fd06da28a726f4e7811cb60aaa40627b2317d403e524890c4a9d5"
+      "changed": true,
+      "pixelDigest": "1631b8c509bf9d1048da77600ad6da192a17840b2b84db9f730dd3a26503cf06"
     },
     "words--words--mobile--ru-RU": {
       "changed": false,
@@ -158,8 +158,8 @@
       "pixelDigest": "d88dbfbc1ad87f698ba8380ac9e8f0f4acb6dad79de4dd5f6acff1e7b7fea8af"
     },
     "words--words-full--mobile--en-US": {
-      "changed": false,
-      "pixelDigest": "22b4ff5e677fd06da28a726f4e7811cb60aaa40627b2317d403e524890c4a9d5"
+      "changed": true,
+      "pixelDigest": "1631b8c509bf9d1048da77600ad6da192a17840b2b84db9f730dd3a26503cf06"
     },
     "words--words-full--mobile--ru-RU": {
       "changed": false,
