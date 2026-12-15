@@ -637,6 +637,15 @@ jobs:
                   fi
                   cp "$src" "origa.apk"
 
+            - name: Verify release dex reflective contract (APK)
+              # uwuwu#2461: classes resolved by name only (SecureAuthKv,
+              # ShareBuffer, ML Kit Japanese OCR options) have no static
+              # call sites — R8 can strip them or leave empty shells
+              # (#1903, caught only by a manual canary). Blocking: a red
+              # step skips the upload below, so the artifact never
+              # publishes.
+              run: python3 tauri/scripts/check_release_dex.py tauri/gen/android/app/build/outputs/apk/origa.apk
+
             - name: Upload Android APK
               uses: actions/upload-artifact@v7
               with:
@@ -716,6 +725,22 @@ jobs:
                   fi
                   cp "$src" "origa-${VERSION}.aab"
                   ls -la "origa-${VERSION}.aab"
+
+            - name: Verify release dex reflective contract (AAB)
+              # uwuwu#2461: same dex contract as the APK step, mirrored
+              # into the AAB chain with the chain's own posture — on
+              # tags blocking (a red step skips the upload), on master
+              # burn-in continue-on-error like every sibling step.
+              id: check-aab-dex
+              if: steps.rename-aab.outcome == 'success'
+              continue-on-error: ${{ github.ref_type != 'tag' }}
+              working-directory: tauri/gen/android/app/build/outputs/bundle
+              env:
+                  VERSION: ${{ inputs.version }}
+              run: |
+                  set -o pipefail
+                  AAB_PATH=$(find . -name "origa-${VERSION}.aab" -type f | head -1)
+                  python3 "${{ github.workspace }}/tauri/scripts/check_release_dex.py" "$AAB_PATH"
 
             - name: Upload Android AAB
               if: steps.rename-aab.outcome == 'success'

@@ -10,6 +10,7 @@ import {
   LOCAL_CDN_PORT,
   TRAILBASE_PORT,
   defaultCdnCacheDir,
+  expectedCdnBaseUrl,
   parseTimeout,
   resolveCdnSource,
   resolveE2ePorts,
@@ -168,6 +169,55 @@ test("resolveCdnSource keeps a non-empty missing ORIGA_CDN_CACHE_DIR from fallin
     assert.equal(source.serveLocally, false);
     assert.equal(source.cacheDir, null);
     assert.equal(source.baseUrl, DEFAULT_PROD_CDN_URL);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// SHOT_CDN_BASE_URL (uwuwu#2538): an empty string counts as unset in both
+// readers — resolveCdnSource used `??` (empty is not nullish, so it handed
+// the empty string to the webServer env) while expectedCdnBaseUrl used
+// `||` (prod default). Both must now agree.
+test("empty SHOT_CDN_BASE_URL counts as unset in resolveCdnSource and expectedCdnBaseUrl", () => {
+  const dir = liveTempDir();
+  try {
+    const env = {
+      ORIGA_CDN_CACHE_DIR: join(dir, "missing-cache"),
+      SHOT_CDN_BASE_URL: "",
+    };
+    const source = resolveCdnSource(env);
+    assert.equal(source.serveLocally, false);
+    assert.equal(source.cacheDir, null);
+    assert.equal(source.baseUrl, DEFAULT_PROD_CDN_URL);
+    assert.equal(expectedCdnBaseUrl(env), DEFAULT_PROD_CDN_URL);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("non-empty SHOT_CDN_BASE_URL override wins in both readers", () => {
+  const dir = liveTempDir();
+  try {
+    const env = {
+      ORIGA_CDN_CACHE_DIR: join(dir, "missing-cache"),
+      SHOT_CDN_BASE_URL: "http://cdn.example.test",
+    };
+    assert.equal(resolveCdnSource(env).baseUrl, "http://cdn.example.test");
+    assert.equal(expectedCdnBaseUrl(env), "http://cdn.example.test");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("empty SHOT_CDN_BASE_URL does not disturb the live local corpus branch", () => {
+  const dir = liveTempDir();
+  try {
+    const env = { ORIGA_CDN_CACHE_DIR: dir, SHOT_CDN_BASE_URL: "" };
+    const source = resolveCdnSource(env);
+    assert.equal(source.serveLocally, true);
+    assert.equal(source.cacheDir, dir);
+    assert.equal(source.baseUrl, `http://localhost:${LOCAL_CDN_PORT}`);
+    assert.equal(expectedCdnBaseUrl(env), `http://localhost:${LOCAL_CDN_PORT}`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

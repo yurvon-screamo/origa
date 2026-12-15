@@ -42,6 +42,10 @@ export const KNOWN_INVOKES = [
   "check_for_update",
   "share_listener_ready",
   "get_pending_share",
+  // JNI selftest probe (uwuwu#2461): the selftest listener mounts on
+  // Android only, so e2e never fires it — modeled so a stray probe invoke
+  // resolves with the native ok-payload instead of rejecting in the bridge.
+  "jni_selftest_probe",
 ] as const;
 
 export interface TauriMockOptions {
@@ -91,6 +95,9 @@ export async function installTauriMock(
         check_for_update: () => null,
         get_pending_share: () => null,
         share_listener_ready: () => null,
+        // Native ok-payload grammar (selftest_marker.rs jni_payload):
+        // both reflective classes resolved, share buffer empty.
+        jni_selftest_probe: () => "SecureAuthKv=ok ShareBuffer=empty",
       };
       (window as unknown as { __TAURI__: unknown }).__TAURI__ = {
         core: {

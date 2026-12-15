@@ -27,6 +27,11 @@ const SELFTEST_OCR_URL: &str = "origa://selftest-ocr";
 /// The native command that carries markers to logcat (Android) / tracing.
 const CMD_SELFTEST_MARKER: &str = "selftest_marker";
 
+/// The native JNI-resolve probe command (uwuwu#2461): resolves
+/// `SecureAuthKv` and `ShareBuffer` over JNI on the Rust side and returns
+/// the payload this module emits verbatim as the `[selftest] jni` marker.
+const CMD_JNI_PROBE: &str = "jni_selftest_probe";
+
 /// Fixed probe image: a 320x120 PNG rendering `日本語` in Noto Sans CJK
 /// (black on white, generated with ImageMagick). Kept tiny on purpose —
 /// it lives in the bundle.
@@ -72,6 +77,17 @@ where
             route(url);
             return;
         }
+    }
+}
+
+/// Marker text for the JNI-resolve probe (uwuwu#2461). The native command
+/// owns the payload grammar (`SecureAuthKv=ok ShareBuffer=ok|empty`, Err
+/// `<Class>: <error>`); this formatter only wraps it into the marker line
+/// the smoke script greps, verbatim on both arms.
+fn jni_marker(result: &Result<String, String>) -> String {
+    match result {
+        Ok(payload) => format!("[selftest] jni ok: {payload}"),
+        Err(e) => format!("[selftest] jni failed: {e}"),
     }
 }
 
@@ -175,10 +191,21 @@ fn route_selftest(url: &str) {
     }
     leptos::task::spawn_local(async move {
         match kind {
-            SelftestKind::Ocr => run_ocr_probe().await,
+            SelftestKind::Ocr => run_probes().await,
         }
         PROBE_IN_FLIGHT.with(|slot| slot.set(false));
     });
+}
+
+/// The selftest link runs the full probe queue (uwuwu#2461): OCR first
+/// (the original #854 probe), then the JNI-resolve probe. The queue rides
+/// the one existing `origa://selftest-ocr` link on purpose — pull-recovery
+/// stops at the first routed selftest URL, so a second link would land on
+/// the stalling push channel. Each probe reports independently: a dead
+/// OCR must not silence the JNI marker and vice versa.
+async fn run_probes() {
+    run_ocr_probe().await;
+    run_jni_probe().await;
 }
 
 /// OCR probe: recognize the fixed image through the device-ai plugin and
@@ -189,6 +216,23 @@ async fn run_ocr_probe() {
         Ok(result) => report(&ocr_marker(&result.text)),
         Err(e) => report(&format!("[selftest] ocr failed: {e}")),
     }
+}
+
+/// JNI-resolve probe (uwuwu#2461): the native command resolves
+/// `SecureAuthKv` and `ShareBuffer` through the same Rust-side resolve
+/// functions the product uses (3-arg `Class.forName` via the app
+/// classloader — the #1903 contract) and returns the payload; this side
+/// only wraps it into the marker line. A non-string reply is a broken
+/// bridge, reported as a failed marker rather than an ok with empty
+/// payload.
+async fn run_jni_probe() {
+    let result = match invoke_with_args(CMD_JNI_PROBE, &JsValue::UNDEFINED).await {
+        Ok(value) => value
+            .as_string()
+            .ok_or_else(|| "jni_selftest_probe returned a non-string payload".to_string()),
+        Err(e) => Err(e),
+    };
+    report(&jni_marker(&result));
 }
 
 /// Fires a marker through the native logcat bridge. Best-effort: a failed
@@ -286,6 +330,25 @@ mod tests {
                 break;
             }
         }
+    }
+
+    /// JNI marker format (uwuwu#2461): native owns the payload grammar,
+    /// the frontend wraps it verbatim — both arms pinned here, the smoke
+    /// script's grep lines are pinned in `host_tests` below.
+    #[test]
+    fn jni_marker_wraps_the_native_payload_verbatim() {
+        assert_eq!(
+            jni_marker(&Ok("SecureAuthKv=ok ShareBuffer=empty".to_string())),
+            "[selftest] jni ok: SecureAuthKv=ok ShareBuffer=empty"
+        );
+        assert_eq!(
+            jni_marker(&Ok("SecureAuthKv=ok ShareBuffer=ok".to_string())),
+            "[selftest] jni ok: SecureAuthKv=ok ShareBuffer=ok"
+        );
+        assert_eq!(
+            jni_marker(&Err("SecureAuthKv: boom".to_string())),
+            "[selftest] jni failed: SecureAuthKv: boom"
+        );
     }
 
     /// Deep-link routing table: the smoke script's URL resolves, every
@@ -453,6 +516,27 @@ mod host_tests {
         assert!(
             smoke.contains(r#"*"[selftest] ocr ok"*)"#),
             "verbatim pin: the smoke script's success pattern changed; re-check the marker contract and update this pin"
+        );
+    }
+
+    /// JNI marker contract (uwuwu#2461): the frontend wraps the native
+    /// payload into `[selftest] jni ok:` / `failed:` lines and the smoke
+    /// script greps both verbs — pin the script's lines verbatim the same
+    /// way the OCR pair is pinned above.
+    #[test]
+    fn jni_marker_matches_the_smoke_script_contract() {
+        let smoke = include_str!("../../../tauri/scripts/android_smoke.sh");
+        assert!(
+            smoke.contains(r#"grep '\[selftest\] jni'"#),
+            "verbatim pin: the smoke script's jni grep line changed; re-check the marker contract and update this pin"
+        );
+        assert!(
+            smoke.contains(r#"*"[selftest] jni ok"*)"#),
+            "verbatim pin: the smoke script's jni success pattern changed; re-check the marker contract and update this pin"
+        );
+        assert!(
+            smoke.contains(r#"*"[selftest] jni failed"*)"#),
+            "verbatim pin: the smoke script's jni fail-fast pattern changed; re-check the marker contract and update this pin"
         );
     }
 
