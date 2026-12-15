@@ -719,10 +719,10 @@ async function runDriver(
   );
   const result = await watchDriver(child, {
     timeoutMs: captureTimeoutMs,
-    initialStage:
-      SERVE_MODE === "build" && !options.baseUrl
-        ? STAGE_WEBSERVER
-        : STAGE_DRIVER,
+    // In build mode the driver always raises its own webServer on
+    // APP_PORT — `--base-url` only repoints the user-facing base URL,
+    // the cold build inside the driver still happens (review Low).
+    initialStage: SERVE_MODE === "build" ? STAGE_WEBSERVER : STAGE_DRIVER,
   });
   return result.code;
 }

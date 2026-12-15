@@ -4,7 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { isInside, readProcCwd, resolveBuildFontsDir } from "./probe.ts";
+import {
+  isInside,
+  probeColdBuild,
+  readProcCwd,
+  resolveBuildFontsDir,
+} from "./probe.ts";
 
 test("a directory is inside itself", () => {
   assert.equal(isInside("/repo", "/repo"), true);
@@ -92,6 +97,34 @@ test("a corpus without fonts resolves to null", () => {
 // build.rs resolves with is_dir(): a regular FILE named fonts degrades the
 // build to sans-serif, and the mirror must say the same thing (review of
 // task 20261110041750-4bs23o3 — a bare existsSync would pass preflight).
+// probeColdBuild (uwuwu#2556): the mechanism pin the preflight tests
+// cannot give — they inject the coldBuild fact. The slice-1 probe chose
+// the wasm32 debug artifacts as the signal: a tree with none has no
+// reusable build, a tree with artifacts rebuilds fast even without dist.
+test("a tree without wasm32 debug artifacts is cold", () => {
+  const root = mkdtempSync(join(tmpdir(), "origa-probe-cold-"));
+  try {
+    assert.equal(probeColdBuild(root), true);
+    const empty = join(root, "target", "wasm32-unknown-unknown", "debug");
+    mkdirSync(empty, { recursive: true });
+    assert.equal(probeColdBuild(root), true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a tree with wasm32 debug artifacts is warm", () => {
+  const root = mkdtempSync(join(tmpdir(), "origa-probe-cold-"));
+  try {
+    const artifacts = join(root, "target", "wasm32-unknown-unknown", "debug");
+    mkdirSync(artifacts, { recursive: true });
+    writeFileSync(join(artifacts, "origa_ui.wasm"), "");
+    assert.equal(probeColdBuild(root), false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("a regular file named fonts is not a fonts source", () => {
   const root = mkdtempSync(join(tmpdir(), "origa-probe-fonts-"));
   try {

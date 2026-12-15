@@ -319,7 +319,10 @@ an absolute budget. The budget defaults to `APP_SERVER_TIMEOUT` + 15 min
 allows; the heartbeat, not the budget, is the early warning) and is
 overridable by `--capture-timeout-ms <ms>` or `SHOT_CAPTURE_TIMEOUT_MS`
 (flag wins) — on a warm tree pass an explicit budget, e.g.
-`--capture-timeout-ms 900000`. On expiry the watch names the stage,
+`--capture-timeout-ms 900000`. The default is absolute for the whole
+driver run and does not scale with the scenario count (each scenario
+carries its own hour ceiling inside the driver): a full-catalog
+capture needs an explicit budget sized to the catalog. On expiry the watch names the stage,
 elapsed time and silence age and stops only the driver's own process
 tree (process group / `taskkill /PID … /T`); SIGINT/SIGTERM to the CLI
 are forwarded to that tree the same way and the CLI exits 130/143.

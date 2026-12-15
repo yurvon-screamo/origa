@@ -356,7 +356,10 @@ export async function watchDriver(
   timer.unref?.();
 
   return await new Promise<WatchResult>((resolve) => {
-    child.once("close", (code) => {
+    let settled = false;
+    const settle = (code: number | null): void => {
+      if (settled) return;
+      settled = true;
       clearInterval(timer);
       if (graceTimer !== null) clearTimeout(graceTimer);
       signals.removeListener("SIGINT", onSigint);
@@ -372,6 +375,11 @@ export async function watchDriver(
         signal: receivedSignal,
         stage,
       });
-    });
+    };
+    // A spawn failure (missing binary) raises `error`, not `close`
+    // alone: without this listener the process crashes with an
+    // unhandled error event and the watch promise never settles.
+    child.once("error", () => settle(1));
+    child.once("close", (code) => settle(code));
   });
 }

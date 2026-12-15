@@ -239,6 +239,26 @@ test("a forwarded SIGINT escalates past an ignoring driver to 130", async () => 
   assert.equal(child.exitCode ?? child.signalCode, "SIGKILL");
 });
 
+test("a spawn failure settles the watch instead of crashing", async () => {
+  const out = collect();
+  const err = collect();
+  const child = spawn(join(tmpdir(), "driver-watch-no-such-binary-2556"), [], {
+    stdio: ["inherit", "pipe", "pipe"],
+    detached: true,
+  });
+  const result = await watchDriver(child, {
+    timeoutMs: 60_000,
+    initialStage: STAGE_DRIVER,
+    probePort: async () => false,
+    tickMs: 20,
+    stdout: out.stream,
+    stderr: err.stream,
+  });
+
+  assert.equal(result.code, 1);
+  assert.equal(result.timedOut, false);
+});
+
 test("killDriverTree on a dead pid stays silent", () => {
   assert.doesNotThrow(() => killDriverTree(2_147_483_000, "SIGTERM", false));
 });
