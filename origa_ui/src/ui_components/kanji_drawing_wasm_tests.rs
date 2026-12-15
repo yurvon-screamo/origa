@@ -4,10 +4,11 @@
 //! stroke-progress label is GONE (removed at the owner's request,
 //! 11.11 — on wide viewports the canvas box is invisible against the
 //! card, so the corner chip read as a floating label in empty space).
-//! The contract pins the removal plus the controls contract
-//! (uwuwu#2253): with the art resolved, the block renders the canvas,
-//! an instruction line and the Clear/Hint controls — no progress
-//! label, no stage wrapper, and no Skip without an `on_skip` prop.
+//! The contract pins the removal plus the controls contract:
+//! with the art resolved, the block renders the canvas, an
+//! instruction line and the Clear control — no progress label, no
+//! stage wrapper, no Skip without an `on_skip` prop, and no hint
+//! button in any state (uwuwu#2553).
 //!
 //! The label used to render only in the non-error branch, which needs
 //! the kanji art to resolve. Deterministic offline setup (the
@@ -77,6 +78,30 @@ async fn wait_for(predicate: impl Fn() -> bool) -> bool {
         tick().await;
     }
     predicate()
+}
+
+/// True once the seeded art parsed: the canvas carries
+/// `data-art-ready="true"` (uwuwu#2553 settle marker, replacing the
+/// removed hint button's enabled state).
+fn art_ready(wrapper: &web_sys::Element) -> bool {
+    wrapper
+        .query_selector(".kanji-drawing-canvas")
+        .ok()
+        .flatten()
+        .is_some_and(|canvas| canvas.get_attribute("data-art-ready").as_deref() == Some("true"))
+}
+
+/// Test ids of every `*-btn` element in the block, in DOM order.
+/// Pins the control row's exact membership (no hint button).
+fn button_test_ids(wrapper: &web_sys::Element) -> Vec<String> {
+    let Ok(list) = wrapper.query_selector_all("[data-testid$=\"-btn\"]") else {
+        return Vec::new();
+    };
+    js_sys::Array::from(&list)
+        .iter()
+        .filter_map(|value| value.dyn_into::<web_sys::Element>().ok())
+        .filter_map(|el| el.get_attribute("data-testid"))
+        .collect()
 }
 
 /// The drawing area must have a visible functional boundary: the card
@@ -226,40 +251,29 @@ async fn drawing_block_renders_controls_without_progress_label() {
         wrapper.inner_html()
     );
 
-    // uwuwu#2253 controls contract (same mount, art resolved): the
+    // Controls contract (same mount, art resolved): the
     // instruction line renders, Clear starts disabled (nothing to
-    // clear yet), Hint is available immediately (it shows the whole
-    // outline before the first stroke), and there is no Skip button
-    // because this mount passes no `on_skip` prop.
+    // clear yet), and there is no Skip button because this mount
+    // passes no `on_skip` prop.
     // Existence alone is not enough: the buttons render before the
-    // art resolves (Hint disabled while loading), so readiness is
-    // "Hint enabled" — exactly the settled state asserted below.
+    // art resolves, so readiness is the canvas `data-art-ready`
+    // marker — exactly the settled state asserted below.
     let controls_ready = wait_for(|| {
-        let hint = wrapper.query_selector("[data-testid=\"drawing-hint-btn\"]");
         let clear = wrapper.query_selector("[data-testid=\"drawing-clear-btn\"]");
         let instruction = wrapper.query_selector(".kanji-drawing-instruction");
-        let hint_enabled = matches!(&hint, Ok(Some(el)) if !el
-            .dyn_ref::<web_sys::HtmlButtonElement>()
-            .is_some_and(|btn| btn.disabled()));
-        hint_enabled && matches!(clear, Ok(Some(_))) && matches!(instruction, Ok(Some(_)))
+        art_ready(&wrapper) && matches!(clear, Ok(Some(_))) && matches!(instruction, Ok(Some(_)))
     })
     .await;
     assert!(
         controls_ready,
-        "instruction, Clear and Hint controls must render; DOM: {}",
+        "instruction and Clear control must render with art ready; DOM: {}",
         wrapper.inner_html()
     );
-
-    let hint_btn = wrapper
-        .query_selector("[data-testid=\"drawing-hint-btn\"]")
-        .unwrap()
-        .expect("hint button");
-    assert!(
-        !hint_btn
-            .dyn_ref::<web_sys::HtmlButtonElement>()
-            .expect("hint is a button")
-            .disabled(),
-        "Hint must be enabled right after the art resolves"
+    assert_eq!(
+        button_test_ids(&wrapper),
+        ["drawing-clear-btn"],
+        "Clear must be the only button in the ready state (uwuwu#2553: no hint button); DOM: {}",
+        wrapper.inner_html()
     );
     let clear_btn = wrapper
         .query_selector("[data-testid=\"drawing-clear-btn\"]")
@@ -295,11 +309,11 @@ async fn drawing_block_renders_controls_without_progress_label() {
     reset_kanji_art_state();
 }
 
-/// uwuwu#2253 error branch: when the art cannot load, Clear/Hint have
-/// nothing to act on and must not render — but Skip (lesson mount)
-/// stays as the only way out of the dead end.
+/// Error branch: when the art cannot load, Clear has nothing to
+/// act on and must not render — but Skip (lesson mount) stays as
+/// the only way out of the dead end.
 #[wasm_bindgen_test]
-async fn drawing_error_keeps_skip_without_clear_or_hint() {
+async fn drawing_error_keeps_skip_without_clear() {
     reset_kanji_art_state();
     clear_cdn_unreachable();
     mark_cdn_unreachable("test");
@@ -354,12 +368,14 @@ async fn drawing_error_keeps_skip_without_clear_or_hint() {
         wrapper
             .query_selector("[data-testid=\"drawing-clear-btn\"]")
             .unwrap()
-            .is_none()
-            && wrapper
-                .query_selector("[data-testid=\"drawing-hint-btn\"]")
-                .unwrap()
-                .is_none(),
-        "Clear/Hint must not render in the error branch; DOM: {}",
+            .is_none(),
+        "Clear must not render in the error branch; DOM: {}",
+        wrapper.inner_html()
+    );
+    assert_eq!(
+        button_test_ids(&wrapper),
+        ["drawing-skip-btn"],
+        "Skip must be the only button in the error branch (uwuwu#2553: no hint button); DOM: {}",
         wrapper.inner_html()
     );
     assert!(
@@ -418,19 +434,8 @@ async fn drawing_large_display_maps_screen_pointer_to_logical_stroke() {
         .into_any()
     });
 
-    // Art resolved: Hint enabled (the settled state of slice 1).
-    let settled = wait_for(|| {
-        wrapper
-            .query_selector("[data-testid=\"drawing-hint-btn\"]")
-            .is_ok_and(|el| {
-                el.is_some_and(|hint| {
-                    !hint
-                        .dyn_ref::<web_sys::HtmlButtonElement>()
-                        .is_some_and(|btn| btn.disabled())
-                })
-            })
-    })
-    .await;
+    // Art resolved: the canvas carries the ready marker.
+    let settled = wait_for(|| art_ready(&wrapper)).await;
     assert!(settled, "art must resolve; DOM: {}", wrapper.inner_html());
     // Let the redraw effect store the canvas context.
     for _ in 0..10 {
@@ -506,17 +511,10 @@ async fn drawing_large_display_maps_screen_pointer_to_logical_stroke() {
     dispatch("pointerup", sx, sy);
     tick().await;
 
-    // Completed: Hint disables, Clear enables, canvas goes inert.
+    // Completed: Clear enables, canvas goes inert.
     let completed = wait_for(|| {
-        let hint = wrapper.query_selector("[data-testid=\"drawing-hint-btn\"]");
         let clear = wrapper.query_selector("[data-testid=\"drawing-clear-btn\"]");
         let canvas = wrapper.query_selector(".kanji-drawing-canvas");
-        let hint_disabled = hint.is_ok_and(|el| {
-            el.is_some_and(|b| {
-                b.dyn_ref::<web_sys::HtmlButtonElement>()
-                    .is_some_and(|btn| btn.disabled())
-            })
-        });
         let clear_enabled = clear.is_ok_and(|el| {
             el.is_some_and(|b| {
                 b.dyn_ref::<web_sys::HtmlButtonElement>()
@@ -525,7 +523,7 @@ async fn drawing_large_display_maps_screen_pointer_to_logical_stroke() {
         });
         let inert = canvas
             .is_ok_and(|el| el.is_some_and(|c| c.class_name().contains("pointer-events-none")));
-        hint_disabled && clear_enabled && inert
+        clear_enabled && inert
     })
     .await;
     assert!(
@@ -599,14 +597,11 @@ fn button_disabled(wrapper: &web_sys::Element, test_id: &str) -> Option<bool> {
         .map(|btn| btn.disabled())
 }
 
-/// Result-review round for #2253: the plan's red test enumerated
-/// clicks the first implementation's tests never performed. This
-/// test clicks Hint (toggle on/off, observed via the Olive variant
-/// bound to the toggle state), completes the stroke, then clicks
-/// Clear and pins the reset contract: back to stroke one (Hint
-/// live, Clear disabled again) and the canvas interactive again.
+/// Reset contract (uwuwu#2553): complete the stroke, then click
+/// Clear — back to stroke one (Clear disabled again) and the canvas
+/// interactive again, with Clear as the only button.
 #[wasm_bindgen_test]
-async fn drawing_hint_and_clear_clicks_toggle_and_reset() {
+async fn drawing_clear_click_resets_to_first_stroke() {
     reset_kanji_art_state();
     clear_cdn_unreachable();
     mark_cdn_unreachable("test");
@@ -629,7 +624,7 @@ async fn drawing_hint_and_clear_clicks_toggle_and_reset() {
         .into_any()
     });
 
-    let settled = wait_for(|| button_disabled(&wrapper, "drawing-hint-btn") == Some(false)).await;
+    let settled = wait_for(|| art_ready(&wrapper)).await;
     assert!(settled, "art must resolve; DOM: {}", wrapper.inner_html());
     for _ in 0..10 {
         tick().await;
@@ -644,32 +639,15 @@ async fn drawing_hint_and_clear_clicks_toggle_and_reset() {
             .unwrap()
             .click();
     };
-    let hint_class = || {
-        wrapper
-            .query_selector("[data-testid=\"drawing-hint-btn\"]")
-            .unwrap()
-            .expect("hint button")
-            .class_name()
-    };
-
-    // Hint toggles on (Olive variant) and back off.
-    click("drawing-hint-btn");
-    tick().await;
-    assert!(
-        hint_class().contains("btn-olive"),
-        "first Hint click must switch the toggle on; class: {}",
-        hint_class()
-    );
-    click("drawing-hint-btn");
-    tick().await;
-    assert!(
-        !hint_class().contains("btn-olive"),
-        "second Hint click must switch the toggle off; class: {}",
-        hint_class()
+    assert_eq!(
+        button_test_ids(&wrapper),
+        ["drawing-clear-btn"],
+        "Clear must be the only button before drawing (uwuwu#2553); DOM: {}",
+        wrapper.inner_html()
     );
 
     // Complete the seeded stroke, then Clear must reset to stroke
-    // one: Hint live again, Clear disabled again, canvas inert-off.
+    // one: Clear disabled again, canvas inert-off.
     let canvas = wrapper
         .query_selector(".kanji-drawing-canvas")
         .unwrap()
@@ -678,11 +656,8 @@ async fn drawing_hint_and_clear_clicks_toggle_and_reset() {
         .expect("canvas element");
     draw_seeded_stroke(&canvas);
     tick().await;
-    let completed = wait_for(|| {
-        button_disabled(&wrapper, "drawing-hint-btn") == Some(true)
-            && button_disabled(&wrapper, "drawing-clear-btn") == Some(false)
-    })
-    .await;
+    let completed =
+        wait_for(|| button_disabled(&wrapper, "drawing-clear-btn") == Some(false)).await;
     assert!(
         completed,
         "the stroke must complete first; DOM: {}",
@@ -692,8 +667,7 @@ async fn drawing_hint_and_clear_clicks_toggle_and_reset() {
     click("drawing-clear-btn");
     tick().await;
     let reset = wait_for(|| {
-        button_disabled(&wrapper, "drawing-hint-btn") == Some(false)
-            && button_disabled(&wrapper, "drawing-clear-btn") == Some(true)
+        button_disabled(&wrapper, "drawing-clear-btn") == Some(true)
             && wrapper
                 .query_selector(".kanji-drawing-canvas")
                 .is_ok_and(|el| el.is_some_and(|c| !c.class_name().contains("pointer-events-none")))
@@ -701,7 +675,7 @@ async fn drawing_hint_and_clear_clicks_toggle_and_reset() {
     .await;
     assert!(
         reset,
-        "Clear click must reset to the first stroke (Hint live, Clear disabled, canvas active); DOM: {}",
+        "Clear click must reset to the first stroke (Clear disabled, canvas active); DOM: {}",
         wrapper.inner_html()
     );
 

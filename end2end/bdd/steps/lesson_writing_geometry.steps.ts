@@ -135,7 +135,7 @@ Then(
     const settled = await waitPracticeSettled(
       page,
       "writing-practice-progress",
-      "writing-practice-hint-btn",
+      "writing-practice-canvas",
     );
     expect(
       settled,

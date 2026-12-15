@@ -1,5 +1,5 @@
 use super::svg_parser::{PathCommand, parse_svg_path_commands};
-use super::{HINT_LINE_WIDTH, LOGICAL_SIZE, STROKE_LINE_WIDTH, SVG_SCALE};
+use super::{GUIDE_LINE_WIDTH, LOGICAL_SIZE, STROKE_LINE_WIDTH, SVG_SCALE};
 use js_sys::Array;
 use wasm_bindgen::JsValue;
 use web_sys::CanvasRenderingContext2d;
@@ -32,7 +32,7 @@ pub fn get_stroke_color() -> String {
     get_css_color("--fg-black")
 }
 
-pub fn get_hint_color() -> String {
+pub fn get_guide_color() -> String {
     get_css_color("--accent-terracotta")
 }
 
@@ -45,7 +45,6 @@ pub fn redraw_canvas(
     strokes: &[super::StrokeData],
     current_index: usize,
     canvas_size: u32,
-    show_hint: bool,
 ) {
     // Absolute transform contract (uwuwu#2253 slice 2): the buffer is
     // twice the logical space, so every redraw starts from identity,
@@ -60,15 +59,7 @@ pub fn redraw_canvas(
         if i < current_index {
             draw_completed_stroke(ctx, &stroke.d);
         } else if i == current_index {
-            // Hint on (slice 1): the current stroke also draws solid —
-            // the learner sees the whole outline, not just the next step.
-            if show_hint {
-                draw_completed_stroke(ctx, &stroke.d);
-            } else {
-                draw_hint_stroke(ctx, &stroke.d);
-            }
-        } else if show_hint {
-            draw_completed_stroke(ctx, &stroke.d);
+            draw_guide_stroke(ctx, &stroke.d);
         }
     }
 }
@@ -82,9 +73,9 @@ fn draw_completed_stroke(ctx: &CanvasRenderingContext2d, d: &str) {
     draw_path_from_d(ctx, d);
 }
 
-fn draw_hint_stroke(ctx: &CanvasRenderingContext2d, d: &str) {
-    ctx.set_line_width(HINT_LINE_WIDTH);
-    ctx.set_stroke_style_str(&get_hint_color());
+fn draw_guide_stroke(ctx: &CanvasRenderingContext2d, d: &str) {
+    ctx.set_line_width(GUIDE_LINE_WIDTH);
+    ctx.set_stroke_style_str(&get_guide_color());
     ctx.set_line_cap("round");
     ctx.set_line_join("round");
     let dash_array = Array::new_with_length(2);
