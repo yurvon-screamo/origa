@@ -30,9 +30,7 @@
   var tries = 0;
 
   function trackerReady() {
-    return !!(
-      window.umami && typeof window.umami.track === "function"
-    );
+    return !!(window.umami && typeof window.umami.track === "function");
   }
 
   function flush() {

@@ -26,7 +26,10 @@ function fakePage(): FakePage {
   let routeHandler: ((route: Route) => Promise<void>) | undefined;
   const initScripts: unknown[] = [];
   const page = {
-    route: async (_pattern: string, handler: (route: Route) => Promise<void>) => {
+    route: async (
+      _pattern: string,
+      handler: (route: Route) => Promise<void>,
+    ) => {
       routeHandler = handler;
     },
     addInitScript: async (fn: unknown) => {
@@ -39,8 +42,7 @@ function fakePage(): FakePage {
     const route = {
       request: () => ({
         method: () => "POST",
-        postData: () =>
-          JSON.stringify({ payload: { name, data: {} } }),
+        postData: () => JSON.stringify({ payload: { name, data: {} } }),
       }),
       continue: async () => {},
     } as unknown as Route;
@@ -56,7 +58,9 @@ test("waitForEvent resolves from the route handler when the beacon lands", async
   const { page, deliver, initScripts } = fakePage();
   const collector: UmamiEventCollector = await collectUmamiEvents(page);
   assert.equal(initScripts.length, 1, "sampler init script installed");
-  const wait = collector.waitForEvent("onboarding_complete", { timeoutMs: 5_000 });
+  const wait = collector.waitForEvent("onboarding_complete", {
+    timeoutMs: 5_000,
+  });
   await deliver("onboarding_intro_start");
   await deliver("onboarding_complete");
   const event = await wait;
