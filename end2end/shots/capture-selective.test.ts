@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 
 import { applySelectiveCapture } from "./capture-selective.ts";
 import {
@@ -13,8 +13,17 @@ import {
   type ShotEntry,
 } from "./manifest.ts";
 import { readStoreProof, writeStoreProof } from "./proof.ts";
-import { documentationDir, readFrames } from "./frames.ts";
+import {
+  documentationDir,
+  dropPublishedLinksFromInventory,
+  readFrames,
+} from "./frames.ts";
+import {
+  parseInventoryToml,
+  serializeInventoryToml,
+} from "./inventory-toml.ts";
 import { minimalPng } from "./test-png.ts";
+import { renderGenModule } from "../scripts/gen-inventory.ts";
 
 const CAPTURE = "b".repeat(40);
 
@@ -287,4 +296,343 @@ test("capture against a legacy-path base proves the moved frame unchanged", asyn
     await rm(root, { recursive: true, force: true });
     await rm(out, { recursive: true, force: true });
   }
+});
+
+/** Temp-git repo with a committed inventory (uwuwu#2555 guard tests). */
+const PROOF_KEY = "home--home--desktop--ru-RU";
+const PROOF_PATH = "docs/store-screenshots/proofs/issue-2555.json";
+
+function proofInventory(published: boolean): string {
+  const base = `[[scenarios]]
+id = "home"
+title = "Главный экран"
+route = "/home"
+locale = "ru-RU"
+preset = "fresh"
+feature = "home"
+
+[[states]]
+id = "page:home"
+kind = "page"
+route = "/home"
+source = "Home"
+scenario = "home"
+screens = ["home"]
+viewports = ["desktop", "mobile"]
+status = "covered"
+feature = "home"
+`;
+  return published
+    ? `${base}
+[[states.published]]
+frame = "${PROOF_KEY}"
+url = "https://cdn.example/${PROOF_KEY}-aaaaaaaa.png"
+uploadedSha256 = "aaaa"
+uploadedAt = "2026-12-14T01:00:00.000Z"
+`
+    : base;
+}
+
+interface ProofFixture {
+  root: string;
+  out: string;
+  git: (...args: string[]) => string;
+  baseCommit: string;
+  frameDir: string;
+  tomlPath: string;
+  genPath: string;
+}
+
+async function proofFixture(
+  t: TestContext,
+  published: boolean,
+): Promise<ProofFixture> {
+  const root = await mkdtemp(join(tmpdir(), "selective-proof-"));
+  const out = await mkdtemp(join(tmpdir(), "selective-proof-run-"));
+  t.after(async () => {
+    await rm(root, { recursive: true, force: true });
+    await rm(out, { recursive: true, force: true });
+  });
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", root, ...args], { encoding: "utf-8" }).trim();
+  git("init", "-q", "-b", "master");
+  git("config", "user.name", "Capture Test");
+  git("config", "user.email", "capture@test.local");
+  const docDir = documentationDir(root);
+  const frameDir = join(docDir, "features/home/screenshots");
+  const genDir = join(root, "end2end/shots");
+  await mkdir(frameDir, { recursive: true });
+  await mkdir(genDir, { recursive: true });
+  // The contour writes only through the serializer; the fixture mirrors it
+  // (a hand-written non-canonical toml trips the simulation by design).
+  const tomlText = serializeInventoryToml(
+    parseInventoryToml(proofInventory(published)),
+  );
+  const tomlPath = join(docDir, "inventory.toml");
+  const genPath = join(genDir, "inventory.generated.ts");
+  await writeFile(tomlPath, tomlText, "utf-8");
+  await writeFile(
+    genPath,
+    renderGenModule(parseInventoryToml(tomlText)),
+    "utf-8",
+  );
+  await writeFile(join(frameDir, `${PROOF_KEY}.png`), minimalPng(1, 1));
+  git("add", "end2end");
+  git("commit", "-q", "-m", "base");
+  return {
+    root,
+    out,
+    git,
+    baseCommit: git("rev-parse", "HEAD"),
+    frameDir,
+    tomlPath,
+    genPath,
+  };
+}
+
+/** A capture file whose pixels differ from the baseline (2x1 vs 1x1). */
+async function changedFile(fix: ProofFixture): Promise<string> {
+  const file = join(fix.out, "changed.png");
+  await writeFile(
+    file,
+    stampProof(minimalPng(2, 1), {
+      schema: 1,
+      commit: CAPTURE,
+      screen: "home",
+    }),
+  );
+  return file;
+}
+
+function atCommit(file: string, commit: string): ShotEntry {
+  return { ...entry("home", file), commit };
+}
+
+async function assertProofUntouched(fix: ProofFixture): Promise<void> {
+  assert.deepEqual(
+    await readFile(join(fix.frameDir, `${PROOF_KEY}.png`)),
+    minimalPng(1, 1),
+  );
+  assert.equal(
+    await readFile(join(fix.root, PROOF_PATH)).catch(() => null),
+    null,
+    "no proof is written on a refused round",
+  );
+}
+
+test("proof guard: a changed frame with a stale link names the prologue cure", async (t) => {
+  const fix = await proofFixture(t, true);
+  const file = await changedFile(fix);
+  const tomlBefore = await readFile(fix.tomlPath, "utf-8");
+  await assert.rejects(
+    applySelectiveCapture({
+      repoRoot: fix.root,
+      baseRef: fix.baseCommit,
+      baseCommit: fix.baseCommit,
+      captureCommit: fix.baseCommit,
+      proofPath: PROOF_PATH,
+      scope: "full",
+      entries: [atCommit(file, fix.baseCommit)],
+    }),
+    new RegExp(`drop-published --frame ${PROOF_KEY}`),
+  );
+  assert.equal(await readFile(fix.tomlPath, "utf-8"), tomlBefore);
+  await assertProofUntouched(fix);
+});
+
+test("proof guard: an uncommitted prologue fails the anchor equality", async (t) => {
+  const fix = await proofFixture(t, true);
+  const file = await changedFile(fix);
+  await dropPublishedLinksFromInventory(documentationDir(fix.root), [
+    PROOF_KEY,
+  ]);
+  const tomlAfterPrologue = await readFile(fix.tomlPath, "utf-8");
+  await assert.rejects(
+    applySelectiveCapture({
+      repoRoot: fix.root,
+      baseRef: fix.baseCommit,
+      baseCommit: fix.baseCommit,
+      captureCommit: fix.baseCommit,
+      proofPath: PROOF_PATH,
+      scope: "full",
+      entries: [atCommit(file, fix.baseCommit)],
+    }),
+    /differs from its blob at captureCommit/,
+  );
+  assert.equal(await readFile(fix.tomlPath, "utf-8"), tomlAfterPrologue);
+  await assertProofUntouched(fix);
+});
+
+test("proof guard: a desynced projection names the gen-inventory cure", async (t) => {
+  const fix = await proofFixture(t, true);
+  await writeFile(fix.genPath, "// stale projection\n", "utf-8");
+  const file = join(fix.out, "same.png");
+  await writeFile(
+    file,
+    stampProof(minimalPng(1, 1), {
+      schema: 1,
+      commit: CAPTURE,
+      screen: "home",
+    }),
+  );
+  await assert.rejects(
+    applySelectiveCapture({
+      repoRoot: fix.root,
+      baseRef: fix.baseCommit,
+      baseCommit: fix.baseCommit,
+      captureCommit: fix.baseCommit,
+      proofPath: PROOF_PATH,
+      scope: "full",
+      entries: [atCommit(file, fix.baseCommit)],
+    }),
+    /out of sync.*gen-inventory/s,
+  );
+  await assertProofUntouched(fix);
+});
+
+test("proof guard: a projection repaired only in the working tree fails anchor equality", async (t) => {
+  // Round-1 review hole: the anchor carries a desynced projection, the
+  // working tree holds the repaired render uncommitted. Render sync alone
+  // would pass, then committing proof+projection lands the projection in
+  // the anchor diff and repaints every slot.
+  const fix = await proofFixture(t, true);
+  await writeFile(fix.genPath, "// stale at anchor\n", "utf-8");
+  fix.git("add", "end2end/shots/inventory.generated.ts");
+  fix.git("commit", "-q", "-m", "desynced anchor");
+  const captureCommit = fix.git("rev-parse", "HEAD");
+  const synced = renderGenModule(
+    parseInventoryToml(await readFile(fix.tomlPath, "utf-8")),
+  );
+  await writeFile(fix.genPath, synced, "utf-8");
+  const file = join(fix.out, "same.png");
+  await writeFile(
+    file,
+    stampProof(minimalPng(1, 1), {
+      schema: 1,
+      commit: CAPTURE,
+      screen: "home",
+    }),
+  );
+  await assert.rejects(
+    applySelectiveCapture({
+      repoRoot: fix.root,
+      baseRef: fix.baseCommit,
+      baseCommit: fix.baseCommit,
+      captureCommit,
+      proofPath: PROOF_PATH,
+      scope: "full",
+      entries: [atCommit(file, captureCommit)],
+    }),
+    /inventory\.generated\.ts differs from its blob at captureCommit.*commit .*inventory\.generated\.ts before the anchor/s,
+  );
+  assert.equal(await readFile(fix.genPath, "utf-8"), synced);
+  await assertProofUntouched(fix);
+});
+
+test("proof guard: the committed prologue round passes and inventory stays", async (t) => {
+  const fix = await proofFixture(t, true);
+  const file = await changedFile(fix);
+  const docDir = documentationDir(fix.root);
+  await dropPublishedLinksFromInventory(docDir, [PROOF_KEY]);
+  await writeFile(
+    fix.genPath,
+    renderGenModule(parseInventoryToml(await readFile(fix.tomlPath, "utf-8"))),
+    "utf-8",
+  );
+  fix.git(
+    "add",
+    "end2end/documentation/inventory.toml",
+    "end2end/shots/inventory.generated.ts",
+  );
+  fix.git("commit", "-q", "-m", "prologue");
+  const captureCommit = fix.git("rev-parse", "HEAD");
+  const tomlBefore = await readFile(fix.tomlPath, "utf-8");
+
+  const result = await applySelectiveCapture({
+    repoRoot: fix.root,
+    baseRef: fix.baseCommit,
+    baseCommit: fix.baseCommit,
+    captureCommit,
+    proofPath: PROOF_PATH,
+    scope: "full",
+    entries: [atCommit(file, captureCommit)],
+  });
+
+  assert.deepEqual(result.changed, [PROOF_KEY]);
+  assert.deepEqual(result.unchanged, []);
+  assert.equal(
+    await readFile(fix.tomlPath, "utf-8"),
+    tomlBefore,
+    "inventory is byte-identical after the round",
+  );
+  assert.notDeepEqual(
+    await readFile(join(fix.frameDir, `${PROOF_KEY}.png`)),
+    minimalPng(1, 1),
+  );
+  assert.ok(await readStoreProof(join(fix.root, PROOF_PATH)));
+});
+
+test("proof guard: a changed frame without a published link needs no prologue", async (t) => {
+  const fix = await proofFixture(t, false);
+  const file = await changedFile(fix);
+  const result = await applySelectiveCapture({
+    repoRoot: fix.root,
+    baseRef: fix.baseCommit,
+    baseCommit: fix.baseCommit,
+    captureCommit: fix.baseCommit,
+    proofPath: PROOF_PATH,
+    scope: "full",
+    entries: [atCommit(file, fix.baseCommit)],
+  });
+  assert.deepEqual(result.changed, [PROOF_KEY]);
+});
+
+test("proof guard: an upload in proof mode names the no-upload cure", async (t) => {
+  const fix = await proofFixture(t, false);
+  const file = await changedFile(fix);
+  await assert.rejects(
+    applySelectiveCapture({
+      repoRoot: fix.root,
+      baseRef: fix.baseCommit,
+      baseCommit: fix.baseCommit,
+      captureCommit: fix.baseCommit,
+      proofPath: PROOF_PATH,
+      scope: "full",
+      entries: [atCommit(file, fix.baseCommit)],
+      uploadFor: () => ({
+        url: "https://cdn.example/up.png",
+        sha256: "c".repeat(64),
+        uploadedAt: "2026-12-14T02:00:00.000Z",
+      }),
+    }),
+    /without --upload/,
+  );
+  await assertProofUntouched(fix);
+});
+
+test("proof guard: a missing anchor commit with an inventory is loud", async (t) => {
+  const fix = await proofFixture(t, false);
+  const file = join(fix.out, "same.png");
+  await writeFile(
+    file,
+    stampProof(minimalPng(1, 1), {
+      schema: 1,
+      commit: CAPTURE,
+      screen: "home",
+    }),
+  );
+  const missing = "f".repeat(40);
+  await assert.rejects(
+    applySelectiveCapture({
+      repoRoot: fix.root,
+      baseRef: fix.baseCommit,
+      baseCommit: fix.baseCommit,
+      captureCommit: missing,
+      proofPath: PROOF_PATH,
+      scope: "full",
+      entries: [atCommit(file, missing)],
+    }),
+    /anchor commit .* is not present in this checkout/,
+  );
+  await assertProofUntouched(fix);
 });

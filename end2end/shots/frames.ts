@@ -298,6 +298,58 @@ export function applyPublishedFact(
 }
 
 /**
+ * Drops the published links of the named frames (the proof prologue,
+ * uwuwu#2555): a frame whose published link is already gone — or a key no
+ * inventory state publishes — is a loud error naming the key, so a stale
+ * prologue can never pass as a successful one.
+ */
+export function dropPublishedLinks(
+  inventory: Inventory,
+  keys: readonly string[],
+): Inventory {
+  const published = new Set(
+    inventory.states.flatMap((state) =>
+      state.published.map((frame) => frame.frame),
+    ),
+  );
+  for (const key of keys) {
+    if (!published.has(key)) {
+      throw new Error(
+        `drop-published: frame "${key}" has no published link in inventory.toml`,
+      );
+    }
+  }
+  const dropped = new Set(keys);
+  return {
+    ...inventory,
+    states: inventory.states.map((state) => ({
+      ...state,
+      published: state.published.filter((frame) => !dropped.has(frame.frame)),
+    })),
+  };
+}
+
+/**
+ * File wrapper of the proof prologue: drops the named published links from
+ * `documentation/inventory.toml` with the canonical serializer, writing only
+ * on change. Returns the dropped keys. The caller regenerates the
+ * projection and commits both files before the proof anchor.
+ */
+export async function dropPublishedLinksFromInventory(
+  docDir: string,
+  keys: readonly string[],
+): Promise<string[]> {
+  const tomlPath = join(docDir, "inventory.toml");
+  const text = await readFile(tomlPath, "utf-8");
+  const updated = dropPublishedLinks(parseInventoryToml(text), keys);
+  const serialized = serializeInventoryToml(updated);
+  if (serialized !== text) {
+    await writeFile(tomlPath, serialized, "utf-8");
+  }
+  return [...keys];
+}
+
+/**
  * Copies a captured PNG into its feature folder and records the upload
  * facts (when publishing) in `inventory.toml`. The caller regenerates
  * `inventory.generated.ts` once after a batch of merges.
