@@ -6812,10 +6812,9 @@ rt {
 }
 
 .word-translations-desc {
-  font-family: var(--font-serif);
+  font-family: var(--font-body);
   font-size: var(--text-sm, 16px);
   color: var(--fg-muted);
-  font-style: italic;
   line-height: 1.5;
   padding-top: 4px;
   border-top: 1px solid var(--border-light);
@@ -6833,8 +6832,6 @@ rt {
   background: var(--bg-secondary);
   padding: 8px 12px;
   margin-top: 8px;
-  font-style: normal;
-  font-family: var(--font-serif);
   font-size: var(--text-sm, 16px);
   color: var(--fg-muted);
 }
