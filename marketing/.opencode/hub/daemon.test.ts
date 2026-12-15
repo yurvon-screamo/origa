@@ -90,10 +90,23 @@ test("plainChunks: суррогатная пара на границе не рв
   }
 })
 
-test("toTelegramHTML: инлайн-математика вырезается в removed, окружающий текст сохранён", () => {
-  // katex форсится overrides в package.json хаба (>=0.18.2 <0.19, GHSA-238p-pmpm-9mq7)
-  // поверх диапазона micromark-extension-math — путь обязан жить на форсированной версии
+// Контрактный пин зависимости (не чистых функций хаба и не гейта NFT-1):
+// katex форсится overrides в package.json хаба (>=0.18.2 <0.19, GHSA-238p-pmpm-9mq7)
+// поверх диапазона micromark-extension-math; тесты ниже фиксируют, что
+// md-to-telegram на форсированной версии по-прежнему вырезает математику,
+// а не бросает. Поведение самого хаба при броске — фолбэк на plain-отправку
+// (daemon.ts, try/catch вокруг toTelegramHTML); защиту гейта от возврата
+// advisory держит контрактный тест в end2end, этот пин её не заменяет.
+test("md-to-telegram: инлайн-математика вырезается в removed, окружающий текст сохранён", () => {
   const result = toTelegramHTML("before $x^2 + y^2 = z^2$ after")
+  expect(result.text).toBe("before  after")
+  expect(result.removed).toEqual([
+    expect.objectContaining({ kind: "math", value: "x^2 + y^2 = z^2" }),
+  ])
+})
+
+test("md-to-telegram: display-математика $$...$$ вырезается в removed, окружающий текст сохранён", () => {
+  const result = toTelegramHTML("before $$x^2 + y^2 = z^2$$ after")
   expect(result.text).toBe("before  after")
   expect(result.removed).toEqual([
     expect.objectContaining({ kind: "math", value: "x^2 + y^2 = z^2" }),
