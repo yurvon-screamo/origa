@@ -35,4 +35,41 @@ def test_home_is_the_default_location(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_missing_home_falls_back_to_user_home(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("ORIGA_CDN_DIR", raising=False)
     monkeypatch.delenv("HOME", raising=False)
+    monkeypatch.delenv("USERPROFILE", raising=False)
     assert corpus_dir() == Path.home() / "origa-cdn"
+
+
+def test_empty_home_falls_through_to_userprofile(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("ORIGA_CDN_DIR", raising=False)
+    monkeypatch.setenv("HOME", "")
+    monkeypatch.setenv("USERPROFILE", "/users/tester")
+    assert corpus_dir() == Path("/users/tester") / "origa-cdn"
+
+
+def test_empty_home_and_missing_userprofile_give_relative_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("ORIGA_CDN_DIR", raising=False)
+    monkeypatch.setenv("HOME", "")
+    monkeypatch.delenv("USERPROFILE", raising=False)
+    assert corpus_dir() == Path("origa-cdn")
+
+
+def test_missing_home_and_empty_userprofile_give_relative_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("ORIGA_CDN_DIR", raising=False)
+    monkeypatch.delenv("HOME", raising=False)
+    monkeypatch.setenv("USERPROFILE", "")
+    assert corpus_dir() == Path("origa-cdn")
+
+
+def test_empty_home_and_empty_userprofile_give_relative_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("ORIGA_CDN_DIR", raising=False)
+    monkeypatch.setenv("HOME", "")
+    monkeypatch.setenv("USERPROFILE", "")
+    assert corpus_dir() == Path("origa-cdn")

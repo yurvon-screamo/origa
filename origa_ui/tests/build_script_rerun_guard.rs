@@ -41,10 +41,12 @@ fn cdn_corpus_root() -> PathBuf {
         return PathBuf::from(dir);
     }
     let home = std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("origa-cdn"));
-    home.join("origa-cdn")
+        .filter(|value| !value.is_empty())
+        .or_else(|| std::env::var_os("USERPROFILE").filter(|value| !value.is_empty()));
+    match home {
+        Some(home) => PathBuf::from(home).join("origa-cdn"),
+        None => PathBuf::from("origa-cdn"),
+    }
 }
 
 fn cdn_fonts_dir() -> PathBuf {
