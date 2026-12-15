@@ -300,7 +300,8 @@ def test_aab_layout_dex_under_subdir_passes(tmp_path: Path) -> None:
 def test_unparseable_dex_fails_closed(tmp_path: Path) -> None:
     # A dex the parser cannot read (truncated download, future dex
     # format) must be red with the file named — never a silent green:
-    # the parse error short-circuits the contract verdict.
+    # check_archive reports the parse error alongside the contract
+    # verdict (every class absent), it does not swallow either half.
     archive = write_archive(tmp_path, {"classes.dex": build_dex(LIVE_METHODS)[:200]})
     errors = checker.check_archive(archive)
     assert any("unparseable dex" in e and "classes.dex" in e for e in errors), errors
@@ -334,28 +335,147 @@ def test_cli_exit_codes_and_error_format(tmp_path: Path, capsys) -> None:
     assert checker.main(["check_release_dex.py"]) == 2
 
 
+# The contract this file pins, restated independently of the checker's
+# own REQUIRED table (uwuwu#2461 test review): deriving the cases from
+# checker.REQUIRED would let a future edit shrink the table and the
+# suite together, silently un-requiring exactly the method R8 shells.
+EXPECTED_METHODS: dict[str, tuple[str, ...]] = {
+    SECURE: ("init", "get", "set", "delete"),
+    DECRYPT: ("<init>",),
+    SHARE: ("takePending",),
+    MLKIT_BUILDER: ("<init>", "build"),
+    MLKIT_RECOGNITION: ("getClient",),
+}
+ALL_DESCRIPTORS = (*EXPECTED_METHODS, MLKIT_OPTIONS)
+_METHOD_CASES = [
+    (descriptor, method)
+    for descriptor, methods in EXPECTED_METHODS.items()
+    for method in methods
+]
+
+
+def _case_id(descriptor: str, method: str) -> str:
+    return f"{descriptor.split('/')[-1]}::{method}"
+
+
+@pytest.mark.parametrize(
+    "descriptor,method",
+    _METHOD_CASES,
+    ids=[_case_id(d, m) for d, m in _METHOD_CASES],
+)
+def test_missing_required_method_is_named(
+    tmp_path: Path, descriptor: str, method: str
+) -> None:
+    # Exactly one required method absent from an otherwise living dex:
+    # the verdict must name that class and that method.
+    classes = {key: list(value) for key, value in LIVE_METHODS.items()}
+    classes[descriptor] = [item for item in classes[descriptor] if item[0] != method]
+    archive = write_archive(tmp_path, {"classes.dex": build_dex(classes)})
+    errors = checker.check_archive(archive)
+    assert any(descriptor in e and method in e for e in errors), errors
+
+
+@pytest.mark.parametrize(
+    "descriptor,method",
+    _METHOD_CASES,
+    ids=[_case_id(d, m) for d, m in _METHOD_CASES],
+)
+def test_shell_required_method_is_named(
+    tmp_path: Path, descriptor: str, method: str
+) -> None:
+    # Exactly one required method reduced to a code_off == 0 shell:
+    # the verdict must name that class and that method.
+    classes = {key: list(value) for key, value in LIVE_METHODS.items()}
+    classes[descriptor] = [
+        (name, False if name == method else state)
+        for name, state in classes[descriptor]
+    ]
+    archive = write_archive(tmp_path, {"classes.dex": build_dex(classes)})
+    errors = checker.check_archive(archive)
+    assert any(descriptor in e and method in e for e in errors), errors
+
+
+@pytest.mark.parametrize(
+    "descriptor",
+    ALL_DESCRIPTORS,
+    ids=[d.split("/")[-1] for d in ALL_DESCRIPTORS],
+)
+def test_absent_required_class_is_named(tmp_path: Path, descriptor: str) -> None:
+    # Every contracted descriptor — including the presence-only ML Kit
+    # options class — must be named when absent from the dex.
+    classes = {k: v for k, v in LIVE_METHODS.items() if k != descriptor}
+    archive = write_archive(tmp_path, {"classes.dex": build_dex(classes)})
+    errors = checker.check_archive(archive)
+    assert any(descriptor in e for e in errors), errors
+
+
+def _step_blocks(workflow: str) -> list[tuple[str, int, str]]:
+    # (name, start line, block) per step at the jobs' step indent.
+    # Pure comment lines are dropped from the block text: inter-step
+    # comments (e.g. the BLOCKING note after Upload Android APK) name
+    # continue-on-error in prose and must not pose as step keys.
+    lines = workflow.splitlines()
+    starts = [
+        i for i, line in enumerate(lines) if line.startswith("            - name: ")
+    ]
+    blocks = []
+    for pos, start in enumerate(starts):
+        end = starts[pos + 1] if pos + 1 < len(starts) else len(lines)
+        name = lines[start].split("- name: ", 1)[1].strip()
+        body = "\n".join(
+            line for line in lines[start:end] if not line.lstrip().startswith("#")
+        )
+        blocks.append((name, start, body))
+    return blocks
+
+
+def _block_after(blocks: list[tuple[str, int, str]], name: str, after: int = -1):
+    for step_name, start, body in blocks:
+        if step_name == name and start > after:
+            return start, body
+    raise AssertionError(f"step {name!r} not found after line {after}")
+
+
 def test_dex_steps_guard_the_uploads() -> None:
-    # NFT-1 publish-blocking lives in step wiring (uwuwu#2461): the dex
-    # step must precede its upload (a red step skips the upload), and
-    # neither upload may carry `if: always()` — that would publish a
-    # stripped artifact behind a red check. The AAB step keeps the
-    # chain's tag-only blocking posture (owner decision 2A).
+    # NFT-1 publish-blocking lives in step wiring (uwuwu#2461), pinned
+    # over whole step blocks (name line to the next step), not a window
+    # after the name: any neutralizer anywhere in the block — a
+    # continue-on-error on the APK dex step, an if: always() at the end
+    # of an upload step, a || true swallowing the checker's exit code
+    # in its run line — would publish a stripped artifact behind a red
+    # check. The AAB dex step keeps the chain's tag-only posture
+    # structurally (exact keys, owner decision 2A).
     workflow = (_REPO_ROOT / ".github" / "workflows" / "_build-tauri.yml").read_text(
         encoding="utf-8"
     )
+    blocks = _step_blocks(workflow)
 
-    apk_dex = workflow.index("Verify release dex reflective contract (APK)")
-    apk_upload = workflow.index("- name: Upload Android APK")
-    assert apk_dex < apk_upload
-    assert "if: always()" not in workflow[apk_upload : apk_upload + 200]
+    apk_dex_start, apk_dex = _block_after(
+        blocks, "Verify release dex reflective contract (APK)"
+    )
+    apk_upload_start, apk_upload = _block_after(
+        blocks, "Upload Android APK", after=apk_dex_start
+    )
+    assert apk_dex_start < apk_upload_start
+    for block in (apk_dex, apk_upload):
+        assert "continue-on-error" not in block
+        assert "if: always()" not in block
+    assert "|| true" not in apk_dex
 
-    aab_dex = workflow.index("Verify release dex reflective contract (AAB)")
-    aab_upload = workflow.index("- name: Upload Android AAB")
-    assert aab_dex < aab_upload
-    assert "if: always()" not in workflow[aab_upload : aab_upload + 200]
-    aab_step = workflow[aab_dex:aab_upload]
-    assert "continue-on-error:" in aab_step
-    assert "github.ref_type != 'tag'" in aab_step
+    aab_dex_start, aab_dex = _block_after(
+        blocks, "Verify release dex reflective contract (AAB)"
+    )
+    aab_upload_start, aab_upload = _block_after(
+        blocks, "Upload Android AAB", after=aab_dex_start
+    )
+    assert aab_dex_start < aab_upload_start
+    assert "id: check-aab-dex" in aab_dex
+    assert "if: steps.rename-aab.outcome == 'success'" in aab_dex
+    assert "continue-on-error: ${{ github.ref_type != 'tag' }}" in aab_dex
+    assert "if: always()" not in aab_dex
+    assert "|| true" not in aab_dex
+    assert "if: always()" not in aab_upload
+    assert "continue-on-error: ${{ github.ref_type != 'tag' }}" in aab_upload
 
 
 if __name__ == "__main__":
