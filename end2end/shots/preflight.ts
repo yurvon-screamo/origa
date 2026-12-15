@@ -21,6 +21,7 @@ import {
   isDistPoisoned,
   isInside,
   listListeners,
+  probeColdBuild,
   probeCorpus,
   type CorpusProbe,
   type ListenerInfo,
@@ -38,6 +39,8 @@ export interface PreflightFacts {
   distPoisoned: boolean;
   /** Bundle bytes the run will serve, chunked; null when not readable yet. */
   bakedChunks: string[] | null;
+  /** No wasm32 debug artifacts — the first capture pays the full build. */
+  coldBuild: boolean;
   /** TrailBase endpoint declared by the harness ports. */
   expectedTrailbaseUrl: string;
   corpusProbe: CorpusProbe | null;
@@ -93,6 +96,7 @@ export function evaluatePreflight(facts: PreflightFacts): PreflightReport {
 
   errors.push(...checkToolchain(facts));
   errors.push(...checkBundle(facts));
+  warnings.push(...checkColdBuild(facts));
   warnings.push(...checkCorpus(facts));
   errors.push(...checkPorts(facts));
   errors.push(...checkUpload(facts));
@@ -171,6 +175,31 @@ function checkBundle(facts: PreflightFacts): string[] {
     );
   }
   return errors;
+}
+
+/**
+ * Measured cold `trunk build` of uwuwu#2556 slice 1 (this tree). The
+ * wording stays approximate on purpose: another machine differs.
+ */
+const COLD_BUILD_ESTIMATE = "порядка 4–5 минут (замер uwuwu#2556: 261 с)";
+
+/**
+ * The cold tree (uwuwu#2556): a warning, never an error — the capture
+ * stays legal, it just spends its first minutes compiling. The warm-up
+ * command carries the same env pair the webServer injects
+ * (`TRAILBASE_URL`, `ORIGA_CDN_BASE_URL`) and the debug profile of
+ * `trunk serve`: warming up without the pair bakes production URLs
+ * (the manual-`trunk serve` incident in end2end/AGENTS.md).
+ */
+function checkColdBuild(facts: PreflightFacts): string[] {
+  if (facts.serveMode !== "build" || !facts.coldBuild) return [];
+  return [
+    `холодное дерево: первая сборка захвата может занять ${COLD_BUILD_ESTIMATE}; ` +
+      `прогреть отдельно: cd origa_ui && ` +
+      `TRAILBASE_URL=${facts.expectedTrailbaseUrl} ` +
+      `ORIGA_CDN_BASE_URL=${facts.cdnBaseUrl} trunk build; ` +
+      "захват на холодном дереве остаётся легальным",
+  ];
 }
 
 /** The corpus the app reads its content from. */
@@ -335,6 +364,8 @@ export async function runPreflight(
       ),
     distPoisoned:
       options.serveMode === "dist" && isDistPoisoned(options.distDir),
+    coldBuild:
+      options.serveMode === "build" ? probeColdBuild(options.repoRoot) : false,
     bakedChunks,
     expectedTrailbaseUrl: TRAILBASE_BASE_URL,
     corpusProbe,
