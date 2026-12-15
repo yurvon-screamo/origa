@@ -120,8 +120,8 @@
       "id": "app-store/mac-home-ru",
       "store": "app-store",
       "file": "app-store/mac-home--ru.png",
-      "sha256": "2fbbe2a8c3cbc4d2d44bab161069ab28cc129639b496d57627c67b4304f0083a",
-      "bytes": 344013,
+      "sha256": "4e7fa8f78caad30947550698e08c07200962015f8d5ea8a55213343d918b6693",
+      "bytes": 347350,
       "width": 1280,
       "height": 800,
       "frame": "home--home--desktop--ru-RU",
@@ -129,8 +129,8 @@
       "locale": "ru-RU",
       "channel": null,
       "proof": "stamped",
-      "capturedAt": "2026-12-13T22:54:22.462Z",
-      "commit": "8ee3278d15bf3c5ef2bb718503d88f9246a923fc"
+      "capturedAt": "2026-12-15T03:28:52.419Z",
+      "commit": "2cc79e1b19fea93437002403f4e12c93829eb049"
     },
     {
       "id": "google-play/feature-grammar-ru",
@@ -200,8 +200,8 @@
       "id": "microsoft-store/desktop-home-ru",
       "store": "microsoft-store",
       "file": "microsoft-store/desktop-home--ru.png",
-      "sha256": "2fbbe2a8c3cbc4d2d44bab161069ab28cc129639b496d57627c67b4304f0083a",
-      "bytes": 344013,
+      "sha256": "4e7fa8f78caad30947550698e08c07200962015f8d5ea8a55213343d918b6693",
+      "bytes": 347350,
       "width": 1280,
       "height": 800,
       "frame": "home--home--desktop--ru-RU",
@@ -209,15 +209,15 @@
       "locale": "ru-RU",
       "channel": null,
       "proof": "stamped",
-      "capturedAt": "2026-12-13T22:54:22.462Z",
-      "commit": "8ee3278d15bf3c5ef2bb718503d88f9246a923fc"
+      "capturedAt": "2026-12-15T03:28:52.419Z",
+      "commit": "2cc79e1b19fea93437002403f4e12c93829eb049"
     },
     {
       "id": "microsoft-store/desktop-kanji-ru",
       "store": "microsoft-store",
       "file": "microsoft-store/desktop-kanji--ru.png",
-      "sha256": "09dbaf78e59d659e9777c029689535546848ba90d4346386451d27c670225b2b",
-      "bytes": 621419,
+      "sha256": "d458e63dac66443c258dbc297f5cd3a435c5532d2ed4acdb323733024faa56e5",
+      "bytes": 621417,
       "width": 1280,
       "height": 800,
       "frame": "kanji--kanji-list--desktop--ru-RU",
@@ -225,8 +225,8 @@
       "locale": "ru-RU",
       "channel": null,
       "proof": "stamped",
-      "capturedAt": "2026-12-13T22:54:55.541Z",
-      "commit": "8ee3278d15bf3c5ef2bb718503d88f9246a923fc"
+      "capturedAt": "2026-12-15T03:29:32.048Z",
+      "commit": "2cc79e1b19fea93437002403f4e12c93829eb049"
     },
     {
       "id": "rustore/onboarding-jlpt-ru",
