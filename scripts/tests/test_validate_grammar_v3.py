@@ -309,3 +309,83 @@ def test_pattern_substrings_handles_optionality_and_alternatives():
     assert pattern_substrings("～（よ）う") == set()
     assert "ため" in pattern_substrings("～ため[に]")
     assert "ましょう" in pattern_substrings("～ましょう／～よう")
+
+
+# ---------------------------------------------------------------------------
+# bold lead glued to following text by a single newline (uwuwu#2589, #2585)
+# ---------------------------------------------------------------------------
+
+_BOLD_LEAD_RULE_ID = "01G000000000000000ZW000000"
+
+
+def _bold_lead_report(value: object, field: str = "explanation") -> Report:
+    rule = _full_rule(_BOLD_LEAD_RULE_ID, "～ます", None)
+    rule["content"]["English"][field] = value
+    report = Report()
+    validate_corpus(
+        {"schema": 3, "grammar": [rule]}, report, REQUIRED_LANGS, check_anchors=False
+    )
+    return report
+
+
+def _bold_lead_errors(value: object, field: str = "explanation") -> list[str]:
+    report = _bold_lead_report(value, field)
+    return [e for e in report.errors if "bold lead" in e]
+
+
+@pytest.mark.parametrize(
+    "explanation",
+    [
+        "**Лиды**\nтекст",
+        "текст\n\n**Лиды**\nтекст",
+        "# Заголовок\n**Лиды**\nтекст",
+        "**Лиды:**\nтекст",
+        "**Лиды**\r\nтекст",
+        "**Лиды**\n   текст",
+        "  **Лиды**\nтекст",
+    ],
+)
+def test_glued_bold_lead_in_explanation_is_an_error(explanation):
+    report = _bold_lead_report(explanation)
+
+    assert len(report.errors) == 1
+    assert "bold lead" in report.errors[0]
+    assert f"ERROR {_BOLD_LEAD_RULE_ID}/English:" in report.errors[0]
+
+
+def test_two_glued_bold_leads_are_two_errors():
+    errors = _bold_lead_errors("**Первый**\nодин\n\n**Второй**\nдва")
+
+    assert len(errors) == 2
+    assert "Первый" in errors[0]
+    assert "Второй" in errors[1]
+
+
+@pytest.mark.parametrize(
+    "explanation",
+    [
+        "**Лиды**\n\nтекст",
+        "**Лиды**\n   \nтекст",
+        "**Лиды**\n",
+        "**Лиды**",
+        "**Лиды**: текст",
+        "**Лиды:** текст",
+        "текст **Лиды** в середине строки",
+        "**   **\nтекст",
+    ],
+)
+def test_separated_or_run_in_bold_lead_is_clean(explanation):
+    assert _bold_lead_errors(explanation) == []
+
+
+def test_glued_bold_lead_outside_explanation_is_clean():
+    """The guard covers `explanation` only (NFT-1 of #2585): bold labels in
+    other fields, e.g. `examples`, are legitimate structure."""
+    assert _bold_lead_errors("**Лиды**\nтекст", field="pro_tip") == []
+
+
+def test_non_string_explanation_skips_bold_lead_guard():
+    report = _bold_lead_report(None)
+
+    assert [e for e in report.errors if "bold lead" in e] == []
+    assert any("missing/non-string field 'explanation'" in e for e in report.errors)
