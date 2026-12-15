@@ -436,15 +436,49 @@ def _block_after(blocks: list[tuple[str, int, str]], name: str, after: int = -1)
     raise AssertionError(f"step {name!r} not found after line {after}")
 
 
+def _squashed(body: str) -> str:
+    # Expression braces and every whitespace run removed: neutralization
+    # spelled ${{always()}}, ${{ !cancelled() }} or with stray spaces
+    # collapses onto the same substring a canonical spelling produces.
+    return "".join(body.replace("${{", "").replace("}}", "").split())
+
+
+def _run_payload(body: str) -> str:
+    # The step's run value, stripped line by line: single-line form
+    # (`run: <cmd>`) or block scalar (`run: |` + indented lines).
+    lines = body.splitlines()
+    for idx, line in enumerate(lines):
+        stripped = line.strip()
+        if not stripped.startswith("run:"):
+            continue
+        key_indent = len(line) - len(line.lstrip())
+        value = stripped[len("run:") :].strip()
+        if value.startswith(("|", ">")):
+            payload = []
+            for following in lines[idx + 1 :]:
+                if (
+                    following.strip()
+                    and len(following) - len(following.lstrip()) <= key_indent
+                ):
+                    break
+                payload.append(following.strip())
+            return "\n".join(payload)
+        return value
+    raise AssertionError("step block carries no run: key")
+
+
 def test_dex_steps_guard_the_uploads() -> None:
     # NFT-1 publish-blocking lives in step wiring (uwuwu#2461), pinned
     # over whole step blocks (name line to the next step), not a window
-    # after the name: any neutralizer anywhere in the block — a
-    # continue-on-error on the APK dex step, an if: always() at the end
-    # of an upload step, a || true swallowing the checker's exit code
-    # in its run line — would publish a stripped artifact behind a red
-    # check. The AAB dex step keeps the chain's tag-only posture
-    # structurally (exact keys, owner decision 2A).
+    # after the name — and over normalized text, not literal spellings:
+    # a neutralizer anywhere in the block (continue-on-error on the APK
+    # dex step, an if: always() or if: ${{ !cancelled() }} at the end of
+    # an upload step, a ||true / ; true swallowing the checker's exit
+    # code in its run line) would publish a stripped artifact behind a
+    # red check. Dex run payloads are pinned by exact equality after
+    # strip, so any trailing neutralization reds. The AAB dex step
+    # keeps the chain's tag-only posture structurally (exact keys,
+    # owner decision 2A).
     workflow = (_REPO_ROOT / ".github" / "workflows" / "_build-tauri.yml").read_text(
         encoding="utf-8"
     )
@@ -457,10 +491,15 @@ def test_dex_steps_guard_the_uploads() -> None:
         blocks, "Upload Android APK", after=apk_dex_start
     )
     assert apk_dex_start < apk_upload_start
-    for block in (apk_dex, apk_upload):
-        assert "continue-on-error" not in block
-        assert "if: always()" not in block
-    assert "|| true" not in apk_dex
+    for body in (apk_dex, apk_upload):
+        squashed = _squashed(body)
+        assert "continue-on-error" not in squashed
+        assert "always()" not in squashed
+        assert "!cancelled()" not in squashed
+    assert _run_payload(apk_dex) == (
+        "python3 tauri/scripts/check_release_dex.py"
+        " tauri/gen/android/app/build/outputs/apk/origa.apk"
+    )
 
     aab_dex_start, aab_dex = _block_after(
         blocks, "Verify release dex reflective contract (AAB)"
@@ -472,10 +511,19 @@ def test_dex_steps_guard_the_uploads() -> None:
     assert "id: check-aab-dex" in aab_dex
     assert "if: steps.rename-aab.outcome == 'success'" in aab_dex
     assert "continue-on-error: ${{ github.ref_type != 'tag' }}" in aab_dex
-    assert "if: always()" not in aab_dex
-    assert "|| true" not in aab_dex
-    assert "if: always()" not in aab_upload
+    for body in (aab_dex, aab_upload):
+        squashed = _squashed(body)
+        assert "always()" not in squashed
+        assert "!cancelled()" not in squashed
     assert "continue-on-error: ${{ github.ref_type != 'tag' }}" in aab_upload
+    assert _run_payload(aab_dex) == "\n".join(
+        [
+            "set -o pipefail",
+            'AAB_PATH=$(find . -name "origa-${VERSION}.aab" -type f | head -1)',
+            'python3 "${{ github.workspace }}/tauri/scripts/check_release_dex.py"'
+            ' "$AAB_PATH"',
+        ]
+    )
 
 
 if __name__ == "__main__":
