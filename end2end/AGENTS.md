@@ -308,6 +308,27 @@ CLI writes the captures into the documentation contour
 links in `inventory.toml`) and prints the markdown block for a pull
 request body.
 
+**Capture watch (uwuwu#2556).** The CLI wraps the Playwright driver in a
+watch (`shots/driver-watch.ts`): stage lines with elapsed labels
+(`[shots] стадия «webServer/холодная сборка»` → `«сценарии»` once the
+driver's app port answers → `«манифест и публикация»` after the driver
+closes), a heartbeat line when the driver has been silent for 30 s
+(repeated at most every 30 s, naming elapsed time and silence age), and
+an absolute budget. The budget defaults to `APP_SERVER_TIMEOUT` + 15 min
+(it must not kill the cold build the hour hang-guard deliberately
+allows; the heartbeat, not the budget, is the early warning) and is
+overridable by `--capture-timeout-ms <ms>` or `SHOT_CAPTURE_TIMEOUT_MS`
+(flag wins) — on a warm tree pass an explicit budget, e.g.
+`--capture-timeout-ms 900000`. On expiry the watch names the stage,
+elapsed time and silence age and stops only the driver's own process
+tree (process group / `taskkill /PID … /T`); SIGINT/SIGTERM to the CLI
+are forwarded to that tree the same way and the CLI exits 130/143.
+**Rule:** before repeating a capture, check `ps` for a live driver tree
+from the previous attempt — repeating over a live tree is forbidden
+(the #1865 wiki rule, now backed by the tool). A cold tree (no wasm32
+debug artifacts) makes preflight warn with a warm-up command carrying
+the same env pair the webServer injects.
+
 **Do not write a new capture script.** A new screen is a new entry in the
 catalog:
 

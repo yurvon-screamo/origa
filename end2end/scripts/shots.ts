@@ -58,6 +58,13 @@ import {
   VIEWPORTS,
   type ViewportTag,
 } from "../shots/viewports.ts";
+import {
+  STAGE_DRIVER,
+  STAGE_WEBSERVER,
+  formatDuration,
+  resolveCaptureTimeout,
+  watchDriver,
+} from "../shots/driver-watch.ts";
 
 const run = promisify(execFile);
 
@@ -118,6 +125,8 @@ interface Options {
   scope?: ProofScope;
   /** drop-published: frame keys whose published links are dropped. */
   frames: string[];
+  /** capture: absolute driver budget override, milliseconds (raw). */
+  captureTimeout?: string;
 }
 
 /** Parses `--key value`, `--key=value` and boolean flags. */
@@ -202,6 +211,7 @@ function parseOptions(argv: string[]): Options {
       .flatMap((value) => value.split(","))
       .map((value) => value.trim())
       .filter(Boolean),
+    captureTimeout: last("capture-timeout-ms"),
   };
 }
 
@@ -419,6 +429,16 @@ async function captureCommand(options: Options): Promise<number> {
     console.error(flagError);
     return 1;
   }
+  let captureTimeoutMs: number;
+  try {
+    captureTimeoutMs = resolveCaptureTimeout(
+      options.captureTimeout,
+      process.env.SHOT_CAPTURE_TIMEOUT_MS,
+    );
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    return 1;
+  }
   let commits: ProofCommits;
   try {
     commits = await proofCommits(options);
@@ -460,13 +480,18 @@ async function captureCommand(options: Options): Promise<number> {
     // previous run's findings in the report and in --file-issues.
     await resetExamTraces(options.out, options.scenario);
   }
+  const driverStartedAt = Date.now();
   const exitCode = await runDriver(
     options,
     appBaseUrl,
     cdnSource.baseUrl,
     ollamaUrl,
+    captureTimeoutMs,
   );
   if (exitCode !== 0) return exitCode;
+  console.log(
+    `[shots] стадия «манифест и публикация»: прошло ${formatDuration(Date.now() - driverStartedAt)}`,
+  );
 
   const entries = await readManifestEntries(options.out);
   if (entries.length === 0) {
@@ -642,12 +667,21 @@ async function fileFindings(
   return result;
 }
 
-/** Runs the Playwright driver that owns the browser session. */
+/**
+ * Runs the Playwright driver that owns the browser session.
+ *
+ * The watch (shots/driver-watch.ts, uwuwu#2556) owns the driver's
+ * stdout/stderr (stdin stays inherit), announces stages and heartbeats,
+ * and enforces the absolute capture budget on the driver's own process
+ * tree only. The spawn is detached on POSIX so the tree has one group
+ * to kill; Windows kills the pid tree via taskkill.
+ */
 async function runDriver(
   options: Options,
   appBaseUrl: string,
   cdnBaseUrl: string,
   ollamaUrl: string,
+  captureTimeoutMs: number,
 ): Promise<number> {
   const binary = join(
     end2endRoot,
@@ -660,7 +694,8 @@ async function runDriver(
     ["test", "--config=playwright.screenshots.config.ts", "capture.spec.ts"],
     {
       cwd: end2endRoot,
-      stdio: "inherit",
+      stdio: ["inherit", "pipe", "pipe"],
+      detached: process.platform !== "win32",
       env: {
         ...process.env,
         SHOT_SCENARIOS: options.scenario.join(","),
@@ -682,9 +717,14 @@ async function runDriver(
       },
     },
   );
-  return await new Promise<number>((resolve) => {
-    child.on("close", (code) => resolve(code ?? 1));
+  const result = await watchDriver(child, {
+    timeoutMs: captureTimeoutMs,
+    initialStage:
+      SERVE_MODE === "build" && !options.baseUrl
+        ? STAGE_WEBSERVER
+        : STAGE_DRIVER,
   });
+  return result.code;
 }
 
 /** Merges the per-scenario manifests the driver wrote. */
@@ -795,6 +835,7 @@ function usage(): number {
   --examine            экзамен каждого снятого экрана локальной d3 (shots/examiner)
   --exam-model <tag>   тег модели d3 (по умолчанию d3:2b)
   --file-issues        завести ишью по находкам (требует --upload; метка ai-manual-test)
+  --capture-timeout-ms бюджет драйвера захвата, ms (env SHOT_CAPTURE_TIMEOUT_MS; по умолчанию APP_SERVER_TIMEOUT + 15 мин; сторож убивает только дерево драйвера)
 
 Экзамен (pre-release manual testing): снимки существующих сценариев прогоняются
 через локальную decision-модель d3 (Ollama, /v1/systemone) — статичные визуальные
@@ -802,7 +843,8 @@ function usage(): number {
 Канарка экзаменатора: npm run exam:canary (нужен живой Ollama).
 
 Переменные окружения сценариев: SHOT_WORD — слово для «word-examples» (あさ по умолчанию),
-SHOT_BASE_URL — другая сборка (before/after на другом порту). OLLAMA_URL — Ollama
+SHOT_BASE_URL — другая сборка (before/after на другом порту). SHOT_CAPTURE_TIMEOUT_MS —
+бюджет драйвера захвата в ms (флаг --capture-timeout-ms важнее). OLLAMA_URL — Ollama
 для --examine (по умолчанию http://localhost:11434).`);
   return 1;
 }

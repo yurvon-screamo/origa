@@ -223,6 +223,25 @@ export function isDistPoisoned(distDir: string): boolean {
   }
 }
 
+/**
+ * Whether the tree is cold for a wasm32 debug build (uwuwu#2556).
+ *
+ * The slice-1 probe measured both candidates: deleting only
+ * `origa_ui/dist` with a warm `target/` rebuilds fast, so the absence
+ * of dist does not predict a slow build — the absence of wasm32 debug
+ * artifacts does (a fresh worktree has no `target/` at all). An empty
+ * artifacts dir counts as cold: an interrupted first build left
+ * nothing reusable behind.
+ */
+export function probeColdBuild(repoRoot: string): boolean {
+  const artifacts = join(repoRoot, "target", "wasm32-unknown-unknown", "debug");
+  try {
+    return readdirSync(artifacts).length === 0;
+  } catch {
+    return true;
+  }
+}
+
 /** Whether the AWS profile the upload needs exists in the credentials file. */
 export function hasAwsProfile(profile: string): boolean {
   try {
