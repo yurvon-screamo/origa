@@ -2539,20 +2539,25 @@ async fn lesson_complete_stats_card_is_width_bounded() {
         .and_then(|el| el.get_attribute("class"))
         .unwrap_or_default();
     assert!(
-        card_class.contains("max-w-xl") && card_class.contains("w-full"),
-        "the complete stats card must be bounded by max-w-xl; got class: {card_class}"
+        card_class.contains("max-w-xl")
+            && card_class.contains("w-full")
+            && card_class.contains("mx-auto"),
+        "the complete stats card must be width-bounded and centered \
+         (max-w-xl + w-full + mx-auto); got class: {card_class}"
     );
 }
 
-/// The empty-lesson deck block shares the left axis with its texts
-/// (uwuwu#2564 phase 1): no centered CTA under left-aligned copy.
+/// Both empty-lesson diagnosis blocks share the left axis with their
+/// texts (uwuwu#2564 phase 1): no centered CTA under left-aligned
+/// copy. One render with both flags pins both blocks — the phase-1
+/// delta flipped deck and limit blocks alike.
 #[wasm_bindgen_test]
-async fn lesson_empty_deck_block_aligns_left() {
+async fn lesson_empty_blocks_align_left() {
     let wrapper = create_wrapper();
     let _mount = mount_with_router_and_stores(&wrapper, None, || {
         let diagnosis = RwSignal::new(Some(origa::domain::LessonEmptyDiagnosis {
             deck_exhausted: true,
-            daily_limit_reached: false,
+            daily_limit_reached: true,
             next_review: None,
         }));
         view! {
@@ -2562,15 +2567,17 @@ async fn lesson_empty_deck_block_aligns_left() {
     });
     tick().await;
 
-    let block = wrapper
-        .query_selector("[data-testid=\"lesson-empty-deck-block\"]")
-        .unwrap()
-        .expect("deck-exhausted block must render for this diagnosis");
-    let class = block.get_attribute("class").unwrap_or_default();
-    assert!(
-        class.contains("items-start") && !class.contains("items-center"),
-        "deck block must align on the left axis; got class: {class}"
-    );
+    for test_id in ["lesson-empty-deck-block", "lesson-empty-limit-block"] {
+        let block = wrapper
+            .query_selector(&format!("[data-testid=\"{test_id}\"]"))
+            .unwrap()
+            .unwrap_or_else(|| panic!("{test_id} must render for this diagnosis"));
+        let class = block.get_attribute("class").unwrap_or_default();
+        assert!(
+            class.contains("items-start") && !class.contains("items-center"),
+            "{test_id} must align on the left axis; got class: {class}"
+        );
+    }
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -5390,6 +5397,89 @@ mod acquaintance_presentation {
         card_type: origa::domain::CardType,
     ) -> origa::domain::AcquaintanceHand {
         origa::domain::AcquaintanceHand::new(vec![(card_id, card_type)]).unwrap()
+    }
+
+    /// Slide content is vertically centered inside the fixed lesson
+    /// rectangle (uwuwu#2564 phase 1, ADR-029/031 proportions stay):
+    /// the training wrapper carries the centering classes.
+    #[wasm_bindgen_test]
+    async fn training_slide_content_is_vertically_centered() {
+        // Arrange
+        let ctx = acq_context(AcquaintanceStage::Training);
+        let card_id = Ulid::new();
+        ctx.state.update(|state| {
+            state.hand = Some(hand_of(card_id, origa::domain::CardType::Vocabulary))
+        });
+        ctx.slides.set(vec![AcquaintanceSlideData::Vocabulary {
+            card_id,
+            word: "私".to_string(),
+            pos_label: None,
+            translations: vec!["я".to_string()],
+        }]);
+
+        let wrapper = create_wrapper();
+        let c2 = ctx.clone();
+        mount_with_i18n(&wrapper, move || {
+            provide_context(c2.clone());
+            view! { <div><AcquaintanceHeaderStrip /><AcquaintanceView /></div> }.into_any()
+        });
+        tick().await;
+
+        // Assert
+        let training = wrapper
+            .query_selector("[data-testid=\"acquaintance-training\"]")
+            .unwrap()
+            .expect("training body must render");
+        let inner = training
+            .first_element_child()
+            .expect("training body must hold the centering wrapper");
+        let class = inner.get_attribute("class").unwrap_or_default();
+        assert!(
+            class.contains("justify-center") && class.contains("flex-col"),
+            "training slide wrapper must center content vertically; got class: {class}"
+        );
+    }
+
+    /// Same centering on the presentation (acquaintance) path: the
+    /// slide wrapper inside [data-testid=acquaintance-slide] carries
+    /// the centering classes (uwuwu#2564 phase 1).
+    #[wasm_bindgen_test]
+    async fn presentation_slide_content_is_vertically_centered() {
+        // Arrange
+        let ctx = acq_context(AcquaintanceStage::Presentation);
+        let card_id = Ulid::new();
+        ctx.state.update(|state| {
+            state.hand = Some(hand_of(card_id, origa::domain::CardType::Vocabulary))
+        });
+        ctx.slides.set(vec![AcquaintanceSlideData::Vocabulary {
+            card_id,
+            word: "私".to_string(),
+            pos_label: None,
+            translations: vec!["я".to_string()],
+        }]);
+
+        let wrapper = create_wrapper();
+        let c2 = ctx.clone();
+        mount_with_i18n(&wrapper, move || {
+            provide_context(c2.clone());
+            view! { <div><AcquaintanceHeaderStrip /><AcquaintanceView /></div> }.into_any()
+        });
+        tick().await;
+
+        // Assert
+        let slide = wrapper
+            .query_selector("[data-testid=\"acquaintance-slide\"]")
+            .unwrap()
+            .expect("presentation slide must render");
+        let inner = slide
+            .query_selector(":scope > div")
+            .unwrap()
+            .expect("slide must hold the centering wrapper");
+        let class = inner.get_attribute("class").unwrap_or_default();
+        assert!(
+            class.contains("justify-center") && class.contains("flex-col"),
+            "presentation slide wrapper must center content vertically; got class: {class}"
+        );
     }
 
     #[wasm_bindgen_test]

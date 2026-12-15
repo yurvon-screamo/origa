@@ -211,23 +211,24 @@ async fn vocabulary_card_status_row_aligns_left() {
         .query_selector("[data-testid=\"words-card-item\"]")
         .unwrap()
         .unwrap();
-    let rows = item.query_selector_all("div").unwrap();
-    let mut found = false;
-    for i in 0..rows.length() {
-        let Some(el) = rows
-            .get(i)
-            .and_then(|n| n.dyn_into::<web_sys::Element>().ok())
-        else {
-            continue;
-        };
-        let class = el.get_attribute("class").unwrap_or_default();
-        if class.contains("justify-start") && class.contains("w-full") {
-            found = true;
-        }
-    }
+    // The status row is the first block inside .word-card-content and
+    // the one carrying the status Tag — pin that row itself, not any
+    // justify-start div elsewhere in the card.
+    let content = item
+        .query_selector(".word-card-content")
+        .unwrap()
+        .expect("word card content must render");
+    let row = content
+        .first_element_child()
+        .expect("word card content must start with the status row");
+    let class = row.get_attribute("class").unwrap_or_default();
     assert!(
-        found,
-        "the status badge row must carry justify-start (left edge)"
+        row.query_selector(".tag").unwrap().is_some(),
+        "the first content row must carry the status tag; got class: {class}"
+    );
+    assert!(
+        class.contains("justify-start") && class.contains("w-full"),
+        "the status badge row must carry justify-start (left edge); got class: {class}"
     );
 }
 

@@ -16,9 +16,11 @@ wasm_bindgen_test_configure!(run_in_browser);
 // GrammarDetailHeroCard hero order (uwuwu#2564 phase 1)
 // ═══════════════════════════════════════════════════════════════════════
 
-/// The hero shows the pattern form first and the short description
-/// below it on every viewport (the sanctioned mobile order); the
-/// description must not precede the form again.
+/// The desktop hero card shows the pattern form first and the short
+/// description below it (the sanctioned mobile order, pinned here on
+/// GrammarDetailHeroCard only — the mobile hero is separate inline
+/// markup in grammar_detail.rs and is covered by frames, not this
+/// test); the description must not precede the form again.
 #[wasm_bindgen_test]
 async fn grammar_hero_form_precedes_meaning() {
     let wrapper = create_wrapper();
