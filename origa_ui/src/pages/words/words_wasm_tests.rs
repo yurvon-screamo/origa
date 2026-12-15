@@ -184,6 +184,54 @@ async fn vocabulary_card_item_renders_word_and_answer() {
     );
 }
 
+/// The word-card status badge sits on the left edge in its own row
+/// (uwuwu#2564 phase 1), not pushed to the right with a void beside it.
+#[wasm_bindgen_test]
+async fn vocabulary_card_status_row_aligns_left() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        let card = reversed_study_card("ねこ");
+        view! {
+            <VocabularyCardItem
+                study_card=card
+                native_language=Signal::from(origa::domain::NativeLanguage::Russian)
+                known_kanji=HashSet::new()
+                on_open_detail_cb=Callback::new(|_| ())
+                on_toggle_favorite=Callback::new(|_| ())
+                on_mark_as_known=Callback::new(|_| ())
+                on_delete=Callback::new(|_| ())
+                is_deleting=Signal::from(false)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let item = wrapper
+        .query_selector("[data-testid=\"words-card-item\"]")
+        .unwrap()
+        .unwrap();
+    // The status row is the first block inside .word-card-content and
+    // the one carrying the status Tag — pin that row itself, not any
+    // justify-start div elsewhere in the card.
+    let content = item
+        .query_selector(".word-card-content")
+        .unwrap()
+        .expect("word card content must render");
+    let row = content
+        .first_element_child()
+        .expect("word card content must start with the status row");
+    let class = row.get_attribute("class").unwrap_or_default();
+    assert!(
+        row.query_selector(".tag").unwrap().is_some(),
+        "the first content row must carry the status tag; got class: {class}"
+    );
+    assert!(
+        class.contains("justify-start") && class.contains("w-full"),
+        "the status badge row must carry justify-start (left edge); got class: {class}"
+    );
+}
+
 #[wasm_bindgen_test]
 async fn vocabulary_card_item_delete_opens_confirm_modal() {
     let wrapper = create_wrapper();

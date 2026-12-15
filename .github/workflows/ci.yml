@@ -4,13 +4,14 @@ on:
     pull_request:
         branches: [master]
     push:
+        branches: [master]
         tags:
             - "v*.*.*"
     workflow_dispatch:
 
 concurrency:
     group: ci-${{ github.ref }}
-    cancel-in-progress: true
+    cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 env:
     CARGO_TERM_COLOR: always
@@ -39,10 +40,30 @@ permissions:
 # dorny/paths-filter, SHA-pinned) and turns them into per-job `run_*`
 # flags. Filtered jobs skip themselves with
 # `if: needs.changes.outputs.run_<job> == 'true'`.
-# Non-PR events (release tags, workflow_dispatch) force every run_* to
-# true — the release pipeline is always a full run. Exception:
-# run_macos_check and run_ios_check carry the dependabot actor clause and
-# can be false on non-PR events too.
+# Non-PR events (release tags, workflow_dispatch, push to master) force
+# every run_* to true — the release pipeline is always a full run.
+# Exception: run_macos_check and run_ios_check carry the dependabot actor
+# clause and can be false on non-PR events too.
+#
+# Master validation (uwuwu#2527, compensation for the uwuwu#2468 stale-base
+# automerge relaxation): every push to master runs the full matrix, so a
+# clean-textual but broken merge is caught on master itself. Concurrency
+# therefore never cancels a running master run (cancel-in-progress is
+# false for refs/heads/master): a pending master run is replaced by the
+# next push, so the current tip always reaches a verdict, while an
+# intermediate SHA superseded by a burst of merges may not get one —
+# this narrowing of "verdict per merge" to the tip is the sanctioned
+# semantics (owner, 2026-12-15). PR and tag refs keep cancelling the
+# running run on a new push, exactly as before. (`queue: max` cannot
+# express this: GitHub rejects it combined with any cancel-in-progress
+# key that is not a literal false — verified live on PR #1177.)
+# Examiner is PR-only by design and legally skipped on push (run_examiner
+# false; the gate passes it); the documentation contour on master is
+# covered by documentation.yml. The ci-internal builds (build-tauri,
+# build-macos, docker builds with push: false, android-smoke) run as part
+# of this validation, exactly as on tags and workflow_dispatch today —
+# only the separate tauri.yml / docker.yml release workflows stay
+# tag-only and are not triggered by a master push.
 #
 # Invariants — violate these and CI silently rots:
 # 1. CI Gate: a `skipped` result is legal ONLY when the job's run_* flag

@@ -238,7 +238,7 @@ pub fn LessonCompleteScreen(is_completed: RwSignal<bool>, review_count: usize) -
         <ToastContainer toasts=toasts duration_ms=5000 />
 
         <div data-testid="lesson-complete-screen" class="flex-1 flex flex-col justify-center text-center py-8">
-            <Card class=Signal::derive(|| "p-6 mb-6".to_string())>
+            <Card class=Signal::derive(|| "p-6 mb-6 w-full max-w-xl mx-auto".to_string())>
                 <div class="grid grid-cols-1 gap-4" data-testid="lesson-complete-stats">
                     <div>
                         <Text size=TextSize::Small variant=TypographyVariant::Muted uppercase=true>
