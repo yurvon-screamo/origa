@@ -182,6 +182,7 @@ the entry point:
 npm run shots -- list                                    # the catalog of screens
 npm run shots -- capture --scenario home --label issue-808 [--upload]
 npm run shots -- gen-inventory                            # regenerate inventory.generated.ts from documentation/inventory.toml
+npm run shots -- drop-published --frame <key>[,<key>...]  # proof prologue: drop stale published links before the anchor
 npm run shots -- coverage                                # inventory rows: covered / gap / excluded
 npm run shots -- coverage --run /tmp/opencode/shots/<label>  # compare frames with the manifest
 
@@ -191,6 +192,23 @@ npm run shots -- store --out /tmp/opencode/shots/<label>  # local one-off only; 
 A PR that changes the interface captures against a base and writes a proof:
 `npm run shots -- capture --scenario home,... --label store-refresh --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`.
 The harness pins `Date.prototype.getHours` and the displayed user name so the greeting does not vary between runs; the wall clock itself is untouched, so due dates still work. Pixels are compared with the tracked frames by their digest without the `origa-proof` chunk: only changed frames are rewritten in the documentation contour, the rest stay byte-for-byte. A second run with the same `--base`/`--proof` merges verdicts into one file. The gate contract lives in `docs/store-screenshots/README.md`.
+
+**Two-phase published links in a proof PR (uwuwu#2555).** The proof anchors
+at the HEAD of the capture run (`captureCommit`), and `inventory.toml` plus
+its projection are capture inputs of every store slot. A published-link
+change committed after the anchor therefore repaints every unchanged slot
+in the reproducibility diff, even when no pixel moved. The order is two
+phases: first the prologue — `drop-published` drops the stale published
+links of the frames that will change, and one commit carries
+`inventory.toml` with the regenerated projection, all before the anchor;
+then the proof round without `--upload` on that HEAD, during which the
+inventory does not move. The capture itself refuses before any write when
+the working inventory differs from its blob at `captureCommit`, when the
+projection is out of sync with the inventory, or when the round would
+still rewrite the inventory (a stale link left in place, or `--upload` in
+proof mode); each refusal names the frames and the cure. A plain capture
+after the proof anchor restores published links and breaks the anchor the
+same way: run it before the prologue, or not at all in a proof PR.
 
 **Short-height viewport (`mobile-short`, 390x400).** The `desktop`/`mobile`
 pair stays the default obligation of every inventory row (ADR-073); the
@@ -267,7 +285,10 @@ Upload facts follow one rule: `capture` without `--upload` replaces a stale
 published link in `documentation/inventory.toml` (drops it) when the new
 pixels differ — the contour must not advertise a picture the repository no
 longer holds. Publishing (`--upload`) writes the frame, its link and the
-regenerated projection together as one `gen-inventory` step.
+regenerated projection together as one `gen-inventory` step. In a proof PR
+that drop is the prologue above, performed by `drop-published` and committed
+before the anchor; the proof round never performs it mid-run, and plain
+captures in the same PR restore the links only before the prologue.
 
 `--run` читает печать `origa-proof` (commit/screen) из байтов PNG и сверяет её с HEAD чекаута по родству и между кадрами; поле `commit` манифеста информационное. Кадр без печати, с расходящимся sha256 или отрицательная запись (пустой `file`, маркер не установился) красный. Каждый `sink.shot(name, { marker })` обязан назвать test-id (или `css=`-селектор): синк ждёт сплеш detached и маркер видимым с порогом 0.8×min(бокс, вьюпорт), снимает с `animations: "disabled"`. Гейт не читает маркер напрямую — только отрицательную запись. Печать не защищает от перепечатки PNG; `--base-url`/dist печатают HEAD чекаута, а не снятый бандл.
 
