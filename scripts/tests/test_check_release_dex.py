@@ -437,10 +437,19 @@ def _block_after(blocks: list[tuple[str, int, str]], name: str, after: int = -1)
 
 
 def _squashed(body: str) -> str:
-    # Expression braces and every whitespace run removed: neutralization
-    # spelled ${{always()}}, ${{ !cancelled() }} or with stray spaces
+    # Expression braces and every whitespace run removed, case folded
+    # (GitHub Actions function names are case-insensitive): neutralization
+    # spelled ${{Always()}}, ${{ !cancelled() }} or with stray spaces
     # collapses onto the same substring a canonical spelling produces.
-    return "".join(body.replace("${{", "").replace("}}", "").split())
+    return "".join(body.replace("${{", "").replace("}}", "").split()).lower()
+
+
+def _if_lines(body: str) -> list[str]:
+    # Every `if:` key line of the block, stripped: exact-equality pins
+    # over this list leave no room for a swapped condition.
+    return [
+        line.strip() for line in body.splitlines() if line.strip().startswith("if:")
+    ]
 
 
 def _run_payload(body: str) -> str:
@@ -491,11 +500,19 @@ def test_dex_steps_guard_the_uploads() -> None:
         blocks, "Upload Android APK", after=apk_dex_start
     )
     assert apk_dex_start < apk_upload_start
+    # Whitelist posture on the APK side: neither block carries an if:
+    # key at all in the current workflow, so the key is banned whole —
+    # any condition needing a status function (always(), failure(),
+    # !success(), !cancelled(), in any spelling or case) is a
+    # publish-around-the-red-check by construction.
     for body in (apk_dex, apk_upload):
         squashed = _squashed(body)
+        assert "if:" not in squashed
         assert "continue-on-error" not in squashed
         assert "always()" not in squashed
         assert "!cancelled()" not in squashed
+        assert "failure()" not in squashed
+        assert "!success()" not in squashed
     assert _run_payload(apk_dex) == (
         "python3 tauri/scripts/check_release_dex.py"
         " tauri/gen/android/app/build/outputs/apk/origa.apk"
@@ -509,12 +526,15 @@ def test_dex_steps_guard_the_uploads() -> None:
     )
     assert aab_dex_start < aab_upload_start
     assert "id: check-aab-dex" in aab_dex
-    assert "if: steps.rename-aab.outcome == 'success'" in aab_dex
+    assert _if_lines(aab_dex) == ["if: steps.rename-aab.outcome == 'success'"]
+    assert _if_lines(aab_upload) == ["if: steps.rename-aab.outcome == 'success'"]
     assert "continue-on-error: ${{ github.ref_type != 'tag' }}" in aab_dex
     for body in (aab_dex, aab_upload):
         squashed = _squashed(body)
         assert "always()" not in squashed
         assert "!cancelled()" not in squashed
+        assert "failure()" not in squashed
+        assert "!success()" not in squashed
     assert "continue-on-error: ${{ github.ref_type != 'tag' }}" in aab_upload
     assert _run_payload(aab_dex) == "\n".join(
         [
