@@ -1,5 +1,6 @@
 // daemon.test.ts — тесты чистых функций хаба (bun test)
 import { test, expect } from "bun:test"
+import { toTelegramHTML } from "md-to-telegram"
 import { renderRun, mentionsIn, plainChunks, type Name } from "./daemon.ts"
 
 const roster: Name[] = ["mk", "pm", "se", "vn", "gt"]
@@ -87,6 +88,16 @@ test("plainChunks: суррогатная пара на границе не рв
       if (isLow) expect(c.charCodeAt(i - 1) <= 0xdbff).toBe(true)  // перед младшим — старший
     }
   }
+})
+
+test("toTelegramHTML: инлайн-математика вырезается в removed, окружающий текст сохранён", () => {
+  // katex форсится overrides в package.json хаба (>=0.18.2 <0.19, GHSA-238p-pmpm-9mq7)
+  // поверх диапазона micromark-extension-math — путь обязан жить на форсированной версии
+  const result = toTelegramHTML("before $x^2 + y^2 = z^2$ after")
+  expect(result.text).toBe("before  after")
+  expect(result.removed).toEqual([
+    expect.objectContaining({ kind: "math", value: "x^2 + y^2 = z^2" }),
+  ])
 })
 
 test("mentionsIn: имена агентов с regex-метасимволами не ломают матчинг", () => {
