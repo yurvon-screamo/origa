@@ -100,20 +100,58 @@ const setupBunPin = (marker: string): { pin: string; version: string } => {
   return { pin: uses[1], version: uses[2] };
 };
 
-/** Run the extracted step body with a stub `bun` exiting `bunExit`. */
+/**
+ * The `ci` component block of the `changes` job path filter: from
+ * its key (22-space indent, the only such key in ci.yml) to the next
+ * key at the same indent or the end of the filter list. Position
+ * alone is not enough — the hub line must belong to `ci`, because
+ * only `ci` feeds the run_ci flag the audit steps trigger on.
+ */
+const ciComponentBlock = (): string => {
+  const lines = ciYml.split("\n");
+  const keyAt = lines.findIndex((line) => /^ {22}ci:$/.test(line));
+  assert.ok(keyAt >= 0, "ci component went missing from the changes filter");
+  let end = lines.length;
+  for (let i = keyAt + 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.trim() === "") continue;
+    const indent = line.length - line.trimStart().length;
+    if (indent < 26) {
+      end = i;
+      break;
+    }
+  }
+  return lines.slice(keyAt, end).join("\n");
+};
+
+/**
+ * Run the extracted step body with a stub `bun` exiting `bunExit`.
+ * The stub records its argv: asserting the exit-code behaviour is
+ * not enough, the step must actually invoke `bun audit` — a body
+ * running any other subcommand stays green on a red advisory.
+ */
 const runAuditStep = (
   bunExit: number,
-): { status: number | null; stdout: string } => {
+): { status: number | null; stdout: string; argv: string } => {
   const dir = mkdtempSync(join(tmpdir(), "hub-bun-audit-gate-"));
   try {
     const stub = join(dir, "bun");
-    writeFileSync(stub, `#!/bin/sh\nexit ${bunExit}\n`);
+    writeFileSync(
+      stub,
+      `#!/bin/sh\nprintf '%s' "$*" > "$(dirname "$0")/argv.txt"\nexit ${bunExit}\n`,
+    );
     chmodSync(stub, 0o755);
     const run = spawnSync("bash", ["-c", auditStepBody(lintJob())], {
       encoding: "utf8",
       env: { ...process.env, PATH: `${dir}:${process.env.PATH ?? ""}` },
     });
-    return { status: run.status, stdout: run.stdout ?? "" };
+    let argv = "";
+    try {
+      argv = readFileSync(join(dir, "argv.txt"), "utf8");
+    } catch {
+      argv = "";
+    }
+    return { status: run.status, stdout: run.stdout ?? "", argv };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -167,12 +205,15 @@ test("lint job audits the marketing hub bun.lock after checkout, gated on run_ci
   // run_ci flag above never fires on a hub-only PR (the root
   // `.opencode/**` pattern does not match `marketing/.opencode`), so
   // the gate would be dead exactly where it matters. The line must
-  // sit in the changes job, before the lint job definition.
-  const filterAt = ciYml.search(/^\s*- marketing\/\.opencode\/hub\/\*\*$/m);
-  assert.ok(filterAt >= 0, "ci filter lost the marketing hub line");
+  // sit inside the `ci` component block itself — the same line under
+  // e2e would keep this very test running (via e2e-matrix-guard)
+  // while run_ci stayed false and the audit step never executed.
+  const ciBlock = ciComponentBlock();
   assert.ok(
-    filterAt < ciYml.indexOf("\n    lint:\n"),
-    "marketing hub filter line must live in the changes job (before lint)",
+    ciBlock
+      .split("\n")
+      .some((line) => line.trim() === "- marketing/.opencode/hub/**"),
+    "ci component lost the marketing hub filter line",
   );
 });
 
@@ -215,6 +256,7 @@ test("marketing hub audit step passes when bun audit exits 0", (t) => {
     return;
   }
   const run = runAuditStep(0);
+  assert.equal(run.argv, "audit", "audit step must invoke exactly `bun audit`");
   assert.equal(run.status, 0, run.stdout);
 });
 
@@ -228,6 +270,7 @@ test("marketing hub audit step fails closed when bun audit exits non-zero", (t) 
     return;
   }
   const run = runAuditStep(1);
+  assert.equal(run.argv, "audit", "audit step must invoke exactly `bun audit`");
   assert.notEqual(run.status, 0, "a red bun audit must fail the step");
   assert.ok(
     run.stdout.includes("::error::"),
