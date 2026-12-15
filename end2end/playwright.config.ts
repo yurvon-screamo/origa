@@ -99,7 +99,11 @@ export default defineConfig({
             // silent reuse would test a foreign bundle. The harness fails
             // the run instead (the port trio is deterministic per checkout).
             reuseExistingServer: false,
-            timeout: 30000,
+            // Startup budget only (not a scenario budget): under a
+            // 2-core pin `npx serve` cold-start measured ~25 s to bind
+            // (uwuwu#2594 S1 probe), which races the old 30 s ceiling
+            // and fails the run before any scenario executes.
+            timeout: 120000,
           },
         ]
       : []),
