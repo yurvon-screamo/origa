@@ -10,8 +10,8 @@ use leptos::task::spawn_local;
 use leptos::wasm_bindgen::JsCast;
 use leptos_use::use_event_listener;
 use origa::domain::{
-    NativeLanguage, PartOfSpeech, TokenTranslation, hiragana_to_katakana, katakana_to_hiragana,
-    lookup_precomputed, lookup_tokens_translations, tokenize_text,
+    NativeLanguage, TokenTranslation, hiragana_to_katakana, katakana_to_hiragana,
+    lookup_precomputed, lookup_tokens_translations, token_has_popup, tokenize_text,
 };
 use origa::traits::UserRepository;
 
@@ -63,42 +63,6 @@ fn has_kanji(text: &str) -> bool {
             '\u{4E00}'..='\u{9FFF}' | '\u{3400}'..='\u{4DBF}' | '\u{F900}'..='\u{FAFF}'
         )
     })
-}
-
-/// Particles are excluded from `is_vocabulary_word()`, so their dictionary
-/// entries were unreachable. Only surfaces whose article is verified to be
-/// the particle's own sense are listed here: a bare `Particle` POS also covers
-/// homonyms (な as the copula, さ as a syllable name, い as a pronoun). Other
-/// surfaces keep the honest plain render.
-const VERIFIED_PARTICLE_SURFACES: &[&str] = &[
-    "は",
-    "が",
-    "を",
-    "に",
-    "で",
-    "と",
-    "の",
-    "か",
-    "よ",
-    "ね",
-    "も",
-    "から",
-    "まで",
-    "へ",
-    "や",
-    "けど",
-    "けれど",
-    "ので",
-    "のに",
-];
-
-fn token_has_popup(token: &TokenTranslation) -> bool {
-    if token.pos.is_vocabulary_word() || token.grammar_label.is_some() {
-        return true;
-    }
-    token.pos == PartOfSpeech::Particle
-        && VERIFIED_PARTICLE_SURFACES.contains(&token.surface_form.as_str())
-        && token.translation.is_some()
 }
 
 /// Terminal budget for the render-side dictionary wait (uwuwu#2250):
@@ -774,8 +738,8 @@ fn TokenPopup(
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
-    use super::{VERIFIED_PARTICLE_SURFACES, add_word_target, token_has_popup};
-    use origa::domain::{PartOfSpeech, TokenTranslation};
+    use super::{add_word_target, token_has_popup};
+    use origa::domain::{PartOfSpeech, TokenTranslation, VERIFIED_PARTICLE_SURFACES};
 
     fn token(pos: PartOfSpeech, surface: &str, base: &str, translation: &str) -> TokenTranslation {
         TokenTranslation {

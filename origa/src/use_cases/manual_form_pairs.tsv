@@ -77,7 +77,7 @@
 召す	目下	めした	n1	n2	dup
 各	下降	かこう	n1	n2	independent
 各	火口	かこう	n1	n2	independent
-富む	泊める	とめる	n1	n2	erow/no-translation
+富む	泊める	とめる	n1	n2	erow/creates-exact
 接ぐ	序で	ついで	n1	n2	independent
 故	蓋	ふた	n1	n2	independent
 果たす	果して	はたして	n1	n2	final-form/te
@@ -94,7 +94,7 @@
 福	更ける	ふける	n1	n2	independent
 継ぐ	序で	ついで	n1	n2	final-form/te
 荒らす	争う	あらそう	n1	n2	final-form/you
-説く	溶ける	とける	n1	n2	erow/no-translation
+説く	溶ける	とける	n1	n2	erow/creates-exact
 近付く	近付ける	ちかづける	n1	n2	independent
 返る	却って	かえって	n1	n2	final-form/te
 雌	目下	めした	n1	n2	independent
@@ -111,7 +111,7 @@
 合わす	合わせる	あわせる	n1	n3	independent
 始末	しまった	しまった	n1	n3	independent
 嬢	女王	じょおう	n1	n3	independent
-富む	留める	とめる	n1	n3	erow/no-translation
+富む	留める	とめる	n1	n3	erow/creates-exact
 尉	女王	じょおう	n1	n3	independent
 情	女王	じょおう	n1	n3	independent
 摘む	詰める	つめる	n1	n3	erow/no-translation
@@ -131,7 +131,7 @@
 福	不幸	ふこう	n1	n3	independent
 策	避ける	さける	n1	n3	independent
 細工	最高	さいこう	n1	n3	independent
-説く	解ける	とける	n1	n3	erow/no-translation
+説く	解ける	とける	n1	n3	erow/creates-exact
 負う	終える	おえる	n1	n3	erow/no-translation
 負う	覆う	おおう	n1	n3	final-form/you
 負かす	任せる	まかせる	n1	n3	independent
@@ -141,7 +141,7 @@
 区	こう	こう	n1	n4	independent
 区	家内	かない	n1	n4	independent
 各	掛ける	かける	n1	n4	independent
-富む	止める	とめる	n1	n4	erow/no-translation
+富む	止める	とめる	n1	n4	erow/creates-exact
 封	増える	ふえる	n1	n4	independent
 接ぐ	都合	つごう	n1	n4	independent
 断つ	建てる	たてる	n1	n4	erow/no-translation
@@ -225,7 +225,7 @@
 次ぐ	序で	ついで	n2	n2	final-form/te
 汁	死体	したい	n2	n2	independent
 浮かぶ	浮かべる	うかべる	n2	n2	independent
-溶く	溶ける	とける	n2	n2	erow/no-translation
+溶く	溶ける	とける	n2	n2	erow/creates-exact
 澄む	すまない	すまない	n2	n2	dup
 澄む	相撲	すもう	n2	n2	final-form/you
 炙る	溢れる	あぶれる	n2	n2	erow/no-translation
@@ -246,7 +246,7 @@
 注す	誘う	さそう	n2	n3	dup
 湧く	分ける	わける	n2	n3	independent
 溜まる	たまらない	たまらない	n2	n3	dup
-溶く	解ける	とける	n2	n3	erow/no-translation
+溶く	解ける	とける	n2	n3	erow/creates-exact
 煎る	板	いた	n2	n3	final-form/ta
 積む	詰める	つめる	n2	n3	erow/no-translation
 突く	付ける	つける	n2	n3	erow/colliding-key
@@ -266,7 +266,7 @@
 焚く	焼ける	やける	n2	n4	independent
 煎る	以内	いない	n2	n4	final-form/nai
 片付く	片付ける	かたづける	n2	n4	independent
-生る	慣れる	なれる	n2	n4	erow/no-translation
+生る	慣れる	なれる	n2	n4	erow/creates-exact
 発つ	建てる	たてる	n2	n4	erow/no-translation
 発つ	立てる	たてる	n2	n4	erow/no-translation
 突く	浸ける	つける	n2	n4	erow/colliding-key
@@ -319,7 +319,7 @@
 被る	気触れる	かぶれる	n3	n1	independent
 轢く	非行	ひこう	n3	n1	final-form/you
 酔う	依って	よって	n3	n1	final-form/te
-飼う	返る	かえる	n3	n1	erow/no-translation
+飼う	返る	かえる	n3	n1	erow/creates-exact
 刈る	枯れる	かれる	n3	n2	independent
 刈る	歌謡	かよう	n3	n2	final-form/you
 割る	破れる	われる	n3	n2	erow/colliding-key
@@ -336,9 +336,9 @@
 止す	寄せる	よせる	n3	n2	independent
 破る	破れる	われる	n3	n2	independent
 繋ぐ	繋げる	つなげる	n3	n2	independent
-解く	溶ける	とける	n3	n2	erow/no-translation
+解く	溶ける	とける	n3	n2	erow/creates-exact
 責める	せめて	せめて	n3	n2	final-form/te
-飼う	代える	かえる	n3	n2	erow/no-translation
+飼う	代える	かえる	n3	n2	erow/creates-exact
 飽きる	呆れる	あきれる	n3	n2	independent
 仕舞う	しまった	しまった	n3	n3	dup
 刈る	型	かた	n3	n3	final-form/ta
@@ -358,16 +358,16 @@
 或る	値	あたい	n3	n3	independent
 抜く	抜ける	ぬける	n3	n3	independent
 指す	誘う	さそう	n3	n3	dup
-振る	触れる	ふれる	n3	n3	erow/no-translation
+振る	触れる	ふれる	n3	n3	erow/creates-exact
 猿	扠	さて	n3	n3	independent
 王	終える	おえる	n3	n3	independent
 王	覆う	おおう	n3	n3	independent
-解く	解ける	とける	n3	n3	erow/no-translation
+解く	解ける	とける	n3	n3	erow/creates-exact
 轢く	飛行	ひこう	n3	n3	final-form/you
 追う	終える	おえる	n3	n3	erow/no-translation
 追う	覆う	おおう	n3	n3	final-form/you
-飼う	換える	かえる	n3	n3	erow/no-translation
-飼う	替える	かえる	n3	n3	erow/no-translation
+飼う	換える	かえる	n3	n3	erow/creates-exact
+飼う	替える	かえる	n3	n3	erow/creates-exact
 刈る	固い	かたい	n3	n4	final-form/tai
 刈る	家内	かない	n3	n4	final-form/nai
 刈る	通う	かよう	n3	n4	final-form/you
@@ -387,7 +387,7 @@
 経つ	立てる	たてる	n3	n4	erow/no-translation
 育つ	育てる	そだてる	n3	n4	independent
 贈る	遅れる	おくれる	n3	n4	independent
-飼う	変える	かえる	n3	n4	erow/no-translation
+飼う	変える	かえる	n3	n4	erow/creates-exact
 丸	又	また	n3	n5	independent
 刈る	方	かた	n3	n5	final-form/ta
 吐く	つける	つける	n3	n5	independent
@@ -398,7 +398,7 @@
 札	砂糖	さとう	n3	n5	independent
 無	もう	もう	n3	n5	independent
 詰める	冷たい	つめたい	n3	n5	final-form/tai
-飼う	帰る	かえる	n3	n5	erow/no-translation
+飼う	帰る	かえる	n3	n5	erow/creates-exact
 そう	添える	そえる	n4	n1	independent
 億	於	おいて	n4	n1	independent
 億	於いて	おいて	n4	n1	independent
@@ -422,8 +422,8 @@
 滑る	全て	すべて	n4	n3	final-form/te
 畳	女王	じょおう	n4	n3	independent
 絹	機能	きのう	n4	n3	independent
-進む	勧める	すすめる	n4	n3	erow/no-translation
-進む	進める	すすめる	n4	n3	erow/no-translation
+進む	勧める	すすめる	n4	n3	erow/creates-exact
+進む	進める	すすめる	n4	n3	erow/creates-exact
 付く	浸ける	つける	n4	n4	erow/colliding-key
 向かう	迎える	むかえる	n4	n4	independent
 塗る	ぬれる	ぬれる	n4	n4	erow/colliding-key
@@ -432,7 +432,7 @@
 続く	続ける	つづける	n4	n4	independent
 送る	遅れる	おくれる	n4	n4	independent
 釣る	連れる	つれる	n4	n4	erow/no-translation
-鳴る	慣れる	なれる	n4	n4	erow/no-translation
+鳴る	慣れる	なれる	n4	n4	erow/creates-exact
 付く	つける	つける	n4	n5	erow/colliding-key
 絹	昨日	きのう	n4	n5	independent
 はく	果ない	はかない	n5	n1	independent
@@ -441,7 +441,7 @@
 会う	相対	あいたい	n5	n1	final-form/tai
 住む	済まない	すまない	n5	n1	dup
 作る	繕う	つくろう	n5	n1	dup
-使う	仕える	つかえる	n5	n1	erow/no-translation
+使う	仕える	つかえる	n5	n1	erow/creates-exact
 勤める	努めて	つとめて	n5	n1	final-form/te
 取る	取っ手	とって	n5	n1	dup
 吸う	据える	すえる	n5	n1	erow/no-translation
@@ -451,7 +451,7 @@
 引く	非行	ひこう	n5	n1	final-form/you
 張る	果て	はて	n5	n1	final-form/te
 張る	機	はた	n5	n1	final-form/ta
-張る	腫れる	はれる	n5	n1	erow/no-translation
+張る	腫れる	はれる	n5	n1	erow/creates-exact
 押す	襲う	おそう	n5	n1	final-form/you
 持つ	以て	もって	n5	n1	dup
 撮る	取っ手	とって	n5	n1	final-form/te
@@ -476,7 +476,7 @@
 角	加工	かこう	n5	n1	independent
 角	賭ける	かける	n5	n1	independent
 角	駆ける	かける	n5	n1	independent
-買う	返る	かえる	n5	n1	erow/no-translation
+買う	返る	かえる	n5	n1	erow/creates-exact
 違う	違える	ちがえる	n5	n1	independent
 降る	下らない	くだらない	n5	n1	independent
 頭	取っ手	とって	n5	n1	independent
@@ -496,7 +496,7 @@
 行く	以降	いこう	n5	n2	dup
 角	下降	かこう	n5	n2	independent
 角	火口	かこう	n5	n2	independent
-買う	代える	かえる	n5	n2	erow/no-translation
+買う	代える	かえる	n5	n2	erow/creates-exact
 降る	くだらない	くだらない	n5	n2	independent
 ほう	吠える	ほえる	n5	n3	independent
 もう	燃える	もえる	n5	n3	independent
@@ -534,13 +534,13 @@
 聞く	気候	きこう	n5	n3	final-form/you
 要る	板	いた	n5	n3	final-form/ta
 角	欠ける	かける	n5	n3	independent
-買う	換える	かえる	n5	n3	erow/no-translation
-買う	替える	かえる	n5	n3	erow/no-translation
+買う	換える	かえる	n5	n3	erow/creates-exact
+買う	替える	かえる	n5	n3	erow/creates-exact
 閉まる	しまった	しまった	n5	n3	final-form/ta
 入る	以内	いない	n5	n4	independent
 分かる	別れる	わかれる	n5	n4	erow/no-translation
 居る	以内	いない	n5	n4	dup
-成る	慣れる	なれる	n5	n4	erow/no-translation
+成る	慣れる	なれる	n5	n4	erow/creates-exact
 昼	拾う	ひろう	n5	n4	independent
 書く	掛ける	かける	n5	n4	erow/colliding-key
 来る	呉れる	くれる	n5	n4	erow/colliding-key
@@ -550,7 +550,7 @@
 立つ	立てる	たてる	n5	n4	erow/no-translation
 要る	以内	いない	n5	n4	final-form/nai
 角	掛ける	かける	n5	n4	independent
-買う	変える	かえる	n5	n4	erow/no-translation
+買う	変える	かえる	n5	n4	erow/creates-exact
 並ぶ	並べる	ならべる	n5	n5	independent
 入る	入れる	いれる	n5	n5	independent
 入る	痛い	いたい	n5	n5	independent
@@ -560,7 +560,7 @@
 始める	初めて	はじめて	n5	n5	final-form/te
 居る	入れる	いれる	n5	n5	dup
 居る	痛い	いたい	n5	n5	dup
-張る	晴れる	はれる	n5	n5	erow/no-translation
+張る	晴れる	はれる	n5	n5	erow/creates-exact
 明く	開ける	あける	n5	n5	erow/colliding-key
 春	晴れる	はれる	n5	n5	independent
 書く	かける	かける	n5	n5	erow/colliding-key
@@ -571,4 +571,4 @@
 要る	入れる	いれる	n5	n5	erow/refused-with-deck/creates-on-empty/reading-mismatch
 要る	痛い	いたい	n5	n5	final-form/tai
 角	かける	かける	n5	n5	independent
-買う	帰る	かえる	n5	n5	erow/no-translation
+買う	帰る	かえる	n5	n5	erow/creates-exact
