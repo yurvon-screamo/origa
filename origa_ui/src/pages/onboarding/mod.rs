@@ -590,7 +590,7 @@ pub fn Onboarding() -> impl IntoView {
                                 <div>
                                     <Show when=move || !scoring_completed.get()>
                                         <Button
-                                            variant=ButtonVariant::Olive
+                                            variant=ButtonVariant::Default
                                             on_click=Callback::new(move |_: leptos::ev::MouseEvent| {
                                                 pending_scoring_action.set(Some(PendingAction::KnowAll));
                                                 confirm_modal_open.set(true);
