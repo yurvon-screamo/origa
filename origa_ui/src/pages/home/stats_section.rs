@@ -3,6 +3,7 @@
 
 use crate::i18n::{td_string, use_i18n};
 use leptos::prelude::*;
+use leptos_icons::Icon;
 
 #[component]
 pub fn StatsSection(
@@ -51,7 +52,7 @@ pub fn StatsSection(
                     }
                     aria-hidden="true"
                 >
-                    "▼"
+                    <Icon icon=icondata::LuChevronDown width="1em" height="1em" />
                 </span>
             </button>
 

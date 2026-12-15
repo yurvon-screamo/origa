@@ -1,5 +1,6 @@
 use crate::i18n::*;
 use leptos::prelude::*;
+use leptos_icons::Icon;
 
 /// The lesson «Подробнее / Свернуть» disclosure toggle: the centered mono
 /// text button with the muted underline style. The single home of the
@@ -26,10 +27,18 @@ pub(super) fn LessonDetailsToggle(
     view! {
         <div class="flex justify-center">
             <button
-                class="font-body text-sm text-[var(--fg-muted)] cursor-pointer hover:text-[var(--fg-black)] underline underline-offset-4 decoration-[var(--border-light)]"
+                class="font-body text-sm text-[var(--fg-muted)] cursor-pointer hover:text-[var(--fg-black)] underline underline-offset-4 decoration-[var(--border-light)] inline-flex items-center gap-1"
                 data-testid=test_id_val
+                aria-expanded=move || expanded.get().to_string()
                 on:click=move |_| expanded.update(|v| *v = !*v)
             >
+                <span
+                    class="inline-flex transition-transform"
+                    style=move || if expanded.get() { "transform: rotate(180deg);" } else { "transform: rotate(0deg);" }
+                    aria-hidden="true"
+                >
+                    <Icon icon=icondata::LuChevronDown width="1em" height="1em" />
+                </span>
                 {move || if expanded.get() { collapse_text.get() } else { more_text.get() }}
             </button>
         </div>

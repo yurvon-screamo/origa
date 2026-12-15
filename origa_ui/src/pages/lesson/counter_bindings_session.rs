@@ -30,6 +30,7 @@ use crate::i18n::*;
 use crate::ui_components::{AudioButtons, Button, ButtonVariant, Card, Tag};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
+use leptos_icons::Icon;
 use leptos_use::use_event_listener;
 use origa::dictionary::counters::counter_audio_path;
 use origa::domain::{Card, CounterBindingItem, Rating};
@@ -337,6 +338,13 @@ pub fn CounterBindingsSession(
                                 on_click=Callback::new(move |_| table_expanded.update(|v| *v = !*v))
                                 test_id=Signal::derive(|| "counter-binding-mutations-toggle".to_string())
                             >
+                                <span
+                                    class="inline-flex transition-transform"
+                                    style=move || if table_expanded.get() { "transform: rotate(180deg);" } else { "transform: rotate(0deg);" }
+                                    aria-hidden="true"
+                                >
+                                    <Icon icon=icondata::LuChevronDown width="1em" height="1em" />
+                                </span>
                                 {move || if table_expanded.get() { t!(i18n, common.collapse).into_any() } else { t!(i18n, common.expand).into_any() }}
                             </Button>
                         </div>

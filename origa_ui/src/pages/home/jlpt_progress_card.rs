@@ -2,6 +2,7 @@ use crate::i18n::{t, use_i18n};
 use crate::pages::home::category_grid::CategoryProgressGrid;
 use crate::ui_components::{Card, DisplayText, Tag, TagVariant, Text, TextSize};
 use leptos::prelude::*;
+use leptos_icons::Icon;
 use origa::domain::{JlptProgress, LevelProgressDetail};
 
 #[component]
@@ -123,7 +124,7 @@ fn CategoryDetailSection(
                     }
                     aria-hidden="true"
                 >
-                    "▼"
+                    <Icon icon=icondata::LuChevronDown width="1em" height="1em" />
                 </span>
             </button>
 

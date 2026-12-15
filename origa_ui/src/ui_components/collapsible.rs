@@ -2,6 +2,7 @@ use crate::i18n::{t, use_i18n};
 use crate::ui_components::{Button, ButtonSize, ButtonVariant};
 use leptos::ev::MouseEvent;
 use leptos::prelude::*;
+use leptos_icons::Icon;
 
 #[component]
 pub fn CollapsibleDescription(
@@ -53,6 +54,13 @@ pub fn CollapsibleDescription(
                             is_expanded.update(|v| *v = !*v);
                         })
                     >
+                        <span
+                            class="inline-flex transition-transform"
+                            style=move || if is_expanded.get() { "transform: rotate(180deg);" } else { "transform: rotate(0deg);" }
+                            aria-hidden="true"
+                        >
+                            <Icon icon=icondata::LuChevronDown width="1em" height="1em" />
+                        </span>
                         {move || if is_expanded.get() { t!(i18n, common.collapse).into_any() } else { t!(i18n, common.expand).into_any() }}
                     </Button>
                 </div>
