@@ -155,6 +155,22 @@ test("a fresh entry survives while an older one expires (branch B)", () => {
   );
 });
 
+test("a click on a nested child queues the ancestor umami element event", () => {
+  const h = harness();
+  const anchor = umamiElement("open_webapp");
+  // Real clicks land on the anchor's children (spans, badges); the queue
+  // must resolve the event name through closest(), not event.target itself.
+  const child: FakeElement = {
+    closest: (selector) => (selector === "[data-umami-event]" ? anchor : null),
+    getAttribute: () => null,
+  };
+  h.click(child);
+
+  h.installTracker();
+  h.tick();
+  assert.deepEqual(h.trackCalls, ["open_webapp"]);
+});
+
 test("clicks off umami elements are ignored", () => {
   const h = harness();
   h.click({ closest: () => null, getAttribute: () => null });

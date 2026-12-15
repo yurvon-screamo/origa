@@ -5,6 +5,8 @@ import type { Page, Route } from "@playwright/test";
 
 import {
   collectUmamiEvents,
+  formatUmamiDiagnostics,
+  pageDiagnostics,
   UmamiWaitTimeoutError,
   type UmamiEventCollector,
 } from "./analytics.ts";
@@ -119,4 +121,127 @@ test("forensic expiry rejects with lateArrivalMs null and settle is final", asyn
   await deliver("onboarding_complete");
   await delay(10);
   assert.equal(collector.events.length, 1);
+});
+
+test("waitForEvent settles only on its own event name, not on other beacons", async () => {
+  const { page, deliver } = fakePage();
+  const collector = await collectUmamiEvents(page);
+  let settled = false;
+  const wait = collector
+    .waitForEvent("onboarding_complete", { timeoutMs: 5_000 })
+    .then((event) => {
+      settled = true;
+      return event;
+    });
+
+  await deliver("onboarding_intro_start");
+  await delay(20);
+  assert.equal(settled, false, "an unrelated beacon must not settle the wait");
+
+  await deliver("onboarding_complete");
+  const event = await wait;
+  assert.equal(settled, true);
+  assert.equal(event.name, "onboarding_complete");
+});
+
+test("timeout snapshot lists the events that did arrive before the deadline", async () => {
+  const { page, deliver } = fakePage();
+  const collector = await collectUmamiEvents(page);
+  const wait = collector.waitForEvent("onboarding_complete", {
+    timeoutMs: 30,
+  });
+  await deliver("onboarding_intro_start");
+  await deliver("onboarding_scoring_start");
+  await assert.rejects(wait, (error: unknown) => {
+    assert.ok(error instanceof UmamiWaitTimeoutError);
+    assert.equal(error.snapshot.lateArrivalMs, null);
+    assert.deepEqual(error.snapshot.collected, [
+      "onboarding_intro_start",
+      "onboarding_scoring_start",
+    ]);
+    return true;
+  });
+});
+
+function pageWithSampler(
+  sampled: { trackerReadyAt: number | null; navigations: string } | Error,
+): Page {
+  return {
+    evaluate: async () => {
+      if (sampled instanceof Error) throw sampled;
+      return sampled;
+    },
+  } as unknown as Page;
+}
+
+test("pageDiagnostics merges sampler state with collector state", async () => {
+  const { page, deliver } = fakePage();
+  const collector = await collectUmamiEvents(page);
+  await deliver("onboarding_intro_start");
+  collector.flusherWarns.push("Umami: dropped 1 queued event(s)");
+  collector.failedRequests.push("https://x/script.js :: net::ERR_FAILED");
+
+  const diagnostics = await pageDiagnostics(
+    pageWithSampler({
+      trackerReadyAt: 1234.6,
+      navigations: "reload:/onboarding",
+    }),
+    collector,
+  );
+
+  assert.equal(diagnostics.trackerReadyAt, 1234.6);
+  assert.equal(diagnostics.navigations, "reload:/onboarding");
+  assert.deepEqual(
+    diagnostics.events.map((event) => event.name),
+    ["onboarding_intro_start"],
+  );
+  assert.equal(typeof diagnostics.events[0].arrivedAt, "number");
+  assert.deepEqual(diagnostics.flusherWarns, [
+    "Umami: dropped 1 queued event(s)",
+  ]);
+  assert.deepEqual(diagnostics.failedRequests, [
+    "https://x/script.js :: net::ERR_FAILED",
+  ]);
+});
+
+test("pageDiagnostics degrades to node-side state when the page is gone", async () => {
+  const { page, deliver } = fakePage();
+  const collector = await collectUmamiEvents(page);
+  await deliver("onboarding_intro_start");
+
+  // A closed/crashed page must not mask the wait failure being diagnosed.
+  const diagnostics = await pageDiagnostics(
+    pageWithSampler(new Error("Target closed")),
+    collector,
+  );
+
+  assert.equal(diagnostics.trackerReadyAt, null);
+  assert.equal(diagnostics.navigations, "");
+  assert.deepEqual(
+    diagnostics.events.map((event) => event.name),
+    ["onboarding_intro_start"],
+  );
+});
+
+test("formatUmamiDiagnostics renders stamps, warns and the never-ready marker", async () => {
+  const rendered = formatUmamiDiagnostics({
+    events: [{ name: "onboarding_complete", arrivedAt: 1_700_000_000_123 }],
+    trackerReadyAt: null,
+    flusherWarns: ["Umami: dropped 2 queued event(s)"],
+    failedRequests: [],
+    navigations: "reload:/onboarding",
+  });
+  assert.ok(rendered.includes("onboarding_complete@1700000000123"), rendered);
+  assert.ok(rendered.includes("trackerReadyAt=never"), rendered);
+  assert.ok(rendered.includes("Umami: dropped 2 queued event(s)"), rendered);
+  assert.ok(rendered.includes("reload:/onboarding"), rendered);
+
+  const ready = formatUmamiDiagnostics({
+    events: [],
+    trackerReadyAt: 1234.6,
+    flusherWarns: [],
+    failedRequests: [],
+    navigations: "",
+  });
+  assert.ok(ready.includes("trackerReadyAt=1235"), ready);
 });
