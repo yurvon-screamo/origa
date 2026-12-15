@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "ac09f99a758a128b51512e95bbf880c7f9a47db5",
-  "baseCommit": "4ea23f989719cefc240be3d3e13d98cd11706900",
-  "capturedAt": "2026-12-15T01:24:23.150Z",
+  "captureCommit": "c57d79947d1a2ad64e11d148f9c6791c0c8ff473",
+  "baseCommit": "335e2ecd2b1380e840ee03d0aa66ed8e4ab8064d",
+  "capturedAt": "2026-12-15T04:08:31.601Z",
   "frames": {
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": false,
@@ -23,18 +23,18 @@
     },
     "home--home--desktop--ru-RU": {
       "changed": false,
-      "pixelDigest": "9365e768bd3471fa853b07f4d4c86999cbf6ad23aff20ee0f6e47e8c887a9629"
+      "pixelDigest": "49bb80d1be2b1e0f6cb960e62cec06647b487e0cfe8383b906d1ad581040e4d7"
     },
     "home--home--mobile--ru-RU": {
       "changed": false,
-      "pixelDigest": "e1869808abad427fdbb9b10c9696b0b6c60e233ed65b6a4c68de53c4a7336884"
+      "pixelDigest": "e0cfee343cee1464abd81259b274fb6d2ce1a5c4fd015df6028f9648b8a73c35"
     },
     "kanji--kanji-add-drawer--desktop--ru-RU": {
       "changed": false,
       "pixelDigest": "479f9aaf9195bb73500a6c15cef39cf7f7c7c71834d60d9787e219548db3aafa"
     },
     "kanji--kanji-add-drawer--mobile--ru-RU": {
-      "changed": false,
+      "changed": true,
       "pixelDigest": "d1f33c1981ba9f2ff2b6df542a349da9adda95697cf6dce4f5fc3f137c6f79dc"
     },
     "kanji--kanji-detail-overview--mobile--ru-RU": {
@@ -79,11 +79,11 @@
     },
     "lesson-reading-quiz--quiz-question--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "676f9be71bd84a9949bbd7718fe3a0bba5abb7e30c6b422fdf080f1e5892711d"
+      "pixelDigest": "16b796af18636ae21b54a9ee2bf151ab6bf2511ba135a3ecff8b00c33871ca0f"
     },
     "lesson-reading-quiz--quiz-question--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "dd20ebdc4b72ce6182b6eb02c5b77b9b77368abcedfcad544ca18b03e82dfac1"
+      "pixelDigest": "2c1e95484047a75d514b7787dbb21875d6afa43794001f831ba8c964163eaf7d"
     },
     "lesson-reading-quiz--writing-card--desktop--ru-RU": {
       "changed": true,
@@ -158,7 +158,7 @@
       "pixelDigest": "2681ab8a4772c0d999ea7fbae527786f8d1163e4a070a25647774271189224a6"
     },
     "sets--sets-list--desktop--ru-RU": {
-      "changed": false,
+      "changed": true,
       "pixelDigest": "aed2f139a325e93e0fb12de3d1ffaffc3cb30b0451fabebbfb2dd7b7dcb239e7"
     },
     "sets--sets-list--mobile--ru-RU": {
