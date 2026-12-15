@@ -11,7 +11,9 @@ pub use precomputed::{
     lookup_precomputed, owned_precomputed_entries_len, reset_precomputed_store,
     tokenize_call_count,
 };
-pub use translation::{TokenTranslation, lookup_tokens_translations};
+pub use translation::{
+    TokenTranslation, VERIFIED_PARTICLE_SURFACES, lookup_tokens_translations, token_has_popup,
+};
 
 use crate::domain::{JapaneseChar, OrigaError, hiragana_to_katakana};
 
