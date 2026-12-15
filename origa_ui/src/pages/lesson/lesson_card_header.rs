@@ -24,7 +24,7 @@ fn header_audio_visible(card_type: CardType) -> bool {
     !matches!(card_type, CardType::Kanji | CardType::Counter)
 }
 
-/// Bundled audio props for the tags row.
+/// Bundled audio props for the in-card header-audio slot.
 #[derive(Clone)]
 pub struct CardHeaderAudio {
     pub card_type: CardType,
@@ -106,7 +106,8 @@ pub fn LessonCardTags(
 }
 
 /// Tags row for quiz-type cards (quiz, yesno, phrase) — includes the
-/// quiz variant tag (Meaning/Reading/Grammar) and optional audio.
+/// quiz variant tag (Meaning/Reading/Grammar). Header audio renders
+/// in the shell slot, not here (#2647 slice 9).
 #[component]
 pub fn LessonCardTagsQuiz(
     card_type: CardType,

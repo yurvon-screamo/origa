@@ -1600,42 +1600,6 @@ button .kbd-hint {
   background: var(--bg-aged);
 }
 
-.accordion-icon {
-  width: 20px;
-  height: 20px;
-  position: relative;
-  flex-shrink: 0;
-}
-
-.accordion-icon::before,
-.accordion-icon::after {
-  content: "";
-  position: absolute;
-  background: var(--fg-black);
-  transition:
-    transform var(--anima-duration-slow) var(--anima-ease-paper),
-    opacity var(--anima-duration-slow) var(--anima-ease-paper);
-}
-
-.accordion-icon::before {
-  width: 100%;
-  height: 1px;
-  top: 50%;
-  transform: translateY(-50%);
-}
-
-.accordion-icon::after {
-  width: 1px;
-  height: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-.accordion-item.active .accordion-icon::after {
-  transform: translateX(-50%) rotate(90deg);
-  opacity: 0;
-}
-
 .accordion-content {
   max-height: 0;
   overflow: hidden;
