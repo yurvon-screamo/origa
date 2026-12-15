@@ -13,7 +13,8 @@ Checks (ERROR = blocking):
   slop      : emoji anywhere (data must be render-neutral), simplified-Chinese
               characters outside JIS X 0213 + allowlist
   format    : examples must be fenced code blocks; how_to_form must contain a
-              table or code fence
+              table or code fence; bold lead in explanation glued to following
+              text by a single newline (no blank-line separator)
   integrity : related_patterns.rule_id must resolve inside the corpus;
               relation enum values; nuances must have >=1 mistake or note
   titles    : per-language uniqueness (dup_key preserves qualifiers — see
@@ -71,6 +72,16 @@ EMOJI_RE = re.compile(
     "\U0000200d"  # ZWJ
     "\U000020e3"  # combining enclosing keycap
     "]"
+)
+
+# Bold lead at the start of a line (leading indent allowed) glued to the
+# following text by a single newline instead of a blank-line separator —
+# regression guard for the #2585 content pass (its NFT-1). Run-in leads
+# ("**Lead**: text", "**Lead:** text") sit on the same line and stay clean,
+# as do a blank/whitespace-only separator line and an empty tail.
+BOLD_LEAD_GLUED_RE = re.compile(
+    r"^[ \t]*\*\*(?=[^*\r\n]*\S)([^*\r\n]+)\*\*\r?\n(?=[ \t]*\S)",
+    re.MULTILINE,
 )
 
 # Characters outside JIS X 0213 that legitimately appear in grammar content.
@@ -190,6 +201,7 @@ def validate_rule(
 
         validate_nuances(c.get("nuances"), loc, report)
         validate_warnings(c.get("warnings"), loc, report)
+        validate_bold_leads(c.get("explanation"), loc, report)
         validate_related_patterns(c.get("related_patterns"), loc, report)
         lint_text_fields(c, loc, report)
 
@@ -241,6 +253,20 @@ def validate_warnings(warnings: object, loc: str, report: Report) -> None:
         not isinstance(w, str) or not w.strip() for w in warnings
     ):
         report.error(loc, "warnings must be a list of non-empty strings")
+
+
+def validate_bold_leads(explanation: object, loc: str, report: Report) -> None:
+    if not isinstance(explanation, str):
+        return  # non-string is already an ERROR in the required-fields loop
+    for match in BOLD_LEAD_GLUED_RE.finditer(explanation):
+        lead = match.group(1)
+        if not lead.strip():
+            continue
+        report.error(
+            loc,
+            f"bold lead {lead!r} in 'explanation' is glued to the following "
+            f"text by a single newline - separate it with a blank line (#2585)",
+        )
 
 
 def validate_related_patterns(related: object, loc: str, report: Report) -> None:
