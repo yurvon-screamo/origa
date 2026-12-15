@@ -41,7 +41,7 @@ async fn words_header_renders_title_and_actions() {
     let wrapper = create_wrapper();
     let _mount = mount_with_router_and_stores(&wrapper, None, || {
         let refresh = RwSignal::new(0u32);
-        view! { <WordsHeader refresh_trigger=refresh /> }.into_any()
+        view! { <WordsHeader refresh_trigger=refresh add_modal_open=RwSignal::new(false) /> }.into_any()
     });
     tick().await;
 
