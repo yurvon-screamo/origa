@@ -138,7 +138,11 @@ function gitBlobText(
   );
   if (result.status === 0) return result.stdout;
   const stderr = String(result.stderr ?? "");
-  if (/exists on disk, but not in|does not exist|not a valid object name/.test(stderr)) {
+  if (
+    /exists on disk, but not in|does not exist|not a valid object name/.test(
+      stderr,
+    )
+  ) {
     return null;
   }
   throw new Error(`git show ${ref}:${relpath} failed: ${stderr.trim()}`);
@@ -267,7 +271,6 @@ async function assertProofInventoryStable(
   assertAnchorEquality(options, tomlText);
   await assertProjectionSync(options, tomlText);
 }
-
 
 export async function applySelectiveCapture(
   options: SelectiveCaptureOptions,

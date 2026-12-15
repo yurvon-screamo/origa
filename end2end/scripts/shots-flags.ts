@@ -15,8 +15,7 @@ export function assertCaptureFlags(
   }
   if (
     argv.some(
-      (argument) =>
-        argument === "--frame" || argument.startsWith("--frame="),
+      (argument) => argument === "--frame" || argument.startsWith("--frame="),
     )
   ) {
     throw new Error("--frame applies only to drop-published");

@@ -191,13 +191,9 @@ test("drop-published names an unknown key and a repeated prologue", async (t) =>
       ]),
     /no published link/,
   );
-  await dropPublishedLinksFromInventory(docDir, [
-    "home--home--desktop--ru-RU",
-  ]);
+  await dropPublishedLinksFromInventory(docDir, ["home--home--desktop--ru-RU"]);
   await assert.rejects(
-    dropPublishedLinksFromInventory(docDir, [
-      "home--home--desktop--ru-RU",
-    ]),
+    dropPublishedLinksFromInventory(docDir, ["home--home--desktop--ru-RU"]),
     /no published link/,
     "a repeated prologue is loud, not a silent no-op",
   );

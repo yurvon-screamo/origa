@@ -395,7 +395,11 @@ async function changedFile(fix: ProofFixture): Promise<string> {
   const file = join(fix.out, "changed.png");
   await writeFile(
     file,
-    stampProof(minimalPng(2, 1), { schema: 1, commit: CAPTURE, screen: "home" }),
+    stampProof(minimalPng(2, 1), {
+      schema: 1,
+      commit: CAPTURE,
+      screen: "home",
+    }),
   );
   return file;
 }
@@ -465,7 +469,11 @@ test("proof guard: a desynced projection names the gen-inventory cure", async (t
   const file = join(fix.out, "same.png");
   await writeFile(
     file,
-    stampProof(minimalPng(1, 1), { schema: 1, commit: CAPTURE, screen: "home" }),
+    stampProof(minimalPng(1, 1), {
+      schema: 1,
+      commit: CAPTURE,
+      screen: "home",
+    }),
   );
   await assert.rejects(
     applySelectiveCapture({
@@ -489,12 +497,14 @@ test("proof guard: the committed prologue round passes and inventory stays", asy
   await dropPublishedLinksFromInventory(docDir, [PROOF_KEY]);
   await writeFile(
     fix.genPath,
-    renderGenModule(
-      parseInventoryToml(await readFile(fix.tomlPath, "utf-8")),
-    ),
+    renderGenModule(parseInventoryToml(await readFile(fix.tomlPath, "utf-8"))),
     "utf-8",
   );
-  fix.git("add", "end2end/documentation/inventory.toml", "end2end/shots/inventory.generated.ts");
+  fix.git(
+    "add",
+    "end2end/documentation/inventory.toml",
+    "end2end/shots/inventory.generated.ts",
+  );
   fix.git("commit", "-q", "-m", "prologue");
   const captureCommit = fix.git("rev-parse", "HEAD");
   const tomlBefore = await readFile(fix.tomlPath, "utf-8");
@@ -566,7 +576,11 @@ test("proof guard: a missing anchor commit with an inventory is loud", async (t)
   const file = join(fix.out, "same.png");
   await writeFile(
     file,
-    stampProof(minimalPng(1, 1), { schema: 1, commit: CAPTURE, screen: "home" }),
+    stampProof(minimalPng(1, 1), {
+      schema: 1,
+      commit: CAPTURE,
+      screen: "home",
+    }),
   );
   const missing = "f".repeat(40);
   await assert.rejects(
