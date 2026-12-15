@@ -2,7 +2,16 @@ import { spawnSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { documentationDir, frameImagePath, mergeFrame } from "./frames.ts";
+import {
+  applyPublishedFact,
+  documentationDir,
+  frameImagePath,
+  mergeFrame,
+} from "./frames.ts";
+import {
+  parseInventoryToml,
+  serializeInventoryToml,
+} from "./inventory-toml.ts";
 import { pixelDigest, type ShotEntry } from "./manifest.ts";
 import {
   mergeProof,
@@ -12,6 +21,7 @@ import {
   type ProofScope,
   type StoreProof,
 } from "./proof.ts";
+import { renderGenModule } from "../scripts/gen-inventory.ts";
 
 /**
  * Applies a capture against a base ref.
@@ -101,6 +111,139 @@ function baseFrame(
   throw new Error(`git show ${ref}:${relpath} failed: ${stderr.trim()}`);
 }
 
+const INVENTORY_RELPATH = "end2end/documentation/inventory.toml";
+const GEN_RELPATH = "end2end/shots/inventory.generated.ts";
+
+/** Reads a text blob at a ref; null only when the path is absent there. */
+function gitBlobText(
+  repoRoot: string,
+  ref: string,
+  relpath: string,
+): string | null {
+  const verify = spawnSync(
+    "git",
+    ["-C", repoRoot, "rev-parse", "--verify", `${ref}^{commit}`],
+    { encoding: "utf-8" },
+  );
+  if (verify.status !== 0) {
+    throw new Error(
+      `proof capture: anchor commit ${ref} is not present in this checkout ` +
+        `(git rev-parse --verify ${ref}^{commit} failed) — capture at a committed HEAD`,
+    );
+  }
+  const result = spawnSync(
+    "git",
+    ["-C", repoRoot, "show", `${ref}:${relpath}`],
+    { maxBuffer: 64 * 1024 * 1024, encoding: "utf-8" },
+  );
+  if (result.status === 0) return result.stdout;
+  const stderr = String(result.stderr ?? "");
+  if (/exists on disk, but not in|does not exist|not a valid object name/.test(stderr)) {
+    return null;
+  }
+  throw new Error(`git show ${ref}:${relpath} failed: ${stderr.trim()}`);
+}
+
+/**
+ * Fail-fast guard of the proof mode (uwuwu#2555): the proof anchors at
+ * `captureCommit`, so nothing may mutate the inventory after the anchor —
+ * a post-anchor inventory commit is a capture input of every slot and
+ * repaints all unchanged slots. Three checks, each naming its cure, all
+ * before any write. A missing inventory (unit fixtures) skips the guard,
+ * mirroring mergeFrame's tolerance.
+ */
+async function assertProofInventoryStable(
+  options: SelectiveCaptureOptions,
+  changedEntries: readonly ShotEntry[],
+): Promise<void> {
+  const docDir = documentationDir(options.repoRoot);
+  let tomlText: string;
+  try {
+    tomlText = await readFile(join(docDir, "inventory.toml"), "utf-8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw error;
+  }
+
+  // 1. Simulation: applying the published fact of every changed frame must
+  //    keep the serialization byte-identical (the mergeFrame write condition).
+  let simulated = tomlText;
+  const staleLinks: string[] = [];
+  const uploads: string[] = [];
+  for (const entry of changedEntries) {
+    const upload = options.uploadFor?.(entry);
+    const serialized = serializeInventoryToml(
+      applyPublishedFact(parseInventoryToml(simulated), entry, upload),
+    );
+    if (serialized !== simulated) {
+      (upload ? uploads : staleLinks).push(proofFrameKey(entry));
+      simulated = serialized;
+    }
+  }
+  if (staleLinks.length > 0 || uploads.length > 0) {
+    const cures: string[] = [];
+    if (staleLinks.length > 0) {
+      cures.push(
+        `frames with a stale published link: ${staleLinks.join(", ")} — ` +
+          `cure: npm run shots -- drop-published --frame ${staleLinks.join(",")}, ` +
+          `commit ${INVENTORY_RELPATH} with the regenerated projection, ` +
+          `then repeat the proof round`,
+      );
+    }
+    if (uploads.length > 0) {
+      cures.push(
+        `frames recorded with an upload: ${uploads.join(", ")} — ` +
+          `cure: repeat the proof round without --upload ` +
+          `(publishing stays a plain capture)`,
+      );
+    }
+    throw new Error(
+      `proof capture refused before any write: inventory.toml would change ` +
+        `after the proof anchor (${cures.join("; ")})`,
+    );
+  }
+
+  // 2. Anchor equality: the working inventory must equal the blob at the
+  //    anchor, so an uncommitted prologue cannot slip past the simulation
+  //    and land after the anchor as a committed change.
+  const anchorText = gitBlobText(
+    options.repoRoot,
+    options.captureCommit,
+    INVENTORY_RELPATH,
+  );
+  if (anchorText !== tomlText) {
+    throw new Error(
+      `proof capture refused before any write: working ${INVENTORY_RELPATH} ` +
+        `differs from its blob at captureCommit ${options.captureCommit.slice(0, 8)} — ` +
+        `cure: commit the prologue (inventory and regenerated projection) ` +
+        `before the anchor, then repeat the proof round; unrelated uncommitted ` +
+        `inventory edits must be committed or reverted so the captured tree ` +
+        `equals the anchor tree`,
+    );
+  }
+
+  // 3. Projection sync: the unconditional regenerateInventory after the
+  //    round would rewrite a desynced projection after the anchor.
+  const expected = renderGenModule(parseInventoryToml(tomlText));
+  let currentGen: string;
+  try {
+    currentGen = await readFile(
+      join(options.repoRoot, GEN_RELPATH),
+      "utf-8",
+    );
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    currentGen = "";
+  }
+  if (currentGen !== expected) {
+    throw new Error(
+      `proof capture refused before any write: ${GEN_RELPATH} is out of sync ` +
+        `with ${INVENTORY_RELPATH} — cure: npm run shots -- gen-inventory, ` +
+        `commit ${GEN_RELPATH} before the anchor, then repeat the proof round`,
+    );
+  }
+}
+
 export async function applySelectiveCapture(
   options: SelectiveCaptureOptions,
 ): Promise<SelectiveCaptureResult> {
@@ -145,6 +288,11 @@ export async function applySelectiveCapture(
     frames: verdicts,
   };
   const proof = mergeProof(previous, incoming);
+
+  await assertProofInventoryStable(
+    options,
+    changed.map((key) => sources.get(key)!.entry),
+  );
 
   for (const key of changed) {
     const source = sources.get(key)!;
