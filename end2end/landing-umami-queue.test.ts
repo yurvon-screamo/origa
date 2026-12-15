@@ -9,7 +9,7 @@ import { runInNewContext } from "node:vm";
  * a vm with fake window/document/timers. The SSR pin in
  * `origa_landing/tests/umami_events.rs` only proves the script is
  * served; capture -> queue -> flush-exactly-once, the no-dup rule for
- * an already-ready tracker, and the 50x200ms give-up bound are pinned
+ * an already-ready tracker, and the per-entry 60s give-up bound are pinned
  * here (precedent: telemetry-contour-contract.test.ts reading repo
  * files from the unit contour).
  */
@@ -34,6 +34,7 @@ function umamiElement(name: string): FakeElement {
 interface Harness {
   click: (target: FakeElement) => void;
   tick: () => void;
+  advance: (ms: number) => void;
   trackCalls: string[];
   installTracker: () => void;
   intervalCount: () => number;
@@ -44,6 +45,7 @@ function harness(): Harness {
   const intervals = new Map<number, () => void>();
   let nextId = 1;
   let clickHandler: ((event: { target: FakeElement }) => void) | undefined;
+  let fakeNow = 1_700_000_000_000;
 
   const windowObj: Record<string, unknown> = {};
   const sandbox: Record<string, unknown> = {
@@ -64,6 +66,9 @@ function harness(): Harness {
     clearInterval: (id: number) => {
       intervals.delete(id);
     },
+    // The queue stamps entries with Date.now(); a controllable clock
+    // lets the pin cross the 60 s bound without real waiting.
+    Date: { now: () => fakeNow },
     console,
   };
   runInNewContext(script, sandbox, { filename: "umami_queue.js" });
@@ -76,6 +81,9 @@ function harness(): Harness {
     tick: () => {
       // Snapshot: a flush clears its own interval mid-tick.
       for (const fn of [...intervals.values()]) fn();
+    },
+    advance: (ms) => {
+      fakeNow += ms;
     },
     trackCalls,
     installTracker: () => {
@@ -120,14 +128,31 @@ test("click with the tracker already ready is left to the tracker (no dup)", () 
   assert.deepEqual(h.trackCalls, [], "the queue itself never sends");
 });
 
-test("queue gives up after the 50x200ms bound and drops the event", () => {
+test("queue drops an entry past the per-entry 60s bound", () => {
   const h = harness();
   h.click(umamiElement("download_windows"));
-  for (let i = 0; i < 50; i++) h.tick();
-  assert.equal(h.intervalCount(), 0, "polling stops at the bound");
+  h.advance(61_000);
+  h.tick();
+  assert.equal(h.intervalCount(), 0, "polling stops once the queue is empty");
   h.installTracker();
   h.tick();
   assert.deepEqual(h.trackCalls, [], "dropped at the bound stays dropped");
+});
+
+test("a fresh entry survives while an older one expires (branch B)", () => {
+  const h = harness();
+  h.click(umamiElement("download_windows"));
+  h.advance(50_000);
+  h.click(umamiElement("download_linux"));
+  h.advance(20_000);
+  h.tick();
+  h.installTracker();
+  h.tick();
+  assert.deepEqual(
+    h.trackCalls,
+    ["download_linux"],
+    "only the entry past its own 60s bound drops",
+  );
 });
 
 test("clicks off umami elements are ignored", () => {

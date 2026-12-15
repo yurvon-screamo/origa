@@ -14,49 +14,55 @@
 // the enqueue are atomic within the single JS thread).
 //
 // Bound mirrors the app pending flusher (`origa_ui/src/core/analytics.rs`
-// PENDING_FLUSH_INTERVAL_MS / PENDING_FLUSH_MAX_TRIES): 50 x 200 ms =
-// 10 s, then the queue is discarded. Gate G of uwuwu#2594 did not take
-// the measured-bound branch, so the landing copies the app's current
-// constants. Accepted remainder (ADR-054 §5 best-effort): a click that
-// navigates the same tab away before the tracker is ready can still
-// lose the event — navigation is never delayed for analytics.
+// PENDING_FLUSH_INTERVAL_MS / PENDING_FLUSH_MAX_AGE_MS): per-entry 60 s
+// expiry on its own clock (uwuwu#2594 branch B — a slow tracker load on
+// a loaded runner outlasted the old 10 s drop-all bound in CI).
+// Accepted remainder (ADR-054 §5 best-effort): a click that navigates
+// the same tab away before the tracker is ready can still lose the
+// event — navigation is never delayed for analytics.
 (function () {
   var INTERVAL_MS = 200;
-  var MAX_TRIES = 50;
+  var MAX_AGE_MS = 60000;
   if (window.__umami_landing_queue_installed) return;
   window.__umami_landing_queue_installed = true;
   var queue = [];
   var timer = null;
-  var tries = 0;
 
   function trackerReady() {
     return !!(window.umami && typeof window.umami.track === "function");
+  }
+
+  function expireStale() {
+    var now = Date.now();
+    var kept = [];
+    for (var i = 0; i < queue.length; i++) {
+      if (now - queue[i].enqueuedAt <= MAX_AGE_MS) kept.push(queue[i]);
+    }
+    queue = kept;
   }
 
   function flush() {
     var pending = queue.splice(0, queue.length);
     for (var i = 0; i < pending.length; i++) {
       try {
-        window.umami.track(pending[i]);
+        window.umami.track(pending[i].name);
       } catch (e) {}
     }
   }
 
   function ensurePolling() {
     if (timer !== null) return;
-    tries = 0;
     timer = setInterval(function () {
-      tries++;
+      expireStale();
       if (trackerReady()) {
         clearInterval(timer);
         timer = null;
         flush();
         return;
       }
-      if (tries >= MAX_TRIES) {
+      if (queue.length === 0) {
         clearInterval(timer);
         timer = null;
-        queue.length = 0;
       }
     }, INTERVAL_MS);
   }
@@ -73,7 +79,7 @@
       if (!el) return;
       var name = el.getAttribute("data-umami-event");
       if (!name) return;
-      queue.push(name);
+      queue.push({ name: name, enqueuedAt: Date.now() });
       ensurePolling();
     },
     true,

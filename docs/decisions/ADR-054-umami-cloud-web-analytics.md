@@ -91,7 +91,7 @@ in `ci.yml`). Its `wasm-dist-analytics` artifact feeds ONLY the
 `wasm-dist`; the build is gated by `run_e2e`, so PRs that skip e2e do
 not pay for it. Accepted coupling: the leg now depends on the real
 tracker's availability — events fired before `window.umami` appears sit
-in the pending queue (§5.1, 10 s give-up), so a slow or down
+in the pending queue (§5.1, per-event 60 s bound), so a slow or down
 `umami.origa` instance reddens that leg and the CI Gate on unrelated
 PRs. That is the deliberate price of executing (not skipping) the
 scenario against the real tracker; the beacons land in the dev
@@ -145,8 +145,8 @@ Landing (declarative `data-umami-event`, with click queue):
 `CtaSection` is deliberately NOT tracked (fires on every page that embeds it).
 The landing is SSR without hydration, so its anchors stay declarative;
 since 2026-12 (uwuwu#2594) an inline capture queue
-(`origa_landing/src/umami_queue.js`, 50×200 ms bound mirroring the app
-flusher) holds clicks that land before the deferred tracker executes
+(`origa_landing/src/umami_queue.js`, per-entry 60 s bound mirroring the
+app flusher) holds clicks that land before the deferred tracker executes
 and flushes them on arrival — a click that navigates the same tab away
 before the tracker is ready can still be lost (best-effort, as below).
 
@@ -179,7 +179,7 @@ wraps the tracker's `umami.track(name, data)` contract (js-sys interop,
 fire-and-forget, warn-and-drop on a failed call). Events fired before the
 tracker script executes (it loads asynchronously; the window covers the
 first hundreds of milliseconds of a page — cold start, the resume jump to
-Scoring) go into a bounded pending queue (FIFO, 10 s give-up) flushed as
+Scoring) go into a bounded pending queue (FIFO, per-event 60 s bound) flushed as
 soon as `window.umami` appears — the e2e scenario below caught exactly
 this drop before the queue existed.
 
@@ -225,9 +225,15 @@ table above is the mapping. Every event carries event-data properties
   or have no session (→`/login`) — the funnel top is slightly wider than
   "actually saw the intro".
 - *Cold start*: the tracker script loads asynchronously; events fired
-  before it executes are queued (FIFO, ≤10 s) and flushed on tracker
+  before it executes are queued (FIFO, per-event 60 s bound) and flushed on tracker
   arrival, so no onboarding event is lost to the load race. If the tracker
   never appears (ad blocker, muted build) the queue is discarded.
+  The bound is per-event since 2026-12 (uwuwu#2594 branch B): the former
+  drop-all-at-10 s flusher discarded the whole queue when the tracker
+  took longer than 10 s to load on a loaded CI runner (attributed by
+  the missing first funnel event with all later events delivered);
+  entries now expire individually at 60 s, aligned with the funnel
+  delivery budget.
 
 **Verification**: BDD scenario «Шаги онбординга доставляются в Umami как
 события» (`telemetry.feature`, issue #774; since 2026-12-12 task #2106

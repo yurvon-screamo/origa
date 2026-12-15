@@ -150,12 +150,19 @@ pub(crate) fn track_event(name: &str, props: &[(&str, &str)]) {
     }
 }
 
-/// Poll interval and give-up bound of the pending-event flusher: 50 × 200 ms
-/// = 10 s. Past the bound the tracker is considered absent (ad blocker,
-/// muted build) and pending events are discarded instead of queueing forever.
+/// Poll interval and per-event give-up bound of the pending-event
+/// flusher (uwuwu#2594 branch B): each queued event lives at most
+/// [`PENDING_FLUSH_MAX_AGE_MS`] on its own clock; expiry drops only the
+/// aged entries, fresher ones keep waiting. The 60 s bound is aligned
+/// with the funnel delivery budget the e2e scenario waits on: CI
+/// attribution showed the tracker still loading 10 s after the first
+/// queued event on a loaded runner — the previous drop-all-at-10 s
+/// flusher discarded that event (and everything queued with it). Past
+/// the bound the tracker is considered absent (ad blocker, muted
+/// build) and the entry is discarded instead of queueing forever.
 const PENDING_FLUSH_INTERVAL_MS: u32 = 200;
-const PENDING_FLUSH_MAX_TRIES: u32 = 50;
-const PENDING_FLUSH_MAX_WAIT_S: u32 = 10;
+const PENDING_FLUSH_MAX_AGE_MS: u32 = 60_000;
+const PENDING_FLUSH_MAX_AGE_S: u32 = 60;
 
 /// Enqueue snippet: defines `window.__umami_enqueue` (idempotent singleton
 /// guard inside) and calls it. Compiled ONCE per session ([`enqueue_pending`]
@@ -165,34 +172,47 @@ const ENQUEUE_JS: &str = r#"
     if (!window.__umami_enqueue) {
         window.__umami_pending = [];
         window.__umami_enqueue = function (name, data) {
-            window.__umami_pending.push({ name: name, data: data });
+            window.__umami_pending.push({ name: name, data: data, enqueuedAt: Date.now() });
             if (window.__umami_flush_timer) return;
-            window.__umami_flush_tries = 0;
             window.__umami_flush_timer = setInterval(function () {
-                window.__umami_flush_tries++;
-                if (!(window.umami && typeof window.umami.track === 'function')) {
-                    if (window.__umami_flush_tries >= {max_tries}) {
-                        clearInterval(window.__umami_flush_timer);
-                        window.__umami_flush_timer = null;
-                        // Give-up observability: the tracker never appeared
-                        // (ad blocker, muted build) and the queue is lost.
-                        // The snippet runs outside the Rust stack, so the
-                        // browser console is the only channel for this warn.
-                        console.warn(
-                            'Umami: tracker did not load in {max_wait_s}s — dropped ' +
-                                window.__umami_pending.length + ' queued event(s)'
-                        );
-                        window.__umami_pending = [];
+                // Per-event expiry (uwuwu#2594 branch B): only entries
+                // older than the bound drop — on their own clocks — so a
+                // slow tracker load no longer discards freshly queued
+                // events together with the first one. The snippet runs
+                // outside the Rust stack, so the browser console is the
+                // only channel for the drop warn.
+                var now = Date.now();
+                var kept = [];
+                var dropped = 0;
+                for (var i = 0; i < window.__umami_pending.length; i++) {
+                    var entry = window.__umami_pending[i];
+                    if (now - entry.enqueuedAt > {max_age_ms}) {
+                        dropped++;
+                    } else {
+                        kept.push(entry);
+                    }
+                }
+                if (dropped > 0) {
+                    console.warn(
+                        'Umami: dropped ' + dropped +
+                            ' queued event(s) older than {max_age_s}s without tracker'
+                    );
+                }
+                window.__umami_pending = kept;
+                if (window.umami && typeof window.umami.track === 'function') {
+                    clearInterval(window.__umami_flush_timer);
+                    window.__umami_flush_timer = null;
+                    var pending = window.__umami_pending.splice(0);
+                    for (var j = 0; j < pending.length; j++) {
+                        try {
+                            window.umami.track(pending[j].name, pending[j].data);
+                        } catch (e) {}
                     }
                     return;
                 }
-                clearInterval(window.__umami_flush_timer);
-                window.__umami_flush_timer = null;
-                var pending = window.__umami_pending.splice(0);
-                for (var i = 0; i < pending.length; i++) {
-                    try {
-                        window.umami.track(pending[i].name, pending[i].data);
-                    } catch (e) {}
+                if (kept.length === 0) {
+                    clearInterval(window.__umami_flush_timer);
+                    window.__umami_flush_timer = null;
                 }
             }, {interval_ms});
         };
@@ -202,17 +222,16 @@ const ENQUEUE_JS: &str = r#"
 
 /// Queues an event for `window.umami` and installs the one-shot flusher
 /// (idempotent). The flusher lives entirely in the JS snippet: on each tick
-/// it waits for a usable tracker, then drains the queue in FIFO order —
-/// preserving event order — and clears itself. When the give-up bound is
-/// reached it discards the queue (with a console warn) instead of holding
-/// it forever.
+/// it drops entries past the per-event bound (with a console warn), then
+/// waits for a usable tracker and drains the survivors in FIFO order —
+/// preserving event order — and clears itself.
 fn enqueue_pending(window: &web_sys::Window, name: &str, data: &js_sys::Object) {
     thread_local! {
         static ENQUEUE_FN: js_sys::Function = js_sys::Function::new_with_args(
             "name, data",
             ENQUEUE_JS
-                .replace("{max_tries}", &PENDING_FLUSH_MAX_TRIES.to_string())
-                .replace("{max_wait_s}", &PENDING_FLUSH_MAX_WAIT_S.to_string())
+                .replace("{max_age_ms}", &PENDING_FLUSH_MAX_AGE_MS.to_string())
+                .replace("{max_age_s}", &PENDING_FLUSH_MAX_AGE_S.to_string())
                 .replace("{interval_ms}", &PENDING_FLUSH_INTERVAL_MS.to_string())
                 .as_str(),
         );
