@@ -8,8 +8,7 @@ use crate::pages::login::auth_handlers::get_or_create_profile;
 
 use crate::repository::{
     AuthError, HybridUserRepository, LoginFailure, OAuthFailure, TrailBaseClient,
-    classify_login_failure, clear_session, clear_session_async, get_session_async,
-    set_session_async,
+    classify_login_failure, clear_session_async, get_session_async, set_session_async,
     trailbase_session::{is_refresh_in_progress, should_refresh_session},
 };
 
@@ -567,34 +566,19 @@ impl AuthStore {
     // Session Expiry Handling
     // ========================================
 
-    /// Handle session expiry - clears all auth state
-    /// Call this when AuthError::SessionExpired is received
-    ///
-    /// NOTE: This function uses the sync `clear_session()` which clears the
-    /// cache + localStorage but NOT the persistent Tauri store. When this
-    /// handler is eventually wired to real error paths, it should use
-    /// `clear_session_async()` instead (see ADR-010).
-    pub fn handle_session_expiry(&self) {
+    /// Handle session expiry - clears all auth state. Callers classify
+    /// the failure first (only a genuinely expired session lands here);
+    /// the async clear also wipes the persistent Tauri store (ADR-010).
+    pub async fn handle_session_expiry(&self) {
         tracing::debug!("Handling session expiry - clearing auth state");
 
-        clear_session();
+        clear_session_async().await;
         self.user.set(None);
         origa::domain::reset_precomputed_store();
         crate::loaders::phrase_data_loader::reset_phrase_precompute_chunks();
         crate::loaders::dictionary::reset_tokenizer_lifecycle();
         self.reset_data_loading_signals();
         self.is_checking_session.set(false);
-    }
-
-    #[expect(dead_code, reason = "prepared for future error handling")]
-    pub fn handle_error_if_session_expired(&self, error: &AuthError) -> bool {
-        match error {
-            AuthError::SessionExpired => {
-                self.handle_session_expiry();
-                true
-            },
-            _ => false,
-        }
     }
 }
 
