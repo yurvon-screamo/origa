@@ -10,7 +10,7 @@
 mod bootstrap;
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
@@ -36,6 +36,20 @@ struct Hole {
     example: String,
 }
 
+/// Fail closed per universe (test-review Low, uwuwu#2552 delta): a guard
+/// that scanned only one universe must fail, not pass half-green. The
+/// caller reaches this only after dictionaries loaded, so an empty
+/// universe means a broken corpus directory, not a missing local seed.
+fn assert_universe_scanned(universe: &str, file_count: usize, dir_path: &Path) {
+    assert!(
+        file_count > 0,
+        "popup_hole_scan: dictionaries loaded but no {universe} corpus files \
+         found under {}; a guard that skips a whole universe must fail, not \
+         pass on the other universe alone",
+        dir_path.display()
+    );
+}
+
 fn corpus_files() -> Vec<(String, PathBuf, &'static str)> {
     let mut files = Vec::new();
     for (dir, prefix, universe) in [
@@ -43,15 +57,20 @@ fn corpus_files() -> Vec<(String, PathBuf, &'static str)> {
         ("phrases/data", 'p', "phrases"),
     ] {
         let dir_path = cdn_path(dir.split('/').collect::<Vec<_>>().as_slice());
-        let mut names: Vec<String> = match std::fs::read_dir(&dir_path) {
-            Ok(entries) => entries
-                .filter_map(|e| e.ok())
-                .filter_map(|e| e.file_name().into_string().ok())
-                .filter(|n| n.starts_with(prefix) && n.ends_with(".json"))
-                .collect(),
-            Err(_) => Vec::new(),
-        };
+        let entries = std::fs::read_dir(&dir_path).unwrap_or_else(|e| {
+            panic!(
+                "popup_hole_scan: cannot read {universe} corpus dir {}: {e}; \
+                 a universe that fails to list must fail the guard, not scan as empty",
+                dir_path.display()
+            )
+        });
+        let mut names: Vec<String> = entries
+            .filter_map(|e| e.ok())
+            .filter_map(|e| e.file_name().into_string().ok())
+            .filter(|n| n.starts_with(prefix) && n.ends_with(".json"))
+            .collect();
         names.sort();
+        assert_universe_scanned(universe, names.len(), &dir_path);
         for name in names {
             files.push((name.clone(), dir_path.join(name), universe));
         }
@@ -342,6 +361,20 @@ fn proper_noun_token_from_sentence_stays_plain_text() {
         "proper noun {} must stay plain text",
         named.surface_form
     );
+}
+
+/// Guard-of-the-guard (test-review Low, uwuwu#2552 delta): an empty
+/// universe must fail the scan loudly — the previous total-non-empty
+/// assert let a missing `examples/data` or `phrases/data` directory scan
+/// the other universe green.
+#[test]
+#[should_panic(expected = "no examples corpus files")]
+fn empty_universe_makes_guard_fail_loudly() {
+    // Arrange
+    let dir_path = PathBuf::from("/nonexistent/examples/data");
+
+    // Act / Assert
+    assert_universe_scanned("examples", 0, &dir_path);
 }
 
 /// Guard-of-the-guard: every allowlist row must carry surface, reading,
