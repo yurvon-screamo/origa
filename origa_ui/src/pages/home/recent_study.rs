@@ -58,12 +58,10 @@ pub fn StudiedTodayList(
                             let reading = item.reading.clone();
                             let short_description = item.short_description.clone();
 
-                            let tag_variant = match card_type.as_str() {
-                                "kanji" => TagVariant::Olive,
-                                "vocabulary" => TagVariant::Sage,
-                                "grammar" => TagVariant::Terracotta,
-                                _ => TagVariant::Olive,
-                            };
+                            // Non-interactive status tag: one light level
+                            // for every category (#2647 slice 5) — color
+                            // carries data elsewhere, not here.
+                            let tag_variant = TagVariant::Default;
 
                             let is_furigana = card_type.as_str() != "grammar";
                             let is_grammar = card_type.as_str() == "grammar";
