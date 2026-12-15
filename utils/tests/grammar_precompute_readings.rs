@@ -51,7 +51,7 @@ const SAMPLE_RULES: &str = r#"{"rules":[
 const ANCHORS: [(&str, &str); 7] = [
     ("平和", "へいわ"),
     ("努力", "どりょく"),
-    ("明日", "あした"),
+    ("明日", "あす"),
     ("会社員", "かいしゃいん"),
     ("図書館", "としょかん"),
     ("銀行", "ぎんこう"),
@@ -113,10 +113,11 @@ fn corpus_pin_drifted(root: &Path, label: &str) -> bool {
 
 /// `ashita_expected` differs by construction point (uwuwu#2259): the
 /// delivered blob was built by the pre-#2259 annotator (first entry
-/// あした) and stays that way until the owner redeploys — flipping this
-/// anchor belongs to that deploy's fixture PR. A fresh rebuild goes
-/// through the sentence annotator, where the token hint アス now wins
-/// (あす), exactly like the runtime sentence path.
+/// あした) until the owner redeployed it with the current annotator in
+/// uwuwu#2585 — that deploy's fixture PR flipped this anchor. A fresh
+/// rebuild goes through the sentence annotator, where the token hint
+/// アス now wins (あす), exactly like the runtime sentence path. Both
+/// construction points expect あす since the #2585 redeploy.
 fn assert_anchor_readings(deflated: &[u8], source: &str, ashita_expected: &str) {
     let (view, header) =
         access_precompute_deflated(deflated).unwrap_or_else(|e| panic!("{source}: decode: {e:?}"));
@@ -196,7 +197,7 @@ fn delivered_grammar_blob_renders_anchor_readings_in_hiragana() {
         return;
     }
     let deflated = fs::read(&path).unwrap_or_else(|e| panic!("reading {}: {e}", path.display()));
-    assert_anchor_readings(&deflated, &path.display().to_string(), "あした");
+    assert_anchor_readings(&deflated, &path.display().to_string(), "あす");
 }
 
 /// Throwaway corpus with Drop cleanup — a red assertion must not leave
