@@ -135,6 +135,12 @@ impl CounterCard {
                     );
                     let memory = self.binding_memory_mut(number)?;
                     memory.seed(seeded);
+                    // Юзер только что оценил эту связку — штамп даты
+                    // правдив (uwuwu#2487): без него первая пачка
+                    // новичка-связок не попадает в «Изучали сегодня».
+                    // FSRS-состояние сида не меняется (тот же seeded
+                    // state, срок завтра), счётчики ревью не растут.
+                    memory.stamp_last_review_date(chrono::Utc::now());
                     return Ok(());
                 }
             }
@@ -411,6 +417,66 @@ mod tests {
         assert!(
             interval_days.is_some_and(|d| d >= 1.0),
             "первая Good обязана давать интервал >= 2 дней, got {interval_days:?}"
+        );
+    }
+
+    /// Первая оценка связки Good — сид состояния плюс штамп даты ответа
+    /// (uwuwu#2487): пачка новичка-связок обязана попадать в «Изучали
+    /// сегодня» по дате связки, но сид по-прежнему не является ревью —
+    /// счётчики и FSRS-состояние не меняются.
+    #[test]
+    fn first_good_binding_review_stamps_last_review_date_only() {
+        init_test_counters();
+        let mut card = seeded_card(TEST_HON);
+        // Снимок памяти до сида (uwuwu#2487, тест-ревью Low): штамп —
+        // единственное изменение ревью-счётчиков; FSRS-состояние после
+        // сида — ровно посевное (stability 3.0, difficulty 5.0,
+        // Review, срок назавтра), а не состояние настоящего ревью.
+        let before_memory = card.binding_memory(1).unwrap().clone();
+        let before = chrono::Utc::now();
+        card.apply_binding_review(1, crate::domain::memory::Rating::Good)
+            .unwrap();
+
+        let memory = card.binding_memory(1).unwrap();
+        let stamped = memory
+            .last_review_date()
+            .expect("seeded binding must carry the answer date");
+        assert!(
+            stamped >= before,
+            "stamp is the moment of the answer, got {stamped}"
+        );
+        assert_eq!(memory.reps(), before_memory.reps(), "seed is not a review");
+        assert_eq!(memory.lapses(), before_memory.lapses());
+        assert_eq!(
+            memory.good_review_count(),
+            before_memory.good_review_count(),
+            "seed is not a review: no good-count counted"
+        );
+        assert_eq!(
+            memory.easy_review_count(),
+            before_memory.easy_review_count()
+        );
+        assert_eq!(
+            memory.consecutive_again(),
+            before_memory.consecutive_again()
+        );
+        assert_eq!(memory.last_rating(), before_memory.last_rating());
+        assert_eq!(memory.last_rating(), None, "seed sets no rating");
+        let state = memory
+            .memory_state()
+            .expect("the seed must leave a seeded FSRS state");
+        assert_eq!(state.stability().value(), 3.0, "seeded stability");
+        assert_eq!(state.difficulty().value(), 5.0, "seeded difficulty");
+        assert_eq!(
+            state.card_state(),
+            crate::domain::memory::CardState::Review,
+            "seeded card state"
+        );
+        let due = *state.next_review_date();
+        assert!(
+            due >= before + chrono::Duration::days(1) - chrono::Duration::minutes(1)
+                && due <= chrono::Utc::now() + chrono::Duration::days(1),
+            "seeded due date is tomorrow, got {due}"
         );
     }
 

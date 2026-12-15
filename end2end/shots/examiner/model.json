@@ -7,6 +7,15 @@
     "counter-scoring:card-after": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
+    "counters-lesson:home-before": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "counters-lesson:home-after": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "counters-lesson:lesson-complete": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
     "counters-detail:detail-full": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
