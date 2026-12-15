@@ -135,15 +135,17 @@ Then(
     // sessionStorage dedup survives reloads, so a duplicate start here
     // means a second wasm session (fresh tab / storage failure), not a
     // reload mid-walk.
-    const navigations = (
-      await pageDiagnostics(page, collector, "onboarding_complete")
-    ).navigations;
+    const diagnostics = await pageDiagnostics(
+      page,
+      collector,
+      "onboarding_complete",
+    );
 
     const names = collector.events.map((event) => event.name);
     const expectedNames = ONBOARDING_EVENT_FUNNEL.map((event) => event.name);
     expect(
       names,
-      `точная воронка: без дублей start и лишних событий; navigations=[${navigations}]`,
+      `точная воронка: без дублей start и лишних событий; ${formatUmamiDiagnostics(diagnostics)}`,
     ).toEqual(expectedNames);
 
     await expectUmamiEventSequence(collector, ONBOARDING_EVENT_FUNNEL);
