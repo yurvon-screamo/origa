@@ -758,7 +758,7 @@ button .kbd-hint {
    card width instead of sharing a zero-basis flex cell with the tag. */
 .card-status-row {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
   width: 100%;
 }
 
@@ -2488,11 +2488,9 @@ rt {
   stroke: var(--fg-light);
 }
 
-.kanji-writing-section {
-  /* No own divider (uwuwu#2564): the section wrapper already carries
-     the separating line; a second border-top here stacked empty
-     divider lines above the stroke grid. */
-}
+/* No .kanji-writing-section rule (uwuwu#2564): the section wrapper
+   already carries the separating line; a border-top here stacked
+   empty divider lines above the stroke grid. */
 
 .kanji-writing-grid {
   display: flex;
@@ -7463,8 +7461,15 @@ rt {
   gap: var(--space-sm);
   /* Reserve for the textarea focus shadow (4px 4px 0 from
      .input-field:focus): the scrollable modal body clipped the
-     shadow's bottom edge when the textarea closed the form. */
+     shadow's bottom edge when the textarea closed the form. The
+     matching 8px is freed from the footer margin below so the form
+     keeps its exact height on short viewports instead of pushing
+     the focus scroll onto the field label (uwuwu#2564 review). */
   padding-bottom: 8px;
+}
+
+.feedback-modal .modal-footer {
+  margin-top: 8px;
 }
 
 .feedback-label {
