@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "c57d79947d1a2ad64e11d148f9c6791c0c8ff473",
-  "baseCommit": "335e2ecd2b1380e840ee03d0aa66ed8e4ab8064d",
-  "capturedAt": "2026-12-15T04:08:31.601Z",
+  "captureCommit": "7b8ed52ff74c32c742337bf15723d827b2fc2671",
+  "baseCommit": "2cd85dbf7ceb727f316f1af6b6966129d70df148",
+  "capturedAt": "2026-12-15T06:15:51.498Z",
   "frames": {
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": false,
@@ -34,7 +34,7 @@
       "pixelDigest": "479f9aaf9195bb73500a6c15cef39cf7f7c7c71834d60d9787e219548db3aafa"
     },
     "kanji--kanji-add-drawer--mobile--ru-RU": {
-      "changed": true,
+      "changed": false,
       "pixelDigest": "d1f33c1981ba9f2ff2b6df542a349da9adda95697cf6dce4f5fc3f137c6f79dc"
     },
     "kanji--kanji-detail-overview--mobile--ru-RU": {
@@ -62,8 +62,8 @@
       "pixelDigest": "49809f81863ee63336847ba9f17075bd5d95af7bcf7ca9c21e1338f988aaf767"
     },
     "lesson-example--acquaintance-example--desktop--ru-RU": {
-      "changed": false,
-      "pixelDigest": "7e0acabd8be1b6a20e79002813891908db7e6e51dee0561e8b1fc648fa7426bc"
+      "changed": true,
+      "pixelDigest": "a49ee4147c4a2a2a84d819fda5a6f6dd7bb713423ee491879bf7b47dd01f2213"
     },
     "lesson-example--acquaintance-example--mobile--ru-RU": {
       "changed": false,
@@ -79,11 +79,11 @@
     },
     "lesson-reading-quiz--quiz-question--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "16b796af18636ae21b54a9ee2bf151ab6bf2511ba135a3ecff8b00c33871ca0f"
+      "pixelDigest": "511639fb31cf51172a147f6a4557266460e1cc99be5e4418e694ab1fffff4807"
     },
     "lesson-reading-quiz--quiz-question--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "2c1e95484047a75d514b7787dbb21875d6afa43794001f831ba8c964163eaf7d"
+      "pixelDigest": "6e260e6ac5382d34b9cfe992bc61d37cf076cd1a18facef22414708fc233acad"
     },
     "lesson-reading-quiz--writing-card--desktop--ru-RU": {
       "changed": true,
@@ -114,8 +114,8 @@
       "pixelDigest": "eaf71162f65079816c01fd51c37bbece4e19701b25bf7dfba0b3d5db2d010b80"
     },
     "onboarding-steps--step-jlpt--mobile--ru-RU": {
-      "changed": false,
-      "pixelDigest": "8f3420a924c0763ff31ac62ce9f863208dffda1543e52ea27d0d26169997b4a3"
+      "changed": true,
+      "pixelDigest": "faa592bee3b596fc117b66e58763b98a658f499dc1165f7d9ff394d3e3c8e1c2"
     },
     "onboarding-steps--step-load--desktop--ru-RU": {
       "changed": false,
@@ -158,7 +158,7 @@
       "pixelDigest": "2681ab8a4772c0d999ea7fbae527786f8d1163e4a070a25647774271189224a6"
     },
     "sets--sets-list--desktop--ru-RU": {
-      "changed": true,
+      "changed": false,
       "pixelDigest": "aed2f139a325e93e0fb12de3d1ffaffc3cb30b0451fabebbfb2dd7b7dcb239e7"
     },
     "sets--sets-list--mobile--ru-RU": {
