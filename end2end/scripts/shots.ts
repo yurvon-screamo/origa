@@ -49,6 +49,7 @@ import type { ShotEntry, ShotManifest } from "../shots/manifest.ts";
 import { runPreflight } from "../shots/preflight.ts";
 import {
   documentationDir,
+  dropPublishedLinksFromInventory,
   mergeFrame,
   type UploadInfo,
 } from "../shots/frames.ts";
@@ -115,6 +116,8 @@ interface Options {
   proof?: string;
   /** Proof scope; full is the default for a capture against a base. */
   scope?: ProofScope;
+  /** drop-published: frame keys whose published links are dropped. */
+  frames: string[];
 }
 
 /** Parses `--key value`, `--key=value` and boolean flags. */
@@ -195,6 +198,10 @@ function parseOptions(argv: string[]): Options {
     base: last("base"),
     proof: last("proof"),
     scope: last("scope") as ProofScope | undefined,
+    frames: all("frame")
+      .flatMap((value) => value.split(","))
+      .map((value) => value.trim())
+      .filter(Boolean),
   };
 }
 
@@ -236,6 +243,32 @@ async function storeCommand(options: Options): Promise<number> {
   return await runStore(options, readManifestEntries);
 }
 
+/**
+ * The proof prologue (uwuwu#2555): drops the stale published links of the
+ * named frames BEFORE the proof anchor, so the proof round itself leaves
+ * the inventory untouched. Commit inventory.toml with the regenerated
+ * projection, then run the proof capture.
+ */
+async function dropPublishedCommand(options: Options): Promise<number> {
+  if (options.frames.length === 0) {
+    throw new Error(
+      "drop-published требует --frame <ключ>[,<ключ>...]: ключи кадров, чьи published-ссылки снимаются до якоря proof",
+    );
+  }
+  const dropped = await dropPublishedLinksFromInventory(
+    documentationDir(repoRoot),
+    options.frames,
+  );
+  await regenerateInventory(false);
+  for (const key of dropped) {
+    console.log(`Снята published-ссылка: ${key}`);
+  }
+  console.log(
+    "Зафиксируйте inventory.toml вместе с inventory.generated.ts до proof-раунда.",
+  );
+  return 0;
+}
+
 function validateCaptureOptions(options: Options): string | null {
   const known = new Set(listDescriptors().map((descriptor) => descriptor.id));
   const unknown = options.scenario.filter((id) => !known.has(id));
@@ -274,6 +307,9 @@ function validateCaptureOptions(options: Options): string | null {
   }
   if (options.proof && !options.registry) {
     return "--proof несовместим с --no-registry: proof пишет кадры в документационный контур";
+  }
+  if (options.frames.length > 0) {
+    return "--frame относится к drop-published, не к capture";
   }
   return null;
 }
@@ -729,6 +765,7 @@ function usage(): number {
   npm run shots -- store --out <dir> [--run <dir>]   # deprecated: разовый локальный прогон, не для гейт-PR
   npm run shots -- exam-static [--file <png>...] [--shard <i>/<n>] [--canary-only] [--hard]
   npm run shots -- gen-inventory   # перегенерировать inventory.generated.ts из inventory.toml
+  npm run shots -- drop-published --frame <key>[,<key>...]   # пролог proof: снять published-ссылки до якоря, затем коммит inventory+проекции
 
 Опции exam-static (статический экзамен закоммиченного документационного контура, CI-контур):
   --file <png>         кадр контура (повторяемо или через запятую); без --file — весь контур
@@ -785,6 +822,8 @@ async function main(): Promise<number> {
         return await storeCommand(parseOptions(rest));
       case "capture":
         return await captureCommand(parseOptions(rest));
+      case "drop-published":
+        return await dropPublishedCommand(parseOptions(rest));
       case "gen-inventory":
         await regenerateInventory(false);
         console.log("inventory.generated.ts перегенерирован из inventory.toml");
