@@ -7,6 +7,10 @@ pub enum TagVariant {
     Filled,
     Olive,
     Terracotta,
+    // Design-system API (#2647 slice 5): colored variants stay for
+    // clickable chips and FSRS status semantics; no production
+    // consumer picks Sage today.
+    #[expect(dead_code, reason = "design system API")]
     Sage,
 }
 

@@ -133,7 +133,6 @@ pub use markdown::{MarkdownText, MarkdownVariant};
 pub use markdown_examples::{example_fences_to_paragraphs, strip_emphasis_markers};
 pub use modal::Modal;
 pub use multi_line_chart::{ChartLine, MultiLineChart};
-#[expect(unused_imports, reason = "prepared for future navigation")]
 pub use nav_config::NavRoute;
 pub use ocr_loading_stage::{
     LoadingStageItem, OcrLoadingStage, OcrLoadingState, OcrPhase, ProgressInfo, StageType,
