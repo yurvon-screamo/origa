@@ -1,5 +1,10 @@
-//! NFT-1 (uwuwu#2585): no bold lead at a paragraph start in the shipped
+//! NFT-1 (uwuwu#2585): no bold lead at a line start in the shipped
 //! grammar corpus may be glued to the following text by a single newline.
+//! The NFT-1 class is paragraph-start bold fragments (string start,
+//! after a blank line, or after a heading line); the detector below
+//! counts the line-start superset — any bold fragment at the start of
+//! a line, including a soft break mid-paragraph. On both shipped
+//! snapshots (before and after the pass) the two sets coincide.
 //!
 //! The corpus pass that introduced this invariant converted 300
 //! occurrences of `**lead**\ntext` (single newline renders as a space
@@ -24,8 +29,11 @@ mod grammar_corpus;
 
 /// Count bold fragments at the start of a line (string start or right
 /// after `\n`) immediately followed by a single newline — a newline
-/// that is not part of a blank line and has text after it. Fragments
-/// containing a newline are not leads and never count.
+/// that is not part of a blank line and has text after it. This is the
+/// line-start superset of the NFT-1 paragraph-start class: a soft
+/// break mid-paragraph (`текст\n**термин**\nпродолжение`) also counts,
+/// pinned by `bold_fragment_after_soft_line_break_counts_as_glued`.
+/// Fragments containing a newline are not leads and never count.
 fn glued_bold_leads(text: &str) -> usize {
     let bytes = text.as_bytes();
     let mut count = 0;
@@ -68,10 +76,14 @@ fn total_glued_bold_leads(value: &serde_json::Value) -> usize {
 
 #[test]
 fn bold_lead_followed_by_single_newline_counts_as_glued() {
-    // Arrange / Act / Assert
     assert_eq!(glued_bold_leads("**Общие факты**\nЭта форма также…"), 1);
-    assert_eq!(glued_bold_leads("Заголовок\n**Лиды**\nТекст"), 1);
+    assert_eq!(glued_bold_leads("# Заголовок\n**Лиды**\nТекст"), 1);
     assert_eq!(glued_bold_leads("Абзац.\n\n**Лиды**\nТекст"), 1);
+}
+
+#[test]
+fn bold_fragment_after_soft_line_break_counts_as_glued() {
+    assert_eq!(glued_bold_leads("Текст\n**термин**\nпродолжение"), 1);
 }
 
 #[test]
@@ -110,7 +122,7 @@ fn shipped_grammar_corpus_has_no_glued_bold_leads() {
     assert_eq!(
         total_glued_bold_leads(&corpus),
         0,
-        "glued bold leads (single newline after a paragraph-start bold \
+        "glued bold leads (single newline after a line-start bold \
          fragment) re-entered grammar_v3.json — separate them with a \
          blank line (uwuwu#2585, NFT-1)"
     );
