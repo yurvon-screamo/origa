@@ -308,9 +308,6 @@ function validateCaptureOptions(options: Options): string | null {
   if (options.proof && !options.registry) {
     return "--proof несовместим с --no-registry: proof пишет кадры в документационный контур";
   }
-  if (options.frames.length > 0) {
-    return "--frame относится к drop-published, не к capture";
-  }
   return null;
 }
 
