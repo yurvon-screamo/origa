@@ -611,7 +611,6 @@
     "animation_unavailable": "이 한자에는 애니메이션이 없습니다",
     "drawing_instruction": "점선 윤곽선을 따라 한자를 그리세요",
     "drawing_clear": "지우기",
-    "drawing_hint": "힌트",
     "drawing_skip": "건너뛰기",
     "writing_practice": "쓰기 연습",
     "stroke_order": "획순",

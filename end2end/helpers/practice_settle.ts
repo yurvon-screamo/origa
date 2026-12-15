@@ -1,17 +1,17 @@
 import type { Page } from "@playwright/test";
 
 /**
- * Terminal settle of the kanji writing practice (uwuwu#2253): during
- * art loading neither branch is final — `load_error` is still false
- * (controls render, Hint disabled), so "first visible control" races
+ * Terminal settle of the kanji writing practice: during art loading
+ * neither branch is final — `load_error` is still false and the
+ * canvas has no `data-art-ready`, so "first visible control" races
  * the resolution. Terminal signs: the error block visible (`error`),
- * or the Hint button enabled with the art parsed (`ready`).
- * Returns null when neither settled within the timeout.
+ * or the canvas carrying `data-art-ready="true"` with the art parsed
+ * (`ready`). Returns null when neither settled within the timeout.
  */
 export async function waitPracticeSettled(
   page: Page,
   errorTestId: string,
-  hintTestId: string,
+  canvasTestId: string,
   timeoutMs = 60_000,
 ): Promise<string | null> {
   return page
@@ -26,19 +26,19 @@ export async function waitPracticeSettled(
             return "error";
           }
         }
-        const hint = document.querySelector(
-          `[data-testid="${args.hintTestId}"]`,
+        const canvas = document.querySelector(
+          `[data-testid="${args.canvasTestId}"]`,
         );
         if (
-          hint instanceof HTMLButtonElement &&
-          !hint.disabled &&
-          hint.offsetParent !== null
+          canvas instanceof HTMLCanvasElement &&
+          canvas.getAttribute("data-art-ready") === "true" &&
+          canvas.offsetParent !== null
         ) {
           return "ready";
         }
         return null;
       },
-      { errorTestId, hintTestId },
+      { errorTestId, canvasTestId },
       { timeout: timeoutMs },
     )
     .then((handle) => handle.jsonValue() as Promise<string>)
