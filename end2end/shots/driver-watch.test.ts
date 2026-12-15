@@ -3,6 +3,8 @@ import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { existsSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Writable } from "node:stream";
 import { test } from "node:test";
 
@@ -144,7 +146,9 @@ test("a silent driver gets heartbeats and a stage transition", async () => {
 test("the budget kills a silent driver's whole tree, grandchild included", async () => {
   const out = collect();
   const err = collect();
-  const beatFile = `/tmp/opencode/2556/driver-watch-beat-${process.pid}.txt`;
+  // tmpdir(), not a machine-local scratch path: CI has no
+  // /tmp/opencode/2556 and the grandchild would die on ENOENT.
+  const beatFile = join(tmpdir(), `driver-watch-beat-${process.pid}.txt`);
   rmSync(beatFile, { force: true });
   const script = `
     const { spawn } = require("node:child_process");
