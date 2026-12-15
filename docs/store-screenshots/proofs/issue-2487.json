@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "0cfb3fed90b50edfca37323fea7679114daa2e7d",
-  "baseCommit": "4ea23f989719cefc240be3d3e13d98cd11706900",
-  "capturedAt": "2026-12-15T01:11:11.630Z",
+  "captureCommit": "7f705ed0862ae8559ec8eccc8b4b4b087854faaf",
+  "baseCommit": "29613e4064eeb724086454ecbfbae60dbb454a4b",
+  "capturedAt": "2026-12-15T02:18:12.760Z",
   "frames": {
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": false,
@@ -34,8 +34,8 @@
       "pixelDigest": "479f9aaf9195bb73500a6c15cef39cf7f7c7c71834d60d9787e219548db3aafa"
     },
     "kanji--kanji-add-drawer--mobile--ru-RU": {
-      "changed": false,
-      "pixelDigest": "d1f33c1981ba9f2ff2b6df542a349da9adda95697cf6dce4f5fc3f137c6f79dc"
+      "changed": true,
+      "pixelDigest": "28244ddbce1d41f2ae02c54d28c86fee144bd48bb0ea3a8245398ba781b0bb05"
     },
     "kanji--kanji-detail-overview--mobile--ru-RU": {
       "changed": false,
@@ -63,27 +63,27 @@
     },
     "lesson-unification--acquaintance-presentation--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "0adda0a0af2a7861051f5d7a10d0ad8c3cddc7810ecdf6abeca615e3296aa745"
+      "pixelDigest": "04ede8eeb336fe25aedc913d780fdc1cd7298bf7cebd2d79037d33077afba2f1"
     },
     "lesson-unification--acquaintance-presentation--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "97f654e97a2d1c31089e3d33efec1c2125813f0ae2db35528f958d36a5b22ced"
+      "pixelDigest": "5eb3987066e8e5f5a22817ad5d70cf59d176ed4baee9e3f436488122a0e42e43"
     },
     "lesson-unification--acquaintance-training-answer-1--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "6e035383d3cce308c29ce1263d5b271d8a5d06527f2c660f8d52b2f1123f8570"
+      "pixelDigest": "cfcffaec233c66d78e066533d1008460120bf0bebb62f60b1cd7c5aed3f5124b"
     },
     "lesson-unification--acquaintance-training-answer-1--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "da7339404536399d0d09f6929da5934cfc48aaa20574918b4a7302ba25f453b9"
+      "pixelDigest": "a42f2928944cf04cb3db0625a6b880bc729b8596acdfa34b23424f9e0e13dac9"
     },
     "lesson-unification--acquaintance-training-answer-2--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "e9f144ae0ed4d5970aef2b76841fa9a352908550bb6d73757a11d6def991ee32"
+      "pixelDigest": "b14166b32e6e5498629a636a86c385e1806261f644dcf1e60c38e376d83f4fc3"
     },
     "lesson-unification--acquaintance-training-answer-2--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "d21a6f183bc0b64e65fc61174ac618229007cc18247969f2b0e0310745c4360b"
+      "pixelDigest": "07b318c8c6968c1732391e93d565ac8b57e09df332dd4dbd8dab7d0926139da6"
     },
     "lesson-unification--lesson-complete--desktop--ru-RU": {
       "changed": true,
@@ -158,8 +158,8 @@
       "pixelDigest": "2681ab8a4772c0d999ea7fbae527786f8d1163e4a070a25647774271189224a6"
     },
     "sets--sets-list--desktop--ru-RU": {
-      "changed": false,
-      "pixelDigest": "aed2f139a325e93e0fb12de3d1ffaffc3cb30b0451fabebbfb2dd7b7dcb239e7"
+      "changed": true,
+      "pixelDigest": "6fd98c34d4c4b4907872164f273220d7f6897928284151c59781ced0e218f567"
     },
     "sets--sets-list--mobile--ru-RU": {
       "changed": false,
