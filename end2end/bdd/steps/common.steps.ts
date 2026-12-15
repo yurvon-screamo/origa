@@ -215,7 +215,6 @@ Then(
   },
 );
 
-
 Then("кнопка отметки скрыта для первой карточки", async ({ page }) => {
   const markBtn = page
     .locator('[data-testid*="card-item"]')

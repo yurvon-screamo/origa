@@ -115,6 +115,25 @@ async function expectInnerBoxInside(
   expect(state.rightGap).toBeGreaterThanOrEqual(0);
 }
 
+Then("фон карточки кандзи остаётся бумажным", async ({ page }) => {
+  const card = await firstCard(page, "kanji-card-item");
+  await expect(card).toHaveCSS(
+    "background-color",
+    await tokenRgb(page, "--bg-paper"),
+  );
+});
+
+Then(
+  "внутренняя карточка кандзи не выходит за внешнюю рамку",
+  async ({ page }) => {
+    await expectInnerBoxInside(
+      page,
+      await firstCard(page, "kanji-card-item"),
+      ".kanji-card-kanji-box",
+    );
+  },
+);
+
 Then("фон карточки счётчика остаётся бумажным", async ({ page }) => {
   const card = await firstCard(page, "counter-card-item");
   await expect(card).toHaveCSS(
