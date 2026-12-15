@@ -2510,6 +2510,62 @@ async fn lesson_complete_screen_renders_stats_and_finish_button() {
     );
 }
 
+/// `lesson_finish` fires programmatively at the exit-button click entry
+/// (uwuwu#2594 D-class): the queue read right after the synchronous
+/// click must contain exactly one `lesson_finish`, and neither exit
+/// button carries a declarative attribute any more.
+#[wasm_bindgen_test]
+async fn lesson_complete_screen_buttons_queue_lesson_finish() {
+    use crate::test_support::{pending_umami_event_names, reset_umami_globals};
+
+    let window = web_sys::window().expect("window in browser test");
+    reset_umami_globals(&window);
+
+    let wrapper = create_wrapper();
+    let _mount = mount_with_router_and_stores(&wrapper, None, || {
+        provide_context(lesson_context());
+        provide_context(StoredValue::new(()));
+        let is_completed = RwSignal::new(true);
+        view! {
+            <crate::pages::lesson::complete_screen::LessonCompleteScreen
+                is_completed=is_completed
+                review_count=12
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    for test_id in ["lesson-next-btn", "lesson-home-btn"] {
+        let button = wrapper
+            .query_selector("[data-testid=\"lesson-complete-screen\"]")
+            .unwrap()
+            .unwrap()
+            .query_selector(&format!("[data-testid=\"{test_id}\"]"))
+            .unwrap()
+            .unwrap()
+            .unchecked_into::<web_sys::HtmlButtonElement>();
+        assert!(
+            button.get_attribute("data-umami-event").is_none(),
+            "{test_id} must not carry a declarative data-umami-event (uwuwu#2594 D-class)"
+        );
+    }
+
+    let next = wrapper
+        .query_selector("[data-testid=\"lesson-next-btn\"]")
+        .unwrap()
+        .unwrap()
+        .unchecked_into::<web_sys::HtmlButtonElement>();
+    next.click();
+
+    assert_eq!(
+        pending_umami_event_names(&window),
+        ["lesson_finish"],
+        "the next-lesson click must queue lesson_finish exactly once, synchronously"
+    );
+    reset_umami_globals(&window);
+}
+
 // ═══════════════════════════════════════════════════════════════════════
 // PhraseCardView
 // ═══════════════════════════════════════════════════════════════════════

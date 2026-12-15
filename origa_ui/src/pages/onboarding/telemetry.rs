@@ -4,11 +4,12 @@
 //!
 //! Event names follow the step enum identity (`onboarding_intro_start` …
 //! `onboarding_scoring_start`), not the localized stepper labels — the
-//! slug↔label table lives in ADR-054. Scoring completion is deliberately
-//! NOT emitted here: the declarative `onboarding_complete` on the scoring
-//! finish button already is that event (kept for continuity of the existing
-//! login_submit → onboarding_complete funnel). Skip paths stay silent, so
-//! they remain visible as funnel drop-off (ADR-054 §5 semantics).
+//! slug↔label table lives in ADR-054. Scoring completion
+//! (`onboarding_complete`) is emitted programmatically by
+//! [`track_onboarding_complete`] at the entry of the finish callback —
+//! the declarative button attribute it replaced raced the SPA navigation
+//! to `/home` (uwuwu#2594 D-class). Skip paths stay silent, so they
+//! remain visible as funnel drop-off (ADR-054 §5 semantics).
 
 use super::onboarding_state::OnboardingStep;
 use crate::core::analytics;
@@ -70,8 +71,8 @@ fn classify_device(user_agent: &str, max_touch_points: u32) -> &'static str {
 
 /// Live device read for event properties. Non-DOM falls back to "desktop":
 /// telemetry is best-effort and must never panic (ADR-054 contract).
-/// `pub(super)` so the scoring finish button can attach the same property
-/// to its declarative `onboarding_complete` event.
+/// `pub(super)` so the finish callback can attach the same property to
+/// the programmatic `onboarding_complete` event.
 pub(super) fn device() -> &'static str {
     let Some(window) = web_sys::window() else {
         return "desktop";
@@ -138,6 +139,19 @@ pub(super) fn track_step_start(step: OnboardingStep, locale: &str) {
 /// per transition point — no dedup needed).
 pub(super) fn track_step_complete(step: OnboardingStep, locale: &str) {
     track_step(step, StepPhase::Complete, locale);
+}
+
+/// Emits `onboarding_complete` with the same `locale` + `device`
+/// properties the declarative button attribute carried (ADR-054 §5.1).
+/// Fired at the entry of the finish callback (attempt semantics: the
+/// callback navigates home on both Ok and Err), so the event goes
+/// through the pending queue instead of racing the navigation as a
+/// declarative tracker click did (uwuwu#2594 D-class).
+pub(super) fn track_onboarding_complete(locale: &str) {
+    analytics::track_event(
+        "onboarding_complete",
+        &[("locale", locale), ("device", device())],
+    );
 }
 
 #[cfg(test)]

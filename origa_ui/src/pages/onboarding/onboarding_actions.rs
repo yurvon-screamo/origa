@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::onboarding_state::OnboardingState;
 use super::onboarding_state::OnboardingStep::Summary;
-use super::telemetry::track_step_complete;
+use super::telemetry::{track_onboarding_complete, track_step_complete};
 
 /// Sequence for save-error toast ids. Every push takes a fresh id: the
 /// `ToastContainer` renders through `<For key=toast.id>`, so reusing an id
@@ -339,6 +339,7 @@ pub(super) fn create_on_start_import_callback(
 pub(super) fn create_on_finish_callback<N>(
     repository: crate::repository::HybridUserRepository,
     is_finishing: RwSignal<bool>,
+    i18n: I18nContext<Locale>,
     disposed: StoredValue<()>,
     navigate: N,
 ) -> Callback<()>
@@ -346,6 +347,12 @@ where
     N: Fn(&str, NavigateOptions) + Clone + Send + Sync + 'static,
 {
     Callback::new(move |_: ()| {
+        // Programmatic `onboarding_complete` at callback entry (attempt
+        // parity: this callback navigates home on Ok and Err alike), so
+        // the event enters the pending queue instead of racing the
+        // navigation as the old declarative button click did
+        // (uwuwu#2594 D-class; ADR-054 §5.1).
+        track_onboarding_complete(&locale_code(&i18n.get_locale_untracked()));
         let repo = repository.clone();
         let nav = navigate.clone();
         is_finishing.set(true);
