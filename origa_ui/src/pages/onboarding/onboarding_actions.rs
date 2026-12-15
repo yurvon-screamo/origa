@@ -352,7 +352,7 @@ where
         // the event enters the pending queue instead of racing the
         // navigation as the old declarative button click did
         // (uwuwu#2594 D-class; ADR-054 §5.1).
-        track_onboarding_complete(&locale_code(&i18n.get_locale_untracked()));
+        track_onboarding_complete(locale_code(&i18n.get_locale_untracked()));
         let repo = repository.clone();
         let nav = navigate.clone();
         is_finishing.set(true);
