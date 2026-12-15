@@ -3,15 +3,21 @@ export function assertCaptureFlags(
   argv: readonly string[],
   command: string | undefined,
 ): void {
+  if (command !== "capture") return;
   if (
-    command !== "capture" ||
-    !argv.some(
+    argv.some(
       (argument) => argument === "--run" || argument.startsWith("--run="),
     )
   ) {
-    return;
+    throw new Error(
+      "--run applies only to coverage and store; capture writes to --out",
+    );
   }
-  throw new Error(
-    "--run applies only to coverage and store; capture writes to --out",
-  );
+  if (
+    argv.some(
+      (argument) => argument === "--frame" || argument.startsWith("--frame="),
+    )
+  ) {
+    throw new Error("--frame applies only to drop-published");
+  }
 }
