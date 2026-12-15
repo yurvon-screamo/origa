@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "2b431a27d699353a09df1e3c1ee8e010544d1a28",
-  "baseCommit": "2cd85dbf7ceb727f316f1af6b6966129d70df148",
-  "capturedAt": "2026-12-15T06:16:03.780Z",
+  "captureCommit": "50a036fd5599fb09efaac954b253f6d473c239c3",
+  "baseCommit": "8bd0ee1ac5c7b3ce7729b21334c7f575a0fc8f73",
+  "capturedAt": "2026-12-15T06:53:12.179Z",
   "frames": {
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": false,
@@ -46,8 +46,8 @@
       "pixelDigest": "0fdf195db8a4a70200976d1052464f1784aa1cdfb1b4778ef5775e843c896996"
     },
     "kanji--kanji-list--desktop--ru-RU": {
-      "changed": true,
-      "pixelDigest": "9d8921edf104bcf2c6d879aa1af934028115e53d0ca95c724fe1b687592383d8"
+      "changed": false,
+      "pixelDigest": "c325604a9857382499f2524d0aa442455d86de69c722170100487bd513ef62a6"
     },
     "kanji--kanji-list--mobile--ru-RU": {
       "changed": false,
@@ -83,7 +83,7 @@
     },
     "onboarding-steps--step-jlpt--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "b0a2f1e0b0941951af00202ae59608523b5f2f2f8a85eee2ebd77ba9f648f9be"
+      "pixelDigest": "7688c5a46fd5cf992f8cbf9bad157fd0ddf502e784350549e1893eee929bee7b"
     },
     "onboarding-steps--step-load--desktop--ru-RU": {
       "changed": true,
