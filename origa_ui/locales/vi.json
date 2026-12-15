@@ -645,7 +645,6 @@
     "filter_new_sets": "Mới",
     "cancel_selection": "Bỏ chọn",
     "imported_tag": "Đã nhập",
-    "jft_badge": "Luyện thi JFT-Basic (SSW)",
     "level_label": "Cấp độ {}",
     "import_success": "Đã tạo thành công {cards}",
     "import_partial": "Đã tạo {cards}, bỏ qua {skipped} (đã tồn tại)",
@@ -687,16 +686,14 @@
     "rating_hard": "Khó",
     "rating_again": "Học lại",
     "card_info": "Ôn: {} | Độ khó: {} | Độ bền: {}",
-    "fsrs_next_review": "Ôn tập tiếp theo",
-    "fsrs_difficulty": "Độ khó",
-    "fsrs_stability": "Độ bền",
-    "fsrs_difficulty_short": "K",
-    "fsrs_stability_short": "B",
     "radicals_label": "Bộ thủ: {}",
     "examples_label": "Ví dụ: {}",
     "user_not_found": "Không tìm thấy người dùng",
     "user_load_error": "Lỗi tải người dùng: {}",
-    "load_more": "Xem thêm ({})"
+    "load_more": "Xem thêm ({})",
+    "status_group_label": "Trạng thái",
+    "level_group_label": "Cấp độ",
+    "type_group_label": "Loại"
   },
   "phrases": {
     "not_found": "Không tìm thấy mẫu câu nào",

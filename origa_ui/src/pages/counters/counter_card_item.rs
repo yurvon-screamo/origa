@@ -1,6 +1,6 @@
 use super::super::shared::{CardStatus, DeleteRequest, format_answer_text};
 use crate::i18n::use_i18n;
-use crate::ui_components::{CardActionBar, DeleteConfirmModal, FsrsMetrics, Tag, TagVariant};
+use crate::ui_components::{CardActionBar, DeleteConfirmModal, Tag, TagVariant};
 use leptos::prelude::*;
 use leptos_router::components::A;
 use origa::domain::{Card as DomainCard, NativeLanguage, StudyCard};
@@ -29,7 +29,6 @@ pub fn CounterCardItem(
     let i18n = use_i18n();
     let card_id = *study_card.card_id();
     let is_favorite = study_card.is_favorite();
-    let memory = study_card.memory();
 
     let is_delete_modal_open = RwSignal::new(false);
 
@@ -108,11 +107,6 @@ pub fn CounterCardItem(
             </A>
             <div class="counter-card-divider"></div>
             <div class="counter-card-footer">
-                <FsrsMetrics
-                    difficulty=memory.difficulty().map(|d| d.value())
-                    stability=memory.stability().map(|s| s.value())
-                    test_id=Signal::derive(|| "counter-card-fsrs".to_string())
-                />
                 <div class="counter-card-actions">
                     <CardActionBar
                         tag_variant=TagVariant::default()

@@ -2,8 +2,8 @@ use super::super::shared::{CardItemActions, CardStatus, DeleteRequest};
 use crate::i18n::use_i18n;
 use crate::loaders::example_loader::example_audio_path;
 use crate::ui_components::{
-    AudioPlayer, CardActionBar, DeleteConfirmModal, FsrsMetrics, Skeleton, Tag, TagVariant, Text,
-    TextSize, TranslatorText, TypographyVariant,
+    AudioPlayer, CardActionBar, DeleteConfirmModal, Skeleton, Tag, TagVariant, Text, TextSize,
+    TranslatorText, TypographyVariant,
 };
 use leptos::prelude::*;
 use origa::domain::{Card as DomainCard, NativeLanguage, StudyCard};
@@ -18,7 +18,6 @@ pub fn ExampleCardItem(
     let i18n = use_i18n();
     let card_id = *study_card.card_id();
     let is_favorite = study_card.is_favorite();
-    let memory = study_card.memory();
 
     let is_delete_modal_open = RwSignal::new(false);
 
@@ -128,11 +127,6 @@ pub fn ExampleCardItem(
             </div>
             <div class="phrase-card-divider"></div>
             <div class="phrase-card-footer">
-                <FsrsMetrics
-                    difficulty=memory.difficulty().map(|d| d.value())
-                    stability=memory.stability().map(|s| s.value())
-                    test_id=Signal::derive(|| "examples-card-fsrs".to_string())
-                />
                 <div class="phrase-card-actions">
                     <Tag variant=TagVariant::Default test_id=Signal::derive(|| "examples-card-word".to_string())>
                         {owner_word.clone()}

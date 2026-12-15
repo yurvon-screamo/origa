@@ -98,7 +98,6 @@ pub(in crate::pages::kanji) fn GlossSenseList(
 
 #[component]
 pub(in crate::pages::kanji) fn MobileOverview(
-    description: Memo<String>,
     has_radicals: bool,
     radicals_stored: StoredValue<String>,
     #[prop(into)] radicals_title: Signal<String>,
@@ -110,15 +109,6 @@ pub(in crate::pages::kanji) fn MobileOverview(
     let known_kanji_stored = StoredValue::new(known_kanji);
 
     view! {
-        <Show when=move || !description.get().is_empty()>
-            <div class="kanji-detail-section">
-                <MarkdownText
-                    content=Signal::derive(move || description.get())
-                    known_kanji=known_kanji_stored.get_value()
-                />
-            </div>
-        </Show>
-
         <Show when=move || has_radicals>
             <div class="kanji-detail-section">
                 <div class="kanji-detail-section-title">{radicals_title}</div>
@@ -138,9 +128,6 @@ pub(in crate::pages::kanji) fn MobileOverview(
                         children=move |(word, meaning): (String, String)| {
                             view! {
                                 <div class="kanji-vocab-item">
-                                    <div class="kanji-vocab-item-kanji">
-                                        {word.chars().next().unwrap_or('?').to_string()}
-                                    </div>
                                     <div>
                                         <div class="kanji-vocab-item-reading">
                                             <FuriganaText text=word.clone() known_kanji=known_kanji_stored.get_value()/>

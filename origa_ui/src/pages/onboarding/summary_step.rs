@@ -165,15 +165,11 @@ pub fn SummaryStep(
                         let set_type_for_signal = set_type.clone();
                         let set_type_for_id_1 = set_type.clone();
                         let set_type_for_id_2 = set_type.clone();
-                        let set_type_for_id_3 = set_type.clone();
                         let set_type_for_name = set_type.clone();
                         let set_type_for_icon = set_type.clone();
                         let sets_for_type: Signal<Vec<WellKnownSetMeta>> = Signal::derive(
                             move || sets_by_type.get().get(&set_type_for_signal).cloned().unwrap_or_default(),
                         );
-                        let type_word_count: Signal<usize> = Signal::derive(move || {
-                            sets_for_type.get().iter().map(|s| s.word_count).sum()
-                        });
                         let type_set_count: Signal<usize> = Signal::derive(move || {
                             sets_for_type.get().len()
                         });
@@ -208,9 +204,6 @@ pub fn SummaryStep(
                                     <div class="summary-step-counts">
                                         <Text size=TextSize::Small variant=TypographyVariant::Muted class=Signal::derive(|| "summary-step-count".to_string()) test_id=Signal::derive(move || format!("summary-step-type-count-{}", set_type_for_id_2.clone()))>
                                             {move || format!("({})", format_set_count(i18n, type_set_count.get()))}
-                                        </Text>
-                                        <Text size=TextSize::Small variant=TypographyVariant::Muted class=Signal::derive(|| "summary-step-count".to_string()) test_id=Signal::derive(move || format!("summary-step-words-{}", set_type_for_id_3.clone()))>
-                                            {move || format_word_count(i18n, type_word_count.get())}
                                         </Text>
                                         <div class="accordion-icon"></div>
                                     </div>

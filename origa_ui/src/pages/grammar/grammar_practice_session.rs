@@ -222,12 +222,16 @@ pub fn GrammarPracticeSession(
     let is_answered =
         Memo::new(move |_| matches!(answer_state.get(), AnswerState::Answered { .. }));
 
+    // Progress counts ANSWERED questions: before the first answer the
+    // bar/label stay at 0 (uwuwu#2648) — current_index+1 showed 100%
+    // on a 1-question quiz before any answer.
     let progress_pct = Memo::new(move |_| {
         let total = questions.get().len();
         if total == 0 {
             0.0
         } else {
-            ((current_index.get() + 1) as f64 / total as f64) * 100.0
+            let answered = current_index.get() + usize::from(is_answered.get());
+            (answered as f64 / total as f64) * 100.0
         }
     });
 
@@ -298,7 +302,7 @@ pub fn GrammarPracticeSession(
                                     .practice_progress()
                                     .inner()
                                     .to_string();
-                                fmt.replacen("{}", &(current_index.get() + 1).to_string(), 1)
+                                fmt.replacen("{}", &(current_index.get() + usize::from(is_answered.get())).to_string(), 1)
                                     .replacen("{}", &questions.get().len().to_string(), 1)
                             }}
                         </span>

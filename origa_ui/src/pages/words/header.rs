@@ -16,12 +16,18 @@ pub(crate) fn words_actions_class(locale: Locale) -> String {
 }
 
 #[component]
-pub fn WordsHeader(refresh_trigger: RwSignal<u32>) -> impl IntoView {
+pub fn WordsHeader(
+    refresh_trigger: RwSignal<u32>,
+    add_modal_open: RwSignal<bool>,
+) -> impl IntoView {
     let i18n = use_i18n();
     let navigate_sets = use_navigate();
     let navigate_phrases = use_navigate();
     let navigate_examples = use_navigate();
-    let is_modal_open = RwSignal::new(false);
+    // The add-words modal signal is owned by the page composition
+    // (words/mod.rs) so the empty-list CTA opens the same drawer
+    // instance (uwuwu#2648).
+    let is_modal_open = add_modal_open;
 
     view! {
         <PageHeader

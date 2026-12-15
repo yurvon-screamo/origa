@@ -38,12 +38,13 @@ use leptos::prelude::*;
 #[component]
 pub fn Words() -> impl IntoView {
     let refresh_trigger = RwSignal::new(0u32);
+    let add_modal_open = RwSignal::new(false);
 
     view! {
         <PageLayout variant=PageLayoutVariant::Full test_id="words-page">
             <CardLayout size=CardLayoutSize::Adaptive test_id="words-card">
-                <WordsHeader refresh_trigger=refresh_trigger />
-                <WordsContent refresh_trigger=refresh_trigger />
+                <WordsHeader refresh_trigger=refresh_trigger add_modal_open=add_modal_open />
+                <WordsContent refresh_trigger=refresh_trigger add_modal_open=add_modal_open />
             </CardLayout>
         </PageLayout>
     }

@@ -645,7 +645,6 @@
     "filter_new_sets": "새 세트",
     "cancel_selection": "선택 취소",
     "imported_tag": "가져옴",
-    "jft_badge": "JFT-Basic / SSW 대비",
     "level_label": "레벨 {}",
     "import_success": "{cards}가 성공적으로 생성되었습니다",
     "import_partial": "{cards} 생성, {skipped}개 건너뜀 (이미 있음)",
@@ -687,16 +686,14 @@
     "rating_hard": "어려움",
     "rating_again": "다시",
     "card_info": "복습: {} | 난이도: {} | 안정성: {}",
-    "fsrs_next_review": "다음 복습",
-    "fsrs_difficulty": "난이도",
-    "fsrs_stability": "안정성",
-    "fsrs_difficulty_short": "난",
-    "fsrs_stability_short": "안",
     "radicals_label": "부수: {}",
     "examples_label": "예시: {}",
     "user_not_found": "사용자를 찾을 수 없습니다",
     "user_load_error": "사용자 불러오기 오류: {}",
-    "load_more": "더 보기 ({})"
+    "load_more": "더 보기 ({})",
+    "status_group_label": "상태",
+    "level_group_label": "레벨",
+    "type_group_label": "유형"
   },
   "phrases": {
     "not_found": "표현을 찾을 수 없습니다",

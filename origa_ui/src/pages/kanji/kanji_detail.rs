@@ -6,9 +6,9 @@ use super::kanji_detail_parts::{GlossSenseList, KanjiDetailHeroCard, MobileOverv
 use crate::i18n::use_i18n;
 use crate::repository::HybridUserRepository;
 use crate::ui_components::{
-    CardActionBar, DeleteConfirmModal, FsrsMetrics, FuriganaText, KanjiDrawingPractice,
-    KanjiViewMode, KanjiWritingSection, LoadingOverlay, ReadingGroup, TabItem, Tabs, Tag, Text,
-    TextSize, TypographyVariant,
+    CardActionBar, DeleteConfirmModal, FuriganaText, KanjiDrawingPractice, KanjiViewMode,
+    KanjiWritingSection, LoadingOverlay, ReadingGroup, TabItem, Tabs, Tag, Text, TextSize,
+    TypographyVariant,
 };
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -206,7 +206,6 @@ pub fn KanjiDetail() -> impl IntoView {
             {move || {
                 let card = study_card.get()?;
                 let card_id = *card.card_id();
-                let memory = card.memory().clone();
 
                 let status = CardStatus::from_study_card(&card);
 
@@ -241,19 +240,6 @@ pub fn KanjiDetail() -> impl IntoView {
                     ),
                 };
 
-                let card_for_desc = card.clone();
-                let description = Memo::new(move |_| {
-                    let lang = native_lang.get();
-                    match card_for_desc.card() {
-                        DomainCard::Kanji(kanji_card) => {
-                            match kanji_card.description(&lang).ok() {
-                                Some(_) => format_answer_text(card_for_desc.card(), &lang),
-                                None => String::new(),
-                            }
-                        },
-                        _ => String::new(),
-                    }
-                });
 
                 let card_for_answer = card.clone();
                 let answer_text = Memo::new(move |_| {
@@ -338,11 +324,6 @@ pub fn KanjiDetail() -> impl IntoView {
                                 {kanji_char_stored}
                             </span>
                         </div>
-                        <FsrsMetrics
-                            difficulty=memory.difficulty().map(|d| d.value())
-                            stability=memory.stability().map(|s| s.value())
-                            test_id=Signal::derive(|| "kanji-detail-fsrs".to_string())
-                        />
                         <CardActionBar
                             tag_variant=Signal::derive(move || status.tag_variant())
                             tag_label=Signal::derive(move || status.label(&i18n))
@@ -389,9 +370,6 @@ pub fn KanjiDetail() -> impl IntoView {
                                                 children=move |(word, meaning): (String, String)| {
                                                     view! {
                                                         <div class="kanji-vocab-item">
-                                                            <div class="kanji-vocab-item-kanji">
-                                                                {word.chars().next().unwrap_or('?').to_string()}
-                                                            </div>
                                                             <div>
                                                                 <div class="kanji-vocab-item-reading">
                                                                     <FuriganaText text=word.clone() known_kanji=known_kanji.get()/>
@@ -469,11 +447,6 @@ pub fn KanjiDetail() -> impl IntoView {
                                 </div>
                             </div>
                             <div class="kanji-detail-hero-actions">
-                                <FsrsMetrics
-                                    difficulty=memory.difficulty().map(|d| d.value())
-                                    stability=memory.stability().map(|s| s.value())
-                                    test_id=Signal::derive(|| "kanji-detail-fsrs-mobile".to_string())
-                                />
                                 <CardActionBar
                                     tag_variant=Signal::derive(move || status.tag_variant())
                                     tag_label=Signal::derive(move || status.label(&i18n))
@@ -511,7 +484,6 @@ pub fn KanjiDetail() -> impl IntoView {
 
                         <Show when=move || active_tab_cell.get() == "overview">
                             <MobileOverview
-                                description=description
                                 has_radicals=has_radicals
                                 radicals_stored=radicals_stored
                                 radicals_title=radicals_title

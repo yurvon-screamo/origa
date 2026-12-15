@@ -49,7 +49,15 @@ pub struct CardListExtras {
     /// CDN details instead. Receives the ALREADY lowercased and trimmed
     /// query.
     pub search_match: Option<SearchMatcher>,
+    /// CTA content for the empty state; `None` keeps the text-only
+    /// empty block every other list already has.
+    pub empty_state_cta: Option<EmptyStateCta>,
 }
+
+/// Page-provided call-to-action rendered inside the empty-list block
+/// (words: add-words drawer + sets link, uwuwu#2648). Built fresh on
+/// each empty render; captures are Copy signals/navigators.
+pub type EmptyStateCta = Arc<dyn Fn() -> AnyView + Send + Sync>;
 
 /// Custom search predicate: (card, lowercased query, native language) →
 /// matched. Must be cheap and read only process-global caches — it runs
@@ -231,6 +239,11 @@ where
     let slot = list_ui.slot(page);
     let search = extras.search.unwrap_or(slot.search);
     let search_match = extras.search_match;
+    let empty_state_cta = extras.empty_state_cta;
+    // StoredValue (Copy) so the nested empty-state closures can read
+    // the CTA on every render without moving it out (Fn, not FnOnce).
+    let empty_state_cta_flat = StoredValue::new(empty_state_cta.clone());
+    let empty_state_cta_grouped = StoredValue::new(empty_state_cta);
     let filter = slot.status;
     let jlpt_filter = slot.jlpt;
     let visible_count = slot.visible_count;
@@ -390,6 +403,11 @@ where
                     test_id=search_id
                 />
 
+                <div>
+                    <Text size=TextSize::Small variant=TypographyVariant::Muted>
+                        {move || i18n.get_keys().shared().status_group_label().inner().to_string()}
+                    </Text>
+                </div>
                 <div class="flex flex-wrap gap-2">
                     <FilterBtn filter=Filter::All count=move || counts.get().total active=filter test_id=format!("{test_id_prefix}-filter-all") />
                     <FilterBtn filter=Filter::New count=move || counts.get().new active=filter test_id=format!("{test_id_prefix}-filter-new") />
@@ -401,6 +419,11 @@ where
 
                 {matches!(grouping, ListGrouping::ByJlptLevel { .. }).then(|| {
                     view! {
+                        <div>
+                            <Text size=TextSize::Small variant=TypographyVariant::Muted>
+                                {move || i18n.get_keys().shared().level_group_label().inner().to_string()}
+                            </Text>
+                        </div>
                         <div class="flex flex-wrap gap-2 mt-2">
                             <JlptFilterBtn
                                 filter=JlptFilter::All
@@ -453,6 +476,7 @@ where
                                             <Text size=TextSize::Default variant=TypographyVariant::Muted>
                                                 {empty_message.get()}
                                             </Text>
+                                            {empty_state_cta_flat.get_value().as_ref().map(|cta| cta())}
                                         </div>
                                     })
                                 } else {
@@ -481,6 +505,7 @@ where
                                             <Text size=TextSize::Default variant=TypographyVariant::Muted>
                                                 {empty_message.get()}
                                             </Text>
+                                            {empty_state_cta_grouped.get_value().as_ref().map(|cta| cta())}
                                         </div>
                                     })
                                 } else {

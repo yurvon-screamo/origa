@@ -5,8 +5,8 @@ use super::super::shared::{
 use crate::i18n::use_i18n;
 use crate::repository::HybridUserRepository;
 use crate::ui_components::{
-    CardActionBar, DeleteConfirmModal, FsrsMetrics, FuriganaText, LoadingOverlay, Tag, Text,
-    TextSize, TypographyVariant,
+    CardActionBar, DeleteConfirmModal, FuriganaText, LoadingOverlay, Tag, Text, TextSize,
+    TypographyVariant,
 };
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -166,7 +166,6 @@ pub fn CountersDetail() -> impl IntoView {
                 {move || {
                     let card = study_card.get()?;
                     let card_id = *card.card_id();
-                    let memory = card.memory().clone();
                     let status = CardStatus::from_study_card(&card);
 
                     let (suffix, readings) = match card.card() {
@@ -265,11 +264,6 @@ pub fn CountersDetail() -> impl IntoView {
                                     {suffix_for_breadcrumbs}
                                 </span>
                             </div>
-                            <FsrsMetrics
-                                difficulty=memory.difficulty().map(|d| d.value())
-                                stability=memory.stability().map(|s| s.value())
-                                test_id=Signal::derive(|| "counters-detail-fsrs".to_string())
-                            />
                             <CardActionBar
                                 tag_variant=Signal::derive(move || status.tag_variant())
                                 tag_label=Signal::derive(move || status.label(&i18n))

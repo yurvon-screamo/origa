@@ -179,8 +179,8 @@ async fn vocabulary_card_item_renders_word_and_answer() {
     assert!(
         item.query_selector("[data-testid=\"words-card-fsrs\"]")
             .unwrap()
-            .is_some(),
-        "FSRS metrics must render"
+            .is_none(),
+        "FSRS metrics must not render (uwuwu#2648)"
     );
 }
 
