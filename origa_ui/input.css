@@ -2506,6 +2506,14 @@ rt {
   stroke: var(--fg-light);
 }
 
+/* Stroke-start circles (#2647 slice 6): the CDN frames carry the
+   marker as presentation attribute fill="#34a83c" on <circle>;
+   CSS overrides presentation attributes, so the muted olive token
+   applies without regenerating the corpus. */
+.kanji-frames-svg circle {
+  fill: var(--accent-olive);
+}
+
 /* No .kanji-writing-section rule (uwuwu#2564): the section wrapper
    already carries the separating line; a border-top here stacked
    empty divider lines above the stroke grid. */
@@ -3103,12 +3111,13 @@ rt {
    card frame — no offset shadow. With global border-box the content
    box is 318px; extract_point reads the bounding rect without
    clientLeft, so pointer coordinates can drift by at most 1px.
-   Terracotta matches the hint stroke and gives 4.77:1 against the
-   paper background (WCAG 1.4.11 for a meaningful boundary); the
-   light border token was only 1.5:1 and vanished on a phone. */
+   Black 1px (#2647 slice 6): border-dark on paper exceeds the
+   terracotta 4.77:1 it replaces (WCAG 1.4.11 for a meaningful
+   boundary); the light border token was only 1.5:1 and vanished
+   on a phone. */
 .kanji-drawing-canvas {
   background: var(--bg-paper);
-  border: 1px solid var(--accent-terracotta);
+  border: 1px solid var(--border-dark);
   touch-action: none;
   cursor: crosshair;
   width: min(320px, 85vw);
@@ -5318,7 +5327,7 @@ rt {
 
 /* Status card --difficult */
 .status-card--difficult {
-  border: 2px solid var(--accent-terracotta);
+  border: 1px solid var(--border-dark);
 }
 
 .status-card--difficult .status-progress-fill {
@@ -7313,7 +7322,7 @@ rt {
 .danger-zone-card {
   position: relative;
   background: var(--bg-paper);
-  border: 1px solid var(--error);
+  border: 1px solid var(--border-dark);
   padding: 24px;
 }
 
@@ -7324,7 +7333,7 @@ rt {
   right: -4px;
   width: 100%;
   height: 100%;
-  border: 1px solid var(--error);
+  border: 1px solid var(--border-dark);
   background: var(--bg-aged);
   z-index: -1;
   opacity: 0.5;
