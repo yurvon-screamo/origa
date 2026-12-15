@@ -152,7 +152,8 @@ pub fn run() {
             share_intake::share_listener_ready,
             share_intake::read_share_file,
             share_intake::delete_share_file,
-            selftest_marker::selftest_marker
+            selftest_marker::selftest_marker,
+            selftest_marker::jni_selftest_probe
         ])
         .setup(|app| setup_app(app))
         .build(tauri::generate_context!())

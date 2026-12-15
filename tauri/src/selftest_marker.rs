@@ -31,8 +31,60 @@ pub(crate) fn selftest_marker(message: String) {
     tracing::info!("{message}");
 }
 
+/// Live JNI-resolve probe (uwuwu#2461): proves the two reflective JNI
+/// contracts of #1903 still resolve on a real device — `SecureAuthKv`
+/// (context publication, app classloader, 3-arg `Class.forName`, static
+/// `get` on a missing key) and `ShareBuffer` (same resolve + `takePending`).
+/// The frontend emits the returned payload verbatim as the
+/// `[selftest] jni …` marker; a dead resolve surfaces as the `Err` arm
+/// instead of the silent degrade the product paths intentionally keep.
+///
+/// Ok payload grammar (pinned by the host test below):
+/// `SecureAuthKv=ok ShareBuffer=ok` (a pending share was drained) or
+/// `SecureAuthKv=ok ShareBuffer=empty` (buffer empty — resolve+call
+/// reached the Kotlin side). Err payload: `<Class>: <error>`.
+#[tauri::command]
+pub(crate) fn jni_selftest_probe() -> Result<String, String> {
+    #[cfg(target_os = "android")]
+    {
+        use crate::auth_store::AuthKvStore;
+
+        // Missing key: Kotlin returns null before touching the Keystore
+        // key (SecureAuthKv.kt `get`) — no key material is created, the
+        // only side effect is the `mkdirs` any `get` performs.
+        let secure = crate::secure_kv_android::AndroidSecureKv
+            .get("__selftest_missing_key__")
+            .map(|_| ())
+            .map_err(|e| format!("SecureAuthKv: {e}"));
+        // Consumes a pending share if one exists — smoke-only trigger
+        // (fresh install, buffer empty), same accepted risk class as the
+        // OCR probe link.
+        let share = crate::share_intake::take_android_pending_result()
+            .map(|pending| pending.is_some())
+            .map_err(|e| format!("ShareBuffer: {e}"));
+        jni_payload(secure, share)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        Err("jni probe is android-only".to_string())
+    }
+}
+
+/// Payload grammar of [`jni_selftest_probe`], split out so the host tests
+/// pin the exact wire strings the smoke script greps for. `share` Ok
+/// carries whether a pending share was present (`ok`) or the buffer was
+/// empty (`empty`).
+#[cfg(any(target_os = "android", test))]
+fn jni_payload(secure: Result<(), String>, share: Result<bool, String>) -> Result<String, String> {
+    secure?;
+    let share_status = if share? { "ok" } else { "empty" };
+    Ok(format!("SecureAuthKv=ok ShareBuffer={share_status}"))
+}
+
 #[cfg(test)]
 mod tests {
+    use super::jni_payload;
+
     /// Structural contract (the include_str! guard pattern of
     /// tests/build_config.rs): the Android arm must write to logcat — the
     /// only channel the CI smoke job observes (ADR-063) — and the fallback
@@ -49,6 +101,29 @@ mod tests {
         assert!(
             src.contains("tracing::info!"),
             "the non-Android arm must log through tracing — found no tracing call"
+        );
+    }
+
+    /// Ok-payload grammar (uwuwu#2461): the smoke script greps the marker
+    /// the frontend builds from this payload, so both statuses and both
+    /// Err prefixes are pinned verbatim here.
+    #[test]
+    fn jni_probe_payload_grammar() {
+        assert_eq!(
+            jni_payload(Ok(()), Ok(true)).expect("drained pending"),
+            "SecureAuthKv=ok ShareBuffer=ok"
+        );
+        assert_eq!(
+            jni_payload(Ok(()), Ok(false)).expect("empty buffer"),
+            "SecureAuthKv=ok ShareBuffer=empty"
+        );
+        assert_eq!(
+            jni_payload(Err("SecureAuthKv: boom".to_string()), Ok(false)),
+            Err("SecureAuthKv: boom".to_string())
+        );
+        assert_eq!(
+            jni_payload(Ok(()), Err("ShareBuffer: boom".to_string())),
+            Err("ShareBuffer: boom".to_string())
         );
     }
 }

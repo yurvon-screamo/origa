@@ -54,6 +54,13 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     "locale": "ru-RU",
     "preset": "counter-due"
   },
+  "counters-lesson": {
+    "id": "counters-lesson",
+    "title": "Четыре счётчика одного урока: долг, бар, итог, «сегодня»",
+    "route": "/home",
+    "locale": "ru-RU",
+    "preset": "counters-lesson"
+  },
   "examples": {
     "id": "examples",
     "title": "Экран примеров",
@@ -1327,6 +1334,23 @@ export const inventory: CoverageRow[] = [
     "status": "covered"
   },
   {
+    "id": "variation:counters-lesson",
+    "kind": "variation",
+    "route": "/lesson",
+    "source": "lesson-complete-screen",
+    "scenario": "counters-lesson",
+    "screens": [
+      "home-before",
+      "lesson-complete",
+      "home-after"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered"
+  },
+  {
     "id": "variation:lesson-counter-pack",
     "kind": "variation",
     "route": "/lesson",
@@ -2019,56 +2043,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "lesson",
-    "published": [
-      {
-        "frame": "lesson-unification--acquaintance-presentation--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-unification--acquaintance-presentation--desktop-25b8e4fb.png",
-        "uploadedSha256": "25b8e4fbd8c0a09876279d27addd71f1bc4e84d296ee4f0c2e429fc2773b201d",
-        "uploadedAt": "2026-12-12T15:49:09.240Z"
-      },
-      {
-        "frame": "lesson-unification--acquaintance-presentation--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-unification--acquaintance-presentation--mobile-bd7a70dc.png",
-        "uploadedSha256": "bd7a70dc7e6ff9a47a36b60e103c27ef10e2646c75813618b82e7187fc1dd467",
-        "uploadedAt": "2026-12-12T15:49:12.066Z"
-      },
-      {
-        "frame": "lesson-unification--acquaintance-training-answer-1--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-unification--acquaintance-training-answer-1--desktop-c6b3921a.png",
-        "uploadedSha256": "c6b3921a3a6ae53263281e5c77f6b21c753a6a7d84dda848388410f10f79c668",
-        "uploadedAt": "2026-12-12T15:49:09.804Z"
-      },
-      {
-        "frame": "lesson-unification--acquaintance-training-answer-1--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-unification--acquaintance-training-answer-1--mobile-fa031348.png",
-        "uploadedSha256": "fa031348478a9e51e23567c72a3588ef5921ff8ff5f6b527d6617e7d5008d7a5",
-        "uploadedAt": "2026-12-12T15:49:12.581Z"
-      },
-      {
-        "frame": "lesson-unification--acquaintance-training-answer-2--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-unification--acquaintance-training-answer-2--desktop-a21b1819.png",
-        "uploadedSha256": "a21b1819d7e05115bb97a0b764a4c169935ff22ac7b5a3287a0023291653e988",
-        "uploadedAt": "2026-12-12T15:49:10.358Z"
-      },
-      {
-        "frame": "lesson-unification--acquaintance-training-answer-2--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-unification--acquaintance-training-answer-2--mobile-0fa51d8d.png",
-        "uploadedSha256": "0fa51d8df9215e84fa5b961878af48986982610b70e8f766966f6215818f5875",
-        "uploadedAt": "2026-12-12T15:49:13.106Z"
-      },
-      {
-        "frame": "lesson-unification--lesson-complete--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-unification--lesson-complete--desktop-3f29d231.png",
-        "uploadedSha256": "3f29d2311445f6c5d2264238abe36cce7734a05a7ff978e5bce41b9403aaead8",
-        "uploadedAt": "2026-12-12T15:49:11.495Z"
-      },
-      {
-        "frame": "lesson-unification--lesson-complete--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-unification--lesson-complete--mobile-d8b978f1.png",
-        "uploadedSha256": "d8b978f171e03867e20cdc65e202e23e344353e8bb5bcf6317861b38023f043a",
-        "uploadedAt": "2026-12-12T15:49:13.703Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "page:sets",
@@ -2935,6 +2910,25 @@ export const states: InventoryState[] = [
     "published": []
   },
   {
+    "id": "variation:counters-lesson",
+    "kind": "variation",
+    "route": "/lesson",
+    "source": "lesson-complete-screen",
+    "scenario": "counters-lesson",
+    "screens": [
+      "home-before",
+      "lesson-complete",
+      "home-after"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered",
+    "feature": "lesson",
+    "published": []
+  },
+  {
     "id": "variation:lesson-counter-pack",
     "kind": "variation",
     "route": "/lesson",
@@ -3600,46 +3594,6 @@ export const publishedByFrame: Record<
     "uploadedSha256": "5fffa95cef24c5bd82e01adffab72836bb6bb5dbed89481ab74b83ce8ac8dbed",
     "uploadedAt": "2026-12-14T17:32:25.019Z"
   },
-  "lesson-unification--acquaintance-presentation--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-unification--acquaintance-presentation--desktop-25b8e4fb.png",
-    "uploadedSha256": "25b8e4fbd8c0a09876279d27addd71f1bc4e84d296ee4f0c2e429fc2773b201d",
-    "uploadedAt": "2026-12-12T15:49:09.240Z"
-  },
-  "lesson-unification--acquaintance-presentation--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-unification--acquaintance-presentation--mobile-bd7a70dc.png",
-    "uploadedSha256": "bd7a70dc7e6ff9a47a36b60e103c27ef10e2646c75813618b82e7187fc1dd467",
-    "uploadedAt": "2026-12-12T15:49:12.066Z"
-  },
-  "lesson-unification--acquaintance-training-answer-1--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-unification--acquaintance-training-answer-1--desktop-c6b3921a.png",
-    "uploadedSha256": "c6b3921a3a6ae53263281e5c77f6b21c753a6a7d84dda848388410f10f79c668",
-    "uploadedAt": "2026-12-12T15:49:09.804Z"
-  },
-  "lesson-unification--acquaintance-training-answer-1--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-unification--acquaintance-training-answer-1--mobile-fa031348.png",
-    "uploadedSha256": "fa031348478a9e51e23567c72a3588ef5921ff8ff5f6b527d6617e7d5008d7a5",
-    "uploadedAt": "2026-12-12T15:49:12.581Z"
-  },
-  "lesson-unification--acquaintance-training-answer-2--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-unification--acquaintance-training-answer-2--desktop-a21b1819.png",
-    "uploadedSha256": "a21b1819d7e05115bb97a0b764a4c169935ff22ac7b5a3287a0023291653e988",
-    "uploadedAt": "2026-12-12T15:49:10.358Z"
-  },
-  "lesson-unification--acquaintance-training-answer-2--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-unification--acquaintance-training-answer-2--mobile-0fa51d8d.png",
-    "uploadedSha256": "0fa51d8df9215e84fa5b961878af48986982610b70e8f766966f6215818f5875",
-    "uploadedAt": "2026-12-12T15:49:13.106Z"
-  },
-  "lesson-unification--lesson-complete--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-unification--lesson-complete--desktop-3f29d231.png",
-    "uploadedSha256": "3f29d2311445f6c5d2264238abe36cce7734a05a7ff978e5bce41b9403aaead8",
-    "uploadedAt": "2026-12-12T15:49:11.495Z"
-  },
-  "lesson-unification--lesson-complete--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-unification--lesson-complete--mobile-d8b978f1.png",
-    "uploadedSha256": "d8b978f171e03867e20cdc65e202e23e344353e8bb5bcf6317861b38023f043a",
-    "uploadedAt": "2026-12-12T15:49:13.703Z"
-  },
   "grammar-detail--grammar-practice-question--desktop--ru-RU": {
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/issue-2451/grammar-detail--grammar-practice-question--desktop-a720c1a7.png",
     "uploadedSha256": "a720c1a7ac9ae6162907318da407683bf94afbf18f11e33b545ffe8ef5018f87",
@@ -3949,6 +3903,7 @@ export const scenarioFeatures: Record<string, string> = {
   "counter-scoring": "onboarding",
   "counters": "counters",
   "counters-detail": "counters",
+  "counters-lesson": "lesson",
   "examples": "examples",
   "feedback-form": "capture",
   "grammar-detail": "grammar",

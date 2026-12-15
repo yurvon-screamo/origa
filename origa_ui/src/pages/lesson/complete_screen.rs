@@ -217,6 +217,11 @@ pub fn LessonCompleteScreen(is_completed: RwSignal<bool>, review_count: usize) -
                         <DisplayText>
                             {review_count}
                         </DisplayText>
+                        <div class="mt-2" data-testid="lesson-complete-caption">
+                            <Text size=TextSize::Small variant=TypographyVariant::Muted>
+                                {t!(i18n, lesson.passed_caption)}
+                            </Text>
+                        </div>
                     </div>
                 </div>
             </Card>

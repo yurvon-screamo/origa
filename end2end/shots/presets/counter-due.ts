@@ -20,7 +20,7 @@ const BINDING_NUMBERS = [1, 2, 3, 0];
  * and the seeded ledger/example cards use; the fields beyond the read
  * interface are serde defaults the app fills in).
  */
-interface DueMemory {
+export interface DueMemory {
   current_state: {
     stability: { value: number };
     difficulty: { value: number };
@@ -38,7 +38,7 @@ interface DueMemory {
   marked_known_at: null;
 }
 
-interface SeedCard {
+export interface SeedCard {
   card_id?: string;
   card?: Record<string, unknown>;
   memory_history?: DueMemory | null;
@@ -48,7 +48,7 @@ interface SeedCard {
 }
 
 /** A due review memory (yesterday's review date). */
-function dueMemory(now: number, stamp: string): DueMemory {
+export function dueMemory(now: number, stamp: string): DueMemory {
   return {
     current_state: {
       stability: { value: 3.0 },

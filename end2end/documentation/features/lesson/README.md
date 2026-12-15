@@ -82,6 +82,7 @@
 | variation-lesson-writing-card | /lesson | covered |
 | variation-lesson-yesno-result | /lesson | covered |
 | variation-lesson-counter-pack | /lesson | covered |
+| variation-counters-lesson | /lesson | covered |
 | variation-lesson-complete | /lesson | covered |
 | variation-lesson-review-body-quiz | /lesson | covered |
 | variation-lesson-review-body-normal | /lesson | covered |

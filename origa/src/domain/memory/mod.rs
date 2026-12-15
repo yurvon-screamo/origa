@@ -177,6 +177,15 @@ impl MemoryHistory {
         self.current_state = Some(memory_state);
     }
 
+    /// Штамп момента ответа без ревью-семантики сида: счётчики, рейтинг и
+    /// состояние не трогаются — только `last_review_date` (участвует в
+    /// LWW-слиянии и в виджете «Изучали сегодня»). Единственный вызывающий —
+    /// сид первой оценки связки счётчика (`apply_binding_review`): юзер
+    /// только что ответил на ячейку с оценкой, дата правдива.
+    pub(crate) fn stamp_last_review_date(&mut self, ts: DateTime<Utc>) {
+        self.last_review_date = Some(ts);
+    }
+
     pub fn last_review_date(&self) -> Option<DateTime<Utc>> {
         self.last_review_date
     }
