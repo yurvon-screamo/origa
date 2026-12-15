@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "dc1a6cc104c6759c684ec2599ce73b1b5707ea47",
-  "baseCommit": "bba43d83a76d7010b33db81e6ba08ca70b3fd1dc",
-  "capturedAt": "2026-12-15T00:17:39.510Z",
+  "captureCommit": "ac09f99a758a128b51512e95bbf880c7f9a47db5",
+  "baseCommit": "4ea23f989719cefc240be3d3e13d98cd11706900",
+  "capturedAt": "2026-12-15T01:24:23.150Z",
   "frames": {
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": false,
@@ -79,11 +79,11 @@
     },
     "lesson-reading-quiz--quiz-question--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "6ac524ddc09d513d2f330a18b3ccb26e52aa1b1bfbd5bb3a25aa1d53948de4d6"
+      "pixelDigest": "676f9be71bd84a9949bbd7718fe3a0bba5abb7e30c6b422fdf080f1e5892711d"
     },
     "lesson-reading-quiz--quiz-question--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "0c70b372e8b4f58a1cf2016c7302d1aa657012c9723183c851b45d9a05b778fe"
+      "pixelDigest": "dd20ebdc4b72ce6182b6eb02c5b77b9b77368abcedfcad544ca18b03e82dfac1"
     },
     "lesson-reading-quiz--writing-card--desktop--ru-RU": {
       "changed": true,
