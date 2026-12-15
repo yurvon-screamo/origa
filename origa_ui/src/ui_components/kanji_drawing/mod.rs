@@ -31,7 +31,7 @@ pub(super) const SAMPLE_COUNT: usize = 21;
 
 pub(super) const MIN_STROKE_POINTS: usize = 8;
 pub(super) const STROKE_LINE_WIDTH: f64 = 12.0;
-pub(super) const HINT_LINE_WIDTH: f64 = 4.0;
+pub(super) const GUIDE_LINE_WIDTH: f64 = 4.0;
 pub(super) const USER_LINE_WIDTH: f64 = 8.0;
 
 #[derive(Clone, Default)]
@@ -58,14 +58,13 @@ fn prefixed_test_id(test_id: &Signal<String>, suffix: &str) -> Option<String> {
     }
 }
 
-/// Clear (slice 1): back to the first stroke, completion and the
-/// hint toggle reset, any in-flight draft discarded. The index
-/// `update` forces the redraw effect even when already at 0 (the
-/// draft-only row of the state table).
+/// Clear: back to the first stroke, completion reset, any
+/// in-flight draft discarded. The index `update` forces the redraw
+/// effect even when already at 0 (the draft-only row of the state
+/// table).
 fn clear_drawing(
     state: &DrawingStateRef,
     has_draft: RwSignal<bool>,
-    show_hint: RwSignal<bool>,
     is_completed: RwSignal<bool>,
     current_stroke_index: RwSignal<usize>,
 ) {
@@ -74,7 +73,6 @@ fn clear_drawing(
         guard.is_drawing = false;
     }
     has_draft.set(false);
-    show_hint.set(false);
     is_completed.set(false);
     current_stroke_index.update(|idx| *idx = 0);
 }
@@ -116,10 +114,8 @@ pub fn KanjiDrawingPractice(
     let current_stroke_index = RwSignal::new(0usize);
     let is_completed = RwSignal::new(false);
     let load_error = RwSignal::new(false);
-    // Slice 1 control state: the hint toggle (show every remaining
-    // stroke solid) and whether a draft stroke is in flight without
-    // any completed stroke yet (Clear must be live for a draft too).
-    let show_hint = RwSignal::new(false);
+    // Whether a draft stroke is in flight without any completed
+    // stroke yet (Clear must be live for a draft too).
     let has_draft = RwSignal::new(false);
     let canvas_ref: NodeRef<Canvas> = NodeRef::new();
     let drawing_state: DrawingStateRef = Arc::new(Mutex::new(DrawingState::default()));
@@ -135,7 +131,6 @@ pub fn KanjiDrawingPractice(
                 current_stroke_index.set(0);
                 is_completed.set(false);
                 load_error.set(false);
-                show_hint.set(false);
                 has_draft.set(false);
             }
         },
@@ -151,15 +146,14 @@ pub fn KanjiDrawingPractice(
             .get_context("2d")
             .ok()?
             .and_then(|v| v.dyn_into::<CanvasRenderingContext2d>().ok())?;
-        // Track the completion/hint flags so toggling the hint or
-        // finishing redraws without an index change.
+        // Track the completion flag so finishing redraws without
+        // an index change.
         let _ = is_completed.get();
         redraw_canvas(
             &ctx,
             &strokes.get(),
             current_stroke_index.get(),
             CANVAS_SIZE,
-            show_hint.get(),
         );
         ctx_storage_clone.lock().ok()?.replace(ctx);
         Some(())
@@ -193,7 +187,6 @@ pub fn KanjiDrawingPractice(
             strokes,
             current_stroke_index,
             is_completed,
-            show_hint,
             on_complete,
         };
         move |_| {
@@ -231,24 +224,15 @@ pub fn KanjiDrawingPractice(
 
     // Pre-built callbacks: the view children closure must stay `Fn`,
     // so it can only copy these out, never move a closure in. The
-    // bodies live in `clear_drawing` / the toggle below — keeping
+    // bodies live in `clear_drawing` below — keeping
     // KanjiDrawingPractice itself under the complexity threshold
     // (review round for #2253).
     let on_clear_click = {
         let state = drawing_state.clone();
         Callback::new(move |_: leptos::ev::MouseEvent| {
-            clear_drawing(
-                &state,
-                has_draft,
-                show_hint,
-                is_completed,
-                current_stroke_index,
-            );
+            clear_drawing(&state, has_draft, is_completed, current_stroke_index);
         })
     };
-    let on_hint_click = Callback::new(move |_: leptos::ev::MouseEvent| {
-        show_hint.update(|on| *on = !*on);
-    });
     let on_skip_click = on_skip.map(|cb| {
         Callback::new(move |_: leptos::ev::MouseEvent| {
             cb.run(());
@@ -289,6 +273,9 @@ pub fn KanjiDrawingPractice(
                 width={CANVAS_SIZE}
                 height={CANVAS_SIZE}
                 data-testid=test_id_canvas
+                data-art-ready=move || {
+                    (!strokes.get().is_empty() && !load_error.get()).then(|| "true".to_string())
+                }
                 class=move || {
                     let mut class = if large {
                         "kanji-drawing-canvas kanji-drawing-canvas--large"
@@ -306,10 +293,10 @@ pub fn KanjiDrawingPractice(
                 on:pointerup={handle_pointer_up}
                 on:pointerleave={handle_pointer_leave}
             />
-            // Slice 1 controls under the canvas: unavailability is the
+            // Controls under the canvas: unavailability is the
             // `disabled` attribute, never hiding (state table in the
-            // task plan) — except the error branch, where Clear/Hint
-            // have nothing to act on and Skip is the only way out.
+            // task plan) — except the error branch, where Clear has
+            // nothing to act on and Skip is the only way out.
             <div class="kanji-drawing-controls">
                 <Show when=move || !load_error.get()>
                     <DrawingControls
@@ -317,12 +304,7 @@ pub fn KanjiDrawingPractice(
                         clear_disabled=Signal::derive(move || {
                             current_stroke_index.get() == 0 && !has_draft.get()
                         })
-                        hint_disabled=Signal::derive(move || {
-                            strokes.get().is_empty() || is_completed.get()
-                        })
-                        hint_on=Signal::derive(move || show_hint.get())
                         on_clear=on_clear_click
-                        on_hint=on_hint_click
                     />
                 </Show>
                 {on_skip_click.map(|cb| {
@@ -344,50 +326,28 @@ pub fn KanjiDrawingPractice(
     }
 }
 
-/// Clear/Hint row (slice 1) as its own component: keeping the two
-/// buttons, their derived variants and ids out of
-/// `KanjiDrawingPractice` holds that function under the complexity
-/// threshold (result-review finding for #2253). Unavailability is
-/// `disabled`, never hiding — the parent only unmounts the row in
-/// the error branch, where neither button has anything to act on.
+/// Clear button as its own component: keeping the button, its
+/// derived variant and id out of `KanjiDrawingPractice` holds that
+/// function under the complexity threshold. Unavailability is
+/// `disabled`, never hiding — the parent only unmounts it in the
+/// error branch, where it has nothing to act on.
 #[component]
 fn DrawingControls(
     #[prop(into)] test_id: Signal<String>,
     #[prop(into)] clear_disabled: Signal<bool>,
-    #[prop(into)] hint_disabled: Signal<bool>,
-    #[prop(into)] hint_on: Signal<bool>,
     on_clear: Callback<leptos::ev::MouseEvent>,
-    on_hint: Callback<leptos::ev::MouseEvent>,
 ) -> impl IntoView {
     let i18n = use_i18n();
     view! {
-        <>
-            <Button
-                variant=Signal::derive(|| ButtonVariant::Default)
-                test_id=Signal::derive(move || {
-                    prefixed_test_id(&test_id, "-clear-btn").unwrap_or_default()
-                })
-                disabled=clear_disabled
-                on_click=on_clear
-            >
-                {t!(i18n, kanji_page.drawing_clear)}
-            </Button>
-            <Button
-                variant=Signal::derive(move || {
-                    if hint_on.get() {
-                        ButtonVariant::Olive
-                    } else {
-                        ButtonVariant::Default
-                    }
-                })
-                test_id=Signal::derive(move || {
-                    prefixed_test_id(&test_id, "-hint-btn").unwrap_or_default()
-                })
-                disabled=hint_disabled
-                on_click=on_hint
-            >
-                {t!(i18n, kanji_page.drawing_hint)}
-            </Button>
-        </>
+        <Button
+            variant=Signal::derive(|| ButtonVariant::Default)
+            test_id=Signal::derive(move || {
+                prefixed_test_id(&test_id, "-clear-btn").unwrap_or_default()
+            })
+            disabled=clear_disabled
+            on_click=on_clear
+        >
+            {t!(i18n, kanji_page.drawing_clear)}
+        </Button>
     }
 }

@@ -209,7 +209,7 @@ test("a forwarded SIGINT escalates past an ignoring driver to 130", async () => 
       emitter.removeListener(signal, listener),
   };
   const child = fakeDriver(
-    `process.on("SIGINT", () => {}); setInterval(() => {}, 1000)`,
+    `process.on("SIGINT", () => {}); process.stdout.write("ready\\n"); setInterval(() => {}, 1000)`,
   );
   const watched = watchDriver(child, {
     timeoutMs: 60_000,
@@ -221,7 +221,13 @@ test("a forwarded SIGINT escalates past an ignoring driver to 130", async () => 
     stderr: err.stream,
     signals,
   });
-  setTimeout(() => emitter.emit("SIGINT"), 150);
+  // Emit only after the ignore-handler is installed (the ready marker
+  // is written after it): an earlier SIGINT would kill the driver
+  // outright and never exercise the grace escalation.
+  while (!out.text().includes("ready")) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  emitter.emit("SIGINT");
   const result = await watched;
 
   assert.equal(result.signal, "SIGINT");

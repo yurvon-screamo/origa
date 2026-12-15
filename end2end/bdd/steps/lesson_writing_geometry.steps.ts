@@ -135,7 +135,7 @@ Then(
     const settled = await waitPracticeSettled(
       page,
       "writing-practice-progress",
-      "writing-practice-hint-btn",
+      "writing-practice-canvas",
     );
     expect(
       settled,
@@ -144,6 +144,10 @@ Then(
         "(kanji_animations/食.svg) so the CI mirror serves it; measuring the " +
         "error branch instead would skew the geometry shares",
     ).toBe("ready");
+    // uwuwu#2553: no hint button in the settled lesson writing card.
+    await expect(
+      page.locator('[data-testid="writing-practice-hint-btn"]'),
+    ).toHaveCount(0);
     const probe = await page.evaluate(() => {
       const canvas = document.querySelector(
         '[data-testid="writing-practice-canvas"]',
