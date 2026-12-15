@@ -15,7 +15,6 @@ pub(super) struct StrokeCompletionState {
     pub strokes: RwSignal<Vec<StrokeData>>,
     pub current_stroke_index: RwSignal<usize>,
     pub is_completed: RwSignal<bool>,
-    pub show_hint: RwSignal<bool>,
     pub on_complete: Option<Callback<()>>,
 }
 
@@ -174,7 +173,6 @@ pub(super) fn on_pointer_up(
         if next_idx >= stroke_list.len() {
             completion.current_stroke_index.set(next_idx);
             completion.is_completed.set(true);
-            completion.show_hint.set(false);
             if let Some(cb) = &completion.on_complete {
                 cb.run(());
             }
@@ -189,7 +187,6 @@ pub(super) fn on_pointer_up(
             &completion.strokes.get(),
             completion.current_stroke_index.get(),
             CANVAS_SIZE,
-            completion.show_hint.get(),
         );
     }
 }

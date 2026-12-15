@@ -56,6 +56,19 @@ fn counter_i18n_keys_present_in_all_four_locales() {
     }
 }
 
+/// uwuwu#2553: ключ подсказки письма вырезан с корнями во всех четырёх
+/// локалях — leaf-parity выше его отсутствие не ловит (ключ отсутствует
+/// синхронно везде), поэтому отсутствие пинится отдельно.
+#[test]
+fn drawing_hint_key_removed_from_all_locales() {
+    for (locale, map) in &locale_maps() {
+        assert!(
+            !map.contains_key("kanji_page.drawing_hint"),
+            "{locale}: kanji_page.drawing_hint обязан отсутствовать (uwuwu#2553)"
+        );
+    }
+}
+
 /// Leaf-parity: множества листьев ru/ko/vi совпадают с en (в обе стороны).
 #[test]
 fn i18n_locales_have_leaf_parity_with_en() {

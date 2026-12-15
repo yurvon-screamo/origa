@@ -33,8 +33,6 @@ const MOBILE_WRITING_CANVAS =
   '[data-testid="kanji-detail-writing-mobile-canvas"]';
 const MOBILE_WRITING_CLEAR =
   '[data-testid="kanji-detail-writing-mobile-clear-btn"]';
-const MOBILE_WRITING_HINT =
-  '[data-testid="kanji-detail-writing-mobile-hint-btn"]';
 
 async function precacheMarkerPresent(page: Page): Promise<boolean> {
   return page.evaluate(
@@ -287,15 +285,16 @@ When("пользователь открывает вкладку написан�
 Then("холст письма целиком выше нижней панели навигации", async ({ page }) => {
   const canvas = page.locator(MOBILE_WRITING_CANVAS);
   await expect(canvas).toBeVisible({ timeout: 15_000 });
-  // uwuwu#2253: the controls row (Clear/Hint) sits BELOW the canvas on
+  // The controls row (Clear) sits BELOW the canvas on
   // the detail page, so the canvas alone is no longer the lowest
   // element of the practice block — the acceptance protocol measures
   // the lowest of (canvas, controls row) against the tab bar. The
   // branch must be TERMINAL before measuring: while the art loads,
-  // load_error is still false and the controls row already renders
-  // (Hint disabled), so "first visible of clear/hint/error" settles
+  // load_error is still false and the controls row already renders,
+  // so "first visible of clear/error" settles
   // on the loading layout and races the art resolution. Terminal
-  // signs: the error block visible, or Hint enabled (strokes parsed).
+  // signs: the error block visible, or the canvas `data-art-ready`
+  // (strokes parsed).
   // The error branch here is a FAIL, not a measured fallback: this
   // scenario's kanji art is pinned into the e2e corpus manifest
   // (kanji_animations/南.svg in end2end/cdn-manifest.txt), so reaching
@@ -304,7 +303,7 @@ Then("холст письма целиком выше нижней панели 
   const settled = await waitPracticeSettled(
     page,
     "kanji-detail-writing-mobile-progress",
-    "kanji-detail-writing-mobile-hint-btn",
+    "kanji-detail-writing-mobile-canvas",
   );
   expect(
     settled,
@@ -320,14 +319,12 @@ Then("холст письма целиком выше нижней панели 
   await expect(page.locator(MOBILE_WRITING_CLEAR)).toBeVisible({
     timeout: 15_000,
   });
-  await expect(page.locator(MOBILE_WRITING_HINT)).toBeVisible({
-    timeout: 15_000,
-  });
-  const measuredSelectors = [
-    MOBILE_WRITING_CANVAS,
-    MOBILE_WRITING_CLEAR,
-    MOBILE_WRITING_HINT,
-  ];
+  // uwuwu#2553: the agent-invented hint toggle is removed with its
+  // roots — the settled practice renders no hint button at all.
+  await expect(
+    page.locator('[data-testid="kanji-detail-writing-mobile-hint-btn"]'),
+  ).toHaveCount(0);
+  const measuredSelectors = [MOBILE_WRITING_CANVAS, MOBILE_WRITING_CLEAR];
   const probe = await page.evaluate((selectors) => {
     const scrollable =
       document.documentElement.scrollHeight >
