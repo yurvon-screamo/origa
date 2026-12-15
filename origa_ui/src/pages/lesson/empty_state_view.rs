@@ -47,7 +47,7 @@ pub fn LessonEmptyState(diagnosis: RwSignal<Option<LessonEmptyDiagnosis>>) -> im
                     </Text>
 
                     <Show when=move || diagnosis.get().unwrap_or_default().deck_exhausted>
-                        <div class="flex flex-col gap-2 items-center" data-testid="lesson-empty-deck-block">
+                        <div class="flex flex-col gap-2 items-start" data-testid="lesson-empty-deck-block">
                             <Text size=TextSize::Small variant=TypographyVariant::Muted>
                                 {t!(i18n, lesson.empty_deck_exhausted)}
                             </Text>
@@ -62,7 +62,7 @@ pub fn LessonEmptyState(diagnosis: RwSignal<Option<LessonEmptyDiagnosis>>) -> im
                     </Show>
 
                     <Show when=move || diagnosis.get().unwrap_or_default().daily_limit_reached>
-                        <div class="flex flex-col gap-2 items-center" data-testid="lesson-empty-limit-block">
+                        <div class="flex flex-col gap-2 items-start" data-testid="lesson-empty-limit-block">
                             <Text size=TextSize::Small variant=TypographyVariant::Muted>
                                 {t!(i18n, lesson.empty_daily_limit)}
                             </Text>

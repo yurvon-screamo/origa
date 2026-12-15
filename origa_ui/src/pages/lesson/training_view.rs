@@ -334,7 +334,7 @@ pub fn TrainingBody(ctx: AcquaintanceContext) -> impl IntoView {
                 }
             }
         >
-            <div class="flex-1 py-2 sm:py-3">
+            <div class="flex-1 flex flex-col justify-center py-2 sm:py-3">
                 {move || {
                     let Some(card_id) = current_id.get().non_nil() else {
                         return ().into_any();

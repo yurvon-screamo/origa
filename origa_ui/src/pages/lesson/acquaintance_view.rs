@@ -558,7 +558,7 @@ fn PresentationBody(ctx: AcquaintanceContext) -> impl IntoView {
                     .unwrap_or_default()
             }
         >
-            <div class="flex-1 py-4 sm:py-6">{render_slide}</div>
+            <div class="flex-1 flex flex-col justify-center py-4 sm:py-6">{render_slide}</div>
             <ActionBar ctx=ctx_stored.get_value() />
         </div>
     }

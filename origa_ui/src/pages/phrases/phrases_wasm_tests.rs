@@ -85,6 +85,50 @@ async fn phrase_card_item_without_store_renders_skeleton_and_status() {
     );
 }
 
+/// The phrase-card header stacks vertically (uwuwu#2564 phase 1): the
+/// badge + audio meta row sits under the phrase text instead of
+/// squeezing it beside the Japanese sentence. Mechanism is the
+/// `.phrase-card-header` rule in the real stylesheet, asserted on
+/// the rendered PhraseCardItem consumer.
+#[wasm_bindgen_test]
+async fn phrase_card_header_stacks_as_column() {
+    crate::test_support::inject_app_stylesheet();
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        let trigger = RwSignal::new(0u32);
+        view! {
+            <PhraseCardItem
+                study_card=phrase_study_card()
+                native_language=Signal::from(origa::domain::NativeLanguage::Russian)
+                known_kanji=HashSet::new()
+                on_toggle_favorite=Callback::new(|_| ())
+                on_mark_as_known=Callback::new(|_| ())
+                on_delete=Callback::new(|_| ())
+                is_deleting=Signal::from(false)
+                phrase_data_trigger=trigger
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let header = wrapper
+        .query_selector(".phrase-card-header")
+        .unwrap()
+        .expect("phrase card header must render");
+    let direction = web_sys::window()
+        .expect("window in browser test")
+        .get_computed_style(&header)
+        .expect("getComputedStyle resolves")
+        .expect("header has a computed style")
+        .get_property_value("flex-direction")
+        .expect("flex-direction is a string");
+    assert_eq!(
+        direction, "column",
+        "phrase-card-header must stack the meta row under the phrase"
+    );
+}
+
 // ═══════════════════════════════════════════════════════════════════════
 // #914: dash-run artifacts must not reach the rendered card
 // ═══════════════════════════════════════════════════════════════════════
