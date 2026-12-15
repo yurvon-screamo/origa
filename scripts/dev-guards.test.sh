@@ -135,8 +135,11 @@ eq "refusal sets GUARD_WHY" "свой сервер собран с непров�
 # is called directly (its $() is plain command substitution — no env edits
 # inside subshells).
 _tmp=$(mktemp -d)
-mkdir -p "$_tmp/seed" "$_tmp/dir" "$_tmp/home/origa-cdn" "$_tmp/nohome"
+mkdir -p "$_tmp/seed" "$_tmp/dir" "$_tmp/home/origa-cdn" "$_tmp/nohome" \
+	"$_tmp/userprofile/origa-cdn" "$_tmp/relcwd/origa-cdn" "$_tmp/emptycwd"
 _old_home=$HOME
+_old_userprofile=${USERPROFILE:-}
+unset USERPROFILE
 
 export ORIGA_CDN_CACHE_DIR="$_tmp/seed"
 ok "corpus cache-dir wins (exit 0 as predicate)" corpus_dir
@@ -168,8 +171,34 @@ export HOME
 ko "corpus absent refuses (exit 1 as predicate)" corpus_dir
 eq "corpus absent prints nothing" "" "$(corpus_dir)"
 
+# Home level (uwuwu#2538, canon corpus.rs): only a non-empty HOME counts;
+# an empty/unset HOME falls through to a non-empty USERPROFILE, and with
+# both empty/unset to the relative origa-cdn — never the root /origa-cdn
+# the old ${HOME:-}/origa-cdn built from an empty HOME.
+unset ORIGA_CDN_CACHE_DIR ORIGA_CDN_DIR
+HOME=""
+export HOME USERPROFILE="$_tmp/userprofile"
+ok "corpus empty HOME falls through to the USERPROFILE seed" corpus_dir
+eq "corpus empty HOME prints the USERPROFILE dir" "$_tmp/userprofile/origa-cdn" "$(corpus_dir)"
+
+USERPROFILE=""
+export USERPROFILE
+_corpus_out=$(cd "$_tmp/emptycwd" && unset ORIGA_CDN_CACHE_DIR ORIGA_CDN_DIR && HOME="" USERPROFILE="" corpus_dir)
+_corpus_code=$?
+eq "corpus empty HOME and USERPROFILE absent relative refuses" "1" "$_corpus_code"
+eq "corpus empty HOME and USERPROFILE prints nothing (no /origa-cdn)" "" "$_corpus_out"
+
+_corpus_out=$(cd "$_tmp/relcwd" && unset ORIGA_CDN_CACHE_DIR ORIGA_CDN_DIR && HOME="" USERPROFILE="" corpus_dir)
+eq "corpus empty HOME and USERPROFILE prints the relative dir" "origa-cdn" "$_corpus_out"
+
 HOME=$_old_home
 export HOME
+if [ -n "$_old_userprofile" ]; then
+	USERPROFILE=$_old_userprofile
+	export USERPROFILE
+else
+	unset USERPROFILE
+fi
 unset ORIGA_CDN_CACHE_DIR ORIGA_CDN_DIR
 rm -rf "$_tmp"
 
