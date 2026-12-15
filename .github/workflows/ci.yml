@@ -4,6 +4,7 @@ on:
     pull_request:
         branches: [master]
     push:
+        branches: [master]
         tags:
             - "v*.*.*"
     workflow_dispatch:
@@ -47,12 +48,15 @@ permissions:
 # Master validation (uwuwu#2527, compensation for the uwuwu#2468 stale-base
 # automerge relaxation): every push to master runs the full matrix, so a
 # clean-textual but broken merge is caught on master itself. Concurrency
-# therefore never cancels a master run: `queue: max` keeps up to 100
-# pending runs per group, FIFO, and each merge SHA reaches a verdict in
-# order. The price is backlog — a verdict on a superseded intermediate SHA
-# still costs a full run, and the tip verdict can lag under a burst of
-# merges. Residual: past 100 pending the platform cancels additional runs
-# (the tip is still validated last, so the tip verdict always lands).
+# therefore never cancels a running master run (cancel-in-progress is
+# false for refs/heads/master): a pending master run is replaced by the
+# next push, so the current tip always reaches a verdict, while an
+# intermediate SHA superseded by a burst of merges may not get one —
+# this narrowing of "verdict per merge" to the tip is the sanctioned
+# semantics (owner, 2026-12-15). PR and tag refs keep cancelling the
+# running run on a new push, exactly as before. (`queue: max` cannot
+# express this: GitHub rejects it combined with any cancel-in-progress
+# key that is not a literal false — verified live on PR #1177.)
 # Examiner is PR-only by design and legally skipped on push (run_examiner
 # false; the gate passes it); the documentation contour on master is
 # covered by documentation.yml. The ci-internal builds (build-tauri,
