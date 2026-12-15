@@ -129,16 +129,21 @@ pub(crate) fn track_event(name: &str, props: &[(&str, &str)]) {
         },
     };
 
+    // `window.umami` can exist before `track` is callable (script
+    // present but still initializing, or a partially-aborted load):
+    // that is the same not-ready state as a missing tracker, so the
+    // event queues instead of dropping (uwuwu#2594 tester attribution:
+    // a dropped first funnel event with no flusher warn).
     let track_fn = match js_sys::Reflect::get(&umami, &wasm_bindgen::JsValue::from_str("track")) {
         Ok(track) => match track.dyn_into::<js_sys::Function>() {
             Ok(track_fn) => track_fn,
             Err(_) => {
-                tracing::warn!("Umami: window.umami.track is not a function, dropped {name}");
+                enqueue_pending(&window, name, &data);
                 return;
             },
         },
         Err(_) => {
-            tracing::warn!("Umami: window.umami.track missing, dropped event {name}");
+            enqueue_pending(&window, name, &data);
             return;
         },
     };

@@ -124,7 +124,10 @@ export async function collectUmamiEvents(
   };
   page.on("console", (message) => {
     const text = message.text();
-    if (text.startsWith("Umami:")) collector.flusherWarns.push(text);
+    // `includes`, not `startsWith`: tracing-wasm warns carry a level/
+    // target prefix before the `Umami:` text, and those drops are
+    // exactly the forensics this list exists for (uwuwu#2594).
+    if (text.includes("Umami:")) collector.flusherWarns.push(text);
   });
   page.on("requestfailed", (request) => {
     const url = request.url();

@@ -44,27 +44,62 @@ Given("перехват запросов аналитики Umami", async ({ pag
   // Installed before any onboarding walk: only requests issued after this
   // call are captured, so nothing from the fixture login pollutes the log.
   umamiCollector = await collectUmamiEvents(page);
+  const collector = umamiCollector;
   // Race with the page fixture: it auto-navigates the fresh user to
   // /onboarding BEFORE this Given runs, and on a fast dist the
   // intro_start beacon is already gone by the time the route above is
   // installed (two local dist runs lost exactly that first event while
   // the rest of the funnel arrived). Restart the walk under the
   // collector: clear the in-tab start-dedup key (sessionStorage
-  // `umami_last_start_step`, telemetry.rs) and reload, so the intro
-  // mount re-emits intro_start into the interception. The dedup itself
-  // is untouched — mid-walk remounts still emit once.
-  await page.evaluate(() =>
-    window.sessionStorage.removeItem("umami_last_start_step"),
+  // `umami_last_start_step`, telemetry.rs) and re-enter /onboarding
+  // with a full navigation, so the intro mount re-emits intro_start
+  // into the interception. The dedup itself is untouched — mid-walk
+  // remounts still emit once.
+  //
+  // A single reload proved insufficient in CI (run 49658461409:
+  // navigations=[navigate:/] — the reload produced no fresh document
+  // mount, intro_start never re-emitted, yet trackerReadyAt=7214 and
+  // no flusher warn; the remaining 13 events arrived in one flush).
+  // So the restart is verified, not assumed: after each entry we wait
+  // until intro_start is actually captured (it may sit in the pending
+  // queue until the tracker loads — seconds on a loaded runner), and
+  // only a document whose intro_start never arrives is re-entered.
+  // A re-entry kills the previous document's queue with it, so a
+  // captured intro_start cannot duplicate: the loop only repeats
+  // while the event is absent from the collector.
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    await page.evaluate(() =>
+      window.sessionStorage.removeItem("umami_last_start_step"),
+    );
+    await page.goto("/onboarding", { waitUntil: "domcontentloaded" });
+    // The goto returns at domcontentloaded, before the WASM boot: wait
+    // for the wizard mount so the next Given's tracker probe (script
+    // tag injected at boot) and the intro_start emission both happen
+    // after the interception is in place.
+    expect(
+      await isOnboardingShown(page),
+      "onboarding wizard must be shown after the collector restart",
+    ).toBe(true);
+    const captured = await expect
+      .poll(
+        () =>
+          collector.events.some(
+            (event) => event.name === "onboarding_intro_start",
+          ),
+        { timeout: 15_000 },
+      )
+      .toBe(true)
+      .then(() => true)
+      .catch(() => false);
+    if (captured) return;
+  }
+  const diagnostics = await pageDiagnostics(page, collector).catch(
+    () => null,
   );
-  await page.reload({ waitUntil: "domcontentloaded" });
-  // The reload returns at domcontentloaded, before the WASM boot: wait
-  // for the wizard mount so the next Given's tracker probe (script tag
-  // injected at boot) and the intro_start emission both happen after
-  // the interception is in place.
-  expect(
-    await isOnboardingShown(page),
-    "onboarding wizard must be shown after the collector reload",
-  ).toBe(true);
+  throw new Error(
+    `intro_start не перехвачен после 3 перезаходов в онбординг под коллектором` +
+      (diagnostics ? `; ${formatUmamiDiagnostics(diagnostics)}` : ""),
+  );
 });
 
 Given("новый пользователь с включённой аналитикой", async ({ page }) => {
