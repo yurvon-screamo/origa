@@ -224,7 +224,11 @@ function assertAnchorEquality(
 /**
  * Check 3 of the proof guard: the projection must already match the render
  * of the current inventory, or the unconditional regenerateInventory after
- * the round would rewrite it after the anchor.
+ * the round would rewrite it after the anchor; and the working projection
+ * must equal its blob at the anchor, or committing the repaired projection
+ * after the proof would land it in the anchor diff the same way (the
+ * round-1 review hole: a desynced anchor projection repaired in the working
+ * tree only).
  */
 async function assertProjectionSync(
   options: SelectiveCaptureOptions,
@@ -243,6 +247,18 @@ async function assertProjectionSync(
       `proof capture refused before any write: ${GEN_RELPATH} is out of sync ` +
         `with ${INVENTORY_RELPATH} — cure: npm run shots -- gen-inventory, ` +
         `commit ${GEN_RELPATH} before the anchor, then repeat the proof round`,
+    );
+  }
+  const anchorGen = gitBlobText(
+    options.repoRoot,
+    options.captureCommit,
+    GEN_RELPATH,
+  );
+  if (anchorGen !== currentGen) {
+    throw new Error(
+      `proof capture refused before any write: working ${GEN_RELPATH} ` +
+        `differs from its blob at captureCommit ${options.captureCommit.slice(0, 8)} — ` +
+        `cure: commit ${GEN_RELPATH} before the anchor, then repeat the proof round`,
     );
   }
 }

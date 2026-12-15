@@ -490,6 +490,45 @@ test("proof guard: a desynced projection names the gen-inventory cure", async (t
   await assertProofUntouched(fix);
 });
 
+test("proof guard: a projection repaired only in the working tree fails anchor equality", async (t) => {
+  // Round-1 review hole: the anchor carries a desynced projection, the
+  // working tree holds the repaired render uncommitted. Render sync alone
+  // would pass, then committing proof+projection lands the projection in
+  // the anchor diff and repaints every slot.
+  const fix = await proofFixture(t, true);
+  await writeFile(fix.genPath, "// stale at anchor\n", "utf-8");
+  fix.git("add", "end2end/shots/inventory.generated.ts");
+  fix.git("commit", "-q", "-m", "desynced anchor");
+  const captureCommit = fix.git("rev-parse", "HEAD");
+  const synced = renderGenModule(
+    parseInventoryToml(await readFile(fix.tomlPath, "utf-8")),
+  );
+  await writeFile(fix.genPath, synced, "utf-8");
+  const file = join(fix.out, "same.png");
+  await writeFile(
+    file,
+    stampProof(minimalPng(1, 1), {
+      schema: 1,
+      commit: CAPTURE,
+      screen: "home",
+    }),
+  );
+  await assert.rejects(
+    applySelectiveCapture({
+      repoRoot: fix.root,
+      baseRef: fix.baseCommit,
+      baseCommit: fix.baseCommit,
+      captureCommit,
+      proofPath: PROOF_PATH,
+      scope: "full",
+      entries: [atCommit(file, captureCommit)],
+    }),
+    /inventory\.generated\.ts differs from its blob at captureCommit.*commit .*inventory\.generated\.ts before the anchor/s,
+  );
+  assert.equal(await readFile(fix.genPath, "utf-8"), synced);
+  await assertProofUntouched(fix);
+});
+
 test("proof guard: the committed prologue round passes and inventory stays", async (t) => {
   const fix = await proofFixture(t, true);
   const file = await changedFile(fix);

@@ -204,7 +204,8 @@ links of the frames that will change, and one commit carries
 then the proof round without `--upload` on that HEAD, during which the
 inventory does not move. The capture itself refuses before any write when
 the working inventory differs from its blob at `captureCommit`, when the
-projection is out of sync with the inventory, or when the round would
+projection is out of sync with the inventory or differs from its own blob
+at `captureCommit`, or when the round would
 still rewrite the inventory (a stale link left in place, or `--upload` in
 proof mode); each refusal names the frames and the cure. A plain capture
 after the proof anchor restores published links and breaks the anchor the
