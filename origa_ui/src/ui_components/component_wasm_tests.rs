@@ -238,6 +238,19 @@ async fn button_ghost_variant_adds_class() {
 }
 
 #[wasm_bindgen_test]
+async fn button_error_variant_adds_class() {
+    let wrapper = create_wrapper();
+    mount_to_wrapper(&wrapper, || {
+        view! { <Button variant=ButtonVariant::Error>"Delete"</Button> }.into_any()
+    });
+    tick().await;
+
+    let el = wrapper.query_selector("button.btn").unwrap().unwrap();
+    let class = el.get_attribute("class").unwrap_or_default();
+    assert!(class.contains("btn-error"), "got: {class}");
+}
+
+#[wasm_bindgen_test]
 async fn button_small_size_adds_class() {
     let wrapper = create_wrapper();
     mount_to_wrapper(&wrapper, || {

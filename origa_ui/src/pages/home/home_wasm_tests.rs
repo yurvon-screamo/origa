@@ -495,6 +495,76 @@ async fn category_progress_grid_tiles_keep_navigation_targets() {
     }
 }
 
+#[wasm_bindgen_test]
+async fn category_tiles_use_nav_route_icons() {
+    // uwuwu#2647 slice 1: каждая плитка рендерит тот же глиф, что
+    // NavRoute::icon() её маршрута (сверка с nav_config, не с литералами).
+    use crate::ui_components::NavRoute;
+    use leptos_icons::Icon;
+
+    let wrapper = create_wrapper();
+    let _mount = mount_with_router(&wrapper, || {
+        let progress = origa::domain::CategoryProgress::new();
+        let (p1, p2, p3, p4) = (
+            progress.clone(),
+            progress.clone(),
+            progress.clone(),
+            progress,
+        );
+        view! {
+            <div>
+                <CategoryProgressGrid
+                    kanji_progress=Signal::from(p1)
+                    words_progress=Signal::from(p2)
+                    grammar_progress=Signal::from(p3)
+                    counters_progress=Signal::from(p4)
+                    test_id="cg-icons"
+                />
+                <div data-testid="ref-kanji">
+                    <Icon icon=NavRoute::Kanji.icon() width="18" height="18" />
+                </div>
+                <div data-testid="ref-words">
+                    <Icon icon=NavRoute::Words.icon() width="18" height="18" />
+                </div>
+                <div data-testid="ref-grammar">
+                    <Icon icon=NavRoute::Grammar.icon() width="18" height="18" />
+                </div>
+                <div data-testid="ref-counters">
+                    <Icon icon=NavRoute::Counters.icon() width="18" height="18" />
+                </div>
+            </div>
+        }
+        .into_any()
+    });
+    tick().await;
+
+    for (section, route) in [
+        ("kanji", NavRoute::Kanji),
+        ("words", NavRoute::Words),
+        ("grammar", NavRoute::Grammar),
+        ("counters", NavRoute::Counters),
+    ] {
+        let tile = wrapper
+            .query_selector(&format!("[data-testid=\"cg-icons-{section}\"]"))
+            .unwrap()
+            .unwrap_or_else(|| panic!("{section} tile must render"));
+        let tile_svg = tile
+            .query_selector("svg")
+            .unwrap()
+            .unwrap_or_else(|| panic!("{section} tile must render an icon svg"));
+        let reference = wrapper
+            .query_selector(&format!("[data-testid=\"ref-{section}\"]"))
+            .unwrap()
+            .unwrap();
+        let ref_svg = reference.query_selector("svg").unwrap().unwrap();
+        assert_eq!(
+            tile_svg.inner_html(),
+            ref_svg.inner_html(),
+            "{section} tile icon must be NavRoute::{route:?}.icon()",
+        );
+    }
+}
+
 // ═══════════════════════════════════════════════════════════════════════
 // StatsSection
 // ═══════════════════════════════════════════════════════════════════════

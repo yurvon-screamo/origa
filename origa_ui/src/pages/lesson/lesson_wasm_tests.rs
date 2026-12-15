@@ -6331,6 +6331,56 @@ mod acquaintance_presentation {
 }
 
 // ═══════════════════════════════════════════════════════════════════════
+#[wasm_bindgen_test]
+async fn audio_recall_play_button_is_square_with_play_icon() {
+    // uwuwu#2647 slice 7: центральная аудио-кнопка урока квадратная
+    // (без rounded-full) и несёт LuPlay, не LuVolume2.
+    use leptos_icons::Icon;
+
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <div>
+                <AudioRecallCardView
+                    card=vocab_card_fixture("温度")
+                    show_result=Signal::from(false)
+                    on_answer=Callback::new(|_: bool| {})
+                    on_reveal=Callback::new(|()| {})
+                    on_replay=Callback::new(|()| {})
+                    native_language=origa::domain::NativeLanguage::Russian
+                    known_kanji=Signal::derive(HashSet::new)
+                />
+                <div data-testid="ref-lu-play">
+                    <Icon icon=icondata::LuPlay width="1.5em" height="1.5em" />
+                </div>
+            </div>
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let btn = wrapper
+        .query_selector("[data-testid=\"audio-recall-play-btn\"]")
+        .unwrap()
+        .unwrap();
+    let class = btn.get_attribute("class").unwrap_or_default();
+    assert!(
+        !class.contains("rounded-full"),
+        "audio button must be square; got: {class}"
+    );
+    let btn_svg = btn.query_selector("svg").unwrap().unwrap();
+    let reference = wrapper
+        .query_selector("[data-testid=\"ref-lu-play\"]")
+        .unwrap()
+        .unwrap();
+    let ref_svg = reference.query_selector("svg").unwrap().unwrap();
+    assert_eq!(
+        btn_svg.inner_html(),
+        ref_svg.inner_html(),
+        "audio button icon must be LuPlay",
+    );
+}
+
 // AudioRecallCardView
 // ═══════════════════════════════════════════════════════════════════════
 
