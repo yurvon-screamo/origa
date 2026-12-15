@@ -1,25 +1,25 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "50a036fd5599fb09efaac954b253f6d473c239c3",
-  "baseCommit": "8bd0ee1ac5c7b3ce7729b21334c7f575a0fc8f73",
-  "capturedAt": "2026-12-15T06:53:12.179Z",
+  "captureCommit": "b5a22bb14f8bbb2e4e4169df9f96473fe64bf2de",
+  "baseCommit": "8a022cd9461d322da9dfaef22b6034d88e724e0a",
+  "capturedAt": "2026-12-15T07:52:00.361Z",
   "frames": {
     "grammar-page--grid-full--desktop--ru-RU": {
-      "changed": false,
-      "pixelDigest": "b89448f83eecf04bb1815f76169f4346e235b6ec769a48887fa604c6076f1598"
+      "changed": true,
+      "pixelDigest": "43cd3ea09f20abb1607e6bb53dc1bad56748670cdb199cf8152de72e68776abc"
     },
     "grammar-page--grid-full--mobile--ru-RU": {
-      "changed": false,
-      "pixelDigest": "e6a6fedc761f43bb1254ac38cde11af57943205b3573ceb52407570c1e97b4dd"
+      "changed": true,
+      "pixelDigest": "8ac0e5dd5a910b713ea32f252398421940c3eced2f7b9d713343df5d8bc6f99c"
     },
     "grammar-page--grid-viewport--desktop--ru-RU": {
-      "changed": false,
-      "pixelDigest": "b89448f83eecf04bb1815f76169f4346e235b6ec769a48887fa604c6076f1598"
+      "changed": true,
+      "pixelDigest": "43cd3ea09f20abb1607e6bb53dc1bad56748670cdb199cf8152de72e68776abc"
     },
     "grammar-page--grid-viewport--mobile--ru-RU": {
-      "changed": false,
-      "pixelDigest": "d5ac43178b0862294dbdc7a7270e88032faf72c4a5c684f736e02a74c78619a8"
+      "changed": true,
+      "pixelDigest": "bb289a2044191330189c888883998e3cc7574e7f030925f0142c66182a9c5225"
     },
     "home--home--desktop--ru-RU": {
       "changed": false,
@@ -46,12 +46,12 @@
       "pixelDigest": "0fdf195db8a4a70200976d1052464f1784aa1cdfb1b4778ef5775e843c896996"
     },
     "kanji--kanji-list--desktop--ru-RU": {
-      "changed": false,
-      "pixelDigest": "c325604a9857382499f2524d0aa442455d86de69c722170100487bd513ef62a6"
+      "changed": true,
+      "pixelDigest": "de5bb97ee6e856f9e9c82337172ba0fdfd66d7c23461e901c6fc370306699133"
     },
     "kanji--kanji-list--mobile--ru-RU": {
-      "changed": false,
-      "pixelDigest": "0d64b12c15beb71e97cd46b422f955fcff1aa21be9a87c192766cc669b45c0b9"
+      "changed": true,
+      "pixelDigest": "8762cf2489b2fa06a36356e837cb9a3e431db07655397ba4ef096d0badff18cf"
     },
     "lesson-example--acquaintance-example--desktop--ru-RU": {
       "changed": true,
