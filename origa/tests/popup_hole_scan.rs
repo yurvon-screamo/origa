@@ -114,19 +114,23 @@ fn scan_all() {
         return;
     }
     let files = corpus_files();
-    if files.is_empty() {
-        eprintln!(
-            "[skip] popup_hole_scan: no corpus files under {}",
-            cdn_path(&[]).display()
-        );
-        return;
-    }
+    assert!(
+        !files.is_empty(),
+        "popup_hole_scan: dictionaries loaded but no corpus files found under {}; \
+         a guard that scans nothing must fail, not pass",
+        cdn_path(&[]).display()
+    );
     let allowed = allowlist();
     let mut holes: BTreeMap<HoleKey, Hole> = BTreeMap::new();
+    let mut tokenize_errors: Vec<String> = Vec::new();
     for (name, path, universe) in files.iter() {
         for unit in units_for(path, universe) {
-            let Ok(tokens) = tokenize_text(&unit) else {
-                continue;
+            let tokens = match tokenize_text(&unit) {
+                Ok(tokens) => tokens,
+                Err(e) => {
+                    tokenize_errors.push(format!("{universe}:{name} {unit:?}: {e}"));
+                    continue;
+                },
             };
             let translations = lookup_tokens_translations(&tokens, &NativeLanguage::Russian, &unit);
             for token in &translations {
@@ -185,6 +189,40 @@ fn scan_all() {
         offenders
             .iter()
             .take(50)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
+
+    // The allowlist must not rot: every entry must still be a live hole,
+    // otherwise a future hole under a stale key would be masked silently.
+    let hole_keys: HashSet<&HoleKey> = holes.keys().collect();
+    let stale: Vec<String> = allowed
+        .iter()
+        .filter(|key| !hole_keys.contains(key))
+        .map(|(surface, reading, pos)| format!("{surface} [{reading}] {pos}"))
+        .collect();
+    assert!(
+        stale.is_empty(),
+        "popup_hole_scan: {} stale allowlist entries no longer open an empty \
+         popup (remove them from fixtures/popup_hole_allowlist.tsv):\n{}",
+        stale.len(),
+        stale
+            .iter()
+            .take(50)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
+
+    assert!(
+        tokenize_errors.is_empty(),
+        "popup_hole_scan: {} units failed to tokenize and were skipped \
+         (first 10):\n{}",
+        tokenize_errors.len(),
+        tokenize_errors
+            .iter()
+            .take(10)
             .cloned()
             .collect::<Vec<_>>()
             .join("\n")
