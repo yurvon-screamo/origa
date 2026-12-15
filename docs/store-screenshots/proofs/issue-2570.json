@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "ca62d487714b814d7042b77cc4a1db826981b514",
-  "baseCommit": "3b0ab922ac5087f012a9e85a182314c10a7a9150",
-  "capturedAt": "2026-12-15T10:40:32.386Z",
+  "captureCommit": "a288ba07a4ec6d86aadd99ad4f7224d1d6cfe373",
+  "baseCommit": "6f16c2447d6f7162b777af4cb20c9311aee20776",
+  "capturedAt": "2026-12-15T13:48:52.981Z",
   "frames": {
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": false,
@@ -82,8 +82,8 @@
       "pixelDigest": "eaf71162f65079816c01fd51c37bbece4e19701b25bf7dfba0b3d5db2d010b80"
     },
     "onboarding-steps--step-jlpt--mobile--ru-RU": {
-      "changed": false,
-      "pixelDigest": "8f3420a924c0763ff31ac62ce9f863208dffda1543e52ea27d0d26169997b4a3"
+      "changed": true,
+      "pixelDigest": "faa592bee3b596fc117b66e58763b98a658f499dc1165f7d9ff394d3e3c8e1c2"
     },
     "onboarding-steps--step-load--desktop--ru-RU": {
       "changed": false,
