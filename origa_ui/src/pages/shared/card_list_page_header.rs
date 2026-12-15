@@ -26,7 +26,7 @@ pub fn card_list_page_header(
                 text=Signal::derive(tooltip_text)
                 test_id=Signal::derive(move || format!("{prefix}-info-tooltip"))
             >
-                <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[var(--bg-aged)] text-[var(--fg-muted)] text-xs" data-testid=move || format!("{prefix}-info-icon")>
+                <span class="inline-flex items-center justify-center w-5 h-5 border border-[var(--border-dark)] bg-[var(--bg-aged)] text-[var(--fg-muted)] text-xs" data-testid=move || format!("{prefix}-info-icon")>
                     "i"
                 </span>
             </Tooltip>

@@ -82,7 +82,7 @@ pub(super) fn TrainingFrontSlide(
                                     <Show when=move || !ctx.showing_answer.get()>
                                         <button
                                             data-testid="acquaintance-audio-front-play"
-                                            class="audio-player-btn p-3 sm:p-4 rounded-full border transition-all cursor-pointer hover:bg-[var(--bg-hover)]"
+                                            class="audio-player-btn p-3 sm:p-4 border border-[var(--border-dark)] transition-all cursor-pointer hover:bg-[var(--bg-hover)]"
                                             on:click=move |_| {
                                                 let word = ctx_for_replay
                                                     .slides
@@ -97,7 +97,7 @@ pub(super) fn TrainingFrontSlide(
                                                 }
                                             }
                                         >
-                                            <Icon icon=icondata::LuVolume2 width="1.5em" height="1.5em" />
+                                            <Icon icon=icondata::LuPlay width="1.5em" height="1.5em" />
                                         </button>
                                         <p class="font-body text-lg text-[var(--fg-muted)]">
                                             {t!(i18n, lesson.listen_word)}

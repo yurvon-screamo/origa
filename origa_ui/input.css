@@ -4287,11 +4287,21 @@ rt {
 
 .audio-btn {
   color: var(--fg-muted);
-  transition: color var(--anima-duration-normal) var(--anima-ease-paper);
+  border: 1px solid var(--border-dark);
+  background: var(--bg-paper);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  cursor: pointer;
+  transition:
+    color var(--anima-duration-normal) var(--anima-ease-paper),
+    background-color var(--anima-duration-normal) var(--anima-ease-paper);
 }
 
 .audio-btn:hover {
   color: var(--fg-black);
+  background: var(--bg-aged);
 }
 
 .audio-btn:disabled {
@@ -4300,12 +4310,12 @@ rt {
 
 /* Central Play of the lesson example audio card (uwuwu#2253): the
    AudioButtons wrapper carries this class, the button inside goes
-   large and round — the audio-trainer etalon (`audio-player-btn`). */
+   large and square (#2647 slice 7) — the audio-trainer etalon shape
+   (`audio-player-btn`) at 64px. */
 .example-audio-play .audio-btn {
   width: 64px;
   height: 64px;
-  border-radius: 50%;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-dark);
   background: var(--bg-paper);
   display: inline-flex;
   align-items: center;
