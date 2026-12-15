@@ -319,6 +319,11 @@ Then("холст письма целиком выше нижней панели 
   await expect(page.locator(MOBILE_WRITING_CLEAR)).toBeVisible({
     timeout: 15_000,
   });
+  // uwuwu#2553: the agent-invented hint toggle is removed with its
+  // roots — the settled practice renders no hint button at all.
+  await expect(
+    page.locator('[data-testid="kanji-detail-writing-mobile-hint-btn"]'),
+  ).toHaveCount(0);
   const measuredSelectors = [MOBILE_WRITING_CANVAS, MOBILE_WRITING_CLEAR];
   const probe = await page.evaluate((selectors) => {
     const scrollable =
