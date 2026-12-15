@@ -51,7 +51,7 @@ const SAMPLE_RULES: &str = r#"{"rules":[
 const ANCHORS: [(&str, &str); 7] = [
     ("平和", "へいわ"),
     ("努力", "どりょく"),
-    ("明日", "あした"),
+    ("明日", "あす"),
     ("会社員", "かいしゃいん"),
     ("図書館", "としょかん"),
     ("銀行", "ぎんこう"),
@@ -111,13 +111,13 @@ fn corpus_pin_drifted(root: &Path, label: &str) -> bool {
     !origa::corpus::corpus_pin_matches(label, &source, &seen, pinned)
 }
 
-/// `ashita_expected` differs by construction point (uwuwu#2259): the
-/// delivered blob was built by the pre-#2259 annotator (first entry
-/// あした) and stays that way until the owner redeploys — flipping this
-/// anchor belongs to that deploy's fixture PR. A fresh rebuild goes
-/// through the sentence annotator, where the token hint アス now wins
-/// (あす), exactly like the runtime sentence path.
-fn assert_anchor_readings(deflated: &[u8], source: &str, ashita_expected: &str) {
+/// Anchor readings come from `ANCHORS` — the current annotator's output
+/// at both construction points. The delivered blob carried the pre-#2259
+/// annotator's first entry for 明日 (あした) until the owner redeployed it
+/// with the current annotator in uwuwu#2585; a fresh rebuild goes through
+/// the sentence annotator, where the token hint アス wins (あす), exactly
+/// like the runtime sentence path.
+fn assert_anchor_readings(deflated: &[u8], source: &str) {
     let (view, header) =
         access_precompute_deflated(deflated).unwrap_or_else(|e| panic!("{source}: decode: {e:?}"));
     assert_eq!(
@@ -132,11 +132,7 @@ fn assert_anchor_readings(deflated: &[u8], source: &str, ashita_expected: &str) 
             let Some((_, anchor)) = ANCHORS.iter().find(|(word, _)| *word == surface) else {
                 continue;
             };
-            let expected = if surface == "明日" {
-                ashita_expected
-            } else {
-                *anchor
-            };
+            let expected = *anchor;
             seen.insert(surface);
             let reading = span
                 .reading
@@ -196,7 +192,7 @@ fn delivered_grammar_blob_renders_anchor_readings_in_hiragana() {
         return;
     }
     let deflated = fs::read(&path).unwrap_or_else(|e| panic!("reading {}: {e}", path.display()));
-    assert_anchor_readings(&deflated, &path.display().to_string(), "あした");
+    assert_anchor_readings(&deflated, &path.display().to_string());
 }
 
 /// Throwaway corpus with Drop cleanup — a red assertion must not leave
@@ -272,7 +268,7 @@ fn forced_rebuild_uses_hiragana_for_dictionary_words() {
     );
     let blob = corpus.root.join(GRAMMAR_BLOB);
     let rebuilt = fs::read(&blob).expect("builder must write the grammar blob");
-    assert_anchor_readings(&rebuilt, "rebuilt blob", "あす");
+    assert_anchor_readings(&rebuilt, "rebuilt blob");
     assert_kyou_reading_in_rebuilt_blob(&rebuilt);
 }
 
