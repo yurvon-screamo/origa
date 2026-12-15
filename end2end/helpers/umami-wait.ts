@@ -86,16 +86,27 @@ interface ArmedWait {
   arm: () => void;
 }
 
-function armWaiter(
-  events: UmamiCapturedEvent[],
-  waiters: Set<UmamiWaiter>,
-  name: string,
-  timeoutMs: number,
-  forensicMs: number,
-  startedAt: number,
-  resolve: (event: UmamiCapturedEvent) => void,
-  reject: (error: UmamiWaitTimeoutError) => void,
-): ArmedWait {
+interface ArmWaiterArgs {
+  events: UmamiCapturedEvent[];
+  waiters: Set<UmamiWaiter>;
+  name: string;
+  timeoutMs: number;
+  forensicMs: number;
+  startedAt: number;
+  resolve: (event: UmamiCapturedEvent) => void;
+  reject: (error: UmamiWaitTimeoutError) => void;
+}
+
+function armWaiter({
+  events,
+  waiters,
+  name,
+  timeoutMs,
+  forensicMs,
+  startedAt,
+  resolve,
+  reject,
+}: ArmWaiterArgs): ArmedWait {
   let settled = false;
   const timers: {
     main?: ReturnType<typeof setTimeout>;
@@ -178,7 +189,7 @@ export function waitForEventImpl(
   if (arrived) return Promise.resolve(arrived);
   const startedAt = Date.now();
   return new Promise<UmamiCapturedEvent>((resolve, reject) => {
-    armWaiter(
+    armWaiter({
       events,
       waiters,
       name,
@@ -187,7 +198,7 @@ export function waitForEventImpl(
       startedAt,
       resolve,
       reject,
-    ).arm();
+    }).arm();
   });
 }
 
