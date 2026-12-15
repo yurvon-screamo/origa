@@ -114,11 +114,9 @@ Then(
         forensicMs,
       });
     } catch (error) {
-      const diagnostics = await pageDiagnostics(
-        page,
-        collector,
-        "onboarding_complete",
-      ).catch(() => null);
+      const diagnostics = await pageDiagnostics(page, collector).catch(
+        () => null,
+      );
       const snapshot =
         error instanceof UmamiWaitTimeoutError ? error.snapshot : null;
       throw new Error(
@@ -135,11 +133,7 @@ Then(
     // sessionStorage dedup survives reloads, so a duplicate start here
     // means a second wasm session (fresh tab / storage failure), not a
     // reload mid-walk.
-    const diagnostics = await pageDiagnostics(
-      page,
-      collector,
-      "onboarding_complete",
-    );
+    const diagnostics = await pageDiagnostics(page, collector);
 
     const names = collector.events.map((event) => event.name);
     const expectedNames = ONBOARDING_EVENT_FUNNEL.map((event) => event.name);

@@ -205,19 +205,19 @@ export function waitForEventImpl(
 /**
  * Page-side sampler installed via `addInitScript` (#2594 S0): stamps the
  * first moment `window.umami.track` becomes callable (`performance.now`
- * domain) and every click on a declarative `[data-umami-event]` element.
- * Runs on each navigation, so the reload in the telemetry Given is
- * covered; SPA transitions keep the same document and its stamps.
+ * domain). Runs on each navigation, so the reload in the telemetry
+ * Given is covered; SPA transitions keep the same document and its
+ * stamp. (The original click stamps died with the D-class conversion:
+ * the app no longer has declarative `[data-umami-event]` elements.)
  */
 export const SAMPLER_INIT = (): void => {
   const w = window as unknown as {
     __umamiSampler?: {
       trackerReadyAt: number | null;
-      clicks: Array<{ name: string; at: number }>;
     };
     umami?: { track?: unknown };
   };
-  w.__umamiSampler = { trackerReadyAt: null, clicks: [] };
+  w.__umamiSampler = { trackerReadyAt: null };
   const record = (): void => {
     if (w.__umamiSampler?.trackerReadyAt !== null) return;
     if (w.umami && typeof w.umami.track === "function") {
@@ -233,20 +233,6 @@ export const SAMPLER_INIT = (): void => {
       window.clearInterval(iv);
     }
   }, 50);
-  document.addEventListener(
-    "click",
-    (event) => {
-      const target = event.target as Element | null;
-      const el = target?.closest?.("[data-umami-event]");
-      if (el && w.__umamiSampler) {
-        w.__umamiSampler.clicks.push({
-          name: el.getAttribute("data-umami-event") ?? "",
-          at: performance.now(),
-        });
-      }
-    },
-    true,
-  );
 };
 
 /** Page-side diagnostics merged by {@link pageDiagnostics}. */
@@ -254,9 +240,6 @@ export interface UmamiPageDiagnostics {
   events: Array<{ name: string; arrivedAt: number }>;
   /** `performance.now` domain (page clock), null when the tracker never became ready on this document. */
   trackerReadyAt: number | null;
-  declarativeClicks: Array<{ name: string; at: number }>;
-  /** trackerReadyAt − last click of `eventName`, page clock; null when either side is missing. */
-  trackerReadyMinusClickMs: number | null;
   flusherWarns: string[];
   failedRequests: string[];
   navigations: string;
@@ -264,30 +247,26 @@ export interface UmamiPageDiagnostics {
 
 /**
  * Failure forensics for a telemetry wait (#2594 S0): collected events with
- * arrival stamps, sampler state (tracker readiness vs the declarative
- * finish click, same page clock), flusher warns, failed tracker
- * requests and navigation entries. Every page read is guarded — an
- * unavailable page yields nulls instead of masking the wait failure.
+ * arrival stamps, the sampler's tracker-readiness stamp (page clock),
+ * flusher warns, failed tracker requests and navigation entries. Every
+ * page read is guarded — an unavailable page yields nulls instead of
+ * masking the wait failure.
  */
 export async function pageDiagnostics(
   page: Page,
   collector: UmamiEventCollector,
-  eventName: string,
 ): Promise<UmamiPageDiagnostics> {
   let trackerReadyAt: number | null = null;
-  let declarativeClicks: UmamiPageDiagnostics["declarativeClicks"] = [];
   let navigations = "";
   try {
     const sampled = await page.evaluate(() => {
       const w = window as unknown as {
         __umamiSampler?: {
           trackerReadyAt: number | null;
-          clicks: Array<{ name: string; at: number }>;
         };
       };
       return {
         trackerReadyAt: w.__umamiSampler?.trackerReadyAt ?? null,
-        clicks: w.__umamiSampler?.clicks ?? [],
         navigations: performance
           .getEntriesByType("navigation")
           .map(
@@ -298,25 +277,16 @@ export async function pageDiagnostics(
       };
     });
     trackerReadyAt = sampled.trackerReadyAt;
-    declarativeClicks = sampled.clicks;
     navigations = sampled.navigations;
   } catch {
     // Page gone (closed/crashed) — diagnostics degrade to node-side state.
   }
-  const click = [...declarativeClicks]
-    .reverse()
-    .find((entry) => entry.name === eventName);
   return {
     events: collector.events.map(({ name, arrivedAt }) => ({
       name,
       arrivedAt,
     })),
     trackerReadyAt,
-    declarativeClicks,
-    trackerReadyMinusClickMs:
-      trackerReadyAt !== null && click
-        ? Math.round(trackerReadyAt - click.at)
-        : null,
     flusherWarns: [...collector.flusherWarns],
     failedRequests: [...collector.failedRequests],
     navigations,
@@ -330,14 +300,9 @@ export function formatUmamiDiagnostics(
   const events = diagnostics.events
     .map((event) => `${event.name}@${event.arrivedAt}`)
     .join(" ");
-  const clicks = diagnostics.declarativeClicks
-    .map((click) => `${click.name}@${Math.round(click.at)}`)
-    .join(" ");
   return [
     `events=[${events}]`,
     `trackerReadyAt=${diagnostics.trackerReadyAt === null ? "never" : Math.round(diagnostics.trackerReadyAt)}`,
-    `trackerReadyMinusFinishClickMs=${diagnostics.trackerReadyMinusClickMs ?? "n/a"}`,
-    `declarativeClicks=[${clicks}]`,
     `flusherWarns=[${diagnostics.flusherWarns.join(" | ")}]`,
     `failedRequests=[${diagnostics.failedRequests.join(" | ")}]`,
     `navigations=[${diagnostics.navigations}]`,
