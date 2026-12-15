@@ -29,8 +29,11 @@ async fn handle_lesson_sync_error(
             "Lesson complete: sync session expired"
         );
         toasts.update(|t| t.retain(|toast| toast.id != SYNC_TOAST_ID));
-        if let Some(auth_store) = auth_store {
-            auth_store.handle_session_expiry().await;
+        match auth_store {
+            Some(auth_store) => auth_store.handle_session_expiry().await,
+            None => tracing::warn!(
+                "Lesson complete: sync session expired but AuthStore context is unavailable; session not cleared"
+            ),
         }
         return;
     }
@@ -288,44 +291,11 @@ mod tests {
     use super::*;
     use crate::core::log_capture;
     use crate::store::AuthStore;
-    use crate::test_support::{create_wrapper, mount_with_i18n, shared_cell};
+    use crate::test_support::{capture_toasts_and_i18n, push_sync_sentinel};
     use leptos::task::tick;
     use wasm_bindgen_test::*;
 
     wasm_bindgen_test_configure!(run_in_browser);
-
-    fn capture_toasts_and_i18n() -> (
-        web_sys::Element,
-        RwSignal<Vec<ToastData>>,
-        crate::i18n::I18nContext<crate::i18n::Locale>,
-    ) {
-        let wrapper = create_wrapper();
-        let (set_state, get_state) = shared_cell::<(
-            RwSignal<Vec<ToastData>>,
-            crate::i18n::I18nContext<crate::i18n::Locale>,
-        )>();
-        mount_with_i18n(&wrapper, move || {
-            let toasts: RwSignal<Vec<ToastData>> = RwSignal::new(Vec::new());
-            let i18n = crate::i18n::use_i18n();
-            set_state.set(Some((toasts, i18n)));
-            view! { <div></div> }.into_any()
-        });
-        let (toasts, i18n) = get_state.get().expect("captured toasts and i18n");
-        (wrapper, toasts, i18n)
-    }
-
-    fn push_sync_sentinel(toasts: RwSignal<Vec<ToastData>>) {
-        toasts.update(|list| {
-            list.push(ToastData {
-                id: SYNC_TOAST_ID,
-                toast_type: ToastType::Info,
-                title: "syncing".to_string(),
-                message: "syncing".to_string(),
-                duration_ms: None,
-                closable: false,
-            });
-        });
-    }
 
     #[wasm_bindgen_test]
     async fn lesson_helper_expired_session_clears_auth_without_error() {
@@ -407,6 +377,45 @@ mod tests {
                 .iter()
                 .any(|(level, _)| *level == tracing::Level::ERROR),
             "a genuine failure stays an error event: {events:?}"
+        );
+    }
+
+    #[wasm_bindgen_test]
+    async fn lesson_helper_expired_without_auth_store_warns() {
+        // Arrange
+        let (_wrapper, toasts, i18n) = capture_toasts_and_i18n();
+        push_sync_sentinel(toasts);
+        log_capture::install();
+        log_capture::take_events();
+
+        // Act
+        handle_lesson_sync_error(
+            toasts,
+            i18n,
+            None,
+            origa::domain::OrigaError::SessionExpired,
+        )
+        .await;
+        tick().await;
+
+        // Assert
+        assert!(
+            toasts.get_untracked().is_empty(),
+            "sync toast removed even without an AuthStore"
+        );
+        let events = log_capture::take_events();
+        assert!(
+            events
+                .iter()
+                .any(|(level, message)| *level == tracing::Level::WARN
+                    && message.contains("AuthStore context is unavailable")),
+            "a missing AuthStore on the session branch must be visible: {events:?}"
+        );
+        assert!(
+            events
+                .iter()
+                .all(|(level, _)| *level != tracing::Level::ERROR),
+            "the session branch must not emit an error event: {events:?}"
         );
     }
 }
