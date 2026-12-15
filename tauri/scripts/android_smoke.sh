@@ -6,14 +6,18 @@
 #      (marker: "[android-context] published");
 #   2. rustls-platform-verifier initialized (marker: "[rustls]
 #      platform-verifier initialized for Android");
-#   3. the ndk-context panic text is absent.
-# Both markers are emitted through android.util.Log (JNI) — the app's only
+#   3. the ndk-context panic text is absent;
+#   4. the JNI selftest probe resolved SecureAuthKv and ShareBuffer over
+#      JNI on-device (marker: "[selftest] jni ok: SecureAuthKv=ok
+#      ShareBuffer=…") — the #1903 reflective-resolve contract, proven
+#      live instead of by a tester canary (uwuwu#2461).
+# All markers are emitted through android.util.Log (JNI) — the app's only
 # reliable logcat channel: tracing has no logcat backend and native
 # stdout/stderr go to /dev/null regardless of debuggability (ADR-063).
 #
 # Usage: android_smoke.sh <apk-path> [package-id]
 # Env: ADB (default "adb"), BOOT_TIMEOUT_S, LAUNCH_TIMEOUT_S, SETTLE_S,
-#      SELFTEST_TIMEOUT_S (OCR marker wait budget, default 120).
+#      SELFTEST_TIMEOUT_S (selftest markers wait budget, default 120).
 # Requires: adb in PATH; an emulator/device already attached (boot is
 # awaited here).
 set -euo pipefail
@@ -114,35 +118,61 @@ esac
 # Feature selftest (task 20261104060604, GH #854): the liveness markers
 # above say nothing about whether a feature actually works on this
 # platform — #701 shipped a dead Android OCR behind a green CI. Fire the
-# OCR selftest deep link and wait for the outcome marker the frontend
+# selftest deep link and wait for BOTH outcome markers the frontend
 # reports through the native logcat bridge (`selftest_marker` command):
-# "[selftest] ocr ok: …" passes, "[selftest] ocr failed: …" and silence
-# both fail the job.
-echo "android-smoke: firing OCR feature selftest deep link"
+# "[selftest] ocr ok: …" (OCR probe) and "[selftest] jni ok: …" (JNI
+# resolve probe, uwuwu#2461 — same link, the probe queue runs OCR then
+# JNI). A `failed:` marker on either, or silence to the deadline, fails
+# the job — fail-fast on the first failure line seen.
+echo "android-smoke: firing OCR + JNI feature selftest deep link"
 $ADB shell am start -a android.intent.action.VIEW -d "origa://selftest-ocr" >/dev/null 2>&1 ||
 	fail "selftest deep link failed to fire (activity resolve error)"
 SELFTEST_TIMEOUT_S="${SELFTEST_TIMEOUT_S:-120}"
 deadline=$(($(date +%s) + SELFTEST_TIMEOUT_S))
 marker=""
+jni_marker=""
 while [ "$(date +%s)" -lt "$deadline" ]; do
 	# Grep by the message substring only — the default `adb logcat -d`
 	# format separates level and tag with a space on API 34 (`I origa`),
 	# so a `I/origa` pattern would never match. Same contract as the
 	# substring markers above.
 	marker="$($ADB logcat -d 2>/dev/null | grep '\[selftest\] ocr' | tail -n 1 | tr -d '\r' || true)"
-	[ -n "$marker" ] && break
+	jni_marker="$($ADB logcat -d 2>/dev/null | grep '\[selftest\] jni' | tail -n 1 | tr -d '\r' || true)"
+	case "$jni_marker" in
+	*"[selftest] jni failed"*) fail "JNI selftest failed: $jni_marker" ;;
+	esac
+	case "$marker" in
+	*"[selftest] ocr failed"*) fail "OCR selftest failed: $marker" ;;
+	esac
+	# Both markers collected — the JNI probe rides the same link right
+	# after OCR (millisecond native calls), so one shared deadline over
+	# SELFTEST_TIMEOUT_S is the whole budget; no second wait is spawned.
+	[ -n "$marker" ] && [ -n "$jni_marker" ] && break
 	sleep 2
 done
+
+dump_selftest_diagnostics() {
+	echo "--- selftest diagnostics (filtered logcat) ---"
+	$ADB logcat -d 2>/dev/null |
+		grep -iE 'selftest|jni|Tauri/Console|AndroidRuntime|FATAL EXCEPTION' |
+		tail -n 50 >&2 || true
+}
+
 case "$marker" in
 *"[selftest] ocr ok"*) echo "android-smoke: OCR selftest passed ($marker)" ;;
 "")
-	echo "--- selftest diagnostics (filtered logcat) ---"
-	$ADB logcat -d 2>/dev/null |
-		grep -iE 'selftest|Tauri/Console|AndroidRuntime|FATAL EXCEPTION' |
-		tail -n 50 >&2 || true
+	dump_selftest_diagnostics
 	fail "OCR selftest marker never appeared within ${SELFTEST_TIMEOUT_S}s (probe hung, listener not mounted, or the logcat bridge is broken)"
 	;;
 *) fail "OCR selftest failed: $marker" ;;
 esac
+case "$jni_marker" in
+*"[selftest] jni ok"*) echo "android-smoke: JNI selftest passed ($jni_marker)" ;;
+"")
+	dump_selftest_diagnostics
+	fail "JNI selftest marker never appeared within ${SELFTEST_TIMEOUT_S}s (JNI resolve probe hung, listener not mounted, or the logcat bridge is broken)"
+	;;
+*) fail "JNI selftest failed: $jni_marker" ;;
+esac
 
-echo "android-smoke: OK (pid=$pid, publication + verifier markers present, no panic, OCR selftest passed)"
+echo "android-smoke: OK (pid=$pid, publication + verifier markers present, no panic, OCR + JNI selftests passed)"
