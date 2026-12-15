@@ -4,7 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import { documentationDir, mergeFrame, readFrames } from "./frames.ts";
+import {
+  documentationDir,
+  dropPublishedLinks,
+  dropPublishedLinksFromInventory,
+  mergeFrame,
+  readFrames,
+} from "./frames.ts";
 import { parseInventoryToml } from "./inventory-toml.ts";
 import { sha256Hex, stampProof, type ShotEntry } from "./manifest.ts";
 import { minimalPng } from "./test-png.ts";
@@ -128,6 +134,73 @@ test("an unpublished recapture drops the stale published link", async (t) => {
   const frames = await readFrames(docDir);
   assert.equal(frames[0]?.url, null);
   assert.equal(frames[0]?.sha256, sha256Hex(second));
+});
+
+const INVENTORY_WITH_PUBLISHED = `${INVENTORY}
+[[states.published]]
+frame = "home--home--desktop--ru-RU"
+url = "https://cdn.example/home--home--desktop-aaaaaaaa.png"
+uploadedSha256 = "aaaa"
+uploadedAt = "2026-12-14T01:00:00.000Z"
+
+[[states.published]]
+frame = "home--home--mobile--ru-RU"
+url = "https://cdn.example/home--home--mobile-bbbbbbbb.png"
+uploadedSha256 = "bbbb"
+uploadedAt = "2026-12-14T01:00:00.000Z"
+`;
+
+async function publishedFixture(t: TestContext): Promise<string> {
+  const root = await mkdtemp(join(tmpdir(), "frames-published-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const docDir = documentationDir(root);
+  await mkdir(docDir, { recursive: true });
+  await writeFile(
+    join(docDir, "inventory.toml"),
+    INVENTORY_WITH_PUBLISHED,
+    "utf-8",
+  );
+  return docDir;
+}
+
+test("drop-published drops the named links and keeps the rest", async (t) => {
+  const docDir = await publishedFixture(t);
+  const dropped = await dropPublishedLinksFromInventory(docDir, [
+    "home--home--desktop--ru-RU",
+  ]);
+  assert.deepEqual(dropped, ["home--home--desktop--ru-RU"]);
+  const inventory = parseInventoryToml(
+    await readFile(join(docDir, "inventory.toml"), "utf-8"),
+  );
+  assert.deepEqual(
+    inventory.states[0]?.published.map((frame) => frame.frame),
+    ["home--home--mobile--ru-RU"],
+  );
+});
+
+test("drop-published names an unknown key and a repeated prologue", async (t) => {
+  const docDir = await publishedFixture(t);
+  await assert.rejects(
+    dropPublishedLinksFromInventory(docDir, ["home--nope--desktop--ru-RU"]),
+    /home--nope--desktop--ru-RU.*no published link/,
+  );
+  assert.throws(
+    () =>
+      dropPublishedLinks(parseInventoryToml(INVENTORY), [
+        "home--home--desktop--ru-RU",
+      ]),
+    /no published link/,
+  );
+  await dropPublishedLinksFromInventory(docDir, [
+    "home--home--desktop--ru-RU",
+  ]);
+  await assert.rejects(
+    dropPublishedLinksFromInventory(docDir, [
+      "home--home--desktop--ru-RU",
+    ]),
+    /no published link/,
+    "a repeated prologue is loud, not a silent no-op",
+  );
 });
 
 /** Negative fixtures for the documentation contract classes (uwuwu#1844
