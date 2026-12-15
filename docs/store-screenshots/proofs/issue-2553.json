@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "scope": "full",
-  "captureCommit": "7b8ed52ff74c32c742337bf15723d827b2fc2671",
-  "baseCommit": "2cd85dbf7ceb727f316f1af6b6966129d70df148",
-  "capturedAt": "2026-12-15T06:15:51.498Z",
+  "captureCommit": "e72f4375a4f5e6c06f97299b0c2c96830d8fa3d6",
+  "baseCommit": "8bd0ee1ac5c7b3ce7729b21334c7f575a0fc8f73",
+  "capturedAt": "2026-12-15T06:49:42.493Z",
   "frames": {
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": false,
@@ -62,8 +62,8 @@
       "pixelDigest": "49809f81863ee63336847ba9f17075bd5d95af7bcf7ca9c21e1338f988aaf767"
     },
     "lesson-example--acquaintance-example--desktop--ru-RU": {
-      "changed": true,
-      "pixelDigest": "a49ee4147c4a2a2a84d819fda5a6f6dd7bb713423ee491879bf7b47dd01f2213"
+      "changed": false,
+      "pixelDigest": "7e0acabd8be1b6a20e79002813891908db7e6e51dee0561e8b1fc648fa7426bc"
     },
     "lesson-example--acquaintance-example--mobile--ru-RU": {
       "changed": false,
@@ -79,11 +79,11 @@
     },
     "lesson-reading-quiz--quiz-question--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "511639fb31cf51172a147f6a4557266460e1cc99be5e4418e694ab1fffff4807"
+      "pixelDigest": "e1ac12c7a123053846f34fead73915e2349be00022ccfdb1c4e40f453b2e576a"
     },
     "lesson-reading-quiz--quiz-question--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "6e260e6ac5382d34b9cfe992bc61d37cf076cd1a18facef22414708fc233acad"
+      "pixelDigest": "4a8541139f7030f989c78cd3000881ae069144dddbfe26baf7274ef68af6d354"
     },
     "lesson-reading-quiz--writing-card--desktop--ru-RU": {
       "changed": true,
@@ -110,12 +110,12 @@
       "pixelDigest": "49dec0486efd94fc633740e54e1918b1fb4f7f1d0633f999fb13a6019ab3a708"
     },
     "onboarding-steps--step-jlpt--desktop--ru-RU": {
-      "changed": false,
+      "changed": true,
       "pixelDigest": "eaf71162f65079816c01fd51c37bbece4e19701b25bf7dfba0b3d5db2d010b80"
     },
     "onboarding-steps--step-jlpt--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "faa592bee3b596fc117b66e58763b98a658f499dc1165f7d9ff394d3e3c8e1c2"
+      "changed": false,
+      "pixelDigest": "8f3420a924c0763ff31ac62ce9f863208dffda1543e52ea27d0d26169997b4a3"
     },
     "onboarding-steps--step-load--desktop--ru-RU": {
       "changed": false,
