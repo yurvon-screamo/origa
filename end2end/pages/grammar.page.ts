@@ -42,7 +42,6 @@ export class GrammarPage extends BasePage {
   readonly detailContainer: Locator;
   readonly detailBreadcrumbs: Locator;
   readonly detailBreadcrumbsBack: Locator;
-  readonly detailFsrs: Locator;
   readonly detailActions: Locator;
   readonly detailDeleteModal: Locator;
   readonly detailDeleteConfirmBtn: Locator;
@@ -95,7 +94,6 @@ export class GrammarPage extends BasePage {
     this.detailBreadcrumbsBack = page.getByTestId(
       "grammar-detail-breadcrumbs-back",
     );
-    this.detailFsrs = page.getByTestId("grammar-detail-fsrs");
     this.detailActions = page.getByTestId("grammar-detail-actions");
     this.detailDeleteModal = page.getByTestId("grammar-detail-delete-modal");
     this.detailDeleteConfirmBtn = page.getByTestId(

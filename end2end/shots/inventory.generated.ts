@@ -805,21 +805,6 @@ export const inventory: CoverageRow[] = [
     "status": "covered"
   },
   {
-    "id": "variation:sets-jft-badge",
-    "kind": "variation",
-    "route": "/sets",
-    "source": "Sets",
-    "scenario": "jft-card",
-    "screens": [
-      "sets-jft-badge"
-    ],
-    "viewports": [
-      "desktop",
-      "mobile"
-    ],
-    "status": "covered"
-  },
-  {
     "id": "variation:words-grid",
     "kind": "variation",
     "route": "/words",
@@ -2129,23 +2114,6 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "home",
-    "published": []
-  },
-  {
-    "id": "variation:sets-jft-badge",
-    "kind": "variation",
-    "route": "/sets",
-    "source": "Sets",
-    "scenario": "jft-card",
-    "screens": [
-      "sets-jft-badge"
-    ],
-    "viewports": [
-      "desktop",
-      "mobile"
-    ],
-    "status": "covered",
-    "feature": "sets",
     "published": []
   },
   {

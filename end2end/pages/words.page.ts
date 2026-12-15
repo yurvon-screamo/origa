@@ -76,7 +76,6 @@ export class WordsPage extends BasePage {
   readonly audioDropZone: Locator;
 
   // Word detail (uwuwu#2264 — mobile actions/scales + example translation)
-  readonly wordDetailFsrs: Locator;
   readonly wordDetailFavoriteBtn: Locator;
   readonly wordDetailDeleteBtn: Locator;
   readonly wordDetailMarkKnownBtn: Locator;
@@ -177,7 +176,6 @@ export class WordsPage extends BasePage {
     this.audioDropZone = page.getByTestId("words-audio-drop-zone");
 
     // Word detail (uwuwu#2264)
-    this.wordDetailFsrs = page.getByTestId("word-detail-fsrs");
     this.wordDetailFavoriteBtn = page.getByTestId(
       "word-detail-actions-favorite-btn",
     );
@@ -667,14 +665,13 @@ export class WordsPage extends BasePage {
 
   /**
    * At whatever width the page currently has, the word detail must carry
-   * its scales and actions visibly, with every box inside the viewport
+   * its actions visibly, with every box inside the viewport
    * (the top bar squeezed past the right edge is the known failure mode).
    */
   async expectDetailActionsVisible(): Promise<void> {
     const viewport = this.page.viewportSize();
     expect(viewport, "размер вьюпорта не задан").not.toBeNull();
     const targets: Array<[string, Locator]> = [
-      ["шкалы FSRS", this.wordDetailFsrs],
       ["избранное", this.wordDetailFavoriteBtn],
       ["известно", this.wordDetailMarkKnownBtn],
       ["удаление", this.wordDetailDeleteBtn],

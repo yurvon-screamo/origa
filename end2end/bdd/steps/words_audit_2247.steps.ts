@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { When, Then } from "../fixtures";
-import { KanjiPage, WordsPage } from "../../pages";
+import { WordsPage } from "../../pages";
 
 /**
  * Audit uwuwu#2247 (task #2264): the add-words drawer and the word detail
@@ -91,7 +91,7 @@ Then("кнопка анализа активна при заполненном �
 });
 
 Then(
-  "шкалы и действия детали слова видны на мобильной ширине",
+  "действия детали слова видны на мобильной ширине",
   async ({ page }) => {
     const wordsPage = new WordsPage(page);
     await wordsPage.expectDetailActionsVisible();
@@ -99,7 +99,7 @@ Then(
 );
 
 Then(
-  "шкалы и действия детали слова видны на десктопной ширине",
+  "действия детали слова видны на десктопной ширине",
   async ({ page }) => {
     const wordsPage = new WordsPage(page);
     await wordsPage.expectDetailActionsVisible();
@@ -111,7 +111,7 @@ When("пользователь расширяет окно до границы 1
 });
 
 Then(
-  "шкалы и действия детали слова видны на границе 1024px",
+  "действия детали слова видны на границе 1024px",
   async ({ page }) => {
     const wordsPage = new WordsPage(page);
     await wordsPage.expectDetailActionsVisible();
@@ -158,10 +158,3 @@ When("пользователь сужает окно до ширины 1023px", 
   await page.setViewportSize({ width: 1023, height: 844 });
 });
 
-Then(
-  "мобильная деталь кандзи показывает шкалы героя и прячет верхнюю строку",
-  async ({ page }) => {
-    const kanjiPage = new KanjiPage(page);
-    await kanjiPage.expectMobileDetailHeroScalesOnly();
-  },
-);
