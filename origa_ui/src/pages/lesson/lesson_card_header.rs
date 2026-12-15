@@ -34,9 +34,10 @@ pub struct CardHeaderAudio {
 }
 
 /// Container of the tags row rendered ABOVE a lesson card border: tags on
-/// the left, right-side content (header audio) pushed by `ml-auto` inside.
-/// The single home of the row layout — every card view renders its tags
-/// through this row.
+/// the left. Header audio no longer lives here (#2647 slice 9): it
+/// renders inside the Card via [`LessonCardHeaderAudioButton`] in the
+/// shell's top-right slot. The single home of the row layout — every
+/// card view renders its tags through this row.
 #[component]
 pub fn LessonTagsRow(children: Children) -> impl IntoView {
     view! {
@@ -60,7 +61,6 @@ pub fn LessonCardTags(
     /// (owner request). Normal grammar cards keep the badge.
     #[prop(default = true)]
     show_grammar_badge: bool,
-    #[prop(optional, into)] audio: Signal<Option<CardHeaderAudio>>,
 ) -> impl IntoView {
     let i18n = use_i18n();
     let grammar_info = StoredValue::new(grammar_info);
@@ -101,33 +101,6 @@ pub fn LessonCardTags(
                 }}
             </Show>
 
-            {move || {
-                audio.get().map(|props| {
-                    let audio_view = if props.is_reversed {
-                        view! {
-                            <LessonCardAnswerAudio
-                                card_type=props.card_type
-                                question_text=props.question_text
-                                audio_path=props.audio_path
-                            />
-                        }.into_any()
-                    } else {
-                        view! {
-                            <LessonCardAudio
-                                card_type=props.card_type
-                                question_text=props.question_text
-                                is_reversed=false
-                                audio_path=props.audio_path
-                            />
-                        }.into_any()
-                    };
-                    view! {
-                        <div class="ml-auto">
-                            {audio_view}
-                        </div>
-                    }.into_any()
-                })
-            }}
         </LessonTagsRow>
     }
 }
@@ -139,7 +112,6 @@ pub fn LessonCardTagsQuiz(
     card_type: CardType,
     #[prop(optional)] quiz_variant: QuizVariant,
     #[prop(default = None)] part_of_speech: Option<PartOfSpeech>,
-    #[prop(optional, into)] audio: Signal<Option<CardHeaderAudio>>,
 ) -> impl IntoView {
     let i18n = use_i18n();
     let pos_label = StoredValue::new(part_of_speech.map(|p| part_of_speech_label(p, &i18n)));
@@ -183,21 +155,40 @@ pub fn LessonCardTagsQuiz(
                 }}
             </Show>
 
-            {move || {
-                audio.get().map(|props| {
-                    view! {
-                        <div class="ml-auto">
-                            <LessonCardAudio
-                                card_type=props.card_type
-                                question_text=props.question_text
-                                is_reversed=false
-                                audio_path=props.audio_path
-                            />
-                        </div>
-                    }.into_any()
-                })
-            }}
         </LessonTagsRow>
+    }
+}
+
+/// Header audio button for the shell's in-card top-right slot (#2647
+/// slice 9): renders the question/answer audio component for the
+/// current props, nothing when there are none.
+#[component]
+pub fn LessonCardHeaderAudioButton(
+    #[prop(optional, into)] audio: Signal<Option<CardHeaderAudio>>,
+) -> impl IntoView {
+    move || {
+        audio.get().map(|props| {
+            if props.is_reversed {
+                view! {
+                    <LessonCardAnswerAudio
+                        card_type=props.card_type
+                        question_text=props.question_text
+                        audio_path=props.audio_path
+                    />
+                }
+                .into_any()
+            } else {
+                view! {
+                    <LessonCardAudio
+                        card_type=props.card_type
+                        question_text=props.question_text
+                        is_reversed=false
+                        audio_path=props.audio_path
+                    />
+                }
+                .into_any()
+            }
+        })
     }
 }
 

@@ -21,6 +21,11 @@ pub fn LessonCardShell(
     /// Tags row content, rendered above the Card (outside its border).
     #[prop(optional)]
     tags: Option<ChildrenFn>,
+    /// Header audio, rendered INSIDE the Card at the top-right corner
+    /// (#2647 slice 9) — the acquaintance pattern; the card is
+    /// `position: relative`, so the slot is a plain absolute box.
+    #[prop(optional)]
+    header_audio: Option<ChildrenFn>,
     /// Feedback zone below the card (quiz answer ledger strip).
     #[prop(optional)]
     feedback: Option<ChildrenFn>,
@@ -39,6 +44,9 @@ pub fn LessonCardShell(
         <div class="flex flex-col">
             {tags.map(|tags| tags())}
             <Card class=Signal::derive(move || card_class.get()) shadow=true test_id=Signal::derive(move || test_id.get())>
+                {header_audio.map(|audio| view! {
+                    <div class="absolute top-2 right-2">{audio()}</div>
+                }.into_any())}
                 <div class="flex-1 flex flex-col justify-center">
                     {children()}
                 </div>

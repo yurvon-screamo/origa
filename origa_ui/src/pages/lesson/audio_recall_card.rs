@@ -100,23 +100,26 @@ pub fn AudioRecallCardView(
                 <Tag variant=Signal::derive(move || card_type.tag_variant())>
                     {card_type.label(&i18n)}
                 </Tag>
-                <Tag variant=Signal::derive(move || TagVariant::Filled)>
+                <Tag variant=Signal::derive(move || TagVariant::Default)>
                     {t!(i18n, lesson.audio_tag)}
                 </Tag>
-                // Answer side: a compact replay button on the right edge of
-                // the tags row, like the normal cards' header audio — the
-                // question side keeps the big play button (its core
-                // interaction).
-                <Show when=move || show_result.get()>
-                    <div class="ml-auto shrink-0">
-                        <AudioButtons
-                            text=header_replay_text.get_value()
-                            audio_path=None
-                            test_id=Signal::derive(|| "audio-recall-header-play-btn".to_string())
-                        />
-                    </div>
-                </Show>
             </LessonTagsRow>
+        }
+        .into_any()
+    });
+
+    // Answer side: the compact replay lives INSIDE the card at the
+    // top-right (#2647 slice 9, shell slot) — the question side keeps
+    // the big central play button (its core interaction).
+    let header_audio_row: ChildrenFn = std::sync::Arc::new(move || {
+        view! {
+            <Show when=move || show_result.get()>
+                <AudioButtons
+                    text=header_replay_text.get_value()
+                    audio_path=None
+                    test_id=Signal::derive(|| "audio-recall-header-play-btn".to_string())
+                />
+            </Show>
         }
         .into_any()
     });
@@ -124,6 +127,7 @@ pub fn AudioRecallCardView(
     view! {
         <LessonCardShell
             tags=tags_row
+            header_audio=header_audio_row
             footer=footer_row
             test_id="audio-recall-card-root"
         >
@@ -131,10 +135,10 @@ pub fn AudioRecallCardView(
                 <div class="text-center mb-3 sm:mb-6">
                     <button
                         data-testid="audio-recall-play-btn"
-                        class="audio-player-btn p-3 sm:p-4 rounded-full border transition-all cursor-pointer hover:bg-[var(--bg-hover)]"
+                        class="audio-player-btn p-3 sm:p-4 border border-[var(--border-dark)] transition-all cursor-pointer hover:bg-[var(--bg-hover)]"
                         on:click=move |_| on_replay.run(())
                     >
-                        <Icon icon=icondata::LuVolume2 width="1.5em" height="1.5em" />
+                        <Icon icon=icondata::LuPlay width="1.5em" height="1.5em" />
                     </button>
                     <Text size=TextSize::Default variant=TypographyVariant::Muted class="mt-4">
                         {t!(i18n, lesson.listen_word)}

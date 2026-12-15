@@ -246,14 +246,17 @@ pub fn CounterBindingsSession(
 
     view! {
         // Строка тегов над карточкой — общий паттерн урока: тег типа
-        // слева; кнопка повтора озвучки чтения — справа (top-right, как
-        // у остальных карт; юзер-репорт про «плеер по центру»). Кнопка
-        // только на ответе и только вне мьюта: фронт молчит (звук раскрыл
-        // бы ответ), мьют главнее (тот же контракт, что до реструктуризации).
+        // слева. Кнопка повтора озвучки чтения — внутри Card справа
+        // вверху (#2647 slice 9); только на ответе и только вне мьюта:
+        // фронт молчит (звук раскрыл бы ответ), мьют главнее (тот же
+        // контракт, что до реструктуризации).
         <LessonTagsRow>
             <Tag variant=Signal::derive(move || card_type.tag_variant())>
                 {card_type.label(&i18n)}
             </Tag>
+        </LessonTagsRow>
+
+        <Card class=Signal::derive(|| super::LESSON_CARD_CLASS.to_string()) shadow=true test_id=test_id>
             <Show when=move || revealed.get() && !is_muted.get()>
                 {move || {
                     // AudioButtons не берёт реактивный text — компонент
@@ -263,7 +266,7 @@ pub fn CounterBindingsSession(
                         binding_audio_path(&suffix.get_value(), current_number.get(), &reading)
                     });
                     view! {
-                        <div class="ml-auto">
+                        <div class="absolute top-2 right-2">
                             <AudioButtons
                                 text=reading
                                 audio_path=path
@@ -273,9 +276,6 @@ pub fn CounterBindingsSession(
                     }
                 }}
             </Show>
-        </LessonTagsRow>
-
-        <Card class=Signal::derive(|| super::LESSON_CARD_CLASS.to_string()) shadow=true test_id=test_id>
             <div class="flex-1 flex flex-col justify-center text-center gap-4">
                 <Show when=move || !revealed.get()>
                     <div class="flex items-center justify-center gap-2" data-testid="counter-binding-front">
