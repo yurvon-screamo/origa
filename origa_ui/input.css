@@ -5911,7 +5911,6 @@ rt {
   background: var(--bg-paper);
 }
 
-
 .kanji-vocab-item-reading {
   font-family: var(--font-body);
   font-size: var(--text-sm, 16px);
@@ -7007,10 +7006,6 @@ rt {
     padding-bottom: 32px;
   }
 }
-
-
-
-
 
 .label-muted {
   font-family: var(--font-body);

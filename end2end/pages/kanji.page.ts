@@ -138,7 +138,6 @@ export class KanjiPage extends BasePage {
     await expect(this.detailPage).toBeVisible({ timeout: 5_000 });
   }
 
-
   async goBack(): Promise<void> {
     await this.page.goBack();
   }

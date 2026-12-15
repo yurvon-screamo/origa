@@ -90,33 +90,24 @@ Then("кнопка анализа активна при заполненном �
   expect(opacity).toBe(1);
 });
 
-Then(
-  "действия детали слова видны на мобильной ширине",
-  async ({ page }) => {
-    const wordsPage = new WordsPage(page);
-    await wordsPage.expectDetailActionsVisible();
-  },
-);
+Then("действия детали слова видны на мобильной ширине", async ({ page }) => {
+  const wordsPage = new WordsPage(page);
+  await wordsPage.expectDetailActionsVisible();
+});
 
-Then(
-  "действия детали слова видны на десктопной ширине",
-  async ({ page }) => {
-    const wordsPage = new WordsPage(page);
-    await wordsPage.expectDetailActionsVisible();
-  },
-);
+Then("действия детали слова видны на десктопной ширине", async ({ page }) => {
+  const wordsPage = new WordsPage(page);
+  await wordsPage.expectDetailActionsVisible();
+});
 
 When("пользователь расширяет окно до границы 1024px", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
 });
 
-Then(
-  "действия детали слова видны на границе 1024px",
-  async ({ page }) => {
-    const wordsPage = new WordsPage(page);
-    await wordsPage.expectDetailActionsVisible();
-  },
-);
+Then("действия детали слова видны на границе 1024px", async ({ page }) => {
+  const wordsPage = new WordsPage(page);
+  await wordsPage.expectDetailActionsVisible();
+});
 
 Then("перевод карточки примера выровнен влево", async ({ page }) => {
   const wordsPage = new WordsPage(page);
@@ -157,4 +148,3 @@ Then("панель записи обработала клик", async ({ page })
 When("пользователь сужает окно до ширины 1023px", async ({ page }) => {
   await page.setViewportSize({ width: 1023, height: 844 });
 });
-
