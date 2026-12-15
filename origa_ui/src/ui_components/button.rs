@@ -8,6 +8,7 @@ pub enum ButtonVariant {
     Filled,
     Olive,
     Ghost,
+    Error,
 }
 
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
@@ -49,6 +50,7 @@ pub fn Button(
                     ButtonVariant::Filled => "btn-filled",
                     ButtonVariant::Olive => "btn-olive",
                     ButtonVariant::Ghost => "btn-ghost",
+                    ButtonVariant::Error => "btn-error",
                 };
                 let s = match size.get() {
                     ButtonSize::Default => "",

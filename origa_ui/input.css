@@ -288,7 +288,8 @@ button .kbd-hint {
    readability floor for inactive controls (WCAG exempts them), still
    visibly distinct from the active state (uwuwu#2264). */
 .btn-filled:disabled,
-.btn-olive:disabled {
+.btn-olive:disabled,
+.btn-error:disabled {
   opacity: 0.65;
 }
 
@@ -315,6 +316,23 @@ button .kbd-hint {
 
 .btn-olive::before {
   border-color: var(--accent-olive);
+}
+
+/* Destructive confirmation (uwuwu#2647): paper ground, error frame and
+   label; hover fills with the error token — the DELETE etalon. */
+.btn-error {
+  border-color: var(--error);
+  background: var(--bg-paper);
+  color: var(--error);
+}
+
+.btn-error:hover {
+  background: var(--error);
+  color: var(--bg-paper);
+}
+
+.btn-error::before {
+  border-color: var(--error);
 }
 
 /* Import button stays readable while disabled during the import run:
