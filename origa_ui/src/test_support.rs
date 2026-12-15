@@ -153,6 +153,44 @@ where
     });
 }
 
+/// Captures a fresh toasts signal and the i18n context created inside a
+/// mount, for driving toast/sync helpers directly (uwuwu#2542). The
+/// wrapper element is returned so the mount stays retained for the test.
+pub(crate) fn capture_toasts_and_i18n() -> (
+    web_sys::Element,
+    RwSignal<Vec<crate::ui_components::ToastData>>,
+    leptos_i18n::I18nContext<Locale>,
+) {
+    let wrapper = create_wrapper();
+    let (set_state, get_state) = shared_cell::<(
+        RwSignal<Vec<crate::ui_components::ToastData>>,
+        leptos_i18n::I18nContext<Locale>,
+    )>();
+    mount_with_i18n(&wrapper, move || {
+        let toasts: RwSignal<Vec<crate::ui_components::ToastData>> = RwSignal::new(Vec::new());
+        let i18n = crate::i18n::use_i18n();
+        set_state.set(Some((toasts, i18n)));
+        view! { <div></div> }.into_any()
+    });
+    let (toasts, i18n) = get_state.get().expect("captured toasts and i18n");
+    (wrapper, toasts, i18n)
+}
+
+/// Pushes the sync-in-progress sentinel toast (id `usize::MAX`, the id both
+/// sync callers use) so a helper under test must remove it.
+pub(crate) fn push_sync_sentinel(toasts: RwSignal<Vec<crate::ui_components::ToastData>>) {
+    toasts.update(|list| {
+        list.push(crate::ui_components::ToastData {
+            id: usize::MAX,
+            toast_type: crate::ui_components::ToastType::Info,
+            title: "syncing".to_string(),
+            message: "syncing".to_string(),
+            duration_ms: None,
+            closable: false,
+        });
+    });
+}
+
 // ─── Async wait helpers ────────────────────────────────────────────────
 
 /// Polls `f` until it returns `true` or `attempts` run out (one attempt per

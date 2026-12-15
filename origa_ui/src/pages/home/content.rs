@@ -1,6 +1,6 @@
 use super::AccuracyChartCard;
 use super::content_sync::{
-    run_sync, show_sync_error_toast, show_sync_success_toast, show_sync_toast,
+    handle_home_sync_error, run_sync, show_sync_success_toast, show_sync_toast,
 };
 use super::{
     ActivityChart, ActivityDataPoint, CompletionForecast, JftReadinessCard, JlptProgressCard,
@@ -12,6 +12,7 @@ use crate::i18n::use_i18n;
 use crate::loaders::JftCandoLoaderImpl;
 use crate::loaders::recalculate_user_jlpt_progress;
 use crate::repository::{HybridUserRepository, get_last_sync_time, set_last_sync_time};
+use crate::store::AuthStore;
 use crate::store::ConnectivityStore;
 use crate::store::lesson_handoff::{
     POLL_DEADLINE_MS, POLL_STEP_MS, clear_handoff, has_handoff, take_handoff,
@@ -304,8 +305,10 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
     let repo_sync = repository.clone();
     let i18n_sync = i18n;
     let connectivity = use_context::<ConnectivityStore>();
+    let auth_store_sync = use_context::<AuthStore>();
     Effect::new(move |_| {
         let repo = repo_sync.clone();
+        let auth_store = auth_store_sync.clone();
         let i18n = i18n_sync;
         let is_online = connectivity
             .as_ref()
@@ -380,7 +383,7 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                     if disposed.is_disposed() {
                         return;
                     }
-                    show_sync_error_toast(toasts, i18n, &e);
+                    handle_home_sync_error(toasts, i18n, auth_store.as_ref(), e).await;
                 },
             }
         });
