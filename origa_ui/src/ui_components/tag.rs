@@ -9,8 +9,13 @@ pub enum TagVariant {
     Terracotta,
     // Design-system API (#2647 slice 5): colored variants stay for
     // clickable chips and FSRS status semantics; no production
-    // consumer picks Sage today.
-    #[expect(dead_code, reason = "design system API")]
+    // consumer picks Sage today. The expectation is off only in the
+    // wasm test build, whose component suite constructs the variant
+    // (an unconditional expect is unfulfilled there).
+    #[cfg_attr(
+        not(all(target_arch = "wasm32", test)),
+        expect(dead_code, reason = "design system API")
+    )]
     Sage,
 }
 
