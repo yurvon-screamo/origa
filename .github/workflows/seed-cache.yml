@@ -546,7 +546,8 @@ jobs:
             - name: Build debug APK (fills the Gradle cache)
               if: steps.gradle-cache.outputs.cache-hit != 'true'
               working-directory: tauri
-              run: cargo tauri android build --debug --target x86_64 --apk
+              # Gradle-сборка — только через android_build_retry.py (повтор при 429/5xx, классификатор и список хостов там же).
+              run: python3 "$GITHUB_WORKSPACE/.github/scripts/android_build_retry.py" -- cargo tauri android build --debug --target x86_64 --apk
 
             - name: Assert Gradle caches populated
               run: |

@@ -903,6 +903,12 @@ jobs:
               # flags and gate assertions must keep reading one source.
               run: python3 .github/scripts/check_lightweight_delta.py
 
+            - name: Android build retry wrapper contract
+              # Classifier table + fake-command behavior + wiring assert:
+              # every `cargo tauri android build` callsite must go through
+              # android_build_retry.py (transient 429/5xx retry, fail-closed).
+              run: python3 .github/scripts/android_build_retry.py --self-test
+
             - name: Refresh APT indexes
               # microsoft-prod из образа раннера проекту не нужен, а его 403 роняет update (uwuwu#2670).
               run: |
@@ -1948,7 +1954,8 @@ jobs:
               # the CLI default (which may build apk+aab — double the time).
               # --target takes the short ABI name for android (not the rust
               # triple — `x86_64-linux-android` is rejected by the CLI).
-              run: cargo tauri android build --debug --target x86_64 --apk
+              # Gradle-сборка — только через android_build_retry.py (повтор при 429/5xx, классификатор и список хостов там же).
+              run: python3 "$GITHUB_WORKSPACE/.github/scripts/android_build_retry.py" -- cargo tauri android build --debug --target x86_64 --apk
 
             - name: Run smoke test
               run: |
