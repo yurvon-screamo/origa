@@ -10,7 +10,7 @@ python-tests job guards them too:
   ``repo1.maven.org`` (both in ``TRANSIENT_CODES`` / ``ALLOWED_HOSTS``
   but absent from the self-test fixtures);
 - pairing discipline: a status printed before the request on the same
-  line, or over plain http, never forms a pair;
+  line, over plain http, or after a non-GET/HEAD verb never forms a pair;
 - CLI contract of ``main()``: usage errors exit 2, a hard child failure
   propagates its code immediately;
 - the single-element delays guard (``len(delays) < MAX_ATTEMPTS - 1``
@@ -125,6 +125,16 @@ def test_status_before_request_on_same_line_does_not_pair():
     assert wrapper.classify_lines(lines) is None
 
 
+def test_non_get_head_request_verb_does_not_pair():
+    """Only GET/HEAD request lines pair; a PUT line never forms a pair."""
+    lines = [
+        "Could not PUT 'https://repo.maven.apache.org/maven2/"
+        "org/example/lib/1.0/lib-1.0.pom'. "
+        "Received status code 429 from server: Too Many Requests"
+    ]
+    assert wrapper.classify_lines(lines) is None
+
+
 def test_plain_http_request_does_not_pair():
     """Only https request lines pair; http URLs are ignored entirely."""
     lines = [
@@ -185,5 +195,5 @@ def test_wiring_call_error_classification():
     bare = "run: cargo tauri android build --debug --apk"
     assert wrapper._call_error("ci.yml", bare) is not None
 
-    reversed_call = "cargo tauri android build -- android_build_retry.py"
+    reversed_call = "x -- cargo tauri android build && python3 android_build_retry.py"
     assert wrapper._call_error("ci.yml", reversed_call) is not None
