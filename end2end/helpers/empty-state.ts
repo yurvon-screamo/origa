@@ -10,11 +10,8 @@ import { expect, type Page } from "@playwright/test";
 export async function expectNoCtaInEmptyState(page: Page): Promise<void> {
   const container = page.locator('[data-testid$="-empty-state"]');
   await expect(container).toHaveCount(1);
-  const interactive = await container
-    .first()
-    .evaluate((el) => el.querySelectorAll("a, button").length);
-  expect(
-    interactive,
+  await expect(
+    container.first().locator("a, button"),
     "empty-state block must not contain links or buttons",
-  ).toBe(0);
+  ).toHaveCount(0);
 }
