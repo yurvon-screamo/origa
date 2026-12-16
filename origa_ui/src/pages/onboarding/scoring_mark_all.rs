@@ -104,3 +104,21 @@ pub(super) fn spawn_mark_all_effect(state: MarkAllState) {
         });
     });
 }
+
+/// Secondary «know all» action of the scoring step (#2647 slice 5):
+/// the Default variant with a 1px frame, deliberately NOT the Olive
+/// CTA of «ЗНАЮ». Extracted so the variant is pinned by a component
+/// test instead of a full-page mount.
+#[component]
+pub(super) fn KnowAllButton(on_mark_all: Callback<()>) -> impl IntoView {
+    let i18n = crate::i18n::use_i18n();
+    view! {
+        <crate::ui_components::Button
+            variant=crate::ui_components::ButtonVariant::Default
+            on_click=Callback::new(move |_: leptos::ev::MouseEvent| on_mark_all.run(()))
+            test_id="onboarding-mark-all-known"
+        >
+            {crate::i18n::t!(i18n, onboarding.know_all)}
+        </crate::ui_components::Button>
+    }
+}

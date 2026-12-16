@@ -605,3 +605,30 @@ async fn import_progress_bar_state_covers_pre_event_window_saving_and_counted_ph
         "percent clamps at 100"
     );
 }
+
+#[wasm_bindgen_test]
+async fn know_all_button_is_default_not_olive() {
+    // #2647 slice 5: «ЗНАЮ ВСЕ» is the secondary Default button, the
+    // Olive variant belongs to the «ЗНАЮ» CTA only.
+    use crate::pages::onboarding::scoring_mark_all::KnowAllButton;
+
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! { <KnowAllButton on_mark_all=Callback::new(|()| {}) /> }.into_any()
+    });
+    tick().await;
+
+    let btn = wrapper
+        .query_selector("[data-testid=\"onboarding-mark-all-known\"]")
+        .unwrap()
+        .unwrap();
+    let class = btn.get_attribute("class").unwrap_or_default();
+    assert!(
+        class.contains("btn"),
+        "know-all must be a btn; got: {class}"
+    );
+    assert!(
+        !class.contains("btn-olive"),
+        "know-all must not be the Olive CTA; got: {class}"
+    );
+}

@@ -20,8 +20,9 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen_test::*;
 
 use crate::ui_components::{
-    Avatar, AvatarSize, Button, ButtonSize, ButtonVariant, Card, Checkbox, DeleteButton, Divider,
-    DividerVariant, FavoriteButton, FilterTag, Logo, LogoSize, Tag, TagVariant,
+    AudioPlayer, Avatar, AvatarSize, Button, ButtonSize, ButtonVariant, Card, Checkbox,
+    DeleteButton, Divider, DividerVariant, FavoriteButton, FilterTag, Logo, LogoSize, Tag,
+    TagVariant,
 };
 
 use crate::test_support::{create_wrapper, mount_to_wrapper};
@@ -248,6 +249,180 @@ async fn button_error_variant_adds_class() {
     let el = wrapper.query_selector("button.btn").unwrap().unwrap();
     let class = el.get_attribute("class").unwrap_or_default();
     assert!(class.contains("btn-error"), "got: {class}");
+}
+
+#[wasm_bindgen_test]
+async fn audio_player_button_square_frame_and_state_icons() {
+    // #2647 slice 7: плеер — квадратная кнопка с рамкой 1px; иконки по
+    // состояниям: idle LuPlay, playing LuPause, loading LuLoader.
+    use leptos_icons::Icon;
+
+    let wrapper = create_wrapper();
+    mount_to_wrapper(&wrapper, || {
+        view! {
+            <div>
+                <AudioPlayer path="phrases/audio/test.opus" test_id="ap-pin" />
+                <div data-testid="ref-play">
+                    <Icon icon=icondata::LuPlay width="1.5em" height="1.5em" />
+                </div>
+                <div data-testid="ref-pause">
+                    <Icon icon=icondata::LuPause width="1.5em" height="1.5em" />
+                </div>
+                <div data-testid="ref-loader">
+                    <Icon icon=icondata::LuLoader width="1.5em" height="1.5em" />
+                </div>
+            </div>
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let btn = wrapper
+        .query_selector("[data-testid=\"ap-pin\"] .audio-player-btn")
+        .unwrap()
+        .unwrap();
+    let class = btn.get_attribute("class").unwrap_or_default();
+    assert!(
+        !class.contains("rounded-full"),
+        "player button must be square; got: {class}"
+    );
+    // Tailwind-утилиты в wasm-окружении не вычисляются — рамка пинится классом.
+    assert!(
+        class.contains("border-[var(--border-dark)]"),
+        "player button must carry the 1px frame class; got: {class}"
+    );
+
+    let assert_icon = |expected_testid: &str, state_name: &str| {
+        let btn = wrapper
+            .query_selector("[data-testid=\"ap-pin\"] .audio-player-btn")
+            .unwrap()
+            .unwrap();
+        let btn_svg = btn
+            .query_selector("svg")
+            .expect("svg")
+            .expect("svg rendered");
+        let reference = wrapper
+            .query_selector(&format!("[data-testid=\"{expected_testid}\"]"))
+            .unwrap()
+            .unwrap();
+        let ref_svg = reference.query_selector("svg").unwrap().unwrap();
+        assert_eq!(
+            btn_svg.inner_html(),
+            ref_svg.inner_html(),
+            "player icon in state {state_name} must match {expected_testid}",
+        );
+    };
+
+    // Idle — начальное состояние без autoplay.
+    assert_icon("ref-play", "idle");
+
+    let audio_el = wrapper
+        .query_selector("[data-testid=\"ap-pin\"] audio")
+        .unwrap()
+        .unwrap();
+    let dispatch = |event: &str| {
+        let ev = web_sys::Event::new(event).expect("event");
+        let _ = audio_el.dispatch_event(&ev);
+    };
+
+    dispatch("playing");
+    tick().await;
+    assert_icon("ref-pause", "playing");
+
+    dispatch("waiting");
+    tick().await;
+    assert_icon("ref-loader", "loading");
+}
+
+#[wasm_bindgen_test]
+async fn sanctioned_round_exceptions_keep_round_shape() {
+    // #2647 slice 7: санкционированные исключения остаются круглыми —
+    // логотип (класс), radio-box и спиннеры (computed border-radius).
+    let wrapper = create_wrapper();
+    mount_to_wrapper(&wrapper, || {
+        view! {
+            <div>
+                <Logo size=LogoSize::Sm />
+                <div class="radio-box" data-testid="ex-radio"></div>
+                <span class="spinner" data-testid="ex-spinner"></span>
+            </div>
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let logo_wrap = wrapper
+        .query_selector(".rounded-full")
+        .unwrap()
+        .expect("logo keeps its rounded-full wrapper (sanctioned exception)");
+    let _ = logo_wrap;
+
+    // Кастомный CSS (radio-box/spinner) ван инжектится явно: mount_to_wrapper
+    // bare HTML без стилей, computed был бы пуст.
+    crate::test_support::inject_app_stylesheet();
+    let window = web_sys::window().expect("window");
+    for testid in ["ex-radio", "ex-spinner"] {
+        let el = wrapper
+            .query_selector(&format!("[data-testid=\"{testid}\"]"))
+            .unwrap()
+            .unwrap();
+        let style = window
+            .get_computed_style(&el)
+            .expect("computed style resolves")
+            .expect("style exists");
+        assert_eq!(
+            style
+                .get_property_value("border-radius")
+                .unwrap_or_default(),
+            "50%",
+            "{testid} must stay round (sanctioned exception)",
+        );
+    }
+}
+
+#[wasm_bindgen_test]
+async fn audio_buttons_button_has_1px_frame() {
+    // #2647 slice 7: базовая .audio-btn несёт рамку 1px custom-CSS —
+    // computed после инжекта настоящего input.css.
+    use crate::ui_components::AudioButtons;
+
+    let wrapper = create_wrapper();
+    mount_to_wrapper(&wrapper, || {
+        view! {
+            <AudioButtons
+                text="ねこ"
+                audio_path=Some("phrases/audio/test.opus".to_string())
+                test_id="ab-pin"
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+    crate::test_support::inject_app_stylesheet();
+
+    let btn = wrapper
+        .query_selector(".audio-btn")
+        .unwrap()
+        .expect("AudioButtons must render its button");
+    let style = web_sys::window()
+        .expect("window")
+        .get_computed_style(&btn)
+        .expect("computed style resolves")
+        .expect("style exists");
+    assert_eq!(
+        style
+            .get_property_value("border-top-width")
+            .unwrap_or_default(),
+        "1px",
+        ".audio-btn must carry a 1px frame",
+    );
+    assert_eq!(
+        style
+            .get_property_value("border-top-style")
+            .unwrap_or_default(),
+        "solid",
+        ".audio-btn frame must be solid",
+    );
 }
 
 #[wasm_bindgen_test]

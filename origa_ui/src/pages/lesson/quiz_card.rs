@@ -309,7 +309,7 @@ pub fn QuizCardView(
             card_class=Signal::derive(|| super::LESSON_CARD_CLASS_COMPACT.to_string())
             test_id="lesson-card-root"
         >
-        <div class="text-center mb-0.5 sm:mb-1">
+        <div class="text-center mb-0.5 sm:mb-1 pr-12 sm:pr-0">
                 <Show when=move || quiz_kanji_glyph.get_value().is_none()>
                     <div class="mb-4">
                         <Heading level=HeadingLevel::H2>

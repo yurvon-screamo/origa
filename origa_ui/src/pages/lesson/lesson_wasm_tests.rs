@@ -4034,6 +4034,7 @@ mod acquaintance_training {
     /// убран).
     #[wasm_bindgen_test]
     async fn training_audio_front_answer_shows_word_translation_and_header_replay() {
+        use leptos_icons::Icon;
         // Arrange: рука из одного слова в Forward-подфазе
         let ctx = acq_context(AcquaintanceStage::Training);
         let card_id = Ulid::new();
@@ -4057,7 +4058,16 @@ mod acquaintance_training {
         let c2 = ctx.clone();
         mount_with_i18n(&wrapper, move || {
             provide_context(c2.clone());
-            view! { <div><AcquaintanceHeaderStrip /><AcquaintanceView /></div> }.into_any()
+            view! {
+                <div>
+                    <AcquaintanceHeaderStrip />
+                    <AcquaintanceView />
+                    <div data-testid="ref-lu-play-training">
+                        <Icon icon=icondata::LuPlay width="1.5em" height="1.5em" />
+                    </div>
+                </div>
+            }
+            .into_any()
         });
         tick().await;
 
@@ -4082,6 +4092,35 @@ mod acquaintance_training {
                 .is_some(),
             "аудио-фронт: кнопка повтора в теле до раскрытия"
         );
+
+        // #2647 slice 7: lesson-копия кнопки — квадратная с рамкой 1px
+        // и иконкой LuPlay (не LuVolume2, не rounded-full).
+        {
+            let front_btn = wrapper
+                .query_selector("[data-testid=\"acquaintance-audio-front-play\"]")
+                .unwrap()
+                .unwrap();
+            let class = front_btn.get_attribute("class").unwrap_or_default();
+            assert!(
+                !class.contains("rounded-full"),
+                "training front audio button must be square; got: {class}"
+            );
+            assert!(
+                class.contains("border-[var(--border-dark)]"),
+                "training front audio button must carry the 1px frame class; got: {class}"
+            );
+            let btn_svg = front_btn.query_selector("svg").unwrap().unwrap();
+            let reference = wrapper
+                .query_selector("[data-testid=\"ref-lu-play-training\"]")
+                .unwrap()
+                .unwrap();
+            let ref_svg = reference.query_selector("svg").unwrap().unwrap();
+            assert_eq!(
+                btn_svg.inner_html(),
+                ref_svg.inner_html(),
+                "training front audio icon must be LuPlay",
+            );
+        }
 
         // Act: раскрыть ответ (кнопка и Space делят хендлер do_reveal).
         wrapper
@@ -6379,6 +6418,37 @@ async fn audio_recall_play_button_is_square_with_play_icon() {
         ref_svg.inner_html(),
         "audio button icon must be LuPlay",
     );
+
+    // BDD frame: Tailwind-утилиты в wasm-окружении не вычисляются
+    // (bare HTML без собранного CSS), рамка пинится классом — #2647.
+    assert!(
+        class.contains("border-[var(--border-dark)]"),
+        "audio button must carry the 1px border-dark frame class; got: {class}"
+    );
+
+    // #2647 slice 5: теги строки (тип карточки + «АУДИО») — один
+    // светлый Default-уровень, ни Filled, ни цветных вариантов.
+    // Ряд тегов рендерится НАД карточкой (shell), не внутри неё —
+    // выборка от wrapper: в этом монте карточка одна.
+    let tags_row_tags = wrapper.query_selector_all(".lesson-tags-row .tag").unwrap();
+    assert!(
+        tags_row_tags.length() >= 2,
+        "tags row must render both tags"
+    );
+    for i in 0..tags_row_tags.length() {
+        let tag = tags_row_tags
+            .get(i)
+            .unwrap()
+            .dyn_into::<web_sys::Element>()
+            .unwrap();
+        let class = tag.get_attribute("class").unwrap_or_default();
+        for colored in ["tag-filled", "tag-olive", "tag-terracotta", "tag-sage"] {
+            assert!(
+                !class.contains(colored),
+                "lesson tag must be Default level; got class: {class}"
+            );
+        }
+    }
 }
 
 // AudioRecallCardView

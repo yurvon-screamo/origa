@@ -565,6 +565,73 @@ async fn category_tiles_use_nav_route_icons() {
     }
 }
 
+#[wasm_bindgen_test]
+async fn jft_badge_tag_is_default_level() {
+    // #2647 slice 5: the JFT stamp sits at the same light level as the
+    // neighbouring JLPT tag — not the Filled black level.
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <JftReadinessCard
+                coverage=Signal::derive(|| readiness_fixture_coverage("mine_1"))
+                test_id="jft-pin"
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let tag = wrapper
+        .query_selector("[data-testid=\"jft-pin-stamp\"]")
+        .unwrap()
+        .unwrap();
+    let class = tag.get_attribute("class").unwrap_or_default();
+    for colored in ["tag-filled", "tag-olive", "tag-terracotta", "tag-sage"] {
+        assert!(
+            !class.contains(colored),
+            "JFT badge must be Default level; got class: {class}"
+        );
+    }
+}
+
+#[wasm_bindgen_test]
+async fn recent_study_category_tag_is_default_level() {
+    // #2647 slice 5: every recent-study category shares the one light
+    // non-interactive level (vocabulary was Sage before the slice).
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        let items = vec![RecentlyStudiedItem {
+            card_id: "a1".into(),
+            card_type: "vocabulary".into(),
+            japanese: "ねこ".into(),
+            meaning: "кошка".into(),
+            reading: None,
+            short_description: None,
+        }];
+        view! {
+            <StudiedTodayList
+                items=Signal::from(items)
+                known_kanji=Signal::derive(HashSet::new)
+                test_id="st-pin"
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let tag = wrapper
+        .query_selector("[data-testid=\"st-pin\"] .tag")
+        .unwrap()
+        .unwrap();
+    let class = tag.get_attribute("class").unwrap_or_default();
+    for colored in ["tag-filled", "tag-olive", "tag-terracotta", "tag-sage"] {
+        assert!(
+            !class.contains(colored),
+            "recent-study tag must be Default level; got class: {class}"
+        );
+    }
+}
+
 // ═══════════════════════════════════════════════════════════════════════
 // StatsSection
 // ═══════════════════════════════════════════════════════════════════════

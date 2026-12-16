@@ -115,6 +115,45 @@ async fn set_card_not_imported_shows_checkbox_and_import() {
 }
 
 #[wasm_bindgen_test]
+async fn set_card_imported_tag_is_default_not_olive() {
+    // #2647 slice 5: «Импортирован» is a light status tag; the Olive
+    // variant next to it belongs to the «Импорт» CTA only.
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        let selected: RwSignal<HashSet<String>> = RwSignal::new(HashSet::new());
+        view! {
+            <SetCard
+                set_info=sample_set(true)
+                known_kanji=HashSet::new()
+                on_import=Callback::new(|_| ())
+                selected_sets=selected
+                on_toggle_select=Callback::new(|_| ())
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let card = wrapper
+        .query_selector("[data-testid=\"sets-card-item\"]")
+        .unwrap()
+        .unwrap();
+    let tags = card.query_selector_all(".tag").unwrap();
+    assert!(
+        tags.length() > 0,
+        "imported card must render its status tag"
+    );
+    for i in 0..tags.length() {
+        let tag = tags.get(i).unwrap().dyn_into::<web_sys::Element>().unwrap();
+        let class = tag.get_attribute("class").unwrap_or_default();
+        assert!(
+            !class.contains("tag-olive") && !class.contains("tag-filled"),
+            "status tag must be Default level; got class: {class}"
+        );
+    }
+}
+
+#[wasm_bindgen_test]
 async fn set_card_imported_hides_checkbox() {
     let wrapper = create_wrapper();
     mount_with_i18n(&wrapper, || {

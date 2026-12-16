@@ -2,11 +2,10 @@ use crate::i18n::*;
 use crate::pages::login::password_input::PasswordInput;
 use crate::store::AuthStore;
 use crate::ui_components::{
-    Alert, AlertType, Button, ButtonVariant, Text, TextSize, TypographyVariant,
+    Alert, AlertType, Button, ButtonVariant, DisclosureChevron, Text, TextSize, TypographyVariant,
 };
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use leptos_icons::Icon;
 use tracing::error;
 
 #[component]
@@ -100,13 +99,10 @@ pub fn PasswordCard(#[prop(optional, into)] test_id: Signal<String>) -> impl Int
                     <Text size=TextSize::Large>
                         {t!(i18n, profile.password_title)}
                     </Text>
-                    <span
-                        class="text-[var(--fg-muted)] text-sm font-body inline-flex transition-transform"
-                        style=move || if is_expanded.get() { "transform: rotate(180deg);" } else { "transform: rotate(0deg);" }
-                        aria-hidden="true"
-                    >
-                        <Icon icon=icondata::LuChevronDown width="1em" height="1em" />
-                    </span>
+                    <DisclosureChevron
+                        expanded=is_expanded
+                        class="text-[var(--fg-muted)] text-sm font-body"
+                    />
                 </div>
 
                 <Show when=move || is_expanded.get()>

@@ -46,6 +46,7 @@ use origa::traits::UserRepository;
 use origa::use_cases::{ImportPhase, ImportProgressEvent, UpdateUserProfileUseCase};
 use progress::ProgressStep;
 use scoring_finish_button::ScoringFinishButton;
+use scoring_mark_all::KnowAllButton;
 use scoring_step::ScoringStep;
 use summary_step::SummaryStep;
 use telemetry::{track_step_complete, track_step_start};
@@ -589,16 +590,12 @@ pub fn Onboarding() -> impl IntoView {
 
                                 <div>
                                     <Show when=move || !scoring_completed.get()>
-                                        <Button
-                                            variant=ButtonVariant::Default
-                                            on_click=Callback::new(move |_: leptos::ev::MouseEvent| {
+                                        <KnowAllButton
+                                            on_mark_all=Callback::new(move |()| {
                                                 pending_scoring_action.set(Some(PendingAction::KnowAll));
                                                 confirm_modal_open.set(true);
                                             })
-                                            test_id="onboarding-mark-all-known"
-                                        >
-                                            {t!(i18n, onboarding.know_all)}
-                                        </Button>
+                                        />
                                     </Show>
 
                                     <Show when=move || scoring_completed.get()>

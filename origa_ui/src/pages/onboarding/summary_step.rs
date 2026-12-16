@@ -3,9 +3,8 @@ use std::collections::HashMap;
 
 use crate::core::config::public_url;
 use crate::i18n::*;
-use crate::ui_components::{Checkbox, Text, TextSize, TypographyVariant};
+use crate::ui_components::{Checkbox, DisclosureChevron, Text, TextSize, TypographyVariant};
 use leptos::prelude::*;
-use leptos_icons::Icon;
 use origa::domain::WellKnownSetMeta;
 
 use super::onboarding_state::OnboardingState;
@@ -183,9 +182,7 @@ pub fn SummaryStep(
                         let is_expanded = RwSignal::new(false);
 
                         view! {
-                            <div class=move || {
-                                format!("accordion-item {}", if is_expanded.get() { "active" } else { "" })
-                            }>
+                            <div class="accordion-item">
                                 <div
                                     class="accordion-header"
                                     data-testid="summary-step-accordion-header"
@@ -213,13 +210,7 @@ pub fn SummaryStep(
                                         <Text size=TextSize::Small variant=TypographyVariant::Muted class=Signal::derive(|| "summary-step-count".to_string()) test_id=Signal::derive(move || format!("summary-step-words-{}", set_type_for_id_3.clone()))>
                                             {move || format_word_count(i18n, type_word_count.get())}
                                         </Text>
-                                        <span
-                                            class="inline-flex transition-transform"
-                                            style=move || if is_expanded.get() { "transform: rotate(180deg);" } else { "transform: rotate(0deg);" }
-                                            aria-hidden="true"
-                                        >
-                                            <Icon icon=icondata::LuChevronDown width="18" height="18" />
-                                        </span>
+                                        <DisclosureChevron expanded=is_expanded size="18" />
                                     </div>
                                 </div>
                                 <div

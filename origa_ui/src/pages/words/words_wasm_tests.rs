@@ -527,6 +527,40 @@ fn duplicate_word(base_form: &str) -> AnalyzedWord {
 }
 
 #[wasm_bindgen_test]
+async fn analyzed_word_counter_badge_tag_is_default_not_olive() {
+    // #2647 slice 5: the counter badge is a light status tag.
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        let mut word = analyzed_word(false, Some("есть".to_string()));
+        word.is_counter = true;
+        let selected: RwSignal<HashSet<String>> = RwSignal::new(HashSet::new());
+        view! {
+            <AnalyzedWordItem
+                analyzed_word=word
+                selected_words=selected
+                known_kanji=HashSet::new()
+                on_toggle=Callback::new(|_| {})
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let badge = wrapper
+        .query_selector("[data-testid=\"analyzed-counter-badge\"]")
+        .unwrap()
+        .unwrap();
+    let tag = badge
+        .parent_element()
+        .expect("badge renders inside its Tag");
+    let class = tag.get_attribute("class").unwrap_or_default();
+    assert!(
+        class.contains("tag") && !class.contains("tag-olive"),
+        "counter badge must be Default level; got class: {class}"
+    );
+}
+
+#[wasm_bindgen_test]
 async fn analyzed_word_item_new_word_with_meaning_is_selectable() {
     let wrapper = create_wrapper();
     let (set_toggled, get_toggled) = shared_cell::<RwSignal<bool>>();
