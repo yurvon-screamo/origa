@@ -103,16 +103,11 @@ fn main() {
 /// outside the repository; a build script cannot import the crate, so the
 /// resolution contract is mirrored here — keep the two in sync.
 fn cdn_dir() -> PathBuf {
-    if let Some(dir) = env::var_os("ORIGA_CDN_DIR").filter(|v| !v.is_empty()) {
-        return PathBuf::from(dir);
-    }
-    let home = env::var_os("HOME")
-        .filter(|value| !value.is_empty())
-        .or_else(|| env::var_os("USERPROFILE").filter(|value| !value.is_empty()));
-    match home {
-        Some(home) => PathBuf::from(home).join("origa-cdn"),
-        None => PathBuf::from("origa-cdn"),
-    }
+    build_config::resolve_corpus_dir(
+        env::var_os("ORIGA_CDN_DIR").as_deref(),
+        env::var_os("HOME").as_deref(),
+        env::var_os("USERPROFILE").as_deref(),
+    )
 }
 
 fn handle_i18n() {

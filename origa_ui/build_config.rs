@@ -134,6 +134,30 @@ pub(crate) fn resolve_sentry_environment(env_value: Option<&str>) -> String {
     }
 }
 
+/// Local CDN corpus root (uwuwu#2570 review pin): mirrors
+/// `origa::corpus::cdn_dir` — `$ORIGA_CDN_DIR` override first, then
+/// `~/origa-cdn` (`HOME`, then `USERPROFILE`); an empty value counts as
+/// unset at every level (ADR-024), and with no home at all the relative
+/// `origa-cdn` keeps resolution total. Pure: env reads live in
+/// `build.rs::cdn_dir`, so the empty-HOME cells are unit-pinned here and
+/// in the rerun guard, which includes this module.
+pub(crate) fn resolve_corpus_dir(
+    explicit: Option<&std::ffi::OsStr>,
+    home: Option<&std::ffi::OsStr>,
+    userprofile: Option<&std::ffi::OsStr>,
+) -> std::path::PathBuf {
+    if let Some(dir) = explicit.filter(|value| !value.is_empty()) {
+        return std::path::PathBuf::from(dir);
+    }
+    let home = home
+        .filter(|value| !value.is_empty())
+        .or_else(|| userprofile.filter(|value| !value.is_empty()));
+    match home {
+        Some(home) => std::path::PathBuf::from(home).join("origa-cdn"),
+        None => std::path::PathBuf::from("origa-cdn"),
+    }
+}
+
 #[cfg(test)]
 mod sentry_env_tests {
     use super::resolve_sentry_environment;
@@ -149,5 +173,49 @@ mod sentry_env_tests {
     fn empty_string_bakes_default() {
         assert_eq!(resolve_sentry_environment(Some("")), "development");
         assert_eq!(resolve_sentry_environment(None), "development");
+    }
+}
+
+#[cfg(test)]
+mod corpus_dir_tests {
+    use super::resolve_corpus_dir;
+    use std::ffi::OsStr;
+    use std::path::PathBuf;
+
+    fn resolve(explicit: Option<&str>, home: Option<&str>, userprofile: Option<&str>) -> PathBuf {
+        resolve_corpus_dir(
+            explicit.map(OsStr::new),
+            home.map(OsStr::new),
+            userprofile.map(OsStr::new),
+        )
+    }
+
+    #[test]
+    fn explicit_env_override_wins_over_home() {
+        assert_eq!(
+            resolve(Some("/data/origa-cdn"), Some("/home/tester"), None),
+            PathBuf::from("/data/origa-cdn")
+        );
+    }
+
+    #[test]
+    fn empty_home_falls_through_to_userprofile() {
+        assert_eq!(
+            resolve(None, Some(""), Some("C:\\Users\\tester")),
+            PathBuf::from("C:\\Users\\tester").join("origa-cdn")
+        );
+    }
+
+    #[test]
+    fn empty_home_and_empty_userprofile_fall_back_to_a_relative_path() {
+        assert_eq!(
+            resolve(None, Some(""), Some("")),
+            PathBuf::from("origa-cdn")
+        );
+    }
+
+    #[test]
+    fn missing_home_falls_back_to_a_relative_path() {
+        assert_eq!(resolve(None, None, None), PathBuf::from("origa-cdn"));
     }
 }

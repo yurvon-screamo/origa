@@ -20,6 +20,13 @@ def corpus_dir() -> Path:
     is reached only when both are unset, because with a set-but-empty ``HOME``
     it resolves to ``/`` on POSIX. A set-but-empty level with no non-empty
     home falls back to the relative ``origa-cdn`` like the Rust canon.
+
+    One deliberate divergence from the Rust canon: when both ``HOME`` and
+    ``USERPROFILE`` are unset, this mirror returns ``Path.home()`` (the
+    pwd database home) where the Rust resolver falls back to the relative
+    path. The pwd fallback is kept and pinned by
+    ``test_missing_home_falls_back_to_user_home``; it is unreachable with
+    a set-but-empty variable, so the ADR-024 cells agree.
     """
     env_dir = os.environ.get("ORIGA_CDN_DIR")
     if env_dir:

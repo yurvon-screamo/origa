@@ -12,22 +12,19 @@
 //! freshness manifest) — once the corpus appears, the rerun trigger
 //! rebuilds this script and the warning stops.
 
-use std::path::PathBuf;
+// Pure resolver shared with `tests/build_corpus_resolution.rs` (uwuwu#2570
+// review pin): the tested code is the build-script code. The included file
+// carries its own `use` items.
+include!("build_corpus.rs");
 
 fn main() {
-    let corpus_dir = std::env::var_os("ORIGA_CDN_DIR")
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            let home = std::env::var_os("HOME")
-                .filter(|value| !value.is_empty())
-                .or_else(|| std::env::var_os("USERPROFILE").filter(|value| !value.is_empty()));
-            match home {
-                Some(home) => PathBuf::from(home).join("origa-cdn"),
-                None => PathBuf::from("origa-cdn"),
-            }
-        });
+    let corpus_dir = resolve_corpus_dir(
+        std::env::var_os("ORIGA_CDN_DIR").as_deref(),
+        std::env::var_os("HOME").as_deref(),
+        std::env::var_os("USERPROFILE").as_deref(),
+    );
 
+    println!("cargo:rerun-if-changed=build_corpus.rs");
     println!("cargo:rerun-if-env-changed=ORIGA_CDN_DIR");
     println!(
         "cargo:rerun-if-changed={}",
