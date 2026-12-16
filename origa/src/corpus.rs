@@ -42,7 +42,9 @@ fn resolve_cdn_dir(
     if let Some(dir) = explicit.filter(|value| !value.is_empty()) {
         return PathBuf::from(dir);
     }
-    let home = home.or(userprofile);
+    let home = home
+        .filter(|value| !value.is_empty())
+        .or_else(|| userprofile.filter(|value| !value.is_empty()));
     match home {
         Some(home) => PathBuf::from(home).join("origa-cdn"),
         None => PathBuf::from("origa-cdn"),
@@ -312,6 +314,22 @@ mod tests {
     #[test]
     fn missing_home_falls_back_to_a_relative_path() {
         assert_eq!(resolve(None, None, None), PathBuf::from("origa-cdn"));
+    }
+
+    #[test]
+    fn empty_home_falls_through_to_userprofile() {
+        assert_eq!(
+            resolve(None, Some(""), Some("C:\\Users\\tester")),
+            PathBuf::from("C:\\Users\\tester").join("origa-cdn")
+        );
+    }
+
+    #[test]
+    fn empty_home_and_empty_userprofile_fall_back_to_a_relative_path() {
+        assert_eq!(
+            resolve(None, Some(""), Some("")),
+            PathBuf::from("origa-cdn")
+        );
     }
 
     #[test]
