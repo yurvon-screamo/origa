@@ -29,9 +29,8 @@ export class ProfilePage extends BasePage {
   readonly confirmDeleteBtn: Locator;
   readonly cancelDeleteBtn: Locator;
 
-  // Personal data card: editable display name + breadcrumbs header
+  // Personal data card: editable display name
   readonly usernameInput: Locator;
-  readonly breadcrumbsCurrent: Locator;
 
   constructor(page: Page) {
     super(page);
@@ -59,7 +58,6 @@ export class ProfilePage extends BasePage {
     this.cancelDeleteBtn = page.getByTestId("profile-cancel-delete-btn");
 
     this.usernameInput = page.getByTestId("profile-username-input");
-    this.breadcrumbsCurrent = page.getByTestId("profile-breadcrumbs-current");
   }
 
   async goto(): Promise<void> {

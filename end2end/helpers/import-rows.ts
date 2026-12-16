@@ -3,10 +3,8 @@ import type { Page } from "@playwright/test";
 export interface ImportRowMeasurement {
   name: string;
   nameToCountGap: number;
-  countToWordsGap: number;
-  wordsRight: number;
+  countRight: number;
   countLines: number;
-  wordLines: number;
   brokenNameWords: string[];
   nameWordCount: number;
 }
@@ -15,10 +13,8 @@ interface RowGeometry {
   name: string;
   nameId: string;
   nameToCountGap: number;
-  countToWordsGap: number;
-  wordsRight: number;
+  countRight: number;
   countLines: number;
-  wordLines: number;
 }
 
 async function readGeometry(page: Page): Promise<RowGeometry[]> {
@@ -56,15 +52,15 @@ async function readGeometry(page: Page): Promise<RowGeometry[]> {
     ).map((header) => {
       const name = find(header, "summary-step-name-");
       const count = find(header, "summary-step-type-count-");
-      const words = find(header, "summary-step-words-");
+      // The per-type word count left the accordion header in
+      // uwuwu#2648 (totals live in the summary heading): the set
+      // count is the row's only right column now.
       return {
         name: name?.textContent?.trim().slice(0, 24) ?? "",
         nameId: name?.getAttribute("data-testid") ?? "",
         nameToCountGap: gap(name, count),
-        countToWordsGap: gap(count, words),
-        wordsRight: words?.getBoundingClientRect().right ?? NaN,
+        countRight: count?.getBoundingClientRect().right ?? NaN,
         countLines: lines(count),
-        wordLines: lines(words),
       };
     });
   });
@@ -115,10 +111,8 @@ export async function measureImportRows(
     return {
       name: row.name,
       nameToCountGap: row.nameToCountGap,
-      countToWordsGap: row.countToWordsGap,
-      wordsRight: row.wordsRight,
+      countRight: row.countRight,
       countLines: row.countLines,
-      wordLines: row.wordLines,
       brokenNameWords: words.broken,
       nameWordCount: words.total,
     };
