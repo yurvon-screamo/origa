@@ -333,6 +333,14 @@ mod tests {
     }
 
     #[test]
+    fn whitespace_home_is_not_empty() {
+        assert_eq!(
+            resolve(None, Some(" "), Some("C:\\Users\\tester")),
+            PathBuf::from(" ").join("origa-cdn")
+        );
+    }
+
+    #[test]
     fn absent_corpus_entry_probes_as_skip_locally() {
         // Arrange: a corpus entry that does not exist (fresh machine, no seed).
         let missing =

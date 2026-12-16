@@ -219,4 +219,20 @@ mod corpus_dir_tests {
     fn missing_home_falls_back_to_a_relative_path() {
         assert_eq!(resolve(None, None, None), PathBuf::from("origa-cdn"));
     }
+
+    #[test]
+    fn home_wins_over_userprofile() {
+        assert_eq!(
+            resolve(None, Some("/home/tester"), Some("C:\\Users\\tester")),
+            PathBuf::from("/home/tester").join("origa-cdn")
+        );
+    }
+
+    #[test]
+    fn userprofile_backs_up_when_home_is_unset() {
+        assert_eq!(
+            resolve(None, None, Some("C:\\Users\\tester")),
+            PathBuf::from("C:\\Users\\tester").join("origa-cdn")
+        );
+    }
 }
