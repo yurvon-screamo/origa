@@ -93,9 +93,7 @@ Given("перехват запросов аналитики Umami", async ({ pag
       .catch(() => false);
     if (captured) return;
   }
-  const diagnostics = await pageDiagnostics(page, collector).catch(
-    () => null,
-  );
+  const diagnostics = await pageDiagnostics(page, collector).catch(() => null);
   throw new Error(
     `intro_start не перехвачен после 3 перезаходов в онбординг под коллектором` +
       (diagnostics ? `; ${formatUmamiDiagnostics(diagnostics)}` : ""),
