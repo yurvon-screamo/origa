@@ -180,6 +180,15 @@ Then(
   },
 );
 
+Then(
+  "в пустом состоянии грамматики нет кнопок добавления и подборок",
+  async ({ page }) => {
+    const wordsPage = new WordsPage(page);
+    await expect(wordsPage.emptyAddButton).toHaveCount(0);
+    await expect(wordsPage.emptySetsButton).toHaveCount(0);
+  },
+);
+
 When(
   "пользователь удаляет первую грамматическую карточку",
   async ({ page }) => {

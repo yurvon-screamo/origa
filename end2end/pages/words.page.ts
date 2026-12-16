@@ -261,16 +261,12 @@ export class WordsPage extends BasePage {
     await expect(this.drawer).toBeVisible({ timeout: 5000 });
   }
 
-  async openAddModalFromEmptyState(): Promise<void> {
+  async clickEmptyAddButton(): Promise<void> {
     await this.emptyAddButton.click();
-    await expect(this.drawer).toBeVisible({ timeout: 5000 });
   }
 
-  async goToSetsFromEmptyState(): Promise<void> {
+  async clickEmptySetsButton(): Promise<void> {
     await this.emptySetsButton.click();
-    await expect(this.page.getByTestId("sets-page")).toBeVisible({
-      timeout: 15_000,
-    });
   }
 
   async enterText(text: string): Promise<void> {
