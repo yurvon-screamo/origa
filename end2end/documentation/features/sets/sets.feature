@@ -7,6 +7,10 @@
     Допустим пользователь открыл экран /sets
     Тогда пользователь видит: sets-list (размеры: desktop, mobile).
 
+  @variation-sets-jft-badge
+  Сценарий: Карточка готовности JFT-Basic
+    Допустим пользователь открыл экран /sets
+    Тогда пользователь видит: sets-jft-badge (размеры: desktop, mobile).
 
   @variation-sets-import
   Сценарий: Сеты: фильтры и предпросмотр импорта

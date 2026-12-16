@@ -662,6 +662,17 @@ status = "covered"
 feature = "home"
 
 [[states]]
+id = "variation:sets-jft-badge"
+kind = "variation"
+route = "/sets"
+source = "Sets"
+scenario = "jft-card"
+screens = ["sets-jft-badge"]
+viewports = ["desktop", "mobile"]
+status = "covered"
+feature = "sets"
+
+[[states]]
 id = "variation:words-grid"
 kind = "variation"
 route = "/words"
