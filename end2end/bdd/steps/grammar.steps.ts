@@ -181,7 +181,7 @@ Then(
 );
 
 Then(
-  "в пустом состоянии грамматики нет кнопок добавления и подборок",
+  "в пустом состоянии нет кнопок добавления и подборок",
   async ({ page }) => {
     const wordsPage = new WordsPage(page);
     await expect(wordsPage.emptyAddButton).toHaveCount(0);

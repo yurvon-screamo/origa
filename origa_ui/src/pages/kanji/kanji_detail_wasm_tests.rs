@@ -57,4 +57,18 @@ async fn mobile_overview_has_no_first_char_box_or_description_block() {
         "first-character box must not render (uwuwu#2648); DOM: {}",
         wrapper.inner_html()
     );
+    // The removed description block was the first section under the
+    // tabs and carried no section title; the first section now must
+    // be the titled examples section.
+    let first_section = wrapper
+        .query_selector(".kanji-detail-section")
+        .unwrap()
+        .expect("examples section must render");
+    assert!(
+        first_section
+            .query_selector(".kanji-detail-section-title")
+            .unwrap()
+            .is_some(),
+        "first section must be the titled examples section, not a returned description block"
+    );
 }
