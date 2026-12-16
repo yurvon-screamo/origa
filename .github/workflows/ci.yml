@@ -856,7 +856,10 @@ jobs:
               run: python3 .github/scripts/check_lightweight_delta.py
 
             - name: Refresh APT indexes
-              run: sudo apt-get update
+              # microsoft-prod из образа раннера проекту не нужен, а его 403 роняет update (uwuwu#2670).
+              run: |
+                  sudo rm -fv /etc/apt/sources.list.d/microsoft-prod.list
+                  sudo apt-get update
             - name: Cache APT packages
               # No tag-ref saves (issue #803) — rationale at Cache Gradle.
               if: github.ref_type != 'tag'
@@ -1168,7 +1171,10 @@ jobs:
               uses: actions/checkout@v7
 
             - name: Refresh APT indexes
-              run: sudo apt-get update
+              # microsoft-prod из образа раннера проекту не нужен, а его 403 роняет update (uwuwu#2670).
+              run: |
+                  sudo rm -fv /etc/apt/sources.list.d/microsoft-prod.list
+                  sudo apt-get update
             - name: Cache APT packages
               # No tag-ref saves (issue #803) — rationale at Cache Gradle.
               if: github.ref_type != 'tag'
@@ -1381,7 +1387,10 @@ jobs:
               uses: actions/checkout@v7
 
             - name: Refresh APT indexes
-              run: sudo apt-get update
+              # microsoft-prod из образа раннера проекту не нужен, а его 403 роняет update (uwuwu#2670).
+              run: |
+                  sudo rm -fv /etc/apt/sources.list.d/microsoft-prod.list
+                  sudo apt-get update
             - name: Cache APT packages
               # No tag-ref saves (issue #803) — rationale at Cache Gradle.
               if: github.ref_type != 'tag'
@@ -1542,7 +1551,10 @@ jobs:
               uses: actions/checkout@v7
 
             - name: Refresh APT indexes
-              run: sudo apt-get update
+              # microsoft-prod из образа раннера проекту не нужен, а его 403 роняет update (uwuwu#2670).
+              run: |
+                  sudo rm -fv /etc/apt/sources.list.d/microsoft-prod.list
+                  sudo apt-get update
             - name: Cache APT packages
               # No tag-ref saves (issue #803) — rationale at Cache Gradle.
               if: github.ref_type != 'tag'
@@ -1637,7 +1649,10 @@ jobs:
                   echo "id=${ids[0]}" >> "$GITHUB_OUTPUT"
 
             - name: Refresh APT indexes
-              run: sudo apt-get update
+              # microsoft-prod из образа раннера проекту не нужен, а его 403 роняет update (uwuwu#2670).
+              run: |
+                  sudo rm -fv /etc/apt/sources.list.d/microsoft-prod.list
+                  sudo apt-get update
             - name: Cache APT packages
               if: github.ref_type != 'tag'
               uses: awalsh128/cache-apt-pkgs-action@v1.6.3
@@ -1716,7 +1731,10 @@ jobs:
             # system (the heavy webkit/speechd set is for desktop targets;
             # see lint/e2e-build if an android build ever needs more).
             - name: Refresh APT indexes
-              run: sudo apt-get update
+              # microsoft-prod из образа раннера проекту не нужен, а его 403 роняет update (uwuwu#2670).
+              run: |
+                  sudo rm -fv /etc/apt/sources.list.d/microsoft-prod.list
+                  sudo apt-get update
             - name: Cache APT packages
               # No tag-ref saves (issue #803) — rationale at Cache Gradle.
               if: github.ref_type != 'tag'
@@ -2107,6 +2125,12 @@ jobs:
                   path: ~/.cache/ms-playwright
                   key: playwright-chromium-v1-${{ hashFiles('end2end/package-lock.json') }}
 
+            # microsoft-prod из образа раннера проекту не нужен, а его 403 роняет
+            # косвенный apt update внутри установки Playwright ниже (uwuwu#2670).
+            # Отдельный шаг: защита не зависит от условия кеш-попадания.
+            - name: Remove unused Microsoft apt source
+              run: sudo rm -fv /etc/apt/sources.list.d/microsoft-prod.list
+
             - name: Install Playwright browsers
               if: steps.playwright-cache.outputs.cache-hit != 'true'
               run: npx playwright install --with-deps chromium
@@ -2235,6 +2259,12 @@ jobs:
               with:
                   path: ~/.cache/ms-playwright
                   key: playwright-chromium-v1-${{ hashFiles('end2end/package-lock.json') }}
+
+            # microsoft-prod из образа раннера проекту не нужен, а его 403 роняет
+            # косвенный apt update внутри установки Playwright ниже (uwuwu#2670).
+            # Отдельный шаг: защита не зависит от условия кеш-попадания.
+            - name: Remove unused Microsoft apt source
+              run: sudo rm -fv /etc/apt/sources.list.d/microsoft-prod.list
 
             - name: Install Playwright browsers
               if: steps.playwright-cache.outputs.cache-hit != 'true'
