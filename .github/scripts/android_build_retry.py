@@ -59,12 +59,43 @@ BUILD_COMMAND = "cargo tauri android build"
 SCRIPT_NAME = "android_build_retry.py"
 
 
+def _verdict(code: int, host: str) -> tuple[int, str] | None:
+    if code in TRANSIENT_CODES and host in ALLOWED_HOSTS:
+        return (code, host)
+    return None
+
+
+def _same_line_pair(
+    line: str, request: re.Match[str]
+) -> tuple[bool, tuple[int, str] | None]:
+    """(decided, verdict) for a status on the request line itself."""
+    status = STATUS_RE.search(line, request.end())
+    if status is None:
+        return (False, None)
+    return (True, _verdict(int(status.group("code")), request.group("host")))
+
+
+def _window_step(
+    line: str, pending_host: str, remaining: int
+) -> tuple[tuple[int, str] | None, str | None, int]:
+    """Advance the pairing window by one line: (verdict, pending, remaining)."""
+    status = STATUS_RE.search(line)
+    if status:
+        return (_verdict(int(status.group("code")), pending_host), None, 0)
+    remaining -= 1
+    if remaining <= 0:
+        return (None, None, 0)
+    return (None, pending_host, remaining)
+
+
 def classify_lines(lines: Iterable[str]) -> tuple[int, str] | None:
     """Return (status, host) of the first transient pair, else None.
 
-    Pairing rule: on a `Could not GET|HEAD 'https://<host>/...'` line,
-    look for `Received status code <code> from server` within the next
-    PAIRING_WINDOW lines. The first status line in the window decides
+    Pairing rule: a request is a `Could not GET|HEAD 'https://<host>/...'`
+    fragment. Its status is a `Received status code <code> from server`
+    fragment on the same line after the request (the form Gradle prints
+    in practice — see the verbatim #2670 fixtures below) or within the
+    next PAIRING_WINDOW lines. The first status in the window decides
     the pair; a pair counts as transient only when the code is in
     TRANSIENT_CODES and the host is in ALLOWED_HOSTS. Permanent codes
     (401/403/404) never retry.
@@ -74,22 +105,20 @@ def classify_lines(lines: Iterable[str]) -> tuple[int, str] | None:
     for line in lines:
         request = REQUEST_RE.search(line)
         if request:
+            decided, verdict = _same_line_pair(line, request)
+            if verdict is not None:
+                return verdict
+            if decided:
+                pending_host = None
+                continue
             pending_host = request.group("host")
             remaining = PAIRING_WINDOW
             continue
         if pending_host is None:
             continue
-        status = STATUS_RE.search(line)
-        if status:
-            code = int(status.group("code"))
-            host = pending_host
-            pending_host = None
-            if code in TRANSIENT_CODES and host in ALLOWED_HOSTS:
-                return (code, host)
-            continue
-        remaining -= 1
-        if remaining <= 0:
-            pending_host = None
+        verdict, pending_host, remaining = _window_step(line, pending_host, remaining)
+        if verdict is not None:
+            return verdict
     return None
 
 
@@ -156,7 +185,7 @@ def run_with_retries(
                     flush=True,
                 )
                 return code
-            delay = delays[attempt - 1]
+            delay = delays[min(attempt - 1, len(delays) - 1)] if delays else 0
             print(
                 f"android-build-retry: transient status {status} host {host}; "
                 f"retrying in {delay}s",
@@ -181,23 +210,35 @@ def _pair(url: str, code: int, reason: str = "Too Many Requests") -> list[str]:
     ]
 
 
+# Verbatim lines from the failed attempt-1 log of instance #2670
+# (job 153435548282): Gradle prints request and status on ONE line.
+VERBATIM_2670 = [
+    "> Could not GET 'https://repo.maven.apache.org/maven2/org/codehaus/groovy/groovy/3.0.22/groovy-3.0.22.pom'. Received status code 429 from server: Too Many Requests",
+    "> Could not GET 'https://repo.maven.apache.org/maven2/com/google/errorprone/error_prone_annotations/2.28.0/error_prone_annotations-2.28.0.pom'. Received status code 429 from server: Too Many Requests",
+    "> Could not GET 'https://repo.maven.apache.org/maven2/org/apache/httpcomponents/httpclient/4.5.6/httpclient-4.5.6.pom'. Received status code 429 from server: Too Many Requests",
+]
+
+
 def _classifier_cases() -> list[tuple[str, list[str], tuple[int, str] | None]]:
     host = "repo.maven.apache.org"
     groovy = _pair(f"{MAVEN2}/org/codehaus/groovy/groovy/3.0.22/groovy-3.0.22.pom", 429)
-    error_prone = _pair(
-        f"{MAVEN2}/com/google/errorprone/error_prone_annotations/2.28.0/"
-        "error_prone_annotations-2.28.0.pom",
-        429,
-    )
-    httpclient = _pair(
-        f"{MAVEN2}/org/apache/httpcomponents/httpclient/4.5.6/httpclient-4.5.6.pom",
-        429,
-    )
     filler = ["> Task :tauri-plugin-deep-link:extractReleaseAnnotations"]
     return [
-        ("#2670 groovy 429 verbatim", groovy, (429, host)),
-        ("#2670 error_prone_annotations 429", error_prone, (429, host)),
-        ("#2670 httpclient 4.5.6 429", httpclient, (429, host)),
+        ("#2670 groovy 429 verbatim one-line", [VERBATIM_2670[0]], (429, host)),
+        (
+            "#2670 error_prone_annotations 429 verbatim one-line",
+            [VERBATIM_2670[1]],
+            (429, host),
+        ),
+        ("#2670 httpclient 429 verbatim one-line", [VERBATIM_2670[2]], (429, host)),
+        (
+            "same-line 404 pair is permanent",
+            [
+                f"> Could not GET '{MAVEN2}/org/example/gone/1.0/gone-1.0.pom'. "
+                "Received status code 404 from server: Not Found"
+            ],
+            None,
+        ),
         (
             "synthetic 503 maven central",
             _pair(
@@ -278,8 +319,7 @@ runs += 1
 open(counter_path, "w").write(str(runs))
 
 TRANSIENT = [
-    "Could not GET 'https://repo.maven.apache.org/maven2/org/codehaus/groovy/groovy/3.0.22/groovy-3.0.22.pom'.",
-    "Received status code 429 from server: Too Many Requests",
+    "> Could not GET 'https://repo.maven.apache.org/maven2/org/codehaus/groovy/groovy/3.0.22/groovy-3.0.22.pom'. Received status code 429 from server: Too Many Requests",
 ]
 HARD_ERROR = "e: file:///app/src/main/java/Main.kt:429:12 Unresolved reference: foo"
 
@@ -336,17 +376,21 @@ def _count_wrapped(filename: str, errors: list[str]) -> int:
 def _check_wiring() -> list[str]:
     errors: list[str] = []
     total = 0
-    for filename, expected in WRAPPED_CALLSITES.items():
-        path = WORKFLOWS / filename
-        if not path.exists():
-            errors.append(f"wiring: {filename} not found at {path}")
-            continue
+    seen: set[str] = set()
+    paths = sorted(WORKFLOWS.glob("*.yml")) + sorted(WORKFLOWS.glob("*.yaml"))
+    for path in paths:
+        filename = path.name
+        seen.add(filename)
         count = _count_wrapped(filename, errors)
         total += count
-        if count != expected:
+        expected = WRAPPED_CALLSITES.get(filename)
+        if expected is not None and count != expected:
             errors.append(
                 f"wiring: {filename}: expected {expected} wrapped build call(s), found {count}"
             )
+    for filename in WRAPPED_CALLSITES:
+        if filename not in seen:
+            errors.append(f"wiring: {filename} not found at {WORKFLOWS / filename}")
     if total != sum(WRAPPED_CALLSITES.values()):
         errors.append(
             f"wiring: expected {sum(WRAPPED_CALLSITES.values())} wrapped build calls in total"
