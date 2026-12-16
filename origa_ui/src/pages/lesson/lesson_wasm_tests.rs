@@ -1174,6 +1174,7 @@ mod header_progress_visibility {
     async fn mount_header(
         state: LessonState,
         hand: Option<AcquaintanceContext>,
+        is_completed: bool,
     ) -> (
         web_sys::Element,
         leptos::mount::UnmountHandle<leptos::tachys::view::any_view::AnyViewState>,
@@ -1182,7 +1183,7 @@ mod header_progress_visibility {
         let lesson_ctx = crate::pages::lesson::LessonContext {
             repository: crate::repository::HybridUserRepository::new(),
             lesson_state: RwSignal::new(state),
-            is_completed: RwSignal::new(false),
+            is_completed: RwSignal::new(is_completed),
             reload_trigger: RwSignal::new(0),
             is_muted: RwSignal::new(false),
             known_kanji: RwSignal::new(HashSet::new()),
@@ -1204,7 +1205,7 @@ mod header_progress_visibility {
 
     #[wasm_bindgen_test]
     async fn empty_lesson_hides_progress_and_the_hand_strip() {
-        let (wrapper, _mount) = mount_header(LessonState::default(), None).await;
+        let (wrapper, _mount) = mount_header(LessonState::default(), None, false).await;
         for test_id in ["lesson-progress-text", "acquaintance-strip"] {
             assert!(
                 wrapper
@@ -1212,6 +1213,89 @@ mod header_progress_visibility {
                     .unwrap()
                     .is_none(),
                 "{test_id} must not render for an empty queue without a hand"
+            );
+        }
+    }
+
+    // Mute/report act on the current showing (uwuwu#2648): absent on an
+    // empty queue with no hand and on a completed lesson, present on an
+    // active lesson and during the acquaintance hand.
+    #[wasm_bindgen_test]
+    async fn empty_lesson_hides_mute_and_report() {
+        let (wrapper, _mount) = mount_header(LessonState::default(), None, false).await;
+        for test_id in ["lesson-mute-btn", "lesson-report-btn"] {
+            assert!(
+                wrapper
+                    .query_selector(&format!("[data-testid=\"{test_id}\"]"))
+                    .unwrap()
+                    .is_none(),
+                "{test_id} must not render when there is nothing to act on"
+            );
+        }
+    }
+
+    #[wasm_bindgen_test]
+    async fn completed_lesson_hides_mute_and_report() {
+        let mut state = LessonState::default();
+        let id = Ulid::new();
+        state.card_ids.push(id);
+        state.cards.insert(
+            id,
+            LessonCard::new(
+                id,
+                LessonCardView::Normal(vocab_card_fixture("温度")),
+                false,
+            ),
+        );
+        let (wrapper, _mount) = mount_header(state, None, true).await;
+        for test_id in ["lesson-mute-btn", "lesson-report-btn"] {
+            assert!(
+                wrapper
+                    .query_selector(&format!("[data-testid=\"{test_id}\"]"))
+                    .unwrap()
+                    .is_none(),
+                "{test_id} must not render on a completed lesson"
+            );
+        }
+    }
+
+    #[wasm_bindgen_test]
+    async fn active_lesson_keeps_mute_and_report() {
+        let mut state = LessonState::default();
+        let id = Ulid::new();
+        state.card_ids.push(id);
+        state.cards.insert(
+            id,
+            LessonCard::new(
+                id,
+                LessonCardView::Normal(vocab_card_fixture("温度")),
+                false,
+            ),
+        );
+        let (wrapper, _mount) = mount_header(state, None, false).await;
+        for test_id in ["lesson-mute-btn", "lesson-report-btn"] {
+            assert!(
+                wrapper
+                    .query_selector(&format!("[data-testid=\"{test_id}\"]"))
+                    .unwrap()
+                    .is_some(),
+                "{test_id} must render on an active lesson; DOM: {}",
+                wrapper.inner_html()
+            );
+        }
+    }
+
+    #[wasm_bindgen_test]
+    async fn active_hand_keeps_mute_and_report_on_empty_queue() {
+        let (wrapper, _mount) =
+            mount_header(LessonState::default(), Some(acq_context()), false).await;
+        for test_id in ["lesson-mute-btn", "lesson-report-btn"] {
+            assert!(
+                wrapper
+                    .query_selector(&format!("[data-testid=\"{test_id}\"]"))
+                    .unwrap()
+                    .is_some(),
+                "{test_id} must render during the acquaintance hand (audio presentations play)"
             );
         }
     }
@@ -1229,7 +1313,7 @@ mod header_progress_visibility {
                 false,
             ),
         );
-        let (wrapper, _mount) = mount_header(state, None).await;
+        let (wrapper, _mount) = mount_header(state, None, false).await;
         assert!(
             wrapper
                 .query_selector("[data-testid=\"lesson-progress-text\"]")
@@ -1242,7 +1326,8 @@ mod header_progress_visibility {
 
     #[wasm_bindgen_test]
     async fn empty_queue_with_active_hand_keeps_the_hand_strip() {
-        let (wrapper, _mount) = mount_header(LessonState::default(), Some(acq_context())).await;
+        let (wrapper, _mount) =
+            mount_header(LessonState::default(), Some(acq_context()), false).await;
         assert!(
             wrapper
                 .query_selector("[data-testid=\"acquaintance-strip\"]")

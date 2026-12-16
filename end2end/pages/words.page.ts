@@ -21,6 +21,9 @@ export class WordsPage extends BasePage {
   readonly phrasesButton: Locator;
   readonly examplesButton: Locator;
   readonly addButton: Locator;
+  // Empty-state CTA (uwuwu#2648): same add drawer + sets catalog link
+  readonly emptyAddButton: Locator;
+  readonly emptySetsButton: Locator;
 
   // Search
   readonly searchInput: Locator;
@@ -111,6 +114,8 @@ export class WordsPage extends BasePage {
     this.phrasesButton = page.getByTestId("words-phrases-btn");
     this.examplesButton = page.getByTestId("words-examples-btn");
     this.addButton = page.getByTestId("words-add-btn");
+    this.emptyAddButton = page.getByTestId("words-empty-add-btn");
+    this.emptySetsButton = page.getByTestId("words-empty-sets-btn");
 
     // Search
     this.searchInput = page.getByTestId("words-search-input");
@@ -254,6 +259,18 @@ export class WordsPage extends BasePage {
   async openAddModal(): Promise<void> {
     await this.addButton.click();
     await expect(this.drawer).toBeVisible({ timeout: 5000 });
+  }
+
+  async openAddModalFromEmptyState(): Promise<void> {
+    await this.emptyAddButton.click();
+    await expect(this.drawer).toBeVisible({ timeout: 5000 });
+  }
+
+  async goToSetsFromEmptyState(): Promise<void> {
+    await this.emptySetsButton.click();
+    await expect(this.page.getByTestId("sets-page")).toBeVisible({
+      timeout: 15_000,
+    });
   }
 
   async enterText(text: string): Promise<void> {

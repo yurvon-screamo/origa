@@ -32,6 +32,22 @@ enum AnswerState {
     Answered { selected: usize, correct: bool },
 }
 
+/// Answered questions so far: every finished question plus the
+/// current one once it has been answered. Before the first answer
+/// this is 0 even on a one-question quiz (uwuwu#2648) — the old
+/// `current_index + 1` formula showed 100% before any answer.
+fn answered_count(current_index: usize, is_answered: bool) -> usize {
+    current_index + usize::from(is_answered)
+}
+
+fn progress_percent(answered: usize, total: usize) -> f64 {
+    if total == 0 {
+        0.0
+    } else {
+        (answered as f64 / total as f64) * 100.0
+    }
+}
+
 fn option_classes(index: usize, state: AnswerState, correct_index: usize) -> String {
     let base = "p-3 border text-left transition-all relative";
     let ptr = "pointer-events-none";
@@ -226,13 +242,10 @@ pub fn GrammarPracticeSession(
     // bar/label stay at 0 (uwuwu#2648) — current_index+1 showed 100%
     // on a 1-question quiz before any answer.
     let progress_pct = Memo::new(move |_| {
-        let total = questions.get().len();
-        if total == 0 {
-            0.0
-        } else {
-            let answered = current_index.get() + usize::from(is_answered.get());
-            (answered as f64 / total as f64) * 100.0
-        }
+        progress_percent(
+            answered_count(current_index.get(), is_answered.get()),
+            questions.get().len(),
+        )
     });
 
     let _ = use_event_listener(
@@ -302,7 +315,7 @@ pub fn GrammarPracticeSession(
                                     .practice_progress()
                                     .inner()
                                     .to_string();
-                                fmt.replacen("{}", &(current_index.get() + usize::from(is_answered.get())).to_string(), 1)
+                                fmt.replacen("{}", &answered_count(current_index.get(), is_answered.get()).to_string(), 1)
                                     .replacen("{}", &questions.get().len().to_string(), 1)
                             }}
                         </span>
@@ -538,5 +551,19 @@ mod tests {
         assert!(has(&other, "quiz-option-dimmed"));
         assert!(!has(&other, "quiz-option-correct"));
         assert!(!has(&other, "quiz-option-wrong"));
+    }
+
+    /// Progress counts answered questions (uwuwu#2648): idle shows 0
+    /// even on a one-question quiz; answering steps it by one question.
+    #[test]
+    fn progress_stays_zero_until_first_answer() {
+        assert_eq!(answered_count(0, false), 0);
+        assert_eq!(progress_percent(answered_count(0, false), 1), 0.0);
+        assert_eq!(answered_count(0, true), 1);
+        assert_eq!(progress_percent(answered_count(0, true), 1), 100.0);
+        assert_eq!(answered_count(2, false), 2);
+        assert_eq!(progress_percent(answered_count(2, false), 4), 50.0);
+        assert_eq!(progress_percent(answered_count(2, true), 4), 75.0);
+        assert_eq!(progress_percent(0, 0), 0.0);
     }
 }

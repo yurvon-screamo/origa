@@ -226,6 +226,16 @@ When("нажимает кнопку перехода к наборам", async (
   await wordsPage.clickSets();
 });
 
+Then("в пустом состоянии кнопка добавления слов открывает окно добавления", async ({ page }) => {
+  const wordsPage = new WordsPage(page);
+  await wordsPage.openAddModalFromEmptyState();
+});
+
+When("нажимает кнопку подборок в пустом состоянии", async ({ page }) => {
+  const wordsPage = new WordsPage(page);
+  await wordsPage.goToSetsFromEmptyState();
+});
+
 Then("страница наборов отображается", async ({ page }) => {
   await expect(page.getByTestId("sets-page")).toBeVisible({ timeout: 15_000 });
 });

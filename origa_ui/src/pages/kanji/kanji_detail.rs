@@ -240,7 +240,6 @@ pub fn KanjiDetail() -> impl IntoView {
                     ),
                 };
 
-
                 let card_for_answer = card.clone();
                 let answer_text = Memo::new(move |_| {
                     let lang = native_lang.get();
