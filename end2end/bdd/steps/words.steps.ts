@@ -226,20 +226,26 @@ When("нажимает кнопку перехода к наборам", async (
   await wordsPage.clickSets();
 });
 
-When("пользователь нажимает кнопку добавления в пустом состоянии", async ({ page }) => {
-  const wordsPage = new WordsPage(page);
-  await wordsPage.clickEmptyAddButton();
-});
+When(
+  "пользователь нажимает кнопку добавления в пустом состоянии",
+  async ({ page }) => {
+    const wordsPage = new WordsPage(page);
+    await wordsPage.clickEmptyAddButton();
+  },
+);
 
 Then("окно добавления открыто из пустого состояния", async ({ page }) => {
   const wordsPage = new WordsPage(page);
   await expect(wordsPage.drawer).toBeVisible({ timeout: 5000 });
 });
 
-When("пользователь нажимает кнопку подборок в пустом состоянии", async ({ page }) => {
-  const wordsPage = new WordsPage(page);
-  await wordsPage.clickEmptySetsButton();
-});
+When(
+  "пользователь нажимает кнопку подборок в пустом состоянии",
+  async ({ page }) => {
+    const wordsPage = new WordsPage(page);
+    await wordsPage.clickEmptySetsButton();
+  },
+);
 
 Then("страница наборов отображается", async ({ page }) => {
   await expect(page.getByTestId("sets-page")).toBeVisible({ timeout: 15_000 });
