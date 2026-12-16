@@ -7,7 +7,7 @@ use super::LESSON_CARD_CLASS;
 /// height via `LESSON_CARD_CLASS` by default; the quiz family overrides
 /// it with the compact content-hugging class) with a vertically centered
 /// body, plus an optional tags row rendered ABOVE the card border
-/// (card-type tag, POS, quiz variant, header audio).
+/// (card-type tag, POS, quiz variant).
 ///
 /// Direction-B scaffold (task 3SekkMiYYW): the card holds ONLY content.
 /// Optional sibling zones below the card keep the reading order

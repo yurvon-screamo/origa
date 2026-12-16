@@ -59,8 +59,9 @@ pub fn LessonTagsRow(children: Children) -> impl IntoView {
 }
 
 /// Tags row rendered ABOVE the card for ALL card types:
-/// tags on the left (card type, POS, quiz variant, grammar badge),
-/// audio button pushed to the right. Both stay outside the Card border.
+/// tags on the left (card type, POS, quiz variant, grammar badge).
+/// Header audio is no longer part of this row (#2647 slice 9): it
+/// renders inside the Card via the shell slot.
 #[component]
 pub fn LessonCardTags(
     card_type: CardType,

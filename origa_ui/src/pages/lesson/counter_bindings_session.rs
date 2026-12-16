@@ -245,117 +245,117 @@ pub fn CounterBindingsSession(
     });
 
     view! {
-            // Строка тегов над карточкой — общий паттерн урока: тег типа
-            // слева. Кнопка повтора озвучки чтения — внутри Card справа
-            // вверху (#2647 slice 9); только на ответе и только вне мьюта:
-            // фронт молчит (звук раскрыл бы ответ), мьют главнее (тот же
-            // контракт, что до реструктуризации).
-            <LessonTagsRow>
-                <Tag variant=Signal::derive(move || card_type.tag_variant())>
-                    {card_type.label(&i18n)}
-                </Tag>
-            </LessonTagsRow>
+        // Строка тегов над карточкой — общий паттерн урока: тег типа
+        // слева. Кнопка повтора озвучки чтения — внутри Card справа
+        // вверху (#2647 slice 9); только на ответе и только вне мьюта:
+        // фронт молчит (звук раскрыл бы ответ), мьют главнее (тот же
+        // контракт, что до реструктуризации).
+        <LessonTagsRow>
+            <Tag variant=Signal::derive(move || card_type.tag_variant())>
+                {card_type.label(&i18n)}
+            </Tag>
+        </LessonTagsRow>
 
-            <Card class=Signal::derive(|| super::LESSON_CARD_CLASS.to_string()) shadow=true test_id=test_id>
-                <Show when=move || revealed.get() && !is_muted.get()>
-                    {move || {
-                        // AudioButtons не берёт реактивный text — компонент
-                        // пересоздаётся замыканием на каждой смене связки.
-                        let reading = current_reading.get();
-                        let path = (!reading.is_empty()).then(|| {
-                            binding_audio_path(&suffix.get_value(), current_number.get(), &reading)
-                        });
-                        view! {
-                            <div class="absolute top-2 right-2">
-                                <AudioButtons
-                                    text=reading
-                                    audio_path=path
-                                    test_id=Signal::derive(|| "counter-binding-audio-btn".to_string())
-                                />
-                            </div>
-                        }
-                    }}
-                </Show>
-                <div class="flex-1 flex flex-col justify-center text-center gap-4">
-                    <Show when=move || !revealed.get()>
-                        <div class="flex items-center justify-center gap-2" data-testid="counter-binding-front">
-                            <span class="font-body text-5xl text-[var(--fg-black)]">
-                                {move || number_label(items.with_value(|i| i.get(current.get()).map(|it| it.number())).unwrap_or(u8::MAX))}
-                            </span>
-                            <span class="text-3xl text-[var(--fg-muted)]">{"×"}</span>
-                            <span class="font-serif text-7xl text-[var(--fg-black)]">
-                                {suffix.with_value(String::clone)}
-                            </span>
-                        </div>
-                        <p class="font-body text-[var(--fg-muted)]">{gloss.get_value()}</p>
-                        <div class="flex justify-center">
-                            <RevealAnswerButton
-                                test_id="counter-binding-show-answer-btn"
-                                on_click=Callback::new(move |_: ()| reveal())
+        <Card class=Signal::derive(|| super::LESSON_CARD_CLASS.to_string()) shadow=true test_id=test_id>
+            <Show when=move || revealed.get() && !is_muted.get()>
+                {move || {
+                    // AudioButtons не берёт реактивный text — компонент
+                    // пересоздаётся замыканием на каждой смене связки.
+                    let reading = current_reading.get();
+                    let path = (!reading.is_empty()).then(|| {
+                        binding_audio_path(&suffix.get_value(), current_number.get(), &reading)
+                    });
+                    view! {
+                        <div class="absolute top-2 right-2">
+                            <AudioButtons
+                                text=reading
+                                audio_path=path
+                                test_id=Signal::derive(|| "counter-binding-audio-btn".to_string())
                             />
                         </div>
-                    </Show>
-
-                    {move || {
-                        if !revealed.get() {
-                            return ().into_any();
-                        }
-                        let reading = current_reading.get();
-                        view! {
-                            // Ответ: ГЛАВНЫЙ текст — чтение из реестра (чистая
-                            // кана) вместо «число×суффикс» с ruby-фуриганой
-                            // (юзер-репорт: фуригану не хочу, хочу только
-                            // чтение). Число×суффикс уже был фронтом; чтение
-                            // конкатенацией TTS дала бы неверное произношение
-                            // (10本 → «じゅうほん» вместо «じゅっぽん») — только
-                            // реестр.
-                            <p
-                                class="font-serif text-6xl text-[var(--fg-black)] word-presentation"
-                                data-testid="counter-binding-answer"
-                            >
-                                <span data-testid="counter-binding-answer-reading">
-                                    {reading}
-                                </span>
-                            </p>
-                            <p class="font-body text-[var(--fg-muted)]">{gloss.get_value()}</p>
-
-                            // Полная таблица чтений — под «Развернуть»
-                            // (expand/collapse как у объёмных ответов урока);
-                            // по умолчанию юзер видит только ответ.
-                            <Show when=move || table_expanded.get()>
-                                <div data-testid="counter-binding-mutations">
-                                    <CounterReadingsTable
-                                        rows=rows.get_value()
-                                        suffix=suffix.with_value(String::clone)
-                                        highlight=highlighted_number
-                                        test_id=Signal::derive(|| "counter-binding-mutations-table".to_string())
-                                    />
-                                </div>
-                            </Show>
-                            <div class="flex justify-center">
-                                <Button
-                                    variant=ButtonVariant::Ghost
-                                    on_click=Callback::new(move |_| table_expanded.update(|v| *v = !*v))
-                                    test_id=Signal::derive(|| "counter-binding-mutations-toggle".to_string())
-                                >
-    <DisclosureChevron expanded=table_expanded />
-                                    {move || if table_expanded.get() { t!(i18n, common.collapse).into_any() } else { t!(i18n, common.expand).into_any() }}
-                                </Button>
-                            </div>
-                        }
-                        .into_any()
-                    }}
-                </div>
-            </Card>
-
-            // Пара «Не знаю / Знаю» ПОД карточкой — эталон RatingButtons
-            // остальных карт (юзер-репорт: кнопки почти по центру карточки).
-            // На замороженном последнем ответе остаются видимыми: клики гасит
-            // finished-гейт rate().
-            <Show when=move || revealed.get()>
-                <RatingButtons on_rate=on_rate />
+                    }
+                }}
             </Show>
-        }
+            <div class="flex-1 flex flex-col justify-center text-center gap-4">
+                <Show when=move || !revealed.get()>
+                    <div class="flex items-center justify-center gap-2" data-testid="counter-binding-front">
+                        <span class="font-body text-5xl text-[var(--fg-black)]">
+                            {move || number_label(items.with_value(|i| i.get(current.get()).map(|it| it.number())).unwrap_or(u8::MAX))}
+                        </span>
+                        <span class="text-3xl text-[var(--fg-muted)]">{"×"}</span>
+                        <span class="font-serif text-7xl text-[var(--fg-black)]">
+                            {suffix.with_value(String::clone)}
+                        </span>
+                    </div>
+                    <p class="font-body text-[var(--fg-muted)]">{gloss.get_value()}</p>
+                    <div class="flex justify-center">
+                        <RevealAnswerButton
+                            test_id="counter-binding-show-answer-btn"
+                            on_click=Callback::new(move |_: ()| reveal())
+                        />
+                    </div>
+                </Show>
+
+                {move || {
+                    if !revealed.get() {
+                        return ().into_any();
+                    }
+                    let reading = current_reading.get();
+                    view! {
+                        // Ответ: ГЛАВНЫЙ текст — чтение из реестра (чистая
+                        // кана) вместо «число×суффикс» с ruby-фуриганой
+                        // (юзер-репорт: фуригану не хочу, хочу только
+                        // чтение). Число×суффикс уже был фронтом; чтение
+                        // конкатенацией TTS дала бы неверное произношение
+                        // (10本 → «じゅうほん» вместо «じゅっぽん») — только
+                        // реестр.
+                        <p
+                            class="font-serif text-6xl text-[var(--fg-black)] word-presentation"
+                            data-testid="counter-binding-answer"
+                        >
+                            <span data-testid="counter-binding-answer-reading">
+                                {reading}
+                            </span>
+                        </p>
+                        <p class="font-body text-[var(--fg-muted)]">{gloss.get_value()}</p>
+
+                        // Полная таблица чтений — под «Развернуть»
+                        // (expand/collapse как у объёмных ответов урока);
+                        // по умолчанию юзер видит только ответ.
+                        <Show when=move || table_expanded.get()>
+                            <div data-testid="counter-binding-mutations">
+                                <CounterReadingsTable
+                                    rows=rows.get_value()
+                                    suffix=suffix.with_value(String::clone)
+                                    highlight=highlighted_number
+                                    test_id=Signal::derive(|| "counter-binding-mutations-table".to_string())
+                                />
+                            </div>
+                        </Show>
+                        <div class="flex justify-center">
+                            <Button
+                                variant=ButtonVariant::Ghost
+                                on_click=Callback::new(move |_| table_expanded.update(|v| *v = !*v))
+                                test_id=Signal::derive(|| "counter-binding-mutations-toggle".to_string())
+                            >
+                                <DisclosureChevron expanded=table_expanded />
+                                {move || if table_expanded.get() { t!(i18n, common.collapse).into_any() } else { t!(i18n, common.expand).into_any() }}
+                            </Button>
+                        </div>
+                    }
+                    .into_any()
+                }}
+            </div>
+        </Card>
+
+        // Пара «Не знаю / Знаю» ПОД карточкой — эталон RatingButtons
+        // остальных карт (юзер-репорт: кнопки почти по центру карточки).
+        // На замороженном последнем ответе остаются видимыми: клики гасит
+        // finished-гейт rate().
+        <Show when=move || revealed.get()>
+            <RatingButtons on_rate=on_rate />
+        </Show>
+    }
 }
 
 #[cfg(test)]

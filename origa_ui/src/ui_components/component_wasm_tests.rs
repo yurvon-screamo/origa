@@ -357,7 +357,7 @@ async fn sanctioned_round_exceptions_keep_round_shape() {
         .expect("logo keeps its rounded-full wrapper (sanctioned exception)");
     let _ = logo_wrap;
 
-    // Кастомный CSS (radio-box/spinner) ван инжектится явно: mount_to_wrapper
+    // Кастомный CSS (radio-box/spinner) инжектится явно: mount_to_wrapper
     // bare HTML без стилей, computed был бы пуст.
     crate::test_support::inject_app_stylesheet();
     let window = web_sys::window().expect("window");

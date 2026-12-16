@@ -627,8 +627,12 @@ async fn know_all_button_is_default_not_olive() {
         class.contains("btn"),
         "know-all must be a btn; got: {class}"
     );
-    assert!(
-        !class.contains("btn-olive"),
-        "know-all must not be the Olive CTA; got: {class}"
-    );
+    // Default — ни один модификатор варианта: мутация в Olive/Ghost/
+    // Filled/Error обязана краснеть.
+    for variant_class in ["btn-olive", "btn-ghost", "btn-filled", "btn-error"] {
+        assert!(
+            !class.contains(variant_class),
+            "know-all must be Default, not {variant_class}; got class: {class}"
+        );
+    }
 }

@@ -252,7 +252,7 @@ pub fn YesNoCardView(
             card_class=Signal::derive(|| super::LESSON_CARD_CLASS_COMPACT.to_string())
             test_id="lesson-card-root"
         >
-        <div class="text-center mb-3 sm:mb-6 pr-12 sm:pr-0">
+        <div class="text-center mb-3 sm:mb-6 px-12 sm:px-0">
                 <Show when=move || kanji_for_animation.get_value().is_none()>
                     <div class="mb-2 sm:mb-3">
                         <MarkdownText

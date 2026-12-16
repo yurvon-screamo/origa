@@ -146,10 +146,12 @@ async fn set_card_imported_tag_is_default_not_olive() {
     for i in 0..tags.length() {
         let tag = tags.get(i).unwrap().dyn_into::<web_sys::Element>().unwrap();
         let class = tag.get_attribute("class").unwrap_or_default();
-        assert!(
-            !class.contains("tag-olive") && !class.contains("tag-filled"),
-            "status tag must be Default level; got class: {class}"
-        );
+        for colored in ["tag-filled", "tag-olive", "tag-terracotta", "tag-sage"] {
+            assert!(
+                !class.contains(colored),
+                "status tag must be Default level, no {colored}; got class: {class}"
+            );
+        }
     }
 }
 

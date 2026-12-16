@@ -25,16 +25,16 @@ pub(super) fn LessonDetailsToggle(
     };
 
     view! {
-            <div class="flex justify-center">
-                <button
-                    class="font-body text-sm text-[var(--fg-muted)] cursor-pointer hover:text-[var(--fg-black)] underline underline-offset-4 decoration-[var(--border-light)] inline-flex items-center gap-1"
-                    data-testid=test_id_val
-                    aria-expanded=move || expanded.get().to_string()
-                    on:click=move |_| expanded.update(|v| *v = !*v)
-                >
-    <DisclosureChevron expanded=expanded />
-                    {move || if expanded.get() { collapse_text.get() } else { more_text.get() }}
-                </button>
-            </div>
-        }
+        <div class="flex justify-center">
+            <button
+                class="font-body text-sm text-[var(--fg-muted)] cursor-pointer hover:text-[var(--fg-black)] underline underline-offset-4 decoration-[var(--border-light)] inline-flex items-center gap-1"
+                data-testid=test_id_val
+                aria-expanded=move || expanded.get().to_string()
+                on:click=move |_| expanded.update(|v| *v = !*v)
+            >
+                <DisclosureChevron expanded=expanded />
+                {move || if expanded.get() { collapse_text.get() } else { more_text.get() }}
+            </button>
+        </div>
+    }
 }

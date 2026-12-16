@@ -555,9 +555,15 @@ async fn analyzed_word_counter_badge_tag_is_default_not_olive() {
         .expect("badge renders inside its Tag");
     let class = tag.get_attribute("class").unwrap_or_default();
     assert!(
-        class.contains("tag") && !class.contains("tag-olive"),
-        "counter badge must be Default level; got class: {class}"
+        class.contains("tag"),
+        "badge must render inside a Tag; got: {class}"
     );
+    for colored in ["tag-filled", "tag-olive", "tag-terracotta", "tag-sage"] {
+        assert!(
+            !class.contains(colored),
+            "counter badge must be Default level, no {colored}; got class: {class}"
+        );
+    }
 }
 
 #[wasm_bindgen_test]
