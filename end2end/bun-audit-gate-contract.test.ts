@@ -162,6 +162,47 @@ test("audit step passes when bun audit exits 0", (t) => {
   assert.equal(run.status, 0, run.stdout);
 });
 
+/**
+ * Regression pin for origa#2663: GHSA-rfgr-cjwv-66j6 (node-semver ReDoS,
+ * fixed in semver 7.8.6) reddened master because bun.lock kept
+ * semver@7.8.4 while package-lock.json already resolved 7.8.6 — the
+ * audit gate above judges bun.lock, so the npm tree being green did
+ * not save the job. These pins keep both lockfiles at or above the
+ * advisory fix version without network access to the advisory DB;
+ * bump the floor together when a newer fix version supersedes it.
+ */
+const SEMVER_FIX_FLOOR = [7, 8, 6] as const;
+
+const atOrAboveFloor = (version: string): boolean => {
+  const parts = version.split(".").map((part) => Number(part));
+  for (let i = 0; i < SEMVER_FIX_FLOOR.length; i += 1) {
+    if (parts[i] !== SEMVER_FIX_FLOOR[i]) return parts[i] > SEMVER_FIX_FLOOR[i];
+  }
+  return true;
+};
+
+test("bun.lock pins semver at or above the GHSA-rfgr-cjwv-66j6 fix version", () => {
+  const bunLock = readFileSync(new URL("./bun.lock", import.meta.url), "utf8");
+  const match = bunLock.match(/"semver": \["semver@(\d+\.\d+\.\d+)"/);
+  assert.ok(match, "semver entry went missing from bun.lock");
+  assert.ok(
+    atOrAboveFloor(match[1]),
+    `bun.lock semver@${match[1]} is below fix version 7.8.6 (GHSA-rfgr-cjwv-66j6)`,
+  );
+});
+
+test("package-lock.json pins semver at or above the GHSA-rfgr-cjwv-66j6 fix version", () => {
+  const lock = JSON.parse(
+    readFileSync(new URL("./package-lock.json", import.meta.url), "utf8"),
+  ) as { packages: Record<string, { version?: string }> };
+  const version = lock.packages["node_modules/semver"]?.version;
+  assert.ok(version, "node_modules/semver went missing from package-lock.json");
+  assert.ok(
+    atOrAboveFloor(version),
+    `package-lock.json semver@${version} is below fix version 7.8.6 (GHSA-rfgr-cjwv-66j6)`,
+  );
+});
+
 test("audit step fails closed when bun audit exits non-zero", (t) => {
   if (!bashAvailable()) {
     assert.ok(
