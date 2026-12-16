@@ -173,6 +173,12 @@ jobs:
                   path: ~/.cache/ms-playwright
                   key: playwright-chromium-v1-${{ hashFiles('end2end/package-lock.json') }}
 
+            # microsoft-prod из образа раннера проекту не нужен, а его 403 роняет
+            # косвенный apt update внутри установки Playwright ниже (uwuwu#2670).
+            # Отдельный шаг: защита не зависит от условия кеш-попадания.
+            - name: Remove unused Microsoft apt source
+              run: sudo rm -fv /etc/apt/sources.list.d/microsoft-prod.list
+
             - name: Install Playwright browsers
               if: steps.playwright-cache.outputs.cache-hit != 'true'
               run: npx playwright install --with-deps chromium
@@ -193,7 +199,10 @@ jobs:
             # No checkout: nothing here reads the repo (package list comes
             # from the workflow env above, mirroring ci.yml).
             - name: Refresh APT indexes
-              run: sudo apt-get update
+              # microsoft-prod из образа раннера проекту не нужен, а его 403 роняет update (uwuwu#2670).
+              run: |
+                  sudo rm -fv /etc/apt/sources.list.d/microsoft-prod.list
+                  sudo apt-get update
             # --- apt GTK stack (consumer: ci.yml lint/test/landing-test/wasm-test)
             - name: Cache APT packages (GTK stack)
               uses: awalsh128/cache-apt-pkgs-action@v1.6.3
@@ -208,7 +217,10 @@ jobs:
         steps:
             # No checkout: nothing here reads the repo.
             - name: Refresh APT indexes
-              run: sudo apt-get update
+              # microsoft-prod из образа раннера проекту не нужен, а его 403 роняет update (uwuwu#2670).
+              run: |
+                  sudo rm -fv /etc/apt/sources.list.d/microsoft-prod.list
+                  sudo apt-get update
             # --- apt protobuf-compiler (consumer: ci.yml android-smoke)
             # The 653 B entry of 26-27.11 was saved when the action had
             # nothing to download: in the old single job the GTK step had
@@ -448,7 +460,10 @@ jobs:
               uses: actions/checkout@v7
 
             - name: Refresh APT indexes
-              run: sudo apt-get update
+              # microsoft-prod из образа раннера проекту не нужен, а его 403 роняет update (uwuwu#2670).
+              run: |
+                  sudo rm -fv /etc/apt/sources.list.d/microsoft-prod.list
+                  sudo apt-get update
             - name: Install protobuf-compiler
               # Plain install: the cacheable apt entry is seeded by
               # seed-apt-protobuf (same key); no second master copy here.
