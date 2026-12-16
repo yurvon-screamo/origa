@@ -193,8 +193,9 @@ def test_comment_mentioning_apt_get_update_is_not_a_site():
         "            # a comment mentioning apt-get update and --with-deps\n"
         "            - run: sudo apt-get update\n"
     )
-    # The comment is not a site, but the real update below it still is —
-    # and it is uncovered, so exactly one violation must be reported.
+    # The comment line is skipped, and the real update below it is covered
+    # by the removal above it — no site is counted for the comment and no
+    # violation is reported.
     with tempfile.TemporaryDirectory() as tmp:
         workflows = _write(
             Path(tmp),
