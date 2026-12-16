@@ -231,7 +231,7 @@ Then("в пустом состоянии кнопка добавления сл�
   await wordsPage.openAddModalFromEmptyState();
 });
 
-When("нажимает кнопку подборок в пустом состоянии", async ({ page }) => {
+When("пользователь нажимает кнопку подборок в пустом состоянии", async ({ page }) => {
   const wordsPage = new WordsPage(page);
   await wordsPage.goToSetsFromEmptyState();
 });

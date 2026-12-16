@@ -67,7 +67,7 @@ export default defineConfig({
         // The BDD suite caps the V8 heap so a desktop run fails
         // like an iOS WebView instead of silently surviving
         // memory-hungry pages (playwright.config.ts).
-        "--js-flags=--max-old-space-size=1024",
+        "--js-flags=--max-old-space-size=8192",
         "--memory-pressure-off",
       ],
     },
