@@ -140,9 +140,10 @@ test("e2e-matrix-guard audits the end2end bun.lock before npm ci", () => {
 });
 
 test("end2end audit setup-bun pin matches the landing audit pin", () => {
-  // The pin + bun-version are written twice in ci.yml (landing step
-  // carries the first); drifting one copy re-probes a different bun
-  // than the proven landing gate runs.
+  // The pin + bun-version are written four times in ci.yml (landing,
+  // marketing hub and factory audit steps carry the other three);
+  // drifting one copy re-probes a different bun than the proven
+  // landing gate runs.
   const end2end = setupBunPin("- name: Audit bun.lock advisories (end2end)");
   const landing = setupBunPin("- name: Audit bun.lock advisories (landing)");
   assert.equal(end2end.pin, landing.pin, "setup-bun SHA pin drifted");

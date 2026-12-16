@@ -246,7 +246,15 @@ test("factory audit trigger half: factory filter and factory_audit output stay w
   // reference silences it everywhere.
   const outputAt = ciYml.indexOf("factory_audit:");
   assert.ok(outputAt >= 0, "changes job lost the factory_audit output");
-  const outputBlock = ciYml.slice(outputAt, outputAt + 400);
+  // Slice only this output's own declaration (up to the next output
+  // key at the same 12-space indent): a fixed-width window would
+  // spill into the neighbouring `run_lint:` output, which carries
+  // the same non-PR prefix — the prefix assert below would then
+  // pass on the neighbour's text even if factory_audit lost its
+  // own prefix (mutation-proven vacuity, review round 1).
+  const nextKey = ciYml.slice(outputAt + 1).search(/\n {12}[a-z_]+:(\s|>|$)/);
+  assert.ok(nextKey > 0, "factory_audit output block is unterminated");
+  const outputBlock = ciYml.slice(outputAt, outputAt + 1 + nextKey);
   assert.ok(
     outputBlock.includes("github.event_name != 'pull_request'"),
     "factory_audit lost its non-PR full-run prefix",
@@ -265,7 +273,7 @@ test("factory audit trigger half: factory filter and factory_audit output stay w
   );
 });
 
-test("factory audit setup-bun pin matches the hub and landing pins", () => {
+test("factory audit setup-bun pin matches the hub, landing and end2end pins", () => {
   // The pin + bun-version are written four times in ci.yml (hub,
   // landing and end2end audit steps carry the other three);
   // drifting one copy re-probes a different bun than the proven
