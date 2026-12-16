@@ -139,8 +139,9 @@ pub(crate) fn resolve_sentry_environment(env_value: Option<&str>) -> String {
 /// `~/origa-cdn` (`HOME`, then `USERPROFILE`); an empty value counts as
 /// unset at every level (ADR-024), and with no home at all the relative
 /// `origa-cdn` keeps resolution total. Pure: env reads live in
-/// `build.rs::cdn_dir`, so the empty-HOME cells are unit-pinned here and
-/// in the rerun guard, which includes this module.
+/// `build.rs::cdn_dir`, so the empty-HOME cells are unit-pinned by
+/// `corpus_dir_tests` below. (The rerun guard keeps its own mirror and
+/// pins only the current-env watch agreement, not these cells.)
 pub(crate) fn resolve_corpus_dir(
     explicit: Option<&std::ffi::OsStr>,
     home: Option<&std::ffi::OsStr>,
