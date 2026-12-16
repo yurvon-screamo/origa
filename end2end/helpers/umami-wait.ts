@@ -205,19 +205,24 @@ export function waitForEventImpl(
 /**
  * Page-side sampler installed via `addInitScript` (#2594 S0): stamps the
  * first moment `window.umami.track` becomes callable (`performance.now`
- * domain). Runs on each navigation, so the reload in the telemetry
- * Given is covered; SPA transitions keep the same document and its
- * stamp. (The original click stamps died with the D-class conversion:
- * the app no longer has declarative `[data-umami-event]` elements.)
+ * domain) and a per-document `docId` token. Runs on each full
+ * navigation, so the entries in the telemetry Given are covered; SPA
+ * transitions keep the same document, token and stamp. (The original
+ * click stamps died with the D-class conversion: the app no longer has
+ * declarative `[data-umami-event]` elements.)
  */
 export const SAMPLER_INIT = (): void => {
   const w = window as unknown as {
     __umamiSampler?: {
       trackerReadyAt: number | null;
+      docId: string;
     };
     umami?: { track?: unknown };
   };
-  w.__umamiSampler = { trackerReadyAt: null };
+  w.__umamiSampler = {
+    trackerReadyAt: null,
+    docId: Math.random().toString(36).slice(2, 10),
+  };
   const record = (): void => {
     if (w.__umamiSampler?.trackerReadyAt !== null) return;
     if (w.umami && typeof w.umami.track === "function") {
@@ -234,6 +239,26 @@ export const SAMPLER_INIT = (): void => {
     }
   }, 50);
 };
+
+/**
+ * The sampler's per-document token, or null when this document predates
+ * the collector (no init script ran in it). The telemetry Given reads
+ * it before/after its restart navigation: a changed token proves the
+ * document was actually replaced — the positive sign a re-entry is
+ * allowed on, instead of a delivery timeout.
+ */
+export async function samplerDocId(page: Page): Promise<string | null> {
+  try {
+    return await page.evaluate(() => {
+      const w = window as unknown as {
+        __umamiSampler?: { docId?: string };
+      };
+      return w.__umamiSampler?.docId ?? null;
+    });
+  } catch {
+    return null;
+  }
+}
 
 /** Page-side diagnostics merged by {@link pageDiagnostics}. */
 export interface UmamiPageDiagnostics {

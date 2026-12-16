@@ -10,6 +10,7 @@ import {
 export {
   formatUmamiDiagnostics,
   pageDiagnostics,
+  samplerDocId,
   UmamiWaitTimeoutError,
 } from "./umami-wait.ts";
 export type {

@@ -5,6 +5,7 @@ import {
   expectUmamiEventSequence,
   formatUmamiDiagnostics,
   pageDiagnostics,
+  samplerDocId,
   skipWhenUmamiTrackerAbsent,
   UmamiWaitTimeoutError,
   type UmamiEventCollector,
@@ -20,9 +21,10 @@ import {
 let umamiCollector: UmamiEventCollector | null = null;
 
 // The full step-wise funnel of issue #774: every onboarding step start and
-// completion in walk order, ending with the declarative onboarding_complete
-// of the scoring finish button. locale/device come from the event data
-// properties (e2e pins locale ru-RU; Desktop Chrome classifies as desktop).
+// completion in walk order, ending with the programmatic
+// onboarding_complete fired at the scoring finish callback entry.
+// locale/device come from the event data properties (e2e pins locale
+// ru-RU; Desktop Chrome classifies as desktop).
 const ONBOARDING_EVENT_FUNNEL = [
   { name: "onboarding_intro_start", locale: "ru", device: "desktop" },
   { name: "onboarding_intro_complete", locale: "ru", device: "desktop" },
@@ -56,18 +58,25 @@ Given("перехват запросов аналитики Umami", async ({ pag
   // into the interception. The dedup itself is untouched — mid-walk
   // remounts still emit once.
   //
-  // A single reload proved insufficient in CI (run 49658461409:
-  // navigations=[navigate:/] — the reload produced no fresh document
-  // mount, intro_start never re-emitted, yet trackerReadyAt=7214 and
-  // no flusher warn; the remaining 13 events arrived in one flush).
-  // So the restart is verified, not assumed: after each entry we wait
-  // until intro_start is actually captured (it may sit in the pending
-  // queue until the tracker loads — seconds on a loaded runner), and
-  // only a document whose intro_start never arrives is re-entered.
-  // A re-entry kills the previous document's queue with it, so a
-  // captured intro_start cannot duplicate: the loop only repeats
-  // while the event is absent from the collector.
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  // The restart is ONE verified entry, not a retry loop by delivery
+  // timeout (review round 2, uwuwu#2594): a 15 s delivery poll threw
+  // away documents whose tracker was still loading — narrower than
+  // both the pending-queue TTL (60 s, branch B) and this scenario's
+  // delivery budget (60 s), and each re-entry aborted a script load
+  // in flight. Instead the sampler's per-document token proves the
+  // replacement happened; re-entry is allowed ONLY on the positive
+  // sign "document not replaced" (the CI run 49658461409 shape:
+  // navigations=[navigate:/], the restart navigation left the old
+  // document in place). The 10 s poll bound below covers navigation
+  // commit (the init-script marker exists from document creation),
+  // not delivery. On a re-entry the surviving document's captures
+  // are dropped before the next entry — they belong to the aborted
+  // walk, so a late flush from the dying document cannot duplicate
+  // intro_start in the funnel: the window is closed by truncation,
+  // not by timing.
+  let entered = false;
+  for (let attempt = 1; attempt <= 3 && !entered; attempt++) {
+    const before = await samplerDocId(page);
     await page.evaluate(() =>
       window.sessionStorage.removeItem("umami_last_start_step"),
     );
@@ -80,24 +89,49 @@ Given("перехват запросов аналитики Umami", async ({ pag
       await isOnboardingShown(page),
       "onboarding wizard must be shown after the collector restart",
     ).toBe(true);
-    const captured = await expect
+    entered = await expect
       .poll(
-        () =>
-          collector.events.some(
-            (event) => event.name === "onboarding_intro_start",
-          ),
-        { timeout: 15_000 },
+        async () => {
+          const id = await samplerDocId(page);
+          return id !== null && id !== before;
+        },
+        { timeout: 10_000 },
       )
       .toBe(true)
       .then(() => true)
       .catch(() => false);
-    if (captured) return;
+    if (!entered) {
+      collector.events.length = 0;
+    }
   }
-  const diagnostics = await pageDiagnostics(page, collector).catch(() => null);
-  throw new Error(
-    `intro_start не перехвачен после 3 перезаходов в онбординг под коллектором` +
-      (diagnostics ? `; ${formatUmamiDiagnostics(diagnostics)}` : ""),
-  );
+  if (!entered) {
+    const diagnostics = await pageDiagnostics(page, collector).catch(
+      () => null,
+    );
+    throw new Error(
+      `документ онбординга не заменён после 3 входов под коллектором` +
+        (diagnostics ? `; ${formatUmamiDiagnostics(diagnostics)}` : ""),
+    );
+  }
+  // Delivery gets the full contract wait: intro_start may sit in the
+  // pending queue until the tracker loads (per-event TTL 60 s, the
+  // scenario budget below 60 s) — the wait must be no shorter than
+  // either. A timeout here fails the scenario red with diagnostics;
+  // it does not restart the document.
+  try {
+    await collector.waitForEvent("onboarding_intro_start", {
+      timeoutMs: 60_000,
+    });
+  } catch (error) {
+    const diagnostics = await pageDiagnostics(page, collector).catch(
+      () => null,
+    );
+    throw new Error(
+      `intro_start не перехвачен за контрактное окно после входа под коллектором: ${error instanceof Error ? error.message : String(error)}` +
+        (diagnostics ? `; ${formatUmamiDiagnostics(diagnostics)}` : ""),
+      { cause: error },
+    );
+  }
 });
 
 Given("новый пользователь с включённой аналитикой", async ({ page }) => {

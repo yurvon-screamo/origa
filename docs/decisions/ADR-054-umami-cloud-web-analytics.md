@@ -180,8 +180,15 @@ fire-and-forget, warn-and-drop on a failed call). Events fired before the
 tracker script executes (it loads asynchronously; the window covers the
 first hundreds of milliseconds of a page — cold start, the resume jump to
 Scoring) go into a bounded pending queue (FIFO, per-event 60 s bound) flushed as
-soon as `window.umami` appears — the e2e scenario below caught exactly
-this drop before the queue existed.
+soon as `window.umami.track` is callable — readiness is the callable
+`track`, not the mere presence of the `window.umami` object: the
+intermediate state "object exists, `track` not yet callable" (script
+present but still initializing, or a partially aborted load) queues
+exactly like a missing tracker instead of dropping the event
+(2026-12, uwuwu#2594 tester attribution: a lost first funnel event
+with the tracker ready well inside every bound and no flusher warn —
+the dropped-with-warn branch was the hole). The e2e scenario below
+caught the original drop before the queue existed.
 
 **Contract** — every step of `OnboardingStep` emits `start` on entry
 (single Effect memo-gated on the step value: mount, forward/back
@@ -225,7 +232,8 @@ table above is the mapping. Every event carries event-data properties
   or have no session (→`/login`) — the funnel top is slightly wider than
   "actually saw the intro".
 - *Cold start*: the tracker script loads asynchronously; events fired
-  before it executes are queued (FIFO, per-event 60 s bound) and flushed on tracker
+  before it executes — or while `window.umami` exists but `track` is
+  not yet callable — are queued (FIFO, per-event 60 s bound) and flushed on tracker
   arrival, so no onboarding event is lost to the load race. If the tracker
   never appears (ad blocker, muted build) the queue is discarded.
   The bound is per-event since 2026-12 (uwuwu#2594 branch B): the former
