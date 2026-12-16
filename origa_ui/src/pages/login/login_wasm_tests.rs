@@ -323,11 +323,26 @@ async fn settings_card_renders_version_metadata() {
         .query_selector("[data-testid=\"sc1\"]")
         .unwrap()
         .unwrap();
-    // Version/commit/build-date rows render (values come from build.rs env)
+    // Version row renders on its own line; commit and build date are
+    // demoted to one muted mono sub-line (uwuwu#2648) — still rendered
+    // for bug reports, just no longer equal-weight rows.
     let rows = card.query_selector_all(".font-mono").unwrap().length();
     assert_eq!(
-        rows, 3,
-        "version, commit and build date must render; got {rows}"
+        rows, 2,
+        "version row + demoted build-info line must render; got {rows}"
+    );
+    let build_info = card
+        .query_selector("[data-testid=\"profile-build-info\"]")
+        .unwrap()
+        .unwrap();
+    let text = build_info.text_content().unwrap_or_default();
+    assert!(
+        text.contains(crate::core::version::COMMIT),
+        "commit must render in the build-info line; got: {text}"
+    );
+    assert!(
+        text.contains(crate::core::version::BUILD_DATE),
+        "build date must render in the build-info line; got: {text}"
     );
 }
 
