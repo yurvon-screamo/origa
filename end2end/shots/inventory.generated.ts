@@ -3147,32 +3147,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "lesson",
-    "published": [
-      {
-        "frame": "lesson-grammar-quiz--grammar-quiz-answer--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task2103/lesson-grammar-quiz--grammar-quiz-answer--desktop-e7cfe671.png",
-        "uploadedSha256": "e7cfe671d00139875526b36dfd15faf6b12e6f84d80e621a59914f74cfa231a7",
-        "uploadedAt": "2026-12-10T23:41:45.936Z"
-      },
-      {
-        "frame": "lesson-grammar-quiz--grammar-quiz-answer--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task2103/lesson-grammar-quiz--grammar-quiz-answer--mobile-6f9c73d9.png",
-        "uploadedSha256": "6f9c73d92ae2b5bafcfe3fdbd3b3a1b17cbc8135a56e25aad94910d62aff7a30",
-        "uploadedAt": "2026-12-10T23:41:47.779Z"
-      },
-      {
-        "frame": "lesson-grammar-quiz--grammar-quiz-question--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task2103/lesson-grammar-quiz--grammar-quiz-question--desktop-b513c11f.png",
-        "uploadedSha256": "b513c11f238abd32d732b62274241d0d20a072d6ea6a05736e54060102a8d473",
-        "uploadedAt": "2026-12-10T23:41:45.226Z"
-      },
-      {
-        "frame": "lesson-grammar-quiz--grammar-quiz-question--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task2103/lesson-grammar-quiz--grammar-quiz-question--mobile-ff49a6b5.png",
-        "uploadedSha256": "ff49a6b5b4f8bbaa731de871c920c8aed77016a048ad2ffb957dc2fe8f5d9ec8",
-        "uploadedAt": "2026-12-10T23:41:46.972Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "variation:words-filters-inbox",
@@ -3625,26 +3600,6 @@ export const publishedByFrame: Record<
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/task2103/lesson-grammar-mutated--grammar-mutated-front--mobile-77d2f3cb.png",
     "uploadedSha256": "77d2f3cb139c90e8a7ddf246599ca4bfed51e8c8458fc220d3b7960c9a63a82c",
     "uploadedAt": "2026-12-10T23:41:43.858Z"
-  },
-  "lesson-grammar-quiz--grammar-quiz-answer--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task2103/lesson-grammar-quiz--grammar-quiz-answer--desktop-e7cfe671.png",
-    "uploadedSha256": "e7cfe671d00139875526b36dfd15faf6b12e6f84d80e621a59914f74cfa231a7",
-    "uploadedAt": "2026-12-10T23:41:45.936Z"
-  },
-  "lesson-grammar-quiz--grammar-quiz-answer--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task2103/lesson-grammar-quiz--grammar-quiz-answer--mobile-6f9c73d9.png",
-    "uploadedSha256": "6f9c73d92ae2b5bafcfe3fdbd3b3a1b17cbc8135a56e25aad94910d62aff7a30",
-    "uploadedAt": "2026-12-10T23:41:47.779Z"
-  },
-  "lesson-grammar-quiz--grammar-quiz-question--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task2103/lesson-grammar-quiz--grammar-quiz-question--desktop-b513c11f.png",
-    "uploadedSha256": "b513c11f238abd32d732b62274241d0d20a072d6ea6a05736e54060102a8d473",
-    "uploadedAt": "2026-12-10T23:41:45.226Z"
-  },
-  "lesson-grammar-quiz--grammar-quiz-question--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task2103/lesson-grammar-quiz--grammar-quiz-question--mobile-ff49a6b5.png",
-    "uploadedSha256": "ff49a6b5b4f8bbaa731de871c920c8aed77016a048ad2ffb957dc2fe8f5d9ec8",
-    "uploadedAt": "2026-12-10T23:41:46.972Z"
   },
   "lesson-empty--lesson-empty--desktop--ru-RU": {
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2262-pr2/lesson-empty--lesson-empty--desktop-74affc2c.png",
