@@ -58,38 +58,44 @@ Given("перехват запросов аналитики Umami", async ({ pag
   // into the interception. The dedup itself is untouched — mid-walk
   // remounts still emit once.
   //
-  // The restart is ONE verified entry, not a retry loop by delivery
-  // timeout (review round 2, uwuwu#2594): a 15 s delivery poll threw
-  // away documents whose tracker was still loading — narrower than
-  // both the pending-queue TTL (60 s, branch B) and this scenario's
-  // delivery budget (60 s), and each re-entry aborted a script load
-  // in flight. Instead the sampler's per-document token proves the
-  // replacement happened; re-entry is allowed ONLY on the positive
-  // sign "document not replaced" (the CI run 49658461409 shape:
-  // navigations=[navigate:/], the restart navigation left the old
-  // document in place). The 10 s poll bound below covers navigation
-  // commit (the init-script marker exists from document creation),
-  // not delivery. On a re-entry the surviving document's captures
-  // are dropped before the next entry — they belong to the aborted
-  // walk, so a late flush from the dying document cannot duplicate
-  // intro_start in the funnel: the window is closed by truncation,
-  // not by timing.
-  let entered = false;
-  for (let attempt = 1; attempt <= 3 && !entered; attempt++) {
-    const before = await samplerDocId(page);
-    await page.evaluate(() =>
-      window.sessionStorage.removeItem("umami_last_start_step"),
-    );
-    await page.goto("/onboarding", { waitUntil: "domcontentloaded" });
-    // The goto returns at domcontentloaded, before the WASM boot: wait
-    // for the wizard mount so the next Given's tracker probe (script
-    // tag injected at boot) and the intro_start emission both happen
-    // after the interception is in place.
-    expect(
-      await isOnboardingShown(page),
-      "onboarding wizard must be shown after the collector restart",
-    ).toBe(true);
-    entered = await expect
+  // Document handoff (the mechanism behind the CI losses, attributed
+  // in review round 3): this scenario walks through THREE documents.
+  // The fixture document emitted intro_start before the collector
+  // existed and wrote the dedup key. The entry document (this goto)
+  // re-emits intro_start under the collector and rewrites the key.
+  // The walk document — completeOnboardingToScoring starts with
+  // `page.goto("/")` (helpers/onboarding.ts) — inherits the key via
+  // sessionStorage, so its intro mount stays silent BY DESIGN. If
+  // the entry document's tracker is not ready when the walk's goto
+  // destroys it, intro_start dies with that document's pending
+  // queue and no later document can re-emit it. The CI signature
+  // (run 49658461409 and the round-1 P-sample alike): the remaining
+  // 13 events arrive in one flush, trackerReadyAt=7214, script.js
+  // aborted once per replaced document; `navigations=[navigate:/]`
+  // is the walk's goto, not evidence about this restart. Hence the
+  // load-bearing invariant of this Given: intro_start must be
+  // CAPTURED while the entry document is alive — before the next
+  // Given starts the walk. The wait below is that capture, at the
+  // full contract length (pending TTL 60 s, scenario budget 60 s):
+  // a shorter poll would re-enter and abort a tracker load in
+  // flight (the round-2 15 s loop, removed). Replacement of the
+  // document is proven by the sampler token; "not replaced" is a
+  // harness anomaly to fail on with diagnostics, not to retry over.
+  const before = await samplerDocId(page);
+  await page.evaluate(() =>
+    window.sessionStorage.removeItem("umami_last_start_step"),
+  );
+  await page.goto("/onboarding", { waitUntil: "domcontentloaded" });
+  // The goto returns at domcontentloaded, before the WASM boot: wait
+  // for the wizard mount so the next Given's tracker probe (script
+  // tag injected at boot) and the intro_start emission both happen
+  // after the interception is in place.
+  expect(
+    await isOnboardingShown(page),
+    "onboarding wizard must be shown after the collector restart",
+  ).toBe(true);
+  try {
+    await expect
       .poll(
         async () => {
           const id = await samplerDocId(page);
@@ -97,27 +103,17 @@ Given("перехват запросов аналитики Umami", async ({ pag
         },
         { timeout: 10_000 },
       )
-      .toBe(true)
-      .then(() => true)
-      .catch(() => false);
-    if (!entered) {
-      collector.events.length = 0;
-    }
-  }
-  if (!entered) {
+      .toBe(true);
+  } catch (error) {
     const diagnostics = await pageDiagnostics(page, collector).catch(
       () => null,
     );
     throw new Error(
-      `документ онбординга не заменён после 3 входов под коллектором` +
+      `документ онбординга не заменён после входа под коллектором: ${error instanceof Error ? error.message : String(error)}` +
         (diagnostics ? `; ${formatUmamiDiagnostics(diagnostics)}` : ""),
+      { cause: error },
     );
   }
-  // Delivery gets the full contract wait: intro_start may sit in the
-  // pending queue until the tracker loads (per-event TTL 60 s, the
-  // scenario budget below 60 s) — the wait must be no shorter than
-  // either. A timeout here fails the scenario red with diagnostics;
-  // it does not restart the document.
   try {
     await collector.waitForEvent("onboarding_intro_start", {
       timeoutMs: 60_000,

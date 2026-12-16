@@ -185,10 +185,13 @@ soon as `window.umami.track` is callable — readiness is the callable
 intermediate state "object exists, `track` not yet callable" (script
 present but still initializing, or a partially aborted load) queues
 exactly like a missing tracker instead of dropping the event
-(2026-12, uwuwu#2594 tester attribution: a lost first funnel event
-with the tracker ready well inside every bound and no flusher warn —
-the dropped-with-warn branch was the hole). The e2e scenario below
-caught the original drop before the queue existed.
+(2026-12, uwuwu#2594 — defensive parity with the absent-tracker
+branch; no CI sample has isolated this intermediate state yet: the
+attributed first-event CI losses were e2e document handoffs — the
+event died with a replaced document's pending queue while the
+sessionStorage dedup key suppressed re-emission in the next
+document — not drops in a half-initialized tracker). The e2e scenario
+below caught the original drop before the queue existed.
 
 **Contract** — every step of `OnboardingStep` emits `start` on entry
 (single Effect memo-gated on the step value: mount, forward/back

@@ -132,8 +132,13 @@ pub(crate) fn track_event(name: &str, props: &[(&str, &str)]) {
     // `window.umami` can exist before `track` is callable (script
     // present but still initializing, or a partially-aborted load):
     // that is the same not-ready state as a missing tracker, so the
-    // event queues instead of dropping (uwuwu#2594 tester attribution:
-    // a dropped first funnel event with no flusher warn).
+    // event queues instead of dropping. Defensive parity with the
+    // absent-tracker branch, closed in 2026-12 (uwuwu#2594); no CI
+    // sample has isolated this state yet — the attributed first-event
+    // losses were e2e document handoffs (the event died with the
+    // entry document's queue), not drops in a half-initialized
+    // tracker. Pinned by
+    // `track_event_queues_when_umami_present_without_track`.
     let track_fn = match js_sys::Reflect::get(&umami, &wasm_bindgen::JsValue::from_str("track")) {
         Ok(track) => match track.dyn_into::<js_sys::Function>() {
             Ok(track_fn) => track_fn,

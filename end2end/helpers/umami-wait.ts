@@ -263,8 +263,12 @@ export async function samplerDocId(page: Page): Promise<string | null> {
 /** Page-side diagnostics merged by {@link pageDiagnostics}. */
 export interface UmamiPageDiagnostics {
   events: Array<{ name: string; arrivedAt: number }>;
+  /** Sampler per-document token of the page under test, null when no sampler ran in it. */
+  docId: string | null;
   /** `performance.now` domain (page clock), null when the tracker never became ready on this document. */
   trackerReadyAt: number | null;
+  /** sessionStorage start-dedup key (`umami_last_start_step`) at read time — the document-handoff witness. */
+  lastStartStep: string | null;
   flusherWarns: string[];
   failedRequests: string[];
   navigations: string;
@@ -281,17 +285,28 @@ export async function pageDiagnostics(
   page: Page,
   collector: UmamiEventCollector,
 ): Promise<UmamiPageDiagnostics> {
+  let docId: string | null = null;
   let trackerReadyAt: number | null = null;
+  let lastStartStep: string | null = null;
   let navigations = "";
   try {
     const sampled = await page.evaluate(() => {
       const w = window as unknown as {
         __umamiSampler?: {
           trackerReadyAt: number | null;
+          docId?: string;
         };
       };
+      let dedupKey: string | null;
+      try {
+        dedupKey = window.sessionStorage.getItem("umami_last_start_step");
+      } catch {
+        dedupKey = null;
+      }
       return {
         trackerReadyAt: w.__umamiSampler?.trackerReadyAt ?? null,
+        docId: w.__umamiSampler?.docId ?? null,
+        lastStartStep: dedupKey,
         navigations: performance
           .getEntriesByType("navigation")
           .map(
@@ -302,6 +317,8 @@ export async function pageDiagnostics(
       };
     });
     trackerReadyAt = sampled.trackerReadyAt;
+    docId = sampled.docId;
+    lastStartStep = sampled.lastStartStep;
     navigations = sampled.navigations;
   } catch {
     // Page gone (closed/crashed) — diagnostics degrade to node-side state.
@@ -311,7 +328,9 @@ export async function pageDiagnostics(
       name,
       arrivedAt,
     })),
+    docId,
     trackerReadyAt,
+    lastStartStep,
     flusherWarns: [...collector.flusherWarns],
     failedRequests: [...collector.failedRequests],
     navigations,
@@ -327,7 +346,9 @@ export function formatUmamiDiagnostics(
     .join(" ");
   return [
     `events=[${events}]`,
+    `docId=${diagnostics.docId ?? "n/a"}`,
     `trackerReadyAt=${diagnostics.trackerReadyAt === null ? "never" : Math.round(diagnostics.trackerReadyAt)}`,
+    `dedupLastStart=${diagnostics.lastStartStep ?? "null"}`,
     `flusherWarns=[${diagnostics.flusherWarns.join(" | ")}]`,
     `failedRequests=[${diagnostics.failedRequests.join(" | ")}]`,
     `navigations=[${diagnostics.navigations}]`,

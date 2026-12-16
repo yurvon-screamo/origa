@@ -164,7 +164,14 @@ test("timeout snapshot lists the events that did arrive before the deadline", as
 });
 
 function pageWithSampler(
-  sampled: { trackerReadyAt: number | null; navigations: string } | Error,
+  sampled:
+    | {
+        trackerReadyAt: number | null;
+        docId?: string | null;
+        lastStartStep?: string | null;
+        navigations: string;
+      }
+    | Error,
 ): Page {
   return {
     evaluate: async () => {
@@ -184,12 +191,16 @@ test("pageDiagnostics merges sampler state with collector state", async () => {
   const diagnostics = await pageDiagnostics(
     pageWithSampler({
       trackerReadyAt: 1234.6,
+      docId: "doc-1",
+      lastStartStep: "intro",
       navigations: "reload:/onboarding",
     }),
     collector,
   );
 
   assert.equal(diagnostics.trackerReadyAt, 1234.6);
+  assert.equal(diagnostics.docId, "doc-1");
+  assert.equal(diagnostics.lastStartStep, "intro");
   assert.equal(diagnostics.navigations, "reload:/onboarding");
   assert.deepEqual(
     diagnostics.events.map((event) => event.name),
@@ -216,6 +227,8 @@ test("pageDiagnostics degrades to node-side state when the page is gone", async 
   );
 
   assert.equal(diagnostics.trackerReadyAt, null);
+  assert.equal(diagnostics.docId, null);
+  assert.equal(diagnostics.lastStartStep, null);
   assert.equal(diagnostics.navigations, "");
   assert.deepEqual(
     diagnostics.events.map((event) => event.name),
@@ -226,7 +239,9 @@ test("pageDiagnostics degrades to node-side state when the page is gone", async 
 test("formatUmamiDiagnostics renders stamps, warns and the never-ready marker", async () => {
   const rendered = formatUmamiDiagnostics({
     events: [{ name: "onboarding_complete", arrivedAt: 1_700_000_000_123 }],
+    docId: "doc-1",
     trackerReadyAt: null,
+    lastStartStep: "intro",
     flusherWarns: ["Umami: dropped 2 queued event(s)"],
     failedRequests: [],
     navigations: "reload:/onboarding",
@@ -235,10 +250,14 @@ test("formatUmamiDiagnostics renders stamps, warns and the never-ready marker", 
   assert.ok(rendered.includes("trackerReadyAt=never"), rendered);
   assert.ok(rendered.includes("Umami: dropped 2 queued event(s)"), rendered);
   assert.ok(rendered.includes("reload:/onboarding"), rendered);
+  assert.ok(rendered.includes("docId=doc-1"), rendered);
+  assert.ok(rendered.includes("dedupLastStart=intro"), rendered);
 
   const ready = formatUmamiDiagnostics({
     events: [],
+    docId: null,
     trackerReadyAt: 1234.6,
+    lastStartStep: null,
     flusherWarns: [],
     failedRequests: [],
     navigations: "",
