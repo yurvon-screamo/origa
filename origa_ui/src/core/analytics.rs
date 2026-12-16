@@ -164,12 +164,15 @@ pub(crate) fn track_event(name: &str, props: &[(&str, &str)]) {
 /// flusher (uwuwu#2594 branch B): each queued event lives at most
 /// [`PENDING_FLUSH_MAX_AGE_MS`] on its own clock; expiry drops only the
 /// aged entries, fresher ones keep waiting. The 60 s bound is aligned
-/// with the funnel delivery budget the e2e scenario waits on: CI
-/// attribution showed the tracker still loading 10 s after the first
-/// queued event on a loaded runner — the previous drop-all-at-10 s
-/// flusher discarded that event (and everything queued with it). Past
-/// the bound the tracker is considered absent (ad blocker, muted
-/// build) and the entry is discarded instead of queueing forever.
+/// with the funnel delivery budget the e2e scenario waits on. The
+/// former drop-all-at-10 s flusher timed the whole queue from the
+/// first event and discarded everything queued with it — fresh
+/// events included — whenever the tracker took longer than 10 s to
+/// become callable (a code-level property of the old timer, not an
+/// observed CI sample: the attributed first-event CI losses were
+/// e2e document handoffs, see the telemetry Given). Past the bound
+/// the tracker is considered absent (ad blocker, muted build) and
+/// the entry is discarded instead of queueing forever.
 const PENDING_FLUSH_INTERVAL_MS: u32 = 200;
 const PENDING_FLUSH_MAX_AGE_MS: u32 = 60_000;
 const PENDING_FLUSH_MAX_AGE_S: u32 = 60;

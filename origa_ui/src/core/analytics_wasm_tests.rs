@@ -394,9 +394,9 @@ async fn track_event_expires_only_stale_pending_entries() {
 
 /// `window.umami` present but `track` not yet callable is the
 /// not-ready state, not a drop: the event must queue and flush once
-/// `track` appears (uwuwu#2594 tester attribution — a lost first
-/// funnel event with `trackerReadyAt` inside every bound and no
-/// flusher warn).
+/// `track` appears. Defensive parity with the absent-tracker branch
+/// (uwuwu#2594); no CI sample has isolated this state — the
+/// attributed first-event losses were e2e document handoffs.
 #[wasm_bindgen_test]
 async fn track_event_queues_when_umami_present_without_track() {
     use wasm_bindgen::JsCast;

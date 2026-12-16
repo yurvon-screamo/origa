@@ -15,8 +15,9 @@
 //
 // Bound mirrors the app pending flusher (`origa_ui/src/core/analytics.rs`
 // PENDING_FLUSH_INTERVAL_MS / PENDING_FLUSH_MAX_AGE_MS): per-entry 60 s
-// expiry on its own clock (uwuwu#2594 branch B — a slow tracker load on
-// a loaded runner outlasted the old 10 s drop-all bound in CI).
+// expiry on its own clock (uwuwu#2594 branch B — a drop-all timer from
+// the first event would discard freshly queued clicks together with
+// the oldest one whenever the tracker is slow to become callable).
 // Accepted remainder (ADR-054 §5 best-effort): a click that navigates
 // the same tab away before the tracker is ready can still lose the
 // event — navigation is never delayed for analytics.

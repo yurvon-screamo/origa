@@ -244,8 +244,8 @@ export const SAMPLER_INIT = (): void => {
  * The sampler's per-document token, or null when this document predates
  * the collector (no init script ran in it). The telemetry Given reads
  * it before/after its restart navigation: a changed token proves the
- * document was actually replaced — the positive sign a re-entry is
- * allowed on, instead of a delivery timeout.
+ * document was actually replaced; an unchanged token fails the Given
+ * with diagnostics instead of retrying.
  */
 export async function samplerDocId(page: Page): Promise<string | null> {
   try {
@@ -301,7 +301,8 @@ export async function pageDiagnostics(
       try {
         dedupKey = window.sessionStorage.getItem("umami_last_start_step");
       } catch {
-        dedupKey = null;
+        // Distinguish "key absent" (null) from "storage unreadable".
+        dedupKey = "<unavailable>";
       }
       return {
         trackerReadyAt: w.__umamiSampler?.trackerReadyAt ?? null,
@@ -346,7 +347,7 @@ export function formatUmamiDiagnostics(
     .join(" ");
   return [
     `events=[${events}]`,
-    `docId=${diagnostics.docId ?? "n/a"}`,
+    `docId=${diagnostics.docId ?? "null"}`,
     `trackerReadyAt=${diagnostics.trackerReadyAt === null ? "never" : Math.round(diagnostics.trackerReadyAt)}`,
     `dedupLastStart=${diagnostics.lastStartStep ?? "null"}`,
     `flusherWarns=[${diagnostics.flusherWarns.join(" | ")}]`,

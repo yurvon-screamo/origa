@@ -68,11 +68,14 @@ Given("перехват запросов аналитики Umami", async ({ pag
   // sessionStorage, so its intro mount stays silent BY DESIGN. If
   // the entry document's tracker is not ready when the walk's goto
   // destroys it, intro_start dies with that document's pending
-  // queue and no later document can re-emit it. The CI signature
-  // (run 49658461409 and the round-1 P-sample alike): the remaining
-  // 13 events arrive in one flush, trackerReadyAt=7214, script.js
-  // aborted once per replaced document; `navigations=[navigate:/]`
-  // is the walk's goto, not evidence about this restart. Hence the
+  // queue and no later document can re-emit it. The CI signature of
+  // run 49658461409: the remaining 13 events arrive in one flush,
+  // trackerReadyAt=7214, script.js aborted once per replaced
+  // document; `navigations=[navigate:/]` is the walk's goto, not
+  // evidence about this restart. (The round-1 P-sample run
+  // 49620167372 shares only the funnel shape — first event missing,
+  // the rest delivered; its diagnostics printed navigations only.)
+  // Hence the
   // load-bearing invariant of this Given: intro_start must be
   // CAPTURED while the entry document is alive — before the next
   // Given starts the walk. The wait below is that capture, at the

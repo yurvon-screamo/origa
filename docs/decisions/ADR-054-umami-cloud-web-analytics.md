@@ -240,11 +240,13 @@ table above is the mapping. Every event carries event-data properties
   arrival, so no onboarding event is lost to the load race. If the tracker
   never appears (ad blocker, muted build) the queue is discarded.
   The bound is per-event since 2026-12 (uwuwu#2594 branch B): the former
-  drop-all-at-10 s flusher discarded the whole queue when the tracker
-  took longer than 10 s to load on a loaded CI runner (attributed by
-  the missing first funnel event with all later events delivered);
-  entries now expire individually at 60 s, aligned with the funnel
-  delivery budget.
+  drop-all-at-10 s flusher timed the whole queue from the first event
+  and discarded everything queued with it — fresh events included —
+  whenever the tracker took longer than 10 s to become callable.
+  That is a code-level property of the old timer, not an observed CI
+  sample: the attributed first-event CI losses were e2e document
+  handoffs (see above), not flusher drops. Entries now expire
+  individually at 60 s, aligned with the funnel delivery budget.
 
 **Verification**: BDD scenario «Шаги онбординга доставляются в Umami как
 события» (`telemetry.feature`, issue #774; since 2026-12-12 task #2106

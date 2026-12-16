@@ -263,4 +263,6 @@ test("formatUmamiDiagnostics renders stamps, warns and the never-ready marker", 
     navigations: "",
   });
   assert.ok(ready.includes("trackerReadyAt=1235"), ready);
+  assert.ok(ready.includes("docId=null"), ready);
+  assert.ok(ready.includes("dedupLastStart=null"), ready);
 });
