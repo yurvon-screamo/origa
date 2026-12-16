@@ -229,6 +229,14 @@ mod corpus_dir_tests {
     }
 
     #[test]
+    fn whitespace_home_is_not_empty() {
+        assert_eq!(
+            resolve(None, Some(" "), Some("C:\\Users\\tester")),
+            PathBuf::from(" ").join("origa-cdn")
+        );
+    }
+
+    #[test]
     fn userprofile_backs_up_when_home_is_unset() {
         assert_eq!(
             resolve(None, None, Some("C:\\Users\\tester")),
