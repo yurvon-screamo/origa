@@ -217,13 +217,14 @@ test("lint job audits the marketing hub bun.lock after checkout, gated on run_ci
   );
 });
 
-test("marketing hub audit setup-bun pin matches the landing and end2end pins", () => {
-  // The pin + bun-version are written three times in ci.yml (landing
-  // and end2end audit steps carry the other two); drifting one copy
-  // re-probes a different bun than the proven gates run.
+test("marketing hub audit setup-bun pin matches the landing, end2end and factory pins", () => {
+  // The pin + bun-version are written four times in ci.yml (landing,
+  // end2end and factory audit steps carry the other three); drifting
+  // one copy re-probes a different bun than the proven gates run.
   const hub = setupBunPin(AUDIT_MARKER);
   const landing = setupBunPin("- name: Audit bun.lock advisories (landing)");
   const end2end = setupBunPin("- name: Audit bun.lock advisories (end2end)");
+  const factory = setupBunPin("- name: Audit bun.lock advisories (factory)");
   assert.equal(
     hub.pin,
     landing.pin,
@@ -235,6 +236,11 @@ test("marketing hub audit setup-bun pin matches the landing and end2end pins", (
     "hub setup-bun SHA pin drifted from end2end",
   );
   assert.equal(
+    hub.pin,
+    factory.pin,
+    "hub setup-bun SHA pin drifted from factory",
+  );
+  assert.equal(
     hub.version,
     landing.version,
     "hub bun-version drifted from landing",
@@ -243,6 +249,11 @@ test("marketing hub audit setup-bun pin matches the landing and end2end pins", (
     hub.version,
     end2end.version,
     "hub bun-version drifted from end2end",
+  );
+  assert.equal(
+    hub.version,
+    factory.version,
+    "hub bun-version drifted from factory",
   );
 });
 
