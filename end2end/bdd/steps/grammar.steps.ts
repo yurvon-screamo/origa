@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { Given, When, Then } from "../fixtures";
+import { expectNoCtaInEmptyState } from "../../helpers/empty-state";
 import { GrammarPage, WordsPage } from "../../pages";
 import { readStoredUser, writeStoredUser } from "../../shots/seed.ts";
 import {
@@ -183,9 +184,7 @@ Then(
 Then(
   "в пустом состоянии нет кнопок добавления и подборок",
   async ({ page }) => {
-    const wordsPage = new WordsPage(page);
-    await expect(wordsPage.emptyAddButton).toHaveCount(0);
-    await expect(wordsPage.emptySetsButton).toHaveCount(0);
+    await expectNoCtaInEmptyState(page);
   },
 );
 
