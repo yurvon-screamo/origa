@@ -133,6 +133,15 @@ jobs:
             run_ci: >-
               ${{ github.event_name != 'pull_request' ||
               steps.components.outputs.ci == 'true' }}
+            # Step-level (not job-level) trigger for the factory
+            # bun audit in Lint (uwuwu#2676): deliberately NOT a run_*
+            # flag — no job is skipped by it, it only gates the two
+            # factory audit steps inside the always-present Lint job.
+            # The filter half is the `factory` component below; keep
+            # filter, this output and the step conditions together.
+            factory_audit: >-
+              ${{ github.event_name != 'pull_request' ||
+              steps.components.outputs.factory == 'true' }}
             run_lint: >-
               ${{ github.event_name != 'pull_request' ||
               steps.components.outputs.core == 'true' ||
@@ -463,6 +472,13 @@ jobs:
                           # (scripts/tests/test_dev_guards.py), Lint runs
                           # shellcheck/shfmt over it.
                           - Makefile
+                      factory:
+                          # Filter half of the factory bun audit gate
+                          # in Lint (uwuwu#2676): independent of the
+                          # `.opencode/**` line in `ci` above (filters
+                          # do not nest); its trigger half is the
+                          # factory_audit output — keep both.
+                          - .opencode/factory/**
             # Class counts are compared here, not in a dozen job conditions:
             # a mixed diff matches no class and keeps the full matrix.
             - name: Classify lightweight delta
@@ -823,9 +839,10 @@ jobs:
             # requires katex ^0.16.0 and no newer upstream release of
             # md-to-telegram / micromark-extension-math exists — a plain
             # `bun audit fix` is range-blocked here. The setup-bun pin +
-            # bun-version below are the third copy of the pin (landing
-            # and end2end audit steps carry the other two) — bump all
-            # three places manually, together with a scratch re-probe.
+            # bun-version below are one of four copies of the pin
+            # (landing, end2end and factory audit steps carry the
+            # other three) — bump all four places manually, together
+            # with a scratch re-probe.
             - name: Setup Bun for marketing hub audit
               if: needs.changes.outputs.run_ci == 'true'
               uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -838,6 +855,37 @@ jobs:
               run: |
                   if ! bun audit; then
                       echo "::error::bun audit failed in marketing/.opencode/hub - see the step output above; if it names an advisory below its fix version: run 'bun audit fix' in marketing/.opencode/hub and commit bun.lock; if that is blocked by the micromark-extension-math range (katex ^0.16.0), raise overrides.katex in marketing/.opencode/hub/package.json keeping the '>=0.18.2 <0.19' form (shift both bounds deliberately), run 'bun install' in marketing/.opencode/hub, and commit package.json + bun.lock"
+                      exit 1
+                  fi
+
+            # bun.lock advisory guard, factory contour (uwuwu#2676,
+            # NFT-1): nobody drives .opencode/factory's bun.lock
+            # (dependabot has no bun ecosystem), so its pins rot
+            # silently below advisory fix versions (#916 class) — the
+            # last of the four bun trees without this gate. Same
+            # fail-closed shape as the steps above: `bun audit` exits
+            # non-zero on an advisory (and on a network failure). The
+            # factory_audit trigger limits the blast radius to
+            # factory deltas (and non-PR full runs) instead of every
+            # PR that runs Lint; its filter half is the `factory`
+            # component in the changes job — keep both halves, and
+            # the own setup step (reusing the hub setup would couple
+            # this trigger to hub's run_ci condition). The setup-bun
+            # pin + bun-version below are the fourth copy of the pin
+            # — bump all four places manually, together with a
+            # scratch re-probe.
+            - name: Setup Bun for factory audit
+              if: needs.changes.outputs.factory_audit == 'true'
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version: "1.4.2"
+
+            - name: Audit bun.lock advisories (factory)
+              if: needs.changes.outputs.factory_audit == 'true'
+              working-directory: .opencode/factory
+              run: |
+                  if ! bun audit; then
+                      echo "::error::bun audit failed in .opencode/factory - see the step output above; if it names an advisory below its fix version: run 'bun audit fix' in .opencode/factory and commit bun.lock"
                       exit 1
                   fi
 
@@ -1918,10 +1966,10 @@ jobs:
             # when it finds an advisory (a network failure also exits
             # non-zero — fail-closed, accepted on Design); the step
             # log names the package + advisory if any. The setup-bun
-            # pin + bun-version below are written a third time (the
-            # landing and marketing-hub audit steps carry the other
-            # two) — bump all three places manually, together with a
-            # scratch re-probe.
+            # pin + bun-version below are written a fourth time (the
+            # landing, marketing-hub and factory audit steps carry
+            # the other three) — bump all four places manually,
+            # together with a scratch re-probe.
             - name: Setup Bun for end2end audit
               uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
