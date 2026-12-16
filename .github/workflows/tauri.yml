@@ -82,7 +82,10 @@ jobs:
                   version: ${{ needs.version.outputs.version }}
 
             - name: Refresh APT indexes
-              run: sudo apt-get update
+              # microsoft-prod из образа раннера проекту не нужен, а его 403 роняет update (uwuwu#2670).
+              run: |
+                  sudo rm -fv /etc/apt/sources.list.d/microsoft-prod.list
+                  sudo apt-get update
             - name: Cache APT packages
               # No tag-ref saves (issue #803).
               if: github.ref_type != 'tag'
