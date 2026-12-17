@@ -589,7 +589,8 @@ jobs:
                     CONFIG_ARGS+=(--config "{\"bundle\":{\"android\":{\"versionCode\":$ANDROID_VERSION_CODE}}}")
                   fi
                   echo "=== Start build ==="
-                  cargo tauri android build "${CONFIG_ARGS[@]}" 2>&1 || (echo "Build failed with exit code $?"; exit 1)
+                  # Gradle-сборка — только через android_build_retry.py (повтор при 429/5xx, классификатор и список хостов там же).
+                  python3 "$GITHUB_WORKSPACE/.github/scripts/android_build_retry.py" -- cargo tauri android build "${CONFIG_ARGS[@]}" 2>&1 || (echo "Build failed with exit code $?"; exit 1)
 
             - name: Upload Sentry native debug files (Android)
               # uwuwu#1454 (5b): the job env keeps line tables in the .so files;
@@ -680,7 +681,8 @@ jobs:
                   if [ -n "${ANDROID_VERSION_CODE:-}" ]; then
                     CONFIG_ARGS+=(--config "{\"bundle\":{\"android\":{\"versionCode\":$ANDROID_VERSION_CODE}}}")
                   fi
-                  cargo tauri android build "${CONFIG_ARGS[@]}" --aab
+                  # Gradle-сборка — только через android_build_retry.py (повтор при 429/5xx, классификатор и список хостов там же).
+                  python3 "$GITHUB_WORKSPACE/.github/scripts/android_build_retry.py" -- cargo tauri android build "${CONFIG_ARGS[@]}" --aab
 
             - name: Verify AAB release signature
               id: verify-aab

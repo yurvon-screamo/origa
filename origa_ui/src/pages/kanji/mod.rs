@@ -10,6 +10,8 @@ mod kanji_detail_parts;
 mod kanji_detail_wasm_tests;
 mod kanji_item;
 mod kanji_list;
+#[cfg(all(target_arch = "wasm32", test))]
+mod kanji_wasm_tests;
 
 pub use content::KanjiContent;
 pub use header::KanjiHeader;
