@@ -7,10 +7,11 @@ import {
   collectUmamiEvents,
   formatUmamiDiagnostics,
   pageDiagnostics,
+  samplerDocId,
   UmamiWaitTimeoutError,
   type UmamiEventCollector,
 } from "./analytics.ts";
-import { samplePageState } from "./umami-wait.ts";
+import { SAMPLER_INIT, samplePageState } from "./umami-wait.ts";
 
 /**
  * Pins for the event-driven waiter of task #2594 S0: the route handler
@@ -23,11 +24,13 @@ interface FakePage {
   page: Page;
   deliver: (name: string) => Promise<void>;
   initScripts: unknown[];
+  emit: (event: string, payload: unknown) => void;
 }
 
 function fakePage(): FakePage {
   let routeHandler: ((route: Route) => Promise<void>) | undefined;
   const initScripts: unknown[] = [];
+  const listeners = new Map<string, Array<(payload: unknown) => void>>();
   const page = {
     route: async (
       _pattern: string,
@@ -38,7 +41,11 @@ function fakePage(): FakePage {
     addInitScript: async (fn: unknown) => {
       initScripts.push(fn);
     },
-    on: async () => {},
+    on: async (event: string, handler: (payload: unknown) => void) => {
+      const registered = listeners.get(event) ?? [];
+      registered.push(handler);
+      listeners.set(event, registered);
+    },
   } as unknown as Page;
   const deliver = async (name: string): Promise<void> => {
     assert.ok(routeHandler, "route handler must be installed");
@@ -51,7 +58,10 @@ function fakePage(): FakePage {
     } as unknown as Route;
     await routeHandler(route);
   };
-  return { page, deliver, initScripts };
+  const emit = (event: string, payload: unknown): void => {
+    for (const handler of listeners.get(event) ?? []) handler(payload);
+  };
+  return { page, deliver, initScripts, emit };
 }
 
 const delay = (ms: number): Promise<void> =>
@@ -307,5 +317,116 @@ test("samplePageState reads doc token, readiness and dedup key from the page glo
   } finally {
     g.window = prevWindow;
     g.performance = prevPerformance;
+  }
+});
+
+test("collectUmamiEvents captures Umami warns behind a tracing prefix", async () => {
+  const { page, emit } = fakePage();
+  const collector = await collectUmamiEvents(page);
+
+  // tracing-wasm prefixes its console records with level/target: the
+  // collector must match the Umami text anywhere in the line, not only at
+  // the start (uwuwu#2594 round 1 fix).
+  emit("console", {
+    text: () =>
+      "WARN origa_ui: Umami: window.umami.track missing, dropped event onboarding_intro_start",
+  });
+  emit("console", { text: () => "INFO: unrelated page log" });
+
+  assert.deepEqual(collector.flusherWarns, [
+    "WARN origa_ui: Umami: window.umami.track missing, dropped event onboarding_intro_start",
+  ]);
+});
+
+test("collectUmamiEvents records failed tracker requests and ignores unrelated ones", async () => {
+  const { page, emit } = fakePage();
+  const collector = await collectUmamiEvents(page);
+
+  emit("requestfailed", {
+    url: () => "https://umami.origa.uwuwu.net/script.js",
+    failure: () => ({ errorText: "net::ERR_ABORTED" }),
+  });
+  emit("requestfailed", {
+    url: () => "http://localhost:1420/public/logo-32.png",
+    failure: () => ({ errorText: "net::ERR_FAILED" }),
+  });
+
+  assert.deepEqual(collector.failedRequests, [
+    "https://umami.origa.uwuwu.net/script.js :: net::ERR_ABORTED",
+  ]);
+});
+
+test("samplerDocId reads the document token and degrades to null", async () => {
+  const sampled = {
+    evaluate: async () => "doc-1",
+  } as unknown as Page;
+  assert.equal(await samplerDocId(sampled), "doc-1");
+
+  const noSampler = {
+    evaluate: async () => null,
+  } as unknown as Page;
+  assert.equal(await samplerDocId(noSampler), null);
+
+  const gone = {
+    evaluate: async () => {
+      throw new Error("Target closed");
+    },
+  } as unknown as Page;
+  assert.equal(await samplerDocId(gone), null);
+});
+
+test("SAMPLER_INIT gives each document a fresh token and stamps readiness", () => {
+  const g = globalThis as unknown as { window?: unknown };
+  const prevWindow = g.window;
+  const prevRandom = Math.random;
+  const randomValues = [0.1, 0.7];
+  let randomCall = 0;
+  Math.random = () => randomValues[randomCall++] ?? 0.5;
+  try {
+    interface Sampler {
+      trackerReadyAt: number | null;
+      docId: string;
+    }
+    const install = () => {
+      const intervals: Array<{ id: number; fn: () => void }> = [];
+      const cleared: number[] = [];
+      let nextId = 1;
+      const windowObj: Record<string, unknown> = {
+        setInterval: (fn: () => void) => {
+          const id = nextId++;
+          intervals.push({ id, fn });
+          return id;
+        },
+        clearInterval: (id: number) => {
+          cleared.push(id);
+        },
+      };
+      g.window = windowObj;
+      SAMPLER_INIT();
+      const sampler = windowObj.__umamiSampler as Sampler;
+      return { windowObj, sampler, intervals, cleared };
+    };
+
+    const first = install();
+    assert.equal(first.sampler.trackerReadyAt, null, "no tracker yet");
+    assert.ok(first.sampler.docId.length > 0, "a token is minted");
+
+    // The tracker appears: the next poll samples readiness on the page clock
+    // and stops polling.
+    first.windowObj.umami = { track: () => {} };
+    first.intervals[0].fn();
+    assert.equal(typeof first.sampler.trackerReadyAt, "number");
+    assert.ok(
+      (first.sampler.trackerReadyAt ?? 0) > 0,
+      "readiness is stamped with performance.now()",
+    );
+    assert.deepEqual(first.cleared, [first.intervals[0].id]);
+
+    // A new document (next navigation) gets a different token.
+    const second = install();
+    assert.notEqual(second.sampler.docId, first.sampler.docId);
+  } finally {
+    g.window = prevWindow;
+    Math.random = prevRandom;
   }
 });
