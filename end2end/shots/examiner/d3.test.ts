@@ -79,8 +79,7 @@ test("askD3 passes an undici dispatcher carrying the caller timeout (#2647)", as
   // here, the numeric propagation by construction in askD3.
   let seenDispatcher: unknown;
   const fetchImpl: typeof fetch = async (_input, init) => {
-    seenDispatcher = (init as { dispatcher?: unknown } | undefined)
-      ?.dispatcher;
+    seenDispatcher = (init as { dispatcher?: unknown } | undefined)?.dispatcher;
     return jsonResponse({
       model: "d3:2b",
       answers: { overlap: { type: "noul", noul: 0.5 } },
