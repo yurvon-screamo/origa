@@ -21,6 +21,9 @@ export class WordsPage extends BasePage {
   readonly phrasesButton: Locator;
   readonly examplesButton: Locator;
   readonly addButton: Locator;
+  // Empty-state CTA (uwuwu#2648): same add drawer + sets catalog link
+  readonly emptyAddButton: Locator;
+  readonly emptySetsButton: Locator;
 
   // Search
   readonly searchInput: Locator;
@@ -76,7 +79,6 @@ export class WordsPage extends BasePage {
   readonly audioDropZone: Locator;
 
   // Word detail (uwuwu#2264 — mobile actions/scales + example translation)
-  readonly wordDetailFsrs: Locator;
   readonly wordDetailFavoriteBtn: Locator;
   readonly wordDetailDeleteBtn: Locator;
   readonly wordDetailMarkKnownBtn: Locator;
@@ -112,6 +114,8 @@ export class WordsPage extends BasePage {
     this.phrasesButton = page.getByTestId("words-phrases-btn");
     this.examplesButton = page.getByTestId("words-examples-btn");
     this.addButton = page.getByTestId("words-add-btn");
+    this.emptyAddButton = page.getByTestId("words-empty-add-btn");
+    this.emptySetsButton = page.getByTestId("words-empty-sets-btn");
 
     // Search
     this.searchInput = page.getByTestId("words-search-input");
@@ -177,7 +181,6 @@ export class WordsPage extends BasePage {
     this.audioDropZone = page.getByTestId("words-audio-drop-zone");
 
     // Word detail (uwuwu#2264)
-    this.wordDetailFsrs = page.getByTestId("word-detail-fsrs");
     this.wordDetailFavoriteBtn = page.getByTestId(
       "word-detail-actions-favorite-btn",
     );
@@ -256,6 +259,14 @@ export class WordsPage extends BasePage {
   async openAddModal(): Promise<void> {
     await this.addButton.click();
     await expect(this.drawer).toBeVisible({ timeout: 5000 });
+  }
+
+  async clickEmptyAddButton(): Promise<void> {
+    await this.emptyAddButton.click();
+  }
+
+  async clickEmptySetsButton(): Promise<void> {
+    await this.emptySetsButton.click();
   }
 
   async enterText(text: string): Promise<void> {
@@ -667,14 +678,13 @@ export class WordsPage extends BasePage {
 
   /**
    * At whatever width the page currently has, the word detail must carry
-   * its scales and actions visibly, with every box inside the viewport
+   * its actions visibly, with every box inside the viewport
    * (the top bar squeezed past the right edge is the known failure mode).
    */
   async expectDetailActionsVisible(): Promise<void> {
     const viewport = this.page.viewportSize();
     expect(viewport, "размер вьюпорта не задан").not.toBeNull();
     const targets: Array<[string, Locator]> = [
-      ["шкалы FSRS", this.wordDetailFsrs],
       ["избранное", this.wordDetailFavoriteBtn],
       ["известно", this.wordDetailMarkKnownBtn],
       ["удаление", this.wordDetailDeleteBtn],

@@ -219,6 +219,127 @@ async fn set_card_toggle_select_dispatches_set_id() {
     );
 }
 
+/// Irodori descriptions already carry the word count ("Слова урока 1
+/// (23 слова)"), so the card's own count is hidden for that type only
+/// (uwuwu#2648, audit #2564 phase 3, slice S4).
+#[wasm_bindgen_test]
+async fn set_card_irodori_hides_word_count() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        let selected: RwSignal<HashSet<String>> = RwSignal::new(HashSet::new());
+        let mut info = sample_set(false);
+        info.set_type = "Irodori".into();
+        info.description = "Слова урока 1".into();
+        info.word_count = Some(23);
+        view! {
+            <SetCard
+                set_info=info
+                known_kanji=HashSet::new()
+                on_import=Callback::new(|_| ())
+                selected_sets=selected
+                on_toggle_select=Callback::new(|_| ())
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let card = wrapper
+        .query_selector("[data-testid=\"sets-card-item\"]")
+        .unwrap()
+        .unwrap();
+    let text = card.text_content().unwrap_or_default();
+    assert!(
+        text.contains("Слова урока 1"),
+        "description must render; got: {text}"
+    );
+    assert!(
+        !text.contains("23"),
+        "Irodori must not show the duplicate code word count; got: {text}"
+    );
+}
+
+/// The JFT badge left every set card, Irodori and other types alike
+/// (uwuwu#2648, audit #2564 phase 3, slice S4).
+#[wasm_bindgen_test]
+async fn set_card_cards_have_no_jft_badge() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        let selected: RwSignal<HashSet<String>> = RwSignal::new(HashSet::new());
+        let mut irodori = sample_set(false);
+        irodori.set_type = "Irodori".into();
+        let mut other = sample_set(false);
+        other.set_id = "set-2".into();
+        view! {
+            <div>
+                <SetCard
+                    set_info=irodori
+                    known_kanji=HashSet::new()
+                    on_import=Callback::new(|_| ())
+                    selected_sets=selected
+                    on_toggle_select=Callback::new(|_| ())
+                />
+                <SetCard
+                    set_info=other
+                    known_kanji=HashSet::new()
+                    on_import=Callback::new(|_| ())
+                    selected_sets=selected
+                    on_toggle_select=Callback::new(|_| ())
+                />
+            </div>
+        }
+        .into_any()
+    });
+    tick().await;
+
+    assert_eq!(
+        wrapper
+            .query_selector_all("[data-testid=\"sets-card-item\"]")
+            .unwrap()
+            .length(),
+        2,
+        "both cards must render"
+    );
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"sets-card-jft-badge\"]")
+            .unwrap()
+            .is_none(),
+        "the JFT badge must not render on any set card (uwuwu#2648)"
+    );
+}
+
+/// Every other set type keeps its code-rendered word count: its
+/// description carries no count (corpus check 16.12.2026: 0 of 692).
+#[wasm_bindgen_test]
+async fn set_card_non_irodori_keeps_word_count() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        let selected: RwSignal<HashSet<String>> = RwSignal::new(HashSet::new());
+        view! {
+            <SetCard
+                set_info=sample_set(false)
+                known_kanji=HashSet::new()
+                on_import=Callback::new(|_| ())
+                selected_sets=selected
+                on_toggle_select=Callback::new(|_| ())
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let card = wrapper
+        .query_selector("[data-testid=\"sets-card-item\"]")
+        .unwrap()
+        .unwrap();
+    let text = card.text_content().unwrap_or_default();
+    assert!(
+        text.contains("42"),
+        "non-Irodori set must keep its word count; got: {text}"
+    );
+}
+
 // ═══════════════════════════════════════════════════════════════════════
 // SetWordItem
 // ═══════════════════════════════════════════════════════════════════════

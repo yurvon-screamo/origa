@@ -12,8 +12,8 @@ use super::related_pattern_list::RelatedPatternList;
 use crate::i18n::use_i18n;
 use crate::repository::HybridUserRepository;
 use crate::ui_components::{
-    CardActionBar, DeleteConfirmModal, FsrsMetrics, FuriganaText, LoadingOverlay, MarkdownText,
-    TabItem, Tabs, Tag, Text, TextSize, TypographyVariant, example_fences_to_paragraphs,
+    CardActionBar, DeleteConfirmModal, FuriganaText, LoadingOverlay, MarkdownText, TabItem, Tabs,
+    Tag, Text, TextSize, TypographyVariant, example_fences_to_paragraphs,
 };
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -279,7 +279,6 @@ pub fn GrammarDetail() -> impl IntoView {
                 {move || {
                     let card = study_card.get()?;
                     let card_id = *card.card_id();
-                    let memory = card.memory().clone();
 
                     let status = CardStatus::from_study_card(&card);
                     let grammar_rule = extract_grammar_rule(&card);
@@ -357,11 +356,6 @@ pub fn GrammarDetail() -> impl IntoView {
                                     {title_stored.get_value()}
                                 </span>
                             </div>
-                            <FsrsMetrics
-                                difficulty=memory.difficulty().map(|d| d.value())
-                                stability=memory.stability().map(|s| s.value())
-                                test_id=Signal::derive(|| "grammar-detail-fsrs".to_string())
-                            />
                             <div data-testid="grammar-detail-actions">
                                 <CardActionBar
                                     tag_variant=Signal::derive(move || status.tag_variant())
@@ -512,11 +506,6 @@ pub fn GrammarDetail() -> impl IntoView {
                                     </Show>
                                 </div>
                                 <div class="grammar-detail-hero-actions">
-                                    <FsrsMetrics
-                                        difficulty=memory.difficulty().map(|d| d.value())
-                                        stability=memory.stability().map(|s| s.value())
-                                        test_id=Signal::derive(|| "grammar-detail-fsrs-mobile".to_string())
-                                    />
                                     <div data-testid="grammar-detail-actions-mobile">
                                         <CardActionBar
                                             tag_variant=Signal::derive(move || status.tag_variant())
@@ -568,7 +557,6 @@ pub fn GrammarDetail() -> impl IntoView {
                             <Show when=move || active_tab_cell.get() == "practice">
                                 <div class="grammar-detail-section">
                                     <div class="grammar-detail-section-card">
-                                        <div class="grammar-detail-section-title">{practice_title}</div>
                                         <Show when=move || !is_desktop.get()>
                                             {move || {
                                                 let rule = grammar_rule?;

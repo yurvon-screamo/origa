@@ -601,6 +601,90 @@ async fn summary_step_title_switches_to_importing_while_import_runs() {
     );
 }
 
+/// The accordion header for a type carries the set count only; the
+/// per-type word count left the header (decision D4, uwuwu#2648) —
+/// totals live in the summary heading and per-set details inside the
+/// expanded accordion.
+#[wasm_bindgen_test]
+async fn summary_step_type_header_has_sets_only_and_words_detail_in_accordion() {
+    use origa::domain::{JapaneseLevel, WellKnownSetMeta};
+
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        let mut state = OnboardingState::new();
+        state.sets_to_import = vec![WellKnownSetMeta {
+            id: "jlpt_n5".into(),
+            set_type: "Jlpt".into(),
+            level: JapaneseLevel::N5,
+            title_ru: "JLPT N5".into(),
+            title_en: "JLPT N5".into(),
+            desc_ru: String::new(),
+            desc_en: String::new(),
+            title_ko: String::new(),
+            desc_ko: String::new(),
+            title_vi: String::new(),
+            desc_vi: String::new(),
+            word_count: 23,
+        }];
+        provide_context(RwSignal::new(state));
+        view! { <SummaryStep test_id="ss2648" /> }.into_any()
+    });
+    tick().await;
+
+    let header = wrapper
+        .query_selector("[data-testid=\"summary-step-accordion-header\"]")
+        .unwrap()
+        .expect("type accordion header must render");
+    let header_text = header.text_content().unwrap_or_default();
+    assert!(
+        header_text.contains("JLPT"),
+        "header names the type; got: {header_text}"
+    );
+    assert!(
+        header_text.contains("1"),
+        "header carries the set count; got: {header_text}"
+    );
+    assert!(
+        !header_text.contains("23"),
+        "header must not carry the per-type word count (D4); got: {header_text}"
+    );
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"summary-step-type-count-Jlpt\"]")
+            .unwrap()
+            .is_some(),
+        "set count cell stays in the header"
+    );
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"summary-step-words-Jlpt\"]")
+            .unwrap()
+            .is_none(),
+        "the removed per-type words cell must not render"
+    );
+
+    let stats = wrapper
+        .query_selector("[data-testid=\"summary-step-stats\"]")
+        .unwrap()
+        .expect("summary heading must render")
+        .text_content()
+        .unwrap_or_default();
+    assert!(
+        stats.contains("23"),
+        "summary heading keeps the total word count; got: {stats}"
+    );
+    let detail_words = wrapper
+        .query_selector("[data-testid=\"summary-step-set-jlpt_n5-words\"]")
+        .unwrap()
+        .expect("per-set word count renders inside the accordion body")
+        .text_content()
+        .unwrap_or_default();
+    assert!(
+        detail_words.contains("23"),
+        "per-set detail keeps its word count; got: {detail_words}"
+    );
+}
+
 #[wasm_bindgen_test]
 async fn import_progress_bar_state_covers_pre_event_window_saving_and_counted_phases() {
     use origa::use_cases::{ImportPhase, ImportProgressEvent};

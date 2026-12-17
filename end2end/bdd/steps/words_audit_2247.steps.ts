@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { When, Then } from "../fixtures";
-import { KanjiPage, WordsPage } from "../../pages";
+import { WordsPage } from "../../pages";
 
 /**
  * Audit uwuwu#2247 (task #2264): the add-words drawer and the word detail
@@ -90,33 +90,24 @@ Then("кнопка анализа активна при заполненном �
   expect(opacity).toBe(1);
 });
 
-Then(
-  "шкалы и действия детали слова видны на мобильной ширине",
-  async ({ page }) => {
-    const wordsPage = new WordsPage(page);
-    await wordsPage.expectDetailActionsVisible();
-  },
-);
+Then("действия детали слова видны на мобильной ширине", async ({ page }) => {
+  const wordsPage = new WordsPage(page);
+  await wordsPage.expectDetailActionsVisible();
+});
 
-Then(
-  "шкалы и действия детали слова видны на десктопной ширине",
-  async ({ page }) => {
-    const wordsPage = new WordsPage(page);
-    await wordsPage.expectDetailActionsVisible();
-  },
-);
+Then("действия детали слова видны на десктопной ширине", async ({ page }) => {
+  const wordsPage = new WordsPage(page);
+  await wordsPage.expectDetailActionsVisible();
+});
 
 When("пользователь расширяет окно до границы 1024px", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
 });
 
-Then(
-  "шкалы и действия детали слова видны на границе 1024px",
-  async ({ page }) => {
-    const wordsPage = new WordsPage(page);
-    await wordsPage.expectDetailActionsVisible();
-  },
-);
+Then("действия детали слова видны на границе 1024px", async ({ page }) => {
+  const wordsPage = new WordsPage(page);
+  await wordsPage.expectDetailActionsVisible();
+});
 
 Then("перевод карточки примера выровнен влево", async ({ page }) => {
   const wordsPage = new WordsPage(page);
@@ -157,11 +148,3 @@ Then("панель записи обработала клик", async ({ page })
 When("пользователь сужает окно до ширины 1023px", async ({ page }) => {
   await page.setViewportSize({ width: 1023, height: 844 });
 });
-
-Then(
-  "мобильная деталь кандзи показывает шкалы героя и прячет верхнюю строку",
-  async ({ page }) => {
-    const kanjiPage = new KanjiPage(page);
-    await kanjiPage.expectMobileDetailHeroScalesOnly();
-  },
-);

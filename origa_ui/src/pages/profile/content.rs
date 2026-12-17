@@ -1,8 +1,8 @@
 use super::{DangerZoneCard, PasswordCard, PersonalDataCard, SettingsCard, legal_card};
-use crate::i18n::{native_language_to_locale, t, use_i18n};
+use crate::i18n::{native_language_to_locale, use_i18n};
 use crate::store::AuthStore;
 use crate::ui_components::{Card, OfflineBundleCard};
-use crate::utils::display_name::{display_name_for, editable_username_for};
+use crate::utils::display_name::editable_username_for;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use leptos_router::hooks::use_navigate;
@@ -49,16 +49,6 @@ pub fn ProfileContent() -> impl IntoView {
         auth_store.user.with(|u: &Option<User>| {
             u.as_ref()
                 .map(|u| editable_username_for(u.username(), u.email()))
-                .unwrap_or_default()
-        })
-    });
-
-    // Displayed name: email when the username is empty, so the breadcrumbs
-    // never render a blank or an opaque relay local part on its own.
-    let user_name = Memo::new(move |_| {
-        auth_store.user.with(|u: &Option<User>| {
-            u.as_ref()
-                .map(|u| display_name_for(u.username(), u.email()))
                 .unwrap_or_default()
         })
     });
@@ -248,12 +238,6 @@ pub fn ProfileContent() -> impl IntoView {
 
     view! {
         <div class="profile-layout" data-testid="profile-content">
-            <div class="profile-breadcrumbs">
-                <span class="profile-breadcrumbs-label">{t!(i18n, home.profile)}</span>
-                <span class="profile-breadcrumbs-separator">"/"</span>
-                <span class="profile-breadcrumbs-current" data-testid="profile-breadcrumbs-current">{move || user_name.get()}</span>
-            </div>
-
             <div class="profile-grid">
                 <div class="profile-col">
                     <Card shadow=Signal::derive(|| true)>

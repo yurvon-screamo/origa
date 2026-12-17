@@ -215,12 +215,6 @@ Then(
   },
 );
 
-Then("метрики FSRS скрыты на мобильном устройстве", async ({ page }) => {
-  await expect(page.getByTestId(/fsrs.*metric/)).not.toBeVisible({
-    timeout: 5_000,
-  });
-});
-
 Then("кнопка отметки скрыта для первой карточки", async ({ page }) => {
   const markBtn = page
     .locator('[data-testid*="card-item"]')

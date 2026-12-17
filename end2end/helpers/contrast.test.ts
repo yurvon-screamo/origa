@@ -11,7 +11,7 @@ describe("contrastRatio", () => {
     );
   });
 
-  it("marks the pale FSRS label on aged paper as unreadable", () => {
+  it("marks a pale label on aged paper as unreadable", () => {
     const ratio = contrastRatio("rgb(154, 149, 144)", "rgb(237, 232, 221)");
     assert.ok(ratio < 4.5, `expected a failing label, got ${ratio}`);
   });
