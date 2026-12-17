@@ -260,6 +260,46 @@ export async function samplerDocId(page: Page): Promise<string | null> {
   }
 }
 
+/**
+ * Page-side read behind {@link pageDiagnostics}, named (not a closure)
+ * so the unit pin can execute the exact production body in node with a
+ * fake `window` — the merge/render side was pinned before, this read
+ * side was not. Must stay self-contained: Playwright serializes it
+ * into the page.
+ */
+export function samplePageState(): {
+  trackerReadyAt: number | null;
+  docId: string | null;
+  lastStartStep: string | null;
+  navigations: string;
+} {
+  const w = window as unknown as {
+    __umamiSampler?: {
+      trackerReadyAt: number | null;
+      docId?: string;
+    };
+  };
+  let dedupKey: string | null;
+  try {
+    dedupKey = window.sessionStorage.getItem("umami_last_start_step");
+  } catch {
+    // Distinguish "key absent" (null) from "storage unreadable".
+    dedupKey = "<unavailable>";
+  }
+  return {
+    trackerReadyAt: w.__umamiSampler?.trackerReadyAt ?? null,
+    docId: w.__umamiSampler?.docId ?? null,
+    lastStartStep: dedupKey,
+    navigations: performance
+      .getEntriesByType("navigation")
+      .map(
+        (entry) =>
+          `${(entry as PerformanceNavigationTiming).type}:${new URL(entry.name).pathname}`,
+      )
+      .join(","),
+  };
+}
+
 /** Page-side diagnostics merged by {@link pageDiagnostics}. */
 export interface UmamiPageDiagnostics {
   events: Array<{ name: string; arrivedAt: number }>;
@@ -267,7 +307,12 @@ export interface UmamiPageDiagnostics {
   docId: string | null;
   /** `performance.now` domain (page clock), null when the tracker never became ready on this document. */
   trackerReadyAt: number | null;
-  /** sessionStorage start-dedup key (`umami_last_start_step`) at read time — the document-handoff witness. */
+  /**
+   * sessionStorage start-dedup key (`umami_last_start_step`) at read
+   * time — the document-handoff witness. Null when the key is absent;
+   * the `"<unavailable>"` sentinel when storage itself could not be
+   * read (the two must not be conflated in forensics).
+   */
   lastStartStep: string | null;
   flusherWarns: string[];
   failedRequests: string[];
@@ -290,33 +335,7 @@ export async function pageDiagnostics(
   let lastStartStep: string | null = null;
   let navigations = "";
   try {
-    const sampled = await page.evaluate(() => {
-      const w = window as unknown as {
-        __umamiSampler?: {
-          trackerReadyAt: number | null;
-          docId?: string;
-        };
-      };
-      let dedupKey: string | null;
-      try {
-        dedupKey = window.sessionStorage.getItem("umami_last_start_step");
-      } catch {
-        // Distinguish "key absent" (null) from "storage unreadable".
-        dedupKey = "<unavailable>";
-      }
-      return {
-        trackerReadyAt: w.__umamiSampler?.trackerReadyAt ?? null,
-        docId: w.__umamiSampler?.docId ?? null,
-        lastStartStep: dedupKey,
-        navigations: performance
-          .getEntriesByType("navigation")
-          .map(
-            (entry) =>
-              `${(entry as PerformanceNavigationTiming).type}:${new URL(entry.name).pathname}`,
-          )
-          .join(","),
-      };
-    });
+    const sampled = await page.evaluate(samplePageState);
     trackerReadyAt = sampled.trackerReadyAt;
     docId = sampled.docId;
     lastStartStep = sampled.lastStartStep;

@@ -251,6 +251,34 @@ fn onboarding_complete_queues_with_locale_and_device_props() {
         ["onboarding_complete"],
         "the finish entry must queue onboarding_complete exactly once"
     );
+
+    // The name promises properties too: the queued entry's data must
+    // carry the locale passed in and a device classification — the
+    // funnel slices by both (ADR-054 §5.1), so a dropped prop must
+    // fail here, not only in e2e.
+    let pending_value =
+        js_sys::Reflect::get(&window, &wasm_bindgen::JsValue::from_str("__umami_pending"))
+            .expect("pending queue installed");
+    let pending: js_sys::Array = pending_value.dyn_into().expect("pending queue is an array");
+    assert_eq!(pending.length(), 1, "exactly one queued entry");
+    let data = js_sys::Reflect::get(&pending.get(0), &wasm_bindgen::JsValue::from_str("data"))
+        .expect("queued data");
+    let locale = js_sys::Reflect::get(&data, &wasm_bindgen::JsValue::from_str("locale"))
+        .expect("queued locale prop")
+        .as_string()
+        .expect("queued locale is a string");
+    assert_eq!(
+        locale, "ru",
+        "the locale passed to the helper must be queued"
+    );
+    let device = js_sys::Reflect::get(&data, &wasm_bindgen::JsValue::from_str("device"))
+        .expect("queued device prop")
+        .as_string()
+        .expect("queued device is a string");
+    assert!(
+        !device.is_empty(),
+        "the device classification prop must be queued non-empty"
+    );
     reset_umami_globals(&window);
 }
 

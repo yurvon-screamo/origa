@@ -10,6 +10,7 @@ import {
   UmamiWaitTimeoutError,
   type UmamiEventCollector,
 } from "./analytics.ts";
+import { samplePageState } from "./umami-wait.ts";
 
 /**
  * Pins for the event-driven waiter of task #2594 S0: the route handler
@@ -265,4 +266,46 @@ test("formatUmamiDiagnostics renders stamps, warns and the never-ready marker", 
   assert.ok(ready.includes("trackerReadyAt=1235"), ready);
   assert.ok(ready.includes("docId=null"), ready);
   assert.ok(ready.includes("dedupLastStart=null"), ready);
+});
+
+test("samplePageState reads doc token, readiness and dedup key from the page globals", () => {
+  interface FakeGlobals {
+    window?: unknown;
+    performance?: unknown;
+  }
+  const g = globalThis as FakeGlobals;
+  const prevWindow = g.window;
+  const prevPerformance = g.performance;
+  g.performance = {
+    getEntriesByType: () => [
+      { type: "navigate", name: "http://localhost:2347/onboarding" },
+    ],
+  };
+  try {
+    g.window = {
+      __umamiSampler: { trackerReadyAt: 42.5, docId: "doc-1" },
+      sessionStorage: { getItem: () => "intro" },
+    };
+    const sampled = samplePageState();
+    assert.equal(sampled.docId, "doc-1");
+    assert.equal(sampled.trackerReadyAt, 42.5);
+    assert.equal(sampled.lastStartStep, "intro");
+    assert.equal(sampled.navigations, "navigate:/onboarding");
+
+    // Storage unreadable must not masquerade as "key absent" (null).
+    g.window = {
+      __umamiSampler: { trackerReadyAt: null },
+      sessionStorage: {
+        getItem: () => {
+          throw new Error("denied");
+        },
+      },
+    };
+    const denied = samplePageState();
+    assert.equal(denied.lastStartStep, "<unavailable>");
+    assert.equal(denied.docId, null);
+  } finally {
+    g.window = prevWindow;
+    g.performance = prevPerformance;
+  }
 });
