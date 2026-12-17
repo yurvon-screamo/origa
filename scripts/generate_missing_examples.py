@@ -15,6 +15,7 @@ algorithmic checks only (ja language, word present, length, sentence end).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -22,7 +23,6 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import requests
 from _cdn_corpus import corpus_dir
 
 REPO = Path(__file__).resolve().parent.parent
@@ -39,6 +39,24 @@ def atomic_write(path: Path, payload: str) -> None:
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(payload, encoding="utf-8")
     os.replace(tmp, path)
+
+
+def index_self_hash(index: dict) -> str:
+    """Content hash of the examples index, mirroring build_examples.py:
+    sha256 of the canonical rendering (sorted keys, compact separators)
+    with ``h`` blanked out."""
+    body = json.dumps(
+        {
+            "v": index["v"],
+            "h": "",
+            "words": index["words"],
+            "s": index["s"],
+        },
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()
 
 
 def word_offsets(ja: str, word: str) -> tuple[int, int]:
@@ -103,6 +121,10 @@ def detect_language(text: str) -> str:
 
 
 def call_chat(system: str, user: str, temperature: float = 0.0) -> str:
+    # Lazy import: keeps the module importable (and unit-testable) in
+    # environments without the HTTP client; only generation needs it.
+    import requests
+
     r = requests.post(
         TR_URL,
         json={
@@ -244,6 +266,10 @@ def main() -> int:
 
     index["words"] = dict(sorted(words.items()))
     index["s"] = len(all_rows)
+    # The index is self-hashed (build_examples.py recipe: sha256 of the
+    # body rendered with h=""); patching words/s without recomputing h
+    # ships an index whose own hash no longer matches its content.
+    index["h"] = index_self_hash(index)
     atomic_write(
         INDEX,
         json.dumps(index, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
