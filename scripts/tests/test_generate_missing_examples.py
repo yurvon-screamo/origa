@@ -88,6 +88,32 @@ def test_write_corpus_groups_by_sid_range_and_rehashes(tmp_path):
     assert written["s"] == len(rows)
 
 
+def test_main_fails_when_llm_unavailable(tmp_path, monkeypatch):
+    # A run whose every generation attempt fails must exit nonzero —
+    # exit 0 with "generated sentences: 0" is a false green (the corpus
+    # is rewritten byte-identical, so nothing downstream notices).
+    corpus = tmp_path / "cdn"
+    (corpus / "well_known_set").mkdir(parents=True)
+    (corpus / "well_known_set" / "n5.json").write_text(
+        json.dumps({"words": ["語彙"], "level": "N5"}), encoding="utf-8"
+    )
+    data_dir = corpus / "examples" / "data"
+    data_dir.mkdir(parents=True)
+    index_path = corpus / "examples" / "index.json"
+    index_path.write_text(
+        json.dumps({"v": 1, "h": "", "words": {}, "s": 0}), encoding="utf-8"
+    )
+    monkeypatch.setenv("ORIGA_CDN_DIR", str(corpus))
+    monkeypatch.setattr(gen, "DATA", data_dir)
+    monkeypatch.setattr(gen, "INDEX", index_path)
+
+    def boom(*args, **kwargs):
+        raise ConnectionError("tr600k down")
+
+    monkeypatch.setattr(gen, "call_chat", boom)
+    assert gen.main() == 1
+
+
 def test_write_corpus_removes_stale_chunk_files(tmp_path):
     data_dir = tmp_path / "data"
     data_dir.mkdir()

@@ -277,6 +277,16 @@ def main() -> int:
     filled = sum(1 for w in holes if words.get(w, {}).get("refs"))
     print(f"generated sentences: {len(generated)} (words filled: {filled})", flush=True)
     print(f"total sentences now: {len(all_rows)}", flush=True)
+    if holes and not generated:
+        # Per-word LLM failures are swallowed above by design; a run that
+        # covered nothing must not report success — the corpus was
+        # rewritten byte-identical, so exit 0 would be a false green.
+        print(
+            f"error: {len(holes)} uncovered words, 0 sentences generated "
+            "(LLM/translator unavailable?)",
+            file=sys.stderr,
+        )
+        return 1
     return 0
 
 
