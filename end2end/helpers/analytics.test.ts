@@ -379,6 +379,32 @@ test("samplerDocId reads the document token and degrades to null", async () => {
   assert.equal(await samplerDocId(gone), null);
 });
 
+test("samplerDocId passes the production readSamplerDocId body to evaluate", async () => {
+  // The linkage pin reviewers noted as held only by the live scenario:
+  // the fake page EXECUTES whatever function samplerDocId hands to
+  // evaluate, against a stubbed page global — a stub constant in place
+  // of the real body fails both the identity and the value asserts.
+  interface FakeGlobals {
+    window?: unknown;
+  }
+  const g = globalThis as FakeGlobals;
+  const prevWindow = g.window;
+  let passedFn: unknown = null;
+  const page = {
+    evaluate: async (fn: () => string | null) => {
+      passedFn = fn;
+      return fn();
+    },
+  } as unknown as Page;
+  try {
+    g.window = { __umamiSampler: { docId: "doc-link" } };
+    assert.equal(await samplerDocId(page), "doc-link");
+    assert.equal(passedFn, readSamplerDocId);
+  } finally {
+    g.window = prevWindow;
+  }
+});
+
 test("SAMPLER_INIT gives each document a fresh token and stamps readiness", () => {
   const g = globalThis as unknown as { window?: unknown };
   const prevWindow = g.window;
