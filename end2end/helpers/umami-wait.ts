@@ -241,13 +241,6 @@ export const SAMPLER_INIT = (): void => {
 };
 
 /**
- * The sampler's per-document token, or null when this document predates
- * the collector (no init script ran in it). The telemetry Given reads
- * it before/after its restart navigation: a changed token proves the
- * document was actually replaced; an unchanged token fails the Given
- * with diagnostics instead of retrying.
- */
-/**
  * Page-side body behind {@link samplerDocId}, named so the unit pin
  * executes the exact production body in node with a fake `window`
  * (the no-sampler → null branch included). Must stay self-contained:
@@ -260,6 +253,14 @@ export function readSamplerDocId(): string | null {
   return w.__umamiSampler?.docId ?? null;
 }
 
+/**
+ * The sampler's per-document token, or null when this document predates
+ * the collector (no init script ran in it) or the page is gone. The
+ * telemetry Given reads it before/after its restart navigation: a
+ * changed token proves the document was actually replaced; an
+ * unchanged token fails the Given with diagnostics instead of
+ * retrying.
+ */
 export async function samplerDocId(page: Page): Promise<string | null> {
   try {
     return await page.evaluate(readSamplerDocId);
