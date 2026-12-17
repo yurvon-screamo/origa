@@ -20,11 +20,9 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen_test::*;
 
 use crate::ui_components::{
-    AudioPlayer, Avatar, AvatarSize, Button, ButtonSize, ButtonVariant, Card,
-    ChartLine, Checkbox, DeleteButton, Divider, DividerVariant, FavoriteButton,
-    FilterTag, Logo, LogoSize, MultiLineChart, Tag,
-
-    TagVariant,
+    AudioPlayer, Avatar, AvatarSize, Button, ButtonSize, ButtonVariant, Card, ChartLine, Checkbox,
+    DeleteButton, Divider, DividerVariant, FavoriteButton, FilterTag, Logo, LogoSize,
+    MultiLineChart, Tag, TagVariant,
 };
 
 use crate::test_support::{create_wrapper, mount_to_wrapper};
