@@ -117,6 +117,27 @@ def test_default_retry_schedule_is_pinned():
     assert wrapper.DEFAULT_DELAYS == (20, 60, 150, 240)
 
 
+def test_default_delays_reach_time_sleep_in_order(tmp_path: Path, monkeypatch):
+    """The pinned pauses are actually slept, in order, between attempts.
+
+    Pinning the constant alone leaves the path green under `delay = 0` or
+    a dropped `time.sleep` -- five instant attempts. Recording the sleep
+    calls closes that path.
+    """
+    slept: list[float] = []
+    monkeypatch.setattr(wrapper.time, "sleep", slept.append)
+    counter = tmp_path / "runs.txt"
+    fake = tmp_path / "fake_docker.py"
+    fake.write_text(_FAKE_PULL, encoding="utf-8")
+    code = wrapper.pull_with_retries(
+        "alpine:3.24",
+        out=sys.stdout,
+        pull_command=[sys.executable, str(fake), "transient-always", str(counter)],
+    )
+    assert code != 0
+    assert slept == [20, 60, 150, 240]
+
+
 def test_single_delay_reused_past_delays_tuple(tmp_path: Path):
     """delays=(0,) must not raise IndexError on later retry pauses."""
     code, runs = _run_fake_pull(tmp_path, "transient-always", delays=(0,))
@@ -213,19 +234,25 @@ def test_each_pulling_job_prepulls_before_its_consumer_fail_closed():
         )
 
 
+def _run_without_comments(step: dict) -> str:
+    """Step run text with comment lines removed (decoys cannot satisfy pins)."""
+    return "\n".join(
+        line
+        for line in str(step.get("run") or "").splitlines()
+        if not line.lstrip().startswith("#")
+    )
+
+
 def test_busybox_and_python_prepulls_use_the_dockerfile_alpine_pin():
     """Both Alpine consumers derive the tag from the Dockerfile, guarded."""
-    busybox_run = str(
-        _steps("busybox-tests")[
-            _step_index("busybox-tests", "docker_pull_retry.py -- ")
-        ].get("run")
-    )
-    assert '"$ALPINE_IMAGE"' in busybox_run
-    python_run = str(
-        _steps("python-tests")[
-            _step_index("python-tests", "docker_pull_retry.py -- ")
-        ].get("run")
-    )
+    busybox_step = _steps("busybox-tests")[
+        _step_index("busybox-tests", "docker_pull_retry.py -- ")
+    ]
+    assert '"$ALPINE_IMAGE"' in _run_without_comments(busybox_step)
+    python_step = _steps("python-tests")[
+        _step_index("python-tests", "docker_pull_retry.py -- ")
+    ]
+    python_run = _run_without_comments(python_step)
     assert "origa_ui/Dockerfile" in python_run, (
         "python pre-pull must derive the pin from the Dockerfile"
     )

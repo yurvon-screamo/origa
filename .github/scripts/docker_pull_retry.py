@@ -22,9 +22,11 @@ instance failure), so the pre-pull's pauses ride out the throttle
 window and the action's pull lands after it clears. That action pull,
 the buildx bootstrap pull behind it and the FROM pulls inside the
 build stay uncovered by this wrapper -- the login step is their
-protection. The pauses ride out short throttle windows (attempts 2->3
-of the instance were 8 minutes apart); they do not cure a long abuse
-window -- that residual stays a manual `gh run rerun --failed`.
+protection. The pause budget before the fifth attempt is 470s plus the
+attempt durations: a throttle window shorter than that budget is ridden
+out, a longer one is not -- that residual stays a manual
+`gh run rerun --failed`. (The instance's attempts 2->3 gap was 8m34s,
+an upper bound on its window, not proof this budget covers it.)
 
 Usage:
     python3 <this script> -- <image> [<image>...]
@@ -162,7 +164,9 @@ VERBATIM_SNIPPETS = [
     "incorrect username or password",
     "failed to fetch oauth token: unexpected status from POST request to "
     "https://auth.docker.io/token: 429 Too Many Requests",
-    "alpine:3.24: unauthorized: incorrect username or password",
+    "docker: Error response from daemon: Head "
+    '"https://registry-1.docker.io/v2/library/alpine/manifests/3.24": '
+    "unauthorized: incorrect username or password",
     "Error response from daemon: error from registry: failed to resolve "
     'reference "docker.io/moby/buildkit:buildx-stable-1": failed to authorize: '
     "failed to fetch oauth token: unexpected status from POST request to "
