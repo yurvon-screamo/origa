@@ -15,7 +15,6 @@ algorithmic checks only (ja language, word present, length, sentence end).
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -23,7 +22,9 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import requests
 from _cdn_corpus import corpus_dir
+from build_examples import CHUNK_SIZE, index_self_hash
 
 REPO = Path(__file__).resolve().parent.parent
 DATA = corpus_dir() / "examples" / "data"
@@ -41,22 +42,41 @@ def atomic_write(path: Path, payload: str) -> None:
     os.replace(tmp, path)
 
 
-def index_self_hash(index: dict) -> str:
-    """Content hash of the examples index, mirroring build_examples.py:
-    sha256 of the canonical rendering (sorted keys, compact separators)
-    with ``h`` blanked out."""
-    body = json.dumps(
-        {
-            "v": index["v"],
-            "h": "",
-            "words": index["words"],
-            "s": index["s"],
-        },
-        ensure_ascii=False,
-        sort_keys=True,
-        separators=(",", ":"),
+def write_corpus(
+    data_dir: Path, index_path: Path, all_rows: list[dict], index: dict
+) -> None:
+    """Rewrite chunks + index after generation appended rows.
+
+    Chunks are grouped by sid range (``row["i"] // CHUNK_SIZE``), mirroring
+    build_examples.py: the client locates a row in file ``sid // 1000``, so
+    slicing the flat row list by position would strand rows in wrong files
+    whenever the sid space has gaps (dedup holes). Rows are sorted by ``i``
+    inside each chunk; chunk files no row maps to are removed (the builder
+    wipes stale chunks the same way). The index gets ``s`` = row count and
+    a recomputed self-hash via the shared build_examples recipe.
+    """
+    chunks_map: dict[int, list[dict]] = {}
+    for row in all_rows:
+        chunks_map.setdefault(row["i"] // CHUNK_SIZE, []).append(row)
+    for stale in data_dir.glob("s*.json"):
+        try:
+            cn = int(stale.stem[1:])
+        except ValueError:
+            continue
+        if cn not in chunks_map:
+            stale.unlink()
+    for cn in sorted(chunks_map):
+        chunk = sorted(chunks_map[cn], key=lambda r: r["i"])
+        atomic_write(
+            data_dir / f"s{cn:04d}.json",
+            json.dumps(chunk, ensure_ascii=False, separators=(",", ":")),
+        )
+    index["s"] = len(all_rows)
+    index["h"] = index_self_hash(index)
+    atomic_write(
+        index_path,
+        json.dumps(index, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
     )
-    return hashlib.sha256(body.encode("utf-8")).hexdigest()
 
 
 def word_offsets(ja: str, word: str) -> tuple[int, int]:
@@ -121,10 +141,6 @@ def detect_language(text: str) -> str:
 
 
 def call_chat(system: str, user: str, temperature: float = 0.0) -> str:
-    # Lazy import: keeps the module importable (and unit-testable) in
-    # environments without the HTTP client; only generation needs it.
-    import requests
-
     r = requests.post(
         TR_URL,
         json={
@@ -252,28 +268,12 @@ def main() -> int:
                 next_sid += 1
             words[word] = {"refs": refs}
 
-    # append to chunks (1000 rows per chunk, matching build_examples.py)
     all_rows = []
     for part in rows_by_file.values():
         all_rows.extend(part)
     all_rows.extend(generated)
-    chunks = [all_rows[i : i + 1000] for i in range(0, len(all_rows), 1000)]
-    for idx, chunk in enumerate(chunks):
-        atomic_write(
-            DATA / f"s{idx:04d}.json",
-            json.dumps(chunk, ensure_ascii=False, separators=(",", ":")),
-        )
-
     index["words"] = dict(sorted(words.items()))
-    index["s"] = len(all_rows)
-    # The index is self-hashed (build_examples.py recipe: sha256 of the
-    # body rendered with h=""); patching words/s without recomputing h
-    # ships an index whose own hash no longer matches its content.
-    index["h"] = index_self_hash(index)
-    atomic_write(
-        INDEX,
-        json.dumps(index, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
-    )
+    write_corpus(DATA, INDEX, all_rows, index)
     filled = sum(1 for w in holes if words.get(w, {}).get("refs"))
     print(f"generated sentences: {len(generated)} (words filled: {filled})", flush=True)
     print(f"total sentences now: {len(all_rows)}", flush=True)
