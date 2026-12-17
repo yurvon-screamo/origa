@@ -33,8 +33,7 @@
     "typescript-eslint": "^8.75.0"
   },
   "dependencies": {
-    "dotenv": "^17.4.2",
-    "undici": "^8.14.1"
+    "dotenv": "^17.4.2"
   },
   "engines": {
     "node": ">=22.18"
