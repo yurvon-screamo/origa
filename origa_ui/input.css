@@ -2491,8 +2491,8 @@ rt {
   overflow: hidden;
 }
 
-/* On mobile, narrow the writing section (including its border-top line)
-   so the practice area doesn't stretch edge-to-edge of the card. */
+/* On mobile, narrow the writing section so the practice area
+   doesn't stretch edge-to-edge of the card. */
 @media (max-width: 639px) {
   .kanji-writing-section {
     width: 92%;
