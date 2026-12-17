@@ -176,12 +176,14 @@ pub fn TodayOverviewCard(
                             </Show>
                         </div>
                         <span class="status-label">{t!(i18n, home.new_status)}</span>
+                        <Show when={move || new_count.get() > 0}>
                         <div class="status-progress">
                             <div
                                 class="status-progress-fill"
                                 style=move || format!("width: {}", progress_pct(new_count.get()))
                             ></div>
                         </div>
+                        </Show>
                     </div>
 
                     <div class="status-card status-card--learned">
@@ -197,12 +199,14 @@ pub fn TodayOverviewCard(
                             </Show>
                         </div>
                         <span class="status-label">{t!(i18n, home.learned_status)}</span>
+                        <Show when={move || learned_count.get() > 0}>
                         <div class="status-progress">
                             <div
                                 class="status-progress-fill"
                                 style=move || format!("width: {}", progress_pct(learned_count.get()))
                             ></div>
                         </div>
+                        </Show>
                     </div>
 
                     <div class="status-card status-card--in-progress">
@@ -221,12 +225,14 @@ pub fn TodayOverviewCard(
                             </Show>
                         </div>
                         <span class="status-label">{t!(i18n, home.in_progress_status)}</span>
+                        <Show when={move || in_progress_count.get() > 0}>
                         <div class="status-progress">
                             <div
                                 class="status-progress-fill"
                                 style=move || format!("width: {}", progress_pct(in_progress_count.get()))
                             ></div>
                         </div>
+                        </Show>
                     </div>
 
                     <div class="status-card status-card--difficult">
@@ -245,12 +251,14 @@ pub fn TodayOverviewCard(
                             </Show>
                         </div>
                         <span class="status-label">{t!(i18n, home.difficult_status)}</span>
+                        <Show when={move || difficult_count.get() > 0}>
                         <div class="status-progress">
                             <div
                                 class="status-progress-fill"
                                 style=move || format!("width: {}", progress_pct(difficult_count.get()))
                             ></div>
                         </div>
+                        </Show>
                     </div>
                 </div>
             </div>

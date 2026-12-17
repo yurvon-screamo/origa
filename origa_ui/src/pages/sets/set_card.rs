@@ -75,16 +75,10 @@ pub fn SetCard(
             </div>
             <div class="flex items-center justify-between mt-auto gap-2 flex-wrap">
                 <div class="flex items-center gap-2 min-w-0 flex-wrap">
-                    <Text size=Signal::derive(|| TextSize::Small) variant=Signal::derive(|| TypographyVariant::Muted)>
-                        {word_count.map(|c| format_word_count(i18n, c)).unwrap_or_default()}
-                    </Text>
-                    <Show when=move || is_irodori>
-                        <Tag
-                            variant=Signal::derive(|| TagVariant::Default)
-                            test_id=Signal::derive(|| "sets-card-jft-badge".to_string())
-                        >
-                            {t!(i18n, sets.jft_badge)}
-                        </Tag>
+                    <Show when=move || !is_irodori>
+                        <Text size=Signal::derive(|| TextSize::Small) variant=Signal::derive(|| TypographyVariant::Muted)>
+                            {word_count.map(|c| format_word_count(i18n, c)).unwrap_or_default()}
+                        </Text>
                     </Show>
                 </div>
                 <Show when=move || is_imported>

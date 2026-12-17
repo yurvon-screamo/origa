@@ -1,17 +1,22 @@
 use super::super::shared::{
-    CardListExtras, CardListViewConfig, ListGrouping, ListPage, card_list_view,
+    CardListExtras, CardListViewConfig, EmptyStateCta, ListGrouping, ListPage, card_list_view,
     create_card_list_context, vocabulary_search_matcher,
 };
 use super::vocabulary_card_item::VocabularyCardItem;
-use crate::i18n::{td_string, use_i18n};
+use crate::i18n::{t, td_string, use_i18n};
 use crate::repository::HybridUserRepository;
 use crate::store::AuthStore;
+use crate::ui_components::{Button, ButtonVariant};
 use leptos::prelude::*;
 use leptos_router::hooks::use_navigate;
 use origa::domain::Card;
+use std::sync::Arc;
 
 #[component]
-pub fn WordsContent(refresh_trigger: RwSignal<u32>) -> impl IntoView {
+pub fn WordsContent(
+    refresh_trigger: RwSignal<u32>,
+    add_modal_open: RwSignal<bool>,
+) -> impl IntoView {
     let i18n = use_i18n();
     let repository =
         use_context::<HybridUserRepository>().expect("repository context not provided");
@@ -36,6 +41,35 @@ pub fn WordsContent(refresh_trigger: RwSignal<u32>) -> impl IntoView {
     // (the dead-link bug: tap/click on a word card did nothing).
     let navigate = StoredValue::new(use_navigate());
 
+    // Empty-list CTA (uwuwu#2648): the add button opens the same drawer
+    // the header "+" opens (shared signal from the composition), the
+    // link goes to the set catalog. Rendered only in the empty block.
+    let empty_state_cta: EmptyStateCta = Arc::new(move || {
+        view! {
+            <div class="flex flex-wrap gap-2 mt-4">
+                <Button
+                    variant=ButtonVariant::Olive
+                    test_id="words-empty-add-btn"
+                    on_click=Callback::new(move |_: leptos::ev::MouseEvent| {
+                        add_modal_open.set(true);
+                    })
+                >
+                    {t!(i18n, words.add_words)}
+                </Button>
+                <Button
+                    variant=ButtonVariant::Ghost
+                    test_id="words-empty-sets-btn"
+                    on_click=Callback::new(move |_: leptos::ev::MouseEvent| {
+                        navigate.get_value()("/sets", Default::default());
+                    })
+                >
+                    {t!(i18n, words.decks)}
+                </Button>
+            </div>
+        }
+        .into_any()
+    });
+
     let ctx_for_render = ctx.clone();
     let empty_message =
         Signal::derive(move || td_string!(i18n.get_locale(), words.words_not_found).to_string());
@@ -54,6 +88,7 @@ pub fn WordsContent(refresh_trigger: RwSignal<u32>) -> impl IntoView {
         config,
         CardListExtras {
             search_match: Some(vocabulary_search_matcher(furigana_ready)),
+            empty_state_cta: Some(empty_state_cta),
             ..CardListExtras::default()
         },
         move |card| {

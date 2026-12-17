@@ -95,7 +95,7 @@ async fn example_card_item_without_store_renders_skeleton_and_status() {
         skeleton.is_ok_and(|sk| sk.is_some()),
         "missing sentence must render the loading skeleton"
     );
-    // The status tag and FSRS metrics render regardless
+    // The status tag renders regardless
     assert!(
         item.query_selector(".tag").is_ok_and(|t| t.is_some()),
         "status tag must render"

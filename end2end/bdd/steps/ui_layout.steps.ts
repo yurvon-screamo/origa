@@ -198,32 +198,19 @@ Then("колонки строки импорта разделены и выро�
     rows.length,
     "summary shows the four selected sources",
   ).toBeGreaterThan(3);
-  const visible = rows.filter((row) => Number.isFinite(row.wordsRight));
+  const visible = rows.filter((row) => Number.isFinite(row.countRight));
   expect(visible.length).toBeGreaterThan(3);
-  const rights = visible.map((row) => row.wordsRight);
+  const rights = visible.map((row) => row.countRight);
   expect(
     Math.max(...rights) - Math.min(...rights),
-    "words column shares its right edge",
+    "set-count column shares its right edge",
   ).toBeLessThanOrEqual(1);
   for (const row of visible) {
     expect(
       row.nameToCountGap,
-      `gap between name and counts in ${row.name}`,
+      `gap between name and count in ${row.name}`,
     ).toBeGreaterThanOrEqual(8);
-    expect(
-      row.countToWordsGap,
-      `gap between counters in ${row.name}`,
-    ).toBeGreaterThanOrEqual(8);
-    // The set count and the word count are one right-aligned group: the
-    // old layout put the set count next to the name (gap in the hundreds).
-    expect(
-      row.countToWordsGap,
-      `counters stay in one right group in ${row.name}`,
-    ).toBeLessThanOrEqual(16);
     expect(row.countLines, `set count stays on one line in ${row.name}`).toBe(
-      1,
-    );
-    expect(row.wordLines, `word count stays on one line in ${row.name}`).toBe(
       1,
     );
   }

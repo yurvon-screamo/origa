@@ -23,13 +23,8 @@ pub fn SettingsCard(#[prop(optional, into)] test_id: Signal<String>) -> impl Int
                             <span>{t!(i18n, profile.version)}</span>
                             <span class="font-mono">{version::VERSION}</span>
                         </div>
-                        <div class="flex gap-2">
-                            <span>{t!(i18n, profile.commit)}</span>
-                            <span class="font-mono min-w-0 truncate">{version::COMMIT}</span>
-                        </div>
-                        <div class="flex gap-2">
-                            <span>{t!(i18n, profile.build_date)}</span>
-                            <span class="font-mono">{version::BUILD_DATE}</span>
+                        <div class="font-mono text-xs min-w-0 truncate" data-testid="profile-build-info">
+                            {t!(i18n, profile.commit)} {version::COMMIT}{" · "}{t!(i18n, profile.build_date)} {version::BUILD_DATE}
                         </div>
                     </div>
                 </div>

@@ -645,7 +645,6 @@
     "filter_new_sets": "New",
     "cancel_selection": "Cancel selection",
     "imported_tag": "Imported",
-    "jft_badge": "JFT-Basic / SSW prep",
     "level_label": "Level {}",
     "import_success": "Successfully created {cards}",
     "import_partial": "Created {cards}, skipped {skipped} (already present)",
@@ -687,16 +686,14 @@
     "rating_hard": "Hard",
     "rating_again": "Again",
     "card_info": "Rev: {} | Diff: {} | Stab: {}",
-    "fsrs_next_review": "Next review",
-    "fsrs_difficulty": "Difficulty",
-    "fsrs_stability": "Stability",
-    "fsrs_difficulty_short": "D",
-    "fsrs_stability_short": "S",
     "radicals_label": "Radicals: {}",
     "examples_label": "Examples: {}",
     "user_not_found": "User not found",
     "user_load_error": "Error loading user: {}",
-    "load_more": "Show more ({})"
+    "load_more": "Show more ({})",
+    "status_group_label": "Status",
+    "level_group_label": "Level",
+    "type_group_label": "Type"
   },
   "phrases": {
     "not_found": "No phrases found",

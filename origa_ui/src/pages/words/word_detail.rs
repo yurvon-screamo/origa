@@ -17,8 +17,8 @@ use crate::pages::shared::{
 };
 use crate::repository::HybridUserRepository;
 use crate::ui_components::{
-    AudioButtons, CardActionBar, DeleteConfirmModal, FsrsMetrics, FuriganaText, Text, TextSize,
-    TranslatorText, TypographyVariant, WordTranslations,
+    AudioButtons, CardActionBar, DeleteConfirmModal, FuriganaText, Text, TextSize, TranslatorText,
+    TypographyVariant, WordTranslations,
 };
 use origa::domain::{Card as DomainCard, NativeLanguage, StudyCard, User};
 use origa::traits::UserRepository;
@@ -204,15 +204,9 @@ pub fn WordDetail() -> impl IntoView {
                 <Show when=move || study_card.get().is_some()>
                     {move || {
                         let card = study_card.get().expect("checked by Show");
-                        let memory = card.memory().clone();
                         let status = CardStatus::from_study_card(&card);
                         let card_id = *card.card_id();
                         view! {
-                            <FsrsMetrics
-                                difficulty=memory.difficulty().map(|d| d.value())
-                                stability=memory.stability().map(|s| s.value())
-                                test_id=Signal::derive(|| "word-detail-fsrs".to_string())
-                            />
                             <CardActionBar
                                 tag_variant=Signal::derive(move || status.tag_variant())
                                 tag_label=Signal::derive(move || status.label(&i18n))

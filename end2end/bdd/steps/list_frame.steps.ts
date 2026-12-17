@@ -1,6 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-import { contrastRatio } from "../../helpers/contrast";
 import { Then, When } from "../fixtures";
 
 async function tokenRgb(page: Page, token: string): Promise<string> {
@@ -18,19 +17,6 @@ async function firstCard(page: Page, testId: string): Promise<Locator> {
   const card = page.getByTestId(testId).first();
   await expect(card).toBeVisible({ timeout: 30_000 });
   return card;
-}
-
-function cardInk(card: Locator) {
-  return card.evaluate((el) => {
-    const label = el.querySelector(".fsrs-label");
-    const bar = el.querySelector(".fsrs-bar");
-    if (!label || !bar) throw new Error("card has no FSRS metrics");
-    return {
-      background: getComputedStyle(el).backgroundColor,
-      label: getComputedStyle(label).color,
-      track: getComputedStyle(bar).backgroundColor,
-    };
-  });
 }
 
 async function hoverCard(page: Page, testId: string): Promise<void> {
@@ -94,36 +80,6 @@ Then(
     expect(geometry.transition).toContain("top");
   },
 );
-
-async function expectReadableScales(card: Locator): Promise<void> {
-  await expect
-    .poll(
-      async () => {
-        const ink = await cardInk(card);
-        return contrastRatio(ink.label, ink.background);
-      },
-      { message: "FSRS label must stay readable against the card background" },
-    )
-    .toBeGreaterThanOrEqual(4.5);
-  await expect
-    .poll(async () => {
-      const ink = await cardInk(card);
-      return ink.track !== ink.background;
-    })
-    .toBe(true);
-}
-
-Then("метки шкал карточки грамматики контрастны фону", async ({ page }) => {
-  await expectReadableScales(await firstCard(page, "grammar-card-item"));
-});
-
-Then("метки шкал карточки кандзи контрастны фону", async ({ page }) => {
-  await expectReadableScales(await firstCard(page, "kanji-card-item"));
-});
-
-Then("метки шкал карточки счётчика контрастны фону", async ({ page }) => {
-  await expectReadableScales(await firstCard(page, "counter-card-item"));
-});
 
 async function expectInnerBoxInside(
   page: Page,

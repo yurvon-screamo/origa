@@ -213,6 +213,11 @@ pub fn SetsContent() -> impl IntoView {
                         test_id="sets-search-input"
                     />
 
+                    <div>
+                        <Text size=TextSize::Small variant=TypographyVariant::Muted>
+                            {move || i18n.get_keys().shared().level_group_label().inner().to_string()}
+                        </Text>
+                    </div>
                     <div class="flex flex-wrap gap-2 sets-filter-row" data-testid="sets-level-filters">
                         <FilterTag
                             label=LevelFilter::All.label(&i18n)
@@ -264,6 +269,11 @@ pub fn SetsContent() -> impl IntoView {
                         />
                     </div>
 
+                    <div>
+                        <Text size=TextSize::Small variant=TypographyVariant::Muted>
+                            {move || i18n.get_keys().shared().type_group_label().inner().to_string()}
+                        </Text>
+                    </div>
                     <div class="flex flex-wrap gap-2 sets-filter-row" data-testid="sets-type-filters">
                         <FilterTag
                             label=i18n.get_keys_untracked().sets().all_types().inner().to_string()
@@ -298,6 +308,11 @@ pub fn SetsContent() -> impl IntoView {
                         />
                     </div>
 
+                    <div>
+                        <Text size=TextSize::Small variant=TypographyVariant::Muted>
+                            {move || i18n.get_keys().shared().status_group_label().inner().to_string()}
+                        </Text>
+                    </div>
                     <div class="flex flex-wrap gap-2 sets-filter-row" data-testid="sets-import-filters">
                         <FilterTag
                             label=ImportFilter::All.label(&i18n)

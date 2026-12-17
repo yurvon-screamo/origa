@@ -6,6 +6,8 @@ mod header;
 mod kanji_card_item;
 mod kanji_detail;
 mod kanji_detail_parts;
+#[cfg(all(target_arch = "wasm32", test))]
+mod kanji_detail_wasm_tests;
 mod kanji_item;
 mod kanji_list;
 #[cfg(all(target_arch = "wasm32", test))]

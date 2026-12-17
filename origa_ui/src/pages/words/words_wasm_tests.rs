@@ -41,7 +41,8 @@ async fn words_header_renders_title_and_actions() {
     let wrapper = create_wrapper();
     let _mount = mount_with_router_and_stores(&wrapper, None, || {
         let refresh = RwSignal::new(0u32);
-        view! { <WordsHeader refresh_trigger=refresh /> }.into_any()
+        view! { <WordsHeader refresh_trigger=refresh add_modal_open=RwSignal::new(false) /> }
+            .into_any()
     });
     tick().await;
 
@@ -179,8 +180,8 @@ async fn vocabulary_card_item_renders_word_and_answer() {
     assert!(
         item.query_selector("[data-testid=\"words-card-fsrs\"]")
             .unwrap()
-            .is_some(),
-        "FSRS metrics must render"
+            .is_none(),
+        "FSRS metrics must not render (uwuwu#2648)"
     );
 }
 

@@ -35,6 +35,14 @@ pub fn LessonHeader() -> impl IntoView {
     // hand strip (uwuwu#1939).
     let hand_is_active = move || hand_active.as_ref().is_some_and(|signal| signal.get());
     let has_cards = move || lesson_state.with(|state| !state.card_ids.is_empty());
+    // Mute/report offer an action on the current showing: absent (not
+    // disabled) when there is nothing to act on — no review cards AND
+    // no active acquaintance hand — or the lesson is completed
+    // (uwuwu#2648, audit #2564 phase 3). During the hand the queue can
+    // be empty while audio presentations still play, so the hand
+    // counts as a showing.
+    let show_header_actions =
+        move || (has_cards() || hand_is_active()) && !lesson_ctx.is_completed.get();
 
     // Muting is an explicit user intent for silence: whatever audio is
     // playing right now (registered element or an in-flight prefetch)
@@ -129,6 +137,7 @@ pub fn LessonHeader() -> impl IntoView {
                 </Show>
             </div>
 
+            <Show when=show_header_actions>
             <button
                 data-testid="lesson-mute-btn"
                 class="p-1.5 text-muted-foreground hover:text-foreground transition-colors shrink-0 cursor-pointer"
@@ -153,6 +162,7 @@ pub fn LessonHeader() -> impl IntoView {
             >
                 <Icon icon=icondata::LuTriangleAlert width="16" height="16" />
             </button>
+            </Show>
         </div>
     }
 }

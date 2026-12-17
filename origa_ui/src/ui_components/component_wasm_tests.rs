@@ -20,8 +20,10 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen_test::*;
 
 use crate::ui_components::{
-    AudioPlayer, Avatar, AvatarSize, Button, ButtonSize, ButtonVariant, Card, Checkbox,
-    DeleteButton, Divider, DividerVariant, FavoriteButton, FilterTag, Logo, LogoSize, Tag,
+    AudioPlayer, Avatar, AvatarSize, Button, ButtonSize, ButtonVariant, Card,
+    ChartLine, Checkbox, DeleteButton, Divider, DividerVariant, FavoriteButton,
+    FilterTag, Logo, LogoSize, MultiLineChart, Tag,
+
     TagVariant,
 };
 
@@ -991,4 +993,75 @@ async fn logo_sm_dimensions() {
         .unchecked_into::<web_sys::HtmlImageElement>();
     assert_eq!(img.width(), 32, "Sm logo width must be 32");
     assert_eq!(img.height(), 32, "Sm logo height must be 32");
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// MultiLineChart legend (uwuwu#2648)
+// ═══════════════════════════════════════════════════════════════════════
+
+/// A single-line chart labels itself in the card title: the legend
+/// row must not render (it would repeat the one series name).
+#[wasm_bindgen_test]
+async fn multi_line_chart_single_line_hides_legend() {
+    let wrapper = create_wrapper();
+    mount_to_wrapper(&wrapper, || {
+        view! {
+            <MultiLineChart
+                lines=Signal::from(vec![ChartLine {
+                    data: vec![("a".to_string(), 1.0), ("b".to_string(), 2.0)],
+                    color: "#000000".to_string(),
+                    label: "LEGENDONE".to_string(),
+                }])
+                width=400
+                height=200
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let text = wrapper.text_content().unwrap_or_default();
+    assert!(
+        !text.contains("LEGENDONE"),
+        "single-line chart must not render a legend; got: {text}"
+    );
+}
+
+/// Two lines need disambiguation: both series names render in the
+/// legend (the activity chart shape).
+#[wasm_bindgen_test]
+async fn multi_line_chart_two_lines_shows_legend() {
+    let wrapper = create_wrapper();
+    mount_to_wrapper(&wrapper, || {
+        view! {
+            <MultiLineChart
+                lines=Signal::from(vec![
+                    ChartLine {
+                        data: vec![("a".to_string(), 1.0), ("b".to_string(), 2.0)],
+                        color: "#000000".to_string(),
+                        label: "LEGENDONE".to_string(),
+                    },
+                    ChartLine {
+                        data: vec![("a".to_string(), 3.0), ("b".to_string(), 1.0)],
+                        color: "#111111".to_string(),
+                        label: "LEGENDTWO".to_string(),
+                    },
+                ])
+                width=400
+                height=200
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let text = wrapper.text_content().unwrap_or_default();
+    assert!(
+        text.contains("LEGENDONE"),
+        "first series must be in the legend; got: {text}"
+    );
+    assert!(
+        text.contains("LEGENDTWO"),
+        "second series must be in the legend; got: {text}"
+    );
 }
