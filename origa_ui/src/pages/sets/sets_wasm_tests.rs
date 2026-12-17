@@ -221,10 +221,9 @@ async fn set_card_toggle_select_dispatches_set_id() {
 
 /// Irodori descriptions already carry the word count ("Слова урока 1
 /// (23 слова)"), so the card's own count is hidden for that type only
-/// (uwuwu#2648, audit #2564 phase 3, slice S4). The JFT badge left all
-/// cards in the same slice.
+/// (uwuwu#2648, audit #2564 phase 3, slice S4).
 #[wasm_bindgen_test]
-async fn set_card_irodori_hides_word_count_and_jft_badge() {
+async fn set_card_irodori_hides_word_count() {
     let wrapper = create_wrapper();
     mount_with_i18n(&wrapper, || {
         let selected: RwSignal<HashSet<String>> = RwSignal::new(HashSet::new());
@@ -258,8 +257,52 @@ async fn set_card_irodori_hides_word_count_and_jft_badge() {
         !text.contains("23"),
         "Irodori must not show the duplicate code word count; got: {text}"
     );
+}
+
+/// The JFT badge left every set card, Irodori and other types alike
+/// (uwuwu#2648, audit #2564 phase 3, slice S4).
+#[wasm_bindgen_test]
+async fn set_card_cards_have_no_jft_badge() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        let selected: RwSignal<HashSet<String>> = RwSignal::new(HashSet::new());
+        let mut irodori = sample_set(false);
+        irodori.set_type = "Irodori".into();
+        let mut other = sample_set(false);
+        other.set_id = "set-2".into();
+        view! {
+            <div>
+                <SetCard
+                    set_info=irodori
+                    known_kanji=HashSet::new()
+                    on_import=Callback::new(|_| ())
+                    selected_sets=selected
+                    on_toggle_select=Callback::new(|_| ())
+                />
+                <SetCard
+                    set_info=other
+                    known_kanji=HashSet::new()
+                    on_import=Callback::new(|_| ())
+                    selected_sets=selected
+                    on_toggle_select=Callback::new(|_| ())
+                />
+            </div>
+        }
+        .into_any()
+    });
+    tick().await;
+
+    assert_eq!(
+        wrapper
+            .query_selector_all("[data-testid=\"sets-card-item\"]")
+            .unwrap()
+            .length(),
+        2,
+        "both cards must render"
+    );
     assert!(
-        card.query_selector("[data-testid=\"sets-card-jft-badge\"]")
+        wrapper
+            .query_selector("[data-testid=\"sets-card-jft-badge\"]")
             .unwrap()
             .is_none(),
         "the JFT badge must not render on any set card (uwuwu#2648)"

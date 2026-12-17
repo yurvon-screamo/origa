@@ -870,11 +870,12 @@ async fn today_overview_hides_zero_bars_and_shows_nonzero_bars() {
     );
 
     let wrapper = create_wrapper();
+    // Adjacent boundary of the non-zero gate: one card already counts.
     let overview = origa::domain::TodayOverview {
-        new_count: 2,
+        new_count: 1,
         learned_count: 0,
         in_progress_count: 0,
-        difficult_count: 5,
+        difficult_count: 1,
         ..Default::default()
     };
     mount_with_i18n(&wrapper, move || {

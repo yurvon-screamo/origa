@@ -336,26 +336,38 @@ async fn settings_card_renders_version_metadata() {
         .unwrap()
         .unwrap();
     let text = build_info.text_content().unwrap_or_default();
-    // Both labels and the shared sub-line separator: without them the
-    // value checks below go vacuous on dev/CI builds where COMMIT and
-    // BUILD_DATE are both the "unknown" fallback (uwuwu#2648 tester pin).
-    let lowered = text.to_lowercase();
-    assert!(
-        lowered.contains("commit")
-            && (lowered.contains("build date") || lowered.contains("дата сборки")),
-        "build-info line must label commit and build date; got: {text}"
-    );
-    assert!(
-        text.contains('·'),
+    // Structural check, not a `.contains("unknown")` value probe: on
+    // dev/CI builds COMMIT and BUILD_DATE are both the "unknown"
+    // fallback (build.rs), so each half of the sub-line must end with
+    // its value and carry a non-empty label before it (uwuwu#2648
+    // tester pin).
+    let parts: Vec<&str> = text.split('·').map(str::trim).collect();
+    assert_eq!(
+        parts.len(),
+        2,
         "commit and build date share one sub-line separated by a middle dot; got: {text}"
     );
+    let commit_part = parts[0];
+    let date_part = parts[1];
+    let commit = crate::core::version::COMMIT;
+    let date = crate::core::version::BUILD_DATE;
     assert!(
-        text.contains(crate::core::version::COMMIT),
-        "commit must render in the build-info line; got: {text}"
+        commit_part.ends_with(commit),
+        "commit half must end with the COMMIT value ({commit:?}); got: {commit_part:?}"
     );
     assert!(
-        text.contains(crate::core::version::BUILD_DATE),
-        "build date must render in the build-info line; got: {text}"
+        !commit_part[..commit_part.len() - commit.len()]
+            .trim()
+            .is_empty(),
+        "commit half must carry a label before the value; got: {commit_part:?}"
+    );
+    assert!(
+        date_part.ends_with(date),
+        "build-date half must end with the BUILD_DATE value ({date:?}); got: {date_part:?}"
+    );
+    assert!(
+        !date_part[..date_part.len() - date.len()].trim().is_empty(),
+        "build-date half must carry a label before the value; got: {date_part:?}"
     );
 }
 
