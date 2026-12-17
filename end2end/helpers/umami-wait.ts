@@ -247,14 +247,22 @@ export const SAMPLER_INIT = (): void => {
  * document was actually replaced; an unchanged token fails the Given
  * with diagnostics instead of retrying.
  */
+/**
+ * Page-side body behind {@link samplerDocId}, named so the unit pin
+ * executes the exact production body in node with a fake `window`
+ * (the no-sampler → null branch included). Must stay self-contained:
+ * Playwright serializes it into the page.
+ */
+export function readSamplerDocId(): string | null {
+  const w = window as unknown as {
+    __umamiSampler?: { docId?: string };
+  };
+  return w.__umamiSampler?.docId ?? null;
+}
+
 export async function samplerDocId(page: Page): Promise<string | null> {
   try {
-    return await page.evaluate(() => {
-      const w = window as unknown as {
-        __umamiSampler?: { docId?: string };
-      };
-      return w.__umamiSampler?.docId ?? null;
-    });
+    return await page.evaluate(readSamplerDocId);
   } catch {
     return null;
   }

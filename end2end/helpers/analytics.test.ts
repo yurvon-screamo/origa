@@ -11,7 +11,11 @@ import {
   UmamiWaitTimeoutError,
   type UmamiEventCollector,
 } from "./analytics.ts";
-import { SAMPLER_INIT, samplePageState } from "./umami-wait.ts";
+import {
+  readSamplerDocId,
+  SAMPLER_INIT,
+  samplePageState,
+} from "./umami-wait.ts";
 
 /**
  * Pins for the event-driven waiter of task #2594 S0: the route handler
@@ -428,5 +432,23 @@ test("SAMPLER_INIT gives each document a fresh token and stamps readiness", () =
   } finally {
     g.window = prevWindow;
     Math.random = prevRandom;
+  }
+});
+
+test("readSamplerDocId returns the token and null without a sampler", () => {
+  interface FakeGlobals {
+    window?: unknown;
+  }
+  const g = globalThis as FakeGlobals;
+  const prevWindow = g.window;
+  try {
+    g.window = { __umamiSampler: { docId: "doc-9" } };
+    assert.equal(readSamplerDocId(), "doc-9");
+    // No sampler in this document (predates the collector): null, not
+    // a sentinel string — the Given compares identity against it.
+    g.window = {};
+    assert.equal(readSamplerDocId(), null);
+  } finally {
+    g.window = prevWindow;
   }
 });
