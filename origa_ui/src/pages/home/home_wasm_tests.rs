@@ -597,17 +597,22 @@ async fn jft_badge_tag_is_default_level() {
 #[wasm_bindgen_test]
 async fn recent_study_category_tag_is_default_level() {
     // #2647 slice 5: every recent-study category shares the one light
-    // non-interactive level (vocabulary was Sage before the slice).
+    // non-interactive level (kanji/vocabulary/grammar/unknown were
+    // Olive/Sage/Terracotta/Olive before the slice).
     let wrapper = create_wrapper();
     mount_with_i18n(&wrapper, || {
-        let items = vec![RecentlyStudiedItem {
-            card_id: "a1".into(),
-            card_type: "vocabulary".into(),
-            japanese: "ねこ".into(),
-            meaning: "кошка".into(),
-            reading: None,
-            short_description: None,
-        }];
+        let items = ["kanji", "vocabulary", "grammar", "unknown-type"]
+            .into_iter()
+            .enumerate()
+            .map(|(i, card_type)| RecentlyStudiedItem {
+                card_id: format!("a{i}"),
+                card_type: card_type.into(),
+                japanese: "ねこ".into(),
+                meaning: "кошка".into(),
+                reading: None,
+                short_description: None,
+            })
+            .collect::<Vec<_>>();
         view! {
             <StudiedTodayList
                 items=Signal::from(items)
@@ -619,16 +624,23 @@ async fn recent_study_category_tag_is_default_level() {
     });
     tick().await;
 
-    let tag = wrapper
-        .query_selector("[data-testid=\"st-pin\"] .tag")
-        .unwrap()
+    let tags = wrapper
+        .query_selector_all("[data-testid=\"st-pin\"] .tag")
         .unwrap();
-    let class = tag.get_attribute("class").unwrap_or_default();
-    for colored in ["tag-filled", "tag-olive", "tag-terracotta", "tag-sage"] {
-        assert!(
-            !class.contains(colored),
-            "recent-study tag must be Default level; got class: {class}"
-        );
+    assert_eq!(
+        tags.length(),
+        4,
+        "all four recent-study item categories must render a tag"
+    );
+    for i in 0..tags.length() {
+        let tag = tags.get(i).unwrap().dyn_into::<web_sys::Element>().unwrap();
+        let class = tag.get_attribute("class").unwrap_or_default();
+        for colored in ["tag-filled", "tag-olive", "tag-terracotta", "tag-sage"] {
+            assert!(
+                !class.contains(colored),
+                "recent-study tag must be Default level, no {colored}; got class: {class}"
+            );
+        }
     }
 }
 
@@ -1057,5 +1069,74 @@ async fn today_overview_hides_zero_bars_and_shows_nonzero_bars() {
             .unwrap()
             .is_none(),
         "a zero learned card must stay without a bar"
+    );
+}
+
+/// #2647 slice 6: the difficult status card drops its 2px terracotta
+/// frame for the black 1px border-dark token; the progress fill keeps
+/// the terracotta data color.
+#[wasm_bindgen_test]
+async fn difficult_status_card_frame_is_black_1px() {
+    crate::test_support::inject_app_stylesheet();
+    let wrapper = create_wrapper();
+    let overview = origa::domain::TodayOverview {
+        difficult_count: 1,
+        ..Default::default()
+    };
+    mount_with_i18n(&wrapper, move || {
+        view! {
+            <TodayOverviewCard
+                overview=Signal::from(overview)
+                forecast=Signal::from(CompletionForecast::default())
+                due_count=Signal::from(0)
+                test_id="tod-frame"
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let card = wrapper
+        .query_selector(".status-card--difficult")
+        .unwrap()
+        .expect("difficult card renders when difficult_count > 0");
+    let style = web_sys::window()
+        .expect("window")
+        .get_computed_style(&card)
+        .expect("computed style resolves")
+        .expect("style present");
+    assert_eq!(
+        style
+            .get_property_value("border-top-width")
+            .unwrap_or_default()
+            .trim(),
+        "1px",
+        "difficult card frame must be the 1px token, not the 2px guide"
+    );
+
+    let root = web_sys::window()
+        .expect("window")
+        .document()
+        .expect("document")
+        .document_element()
+        .expect("html element");
+    let token = web_sys::window()
+        .expect("window")
+        .get_computed_style(&root)
+        .expect("root style")
+        .expect("style present")
+        .get_property_value("--border-dark")
+        .unwrap_or_default();
+    let hex = token.trim().trim_start_matches('#');
+    assert!(hex.len() >= 6, "token --border-dark: {token:?}");
+    let channels = [0, 2, 4].map(|i| u8::from_str_radix(&hex[i..i + 2], 16).expect("hex channel"));
+    let expected = format!("rgb({}, {}, {})", channels[0], channels[1], channels[2]);
+    let actual = style
+        .get_property_value("border-top-color")
+        .unwrap_or_default();
+    assert_eq!(
+        actual.trim(),
+        expected,
+        "difficult card frame must use the border-dark token"
     );
 }

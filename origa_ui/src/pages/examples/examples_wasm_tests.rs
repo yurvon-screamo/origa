@@ -32,12 +32,20 @@ async fn examples_header_renders_title_and_info_tooltip() {
             .is_some(),
         "header root must render"
     );
+    let info_icon = wrapper
+        .query_selector("[data-testid=\"examples-info-icon\"]")
+        .unwrap()
+        .expect("the info icon must render");
+    // #2647 slice 7: the shared page-header tooltip trigger is a square
+    // with a 1px frame, not a round chip.
+    let class = info_icon.get_attribute("class").unwrap_or_default();
     assert!(
-        wrapper
-            .query_selector("[data-testid=\"examples-info-icon\"]")
-            .unwrap()
-            .is_some(),
-        "the info icon must render"
+        !class.contains("rounded-full"),
+        "info icon must be square; got: {class}"
+    );
+    assert!(
+        class.contains("border-[var(--border-dark)]"),
+        "info icon must carry the 1px border-dark frame; got: {class}"
     );
 }
 

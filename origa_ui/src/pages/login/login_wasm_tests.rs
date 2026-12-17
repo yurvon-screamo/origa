@@ -101,6 +101,149 @@ async fn danger_zone_card_actions_dispatch_and_disable_while_pending() {
     );
 }
 
+/// #2647 slices 4 & 6: the delete confirmation carries the Error
+/// button variant (no Filled background hack), the confirmation block
+/// and the danger zone frame are the black 1px border-dark token — red
+/// remains on copy and the Error button only.
+#[wasm_bindgen_test]
+async fn danger_zone_confirm_is_error_and_frame_is_black() {
+    crate::test_support::inject_app_stylesheet();
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <crate::pages::profile::danger_zone_card::DangerZoneCard
+                on_logout=Callback::new(|_: leptos::ev::MouseEvent| {})
+                on_delete_account=Callback::new(|_: leptos::ev::MouseEvent| {})
+                is_logging_out=Signal::from(false)
+                is_deleting=Signal::from(false)
+                test_id="dz2647"
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let root = web_sys::window()
+        .expect("window")
+        .document()
+        .expect("document")
+        .document_element()
+        .expect("html element");
+    let root_style = web_sys::window()
+        .expect("window")
+        .get_computed_style(&root)
+        .expect("root style")
+        .expect("style present");
+    let token = root_style
+        .get_property_value("--border-dark")
+        .unwrap_or_default();
+    let hex = token.trim().trim_start_matches('#');
+    assert!(hex.len() >= 6, "token --border-dark: {token:?}");
+    let channels = [0, 2, 4].map(|i| u8::from_str_radix(&hex[i..i + 2], 16).expect("hex channel"));
+    let expected = format!("rgb({}, {}, {})", channels[0], channels[1], channels[2]);
+
+    let card = wrapper
+        .query_selector("[data-testid=\"dz2647\"]")
+        .unwrap()
+        .expect("danger zone card renders");
+    let window = web_sys::window().expect("window");
+    let card_style = window
+        .get_computed_style(&card)
+        .expect("computed style")
+        .expect("style present");
+    assert_eq!(
+        card_style
+            .get_property_value("border-top-width")
+            .unwrap_or_default()
+            .trim(),
+        "1px",
+        "danger zone frame must be 1px"
+    );
+    assert_eq!(
+        card_style
+            .get_property_value("border-top-color")
+            .unwrap_or_default()
+            .trim(),
+        expected,
+        "danger zone frame must use the border-dark token, not error"
+    );
+    let after = window
+        .get_computed_style_with_pseudo_elt(&card, "::after")
+        .expect("computed pseudo style")
+        .expect("style present");
+    assert_eq!(
+        after
+            .get_property_value("border-top-width")
+            .unwrap_or_default()
+            .trim(),
+        "1px",
+        "danger zone offset frame must be 1px"
+    );
+    assert_eq!(
+        after
+            .get_property_value("border-top-color")
+            .unwrap_or_default()
+            .trim(),
+        expected,
+        "danger zone offset frame must use the border-dark token"
+    );
+
+    // The first-level delete button is the entry point, not the delete
+    // action: Default, not Error.
+    let entry = card
+        .query_selector("[data-testid=\"profile-delete-btn\"]")
+        .unwrap()
+        .expect("delete entry button renders");
+    let entry_class = entry.get_attribute("class").unwrap_or_default();
+    assert!(
+        entry_class.contains("btn") && !entry_class.contains("btn-error"),
+        "the first-level delete button stays Default; got: {entry_class}"
+    );
+
+    entry
+        .dyn_into::<web_sys::HtmlElement>()
+        .expect("button element")
+        .click();
+    tick().await;
+
+    let confirm = card
+        .query_selector("[data-testid=\"profile-confirm-delete-btn\"]")
+        .unwrap()
+        .expect("confirm delete button renders after opening the confirmation");
+    let confirm_class = confirm.get_attribute("class").unwrap_or_default();
+    assert!(
+        confirm_class.contains("btn-error"),
+        "delete confirmation must use the Error variant; got: {confirm_class}"
+    );
+    assert!(
+        !confirm_class.contains("bg-[var(--error)]"),
+        "delete confirmation must not carry the old Filled background hack; got: {confirm_class}"
+    );
+
+    let confirm_box = confirm
+        .parent_element()
+        .expect("confirm row")
+        .parent_element()
+        .expect("confirmation block");
+    let box_class = confirm_box.get_attribute("class").unwrap_or_default();
+    assert!(
+        box_class.contains("border-[var(--border-dark)]") && !box_class.contains("--error"),
+        "confirmation block frame must be border-dark, not error; got: {box_class}"
+    );
+
+    let cancel = card
+        .query_selector("[data-testid=\"profile-cancel-delete-btn\"]")
+        .unwrap()
+        .expect("cancel delete button renders");
+    let cancel_class = cancel.get_attribute("class").unwrap_or_default();
+    assert!(
+        cancel_class.contains("btn")
+            && !cancel_class.contains("btn-ghost")
+            && !cancel_class.contains("btn-filled"),
+        "cancel confirmation must be Default with a 1px frame; got: {cancel_class}"
+    );
+}
+
 // ═══════════════════════════════════════════════════════════════════════
 // Profile: PasswordCard
 // ═══════════════════════════════════════════════════════════════════════
@@ -127,6 +270,12 @@ async fn password_card_renders_change_password_flow() {
         .unwrap()
         .length();
     assert_eq!(inputs, 0, "collapsed card shows no password fields");
+    assert!(
+        card.query_selector("span[aria-hidden=\"true\"] svg")
+            .expect("query ok")
+            .is_some(),
+        "password card header must render the DisclosureChevron glyph"
+    );
 }
 
 // ═══════════════════════════════════════════════════════════════════════

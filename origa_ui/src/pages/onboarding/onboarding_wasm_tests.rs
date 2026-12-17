@@ -582,6 +582,16 @@ async fn summary_step_type_header_has_sets_only_and_words_detail_in_accordion() 
         header_text.contains("1"),
         "header carries the set count; got: {header_text}"
     );
+    // #2647 slice 8: the accordion header carries the shared
+    // DisclosureChevron icon (no empty placeholder div, no text triangle).
+    assert!(
+        header.query_selector("svg").unwrap().is_some(),
+        "the accordion header must render the disclosure chevron glyph"
+    );
+    assert!(
+        !header_text.contains('▼') && !header_text.contains('▲'),
+        "the accordion header must not carry a text triangle; got: {header_text}"
+    );
     assert!(
         !header_text.contains("23"),
         "header must not carry the per-type word count (D4); got: {header_text}"

@@ -102,3 +102,53 @@ fn seam_registration_requires_the_opt_in_flag() {
     );
     set_seam_flag(None);
 }
+
+/// #2647 slice 3: the inbox cancel button is the Default variant with a
+/// 1px frame (not Ghost) and dispatches the cancel callback.
+#[wasm_bindgen_test]
+async fn inbox_cancel_button_is_default_not_ghost() {
+    use leptos::prelude::*;
+    use leptos::task::tick;
+    use wasm_bindgen::JsCast;
+
+    let wrapper = crate::test_support::create_wrapper();
+    let (set_cancelled, get_cancelled) = crate::test_support::shared_cell::<RwSignal<bool>>();
+    crate::test_support::mount_with_i18n(&wrapper, move || {
+        let cancelled = RwSignal::new(false);
+        set_cancelled.set(Some(cancelled));
+        let inbox = super::InboxSignals::new();
+        view! {
+            <super::view::InboxStageView
+                inbox=inbox
+                on_cancel=Callback::new(move |()| cancelled.set(true))
+                on_open_manually=Callback::new(|()| {})
+            />
+        }
+        .into_any()
+    });
+    let cancelled = get_cancelled.get().expect("captured cancelled signal");
+    tick().await;
+
+    let cancel = wrapper
+        .query_selector("[data-testid=\"words-inbox-cancel-btn\"]")
+        .expect("query ok")
+        .expect("generic-progress inbox must render its cancel button");
+    let class = cancel.get_attribute("class").unwrap_or_default();
+    assert!(
+        class.contains("btn"),
+        "inbox cancel must be a btn; got: {class}"
+    );
+    for forbidden in ["btn-ghost", "btn-filled", "btn-olive", "btn-error"] {
+        assert!(
+            !class.contains(forbidden),
+            "inbox cancel must be Default, not {forbidden}; got: {class}"
+        );
+    }
+
+    cancel
+        .dyn_into::<web_sys::HtmlElement>()
+        .expect("button element")
+        .click();
+    tick().await;
+    assert!(cancelled.get(), "cancel must dispatch the callback");
+}

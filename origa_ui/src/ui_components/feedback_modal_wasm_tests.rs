@@ -492,3 +492,37 @@ async fn reason_rows_have_visible_labels_and_focusable_inputs() {
         );
     }
 }
+
+#[wasm_bindgen_test]
+async fn feedback_cancel_button_is_default_not_ghost() {
+    // #2647 slice 3: the modal cancel is the Default variant with a
+    // 1px frame (not Ghost) and still closes the modal.
+    let h = harness(Ok(()));
+    let wrapper = open_and_render(&h).await;
+
+    let cancel = wrapper
+        .query_selector("[data-testid=\"feedback-cancel-btn\"]")
+        .expect("query ok")
+        .expect("cancel button renders");
+    let class = cancel.get_attribute("class").unwrap_or_default();
+    assert!(class.contains("btn"), "cancel must be a btn; got: {class}");
+    for forbidden in ["btn-ghost", "btn-filled", "btn-olive", "btn-error"] {
+        assert!(
+            !class.contains(forbidden),
+            "feedback cancel must be Default, not {forbidden}; got: {class}"
+        );
+    }
+
+    cancel
+        .dyn_into::<web_sys::HtmlElement>()
+        .expect("button element")
+        .click();
+    tick().await;
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"feedback-subject\"]")
+            .expect("query ok")
+            .is_none(),
+        "cancel must close the feedback modal"
+    );
+}

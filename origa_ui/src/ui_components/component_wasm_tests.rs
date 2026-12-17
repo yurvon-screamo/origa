@@ -21,11 +21,11 @@ use wasm_bindgen_test::*;
 
 use crate::ui_components::{
     AudioPlayer, Avatar, AvatarSize, Button, ButtonSize, ButtonVariant, Card, ChartLine, Checkbox,
-    DeleteButton, Divider, DividerVariant, FavoriteButton, FilterTag, Logo, LogoSize,
-    MultiLineChart, Tag, TagVariant,
+    DeleteButton, DisclosureChevron, Divider, DividerVariant, FavoriteButton, FilterTag, Logo,
+    LogoSize, MultiLineChart, Tag, TagVariant, WordTranslations,
 };
 
-use crate::test_support::{create_wrapper, mount_to_wrapper};
+use crate::test_support::{create_wrapper, inject_app_stylesheet, mount_to_wrapper, shared_cell};
 
 // ═══════════════════════════════════════════════════════════════════════
 // Tag
@@ -1062,4 +1062,169 @@ async fn multi_line_chart_two_lines_shows_legend() {
         text.contains("LEGENDTWO"),
         "second series must be in the legend; got: {text}"
     );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// #2647 phase-2 design system pins
+// ═══════════════════════════════════════════════════════════════════════
+
+fn computed_style(el: &web_sys::Element) -> web_sys::CssStyleDeclaration {
+    web_sys::window()
+        .expect("window in browser test")
+        .get_computed_style(el)
+        .expect("getComputedStyle resolves")
+        .expect("element has a computed style")
+}
+
+fn root_token_rgb(token: &str) -> String {
+    let root = web_sys::window()
+        .expect("window")
+        .document()
+        .expect("document")
+        .document_element()
+        .expect("html element");
+    let value = computed_style(&root)
+        .get_property_value(token)
+        .unwrap_or_default();
+    let hex = value.trim().trim_start_matches('#');
+    assert!(hex.len() >= 6, "token {token}: {value:?}");
+    let channels = [0, 2, 4].map(|i| u8::from_str_radix(&hex[i..i + 2], 16).expect("hex channel"));
+    format!("rgb({}, {}, {})", channels[0], channels[1], channels[2])
+}
+
+#[wasm_bindgen_test]
+async fn disclosure_chevron_rotates_when_expanded() {
+    // #2647 slice 8: one disclosure glyph — LuChevronDown rotates 180°
+    // when the section is expanded.
+    let wrapper = create_wrapper();
+    let (set_expanded, get_expanded) = shared_cell::<RwSignal<bool>>();
+    mount_to_wrapper(&wrapper, move || {
+        let expanded = RwSignal::new(false);
+        set_expanded.set(Some(expanded));
+        view! { <DisclosureChevron expanded=expanded /> }.into_any()
+    });
+    let expanded = get_expanded.get().expect("captured expanded signal");
+    tick().await;
+
+    let holder = wrapper
+        .query_selector("span[aria-hidden=\"true\"]")
+        .expect("query ok")
+        .expect("disclosure glyph wrapper must render");
+    assert!(
+        holder.query_selector("svg").expect("query ok").is_some(),
+        "disclosure glyph must carry the chevron svg"
+    );
+    let style = holder.get_attribute("style").unwrap_or_default();
+    assert!(
+        style.contains("rotate(0deg)"),
+        "collapsed glyph must not rotate; got: {style}"
+    );
+
+    expanded.set(true);
+    tick().await;
+    let style = holder.get_attribute("style").unwrap_or_default();
+    assert!(
+        style.contains("rotate(180deg)"),
+        "expanded glyph must rotate 180°; got: {style}"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn button_error_variant_uses_error_token_frame_and_paper_ground() {
+    // #2647 slice 2: the Error button contract is paper ground + a
+    // 1px --error frame and label; the hover fill is the stylesheet's
+    // :hover branch (not computable without a pointer).
+    inject_app_stylesheet();
+    let wrapper = create_wrapper();
+    mount_to_wrapper(&wrapper, || {
+        view! { <Button variant=ButtonVariant::Error>"Удалить"</Button> }.into_any()
+    });
+    tick().await;
+
+    let el = wrapper
+        .query_selector("button.btn")
+        .expect("query ok")
+        .expect("button renders");
+    let style = computed_style(&el);
+    assert_eq!(
+        style
+            .get_property_value("border-top-width")
+            .unwrap_or_default()
+            .trim(),
+        "1px",
+        "Error button frame must be 1px"
+    );
+    assert_eq!(
+        style
+            .get_property_value("border-top-color")
+            .unwrap_or_default()
+            .trim(),
+        root_token_rgb("--error"),
+        "Error button frame must use the --error token"
+    );
+    assert_eq!(
+        style.get_property_value("color").unwrap_or_default().trim(),
+        root_token_rgb("--error"),
+        "Error button label must use the --error token"
+    );
+    assert_eq!(
+        style
+            .get_property_value("background-color")
+            .unwrap_or_default()
+            .trim(),
+        root_token_rgb("--bg-paper"),
+        "Error button ground must be paper"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn service_description_uses_body_sans_not_serif_italic() {
+    // #2647 slice 10: Russian service text (.word-translations-desc) is
+    // the Noto Sans body voice, upright — including inside the lesson
+    // answer override (.lesson-answer .word-translations-desc).
+    inject_app_stylesheet();
+    let wrapper = create_wrapper();
+    mount_to_wrapper(&wrapper, || {
+        view! {
+            <div>
+                <div class="lesson-answer">
+                    <WordTranslations
+                        translations=Signal::derive(|| vec!["значение".to_string()])
+                        description=Signal::derive(|| Some("служебное описание".to_string()))
+                        test_id="wt-font-lesson"
+                    />
+                </div>
+                <WordTranslations
+                    translations=Signal::derive(|| vec!["значение".to_string()])
+                    description=Signal::derive(|| Some("служебное описание".to_string()))
+                    test_id="wt-font-page"
+                />
+            </div>
+        }
+        .into_any()
+    });
+    tick().await;
+
+    for test_id in ["wt-font-lesson", "wt-font-page"] {
+        let desc = wrapper
+            .query_selector(&format!(
+                "[data-testid=\"{test_id}\"] .word-translations-desc"
+            ))
+            .expect("query ok")
+            .unwrap_or_else(|| panic!("{test_id}: description block must render"));
+        let style = computed_style(&desc);
+        let family = style.get_property_value("font-family").unwrap_or_default();
+        assert!(
+            family.contains("Noto Sans") && !family.contains("Cormorant"),
+            "{test_id}: service text must use the body sans family; got: {family}"
+        );
+        assert_eq!(
+            style
+                .get_property_value("font-style")
+                .unwrap_or_default()
+                .trim(),
+            "normal",
+            "{test_id}: service text must not be italic"
+        );
+    }
 }
