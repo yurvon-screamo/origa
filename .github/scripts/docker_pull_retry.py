@@ -12,12 +12,19 @@ a permanent pull error (manifest unknown, access denied) returns the
 child exit code on the first attempt, and exhaustion returns the last
 attempt's code. No step weakening, no `|| true`.
 
-Call sites pre-pull the image before the step that consumes it (the
-`docker run`, the pytest Docker fixture, `setup-buildx`), so the
-consuming step finds the image locally. The pauses ride out short
-throttle windows (attempts 2->3 of the instance were 8 minutes apart);
-they do not cure a long abuse window -- that residual stays a manual
-`gh run rerun --failed`, same as before.
+Call sites pre-pull the image before the step that consumes it. For
+`docker run` consumers (busybox-tests, the python-tests fixture) the
+image is then local and the consumer never touches Docker Hub. For the
+docker-build jobs the pre-pull is only a wait-gate: setup-buildx-action
+performs its own hard `docker pull moby/buildkit:buildx-stable-1` (its
+internal retry covers timeouts/5xx, not 429/auth refusals -- the exact
+instance failure), so the pre-pull's pauses ride out the throttle
+window and the action's pull lands after it clears. That action pull,
+the buildx bootstrap pull behind it and the FROM pulls inside the
+build stay uncovered by this wrapper -- the login step is their
+protection. The pauses ride out short throttle windows (attempts 2->3
+of the instance were 8 minutes apart); they do not cure a long abuse
+window -- that residual stays a manual `gh run rerun --failed`.
 
 Usage:
     python3 <this script> -- <image> [<image>...]
@@ -156,6 +163,10 @@ VERBATIM_SNIPPETS = [
     "failed to fetch oauth token: unexpected status from POST request to "
     "https://auth.docker.io/token: 429 Too Many Requests",
     "alpine:3.24: unauthorized: incorrect username or password",
+    "Error response from daemon: error from registry: failed to resolve "
+    'reference "docker.io/moby/buildkit:buildx-stable-1": failed to authorize: '
+    "failed to fetch oauth token: unexpected status from POST request to "
+    "https://auth.docker.io/token: 429 Too Many Requests",
 ]
 
 PERMANENT_SNIPPETS = [
@@ -220,9 +231,16 @@ def _check_wiring() -> list[str]:
             f"wiring: expected {PREPULL_CALLSITES} pre-pull callsites in ci.yml, "
             f"found {len(callsites)}"
         )
-    if text.count("moby/buildkit:buildx-stable-1") < 2:
+    buildkit_callsites = [
+        line
+        for line in text.splitlines()
+        if f"{SCRIPT_NAME} -- moby/buildkit:buildx-stable-1" in line
+        and not line.lstrip().startswith("#")
+    ]
+    if len(buildkit_callsites) != 2:
         errors.append(
-            "wiring: both docker-build jobs must pre-pull moby/buildkit:buildx-stable-1"
+            "wiring: both docker-build jobs must pre-pull moby/buildkit:buildx-stable-1 "
+            f"through the wrapper, found {len(buildkit_callsites)} callsite(s)"
         )
     if f"{SCRIPT_NAME} --self-test" not in text:
         errors.append("wiring: Lint job must run the docker_pull_retry self-test")

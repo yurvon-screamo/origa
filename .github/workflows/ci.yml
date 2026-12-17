@@ -1062,7 +1062,7 @@ jobs:
 
             - name: Login to Docker Hub (when credentials are configured)
               if: env.DOCKERHUB_CREDENTIALS_SET == 'true'
-              uses: docker/login-action@v4
+              uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
               with:
                   username: ${{ secrets.DOCKERHUB_USERNAME }}
                   password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -1095,6 +1095,10 @@ jobs:
               # is the same single source as busybox-tests (origa_ui/Dockerfile).
               run: |
                   image="$(awk '/^FROM alpine:/ { image=$2 } END { print image }' origa_ui/Dockerfile)"
+                  case "$image" in
+                      alpine:*) ;;
+                      *) echo "::error::No production 'FROM alpine:' in origa_ui/Dockerfile" >&2; exit 1 ;;
+                  esac
                   python3 .github/scripts/docker_pull_retry.py -- "$image"
 
             - name: Run pytest
@@ -1140,7 +1144,7 @@ jobs:
 
             - name: Login to Docker Hub (when credentials are configured)
               if: env.DOCKERHUB_CREDENTIALS_SET == 'true'
-              uses: docker/login-action@v4
+              uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
               with:
                   username: ${{ secrets.DOCKERHUB_USERNAME }}
                   password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -2491,16 +2495,20 @@ jobs:
 
             - name: Login to Docker Hub (when credentials are configured)
               if: env.DOCKERHUB_CREDENTIALS_SET == 'true'
-              uses: docker/login-action@v4
+              uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
               with:
                   username: ${{ secrets.DOCKERHUB_USERNAME }}
                   password: ${{ secrets.DOCKERHUB_TOKEN }}
 
             - name: Pre-pull Buildx builder image
-              # setup-buildx-action@v4 fetches moby/buildkit:buildx-stable-1
-              # on the host daemon: pull it here through the throttle retry
-              # wrapper (uwuwu#2718) so builder creation finds it locally.
-              # FROM pulls inside the build run authenticated by the login.
+              # setup-buildx-action@v4 performs its own hard
+              # `docker pull moby/buildkit:buildx-stable-1` (its internal
+              # retry covers timeouts/5xx, not 429/auth refusals -- the
+              # instance failure): this pre-pull is a wait-gate whose
+              # pauses ride out the throttle window so the action pull
+              # lands after it clears (uwuwu#2718). The action pull and
+              # the FROM pulls inside the build stay uncovered by the
+              # wrapper; the login above is their protection.
               run: python3 .github/scripts/docker_pull_retry.py -- moby/buildkit:buildx-stable-1
 
             - name: Set up Docker Buildx
@@ -2535,16 +2543,20 @@ jobs:
 
             - name: Login to Docker Hub (when credentials are configured)
               if: env.DOCKERHUB_CREDENTIALS_SET == 'true'
-              uses: docker/login-action@v4
+              uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
               with:
                   username: ${{ secrets.DOCKERHUB_USERNAME }}
                   password: ${{ secrets.DOCKERHUB_TOKEN }}
 
             - name: Pre-pull Buildx builder image
-              # setup-buildx-action@v4 fetches moby/buildkit:buildx-stable-1
-              # on the host daemon: pull it here through the throttle retry
-              # wrapper (uwuwu#2718) so builder creation finds it locally.
-              # FROM pulls inside the build run authenticated by the login.
+              # setup-buildx-action@v4 performs its own hard
+              # `docker pull moby/buildkit:buildx-stable-1` (its internal
+              # retry covers timeouts/5xx, not 429/auth refusals -- the
+              # instance failure): this pre-pull is a wait-gate whose
+              # pauses ride out the throttle window so the action pull
+              # lands after it clears (uwuwu#2718). The action pull and
+              # the FROM pulls inside the build stay uncovered by the
+              # wrapper; the login above is their protection.
               run: python3 .github/scripts/docker_pull_retry.py -- moby/buildkit:buildx-stable-1
 
             - name: Set up Docker Buildx

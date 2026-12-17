@@ -8,18 +8,21 @@ Docker Hub (busybox-tests, python-tests, docker-build-ui,
 docker-build-landing). Attempt 3 on the same head is green, so the class is
 transient infra throttling, not a code failure.
 
-The wrapper script's own ``--self-test`` (run in the Lint job) pins the
-classifier table; these pins cover the behavior corners and the workflow
-wiring the self-test cannot scope per job:
+The wrapper's own ``--self-test`` (run in the Lint job) pins the classifier
+table for the verbatim instance snippets and the fake-pull behavior. These
+pins follow the #2711 precedent and cover the corners that table does not
+reach, plus the workflow wiring the self-test cannot scope per job:
 
-- verbatim instance output lines classify transient; permanent pull errors
-  and success output never do;
-- a transient failure retries with the configured pauses and then succeeds
-  or exhausts fail-closed; a permanent failure exits immediately;
-- every Docker Hub pull in the required contour is preceded by the same
-  conditional login step (skipped when the DOCKERHUB_* secrets are absent,
-  so fork/dependabot runs keep today's anonymous behavior) and by a
-  retry-wrapped pre-pull; neither step may swallow its failure.
+- classifier corners beyond the self-test table: case-insensitivity, a bare
+  ``429`` with no marker word, a marker buried in multiline output;
+- the pinned retry schedule (attempts and pauses) -- exactly the values a
+  silent edit to ``()`` would destroy by turning the wrapper into five
+  instant attempts;
+- delay-tuple guards (single-element reuse, empty tuple) through a fake pull;
+- CLI contract of ``main()``: usage errors exit 2;
+- wiring: every pulling job logs in (conditionally) before its first pull,
+  pre-pulls through the wrapper before its consumer step, and neither step
+  may swallow its failure.
 
 Pure local runs, no network, no Docker daemon required.
 """
@@ -35,26 +38,6 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CI_FILE = REPO_ROOT / ".github" / "workflows" / "ci.yml"
 
-# Verbatim failure snippets from run 49898403699 attempts 1-2 (uwuwu#2718).
-INSTANCE_SNIPPETS = [
-    'Head "https://registry-1.docker.io/v2/library/alpine/manifests/3.24": '
-    "toomanyrequests: too many failed login attempts for username or IP address",
-    "Error response from daemon: authentication required - "
-    "incorrect username or password",
-    "failed to fetch oauth token: unexpected status from POST request to "
-    "https://auth.docker.io/token: 429 Too Many Requests",
-    "alpine:3.24: unauthorized: incorrect username or password",
-    'failed to resolve reference "docker.io/moby/buildkit:buildx-stable-1": '
-    "429 Too Many Requests",
-]
-
-PERMANENT_SNIPPETS = [
-    "Error response from daemon: manifest unknown: manifest unknown",
-    "Error response from daemon: pull access denied for library/alpine, "
-    "repository does not exist or may require 'docker login'",
-    "Status: Downloaded newer image for alpine:3.24",
-]
-
 _FAKE_PULL = """\
 import sys
 
@@ -68,13 +51,6 @@ open(counter_path, "w").write(str(runs))
 
 if mode == "transient-always":
     print("toomanyrequests: too many failed login attempts", flush=True)
-    sys.exit(1)
-if mode == "transient-then-success" and runs == 1:
-    print("unexpected status from POST request to "
-          "https://auth.docker.io/token: 429 Too Many Requests", flush=True)
-    sys.exit(1)
-if mode == "permanent":
-    print("manifest unknown: manifest unknown", flush=True)
     sys.exit(1)
 print("Status: Downloaded newer image", flush=True)
 """
@@ -95,17 +71,30 @@ def _step_index(job: str, needle: str, *, key: str = "run") -> int:
     raise AssertionError(f"{job}: no step with {needle!r} in {key}")
 
 
-def test_instance_throttle_output_classifies_transient():
-    """Every verbatim throttle snippet from run 49898403699 retries."""
-    for snippet in INSTANCE_SNIPPETS:
-        marker = wrapper.classify_output(snippet)
-        assert marker is not None, f"not transient: {snippet!r}"
-
-
-def test_permanent_and_success_output_never_classifies_transient():
-    """Manifest errors and success output fail closed without retry."""
-    for snippet in PERMANENT_SNIPPETS:
-        assert wrapper.classify_output(snippet) is None, snippet
+def test_classifier_corners_beyond_self_test_table():
+    """Case-insensitive markers, a bare 429 and buried markers retry."""
+    cases = [
+        # Uppercase: the self-test table uses canonical case only.
+        ("docker.io/library/alpine: UNAUTHORIZED", True),
+        # Bare 429 with no marker word: only the status regex can catch it.
+        (
+            "unexpected status from POST request to https://auth.docker.io/token: 429",
+            True,
+        ),
+        # Marker buried after an unrelated first line (multiline output).
+        (
+            "Trying to pull docker.io/library/alpine:3.24...\n"
+            "error from registry: toomanyrequests: too many failed login attempts",
+            True,
+        ),
+        # Permanent pull error with a 404: no marker, no 429 -- never retry.
+        ("Error response from daemon: manifest unknown: 404 page not found", False),
+    ]
+    for text, expected_transient in cases:
+        got = wrapper.classify_output(text)
+        assert (got is not None) == expected_transient, (
+            f"classify {text!r}: got {got!r}"
+        )
 
 
 def _run_fake_pull(tmp_path: Path, mode: str, *, delays: tuple[int, ...]):
@@ -122,24 +111,10 @@ def _run_fake_pull(tmp_path: Path, mode: str, *, delays: tuple[int, ...]):
     return code, runs
 
 
-def test_transient_failure_retries_then_succeeds(tmp_path: Path):
-    """A throttle on the first pull retries once and exits 0."""
-    code, runs = _run_fake_pull(tmp_path, "transient-then-success", delays=(0, 0))
-    assert (code, runs) == (0, 2)
-
-
-def test_persistent_throttle_exhausts_at_max_attempts_fail_closed(tmp_path: Path):
-    """Endless throttling stops at MAX_ATTEMPTS with a nonzero exit."""
-    code, runs = _run_fake_pull(tmp_path, "transient-always", delays=(0, 0, 0))
-    assert code != 0
-    assert runs == wrapper.MAX_ATTEMPTS
-
-
-def test_permanent_failure_exits_immediately_without_retry(tmp_path: Path):
-    """A permanent pull error propagates on the first attempt."""
-    code, runs = _run_fake_pull(tmp_path, "permanent", delays=(0, 0, 0))
-    assert code != 0
-    assert runs == 1
+def test_default_retry_schedule_is_pinned():
+    """Attempts and pauses are the mechanism: the pauses ride the window."""
+    assert wrapper.MAX_ATTEMPTS == 5
+    assert wrapper.DEFAULT_DELAYS == (20, 60, 150, 240)
 
 
 def test_single_delay_reused_past_delays_tuple(tmp_path: Path):
@@ -149,8 +124,15 @@ def test_single_delay_reused_past_delays_tuple(tmp_path: Path):
     assert runs == wrapper.MAX_ATTEMPTS
 
 
+def test_empty_delays_still_exhaust_at_max_attempts(tmp_path: Path):
+    """delays=() means zero pauses, still exactly MAX_ATTEMPTS runs."""
+    code, runs = _run_fake_pull(tmp_path, "transient-always", delays=())
+    assert code != 0
+    assert runs == wrapper.MAX_ATTEMPTS
+
+
 def test_cli_usage_errors_exit_2():
-    """No separator or no image after it is a usage error."""
+    """No separator, no image and a command before ``--`` are usage errors."""
     assert wrapper.main([]) == 2
     assert wrapper.main(["--"]) == 2
     assert wrapper.main(["echo", "--", "alpine:3.24"]) == 2
@@ -174,9 +156,29 @@ def _login_steps(job: str) -> list[dict]:
     ]
 
 
+def _first_pull_index(job: str) -> int:
+    if PULLING_JOBS[job]["first_pull"] == "setup-buildx":
+        return next(
+            i
+            for i, step in enumerate(_steps(job))
+            if str(step.get("uses") or "").startswith("docker/setup-buildx-action@")
+        )
+    return _step_index(job, PULLING_JOBS[job]["first_pull"])
+
+
+def _prepull_step(job: str) -> dict:
+    prepulls = [
+        step
+        for step in _steps(job)
+        if "docker_pull_retry.py -- " in str(step.get("run") or "")
+    ]
+    assert len(prepulls) == 1, f"{job}: expected one pre-pull step, got {len(prepulls)}"
+    return prepulls[0]
+
+
 def test_each_pulling_job_logs_in_before_its_first_pull():
     """One conditional Docker Hub login precedes the first pull in each job."""
-    for job, spec in PULLING_JOBS.items():
+    for job in PULLING_JOBS:
         steps = _steps(job)
         logins = _login_steps(job)
         assert len(logins) == 1, f"{job}: expected one login step, got {len(logins)}"
@@ -191,39 +193,28 @@ def test_each_pulling_job_logs_in_before_its_first_pull():
         with_block = login.get("with") or {}
         assert with_block.get("username") == "${{ secrets.DOCKERHUB_USERNAME }}", job
         assert with_block.get("password") == "${{ secrets.DOCKERHUB_TOKEN }}", job
-        login_at = steps.index(login)
-        if spec["first_pull"] == "setup-buildx":
-            first_pull_at = next(
-                i
-                for i, step in enumerate(steps)
-                if str(step.get("uses") or "").startswith("docker/setup-buildx-action@")
-            )
-        else:
-            first_pull_at = _step_index(job, spec["first_pull"])
-        assert login_at < first_pull_at, f"{job}: login must precede the first pull"
+        assert steps.index(login) < _first_pull_index(job), (
+            f"{job}: login must precede the first pull"
+        )
 
 
-def test_each_pulling_job_prepulls_through_the_retry_wrapper():
-    """The retry wrapper pre-pulls before the job's own pull, fail-closed."""
+def test_each_pulling_job_prepulls_before_its_consumer_fail_closed():
+    """Pre-pull sits after the login and before the consumer step, fail-closed."""
     for job in PULLING_JOBS:
         steps = _steps(job)
-        prepulls = [
-            step
-            for step in steps
-            if "docker_pull_retry.py -- " in str(step.get("run") or "")
-        ]
-        assert len(prepulls) == 1, f"{job}: expected one pre-pull step"
-        assert not prepulls[0].get("continue-on-error"), (
-            f"{job}: pre-pull swallows failure"
-        )
+        prepull = _prepull_step(job)
         login = _login_steps(job)[0]
+        assert not prepull.get("continue-on-error"), f"{job}: pre-pull swallows failure"
         assert not login.get("continue-on-error"), f"{job}: login swallows failure"
-        prepull_at = steps.index(prepulls[0])
+        prepull_at = steps.index(prepull)
         assert steps.index(login) < prepull_at, f"{job}: login must precede pre-pull"
+        assert prepull_at < _first_pull_index(job), (
+            f"{job}: pre-pull must precede its consumer step"
+        )
 
 
 def test_busybox_and_python_prepulls_use_the_dockerfile_alpine_pin():
-    """Both Alpine consumers pre-pull the production Dockerfile tag."""
+    """Both Alpine consumers derive the tag from the Dockerfile, guarded."""
     busybox_run = str(
         _steps("busybox-tests")[
             _step_index("busybox-tests", "docker_pull_retry.py -- ")
@@ -238,10 +229,20 @@ def test_busybox_and_python_prepulls_use_the_dockerfile_alpine_pin():
     assert "origa_ui/Dockerfile" in python_run, (
         "python pre-pull must derive the pin from the Dockerfile"
     )
+    assert "/^FROM alpine:/" in python_run, (
+        "python pre-pull must read the FROM alpine: line"
+    )
+    assert 'case "$image" in' in python_run, (
+        "python pre-pull must guard the derived tag"
+    )
+    assert "alpine:*" in python_run, "python pre-pull guard must require an alpine: tag"
+    assert "alpine:3." not in python_run, (
+        "python pre-pull must not hardcode the Alpine version"
+    )
 
 
-def test_docker_jobs_prepull_the_setup_buildx_buildkit_image():
-    """Docker jobs pre-pull the buildkit image setup-buildx would fetch."""
+def test_docker_jobs_retry_the_buildkit_image_before_setup_buildx():
+    """Docker jobs wait-gate on the buildkit image setup-buildx will pull."""
     for job in ("docker-build-ui", "docker-build-landing"):
         run = str(_steps(job)[_step_index(job, "docker_pull_retry.py -- ")].get("run"))
         assert "moby/buildkit:buildx-stable-1" in run, job
