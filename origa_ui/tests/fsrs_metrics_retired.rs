@@ -25,8 +25,10 @@ const CLASS_TOKENS: &[&str] = &[
 ];
 
 /// Locale keys carried the prefix (`fsrs_next_review`, `fsrs_stability`,
-/// ...). Only the JSON key form is matched: a future unrelated UI name
-/// such as `fsrs_params` must not trip the pin.
+/// ...). The check matches the JSON key form `"fsrs_` in the catalogs as a
+/// deliberate stop-cruise for any new `fsrs_*` locale key (one-line edit of
+/// this constant if a legitimate key ever appears); a plain Rust identifier
+/// like `fsrs_params` in the UI crate does not trip the class tokens.
 const LOCALE_KEY_TOKEN: &str = "\"fsrs_";
 
 /// Directories under `end2end/` that are generated or hold binary
