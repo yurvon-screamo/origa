@@ -336,6 +336,19 @@ async fn settings_card_renders_version_metadata() {
         .unwrap()
         .unwrap();
     let text = build_info.text_content().unwrap_or_default();
+    // Both labels and the shared sub-line separator: without them the
+    // value checks below go vacuous on dev/CI builds where COMMIT and
+    // BUILD_DATE are both the "unknown" fallback (uwuwu#2648 tester pin).
+    let lowered = text.to_lowercase();
+    assert!(
+        lowered.contains("commit")
+            && (lowered.contains("build date") || lowered.contains("дата сборки")),
+        "build-info line must label commit and build date; got: {text}"
+    );
+    assert!(
+        text.contains('·'),
+        "commit and build date share one sub-line separated by a middle dot; got: {text}"
+    );
     assert!(
         text.contains(crate::core::version::COMMIT),
         "commit must render in the build-info line; got: {text}"
