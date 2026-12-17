@@ -73,14 +73,6 @@ Then(
   },
 );
 
-Then(
-  "хлебные крошки профиля отображают {string}",
-  async ({ page }, name: string) => {
-    const profile = new ProfilePage(page);
-    await expect(profile.breadcrumbsCurrent).toContainText(name);
-  },
-);
-
 Then("отображается вопрос карточки", async ({ page }) => {
   const onboarding = new OnboardingPage(page);
   await expect(onboarding.scoringHint).toBeVisible({ timeout: 10_000 });

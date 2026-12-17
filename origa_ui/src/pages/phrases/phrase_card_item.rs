@@ -3,8 +3,8 @@ use std::collections::HashSet;
 use super::super::shared::{CardStatus, DeleteRequest};
 use crate::i18n::use_i18n;
 use crate::ui_components::{
-    AudioPlayer, CardActionBar, CollapsibleDescription, DeleteConfirmModal, FsrsMetrics,
-    MarkdownText, Skeleton, Tag, TagVariant, TranslatorText,
+    AudioPlayer, CardActionBar, CollapsibleDescription, DeleteConfirmModal, MarkdownText, Skeleton,
+    Tag, TagVariant, TranslatorText,
 };
 use leptos::prelude::*;
 use origa::domain::{Card as DomainCard, NativeLanguage, StudyCard};
@@ -24,7 +24,6 @@ pub fn PhraseCardItem(
     let i18n = use_i18n();
     let card_id = *study_card.card_id();
     let is_favorite = study_card.is_favorite();
-    let memory = study_card.memory();
 
     let is_delete_modal_open = RwSignal::new(false);
 
@@ -161,11 +160,6 @@ pub fn PhraseCardItem(
             </div>
             <div class="phrase-card-divider"></div>
             <div class="phrase-card-footer">
-                <FsrsMetrics
-                    difficulty=memory.difficulty().map(|d| d.value())
-                    stability=memory.stability().map(|s| s.value())
-                    test_id=Signal::derive(|| "phrases-card-fsrs".to_string())
-                />
                 <div class="phrase-card-actions">
                     <CardActionBar
                         tag_variant=TagVariant::default()

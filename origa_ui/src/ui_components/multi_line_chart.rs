@@ -660,7 +660,10 @@ pub fn MultiLineChart(
                 </svg>
             </Show>
 
-            // Legend below SVG
+            // Legend below SVG — only when more than one line needs
+            // disambiguation (single-line charts label themselves in
+            // the card title; uwuwu#2648).
+            <Show when={move || lines.get().len() > 1}>
             <div class="flex justify-center gap-2 sm:gap-5 mt-4 flex-wrap">
                 <For
                     each=move || legend_items()
@@ -680,6 +683,7 @@ pub fn MultiLineChart(
                     }
                 />
             </div>
+            </Show>
         </div>
     }
 }

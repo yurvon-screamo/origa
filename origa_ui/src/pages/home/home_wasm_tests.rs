@@ -850,3 +850,75 @@ async fn today_overview_card_hides_due_count_when_nothing_is_due() {
         "the counter must stay hidden when no card is due"
     );
 }
+
+/// A zero-count status card carries no progress bar (uwuwu#2648, audit
+/// #2564 phase 3, slice S6): an empty track under a 0 reads as data that
+/// is not there. Bars render once a count is non-zero, per card.
+#[wasm_bindgen_test]
+async fn today_overview_hides_zero_bars_and_shows_nonzero_bars() {
+    let wrapper = create_wrapper();
+    mount_today_overview_card(&wrapper, "tod3", 0);
+    tick().await;
+
+    assert_eq!(
+        wrapper
+            .query_selector_all(".status-progress")
+            .unwrap()
+            .length(),
+        0,
+        "all-zero overview must not render any progress bar"
+    );
+
+    let wrapper = create_wrapper();
+    // Adjacent boundary of the non-zero gate: one card already counts.
+    let overview = origa::domain::TodayOverview {
+        new_count: 1,
+        learned_count: 0,
+        in_progress_count: 0,
+        difficult_count: 1,
+        ..Default::default()
+    };
+    mount_with_i18n(&wrapper, move || {
+        view! {
+            <TodayOverviewCard
+                overview=Signal::from(overview)
+                forecast=Signal::from(CompletionForecast::default())
+                due_count=Signal::from(0)
+                test_id="tod4"
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    assert_eq!(
+        wrapper
+            .query_selector_all(".status-progress")
+            .unwrap()
+            .length(),
+        2,
+        "only the two non-zero status cards render a bar; DOM: {}",
+        wrapper.inner_html()
+    );
+    assert!(
+        wrapper
+            .query_selector(".status-card--new .status-progress")
+            .unwrap()
+            .is_some(),
+        "the new-card bar must render when new_count > 0"
+    );
+    assert!(
+        wrapper
+            .query_selector(".status-card--difficult .status-progress")
+            .unwrap()
+            .is_some(),
+        "the difficult-card bar must render when difficult_count > 0"
+    );
+    assert!(
+        wrapper
+            .query_selector(".status-card--learned .status-progress")
+            .unwrap()
+            .is_none(),
+        "a zero learned card must stay without a bar"
+    );
+}

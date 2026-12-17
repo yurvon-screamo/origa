@@ -5331,11 +5331,6 @@ rt {
   border-bottom: 1px solid var(--border-light);
   margin-bottom: 16px;
 }
-
-.grammar-detail-top-bar .fsrs-bar {
-  width: 80px;
-}
-
 .grammar-breadcrumbs {
   display: flex;
   align-items: center;
@@ -5469,11 +5464,6 @@ rt {
   justify-content: space-between;
   align-items: center;
 }
-
-.grammar-detail-hero-actions .fsrs-bar {
-  width: 80px;
-}
-
 .grammar-detail-section-card {
   background: var(--bg-paper);
   border: 1px solid var(--border-dark);
@@ -5708,10 +5698,6 @@ rt {
   .grammar-detail-top-bar .card-action-bar {
     display: none;
   }
-
-  .grammar-detail-top-bar .fsrs-metrics {
-    display: none;
-  }
 }
 
 /* === Kanji Detail — Redesigned === */
@@ -5731,11 +5717,6 @@ rt {
   border-bottom: 1px solid var(--border-light);
   margin-bottom: 16px;
 }
-
-.kanji-detail-top-bar .fsrs-bar {
-  width: 80px;
-}
-
 .kanji-breadcrumbs {
   display: flex;
   align-items: center;
@@ -5883,11 +5864,6 @@ rt {
   justify-content: space-between;
   align-items: center;
 }
-
-.kanji-detail-hero-actions .fsrs-bar {
-  width: 80px;
-}
-
 /* Section Card */
 .kanji-detail-section-card {
   background: var(--bg-paper);
@@ -5935,19 +5911,6 @@ rt {
   background: var(--bg-paper);
 }
 
-.kanji-vocab-item-kanji {
-  font-family: var(--font-serif);
-  font-size: 24px;
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--border-dark);
-  background: var(--bg-paper);
-  flex-shrink: 0;
-}
-
 .kanji-vocab-item-reading {
   font-family: var(--font-body);
   font-size: var(--text-sm, 16px);
@@ -5984,19 +5947,11 @@ rt {
     display: none;
   }
 
-  .kanji-detail-top-bar .fsrs-metrics {
-    display: none;
-  }
-
   /* Word detail reuses the kanji top bar but has no mobile hero duplicate:
-     its scales and actions must stay reachable on narrow widths
-     (uwuwu#2264). Base rules are flex (input.css .card-action-bar /
-     .fsrs-metrics) — restore exactly that, scoped to the word page. */
+     its actions must stay reachable on narrow widths (uwuwu#2264).
+     Base rule is flex (.card-action-bar) — restore exactly that,
+     scoped to the word page. */
   .word-detail-container .kanji-detail-top-bar .card-action-bar {
-    display: flex;
-  }
-
-  .word-detail-container .kanji-detail-top-bar .fsrs-metrics {
     display: flex;
   }
 
@@ -6641,7 +6596,7 @@ rt {
 
 /* Below 1024px the bottom tab bar is visible and the detail top bar no
    longer fits on one line. Mirror the kanji/grammar detail mobile rule:
-   crumbs take their own row, desktop-only FSRS chrome goes away, actions
+   crumbs take their own row, desktop-only action chrome goes away, actions
    sit on the second row. The shell owns the bar clearance. */
 @media (max-width: 1023px) {
   .counter-detail-container {
@@ -6656,11 +6611,6 @@ rt {
     flex: 1 1 100%;
     min-width: 0;
   }
-
-  .counter-detail-top-bar .fsrs-metrics {
-    display: none;
-  }
-
   .counter-detail-top-bar .card-action-bar {
     margin-left: auto;
   }
@@ -7038,140 +6988,6 @@ rt {
   margin: 0;
 }
 
-/* === FSRS Metrics Component === */
-
-/* Container compact — stacked vertically */
-.fsrs-metrics {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.05em;
-}
-
-/* Expanded container */
-.fsrs-metrics--expanded {
-  gap: 16px;
-}
-
-/* Single compact metric */
-.fsrs-metric {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-}
-
-/* Expanded metric */
-.fsrs-metric--expanded {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.fsrs-metric-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* Label */
-.fsrs-label {
-  color: var(--fg-light);
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  flex-shrink: 0;
-}
-
-/* Compact label column — min-width keeps bars aligned without clipping long labels */
-.fsrs-metric .fsrs-label {
-  min-width: 40px;
-  text-align: right;
-}
-
-/* Fill-bar */
-.fsrs-bar {
-  width: 44px;
-  height: 4px;
-  background: var(--bg-aged);
-  position: relative;
-  flex-shrink: 0;
-}
-
-.fsrs-bar::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  height: 100%;
-  width: var(--fsrs-fill, 0%);
-  transition: width 300ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
-}
-
-.fsrs-bar--expanded {
-  flex: 1;
-  height: 6px;
-  width: auto;
-}
-
-/* Fill colors */
-.fsrs-bar--olive::before {
-  background: var(--accent-olive);
-}
-.fsrs-bar--gold::before {
-  background: var(--accent-gold);
-}
-.fsrs-bar--terracotta::before {
-  background: var(--accent-terracotta);
-}
-
-/* Value */
-.fsrs-value {
-  font-variant-numeric: tabular-nums;
-  color: var(--fg-black);
-  text-align: right;
-}
-
-.fsrs-value--none {
-  color: var(--fg-light);
-}
-
-.fsrs-value--date {
-  color: var(--fg-black);
-  text-align: left;
-  font-size: 13px;
-  letter-spacing: 0.05em;
-}
-
-/* List cards sit over the aged offset frame. The pale label token and the
-   aged bar track both vanish against it, so the card scope raises them. */
-.grammar-card-footer .fsrs-label,
-.kanji-card-footer .fsrs-label,
-.counter-card-footer .fsrs-label {
-  color: var(--fg-muted);
-}
-
-.grammar-card-footer .fsrs-bar,
-.kanji-card-footer .fsrs-bar,
-.counter-card-footer .fsrs-bar {
-  background: var(--border-light);
-}
-
-/* Responsive — mobile cards */
-@media (max-width: 640px) {
-  .fsrs-metrics {
-    gap: 2px;
-  }
-  .fsrs-bar {
-    width: 32px;
-  }
-  .fsrs-label {
-    font-size: 9px;
-  }
-}
-
 /* === PROFILE PAGE LAYOUT === */
 .profile-layout {
   max-width: 1024px;
@@ -7189,32 +7005,6 @@ rt {
     gap: 32px;
     padding-bottom: 32px;
   }
-}
-
-.profile-breadcrumbs {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--font-body);
-  font-size: var(--text-label-sm);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  padding: 16px 0 0;
-}
-
-.profile-breadcrumbs-label {
-  color: var(--fg-muted);
-}
-
-.profile-breadcrumbs-separator {
-  color: var(--fg-light);
-}
-
-.profile-breadcrumbs-current {
-  color: var(--fg-black);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .label-muted {
