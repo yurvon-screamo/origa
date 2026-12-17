@@ -24,6 +24,7 @@ from pathlib import Path
 
 import requests
 from _cdn_corpus import corpus_dir
+from build_examples import CHUNK_SIZE, index_self_hash
 
 REPO = Path(__file__).resolve().parent.parent
 DATA = corpus_dir() / "examples" / "data"
@@ -39,6 +40,43 @@ def atomic_write(path: Path, payload: str) -> None:
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(payload, encoding="utf-8")
     os.replace(tmp, path)
+
+
+def write_corpus(
+    data_dir: Path, index_path: Path, all_rows: list[dict], index: dict
+) -> None:
+    """Rewrite chunks + index after generation appended rows.
+
+    Chunks are grouped by sid range (``row["i"] // CHUNK_SIZE``), mirroring
+    build_examples.py: the client locates a row in file ``sid // 1000``, so
+    slicing the flat row list by position would strand rows in wrong files
+    whenever the sid space has gaps (dedup holes). Rows are sorted by ``i``
+    inside each chunk; chunk files no row maps to are removed (the builder
+    wipes stale chunks the same way). The index gets ``s`` = row count and
+    a recomputed self-hash via the shared build_examples recipe.
+    """
+    chunks_map: dict[int, list[dict]] = {}
+    for row in all_rows:
+        chunks_map.setdefault(row["i"] // CHUNK_SIZE, []).append(row)
+    for stale in data_dir.glob("s*.json"):
+        try:
+            cn = int(stale.stem[1:])
+        except ValueError:
+            continue
+        if cn not in chunks_map:
+            stale.unlink()
+    for cn in sorted(chunks_map):
+        chunk = sorted(chunks_map[cn], key=lambda r: r["i"])
+        atomic_write(
+            data_dir / f"s{cn:04d}.json",
+            json.dumps(chunk, ensure_ascii=False, separators=(",", ":")),
+        )
+    index["s"] = len(all_rows)
+    index["h"] = index_self_hash(index)
+    atomic_write(
+        index_path,
+        json.dumps(index, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
+    )
 
 
 def word_offsets(ja: str, word: str) -> tuple[int, int]:
@@ -230,27 +268,25 @@ def main() -> int:
                 next_sid += 1
             words[word] = {"refs": refs}
 
-    # append to chunks (1000 rows per chunk, matching build_examples.py)
     all_rows = []
     for part in rows_by_file.values():
         all_rows.extend(part)
     all_rows.extend(generated)
-    chunks = [all_rows[i : i + 1000] for i in range(0, len(all_rows), 1000)]
-    for idx, chunk in enumerate(chunks):
-        atomic_write(
-            DATA / f"s{idx:04d}.json",
-            json.dumps(chunk, ensure_ascii=False, separators=(",", ":")),
-        )
-
     index["words"] = dict(sorted(words.items()))
-    index["s"] = len(all_rows)
-    atomic_write(
-        INDEX,
-        json.dumps(index, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
-    )
+    write_corpus(DATA, INDEX, all_rows, index)
     filled = sum(1 for w in holes if words.get(w, {}).get("refs"))
     print(f"generated sentences: {len(generated)} (words filled: {filled})", flush=True)
     print(f"total sentences now: {len(all_rows)}", flush=True)
+    if holes and not generated:
+        # Per-word LLM failures are swallowed above by design; a run that
+        # covered nothing must not report success — the corpus was
+        # rewritten byte-identical, so exit 0 would be a false green.
+        print(
+            f"error: {len(holes)} uncovered words, 0 sentences generated "
+            "(LLM/translator unavailable?)",
+            file=sys.stderr,
+        )
+        return 1
     return 0
 
 
