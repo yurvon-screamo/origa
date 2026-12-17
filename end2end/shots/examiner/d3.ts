@@ -21,6 +21,8 @@
  * measured usage against it.
  */
 
+import { Agent, fetch as undiciFetch } from "undici";
+
 /** A yes/no question: d3 returns the probability that the answer is true. */
 export interface NoulQuestionSpec {
   readonly kind: "noul";
@@ -130,12 +132,22 @@ export async function askD3(options: AskD3Options): Promise<AskD3Result> {
     questions,
   });
 
-  const fetchImpl = options.fetchImpl ?? fetch;
+  // The package fetch (not Node's bundled one): an Agent from a newer
+  // undici major is rejected by the built-in fetch dispatcher slot.
+  const fetchImpl =
+    options.fetchImpl ?? (undiciFetch as unknown as typeof fetch);
   const controller = new AbortController();
-  const timer = setTimeout(
-    () => controller.abort(),
-    options.timeoutMs ?? 120_000,
-  );
+  const timeoutMs = options.timeoutMs ?? 120_000;
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  // Undici's defaults abort a response after 300 s of header/body
+  // silence — before our own timer (CI sets EXAMINER_TIMEOUT_MS=
+  // 900000 for slow CPU runners) and doubled by withRetry into the
+  // observed ~601 s failures. The dispatcher must carry the same
+  // budget as the abort timer or the env knob is a lie (#2647).
+  const dispatcher = new Agent({
+    headersTimeout: timeoutMs,
+    bodyTimeout: timeoutMs,
+  });
   let response: Response;
   try {
     response = await fetchImpl(`${options.ollamaUrl}/v1/systemone`, {
@@ -143,8 +155,12 @@ export async function askD3(options: AskD3Options): Promise<AskD3Result> {
       headers: { "Content-Type": "application/json" },
       body,
       signal: controller.signal,
-    });
+      // Node's built-in fetch accepts an undici dispatcher; the DOM
+      // lib types do not know the field.
+      dispatcher,
+    } as RequestInit);
   } catch (error) {
+    void dispatcher.destroy().catch(() => {});
     throw new D3Error(
       `Ollama request failed (${options.ollamaUrl}): ${error instanceof Error ? error.message : String(error)}`,
     );
@@ -153,6 +169,7 @@ export async function askD3(options: AskD3Options): Promise<AskD3Result> {
   }
 
   if (!response.ok) {
+    void dispatcher.destroy().catch(() => {});
     const detail = await response.text().catch(() => "");
     throw new D3Error(
       `Ollama /v1/systemone answered ${response.status}: ${detail.slice(0, 300)}`,
@@ -161,6 +178,7 @@ export async function askD3(options: AskD3Options): Promise<AskD3Result> {
 
   const payload = (await response.json()) as SystemOneResponse;
   if (payload.error) {
+    void dispatcher.destroy().catch(() => {});
     throw new D3Error(`d3 rejected the request: ${payload.error}`);
   }
 
@@ -193,6 +211,7 @@ export async function askD3(options: AskD3Options): Promise<AskD3Result> {
       }
     : null;
 
+  void dispatcher.destroy().catch(() => {});
   return { answers, usage };
 }
 

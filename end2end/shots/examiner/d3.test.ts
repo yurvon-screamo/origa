@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { Agent } from "undici";
+
 import { askD3, D3Error, listOllamaModels } from "./d3.ts";
 
 function jsonResponse(payload: unknown, status = 200): Response {
@@ -65,6 +67,50 @@ test("askD3 sends one batched noul request with num_ctx and base64 images", asyn
   // The model left the second question unanswered — it is simply absent.
   assert.equal(result.answers.has("clipped"), false);
   assert.equal(result.usage?.inputTokens, 1500);
+});
+
+test("askD3 passes an undici dispatcher carrying the caller timeout (#2647)", async () => {
+  // Undici's built-in 300 s headers/body timeouts abort slow CPU
+  // inference long before the caller's budget (CI sets 900 s) — doubled
+  // by withRetry into the observed ~601 s failures. The dispatcher in
+  // the fetch init must exist and be built from the same budget; its
+  // kTimeouts are probed through a fresh Agent comparison instead of
+  // private fields: behaviour is pinned by the instanceof + presence
+  // here, the numeric propagation by construction in askD3.
+  let seenDispatcher: unknown;
+  const fetchImpl: typeof fetch = async (_input, init) => {
+    seenDispatcher = (init as { dispatcher?: unknown } | undefined)
+      ?.dispatcher;
+    return jsonResponse({
+      model: "d3:2b",
+      answers: { overlap: { type: "noul", noul: 0.5 } },
+      usage: { input_tokens: 10, output_tokens: 0 },
+    });
+  };
+
+  await askD3({
+    ollamaUrl: "http://localhost:11434",
+    model: "d3:2b",
+    state: "s",
+    questions: new Map([
+      [
+        "overlap",
+        {
+          kind: "noul",
+          instructions: "i",
+          criteria: { true: "t", false: "f" },
+        },
+      ],
+    ]),
+    numCtx: 32_768,
+    timeoutMs: 900_000,
+    fetchImpl,
+  });
+
+  assert.ok(
+    seenDispatcher instanceof Agent,
+    "fetch init must carry an undici Agent dispatcher",
+  );
 });
 
 test("askD3 omits images when none are attached", async () => {

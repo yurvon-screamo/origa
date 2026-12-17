@@ -33,7 +33,11 @@ import type { ShotEntry } from "../manifest.ts";
  * in `record.error` so one broken screen cannot take the capture run
  * down; the CLI surfaces the errors loudly at the end.
  */
-export const DEFAULT_NUM_CTX = 16_384;
+// 32768 since #2647: hard-mode desktop frames (vision tokens >11k for
+// 1280×800 plus the full question payload) overflowed 16384 on CI
+// runners with server-side context errors; informational local runs
+// measured ~6.5k input tokens, hard mode sits near the old cap.
+export const DEFAULT_NUM_CTX = 32_768;
 
 /** Stable fingerprint of the checklist — the provenance of every verdict. */
 export function checklistFingerprint(): string {
