@@ -204,7 +204,6 @@ pub fn SummaryStep(
                                             {move || format!("({})", format_set_count(i18n, type_set_count.get()))}
                                         </Text>
                                         <DisclosureChevron expanded=is_expanded size="18" />
-
                                     </div>
                                 </div>
                                 <div

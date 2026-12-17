@@ -482,7 +482,7 @@ npm run exam:canary   # proves the examiner catches defects on a live screen (ma
 npm run shots -- exam-static --canary-only   # static canary fixtures, no live page
 ```
 
-**Static CI contour** (`exam-static`, task #2097): the committed documentation
+**Static contour** (`exam-static`, task #2097; local/manual since 2026-12-17 — removed from CI by owner order, uwuwu#2647): the committed documentation
 frames (`end2end/documentation/`) are examined without a live page — the
 sha256 pin of each frame entry is verified against the PNG bytes first, the
 model state carries route/locale/viewport instead of a DOM snapshot, and
@@ -530,7 +530,7 @@ examined screen still reds CI — as a unit test, not a model call.
   `questions.ts` — those questions stay out of the committed screen
   model until a model or formulation clears its canary. It is NOT part
   of `npm test` or the CI matrix — it needs the live app; the static
-  canary fixtures above are its CI counterpart.
+  canary fixtures above are its local counterpart.
 
 ## Test Users
 

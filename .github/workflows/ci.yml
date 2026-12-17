@@ -57,7 +57,8 @@ permissions:
 # running run on a new push, exactly as before. (`queue: max` cannot
 # express this: GitHub rejects it combined with any cancel-in-progress
 # key that is not a literal false — verified live on PR #1177.)
-# The documentation contour on master is covered by documentation.yml. The ci-internal builds (build-tauri,
+# The documentation contour on master is covered by
+# documentation.yml. The ci-internal builds (build-tauri,
 # build-macos, docker builds with push: false, android-smoke) run as part
 # of this validation, exactly as on tags and workflow_dispatch today —
 # only the separate tauri.yml / docker.yml release workflows stay
