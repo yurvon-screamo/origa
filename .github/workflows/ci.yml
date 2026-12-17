@@ -909,6 +909,12 @@ jobs:
               # android_build_retry.py (transient 429/5xx retry, fail-closed).
               run: python3 .github/scripts/android_build_retry.py --self-test
 
+            - name: Docker pull retry wrapper contract
+              # Classifier table + fake-pull behavior + wiring assert (uwuwu#2718):
+              # every Docker Hub pull in the required contour is preceded by a
+              # retry-wrapped pre-pull through docker_pull_retry.py, fail-closed.
+              run: python3 .github/scripts/docker_pull_retry.py --self-test
+
             - name: Refresh APT indexes
               # microsoft-prod из образа раннера проекту не нужен, а его 403 роняет update (uwuwu#2670).
               run: |
@@ -1038,6 +1044,12 @@ jobs:
         if: needs.changes.outputs.run_python_tests == 'true'
         runs-on: ubuntu-24.04
         timeout-minutes: 15
+        # Docker Hub login gate (uwuwu#2718): secrets are not a legal `if`
+        # context, so the boolean is computed here and the login step reads
+        # env. Absent secrets (forks, dependabot) skip the login and keep
+        # today's anonymous pulls; the token is never exposed to `if`.
+        env:
+            DOCKERHUB_CREDENTIALS_SET: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
         steps:
             - name: Checkout repository
               uses: actions/checkout@v7
@@ -1047,6 +1059,13 @@ jobs:
                   # report HEAD instead of the commit that added the asset,
                   # and the registry provenance test would fail.
                   fetch-depth: 0
+
+            - name: Login to Docker Hub (when credentials are configured)
+              if: env.DOCKERHUB_CREDENTIALS_SET == 'true'
+              uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+              with:
+                  username: ${{ secrets.DOCKERHUB_USERNAME }}
+                  password: ${{ secrets.DOCKERHUB_TOKEN }}
 
             - name: Setup uv
               # The runner image ships Python but not uv; the dependency set
@@ -1068,6 +1087,19 @@ jobs:
               with:
                   name: cdn-data
                   path: cdn/
+
+            - name: Pre-pull BusyBox contract Alpine image
+              # test_ci_busybox_contract.py runs `docker run` on the production
+              # Alpine tag: pull it here through the throttle retry wrapper
+              # (uwuwu#2718) so the fixture finds it locally. The tag derivation
+              # is the same single source as busybox-tests (origa_ui/Dockerfile).
+              run: |
+                  image="$(awk '/^FROM alpine:/ { image=$2 } END { print image }' origa_ui/Dockerfile)"
+                  case "$image" in
+                      alpine:*) ;;
+                      *) echo "::error::No production 'FROM alpine:' in origa_ui/Dockerfile" >&2; exit 1 ;;
+                  esac
+                  python3 .github/scripts/docker_pull_retry.py -- "$image"
 
             - name: Run pytest
               # scripts/tests — the CDN tooling suites (including the media
@@ -1102,9 +1134,20 @@ jobs:
         if: needs.changes.outputs.run_busybox_tests == 'true'
         runs-on: ubuntu-24.04
         timeout-minutes: 15
+        # Docker Hub login gate (uwuwu#2718): same env-boolean pattern as
+        # python-tests -- `secrets` is not legal in a step `if`.
+        env:
+            DOCKERHUB_CREDENTIALS_SET: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
         steps:
             - name: Checkout repository
               uses: actions/checkout@v7
+
+            - name: Login to Docker Hub (when credentials are configured)
+              if: env.DOCKERHUB_CREDENTIALS_SET == 'true'
+              uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+              with:
+                  username: ${{ secrets.DOCKERHUB_USERNAME }}
+                  password: ${{ secrets.DOCKERHUB_TOKEN }}
 
             - name: Read production Alpine version
               id: alpine
@@ -1118,6 +1161,14 @@ jobs:
                       *) echo "::error::No production 'FROM alpine:' in origa_ui/Dockerfile" >&2; exit 1 ;;
                   esac
                   echo "image=$image" >> "$GITHUB_OUTPUT"
+
+            - name: Pre-pull Alpine image
+              # Pull through the throttle retry wrapper (uwuwu#2718) so the
+              # `docker run` below finds the image locally instead of hitting
+              # Docker Hub auth-layer throttling mid-job.
+              env:
+                  ALPINE_IMAGE: ${{ steps.alpine.outputs.image }}
+              run: python3 .github/scripts/docker_pull_retry.py -- "$ALPINE_IMAGE"
 
             - name: Run geoip contract against BusyBox
               env:
@@ -2434,9 +2485,31 @@ jobs:
         if: needs.changes.outputs.run_docker_landing == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 45
+        # Docker Hub login gate (uwuwu#2718): same env-boolean pattern as
+        # python-tests -- `secrets` is not legal in a step `if`.
+        env:
+            DOCKERHUB_CREDENTIALS_SET: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
         steps:
             - name: Checkout repository
               uses: actions/checkout@v7
+
+            - name: Login to Docker Hub (when credentials are configured)
+              if: env.DOCKERHUB_CREDENTIALS_SET == 'true'
+              uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+              with:
+                  username: ${{ secrets.DOCKERHUB_USERNAME }}
+                  password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+            - name: Pre-pull Buildx builder image
+              # setup-buildx-action@v4 performs its own hard
+              # `docker pull moby/buildkit:buildx-stable-1` (its internal
+              # retry covers timeouts/5xx, not 429/auth refusals -- the
+              # instance failure): this pre-pull is a wait-gate whose
+              # pauses ride out the throttle window so the action pull
+              # lands after it clears (uwuwu#2718). The action pull and
+              # the FROM pulls inside the build stay uncovered by the
+              # wrapper; the login above is their protection.
+              run: python3 .github/scripts/docker_pull_retry.py -- moby/buildkit:buildx-stable-1
 
             - name: Set up Docker Buildx
               uses: docker/setup-buildx-action@v4
@@ -2460,9 +2533,31 @@ jobs:
         if: needs.changes.outputs.run_docker_ui == 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 45
+        # Docker Hub login gate (uwuwu#2718): same env-boolean pattern as
+        # python-tests -- `secrets` is not legal in a step `if`.
+        env:
+            DOCKERHUB_CREDENTIALS_SET: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
         steps:
             - name: Checkout repository
               uses: actions/checkout@v7
+
+            - name: Login to Docker Hub (when credentials are configured)
+              if: env.DOCKERHUB_CREDENTIALS_SET == 'true'
+              uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+              with:
+                  username: ${{ secrets.DOCKERHUB_USERNAME }}
+                  password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+            - name: Pre-pull Buildx builder image
+              # setup-buildx-action@v4 performs its own hard
+              # `docker pull moby/buildkit:buildx-stable-1` (its internal
+              # retry covers timeouts/5xx, not 429/auth refusals -- the
+              # instance failure): this pre-pull is a wait-gate whose
+              # pauses ride out the throttle window so the action pull
+              # lands after it clears (uwuwu#2718). The action pull and
+              # the FROM pulls inside the build stay uncovered by the
+              # wrapper; the login above is their protection.
+              run: python3 .github/scripts/docker_pull_retry.py -- moby/buildkit:buildx-stable-1
 
             - name: Set up Docker Buildx
               uses: docker/setup-buildx-action@v4
