@@ -16,6 +16,7 @@ Pure local runs on a fixture tree, no network.
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -88,3 +89,93 @@ def test_probe_artifact_dir_without_version_dir_is_missing(tmp_path: Path):
     result = _run(root)
     assert result.returncode != 0
     assert "org.codehaus.groovy:groovy" in result.stdout
+
+
+def _run_with_home(home: Path, *extra: str) -> subprocess.CompletedProcess[str]:
+    """Production invocation: no root argument, root resolved from HOME."""
+    env = {**os.environ, "HOME": str(home)}
+    return subprocess.run(
+        ["bash", str(SCRIPT), *extra],
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+    )
+
+
+def test_probe_default_root_reads_home_gradle_caches(tmp_path: Path):
+    """Both workflows call the probe without a root argument (uwuwu#2730).
+
+    The default ``$HOME/.gradle/caches`` is the production path; a
+    regression there must fail the pytest contour, not only the live
+    run.
+    """
+    home = tmp_path / "home"
+    caches = home / ".gradle" / "caches"
+    for coord in COORDINATES:
+        group, artifact = coord.split(":")
+        (caches / "modules-2" / "files-2.1" / group / artifact / "1.0").mkdir(
+            parents=True
+        )
+    complete = _run_with_home(home)
+    assert complete.returncode == 0, complete.stdout + complete.stderr
+
+    groovy = caches / "modules-2" / "files-2.1" / "org.codehaus.groovy" / "groovy"
+    (groovy / "1.0").rmdir()
+    incomplete = _run_with_home(home)
+    assert incomplete.returncode != 0
+    assert "org.codehaus.groovy:groovy" in incomplete.stdout
+
+
+def test_probe_rejects_unknown_flag_and_duplicate_root(tmp_path: Path):
+    """CLI contract: typos and a second root fail loudly (exit 2)."""
+    root = _fixture_root(tmp_path, COORDINATES)
+    unknown = subprocess.run(
+        ["bash", str(SCRIPT), "--bogus", str(root)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert unknown.returncode == 2
+    assert "unknown argument: --bogus" in unknown.stderr
+
+    duplicate = subprocess.run(
+        ["bash", str(SCRIPT), str(root), str(root)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert duplicate.returncode == 2
+    assert "unexpected argument" in duplicate.stderr
+
+
+def test_probe_notice_names_missing_coordinates_and_accepts_any_order(
+    tmp_path: Path,
+):
+    """--notice is observability: the warning must name what is missing."""
+    empty = _fixture_root(tmp_path, [])
+    result = subprocess.run(
+        ["bash", str(SCRIPT), str(empty), "--notice"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0
+    assert "::warning::" in result.stdout
+    for coord in COORDINATES:
+        assert coord in result.stdout
+
+    complete = subprocess.run(
+        [
+            "bash",
+            str(SCRIPT),
+            str(_fixture_root(tmp_path / "full", COORDINATES)),
+            "--notice",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert complete.returncode == 0
+    assert "::notice::" in complete.stdout
+    assert "(4/4 coordinates present)" in complete.stdout
