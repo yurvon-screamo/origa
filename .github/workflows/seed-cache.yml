@@ -531,6 +531,17 @@ jobs:
                   restore-keys: |
                       ${{ runner.os }}-gradle-
 
+            # Capture the key NOW (uwuwu#2730): hashFiles must be
+            # evaluated before the build, because `cargo tauri android
+            # build` regenerates the gen/android gradle files — a
+            # save-time hashFiles would produce a different key than
+            # the consumers' restore-time hash (verified live).
+            - name: Resolve Gradle cache key
+              id: gradle-key
+              env:
+                  GRADLE_CACHE_KEY: ${{ runner.os }}-gradle-v2-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+              run: echo "key=$GRADLE_CACHE_KEY" >> "$GITHUB_OUTPUT"
+
             # State probe (uwuwu#2730): complete=true only when the
             # restored archive carries every lint-chain coordinate.
             # The prep/build steps below run in every state except
@@ -620,7 +631,7 @@ jobs:
               if: steps.gradle-cache.outputs.cache-hit == 'true' && steps.gradle-probe.outputs.complete != 'true'
               env:
                   GH_TOKEN: ${{ github.token }}
-                  GRADLE_CACHE_KEY: ${{ runner.os }}-gradle-v2-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+                  GRADLE_CACHE_KEY: ${{ steps.gradle-key.outputs.key }}
               run: gh cache delete "$GRADLE_CACHE_KEY" --ref "$GITHUB_REF"
 
             - name: Save Gradle cache
@@ -630,5 +641,7 @@ jobs:
                   path: |
                       ~/.gradle/caches
                       ~/.gradle/wrapper
-                  key: ${{ runner.os }}-gradle-v2-${{ hashFiles('**/*.gradle*',
-                      '**/gradle-wrapper.properties') }}
+                  # Captured at restore time (see Resolve Gradle cache
+                  # key): the build regenerates gradle files, so a
+                  # save-time hashFiles would key differently.
+                  key: ${{ steps.gradle-key.outputs.key }}

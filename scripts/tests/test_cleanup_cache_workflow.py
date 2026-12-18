@@ -255,9 +255,14 @@ def test_gradle_cache_key_contract_across_workflows():
 
     assert _step(smoke, "Cache Gradle")["uses"] == "actions/cache/restore@v6"
     assert _step(seed, "Cache Gradle")["uses"] == "actions/cache/restore@v6"
-    assert _norm_key(_step(seed, "Save Gradle cache")) == _norm_key(
-        _step(seed, "Cache Gradle")
+    # The seed save/delete must reuse the key captured at restore
+    # time: the build regenerates gradle files, so re-evaluating
+    # hashFiles at save time keys differently (verified live).
+    assert _step(seed, "Save Gradle cache")["with"]["key"] == (
+        "${{ steps.gradle-key.outputs.key }}"
     )
+    delete_env = _step(seed, "Delete incomplete Gradle cache entry")["env"]
+    assert delete_env["GRADLE_CACHE_KEY"] == "${{ steps.gradle-key.outputs.key }}"
 
 
 def test_master_apt_keys_are_not_deduped_against_each_other():
