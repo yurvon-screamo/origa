@@ -129,6 +129,11 @@ test("enterOnboardingUnderCollector resolves only after the intro_start capture"
   // Wait for the state, not a clock: the fake waitForEvent signals
   // its entry, so a loaded runner cannot outrun a fixed sleep window.
   await waitEntered.promise;
+  // Yield one microtask tick: if the helper stopped awaiting the
+  // capture (void waitForEvent), its promise has already resolved by
+  // now and the .then above ran — the settled check below stays
+  // honest instead of winning the race against that callback.
+  await Promise.resolve();
   assert.equal(waitName, "onboarding_intro_start");
   assert.equal(
     waitTimeoutMs,
