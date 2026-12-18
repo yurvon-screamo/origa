@@ -752,9 +752,7 @@ async function runDriver(
  * or `null` when the directory is empty or a legitimate re-run
  * (uwuwu#2728). Checked before preflight and the driver.
  */
-async function foreignRunDirectory(
-  options: Options,
-): Promise<string | null> {
+async function foreignRunDirectory(options: Options): Promise<string | null> {
   let manifests: ShotManifest[];
   try {
     manifests = await readRunManifests(options.out);
