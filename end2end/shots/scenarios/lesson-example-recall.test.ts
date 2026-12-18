@@ -65,8 +65,9 @@ mock.module("@playwright/test", {
   },
 });
 
-const { lessonExampleRecallScenario } =
-  await import("./lesson-example-recall.ts");
+const { lessonExampleRecallScenario } = await import(
+  "./lesson-example-recall.ts"
+);
 
 const EXAMPLE_MARKER = '[data-testid="lesson-example-reveal"]';
 
