@@ -251,7 +251,17 @@ def test_gradle_cache_key_contract_across_workflows():
         _norm_key(_step(seed, "Cache Gradle")),
     }
     assert len(keys) == 1, f"gradle cache keys drifted apart: {keys}"
-    assert "-gradle-v2-" in keys.pop()
+    cache_key = keys.pop()
+    assert "-gradle-v2-" in cache_key
+
+    # The seed's "Resolve Gradle cache key" step captures the key the
+    # explicit save/delete then reuse; its expression must equal the
+    # restore key exactly (uwuwu#2730 test review: a v2→v9 drift in
+    # only this env keyed the save under a foreign key).
+    resolve_key = " ".join(
+        str(_step(seed, "Resolve Gradle cache key")["env"]["GRADLE_CACHE_KEY"]).split()
+    )
+    assert resolve_key == cache_key, f"resolve key drifted: {resolve_key!r}"
 
     assert _step(smoke, "Cache Gradle")["uses"] == "actions/cache/restore@v6"
     assert _step(seed, "Cache Gradle")["uses"] == "actions/cache/restore@v6"
