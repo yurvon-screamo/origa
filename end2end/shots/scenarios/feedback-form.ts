@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import { LessonPage } from "../../pages/lesson.page.ts";
 import { descriptors } from "../inventory.generated.ts";
@@ -27,26 +27,6 @@ import { waitForAppReady } from "./simple-page.ts";
  * card — the frames all document the dealt first card and its report
  * modal.
  */
-
-/**
- * Waits until webfonts are applied and the element's box stops moving.
- * A frame taken while a font swap or the entrance transition is still
- * settling rasterizes text at a fractional offset that varies per run
- * (uwuwu#2747: consecutive pinned captures differed by AA-level diffs
- * of dozens of pixels in the card glyphs and the modal text).
- */
-async function waitSettled(page: Page, testId: string): Promise<void> {
-  await page.evaluate(() => document.fonts.ready);
-  let previous = "";
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    const box = await page.getByTestId(testId).first().boundingBox();
-    const key =
-      box === null ? "null" : `${box.x},${box.y},${box.width},${box.height}`;
-    if (key === previous && key !== "null") return;
-    previous = key;
-    await page.waitForTimeout(150);
-  }
-}
 
 const GOALS: ReadonlySet<string> = new Set([
   "lesson-header-report-disabled",
@@ -77,13 +57,11 @@ export const feedbackFormScenario: ShotScenario = {
       .getByTestId("lesson-report-btn")
       .waitFor({ state: "visible", timeout: 60_000 });
 
-    // Name the dealt card before framing it: a hand that drifted from
-    // the pin fails as a pin drift, not as a silently different frame.
+    // Name the dealt card kind before framing it: a hand whose first
+    // card is not the pinned kind fails as a pin drift. The kind check
+    // alone cannot tell two same-kind cards apart — the card identity
+    // is asserted on the modal subject plate below.
     expectPinnedHand([await detectKind(page)], pin.expect);
-
-    // Settle before framing: fonts applied and the card box stable
-    // (see waitSettled).
-    await waitSettled(page, "lesson-card-root");
 
     const captured = new Set<string>();
     const headerShot = await sink.shot("lesson-header-report-disabled", {
@@ -96,8 +74,11 @@ export const feedbackFormScenario: ShotScenario = {
     await expect(page.getByTestId("feedback-modal")).toBeVisible({
       timeout: 15_000,
     });
-    // Same settle for the modal entrance (see waitSettled).
-    await waitSettled(page, "feedback-modal");
+    // The modal subject plate names the dealt card itself (seed 8
+    // deals the kanji 験 on card 1 — the inventory pin note): a
+    // same-kind hand swap fails here instead of silently reframing
+    // the modal frames.
+    await expect(page.getByTestId("feedback-subject")).toContainText("験");
     const subjectShot = await sink.shot("feedback-modal-subject", {
       marker: "feedback-modal",
     });
