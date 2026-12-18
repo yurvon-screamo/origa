@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import { LessonPage } from "../../pages/lesson.page.ts";
 import { descriptors } from "../inventory.generated.ts";
@@ -27,6 +27,28 @@ import { waitForAppReady } from "./simple-page.ts";
  * card — the frames all document the dealt first card and its report
  * modal.
  */
+
+/**
+ * Waits until webfonts are applied and the element's box stops moving.
+ * A frame taken while a font swap or the entrance transition is still
+ * settling rasterizes text at a fractional offset that varies per run
+ * (uwuwu#2747: consecutive pinned captures differed by AA-level diffs
+ * of dozens of pixels in the card glyphs and the modal text).
+ */
+async function waitSettled(page: Page, testId: string): Promise<void> {
+  await page.evaluate(() => document.fonts.ready);
+  let previous = "";
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const box = await page.getByTestId(testId).first().boundingBox();
+    const key =
+      box === null
+        ? "null"
+        : `${box.x},${box.y},${box.width},${box.height}`;
+    if (key === previous && key !== "null") return;
+    previous = key;
+    await page.waitForTimeout(150);
+  }
+}
 
 const GOALS: ReadonlySet<string> = new Set([
   "lesson-header-report-disabled",
@@ -61,12 +83,9 @@ export const feedbackFormScenario: ShotScenario = {
     // the pin fails as a pin drift, not as a silently different frame.
     expectPinnedHand([await detectKind(page)], pin.expect);
 
-    // Settle before framing (the lesson-card-reversed precedent): the
-    // card mounts with an entrance transition, and a frame taken
-    // mid-transition rasterizes its glyphs at a fractional offset that
-    // varies per run (uwuwu#2747: AA-level diffs of dozens of pixels
-    // between consecutive pinned captures).
-    await page.waitForTimeout(700);
+    // Settle before framing: fonts applied and the card box stable
+    // (see waitSettled).
+    await waitSettled(page, "lesson-card-root");
 
     const captured = new Set<string>();
     const headerShot = await sink.shot("lesson-header-report-disabled", {
@@ -79,8 +98,8 @@ export const feedbackFormScenario: ShotScenario = {
     await expect(page.getByTestId("feedback-modal")).toBeVisible({
       timeout: 15_000,
     });
-    // Same settle for the modal entrance (uwuwu#2747).
-    await page.waitForTimeout(700);
+    // Same settle for the modal entrance (see waitSettled).
+    await waitSettled(page, "feedback-modal");
     const subjectShot = await sink.shot("feedback-modal-subject", {
       marker: "feedback-modal",
     });
