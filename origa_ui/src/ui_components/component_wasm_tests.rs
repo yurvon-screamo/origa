@@ -345,6 +345,9 @@ async fn sanctioned_round_exceptions_keep_round_shape() {
                 <Logo size=LogoSize::Sm />
                 <div class="radio-box" data-testid="ex-radio"></div>
                 <span class="spinner" data-testid="ex-spinner"></span>
+                <button class="quiz-option-correct" data-testid="ex-quiz-marker">
+                    "ok"
+                </button>
             </div>
         }
         .into_any()
@@ -378,6 +381,26 @@ async fn sanctioned_round_exceptions_keep_round_shape() {
             "{testid} must stay round (sanctioned exception)",
         );
     }
+    // Quiz result marker is a CSS ::after disc (no DOM node) — read the
+    // pseudo-element computed style directly (#2647 round 4): the last
+    // sanctioned round exception without a pin.
+    let marker = wrapper
+        .query_selector("[data-testid=\"ex-quiz-marker\"]")
+        .unwrap()
+        .unwrap()
+        .dyn_into::<web_sys::Element>()
+        .unwrap();
+    let pseudo = window
+        .get_computed_style_with_pseudo_elt(&marker, "::after")
+        .expect("pseudo computed style resolves")
+        .expect("pseudo style exists");
+    assert_eq!(
+        pseudo
+            .get_property_value("border-radius")
+            .unwrap_or_default(),
+        "50%",
+        "quiz marker ::after must stay round (sanctioned exception)",
+    );
 }
 
 #[wasm_bindgen_test]
