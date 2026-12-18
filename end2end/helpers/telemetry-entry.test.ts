@@ -64,8 +64,12 @@ function entryPage(state: EntryPageState): {
       }
     },
     goto: async (url: string) => {
-      calls.push(`goto:${url}`);
+      // Settle asynchronously: the call is recorded when the navigation
+      // resolves, so the order asserts pin that the helper AWAITS goto —
+      // a fire-and-forget goto lets the wizard probe run first.
+      await new Promise((resolve) => setTimeout(resolve, 5));
       state.onGoto?.();
+      calls.push(`goto:${url}`);
     },
     getByTestId: () => ({ waitFor: async () => {} }),
   } as unknown as Page;
@@ -120,8 +124,8 @@ test("enterOnboardingUnderCollector resolves only after the intro_start capture"
     settled = true;
   });
 
-  // Let the synchronous awaited steps (goto, wizard wait, doc proof) settle.
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  // Let the awaited steps (async goto, wizard wait, doc proof) settle.
+  await new Promise((resolve) => setTimeout(resolve, 30));
   assert.equal(waitName, "onboarding_intro_start");
   assert.equal(
     waitTimeoutMs,
@@ -206,6 +210,38 @@ test("enterOnboardingUnderCollector reports page diagnostics on a capture timeou
       assert.match(error.message, /flusherWarns=/);
       return true;
     },
+  );
+});
+
+test("enterOnboardingUnderCollector polls until the fresh token appears", async () => {
+  let reads = 0;
+  const { page, calls } = entryPage({
+    docId: () => {
+      reads++;
+      return reads >= 3 ? "doc-entry" : null;
+    },
+  });
+  // Probe #1 is the `before` read (fixture document: null), probe #2 the
+  // first read after the entry goto (still null), probe #3 the first poll
+  // tick — only then the fresh token appears.
+  const collector = collectorWith(async (name) => {
+    calls.push(`wait:${name}`);
+    return { name, arrivedAt: Date.now() };
+  });
+
+  await enterOnboardingUnderCollector(page, collector, {
+    isOnboardingShown: async () => true,
+    documentReplaceTimeoutMs: 500,
+    documentPollMs: 5,
+  });
+
+  assert.ok(
+    reads >= 3,
+    `the replacement proof must poll until the fresh token appears (reads=${reads})`,
+  );
+  assert.ok(
+    calls.includes("wait:onboarding_intro_start"),
+    "the capture wait starts once the token appeared",
   );
 });
 

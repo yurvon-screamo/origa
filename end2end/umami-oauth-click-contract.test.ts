@@ -32,22 +32,24 @@ function handlerBlocks(): string[] {
     const at = source.indexOf(HANDLER_MARKER, from);
     if (at < 0) break;
     const start = at + HANDLER_MARKER.length;
+    // The marker ends with the opening brace of the handler body; balance
+    // braces from there so nested blocks do not end the body early.
     let depth = 0;
     let end = -1;
-    for (let i = start; i < source.length; i++) {
+    for (let i = start - 1; i < source.length; i++) {
       const ch = source[i];
       if (ch === "{") depth++;
       if (ch === "}") {
         depth--;
         if (depth === 0) {
-          end = i + 1;
+          end = i;
           break;
         }
       }
     }
     assert.ok(end > start, "on:click handler body is unterminated");
     blocks.push(source.slice(start, end));
-    from = end;
+    from = end + 1;
   }
   return blocks;
 }
