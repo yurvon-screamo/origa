@@ -106,10 +106,12 @@ test("enterOnboardingUnderCollector resolves only after the intro_start capture"
   });
   let waitName: string | null = null;
   let waitTimeoutMs: number | null = null;
+  const waitEntered = deferred();
   const collector = collectorWith(async (name, options) => {
     calls.push(`wait:${name}`);
     waitName = name;
     waitTimeoutMs = options.timeoutMs;
+    waitEntered.resolve();
     await capture.promise;
     return { name, arrivedAt: Date.now() };
   });
@@ -124,8 +126,9 @@ test("enterOnboardingUnderCollector resolves only after the intro_start capture"
     settled = true;
   });
 
-  // Let the awaited steps (async goto, wizard wait, doc proof) settle.
-  await new Promise((resolve) => setTimeout(resolve, 30));
+  // Wait for the state, not a clock: the fake waitForEvent signals
+  // its entry, so a loaded runner cannot outrun a fixed sleep window.
+  await waitEntered.promise;
   assert.equal(waitName, "onboarding_intro_start");
   assert.equal(
     waitTimeoutMs,
