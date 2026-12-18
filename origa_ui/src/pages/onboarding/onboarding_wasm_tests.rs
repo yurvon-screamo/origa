@@ -218,6 +218,68 @@ async fn scoring_finish_button_shows_loading_state_while_finishing() {
         "the finish button must swap its label to the completing text while finishing; got {:?}",
         button.text_content()
     );
+    // `onboarding_complete` is programmatic now (uwuwu#2594 D-class):
+    // the button itself carries no declarative tracker attributes.
+    assert!(
+        button.get_attribute("data-umami-event").is_none(),
+        "finish button must not carry a declarative data-umami-event"
+    );
+    assert!(
+        button.get_attribute("data-umami-event-locale").is_none(),
+        "finish button must not carry data-umami-event-locale"
+    );
+    assert!(
+        button.get_attribute("data-umami-event-device").is_none(),
+        "finish button must not carry data-umami-event-device"
+    );
+}
+
+/// The finish callback entry queues `onboarding_complete` (pinned at
+/// the `track_onboarding_complete` helper the callback calls first;
+/// the callback wiring itself is one line at the entry point).
+#[wasm_bindgen_test]
+fn onboarding_complete_queues_with_locale_and_device_props() {
+    use crate::test_support::{pending_umami_event_names, reset_umami_globals};
+
+    let window = web_sys::window().expect("window in browser test");
+    reset_umami_globals(&window);
+
+    crate::pages::onboarding::telemetry::track_onboarding_complete("ru");
+
+    assert_eq!(
+        pending_umami_event_names(&window),
+        ["onboarding_complete"],
+        "the finish entry must queue onboarding_complete exactly once"
+    );
+
+    // The name promises properties too: the queued entry's data must
+    // carry the locale passed in and a device classification — the
+    // funnel slices by both (ADR-054 §5.1), so a dropped prop must
+    // fail here, not only in e2e.
+    let pending_value =
+        js_sys::Reflect::get(&window, &wasm_bindgen::JsValue::from_str("__umami_pending"))
+            .expect("pending queue installed");
+    let pending: js_sys::Array = pending_value.dyn_into().expect("pending queue is an array");
+    assert_eq!(pending.length(), 1, "exactly one queued entry");
+    let data = js_sys::Reflect::get(&pending.get(0), &wasm_bindgen::JsValue::from_str("data"))
+        .expect("queued data");
+    let locale = js_sys::Reflect::get(&data, &wasm_bindgen::JsValue::from_str("locale"))
+        .expect("queued locale prop")
+        .as_string()
+        .expect("queued locale is a string");
+    assert_eq!(
+        locale, "ru",
+        "the locale passed to the helper must be queued"
+    );
+    let device = js_sys::Reflect::get(&data, &wasm_bindgen::JsValue::from_str("device"))
+        .expect("queued device prop")
+        .as_string()
+        .expect("queued device is a string");
+    assert!(
+        !device.is_empty(),
+        "the device classification prop must be queued non-empty"
+    );
+    reset_umami_globals(&window);
 }
 
 // ═══════════════════════════════════════════════════════════════════════

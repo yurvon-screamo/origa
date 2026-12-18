@@ -3,13 +3,17 @@ import { Given, Then } from "../fixtures";
 import {
   collectUmamiEvents,
   expectUmamiEventSequence,
+  formatUmamiDiagnostics,
+  pageDiagnostics,
   skipWhenUmamiTrackerAbsent,
+  UmamiWaitTimeoutError,
   type UmamiEventCollector,
 } from "../../helpers/analytics";
 import {
   completeOnboardingToScoring,
   isOnboardingShown,
 } from "../../helpers/onboarding";
+import { enterOnboardingUnderCollector } from "../../helpers/telemetry-entry";
 
 // Collector for the telemetry scenario below. Scenario-scoped: playwright-bdd
 // runs scenarios of a file sequentially within a worker (same pattern as the
@@ -17,9 +21,10 @@ import {
 let umamiCollector: UmamiEventCollector | null = null;
 
 // The full step-wise funnel of issue #774: every onboarding step start and
-// completion in walk order, ending with the declarative onboarding_complete
-// of the scoring finish button. locale/device come from the event data
-// properties (e2e pins locale ru-RU; Desktop Chrome classifies as desktop).
+// completion in walk order, ending with the programmatic
+// onboarding_complete fired at the scoring finish callback entry.
+// locale/device come from the event data properties (e2e pins locale
+// ru-RU; Desktop Chrome classifies as desktop).
 const ONBOARDING_EVENT_FUNNEL = [
   { name: "onboarding_intro_start", locale: "ru", device: "desktop" },
   { name: "onboarding_intro_complete", locale: "ru", device: "desktop" },
@@ -40,28 +45,13 @@ const ONBOARDING_EVENT_FUNNEL = [
 Given("перехват запросов аналитики Umami", async ({ page }) => {
   // Installed before any onboarding walk: only requests issued after this
   // call are captured, so nothing from the fixture login pollutes the log.
+  // The restart under the collector, the document-replacement proof and
+  // the intro_start capture live in `helpers/telemetry-entry.ts` — pinned
+  // by deterministic unit tests on a fake Page (uwuwu#2594, High 1).
   umamiCollector = await collectUmamiEvents(page);
-  // Race with the page fixture: it auto-navigates the fresh user to
-  // /onboarding BEFORE this Given runs, and on a fast dist the
-  // intro_start beacon is already gone by the time the route above is
-  // installed (two local dist runs lost exactly that first event while
-  // the rest of the funnel arrived). Restart the walk under the
-  // collector: clear the in-tab start-dedup key (sessionStorage
-  // `umami_last_start_step`, telemetry.rs) and reload, so the intro
-  // mount re-emits intro_start into the interception. The dedup itself
-  // is untouched — mid-walk remounts still emit once.
-  await page.evaluate(() =>
-    window.sessionStorage.removeItem("umami_last_start_step"),
-  );
-  await page.reload({ waitUntil: "domcontentloaded" });
-  // The reload returns at domcontentloaded, before the WASM boot: wait
-  // for the wizard mount so the next Given's tracker probe (script tag
-  // injected at boot) and the intro_start emission both happen after
-  // the interception is in place.
-  expect(
-    await isOnboardingShown(page),
-    "onboarding wizard must be shown after the collector reload",
-  ).toBe(true);
+  await enterOnboardingUnderCollector(page, umamiCollector, {
+    isOnboardingShown,
+  });
 });
 
 Given("новый пользователь с включённой аналитикой", async ({ page }) => {
@@ -92,21 +82,37 @@ Then(
       umamiCollector,
       "перехват должен быть установлен раньше хода",
     ).not.toBeNull();
-    // Beacons land asynchronously after the finish click — wait for the last
-    // funnel event before asserting the ordered sequence. The budget is
-    // generous on purpose: on a loaded 2-core CI runner the declarative
-    // beacon flush after the home transition can exceed 15s (uwuwu#2458:
-    // four deterministic timeouts with the flow itself complete on the
-    // home page, while the same scenario passes locally in seconds).
-    await expect
-      .poll(
-        () =>
-          umamiCollector?.events.some(
-            (event) => event.name === "onboarding_complete",
-          ) ?? false,
-        { timeout: 60_000 },
-      )
-      .toBe(true);
+    const collector = umamiCollector!;
+    // Beacons land asynchronously after the finish click — wait
+    // event-driven for the last funnel event before asserting the ordered
+    // sequence (#2594 S0: the route handler settles the wait, no polling
+    // discreteness). The budget is generous on purpose: on a loaded
+    // 2-core CI runner the declarative beacon flush after the home
+    // transition can exceed 15s (uwuwu#2458: four deterministic timeouts
+    // with the flow itself complete on the home page, while the same
+    // scenario passes locally in seconds). TELEMETRY_FORENSIC_MS extends
+    // observation past the main budget for the attribution series only
+    // (S1 protocol: 60000); the outcome stays a failure either way, and
+    // the reject snapshot carries the late-arrival stamp.
+    const forensicMs = Number(process.env.TELEMETRY_FORENSIC_MS ?? 0) || 0;
+    try {
+      await collector.waitForEvent("onboarding_complete", {
+        timeoutMs: 60_000,
+        forensicMs,
+      });
+    } catch (error) {
+      const diagnostics = await pageDiagnostics(page, collector).catch(
+        () => null,
+      );
+      const snapshot =
+        error instanceof UmamiWaitTimeoutError ? error.snapshot : null;
+      throw new Error(
+        `onboarding_complete не доставлен за основной бюджет: ${error instanceof Error ? error.message : String(error)}` +
+          `; lateArrivalMs=${snapshot?.lateArrivalMs ?? "null"}` +
+          (diagnostics ? `; ${formatUmamiDiagnostics(diagnostics)}` : ""),
+        { cause: error },
+      );
+    }
 
     // Exact equality: the collector holds precisely the funnel, no duplicate
     // starts (intra-step mutations must not re-fire them) and no extras.
@@ -114,23 +120,15 @@ Then(
     // sessionStorage dedup survives reloads, so a duplicate start here
     // means a second wasm session (fresh tab / storage failure), not a
     // reload mid-walk.
-    const navigations = await page.evaluate(() =>
-      performance
-        .getEntriesByType("navigation")
-        .map(
-          (entry) =>
-            `${(entry as PerformanceNavigationTiming).type}:${new URL(entry.name).pathname}`,
-        )
-        .join(","),
-    );
+    const diagnostics = await pageDiagnostics(page, collector);
 
-    const names = umamiCollector!.events.map((event) => event.name);
+    const names = collector.events.map((event) => event.name);
     const expectedNames = ONBOARDING_EVENT_FUNNEL.map((event) => event.name);
     expect(
       names,
-      `точная воронка: без дублей start и лишних событий; navigations=[${navigations}]`,
+      `точная воронка: без дублей start и лишних событий; ${formatUmamiDiagnostics(diagnostics)}`,
     ).toEqual(expectedNames);
 
-    await expectUmamiEventSequence(umamiCollector!, ONBOARDING_EVENT_FUNNEL);
+    await expectUmamiEventSequence(collector, ONBOARDING_EVENT_FUNNEL);
   },
 );

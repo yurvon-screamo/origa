@@ -455,6 +455,45 @@ pub(crate) fn log_corpus_skip(label: &str) {
     web_sys::console::warn_1(&format!("[skip] {label}").into());
 }
 
+/// Clears the Umami test globals so a queue pin starts from a clean
+/// pending queue (the tracker itself is never installed by these pins).
+pub(crate) fn reset_umami_globals(window: &web_sys::Window) {
+    for global in [
+        "umami",
+        "__umami_test_calls",
+        "__umami_pending",
+        "__umami_enqueue",
+        "__umami_flush_timer",
+        "__umami_flush_tries",
+    ] {
+        let _ = js_sys::Reflect::delete_property(window, &wasm_bindgen::JsValue::from_str(global));
+    }
+}
+
+/// Names of the events currently sitting in `window.__umami_pending`, in
+/// queue order — the synchronous read a queue pin asserts on right after
+/// the tracked action, before any flusher tick can drain the queue.
+pub(crate) fn pending_umami_event_names(window: &web_sys::Window) -> Vec<String> {
+    let Ok(pending) =
+        js_sys::Reflect::get(window, &wasm_bindgen::JsValue::from_str("__umami_pending"))
+    else {
+        return Vec::new();
+    };
+    let Ok(pending) = pending.dyn_into::<js_sys::Array>() else {
+        return Vec::new();
+    };
+    let mut names = Vec::new();
+    for index in 0..pending.length() {
+        let entry = pending.get(index);
+        if let Ok(name) = js_sys::Reflect::get(&entry, &wasm_bindgen::JsValue::from_str("name")) {
+            if let Some(name) = name.as_string() {
+                names.push(name);
+            }
+        }
+    }
+    names
+}
+
 /// Warms the tokenizer and reports whether the test can observe it.
 /// The dictionary corpus is seeded in CI: a failed load there must fail
 /// the test instead of turning it into a green no-op. On an unseeded local

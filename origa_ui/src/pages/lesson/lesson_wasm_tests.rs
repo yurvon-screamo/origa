@@ -2595,6 +2595,59 @@ async fn lesson_complete_screen_renders_stats_and_finish_button() {
     );
 }
 
+/// `lesson_finish` fires programmatively at EACH exit-button click
+/// entry (uwuwu#2594 D-class): on a fresh mount per button, the queue
+/// read right after the synchronous click must contain exactly one
+/// `lesson_finish`, and neither button carries a declarative attribute
+/// any more. (A click navigates/flips completion state, so the two
+/// buttons cannot share one mount.)
+#[wasm_bindgen_test]
+async fn lesson_complete_screen_buttons_queue_lesson_finish() {
+    use crate::test_support::{pending_umami_event_names, reset_umami_globals};
+
+    let window = web_sys::window().expect("window in browser test");
+
+    for test_id in ["lesson-next-btn", "lesson-home-btn"] {
+        reset_umami_globals(&window);
+        let wrapper = create_wrapper();
+        let _mount = mount_with_router_and_stores(&wrapper, None, || {
+            provide_context(lesson_context());
+            provide_context(StoredValue::new(()));
+            let is_completed = RwSignal::new(true);
+            view! {
+                <crate::pages::lesson::complete_screen::LessonCompleteScreen
+                    is_completed=is_completed
+                    review_count=12
+                />
+            }
+            .into_any()
+        });
+        tick().await;
+
+        let button = wrapper
+            .query_selector("[data-testid=\"lesson-complete-screen\"]")
+            .unwrap()
+            .unwrap()
+            .query_selector(&format!("[data-testid=\"{test_id}\"]"))
+            .unwrap()
+            .unwrap()
+            .unchecked_into::<web_sys::HtmlButtonElement>();
+        assert!(
+            button.get_attribute("data-umami-event").is_none(),
+            "{test_id} must not carry a declarative data-umami-event (uwuwu#2594 D-class)"
+        );
+
+        button.click();
+
+        assert_eq!(
+            pending_umami_event_names(&window),
+            ["lesson_finish"],
+            "the {test_id} click must queue lesson_finish exactly once, synchronously"
+        );
+    }
+    reset_umami_globals(&window);
+}
+
 /// The «Пройдено N» stats card stays width-bounded and centered
 /// (uwuwu#2564 phase 1) instead of stretching as a thin strip across
 /// the whole screen.

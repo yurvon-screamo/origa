@@ -106,12 +106,20 @@ pub fn EmailPasswordForm(
                 test_id=Signal::derive(|| "password-input".to_string())
             />
 
+            // `login_submit` fires programmatively on the button CLICK
+            // (uwuwu#2594 D-class): Enter-submit does not reach this
+            // handler, so the ADR-054 §5 metric definition is unchanged.
+            // The button is disabled while loading, so no click exists in
+            // that state; the click precedes validation, exactly like the
+            // declarative tracker click did.
             <Button
                 variant=Signal::derive(|| ButtonVariant::Olive)
                 loading=loading
                 disabled=loading
                 button_type=Signal::derive(|| "submit".to_string())
-                attr:data-umami-event="login_submit"
+                on_click=Callback::new(move |_: leptos::ev::MouseEvent| {
+                    crate::core::analytics::track_event("login_submit", &[]);
+                })
                 class=Signal::derive(|| "w-full".to_string())
                 test_id=Signal::derive(|| "login-submit".to_string())
             >

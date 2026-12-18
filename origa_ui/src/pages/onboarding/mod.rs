@@ -352,9 +352,9 @@ pub fn Onboarding() -> impl IntoView {
             save_intro_username.run(());
         }
         // The step being left is the one whose Next was clicked. Scoring
-        // has no Next button; its completion is the declarative
-        // `onboarding_complete` on the finish button (ADR-054 §5), so it is
-        // excluded here.
+        // has no Next button; its completion is the programmatic
+        // `onboarding_complete` at the finish callback entry (ADR-054
+        // §5.1), so it is excluded here.
         let completed_step = state.get_untracked().current_step;
         if !matches!(completed_step, OnboardingStep::Scoring) {
             let locale = locale_code(&i18n.get_locale_untracked());
@@ -384,6 +384,7 @@ pub fn Onboarding() -> impl IntoView {
     let on_finish = create_on_finish_callback(
         repository.clone(),
         is_finishing,
+        i18n,
         disposed,
         navigate_for_finish,
     );

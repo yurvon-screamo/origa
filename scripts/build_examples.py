@@ -61,6 +61,27 @@ MAX_PER_WORD = 3
 CHUNK_SIZE = 1000  # sentences per data chunk
 SENT_END = ("。", "？", "！", "！?", "？？")
 
+
+def index_self_hash(index: dict) -> str:
+    """Self-hash of the examples index: sha256 of the canonical rendering
+    (sorted keys, compact separators) with ``h`` blanked out. Single
+    source of the recipe — the stage-3 filler
+    (``generate_missing_examples.py``) imports it so a patched index
+    carries the same hash a fresh build would stamp."""
+    body = json.dumps(
+        {
+            "v": index["v"],
+            "h": "",
+            "words": index["words"],
+            "s": index["s"],
+        },
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()
+
+
 # [M]/[F] gender tags and #ID= suffixes in Tanaka English translations
 RE_GENDER_TAG = re.compile(r"\s*\[[MF]\]")
 RE_ID_TAG = re.compile(r"#ID=\S+$")
@@ -641,15 +662,8 @@ def main() -> int:
             encoding="utf-8",
         )
 
-    body = json.dumps(
-        {"v": 1, "h": "", "words": out_words, "s": len(out_sentences)},
-        ensure_ascii=False,
-        sort_keys=True,
-        separators=(",", ":"),
-    )
-    h = hashlib.sha256(body.encode("utf-8")).hexdigest()
-    index = json.loads(body)
-    index["h"] = h
+    index = {"v": 1, "h": "", "words": out_words, "s": len(out_sentences)}
+    index["h"] = index_self_hash(index)
     (out_dir / "index.json").write_text(
         json.dumps(index, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
         encoding="utf-8",

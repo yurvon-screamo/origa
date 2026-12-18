@@ -597,18 +597,17 @@ async fn personal_data_card_idle_status_renders_controls() {
 }
 
 // =========================================================================
-// OAuth buttons — declarative Umami events land as clean DOM attributes
+// OAuth buttons — programmatic Umami events (uwuwu#2594 D-class)
 // =========================================================================
 
-/// Regression for the leptos raw-element `attr:` path (uwuwu#1453): the macro's
-/// raw-element branch renders `attr:data-umami-event` verbatim, and the
-/// Umami tracker's `[data-umami-event]` selector never matches it. The
-/// OAuth buttons are raw elements, so the fix is a plain
-/// `data-umami-event`; this test pins the rendered DOM — clean attributes
-/// present, no literal `attr:` prefix anywhere. (The landing-side twin of
-/// this regression: `origa_landing/tests/umami_events.rs`.)
+/// The declarative `data-umami-event` attributes are gone (they raced
+/// the OAuth navigation away from the page); the events now fire
+/// programmatively through `queue_login_event`, the synchronous first
+/// line of each click handler. This pin inverts the old DOM contract:
+/// no declarative attributes in the rendered DOM, and the `attr:`
+/// literal-prefix regression (uwuwu#1453) stays pinned shut.
 #[wasm_bindgen_test]
-async fn oauth_buttons_render_clean_umami_event_attributes() {
+async fn oauth_buttons_render_without_declarative_umami_attributes() {
     let wrapper = create_wrapper();
     mount_with_stores(&wrapper, |_auth, _connectivity| {
         view! {
@@ -619,20 +618,29 @@ async fn oauth_buttons_render_clean_umami_event_attributes() {
     tick().await;
 
     let html = wrapper.inner_html();
-    // Parse the rendered DOM: a substring check would also pass on the
-    // pre-fix literal `attr:data-umami-event="…"` markup.
     let doc = Html::parse_fragment(&html);
+    // Positive anchor first: all three OAuth buttons must render, otherwise
+    // the absence asserts below would pass vacuously on an empty fragment.
+    for test_id in ["obt-apple", "obt-google", "obt-yandex"] {
+        let selector =
+            Selector::parse(&format!("button[data-testid=\"{test_id}\"]")).expect("valid selector");
+        let button = doc.select(&selector).next().unwrap_or_else(|| {
+            panic!("OAuth button {test_id} must render before the attribute check")
+        });
+        assert!(
+            button.value().attr("data-umami-event").is_none(),
+            "{test_id} must not carry a declarative data-umami-event attribute (uwuwu#2594 D-class)"
+        );
+    }
     let selector = Selector::parse("button[data-umami-event]").expect("valid selector");
     let rendered: Vec<&str> = doc
         .select(&selector)
         .filter_map(|el| el.value().attr("data-umami-event"))
         .collect();
-    for event in ["login_apple", "login_google", "login_yandex"] {
-        assert!(
-            rendered.contains(&event),
-            "rendered OAuth buttons must carry a clean data-umami-event=\"{event}\""
-        );
-    }
+    assert!(
+        rendered.is_empty(),
+        "OAuth buttons must not carry declarative data-umami-event attributes, got {rendered:?}"
+    );
     for node in doc.tree.nodes() {
         if let Some(el) = node.value().as_element() {
             for (name, _) in el.attrs() {
@@ -643,4 +651,74 @@ async fn oauth_buttons_render_clean_umami_event_attributes() {
             }
         }
     }
+}
+
+/// `queue_login_event` is the synchronous prefix every OAuth click
+/// handler runs before `spawn_local` navigates away — pinned directly
+/// because a live button click in this harness would set
+/// `location.href` on the test page (the browser path of
+/// `open_oauth_url`). With no tracker loaded, each call must land in
+/// the pending queue exactly once, synchronously readable.
+#[wasm_bindgen_test]
+fn oauth_queue_login_event_queues_each_provider_event() {
+    use crate::pages::login::oauth_buttons::queue_login_event;
+    use crate::repository::OAuthProvider;
+    use crate::test_support::{pending_umami_event_names, reset_umami_globals};
+
+    let window = web_sys::window().expect("window in browser test");
+    reset_umami_globals(&window);
+
+    queue_login_event(OAuthProvider::Google);
+    queue_login_event(OAuthProvider::Yandex);
+    queue_login_event(OAuthProvider::Apple);
+
+    assert_eq!(
+        pending_umami_event_names(&window),
+        ["login_google", "login_yandex", "login_apple"],
+        "each OAuth click prefix must queue its login event exactly once, in order"
+    );
+    reset_umami_globals(&window);
+}
+
+/// `login_submit` fires on the submit button CLICK (not on form submit:
+/// Enter-submit stays uncounted per ADR-054 §5). A live click in the
+/// harness is safe here — the form handler prevents default and the
+/// empty credentials fail validation without navigating anywhere.
+#[wasm_bindgen_test]
+async fn login_submit_click_queues_event_button_has_no_declarative_attr() {
+    use crate::test_support::{pending_umami_event_names, reset_umami_globals};
+
+    let window = web_sys::window().expect("window in browser test");
+    reset_umami_globals(&window);
+
+    let wrapper = create_wrapper();
+    mount_with_stores(&wrapper, |_auth, _connectivity| {
+        view! {
+            <crate::pages::login::email_password_form::EmailPasswordForm
+                on_submit=Callback::new(|_: (String, String)| {})
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let button = wrapper
+        .query_selector("[data-testid=\"login-submit\"]")
+        .unwrap()
+        .unwrap()
+        .unchecked_into::<web_sys::HtmlButtonElement>();
+    assert!(
+        button.get_attribute("data-umami-event").is_none(),
+        "submit button must not carry a declarative data-umami-event (uwuwu#2594 D-class)"
+    );
+
+    button.click();
+    tick().await;
+
+    assert_eq!(
+        pending_umami_event_names(&window),
+        ["login_submit"],
+        "the submit click must queue login_submit exactly once"
+    );
+    reset_umami_globals(&window);
 }

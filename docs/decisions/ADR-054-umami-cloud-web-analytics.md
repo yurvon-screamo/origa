@@ -91,7 +91,7 @@ in `ci.yml`). Its `wasm-dist-analytics` artifact feeds ONLY the
 `wasm-dist`; the build is gated by `run_e2e`, so PRs that skip e2e do
 not pay for it. Accepted coupling: the leg now depends on the real
 tracker's availability — events fired before `window.umami` appears sit
-in the pending queue (§5.1, 10 s give-up), so a slow or down
+in the pending queue (§5.1, per-event 60 s bound), so a slow or down
 `umami.origa` instance reddens that leg and the CI Gate on unrelated
 PRs. That is the deliberate price of executing (not skipping) the
 scenario against the real tracker; the beacons land in the dev
@@ -137,23 +137,37 @@ same `localhost` origin as Linux/macOS production. Accepted: one developer's
 noise; personal browsers can enable Umami's "Exclude my own visits". Local
 e2e runs must export `UMAMI_DISABLED=1` (documented in `end2end/README.md`).
 
-### 5. Events (declarative `data-umami-event`)
+### 5. Events
 
-Landing: `hero_cta_download`, `open_webapp` (hero + download page),
+Landing (declarative `data-umami-event`, with click queue):
+`hero_cta_download`, `open_webapp` (hero + download page),
 `download_windows`, `download_linux`, `download_android`. The shared
 `CtaSection` is deliberately NOT tracked (fires on every page that embeds it).
+The landing is SSR without hydration, so its anchors stay declarative;
+since 2026-12 (uwuwu#2594) an inline capture queue
+(`origa_landing/src/umami_queue.js`, per-entry 60 s bound mirroring the
+app flusher) holds clicks that land before the deferred tracker executes
+and flushes them on arrival — a click that navigates the same tab away
+before the tracker is ready can still be lost (best-effort, as below).
 
-App: `login_submit` (submit click — an attempt, not a successful login;
-Enter-submit is not caught), `login_google` / `login_yandex` /
-`login_apple`, `lesson_finish` (both complete-screen exit buttons — a click
-on either means the lesson was finished; the Esc path is not caught),
-`onboarding_complete` (scoring finish button). Lesson start is NOT an event:
-the `/lesson` pageview already covers it. Skip paths (the confirm-modal
-"skip onboarding" / "skip scoring" actions that finish onboarding without
-the scoring button) do NOT emit `onboarding_complete` — deliberate: the
-funnel measures honest completions, and skip traffic stays visible as
-pageview drop-off. Programmatic events (`umami.track()` after async
-validation) are a future slice if exact semantics are needed.
+App (programmatic `track_event` since 2026-12, uwuwu#2594): the former
+declarative attributes raced the navigation that follows the click
+(SPA transition to `/home`, OAuth redirect) and lost events whenever
+the tracker had not executed yet; every app event now enters through
+the pending queue at its handler entry instead. Definitions are
+unchanged: `login_submit` (submit-button click — an attempt, not a
+successful login; Enter-submit is still NOT caught, the handler sits
+on the button `on_click`, not on form submit), `login_google` /
+`login_yandex` / `login_apple` (first synchronous line of each OAuth
+click handler, before the spawn that navigates away), `lesson_finish`
+(both complete-screen exit buttons' `on_click` entries — a click on
+either means the lesson was finished; the Esc/Space keyboard path
+bypasses the buttons and is still not caught), `onboarding_complete`
+(entry of the scoring finish callback, §§5.1). Lesson start is NOT an
+event: the `/lesson` pageview already covers it. Skip paths (the
+confirm-modal "skip onboarding" / "skip scoring" actions) do NOT emit
+`onboarding_complete` — deliberate: the funnel measures honest
+completions, and skip traffic stays visible as pageview drop-off.
 
 #### 5.1. Programmatic onboarding step events (issue #774, 2026-10)
 
@@ -165,9 +179,19 @@ wraps the tracker's `umami.track(name, data)` contract (js-sys interop,
 fire-and-forget, warn-and-drop on a failed call). Events fired before the
 tracker script executes (it loads asynchronously; the window covers the
 first hundreds of milliseconds of a page — cold start, the resume jump to
-Scoring) go into a bounded pending queue (FIFO, 10 s give-up) flushed as
-soon as `window.umami` appears — the e2e scenario below caught exactly
-this drop before the queue existed.
+Scoring) go into a bounded pending queue (FIFO, per-event 60 s bound) flushed as
+soon as `window.umami.track` is callable — readiness is the callable
+`track`, not the mere presence of the `window.umami` object: the
+intermediate state "object exists, `track` not yet callable" (script
+present but still initializing, or a partially aborted load) queues
+exactly like a missing tracker instead of dropping the event
+(2026-12, uwuwu#2594 — defensive parity with the absent-tracker
+branch; no CI sample has isolated this intermediate state yet: the
+attributed first-event CI losses were e2e document handoffs — the
+event died with a replaced document's pending queue while the
+sessionStorage dedup key suppressed re-emission in the next
+document — not drops in a half-initialized tracker). The e2e scenario
+below caught the original drop before the queue existed.
 
 **Contract** — every step of `OnboardingStep` emits `start` on entry
 (single Effect memo-gated on the step value: mount, forward/back
@@ -183,7 +207,7 @@ and `complete` on its forward action:
 | Apps | `apps` | `onboarding_apps_start` | Next click |
 | Progress | `progress` | `onboarding_progress_start` | Next click |
 | Summary (stepper: "import") | `summary` | `onboarding_summary_start` | successful import checkpoint (both branches) |
-| Scoring | `scoring` | `onboarding_scoring_start` | = existing declarative `onboarding_complete` (NOT duplicated) |
+| Scoring | `scoring` | `onboarding_scoring_start` | = programmatic `onboarding_complete` at the finish callback entry (NOT duplicated; declarative button attribute replaced 2026-12, uwuwu#2594) |
 
 Slugs follow the enum identity, not the localized stepper labels — the
 table above is the mapping. Every event carries event-data properties
@@ -211,9 +235,18 @@ table above is the mapping. Every event carries event-data properties
   or have no session (→`/login`) — the funnel top is slightly wider than
   "actually saw the intro".
 - *Cold start*: the tracker script loads asynchronously; events fired
-  before it executes are queued (FIFO, ≤10 s) and flushed on tracker
+  before it executes — or while `window.umami` exists but `track` is
+  not yet callable — are queued (FIFO, per-event 60 s bound) and flushed on tracker
   arrival, so no onboarding event is lost to the load race. If the tracker
   never appears (ad blocker, muted build) the queue is discarded.
+  The bound is per-event since 2026-12 (uwuwu#2594 branch B): the former
+  drop-all-at-10 s flusher timed the whole queue from the first event
+  and discarded everything queued with it — fresh events included —
+  whenever the tracker took longer than 10 s to become callable.
+  That is a code-level property of the old timer, not an observed CI
+  sample: the attributed first-event CI losses were e2e document
+  handoffs (see above), not flusher drops. Entries now expire
+  individually at 60 s, aligned with the funnel delivery budget.
 
 **Verification**: BDD scenario «Шаги онбординга доставляются в Umami как
 события» (`telemetry.feature`, issue #774; since 2026-12-12 task #2106
