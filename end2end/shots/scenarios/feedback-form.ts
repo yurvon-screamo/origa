@@ -61,6 +61,13 @@ export const feedbackFormScenario: ShotScenario = {
     // the pin fails as a pin drift, not as a silently different frame.
     expectPinnedHand([await detectKind(page)], pin.expect);
 
+    // Settle before framing (the lesson-card-reversed precedent): the
+    // card mounts with an entrance transition, and a frame taken
+    // mid-transition rasterizes its glyphs at a fractional offset that
+    // varies per run (uwuwu#2747: AA-level diffs of dozens of pixels
+    // between consecutive pinned captures).
+    await page.waitForTimeout(700);
+
     const captured = new Set<string>();
     const headerShot = await sink.shot("lesson-header-report-disabled", {
       marker: "lesson-report-btn",
@@ -72,6 +79,8 @@ export const feedbackFormScenario: ShotScenario = {
     await expect(page.getByTestId("feedback-modal")).toBeVisible({
       timeout: 15_000,
     });
+    // Same settle for the modal entrance (uwuwu#2747).
+    await page.waitForTimeout(700);
     const subjectShot = await sink.shot("feedback-modal-subject", {
       marker: "feedback-modal",
     });
