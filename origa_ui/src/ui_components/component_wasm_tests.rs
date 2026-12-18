@@ -401,6 +401,11 @@ async fn sanctioned_round_exceptions_keep_round_shape() {
         "50%",
         "quiz marker ::after must stay round (sanctioned exception)",
     );
+    assert_eq!(
+        pseudo.get_property_value("width").unwrap_or_default(),
+        "20px",
+        "quiz marker ::after keeps its sanctioned 20px disc size",
+    );
 }
 
 #[wasm_bindgen_test]
