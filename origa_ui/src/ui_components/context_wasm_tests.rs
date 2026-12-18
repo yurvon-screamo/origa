@@ -131,7 +131,7 @@ async fn card_action_bar_mark_known_hidden_when_learned() {
 // ═══════════════════════════════════════════════════════════════════════
 
 #[wasm_bindgen_test]
-async fn collapsible_default_collapsed_applies_clamp() {
+async fn collapsible_default_collapsed_clamps_and_renders_disclosure_chevron_glyph() {
     // #2647 slice 8: an overflow-collapsed description puts the shared
     // DisclosureChevron glyph inside the same Ghost «Подробнее» button.
     use leptos_icons::Icon;

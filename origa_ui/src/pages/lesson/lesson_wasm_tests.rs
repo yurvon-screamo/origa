@@ -8686,6 +8686,8 @@ mod counter_pack_contract {
     /// (не потомок Card), кнопка озвучки — в строке тегов над карточкой.
     #[wasm_bindgen_test]
     async fn counter_pack_answer_is_reading_only_with_rating_below_card() {
+        use leptos_icons::Icon;
+
         // Реестр счётчиков — OnceLock: minimal-инициализация покрывает
         // 本 (1..3 + 何), последующие вызовы молча игнорируются (если
         // другой тест успел загрузить полный реестр — тем лучше).
@@ -8703,13 +8705,18 @@ mod counter_pack_contract {
         let on_rate2 = on_rate;
         mount_with_i18n(&wrapper, move || {
             view! {
-                <CounterBindingsSession
-                    card=card2
-                    items=items2
-                    on_rate_binding=on_rate2
-                    is_muted=Signal::derive(|| true)
-                    test_id=Signal::derive(|| "counter-bindings-card".to_string())
-                />
+                <div>
+                    <CounterBindingsSession
+                        card=card2
+                        items=items2
+                        on_rate_binding=on_rate2
+                        is_muted=Signal::derive(|| true)
+                        test_id=Signal::derive(|| "counter-bindings-card".to_string())
+                    />
+                    <div data-testid="ref-counter-binding-chevron">
+                        <Icon icon=icondata::LuChevronDown width="1em" height="1em" />
+                    </div>
+                </div>
             }
             .into_any()
         });
@@ -8735,6 +8742,26 @@ mod counter_pack_contract {
         };
         click("[data-testid=\"counter-binding-show-answer-btn\"]");
         tick().await;
+
+        // #2647 slice 8: the Ghost «Подробнее/Свернуть» toggle carries the
+        // shared DisclosureChevron glyph inside the button.
+        let mutations_toggle = wrapper
+            .query_selector("[data-testid=\"counter-binding-mutations-toggle\"]")
+            .unwrap()
+            .expect("answer side must render the counter-binding mutations toggle");
+        let mutations_glyph = mutations_toggle
+            .query_selector("span[aria-hidden=\"true\"] svg")
+            .unwrap()
+            .expect("counter-binding mutations toggle must render the DisclosureChevron svg");
+        let reference_chevron = wrapper
+            .query_selector("[data-testid=\"ref-counter-binding-chevron\"] svg")
+            .unwrap()
+            .expect("reference LuChevronDown svg");
+        assert_eq!(
+            mutations_glyph.inner_html(),
+            reference_chevron.inner_html(),
+            "counter-binding mutations toggle must use the LuChevronDown glyph"
+        );
 
         // Ответ — чтение из реестра для первой связки (какой реестр ни
         // зафиксировала OnceLock-гонка соседних тестов — полный из CDN

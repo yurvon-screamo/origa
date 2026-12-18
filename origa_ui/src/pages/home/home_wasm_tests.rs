@@ -232,11 +232,18 @@ async fn jlpt_progress_card_aria_expanded_toggles_explicit_values() {
 
 #[wasm_bindgen_test]
 async fn jlpt_progress_card_arrow_rotates_when_expanded() {
+    use leptos_icons::Icon;
+
     let wrapper = create_wrapper();
     let _mount = mount_with_router(&wrapper, || {
         let progress = origa::domain::JlptProgress::new();
         view! {
-            <JlptProgressCard jlpt_progress=Signal::from(progress) test_id="jp-arrow" />
+            <div>
+                <JlptProgressCard jlpt_progress=Signal::from(progress) test_id="jp-arrow" />
+                <div data-testid="ref-jp-chevron">
+                    <Icon icon=icondata::LuChevronDown width="1em" height="1em" />
+                </div>
+            </div>
         }
         .into_any()
     });
@@ -250,6 +257,19 @@ async fn jlpt_progress_card_arrow_rotates_when_expanded() {
             .dyn_into::<web_sys::HtmlElement>()
             .unwrap()
     };
+    let glyph_svg = arrow()
+        .query_selector("svg")
+        .expect("query ok")
+        .expect("JLPT progress arrow must render the LuChevronDown svg");
+    let reference_svg = wrapper
+        .query_selector("[data-testid=\"ref-jp-chevron\"] svg")
+        .expect("query ok")
+        .expect("reference LuChevronDown svg");
+    assert_eq!(
+        glyph_svg.inner_html(),
+        reference_svg.inner_html(),
+        "JLPT progress arrow must use the LuChevronDown glyph, not a text triangle"
+    );
     let collapsed_style = arrow().get_attribute("style").unwrap_or_default();
     assert!(
         collapsed_style.contains("rotate(0deg)"),
@@ -275,14 +295,20 @@ async fn jlpt_progress_card_arrow_rotates_when_expanded() {
 #[wasm_bindgen_test]
 async fn stats_section_arrow_rotates_when_expanded() {
     use crate::pages::home::StatsSection;
+    use leptos_icons::Icon;
 
     let wrapper = create_wrapper();
     let _unmount = leptos::mount::mount_to(wrapper.clone().unchecked_into(), move || {
         provide_i18n();
         view! {
-            <StatsSection test_id="ss-arrow">
-                <p>"inner content"</p>
-            </StatsSection>
+            <div>
+                <StatsSection test_id="ss-arrow">
+                    <p>"inner content"</p>
+                </StatsSection>
+                <div data-testid="ref-ss-chevron">
+                    <Icon icon=icondata::LuChevronDown width="1em" height="1em" />
+                </div>
+            </div>
         }
         .into_any()
     });
@@ -296,6 +322,19 @@ async fn stats_section_arrow_rotates_when_expanded() {
             .dyn_into::<web_sys::HtmlElement>()
             .unwrap()
     };
+    let glyph_svg = arrow()
+        .query_selector("svg")
+        .expect("query ok")
+        .expect("stats section arrow must render the LuChevronDown svg");
+    let reference_svg = wrapper
+        .query_selector("[data-testid=\"ref-ss-chevron\"] svg")
+        .expect("query ok")
+        .expect("reference LuChevronDown svg");
+    assert_eq!(
+        glyph_svg.inner_html(),
+        reference_svg.inner_html(),
+        "stats section arrow must use the LuChevronDown glyph, not a text triangle"
+    );
     let collapsed_style = arrow().get_attribute("style").unwrap_or_default();
     assert!(
         collapsed_style.contains("rotate(0deg)"),
