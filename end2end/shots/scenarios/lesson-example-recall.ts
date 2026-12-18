@@ -52,8 +52,24 @@ export const lessonExampleRecallScenario: ShotScenario = {
     await sink.shot("example-question", { marker: "lesson-example-reveal" });
 
     await page.getByTestId("lesson-example-reveal").click({ timeout: 10_000 });
-    // The token translator resolves asynchronously.
-    await page.waitForTimeout(2_000);
+    // The sentence slot mounts before the token translator resolves:
+    // its outer span is visible while the inside still shows the
+    // "Загрузка словарей…" spinner — a frame taken after a blind pause
+    // proves a placeholder, not the screen. Wait the spinner out
+    // inside the sentence span, then insist on the rendered tokens:
+    // absence of the spinner alone also passes on the plain fallback.
+    // The spinner budget sits above the product dictionary budget
+    // (30 s) so an expired warm-up fails on the token gate below.
+    // A raw CSS selector is sanctioned here: the tokens carry no
+    // data-testid.
+    const sentence = page.getByTestId("lesson-example-sentence");
+    await expect(sentence.getByTestId("translator-dict-loading")).toHaveCount(
+      0,
+      { timeout: 45_000 },
+    );
+    await expect(
+      sentence.locator(".token-word, .token-plain").first(),
+    ).toBeVisible({ timeout: 30_000 });
     await sink.shot("example-answer", { marker: "lesson-example-sentence" });
 
     const questionShown = await page
