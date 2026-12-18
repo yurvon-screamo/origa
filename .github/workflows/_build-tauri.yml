@@ -538,10 +538,16 @@ jobs:
                   path: |
                       ~/.gradle/caches
                       ~/.gradle/wrapper
-                  key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*',
+                  key: ${{ runner.os }}-gradle-v2-${{ hashFiles('**/*.gradle*',
                       '**/gradle-wrapper.properties') }}
                   restore-keys: |
                       ${{ runner.os }}-gradle-
+
+            # Observability only (uwuwu#2730): --notice always exits 0; an
+            # incomplete archive means this build downloads the lint chain
+            # from the network (covered by the retry wrapper below).
+            - name: Probe Gradle cache completeness
+              run: bash .github/scripts/check_gradle_cache_completeness.sh --notice
 
             - name: Setup frontend tools
               uses: ./.github/actions/setup-frontend
@@ -589,7 +595,7 @@ jobs:
                     CONFIG_ARGS+=(--config "{\"bundle\":{\"android\":{\"versionCode\":$ANDROID_VERSION_CODE}}}")
                   fi
                   echo "=== Start build ==="
-                  # Gradle-сборка — только через android_build_retry.py (повтор при 429/5xx, классификатор и список хостов там же).
+                  # Gradle-сборка — только через android_build_retry.py (повтор при 429/5xx-паре и сводной форме «Could not find», классификатор и список хостов там же).
                   python3 "$GITHUB_WORKSPACE/.github/scripts/android_build_retry.py" -- cargo tauri android build "${CONFIG_ARGS[@]}" 2>&1 || (echo "Build failed with exit code $?"; exit 1)
 
             - name: Upload Sentry native debug files (Android)
@@ -681,7 +687,7 @@ jobs:
                   if [ -n "${ANDROID_VERSION_CODE:-}" ]; then
                     CONFIG_ARGS+=(--config "{\"bundle\":{\"android\":{\"versionCode\":$ANDROID_VERSION_CODE}}}")
                   fi
-                  # Gradle-сборка — только через android_build_retry.py (повтор при 429/5xx, классификатор и список хостов там же).
+                  # Gradle-сборка — только через android_build_retry.py (повтор при 429/5xx-паре и сводной форме «Could not find», классификатор и список хостов там же).
                   python3 "$GITHUB_WORKSPACE/.github/scripts/android_build_retry.py" -- cargo tauri android build "${CONFIG_ARGS[@]}" --aab
 
             - name: Verify AAB release signature

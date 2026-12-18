@@ -28,7 +28,7 @@
 #   seed-trailbase        trailbase              trailbase-<semver from Dockerfile>    ci.yml e2e
 #   seed-xwin             xwin                   xwin-Linux-x86_64-pc-windows-msvc-v17 _build-tauri.yml windows (same container)
 #   seed-cdn              cdn-data               cdn-data-v15-<hash manifest>          download-cdn (composite)
-#   seed-android-gradle   gradle                 Linux-gradle-<hash gradle files>      ci.yml android-smoke
+#   seed-android-gradle   gradle                 Linux-gradle-v2-<hash gradle files>  ci.yml android-smoke (restore-only), _build-tauri.yml build-android
 #
 # When you change a consumer key/path/pin/container in ci.yml /
 # _build-tauri.yml / setup-frontend / setup-rust, change the mirroring seed
@@ -61,13 +61,18 @@
 #   Check what got seeded:
 #     gh api "repos/{owner}/{repo}/actions/caches?per_page=100" \
 #       --jq '[.actions_caches[] | {key, ref, size: .size_in_bytes}]'
-#   A healthy tick = every job green (gradle only builds on a cache miss).
+#   A healthy tick = every job green (the gradle job builds on every
+#   restore state except an exact hit whose archive passes the
+#   completeness probe; on an incomplete exact hit it deletes the entry
+#   itself and saves the fresh archive — uwuwu#2730).
 #   A red schedule tick = the seed is not working — look at it the same
 #   day: while master copies are missing, PRs keep saving their own copies.
 #   Empty-seed smell: an entry of a few hundred bytes under a consumer key
 #   (protobuf 653 B, 26-27.11) — delete it
 #   (gh api -X DELETE .../actions/caches --field key=... -f ref=refs/heads/master)
-#   so the next tick can write real content; exact-hit never overwrites.
+#   so the next tick can write real content; exact-hit never overwrites
+#   (the gradle job is the one exception: it routes around this via the
+#   probe + delete + save sequence above).
 
 name: Seed Caches
 
@@ -441,11 +446,18 @@ jobs:
     seed-android-gradle:
         name: Seed Gradle cache (Android build)
         runs-on: ubuntu-24.04
-        # Cold tick fills the Gradle cache with a real debug APK build
-        # (observed 16.5 min on 27.11, toolchain included); 90 is the safe
-        # ceiling — a clipped tick cancels the job and post-save would not
-        # write, so the seed-forming run would never complete.
+        # Cold tick fills the Gradle cache with a real release APK build
+        # (the previous debug build took 16.5 min on 27.11, toolchain
+        # included; the release duration is measured by the dispatch tick
+        # of the introducing change). 90 is the ceiling — a clipped tick
+        # cancels the job and the save step would not write, so the
+        # seed-forming run would never complete.
         timeout-minutes: 90
+        permissions:
+            contents: read
+            # Delete + re-save of an incomplete exact-hit entry
+            # (uwuwu#2730); the delete step passes the token via GH_TOKEN.
+            actions: write
         env:
             ORIGA_CDN_BASE_URL: ${{ vars.ORIGA_CDN_BASE_URL }}
             # Mirror of ci.yml android-smoke NDK_VERSION — keep in sync.
@@ -502,17 +514,37 @@ jobs:
                   echo "ANDROID_NDK_ROOT=$NDK_PATH" >> "$GITHUB_ENV"
 
             - name: Cache Gradle
-              # Consumer: ci.yml android-smoke — same path/key/restore-keys.
+              # Consumers: ci.yml android-smoke (restore-only) and
+              # _build-tauri.yml build-android — same path/key/restore-keys.
+              # Restore-only here too (uwuwu#2730): the save below is
+              # explicit and gated on the completeness probe, so an
+              # incomplete exact hit can be deleted and re-saved instead
+              # of exact-hitting forever.
               id: gradle-cache
-              uses: actions/cache@v6
+              uses: actions/cache/restore@v6
               with:
                   path: |
                       ~/.gradle/caches
                       ~/.gradle/wrapper
-                  key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*',
+                  key: ${{ runner.os }}-gradle-v2-${{ hashFiles('**/*.gradle*',
                       '**/gradle-wrapper.properties') }}
                   restore-keys: |
                       ${{ runner.os }}-gradle-
+
+            # State probe (uwuwu#2730): complete=true only when the
+            # restored archive carries every lint-chain coordinate.
+            # The prep/build steps below run in every state except
+            # "exact hit, complete".
+            - name: Probe restored Gradle cache
+              id: gradle-probe
+              run: |
+                  if bash .github/scripts/check_gradle_cache_completeness.sh > /tmp/gradle-probe-missing.txt; then
+                      echo "complete=true" >> "$GITHUB_OUTPUT"
+                  else
+                      echo "complete=false" >> "$GITHUB_OUTPUT"
+                      echo "Gradle cache incomplete, missing coordinates:"
+                      cat /tmp/gradle-probe-missing.txt
+                  fi
 
             # Frontend tooling mirrors android-smoke: tauri-cli comes from
             # setup-frontend (cargo subcommand, @tauri-apps/cli from npm).
@@ -523,36 +555,63 @@ jobs:
               run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
             # Heavy; unconditional ticks would waste it on every re-run:
-            # build only on a gradle cache miss, mirroring the consumer's
-            # miss-gated install steps.
+            # run only when the restored archive is not already a
+            # complete exact hit (uwuwu#2730 state table).
             - name: Install Tauri CLI (npm)
-              if: steps.gradle-cache.outputs.cache-hit != 'true'
+              if: steps.gradle-cache.outputs.cache-hit != 'true' || steps.gradle-probe.outputs.complete != 'true'
               working-directory: tauri
               run: npm install
 
             - name: Build landing CSS
-              if: steps.gradle-cache.outputs.cache-hit != 'true'
+              if: steps.gradle-cache.outputs.cache-hit != 'true' || steps.gradle-probe.outputs.complete != 'true'
               working-directory: origa_landing
               run: npm ci && npm run build:css
 
             - name: Build WASM frontend
-              if: steps.gradle-cache.outputs.cache-hit != 'true'
+              if: steps.gradle-cache.outputs.cache-hit != 'true' || steps.gradle-probe.outputs.complete != 'true'
               working-directory: origa_ui
               run: trunk build --release
               env:
                   # Same mute as android-smoke's WASM build (ADR-054).
                   UMAMI_DISABLED: "1"
 
-            - name: Build debug APK (fills the Gradle cache)
-              if: steps.gradle-cache.outputs.cache-hit != 'true'
+            # Release build (uwuwu#2730): the seeded archive must carry
+            # the release dependency chain (detachedConfiguration1 /
+            # lint) the consumer resolves; a debug build seeded an
+            # archive that missed it. No signing secrets in the seed —
+            # the app signing config tolerates a missing
+            # keystore.properties, so this is an unsigned release APK.
+            - name: Build release APK (fills the Gradle cache)
+              if: steps.gradle-cache.outputs.cache-hit != 'true' || steps.gradle-probe.outputs.complete != 'true'
               working-directory: tauri
-              # Gradle-сборка — только через android_build_retry.py (повтор при 429/5xx, классификатор и список хостов там же).
-              run: python3 "$GITHUB_WORKSPACE/.github/scripts/android_build_retry.py" -- cargo tauri android build --debug --target x86_64 --apk
+              # Gradle-сборка — только через android_build_retry.py (повтор при 429/5xx-паре и сводной форме «Could not find», классификатор и список хостов там же).
+              run: python3 "$GITHUB_WORKSPACE/.github/scripts/android_build_retry.py" -- cargo tauri android build --target x86_64 --apk
 
-            - name: Assert Gradle caches populated
+            # Assert before save: an incomplete archive after a full
+            # build is a red seed tick, never a silent save.
+            - name: Assert Gradle cache complete
+              if: steps.gradle-cache.outputs.cache-hit != 'true' || steps.gradle-probe.outputs.complete != 'true'
               run: |
-                  if [ ! -d "$HOME/.gradle/caches" ] || [ -z "$(find "$HOME/.gradle/caches" -mindepth 1 -maxdepth 1 -print -quit)" ]; then
-                      echo "::error::Gradle caches are empty — the build did not run or populated nothing"
-                      exit 1
-                  fi
+                  bash .github/scripts/check_gradle_cache_completeness.sh
                   du -sh "$HOME/.gradle/caches"
+
+            # Exact hit on an incomplete archive: delete the entry so
+            # the explicit save below can write the fresh one (an exact
+            # hit is never overwritten). Rare defense against an
+            # unknown producer of incomplete entries.
+            - name: Delete incomplete Gradle cache entry
+              if: steps.gradle-cache.outputs.cache-hit == 'true' && steps.gradle-probe.outputs.complete != 'true'
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  GRADLE_CACHE_KEY: ${{ runner.os }}-gradle-v2-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+              run: gh cache delete "$GRADLE_CACHE_KEY" --ref "$GITHUB_REF"
+
+            - name: Save Gradle cache
+              if: steps.gradle-cache.outputs.cache-hit != 'true' || steps.gradle-probe.outputs.complete != 'true'
+              uses: actions/cache/save@v6
+              with:
+                  path: |
+                      ~/.gradle/caches
+                      ~/.gradle/wrapper
+                  key: ${{ runner.os }}-gradle-v2-${{ hashFiles('**/*.gradle*',
+                      '**/gradle-wrapper.properties') }}

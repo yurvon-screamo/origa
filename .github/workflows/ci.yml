@@ -1939,19 +1939,21 @@ jobs:
                   echo "--- emulator.log (first 15s) ---"
                   tail -n 30 /tmp/emulator.log || true
 
-            # Tag runs must not save caches: entries stored on a tag ref are
-            # unreachable from any other ref, so each release tag used to
-            # deposit ~3.4 GB of shadow copies and exhaust the 10 GB repo
-            # budget (issue #803). Restore on tags is a guaranteed miss today
-            # (no matching keys on master), so the step is skipped entirely.
+            # Tag runs skip this step entirely (issue #803): cache entries
+            # stored on a tag ref are unreachable from any other ref, so
+            # each release tag used to deposit ~3.4 GB of shadow copies
+            # and exhaust the 10 GB repo budget. The step is restore-only
+            # (uwuwu#2730): smoke never writes the consumer key, so the
+            # salted entry under it stays a full release archive written
+            # by the seed or Build Android.
             - name: Cache Gradle
               if: github.ref_type != 'tag'
-              uses: actions/cache@v6
+              uses: actions/cache/restore@v6
               with:
                   path: |
                       ~/.gradle/caches
                       ~/.gradle/wrapper
-                  key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*',
+                  key: ${{ runner.os }}-gradle-v2-${{ hashFiles('**/*.gradle*',
                       '**/gradle-wrapper.properties') }}
                   restore-keys: |
                       ${{ runner.os }}-gradle-
@@ -2005,7 +2007,7 @@ jobs:
               # the CLI default (which may build apk+aab — double the time).
               # --target takes the short ABI name for android (not the rust
               # triple — `x86_64-linux-android` is rejected by the CLI).
-              # Gradle-сборка — только через android_build_retry.py (повтор при 429/5xx, классификатор и список хостов там же).
+              # Gradle-сборка — только через android_build_retry.py (повтор при 429/5xx-паре и сводной форме «Could not find», классификатор и список хостов там же).
               run: python3 "$GITHUB_WORKSPACE/.github/scripts/android_build_retry.py" -- cargo tauri android build --debug --target x86_64 --apk
 
             - name: Run smoke test
