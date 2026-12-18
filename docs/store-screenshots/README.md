@@ -44,10 +44,10 @@ ADR-068 остаётся в силе: опубликованные ассеты 
    ошибки. Незакоммиченный пролог ловит сверка рабочего инвентаря с
    байтами на `captureCommit`.
 3. Снимите RU-кадры с сравнением с базой (из `end2end/`):
-   `node scripts/shots.ts capture --scenario home,words,kanji,grammar-page,lesson-example,onboarding-steps,sets --label store-refresh --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`.
-4. Снимите EN-кадры той же командой с `--scenario words --locale en-US --label store-refresh-en` и теми же `--base`/`--proof`. Повторный вызов добавляет вердикты в тот же proof; расхождение коммитов или объёма — ошибка. Если коммит съёмки или базы ушёл (фикс после ревью, повтор по сообщению гейта), **удалите старый proof-файл перед съёмкой**. Команда проверит это до запуска браузера.
+   `node scripts/shots.ts capture --scenario home,words,kanji,grammar-page,lesson-example,onboarding-steps,sets --label store-refresh-<задача> --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`. Каталог прогона по умолчанию — `/tmp/opencode/shots/<checkout-slug>/store-refresh-<задача>`; capture печатает точный путь строкой «каталог прогона: …» до запуска браузера, этот путь и идёт в `--run` шага 5. Явный `--out` остаётся доступной альтернативой.
+4. Снимите EN-кадры той же командой с `--scenario words --locale en-US --label store-refresh-<задача>-en` и теми же `--base`/`--proof`. Повторный вызов добавляет вердикты в тот же proof; расхождение коммитов или объёма — ошибка. Если коммит съёмки или базы ушёл (фикс после ревью, повтор по сообщению гейта), **удалите старый proof-файл и каталог прогона `/tmp/opencode/shots/<checkout-slug>/store-refresh-<задача>` перед съёмкой**: capture откажет до браузера, увидев чужой манифест в занятом каталоге, и назовёт лечение в тексте отказа.
 5. Разложите кадры по слотам:
-   `python scripts/store_screenshots.py prepare --proof docs/store-screenshots/proofs/issue-<задача>.json --run /tmp/opencode/shots/store-refresh --run /tmp/opencode/shots/store-refresh-en --base origin/master`.
+   `python scripts/store_screenshots.py prepare --proof docs/store-screenshots/proofs/issue-<задача>.json --run /tmp/opencode/shots/<checkout-slug>/store-refresh-<задача> --run /tmp/opencode/shots/<checkout-slug>/store-refresh-<задача>-en --base origin/master` (slug каталога напечатал capture; при явном `--out` подставьте его).
 6. Проверьте результат: `python scripts/store_screenshots.py validate` и
    `python scripts/store_screenshots.py check --base origin/master`.
 7. Зафиксируйте proof и только изменившиеся кадры в том же PR, что меняет
