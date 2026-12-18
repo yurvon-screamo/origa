@@ -578,9 +578,26 @@ jobs:
             # Release build (uwuwu#2730): the seeded archive must carry
             # the release dependency chain (detachedConfiguration1 /
             # lint) the consumer resolves; a debug build seeded an
-            # archive that missed it. No signing secrets in the seed —
-            # the app signing config tolerates a missing
-            # keystore.properties, so this is an unsigned release APK.
+            # archive that missed it. The release signing config
+            # requires storeFile (verified live: packaging fails
+            # without it), so the seed generates a throwaway keystore
+            # on the runner — no signing secrets involved, and the
+            # keystore never enters the cache or the workspace tree
+            # beyond this ephemeral job.
+            - name: Generate throwaway signing keystore for seed
+              if: steps.gradle-cache.outputs.cache-hit != 'true' || steps.gradle-probe.outputs.complete != 'true'
+              run: |
+                  keytool -genkeypair -keystore "$RUNNER_TEMP/seed-gradle.keystore" \
+                      -storepass seedgradle -keypass seedgradle \
+                      -alias seed -keyalg RSA -keysize 2048 -validity 365 \
+                      -dname "CN=Origa Seed, OU=CI, O=Origa, C=US"
+                  cat > tauri/gen/android/keystore.properties <<EOF
+                  keyAlias=seed
+                  keyPassword=seedgradle
+                  storeFile=$RUNNER_TEMP/seed-gradle.keystore
+                  storePassword=seedgradle
+                  EOF
+
             - name: Build release APK (fills the Gradle cache)
               if: steps.gradle-cache.outputs.cache-hit != 'true' || steps.gradle-probe.outputs.complete != 'true'
               working-directory: tauri
