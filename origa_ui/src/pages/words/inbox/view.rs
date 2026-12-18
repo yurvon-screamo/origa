@@ -135,7 +135,7 @@ fn InboxCancelButton(on_cancel: Callback<()>) -> impl IntoView {
     view! {
         <div class="flex justify-end">
             <Button
-                variant=ButtonVariant::Ghost
+                variant=ButtonVariant::Default
                 on_click=Callback::new(move |_| on_cancel.run(()))
                 test_id="words-inbox-cancel-btn"
             >

@@ -3,9 +3,9 @@ use leptos::prelude::*;
 
 use super::{Button, ButtonVariant, Modal, Spinner, Text, TextSize, TypographyVariant};
 
-/// Общий паттерн подтверждения действия: Modal + Ghost-отмена +
-/// Filled-подтверждение (выделен из DeleteConfirmModal; занятость —
-/// Spinner и залоченные кнопки).
+/// Общий паттерн подтверждения действия: Modal + Default-отмена с
+/// рамкой 1px + Filled-подтверждение (выделен из DeleteConfirmModal;
+/// занятость — Spinner и залоченные кнопки).
 #[component]
 pub fn ConfirmModal(
     #[prop(optional, into)] test_id: Signal<String>,
@@ -14,6 +14,10 @@ pub fn ConfirmModal(
     #[prop(into)] title: Signal<String>,
     #[prop(into)] message: Signal<String>,
     #[prop(into)] confirm_label: Signal<String>,
+    /// Variant of the confirmation button; absent = Filled (the plain
+    /// confirmation etalon). DeleteConfirmModal passes Error (#2647).
+    #[prop(optional)]
+    confirm_variant: Option<Signal<ButtonVariant>>,
     on_confirm: Callback<()>,
     on_close: Callback<()>,
 ) -> impl IntoView {
@@ -27,6 +31,11 @@ pub fn ConfirmModal(
         }
     });
 
+    let effective_confirm_variant = Signal::derive(move || {
+        confirm_variant
+            .map(|variant| variant.get())
+            .unwrap_or(ButtonVariant::Filled)
+    });
     let confirm_test_id = Signal::derive(move || {
         let val = test_id.get();
         if val.is_empty() {
@@ -47,7 +56,7 @@ pub fn ConfirmModal(
                 <div class="confirm-modal-actions">
                     <Button
                         test_id=cancel_test_id
-                        variant=Signal::derive(|| ButtonVariant::Ghost)
+                        variant=Signal::derive(|| ButtonVariant::Default)
                         disabled=is_busy
                         on_click=Callback::new(move |_| on_close.run(()))
                     >
@@ -55,7 +64,7 @@ pub fn ConfirmModal(
                     </Button>
                     <Button
                         test_id=confirm_test_id
-                        variant=Signal::derive(|| ButtonVariant::Filled)
+                        variant=effective_confirm_variant
                         disabled=is_busy
                         on_click=Callback::new(move |_| {
                             on_confirm.run(());

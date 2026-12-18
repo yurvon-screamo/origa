@@ -607,6 +607,7 @@ async fn summary_step_title_switches_to_importing_while_import_runs() {
 /// expanded accordion.
 #[wasm_bindgen_test]
 async fn summary_step_type_header_has_sets_only_and_words_detail_in_accordion() {
+    use leptos_icons::Icon;
     use origa::domain::{JapaneseLevel, WellKnownSetMeta};
 
     let wrapper = create_wrapper();
@@ -627,7 +628,15 @@ async fn summary_step_type_header_has_sets_only_and_words_detail_in_accordion() 
             word_count: 23,
         }];
         provide_context(RwSignal::new(state));
-        view! { <SummaryStep test_id="ss2648" /> }.into_any()
+        view! {
+            <div>
+                <SummaryStep test_id="ss2648" />
+                <div data-testid="ref-summary-chevron">
+                    <Icon icon=icondata::LuChevronDown width="1em" height="1em" />
+                </div>
+            </div>
+        }
+        .into_any()
     });
     tick().await;
 
@@ -635,6 +644,19 @@ async fn summary_step_type_header_has_sets_only_and_words_detail_in_accordion() 
         .query_selector("[data-testid=\"summary-step-accordion-header\"]")
         .unwrap()
         .expect("type accordion header must render");
+    let header_chevron = header
+        .query_selector("svg")
+        .unwrap()
+        .expect("the accordion header must render the disclosure chevron glyph");
+    let reference_chevron = wrapper
+        .query_selector("[data-testid=\"ref-summary-chevron\"] svg")
+        .unwrap()
+        .expect("reference LuChevronDown svg");
+    assert_eq!(
+        header_chevron.inner_html(),
+        reference_chevron.inner_html(),
+        "the accordion header must use the LuChevronDown glyph"
+    );
     let header_text = header.text_content().unwrap_or_default();
     assert!(
         header_text.contains("JLPT"),
@@ -643,6 +665,16 @@ async fn summary_step_type_header_has_sets_only_and_words_detail_in_accordion() 
     assert!(
         header_text.contains("1"),
         "header carries the set count; got: {header_text}"
+    );
+    // #2647 slice 8: the accordion header carries the shared
+    // DisclosureChevron icon (no empty placeholder div, no text triangle).
+    assert!(
+        header.query_selector("svg").unwrap().is_some(),
+        "the accordion header must render the disclosure chevron glyph"
+    );
+    assert!(
+        !header_text.contains('▼') && !header_text.contains('▲'),
+        "the accordion header must not carry a text triangle; got: {header_text}"
     );
     assert!(
         !header_text.contains("23"),
@@ -750,4 +782,35 @@ async fn import_progress_bar_state_covers_pre_event_window_saving_and_counted_ph
         },
         "percent clamps at 100"
     );
+}
+
+#[wasm_bindgen_test]
+async fn know_all_button_is_default_not_olive() {
+    // #2647 slice 5: «ЗНАЮ ВСЕ» is the secondary Default button, the
+    // Olive variant belongs to the «ЗНАЮ» CTA only.
+    use crate::pages::onboarding::scoring_mark_all::KnowAllButton;
+
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! { <KnowAllButton on_mark_all=Callback::new(|()| {}) /> }.into_any()
+    });
+    tick().await;
+
+    let btn = wrapper
+        .query_selector("[data-testid=\"onboarding-mark-all-known\"]")
+        .unwrap()
+        .unwrap();
+    let class = btn.get_attribute("class").unwrap_or_default();
+    assert!(
+        class.contains("btn"),
+        "know-all must be a btn; got: {class}"
+    );
+    // Default — ни один модификатор варианта: мутация в Olive/Ghost/
+    // Filled/Error обязана краснеть.
+    for variant_class in ["btn-olive", "btn-ghost", "btn-filled", "btn-error"] {
+        assert!(
+            !class.contains(variant_class),
+            "know-all must be Default, not {variant_class}; got class: {class}"
+        );
+    }
 }

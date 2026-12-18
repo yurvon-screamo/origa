@@ -4172,6 +4172,7 @@ mod acquaintance_training {
     /// убран).
     #[wasm_bindgen_test]
     async fn training_audio_front_answer_shows_word_translation_and_header_replay() {
+        use leptos_icons::Icon;
         // Arrange: рука из одного слова в Forward-подфазе
         let ctx = acq_context(AcquaintanceStage::Training);
         let card_id = Ulid::new();
@@ -4195,7 +4196,16 @@ mod acquaintance_training {
         let c2 = ctx.clone();
         mount_with_i18n(&wrapper, move || {
             provide_context(c2.clone());
-            view! { <div><AcquaintanceHeaderStrip /><AcquaintanceView /></div> }.into_any()
+            view! {
+                <div>
+                    <AcquaintanceHeaderStrip />
+                    <AcquaintanceView />
+                    <div data-testid="ref-lu-play-training">
+                        <Icon icon=icondata::LuPlay width="1.5em" height="1.5em" />
+                    </div>
+                </div>
+            }
+            .into_any()
         });
         tick().await;
 
@@ -4220,6 +4230,39 @@ mod acquaintance_training {
                 .is_some(),
             "аудио-фронт: кнопка повтора в теле до раскрытия"
         );
+
+        // #2647 slice 7: lesson-копия кнопки — квадратная с рамкой 1px
+        // и иконкой LuPlay (не LuVolume2, не rounded-full).
+        {
+            let front_btn = wrapper
+                .query_selector("[data-testid=\"acquaintance-audio-front-play\"]")
+                .unwrap()
+                .unwrap();
+            let class = front_btn.get_attribute("class").unwrap_or_default();
+            assert!(
+                !class.contains("rounded-full"),
+                "training front audio button must be square; got: {class}"
+            );
+            assert!(
+                class.split_whitespace().any(|c| c == "border"),
+                "training front audio button must carry the 1px border width class; got: {class}"
+            );
+            assert!(
+                class.contains("border-[var(--border-dark)]"),
+                "training front audio button must carry the 1px frame class; got: {class}"
+            );
+            let btn_svg = front_btn.query_selector("svg").unwrap().unwrap();
+            let reference = wrapper
+                .query_selector("[data-testid=\"ref-lu-play-training\"]")
+                .unwrap()
+                .unwrap();
+            let ref_svg = reference.query_selector("svg").unwrap().unwrap();
+            assert_eq!(
+                btn_svg.inner_html(),
+                ref_svg.inner_html(),
+                "training front audio icon must be LuPlay",
+            );
+        }
 
         // Act: раскрыть ответ (кнопка и Space делят хендлер do_reveal).
         wrapper
@@ -6469,6 +6512,91 @@ mod acquaintance_presentation {
 }
 
 // ═══════════════════════════════════════════════════════════════════════
+#[wasm_bindgen_test]
+async fn audio_recall_play_button_is_square_with_play_icon() {
+    // uwuwu#2647 slice 7: центральная аудио-кнопка урока квадратная
+    // (без rounded-full) и несёт LuPlay, не LuVolume2.
+    use leptos_icons::Icon;
+
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <div>
+                <AudioRecallCardView
+                    card=vocab_card_fixture("温度")
+                    show_result=Signal::from(false)
+                    on_answer=Callback::new(|_: bool| {})
+                    on_reveal=Callback::new(|()| {})
+                    on_replay=Callback::new(|()| {})
+                    native_language=origa::domain::NativeLanguage::Russian
+                    known_kanji=Signal::derive(HashSet::new)
+                />
+                <div data-testid="ref-lu-play">
+                    <Icon icon=icondata::LuPlay width="1.5em" height="1.5em" />
+                </div>
+            </div>
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let btn = wrapper
+        .query_selector("[data-testid=\"audio-recall-play-btn\"]")
+        .unwrap()
+        .unwrap();
+    let class = btn.get_attribute("class").unwrap_or_default();
+    assert!(
+        !class.contains("rounded-full"),
+        "audio button must be square; got: {class}"
+    );
+    let btn_svg = btn.query_selector("svg").unwrap().unwrap();
+    let reference = wrapper
+        .query_selector("[data-testid=\"ref-lu-play\"]")
+        .unwrap()
+        .unwrap();
+    let ref_svg = reference.query_selector("svg").unwrap().unwrap();
+    assert_eq!(
+        btn_svg.inner_html(),
+        ref_svg.inner_html(),
+        "audio button icon must be LuPlay",
+    );
+
+    // BDD frame: Tailwind-утилиты в wasm-окружении не вычисляются
+    // (bare HTML без собранного CSS), рамка пинится классом — #2647.
+    assert!(
+        class.split_whitespace().any(|c| c == "border"),
+        "audio button must carry the 1px border width class; got: {class}"
+    );
+    assert!(
+        class.contains("border-[var(--border-dark)]"),
+        "audio button must carry the 1px border-dark frame class; got: {class}"
+    );
+
+    // #2647 slice 5: теги строки (тип карточки + «АУДИО») — один
+    // светлый Default-уровень, ни Filled, ни цветных вариантов.
+    // Ряд тегов рендерится НАД карточкой (shell), не внутри неё —
+    // выборка от wrapper: в этом монте карточка одна.
+    let tags_row_tags = wrapper.query_selector_all(".lesson-tags-row .tag").unwrap();
+    assert!(
+        tags_row_tags.length() >= 2,
+        "tags row must render both tags"
+    );
+    for i in 0..tags_row_tags.length() {
+        let tag = tags_row_tags
+            .get(i)
+            .unwrap()
+            .dyn_into::<web_sys::Element>()
+            .unwrap();
+        let class = tag.get_attribute("class").unwrap_or_default();
+        for colored in ["tag-filled", "tag-olive", "tag-terracotta", "tag-sage"] {
+            assert!(
+                !class.contains(colored),
+                "lesson tag must be Default level; got class: {class}"
+            );
+        }
+    }
+}
+
 // AudioRecallCardView
 // ═══════════════════════════════════════════════════════════════════════
 
@@ -6584,12 +6712,37 @@ async fn audio_recall_revealed_answer_shows_word_and_rating_buttons() {
             .is_none(),
         "the big play button must NOT render on the answer side"
     );
+    let header_replay = wrapper
+        .query_selector("[data-testid=\"audio-recall-header-play-btn\"]")
+        .unwrap()
+        .expect("the answer-side replay must render");
     assert!(
         wrapper
             .query_selector("[data-testid=\"audio-recall-header-play-btn\"]")
             .unwrap()
             .is_some(),
         "the tags-row replay must render on the answer side"
+    );
+    // #2647 slice 9: the compact answer-side replay sits INSIDE the card
+    // top-right (shell header_audio slot), not in the tags row above it.
+    let card = wrapper
+        .query_selector("[data-testid=\"audio-recall-card-root\"]")
+        .unwrap()
+        .expect("audio recall card root must render");
+    assert!(
+        card.contains(Some(header_replay.unchecked_ref::<web_sys::Node>())),
+        "the answer-side replay must live INSIDE the card's top-right slot"
+    );
+    let tags_row = wrapper
+        .query_selector(".lesson-tags-row")
+        .unwrap()
+        .expect("tags row must render above the card");
+    assert!(
+        tags_row
+            .query_selector("[data-testid=\"audio-recall-header-play-btn\"]")
+            .unwrap()
+            .is_none(),
+        "the replay button must not render inside the tags row"
     );
 }
 
@@ -7743,31 +7896,38 @@ async fn counter_readings_table_orders_numbers_what_last() {
 /// rows_for_suffix: пустой резолв не рендерится).
 #[wasm_bindgen_test]
 async fn counter_answer_details_toggle_reveals_registry_readings() {
+    use leptos_icons::Icon;
+
     origa::dictionary::counters::init_counters(&counter_registry_json()).unwrap();
     let wrapper = create_wrapper();
     mount_with_i18n(&wrapper, move || {
         view! {
-            <LessonCardAnswer
-                question_text="本".to_string()
-                answer_text="длинные предметы".to_string()
-                answer_translations=None
-                answer_description=None
-                is_expanded=RwSignal::new(true)
-                needs_collapse=RwSignal::new(false)
-                content_ref=NodeRef::new()
-                on_toggle=Callback::new(|_: ()| {})
-                is_kanji=false
-                is_phrase=false
-                is_reversed=false
-                is_counter=true
-                on_readings=None
-                kun_readings=None
-                radicals=None
-                example_words=None
-                grammar_info=None
-                known_kanji=Signal::from(HashSet::new())
-                native_language=origa::domain::NativeLanguage::Russian
-            />
+            <div>
+                <LessonCardAnswer
+                    question_text="本".to_string()
+                    answer_text="длинные предметы".to_string()
+                    answer_translations=None
+                    answer_description=None
+                    is_expanded=RwSignal::new(true)
+                    needs_collapse=RwSignal::new(false)
+                    content_ref=NodeRef::new()
+                    on_toggle=Callback::new(|_: ()| {})
+                    is_kanji=false
+                    is_phrase=false
+                    is_reversed=false
+                    is_counter=true
+                    on_readings=None
+                    kun_readings=None
+                    radicals=None
+                    example_words=None
+                    grammar_info=None
+                    known_kanji=Signal::from(HashSet::new())
+                    native_language=origa::domain::NativeLanguage::Russian
+                />
+                <div data-testid="ref-details-chevron">
+                    <Icon icon=icondata::LuChevronDown width="1em" height="1em" />
+                </div>
+            </div>
         }
         .into_any()
     });
@@ -7778,6 +7938,24 @@ async fn counter_answer_details_toggle_reveals_registry_readings() {
         .query_selector("[data-testid=\"counter-details-toggle\"]")
         .expect("query ok")
         .expect("the details toggle must render for a registered suffix");
+    let details_chevron = toggle
+        .query_selector("span[aria-hidden=\"true\"] svg")
+        .expect("query ok")
+        .expect("the details toggle must render the DisclosureChevron glyph");
+    let reference_chevron = wrapper
+        .query_selector("[data-testid=\"ref-details-chevron\"] svg")
+        .expect("query ok")
+        .expect("reference LuChevronDown svg");
+    assert_eq!(
+        details_chevron.inner_html(),
+        reference_chevron.inner_html(),
+        "the details toggle must use the LuChevronDown glyph"
+    );
+    assert_eq!(
+        toggle.get_attribute("aria-expanded").as_deref(),
+        Some("false"),
+        "collapsed details toggle must advertise aria-expanded=false"
+    );
     assert!(
         wrapper
             .query_selector("[data-testid=\"counter-readings-table\"]")
@@ -7787,11 +7965,17 @@ async fn counter_answer_details_toggle_reveals_registry_readings() {
     );
 
     toggle
+        .clone()
         .dyn_into::<web_sys::HtmlElement>()
         .expect("toggle is an element")
         .click();
     tick().await;
 
+    assert_eq!(
+        toggle.get_attribute("aria-expanded").as_deref(),
+        Some("true"),
+        "expanded details toggle must advertise aria-expanded=true"
+    );
     let table = wrapper
         .query_selector("[data-testid=\"counter-readings-table\"]")
         .expect("query ok")
@@ -8221,6 +8405,22 @@ async fn example_audio_play_button_lives_inside_the_card() {
         .query_selector("[data-testid=\"play\"]")
         .unwrap()
         .expect("play button");
+    crate::test_support::inject_app_stylesheet();
+    assert_eq!(
+        computed_style_prop(&play_btn, "width"),
+        "64px",
+        "central example play button must be a 64px square (#2647 slice 7)"
+    );
+    assert_eq!(
+        computed_style_prop(&play_btn, "height"),
+        "64px",
+        "central example play button must be a 64px square (#2647 slice 7)"
+    );
+    assert_eq!(
+        computed_style_prop(&play_btn, "border-top-width"),
+        "1px",
+        "central example play button must keep the 1px frame (#2647 slice 7)"
+    );
     let card = wrapper
         .query_selector("[data-testid=\"lesson-example-recall-card\"]")
         .unwrap()
@@ -8259,6 +8459,19 @@ async fn example_audio_play_button_lives_inside_the_card() {
             .is_none(),
         "the central play button unmounts on the answer side"
     );
+    // #2647 slice 9: the answer-side header replay sits inside the card.
+    let answer_card = wrapper
+        .query_selector("[data-testid=\"lesson-example-recall-card\"]")
+        .unwrap()
+        .expect("example card");
+    let answer_header = wrapper
+        .query_selector("[data-testid=\"lesson-example-audio\"]")
+        .unwrap()
+        .expect("answer-side header replay button");
+    assert!(
+        answer_card.contains(Some(answer_header.unchecked_ref::<web_sys::Node>())),
+        "the answer-side header replay must live INSIDE the card"
+    );
 
     // Text mode: no central play at all, header button on the question side.
     let wrapper = mount_card(false, RwSignal::new(false));
@@ -8282,12 +8495,17 @@ async fn example_audio_play_button_lives_inside_the_card() {
             .is_none(),
         "text mode has no central play button"
     );
+    let text_header = wrapper
+        .query_selector("[data-testid=\"lesson-example-audio\"]")
+        .unwrap()
+        .expect("text mode keeps the header audio button");
+    let text_card = wrapper
+        .query_selector("[data-testid=\"lesson-example-recall-card\"]")
+        .unwrap()
+        .expect("example card");
     assert!(
-        wrapper
-            .query_selector("[data-testid=\"lesson-example-audio\"]")
-            .unwrap()
-            .is_some(),
-        "text mode keeps the header audio button"
+        text_card.contains(Some(text_header.unchecked_ref::<web_sys::Node>())),
+        "the text-mode header replay must live INSIDE the card too"
     );
 }
 
@@ -8466,8 +8684,13 @@ mod counter_pack_contract {
     /// ruby-фуриганы; вложенной шкалы «k / N» больше нет (прогресс живёт
     /// в общем счётчике хедера); пара «Не знаю / Знаю» — ПОД карточкой
     /// (не потомок Card), кнопка озвучки — в строке тегов над карточкой.
+    /// Тоггл «Подробнее/Свернуть» таблицы чтений
+    /// (`counter-binding-mutations-toggle`) — Ghost-кнопка с общим
+    /// DisclosureChevron (`LuChevronDown`) внутри.
     #[wasm_bindgen_test]
-    async fn counter_pack_answer_is_reading_only_with_rating_below_card() {
+    async fn counter_pack_answer_is_reading_only_with_rating_below_card_and_chevron_toggle() {
+        use leptos_icons::Icon;
+
         // Реестр счётчиков — OnceLock: minimal-инициализация покрывает
         // 本 (1..3 + 何), последующие вызовы молча игнорируются (если
         // другой тест успел загрузить полный реестр — тем лучше).
@@ -8485,13 +8708,18 @@ mod counter_pack_contract {
         let on_rate2 = on_rate;
         mount_with_i18n(&wrapper, move || {
             view! {
-                <CounterBindingsSession
-                    card=card2
-                    items=items2
-                    on_rate_binding=on_rate2
-                    is_muted=Signal::derive(|| true)
-                    test_id=Signal::derive(|| "counter-bindings-card".to_string())
-                />
+                <div>
+                    <CounterBindingsSession
+                        card=card2
+                        items=items2
+                        on_rate_binding=on_rate2
+                        is_muted=Signal::derive(|| true)
+                        test_id=Signal::derive(|| "counter-bindings-card".to_string())
+                    />
+                    <div data-testid="ref-counter-binding-chevron">
+                        <Icon icon=icondata::LuChevronDown width="1em" height="1em" />
+                    </div>
+                </div>
             }
             .into_any()
         });
@@ -8517,6 +8745,26 @@ mod counter_pack_contract {
         };
         click("[data-testid=\"counter-binding-show-answer-btn\"]");
         tick().await;
+
+        // #2647 slice 8: the Ghost «Подробнее/Свернуть» toggle carries the
+        // shared DisclosureChevron glyph inside the button.
+        let mutations_toggle = wrapper
+            .query_selector("[data-testid=\"counter-binding-mutations-toggle\"]")
+            .unwrap()
+            .expect("answer side must render the counter-binding mutations toggle");
+        let mutations_glyph = mutations_toggle
+            .query_selector("span[aria-hidden=\"true\"] svg")
+            .unwrap()
+            .expect("counter-binding mutations toggle must render the DisclosureChevron svg");
+        let reference_chevron = wrapper
+            .query_selector("[data-testid=\"ref-counter-binding-chevron\"] svg")
+            .unwrap()
+            .expect("reference LuChevronDown svg");
+        assert_eq!(
+            mutations_glyph.inner_html(),
+            reference_chevron.inner_html(),
+            "counter-binding mutations toggle must use the LuChevronDown glyph"
+        );
 
         // Ответ — чтение из реестра для первой связки (какой реестр ни
         // зафиксировала OnceLock-гонка соседних тестов — полный из CDN
@@ -8749,4 +8997,215 @@ mod counter_pack_contract {
             "a suffix absent from the registry must not render a dead replay button"
         );
     }
+
+    /// #2647 slice 9: on the revealed answer the counter pack's replay
+    /// button lives INSIDE the Card at the top-right corner, not in the
+    /// tags row above it (the old home of the button).
+    #[wasm_bindgen_test]
+    async fn counter_pack_audio_button_lives_inside_card_top_right() {
+        origa::dictionary::counters::init_minimal_counters();
+        let on_rate = Callback::new(|_: (u8, origa::domain::Rating, bool)| ());
+        let wrapper = create_wrapper();
+        mount_with_i18n(&wrapper, move || {
+            view! {
+                <CounterBindingsSession
+                    card=origa::domain::Card::Counter(CounterCard::new("本"))
+                    items=vec![origa::domain::CounterBindingItem::new(1)]
+                    on_rate_binding=on_rate
+                    is_muted=Signal::derive(|| false)
+                    test_id=Signal::derive(|| "counter-bindings-card".to_string())
+                />
+            }
+            .into_any()
+        });
+        tick().await;
+
+        wrapper
+            .query_selector("[data-testid=\"counter-binding-show-answer-btn\"]")
+            .unwrap()
+            .expect("reveal button")
+            .dyn_into::<web_sys::HtmlElement>()
+            .unwrap()
+            .click();
+        tick().await;
+
+        let card = wrapper
+            .query_selector("[data-testid=\"counter-bindings-card\"]")
+            .unwrap()
+            .expect("pack card");
+        let audio_btn = card
+            .query_selector("[data-testid=\"counter-binding-audio-btn\"]")
+            .unwrap()
+            .expect("the revealed answer's replay button must live inside the card");
+        let tags_row = wrapper
+            .query_selector(".lesson-tags-row")
+            .unwrap()
+            .expect("tags row renders above the card");
+        assert!(
+            tags_row
+                .query_selector("[data-testid=\"counter-binding-audio-btn\"]")
+                .unwrap()
+                .is_none(),
+            "the replay button must not sit in the tags row"
+        );
+        let slot = audio_btn
+            .parent_element()
+            .expect("audio-buttons wrapper")
+            .parent_element()
+            .expect("absolute slot");
+        let slot_class = slot.get_attribute("class").unwrap_or_default();
+        assert!(
+            slot_class.contains("absolute")
+                && slot_class.contains("top-2")
+                && slot_class.contains("right-2"),
+            "the replay button must sit in the card's top-right slot; got: {slot_class}"
+        );
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// #2647 slice 9: header audio inside the card (shell slot) + slice 3
+// title reserve in the compact quiz family
+// ═══════════════════════════════════════════════════════════════════════
+
+#[wasm_bindgen_test]
+async fn quiz_card_header_audio_is_inside_card_and_title_reserves_slot() {
+    use super::quiz_card::{QuizCardView, QuizVariant};
+
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <QuizCardView
+                quiz_card=multi_quiz_fixture()
+                show_result=Signal::from(false)
+                selected_option=None
+                on_select_option=Callback::new(|_: usize| ())
+                on_dont_know=Callback::new(|_: ()| ())
+                dont_know_selected=Signal::from(false)
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+                quiz_variant=QuizVariant::Reading
+                selected_options=Signal::derive(HashSet::new)
+                multi_submitted=Signal::from(false)
+                multi_result=None
+                on_toggle=Callback::new(|_: usize| ())
+                on_submit=Callback::new(|_: ()| ())
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let card = wrapper
+        .query_selector("[data-testid=\"lesson-card-root\"]")
+        .unwrap()
+        .expect("quiz card root");
+    let tags_row = wrapper
+        .query_selector(".lesson-tags-row")
+        .unwrap()
+        .expect("tags row renders above the card");
+    assert!(
+        tags_row.query_selector(".audio-btn").unwrap().is_none(),
+        "header audio must not live in the tags row (#2647 slice 9)"
+    );
+    assert!(
+        card.query_selector(".audio-btn").unwrap().is_some(),
+        "header audio must render inside the card's top-right slot"
+    );
+
+    let title = card
+        .query_selector(".flex-1 > .text-center")
+        .unwrap()
+        .expect("quiz title container renders");
+    let title_class = title.get_attribute("class").unwrap_or_default();
+    assert!(
+        title_class.contains("px-12") && title_class.contains("sm:px-0"),
+        "the mobile title must reserve the audio slot symmetrically; got: {title_class}"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn yesno_card_header_audio_is_inside_card_and_title_reserves_slot() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <YesNoCardView
+                yesno_card=yesno_fixture(true)
+                show_result=Signal::from(false)
+                selected_answer=None
+                on_answer=Callback::new(|_: bool| {})
+                on_dont_know=Callback::new(|()| {})
+                dont_know_selected=Signal::from(false)
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let card = wrapper
+        .query_selector("[data-testid=\"lesson-card-root\"]")
+        .unwrap()
+        .expect("yes/no card root");
+    let tags_row = wrapper
+        .query_selector(".lesson-tags-row")
+        .unwrap()
+        .expect("tags row renders above the card");
+    assert!(
+        tags_row.query_selector(".audio-btn").unwrap().is_none(),
+        "header audio must not live in the tags row (#2647 slice 9)"
+    );
+    assert!(
+        card.query_selector(".audio-btn").unwrap().is_some(),
+        "header audio must render inside the card's top-right slot"
+    );
+
+    let title = card
+        .query_selector(".flex-1 > .text-center")
+        .unwrap()
+        .expect("yes/no title container renders");
+    let title_class = title.get_attribute("class").unwrap_or_default();
+    assert!(
+        title_class.contains("px-12") && title_class.contains("sm:px-0"),
+        "the mobile title must reserve the audio slot symmetrically; got: {title_class}"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn lesson_card_header_audio_is_inside_card() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <super::lesson_card::LessonCard
+                card=vocab_card_fixture("温度")
+                show_answer=Signal::from(false)
+                is_reversed=false
+                on_show_answer=Callback::new(|()| {})
+                grammar_info=None
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+                audio_path=None
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let card = wrapper
+        .query_selector("[data-testid=\"lesson-card-root\"]")
+        .unwrap()
+        .expect("lesson card root");
+    let tags_row = wrapper
+        .query_selector(".lesson-tags-row")
+        .unwrap()
+        .expect("tags row renders above the card");
+    assert!(
+        tags_row.query_selector(".audio-btn").unwrap().is_none(),
+        "header audio must not live in the tags row (#2647 slice 9)"
+    );
+    assert!(
+        card.query_selector(".audio-btn").unwrap().is_some(),
+        "header audio must render inside the card's top-right slot"
+    );
 }

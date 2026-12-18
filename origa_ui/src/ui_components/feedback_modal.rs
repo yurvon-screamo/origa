@@ -223,7 +223,7 @@ fn FeedbackFormFooter(
 
                 <div class="feedback-actions">
                     <Button
-                        variant=Signal::derive(|| ButtonVariant::Ghost)
+                        variant=Signal::derive(|| ButtonVariant::Default)
                         on_click=Callback::new(move |ev: leptos::ev::MouseEvent| {
                             ev.stop_propagation();
                             on_close.run(());

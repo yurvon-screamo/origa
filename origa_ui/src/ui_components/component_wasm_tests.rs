@@ -20,12 +20,12 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen_test::*;
 
 use crate::ui_components::{
-    Avatar, AvatarSize, Button, ButtonSize, ButtonVariant, Card, ChartLine, Checkbox, DeleteButton,
-    Divider, DividerVariant, FavoriteButton, FilterTag, Logo, LogoSize, MultiLineChart, Tag,
-    TagVariant,
+    AudioPlayer, Avatar, AvatarSize, Button, ButtonSize, ButtonVariant, Card, ChartLine, Checkbox,
+    DeleteButton, DisclosureChevron, Divider, DividerVariant, FavoriteButton, FilterTag, Logo,
+    LogoSize, MultiLineChart, Tag, TagVariant, WordTranslations,
 };
 
-use crate::test_support::{create_wrapper, mount_to_wrapper};
+use crate::test_support::{create_wrapper, inject_app_stylesheet, mount_to_wrapper, shared_cell};
 
 // ═══════════════════════════════════════════════════════════════════════
 // Tag
@@ -236,6 +236,225 @@ async fn button_ghost_variant_adds_class() {
     let el = wrapper.query_selector("button.btn").unwrap().unwrap();
     let class = el.get_attribute("class").unwrap_or_default();
     assert!(class.contains("btn-ghost"), "got: {class}");
+}
+
+#[wasm_bindgen_test]
+async fn button_error_variant_adds_class() {
+    let wrapper = create_wrapper();
+    mount_to_wrapper(&wrapper, || {
+        view! { <Button variant=ButtonVariant::Error>"Delete"</Button> }.into_any()
+    });
+    tick().await;
+
+    let el = wrapper.query_selector("button.btn").unwrap().unwrap();
+    let class = el.get_attribute("class").unwrap_or_default();
+    assert!(class.contains("btn-error"), "got: {class}");
+}
+
+#[wasm_bindgen_test]
+async fn audio_player_button_square_frame_and_state_icons() {
+    // #2647 slice 7: плеер — квадратная кнопка с рамкой 1px; иконки по
+    // состояниям: idle LuPlay, playing LuPause, loading LuLoader.
+    use leptos_icons::Icon;
+
+    let wrapper = create_wrapper();
+    mount_to_wrapper(&wrapper, || {
+        view! {
+            <div>
+                <AudioPlayer path="phrases/audio/test.opus" test_id="ap-pin" />
+                <div data-testid="ref-play">
+                    <Icon icon=icondata::LuPlay width="1.5em" height="1.5em" />
+                </div>
+                <div data-testid="ref-pause">
+                    <Icon icon=icondata::LuPause width="1.5em" height="1.5em" />
+                </div>
+                <div data-testid="ref-loader">
+                    <Icon icon=icondata::LuLoader width="1.5em" height="1.5em" />
+                </div>
+            </div>
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let btn = wrapper
+        .query_selector("[data-testid=\"ap-pin\"] .audio-player-btn")
+        .unwrap()
+        .unwrap();
+    let class = btn.get_attribute("class").unwrap_or_default();
+    assert!(
+        !class.contains("rounded-full"),
+        "player button must be square; got: {class}"
+    );
+    // Tailwind-утилиты в wasm-окружении не вычисляются — рамка пинится классом.
+    assert!(
+        class.split_whitespace().any(|c| c == "border"),
+        "player button must carry the 1px border width class; got: {class}"
+    );
+    assert!(
+        class.contains("border-[var(--border-dark)]"),
+        "player button must carry the 1px frame class; got: {class}"
+    );
+
+    let assert_icon = |expected_testid: &str, state_name: &str| {
+        let btn = wrapper
+            .query_selector("[data-testid=\"ap-pin\"] .audio-player-btn")
+            .unwrap()
+            .unwrap();
+        let btn_svg = btn
+            .query_selector("svg")
+            .expect("svg")
+            .expect("svg rendered");
+        let reference = wrapper
+            .query_selector(&format!("[data-testid=\"{expected_testid}\"]"))
+            .unwrap()
+            .unwrap();
+        let ref_svg = reference.query_selector("svg").unwrap().unwrap();
+        assert_eq!(
+            btn_svg.inner_html(),
+            ref_svg.inner_html(),
+            "player icon in state {state_name} must match {expected_testid}",
+        );
+    };
+
+    // Idle — начальное состояние без autoplay.
+    assert_icon("ref-play", "idle");
+
+    let audio_el = wrapper
+        .query_selector("[data-testid=\"ap-pin\"] audio")
+        .unwrap()
+        .unwrap();
+    let dispatch = |event: &str| {
+        let ev = web_sys::Event::new(event).expect("event");
+        let _ = audio_el.dispatch_event(&ev);
+    };
+
+    dispatch("playing");
+    tick().await;
+    assert_icon("ref-pause", "playing");
+
+    dispatch("waiting");
+    tick().await;
+    assert_icon("ref-loader", "loading");
+}
+
+#[wasm_bindgen_test]
+async fn sanctioned_round_exceptions_keep_round_shape() {
+    // #2647 slice 7: санкционированные исключения остаются круглыми —
+    // логотип (класс), radio-box и спиннеры (computed border-radius).
+    let wrapper = create_wrapper();
+    mount_to_wrapper(&wrapper, || {
+        view! {
+            <div>
+                <Logo size=LogoSize::Sm />
+                <div class="radio-box" data-testid="ex-radio"></div>
+                <span class="spinner" data-testid="ex-spinner"></span>
+                <button class="quiz-option-correct" data-testid="ex-quiz-marker">
+                    "ok"
+                </button>
+            </div>
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let logo_wrap = wrapper
+        .query_selector(".rounded-full")
+        .unwrap()
+        .expect("logo keeps its rounded-full wrapper (sanctioned exception)");
+    let _ = logo_wrap;
+
+    // Кастомный CSS (radio-box/spinner) инжектится явно: mount_to_wrapper
+    // bare HTML без стилей, computed был бы пуст.
+    crate::test_support::inject_app_stylesheet();
+    let window = web_sys::window().expect("window");
+    for testid in ["ex-radio", "ex-spinner"] {
+        let el = wrapper
+            .query_selector(&format!("[data-testid=\"{testid}\"]"))
+            .unwrap()
+            .unwrap();
+        let style = window
+            .get_computed_style(&el)
+            .expect("computed style resolves")
+            .expect("style exists");
+        assert_eq!(
+            style
+                .get_property_value("border-radius")
+                .unwrap_or_default(),
+            "50%",
+            "{testid} must stay round (sanctioned exception)",
+        );
+    }
+    // Quiz result marker is a CSS ::after disc (no DOM node) — read the
+    // pseudo-element computed style directly (#2647 round 4): the last
+    // sanctioned round exception without a pin.
+    let marker = wrapper
+        .query_selector("[data-testid=\"ex-quiz-marker\"]")
+        .unwrap()
+        .unwrap()
+        .dyn_into::<web_sys::Element>()
+        .unwrap();
+    let pseudo = window
+        .get_computed_style_with_pseudo_elt(&marker, "::after")
+        .expect("pseudo computed style resolves")
+        .expect("pseudo style exists");
+    assert_eq!(
+        pseudo
+            .get_property_value("border-radius")
+            .unwrap_or_default(),
+        "50%",
+        "quiz marker ::after must stay round (sanctioned exception)",
+    );
+    assert_eq!(
+        pseudo.get_property_value("width").unwrap_or_default(),
+        "20px",
+        "quiz marker ::after keeps its sanctioned 20px disc size",
+    );
+}
+
+#[wasm_bindgen_test]
+async fn audio_buttons_button_has_1px_frame() {
+    // #2647 slice 7: базовая .audio-btn несёт рамку 1px custom-CSS —
+    // computed после инжекта настоящего input.css.
+    use crate::ui_components::AudioButtons;
+
+    let wrapper = create_wrapper();
+    mount_to_wrapper(&wrapper, || {
+        view! {
+            <AudioButtons
+                text="ねこ"
+                audio_path=Some("phrases/audio/test.opus".to_string())
+                test_id="ab-pin"
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+    crate::test_support::inject_app_stylesheet();
+
+    let btn = wrapper
+        .query_selector(".audio-btn")
+        .unwrap()
+        .expect("AudioButtons must render its button");
+    let style = web_sys::window()
+        .expect("window")
+        .get_computed_style(&btn)
+        .expect("computed style resolves")
+        .expect("style exists");
+    assert_eq!(
+        style
+            .get_property_value("border-top-width")
+            .unwrap_or_default(),
+        "1px",
+        ".audio-btn must carry a 1px frame",
+    );
+    assert_eq!(
+        style
+            .get_property_value("border-top-style")
+            .unwrap_or_default(),
+        "solid",
+        ".audio-btn frame must be solid",
+    );
 }
 
 #[wasm_bindgen_test]
@@ -875,4 +1094,188 @@ async fn multi_line_chart_two_lines_shows_legend() {
         text.contains("LEGENDTWO"),
         "second series must be in the legend; got: {text}"
     );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// #2647 phase-2 design system pins
+// ═══════════════════════════════════════════════════════════════════════
+
+fn computed_style(el: &web_sys::Element) -> web_sys::CssStyleDeclaration {
+    web_sys::window()
+        .expect("window in browser test")
+        .get_computed_style(el)
+        .expect("getComputedStyle resolves")
+        .expect("element has a computed style")
+}
+
+fn root_token_rgb(token: &str) -> String {
+    let root = web_sys::window()
+        .expect("window")
+        .document()
+        .expect("document")
+        .document_element()
+        .expect("html element");
+    let value = computed_style(&root)
+        .get_property_value(token)
+        .unwrap_or_default();
+    let hex = value.trim().trim_start_matches('#');
+    assert!(hex.len() >= 6, "token {token}: {value:?}");
+    let channels = [0, 2, 4].map(|i| u8::from_str_radix(&hex[i..i + 2], 16).expect("hex channel"));
+    format!("rgb({}, {}, {})", channels[0], channels[1], channels[2])
+}
+
+#[wasm_bindgen_test]
+async fn disclosure_chevron_rotates_when_expanded() {
+    // #2647 slice 8: one disclosure glyph — LuChevronDown rotates 180°
+    // when the section is expanded.
+    use leptos_icons::Icon;
+
+    let wrapper = create_wrapper();
+    let (set_expanded, get_expanded) = shared_cell::<RwSignal<bool>>();
+    mount_to_wrapper(&wrapper, move || {
+        let expanded = RwSignal::new(false);
+        set_expanded.set(Some(expanded));
+        view! {
+            <div>
+                <DisclosureChevron expanded=expanded />
+                <div data-testid="ref-disclosure-chevron">
+                    <Icon icon=icondata::LuChevronDown width="1em" height="1em" />
+                </div>
+            </div>
+        }
+        .into_any()
+    });
+    let expanded = get_expanded.get().expect("captured expanded signal");
+    tick().await;
+
+    let holder = wrapper
+        .query_selector("span[aria-hidden=\"true\"]")
+        .expect("query ok")
+        .expect("disclosure glyph wrapper must render");
+    let glyph_svg = holder
+        .query_selector("svg")
+        .expect("query ok")
+        .expect("disclosure glyph must carry the chevron svg");
+    let reference_svg = wrapper
+        .query_selector("[data-testid=\"ref-disclosure-chevron\"] svg")
+        .expect("query ok")
+        .expect("reference LuChevronDown svg");
+    assert_eq!(
+        glyph_svg.inner_html(),
+        reference_svg.inner_html(),
+        "disclosure glyph must be the LuChevronDown icon"
+    );
+    let style = holder.get_attribute("style").unwrap_or_default();
+    assert!(
+        style.contains("rotate(0deg)"),
+        "collapsed glyph must not rotate; got: {style}"
+    );
+
+    expanded.set(true);
+    tick().await;
+    let style = holder.get_attribute("style").unwrap_or_default();
+    assert!(
+        style.contains("rotate(180deg)"),
+        "expanded glyph must rotate 180°; got: {style}"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn button_error_variant_uses_error_token_frame_and_paper_ground() {
+    // #2647 slice 2: the Error button contract is paper ground + a
+    // 1px --error frame and label; the hover fill is the stylesheet's
+    // :hover branch (not computable without a pointer).
+    inject_app_stylesheet();
+    let wrapper = create_wrapper();
+    mount_to_wrapper(&wrapper, || {
+        view! { <Button variant=ButtonVariant::Error>"Удалить"</Button> }.into_any()
+    });
+    tick().await;
+
+    let el = wrapper
+        .query_selector("button.btn")
+        .expect("query ok")
+        .expect("button renders");
+    let style = computed_style(&el);
+    assert_eq!(
+        style
+            .get_property_value("border-top-width")
+            .unwrap_or_default()
+            .trim(),
+        "1px",
+        "Error button frame must be 1px"
+    );
+    assert_eq!(
+        style
+            .get_property_value("border-top-color")
+            .unwrap_or_default()
+            .trim(),
+        root_token_rgb("--error"),
+        "Error button frame must use the --error token"
+    );
+    assert_eq!(
+        style.get_property_value("color").unwrap_or_default().trim(),
+        root_token_rgb("--error"),
+        "Error button label must use the --error token"
+    );
+    assert_eq!(
+        style
+            .get_property_value("background-color")
+            .unwrap_or_default()
+            .trim(),
+        root_token_rgb("--bg-paper"),
+        "Error button ground must be paper"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn service_description_uses_body_sans_not_serif_italic() {
+    // #2647 slice 10: Russian service text (.word-translations-desc) is
+    // the Noto Sans body voice, upright — including inside the lesson
+    // answer override (.lesson-answer .word-translations-desc).
+    inject_app_stylesheet();
+    let wrapper = create_wrapper();
+    mount_to_wrapper(&wrapper, || {
+        view! {
+            <div>
+                <div class="lesson-answer">
+                    <WordTranslations
+                        translations=Signal::derive(|| vec!["значение".to_string()])
+                        description=Signal::derive(|| Some("служебное описание".to_string()))
+                        test_id="wt-font-lesson"
+                    />
+                </div>
+                <WordTranslations
+                    translations=Signal::derive(|| vec!["значение".to_string()])
+                    description=Signal::derive(|| Some("служебное описание".to_string()))
+                    test_id="wt-font-page"
+                />
+            </div>
+        }
+        .into_any()
+    });
+    tick().await;
+
+    for test_id in ["wt-font-lesson", "wt-font-page"] {
+        let desc = wrapper
+            .query_selector(&format!(
+                "[data-testid=\"{test_id}\"] .word-translations-desc"
+            ))
+            .expect("query ok")
+            .unwrap_or_else(|| panic!("{test_id}: description block must render"));
+        let style = computed_style(&desc);
+        let family = style.get_property_value("font-family").unwrap_or_default();
+        assert!(
+            family.contains("Noto Sans") && !family.contains("Cormorant"),
+            "{test_id}: service text must use the body sans family; got: {family}"
+        );
+        assert_eq!(
+            style
+                .get_property_value("font-style")
+                .unwrap_or_default()
+                .trim(),
+            "normal",
+            "{test_id}: service text must not be italic"
+        );
+    }
 }

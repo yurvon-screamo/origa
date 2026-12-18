@@ -25,7 +25,7 @@ pub fn JftReadinessCard(
         >
             <div class="flex items-center gap-2 sm:gap-4" data-testid=Signal::derive(move || format!("{}-progress", test_id.get()))>
                 <Tag
-                    variant=Signal::from(TagVariant::Filled)
+                    variant=Signal::from(TagVariant::Default)
                     test_id=Signal::derive(move || format!("{}-stamp", test_id.get()))
                 >
                     {stamp}

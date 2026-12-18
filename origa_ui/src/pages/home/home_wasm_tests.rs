@@ -232,11 +232,18 @@ async fn jlpt_progress_card_aria_expanded_toggles_explicit_values() {
 
 #[wasm_bindgen_test]
 async fn jlpt_progress_card_arrow_rotates_when_expanded() {
+    use leptos_icons::Icon;
+
     let wrapper = create_wrapper();
     let _mount = mount_with_router(&wrapper, || {
         let progress = origa::domain::JlptProgress::new();
         view! {
-            <JlptProgressCard jlpt_progress=Signal::from(progress) test_id="jp-arrow" />
+            <div>
+                <JlptProgressCard jlpt_progress=Signal::from(progress) test_id="jp-arrow" />
+                <div data-testid="ref-jp-chevron">
+                    <Icon icon=icondata::LuChevronDown width="1em" height="1em" />
+                </div>
+            </div>
         }
         .into_any()
     });
@@ -250,6 +257,19 @@ async fn jlpt_progress_card_arrow_rotates_when_expanded() {
             .dyn_into::<web_sys::HtmlElement>()
             .unwrap()
     };
+    let glyph_svg = arrow()
+        .query_selector("svg")
+        .expect("query ok")
+        .expect("JLPT progress arrow must render the LuChevronDown svg");
+    let reference_svg = wrapper
+        .query_selector("[data-testid=\"ref-jp-chevron\"] svg")
+        .expect("query ok")
+        .expect("reference LuChevronDown svg");
+    assert_eq!(
+        glyph_svg.inner_html(),
+        reference_svg.inner_html(),
+        "JLPT progress arrow must use the LuChevronDown glyph, not a text triangle"
+    );
     let collapsed_style = arrow().get_attribute("style").unwrap_or_default();
     assert!(
         collapsed_style.contains("rotate(0deg)"),
@@ -275,14 +295,20 @@ async fn jlpt_progress_card_arrow_rotates_when_expanded() {
 #[wasm_bindgen_test]
 async fn stats_section_arrow_rotates_when_expanded() {
     use crate::pages::home::StatsSection;
+    use leptos_icons::Icon;
 
     let wrapper = create_wrapper();
     let _unmount = leptos::mount::mount_to(wrapper.clone().unchecked_into(), move || {
         provide_i18n();
         view! {
-            <StatsSection test_id="ss-arrow">
-                <p>"inner content"</p>
-            </StatsSection>
+            <div>
+                <StatsSection test_id="ss-arrow">
+                    <p>"inner content"</p>
+                </StatsSection>
+                <div data-testid="ref-ss-chevron">
+                    <Icon icon=icondata::LuChevronDown width="1em" height="1em" />
+                </div>
+            </div>
         }
         .into_any()
     });
@@ -296,6 +322,19 @@ async fn stats_section_arrow_rotates_when_expanded() {
             .dyn_into::<web_sys::HtmlElement>()
             .unwrap()
     };
+    let glyph_svg = arrow()
+        .query_selector("svg")
+        .expect("query ok")
+        .expect("stats section arrow must render the LuChevronDown svg");
+    let reference_svg = wrapper
+        .query_selector("[data-testid=\"ref-ss-chevron\"] svg")
+        .expect("query ok")
+        .expect("reference LuChevronDown svg");
+    assert_eq!(
+        glyph_svg.inner_html(),
+        reference_svg.inner_html(),
+        "stats section arrow must use the LuChevronDown glyph, not a text triangle"
+    );
     let collapsed_style = arrow().get_attribute("style").unwrap_or_default();
     assert!(
         collapsed_style.contains("rotate(0deg)"),
@@ -492,6 +531,155 @@ async fn category_progress_grid_tiles_keep_navigation_targets() {
             link.is_ok_and(|l| l.is_some()),
             "{section} tile must keep its {href} link target"
         );
+    }
+}
+
+#[wasm_bindgen_test]
+async fn category_tiles_use_nav_route_icons() {
+    // uwuwu#2647 slice 1: каждая плитка рендерит тот же глиф, что
+    // NavRoute::icon() её маршрута (сверка с nav_config, не с литералами).
+    use crate::ui_components::NavRoute;
+    use leptos_icons::Icon;
+
+    let wrapper = create_wrapper();
+    let _mount = mount_with_router(&wrapper, || {
+        let progress = origa::domain::CategoryProgress::new();
+        let (p1, p2, p3, p4) = (
+            progress.clone(),
+            progress.clone(),
+            progress.clone(),
+            progress,
+        );
+        view! {
+            <div>
+                <CategoryProgressGrid
+                    kanji_progress=Signal::from(p1)
+                    words_progress=Signal::from(p2)
+                    grammar_progress=Signal::from(p3)
+                    counters_progress=Signal::from(p4)
+                    test_id="cg-icons"
+                />
+                <div data-testid="ref-kanji">
+                    <Icon icon=NavRoute::Kanji.icon() width="18" height="18" />
+                </div>
+                <div data-testid="ref-words">
+                    <Icon icon=NavRoute::Words.icon() width="18" height="18" />
+                </div>
+                <div data-testid="ref-grammar">
+                    <Icon icon=NavRoute::Grammar.icon() width="18" height="18" />
+                </div>
+                <div data-testid="ref-counters">
+                    <Icon icon=NavRoute::Counters.icon() width="18" height="18" />
+                </div>
+            </div>
+        }
+        .into_any()
+    });
+    tick().await;
+
+    for (section, route) in [
+        ("kanji", NavRoute::Kanji),
+        ("words", NavRoute::Words),
+        ("grammar", NavRoute::Grammar),
+        ("counters", NavRoute::Counters),
+    ] {
+        let tile = wrapper
+            .query_selector(&format!("[data-testid=\"cg-icons-{section}\"]"))
+            .unwrap()
+            .unwrap_or_else(|| panic!("{section} tile must render"));
+        let tile_svg = tile
+            .query_selector("svg")
+            .unwrap()
+            .unwrap_or_else(|| panic!("{section} tile must render an icon svg"));
+        let reference = wrapper
+            .query_selector(&format!("[data-testid=\"ref-{section}\"]"))
+            .unwrap()
+            .unwrap();
+        let ref_svg = reference.query_selector("svg").unwrap().unwrap();
+        assert_eq!(
+            tile_svg.inner_html(),
+            ref_svg.inner_html(),
+            "{section} tile icon must be NavRoute::{route:?}.icon()",
+        );
+    }
+}
+
+#[wasm_bindgen_test]
+async fn jft_badge_tag_is_default_level() {
+    // #2647 slice 5: the JFT stamp sits at the same light level as the
+    // neighbouring JLPT tag — not the Filled black level.
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! {
+            <JftReadinessCard
+                coverage=Signal::derive(|| readiness_fixture_coverage("mine_1"))
+                test_id="jft-pin"
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let tag = wrapper
+        .query_selector("[data-testid=\"jft-pin-stamp\"]")
+        .unwrap()
+        .unwrap();
+    let class = tag.get_attribute("class").unwrap_or_default();
+    for colored in ["tag-filled", "tag-olive", "tag-terracotta", "tag-sage"] {
+        assert!(
+            !class.contains(colored),
+            "JFT badge must be Default level; got class: {class}"
+        );
+    }
+}
+
+#[wasm_bindgen_test]
+async fn recent_study_category_tag_is_default_level() {
+    // #2647 slice 5: every recent-study category shares the one light
+    // non-interactive level (kanji/vocabulary/grammar/unknown were
+    // Olive/Sage/Terracotta/Olive before the slice).
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        let items = ["kanji", "vocabulary", "grammar", "unknown-type"]
+            .into_iter()
+            .enumerate()
+            .map(|(i, card_type)| RecentlyStudiedItem {
+                card_id: format!("a{i}"),
+                card_type: card_type.into(),
+                japanese: "ねこ".into(),
+                meaning: "кошка".into(),
+                reading: None,
+                short_description: None,
+            })
+            .collect::<Vec<_>>();
+        view! {
+            <StudiedTodayList
+                items=Signal::from(items)
+                known_kanji=Signal::derive(HashSet::new)
+                test_id="st-pin"
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let tags = wrapper
+        .query_selector_all("[data-testid=\"st-pin\"] .tag")
+        .unwrap();
+    assert_eq!(
+        tags.length(),
+        4,
+        "all four recent-study item categories must render a tag"
+    );
+    for i in 0..tags.length() {
+        let tag = tags.get(i).unwrap().dyn_into::<web_sys::Element>().unwrap();
+        let class = tag.get_attribute("class").unwrap_or_default();
+        for colored in ["tag-filled", "tag-olive", "tag-terracotta", "tag-sage"] {
+            assert!(
+                !class.contains(colored),
+                "recent-study tag must be Default level, no {colored}; got class: {class}"
+            );
+        }
     }
 }
 
@@ -920,5 +1108,74 @@ async fn today_overview_hides_zero_bars_and_shows_nonzero_bars() {
             .unwrap()
             .is_none(),
         "a zero learned card must stay without a bar"
+    );
+}
+
+/// #2647 slice 6: the difficult status card drops its 2px terracotta
+/// frame for the black 1px border-dark token; the progress fill keeps
+/// the terracotta data color.
+#[wasm_bindgen_test]
+async fn difficult_status_card_frame_is_black_1px() {
+    crate::test_support::inject_app_stylesheet();
+    let wrapper = create_wrapper();
+    let overview = origa::domain::TodayOverview {
+        difficult_count: 1,
+        ..Default::default()
+    };
+    mount_with_i18n(&wrapper, move || {
+        view! {
+            <TodayOverviewCard
+                overview=Signal::from(overview)
+                forecast=Signal::from(CompletionForecast::default())
+                due_count=Signal::from(0)
+                test_id="tod-frame"
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let card = wrapper
+        .query_selector(".status-card--difficult")
+        .unwrap()
+        .expect("difficult card renders when difficult_count > 0");
+    let style = web_sys::window()
+        .expect("window")
+        .get_computed_style(&card)
+        .expect("computed style resolves")
+        .expect("style present");
+    assert_eq!(
+        style
+            .get_property_value("border-top-width")
+            .unwrap_or_default()
+            .trim(),
+        "1px",
+        "difficult card frame must be the 1px token, not the 2px guide"
+    );
+
+    let root = web_sys::window()
+        .expect("window")
+        .document()
+        .expect("document")
+        .document_element()
+        .expect("html element");
+    let token = web_sys::window()
+        .expect("window")
+        .get_computed_style(&root)
+        .expect("root style")
+        .expect("style present")
+        .get_property_value("--border-dark")
+        .unwrap_or_default();
+    let hex = token.trim().trim_start_matches('#');
+    assert!(hex.len() >= 6, "token --border-dark: {token:?}");
+    let channels = [0, 2, 4].map(|i| u8::from_str_radix(&hex[i..i + 2], 16).expect("hex channel"));
+    let expected = format!("rgb({}, {}, {})", channels[0], channels[1], channels[2]);
+    let actual = style
+        .get_property_value("border-top-color")
+        .unwrap_or_default();
+    assert_eq!(
+        actual.trim(),
+        expected,
+        "difficult card frame must use the border-dark token"
     );
 }

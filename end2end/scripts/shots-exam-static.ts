@@ -28,10 +28,11 @@ import { documentationDir, readFrames } from "../shots/frames.ts";
 
 /**
  * The `exam-static` command: static exam of the committed documentation frames
- * (the CI contour). Split out of `scripts/shots.ts` so the CLI shell
+ * (local/manual contour since 2026-12-17 — removed from CI, uwuwu#2647).
+ * Split out of `scripts/shots.ts` so the CLI shell
  * stays thin (task #2097 review round 1).
  *
- * Selection: `--file` list (a PR diff) or the whole registry, narrowed
+ * Selection: `--file` list (an explicit frame selection) or the whole registry, narrowed
  * by `--shard <i>/<n>`; `--canary-only` swaps the registry frames for
  * the static canary fixtures. Exit semantics:
  *
@@ -39,7 +40,7 @@ import { documentationDir, readFrames } from "../shots/frames.ts";
  *   expectation fails the run in every mode — the fallback exists to
  *   prove «still catches defects»;
  * - tier predicate (registry frames only; canary records are excluded
- *   so a working canary cannot paint the job red): hard findings,
+ *   so a working canary cannot fail a registry run): hard findings,
  *   unanswered questions and model errors fail only in hard mode
  *   (`--hard` or `EXAMINER_HARD=1`); informational mode warns.
  */

@@ -120,10 +120,19 @@ pub fn ExampleRecallCard(
         // trainer. Text mode keeps the header button as before.
         <div class="flex items-center gap-2 flex-wrap min-w-0 mb-2 px-1">
             <Tag>{t!(i18n, lesson.example_tag)}</Tag>
+        </div>
+
+        <Card
+            class=Signal::derive(|| LESSON_CARD_CLASS.to_string())
+            shadow=Signal::derive(|| true)
+            test_id=Signal::derive(|| "lesson-example-recall-card".to_string())
+        >
+            // Header replay INSIDE the card, top-right (#2647 slice 9);
+            // the central play stays the question-side core action.
             <Show when=move || {
                 example.get().is_some() && !(audio && !show_answer.get())
             }>
-                <div class="ml-auto">
+                <div class="absolute top-2 right-2">
                     {move || {
                         let we = example.get().expect("checked by Show");
                         view! {
@@ -139,13 +148,6 @@ pub fn ExampleRecallCard(
                     }}
                 </div>
             </Show>
-        </div>
-
-        <Card
-            class=Signal::derive(|| LESSON_CARD_CLASS.to_string())
-            shadow=Signal::derive(|| true)
-            test_id=Signal::derive(|| "lesson-example-recall-card".to_string())
-        >
             <div
                 class="flex-1 flex flex-col justify-center text-center"
                 data-testid="lesson-example-recall"

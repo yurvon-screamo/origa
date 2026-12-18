@@ -3,7 +3,7 @@ use std::collections::HashMap;
 
 use crate::core::config::public_url;
 use crate::i18n::*;
-use crate::ui_components::{Checkbox, Text, TextSize, TypographyVariant};
+use crate::ui_components::{Checkbox, DisclosureChevron, Text, TextSize, TypographyVariant};
 use leptos::prelude::*;
 use origa::domain::WellKnownSetMeta;
 
@@ -178,9 +178,7 @@ pub fn SummaryStep(
                         let is_expanded = RwSignal::new(false);
 
                         view! {
-                            <div class=move || {
-                                format!("accordion-item {}", if is_expanded.get() { "active" } else { "" })
-                            }>
+                            <div class="accordion-item">
                                 <div
                                     class="accordion-header"
                                     data-testid="summary-step-accordion-header"
@@ -205,7 +203,7 @@ pub fn SummaryStep(
                                         <Text size=TextSize::Small variant=TypographyVariant::Muted class=Signal::derive(|| "summary-step-count".to_string()) test_id=Signal::derive(move || format!("summary-step-type-count-{}", set_type_for_id_2.clone()))>
                                             {move || format!("({})", format_set_count(i18n, type_set_count.get()))}
                                         </Text>
-                                        <div class="accordion-icon"></div>
+                                        <DisclosureChevron expanded=is_expanded size="18" />
                                     </div>
                                 </div>
                                 <div

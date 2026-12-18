@@ -139,7 +139,7 @@ pub fn AudioPlayer(
                 on:error=on_error
             />
             <button
-                class="audio-player-btn p-3 sm:p-4 rounded-full border transition-all cursor-pointer hover:bg-[var(--bg-hover)]"
+                class="audio-player-btn p-3 sm:p-4 border border-[var(--border-dark)] transition-all cursor-pointer hover:bg-[var(--bg-hover)]"
                 on:click=toggle_play
             >
                 {move || match state.get() {

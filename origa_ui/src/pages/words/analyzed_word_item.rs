@@ -122,7 +122,7 @@ pub fn AnalyzedWordItem(
                         </span>
                     </Show>
                     <Show when=move || is_counter>
-                        <Tag variant=Signal::derive(|| TagVariant::Olive)>
+                        <Tag variant=Signal::derive(|| TagVariant::Default)>
                             <span data-testid="analyzed-counter-badge">
                                 {t!(i18n, words.counter_badge)}
                             </span>

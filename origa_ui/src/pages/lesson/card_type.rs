@@ -59,13 +59,17 @@ impl CardType {
     }
 
     pub fn tag_variant(&self) -> TagVariant {
+        // Card-type tags sit at one hierarchical level in the lesson
+        // tags row: the non-interactive Default level for all types
+        // (#2647 slice 5). The colored TagVariant API stays for
+        // clickable chips and FSRS status semantics.
         match self {
-            CardType::Vocabulary => TagVariant::Default,
-            CardType::Kanji => TagVariant::Olive,
-            CardType::Grammar => TagVariant::Terracotta,
-            CardType::Phrase => TagVariant::Sage,
-            CardType::Counter => TagVariant::Olive,
-            CardType::Example => TagVariant::Sage,
+            CardType::Vocabulary
+            | CardType::Kanji
+            | CardType::Grammar
+            | CardType::Phrase
+            | CardType::Counter
+            | CardType::Example => TagVariant::Default,
         }
     }
 
@@ -109,9 +113,11 @@ mod tests {
     #[test]
     fn tag_variant_mapping() {
         assert_eq!(CardType::Vocabulary.tag_variant(), TagVariant::Default);
-        assert_eq!(CardType::Kanji.tag_variant(), TagVariant::Olive);
-        assert_eq!(CardType::Grammar.tag_variant(), TagVariant::Terracotta);
-        assert_eq!(CardType::Phrase.tag_variant(), TagVariant::Sage);
+        assert_eq!(CardType::Kanji.tag_variant(), TagVariant::Default);
+        assert_eq!(CardType::Grammar.tag_variant(), TagVariant::Default);
+        assert_eq!(CardType::Phrase.tag_variant(), TagVariant::Default);
+        assert_eq!(CardType::Counter.tag_variant(), TagVariant::Default);
+        assert_eq!(CardType::Example.tag_variant(), TagVariant::Default);
     }
 
     #[test]

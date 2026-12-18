@@ -3,7 +3,7 @@
 
 #![cfg(all(target_arch = "wasm32", test))]
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use leptos::prelude::*;
 use leptos::task::tick;
@@ -14,7 +14,10 @@ use super::header::SetsHeader;
 use super::set_card::SetCard;
 use super::set_word_item::SetWordItem;
 use super::types::SetInfo;
-use crate::test_support::{create_wrapper, mount_with_i18n, mount_with_router, shared_cell};
+use crate::repository::HybridUserRepository;
+use crate::test_support::{
+    create_wrapper, mount_with_i18n, mount_with_router, shared_cell, wait_until,
+};
 
 wasm_bindgen_test_configure!(run_in_browser);
 
@@ -112,6 +115,47 @@ async fn set_card_not_imported_shows_checkbox_and_import() {
         checkbox.is_ok_and(|c| c.is_some()),
         "non-imported set must offer the selection checkbox"
     );
+}
+
+#[wasm_bindgen_test]
+async fn set_card_imported_tag_is_default_not_olive() {
+    // #2647 slice 5: «Импортирован» is a light status tag; the Olive
+    // variant next to it belongs to the «Импорт» CTA only.
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        let selected: RwSignal<HashSet<String>> = RwSignal::new(HashSet::new());
+        view! {
+            <SetCard
+                set_info=sample_set(true)
+                known_kanji=HashSet::new()
+                on_import=Callback::new(|_| ())
+                selected_sets=selected
+                on_toggle_select=Callback::new(|_| ())
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let card = wrapper
+        .query_selector("[data-testid=\"sets-card-item\"]")
+        .unwrap()
+        .unwrap();
+    let tags = card.query_selector_all(".tag").unwrap();
+    assert!(
+        tags.length() > 0,
+        "imported card must render its status tag"
+    );
+    for i in 0..tags.length() {
+        let tag = tags.get(i).unwrap().dyn_into::<web_sys::Element>().unwrap();
+        let class = tag.get_attribute("class").unwrap_or_default();
+        for colored in ["tag-filled", "tag-olive", "tag-terracotta", "tag-sage"] {
+            assert!(
+                !class.contains(colored),
+                "status tag must be Default level, no {colored}; got class: {class}"
+            );
+        }
+    }
 }
 
 #[wasm_bindgen_test]
@@ -494,4 +538,137 @@ async fn sets_header_renders_title() {
         .flatten()
         .expect("sets header root must render");
     assert!(!header.text_content().unwrap().is_empty());
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// #2647 slice 3: cancel buttons are Default with a 1px frame
+// ═══════════════════════════════════════════════════════════════════════
+
+#[wasm_bindgen_test]
+async fn sets_import_drawer_cancel_is_default_not_ghost() {
+    use crate::test_support::{install_session_for_user, test_user};
+    use origa::traits::UserRepository;
+
+    // The open drawer starts its preview load, which resolves the session
+    // user; without a seeded session that async path has no owner context.
+    let user = test_user("sets-drawer-cancel");
+    let repository = HybridUserRepository::new();
+    repository.save(&user).await.expect("session user seeded");
+    let _session = install_session_for_user(&user);
+
+    let wrapper = create_wrapper();
+    let (set_open, get_open) = shared_cell::<RwSignal<bool>>();
+    let repo_for_mount = repository.clone();
+    mount_with_i18n(&wrapper, move || {
+        provide_context(repo_for_mount);
+        let is_open = RwSignal::new(true);
+        set_open.set(Some(is_open));
+        let set_ids: RwSignal<Vec<String>> = RwSignal::new(Vec::new());
+        let set_titles: RwSignal<HashMap<String, String>> = RwSignal::new(HashMap::new());
+        let toasts: RwSignal<Vec<crate::ui_components::ToastData>> = RwSignal::new(Vec::new());
+        view! {
+            <super::import_set_preview_modal::ImportSetPreviewModal
+                is_open=is_open
+                set_ids=Signal::derive(move || set_ids.get())
+                set_titles=Signal::derive(move || set_titles.get())
+                toasts=toasts
+                on_import_result=Callback::new(|_| {})
+            />
+        }
+        .into_any()
+    });
+    let is_open = get_open.get().expect("captured is_open signal");
+    tick().await;
+
+    let cancel = wrapper
+        .query_selector("[data-testid=\"sets-drawer-cancel-btn\"]")
+        .expect("query ok")
+        .expect("the import drawer footer must render its cancel button");
+    let class = cancel.get_attribute("class").unwrap_or_default();
+    assert!(
+        class.contains("btn"),
+        "drawer cancel must be a btn; got: {class}"
+    );
+    for forbidden in ["btn-ghost", "btn-filled", "btn-olive", "btn-error"] {
+        assert!(
+            !class.contains(forbidden),
+            "drawer cancel must be Default, not {forbidden}; got: {class}"
+        );
+    }
+
+    cancel
+        .dyn_into::<web_sys::HtmlElement>()
+        .expect("button element")
+        .click();
+    tick().await;
+    assert!(!is_open.get(), "cancel must close the import drawer");
+}
+
+#[wasm_bindgen_test]
+async fn sets_content_cancel_selection_is_default_and_clears_selection() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        provide_context(HybridUserRepository::new());
+        view! { <super::content::SetsContent /> }.into_any()
+    });
+
+    let loaded = wait_until(
+        || {
+            wrapper
+                .query_selector("[data-testid=\"sets-card-item\"]")
+                .expect("query ok")
+                .is_some()
+        },
+        120,
+        250,
+    )
+    .await;
+    if !loaded {
+        crate::test_support::log_corpus_skip(
+            "sets cancel-selection: well-known sets corpus unavailable",
+        );
+        if option_env!("CI").is_some() {
+            panic!("CI must have the well-known sets corpus for the sets screen");
+        }
+        return;
+    }
+
+    let checkbox = wrapper
+        .query_selector("[data-testid=\"sets-card-item\"] input[type=\"checkbox\"]")
+        .expect("query ok")
+        .expect("a non-imported set card offers the selection checkbox");
+    checkbox
+        .dyn_into::<web_sys::HtmlElement>()
+        .expect("checkbox element")
+        .click();
+    tick().await;
+
+    let cancel = wrapper
+        .query_selector("[data-testid=\"sets-cancel-select-btn\"]")
+        .expect("query ok")
+        .expect("selecting a set must reveal the cancel-selection button");
+    let class = cancel.get_attribute("class").unwrap_or_default();
+    assert!(
+        class.contains("btn"),
+        "cancel-selection must be a btn; got: {class}"
+    );
+    for forbidden in ["btn-ghost", "btn-filled", "btn-olive", "btn-error"] {
+        assert!(
+            !class.split_whitespace().any(|c| c == forbidden),
+            "cancel-selection must be Default (Olive belongs to the CTA), not {forbidden}; got: {class}"
+        );
+    }
+
+    cancel
+        .dyn_into::<web_sys::HtmlElement>()
+        .expect("button element")
+        .click();
+    tick().await;
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"sets-cancel-select-btn\"]")
+            .expect("query ok")
+            .is_none(),
+        "cancel-selection must clear the selection and hide the row"
+    );
 }

@@ -288,7 +288,8 @@ button .kbd-hint {
    readability floor for inactive controls (WCAG exempts them), still
    visibly distinct from the active state (uwuwu#2264). */
 .btn-filled:disabled,
-.btn-olive:disabled {
+.btn-olive:disabled,
+.btn-error:disabled {
   opacity: 0.65;
 }
 
@@ -315,6 +316,23 @@ button .kbd-hint {
 
 .btn-olive::before {
   border-color: var(--accent-olive);
+}
+
+/* Destructive confirmation (uwuwu#2647): paper ground, error frame and
+   label; hover fills with the error token — the DELETE etalon. */
+.btn-error {
+  border-color: var(--error);
+  background: var(--bg-paper);
+  color: var(--error);
+}
+
+.btn-error:hover {
+  background: var(--error);
+  color: var(--bg-paper);
+}
+
+.btn-error::before {
+  border-color: var(--error);
 }
 
 /* Import button stays readable while disabled during the import run:
@@ -1582,42 +1600,6 @@ button .kbd-hint {
   background: var(--bg-aged);
 }
 
-.accordion-icon {
-  width: 20px;
-  height: 20px;
-  position: relative;
-  flex-shrink: 0;
-}
-
-.accordion-icon::before,
-.accordion-icon::after {
-  content: "";
-  position: absolute;
-  background: var(--fg-black);
-  transition:
-    transform var(--anima-duration-slow) var(--anima-ease-paper),
-    opacity var(--anima-duration-slow) var(--anima-ease-paper);
-}
-
-.accordion-icon::before {
-  width: 100%;
-  height: 1px;
-  top: 50%;
-  transform: translateY(-50%);
-}
-
-.accordion-icon::after {
-  width: 1px;
-  height: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-.accordion-item.active .accordion-icon::after {
-  transform: translateX(-50%) rotate(90deg);
-  opacity: 0;
-}
-
 .accordion-content {
   max-height: 0;
   overflow: hidden;
@@ -2488,6 +2470,14 @@ rt {
   stroke: var(--fg-light);
 }
 
+/* Stroke-start circles (#2647 slice 6): the CDN frames carry the
+   marker as presentation attribute fill="#34a83c" on <circle>;
+   CSS overrides presentation attributes, so the muted olive token
+   applies without regenerating the corpus. */
+.kanji-frames-svg circle {
+  fill: var(--accent-olive);
+}
+
 /* No .kanji-writing-section rule (uwuwu#2564): the section wrapper
    already carries the separating line; a border-top here stacked
    empty divider lines above the stroke grid. */
@@ -3085,12 +3075,13 @@ rt {
    card frame — no offset shadow. With global border-box the content
    box is 318px; extract_point reads the bounding rect without
    clientLeft, so pointer coordinates can drift by at most 1px.
-   Terracotta matches the hint stroke and gives 4.77:1 against the
-   paper background (WCAG 1.4.11 for a meaningful boundary); the
-   light border token was only 1.5:1 and vanished on a phone. */
+   Black 1px (#2647 slice 6): border-dark on paper exceeds the
+   terracotta 4.77:1 it replaces (WCAG 1.4.11 for a meaningful
+   boundary); the light border token was only 1.5:1 and vanished
+   on a phone. */
 .kanji-drawing-canvas {
   background: var(--bg-paper);
-  border: 1px solid var(--accent-terracotta);
+  border: 1px solid var(--border-dark);
   touch-action: none;
   cursor: crosshair;
   width: min(320px, 85vw);
@@ -4260,11 +4251,21 @@ rt {
 
 .audio-btn {
   color: var(--fg-muted);
-  transition: color var(--anima-duration-normal) var(--anima-ease-paper);
+  border: 1px solid var(--border-dark);
+  background: var(--bg-paper);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  cursor: pointer;
+  transition:
+    color var(--anima-duration-normal) var(--anima-ease-paper),
+    background-color var(--anima-duration-normal) var(--anima-ease-paper);
 }
 
 .audio-btn:hover {
   color: var(--fg-black);
+  background: var(--bg-aged);
 }
 
 .audio-btn:disabled {
@@ -4273,12 +4274,12 @@ rt {
 
 /* Central Play of the lesson example audio card (uwuwu#2253): the
    AudioButtons wrapper carries this class, the button inside goes
-   large and round — the audio-trainer etalon (`audio-player-btn`). */
+   large and square (#2647 slice 7) — the audio-trainer etalon shape
+   (`audio-player-btn`) at 64px. */
 .example-audio-play .audio-btn {
   width: 64px;
   height: 64px;
-  border-radius: 50%;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-dark);
   background: var(--bg-paper);
   display: inline-flex;
   align-items: center;
@@ -5300,7 +5301,7 @@ rt {
 
 /* Status card --difficult */
 .status-card--difficult {
-  border: 2px solid var(--accent-terracotta);
+  border: 1px solid var(--border-dark);
 }
 
 .status-card--difficult .status-progress-fill {
@@ -6725,10 +6726,9 @@ rt {
 }
 
 .word-translations-desc {
-  font-family: var(--font-serif);
+  font-family: var(--font-body);
   font-size: var(--text-sm, 16px);
   color: var(--fg-muted);
-  font-style: italic;
   line-height: 1.5;
   padding-top: 4px;
   border-top: 1px solid var(--border-light);
@@ -6746,8 +6746,6 @@ rt {
   background: var(--bg-secondary);
   padding: 8px 12px;
   margin-top: 8px;
-  font-style: normal;
-  font-family: var(--font-serif);
   font-size: var(--text-sm, 16px);
   color: var(--fg-muted);
 }
@@ -7085,7 +7083,7 @@ rt {
 .danger-zone-card {
   position: relative;
   background: var(--bg-paper);
-  border: 1px solid var(--error);
+  border: 1px solid var(--border-dark);
   padding: 24px;
 }
 
@@ -7096,7 +7094,7 @@ rt {
   right: -4px;
   width: 100%;
   height: 100%;
-  border: 1px solid var(--error);
+  border: 1px solid var(--border-dark);
   background: var(--bg-aged);
   z-index: -1;
   opacity: 0.5;
@@ -7389,10 +7387,11 @@ textarea.feedback-comment:focus::placeholder {
     min-height: 44px;
   }
 
-  /* Quiet Cancel keeps its Ghost face on mobile too (uwuwu#1800, NFT-1):
-     in Idle the disabled Send cannot dominate, so the Cancel dims with it
-     instead of outshining it; both 50/50 zones stay in place. */
-  .feedback-actions:has(.btn-filled:disabled) .btn-ghost {
+  /* Quiet Cancel (Default since #2647) dims with the disabled Send on
+     mobile too (uwuwu#1800, NFT-1): in Idle the disabled Send cannot
+     dominate, so the Cancel dims with it instead of outshining it;
+     both 50/50 zones stay in place. */
+  .feedback-actions:has(.btn-filled:disabled) .btn:not(.btn-filled) {
     opacity: 0.4;
   }
 }

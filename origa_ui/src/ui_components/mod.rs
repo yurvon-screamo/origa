@@ -13,6 +13,7 @@ mod confirm_modal;
 mod connectivity_banner;
 mod delete_button;
 mod delete_confirm_modal;
+mod disclosure_chevron;
 mod divider;
 mod drawer;
 mod dropdown;
@@ -109,6 +110,7 @@ pub use confirm_modal::ConfirmModal;
 pub use connectivity_banner::ConnectivityBanner;
 pub use delete_button::DeleteButton;
 pub use delete_confirm_modal::DeleteConfirmModal;
+pub use disclosure_chevron::DisclosureChevron;
 pub use divider::{Divider, DividerVariant};
 pub use drawer::Drawer;
 pub use dropdown::{Dropdown, DropdownItem};
@@ -131,7 +133,6 @@ pub use markdown::{MarkdownText, MarkdownVariant};
 pub use markdown_examples::{example_fences_to_paragraphs, strip_emphasis_markers};
 pub use modal::Modal;
 pub use multi_line_chart::{ChartLine, MultiLineChart};
-#[expect(unused_imports, reason = "prepared for future navigation")]
 pub use nav_config::NavRoute;
 pub use ocr_loading_stage::{
     LoadingStageItem, OcrLoadingStage, OcrLoadingState, OcrPhase, ProgressInfo, StageType,

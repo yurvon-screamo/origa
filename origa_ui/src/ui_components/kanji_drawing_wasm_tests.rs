@@ -155,11 +155,14 @@ async fn drawing_canvas_has_a_visible_boundary() {
         .get_computed_style(&root)
         .expect("root style")
         .expect("style present");
+    // #2647 slice 6: the boundary is the black 1px frame token, not
+    // the terracotta drawing guide (contrast is higher, affordance
+    // unchanged) — pin follows the sanctioned token swap.
     let token = root_style
-        .get_property_value("--accent-terracotta")
+        .get_property_value("--border-dark")
         .unwrap_or_default();
     let hex = token.trim().trim_start_matches('#');
-    assert!(hex.len() >= 6, "token --accent-terracotta: {token:?}");
+    assert!(hex.len() >= 6, "token --border-dark: {token:?}");
     let channels = [0, 2, 4].map(|i| u8::from_str_radix(&hex[i..i + 2], 16).expect("hex channel"));
     let expected = format!("rgb({}, {}, {})", channels[0], channels[1], channels[2]);
     let actual = style
@@ -168,7 +171,7 @@ async fn drawing_canvas_has_a_visible_boundary() {
     assert_eq!(
         actual.trim(),
         expected,
-        "the boundary must use the drawing-guide token"
+        "the boundary must use the border-dark token"
     );
 
     let canvas = canvas

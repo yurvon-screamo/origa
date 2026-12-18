@@ -11,7 +11,9 @@ use super::answer_display::{CardAnswerDisplay, extract_card_answer};
 use super::card_text::{card_question_text, display_question_text};
 use super::card_type::CardType;
 use super::dont_know_button::DontKnowButton;
-use super::lesson_card_header::{CardHeaderAudio, LessonCardTagsQuiz};
+use super::lesson_card_header::{
+    LessonCardHeaderAudioButton, LessonCardTagsQuiz, forward_header_audio,
+};
 use super::lesson_card_shell::LessonCardShell;
 use super::next_card_button::NextCardButton;
 use super::quiz_feedback_strip::QuizFeedbackStrip;
@@ -159,20 +161,23 @@ pub fn YesNoCardView(
         )
     };
 
+    let yesno_audio_props = Signal::derive(move || {
+        Some(forward_header_audio(
+            card_type,
+            display_question.get_value(),
+        ))
+    });
     let tags_row: ChildrenFn = std::sync::Arc::new(move || {
         view! {
                 <LessonCardTagsQuiz
                     card_type=card_type
                     part_of_speech=part_of_speech.clone()
-                    audio=Signal::derive(move || Some(CardHeaderAudio {
-                        card_type,
-                        question_text: display_question.get_value(),
-                        is_reversed: false,
-                        audio_path: None,
-                    }))
                 />
         }
         .into_any()
+    });
+    let header_audio_row: ChildrenFn = std::sync::Arc::new(move || {
+        view! { <LessonCardHeaderAudioButton audio=yesno_audio_props /> }.into_any()
     });
 
     // Feedback strip below the card (direction B, task 3SekkMiYYW):
@@ -241,12 +246,13 @@ pub fn YesNoCardView(
     view! {
         <LessonCardShell
             tags=tags_row
+            header_audio=header_audio_row
             feedback=feedback_row
             footer=footer_row
             card_class=Signal::derive(|| super::LESSON_CARD_CLASS_COMPACT.to_string())
             test_id="lesson-card-root"
         >
-        <div class="text-center mb-3 sm:mb-6">
+        <div class="text-center mb-3 sm:mb-6 px-12 sm:px-0">
                 <Show when=move || kanji_for_animation.get_value().is_none()>
                     <div class="mb-2 sm:mb-3">
                         <MarkdownText

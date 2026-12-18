@@ -258,3 +258,87 @@ async fn kanji_animation_error_fallback_follows_locale_switch() {
         "fallback label must follow the ru locale without remount"
     );
 }
+
+/// #2647 slice 6: the stroke-start circles in `kanji_frames` CDN SVGs
+/// carry `fill="#34a83c"` as a presentation attribute. The stylesheet
+/// overrides it with the muted `--accent-olive` token without
+/// regenerating the corpus — the circle's computed fill proves the CSS
+/// rule reaches the real rendered frames container.
+#[wasm_bindgen_test]
+async fn kanji_frames_stroke_start_circles_take_muted_olive_token() {
+    const KANJI_FRAMES_FILL: &str = "鬱";
+    const FRAMES_SVG: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\"><circle cx=\"10\" cy=\"10\" r=\"6\" fill=\"#34a83c\"/><path d=\"M 20 20 L 80 80\" fill=\"none\"/></svg>";
+
+    crate::test_support::inject_app_stylesheet();
+    reset_kanji_art_state();
+    clear_cdn_unreachable();
+    mark_cdn_unreachable("test");
+    let _guard = UnreachableGuard;
+
+    let cache = open_cache().await;
+    let art_path = format!(
+        "kanji_frames/{}.svg",
+        urlencoding::encode(KANJI_FRAMES_FILL)
+    );
+    let response = web_sys::Response::new_with_opt_str(Some(FRAMES_SVG)).expect("Response");
+    JsFuture::from(cache.put_with_str(&cdn_cache_url(&art_path), &response))
+        .await
+        .expect("cache.put resolved");
+
+    let wrapper = crate::test_support::create_wrapper();
+    crate::test_support::mount_with_i18n(&wrapper, move || {
+        view! {
+            <KanjiAnimation
+                kanji={KANJI_FRAMES_FILL.to_string()}
+                mode=crate::ui_components::KanjiViewMode::Frames
+                fallback=None
+                test_id="kanji-frames-fill"
+            />
+        }
+        .into_any()
+    });
+
+    let rendered = crate::test_support::wait_until(
+        || query(&wrapper, "[data-testid=\"kanji-frames-fill\"] svg circle").is_some(),
+        50,
+        100,
+    )
+    .await;
+    assert!(
+        rendered,
+        "seeded frames svg must render with its stroke-start circle"
+    );
+
+    let circle = query(&wrapper, "[data-testid=\"kanji-frames-fill\"] svg circle")
+        .expect("stroke-start circle in the rendered frames svg");
+    let fill = web_sys::window()
+        .expect("window")
+        .get_computed_style(&circle)
+        .expect("computed style resolves")
+        .expect("style present")
+        .get_property_value("fill")
+        .unwrap_or_default();
+
+    let root = web_sys::window()
+        .expect("window")
+        .document()
+        .expect("document")
+        .document_element()
+        .expect("html element");
+    let token = web_sys::window()
+        .expect("window")
+        .get_computed_style(&root)
+        .expect("root style")
+        .expect("style present")
+        .get_property_value("--accent-olive")
+        .unwrap_or_default();
+    let hex = token.trim().trim_start_matches('#');
+    assert!(hex.len() >= 6, "token --accent-olive: {token:?}");
+    let channels = [0, 2, 4].map(|i| u8::from_str_radix(&hex[i..i + 2], 16).expect("hex channel"));
+    let expected = format!("rgb({}, {}, {})", channels[0], channels[1], channels[2]);
+    assert_eq!(
+        fill.trim(),
+        expected,
+        "stroke-start circle must take --accent-olive, not the CDN #34a83c attribute"
+    );
+}

@@ -17,7 +17,7 @@ use super::answer_display::extract_card_answer;
 use super::card_type::CardType;
 use super::kanji_card_data::extract_kanji_card_data;
 use super::lesson_card_answer::LessonCardAnswer;
-use super::lesson_card_header::{CardHeaderAudio, LessonCardTags};
+use super::lesson_card_header::{CardHeaderAudio, LessonCardHeaderAudioButton, LessonCardTags};
 use super::lesson_card_question::LessonCardQuestion;
 use super::lesson_card_shell::LessonCardShell;
 use super::lesson_state::LessonContext;
@@ -231,15 +231,18 @@ pub fn LessonCard(
                     show_answer=show_answer
                     card=card_for_tags.clone()
                     show_grammar_badge
-                    audio=audio_props
                 />
         }
         .into_any()
+    });
+    let header_audio_row: ChildrenFn = std::sync::Arc::new(move || {
+        view! { <LessonCardHeaderAudioButton audio=audio_props /> }.into_any()
     });
 
     view! {
         <LessonCardShell
             tags=tags_row
+            header_audio=header_audio_row
             test_id="lesson-card-root"
         >
         <Show when=move || !show_answer.get()>

@@ -19,7 +19,8 @@
 //! testid-контракт: `counter-binding-answer` — контейнер ответа, его
 //! текст чтения — `counter-binding-answer-reading` (чтение — ГЛАВНЫЙ
 //! текст ответа вместо «число×суффикс», фуриганы/ruby нет — юзер-репорт);
-//! кнопка повтора озвучки — `counter-binding-audio-btn` (в строке тегов).
+//! кнопка повтора озвучки — `counter-binding-audio-btn` (внутри Card
+//! справа вверху, #2647 slice 9).
 
 use super::binary_rating_buttons::RatingButtons;
 use super::card_type::CardType;
@@ -27,7 +28,7 @@ use super::counter_readings_table::{CounterReadingsTable, number_label, rows_for
 use super::lesson_card_header::LessonTagsRow;
 use super::reveal_answer_button::RevealAnswerButton;
 use crate::i18n::*;
-use crate::ui_components::{AudioButtons, Button, ButtonVariant, Card, Tag};
+use crate::ui_components::{AudioButtons, Button, ButtonVariant, Card, DisclosureChevron, Tag};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use leptos_use::use_event_listener;
@@ -245,14 +246,17 @@ pub fn CounterBindingsSession(
 
     view! {
         // Строка тегов над карточкой — общий паттерн урока: тег типа
-        // слева; кнопка повтора озвучки чтения — справа (top-right, как
-        // у остальных карт; юзер-репорт про «плеер по центру»). Кнопка
-        // только на ответе и только вне мьюта: фронт молчит (звук раскрыл
-        // бы ответ), мьют главнее (тот же контракт, что до реструктуризации).
+        // слева. Кнопка повтора озвучки чтения — внутри Card справа
+        // вверху (#2647 slice 9); только на ответе и только вне мьюта:
+        // фронт молчит (звук раскрыл бы ответ), мьют главнее (тот же
+        // контракт, что до реструктуризации).
         <LessonTagsRow>
             <Tag variant=Signal::derive(move || card_type.tag_variant())>
                 {card_type.label(&i18n)}
             </Tag>
+        </LessonTagsRow>
+
+        <Card class=Signal::derive(|| super::LESSON_CARD_CLASS.to_string()) shadow=true test_id=test_id>
             <Show when=move || revealed.get() && !is_muted.get()>
                 {move || {
                     // AudioButtons не берёт реактивный text — компонент
@@ -262,7 +266,7 @@ pub fn CounterBindingsSession(
                         binding_audio_path(&suffix.get_value(), current_number.get(), &reading)
                     });
                     view! {
-                        <div class="ml-auto">
+                        <div class="absolute top-2 right-2">
                             <AudioButtons
                                 text=reading
                                 audio_path=path
@@ -272,9 +276,6 @@ pub fn CounterBindingsSession(
                     }
                 }}
             </Show>
-        </LessonTagsRow>
-
-        <Card class=Signal::derive(|| super::LESSON_CARD_CLASS.to_string()) shadow=true test_id=test_id>
             <div class="flex-1 flex flex-col justify-center text-center gap-4">
                 <Show when=move || !revealed.get()>
                     <div class="flex items-center justify-center gap-2" data-testid="counter-binding-front">
@@ -337,6 +338,7 @@ pub fn CounterBindingsSession(
                                 on_click=Callback::new(move |_| table_expanded.update(|v| *v = !*v))
                                 test_id=Signal::derive(|| "counter-binding-mutations-toggle".to_string())
                             >
+                                <DisclosureChevron expanded=table_expanded />
                                 {move || if table_expanded.get() { t!(i18n, common.collapse).into_any() } else { t!(i18n, common.expand).into_any() }}
                             </Button>
                         </div>

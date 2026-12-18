@@ -2,6 +2,7 @@
 //! заголовок-кнопка переключает видимость графиков (активность + точность).
 
 use crate::i18n::{td_string, use_i18n};
+use crate::ui_components::DisclosureChevron;
 use leptos::prelude::*;
 
 #[component]
@@ -40,19 +41,7 @@ pub fn StatsSection(
                         td_string!(locale, home.stats_section_title)
                     }}
                 </span>
-                <span
-                    class="text-sm transition-transform"
-                    style=move || {
-                        if expanded.get() {
-                            "transform: rotate(180deg);"
-                        } else {
-                            "transform: rotate(0deg);"
-                        }
-                    }
-                    aria-hidden="true"
-                >
-                    "▼"
-                </span>
+                <DisclosureChevron expanded=expanded class="text-sm" />
             </button>
 
             <div

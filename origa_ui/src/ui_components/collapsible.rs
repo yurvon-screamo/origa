@@ -1,5 +1,5 @@
 use crate::i18n::{t, use_i18n};
-use crate::ui_components::{Button, ButtonSize, ButtonVariant};
+use crate::ui_components::{Button, ButtonSize, ButtonVariant, DisclosureChevron};
 use leptos::ev::MouseEvent;
 use leptos::prelude::*;
 
@@ -53,6 +53,7 @@ pub fn CollapsibleDescription(
                             is_expanded.update(|v| *v = !*v);
                         })
                     >
+                        <DisclosureChevron expanded=is_expanded />
                         {move || if is_expanded.get() { t!(i18n, common.collapse).into_any() } else { t!(i18n, common.expand).into_any() }}
                     </Button>
                 </div>

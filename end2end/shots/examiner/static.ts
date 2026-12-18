@@ -239,7 +239,7 @@ export interface StaticRunResult {
 
 /**
  * Examines frames sequentially (or with bounded concurrency for local
- * calibration; CI runs one runner per shard and stays sequential).
+ * calibration; the manual CLI runs stay sequential by default).
  * Records come back in input order regardless of completion order.
  */
 export async function runStaticExam(

@@ -82,7 +82,7 @@ pub fn SetCard(
                     </Show>
                 </div>
                 <Show when=move || is_imported>
-                    <Tag variant=Signal::derive(|| TagVariant::Olive)>
+                    <Tag variant=Signal::derive(|| TagVariant::Default)>
                         {t!(i18n, sets.imported_tag)}
                     </Tag>
                 </Show>

@@ -262,7 +262,7 @@ pub fn ImageInputStage(
 
                             <div class="flex justify-end pt-2">
                                 <Button
-                                    variant=Signal::derive(|| ButtonVariant::Ghost)
+                                    variant=Signal::derive(|| ButtonVariant::Default)
                                     disabled=Signal::derive(move || ocr_loading_state.cancel_requested.get())
                                     on_click=Callback::new(on_cancel)
                                 >

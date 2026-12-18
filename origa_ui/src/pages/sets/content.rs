@@ -365,7 +365,7 @@ pub fn SetsContent() -> impl IntoView {
                                 {move || i18n.get_keys().sets().import_sets().inner().to_string().replace("{sets}", &format_set_count(i18n, selected_sets.get().len()))}
                             </Button>
                             <Button
-                                variant=ButtonVariant::Ghost
+                                variant=ButtonVariant::Default
                                 test_id="sets-cancel-select-btn"
                                 on_click=Callback::new(move |_: leptos::ev::MouseEvent| {
                                     selected_sets.set(HashSet::new());

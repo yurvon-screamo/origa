@@ -1,6 +1,6 @@
 use crate::i18n::{t, use_i18n};
 use crate::pages::home::category_grid::CategoryProgressGrid;
-use crate::ui_components::{Card, DisplayText, Tag, TagVariant, Text, TextSize};
+use crate::ui_components::{Card, DisclosureChevron, DisplayText, Tag, TagVariant, Text, TextSize};
 use leptos::prelude::*;
 use origa::domain::{JlptProgress, LevelProgressDetail};
 
@@ -112,19 +112,7 @@ fn CategoryDetailSection(
                 <Text size=Signal::from(TextSize::Small)>
                     <span>{t!(i18n, home.more)}</span>
                 </Text>
-                <span
-                    class="text-sm transition-transform"
-                    style=move || {
-                        if is_expanded.get() {
-                            "transform: rotate(180deg);"
-                        } else {
-                            "transform: rotate(0deg);"
-                        }
-                    }
-                    aria-hidden="true"
-                >
-                    "▼"
-                </span>
+                <DisclosureChevron expanded=is_expanded class="text-sm" />
             </button>
 
             <Show when=move || is_expanded.get()>

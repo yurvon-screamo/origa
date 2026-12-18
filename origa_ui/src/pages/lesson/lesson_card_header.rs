@@ -24,7 +24,7 @@ fn header_audio_visible(card_type: CardType) -> bool {
     !matches!(card_type, CardType::Kanji | CardType::Counter)
 }
 
-/// Bundled audio props for the tags row.
+/// Bundled audio props for the in-card header-audio slot.
 #[derive(Clone)]
 pub struct CardHeaderAudio {
     pub card_type: CardType,
@@ -33,10 +33,22 @@ pub struct CardHeaderAudio {
     pub audio_path: Option<String>,
 }
 
+/// The forward-question header audio every quiz-family card builds
+/// (quiz/yesno shared this literal twice — one home, #2647 qlty).
+pub fn forward_header_audio(card_type: CardType, question_text: String) -> CardHeaderAudio {
+    CardHeaderAudio {
+        card_type,
+        question_text,
+        is_reversed: false,
+        audio_path: None,
+    }
+}
+
 /// Container of the tags row rendered ABOVE a lesson card border: tags on
-/// the left, right-side content (header audio) pushed by `ml-auto` inside.
-/// The single home of the row layout — every card view renders its tags
-/// through this row.
+/// the left. Header audio no longer lives here (#2647 slice 9): it
+/// renders inside the Card via [`LessonCardHeaderAudioButton`] in the
+/// shell's top-right slot. The single home of the row layout — every
+/// card view renders its tags through this row.
 #[component]
 pub fn LessonTagsRow(children: Children) -> impl IntoView {
     view! {
@@ -47,8 +59,9 @@ pub fn LessonTagsRow(children: Children) -> impl IntoView {
 }
 
 /// Tags row rendered ABOVE the card for ALL card types:
-/// tags on the left (card type, POS, quiz variant, grammar badge),
-/// audio button pushed to the right. Both stay outside the Card border.
+/// tags on the left (card type, POS, quiz variant, grammar badge).
+/// Header audio is no longer part of this row (#2647 slice 9): it
+/// renders inside the Card via the shell slot.
 #[component]
 pub fn LessonCardTags(
     card_type: CardType,
@@ -60,7 +73,6 @@ pub fn LessonCardTags(
     /// (owner request). Normal grammar cards keep the badge.
     #[prop(default = true)]
     show_grammar_badge: bool,
-    #[prop(optional, into)] audio: Signal<Option<CardHeaderAudio>>,
 ) -> impl IntoView {
     let i18n = use_i18n();
     let grammar_info = StoredValue::new(grammar_info);
@@ -101,45 +113,18 @@ pub fn LessonCardTags(
                 }}
             </Show>
 
-            {move || {
-                audio.get().map(|props| {
-                    let audio_view = if props.is_reversed {
-                        view! {
-                            <LessonCardAnswerAudio
-                                card_type=props.card_type
-                                question_text=props.question_text
-                                audio_path=props.audio_path
-                            />
-                        }.into_any()
-                    } else {
-                        view! {
-                            <LessonCardAudio
-                                card_type=props.card_type
-                                question_text=props.question_text
-                                is_reversed=false
-                                audio_path=props.audio_path
-                            />
-                        }.into_any()
-                    };
-                    view! {
-                        <div class="ml-auto">
-                            {audio_view}
-                        </div>
-                    }.into_any()
-                })
-            }}
         </LessonTagsRow>
     }
 }
 
 /// Tags row for quiz-type cards (quiz, yesno, phrase) — includes the
-/// quiz variant tag (Meaning/Reading/Grammar) and optional audio.
+/// quiz variant tag (Meaning/Reading/Grammar). Header audio renders
+/// in the shell slot, not here (#2647 slice 9).
 #[component]
 pub fn LessonCardTagsQuiz(
     card_type: CardType,
     #[prop(optional)] quiz_variant: QuizVariant,
     #[prop(default = None)] part_of_speech: Option<PartOfSpeech>,
-    #[prop(optional, into)] audio: Signal<Option<CardHeaderAudio>>,
 ) -> impl IntoView {
     let i18n = use_i18n();
     let pos_label = StoredValue::new(part_of_speech.map(|p| part_of_speech_label(p, &i18n)));
@@ -183,21 +168,40 @@ pub fn LessonCardTagsQuiz(
                 }}
             </Show>
 
-            {move || {
-                audio.get().map(|props| {
-                    view! {
-                        <div class="ml-auto">
-                            <LessonCardAudio
-                                card_type=props.card_type
-                                question_text=props.question_text
-                                is_reversed=false
-                                audio_path=props.audio_path
-                            />
-                        </div>
-                    }.into_any()
-                })
-            }}
         </LessonTagsRow>
+    }
+}
+
+/// Header audio button for the shell's in-card top-right slot (#2647
+/// slice 9): renders the question/answer audio component for the
+/// current props, nothing when there are none.
+#[component]
+pub fn LessonCardHeaderAudioButton(
+    #[prop(optional, into)] audio: Signal<Option<CardHeaderAudio>>,
+) -> impl IntoView {
+    move || {
+        audio.get().map(|props| {
+            if props.is_reversed {
+                view! {
+                    <LessonCardAnswerAudio
+                        card_type=props.card_type
+                        question_text=props.question_text
+                        audio_path=props.audio_path
+                    />
+                }
+                .into_any()
+            } else {
+                view! {
+                    <LessonCardAudio
+                        card_type=props.card_type
+                        question_text=props.question_text
+                        is_reversed=false
+                        audio_path=props.audio_path
+                    />
+                }
+                .into_any()
+            }
+        })
     }
 }
 

@@ -1,7 +1,7 @@
 use crate::i18n::use_i18n;
 use leptos::prelude::*;
 
-use super::ConfirmModal;
+use super::{ButtonVariant, ConfirmModal};
 
 /// Подтверждение удаления карты — тонкая обёртка общего
 /// [`ConfirmModal`] с текстами удаления (API и testid-суффиксы прежние).
@@ -28,6 +28,7 @@ pub fn DeleteConfirmModal(
             confirm_label=Signal::derive(move || {
                 i18n.get_keys().common().delete().inner().to_string()
             })
+            confirm_variant=Signal::derive(|| ButtonVariant::Error)
             on_confirm=on_confirm
             on_close=on_close
         />

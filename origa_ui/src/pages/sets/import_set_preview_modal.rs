@@ -215,7 +215,7 @@ pub fn ImportSetPreviewModal(
                 view! {
                     <div class="flex gap-2 justify-between">
                         <Button
-                            variant=ButtonVariant::Ghost
+                            variant=ButtonVariant::Default
                             on_click=handlers.on_cancel
                             test_id="sets-drawer-cancel-btn"
                         >

@@ -54,13 +54,10 @@ DOCS_EXTRA_FLAGS = (
     "run_python_tests",
 )
 KEEP_RUNNING = ("run_lint", "run_e2e_matrix_guard")
-# Deliberate exception to the non-PR force-full rule (task #2097): the
-# static registry examiner selects frames from a merge-base diff,
-# which does not exist on tags/dispatch — there it stays off instead
-# of falling back to the canary on the release path. It also carries
-# no tests_only/docs_only exclusions: an examiner-test-only PR must
-# run the contour the canary fallback exists for.
-PR_ONLY_FLAGS = ("run_examiner",)
+# No PR-only flags since the Screen Examiner left CI (owner order,
+# 2026-12-17, uwuwu#2647): the examiner job and its nightly workflow
+# are gone; every remaining flag forces a full run off-PR.
+PR_ONLY_FLAGS: tuple[str, ...] = ()
 JOB_OVERRIDES = {
     "run_macos_check": "macos-check",
     "run_ios_check": "ios-check",
@@ -465,7 +462,7 @@ def check_wiring(wf: dict) -> None:
         if flag.startswith("run_"):
             result = evaluate(
                 outputs[flag],
-                ALL_COMPONENTS | {"examiner"},
+                ALL_COMPONENTS,
                 {"tests_only": False, "docs_only": False},
                 non_pr,
             )
@@ -558,11 +555,10 @@ def main() -> None:
                 "end2end/documentation/inventory.toml",
             ),
             plain_class,
-            expect_components={"store_shots", "examiner"},
+            expect_components={"store_shots"},
             expect_flags={
                 "run_cdn_download": True,
                 "run_python_tests": True,
-                "run_examiner": True,
                 "run_lint": False,
             },
         ),
