@@ -626,13 +626,27 @@ jobs:
             # Exact hit on an incomplete archive: delete the entry so
             # the explicit save below can write the fresh one (an exact
             # hit is never overwritten). Rare defense against an
-            # unknown producer of incomplete entries.
+            # unknown producer of incomplete entries. The delete tries
+            # both the current ref and master: on a branch dispatch the
+            # exact hit may be the master entry (default-branch caches
+            # are visible), where a current-ref-only delete would miss
+            # and red the tick instead of healing it.
             - name: Delete incomplete Gradle cache entry
               if: steps.gradle-cache.outputs.cache-hit == 'true' && steps.gradle-probe.outputs.complete != 'true'
               env:
                   GH_TOKEN: ${{ github.token }}
                   GRADLE_CACHE_KEY: ${{ steps.gradle-key.outputs.key }}
-              run: gh cache delete "$GRADLE_CACHE_KEY" --ref "$GITHUB_REF"
+              run: |
+                  deleted=0
+                  for ref in "$GITHUB_REF" refs/heads/master; do
+                      if gh cache delete "$GRADLE_CACHE_KEY" --ref "$ref"; then
+                          deleted=1
+                      fi
+                  done
+                  if [ "$deleted" -ne 1 ]; then
+                      echo "::error::could not delete incomplete Gradle cache entry $GRADLE_CACHE_KEY on any ref"
+                      exit 1
+                  fi
 
             - name: Save Gradle cache
               if: steps.gradle-cache.outputs.cache-hit != 'true' || steps.gradle-probe.outputs.complete != 'true'
