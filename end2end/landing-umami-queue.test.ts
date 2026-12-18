@@ -171,6 +171,20 @@ test("a click on a nested child queues the ancestor umami element event", () => 
   assert.deepEqual(h.trackCalls, ["open_webapp"]);
 });
 
+test("click on an element with an empty data-umami-event name is ignored", () => {
+  const h = harness();
+  const nameless: FakeElement = {
+    closest: (selector) =>
+      selector === "[data-umami-event]" ? nameless : null,
+    getAttribute: (attr) => (attr === "data-umami-event" ? "" : null),
+  };
+  h.click(nameless);
+  assert.equal(h.intervalCount(), 0, "no polling for a nameless click");
+  h.installTracker();
+  h.tick();
+  assert.deepEqual(h.trackCalls, [], "nothing queued, nothing flushed");
+});
+
 test("clicks off umami elements are ignored", () => {
   const h = harness();
   h.click({ closest: () => null, getAttribute: () => null });

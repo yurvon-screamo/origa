@@ -441,6 +441,19 @@ async fn oauth_buttons_render_without_declarative_umami_attributes() {
 
     let html = wrapper.inner_html();
     let doc = Html::parse_fragment(&html);
+    // Positive anchor first: all three OAuth buttons must render, otherwise
+    // the absence asserts below would pass vacuously on an empty fragment.
+    for test_id in ["obt-apple", "obt-google", "obt-yandex"] {
+        let selector =
+            Selector::parse(&format!("button[data-testid=\"{test_id}\"]")).expect("valid selector");
+        let button = doc.select(&selector).next().unwrap_or_else(|| {
+            panic!("OAuth button {test_id} must render before the attribute check")
+        });
+        assert!(
+            button.value().attr("data-umami-event").is_none(),
+            "{test_id} must not carry a declarative data-umami-event attribute (uwuwu#2594 D-class)"
+        );
+    }
     let selector = Selector::parse("button[data-umami-event]").expect("valid selector");
     let rendered: Vec<&str> = doc
         .select(&selector)

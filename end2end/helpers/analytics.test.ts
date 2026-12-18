@@ -119,7 +119,7 @@ test("forensic window rejects with a late-arrival stamp and collected names", as
   });
 });
 
-test("forensic expiry rejects with lateArrivalMs null and settle is final", async () => {
+test("forensic expiry rejects with lateArrivalMs null while a late beacon still lands in the collector", async () => {
   const { page, deliver } = fakePage();
   const collector = await collectUmamiEvents(page);
   const wait = collector.waitForEvent("onboarding_complete", {
@@ -132,7 +132,8 @@ test("forensic expiry rejects with lateArrivalMs null and settle is final", asyn
     assert.deepEqual(error.snapshot.collected, []);
     return true;
   });
-  // A beacon after the reject must not resurrect the settled wait.
+  // A beacon arriving after the reject still lands in the collector; the
+  // rejected wait is not resurrected (its Promise is already settled).
   await deliver("onboarding_complete");
   await delay(10);
   assert.equal(collector.events.length, 1);
@@ -187,14 +188,67 @@ function pageWithSampler(
         navigations: string;
       }
     | Error,
+  seen?: unknown[],
 ): Page {
   return {
-    evaluate: async () => {
+    evaluate: async (fn: () => unknown) => {
+      if (seen) seen.push(fn);
       if (sampled instanceof Error) throw sampled;
-      return sampled;
+      // Execute whatever function production hands to evaluate against
+      // stubbed page globals — a stub constant in place of the real body
+      // fails the value asserts (linkage pin, same as samplerDocId).
+      const g = globalThis as unknown as {
+        window?: unknown;
+        performance?: unknown;
+      };
+      const prevWindow = g.window;
+      const prevPerformance = g.performance;
+      try {
+        g.window = {
+          __umamiSampler: {
+            trackerReadyAt: sampled.trackerReadyAt,
+            docId: sampled.docId ?? null,
+          },
+          sessionStorage: { getItem: () => sampled.lastStartStep ?? null },
+        };
+        g.performance = {
+          getEntriesByType: () =>
+            sampled.navigations
+              .split(",")
+              .filter((entry) => entry.length > 0)
+              .map((entry) => {
+                const [type, ...path] = entry.split(":");
+                return { type, name: `http://localhost:2347${path.join(":")}` };
+              }),
+        };
+        return fn();
+      } finally {
+        g.window = prevWindow;
+        g.performance = prevPerformance;
+      }
     },
   } as unknown as Page;
 }
+
+test("pageDiagnostics evaluates the production samplePageState body", async () => {
+  const { page, deliver } = fakePage();
+  const collector = await collectUmamiEvents(page);
+  await deliver("onboarding_intro_start");
+  const seen: unknown[] = [];
+  await pageDiagnostics(
+    pageWithSampler(
+      {
+        trackerReadyAt: 42,
+        docId: "doc-1",
+        lastStartStep: "intro",
+        navigations: "navigate:/onboarding",
+      },
+      seen,
+    ),
+    collector,
+  );
+  assert.deepEqual(seen, [samplePageState]);
+});
 
 test("pageDiagnostics merges sampler state with collector state", async () => {
   const { page, deliver } = fakePage();

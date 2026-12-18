@@ -68,10 +68,11 @@ async fn home_renders_clean_umami_event_attributes() {
 }
 
 /// The landing click queue (`src/umami_queue.js`, uwuwu#2594 D-class)
-/// must be inlined into the served HTML ahead of the deferred tracker:
-/// without it, a click landing before the tracker executes is lost to
-/// the navigation. Presence only — capture/flush/no-dup behaviour is
-/// pinned by `end2end/landing-umami-queue.test.ts`.
+/// must be inlined into the served HTML: without it, a click landing
+/// before the tracker executes is lost to the navigation. Presence only —
+/// the inline script runs at document parse time while the tracker loads
+/// deferred, so tag order is not part of the contract; capture, flush and
+/// no-dup behaviour are pinned by `end2end/landing-umami-queue.test.ts`.
 #[tokio::test]
 async fn home_inlines_umami_click_queue_script() {
     let (status, body) = get("/").await;
