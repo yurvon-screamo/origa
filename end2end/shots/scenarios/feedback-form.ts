@@ -41,9 +41,7 @@ async function waitSettled(page: Page, testId: string): Promise<void> {
   for (let attempt = 0; attempt < 20; attempt += 1) {
     const box = await page.getByTestId(testId).first().boundingBox();
     const key =
-      box === null
-        ? "null"
-        : `${box.x},${box.y},${box.width},${box.height}`;
+      box === null ? "null" : `${box.x},${box.y},${box.width},${box.height}`;
     if (key === previous && key !== "null") return;
     previous = key;
     await page.waitForTimeout(150);
