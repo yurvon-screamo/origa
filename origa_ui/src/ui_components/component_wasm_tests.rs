@@ -288,6 +288,10 @@ async fn audio_player_button_square_frame_and_state_icons() {
     );
     // Tailwind-утилиты в wasm-окружении не вычисляются — рамка пинится классом.
     assert!(
+        class.split_whitespace().any(|c| c == "border"),
+        "player button must carry the 1px border width class; got: {class}"
+    );
+    assert!(
         class.contains("border-[var(--border-dark)]"),
         "player button must carry the 1px frame class; got: {class}"
     );
@@ -1124,12 +1128,22 @@ fn root_token_rgb(token: &str) -> String {
 async fn disclosure_chevron_rotates_when_expanded() {
     // #2647 slice 8: one disclosure glyph — LuChevronDown rotates 180°
     // when the section is expanded.
+    use leptos_icons::Icon;
+
     let wrapper = create_wrapper();
     let (set_expanded, get_expanded) = shared_cell::<RwSignal<bool>>();
     mount_to_wrapper(&wrapper, move || {
         let expanded = RwSignal::new(false);
         set_expanded.set(Some(expanded));
-        view! { <DisclosureChevron expanded=expanded /> }.into_any()
+        view! {
+            <div>
+                <DisclosureChevron expanded=expanded />
+                <div data-testid="ref-disclosure-chevron">
+                    <Icon icon=icondata::LuChevronDown width="1em" height="1em" />
+                </div>
+            </div>
+        }
+        .into_any()
     });
     let expanded = get_expanded.get().expect("captured expanded signal");
     tick().await;
@@ -1138,9 +1152,18 @@ async fn disclosure_chevron_rotates_when_expanded() {
         .query_selector("span[aria-hidden=\"true\"]")
         .expect("query ok")
         .expect("disclosure glyph wrapper must render");
-    assert!(
-        holder.query_selector("svg").expect("query ok").is_some(),
-        "disclosure glyph must carry the chevron svg"
+    let glyph_svg = holder
+        .query_selector("svg")
+        .expect("query ok")
+        .expect("disclosure glyph must carry the chevron svg");
+    let reference_svg = wrapper
+        .query_selector("[data-testid=\"ref-disclosure-chevron\"] svg")
+        .expect("query ok")
+        .expect("reference LuChevronDown svg");
+    assert_eq!(
+        glyph_svg.inner_html(),
+        reference_svg.inner_html(),
+        "disclosure glyph must be the LuChevronDown icon"
     );
     let style = holder.get_attribute("style").unwrap_or_default();
     assert!(

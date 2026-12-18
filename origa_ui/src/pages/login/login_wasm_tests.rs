@@ -196,9 +196,15 @@ async fn danger_zone_confirm_is_error_and_frame_is_black() {
         .expect("delete entry button renders");
     let entry_class = entry.get_attribute("class").unwrap_or_default();
     assert!(
-        entry_class.contains("btn") && !entry_class.contains("btn-error"),
-        "the first-level delete button stays Default; got: {entry_class}"
+        entry_class.split_whitespace().any(|c| c == "btn"),
+        "the first-level delete button must be a btn; got: {entry_class}"
     );
+    for forbidden in ["btn-ghost", "btn-filled", "btn-olive", "btn-error"] {
+        assert!(
+            !entry_class.split_whitespace().any(|c| c == forbidden),
+            "the first-level delete button stays Default, not {forbidden}; got: {entry_class}"
+        );
+    }
 
     entry
         .dyn_into::<web_sys::HtmlElement>()
@@ -227,8 +233,10 @@ async fn danger_zone_confirm_is_error_and_frame_is_black() {
         .expect("confirmation block");
     let box_class = confirm_box.get_attribute("class").unwrap_or_default();
     assert!(
-        box_class.contains("border-[var(--border-dark)]") && !box_class.contains("--error"),
-        "confirmation block frame must be border-dark, not error; got: {box_class}"
+        box_class.split_whitespace().any(|c| c == "border")
+            && box_class.contains("border-[var(--border-dark)]")
+            && !box_class.contains("--error"),
+        "confirmation block frame must be 1px border-dark, not error; got: {box_class}"
     );
 
     let cancel = card
@@ -237,11 +245,15 @@ async fn danger_zone_confirm_is_error_and_frame_is_black() {
         .expect("cancel delete button renders");
     let cancel_class = cancel.get_attribute("class").unwrap_or_default();
     assert!(
-        cancel_class.contains("btn")
-            && !cancel_class.contains("btn-ghost")
-            && !cancel_class.contains("btn-filled"),
-        "cancel confirmation must be Default with a 1px frame; got: {cancel_class}"
+        cancel_class.split_whitespace().any(|c| c == "btn"),
+        "cancel confirmation must be a btn; got: {cancel_class}"
     );
+    for forbidden in ["btn-ghost", "btn-filled", "btn-olive", "btn-error"] {
+        assert!(
+            !cancel_class.split_whitespace().any(|c| c == forbidden),
+            "cancel confirmation must be Default, not {forbidden}; got: {cancel_class}"
+        );
+    }
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -250,9 +262,19 @@ async fn danger_zone_confirm_is_error_and_frame_is_black() {
 
 #[wasm_bindgen_test]
 async fn password_card_renders_change_password_flow() {
+    use leptos_icons::Icon;
+
     let wrapper = create_wrapper();
     crate::test_support::mount_with_stores(&wrapper, |_auth, _connectivity| {
-        view! { <crate::pages::profile::password_card::PasswordCard test_id="pc1" /> }.into_any()
+        view! {
+            <div>
+                <crate::pages::profile::password_card::PasswordCard test_id="pc1" />
+                <div data-testid="ref-password-chevron">
+                    <Icon icon=icondata::LuChevronDown width="1em" height="1em" />
+                </div>
+            </div>
+        }
+        .into_any()
     });
     tick().await;
 
@@ -270,11 +292,18 @@ async fn password_card_renders_change_password_flow() {
         .unwrap()
         .length();
     assert_eq!(inputs, 0, "collapsed card shows no password fields");
-    assert!(
-        card.query_selector("span[aria-hidden=\"true\"] svg")
-            .expect("query ok")
-            .is_some(),
-        "password card header must render the DisclosureChevron glyph"
+    let password_chevron = card
+        .query_selector("span[aria-hidden=\"true\"] svg")
+        .expect("query ok")
+        .expect("password card header must render the DisclosureChevron glyph");
+    let reference_chevron = wrapper
+        .query_selector("[data-testid=\"ref-password-chevron\"] svg")
+        .expect("query ok")
+        .expect("reference LuChevronDown svg");
+    assert_eq!(
+        password_chevron.inner_html(),
+        reference_chevron.inner_html(),
+        "password card header must use the LuChevronDown glyph"
     );
 }
 

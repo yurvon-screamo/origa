@@ -41,6 +41,10 @@ async fn phrases_header_renders_title_and_info_tooltip() {
         "info icon must be square; got: {class}"
     );
     assert!(
+        class.split_whitespace().any(|c| c == "border"),
+        "info icon must carry the 1px border width class; got: {class}"
+    );
+    assert!(
         class.contains("border-[var(--border-dark)]"),
         "info icon must carry the 1px border-dark frame; got: {class}"
     );

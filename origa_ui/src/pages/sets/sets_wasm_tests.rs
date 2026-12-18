@@ -652,9 +652,9 @@ async fn sets_content_cancel_selection_is_default_and_clears_selection() {
         class.contains("btn"),
         "cancel-selection must be a btn; got: {class}"
     );
-    for forbidden in ["btn-ghost", "btn-filled", "btn-error"] {
+    for forbidden in ["btn-ghost", "btn-filled", "btn-olive", "btn-error"] {
         assert!(
-            !class.contains(forbidden),
+            !class.split_whitespace().any(|c| c == forbidden),
             "cancel-selection must be Default (Olive belongs to the CTA), not {forbidden}; got: {class}"
         );
     }

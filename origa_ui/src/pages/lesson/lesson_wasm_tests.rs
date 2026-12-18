@@ -4191,6 +4191,10 @@ mod acquaintance_training {
                 "training front audio button must be square; got: {class}"
             );
             assert!(
+                class.split_whitespace().any(|c| c == "border"),
+                "training front audio button must carry the 1px border width class; got: {class}"
+            );
+            assert!(
                 class.contains("border-[var(--border-dark)]"),
                 "training front audio button must carry the 1px frame class; got: {class}"
             );
@@ -6507,6 +6511,10 @@ async fn audio_recall_play_button_is_square_with_play_icon() {
     // BDD frame: Tailwind-утилиты в wasm-окружении не вычисляются
     // (bare HTML без собранного CSS), рамка пинится классом — #2647.
     assert!(
+        class.split_whitespace().any(|c| c == "border"),
+        "audio button must carry the 1px border width class; got: {class}"
+    );
+    assert!(
         class.contains("border-[var(--border-dark)]"),
         "audio button must carry the 1px border-dark frame class; got: {class}"
     );
@@ -7835,31 +7843,38 @@ async fn counter_readings_table_orders_numbers_what_last() {
 /// rows_for_suffix: пустой резолв не рендерится).
 #[wasm_bindgen_test]
 async fn counter_answer_details_toggle_reveals_registry_readings() {
+    use leptos_icons::Icon;
+
     origa::dictionary::counters::init_counters(&counter_registry_json()).unwrap();
     let wrapper = create_wrapper();
     mount_with_i18n(&wrapper, move || {
         view! {
-            <LessonCardAnswer
-                question_text="本".to_string()
-                answer_text="длинные предметы".to_string()
-                answer_translations=None
-                answer_description=None
-                is_expanded=RwSignal::new(true)
-                needs_collapse=RwSignal::new(false)
-                content_ref=NodeRef::new()
-                on_toggle=Callback::new(|_: ()| {})
-                is_kanji=false
-                is_phrase=false
-                is_reversed=false
-                is_counter=true
-                on_readings=None
-                kun_readings=None
-                radicals=None
-                example_words=None
-                grammar_info=None
-                known_kanji=Signal::from(HashSet::new())
-                native_language=origa::domain::NativeLanguage::Russian
-            />
+            <div>
+                <LessonCardAnswer
+                    question_text="本".to_string()
+                    answer_text="длинные предметы".to_string()
+                    answer_translations=None
+                    answer_description=None
+                    is_expanded=RwSignal::new(true)
+                    needs_collapse=RwSignal::new(false)
+                    content_ref=NodeRef::new()
+                    on_toggle=Callback::new(|_: ()| {})
+                    is_kanji=false
+                    is_phrase=false
+                    is_reversed=false
+                    is_counter=true
+                    on_readings=None
+                    kun_readings=None
+                    radicals=None
+                    example_words=None
+                    grammar_info=None
+                    known_kanji=Signal::from(HashSet::new())
+                    native_language=origa::domain::NativeLanguage::Russian
+                />
+                <div data-testid="ref-details-chevron">
+                    <Icon icon=icondata::LuChevronDown width="1em" height="1em" />
+                </div>
+            </div>
         }
         .into_any()
     });
@@ -7870,12 +7885,18 @@ async fn counter_answer_details_toggle_reveals_registry_readings() {
         .query_selector("[data-testid=\"counter-details-toggle\"]")
         .expect("query ok")
         .expect("the details toggle must render for a registered suffix");
-    assert!(
-        toggle
-            .query_selector("span[aria-hidden=\"true\"] svg")
-            .expect("query ok")
-            .is_some(),
-        "the details toggle must render the DisclosureChevron glyph"
+    let details_chevron = toggle
+        .query_selector("span[aria-hidden=\"true\"] svg")
+        .expect("query ok")
+        .expect("the details toggle must render the DisclosureChevron glyph");
+    let reference_chevron = wrapper
+        .query_selector("[data-testid=\"ref-details-chevron\"] svg")
+        .expect("query ok")
+        .expect("reference LuChevronDown svg");
+    assert_eq!(
+        details_chevron.inner_html(),
+        reference_chevron.inner_html(),
+        "the details toggle must use the LuChevronDown glyph"
     );
     assert_eq!(
         toggle.get_attribute("aria-expanded").as_deref(),

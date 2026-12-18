@@ -132,6 +132,10 @@ async fn card_action_bar_mark_known_hidden_when_learned() {
 
 #[wasm_bindgen_test]
 async fn collapsible_default_collapsed_applies_clamp() {
+    // #2647 slice 8: an overflow-collapsed description puts the shared
+    // DisclosureChevron glyph inside the same Ghost «Подробнее» button.
+    use leptos_icons::Icon;
+
     let wrapper = create_wrapper();
     mount_with_i18n(&wrapper, || {
         view! {
@@ -147,6 +151,59 @@ async fn collapsible_default_collapsed_applies_clamp() {
     assert!(
         clamped.is_ok_and(|c| c.is_some()),
         "default_collapsed=true must apply line-clamp-3"
+    );
+
+    crate::test_support::inject_app_stylesheet();
+    let glyph_wrapper = create_wrapper();
+    let long_text = "Длинное описание для проверки переполнения строк. ".repeat(40);
+    mount_with_i18n(&glyph_wrapper, move || {
+        view! {
+            <div>
+                <div style="width: 220px">
+                    <CollapsibleDescription test_id="col-glyph">
+                        <p>{long_text}</p>
+                    </CollapsibleDescription>
+                </div>
+                <div data-testid="ref-collapsible-chevron">
+                    <Icon icon=icondata::LuChevronDown width="1em" height="1em" />
+                </div>
+            </div>
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let rendered = crate::test_support::wait_until(
+        || {
+            glyph_wrapper
+                .query_selector("[data-testid=\"col-glyph-toggle\"]")
+                .expect("query ok")
+                .is_some()
+        },
+        60,
+        100,
+    )
+    .await;
+    assert!(
+        rendered,
+        "an overflowing collapsed description must render its toggle"
+    );
+    let toggle = glyph_wrapper
+        .query_selector("[data-testid=\"col-glyph-toggle\"]")
+        .expect("query ok")
+        .expect("collapsible toggle button");
+    let glyph = toggle
+        .query_selector("span[aria-hidden=\"true\"] svg")
+        .expect("query ok")
+        .expect("collapsible toggle must render the DisclosureChevron svg");
+    let reference = glyph_wrapper
+        .query_selector("[data-testid=\"ref-collapsible-chevron\"] svg")
+        .expect("query ok")
+        .expect("reference chevron svg");
+    assert_eq!(
+        glyph.inner_html(),
+        reference.inner_html(),
+        "collapsible toggle must use the LuChevronDown glyph"
     );
 }
 
@@ -238,11 +295,16 @@ async fn confirm_modal_cancel_is_default_not_ghost() {
         .unwrap()
         .unwrap();
     let class = cancel.get_attribute("class").unwrap_or_default();
-    assert!(class.contains("btn"), "cancel must be a btn; got: {class}");
     assert!(
-        !class.contains("btn-ghost"),
-        "cancel must not be Ghost (no 1px frame); got: {class}"
+        class.split_whitespace().any(|c| c == "btn"),
+        "cancel must be a btn; got: {class}"
     );
+    for forbidden in ["btn-ghost", "btn-filled", "btn-olive", "btn-error"] {
+        assert!(
+            !class.split_whitespace().any(|c| c == forbidden),
+            "cancel must be Default, not {forbidden}; got: {class}"
+        );
+    }
     let confirm = wrapper
         .query_selector("[data-testid=\"cm-cancel-confirm\"]")
         .unwrap()

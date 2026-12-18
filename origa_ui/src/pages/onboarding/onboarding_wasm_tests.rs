@@ -545,6 +545,7 @@ async fn summary_step_title_switches_to_importing_while_import_runs() {
 /// expanded accordion.
 #[wasm_bindgen_test]
 async fn summary_step_type_header_has_sets_only_and_words_detail_in_accordion() {
+    use leptos_icons::Icon;
     use origa::domain::{JapaneseLevel, WellKnownSetMeta};
 
     let wrapper = create_wrapper();
@@ -565,7 +566,15 @@ async fn summary_step_type_header_has_sets_only_and_words_detail_in_accordion() 
             word_count: 23,
         }];
         provide_context(RwSignal::new(state));
-        view! { <SummaryStep test_id="ss2648" /> }.into_any()
+        view! {
+            <div>
+                <SummaryStep test_id="ss2648" />
+                <div data-testid="ref-summary-chevron">
+                    <Icon icon=icondata::LuChevronDown width="1em" height="1em" />
+                </div>
+            </div>
+        }
+        .into_any()
     });
     tick().await;
 
@@ -573,6 +582,19 @@ async fn summary_step_type_header_has_sets_only_and_words_detail_in_accordion() 
         .query_selector("[data-testid=\"summary-step-accordion-header\"]")
         .unwrap()
         .expect("type accordion header must render");
+    let header_chevron = header
+        .query_selector("svg")
+        .unwrap()
+        .expect("the accordion header must render the disclosure chevron glyph");
+    let reference_chevron = wrapper
+        .query_selector("[data-testid=\"ref-summary-chevron\"] svg")
+        .unwrap()
+        .expect("reference LuChevronDown svg");
+    assert_eq!(
+        header_chevron.inner_html(),
+        reference_chevron.inner_html(),
+        "the accordion header must use the LuChevronDown glyph"
+    );
     let header_text = header.text_content().unwrap_or_default();
     assert!(
         header_text.contains("JLPT"),
