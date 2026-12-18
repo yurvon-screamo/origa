@@ -245,17 +245,22 @@ mod watch_set_tests {
     }
 }
 
-/// Env watches are the invalidation contract read by build.rs for every
-/// `option_env!`/`env!` value it emits (ADR-024). Losing one silently bakes a
-/// stale URL into the wasm bundle after an env change — the failure mode this
-/// task originally investigated (turned out the directives were all in place;
-/// this pins that they stay that way). `ORIGA_CDN_DIR` joined the list with
-/// the font-source wiring (task 20261110041750-4bs23o3): losing its
-/// directive silently bakes a stale font registry.
+/// Env watches are the invalidation contract for the values build.rs reads:
+/// every `option_env!`/`env!` value it emits (ADR-024) plus the corpus
+/// resolver inputs (`ORIGA_CDN_DIR`, `HOME`, `USERPROFILE`) whose resolution
+/// picks the font source and corpus watches. Losing an emitted-value watch
+/// silently bakes a stale URL into the wasm bundle after an env change — the
+/// failure mode this task originally investigated (turned out the directives
+/// were all in place; this pins that they stay that way). `ORIGA_CDN_DIR`
+/// joined the list with the font-source wiring (task 20261110041750-4bs23o3):
+/// losing its directive silently bakes a stale font registry. `HOME`/
+/// `USERPROFILE` are the resolver's fallback inputs (uwuwu#2729): losing
+/// either leaves the corpus path and font staging stale after a home change.
 #[test]
 fn env_watches_declared_for_read_env_vars() {
     let content = script_output_content();
     for var in [
+        "HOME",
         "ORIGA_CDN_BASE_URL",
         "ORIGA_CDN_DIR",
         "ORIGA_CDN_REGION",
@@ -268,6 +273,7 @@ fn env_watches_declared_for_read_env_vars() {
         "TRAILBASE_URL",
         "UMAMI_DISABLED",
         "UMAMI_WEBSITE_ID",
+        "USERPROFILE",
     ] {
         let expected = format!("cargo:rerun-if-env-changed={var}");
         assert!(
