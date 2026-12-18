@@ -74,7 +74,10 @@ const EXAMPLE_MARKER = '[data-testid="lesson-example-reveal"]';
 function fakeLocator(label: string) {
   return {
     label,
-    first: () => fakeLocator(label),
+    first: () => {
+      calls.push(`first:${label}`);
+      return fakeLocator(label);
+    },
     getByTestId: (id: string) => fakeLocator(`${label}>${id}`),
     locator: (selector: string) => fakeLocator(`${label}>${selector}`),
     waitFor: async (options: {
@@ -144,6 +147,7 @@ test("the answer gates precede the answer frame, scoped to the sentence span", a
     `the pinned route opens: ${calls.join(", ")}`,
   );
   const click = calls.indexOf("click:id:lesson-example-reveal");
+  const anchor = calls.indexOf("visible:id:lesson-example-sentence:30000");
   const spinner = calls.indexOf(
     "count:id:lesson-example-sentence>translator-dict-loading:0:45000",
   );
@@ -152,8 +156,18 @@ test("the answer gates precede the answer frame, scoped to the sentence span", a
   );
   const answer = calls.indexOf("shot:example-answer:lesson-example-sentence");
   assert.ok(click >= 0, "the reveal click is missing");
-  assert.ok(spinner > click, "the spinner gate must follow the reveal");
+  // The span is anchored before the count gate: until it mounts, the
+  // nested spinner locator matches nothing and toHaveCount(0) would
+  // pass vacuously without spending its budget.
+  assert.ok(anchor > click, "the sentence anchor must follow the reveal");
+  assert.ok(spinner > anchor, "the spinner gate must follow the anchor");
   assert.ok(tokens > spinner, "the token gate must follow the spinner gate");
+  assert.ok(
+    calls.includes(
+      "first:id:lesson-example-sentence>.token-word, .token-plain",
+    ),
+    "the token gate targets the first token",
+  );
   assert.ok(answer > tokens, "the answer frame must follow the token gate");
   assert.ok(
     calls.indexOf("timeout:2000") < 0,

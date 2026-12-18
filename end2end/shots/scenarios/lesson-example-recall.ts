@@ -63,6 +63,10 @@ export const lessonExampleRecallScenario: ShotScenario = {
     // A raw CSS selector is sanctioned here: the tokens carry no
     // data-testid.
     const sentence = page.getByTestId("lesson-example-sentence");
+    // Anchor the span first: until it mounts, the nested spinner
+    // locator matches nothing and the count gate would pass vacuously
+    // without spending any of its budget.
+    await expect(sentence).toBeVisible({ timeout: 30_000 });
     await expect(sentence.getByTestId("translator-dict-loading")).toHaveCount(
       0,
       { timeout: 45_000 },

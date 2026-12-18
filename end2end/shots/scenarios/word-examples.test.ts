@@ -135,6 +135,20 @@ test("the dictionary gates precede the frames, scoped to the container and the f
     "the spinner gate must follow the container wait",
   );
   assert.ok(tokens > spinner, "the token gate must follow the spinner gate");
+  // The token proof is about the FIRST sentence and its FIRST token:
+  // a locator over the whole collection would pass on any card.
+  assert.ok(
+    calls.includes(
+      "first:id:word-detail-examples>word-detail-example-sentence",
+    ),
+    "the token gate targets the first sentence",
+  );
+  assert.ok(
+    calls.includes(
+      "first:id:word-detail-examples>word-detail-example-sentence>.token-word, .token-plain",
+    ),
+    "the token gate targets the first token",
+  );
   assert.ok(fonts > tokens, "fonts must settle after the token gate");
   assert.ok(full > fonts, "the full-page frame must follow the fonts wait");
   assert.ok(
