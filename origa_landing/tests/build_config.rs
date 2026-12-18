@@ -37,3 +37,62 @@ fn resolve_env_uses_explicit_value_when_set() {
         "https://staging.example.com"
     );
 }
+
+/// Names of env vars read via `var("…")` in `origa_landing/build.rs`,
+/// minus the cargo-set `CARGO_MANIFEST_DIR` (not user env; no directive
+/// is owed for it). Deriving the checked set from the source keeps a new
+/// env read from slipping in without its rerun watch.
+fn build_script_read_vars(source: &str) -> std::collections::BTreeSet<String> {
+    let mut vars = std::collections::BTreeSet::new();
+    let mut rest = source;
+    while let Some(start) = rest.find("var(\"") {
+        let tail = &rest[start + "var(\"".len()..];
+        let Some(end) = tail.find('"') else { break };
+        vars.insert(tail[..end].to_string());
+        rest = &tail[end..];
+    }
+    vars.remove("CARGO_MANIFEST_DIR");
+    vars
+}
+
+/// Every env var read by `origa_landing/build.rs` must have a matching
+/// `cargo:rerun-if-env-changed` directive printed by `main` (uwuwu#2729).
+/// The scan proves the literal directive line exists in `main`; actual
+/// emission on an env change is covered by the live `cargo build` probe
+/// (changing `ORIGA_APP_BASE_URL` with untouched files must rerun the
+/// script and rewrite the emitted `rustc-env`). Directives are owed even
+/// for conditionally read vars (`ORIGA_BASE_URI`/`ORIGA_APP_URI_PREFIX`):
+/// cargo tracks the value regardless of which read branch executes.
+#[test]
+fn every_read_env_var_declares_a_rerun_watch() {
+    // Arrange
+    let source = std::fs::read_to_string(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("build.rs"),
+    )
+    .expect("origa_landing/build.rs must be readable");
+    let read_vars = build_script_read_vars(&source);
+
+    // Assert: the anchor proves the scan saw the script's real inputs.
+    for expected in [
+        "ORIGA_LANDING_BASE_URL",
+        "ORIGA_APP_BASE_URL",
+        "ORIGA_BASE_URI",
+        "ORIGA_APP_URI_PREFIX",
+        "ORIGA_BUILD_DATE",
+    ] {
+        assert!(
+            read_vars.contains(expected),
+            "build.rs no longer reads {expected} (scan found {read_vars:?}) — \
+             update the script and this anchor together"
+        );
+    }
+    for var in &read_vars {
+        let directive = format!("println!(\"cargo:rerun-if-env-changed={var}\");");
+        assert!(
+            source.contains(&directive),
+            "origa_landing/build.rs reads {var} but never prints `{directive}` — \
+             a change to {var} would not rerun the build script and a stale \
+             value would stay baked in until the next watched-file change"
+        );
+    }
+}

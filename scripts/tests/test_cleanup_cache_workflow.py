@@ -198,6 +198,9 @@ def test_ttl_never_touches_master():
         ("cache-apt-pkgs_abc123", "cache-apt-pkgs_abc123"),  # own family per key
         # Legacy families must keep working.
         ("Linux-gradle-abc123", "Linux-gradle"),
+        # Salted v2 prefix (uwuwu#2730): one family for every hash,
+        # old unsalted entry stays newest in its own family.
+        ("Linux-gradle-v2-abc123", "Linux-gradle-v2"),
         ("cdn-data-v15-abc123", "cdn-data-v15"),
         # Live codeql key shape (…-<dbhash>-<lang>-<version>): rsplit("-", 3).
         (
@@ -211,6 +214,65 @@ def test_ttl_never_touches_master():
 def test_family_of(key, family):
     ns = _namespace()
     assert ns["family_of"](key) == family, f"family_of({key!r}) drifted"
+
+
+def _step(job: dict, name: str) -> dict:
+    return next(s for s in job["steps"] if s.get("name") == name)
+
+
+def _norm_key(step: dict) -> str:
+    return " ".join(str(step["with"]["key"]).split())
+
+
+def test_gradle_cache_key_contract_across_workflows():
+    """Salted v2 key identical in all three workflows (uwuwu#2730).
+
+    The seed mirrors the consumers exactly; smoke is restore-only so
+    it never writes the consumer key, and the seed save uses the same
+    key as its restore.
+    """
+    workflows = _REPO_ROOT / ".github" / "workflows"
+    build_android = yaml.safe_load((workflows / "_build-tauri.yml").read_text())[
+        "jobs"
+    ]["build-android"]
+    ci = yaml.safe_load((workflows / "ci.yml").read_text())
+    smoke = next(
+        job
+        for job in ci["jobs"].values()
+        if any(s.get("name") == "Cache Gradle" for s in job.get("steps", []))
+    )
+    seed = yaml.safe_load((workflows / "seed-cache.yml").read_text())["jobs"][
+        "seed-android-gradle"
+    ]
+
+    keys = {
+        _norm_key(_step(build_android, "Cache Gradle")),
+        _norm_key(_step(smoke, "Cache Gradle")),
+        _norm_key(_step(seed, "Cache Gradle")),
+    }
+    assert len(keys) == 1, f"gradle cache keys drifted apart: {keys}"
+    cache_key = keys.pop()
+    assert "-gradle-v2-" in cache_key
+
+    # The seed's "Resolve Gradle cache key" step captures the key the
+    # explicit save/delete then reuse; its expression must equal the
+    # restore key exactly (uwuwu#2730 test review: a v2→v9 drift in
+    # only this env keyed the save under a foreign key).
+    resolve_key = " ".join(
+        str(_step(seed, "Resolve Gradle cache key")["env"]["GRADLE_CACHE_KEY"]).split()
+    )
+    assert resolve_key == cache_key, f"resolve key drifted: {resolve_key!r}"
+
+    assert _step(smoke, "Cache Gradle")["uses"] == "actions/cache/restore@v6"
+    assert _step(seed, "Cache Gradle")["uses"] == "actions/cache/restore@v6"
+    # The seed save/delete must reuse the key captured at restore
+    # time: the build regenerates gradle files, so re-evaluating
+    # hashFiles at save time keys differently (verified live).
+    assert _step(seed, "Save Gradle cache")["with"]["key"] == (
+        "${{ steps.gradle-key.outputs.key }}"
+    )
+    delete_env = _step(seed, "Delete incomplete Gradle cache entry")["env"]
+    assert delete_env["GRADLE_CACHE_KEY"] == "${{ steps.gradle-key.outputs.key }}"
 
 
 def test_master_apt_keys_are_not_deduped_against_each_other():

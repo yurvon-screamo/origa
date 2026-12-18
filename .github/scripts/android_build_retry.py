@@ -5,8 +5,14 @@ seconds per operation (maxTentatives=3, initialBackoff=1000ms doubling);
 after that the repository is disabled for the rest of the build, so a
 minutes-long Maven Central 429 block still reds the required CI Gate.
 This wrapper re-runs the whole build command when the failed log shows
-a classified transient resolution failure (see `classify_lines`), up to
-3 attempts total with 30s/90s pauses. Any other outcome fails closed:
+a classified transient resolution failure (see `classify_lines`): either
+the 429/408/5xx GET/status pair, or the summary `Could not find …`
+missing form whose searched locations name an allowed host for the same
+coordinate (a fresh build rechecks the network, so the retry recovers
+when the remote side serves the module by then). The summary form cannot
+tell a transient missing from a truly missing module — the latter also
+retries up to the ceiling and still fails. Up to 3 attempts total with
+30s/90s pauses. Any other outcome fails closed:
 the child exit code is returned immediately, and exhaustion returns the
 last attempt's code. No step weakening, no `|| true`.
 
@@ -31,22 +37,18 @@ import time
 from pathlib import Path
 from typing import Iterable, TextIO
 
+from android_build_retry_fixtures import _classifier_cases
+from android_build_retry_summary import ALLOWED_HOSTS, SummaryTransient, _summary_step
+
 MAX_ATTEMPTS = 3
 DEFAULT_DELAYS = (30, 90)
 PAIRING_WINDOW = 5
 
-ALLOWED_HOSTS = frozenset(
-    {
-        "repo.maven.apache.org",
-        "repo1.maven.org",
-        "plugins.gradle.org",
-        "dl.google.com",
-    }
-)
 TRANSIENT_CODES = frozenset({408, 429} | set(range(500, 600)))
 
 REQUEST_RE = re.compile(r"Could not (?:GET|HEAD) 'https://(?P<host>[^/']+)/")
 STATUS_RE = re.compile(r"Received status code (?P<code>\d{3}) from server")
+
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
@@ -88,41 +90,75 @@ def _window_step(
     return (None, pending_host, remaining)
 
 
-def classify_lines(lines: Iterable[str]) -> tuple[int, str] | None:
-    """Return (status, host) of the first transient pair, else None.
+def classify_lines(
+    lines: Iterable[str],
+) -> tuple[int, str] | SummaryTransient | None:
+    """Return the first transient hit in log order, else None.
 
-    Pairing rule: a request is a `Could not GET|HEAD 'https://<host>/...'`
-    fragment. Its status is a `Received status code <code> from server`
-    fragment on the same line after the request (the form Gradle prints
-    in practice — see the verbatim #2670 fixtures below) or within the
-    next PAIRING_WINDOW lines. The first status in the window decides
-    the pair; a pair counts as transient only when the code is in
-    TRANSIENT_CODES and the host is in ALLOWED_HOSTS. Permanent codes
-    (401/403/404) never retry.
+    Pair form — `(status, host)`: a request is a
+    `Could not GET|HEAD 'https://<host>/...'` fragment. Its status is a
+    `Received status code <code> from server` fragment on the same line
+    after the request (the form Gradle prints in practice — see the
+    verbatim #2670 fixtures in android_build_retry_fixtures) or within
+    the next PAIRING_WINDOW
+    lines. The first status in the window decides the pair; a pair
+    counts as transient only when the code is in TRANSIENT_CODES and
+    the host is in ALLOWED_HOSTS. Permanent codes (401/403/404) never
+    retry.
+
+    Summary form — `SummaryTransient(host, coordinate)`: a
+    `Could not find <g:a:v>.` line, then before the block terminator
+    (`Required by:`, the next `Could not find`, a blank line, EOF) a
+    `Searched in the following locations:` header, then a URL on an
+    ALLOWED_HOSTS host whose path contains the same coordinate as
+    consecutive segments (group dots become slashes). This is the
+    missing verdict (404 per repository and/or absence recorded in
+    this build) in place of a GET/status pair; a retry is a fresh
+    build and rechecks the network. Accepted false negatives: no
+    searched-locations header; the artifact-file form
+    (`Could not find <file> (<g:a:v>).`); locations only on hosts
+    outside ALLOWED_HOSTS; a foreign coordinate in the URL; a block
+    terminated before any matching URL — all fail closed at once.
     """
     pending_host: str | None = None
     remaining = 0
+    summary_coord: str | None = None
+    summary_phase = 0
     for line in lines:
-        request = REQUEST_RE.search(line)
-        if request:
-            decided, verdict = _same_line_pair(line, request)
-            if verdict is not None:
-                return verdict
-            if decided:
-                pending_host = None
-                continue
-            pending_host = request.group("host")
-            remaining = PAIRING_WINDOW
-            continue
-        if pending_host is None:
-            continue
-        verdict, pending_host, remaining = _window_step(line, pending_host, remaining)
+        hit, summary_coord, summary_phase = _summary_step(
+            line, summary_coord, summary_phase
+        )
+        if hit is not None:
+            return hit
+        verdict, pending_host, remaining = _pair_step(line, pending_host, remaining)
         if verdict is not None:
             return verdict
     return None
 
 
-def classify_file(log_path: Path) -> tuple[int, str] | None:
+def _pair_step(
+    line: str, pending_host: str | None, remaining: int
+) -> tuple[tuple[int, str] | None, str | None, int]:
+    """Advance the pair-form window by one line.
+
+    (verdict, pending_host, remaining): a request line either decides
+    on the spot (same-line status) or opens a PAIRING_WINDOW window;
+    any other line advances an open window via `_window_step`.
+    """
+    request = REQUEST_RE.search(line)
+    if request:
+        decided, verdict = _same_line_pair(line, request)
+        if verdict is not None:
+            return (verdict, None, 0)
+        if decided:
+            return (None, None, 0)
+        return (None, request.group("host"), PAIRING_WINDOW)
+    if pending_host is None:
+        return (None, None, remaining)
+    return _window_step(line, pending_host, remaining)
+
+
+def classify_file(log_path: Path) -> tuple[int, str] | SummaryTransient | None:
     with log_path.open(encoding="utf-8", errors="replace") as log:
         return classify_lines(log)
 
@@ -144,6 +180,14 @@ def run_once(command: list[str], log_path: Path, out: TextIO) -> int:
             out.flush()
             log.write(line)
         return process.wait()
+
+
+def _hit_reason(hit: tuple[int, str] | SummaryTransient) -> str:
+    """Marker text for a classified hit: form + host (+ coordinate)."""
+    if isinstance(hit, SummaryTransient):
+        return f"summary-form missing {hit.coordinate} from {hit.host}"
+    status, host = hit
+    return f"transient status {status} from {host}"
 
 
 def run_with_retries(
@@ -176,19 +220,18 @@ def run_with_retries(
             hit = classify_file(log_path)
             if hit is None:
                 return code
-            status, host = hit
+            reason = _hit_reason(hit)
             if attempt == MAX_ATTEMPTS:
                 print(
-                    f"::error::android-build-retry: transient status {status} "
-                    f"from {host} persisted after {MAX_ATTEMPTS} attempts",
+                    f"::error::android-build-retry: {reason} "
+                    f"persisted after {MAX_ATTEMPTS} attempts",
                     file=out,
                     flush=True,
                 )
                 return code
             delay = delays[min(attempt - 1, len(delays) - 1)] if delays else 0
             print(
-                f"android-build-retry: transient status {status} host {host}; "
-                f"retrying in {delay}s",
+                f"android-build-retry: {reason}; retrying in {delay}s",
                 file=out,
                 flush=True,
             )
@@ -200,111 +243,7 @@ def run_with_retries(
 
 # --- self-test ------------------------------------------------------------
 
-MAVEN2 = "https://repo.maven.apache.org/maven2"
-
-
-def _pair(url: str, code: int, reason: str = "Too Many Requests") -> list[str]:
-    return [
-        f"Could not GET '{url}'.",
-        f"Received status code {code} from server: {reason}",
-    ]
-
-
-# Verbatim lines from the failed attempt-1 log of instance #2670
-# (job 153435548282): Gradle prints request and status on ONE line.
-VERBATIM_2670 = [
-    "> Could not GET 'https://repo.maven.apache.org/maven2/org/codehaus/groovy/groovy/3.0.22/groovy-3.0.22.pom'. Received status code 429 from server: Too Many Requests",
-    "> Could not GET 'https://repo.maven.apache.org/maven2/com/google/errorprone/error_prone_annotations/2.28.0/error_prone_annotations-2.28.0.pom'. Received status code 429 from server: Too Many Requests",
-    "> Could not GET 'https://repo.maven.apache.org/maven2/org/apache/httpcomponents/httpclient/4.5.6/httpclient-4.5.6.pom'. Received status code 429 from server: Too Many Requests",
-]
-
-
-def _classifier_cases() -> list[tuple[str, list[str], tuple[int, str] | None]]:
-    host = "repo.maven.apache.org"
-    groovy = _pair(f"{MAVEN2}/org/codehaus/groovy/groovy/3.0.22/groovy-3.0.22.pom", 429)
-    filler = ["> Task :tauri-plugin-deep-link:extractReleaseAnnotations"]
-    return [
-        ("#2670 groovy 429 verbatim one-line", [VERBATIM_2670[0]], (429, host)),
-        (
-            "#2670 error_prone_annotations 429 verbatim one-line",
-            [VERBATIM_2670[1]],
-            (429, host),
-        ),
-        ("#2670 httpclient 429 verbatim one-line", [VERBATIM_2670[2]], (429, host)),
-        (
-            "same-line 404 pair is permanent",
-            [
-                f"> Could not GET '{MAVEN2}/org/example/gone/1.0/gone-1.0.pom'. "
-                "Received status code 404 from server: Not Found"
-            ],
-            None,
-        ),
-        (
-            "synthetic 503 maven central",
-            _pair(
-                f"{MAVEN2}/org/example/lib/1.0/lib-1.0.pom", 503, "Service Unavailable"
-            ),
-            (503, host),
-        ),
-        (
-            "synthetic 429 plugins.gradle.org",
-            _pair(
-                "https://plugins.gradle.org/m2/org/example/plugin/1.0/plugin-1.0.pom",
-                429,
-            ),
-            (429, "plugins.gradle.org"),
-        ),
-        (
-            "HEAD 500 dl.google.com",
-            [
-                "Could not HEAD 'https://dl.google.com/android/repository/addons_list-5.xml'.",
-                "Received status code 500 from server: Internal Server Error",
-            ],
-            (500, "dl.google.com"),
-        ),
-        (
-            "window boundary: status on the 5th line after the request",
-            [groovy[0]] + filler * 4 + [groovy[1]],
-            (429, host),
-        ),
-        (
-            "kotlin compile error with 429 in the line number",
-            ["e: file:///app/src/main/java/Main.kt:429:12 Unresolved reference: foo"],
-            None,
-        ),
-        (
-            "404 pair is permanent",
-            _pair(f"{MAVEN2}/org/example/gone/1.0/gone-1.0.pom", 404, "Not Found"),
-            None,
-        ),
-        (
-            "403 pair is permanent",
-            _pair(f"{MAVEN2}/org/example/forbidden/1.0/x.pom", 403, "Forbidden"),
-            None,
-        ),
-        (
-            "401 pair is permanent",
-            _pair(f"{MAVEN2}/org/example/unauth/1.0/x.pom", 401, "Unauthorized"),
-            None,
-        ),
-        ("429 status without a preceding request", filler + [groovy[1]], None),
-        (
-            "window boundary: status on the 6th line after the request",
-            [groovy[0]] + filler * 5 + [groovy[1]],
-            None,
-        ),
-        (
-            "429 from a host outside the allowlist",
-            _pair("https://maven.example.com/m2/org/example/lib/1.0/lib-1.0.pom", 429),
-            None,
-        ),
-        (
-            "second pair wins after a permanent first pair",
-            _pair(f"{MAVEN2}/org/example/gone/1.0/gone-1.0.pom", 404, "Not Found")
-            + groovy,
-            (429, host),
-        ),
-    ]
+# Classifier fixtures live in android_build_retry_fixtures.py
 
 
 FAKE_BUILD = """\
@@ -321,10 +260,21 @@ open(counter_path, "w").write(str(runs))
 TRANSIENT = [
     "> Could not GET 'https://repo.maven.apache.org/maven2/org/codehaus/groovy/groovy/3.0.22/groovy-3.0.22.pom'. Received status code 429 from server: Too Many Requests",
 ]
+SUMMARY = [
+    "   > Could not find org.codehaus.groovy:groovy:3.0.22.",
+    "     Searched in the following locations:",
+    "       - https://dl.google.com/dl/android/maven2/org/codehaus/groovy/groovy/3.0.22/groovy-3.0.22.pom",
+    "       - https://repo.maven.apache.org/maven2/org/codehaus/groovy/groovy/3.0.22/groovy-3.0.22.pom",
+    "     Required by:",
+    "         project :tauri-plugin-deep-link > com.android.tools.lint:lint-gradle:31.11.0",
+]
 HARD_ERROR = "e: file:///app/src/main/java/Main.kt:429:12 Unresolved reference: foo"
 
 if mode == "transient-always" or (mode == "transient-then-success" and runs == 1):
     print("\\n".join(TRANSIENT), flush=True)
+    sys.exit(1)
+if mode == "summary-always" or (mode == "summary-then-success" and runs == 1):
+    print("\\n".join(SUMMARY), flush=True)
     sys.exit(1)
 if mode == "hard-failure":
     print(HARD_ERROR, flush=True)
@@ -436,6 +386,22 @@ def run_self_test() -> int:
             3,
             1,
             (),
+            (),
+        ),
+        (
+            "summary-form then success retries once",
+            "summary-then-success",
+            0,
+            2,
+            ("summary-form missing", "attempt 2/3"),
+            (),
+        ),
+        (
+            "persistent summary-form exhausts at 3 attempts, nonzero exit",
+            "summary-always",
+            1,
+            3,
+            ("::error::", "summary-form missing", "org.codehaus.groovy:groovy:3.0.22"),
             (),
         ),
     ]

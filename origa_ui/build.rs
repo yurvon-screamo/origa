@@ -10,11 +10,14 @@ fn main() {
     handle_i18n();
     handle_lindera_dictionary();
     generate_well_known_meta();
-    // The font source depends on this env (cdn_dir): cargo tracks the
-    // variable's presence too, so adding, changing or removing it re-runs
-    // the build script. Without this a corpus switch leaves a stale font
-    // registry baked into the bundle.
+    // The font source depends on the corpus resolver env (cdn_dir):
+    // ORIGA_CDN_DIR first, then HOME, then USERPROFILE. Cargo tracks each
+    // variable's presence too, so adding, changing or removing any of them
+    // re-runs the build script. Without this a corpus or home switch
+    // leaves a stale font registry baked into the bundle.
     println!("cargo:rerun-if-env-changed=ORIGA_CDN_DIR");
+    println!("cargo:rerun-if-env-changed=HOME");
+    println!("cargo:rerun-if-env-changed=USERPROFILE");
     generate_font_registry();
     stage_fonts_for_bundling();
     println!("cargo:rerun-if-changed=build.rs");

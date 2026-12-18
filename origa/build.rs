@@ -26,6 +26,8 @@ fn main() {
 
     println!("cargo:rerun-if-changed=build_corpus.rs");
     println!("cargo:rerun-if-env-changed=ORIGA_CDN_DIR");
+    println!("cargo:rerun-if-env-changed=HOME");
+    println!("cargo:rerun-if-env-changed=USERPROFILE");
     println!(
         "cargo:rerun-if-changed={}",
         corpus_dir.join("manifest.json").display()

@@ -28,6 +28,12 @@ fn main() {
             }
         });
     println!("cargo:rustc-env=ORIGA_APP_BASE_URL={app_base_url}");
+    // Tracked unconditionally: ORIGA_BASE_URI/ORIGA_APP_URI_PREFIX are read
+    // only on the fallback branch above, but cargo must invalidate the
+    // emitted app address when either changes.
+    println!("cargo:rerun-if-env-changed=ORIGA_APP_BASE_URL");
+    println!("cargo:rerun-if-env-changed=ORIGA_BASE_URI");
+    println!("cargo:rerun-if-env-changed=ORIGA_APP_URI_PREFIX");
 
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR not set");
 
