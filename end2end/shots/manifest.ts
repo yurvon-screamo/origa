@@ -41,6 +41,31 @@ export interface ShotManifest {
 }
 
 /**
+ * Why an existing run manifest does not belong to the capture about to
+ * start, or `null` when it does (uwuwu#2728).
+ *
+ * A manifest is foreign when its label differs from the requested
+ * `--label` or any entry was captured at a commit other than the
+ * checkout HEAD. The same label at the same HEAD is a legitimate
+ * sequential re-run and passes.
+ */
+export function foreignManifestReason(
+  manifest: ShotManifest,
+  label: string,
+  headCommit: string,
+): string | null {
+  if (manifest.label !== label) {
+    return `метка манифеста "${manifest.label}" не равна текущей "${label}"`;
+  }
+  for (const entry of manifest.entries) {
+    if (entry.commit !== headCommit) {
+      return `коммит записей ${entry.commit} не равен HEAD чекаута ${headCommit}`;
+    }
+  }
+  return null;
+}
+
+/**
  * Harness-attested facts bound to the pixels, not to the JSON manifest.
  * Both fields have an independent counterpart at verification time.
  *

@@ -35,6 +35,7 @@ import {
   APP_PORT,
   SERVE_MODE,
   TRAILBASE_BASE_URL,
+  defaultRunDir,
   resolveCdnSource,
 } from "../shots/config.ts";
 import { readExamRecords, resetExamTraces } from "../shots/examiner/examine.ts";
@@ -46,7 +47,11 @@ import {
   renderIssueDraft,
   renderReport,
 } from "../shots/examiner/report.ts";
-import type { ShotEntry, ShotManifest } from "../shots/manifest.ts";
+import {
+  foreignManifestReason,
+  type ShotEntry,
+  type ShotManifest,
+} from "../shots/manifest.ts";
 import { runPreflight } from "../shots/preflight.ts";
 import {
   documentationDir,
@@ -181,7 +186,7 @@ function parseOptions(argv: string[]): Options {
     viewports:
       requestedViewports.length > 0 ? requestedViewports : DEFAULT_VIEWPORTS,
     locale: last("locale"),
-    out: last("out") ?? join("/tmp/opencode/shots", label),
+    out: last("out") ?? defaultRunDir(label),
     label,
     upload: flags.has("upload"),
     baseUrl: last("base-url"),
@@ -428,6 +433,15 @@ async function captureCommand(options: Options): Promise<number> {
   const flagError = validateCaptureOptions(options);
   if (flagError) {
     console.error(flagError);
+    return 1;
+  }
+  // The recipe needs the exact run directory for the `--run` step, and a
+  // directory holding another session's manifests must be refused before
+  // the browser starts (uwuwu#2728) — not after a full capture.
+  console.log(`каталог прогона: ${options.out}`);
+  const foreign = await foreignRunDirectory(options);
+  if (foreign) {
+    console.error(foreign);
     return 1;
   }
   let captureTimeoutMs: number;
@@ -733,16 +747,60 @@ async function runDriver(
   return result.code;
 }
 
+/**
+ * Refusal text when the run directory already holds a foreign manifest,
+ * or `null` when the directory is empty or a legitimate re-run
+ * (uwuwu#2728). Checked before preflight and the driver.
+ */
+async function foreignRunDirectory(
+  options: Options,
+): Promise<string | null> {
+  let manifests: ShotManifest[];
+  try {
+    manifests = await readRunManifests(options.out);
+  } catch (error) {
+    return (
+      `каталог прогона ${options.out}: манифесты не читаются (${error instanceof Error ? error.message : String(error)}). ` +
+      "Задайте новый --label/--out или удалите каталог."
+    );
+  }
+  const head = headCommit();
+  for (const manifest of manifests) {
+    const reason = foreignManifestReason(manifest, options.label, head);
+    if (reason) {
+      return (
+        `каталог прогона ${options.out} уже занят чужим прогоном: ${reason}. ` +
+        "Задайте новый --label/--out или удалите каталог."
+      );
+    }
+  }
+  return null;
+}
+
+/** Reads every per-scenario manifest of a run directory (empty when absent). */
+async function readRunManifests(outDir: string): Promise<ShotManifest[]> {
+  let files: string[];
+  try {
+    files = await readdir(outDir);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+  const manifests: ShotManifest[] = [];
+  for (const file of files.filter(
+    (name) => name.startsWith("manifest.") && name.endsWith(".json"),
+  )) {
+    manifests.push(
+      JSON.parse(await readFile(join(outDir, file), "utf-8")) as ShotManifest,
+    );
+  }
+  return manifests;
+}
+
 /** Merges the per-scenario manifests the driver wrote. */
 async function readManifestEntries(outDir: string): Promise<ShotEntry[]> {
-  const files = (await readdir(outDir)).filter(
-    (name) => name.startsWith("manifest.") && name.endsWith(".json"),
-  );
   const entries: ShotEntry[] = [];
-  for (const file of files) {
-    const manifest = JSON.parse(
-      await readFile(join(outDir, file), "utf-8"),
-    ) as ShotManifest;
+  for (const manifest of await readRunManifests(outDir)) {
     entries.push(...manifest.entries);
   }
   return entries;
@@ -830,7 +888,7 @@ function usage(): number {
   --scenario <id>      сценарий из инвентаря (обязательно)
   --viewports <list>   desktop,mobile (по умолчанию оба); mobile-short — короткий экран 390x400 для строк инвентаря с этим тегом
   --locale <locale>   ru-RU или en-US (по умолчанию локаль сценария)
-  --out <dir>          каталог файлов (по умолчанию /tmp/opencode/shots/<label>)
+  --out <dir>          каталог файлов (по умолчанию /tmp/opencode/shots/<checkout-slug>/<label>)
   --label <label>      метка запуска, попадает в имя объекта CDN
   --base-url <url>     другой бандл (сборка before/after на другом порту)
   --base <ref>         базовый git ref для proof-съёмки (по умолчанию нет)
