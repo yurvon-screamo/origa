@@ -8684,8 +8684,11 @@ mod counter_pack_contract {
     /// ruby-фуриганы; вложенной шкалы «k / N» больше нет (прогресс живёт
     /// в общем счётчике хедера); пара «Не знаю / Знаю» — ПОД карточкой
     /// (не потомок Card), кнопка озвучки — в строке тегов над карточкой.
+    /// Тоггл «Подробнее/Свернуть» таблицы чтений
+    /// (`counter-binding-mutations-toggle`) — Ghost-кнопка с общим
+    /// DisclosureChevron (`LuChevronDown`) внутри.
     #[wasm_bindgen_test]
-    async fn counter_pack_answer_is_reading_only_with_rating_below_card() {
+    async fn counter_pack_answer_is_reading_only_with_rating_below_card_and_chevron_toggle() {
         use leptos_icons::Icon;
 
         // Реестр счётчиков — OnceLock: minimal-инициализация покрывает
