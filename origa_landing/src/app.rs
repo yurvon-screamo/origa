@@ -49,6 +49,14 @@ pub fn shell(_options: LeptosOptions) -> impl IntoView {
                 <meta name="google-site-verification" content="8HXC9phyHedz5AeimJ12tIo7HtXXHrnm2ewE4Qm3zEw" />
                 <meta name="msvalidate.01" content="36F67711155024DF2B7F9B5EBF72E9D0" />
                 <MetaTags />
+                // Click queue for declarative Umami events (uwuwu#2594
+                // D-class): inline, before the deferred tracker tag, so
+                // clicks landing before the tracker executes are queued
+                // and flushed on arrival instead of lost to the
+                // navigation. Logic lives in `umami_queue.js`
+                // (include_str!); pinned by end2end's
+                // `landing-umami-queue.test.ts`.
+                <script inner_html=include_str!("umami_queue.js") />
                 // Umami Cloud analytics (ADR-054). Static tag: the landing is
                 // never executed inside CI, so no build-time mute gate is
                 // needed. `data-domains` restricts tracking to the production

@@ -257,12 +257,16 @@ pub fn LessonCompleteScreen(is_completed: RwSignal<bool>, review_count: usize) -
             </Card>
 
             <div class="flex flex-wrap gap-3 justify-center">
+                // `lesson_finish` fires programmatively at the button
+                // click entry (uwuwu#2594 D-class); the Esc/Space keyboard
+                // handler below bypasses these on_click closures, so the
+                // ADR-054 §5 keyboard exclusion is unchanged.
                 <Button
                     test_id=Signal::derive(|| "lesson-next-btn".to_string())
                     variant=Signal::derive(|| ButtonVariant::Filled)
                     class=Signal::derive(|| "btn-multiline".to_string())
-                    attr:data-umami-event="lesson_finish"
                     on_click=Callback::new(move |_: leptos::ev::MouseEvent| {
+                        crate::core::analytics::track_event("lesson_finish", &[]);
                         go_next_lesson.run(());
                     })
                 >
@@ -273,8 +277,8 @@ pub fn LessonCompleteScreen(is_completed: RwSignal<bool>, review_count: usize) -
                     test_id=Signal::derive(|| "lesson-home-btn".to_string())
                     variant=Signal::derive(|| ButtonVariant::Ghost)
                     class=Signal::derive(|| "btn-multiline".to_string())
-                    attr:data-umami-event="lesson_finish"
                     on_click=Callback::new(move |_: leptos::ev::MouseEvent| {
+                        crate::core::analytics::track_event("lesson_finish", &[]);
                         go_home.run(());
                     })
                 >

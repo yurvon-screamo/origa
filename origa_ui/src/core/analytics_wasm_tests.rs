@@ -305,3 +305,159 @@ async fn track_event_queues_until_tracker_appears_and_flushes_in_order() {
 
     reset_umami_global(&window);
 }
+
+/// Branch B (uwuwu#2594): expiry is per-event. A stale entry aged past
+/// the bound drops on the next tick while a fresh entry queued at the
+/// same moment survives and flushes when the tracker appears — the old
+/// drop-all flusher discarded both together at 10 s.
+#[wasm_bindgen_test]
+async fn track_event_expires_only_stale_pending_entries() {
+    use wasm_bindgen::JsCast;
+
+    let window = web_sys::window().expect("window in browser test");
+    reset_umami_global(&window);
+
+    track_event("fresh_event", &[("locale", "ru")]);
+
+    // Age one entry artificially past any bound: push a stale twin
+    // directly into the queue the flusher owns.
+    let pending_value =
+        js_sys::Reflect::get(&window, &wasm_bindgen::JsValue::from_str("__umami_pending"))
+            .expect("pending queue installed");
+    let pending: js_sys::Array = pending_value.dyn_into().expect("pending queue is an array");
+    assert_eq!(pending.length(), 1, "fresh event queued before aging");
+    let stale = js_sys::Object::new();
+    js_sys::Reflect::set(
+        &stale,
+        &wasm_bindgen::JsValue::from_str("name"),
+        &wasm_bindgen::JsValue::from_str("stale_event"),
+    )
+    .expect("set stale name");
+    js_sys::Reflect::set(
+        &stale,
+        &wasm_bindgen::JsValue::from_str("data"),
+        &js_sys::Object::new(),
+    )
+    .expect("set stale data");
+    js_sys::Reflect::set(
+        &stale,
+        &wasm_bindgen::JsValue::from_str("enqueuedAt"),
+        &wasm_bindgen::JsValue::from_f64(js_sys::Date::now() - 120_000.0),
+    )
+    .expect("set stale enqueuedAt");
+    pending.push(&stale);
+
+    // The tracker appears: the next tick must drop the stale entry and
+    // deliver only the fresh one.
+    let track_fn = js_sys::Function::new_with_args(
+        "name, data",
+        "window.__umami_test_calls.push({ name: name, data: data });",
+    );
+    let umami = js_sys::Object::new();
+    js_sys::Reflect::set(&umami, &wasm_bindgen::JsValue::from_str("track"), &track_fn)
+        .expect("set track on umami");
+    js_sys::Reflect::set(&window, &wasm_bindgen::JsValue::from_str("umami"), &umami)
+        .expect("set umami global");
+    js_sys::Reflect::set(
+        &window,
+        &wasm_bindgen::JsValue::from_str("__umami_test_calls"),
+        &js_sys::Array::new().into(),
+    )
+    .expect("set call log");
+
+    let deadline = js_sys::Date::now() + 2_000.0;
+    let calls = loop {
+        let log = js_sys::Reflect::get(
+            &window,
+            &wasm_bindgen::JsValue::from_str("__umami_test_calls"),
+        )
+        .expect("call log present");
+        let calls: js_sys::Array = log.dyn_into().expect("call log is an array");
+        if calls.length() >= 1 {
+            break calls;
+        }
+        assert!(
+            js_sys::Date::now() < deadline,
+            "fresh event did not flush within 2000 ms"
+        );
+        sleep_ms(&window, 20).await;
+    };
+    assert_eq!(calls.length(), 1, "only the fresh event flushes");
+    let name = js_sys::Reflect::get(&calls.get(0), &wasm_bindgen::JsValue::from_str("name"))
+        .expect("flushed name")
+        .as_string()
+        .expect("string");
+    assert_eq!(name, "fresh_event", "the stale entry must have expired");
+
+    reset_umami_global(&window);
+}
+
+/// `window.umami` present but `track` not yet callable is the
+/// not-ready state, not a drop: the event must queue and flush once
+/// `track` appears. Defensive parity with the absent-tracker branch
+/// (uwuwu#2594); no CI sample has isolated this state — the
+/// attributed first-event losses were e2e document handoffs.
+#[wasm_bindgen_test]
+async fn track_event_queues_when_umami_present_without_track() {
+    use wasm_bindgen::JsCast;
+
+    let window = web_sys::window().expect("window in browser test");
+    reset_umami_global(&window);
+
+    // Tracker object exists, callable track does not (yet).
+    js_sys::Reflect::set(
+        &window,
+        &wasm_bindgen::JsValue::from_str("umami"),
+        &js_sys::Object::new(),
+    )
+    .expect("set trackless umami global");
+
+    track_event("early_event", &[("locale", "ru")]);
+
+    let pending_value =
+        js_sys::Reflect::get(&window, &wasm_bindgen::JsValue::from_str("__umami_pending"))
+            .expect("event must queue while track is not callable");
+    let pending: js_sys::Array = pending_value.dyn_into().expect("pending queue is an array");
+    assert_eq!(pending.length(), 1, "early event queued exactly once");
+
+    // track becomes callable: the queued event flushes through it.
+    let track_fn = js_sys::Function::new_with_args(
+        "name, data",
+        "window.__umami_test_calls.push({ name: name, data: data });",
+    );
+    let umami = js_sys::Reflect::get(&window, &wasm_bindgen::JsValue::from_str("umami"))
+        .expect("trackless umami global still present");
+    js_sys::Reflect::set(&umami, &wasm_bindgen::JsValue::from_str("track"), &track_fn)
+        .expect("install track");
+    js_sys::Reflect::set(
+        &window,
+        &wasm_bindgen::JsValue::from_str("__umami_test_calls"),
+        &js_sys::Array::new().into(),
+    )
+    .expect("set call log");
+
+    let deadline = js_sys::Date::now() + 2_000.0;
+    let calls = loop {
+        let log = js_sys::Reflect::get(
+            &window,
+            &wasm_bindgen::JsValue::from_str("__umami_test_calls"),
+        )
+        .expect("call log present");
+        let calls: js_sys::Array = log.dyn_into().expect("call log is an array");
+        if calls.length() >= 1 {
+            break calls;
+        }
+        assert!(
+            js_sys::Date::now() < deadline,
+            "queued early event did not flush within 2000 ms"
+        );
+        sleep_ms(&window, 20).await;
+    };
+    let name = js_sys::Reflect::get(&calls.get(0), &wasm_bindgen::JsValue::from_str("name"))
+        .expect("flushed name")
+        .as_string()
+        .expect("string");
+    assert_eq!(name, "early_event");
+
+    reset_umami_global(&window);
+}

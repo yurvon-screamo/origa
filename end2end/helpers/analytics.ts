@@ -1,5 +1,24 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import {
+  notifyWaiters,
+  SAMPLER_INIT,
+  waitForEventImpl,
+  type UmamiWaiter,
+} from "./umami-wait.ts";
+
+export {
+  formatUmamiDiagnostics,
+  pageDiagnostics,
+  samplerDocId,
+  UmamiWaitTimeoutError,
+} from "./umami-wait.ts";
+export type {
+  UmamiPageDiagnostics,
+  UmamiWaitOptions,
+  UmamiWaitSnapshot,
+} from "./umami-wait.ts";
+
 /**
  * CI-build analytics guard (ADR-054).
  *
@@ -50,11 +69,29 @@ export interface UmamiCapturedEvent {
   /** Event data property, when the tracker attached one. */
   locale?: string;
   device?: string;
+  /** Node-side arrival stamp (ms since epoch) taken in the route handler. */
+  arrivedAt: number;
 }
 
 /** Read handle for events captured by {@link collectUmamiEvents}. */
 export interface UmamiEventCollector {
   events: UmamiCapturedEvent[];
+  /**
+   * Event-driven wait (#2594 S0): resolves from the route handler the
+   * moment the named beacon is intercepted — already-arrived events
+   * resolve immediately. Rejects with {@link UmamiWaitTimeoutError};
+   * with `forensicMs > 0` the observation window extends past the main
+   * budget (outcome stays failure) to stamp late arrivals. The
+   * implementation lives in `umami-wait.ts`.
+   */
+  waitForEvent(
+    name: string,
+    options: import("./umami-wait.ts").UmamiWaitOptions,
+  ): Promise<UmamiCapturedEvent>;
+  /** Flusher console warns (`Umami: …`) seen on the page so far. */
+  flusherWarns: string[];
+  /** Failed tracker-related requests (`script.js`, `/api/send`). */
+  failedRequests: string[];
 }
 
 /**
@@ -64,13 +101,44 @@ export interface UmamiEventCollector {
  * via `sendBeacon`, so the body arrives with a text/plain content-type and
  * must be parsed from `postData()`.
  *
- * Callers poll {@link UmamiEventCollector.events} — beacons land
- * asynchronously after the triggering action.
+ * Callers wait event-driven via {@link UmamiEventCollector.waitForEvent}
+ * — beacons land asynchronously after the triggering action. Alongside
+ * the route, the collector installs the page sampler and the
+ * console/requestfailed listeners whose state feeds
+ * `pageDiagnostics` (all in `umami-wait.ts`).
  */
 export async function collectUmamiEvents(
   page: Page,
 ): Promise<UmamiEventCollector> {
-  const collector: UmamiEventCollector = { events: [] };
+  const waiters = new Set<UmamiWaiter>();
+  const collector: UmamiEventCollector = {
+    events: [],
+    flusherWarns: [],
+    failedRequests: [],
+    waitForEvent(name, options) {
+      return waitForEventImpl(collector.events, waiters, name, options);
+    },
+  };
+  const record = (event: UmamiCapturedEvent): void => {
+    collector.events.push(event);
+    notifyWaiters(waiters, event);
+  };
+  page.on("console", (message) => {
+    const text = message.text();
+    // `includes`, not `startsWith`: tracing-wasm warns carry a level/
+    // target prefix before the `Umami:` text, and those drops are
+    // exactly the forensics this list exists for (uwuwu#2594).
+    if (text.includes("Umami:")) collector.flusherWarns.push(text);
+  });
+  page.on("requestfailed", (request) => {
+    const url = request.url();
+    if (url.includes("/script.js") || url.includes("/api/send")) {
+      collector.failedRequests.push(
+        `${url} :: ${request.failure()?.errorText ?? "failed"}`,
+      );
+    }
+  });
+  await page.addInitScript(SAMPLER_INIT);
   await page.route("**/api/send", async (route) => {
     const request = route.request();
     if (request.method() === "POST") {
@@ -81,10 +149,11 @@ export async function collectUmamiEvents(
             payload?: { name?: string; data?: Record<string, unknown> };
           };
           if (parsed.payload?.name) {
-            collector.events.push({
+            record({
               name: parsed.payload.name,
               locale: parsed.payload.data?.locale as string | undefined,
               device: parsed.payload.data?.device as string | undefined,
+              arrivedAt: Date.now(),
             });
           }
         } catch {

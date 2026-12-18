@@ -8,8 +8,8 @@
       "id": "app-store/ipad-words-ru",
       "store": "app-store",
       "file": "app-store/ipad-words--ru.png",
-      "sha256": "83b68e655cf14f16fd79c56acc07a516564a23d7c9d7d2a70e994dacfabbe28e",
-      "bytes": 480165,
+      "sha256": "d8e493c1218b3760b7d7cd5ac008dfb230273726cb694a10c3faea0c422288d5",
+      "bytes": 618154,
       "width": 1280,
       "height": 800,
       "frame": "words--words--desktop--ru-RU",
@@ -17,8 +17,8 @@
       "locale": "ru-RU",
       "channel": "app-store-ipad",
       "proof": "stamped",
-      "capturedAt": "2026-12-17T02:17:32.945Z",
-      "commit": "4393163a744de06c2b9f5579aab45b55ba4e154e"
+      "capturedAt": "2026-12-17T12:11:44.316Z",
+      "commit": "b1f1b55e1282eb6ae776ae2b459f733cdb6f9263"
     },
     {
       "id": "app-store/iphone-grammar-ru",
@@ -232,8 +232,8 @@
       "id": "rustore/onboarding-jlpt-ru",
       "store": "rustore",
       "file": "rustore/onboarding-jlpt--ru.png",
-      "sha256": "4852d8644e36755d3e8e1cd03e88e040ea4ddd58ab46467350a4a46afb88b322",
-      "bytes": 361286,
+      "sha256": "89e36af7a71dc0667df0f95c1e54a98a4cd2f0536c020f2fc8a7249acc07a21d",
+      "bytes": 361292,
       "width": 390,
       "height": 844,
       "frame": "onboarding-steps--step-jlpt--mobile--ru-RU",
@@ -241,8 +241,8 @@
       "locale": "ru-RU",
       "channel": null,
       "proof": "stamped",
-      "capturedAt": "2026-12-15T14:55:57.528Z",
-      "commit": "106c6c739db2e2ecc11f7922df74f3f2ab196344"
+      "capturedAt": "2026-12-17T12:13:38.901Z",
+      "commit": "b1f1b55e1282eb6ae776ae2b459f733cdb6f9263"
     },
     {
       "id": "rustore/phone-home-ru",
