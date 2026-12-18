@@ -73,7 +73,16 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     "title": "Форма обратной связи в уроке",
     "route": "/lesson",
     "locale": "ru-RU",
-    "preset": "due-corpus"
+    "preset": "due-corpus",
+    "lessonSeed": {
+      "seed": 8,
+      "expect": {
+        "kind": "normal",
+        "withinCards": 1,
+        "atCard": 1
+      },
+      "note": "seed 8 deals the Normal view on card 1 (kanji 験, exam) on desktop and mobile (measured, uwuwu#2747); the frames document that card and its report modal"
+    }
   },
   "grammar-detail": {
     "id": "grammar-detail",
