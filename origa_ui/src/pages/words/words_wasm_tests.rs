@@ -1228,10 +1228,13 @@ async fn word_detail_mounted_renders_action_bar_and_examples_after_resolve() {
 
     // Act: wait out the IDB / fetch round-trips on macrotasks — this
     // gate waits for completion, it does not race it.
+    // CardActionBar renders no element with the bare test id: it derives
+    // per-button ids from it. The favorite button is the observable proof
+    // that study_card resolved — it renders only inside the action bar.
     let actions_ready = wait_until(
         || {
             wrapper
-                .query_selector("[data-testid=\"word-detail-actions\"]")
+                .query_selector("[data-testid=\"word-detail-actions-favorite-btn\"]")
                 .ok()
                 .flatten()
                 .is_some()
