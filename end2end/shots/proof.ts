@@ -120,6 +120,74 @@ function normalizeFrame(
   };
 }
 
+function normalizeFrames(
+  entries: [string, unknown][],
+  legacy: {
+    captureCommit: string;
+    baseCommit: string;
+    capturedAt: string;
+  } | null,
+  path: string,
+): Record<string, FrameVerdict> {
+  const frames: Record<string, FrameVerdict> = {};
+  for (const [key, verdict] of entries) {
+    frames[key] = normalizeFrame(key, verdict, legacy, path);
+  }
+  return frames;
+}
+
+function parseSchema2(
+  value: Record<string, unknown>,
+  path: string,
+): StoreProof {
+  if (!isRecord(value.frames)) {
+    throw new Error(`invalid proof: ${path}`);
+  }
+  if (typeof value.capturedAt !== "string" || value.capturedAt === "") {
+    throw new Error(`invalid proof: ${path}`);
+  }
+  return {
+    schema: 2,
+    scope: value.scope as ProofScope,
+    capturedAt: value.capturedAt,
+    frames: normalizeFrames(Object.entries(value.frames), null, path),
+  };
+}
+
+function legacyTopOk(value: Record<string, unknown>): boolean {
+  if (typeof value.captureCommit !== "string") return false;
+  if (!COMMIT.test(value.captureCommit)) return false;
+  if (typeof value.baseCommit !== "string") return false;
+  if (!COMMIT.test(value.baseCommit)) return false;
+  if (typeof value.capturedAt !== "string") return false;
+  if (value.capturedAt === "") return false;
+  return isRecord(value.frames);
+}
+
+function parseSchema1(
+  value: Record<string, unknown>,
+  path: string,
+): StoreProof {
+  if (!legacyTopOk(value)) {
+    throw new Error(`invalid proof: ${path}`);
+  }
+  const legacy = value as unknown as LegacyStoreProof;
+  return {
+    schema: 2,
+    scope: legacy.scope,
+    capturedAt: legacy.capturedAt,
+    frames: normalizeFrames(
+      Object.entries(legacy.frames),
+      {
+        captureCommit: legacy.captureCommit,
+        baseCommit: legacy.baseCommit,
+        capturedAt: legacy.capturedAt,
+      },
+      path,
+    ),
+  };
+}
+
 /** Reads a proof file; a damaged proof is an error, never an empty verdict. */
 export async function readStoreProof(path: string): Promise<StoreProof | null> {
   let text: string;
@@ -136,57 +204,8 @@ export async function readStoreProof(path: string): Promise<StoreProof | null> {
   if (value.scope !== "full" && value.scope !== "partial") {
     throw new Error(`invalid proof: ${path}`);
   }
-  if (value.schema === 2) {
-    if (!isRecord(value.frames)) {
-      throw new Error(`invalid proof: ${path}`);
-    }
-    if (typeof value.capturedAt !== "string" || value.capturedAt === "") {
-      throw new Error(`invalid proof: ${path}`);
-    }
-    const frames: Record<string, FrameVerdict> = {};
-    for (const [key, verdict] of Object.entries(value.frames)) {
-      frames[key] = normalizeFrame(key, verdict, null, path);
-    }
-    return {
-      schema: 2,
-      scope: value.scope,
-      capturedAt: value.capturedAt,
-      frames,
-    };
-  }
-  if (value.schema === 1) {
-    const legacyOk =
-      typeof value.captureCommit === "string" &&
-      COMMIT.test(value.captureCommit) &&
-      typeof value.baseCommit === "string" &&
-      COMMIT.test(value.baseCommit) &&
-      typeof value.capturedAt === "string" &&
-      value.capturedAt !== "" &&
-      isRecord(value.frames);
-    if (!legacyOk) {
-      throw new Error(`invalid proof: ${path}`);
-    }
-    const legacy = value as unknown as LegacyStoreProof;
-    const frames: Record<string, FrameVerdict> = {};
-    for (const [key, verdict] of Object.entries(legacy.frames)) {
-      frames[key] = normalizeFrame(
-        key,
-        verdict,
-        {
-          captureCommit: legacy.captureCommit,
-          baseCommit: legacy.baseCommit,
-          capturedAt: legacy.capturedAt,
-        },
-        path,
-      );
-    }
-    return {
-      schema: 2,
-      scope: legacy.scope,
-      capturedAt: legacy.capturedAt,
-      frames,
-    };
-  }
+  if (value.schema === 2) return parseSchema2(value, path);
+  if (value.schema === 1) return parseSchema1(value, path);
   throw new Error(`invalid proof: ${path}`);
 }
 
