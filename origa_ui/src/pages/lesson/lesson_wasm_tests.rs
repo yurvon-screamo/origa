@@ -9225,49 +9225,8 @@ async fn translator_unmounted_before_spawn_poll_survives() {
 
 mod cascade_dispose_hunt {
     use super::*;
-    use std::cell::Cell;
+    use crate::test_support::{arm_task_panic_detector, assert_no_task_panic};
     use ulid::Ulid;
-    use wasm_bindgen::JsValue;
-
-    thread_local! {
-        static SEEN: Cell<bool> = const { Cell::new(false) };
-        static ARMED: Cell<bool> = const { Cell::new(false) };
-    }
-
-    async fn arm_detector() {
-        SEEN.with(|f| f.set(false));
-        if ARMED.with(Cell::get) {
-            return;
-        }
-        let install = || {
-            // Install the console hook first so the chain below keeps
-            // its pretty printing; calling set_once again later (e.g.
-            // from create_wrapper) must not wipe this detector.
-            console_error_panic_hook::set_once();
-            let previous = std::panic::take_hook();
-            std::panic::set_hook(Box::new(move |info| {
-                SEEN.with(|flag| flag.set(true));
-                previous(info);
-            }));
-        };
-        for _ in 0..50 {
-            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(install)).is_ok() {
-                ARMED.set(true);
-                return;
-            }
-            gloo_timers::future::TimeoutFuture::new(10).await;
-        }
-        web_sys::console::warn_1(&JsValue::from_str(
-            "cascade_hunt detector unarmed: foreign panic kept hook install failing",
-        ));
-    }
-
-    fn assert_clean(context: &str) {
-        assert!(
-            !SEEN.with(Cell::get),
-            "a panic escaped into a spawned task ({context})"
-        );
-    }
 
     fn press_key(key: &str) {
         let init = web_sys::KeyboardEventInit::new();
@@ -9284,10 +9243,16 @@ mod cascade_dispose_hunt {
 
     #[wasm_bindgen_test]
     async fn answer_rating_advance_dispose_survives_all_branches() {
-        arm_detector().await;
+        assert!(
+            arm_task_panic_detector().await,
+            "task-panic detector must arm"
+        );
 
         for branch in 0..8usize {
-            SEEN.with(|f| f.set(false));
+            assert!(
+                arm_task_panic_detector().await,
+                "task-panic detector must arm"
+            );
             let (set_state, get_state) =
                 shared_cell::<RwSignal<crate::pages::lesson::lesson_state::LessonState>>();
             let (set_completed, get_completed) = shared_cell::<RwSignal<bool>>();
@@ -9437,7 +9402,7 @@ mod cascade_dispose_hunt {
                 tick().await;
                 gloo_timers::future::TimeoutFuture::new(30).await;
             }
-            assert_clean(&format!("branch {branch} after advance"));
+            assert_no_task_panic(&format!("branch {branch} after advance"));
 
             // Page leave: dispose the whole container with whatever is
             // still pending, then let suspended tasks resume.
@@ -9446,7 +9411,7 @@ mod cascade_dispose_hunt {
                 tick().await;
                 gloo_timers::future::TimeoutFuture::new(30).await;
             }
-            assert_clean(&format!("branch {branch} after dispose"));
+            assert_no_task_panic(&format!("branch {branch} after dispose"));
         }
     }
 
@@ -9465,9 +9430,15 @@ mod cascade_dispose_hunt {
     /// the tokenizer/audio continuations still landing afterwards.
     #[wasm_bindgen_test]
     async fn phrase_dom_clicks_survive() {
-        arm_detector().await;
+        assert!(
+            arm_task_panic_detector().await,
+            "task-panic detector must arm"
+        );
         for variant in 0..3 {
-            SEEN.with(|f| f.set(false));
+            assert!(
+                arm_task_panic_detector().await,
+                "task-panic detector must arm"
+            );
             let (set_state, get_state) =
                 shared_cell::<RwSignal<crate::pages::lesson::lesson_state::LessonState>>();
             let wrapper = create_wrapper();
@@ -9592,13 +9563,13 @@ mod cascade_dispose_hunt {
                 tick().await;
                 gloo_timers::future::TimeoutFuture::new(50).await;
             }
-            assert_clean(&format!("phrase DOM variant {variant} after rating"));
+            assert_no_task_panic(&format!("phrase DOM variant {variant} after rating"));
             drop(handle);
             for _ in 0..20 {
                 tick().await;
                 gloo_timers::future::TimeoutFuture::new(50).await;
             }
-            assert_clean(&format!("phrase DOM variant {variant} after dispose"));
+            assert_no_task_panic(&format!("phrase DOM variant {variant} after dispose"));
         }
     }
 
@@ -9607,8 +9578,14 @@ mod cascade_dispose_hunt {
     /// disposing the card before those settle must not panic.
     #[wasm_bindgen_test]
     async fn phrase_card_answer_swap_dispose_survives() {
-        arm_detector().await;
-        SEEN.with(|f| f.set(false));
+        assert!(
+            arm_task_panic_detector().await,
+            "task-panic detector must arm"
+        );
+        assert!(
+            arm_task_panic_detector().await,
+            "task-panic detector must arm"
+        );
         let (set_show, get_show) = shared_cell::<RwSignal<bool>>();
         let wrapper = create_wrapper();
         let handle = crate::test_support::mount_disposable(&wrapper, move || {
@@ -9651,7 +9628,7 @@ mod cascade_dispose_hunt {
             tick().await;
             gloo_timers::future::TimeoutFuture::new(50).await;
         }
-        assert_clean("phrase card answer swap + dispose");
+        assert_no_task_panic("phrase card answer swap + dispose");
     }
 
     /// Direct QuizCardView: select (answer swap + option speech) with
@@ -9659,12 +9636,14 @@ mod cascade_dispose_hunt {
     /// still be pending.
     #[wasm_bindgen_test]
     async fn quiz_card_select_dispose_survives() {
-        arm_detector().await;
         assert!(
-            ARMED.with(Cell::get),
-            "panic detector must be armed for this test to be able to fail"
+            arm_task_panic_detector().await,
+            "task-panic detector must arm"
         );
-        SEEN.with(|f| f.set(false));
+        assert!(
+            arm_task_panic_detector().await,
+            "task-panic detector must arm"
+        );
         let (set_show, get_show) = shared_cell::<RwSignal<bool>>();
         let wrapper = create_wrapper();
         let handle = crate::test_support::mount_disposable(&wrapper, move || {
@@ -9699,6 +9678,6 @@ mod cascade_dispose_hunt {
             tick().await;
             gloo_timers::future::TimeoutFuture::new(50).await;
         }
-        assert_clean("quiz card select + dispose");
+        assert_no_task_panic("quiz card select + dispose");
     }
 }
