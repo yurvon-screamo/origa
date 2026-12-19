@@ -41,11 +41,16 @@ pub fn WordExampleLine(
     native_language: NativeLanguage,
 ) -> impl IntoView {
     let example: RwSignal<Option<WordExample>> = RwSignal::new(None);
+    // The load word travels into the detached spawn as an owned value:
+    // reading the StoredValue inside the task panics if the task's
+    // first poll lands after this component was disposed (uwuwu#2824
+    // first-poll class; reproduced in the unmount-before-poll test).
+    let word_for_load = word.clone();
     let word = StoredValue::new(word);
     let known = StoredValue::new(known_kanji);
     {
         spawn_local(async move {
-            let loaded: Vec<WordExample> = load_word_examples(word.get_value().as_str())
+            let loaded: Vec<WordExample> = load_word_examples(&word_for_load)
                 .await
                 .into_iter()
                 .flatten()
