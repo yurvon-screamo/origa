@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import {
@@ -61,18 +63,40 @@ test("a cold build tree only warns, naming the warm-up with the env pair", () =>
   assert.match(report.warnings[0], /trunk build/);
 });
 
-test("the N4 preset class is the pinned six by mechanism", () => {
-  assert.deepEqual(
-    [...N4_PRESET_IDS].sort(),
-    [
-      "due-corpus",
-      "due-hard-words",
-      "due-words",
-      "onboarded",
-      "onboarded-history",
-      "onboarding-summary",
-    ].sort(),
+test("the N4 preset class is re-derived from the preset call graph", () => {
+  // Mechanism, not a copied literal (origa#2808 round 2): a preset
+  // file whose body awaits the N4 onboarding path — directly
+  // (`onboarded`, `completeOnboardingToScoring`) or through the
+  // due-vocabulary seeders — belongs to the class. File basename is
+  // the preset id for every implementation file in this directory.
+  const presetsDir = join(import.meta.dirname, "presets");
+  const n4Call =
+    /\bawait\s+(?:onboarded|seedDueVocabulary|dueWords|completeOnboardingToScoring)\s*\(/;
+  const derived = readdirSync(presetsDir)
+    .filter(
+      (name) =>
+        name.endsWith(".ts") &&
+        !name.endsWith(".test.ts") &&
+        name !== "index.ts" &&
+        name !== "registry.ts",
+    )
+    .filter((name) =>
+      n4Call.test(readFileSync(join(presetsDir, name), "utf8")),
+    )
+    .map((name) => name.slice(0, -".ts".length))
+    .sort();
+
+  assert.deepEqual(derived, [...N4_PRESET_IDS].sort());
+});
+
+test("a build capture with the phrase-listen preset warns by name", () => {
+  const report = evaluatePreflight(
+    facts({ selectedPresets: ["phrase-listen"] }),
   );
+
+  assert.deepEqual(report.errors, []);
+  assert.equal(report.warnings.length, 1);
+  assert.match(report.warnings[0], /phrase-listen/);
 });
 
 test("a build capture with an N4 preset warns with the release-dist recipe", () => {

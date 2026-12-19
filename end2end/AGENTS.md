@@ -332,10 +332,11 @@ from the previous attempt — repeating over a live tree is forbidden
 debug artifacts) makes preflight warn with a warm-up command carrying
 the same env pair the webServer injects.
 
-**Debug-WASM preset captures (uwuwu#2808).** A build-mode capture
+**Debug-WASM preset captures (origa#2808).** A build-mode capture
 whose selected scenarios carry an N4-import preset (`onboarded`,
 `due-corpus`, `due-words`, `due-hard-words`, `onboarded-history`,
-`onboarding-summary` — `N4_PRESET_IDS` in `shots/presets/registry.ts`)
+`onboarding-summary`, `phrase-listen` — `N4_PRESET_IDS` in
+`shots/presets/registry.ts`)
 can hang for over an hour on the «сценарии» stage: the N4 import does
 not finish in a debug WASM (incident origa#2729, preset `due-corpus`).
 Preflight warns before the build, naming only the selected presets of
