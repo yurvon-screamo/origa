@@ -26,6 +26,8 @@ mod transcript_view;
 pub(crate) mod vocabulary_card_item;
 mod word_detail;
 #[cfg(all(target_arch = "wasm32", test))]
+mod word_detail_wasm_tests;
+#[cfg(all(target_arch = "wasm32", test))]
 mod words_wasm_tests;
 
 pub use content::WordsContent;
