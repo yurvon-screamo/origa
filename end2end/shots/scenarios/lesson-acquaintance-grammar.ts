@@ -196,9 +196,9 @@ async function waitForGrammarFrontReady(page: Page): Promise<void> {
   await expect(front.getByTestId("translator-dict-loading")).toHaveCount(0, {
     timeout: 45_000,
   });
-  await expect(
-    front.locator(".token-word, .token-plain").first(),
-  ).toBeVisible({ timeout: 30_000 });
+  await expect(front.locator(".token-word, .token-plain").first()).toBeVisible({
+    timeout: 30_000,
+  });
 }
 
 /** The test ids the page currently renders. */

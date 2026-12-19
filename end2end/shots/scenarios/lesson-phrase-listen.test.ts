@@ -604,7 +604,10 @@ test("the dictionary waits precede the answer frame: spinner budget, then tokens
     tokenWait > dictWait,
     "the token proof must follow the spinner wait",
   );
-  assert.ok(answerShot > tokenWait, "tokens must be proven before the answer frame");
+  assert.ok(
+    answerShot > tokenWait,
+    "tokens must be proven before the answer frame",
+  );
 });
 
 test("a dictionary spinner that never leaves fails loudly before the answer frame", async () => {

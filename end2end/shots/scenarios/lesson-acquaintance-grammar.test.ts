@@ -146,7 +146,9 @@ test("the dictionary gates precede both grammar frames, scoped to the front", as
 
   await lessonAcquaintanceGrammarScenario.run(context(), sink());
 
-  const answer = calls.indexOf("shot:grammar-answer:acquaintance-training:false");
+  const answer = calls.indexOf(
+    "shot:grammar-answer:acquaintance-training:false",
+  );
   const details = calls.indexOf(
     "shot:grammar-details:acquaintance-grammar-details:true",
   );
