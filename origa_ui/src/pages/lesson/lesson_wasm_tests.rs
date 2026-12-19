@@ -9,7 +9,7 @@ use std::collections::HashSet;
 
 use leptos::prelude::*;
 use leptos::task::tick;
-use wasm_bindgen::{JsCast, JsValue};
+use wasm_bindgen::JsCast;
 use wasm_bindgen_test::*;
 
 use super::answer_display::CardAnswerDisplay;
