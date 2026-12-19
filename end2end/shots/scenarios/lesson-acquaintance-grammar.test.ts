@@ -1,0 +1,240 @@
+import assert from "node:assert/strict";
+import { mock, test } from "node:test";
+
+import type { Page } from "@playwright/test";
+
+import type { ShotContext, ShotSink } from "../types.ts";
+
+/**
+ * The grammar training frames mount before the dictionary warms up:
+ * the front shows the "Загрузка словарей…" spinner (or its plain
+ * fallback) while the answer side is already revealed. The pinned
+ * behaviour: the scenario waits the spinner out inside
+ * `acquaintance-training-front` and insists on visible tokens there
+ * before each of the grammar frames — a frame taken after a blind
+ * pause proves the loading placeholder, not the screen (origa#2836,
+ * the remaining class of origa#2800).
+ */
+
+const calls: string[] = [];
+let spinnerGone = true;
+let tokensReady = true;
+/** «Дальше» кликнули раз: presentation loop ends, training is on screen. */
+let nextClicks = 0;
+
+function reset(flags: { spinnerGone?: boolean; tokensReady?: boolean }): void {
+  calls.length = 0;
+  spinnerGone = flags.spinnerGone ?? true;
+  tokensReady = flags.tokensReady ?? true;
+  nextClicks = 0;
+}
+
+mock.module("@playwright/test", {
+  namedExports: {
+    expect: (target: unknown, message?: string) => {
+      const label =
+        typeof target === "object" && target !== null && "label" in target
+          ? String((target as { label: string }).label)
+          : "";
+      return {
+        toBe: (expected: unknown): void => {
+          calls.push(`toBe:${String(target)}:${String(expected)}`);
+          assert.equal(target, expected, message);
+        },
+        toBeVisible: async (options: { timeout: number }): Promise<void> => {
+          calls.push(`visible:${label}:${options.timeout}`);
+          if (!tokensReady && label.includes(".token-")) {
+            throw new Error("the grammar front carries no tokens");
+          }
+        },
+        toHaveCount: async (
+          count: number,
+          options: { timeout: number },
+        ): Promise<void> => {
+          calls.push(`count:${label}:${count}:${options.timeout}`);
+          if (!spinnerGone && label.includes("translator-dict-loading")) {
+            throw new Error("the dictionary spinner is still up");
+          }
+        },
+      };
+    },
+  },
+});
+
+const { lessonAcquaintanceGrammarScenario } = await import(
+  "./lesson-acquaintance-grammar.ts"
+);
+
+function visible(label: string): boolean {
+  switch (label) {
+    case "id:acquaintance-training":
+      // Training takes over after the first «Дальше» click.
+      return nextClicks > 0;
+    case "id:acquaintance-grammar-slide":
+      return nextClicks === 0;
+    case "id:acquaintance-completed":
+      return false;
+    default:
+      return true;
+  }
+}
+
+function fakeLocator(label: string) {
+  return {
+    label,
+    first: () => {
+      calls.push(`first:${label}`);
+      return fakeLocator(label);
+    },
+    or: () => fakeLocator(label),
+    getByTestId: (id: string) => fakeLocator(`${label}>${id}`),
+    locator: (selector: string) => fakeLocator(`${label}>${selector}`),
+    waitFor: async (options: {
+      state: string;
+      timeout: number;
+    }): Promise<void> => {
+      calls.push(`wait:${label}:${options.state}:${options.timeout}`);
+    },
+    isVisible: async (): Promise<boolean> => visible(label),
+    click: async (): Promise<void> => {
+      calls.push(`click:${label}`);
+      if (label === "id:acquaintance-next-btn") nextClicks += 1;
+    },
+  };
+}
+
+function context(): ShotContext {
+  return {
+    page: {
+      url: () => "/lesson",
+      goto: async (route: string) => {
+        calls.push(`goto:${route}`);
+      },
+      evaluate: async () => [],
+      waitForTimeout: async (ms: number) => {
+        calls.push(`sleep:${ms}`);
+      },
+      getByTestId: (id: string) => fakeLocator(`id:${id}`),
+      locator: (selector: string) => fakeLocator(`css:${selector}`),
+    } as unknown as Page,
+    context: {} as ShotContext["context"],
+    baseURL: "http://localhost:1420",
+    locale: "ru-RU",
+    viewport: "desktop",
+  };
+}
+
+function sink(): ShotSink {
+  return {
+    shot: async (
+      name: string,
+      options: { marker: string; fullPage?: boolean },
+    ) => {
+      calls.push(`shot:${name}:${options.marker}:${options.fullPage ?? false}`);
+      return {} as ShotSink["entries"][number];
+    },
+    entries: [],
+  } as unknown as ShotSink;
+}
+
+const FRONT = "id:acquaintance-training-front";
+const SPINNER_GATE = `count:${FRONT}>translator-dict-loading:0:45000`;
+const TOKEN_GATE = `visible:${FRONT}>.token-word, .token-plain:30000`;
+
+test("the dictionary gates precede both grammar frames, scoped to the front", async () => {
+  reset({});
+
+  await lessonAcquaintanceGrammarScenario.run(context(), sink());
+
+  const answer = calls.indexOf(
+    "shot:grammar-answer:acquaintance-training:false",
+  );
+  const details = calls.indexOf(
+    "shot:grammar-details:acquaintance-grammar-details:true",
+  );
+  const spinners = calls
+    .map((call, index) => ({ call, index }))
+    .filter(({ call }) => call === SPINNER_GATE);
+  const tokens = calls
+    .map((call, index) => ({ call, index }))
+    .filter(({ call }) => call === TOKEN_GATE);
+
+  assert.ok(answer >= 0, "the grammar-answer frame is missing");
+  assert.ok(details > answer, "the grammar-details frame follows the answer");
+  assert.equal(
+    spinners.length,
+    2,
+    `the spinner gate runs before each frame: ${calls.join(", ")}`,
+  );
+  assert.equal(
+    tokens.length,
+    2,
+    `the token gate runs before each frame: ${calls.join(", ")}`,
+  );
+  assert.ok(
+    spinners[0].index < tokens[0].index,
+    "the token gate must follow the spinner gate",
+  );
+  assert.ok(
+    tokens[0].index < answer,
+    "tokens must be proven before the grammar-answer frame",
+  );
+  // The front anchor precedes the count gate: until the front mounts,
+  // the nested spinner locator matches nothing and `toHaveCount(0)`
+  // would pass vacuously without spending its budget.
+  const anchor = calls.indexOf(`visible:${FRONT}:30000`);
+  assert.ok(
+    anchor >= 0 && anchor < spinners[0].index,
+    "the front anchor must precede the spinner count gate",
+  );
+  assert.ok(
+    spinners[1].index > answer,
+    "the spinner gate repeats before the grammar-details frame",
+  );
+  assert.ok(
+    tokens[1].index < details,
+    "tokens must be proven before the grammar-details frame",
+  );
+  // No blind 700 ms pause remains anywhere: the training frames are
+  // gated on the dictionary, and the presentation slide is a
+  // synchronous MarkdownText render whose frame the sink marker
+  // already covers (origa#2836 round 2).
+  assert.equal(
+    calls.filter((call) => call === "sleep:700").length,
+    0,
+    `no blind settle pause may remain: ${calls.join(", ")}`,
+  );
+});
+
+test("a stuck dictionary spinner fails the run without the training frames", async () => {
+  reset({ spinnerGone: false });
+
+  await assert.rejects(
+    lessonAcquaintanceGrammarScenario.run(context(), sink()),
+    /dictionary spinner is still up/,
+  );
+
+  assert.deepEqual(
+    calls.filter((call) => call.startsWith("shot:")),
+    ["shot:grammar-presentation:acquaintance-view:true"],
+    "no training frame may be written while the spinner is up",
+  );
+});
+
+test("a plain-text fallback fails the token gate without the training frames", async () => {
+  // The spinner gate alone passes on the plain fallback (the product
+  // budget expired into plain text): the positive token proof is what
+  // keeps the frames honest.
+  reset({ tokensReady: false });
+
+  await assert.rejects(
+    lessonAcquaintanceGrammarScenario.run(context(), sink()),
+    /carries no tokens/,
+  );
+
+  assert.deepEqual(
+    calls.filter((call) => call.startsWith("shot:")),
+    ["shot:grammar-presentation:acquaintance-view:true"],
+    "no training frame may be written for a front without tokens",
+  );
+});
