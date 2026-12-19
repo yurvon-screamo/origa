@@ -7,10 +7,10 @@ import { presetsOfScenarios } from "./selected-presets.ts";
 test("scenario ids resolve to their inventory presets, deduplicated", () => {
   const descriptors = listDescriptors();
 
-  assert.deepEqual(
-    presetsOfScenarios(descriptors, ["feedback-form", "home"]),
-    ["due-corpus", descriptors.find((d) => d.id === "home")?.preset],
-  );
+  assert.deepEqual(presetsOfScenarios(descriptors, ["feedback-form", "home"]), [
+    "due-corpus",
+    descriptors.find((d) => d.id === "home")?.preset,
+  ]);
   assert.deepEqual(
     presetsOfScenarios(descriptors, ["feedback-form", "feedback-form"]),
     ["due-corpus"],

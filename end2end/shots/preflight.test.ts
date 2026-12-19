@@ -80,9 +80,7 @@ test("the N4 preset class is re-derived from the preset call graph", () => {
         name !== "index.ts" &&
         name !== "registry.ts",
     )
-    .filter((name) =>
-      n4Call.test(readFileSync(join(presetsDir, name), "utf8")),
-    )
+    .filter((name) => n4Call.test(readFileSync(join(presetsDir, name), "utf8")))
     .map((name) => name.slice(0, -".ts".length))
     .sort();
 
