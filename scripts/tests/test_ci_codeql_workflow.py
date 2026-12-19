@@ -15,9 +15,11 @@ these pins read ``.github/workflows/codeql.yml`` and assert:
 4. the analyze step keeps ``category: /language:<lang>`` so per-language
    alert history does not split;
 5. the CodeQL actions stay pinned by commit SHA, the job keeps
-   ``security-events: write`` to upload SARIF and a bounded timeout, while
-   ``concurrency`` does not cancel an in-flight analysis;
-6. no other workflow under ``.github/workflows/`` invokes
+   ``security-events: write`` to upload SARIF and a bounded timeout, no
+   explicit ``autobuild`` step runs, while ``concurrency`` does not cancel
+   an in-flight analysis;
+6. no other workflow under ``.github/workflows/`` (``*.yml`` or
+   ``*.yaml``; an unparseable file fails closed) invokes
    ``github/codeql-action`` — a second workflow (or reusable file called
    from ci.yml) would reintroduce per-PR analyses around the single-file pin.
 
@@ -53,7 +55,7 @@ COMPILED_LANGUAGES = frozenset({"rust", "c-cpp"})
 EXPECTED_TIMEOUT_MINUTES = 60
 CODEQL_ACTION_PREFIX = "github/codeql-action/"
 SHA_PIN_RE = re.compile(r"^[0-9a-f]{40}$")
-JOB_KEY_RE = re.compile(r"    [A-Za-z0-9_-]+:\n(?=        name: Analyze )")
+JOB_KEY_RE = re.compile(r"^jobs:\n    [A-Za-z0-9_-]+:\n", re.M)
 INIT_SHA_RE = re.compile(r"github/codeql-action/init@[0-9a-f]{40}")
 ANALYZE_SHA_RE = re.compile(r"github/codeql-action/analyze@[0-9a-f]{40}")
 
@@ -78,10 +80,14 @@ def _trigger_violations(doc: dict) -> list[str]:
     if not isinstance(triggers, dict):
         if triggers is None:
             return ["triggers: `on:` block is missing"]
+        detail = (
+            " — list form cannot be audited as schedule-only"
+            if isinstance(triggers, list)
+            else ""
+        )
         return [
             "triggers: `on:` block must be a mapping, found "
-            f"{type(triggers).__name__} — list form cannot be audited as "
-            "schedule-only"
+            f"{type(triggers).__name__}{detail}"
         ]
     violations: list[str] = []
     extra = sorted(str(name) for name in triggers if name not in ALLOWED_TRIGGERS)
@@ -190,6 +196,14 @@ def _step_violations(job: dict) -> list[str]:
                     f"github/codeql-action/{action}: `with.{key}` drifted: "
                     f"{step_with.get(key)!r} != {value!r}"
                 )
+    for step in steps:
+        if not isinstance(step, dict):
+            continue
+        if str(step.get("uses", "")).startswith(f"{CODEQL_ACTION_PREFIX}autobuild"):
+            violations.append(
+                "github/codeql-action/autobuild: explicit autobuild step must "
+                "not be present — compiled languages stay on build-mode: none"
+            )
     return violations
 
 
@@ -399,6 +413,15 @@ MUTATIONS = [
         id="timeout-drift",
     ),
     pytest.param(
+        "        steps:\n            - name: Checkout repository\n",
+        "        steps:\n"
+        "            - name: Autobuild\n"
+        "              uses: github/codeql-action/autobuild@v4\n\n"
+        "            - name: Checkout repository\n",
+        "github/codeql-action/autobuild: explicit autobuild step must not",
+        id="autobuild-step",
+    ),
+    pytest.param(
         "    cancel-in-progress: false",
         "    cancel-in-progress: true",
         "concurrency: cancel-in-progress must stay off",
@@ -422,25 +445,55 @@ def test_contract_drift_is_flagged(tmp_path, old, new, expected):
     assert any(expected in violation for violation in violations), violations
 
 
-def test_second_codeql_workflow_is_flagged(tmp_path):
+@pytest.mark.parametrize("filename", ["codeql-pr.yml", "codeql-pr.yaml"])
+def test_second_codeql_workflow_is_flagged(tmp_path, filename):
     """A second workflow using CodeQL steps is caught by the directory scan."""
     workflows = tmp_path / ".github" / "workflows"
     workflows.mkdir(parents=True)
     text = CODEQL_FILE.read_text(encoding="utf-8")
     (workflows / "codeql.yml").write_text(text, encoding="utf-8")
-    (workflows / "codeql-pr.yml").write_text(text, encoding="utf-8")
+    (workflows / filename).write_text(text, encoding="utf-8")
 
     violations = foreign_codeql_violations(workflows)
 
     assert len(violations) == 1, violations
     assert violations[0].startswith(
-        "codeql-pr.yml: github/codeql-action is only allowed in codeql.yml"
+        f"{filename}: github/codeql-action is only allowed in codeql.yml"
     ), violations[0]
+
+
+def test_broken_foreign_workflow_is_flagged(tmp_path):
+    """An unparseable foreign workflow fails closed instead of being skipped."""
+    workflows = tmp_path / ".github" / "workflows"
+    workflows.mkdir(parents=True)
+    (workflows / "broken.yml").write_text("on: [\n", encoding="utf-8")
+
+    violations = foreign_codeql_violations(workflows)
+
+    assert len(violations) == 1, violations
+    assert violations[0].startswith("broken.yml: unparseable YAML"), violations[0]
+
+
+def test_scalar_on_form_message_targets_only_its_type(tmp_path):
+    """A scalar trigger form (e.g. `on: push`) is not mislabelled as list."""
+    mutated = _mutated_copy(
+        tmp_path,
+        "on:\n"
+        "    schedule:\n"
+        '        - cron: "42 5 * * 2"\n'
+        '        - cron: "42 5 * * 5"\n'
+        "    workflow_dispatch:\n",
+        "on: push\n",
+    )
+
+    assert workflow_violations(mutated) == [
+        "triggers: `on:` block must be a mapping, found str"
+    ]
 
 
 def test_renamed_codeql_job_is_not_flagged(tmp_path):
     """The job id is not the contract: selection is by github/codeql-action steps."""
-    mutated = _mutated_copy(tmp_path, JOB_KEY_RE, "    codeql-analyze:\n")
+    mutated = _mutated_copy(tmp_path, JOB_KEY_RE, "jobs:\n    codeql-analyze:\n")
 
     assert workflow_violations(mutated) == []
 
