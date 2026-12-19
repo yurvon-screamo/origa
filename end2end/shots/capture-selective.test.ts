@@ -12,7 +12,7 @@ import {
   stampProof,
   type ShotEntry,
 } from "./manifest.ts";
-import { readStoreProof, writeStoreProof } from "./proof.ts";
+import { readStoreProof } from "./proof.ts";
 import {
   documentationDir,
   dropPublishedLinksFromInventory,
@@ -74,14 +74,22 @@ test("a conflicting proof verdict is refused before any write", async () => {
     await writeFile(join(frameDir, `${key}.png`), baseline);
     git("add", "end2end");
     git("commit", "-q", "-m", "base");
-    await writeStoreProof(join(root, proofPath), {
-      schema: 1,
-      scope: "full",
-      captureCommit: CAPTURE,
-      baseCommit: git("rev-parse", "HEAD"),
-      capturedAt: "2026-12-10T00:00:00.000Z",
-      frames: { [key]: { changed: false, pixelDigest: "f".repeat(64) } },
+    // A legacy schema 1 file on disk: the reader normalizes it, then the
+    // conflicting incoming verdict on the same base must be refused.
+    await mkdir(join(root, "docs/store-screenshots/proofs"), {
+      recursive: true,
     });
+    await writeFile(
+      join(root, proofPath),
+      `${JSON.stringify({
+        schema: 1,
+        scope: "full",
+        captureCommit: CAPTURE,
+        baseCommit: git("rev-parse", "HEAD"),
+        capturedAt: "2026-12-10T00:00:00.000Z",
+        frames: { [key]: { changed: false, pixelDigest: "f".repeat(64) } },
+      })}\n`,
+    );
     const file = join(out, "frame.png");
     await writeFile(
       file,
@@ -237,15 +245,19 @@ test("capture against a base rewrites only the changed frame and proof", async (
 
     const proof = await readStoreProof(join(root, proofPath));
     assert.equal(proof?.scope, "full");
-    assert.equal(proof?.baseCommit, baseCommit);
-    assert.equal(proof?.captureCommit, CAPTURE);
-    assert.deepEqual(proof?.frames, {
-      [key]: { changed: false, pixelDigest: pixelDigest(same) },
-      "home--changed--desktop--ru-RU": {
-        changed: true,
-        pixelDigest: pixelDigest(different),
-      },
-    });
+    assert.equal(proof?.schema, 2);
+    const sameVerdict = proof?.frames[key];
+    assert.equal(sameVerdict?.changed, false);
+    assert.equal(sameVerdict?.pixelDigest, pixelDigest(same));
+    assert.equal(sameVerdict?.basePixelDigest, pixelDigest(same));
+    assert.equal(sameVerdict?.captureCommit, CAPTURE);
+    assert.equal(sameVerdict?.baseCommit, baseCommit);
+    assert.equal(typeof sameVerdict?.capturedAt, "string");
+    const changedVerdict = proof?.frames["home--changed--desktop--ru-RU"];
+    assert.equal(changedVerdict?.changed, true);
+    assert.equal(changedVerdict?.pixelDigest, pixelDigest(different));
+    assert.equal(changedVerdict?.captureCommit, CAPTURE);
+    assert.equal(changedVerdict?.baseCommit, baseCommit);
   } finally {
     await rm(root, { recursive: true, force: true });
     await rm(out, { recursive: true, force: true });

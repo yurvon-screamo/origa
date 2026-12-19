@@ -10,47 +10,71 @@ import {
   readStoreProof,
   staleProofReason,
   writeStoreProof,
+  type FrameVerdict,
   type StoreProof,
 } from "./proof.ts";
 
-function proof(frames: StoreProof["frames"] = {}): StoreProof {
+function verdict(overrides: Partial<FrameVerdict> = {}): FrameVerdict {
   return {
-    schema: 1,
-    scope: "full",
+    changed: false,
+    pixelDigest: "c".repeat(64),
+    basePixelDigest: "d".repeat(64),
     captureCommit: "a".repeat(40),
     baseCommit: "b".repeat(40),
+    capturedAt: "2026-12-09T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+function proof(frames: StoreProof["frames"] = {}): StoreProof {
+  return {
+    schema: 2,
+    scope: "full",
     capturedAt: "2026-12-09T00:00:00.000Z",
     frames,
   };
 }
 
+const KEY = proofFrameKey({
+  scenario: "home",
+  screen: "home",
+  viewport: "desktop",
+  locale: "ru-RU",
+});
+
 test("a written proof round-trips through the reader", async () => {
   const dir = await mkdtemp(join(tmpdir(), "proof-rw-"));
   const path = join(dir, "issue-2182.json");
-  const verdict = { changed: true, pixelDigest: "c".repeat(64) };
   try {
-    await writeStoreProof(
-      path,
-      proof({
-        [proofFrameKey({
-          scenario: "home",
-          screen: "home",
-          viewport: "desktop",
-          locale: "ru-RU",
-        })]: verdict,
-      }),
-    );
+    await writeStoreProof(path, proof({ [KEY]: verdict() }));
     assert.deepEqual(
       await readStoreProof(path),
-      proof({
-        [proofFrameKey({
-          scenario: "home",
-          screen: "home",
-          viewport: "desktop",
-          locale: "ru-RU",
-        })]: verdict,
-      }),
+      proof({ [KEY]: verdict() }),
     );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a legacy schema 1 proof normalizes to per-frame verdicts", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "proof-legacy-"));
+  const path = join(dir, "issue-2182.json");
+  try {
+    await writeFile(
+      path,
+      `${JSON.stringify({
+        schema: 1,
+        scope: "partial",
+        captureCommit: "a".repeat(40),
+        baseCommit: "b".repeat(40),
+        capturedAt: "2026-12-09T00:00:00.000Z",
+        frames: { [KEY]: { changed: true, pixelDigest: "c".repeat(64) } },
+      })}\n`,
+    );
+    const normalized = await readStoreProof(path);
+    assert.equal(normalized?.schema, 2);
+    assert.equal(normalized?.scope, "partial");
+    assert.deepEqual(normalized?.frames[KEY], verdict({ changed: true, basePixelDigest: "" }));
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -62,29 +86,24 @@ test("a damaged proof is an error, not an empty verdict", async () => {
   try {
     await writeFile(path, JSON.stringify({ ...proof(), scope: "wrong" }));
     await assert.rejects(readStoreProof(path), /invalid proof/);
+    await writeFile(
+      path,
+      JSON.stringify(proof({ [KEY]: { ...verdict(), basePixelDigest: "short" } })),
+    );
+    await assert.rejects(readStoreProof(path), /invalid proof frame/);
     assert.equal(await readStoreProof(join(dir, "absent.json")), null);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
 });
 
-test("the same frame in two runs must carry the same verdict", () => {
-  const key = proofFrameKey({
-    scenario: "home",
-    screen: "home",
-    viewport: "desktop",
-    locale: "ru-RU",
-  });
-  const first = proof({
-    [key]: { changed: false, pixelDigest: "c".repeat(64) },
-  });
-  const second = proof({
-    [key]: { changed: false, pixelDigest: "c".repeat(64) },
-  });
+test("the same frame in two runs must carry the same verdict on one base", () => {
+  const first = proof({ [KEY]: verdict() });
+  const second = proof({ [KEY]: verdict() });
   const merged = mergeProof(first, second);
   assert.deepEqual(merged.frames, first.frames);
   const conflicting = proof({
-    [key]: { changed: true, pixelDigest: "d".repeat(64) },
+    [KEY]: verdict({ changed: true, pixelDigest: "d".repeat(64) }),
   });
   assert.throws(
     () => mergeProof(first, conflicting),
@@ -92,32 +111,39 @@ test("the same frame in two runs must carry the same verdict", () => {
   );
 });
 
-test("a stale proof is detected by capture, base and scope", () => {
+test("a verdict from a newer base replaces the older anchor for its frame", () => {
+  const older = proof({ [KEY]: verdict() });
+  const newer = proof({
+    [KEY]: verdict({
+      changed: true,
+      pixelDigest: "e".repeat(64),
+      baseCommit: "f".repeat(40),
+      captureCommit: "1".repeat(40),
+      capturedAt: "2026-12-10T00:00:00.000Z",
+    }),
+  });
+  const merged = mergeProof(older, newer);
+  assert.deepEqual(merged.frames[KEY], newer.frames[KEY]);
+  assert.equal(merged.capturedAt, "2026-12-10T00:00:00.000Z");
+});
+
+test("only a scope change makes a proof stale", () => {
   const base = proof();
   assert.equal(
-    staleProofReason(null, base.captureCommit, base.baseCommit, "full"),
+    staleProofReason(null, "d".repeat(40), "e".repeat(40), "full"),
     null,
   );
   assert.equal(
-    staleProofReason(base, base.captureCommit, base.baseCommit, "full"),
+    staleProofReason(base, "d".repeat(40), "e".repeat(40), "full"),
     null,
   );
   assert.match(
-    staleProofReason(base, "d".repeat(40), base.baseCommit, "full") ?? "",
-    /another capture, base or scope/,
-  );
-  assert.match(
-    staleProofReason(base, base.captureCommit, "e".repeat(40), "full") ?? "",
-    /another capture, base or scope/,
-  );
-  assert.match(
-    staleProofReason(base, base.captureCommit, base.baseCommit, "partial") ??
-      "",
-    /another capture, base or scope/,
+    staleProofReason(base, base.frames[KEY]?.captureCommit ?? "", "", "partial") ?? "",
+    /another scope/,
   );
 });
 
-test("runs from different checkouts cannot be merged", () => {
-  const other = { ...proof(), baseCommit: "e".repeat(40) };
-  assert.throws(() => mergeProof(proof(), other), /disagree/);
+test("runs with different scopes cannot be merged", () => {
+  const other = { ...proof(), scope: "partial" as const };
+  assert.throws(() => mergeProof(proof(), other), /disagree on scope/);
 });

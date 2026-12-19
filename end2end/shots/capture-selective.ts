@@ -12,7 +12,7 @@ import {
   parseInventoryToml,
   serializeInventoryToml,
 } from "./inventory-toml.ts";
-import { pixelDigest, type ShotEntry } from "./manifest.ts";
+import { pixelDigest, sha256Hex, type ShotEntry } from "./manifest.ts";
 import {
   mergeProof,
   proofFrameKey,
@@ -288,6 +288,30 @@ async function assertProofInventoryStable(
   await assertProjectionSync(options, tomlText);
 }
 
+/**
+ * Fills `basePixelDigest` of verdicts normalized from a schema 1 proof:
+ * the reader cannot see the base tree, this capture can. A frame absent
+ * at its base digests as empty bytes, matching the Python gate.
+ */
+async function resolveLegacyBaseDigests(
+  repoRoot: string,
+  proof: StoreProof | null,
+): Promise<void> {
+  if (proof === null) return;
+  const byRef = new Map<string, Map<string, string>>();
+  for (const [key, verdict] of Object.entries(proof.frames)) {
+    if (verdict.basePixelDigest !== "") continue;
+    let paths = byRef.get(verdict.baseCommit);
+    if (paths === undefined) {
+      paths = baseFramePaths(repoRoot, verdict.baseCommit);
+      byRef.set(verdict.baseCommit, paths);
+    }
+    const base = baseFrame(repoRoot, verdict.baseCommit, key, paths);
+    verdict.basePixelDigest =
+      base === null ? sha256Hex(Buffer.alloc(0)) : pixelDigest(base);
+  }
+}
+
 export async function applySelectiveCapture(
   options: SelectiveCaptureOptions,
 ): Promise<SelectiveCaptureResult> {
@@ -302,6 +326,7 @@ export async function applySelectiveCapture(
   const docDir = documentationDir(options.repoRoot);
   const basePaths = baseFramePaths(options.repoRoot, options.baseRef);
 
+  const runCapturedAt = new Date().toISOString();
   const verdicts: StoreProof["frames"] = {};
   const changed: string[] = [];
   const unchanged: string[] = [];
@@ -312,7 +337,14 @@ export async function applySelectiveCapture(
     const base = baseFrame(options.repoRoot, options.baseRef, key, basePaths);
     const digest = pixelDigest(current);
     const isChanged = base === null || pixelDigest(base) !== digest;
-    verdicts[key] = { changed: isChanged, pixelDigest: digest };
+    verdicts[key] = {
+      changed: isChanged,
+      pixelDigest: digest,
+      basePixelDigest: base === null ? sha256Hex(Buffer.alloc(0)) : pixelDigest(base),
+      captureCommit: options.captureCommit,
+      baseCommit: options.baseCommit,
+      capturedAt: runCapturedAt,
+    };
     sources.set(key, { entry, png: current });
     if (isChanged) changed.push(key);
     else unchanged.push(key);
@@ -323,12 +355,11 @@ export async function applySelectiveCapture(
   const previous = await readStoreProof(
     join(options.repoRoot, options.proofPath),
   );
+  await resolveLegacyBaseDigests(options.repoRoot, previous);
   const incoming: StoreProof = {
-    schema: 1,
+    schema: 2,
     scope: options.scope,
-    captureCommit: options.captureCommit,
-    baseCommit: options.baseCommit,
-    capturedAt: previous?.capturedAt ?? new Date().toISOString(),
+    capturedAt: runCapturedAt,
     frames: verdicts,
   };
   const proof = mergeProof(previous, incoming);

@@ -1,0 +1,16 @@
+{
+  "id": "google-play/feature-grammar-ru",
+  "store": "google-play",
+  "file": "google-play/feature-grammar--ru.png",
+  "sha256": "772ff9b0f0390b3d7d3a2d8244922d3314b846a0ad67a0611d3ed9c963056aab",
+  "bytes": 539154,
+  "width": 1280,
+  "height": 800,
+  "frame": "grammar-page--grid-full--desktop--ru-RU",
+  "viewport": "desktop",
+  "locale": "ru-RU",
+  "channel": "play",
+  "proof": "stamped",
+  "capturedAt": "2026-12-17T02:18:00.431Z",
+  "commit": "4393163a744de06c2b9f5579aab45b55ba4e154e"
+}

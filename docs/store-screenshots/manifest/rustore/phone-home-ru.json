@@ -1,0 +1,16 @@
+{
+  "id": "rustore/phone-home-ru",
+  "store": "rustore",
+  "file": "rustore/phone-home--ru.png",
+  "sha256": "17b33d458ccc29247b72632bc8918018ee38c05298a012b538a02af347ef9d04",
+  "bytes": 192541,
+  "width": 390,
+  "height": 844,
+  "frame": "home--home--mobile--ru-RU",
+  "viewport": "mobile",
+  "locale": "ru-RU",
+  "channel": null,
+  "proof": "stamped",
+  "capturedAt": "2026-12-18T15:07:25.699Z",
+  "commit": "0e99a86752798d15b484face0fb326808e27a262"
+}
