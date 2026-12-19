@@ -9348,9 +9348,11 @@ mod cascade_dispose_hunt {
             let wanted = branch;
             let handle = mount_with_router_and_stores(&wrapper, None, move || {
                 let i18n = crate::i18n::use_i18n();
-                let writing_marker =
-                    crate::i18n::td_string!(i18n.get_locale_untracked(), lesson.writing_card_kanji_only)
-                        .to_string();
+                let writing_marker = crate::i18n::td_string!(
+                    i18n.get_locale_untracked(),
+                    lesson.writing_card_kanji_only
+                )
+                .to_string();
                 let cards = all_branch_cards(&writing_marker);
                 let (card, _marker, answer_only, drive) = &cards[wanted];
                 set_answer_only.set(Some(*answer_only));
@@ -9376,13 +9378,14 @@ mod cascade_dispose_hunt {
                 state.core_count = 2;
                 let lesson_state = RwSignal::new(state);
                 let pitch_ready = RwSignal::new(true);
-                let audio_mode_active = crate::pages::lesson::lesson_state::create_audio_mode_active(
-                    lesson_state,
-                    RwSignal::new(0),
-                    RwSignal::new(false),
-                    pitch_ready,
-                    RwSignal::new(origa::domain::NativeLanguage::Russian),
-                );
+                let audio_mode_active =
+                    crate::pages::lesson::lesson_state::create_audio_mode_active(
+                        lesson_state,
+                        RwSignal::new(0),
+                        RwSignal::new(false),
+                        pitch_ready,
+                        RwSignal::new(origa::domain::NativeLanguage::Russian),
+                    );
                 let mut ctx = lesson_context();
                 ctx.lesson_state = lesson_state;
                 let is_completed = RwSignal::new(false);
@@ -9464,10 +9467,7 @@ mod cascade_dispose_hunt {
             // Production advance: the rating/next continuation runs
             // from its spawn_local after the repository round-trip.
             let advanced = wait_until(
-                || {
-                    lesson_state.get_untracked().current_index == 1
-                        || is_completed.get_untracked()
-                },
+                || lesson_state.get_untracked().current_index == 1 || is_completed.get_untracked(),
                 100,
                 30,
             )
@@ -9527,7 +9527,9 @@ mod cascade_dispose_hunt {
                 let phrase = origa::domain::LessonCard::new(
                     Ulid::new(),
                     origa::domain::LessonCardView::PhraseListen {
-                        card: origa::domain::Card::Phrase(origa::domain::PhraseCard::new(Ulid::new())),
+                        card: origa::domain::Card::Phrase(origa::domain::PhraseCard::new(
+                            Ulid::new(),
+                        )),
                         audio_file: "phrases/audio/none.opus".to_string(),
                         options: vec![
                             origa::domain::QuizOption::new("答え".to_string(), true, None),
@@ -9552,13 +9554,14 @@ mod cascade_dispose_hunt {
                 state.core_count = 2;
                 let lesson_state = RwSignal::new(state);
                 let pitch_ready = RwSignal::new(true);
-                let audio_mode_active = crate::pages::lesson::lesson_state::create_audio_mode_active(
-                    lesson_state,
-                    RwSignal::new(0),
-                    RwSignal::new(false),
-                    pitch_ready,
-                    RwSignal::new(origa::domain::NativeLanguage::Russian),
-                );
+                let audio_mode_active =
+                    crate::pages::lesson::lesson_state::create_audio_mode_active(
+                        lesson_state,
+                        RwSignal::new(0),
+                        RwSignal::new(false),
+                        pitch_ready,
+                        RwSignal::new(origa::domain::NativeLanguage::Russian),
+                    );
                 let mut ctx = lesson_context();
                 ctx.lesson_state = lesson_state;
                 ctx.audio_mode_active = audio_mode_active;
