@@ -30,6 +30,7 @@ import {
 import { assertCaptureFlags } from "./shots-flags.ts";
 import { localProofContext, runCoverage, runStore } from "./shots-commands.ts";
 import { listDescriptors } from "../shots/inventory.generated.ts";
+import { presetsOfScenarios } from "../shots/selected-presets.ts";
 import {
   APP_PORT,
   SERVE_MODE,
@@ -451,7 +452,12 @@ async function captureCommand(options: Options): Promise<number> {
   const cdnSource = resolveCdnSource();
   const appBaseUrl =
     options.baseUrl ?? process.env.E2E_APP_BASE_URL ?? DEFAULT_APP_BASE_URL;
+  const selectedPresets = presetsOfScenarios(
+    listDescriptors(),
+    options.scenario,
+  );
   const report = await runPreflight({
+    selectedPresets,
     serveMode: SERVE_MODE,
     end2endRoot,
     repoRoot,

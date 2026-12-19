@@ -11,10 +11,14 @@ import {
   LOCAL_CDN_PORT,
   TRAILBASE_BASE_URL,
   TRAILBASE_PORT,
+  derivedE2ePorts,
+  formatE2ePortEnv,
   type CdnSource,
+  type E2ePorts,
   type ServeMode,
 } from "./config.ts";
 import { listOllamaModels } from "./examiner/d3.ts";
+import { N4_PRESET_IDS, type PresetId } from "./presets/registry.ts";
 import {
   hasAwsProfile,
   inspectFonts,
@@ -41,6 +45,10 @@ export interface PreflightFacts {
   bakedChunks: string[] | null;
   /** No wasm32 debug artifacts — the first capture pays the full build. */
   coldBuild: boolean;
+  /** Presets of the scenarios this run selected, from the inventory. */
+  selectedPresets: readonly PresetId[];
+  /** Derived port trio of this checkout — CI/override-independent. */
+  derivedPorts: E2ePorts;
   /** TrailBase endpoint declared by the harness ports. */
   expectedTrailbaseUrl: string;
   corpusProbe: CorpusProbe | null;
@@ -70,6 +78,8 @@ export interface PreflightReport {
 }
 
 export interface PreflightOptions {
+  /** Presets of the scenarios the run selected (`--scenario` ids). */
+  selectedPresets?: readonly PresetId[];
   serveMode: ServeMode;
   end2endRoot: string;
   repoRoot: string;
@@ -97,6 +107,7 @@ export function evaluatePreflight(facts: PreflightFacts): PreflightReport {
   errors.push(...checkToolchain(facts));
   errors.push(...checkBundle(facts));
   warnings.push(...checkColdBuild(facts));
+  warnings.push(...checkDebugPresets(facts));
   warnings.push(...checkCorpus(facts));
   errors.push(...checkPorts(facts));
   errors.push(...checkUpload(facts));
@@ -146,10 +157,14 @@ function checkBundle(facts: PreflightFacts): string[] {
   const errors: string[] = [];
   if (facts.bakedChunks !== null) {
     errors.push(
-      ...verifyBakedUrls(facts.bakedChunks, {
-        trailbaseUrl: facts.expectedTrailbaseUrl,
-        cdnBaseUrl: facts.cdnBaseUrl,
-      }),
+      ...verifyBakedUrls(
+        facts.bakedChunks,
+        {
+          trailbaseUrl: facts.expectedTrailbaseUrl,
+          cdnBaseUrl: facts.cdnBaseUrl,
+        },
+        facts.derivedPorts,
+      ),
     );
   }
   if (facts.serveMode === "build") {
@@ -199,6 +214,32 @@ function checkColdBuild(facts: PreflightFacts): string[] {
       `TRAILBASE_URL=${facts.expectedTrailbaseUrl} ` +
       `ORIGA_CDN_BASE_URL=${facts.cdnBaseUrl} trunk build; ` +
       "захват на холодном дереве остаётся легальным",
+  ];
+}
+
+/**
+ * A build-mode capture whose selected scenarios carry an N4-import
+ * preset (origa#2808): in a debug WASM the import can hang for over an
+ * hour before the driver budget notices (incident origa#2729:
+ * `due-corpus`, >1 h of silence on the «сценарии» stage). A warning,
+ * never an error — the capture stays legal; the message names only
+ * the selected presets of the class and carries the release-dist
+ * recipe with this checkout's derived trio, independent of `CI`.
+ */
+function checkDebugPresets(facts: PreflightFacts): string[] {
+  if (facts.serveMode !== "build") return [];
+  const n4 = new Set<string>(N4_PRESET_IDS);
+  const hit = [...new Set(facts.selectedPresets)].filter((preset) =>
+    n4.has(preset),
+  );
+  if (hit.length === 0) return [];
+  const { derivedPorts } = facts;
+  return [
+    `пресеты ${hit.join(", ")} с N4-импортом в debug-WASM (build-режим) могут висеть >1 ч ` +
+      "на стадии «сценарии» — захват остаётся легальным, но для preset-сценариев локально надёжнее release-dist: " +
+      `cd origa_ui && TRAILBASE_URL=http://localhost:${derivedPorts.trailbase} ` +
+      `ORIGA_CDN_BASE_URL=http://localhost:${derivedPorts.cdn} trunk build --release; ` +
+      `затем CI=true ${formatE2ePortEnv(derivedPorts)} npm run shots -- capture …`,
   ];
 }
 
@@ -366,6 +407,8 @@ export async function runPreflight(
       options.serveMode === "dist" && isDistPoisoned(options.distDir),
     coldBuild:
       options.serveMode === "build" ? probeColdBuild(options.repoRoot) : false,
+    selectedPresets: options.selectedPresets ?? [],
+    derivedPorts: derivedE2ePorts(options.repoRoot),
     bakedChunks,
     expectedTrailbaseUrl: TRAILBASE_BASE_URL,
     corpusProbe,
