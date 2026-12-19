@@ -247,7 +247,11 @@ thread_local! {
 /// to an unarmed run instead of amplifying the foreign cascade into
 /// this test's failure (uwuwu#1454 round 6 review: the cascade
 /// itself has no owner; this test only refuses to add to it).
-pub(crate) async fn arm_task_panic_detector() {
+/// Returns whether the detector is armed after this call. Tests whose
+/// pin IS the detector must assert the return value: a degraded
+/// unarmed run is a silent green (a detached-task panic does not fail
+/// the owning test, so nothing else catches the regression).
+pub(crate) async fn arm_task_panic_detector() -> bool {
     // console_error_panic_hook::set_once REPLACES the panic hook
     // without chaining the previous one: arming before the first
     // create_wrapper would lose our chained hook to that replacement
@@ -255,7 +259,7 @@ pub(crate) async fn arm_task_panic_detector() {
     console_error_panic_hook::set_once();
     TASK_PANIC_SEEN.with(|flag| flag.set(false));
     if HOOK_ARMED.with(std::cell::Cell::get) {
-        return;
+        return true;
     }
     let install = || {
         let previous = std::panic::take_hook();
@@ -268,21 +272,24 @@ pub(crate) async fn arm_task_panic_detector() {
         let attempt = std::panic::catch_unwind(std::panic::AssertUnwindSafe(install));
         if attempt.is_ok() {
             HOOK_ARMED.set(true);
-            return;
+            return true;
         }
         // A foreign panic is mid-unwind; let it drain, then retry.
         gloo_timers::future::TimeoutFuture::new(10).await;
     }
-    // Unarmed run: late task panics go undetected by THIS test (the
-    // runner still fails the test that owns the panic). The detector
-    // must not become a second failure on top of a foreign one — but
-    // the silent green would guarantee nothing, so leave a trace on
-    // the browser console (captured by the test runner; the
+    // Unarmed run: late task panics go undetected by THIS test — and a
+    // panic inside a detached spawn_local task does NOT fail the test
+    // that spawned it, so an unarmed detector-based pin is a silent
+    // green. The detector must not become a second failure on top of
+    // a foreign cascade, but the degradation must be loud for pins
+    // that rely on it: return false (callers assert it) and leave a
+    // trace on the browser console (captured by the test runner; the
     // `tracing` subscribers of the test binary buffer without
     // printing, so the console API is the reachable channel here).
     web_sys::console::warn_1(&wasm_bindgen::JsValue::from_str(
         "task-panic detector unarmed: a foreign panic kept the thread's panic counter non-zero; late-panic detection is off for this run",
     ));
+    false
 }
 
 /// Fails if any panic escaped into a spawned task since

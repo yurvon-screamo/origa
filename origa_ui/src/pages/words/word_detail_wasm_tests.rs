@@ -132,7 +132,7 @@ fn word_detail_present(wrapper: &web_sys::Element) -> bool {
 /// each resume panics at `traits.rs:767` and the detector goes red.
 #[wasm_bindgen_test]
 async fn word_detail_unmounted_with_tasks_in_flight_does_not_read_disposed_generations() {
-    arm_task_panic_detector().await;
+    let detector_armed = arm_task_panic_detector().await;
 
     // Arrange
     let Some(fixture) = arrange_word_detail("word-detail-unmount").await else {
@@ -175,8 +175,14 @@ async fn word_detail_unmounted_with_tasks_in_flight_does_not_read_disposed_gener
     // session/user would leak into the rest of the group.
     fixture.cleanup().await;
 
-    // Assert: no panic escaped into either detached effect task, and
-    // the unmount removed the page from the DOM.
+    // Assert: the detector actually armed (an unarmed run would be a
+    // silent green — a detached-task panic does not fail this test),
+    // no panic escaped into either detached effect task, and the
+    // unmount removed the page from the DOM.
+    assert!(
+        detector_armed,
+        "task-panic detector must arm for this pin (foreign panic kept the thread's panic counter non-zero)"
+    );
     assert_no_task_panic("WordDetail effect continuations after unmount (origa#2833)");
     assert!(
         dom_gone,
