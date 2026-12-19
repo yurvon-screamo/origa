@@ -88,7 +88,14 @@ pub fn WordDetail() -> impl IntoView {
         let generation = card_generation.get_value();
         let repo = repo_for_effect.clone();
         spawn_local(async move {
-            let outcome = match repo.get_current_user().await {
+            let user_outcome = repo.get_current_user().await;
+            // origa#2833: unmounted while the read was in flight — the
+            // resolution below (including its no-card warning) belongs
+            // to a page that no longer exists; exit before it.
+            if disposed.is_disposed() {
+                return;
+            }
+            let outcome = match user_outcome {
                 Ok(Some(user)) => {
                     let found = find_word_card(&user, &w);
                     (Some(user), found.map(|(_, card)| card))
