@@ -89,13 +89,17 @@ pub fn AudioPlayer(
                 stop_current_audio();
                 audio.set_current_time(0.0);
                 let state_clone = state;
-                let audio_ref_clone = audio_ref;
+                // The stop hook captures the element itself, not the
+                // NodeRef: `register_audio`'s on_stop can fire after
+                // this component was disposed (answer/rating stops),
+                // and `NodeRef::get` on a disposed ref panics
+                // (traits.rs:394 — the lesson cascade, uwuwu#2824).
+                // Pausing a detached element is a harmless no-op.
+                let audio_for_stop = audio.clone();
                 register_audio(
                     audio.clone().unchecked_into(),
                     Some(Box::new(move || {
-                        if let Some(a) = audio_ref_clone.get() {
-                            let _ = a.pause();
-                        }
+                        let _ = audio_for_stop.pause();
                         state_clone.set(PlaybackState::Idle);
                     })),
                     vec![],
