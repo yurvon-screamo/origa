@@ -9270,10 +9270,14 @@ async fn translator_unmounted_before_spawn_poll_survives() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// uwuwu#2824 round 2: the /lesson cascade signature — a card task
-// woken by the answer and again by the rating, reading a disposed
-// signal after its await (traits.rs:394). Drives the real container
-// per branch: answer → rating → forced advance/unmount while async
+// uwuwu#2824 round 2: the /lesson cascade mechanism — the global
+// audio registry's on_stop hook (registered by AudioPlayer's toggle)
+// read `audio_ref.get()` when fired by stop_current_audio() calls
+// from answer speech and advance cleanup, i.e. inside effect-task
+// polls, after the card was disposed: panic traits.rs:394 in the
+// stopping task, then the trapped task's next poll panics on the
+// js-sys borrow (RUST-6 shape). Drives the real container per
+// branch: answer → rating → forced advance/unmount while async
 // work (repo/tokenizer/audio) is still pending. The panic detector
 // (pattern from know_confirm_dispose) fails the test on any panic
 // escaping into a spawned task; the chained hook prints its location.
@@ -9283,6 +9287,7 @@ mod cascade_dispose_hunt {
     use super::*;
     use std::cell::Cell;
     use ulid::Ulid;
+    use wasm_bindgen::JsValue;
 
     thread_local! {
         static SEEN: Cell<bool> = const { Cell::new(false) };
@@ -9295,6 +9300,10 @@ mod cascade_dispose_hunt {
             return;
         }
         let install = || {
+            // Install the console hook first so the chain below keeps
+            // its pretty printing; calling set_once again later (e.g.
+            // from create_wrapper) must not wipe this detector.
+            console_error_panic_hook::set_once();
             let previous = std::panic::take_hook();
             std::panic::set_hook(Box::new(move |info| {
                 SEEN.with(|flag| flag.set(true));
@@ -9710,6 +9719,11 @@ mod cascade_dispose_hunt {
     /// still be pending.
     #[wasm_bindgen_test]
     async fn quiz_card_select_dispose_survives() {
+        arm_detector().await;
+        assert!(
+            ARMED.with(Cell::get),
+            "panic detector must be armed for this test to be able to fail"
+        );
         SEEN.with(|f| f.set(false));
         let (set_show, get_show) = shared_cell::<RwSignal<bool>>();
         let wrapper = create_wrapper();

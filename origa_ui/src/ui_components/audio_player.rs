@@ -94,7 +94,8 @@ pub fn AudioPlayer(
                 // this component was disposed (answer/rating stops),
                 // and `NodeRef::get` on a disposed ref panics
                 // (traits.rs:394 — the lesson cascade, uwuwu#2824).
-                // Pausing a detached element is a harmless no-op.
+                // pause() on the detached element still applies (it
+                // silences playback); only the reactive read is gone.
                 let audio_for_stop = audio.clone();
                 register_audio(
                     audio.clone().unchecked_into(),
