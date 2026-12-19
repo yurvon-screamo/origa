@@ -47,10 +47,7 @@ test("a written proof round-trips through the reader", async () => {
   const path = join(dir, "issue-2182.json");
   try {
     await writeStoreProof(path, proof({ [KEY]: verdict() }));
-    assert.deepEqual(
-      await readStoreProof(path),
-      proof({ [KEY]: verdict() }),
-    );
+    assert.deepEqual(await readStoreProof(path), proof({ [KEY]: verdict() }));
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -74,7 +71,10 @@ test("a legacy schema 1 proof normalizes to per-frame verdicts", async () => {
     const normalized = await readStoreProof(path);
     assert.equal(normalized?.schema, 2);
     assert.equal(normalized?.scope, "partial");
-    assert.deepEqual(normalized?.frames[KEY], verdict({ changed: true, basePixelDigest: "" }));
+    assert.deepEqual(
+      normalized?.frames[KEY],
+      verdict({ changed: true, basePixelDigest: "" }),
+    );
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -88,7 +88,9 @@ test("a damaged proof is an error, not an empty verdict", async () => {
     await assert.rejects(readStoreProof(path), /invalid proof/);
     await writeFile(
       path,
-      JSON.stringify(proof({ [KEY]: { ...verdict(), basePixelDigest: "short" } })),
+      JSON.stringify(
+        proof({ [KEY]: { ...verdict(), basePixelDigest: "short" } }),
+      ),
     );
     await assert.rejects(readStoreProof(path), /invalid proof frame/);
     assert.equal(await readStoreProof(join(dir, "absent.json")), null);
@@ -138,7 +140,12 @@ test("only a scope change makes a proof stale", () => {
     null,
   );
   assert.match(
-    staleProofReason(base, base.frames[KEY]?.captureCommit ?? "", "", "partial") ?? "",
+    staleProofReason(
+      base,
+      base.frames[KEY]?.captureCommit ?? "",
+      "",
+      "partial",
+    ) ?? "",
     /another scope/,
   );
 });

@@ -41,22 +41,29 @@ def _is_digest(value: object) -> bool:
     return isinstance(value, str) and bool(DIGEST_RE.fullmatch(value))
 
 
+def _schema2_verdict_ok(key: str, verdict: object) -> bool:
+    if "--" not in key or not isinstance(verdict, dict):
+        return False
+    if not isinstance(verdict.get("changed"), bool):
+        return False
+    if not _is_digest(verdict.get("pixelDigest")):
+        return False
+    if not _is_digest(verdict.get("basePixelDigest")):
+        return False
+    if not _is_commit(verdict.get("captureCommit")):
+        return False
+    if not _is_commit(verdict.get("baseCommit")):
+        return False
+    captured_at = verdict.get("capturedAt")
+    return isinstance(captured_at, str) and bool(captured_at)
+
+
 def _normalize_schema2(payload: dict, path: Path) -> dict:
     frames = payload.get("frames")
     if not isinstance(frames, dict):
         raise ValueError(f"invalid proof: {path}")
     for key, verdict in frames.items():
-        if (
-            "--" not in key
-            or not isinstance(verdict, dict)
-            or not isinstance(verdict.get("changed"), bool)
-            or not _is_digest(verdict.get("pixelDigest"))
-            or not _is_digest(verdict.get("basePixelDigest"))
-            or not _is_commit(verdict.get("captureCommit"))
-            or not _is_commit(verdict.get("baseCommit"))
-            or not isinstance(verdict.get("capturedAt"), str)
-            or not verdict["capturedAt"]
-        ):
+        if not _schema2_verdict_ok(key, verdict):
             raise ValueError(f"invalid proof frame {key}: {path}")
     return payload
 

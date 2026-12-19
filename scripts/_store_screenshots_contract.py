@@ -189,7 +189,7 @@ def fragment_slot_id(relpath: str) -> str:
     """Slot id named by a fragment path (inverse of `fragment_relpath`)."""
     parts = relpath.replace("\\", "/").split("/")
     # [..., "manifest", "<store>", "<name>.json"]
-    return f"{parts[-2]}/{parts[-1][:-len('.json')]}"
+    return f"{parts[-2]}/{parts[-1][: -len('.json')]}"
 
 
 def manifest_fragment_paths(root: Path) -> dict[str, Path]:
@@ -220,8 +220,7 @@ def read_manifest_entries(root: Path) -> dict[str, dict]:
     legacy = root / MANIFEST_RELPATH
     if legacy.is_file():
         return {
-            str(entry["id"]): entry
-            for entry in read_json(legacy).get("entries", [])
+            str(entry["id"]): entry for entry in read_json(legacy).get("entries", [])
         }
     return {}
 
@@ -603,8 +602,8 @@ def _unchanged_slot_issues(
         frame_relpath(root, key),
         f"docs/ui-screenshots/images/{Path(frame_relpath(root, key)).name}",
     )
-    pixels_moved = (
-        verdict is not None and _base_pixels_moved(root, base, verdict, key, relpaths)
+    pixels_moved = verdict is not None and _base_pixels_moved(
+        root, base, verdict, key, relpaths
     )
     issues: list[str] = []
     moved_reported = False
@@ -666,50 +665,55 @@ def _unverified_slot_issues(
     return [f"slot {slot_id}: changed without a verdict in the proof"]
 
 
+def _slotless_changed_issues(
+    root: Path, base: str, key: str, verdict: dict
+) -> list[str]:
+    if _base_pixels_moved(root, base, verdict, key):
+        return [
+            f"base moved for changed frame {key}: merge the base into the "
+            "branch, or recapture with --base"
+        ]
+    issues: list[str] = []
+    image = frame_image_path(root, key)
+    if image is None or not image.is_file():
+        issues.append(f"frame {key}: changed frame is absent")
+    elif pixel_digest(image) != verdict["pixelDigest"]:
+        issues.append(f"frame {key}: frame differs from the proof pixelDigest")
+    shot = read_shot(root, key)
+    if shot is None or shot.get("commit") != verdict["captureCommit"]:
+        issues.append(f"frame {key}: documentation frame is not from the proof capture")
+    return issues
+
+
+def _slotless_unchanged_issues(
+    root: Path, base: str, key: str, verdict: dict
+) -> list[str]:
+    issues: list[str] = []
+    pixels_moved = _base_pixels_moved(root, base, verdict, key)
+    for relpath, current in _frame_carriers(root, key).items():
+        if _same_as_base(root, base, relpath, current):
+            continue
+        if pixels_moved:
+            message = (
+                f"base moved for frame {key}: merge the base into the branch, "
+                "no recapture needed"
+            )
+            if message not in issues:
+                issues.append(message)
+            continue
+        if current.is_file() and pixel_digest(current) == verdict["pixelDigest"]:
+            continue
+        issues.append(f"frame {key}: {relpath} differs from {base}")
+    return issues
+
+
 def _slotless_frame_issues(
     root: Path, base: str, proof: dict, key: str, verdict: dict
 ) -> list[str]:
     """Verdicts for registry frames behind no catalog slot still bind files."""
     if verdict["changed"]:
-        if _base_pixels_moved(root, base, verdict, key):
-            return [
-                f"base moved for changed frame {key}: merge the base into the "
-                "branch, or recapture with --base"
-            ]
-        issues: list[str] = []
-        image = frame_image_path(root, key)
-        if image is None or not image.is_file():
-            issues.append(f"frame {key}: changed frame is absent")
-        elif pixel_digest(image) != verdict["pixelDigest"]:
-            issues.append(f"frame {key}: frame differs from the proof pixelDigest")
-        shot = read_shot(root, key)
-        if shot is None or shot.get("commit") != verdict["captureCommit"]:
-            issues.append(
-                f"frame {key}: documentation frame is not from the proof capture"
-            )
-        return issues
-    issues = []
-    reported = False
-    pixels_moved = _base_pixels_moved(root, base, verdict, key)
-    for relpath, current in _frame_carriers(root, key).items():
-        if _same_as_base(root, base, relpath, current):
-            continue
-        if (
-            current.is_file()
-            and pixel_digest(current) == verdict["pixelDigest"]
-            and not pixels_moved
-        ):
-            continue
-        if pixels_moved:
-            if not reported:
-                issues.append(
-                    f"base moved for frame {key}: merge the base into the branch, "
-                    "no recapture needed"
-                )
-                reported = True
-        else:
-            issues.append(f"frame {key}: {relpath} differs from {base}")
-    return issues
+        return _slotless_changed_issues(root, base, key, verdict)
+    return _slotless_unchanged_issues(root, base, key, verdict)
 
 
 def proof_issues(

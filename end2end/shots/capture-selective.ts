@@ -340,7 +340,8 @@ export async function applySelectiveCapture(
     verdicts[key] = {
       changed: isChanged,
       pixelDigest: digest,
-      basePixelDigest: base === null ? sha256Hex(Buffer.alloc(0)) : pixelDigest(base),
+      basePixelDigest:
+        base === null ? sha256Hex(Buffer.alloc(0)) : pixelDigest(base),
       captureCommit: options.captureCommit,
       baseCommit: options.baseCommit,
       capturedAt: runCapturedAt,

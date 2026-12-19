@@ -51,43 +51,68 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+interface FrameBasics {
+  changed: boolean;
+  pixelDigest: string;
+}
+
+function frameBasics(verdict: Record<string, unknown>): FrameBasics | null {
+  if (typeof verdict.changed !== "boolean") return null;
+  if (typeof verdict.pixelDigest !== "string") return null;
+  if (!DIGEST.test(verdict.pixelDigest)) return null;
+  return { changed: verdict.changed, pixelDigest: verdict.pixelDigest };
+}
+
+interface AnchorFacts {
+  basePixelDigest: string;
+  captureCommit: string;
+  baseCommit: string;
+  capturedAt: string;
+}
+
+function hasAnchorFacts(
+  verdict: Record<string, unknown>,
+): verdict is Record<string, unknown> & AnchorFacts {
+  if (typeof verdict.basePixelDigest !== "string") return false;
+  if (!DIGEST.test(verdict.basePixelDigest)) return false;
+  if (typeof verdict.captureCommit !== "string") return false;
+  if (!COMMIT.test(verdict.captureCommit)) return false;
+  if (typeof verdict.baseCommit !== "string") return false;
+  if (!COMMIT.test(verdict.baseCommit)) return false;
+  return typeof verdict.capturedAt === "string" && verdict.capturedAt !== "";
+}
+
 function normalizeFrame(
   key: string,
   verdict: unknown,
-  legacy: { captureCommit: string; baseCommit: string; capturedAt: string } | null,
+  legacy: {
+    captureCommit: string;
+    baseCommit: string;
+    capturedAt: string;
+  } | null,
   path: string,
 ): FrameVerdict {
   if (!key.includes("--") || !isRecord(verdict)) {
     throw new Error(`invalid proof frame ${key}: ${path}`);
   }
-  if (typeof verdict.changed !== "boolean" || typeof verdict.pixelDigest !== "string" || !DIGEST.test(verdict.pixelDigest)) {
+  const basics = frameBasics(verdict);
+  if (basics === null) {
     throw new Error(`invalid proof frame ${key}: ${path}`);
   }
   if (legacy !== null) {
     return {
-      changed: verdict.changed,
-      pixelDigest: verdict.pixelDigest,
+      ...basics,
       basePixelDigest: "",
       captureCommit: legacy.captureCommit,
       baseCommit: legacy.baseCommit,
       capturedAt: legacy.capturedAt,
     };
   }
-  if (
-    typeof verdict.basePixelDigest !== "string" ||
-    !DIGEST.test(verdict.basePixelDigest) ||
-    typeof verdict.captureCommit !== "string" ||
-    !COMMIT.test(verdict.captureCommit) ||
-    typeof verdict.baseCommit !== "string" ||
-    !COMMIT.test(verdict.baseCommit) ||
-    typeof verdict.capturedAt !== "string" ||
-    verdict.capturedAt === ""
-  ) {
+  if (!hasAnchorFacts(verdict)) {
     throw new Error(`invalid proof frame ${key}: ${path}`);
   }
   return {
-    changed: verdict.changed,
-    pixelDigest: verdict.pixelDigest,
+    ...basics,
     basePixelDigest: verdict.basePixelDigest,
     captureCommit: verdict.captureCommit,
     baseCommit: verdict.baseCommit,
@@ -112,29 +137,33 @@ export async function readStoreProof(path: string): Promise<StoreProof | null> {
     throw new Error(`invalid proof: ${path}`);
   }
   if (value.schema === 2) {
-    if (
-      typeof value.capturedAt !== "string" ||
-      value.capturedAt === "" ||
-      !isRecord(value.frames)
-    ) {
+    if (!isRecord(value.frames)) {
+      throw new Error(`invalid proof: ${path}`);
+    }
+    if (typeof value.capturedAt !== "string" || value.capturedAt === "") {
       throw new Error(`invalid proof: ${path}`);
     }
     const frames: Record<string, FrameVerdict> = {};
     for (const [key, verdict] of Object.entries(value.frames)) {
       frames[key] = normalizeFrame(key, verdict, null, path);
     }
-    return { schema: 2, scope: value.scope, capturedAt: value.capturedAt, frames };
+    return {
+      schema: 2,
+      scope: value.scope,
+      capturedAt: value.capturedAt,
+      frames,
+    };
   }
   if (value.schema === 1) {
-    if (
-      typeof value.captureCommit !== "string" ||
-      !COMMIT.test(value.captureCommit) ||
-      typeof value.baseCommit !== "string" ||
-      !COMMIT.test(value.baseCommit) ||
-      typeof value.capturedAt !== "string" ||
-      value.capturedAt === "" ||
-      !isRecord(value.frames)
-    ) {
+    const legacyOk =
+      typeof value.captureCommit === "string" &&
+      COMMIT.test(value.captureCommit) &&
+      typeof value.baseCommit === "string" &&
+      COMMIT.test(value.baseCommit) &&
+      typeof value.capturedAt === "string" &&
+      value.capturedAt !== "" &&
+      isRecord(value.frames);
+    if (!legacyOk) {
       throw new Error(`invalid proof: ${path}`);
     }
     const legacy = value as unknown as LegacyStoreProof;
@@ -213,10 +242,11 @@ export function mergeProof(
     }
     frames[key] = verdict;
   }
-  const capturedAt = Object.values(frames)
-    .map((verdict) => verdict.capturedAt)
-    .sort()
-    .at(-1) ?? incoming.capturedAt;
+  const capturedAt =
+    Object.values(frames)
+      .map((verdict) => verdict.capturedAt)
+      .sort()
+      .at(-1) ?? incoming.capturedAt;
   return { schema: 2, scope: previous.scope, capturedAt, frames };
 }
 
