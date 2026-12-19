@@ -332,6 +332,30 @@ from the previous attempt — repeating over a live tree is forbidden
 debug artifacts) makes preflight warn with a warm-up command carrying
 the same env pair the webServer injects.
 
+**Debug-WASM preset captures (uwuwu#2808).** A build-mode capture
+whose selected scenarios carry an N4-import preset (`onboarded`,
+`due-corpus`, `due-words`, `due-hard-words`, `onboarded-history`,
+`onboarding-summary` — `N4_PRESET_IDS` in `shots/presets/registry.ts`)
+can hang for over an hour on the «сценарии» stage: the N4 import does
+not finish in a debug WASM (incident origa#2729, preset `due-corpus`).
+Preflight warns before the build, naming only the selected presets of
+that class; the capture stays legal. Locally, capture preset scenarios
+through release-dist instead: build the release bundle under this
+checkout's derived ports, then run the harness in dist mode with that
+same trio explicit (under `CI=true` the harness otherwise resolves
+the canonical 1420/4000/8080 and the bundle check fails):
+
+```bash
+cd origa_ui && TRAILBASE_URL=http://localhost:<tb> ORIGA_CDN_BASE_URL=http://localhost:<cdn> trunk build --release
+cd ../end2end && CI=true E2E_APP_PORT=<app> E2E_TRAILBASE_PORT=<tb> E2E_CDN_PORT=<cdn> npm run shots -- capture --scenario <id> --label <label>
+```
+
+The mismatch error itself prints the ready trio, signed
+`derived-тройка этого чекаута: E2E_APP_PORT=… E2E_TRAILBASE_PORT=… E2E_CDN_PORT=…`
+(the path-derived trio of this checkout, independent of `CI`), from
+both surfaces: preflight and the runner's repeated baked-URL check
+before the first frame.
+
 **Do not write a new capture script.** A new screen is a new entry in the
 catalog:
 
