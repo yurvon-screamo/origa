@@ -293,10 +293,10 @@ async function assertProofInventoryStable(
  * the reader cannot see the base tree, this capture can. A frame absent
  * at its base digests as empty bytes, matching the Python gate.
  */
-async function resolveLegacyBaseDigests(
+function resolveLegacyBaseDigests(
   repoRoot: string,
   proof: StoreProof | null,
-): Promise<void> {
+): void {
   if (proof === null) return;
   const byRef = new Map<string, Map<string, string>>();
   for (const [key, verdict] of Object.entries(proof.frames)) {
@@ -356,7 +356,7 @@ export async function applySelectiveCapture(
   const previous = await readStoreProof(
     join(options.repoRoot, options.proofPath),
   );
-  await resolveLegacyBaseDigests(options.repoRoot, previous);
+  resolveLegacyBaseDigests(options.repoRoot, previous);
   const incoming: StoreProof = {
     schema: 2,
     scope: options.scope,

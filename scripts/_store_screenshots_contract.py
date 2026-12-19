@@ -204,25 +204,18 @@ def manifest_fragment_paths(root: Path) -> dict[str, Path]:
 
 
 def read_manifest_entries(root: Path) -> dict[str, dict]:
-    """Current manifest entries by slot id, from fragments.
+    """Current manifest entries by slot id, from HEAD fragments only.
 
-    Fragments are the only HEAD carrier after task #2834; the legacy single
-    ``manifest.json`` is read only while a tree still carries nothing else
-    (the transition round), never written by `prepare` anymore.
+    The legacy single ``manifest.json`` in HEAD is no longer read here
+    (PR1 of task #2834 deleted that carrier); `validate` flags its
+    presence. The base reader below keeps the legacy fallback for bases
+    predating PR1 — its removal condition is recorded in the task body.
     """
-    fragments = manifest_fragment_paths(root)
-    if fragments:
-        entries: dict[str, dict] = {}
-        for path in fragments.values():
-            entry = read_json(path)
-            entries[str(entry.get("id"))] = entry
-        return entries
-    legacy = root / MANIFEST_RELPATH
-    if legacy.is_file():
-        return {
-            str(entry["id"]): entry for entry in read_json(legacy).get("entries", [])
-        }
-    return {}
+    entries: dict[str, dict] = {}
+    for path in manifest_fragment_paths(root).values():
+        entry = read_json(path)
+        entries[str(entry.get("id"))] = entry
+    return entries
 
 
 def base_manifest_entries(root: Path, ref: str) -> dict[str, dict]:
@@ -463,6 +456,24 @@ def _base_pixels_moved(
     return now != _verdict_base_digest(root, verdict, key)
 
 
+def _master_restamped(root: Path, base: str, verdict: dict, relpath: str) -> bool:
+    """Whether master bytes moved between the verdict base and `base`.
+
+    The unchanged-verdict tolerance applies only to this case: master
+    restamped the carrier (new bytes, same pixels). A branch-side restamp
+    of an unchanged frame stays a US-17 finding ("differs from base").
+    """
+    candidates = [relpath]
+    if relpath.startswith(FEATURES_RELPATH):
+        candidates.append(f"docs/ui-screenshots/images/{Path(relpath).name}")
+    for candidate in candidates:
+        before = git_show_bytes(root, str(verdict["baseCommit"]), candidate)
+        now = git_show_bytes(root, base, candidate)
+        if before is not None and now is not None:
+            return before != now
+    return False
+
+
 def _is_proof_path(path: str) -> bool:
     return path.startswith(f"{PROOFS_DIR}/") and path.endswith(".json")
 
@@ -498,9 +509,7 @@ def _scope_issues(proof: dict, ui_changed: bool, slots: list[dict]) -> list[str]
     if not ui_changed and proof["scope"] not in ("full", "partial"):
         issues.append("a store-only change needs scope=full or partial")
     verdicts = list(proof["frames"].values())
-    if verdicts and all(
-        verdict["captureCommit"] == verdict["baseCommit"] for verdict in verdicts
-    ):
+    if any(verdict["captureCommit"] == verdict["baseCommit"] for verdict in verdicts):
         issues.append("proof captureCommit equals baseCommit — no new capture")
     elif (
         not verdicts
@@ -596,27 +605,25 @@ def _unchanged_slot_issues(
     key = str(slot["frame"])
     slot_id = str(slot["id"])
     base_entries = ctx["base_entries"]
-    verdict = ctx["proof"]["frames"].get(key)
+    verdict = ctx["proof"]["frames"][key]
     relpaths = (
         f"{STORE_DIR}/{slot['file']}",
         frame_relpath(root, key),
         f"docs/ui-screenshots/images/{Path(frame_relpath(root, key)).name}",
     )
-    pixels_moved = verdict is not None and _base_pixels_moved(
-        root, base, verdict, key, relpaths
-    )
+    pixels_moved = _base_pixels_moved(root, base, verdict, key, relpaths)
     issues: list[str] = []
     moved_reported = False
     for relpath, current in _carrier_files(root, slot).items():
         if _same_as_base(root, base, relpath, current):
             continue
         if (
-            verdict is not None
-            and current.is_file()
+            current.is_file()
             and pixel_digest(current) == verdict["pixelDigest"]
             and not pixels_moved
+            and _master_restamped(root, base, verdict, relpath)
         ):
-            # Restamp-only byte drift: same pixels as verdict and base.
+            # Master restamped this carrier: bytes moved there, pixels did not.
             continue
         if pixels_moved:
             if not moved_reported:
@@ -701,7 +708,11 @@ def _slotless_unchanged_issues(
             if message not in issues:
                 issues.append(message)
             continue
-        if current.is_file() and pixel_digest(current) == verdict["pixelDigest"]:
+        if (
+            current.is_file()
+            and pixel_digest(current) == verdict["pixelDigest"]
+            and _master_restamped(root, base, verdict, relpath)
+        ):
             continue
         issues.append(f"frame {key}: {relpath} differs from {base}")
     return issues
@@ -753,6 +764,19 @@ def proof_issues(
     proof = read_proof_file(root / proof_paths[0])
     if proof is None:
         raise ValueError(f"proof is absent: {proof_paths[0]}")
+    if proof.get("sourceSchema") == 1:
+        # Transition rule (task #2834 slice 1): a schema 1 proof is an
+        # anchor only while untouched; a PR that touches its proof must
+        # bring schema 2, so the global-proof conflict class cannot ride
+        # in through an old-branch proof file.
+        current_bytes = (root / proof_paths[0]).read_bytes()
+        base_bytes = git_show_bytes(root, base, proof_paths[0])
+        if base_bytes != current_bytes:
+            issues.append(
+                f"proof {proof_paths[0]} is schema 1 and changed — "
+                "recapture so the proof is written as schema 2"
+            )
+            return sorted(set(issues))
     slots = load_catalog(root)["slots"]
     issues.extend(_scope_issues(proof, ui_changed, slots))
 
@@ -773,9 +797,11 @@ def proof_issues(
     # oldest verdict base; verified slots judge per-frame pixel digests.
     moved: set[str] = set()
     if known_bases:
-        oldest = min(known_bases)
-        if base_commit != oldest:
-            moved = _base_moved_paths(root, {"baseCommit": oldest}, base)
+        # Message-only anchor for unverified slots: the smallest baseCommit
+        # string (lexicographic, not chronological — both branches are red).
+        reference_base = min(known_bases)
+        if base_commit != reference_base:
+            moved = _base_moved_paths(root, {"baseCommit": reference_base}, base)
     base_entries = base_manifest_entries(root, base)
     current_entries = read_manifest_entries(root)
     ctx = {"proof": proof, "base_entries": base_entries, "moved": moved}

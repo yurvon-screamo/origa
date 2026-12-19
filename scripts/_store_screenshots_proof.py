@@ -65,7 +65,7 @@ def _normalize_schema2(payload: dict, path: Path) -> dict:
     for key, verdict in frames.items():
         if not _schema2_verdict_ok(key, verdict):
             raise ValueError(f"invalid proof frame {key}: {path}")
-    return payload
+    return {**payload, "sourceSchema": 2}
 
 
 def _normalize_schema1(payload: dict, path: Path) -> dict:
@@ -101,6 +101,7 @@ def _normalize_schema1(payload: dict, path: Path) -> dict:
         }
     return {
         "schema": 2,
+        "sourceSchema": 1,
         "scope": payload["scope"],
         "capturedAt": captured_at,
         "captureCommit": capture,
