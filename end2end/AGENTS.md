@@ -184,14 +184,31 @@ npm run shots -- capture --scenario home --label issue-808 [--upload]
 npm run shots -- gen-inventory                            # regenerate inventory.generated.ts from documentation/inventory.toml
 npm run shots -- drop-published --frame <key>[,<key>...]  # proof prologue: drop stale published links before the anchor
 npm run shots -- coverage                                # inventory rows: covered / gap / excluded
-npm run shots -- coverage --run /tmp/opencode/shots/<label>  # compare frames with the manifest
+npm run shots -- coverage --run /tmp/opencode/shots/<checkout-slug>/<label>  # compare frames with the manifest
 
-npm run shots -- store --out /tmp/opencode/shots/<label>  # local one-off only; not in a proof PR
+npm run shots -- store --out /tmp/opencode/shots/<checkout-slug>/<label>  # local one-off only; not in a proof PR
 ```
 
 A PR that changes the interface captures against a base and writes a proof:
-`npm run shots -- capture --scenario home,... --label store-refresh --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`.
+`npm run shots -- capture --scenario home,... --label store-refresh-<задача> --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`.
 The harness pins `Date.prototype.getHours` and the displayed user name so the greeting does not vary between runs; the wall clock itself is untouched, so due dates still work. Pixels are compared with the tracked frames by their digest without the `origa-proof` chunk: only changed frames are rewritten in the documentation contour, the rest stay byte-for-byte. A second run with the same `--base`/`--proof` merges verdicts into one file. The gate contract lives in `docs/store-screenshots/README.md`.
+
+**Screen readiness before a frame (готовность экрана).** A documentation
+frame is taken on the ready state of the screen, never on its loading
+placeholder (загрузка-заглушка): the scenario waits for readiness before
+`sink.shot`, not a blind `waitForTimeout`. A zero count of the loading
+indicator alone proves nothing — after the dictionary spinner (спиннер)
+`translator-dict-loading` goes away, the product may still render its
+plain fallback without furigana, and the base text matches while the
+frame lies. Insist on a positive marker of the ready branch (visible
+`.token-word, .token-plain` tokens where the screen renders
+`TranslatorText`) inside the sentence's own container, after waiting
+the spinner out with a budget above the product's (45 s against its
+30 s, so an expired warm-up fails on the token gate). Readiness waits
+fail loudly: a `.catch` on the wait timeout lets the run continue
+blind and writes the placeholder as the frame. The gates in
+`word-examples`, `lesson-example-recall`, `lesson-acquaintance-grammar`
+and `lesson-phrase-listen` are the pattern (origa#2836).
 
 **Two-phase published links in a proof PR (uwuwu#2555).** The proof anchors
 at the HEAD of the capture run (`captureCommit`), and `inventory.toml` plus
@@ -225,7 +242,7 @@ short tag so the pair's frames keep their bytes:
 
 ```bash
 npm run shots -- capture --scenario feedback-form --viewports mobile-short --label issue-2435
-npm run shots -- store --out /tmp/opencode/shots/issue-2435
+npm run shots -- store --out /tmp/opencode/shots/<checkout-slug>/issue-2435
 ```
 
 `mobile-short` belongs to the phone class: touch emulation and a coarse
@@ -332,6 +349,31 @@ from the previous attempt — repeating over a live tree is forbidden
 debug artifacts) makes preflight warn with a warm-up command carrying
 the same env pair the webServer injects.
 
+**Debug-WASM preset captures (origa#2808).** A build-mode capture
+whose selected scenarios carry an N4-import preset (`onboarded`,
+`due-corpus`, `due-words`, `due-hard-words`, `onboarded-history`,
+`onboarding-summary`, `phrase-listen` — `N4_PRESET_IDS` in
+`shots/presets/registry.ts`)
+can hang for over an hour on the «сценарии» stage: the N4 import does
+not finish in a debug WASM (incident origa#2729, preset `due-corpus`).
+Preflight warns before the build, naming only the selected presets of
+that class; the capture stays legal. Locally, capture preset scenarios
+through release-dist instead: build the release bundle under this
+checkout's derived ports, then run the harness in dist mode with that
+same trio explicit (under `CI=true` the harness otherwise resolves
+the canonical 1420/4000/8080 and the bundle check fails):
+
+```bash
+cd origa_ui && TRAILBASE_URL=http://localhost:<tb> ORIGA_CDN_BASE_URL=http://localhost:<cdn> trunk build --release
+cd ../end2end && CI=true E2E_APP_PORT=<app> E2E_TRAILBASE_PORT=<tb> E2E_CDN_PORT=<cdn> npm run shots -- capture --scenario <id> --label <label>
+```
+
+The mismatch error itself prints the ready trio, signed
+`derived-тройка этого чекаута: E2E_APP_PORT=… E2E_TRAILBASE_PORT=… E2E_CDN_PORT=…`
+(the path-derived trio of this checkout, independent of `CI`), from
+both surfaces: preflight and the runner's repeated baked-URL check
+before the first frame.
+
 **Do not write a new capture script.** A new screen is a new entry in the
 catalog:
 
@@ -367,7 +409,7 @@ TrailBase in `end2end/trailbase-fixture` and sets the admin password, the
 CDN is served on its derived port (8080 in CI, or the production CDN when
 there is no local corpus), the app on its derived port (1420 in CI;
 `trunk serve` locally, the built `origa_ui/dist` when `CI=true`). The files land in
-`/tmp/opencode/shots/<label>/`; `shots -- store` copies the whole run into
+`/tmp/opencode/shots/<checkout-slug>/<label>/`; `shots -- store` copies the whole run into
 `end2end/documentation/features/<feature>/screenshots/` and is a local one-off command only — a proof PR
 uses `capture --base` instead, which rewrites only changed frames. Baseline
 PNGs stay in git (owner's word 26.11, uwuwu#1671 — supersedes issue #797).

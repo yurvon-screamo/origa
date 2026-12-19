@@ -9,7 +9,7 @@
  */
 import { test } from "@playwright/test";
 
-import { expectedCdnBaseUrl } from "../shots/config.ts";
+import { defaultRunDir, expectedCdnBaseUrl } from "../shots/config.ts";
 import { runScenarioWithManifest } from "../shots/runner.ts";
 
 test("home accuracy chart screenshots with seeded data", async ({
@@ -17,8 +17,7 @@ test("home accuracy chart screenshots with seeded data", async ({
 }) => {
   test.setTimeout(900_000);
   await runScenarioWithManifest(browser, "home-accuracy-chart", {
-    outDir:
-      process.env.SHOT_OUT_DIR ?? "/tmp/opencode/shots/home-accuracy-chart",
+    outDir: process.env.SHOT_OUT_DIR ?? defaultRunDir("home-accuracy-chart"),
     label: "home-accuracy-chart",
     cdnBaseUrl: expectedCdnBaseUrl(),
     commit: process.env.SHOT_COMMIT ?? "unknown",

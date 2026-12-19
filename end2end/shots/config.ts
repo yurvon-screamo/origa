@@ -41,6 +41,47 @@ const PORT_STRIDE = 3;
 const CI_PORTS: E2ePorts = { trailbase: 4000, cdn: 8080, app: 1420 };
 
 /**
+ * The derived port trio of a checkout — the path-hash trio, independent
+ * of `CI` and of any `E2E_*_PORT` override.
+ *
+ * Single source for the non-CI branch of `resolveE2ePorts` below: the
+ * mismatch message and the debug-preset warning print this trio as the
+ * ready-to-copy rebuild recipe, so they must not re-derive it (under
+ * `CI=true` the effective ports are the canonical trio, which would
+ * only repeat the already-visible target and fix nothing).
+ */
+export function derivedE2ePorts(checkoutRoot: string = repoRoot): E2ePorts {
+  const slot = checkoutSlot(checkoutRoot);
+  return {
+    trailbase: 4000 + slot * PORT_STRIDE,
+    cdn: 8080 + slot * PORT_STRIDE,
+    app: 1420 + slot * PORT_STRIDE,
+  };
+}
+
+/** The ready-to-copy env trio of a port set, in declaration order. */
+export function formatE2ePortEnv(ports: E2ePorts): string {
+  return (
+    `E2E_APP_PORT=${ports.app} ` +
+    `E2E_TRAILBASE_PORT=${ports.trailbase} ` +
+    `E2E_CDN_PORT=${ports.cdn}`
+  );
+}
+
+/**
+ * Signed derived-trio suffix of the baked-ports mismatch message:
+ * the ready-to-copy env trio of this checkout, or empty when the
+ * caller has no trio to print.
+ */
+export function derivedPortTrioNote(
+  derivedPorts: E2ePorts | undefined,
+): string {
+  return derivedPorts === undefined
+    ? ""
+    : ` derived-тройка этого чекаута: ${formatE2ePortEnv(derivedPorts)}`;
+}
+
+/**
  * Resolves the three service ports of one checkout.
  *
  * Two worktrees on the same machine get different ports without a manual
@@ -58,16 +99,7 @@ export function resolveE2ePorts(
   env: NodeJS.ProcessEnv = process.env,
   checkoutRoot: string = repoRoot,
 ): E2ePorts {
-  const derived = env.CI
-    ? CI_PORTS
-    : (() => {
-        const slot = checkoutSlot(checkoutRoot);
-        return {
-          trailbase: 4000 + slot * PORT_STRIDE,
-          cdn: 8080 + slot * PORT_STRIDE,
-          app: 1420 + slot * PORT_STRIDE,
-        };
-      })();
+  const derived = env.CI ? CI_PORTS : derivedE2ePorts(checkoutRoot);
   const ports = {
     trailbase: parsePort(
       "E2E_TRAILBASE_PORT",
@@ -86,13 +118,42 @@ export function resolveE2ePorts(
 }
 
 /** FNV-1a of the checkout path, stable between the Playwright processes. */
-function checkoutSlot(checkoutRoot: string): number {
+function checkoutPathHash(checkoutRoot: string): number {
   let hash = 2166136261;
   for (let index = 0; index < checkoutRoot.length; index++) {
     hash ^= checkoutRoot.charCodeAt(index);
     hash = Math.imul(hash, 16777619);
   }
-  return (hash >>> 0) % PORT_SLOTS;
+  return hash >>> 0;
+}
+
+function checkoutSlot(checkoutRoot: string): number {
+  return checkoutPathHash(checkoutRoot) % PORT_SLOTS;
+}
+
+/**
+ * Per-checkout namespace of the default run directory
+ * (`/tmp/opencode/shots/<slug>/<label>`, uwuwu#2728).
+ *
+ * The basename keeps the directory recognizable; the eight hex digits are
+ * the full 32-bit path hash, not the port slot: a slot collision is caught
+ * by the occupied-port refusal, a run-directory collision would silently
+ * mix two sessions' captures.
+ */
+export function checkoutSlug(checkoutRoot: string = repoRoot): string {
+  const parts = checkoutRoot.split(/[\\/]/).filter(Boolean);
+  const base = (parts.at(-1) ?? "checkout").replace(/[^A-Za-z0-9._-]/g, "-");
+  const name = base === "" || base === "." || base === ".." ? "checkout" : base;
+  const hash = checkoutPathHash(checkoutRoot).toString(16).padStart(8, "0");
+  return `${name}-${hash}`;
+}
+
+/** Default run directory of a label in this checkout (uwuwu#2728). */
+export function defaultRunDir(
+  label: string,
+  checkoutRoot: string = repoRoot,
+): string {
+  return join("/tmp/opencode/shots", checkoutSlug(checkoutRoot), label);
 }
 
 const PORTS = resolveE2ePorts();

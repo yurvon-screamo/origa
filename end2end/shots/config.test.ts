@@ -9,8 +9,13 @@ import {
   DEFAULT_PROD_CDN_URL,
   LOCAL_CDN_PORT,
   TRAILBASE_PORT,
+  checkoutSlug,
   defaultCdnCacheDir,
+  defaultRunDir,
+  derivedE2ePorts,
+  derivedPortTrioNote,
   expectedCdnBaseUrl,
+  formatE2ePortEnv,
   parseTimeout,
   resolveCdnSource,
   resolveE2ePorts,
@@ -78,6 +83,34 @@ test("explicit E2E_*_PORT values win over the derived defaults", () => {
   });
 });
 
+test("the derived trio is the non-CI branch of resolveE2ePorts", () => {
+  const root = "/repo/checkout-0";
+
+  assert.deepEqual(derivedE2ePorts(root), resolveE2ePorts({}, root));
+  // The derived trio is the path-hash ports even where CI resolves
+  // canonical ones: it is what the mismatch message prints as the
+  // rebuild recipe (origa#2808).
+  assert.notDeepEqual(
+    derivedE2ePorts(root),
+    resolveE2ePorts({ CI: "true" }, root),
+  );
+});
+
+test("the derived trio note is signed with a trio and empty without one", () => {
+  assert.equal(derivedPortTrioNote(undefined), "");
+  assert.equal(
+    derivedPortTrioNote({ trailbase: 5065, cdn: 9145, app: 2485 }),
+    " derived-тройка этого чекаута: E2E_APP_PORT=2485 E2E_TRAILBASE_PORT=5065 E2E_CDN_PORT=9145",
+  );
+});
+
+test("the env trio formats app, TrailBase and CDN in declaration order", () => {
+  assert.equal(
+    formatE2ePortEnv({ trailbase: 5065, cdn: 9145, app: 2485 }),
+    "E2E_APP_PORT=2485 E2E_TRAILBASE_PORT=5065 E2E_CDN_PORT=9145",
+  );
+});
+
 test("CI keeps the canonical ports baked into its jobs", () => {
   assert.deepEqual(resolveE2ePorts({ CI: "true" }, "/repo/checkout-0"), {
     trailbase: 4000,
@@ -98,6 +131,33 @@ test("equal service ports are a loud error, not a silent fallback", () => {
         "/repo/checkout-0",
       ),
     /порты сервисов коллидируют/,
+  );
+});
+
+test("two different checkouts get different slugs and run directories", () => {
+  // The slug carries the full path hash; search a pair that lands in
+  // different slugs instead of pinning one hash value (uwuwu#2728).
+  const firstRoot = "/repo/checkout-0";
+  let secondRoot = firstRoot;
+  for (let index = 1; index < 500; index++) {
+    secondRoot = `/repo/checkout-${index}`;
+    if (checkoutSlug(secondRoot) !== checkoutSlug(firstRoot)) break;
+  }
+  assert.notEqual(checkoutSlug(secondRoot), checkoutSlug(firstRoot));
+  assert.notEqual(
+    defaultRunDir("store-refresh-2728", secondRoot),
+    defaultRunDir("store-refresh-2728", firstRoot),
+  );
+});
+
+test("checkout slug is stable and its charset is a safe directory name", () => {
+  const slug = checkoutSlug("/repo/checkout-0");
+  assert.equal(slug, checkoutSlug("/repo/checkout-0"));
+  assert.match(slug, /^[A-Za-z0-9._-]+$/);
+  assert.match(slug, /^checkout-0-[0-9a-f]{8}$/);
+  assert.equal(
+    defaultRunDir("label-x", "/repo/checkout-0"),
+    join("/tmp/opencode/shots", slug, "label-x"),
   );
 });
 

@@ -3,7 +3,12 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { detectBakedEndpoints, type BakedEndpoints } from "./bundle.ts";
-import { APP_PORT, repoRoot, TRAILBASE_BASE_URL } from "./config.ts";
+import {
+  APP_PORT,
+  derivedE2ePorts,
+  repoRoot,
+  TRAILBASE_BASE_URL,
+} from "./config.ts";
 import { createSink } from "./capture.ts";
 import { inventory } from "./inventory.generated.ts";
 import { scopedDigestProvider } from "./source-digest.ts";
@@ -58,10 +63,14 @@ export async function runScenario(
     scenario.baseURL ??
     process.env.E2E_APP_BASE_URL ??
     `http://localhost:${APP_PORT}`;
-  const baked = await detectBakedEndpoints(baseURL, {
-    trailbaseUrl: options.trailbaseUrl ?? TRAILBASE_BASE_URL,
-    cdnBaseUrl: options.cdnBaseUrl,
-  });
+  const baked = await detectBakedEndpoints(
+    baseURL,
+    {
+      trailbaseUrl: options.trailbaseUrl ?? TRAILBASE_BASE_URL,
+      cdnBaseUrl: options.cdnBaseUrl,
+    },
+    derivedE2ePorts(repoRoot),
+  );
   const cdnBaseUrl = baked.cdnBaseUrl;
   const entries: ShotEntry[] = [];
 

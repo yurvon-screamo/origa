@@ -11,13 +11,13 @@
  */
 import { test } from "@playwright/test";
 
-import { expectedCdnBaseUrl } from "../shots/config.ts";
+import { defaultRunDir, expectedCdnBaseUrl } from "../shots/config.ts";
 import { runScenarioWithManifest } from "../shots/runner.ts";
 
 test("home due counter screenshots with seeded data", async ({ browser }) => {
   test.setTimeout(900_000);
   await runScenarioWithManifest(browser, "home-due-counter", {
-    outDir: process.env.SHOT_OUT_DIR ?? "/tmp/opencode/shots/home-due-counter",
+    outDir: process.env.SHOT_OUT_DIR ?? defaultRunDir("home-due-counter"),
     label: "home-due-counter",
     cdnBaseUrl: expectedCdnBaseUrl(),
     commit: process.env.SHOT_COMMIT ?? "unknown",

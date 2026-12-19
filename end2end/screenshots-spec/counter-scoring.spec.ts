@@ -12,13 +12,13 @@
  */
 import { test } from "@playwright/test";
 
-import { expectedCdnBaseUrl } from "../shots/config.ts";
+import { defaultRunDir, expectedCdnBaseUrl } from "../shots/config.ts";
 import { runScenarioWithManifest } from "../shots/runner.ts";
 
 test("counter scoring card screenshots", async ({ browser }) => {
   test.setTimeout(1_200_000);
   await runScenarioWithManifest(browser, "counter-scoring", {
-    outDir: process.env.SHOT_OUT_DIR ?? "/tmp/opencode/shots/counter-scoring",
+    outDir: process.env.SHOT_OUT_DIR ?? defaultRunDir("counter-scoring"),
     label: "counter-scoring",
     cdnBaseUrl: expectedCdnBaseUrl(),
     commit: process.env.SHOT_COMMIT ?? "unknown",

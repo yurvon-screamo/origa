@@ -231,9 +231,9 @@ npm run shots -- capture --scenario home --label issue-808      # снимок (
 npm run shots -- capture --scenario home --label issue-808 --upload   # + заливка в CDN и ссылки
 npm run shots -- gen-inventory                                 # перегенерировать inventory.generated.ts из inventory.toml
 npm run shots -- coverage                                      # построчный инвентарь: покрыто/дыра/исключено
-npm run shots -- coverage --run /tmp/opencode/shots/<label>     # сверка кадров, печати proof и вьюпортов с манифестом
+npm run shots -- coverage --run /tmp/opencode/shots/<checkout-slug>/<label>     # сверка кадров, печати proof и вьюпортов с манифестом
 
-npm run shots -- store --out /tmp/opencode/shots/<label>        # разовый локальный прогон; в гейт-PR не вызывать
+npm run shots -- store --out /tmp/opencode/shots/<checkout-slug>/<label>        # разовый локальный прогон; в гейт-PR не вызывать
 ```
 
 Проверка доказательства читает печать `origa-proof` из байтов PNG (commit/screen) и сверяет commit с HEAD гейта по родству и между кадрами; поле `commit` манифеста информационное. Кадр снимается только после того, как маркер экрана установился; пересъёмка на новом коммите меняет sha256 и CDN-ключ даже при той же картинке. Печать не защищает от перепечатки PNG; `--base-url`/dist печатают HEAD чекаута, а не снятый бандл.
@@ -241,7 +241,7 @@ npm run shots -- store --out /tmp/opencode/shots/<label>        # разовый
 Гейт стор-кадров описан в `docs/store-screenshots/README.md`: съёмка с правкой интерфейса идёт через `capture --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`, обновляются только изменившиеся кадры.
 
 - **Проверка окружения до съёмки** (`shots/preflight.ts`): без шрифтов локального корпуса бандл соберётся без `@font-face` (скрины уйдут в sans-serif); чужой слушатель на портах харнеса (три порта выводятся из абсолютного пути чекаута, 1420 / 4000 / 8080 — канонические значения CI; CDN-порт только при локальном корпусе, corpus-less прогон его не биндит) — это ошибки, прогон не стартует; отставший локальный корпус и отсутствие словаря токенизатора — предупреждения.
-- **Куда падают файлы**: съёмка пишет в `/tmp/opencode/shots/<label>/`; базовые кадры для диф-ревью живут в `end2end/documentation/features/<фича>/screenshots/` под стабильными frame-именами (capture и `store` пишут сразу туда). Старое правило «PNG в git не коммитим (#797)» отменено словом владельца 26.11 (у#1671): «делаем скрины и храним их в репе».
+- **Куда падают файлы**: съёмка пишет в `/tmp/opencode/shots/<checkout-slug>/<label>/`; базовые кадры для диф-ревью живут в `end2end/documentation/features/<фича>/screenshots/` под стабильными frame-именами (capture и `store` пишут сразу туда). Старое правило «PNG в git не коммитим (#797)» отменено словом владельца 26.11 (у#1671): «делаем скрины и храним их в репе».
 - **Инвентарь**: `end2end/documentation/inventory.toml` — сценарии (`[[scenarios]]`, включая пины урока) и состояния (`[[states]]`, включая опубликованные CDN-ссылки `[[states.published]]`); `end2end/shots/inventory.generated.ts` — его генерируемая проекция (правка ТОЛЬКО через `npm run shots -- gen-inventory`). Контрактный тест `shots/documentation-contract.test.ts` держит связку инвентарь↔папки↔README/feature↔PNG↔размеры; отдельного workflow `documentation.yml` он не гейтит merge, но тот же тест идёт в gating `test:unit`.
 - **Заливка**: ключ content-addressed — `pr-screenshots/{label}/{scenario}--{screen}--{viewport}-{sha8}.png`, `immutable` допустим именно потому, что ключ содержит хеш (доктрина `scripts/_cdn_cache.py`, прецедент #182). Профиль AWS — `[origa-t3]`.
 - **Пайп фабрики** требует скрины в отчёте и в теле PR — бери их отсюда, а не пиши свой сценарий.

@@ -34,16 +34,74 @@ test("a bundle mock with foreign ports fails both endpoint checks", async () => 
   assert.match(errors.join("\n"), /найдены http:\/\/localhost:4000/u);
 });
 
+test("a passed derived trio is signed into every mismatch error", async () => {
+  const chunks = await mockBundle(
+    "http://localhost:4000",
+    "http://localhost:8080",
+  );
+  const derived = { trailbase: 6666, cdn: 7777, app: 5555 };
+
+  const errors = verifyBakedUrls(
+    chunks,
+    {
+      trailbaseUrl: "http://localhost:14000",
+      cdnBaseUrl: "http://localhost:18080",
+    },
+    derived,
+  );
+
+  assert.equal(errors.length, 2);
+  for (const error of errors) {
+    assert.match(
+      error,
+      /derived-тройка этого чекаута: E2E_APP_PORT=5555 E2E_TRAILBASE_PORT=6666 E2E_CDN_PORT=7777/u,
+    );
+  }
+});
+
+test("without a derived trio the mismatch text stays as before", async () => {
+  const chunks = await mockBundle("http://localhost:4000");
+
+  const errors = verifyBakedUrls(chunks, {
+    trailbaseUrl: "http://localhost:14000",
+    cdnBaseUrl: "http://localhost:18080",
+  });
+
+  assert.equal(errors.length, 2);
+  assert.doesNotMatch(errors.join("\n"), /derived-тройка/u);
+});
+
+test("bakedEndpoints threads the derived trio into the thrown mismatch", async () => {
+  const chunks = await mockBundle("http://localhost:4000");
+
+  assert.throws(
+    () =>
+      bakedEndpoints(
+        chunks,
+        {
+          trailbaseUrl: "http://localhost:14000",
+          cdnBaseUrl: "http://localhost:18080",
+        },
+        { trailbase: 4444, cdn: 8555, app: 1666 },
+      ),
+    /derived-тройка этого чекаута: E2E_APP_PORT=1666 E2E_TRAILBASE_PORT=4444 E2E_CDN_PORT=8555/u,
+  );
+});
+
 test("matching ports pass and the manifest takes the values read from the bundle", async () => {
   const chunks = await mockBundle(
     "http://127.0.0.1:14000",
     "http://127.0.0.1:18080/",
   );
 
-  const baked = bakedEndpoints(chunks, {
-    trailbaseUrl: "http://localhost:14000",
-    cdnBaseUrl: "http://localhost:18080",
-  });
+  const baked = bakedEndpoints(
+    chunks,
+    {
+      trailbaseUrl: "http://localhost:14000",
+      cdnBaseUrl: "http://localhost:18080",
+    },
+    { trailbase: 6666, cdn: 7777, app: 5555 },
+  );
 
   assert.deepEqual(baked, {
     trailbaseUrl: "http://127.0.0.1:14000",
