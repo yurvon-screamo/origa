@@ -9149,3 +9149,535 @@ async fn lesson_card_header_audio_is_inside_card() {
         "header audio must render inside the card's top-right slot"
     );
 }
+
+// ═══════════════════════════════════════════════════════════════════════
+// uwuwu#2824: detached spawn_local first-poll reads after disposal
+// (lesson path of the RUST-5/6 cascade). A disposed read traps and
+// kills the runner — that IS the failure signal for this family.
+// ═══════════════════════════════════════════════════════════════════════
+
+/// uwuwu#2824: `WordExampleLine`'s detached load spawn read
+/// `word.get_value()` as its first poll step — when the card advanced
+/// within the same microtask checkpoint that mounted the line, the
+/// poll landed after disposal and trapped (traits.rs:767, reproduced
+/// red before the fix). The word now travels into the task as an
+/// owned value; reaching the end of the wait loop is the assertion
+/// (a disposed read kills the runner, see panic_family docs).
+#[wasm_bindgen_test]
+async fn word_example_line_unmounted_before_spawn_poll_survives() {
+    let wrapper = create_wrapper();
+    let handle = crate::test_support::mount_disposable(&wrapper, move || {
+        provide_i18n();
+        view! {
+            <super::word_example_line::WordExampleLine
+                word="probe".to_string()
+                known_kanji=HashSet::new()
+                native_language=origa::domain::NativeLanguage::Russian
+            />
+        }
+        .into_any()
+    });
+    drop(handle);
+    for _ in 0..20 {
+        tick().await;
+        gloo_timers::future::TimeoutFuture::new(50).await;
+    }
+}
+
+/// uwuwu#2824: `TranslatorText`'s detached tokenize spawn read
+/// `native_lang.get()` as its first poll step. First-poll reads trap
+/// when the component is disposed before the poll runs. The language
+/// is now captured by value in the component body, where the owner
+/// is alive.
+#[wasm_bindgen_test]
+async fn translator_unmounted_before_spawn_poll_survives() {
+    let wrapper = create_wrapper();
+    let handle = crate::test_support::mount_disposable(&wrapper, move || {
+        provide_i18n();
+        view! {
+            <crate::ui_components::TranslatorText
+                text="日本語の例文です".to_string()
+                native_language=Signal::from(origa::domain::NativeLanguage::Russian)
+            />
+        }
+        .into_any()
+    });
+    drop(handle);
+    for _ in 0..20 {
+        tick().await;
+        gloo_timers::future::TimeoutFuture::new(50).await;
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// uwuwu#2824 round 2: the /lesson cascade mechanism — the global
+// audio registry's on_stop hook (registered by AudioPlayer's toggle)
+// read `audio_ref.get()` when fired by stop_current_audio() calls
+// from answer speech and advance cleanup, i.e. inside effect-task
+// polls, after the card was disposed: panic traits.rs:394 in the
+// stopping task, then the trapped task's next poll panics on the
+// js-sys borrow (RUST-6 shape). Drives the real container per
+// branch: answer → rating → forced advance/unmount while async
+// work (repo/tokenizer/audio) is still pending. The panic detector
+// (pattern from know_confirm_dispose) fails the test on any panic
+// escaping into a spawned task; the chained hook prints its location.
+// ═══════════════════════════════════════════════════════════════════════
+
+mod cascade_dispose_hunt {
+    use super::*;
+    use crate::test_support::{arm_task_panic_detector, assert_no_task_panic};
+    use ulid::Ulid;
+
+    fn press_key(key: &str) {
+        let init = web_sys::KeyboardEventInit::new();
+        init.set_key(key);
+        let event = web_sys::KeyboardEvent::new_with_keyboard_event_init_dict("keydown", &init)
+            .expect("keydown event");
+        web_sys::window()
+            .expect("window")
+            .document()
+            .expect("document")
+            .dispatch_event(&event)
+            .expect("dispatch keydown");
+    }
+
+    #[wasm_bindgen_test]
+    async fn answer_rating_advance_dispose_survives_all_branches() {
+        assert!(
+            arm_task_panic_detector().await,
+            "task-panic detector must arm"
+        );
+
+        for branch in 0..8usize {
+            assert!(
+                arm_task_panic_detector().await,
+                "task-panic detector must arm"
+            );
+            let (set_state, get_state) =
+                shared_cell::<RwSignal<crate::pages::lesson::lesson_state::LessonState>>();
+            let (set_completed, get_completed) = shared_cell::<RwSignal<bool>>();
+            let (set_drive, get_drive) = shared_cell::<u8>();
+            let (set_answer_only, get_answer_only) = shared_cell::<bool>();
+            let wrapper = create_wrapper();
+            let wanted = branch;
+            let handle = mount_with_router_and_stores(&wrapper, None, move || {
+                let i18n = crate::i18n::use_i18n();
+                let writing_marker = crate::i18n::td_string!(
+                    i18n.get_locale_untracked(),
+                    lesson.writing_card_kanji_only
+                )
+                .to_string();
+                let cards = all_branch_cards(&writing_marker);
+                let (card, _marker, answer_only, drive) = &cards[wanted];
+                set_answer_only.set(Some(*answer_only));
+                set_drive.set(Some(match drive {
+                    BranchDrive::Rate => 0,
+                    BranchDrive::Next => 1,
+                    BranchDrive::MultiNext => 2,
+                }));
+                provide_context(StoredValue::<()>::new(()));
+                let mut state = crate::pages::lesson::lesson_state::LessonState::default();
+                for c in [
+                    card.clone(),
+                    origa::domain::LessonCard::new(
+                        Ulid::new(),
+                        origa::domain::LessonCardView::Normal(vocab_card_fixture("fillerword")),
+                        false,
+                    ),
+                ] {
+                    let slot = Ulid::new();
+                    state.cards.insert(slot, c);
+                    state.card_ids.push(slot);
+                }
+                state.core_count = 2;
+                let lesson_state = RwSignal::new(state);
+                let pitch_ready = RwSignal::new(true);
+                let audio_mode_active =
+                    crate::pages::lesson::lesson_state::create_audio_mode_active(
+                        lesson_state,
+                        RwSignal::new(0),
+                        RwSignal::new(false),
+                        pitch_ready,
+                        RwSignal::new(origa::domain::NativeLanguage::Russian),
+                    );
+                let mut ctx = lesson_context();
+                ctx.lesson_state = lesson_state;
+                let is_completed = RwSignal::new(false);
+                set_completed.set(Some(is_completed));
+                ctx.is_completed = is_completed;
+                ctx.audio_mode_active = audio_mode_active;
+                provide_context(ctx);
+                set_state.set(Some(lesson_state));
+                view! {
+                    <crate::pages::lesson::lesson_card_container::LessonCardContainer />
+                }
+                .into_any()
+            });
+
+            let lesson_state = get_state.get().expect("captured state");
+            let is_completed = get_completed.get().expect("captured completion");
+            let answer_only = get_answer_only.get().expect("captured answer flag");
+            let drive = get_drive.get().expect("captured drive");
+
+            if !answer_only {
+                let _ = wait_until(
+                    || {
+                        wrapper
+                            .query_selector("[data-testid=\"lesson-card-root\"]")
+                            .is_ok_and(|el| el.is_some())
+                    },
+                    40,
+                    25,
+                )
+                .await;
+            } else {
+                for _ in 0..5 {
+                    tick().await;
+                }
+            }
+
+            // Answer, then rating/next, with only minimal ticks between:
+            // async continuations (repo, tokenizer, audio) are still
+            // pending when the forced advance unmounts the card.
+            match drive {
+                0 => {
+                    lesson_state.update(|s| s.showing_answer = true);
+                    press_key("1");
+                },
+                1 => {
+                    press_key("1");
+                },
+                _ => {
+                    press_key("1");
+                    tick().await;
+                    press_key("Enter");
+                },
+            }
+            tick().await;
+            tick().await;
+
+            // Click «Далее» when the branch armed it (production path).
+            let next_visible = wait_until(
+                || {
+                    wrapper
+                        .query_selector("[data-testid=\"lesson-card-next-btn\"]")
+                        .is_ok_and(|b| b.is_some())
+                },
+                20,
+                10,
+            )
+            .await;
+            if next_visible && drive != 0 {
+                wrapper
+                    .query_selector("[data-testid=\"lesson-card-next-btn\"]")
+                    .expect("next button")
+                    .expect("next button present")
+                    .unchecked_into::<web_sys::HtmlElement>()
+                    .click();
+            }
+            tick().await;
+            tick().await;
+
+            // Production advance: the rating/next continuation runs
+            // from its spawn_local after the repository round-trip.
+            let advanced = wait_until(
+                || lesson_state.get_untracked().current_index == 1 || is_completed.get_untracked(),
+                100,
+                30,
+            )
+            .await;
+            let _ = advanced;
+
+            // Forced advance fallback: unmount the branch card while
+            // its tasks may still be suspended at awaits (repo/tokenizer/audio).
+            if lesson_state.get_untracked().current_index == 0 && !is_completed.get_untracked() {
+                lesson_state.update(|s| {
+                    s.current_index = 1;
+                    s.showing_answer = false;
+                    s.waiting_for_next = false;
+                    s.pending_rating = None;
+                });
+            }
+            for _ in 0..25 {
+                tick().await;
+                gloo_timers::future::TimeoutFuture::new(30).await;
+            }
+            assert_no_task_panic(&format!("branch {branch} after advance"));
+
+            // Page leave: dispose the whole container with whatever is
+            // still pending, then let suspended tasks resume.
+            drop(handle);
+            for _ in 0..15 {
+                tick().await;
+                gloo_timers::future::TimeoutFuture::new(30).await;
+            }
+            assert_no_task_panic(&format!("branch {branch} after dispose"));
+        }
+    }
+
+    fn click_first(wrapper: &web_sys::Element, selector: &str) -> bool {
+        match wrapper.query_selector(selector) {
+            Ok(Some(el)) => {
+                el.unchecked_into::<web_sys::HtmlElement>().click();
+                true
+            },
+            _ => false,
+        }
+    }
+
+    /// Production click flow on the phrase branch: option select →
+    /// token tap on the answer side → Next (rating) → dispose, with
+    /// the tokenizer/audio continuations still landing afterwards.
+    #[wasm_bindgen_test]
+    async fn phrase_dom_clicks_survive() {
+        assert!(
+            arm_task_panic_detector().await,
+            "task-panic detector must arm"
+        );
+        for variant in 0..3 {
+            assert!(
+                arm_task_panic_detector().await,
+                "task-panic detector must arm"
+            );
+            let (set_state, get_state) =
+                shared_cell::<RwSignal<crate::pages::lesson::lesson_state::LessonState>>();
+            let wrapper = create_wrapper();
+            let handle = mount_with_router_and_stores(&wrapper, None, move || {
+                provide_context(StoredValue::<()>::new(()));
+                let phrase = origa::domain::LessonCard::new(
+                    Ulid::new(),
+                    origa::domain::LessonCardView::PhraseListen {
+                        card: origa::domain::Card::Phrase(origa::domain::PhraseCard::new(
+                            Ulid::new(),
+                        )),
+                        audio_file: "phrases/audio/none.opus".to_string(),
+                        options: vec![
+                            origa::domain::QuizOption::new("答え".to_string(), true, None),
+                            origa::domain::QuizOption::new("別の答え".to_string(), false, None),
+                        ],
+                    },
+                    false,
+                );
+                let mut state = crate::pages::lesson::lesson_state::LessonState::default();
+                for c in [
+                    phrase,
+                    origa::domain::LessonCard::new(
+                        Ulid::new(),
+                        origa::domain::LessonCardView::Normal(vocab_card_fixture("fillerword")),
+                        false,
+                    ),
+                ] {
+                    let slot = Ulid::new();
+                    state.cards.insert(slot, c);
+                    state.card_ids.push(slot);
+                }
+                state.core_count = 2;
+                let lesson_state = RwSignal::new(state);
+                let pitch_ready = RwSignal::new(true);
+                let audio_mode_active =
+                    crate::pages::lesson::lesson_state::create_audio_mode_active(
+                        lesson_state,
+                        RwSignal::new(0),
+                        RwSignal::new(false),
+                        pitch_ready,
+                        RwSignal::new(origa::domain::NativeLanguage::Russian),
+                    );
+                let mut ctx = lesson_context();
+                ctx.lesson_state = lesson_state;
+                ctx.audio_mode_active = audio_mode_active;
+                provide_context(ctx);
+                set_state.set(Some(lesson_state));
+                view! {
+                    <crate::pages::lesson::lesson_card_container::LessonCardContainer />
+                }
+                .into_any()
+            });
+            let _lesson_state = get_state.get().expect("captured state");
+
+            // Wait for the question side (options rendered).
+            let _ = wait_until(
+                || {
+                    wrapper
+                        .query_selector("[data-testid=\"quiz-option-0\"]")
+                        .is_ok_and(|el| el.is_some())
+                },
+                80,
+                50,
+            )
+            .await;
+
+            match variant {
+                0 => {
+                    // Select option, then Next rating with no ticks between
+                    // the clicks beyond the button appearing.
+                    click_first(&wrapper, "[data-testid=\"quiz-option-0\"]");
+                    let _ = wait_until(
+                        || {
+                            wrapper
+                                .query_selector("[data-testid=\"lesson-card-next-btn\"]")
+                                .is_ok_and(|el| el.is_some())
+                        },
+                        40,
+                        10,
+                    )
+                    .await;
+                    click_first(&wrapper, "[data-testid=\"lesson-card-next-btn\"]");
+                },
+                1 => {
+                    // Audio replay, token tap on the answer side, then Next.
+                    click_first(&wrapper, ".audio-player-btn");
+                    click_first(&wrapper, "[data-testid=\"quiz-option-0\"]");
+                    let _ = wait_until(
+                        || {
+                            wrapper
+                                .query_selector(".token-word")
+                                .is_ok_and(|el| el.is_some())
+                        },
+                        80,
+                        50,
+                    )
+                    .await;
+                    click_first(&wrapper, ".token-word");
+                    tick().await;
+                    let _ = wait_until(
+                        || {
+                            wrapper
+                                .query_selector("[data-testid=\"lesson-card-next-btn\"]")
+                                .is_ok_and(|el| el.is_some())
+                        },
+                        40,
+                        10,
+                    )
+                    .await;
+                    click_first(&wrapper, "[data-testid=\"lesson-card-next-btn\"]");
+                },
+                _ => {
+                    // Select, token tap, dispose mid-tokenizer/audio.
+                    click_first(&wrapper, "[data-testid=\"quiz-option-0\"]");
+                    tick().await;
+                    click_first(&wrapper, ".token-word");
+                },
+            }
+
+            for _ in 0..40 {
+                tick().await;
+                gloo_timers::future::TimeoutFuture::new(50).await;
+            }
+            assert_no_task_panic(&format!("phrase DOM variant {variant} after rating"));
+            drop(handle);
+            for _ in 0..20 {
+                tick().await;
+                gloo_timers::future::TimeoutFuture::new(50).await;
+            }
+            assert_no_task_panic(&format!("phrase DOM variant {variant} after dispose"));
+        }
+    }
+
+    /// Direct PhraseCardView: the answer swap mounts TranslatorText
+    /// (tokenize spawn pending on the dictionary) and AudioPlayer;
+    /// disposing the card before those settle must not panic.
+    #[wasm_bindgen_test]
+    async fn phrase_card_answer_swap_dispose_survives() {
+        assert!(
+            arm_task_panic_detector().await,
+            "task-panic detector must arm"
+        );
+        assert!(
+            arm_task_panic_detector().await,
+            "task-panic detector must arm"
+        );
+        let (set_show, get_show) = shared_cell::<RwSignal<bool>>();
+        let wrapper = create_wrapper();
+        let handle = crate::test_support::mount_disposable(&wrapper, move || {
+            provide_i18n();
+            provide_context(lesson_context());
+            let show_result = RwSignal::new(false);
+            set_show.set(Some(show_result));
+            view! {
+                <crate::pages::lesson::phrase_card::PhraseCardView
+                    card_type=crate::pages::lesson::card_type::CardType::Phrase
+                    audio_file="none.opus".to_string()
+                    options=vec![
+                        origa::domain::QuizOption::new("答え".to_string(), true, None),
+                        origa::domain::QuizOption::new("別の答え".to_string(), false, None),
+                    ]
+                    show_result=Signal::from(show_result)
+                    selected_option=None
+                    on_select_option=Callback::new(|_| {})
+                    on_dont_know=Callback::new(|_| {})
+                    dont_know_selected=false
+                    phrase_text=Some("これは例の文です。".to_string())
+                    known_kanji=Signal::derive(HashSet::new)
+                    waiting_for_next=Signal::from(false)
+                    on_next_card=Callback::new(|_| {})
+                />
+            }
+            .into_any()
+        });
+        let show_result = get_show.get().expect("captured show_result");
+        for _ in 0..10 {
+            tick().await;
+        }
+        // Answer swap: TranslatorText mounts and starts tokenizing.
+        show_result.set(true);
+        tick().await;
+        tick().await;
+        // Advance/unmount while tokenize + audio are pending.
+        drop(handle);
+        for _ in 0..40 {
+            tick().await;
+            gloo_timers::future::TimeoutFuture::new(50).await;
+        }
+        assert_no_task_panic("phrase card answer swap + dispose");
+    }
+
+    /// Direct QuizCardView: select (answer swap + option speech) with
+    /// minimal ticks, then dispose while speech/tokenizer work may
+    /// still be pending.
+    #[wasm_bindgen_test]
+    async fn quiz_card_select_dispose_survives() {
+        assert!(
+            arm_task_panic_detector().await,
+            "task-panic detector must arm"
+        );
+        assert!(
+            arm_task_panic_detector().await,
+            "task-panic detector must arm"
+        );
+        let (set_show, get_show) = shared_cell::<RwSignal<bool>>();
+        let wrapper = create_wrapper();
+        let handle = crate::test_support::mount_disposable(&wrapper, move || {
+            provide_i18n();
+            provide_context(lesson_context());
+            let show_result = RwSignal::new(false);
+            set_show.set(Some(show_result));
+            view! {
+                <super::super::quiz_card::QuizCardView
+                    quiz_card=quiz_card_fixture(origa::domain::QuizMode::Single, "quizopt1")
+                    show_result=Signal::from(show_result)
+                    selected_option=None
+                    on_select_option=Callback::new(|_| {})
+                    on_dont_know=Callback::new(|_| {})
+                    dont_know_selected=Signal::from(false)
+                    native_language=origa::domain::NativeLanguage::Russian
+                    known_kanji=Signal::derive(HashSet::new)
+                    waiting_for_next=Signal::from(false)
+                    on_next_card=Callback::new(|_| {})
+                />
+            }
+            .into_any()
+        });
+        let show_result = get_show.get().expect("captured show_result");
+        for _ in 0..10 {
+            tick().await;
+        }
+        show_result.set(true);
+        tick().await;
+        drop(handle);
+        for _ in 0..30 {
+            tick().await;
+            gloo_timers::future::TimeoutFuture::new(50).await;
+        }
+        assert_no_task_panic("quiz card select + dispose");
+    }
+}
