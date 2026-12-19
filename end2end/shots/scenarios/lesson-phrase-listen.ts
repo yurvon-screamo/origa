@@ -127,15 +127,24 @@ export async function settlePlayer(page: Page): Promise<void> {
  * read, furigana markup is dropped, and the result must equal one of the
  * two seeded phrases. The dictionary loads in phases after the answer
  * button mounts, so its spinner is waited out first — otherwise a
- * healthy card reads as a drift.
+ * healthy card reads as a drift. The wait is loud (no `catch`): a
+ * swallowed timeout would let the run continue blind (origa#2836).
+ * Its budget sits above the product dictionary budget (30 s), so an
+ * expired warm-up fails on the token gate below instead of racing the
+ * spinner count — absence of the spinner alone also passes on the
+ * plain fallback, whose base text matches the seeded phrase while the
+ * frame shows no furigana. Tokens exist only in the ready branch.
  */
 async function phraseAnswerBaseText(page: Page): Promise<string> {
   await page
     .locator(DICT_LOADING)
-    .waitFor({ state: "detached", timeout: 30_000 })
-    .catch(() => undefined);
+    .waitFor({ state: "detached", timeout: 45_000 });
   const block = page.locator(ANSWER_SENTENCES);
   await block.waitFor({ state: "visible", timeout: 30_000 });
+  await block
+    .locator(".token-word, .token-plain")
+    .first()
+    .waitFor({ state: "visible", timeout: 30_000 });
   return await block.evaluate((element) => {
     const clone = element.cloneNode(true) as HTMLElement;
     clone.querySelectorAll("rt, rp").forEach((node) => node.remove());

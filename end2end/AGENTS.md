@@ -193,6 +193,23 @@ A PR that changes the interface captures against a base and writes a proof:
 `npm run shots -- capture --scenario home,... --label store-refresh-<задача> --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`.
 The harness pins `Date.prototype.getHours` and the displayed user name so the greeting does not vary between runs; the wall clock itself is untouched, so due dates still work. Pixels are compared with the tracked frames by their digest without the `origa-proof` chunk: only changed frames are rewritten in the documentation contour, the rest stay byte-for-byte. A second run with the same `--base`/`--proof` merges verdicts into one file. The gate contract lives in `docs/store-screenshots/README.md`.
 
+**Screen readiness before a frame (готовность экрана).** A documentation
+frame is taken on the ready state of the screen, never on its loading
+placeholder (загрузка-заглушка): the scenario waits for readiness before
+`sink.shot`, not a blind `waitForTimeout`. A zero count of the loading
+indicator alone proves nothing — after the dictionary spinner (спиннер)
+`translator-dict-loading` goes away, the product may still render its
+plain fallback without furigana, and the base text matches while the
+frame lies. Insist on a positive marker of the ready branch (visible
+`.token-word, .token-plain` tokens where the screen renders
+`TranslatorText`) inside the sentence's own container, after waiting
+the spinner out with a budget above the product's (45 s against its
+30 s, so an expired warm-up fails on the token gate). Readiness waits
+fail loudly: a `.catch` on the wait timeout lets the run continue
+blind and writes the placeholder as the frame. The gates in
+`word-examples`, `lesson-example-recall`, `lesson-acquaintance-grammar`
+and `lesson-phrase-listen` are the pattern (origa#2836).
+
 **Two-phase published links in a proof PR (uwuwu#2555).** The proof anchors
 at the HEAD of the capture run (`captureCommit`), and `inventory.toml` plus
 its projection are capture inputs of every store slot. A published-link

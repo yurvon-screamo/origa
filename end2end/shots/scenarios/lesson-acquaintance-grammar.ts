@@ -125,7 +125,7 @@ export const lessonAcquaintanceGrammarScenario: ShotScenario = {
           .isVisible()
           .catch(() => false)
       ) {
-        await page.waitForTimeout(700);
+        await waitForGrammarFrontReady(page);
         await sink.shot("grammar-answer", { marker: "acquaintance-training" });
 
         // The expanded «Подробнее» body: the unified section frames
@@ -146,7 +146,7 @@ export const lessonAcquaintanceGrammarScenario: ShotScenario = {
             .locator(".grammar-detail-section")
             .first(),
         ).toBeVisible({ timeout: 5_000 });
-        await page.waitForTimeout(700);
+        await waitForGrammarFrontReady(page);
         await sink.shot("grammar-details", {
           fullPage: true,
           marker: "acquaintance-grammar-details",
@@ -172,6 +172,34 @@ export const lessonAcquaintanceGrammarScenario: ShotScenario = {
     expect(grammarShot, "the hand must contain a grammar slide").toBe(true);
   },
 };
+
+/**
+ * Waits out the dictionary inside the grammar training front before a
+ * frame: the front mounts before the token translator resolves, so it
+ * shows the "Загрузка словарей…" spinner (or its plain fallback) while
+ * the answer side is already revealed. A frame taken after a blind
+ * pause proves that placeholder, not the screen (origa#2836).
+ *
+ * The spinner budget sits above the product dictionary budget (30 s),
+ * so an expired warm-up fails on the token gate instead of racing the
+ * spinner count: absence of the spinner alone also passes on the
+ * plain fallback, and tokens exist only in the ready branch. A raw
+ * CSS selector is sanctioned here: the tokens carry no data-testid,
+ * and the front's `TranslatorText` call passes no test id either.
+ */
+async function waitForGrammarFrontReady(page: Page): Promise<void> {
+  const front = page.getByTestId("acquaintance-training-front");
+  // Anchor the front first: until it mounts, the nested spinner
+  // locator matches nothing and the count gate would pass vacuously
+  // without spending any of its budget.
+  await expect(front).toBeVisible({ timeout: 30_000 });
+  await expect(front.getByTestId("translator-dict-loading")).toHaveCount(0, {
+    timeout: 45_000,
+  });
+  await expect(
+    front.locator(".token-word, .token-plain").first(),
+  ).toBeVisible({ timeout: 30_000 });
+}
 
 /** The test ids the page currently renders. */
 async function visibleTestIds(page: Page): Promise<string[]> {
