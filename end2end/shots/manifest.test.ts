@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
 import {
+  foreignManifestReason,
   pixelDigest,
   readProof,
   readPngSize,
@@ -12,6 +13,7 @@ import {
   shotKey,
   stampProof,
   stripProof,
+  type ShotManifest,
 } from "./manifest.ts";
 import { minimalPng } from "./test-png.ts";
 
@@ -140,6 +142,57 @@ test("a proof with an unknown schema is rejected", () => {
     screen: "home",
   });
   assert.throws(() => readProof(png), /invalid proof payload/);
+});
+
+test("a manifest with a foreign label is refused before capture (uwuwu#2728)", () => {
+  const head = "a".repeat(40);
+  const manifest = {
+    version: 1,
+    label: "store-refresh",
+    entries: [{ commit: head }],
+  } as unknown as ShotManifest;
+  assert.match(
+    foreignManifestReason(manifest, "store-refresh-2728", head) ?? "",
+    /метка манифеста "store-refresh"/,
+  );
+});
+
+test("a manifest at a foreign commit is refused before capture (uwuwu#2728)", () => {
+  const head = "a".repeat(40);
+  const manifest = {
+    version: 1,
+    label: "store-refresh-2728",
+    entries: [{ commit: "b".repeat(40) }],
+  } as unknown as ShotManifest;
+  assert.match(
+    foreignManifestReason(manifest, "store-refresh-2728", head) ?? "",
+    /коммит записей bbbb/,
+  );
+});
+
+test("the same label at the same HEAD is a legitimate sequential re-run (uwuwu#2728)", () => {
+  const head = "a".repeat(40);
+  const manifest = {
+    version: 1,
+    label: "store-refresh-2728",
+    entries: [{ commit: head }, { commit: head }],
+  } as unknown as ShotManifest;
+  assert.equal(
+    foreignManifestReason(manifest, "store-refresh-2728", head),
+    null,
+  );
+});
+
+test("a manifest without an entries array is refused by shape, not by crash (uwuwu#2728)", () => {
+  const head = "a".repeat(40);
+  const manifest = {
+    version: 1,
+    label: "store-refresh-2728",
+  } as unknown as ShotManifest;
+  assert.match(
+    foreignManifestReason(manifest, "store-refresh-2728", head) ?? "",
+    /без массива entries/,
+  );
 });
 
 test("the same pixels with a different commit have a different hash", () => {

@@ -9,7 +9,9 @@ import {
   DEFAULT_PROD_CDN_URL,
   LOCAL_CDN_PORT,
   TRAILBASE_PORT,
+  checkoutSlug,
   defaultCdnCacheDir,
+  defaultRunDir,
   derivedE2ePorts,
   derivedPortTrioNote,
   expectedCdnBaseUrl,
@@ -129,6 +131,33 @@ test("equal service ports are a loud error, not a silent fallback", () => {
         "/repo/checkout-0",
       ),
     /порты сервисов коллидируют/,
+  );
+});
+
+test("two different checkouts get different slugs and run directories", () => {
+  // The slug carries the full path hash; search a pair that lands in
+  // different slugs instead of pinning one hash value (uwuwu#2728).
+  const firstRoot = "/repo/checkout-0";
+  let secondRoot = firstRoot;
+  for (let index = 1; index < 500; index++) {
+    secondRoot = `/repo/checkout-${index}`;
+    if (checkoutSlug(secondRoot) !== checkoutSlug(firstRoot)) break;
+  }
+  assert.notEqual(checkoutSlug(secondRoot), checkoutSlug(firstRoot));
+  assert.notEqual(
+    defaultRunDir("store-refresh-2728", secondRoot),
+    defaultRunDir("store-refresh-2728", firstRoot),
+  );
+});
+
+test("checkout slug is stable and its charset is a safe directory name", () => {
+  const slug = checkoutSlug("/repo/checkout-0");
+  assert.equal(slug, checkoutSlug("/repo/checkout-0"));
+  assert.match(slug, /^[A-Za-z0-9._-]+$/);
+  assert.match(slug, /^checkout-0-[0-9a-f]{8}$/);
+  assert.equal(
+    defaultRunDir("label-x", "/repo/checkout-0"),
+    join("/tmp/opencode/shots", slug, "label-x"),
   );
 });
 

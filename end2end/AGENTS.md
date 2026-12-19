@@ -184,13 +184,13 @@ npm run shots -- capture --scenario home --label issue-808 [--upload]
 npm run shots -- gen-inventory                            # regenerate inventory.generated.ts from documentation/inventory.toml
 npm run shots -- drop-published --frame <key>[,<key>...]  # proof prologue: drop stale published links before the anchor
 npm run shots -- coverage                                # inventory rows: covered / gap / excluded
-npm run shots -- coverage --run /tmp/opencode/shots/<label>  # compare frames with the manifest
+npm run shots -- coverage --run /tmp/opencode/shots/<checkout-slug>/<label>  # compare frames with the manifest
 
-npm run shots -- store --out /tmp/opencode/shots/<label>  # local one-off only; not in a proof PR
+npm run shots -- store --out /tmp/opencode/shots/<checkout-slug>/<label>  # local one-off only; not in a proof PR
 ```
 
 A PR that changes the interface captures against a base and writes a proof:
-`npm run shots -- capture --scenario home,... --label store-refresh --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`.
+`npm run shots -- capture --scenario home,... --label store-refresh-<задача> --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`.
 The harness pins `Date.prototype.getHours` and the displayed user name so the greeting does not vary between runs; the wall clock itself is untouched, so due dates still work. Pixels are compared with the tracked frames by their digest without the `origa-proof` chunk: only changed frames are rewritten in the documentation contour, the rest stay byte-for-byte. A second run with the same `--base`/`--proof` merges verdicts into one file. The gate contract lives in `docs/store-screenshots/README.md`.
 
 **Two-phase published links in a proof PR (uwuwu#2555).** The proof anchors
@@ -225,7 +225,7 @@ short tag so the pair's frames keep their bytes:
 
 ```bash
 npm run shots -- capture --scenario feedback-form --viewports mobile-short --label issue-2435
-npm run shots -- store --out /tmp/opencode/shots/issue-2435
+npm run shots -- store --out /tmp/opencode/shots/<checkout-slug>/issue-2435
 ```
 
 `mobile-short` belongs to the phone class: touch emulation and a coarse
@@ -392,7 +392,7 @@ TrailBase in `end2end/trailbase-fixture` and sets the admin password, the
 CDN is served on its derived port (8080 in CI, or the production CDN when
 there is no local corpus), the app on its derived port (1420 in CI;
 `trunk serve` locally, the built `origa_ui/dist` when `CI=true`). The files land in
-`/tmp/opencode/shots/<label>/`; `shots -- store` copies the whole run into
+`/tmp/opencode/shots/<checkout-slug>/<label>/`; `shots -- store` copies the whole run into
 `end2end/documentation/features/<feature>/screenshots/` and is a local one-off command only — a proof PR
 uses `capture --base` instead, which rewrites only changed frames. Baseline
 PNGs stay in git (owner's word 26.11, uwuwu#1671 — supersedes issue #797).

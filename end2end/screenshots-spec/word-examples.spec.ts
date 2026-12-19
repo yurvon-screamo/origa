@@ -8,13 +8,13 @@
  */
 import { test } from "@playwright/test";
 
-import { expectedCdnBaseUrl } from "../shots/config.ts";
+import { defaultRunDir, expectedCdnBaseUrl } from "../shots/config.ts";
 import { runScenarioWithManifest } from "../shots/runner.ts";
 
 test("word detail screenshots", async ({ browser }) => {
   test.setTimeout(600_000);
   await runScenarioWithManifest(browser, "word-examples", {
-    outDir: process.env.SHOT_OUT_DIR ?? "/tmp/opencode/shots/word-examples",
+    outDir: process.env.SHOT_OUT_DIR ?? defaultRunDir("word-examples"),
     label: "word-examples",
     cdnBaseUrl: expectedCdnBaseUrl(),
     commit: process.env.SHOT_COMMIT ?? "unknown",
