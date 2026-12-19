@@ -57,6 +57,9 @@ export function foreignManifestReason(
   if (manifest.label !== label) {
     return `метка манифеста "${manifest.label}" не равна текущей "${label}"`;
   }
+  if (!Array.isArray(manifest.entries)) {
+    return "манифест без массива entries — обрезанный или чужой формат";
+  }
   for (const entry of manifest.entries) {
     if (entry.commit !== headCommit) {
       return `коммит записей ${entry.commit} не равен HEAD чекаута ${headCommit}`;

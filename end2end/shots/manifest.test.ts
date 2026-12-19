@@ -183,6 +183,18 @@ test("the same label at the same HEAD is a legitimate sequential re-run (uwuwu#2
   );
 });
 
+test("a manifest without an entries array is refused by shape, not by crash (uwuwu#2728)", () => {
+  const head = "a".repeat(40);
+  const manifest = {
+    version: 1,
+    label: "store-refresh-2728",
+  } as unknown as ShotManifest;
+  assert.match(
+    foreignManifestReason(manifest, "store-refresh-2728", head) ?? "",
+    /без массива entries/,
+  );
+});
+
 test("the same pixels with a different commit have a different hash", () => {
   const png = minimalPng();
   const first = stampProof(png, { schema: 1, commit: "aaa", screen: "home" });

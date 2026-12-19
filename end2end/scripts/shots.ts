@@ -430,18 +430,9 @@ function reportCaptureEntries(
 }
 
 async function captureCommand(options: Options): Promise<number> {
-  const flagError = validateCaptureOptions(options);
-  if (flagError) {
-    console.error(flagError);
-    return 1;
-  }
-  // The recipe needs the exact run directory for the `--run` step, and a
-  // directory holding another session's manifests must be refused before
-  // the browser starts (uwuwu#2728) — not after a full capture.
-  console.log(`каталог прогона: ${options.out}`);
-  const foreign = await foreignRunDirectory(options);
-  if (foreign) {
-    console.error(foreign);
+  const refusal = await captureRefusal(options);
+  if (refusal) {
+    console.error(refusal);
     return 1;
   }
   let captureTimeoutMs: number;
@@ -745,6 +736,19 @@ async function runDriver(
     initialStage: SERVE_MODE === "build" ? STAGE_WEBSERVER : STAGE_DRIVER,
   });
   return result.code;
+}
+
+/**
+ * Early refusal of a capture: invalid flag combination, or the run
+ * directory already holds a foreign manifest (uwuwu#2728). The recipe
+ * needs the exact run directory for the `--run` step, so it is printed
+ * here — before preflight and the driver. `null` lets the capture run.
+ */
+async function captureRefusal(options: Options): Promise<string | null> {
+  const flagError = validateCaptureOptions(options);
+  if (flagError) return flagError;
+  console.log(`каталог прогона: ${options.out}`);
+  return foreignRunDirectory(options);
 }
 
 /**
