@@ -87,7 +87,7 @@ test("the derived trio is the non-CI branch of resolveE2ePorts", () => {
   assert.deepEqual(derivedE2ePorts(root), resolveE2ePorts({}, root));
   // The derived trio is the path-hash ports even where CI resolves
   // canonical ones: it is what the mismatch message prints as the
-  // rebuild recipe (uwuwu#2808).
+  // rebuild recipe (origa#2808).
   assert.notDeepEqual(
     derivedE2ePorts(root),
     resolveE2ePorts({ CI: "true" }, root),
