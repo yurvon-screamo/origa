@@ -260,8 +260,12 @@ pub fn TranslatorText(
     }
 
     let text_for_spawn = text.clone();
+    // Captured by value in the body, where the owner is alive: the
+    // detached spawn's first poll can land after this component was
+    // disposed (advance within the same microtask checkpoint), and
+    // reading the signal there traps the whole app (uwuwu#2824).
+    let lang = native_lang.get_untracked();
     spawn_local(async move {
-        let lang = native_lang.get();
         // Precompute path (#521): phrases and card words carry offline
         // tokens — no tokenizer dictionary involved.
         if let Some(entry) = lookup_precomputed(&text_for_spawn)

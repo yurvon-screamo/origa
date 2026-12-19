@@ -9209,3 +9209,64 @@ async fn lesson_card_header_audio_is_inside_card() {
         "header audio must render inside the card's top-right slot"
     );
 }
+
+// ═══════════════════════════════════════════════════════════════════════
+// uwuwu#2824: detached spawn_local first-poll reads after disposal
+// (lesson path of the RUST-5/6 cascade). A disposed read traps and
+// kills the runner — that IS the failure signal for this family.
+// ═══════════════════════════════════════════════════════════════════════
+
+/// uwuwu#2824: `WordExampleLine`'s detached load spawn read
+/// `word.get_value()` as its first poll step — when the card advanced
+/// within the same microtask checkpoint that mounted the line, the
+/// poll landed after disposal and trapped (traits.rs:767, reproduced
+/// red before the fix). The word now travels into the task as an
+/// owned value; reaching the end of the wait loop is the assertion
+/// (a disposed read kills the runner, see panic_family docs).
+#[wasm_bindgen_test]
+async fn word_example_line_unmounted_before_spawn_poll_survives() {
+    let wrapper = create_wrapper();
+    let handle = crate::test_support::mount_disposable(&wrapper, move || {
+        provide_i18n();
+        view! {
+            <super::word_example_line::WordExampleLine
+                word="probe".to_string()
+                known_kanji=HashSet::new()
+                native_language=origa::domain::NativeLanguage::Russian
+            />
+        }
+        .into_any()
+    });
+    drop(handle);
+    for _ in 0..20 {
+        tick().await;
+        gloo_timers::future::TimeoutFuture::new(50).await;
+    }
+}
+
+/// uwuwu#2824: `TranslatorText`'s detached tokenize spawn read
+/// `native_lang.get()` as its first poll step — when the card
+/// advanced within the same microtask checkpoint that mounted the
+/// translator (phrase/example cards in the lesson), the poll landed
+/// after disposal and trapped (traits.rs:394, reproduced red before
+/// the fix — the runner died on both runs). The language is now
+/// captured by value in the component body, where the owner is alive.
+#[wasm_bindgen_test]
+async fn translator_unmounted_before_spawn_poll_survives() {
+    let wrapper = create_wrapper();
+    let handle = crate::test_support::mount_disposable(&wrapper, move || {
+        provide_i18n();
+        view! {
+            <crate::ui_components::TranslatorText
+                text="日本語の例文です".to_string()
+                native_language=Signal::from(origa::domain::NativeLanguage::Russian)
+            />
+        }
+        .into_any()
+    });
+    drop(handle);
+    for _ in 0..20 {
+        tick().await;
+        gloo_timers::future::TimeoutFuture::new(50).await;
+    }
+}
