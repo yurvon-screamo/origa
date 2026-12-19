@@ -11,7 +11,7 @@ import {
   TRAILBASE_PORT,
   checkoutSlug,
   defaultCdnCacheDir,
-<  defaultRunDir,
+  defaultRunDir,
   derivedE2ePorts,
   derivedPortTrioNote,
   expectedCdnBaseUrl,
