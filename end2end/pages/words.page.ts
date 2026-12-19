@@ -1,6 +1,10 @@
 import { Page, Locator, expect } from "@playwright/test";
 import { BasePage } from "./base.page";
 import {
+  LEFT_EDGE_TOLERANCE_PX,
+  leftEdgeDeltaPx,
+} from "../helpers/left-edge.ts";
+import {
   expectPlaceholderHiddenOnFocus,
   expectPlaceholderPainted,
   expectSentenceCasePlaceholder,
@@ -613,20 +617,41 @@ export class WordsPage extends BasePage {
     ).toBe(true);
   }
 
-  /** Guard only (green before and after the fix): same box, same grid. */
+  /**
+   * Guard only (green before and after the fix): same box, same grid.
+   *
+   * The measurement waits out the drawer slide-in first (the
+   * `drawer_geometry.ts` idiom: measuring during the 0.3 s transform
+   * reports the pre-animation box, and the two sequential
+   * `boundingBox()` calls can straddle frames mid-flight — uwuwu#2799),
+   * then polls the raw delta until it settles inside the tolerance
+   * (the `modal-axis.ts` `toPass` pattern). A static shift beyond the
+   * tolerance never settles, so the poll still fails it with both
+   * coordinates and the last raw delta in the message.
+   */
   async expectLeftEdgeAligned(
     button: Locator,
     reference: Locator,
     name: string,
   ): Promise<void> {
-    const buttonBox = await button.boundingBox();
-    const referenceBox = await reference.boundingBox();
-    expect(buttonBox, `${name}: кнопка не отрендерена`).not.toBeNull();
-    expect(referenceBox, `${name}: ориентир не отрендерен`).not.toBeNull();
-    expect(
-      Math.abs(buttonBox!.x - referenceBox!.x),
-      `${name}: левый край кнопки ${buttonBox!.x.toFixed(1)}px, ориентира ${referenceBox!.x.toFixed(1)}px`,
-    ).toBeLessThanOrEqual(1);
+    await this.drawer.evaluate(async (element) => {
+      await Promise.all(
+        element
+          .getAnimations()
+          .map((animation) => animation.finished.catch(() => undefined)),
+      );
+    });
+    await expect(async () => {
+      const buttonBox = await button.boundingBox();
+      const referenceBox = await reference.boundingBox();
+      expect(buttonBox, `${name}: кнопка не отрендерена`).not.toBeNull();
+      expect(referenceBox, `${name}: ориентир не отрендерен`).not.toBeNull();
+      const delta = leftEdgeDeltaPx(buttonBox!.x, referenceBox!.x);
+      expect(
+        delta,
+        `${name}: левый край кнопки ${buttonBox!.x.toFixed(1)}px, ориентира ${referenceBox!.x.toFixed(1)}px, разница ${delta}px`,
+      ).toBeLessThanOrEqual(LEFT_EDGE_TOLERANCE_PX);
+    }).toPass({ timeout: 10_000 });
   }
 
   /**
