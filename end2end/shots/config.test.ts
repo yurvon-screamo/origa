@@ -10,7 +10,9 @@ import {
   LOCAL_CDN_PORT,
   TRAILBASE_PORT,
   defaultCdnCacheDir,
+  derivedE2ePorts,
   expectedCdnBaseUrl,
+  formatE2ePortEnv,
   parseTimeout,
   resolveCdnSource,
   resolveE2ePorts,
@@ -76,6 +78,26 @@ test("explicit E2E_*_PORT values win over the derived defaults", () => {
     cdn: 18080,
     app: 11420,
   });
+});
+
+test("the derived trio is the non-CI branch of resolveE2ePorts", () => {
+  const root = "/repo/checkout-0";
+
+  assert.deepEqual(derivedE2ePorts(root), resolveE2ePorts({}, root));
+  // The derived trio is the path-hash ports even where CI resolves
+  // canonical ones: it is what the mismatch message prints as the
+  // rebuild recipe (uwuwu#2808).
+  assert.notDeepEqual(
+    derivedE2ePorts(root),
+    resolveE2ePorts({ CI: "true" }, root),
+  );
+});
+
+test("the env trio formats app, TrailBase and CDN in declaration order", () => {
+  assert.equal(
+    formatE2ePortEnv({ trailbase: 5065, cdn: 9145, app: 2485 }),
+    "E2E_APP_PORT=2485 E2E_TRAILBASE_PORT=5065 E2E_CDN_PORT=9145",
+  );
 });
 
 test("CI keeps the canonical ports baked into its jobs", () => {

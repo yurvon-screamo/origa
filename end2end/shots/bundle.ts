@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { formatE2ePortEnv, type E2ePorts } from "./config.ts";
+
 /** Bundle assets of the Leptos build, as referenced from index.html. */
 const ASSET_PATTERN = /origa_ui-[^"'\s]+\.(?:js|wasm)/g;
 const CHUNK_BYTES = 64 * 1024;
@@ -170,10 +172,20 @@ function describeChunks(chunks: readonly string[]): string[] {
   return [...found].slice(0, 8);
 }
 
-/** Errors for endpoints whose expected URL is not baked into the bundle. */
+/**
+ * Errors for endpoints whose expected URL is not baked into the bundle.
+ *
+ * The optional third parameter carries the derived trio of this
+ * checkout: when given, each mismatch appends it as a signed
+ * ready-to-copy env trio, so the operator does not compute the ports
+ * by hand. The signature distinguishes it from the effective target
+ * ports of the current process (canonical under `CI=true`, overridden
+ * under explicit `E2E_*_PORT`) printed in the same message.
+ */
 export function verifyBakedUrls(
   chunks: readonly string[],
   expected: ExpectedEndpoints,
+  derivedPorts?: E2ePorts,
 ): string[] {
   const errors: string[] = [];
   for (const [variable, target] of [
@@ -186,10 +198,15 @@ export function verifyBakedUrls(
       found.length > 0
         ? `найдены ${found.join(", ")}`
         : "ни одного адреса не найдено";
+    const derived =
+      derivedPorts === undefined
+        ? ""
+        : ` derived-тройка этого чекаута: ${formatE2ePortEnv(derivedPorts)}`;
     errors.push(
       `в отданном бандле нет ${variable}=${target}: ${detail}. ` +
         "Бандл собран под другие порты — пересоберите его под порты харнеса " +
-        "(E2E_TRAILBASE_PORT / E2E_CDN_PORT) или задайте эти переменные по портам бандла",
+        "(E2E_TRAILBASE_PORT / E2E_CDN_PORT) или задайте эти переменные по портам бандла" +
+        derived,
     );
   }
   return errors;
@@ -202,8 +219,9 @@ export function verifyBakedUrls(
 export function bakedEndpoints(
   chunks: readonly string[],
   expected: ExpectedEndpoints,
+  derivedPorts?: E2ePorts,
 ): BakedEndpoints {
-  const errors = verifyBakedUrls(chunks, expected);
+  const errors = verifyBakedUrls(chunks, expected, derivedPorts);
   if (errors.length > 0) throw new Error(errors.join("\n"));
   return {
     trailbaseUrl:
@@ -221,10 +239,11 @@ export function bakedEndpoints(
 export async function detectBakedEndpoints(
   baseURL: string,
   expected: ExpectedEndpoints,
+  derivedPorts?: E2ePorts,
 ): Promise<BakedEndpoints> {
   const isComplete = (chunks: string[]): boolean =>
     findEndpoint(chunks, expected.trailbaseUrl) !== null &&
     findEndpoint(chunks, expected.cdnBaseUrl) !== null;
   const found = await readServedBundleChunks(baseURL, undefined, isComplete);
-  return bakedEndpoints(found, expected);
+  return bakedEndpoints(found, expected, derivedPorts);
 }

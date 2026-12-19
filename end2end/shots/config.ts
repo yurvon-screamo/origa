@@ -54,20 +54,39 @@ const CI_PORTS: E2ePorts = { trailbase: 4000, cdn: 8080, app: 1420 };
  * `helpers/ports.ts`). A silent shift to another port would rebuild the
  * bundle against a URL the tests do not know about.
  */
+/**
+ * The derived port trio of a checkout — the path-hash trio, independent
+ * of `CI` and of any `E2E_*_PORT` override.
+ *
+ * Single source for the non-CI branch of `resolveE2ePorts` below: the
+ * mismatch message and the debug-preset warning print this trio as the
+ * ready-to-copy rebuild recipe, so they must not re-derive it (under
+ * `CI=true` the effective ports are the canonical trio, which would
+ * only repeat the already-visible target and fix nothing).
+ */
+export function derivedE2ePorts(checkoutRoot: string = repoRoot): E2ePorts {
+  const slot = checkoutSlot(checkoutRoot);
+  return {
+    trailbase: 4000 + slot * PORT_STRIDE,
+    cdn: 8080 + slot * PORT_STRIDE,
+    app: 1420 + slot * PORT_STRIDE,
+  };
+}
+
+/** The ready-to-copy env trio of a port set, in declaration order. */
+export function formatE2ePortEnv(ports: E2ePorts): string {
+  return (
+    `E2E_APP_PORT=${ports.app} ` +
+    `E2E_TRAILBASE_PORT=${ports.trailbase} ` +
+    `E2E_CDN_PORT=${ports.cdn}`
+  );
+}
+
 export function resolveE2ePorts(
   env: NodeJS.ProcessEnv = process.env,
   checkoutRoot: string = repoRoot,
 ): E2ePorts {
-  const derived = env.CI
-    ? CI_PORTS
-    : (() => {
-        const slot = checkoutSlot(checkoutRoot);
-        return {
-          trailbase: 4000 + slot * PORT_STRIDE,
-          cdn: 8080 + slot * PORT_STRIDE,
-          app: 1420 + slot * PORT_STRIDE,
-        };
-      })();
+  const derived = env.CI ? CI_PORTS : derivedE2ePorts(checkoutRoot);
   const ports = {
     trailbase: parsePort(
       "E2E_TRAILBASE_PORT",
