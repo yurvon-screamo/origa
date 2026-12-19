@@ -1,0 +1,58 @@
+name: CodeQL
+
+# Advanced setup CodeQL (origa#2819): weekly-only analysis of master.
+# No push/pull_request triggers in the merged file - findings arrive on
+# the schedule, not on PRs. Two ticks (Tue/Fri 05:42 UTC) instead of one:
+# GitHub drops scheduled runs often enough that a single weekly cron
+# leaves multi-week gaps (see cleanup-cache.yml).
+on:
+    schedule:
+        - cron: "42 5 * * 2"
+        - cron: "42 5 * * 5"
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: codeql
+    cancel-in-progress: false
+
+jobs:
+    analyze:
+        name: Analyze (${{ matrix.language }})
+        runs-on: ubuntu-24.04
+        timeout-minutes: 60
+        permissions:
+            security-events: write
+            packages: read
+            actions: read
+            contents: read
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    # build-mode: none for the compiled languages - parity
+                    # with the former default-setup analyses (origa#2819);
+                    # autobuild would pull a full cargo build into the run.
+                    - language: rust
+                      build-mode: none
+                    - language: javascript-typescript
+                    - language: python
+                    - language: c-cpp
+                      build-mode: none
+                    - language: actions
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+
+            - name: Initialize CodeQL
+              uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+              with:
+                  languages: ${{ matrix.language }}
+                  build-mode: ${{ matrix.build-mode }}
+
+            - name: Perform CodeQL analysis
+              uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+              with:
+                  category: "/language:${{ matrix.language }}"
