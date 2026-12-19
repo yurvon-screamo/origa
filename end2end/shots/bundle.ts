@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { formatE2ePortEnv, type E2ePorts } from "./config.ts";
+import { derivedPortTrioNote, type E2ePorts } from "./config.ts";
 
 /** Bundle assets of the Leptos build, as referenced from index.html. */
 const ASSET_PATTERN = /origa_ui-[^"'\s]+\.(?:js|wasm)/g;
@@ -198,15 +198,11 @@ export function verifyBakedUrls(
       found.length > 0
         ? `найдены ${found.join(", ")}`
         : "ни одного адреса не найдено";
-    const derived =
-      derivedPorts === undefined
-        ? ""
-        : ` derived-тройка этого чекаута: ${formatE2ePortEnv(derivedPorts)}`;
     errors.push(
       `в отданном бандле нет ${variable}=${target}: ${detail}. ` +
         "Бандл собран под другие порты — пересоберите его под порты харнеса " +
         "(E2E_TRAILBASE_PORT / E2E_CDN_PORT) или задайте эти переменные по портам бандла" +
-        derived,
+        derivedPortTrioNote(derivedPorts),
     );
   }
   return errors;

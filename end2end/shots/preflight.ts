@@ -219,7 +219,7 @@ function checkColdBuild(facts: PreflightFacts): string[] {
 
 /**
  * A build-mode capture whose selected scenarios carry an N4-import
- * preset (uwuwu#2808): in a debug WASM the import can hang for over an
+ * preset (origa#2808): in a debug WASM the import can hang for over an
  * hour before the driver budget notices (incident origa#2729:
  * `due-corpus`, >1 h of silence on the «сценарии» stage). A warning,
  * never an error — the capture stays legal; the message names only

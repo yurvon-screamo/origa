@@ -30,7 +30,7 @@ import {
 import { assertCaptureFlags } from "./shots-flags.ts";
 import { localProofContext, runCoverage, runStore } from "./shots-commands.ts";
 import { listDescriptors } from "../shots/inventory.generated.ts";
-import type { PresetId } from "../shots/presets/registry.ts";
+import { presetsOfScenarios } from "../shots/selected-presets.ts";
 import {
   APP_PORT,
   SERVE_MODE,
@@ -452,16 +452,10 @@ async function captureCommand(options: Options): Promise<number> {
   const cdnSource = resolveCdnSource();
   const appBaseUrl =
     options.baseUrl ?? process.env.E2E_APP_BASE_URL ?? DEFAULT_APP_BASE_URL;
-  const presetByScenario = new Map(
-    listDescriptors().map((descriptor) => [descriptor.id, descriptor.preset]),
+  const selectedPresets = presetsOfScenarios(
+    listDescriptors(),
+    options.scenario,
   );
-  const selectedPresets = [
-    ...new Set(
-      options.scenario
-        .map((id) => presetByScenario.get(id))
-        .filter((preset): preset is PresetId => preset !== undefined),
-    ),
-  ];
   const report = await runPreflight({
     selectedPresets,
     serveMode: SERVE_MODE,

@@ -41,20 +41,6 @@ const PORT_STRIDE = 3;
 const CI_PORTS: E2ePorts = { trailbase: 4000, cdn: 8080, app: 1420 };
 
 /**
- * Resolves the three service ports of one checkout.
- *
- * Two worktrees on the same machine get different ports without a manual
- * override: the slot is a hash of the checkout path, which carries the
- * factory row-id. Explicit `E2E_*_PORT` values still win. CI keeps the
- * canonical ports because its jobs bake those URLs into builds and the
- * runners are isolated.
- *
- * A slot collision between checkouts is not repaired by taking a nearby
- * port: the harness refuses to bind an occupied port (see
- * `helpers/ports.ts`). A silent shift to another port would rebuild the
- * bundle against a URL the tests do not know about.
- */
-/**
  * The derived port trio of a checkout — the path-hash trio, independent
  * of `CI` and of any `E2E_*_PORT` override.
  *
@@ -82,6 +68,33 @@ export function formatE2ePortEnv(ports: E2ePorts): string {
   );
 }
 
+/**
+ * Signed derived-trio suffix of the baked-ports mismatch message:
+ * the ready-to-copy env trio of this checkout, or empty when the
+ * caller has no trio to print.
+ */
+export function derivedPortTrioNote(
+  derivedPorts: E2ePorts | undefined,
+): string {
+  return derivedPorts === undefined
+    ? ""
+    : ` derived-тройка этого чекаута: ${formatE2ePortEnv(derivedPorts)}`;
+}
+
+/**
+ * Resolves the three service ports of one checkout.
+ *
+ * Two worktrees on the same machine get different ports without a manual
+ * override: the slot is a hash of the checkout path, which carries the
+ * factory row-id. Explicit `E2E_*_PORT` values still win. CI keeps the
+ * canonical ports because its jobs bake those URLs into builds and the
+ * runners are isolated.
+ *
+ * A slot collision between checkouts is not repaired by taking a nearby
+ * port: the harness refuses to bind an occupied port (see
+ * `helpers/ports.ts`). A silent shift to another port would rebuild the
+ * bundle against a URL the tests do not know about.
+ */
 export function resolveE2ePorts(
   env: NodeJS.ProcessEnv = process.env,
   checkoutRoot: string = repoRoot,

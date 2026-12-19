@@ -11,6 +11,7 @@ import {
   TRAILBASE_PORT,
   defaultCdnCacheDir,
   derivedE2ePorts,
+  derivedPortTrioNote,
   expectedCdnBaseUrl,
   formatE2ePortEnv,
   parseTimeout,
@@ -90,6 +91,14 @@ test("the derived trio is the non-CI branch of resolveE2ePorts", () => {
   assert.notDeepEqual(
     derivedE2ePorts(root),
     resolveE2ePorts({ CI: "true" }, root),
+  );
+});
+
+test("the derived trio note is signed with a trio and empty without one", () => {
+  assert.equal(derivedPortTrioNote(undefined), "");
+  assert.equal(
+    derivedPortTrioNote({ trailbase: 5065, cdn: 9145, app: 2485 }),
+    " derived-тройка этого чекаута: E2E_APP_PORT=2485 E2E_TRAILBASE_PORT=5065 E2E_CDN_PORT=9145",
   );
 });
 
