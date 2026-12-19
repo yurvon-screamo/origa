@@ -10,12 +10,6 @@ on:
         - cron: "42 5 * * 2"
         - cron: "42 5 * * 5"
     workflow_dispatch:
-    # TEMPORARY (origa#2819 slice 3, registration run): a workflow file
-    # that exists only on a branch cannot be dispatched before its first
-    # run, so this push trigger on the PR branch registers the workflow.
-    # Removed by the next commit; the merged file has no push trigger.
-    push:
-        branches: [work/task-2819]
 
 permissions:
     contents: read
