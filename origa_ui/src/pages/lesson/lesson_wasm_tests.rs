@@ -7540,68 +7540,8 @@ mod know_confirm_dispose {
     };
     use crate::pages::lesson::acquaintance_view::AcquaintanceView;
     use crate::repository::HybridUserRepository;
-    use crate::test_support::mount_disposable;
-    use std::cell::Cell;
+    use crate::test_support::{arm_task_panic_detector, assert_no_task_panic, mount_disposable};
     use ulid::Ulid;
-
-    thread_local! {
-        /// Set by a chained panic hook: proves a panic escaped into a
-        /// spawned task even when the test runner itself does not fail
-        /// the test on it (dev profile uses unwinding).
-        static TASK_PANIC_SEEN: Cell<bool> = const { Cell::new(false) };
-        static HOOK_ARMED: Cell<bool> = const { Cell::new(false) };
-    }
-
-    /// Arming tolerates a foreign panic unwinding on the single wasm
-    /// thread: std refuses `set_hook` while any panic is in flight, and
-    /// the suite order is a codegen-unit artifact that reshuffles on any
-    /// source change (uwuwu#1454 fix round) — a predecessor test's late
-    /// disposal panic can be mid-unwind exactly when this test arms.
-    /// Retry across ticks; if the thread never quiets (a real earlier
-    /// panic leaves the thread's panic counter non-zero for the rest of
-    /// the page — std refuses hook modification forever after), degrade
-    /// to an unarmed run instead of amplifying the foreign cascade into
-    /// this test's failure (uwuwu#1454 round 6 review: the cascade
-    /// itself has no owner; this test only refuses to add to it).
-    async fn arm_task_panic_detector() {
-        TASK_PANIC_SEEN.with(|flag| flag.set(false));
-        if HOOK_ARMED.with(Cell::get) {
-            return;
-        }
-        let install = || {
-            let previous = std::panic::take_hook();
-            std::panic::set_hook(Box::new(move |info| {
-                TASK_PANIC_SEEN.with(|flag| flag.set(true));
-                previous(info);
-            }));
-        };
-        for _ in 0..50 {
-            let attempt = std::panic::catch_unwind(std::panic::AssertUnwindSafe(install));
-            if attempt.is_ok() {
-                HOOK_ARMED.set(true);
-                return;
-            }
-            // A foreign panic is mid-unwind; let it drain, then retry.
-            gloo_timers::future::TimeoutFuture::new(10).await;
-        }
-        // Unarmed run: late task panics go undetected by THIS test (the
-        // runner still fails the test that owns the panic). The detector
-        // must not become a second failure on top of a foreign one — but
-        // the silent green would guarantee nothing, so leave a trace on
-        // the browser console (captured by the test runner; the
-        // `tracing` subscribers of the test binary buffer without
-        // printing, so the console API is the reachable channel here).
-        web_sys::console::warn_1(&JsValue::from_str(
-            "task-panic detector unarmed: a foreign panic kept the thread's panic counter non-zero; late-panic detection is off for this run",
-        ));
-    }
-
-    fn assert_no_task_panic(context: &str) {
-        assert!(
-            !TASK_PANIC_SEEN.with(Cell::get),
-            "a panic escaped into a spawned task ({context})"
-        );
-    }
 
     /// Presentation-slide fixture shared by the modal tests.
     fn presentation_slide(card_id: Ulid) -> AcquaintanceSlideData {

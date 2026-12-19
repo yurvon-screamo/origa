@@ -220,6 +220,77 @@ pub(crate) fn restore_pathname(original: &str) {
     let _ = history.push_state_with_url(&state, "", Some(original));
 }
 
+// ─── Task panic detector ───────────────────────────────────────────────
+
+thread_local! {
+    /// Set by a chained panic hook: proves a panic escaped into a
+    /// spawned task even when the test runner itself does not fail
+    /// the test on it (dev profile uses unwinding).
+    static TASK_PANIC_SEEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static HOOK_ARMED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Arms the chained panic hook once per page: any panic escaping into a
+/// spawned (`spawn_local`) task flips the seen flag, including panics
+/// the runner does not attribute to the test that spawned the task —
+/// the failure mode of disposed-read regressions, whose test futures
+/// complete normally while their detached continuations panic.
+///
+/// Arming tolerates a foreign panic unwinding on the single wasm
+/// thread: std refuses `set_hook` while any panic is in flight, and
+/// the suite order is a codegen-unit artifact that reshuffles on any
+/// source change (uwuwu#1454 fix round) — a predecessor test's late
+/// disposal panic can be mid-unwind exactly when this test arms.
+/// Retry across ticks; if the thread never quiets (a real earlier
+/// panic leaves the thread's panic counter non-zero for the rest of
+/// the page — std refuses hook modification forever after), degrade
+/// to an unarmed run instead of amplifying the foreign cascade into
+/// this test's failure (uwuwu#1454 round 6 review: the cascade
+/// itself has no owner; this test only refuses to add to it).
+pub(crate) async fn arm_task_panic_detector() {
+    TASK_PANIC_SEEN.with(|flag| flag.set(false));
+    if HOOK_ARMED.with(std::cell::Cell::get) {
+        return;
+    }
+    let install = || {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            TASK_PANIC_SEEN.with(|flag| flag.set(true));
+            previous(info);
+        }));
+    };
+    for _ in 0..50 {
+        let attempt = std::panic::catch_unwind(std::panic::AssertUnwindSafe(install));
+        if attempt.is_ok() {
+            HOOK_ARMED.set(true);
+            return;
+        }
+        // A foreign panic is mid-unwind; let it drain, then retry.
+        gloo_timers::future::TimeoutFuture::new(10).await;
+    }
+    // Unarmed run: late task panics go undetected by THIS test (the
+    // runner still fails the test that owns the panic). The detector
+    // must not become a second failure on top of a foreign one — but
+    // the silent green would guarantee nothing, so leave a trace on
+    // the browser console (captured by the test runner; the
+    // `tracing` subscribers of the test binary buffer without
+    // printing, so the console API is the reachable channel here).
+    web_sys::console::warn_1(&wasm_bindgen::JsValue::from_str(
+        "task-panic detector unarmed: a foreign panic kept the thread's panic counter non-zero; late-panic detection is off for this run",
+    ));
+}
+
+/// Fails if any panic escaped into a spawned task since
+/// [`arm_task_panic_detector`] ran. Assert AFTER record-level cleanup:
+/// on wasm32 a failed assert is a trap without unwinding, so cleanup
+/// placed behind it never runs (the suite shares one page/store).
+pub(crate) fn assert_no_task_panic(context: &str) {
+    assert!(
+        !TASK_PANIC_SEEN.with(std::cell::Cell::get),
+        "a panic escaped into a spawned task ({context})"
+    );
+}
+
 // ─── Signal capture ────────────────────────────────────────────────────
 
 /// Shared slot type for capturing a `Copy` value (e.g. a signal) out of a
