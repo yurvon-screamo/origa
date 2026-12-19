@@ -248,6 +248,11 @@ thread_local! {
 /// this test's failure (uwuwu#1454 round 6 review: the cascade
 /// itself has no owner; this test only refuses to add to it).
 pub(crate) async fn arm_task_panic_detector() {
+    // console_error_panic_hook::set_once REPLACES the panic hook
+    // without chaining the previous one: arming before the first
+    // create_wrapper would lose our chained hook to that replacement
+    // (first-test-in-page ordering). Install it first, then chain.
+    console_error_panic_hook::set_once();
     TASK_PANIC_SEEN.with(|flag| flag.set(false));
     if HOOK_ARMED.with(std::cell::Cell::get) {
         return;
