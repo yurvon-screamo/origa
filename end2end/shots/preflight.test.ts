@@ -77,9 +77,7 @@ test("the N4 preset class is the pinned six by mechanism", () => {
 
 test("a build capture with an N4 preset warns with the release-dist recipe", () => {
   const derived = derivedE2ePorts("/repo");
-  const report = evaluatePreflight(
-    facts({ selectedPresets: ["due-corpus"] }),
-  );
+  const report = evaluatePreflight(facts({ selectedPresets: ["due-corpus"] }));
 
   assert.deepEqual(report.errors, []);
   assert.equal(report.warnings.length, 1);
@@ -88,8 +86,12 @@ test("a build capture with an N4 preset warns with the release-dist recipe", () 
   assert.match(warning, /debug-WASM/);
   assert.match(warning, />1 ч/);
   assert.match(warning, /trunk build --release/);
-  assert.ok(warning.includes(`TRAILBASE_URL=http://localhost:${derived.trailbase}`));
-  assert.ok(warning.includes(`ORIGA_CDN_BASE_URL=http://localhost:${derived.cdn}`));
+  assert.ok(
+    warning.includes(`TRAILBASE_URL=http://localhost:${derived.trailbase}`),
+  );
+  assert.ok(
+    warning.includes(`ORIGA_CDN_BASE_URL=http://localhost:${derived.cdn}`),
+  );
   assert.ok(warning.includes("CI=true"));
   assert.ok(warning.includes(formatE2ePortEnv(derived)));
 });
@@ -117,7 +119,10 @@ test("the debug warning names only the selected N4 presets, all of them", () => 
 });
 
 test("a build capture without an N4 preset and a dist capture stay silent", () => {
-  assert.deepEqual(evaluatePreflight(facts({ selectedPresets: ["fresh"] })).warnings, []);
+  assert.deepEqual(
+    evaluatePreflight(facts({ selectedPresets: ["fresh"] })).warnings,
+    [],
+  );
   assert.deepEqual(
     evaluatePreflight(
       facts({ serveMode: "dist", selectedPresets: ["due-corpus"] }),
