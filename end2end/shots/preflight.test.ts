@@ -6,8 +6,11 @@ import {
   LOCAL_CDN_PORT,
   TRAILBASE_BASE_URL,
   TRAILBASE_PORT,
+  derivedE2ePorts,
+  formatE2ePortEnv,
 } from "./config.ts";
 import { evaluatePreflight, type PreflightFacts } from "./preflight.ts";
+import { N4_PRESET_IDS } from "./presets/registry.ts";
 
 function facts(overrides: Partial<PreflightFacts> = {}): PreflightFacts {
   return {
@@ -17,6 +20,8 @@ function facts(overrides: Partial<PreflightFacts> = {}): PreflightFacts {
     dictPresent: true,
     distPoisoned: false,
     coldBuild: false,
+    selectedPresets: [],
+    derivedPorts: derivedE2ePorts("/repo"),
     bakedChunks: null,
     expectedTrailbaseUrl: TRAILBASE_BASE_URL,
     corpusProbe: { path: "dictionaries/JmdictFurigana.rkyv", present: true },
@@ -54,6 +59,82 @@ test("a cold build tree only warns, naming the warm-up with the env pair", () =>
     /ORIGA_CDN_BASE_URL=http:\/\/localhost:8080/,
   );
   assert.match(report.warnings[0], /trunk build/);
+});
+
+test("the N4 preset class is the pinned six by mechanism", () => {
+  assert.deepEqual(
+    [...N4_PRESET_IDS].sort(),
+    [
+      "due-corpus",
+      "due-hard-words",
+      "due-words",
+      "onboarded",
+      "onboarded-history",
+      "onboarding-summary",
+    ].sort(),
+  );
+});
+
+test("a build capture with an N4 preset warns with the release-dist recipe", () => {
+  const derived = derivedE2ePorts("/repo");
+  const report = evaluatePreflight(
+    facts({ selectedPresets: ["due-corpus"] }),
+  );
+
+  assert.deepEqual(report.errors, []);
+  assert.equal(report.warnings.length, 1);
+  const warning = report.warnings[0];
+  assert.match(warning, /due-corpus/);
+  assert.match(warning, /debug-WASM/);
+  assert.match(warning, />1 ч/);
+  assert.match(warning, /trunk build --release/);
+  assert.ok(warning.includes(`TRAILBASE_URL=http://localhost:${derived.trailbase}`));
+  assert.ok(warning.includes(`ORIGA_CDN_BASE_URL=http://localhost:${derived.cdn}`));
+  assert.ok(warning.includes("CI=true"));
+  assert.ok(warning.includes(formatE2ePortEnv(derived)));
+});
+
+test("the debug warning names only the selected N4 presets, all of them", () => {
+  const report = evaluatePreflight(
+    facts({ selectedPresets: ["fresh", "due-corpus", "onboarded"] }),
+  );
+
+  assert.equal(report.warnings.length, 1);
+  const warning = report.warnings[0];
+  assert.match(warning, /due-corpus/);
+  assert.match(warning, /onboarded/);
+  for (const notSelected of [
+    "due-words",
+    "due-hard-words",
+    "onboarded-history",
+    "onboarding-summary",
+  ]) {
+    assert.ok(
+      !warning.includes(notSelected),
+      `warning must not name unselected preset ${notSelected}`,
+    );
+  }
+});
+
+test("a build capture without an N4 preset and a dist capture stay silent", () => {
+  assert.deepEqual(evaluatePreflight(facts({ selectedPresets: ["fresh"] })).warnings, []);
+  assert.deepEqual(
+    evaluatePreflight(
+      facts({ serveMode: "dist", selectedPresets: ["due-corpus"] }),
+    ).warnings,
+    [],
+  );
+});
+
+test("a cold tree with an N4 preset carries both warnings", () => {
+  const report = evaluatePreflight(
+    facts({ coldBuild: true, selectedPresets: ["onboarded"] }),
+  );
+
+  assert.deepEqual(report.errors, []);
+  assert.equal(report.warnings.length, 2);
+  assert.match(report.warnings[0], /холодное дерево/);
+  assert.match(report.warnings[1], /onboarded/);
 });
 
 test("a warm build tree and a cold dist tree stay silent", () => {
@@ -113,6 +194,13 @@ test("a bundle baked with foreign ports fails before the capture", () => {
   assert.match(
     report.errors.join("\n"),
     /ORIGA_CDN_BASE_URL=http:\/\/localhost:18080/u,
+  );
+  assert.ok(
+    report.errors.every((error) =>
+      error.includes(
+        `derived-тройка этого чекаута: ${formatE2ePortEnv(derivedE2ePorts("/repo"))}`,
+      ),
+    ),
   );
 });
 

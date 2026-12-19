@@ -29,3 +29,27 @@ export const PRESET_IDS = [
 ] as const;
 
 export type PresetId = (typeof PRESET_IDS)[number];
+
+/**
+ * Presets whose path selects the N4 corpus through
+ * `completeOnboardingToScoring(level: "N4")` (`presets/onboarded.ts`):
+ * `onboarded` itself, the presets calling it (`due-corpus`,
+ * `onboarded-history`), the ones reaching it via `seedDueVocabulary`
+ * (`due-words`, `due-hard-words`), and `onboarding-summary`, which
+ * stops at the summary step (`stopAtSummary`) before the import runs.
+ *
+ * The class matters only for the debug-WASM capture warning
+ * (uwuwu#2808): the N4 import can hang for over an hour in a debug
+ * build, so a build-mode capture selecting one of these presets warns
+ * before the build and names the release-dist recipe. A new preset
+ * that runs the N4 import joins this list in the same commit; the
+ * preflight tests pin the enumeration.
+ */
+export const N4_PRESET_IDS = [
+  "onboarded",
+  "due-corpus",
+  "due-words",
+  "due-hard-words",
+  "onboarded-history",
+  "onboarding-summary",
+] as const satisfies readonly PresetId[];
