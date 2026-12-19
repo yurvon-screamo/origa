@@ -69,6 +69,12 @@ pub fn WordDetail() -> impl IntoView {
     let is_delete_modal_open = RwSignal::new(false);
     let repo_for_effect = repository.clone();
     let card_generation = StoredValue::new(0u64);
+    // origa#2833 (Sentry /words cluster 17.12.2026, RUST-5): in-flight
+    // effect tasks resume after this component unmounts; their
+    // generation reads must check disposal first — get_value() on a
+    // disposed StoredValue panics (traits.rs:767). Canonical form: PR
+    // origa#960 (translator.rs disposed sentinel).
+    let disposed = StoredValue::new(());
 
     // Resolve the user's card for this word (may legitimately be absent —
     // the page is a dictionary reference for any word). Generation-guard
@@ -82,14 +88,22 @@ pub fn WordDetail() -> impl IntoView {
         let generation = card_generation.get_value();
         let repo = repo_for_effect.clone();
         spawn_local(async move {
-            let outcome = match repo.get_current_user().await {
+            let user_outcome = repo.get_current_user().await;
+            // origa#2833: unmounted while the read was in flight — the
+            // resolution below (including its no-card warning) belongs
+            // to a page that no longer exists; exit before it.
+            if disposed.is_disposed() {
+                return;
+            }
+            let outcome = match user_outcome {
                 Ok(Some(user)) => {
                     let found = find_word_card(&user, &w);
                     (Some(user), found.map(|(_, card)| card))
                 },
                 _ => (None, None),
             };
-            if card_generation.get_value() == generation {
+            // origa#2833: disposed check before the generation read.
+            if !disposed.is_disposed() && card_generation.get_value() == generation {
                 current_user.set(outcome.0);
                 study_card.set(outcome.1);
             }
@@ -125,7 +139,8 @@ pub fn WordDetail() -> impl IntoView {
         spawn_local(async move {
             let resolved: Vec<WordExample> =
                 load_word_examples(&w).await.into_iter().flatten().collect();
-            if example_generation.get_value() == generation {
+            // origa#2833: disposed check before the generation read.
+            if !disposed.is_disposed() && example_generation.get_value() == generation {
                 examples.set(Some(resolved));
             }
         });
