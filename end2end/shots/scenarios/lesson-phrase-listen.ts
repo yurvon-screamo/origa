@@ -134,11 +134,18 @@ export async function settlePlayer(page: Page): Promise<void> {
  * spinner count — absence of the spinner alone also passes on the
  * plain fallback, whose base text matches the seeded phrase while the
  * frame shows no furigana. Tokens exist only in the ready branch.
+ *
+ * The spinner gate is a count gate, not `waitFor({ state:
+ * "detached" })`: the seeded phrase splits into two sentences, each
+ * its own `TranslatorText` (`phrase_card.rs`), so up to two spinners
+ * stand in the card at once — and `locator.waitFor` runs in strict
+ * mode, throwing on the second element instead of waiting. The count
+ * gate is safe for any number of spinners.
  */
 async function phraseAnswerBaseText(page: Page): Promise<string> {
-  await page
-    .locator(DICT_LOADING)
-    .waitFor({ state: "detached", timeout: 45_000 });
+  await expect(page.locator(DICT_LOADING)).toHaveCount(0, {
+    timeout: 45_000,
+  });
   const block = page.locator(ANSWER_SENTENCES);
   await block.waitFor({ state: "visible", timeout: 30_000 });
   await block

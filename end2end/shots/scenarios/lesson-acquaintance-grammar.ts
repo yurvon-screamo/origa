@@ -51,10 +51,11 @@ export const lessonAcquaintanceGrammarScenario: ShotScenario = {
           .isVisible()
           .catch(() => false))
       ) {
-        // Let the furigana pass settle before the capture. Full page:
-        // the nuances list sits below the fold — the structured
+        // The slide is a synchronous MarkdownText render (furigana is
+        // added during rendering), so there is no async readiness to
+        // wait out here — the sink marker covers the frame. Full
+        // page: the nuances list sits below the fold — the structured
         // rendering (the VwvKYcJQHp fix) must be visible in the shot.
-        await page.waitForTimeout(700);
         await sink.shot("grammar-presentation", {
           fullPage: true,
           marker: "acquaintance-view",

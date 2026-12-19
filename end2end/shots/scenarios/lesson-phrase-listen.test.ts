@@ -25,6 +25,49 @@ mock.module("../presets/phrase-listen.ts", {
   },
 });
 
+// The scenario asserts with the web-first `expect` (count gate on the
+// dictionary spinner, string checks on the card/strip text). The fake
+// locators carry their own `toHaveCount`; the mock delegates locator
+// promises to them and answers the primitive assertions with assert.
+mock.module("@playwright/test", {
+  namedExports: {
+    expect: (target: unknown, message?: string) => {
+      if (
+        target !== null &&
+        typeof target === "object" &&
+        "toHaveCount" in target
+      ) {
+        return {
+          toHaveCount: (
+            target as {
+              toHaveCount: (
+                count: number,
+                options: { timeout: number },
+              ) => Promise<void>;
+            }
+          ).toHaveCount,
+        };
+      }
+      return {
+        toBe: (expected: unknown): void => {
+          assert.equal(target, expected, message);
+        },
+        not: {
+          toBe: (expected: unknown): void => {
+            assert.notEqual(target, expected, message);
+          },
+          toContain: (expected: string): void => {
+            assert.ok(
+              !(target as string).includes(expected),
+              message ?? `${String(target)} must not contain ${expected}`,
+            );
+          },
+        },
+      };
+    },
+  },
+});
+
 const { captureListenHand, installPhraseAudio, settlePlayer } = await import(
   "./lesson-phrase-listen.ts"
 );
@@ -371,15 +414,19 @@ class QueuedPlayerPage {
     // The dict-loading and sentence selectors are scoped under
     // lesson-card-root, so they must win over the card-root branch.
     if (selector.includes("translator-dict-loading")) {
+      // No `waitFor` here on purpose: the seeded phrase renders TWO
+      // sentence translators, so a strict-mode `waitFor(detached)`
+      // throws on the first poll instead of waiting (origa#2836 round
+      // 2). The scenario must use the count gate.
       return {
-        waitFor: async (options?: {
-          state?: string;
-          timeout?: number;
-        }): Promise<void> => {
-          this.events.push(`dict-wait:${options?.timeout}`);
+        toHaveCount: async (
+          count: number,
+          options?: { timeout?: number },
+        ): Promise<void> => {
+          this.events.push(`dict-count:${count}:${options?.timeout}`);
           if (this.dictStuck) {
             throw new Error(
-              "Timeout 45000ms exceeded: translator-dict-loading still attached",
+              "Timeout 45000ms exceeded: translator-dict-loading count never reached 0",
             );
           }
           // The caption is gone once the scenario has waited for it.
@@ -591,14 +638,14 @@ test("the dictionary waits precede the answer frame: spinner budget, then tokens
   await captureListenHand(page as unknown as Page, sink);
 
   assert.deepEqual(names, ["phrase-listen-question", "phrase-listen-answer"]);
-  const dictWait = page.events.indexOf("dict-wait:45000");
+  const dictWait = page.events.indexOf("dict-count:0:45000");
   const tokenWait = page.events.indexOf(
     "tokens-wait:.token-word, .token-plain:30000",
   );
   const answerShot = page.events.indexOf("shot:phrase-listen-answer");
   assert.ok(
     dictWait >= 0,
-    `the 45 s spinner wait is missing: ${page.events.join(", ")}`,
+    `the 45 s spinner count gate is missing: ${page.events.join(", ")}`,
   );
   assert.ok(
     tokenWait > dictWait,
@@ -625,8 +672,8 @@ test("a dictionary spinner that never leaves fails loudly before the answer fram
 
   assert.deepEqual(names, ["phrase-listen-question"]);
   assert.ok(
-    page.events.includes("dict-wait:45000"),
-    "the spinner wait carries the budget above the product's 30 s",
+    page.events.includes("dict-count:0:45000"),
+    "the spinner count gate carries the budget above the product's 30 s",
   );
 });
 

@@ -179,6 +179,14 @@ test("the dictionary gates precede both grammar frames, scoped to the front", as
     tokens[0].index < answer,
     "tokens must be proven before the grammar-answer frame",
   );
+  // The front anchor precedes the count gate: until the front mounts,
+  // the nested spinner locator matches nothing and `toHaveCount(0)`
+  // would pass vacuously without spending its budget.
+  const anchor = calls.indexOf(`visible:${FRONT}:30000`);
+  assert.ok(
+    anchor >= 0 && anchor < spinners[0].index,
+    "the front anchor must precede the spinner count gate",
+  );
   assert.ok(
     spinners[1].index > answer,
     "the spinner gate repeats before the grammar-details frame",
@@ -187,12 +195,14 @@ test("the dictionary gates precede both grammar frames, scoped to the front", as
     tokens[1].index < details,
     "tokens must be proven before the grammar-details frame",
   );
-  // The blind 700 ms pauses before the two training frames are gone;
-  // the presentation slide keeps its own settle pause.
+  // No blind 700 ms pause remains anywhere: the training frames are
+  // gated on the dictionary, and the presentation slide is a
+  // synchronous MarkdownText render whose frame the sink marker
+  // already covers (origa#2836 round 2).
   assert.equal(
     calls.filter((call) => call === "sleep:700").length,
-    1,
-    `only the presentation settle pause remains: ${calls.join(", ")}`,
+    0,
+    `no blind settle pause may remain: ${calls.join(", ")}`,
   );
 });
 
