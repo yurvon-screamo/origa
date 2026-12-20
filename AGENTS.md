@@ -28,6 +28,7 @@ utils/       — CLI утилиты
 scripts/     — Python скрипты обработки данных
 marketing/   — воркспейс маркетинг-агента (исполняемое; доки — docs/marketing/)
 docs/        — продуктовые доки (decisions/, marketing/, media/, .factcheck/)
+design/      — эталоны Stitch (генераты scripts/sync_stitch_design.py)
 models/      — ML модели
 ```
 
@@ -245,6 +246,21 @@ npm run shots -- store --out /tmp/opencode/shots/<checkout-slug>/<label>        
 - **Инвентарь**: `end2end/documentation/inventory.toml` — сценарии (`[[scenarios]]`, включая пины урока) и состояния (`[[states]]`, включая опубликованные CDN-ссылки `[[states.published]]`); `end2end/shots/inventory.generated.ts` — его генерируемая проекция (правка ТОЛЬКО через `npm run shots -- gen-inventory`). Контрактный тест `shots/documentation-contract.test.ts` держит связку инвентарь↔папки↔README/feature↔PNG↔размеры; отдельного workflow `documentation.yml` он не гейтит merge, но тот же тест идёт в gating `test:unit`.
 - **Заливка**: ключ content-addressed — `pr-screenshots/{label}/{scenario}--{screen}--{viewport}-{sha8}.png`, `immutable` допустим именно потому, что ключ содержит хеш (доктрина `scripts/_cdn_cache.py`, прецедент #182). Профиль AWS — `[origa-t3]`.
 - **Пайп фабрики** требует скрины в отчёте и в теле PR — бери их отсюда, а не пиши свой сценарий.
+
+## Дизайн-эталоны Stitch (`design/`)
+
+`design/` — эталоны из Stitch-проекта «origa» (`12041964276445551044`, DESIGN_V2): HTML-экраны канваса, их PNG-рендеры, `manifest.json` (etag ноды, размер, `htmlSha256`) и галерея `INDEX.md`. Всё содержимое каталога, кроме `README.md`, — генераты `scripts/sync_stitch_design.py`: руками не править, менять дизайн в Stitch и пересинкать.
+
+```bash
+python3 scripts/sync_stitch_design.py --dry-run   # план: что скачается и отрендерится
+python3 scripts/sync_stitch_design.py             # синк (STITCH_API_KEY в окружении, Chromium в PATH)
+uv run --project scripts pytest scripts/tests/test_sync_stitch_design.py   # hermetic-сьют синка (FakeMcp)
+```
+
+- Слой «как планировалось» к слою «как есть» (`end2end/documentation/`): сравнение вручную, по `design/INDEX.md`. Машинной связки `inventory.toml` ↔ эталон пока нет.
+- `documentation/` и `bdd/` в VFS Stitch — наше зеркало e2e-контура (`end2end/documentation/`, `end2end/bdd/features/`, загружено 2026-12-20); синк их не тянет (`DOWNLOAD_SKIP_PREFIXES`), источник истины — репозиторий.
+- `design/**` вне области qlty (генераты: форматтер не может быть последним писателем HTML и `manifest.json` с пинами `htmlSha256`). Код контура — `scripts/sync_stitch_design.py` и его тест — линтается вместе с остальным `scripts/`.
+- `design/DESIGN.md` — дизайн-система Stitch-проекта (генерат). Продуктовая дизайн-система — корневой `DESIGN.md`.
 
 ## CI/CD
 
