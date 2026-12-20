@@ -6,52 +6,52 @@
   <title>Урок завершён — Origa</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script id="tailwind-config" src="../../tailwind.config.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Noto+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Noto+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <style>
     .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
-    .origa-stack { box-shadow: 4px 4px 0 0 #FAF9F5, 5px 5px 0 0 #1C1C1A; }
+    .origa-stack { box-shadow: 6px 6px 0 0 #ede8dd, 7px 7px 0 0 #1a1915; }
     [hidden] { display: none !important; }
   </style>
 </head>
-<body class="bg-light-surface text-light-on-surface font-body min-h-screen flex flex-col">
+<body class="bg-bg-cream text-fg-black font-body min-h-screen flex flex-col">
   <!-- Top Lesson Bar -->
-  <header class="bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-md md:px-gutter-xl py-3">
-    <div class="max-w-5xl mx-auto flex items-center justify-between gap-gutter-md">
-      <div class="flex items-center gap-gutter-md flex-1 min-w-0">
-        <a href="../home/Home.html" aria-label="Вернуться на главную" class="text-light-on-surface hover:opacity-70 transition-opacity duration-state-change shrink-0">
-          <span class="material-symbols-outlined text-title-lg">arrow_back</span>
+  <header class="bg-bg-paper border-b border-border-light px-md md:px-xl py-3">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-md">
+      <div class="flex items-center gap-md flex-1 min-w-0">
+        <a href="../home/Home.html" aria-label="Вернуться на главную" class="text-fg-black hover:opacity-70 transition-opacity duration-fast shrink-0">
+          <span class="material-symbols-outlined text-body-lg">arrow_back</span>
         </a>
-        <div class="flex-1 h-0.5 bg-light-outline"></div>
-        <span class="font-mono text-mono-md text-light-on-surface-variant shrink-0" data-design-text-token="mono-md">5/5</span>
+        <div class="flex-1 h-0.5 bg-fg-black"></div>
+        <span class="font-mono text-label-sm text-fg-muted shrink-0" data-design-text-token="label-sm">5/5</span>
       </div>
-      <div class="flex items-center gap-gutter-md shrink-0 pl-gutter-sm">
-        <button type="button" aria-label="Переключить звук" class="text-light-on-surface hover:opacity-70 transition-opacity duration-state-change">
-          <span class="material-symbols-outlined text-title-lg">volume_up</span>
+      <div class="flex items-center gap-md shrink-0 pl-sm">
+        <button type="button" aria-label="Переключить звук" class="text-fg-black hover:opacity-70 transition-opacity duration-fast">
+          <span class="material-symbols-outlined text-body-lg">volume_up</span>
         </button>
-        <a href="../feedback-modal/FeedbackModal.html" aria-label="Сообщить о проблеме" class="text-light-error hover:opacity-75 transition-opacity duration-state-change">
-          <span class="material-symbols-outlined text-title-lg">warning</span>
+        <a href="../feedback-modal/FeedbackModal.html" aria-label="Сообщить о проблеме" class="text-error hover:opacity-75 transition-opacity duration-fast">
+          <span class="material-symbols-outlined text-body-lg">warning</span>
         </a>
       </div>
     </div>
   </header>
 
   <!-- Centered Completion Summary -->
-  <main class="flex-1 px-gutter-md md:px-gutter-xl py-gutter-xl flex items-center justify-center">
-    <div class="max-w-5xl w-full mx-auto flex flex-col items-center gap-gutter-lg">
-      <section class="w-full bg-light-surface-container-lowest border border-light-outline origa-stack px-gutter-lg md:px-gutter-xl py-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
-        <span class="font-label text-label-md uppercase tracking-widest text-light-on-surface-variant" data-design-text-token="label-md">ПРОЙДЕНО</span>
-        <p class="font-display text-display-lg-mobile md:text-display-lg text-light-on-surface tabular-nums" data-design-text-token="display-lg">5</p>
-        <p class="font-body text-body-sm text-light-on-surface-variant max-w-3xl" data-design-text-token="body-sm">
+  <main class="flex-1 px-md md:px-xl py-xl flex items-center justify-center">
+    <div class="max-w-5xl w-full mx-auto flex flex-col items-center gap-lg">
+      <section class="w-full bg-bg-paper border border-border-dark origa-stack px-lg md:px-xl py-xl text-center flex flex-col items-center gap-sm">
+        <span class="font-label text-label-md uppercase tracking-widest text-fg-muted" data-design-text-token="label-md">ПРОЙДЕНО</span>
+        <p class="font-display text-headline-sm md:text-headline-lg text-fg-black tabular-nums" data-design-text-token="headline-lg">5</p>
+        <p class="font-body text-body-md text-fg-muted max-w-3xl" data-design-text-token="body-md">
           Включая руку знакомства; пачки связок посчитаны по связкам; премьеры примеров не посчитаны; карты с «Снова» останутся к повторению сегодня
         </p>
       </section>
 
-      <div class="flex flex-col sm:flex-row items-center justify-center gap-gutter-md w-full sm:w-auto">
-        <a href="../lesson-card/LessonCard.html" class="w-full sm:w-auto text-center px-gutter-xl py-3.5 bg-light-secondary text-light-on-secondary border border-light-secondary font-label text-label-lg uppercase tracking-widest hover:opacity-90 transition-opacity duration-state-change" data-design-text-token="label-lg">
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-md w-full sm:w-auto">
+        <a href="../lesson-card/LessonCard.html" class="w-full sm:w-auto text-center px-xl py-3.5 bg-fg-black text-bg-paper border border-fg-black font-label text-label-md uppercase tracking-widest hover:opacity-90 transition-opacity duration-fast" data-design-text-token="label-md">
           СЛЕДУЮЩИЙ УРОК [ПРОБЕЛ]
         </a>
-        <a href="../home/Home.html" class="w-full sm:w-auto text-center px-gutter-lg py-3.5 font-label text-label-lg uppercase tracking-widest text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change" data-design-text-token="label-lg">
+        <a href="../home/Home.html" class="w-full sm:w-auto text-center px-lg py-3.5 font-label text-label-md uppercase tracking-widest text-fg-black hover:bg-bg-aged transition-colors duration-fast" data-design-text-token="label-md">
           НА ГЛАВНУЮ [ESC]
         </a>
       </div>

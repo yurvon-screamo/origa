@@ -6,126 +6,126 @@
   <title>Добавление кандзи — Origa</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script id="tailwind-config" src="../../tailwind.config.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Noto+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Noto+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <style>
     .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
     [hidden] { display: none !important; }
   </style>
 </head>
-<body class="bg-light-surface text-light-on-surface font-body min-h-screen flex justify-end">
+<body class="bg-bg-cream text-fg-black font-body min-h-screen flex justify-end">
   <!-- Right Drawer Sheet -->
-  <aside aria-label="Добавление кандзи" class="w-full md:w-[680px] min-h-screen bg-light-surface-container-lowest border-l border-light-outline p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg">
+  <aside aria-label="Добавление кандзи" class="w-full md:w-[680px] min-h-screen bg-bg-paper border-l border-border-dark p-lg md:p-xl flex flex-col gap-lg">
     <!-- Drawer Header -->
-    <header class="flex items-center justify-between gap-gutter-md">
-      <h1 class="font-display text-headline-md text-light-on-surface" data-design-text-token="headline-md">Добавить кандзи</h1>
-      <div class="flex items-center gap-gutter-md">
-        <button id="submitKanjiBtn" type="button" disabled class="px-gutter-xl py-3 bg-light-primary text-light-on-primary border border-light-primary font-label text-label-lg uppercase tracking-widest opacity-55 cursor-not-allowed transition-opacity duration-state-change" data-design-text-token="label-lg">
+    <header class="flex items-center justify-between gap-md">
+      <h1 class="font-display text-headline-sm text-fg-black" data-design-text-token="headline-sm">Добавить кандзи</h1>
+      <div class="flex items-center gap-md">
+        <button id="submitKanjiBtn" type="button" disabled class="px-xl py-3 bg-primary text-bg-paper border border-primary font-label text-label-md uppercase tracking-widest opacity-55 cursor-not-allowed transition-opacity duration-fast" data-design-text-token="label-md">
           ДОБАВИТЬ
         </button>
-        <a href="../kanji/Kanji.html" aria-label="Закрыть панель" class="text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">
-          <span class="material-symbols-outlined text-title-lg">close</span>
+        <a href="../kanji/Kanji.html" aria-label="Закрыть панель" class="text-fg-muted hover:text-fg-black transition-colors duration-fast">
+          <span class="material-symbols-outlined text-body-lg">close</span>
         </a>
       </div>
     </header>
 
     <!-- JLPT Level Filter -->
-    <section class="flex flex-col gap-gutter-xs">
-      <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Уровень JLPT</span>
-      <div class="flex flex-wrap items-center gap-gutter-sm" role="group" aria-label="Фильтр по уровню JLPT">
-        <button type="button" data-level="N5" class="jlpt-btn px-gutter-lg py-2.5 bg-light-primary text-light-on-primary border border-light-primary font-label text-label-md uppercase" data-design-text-token="label-md">N5</button>
-        <button type="button" data-level="N4" class="jlpt-btn px-gutter-lg py-2.5 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase hover:bg-light-surface-container" data-design-text-token="label-md">N4</button>
-        <button type="button" data-level="N3" class="jlpt-btn px-gutter-lg py-2.5 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase hover:bg-light-surface-container" data-design-text-token="label-md">N3</button>
-        <button type="button" data-level="N2" class="jlpt-btn px-gutter-lg py-2.5 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase hover:bg-light-surface-container" data-design-text-token="label-md">N2</button>
-        <button type="button" data-level="N1" class="jlpt-btn px-gutter-lg py-2.5 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase hover:bg-light-surface-container" data-design-text-token="label-md">N1</button>
+    <section class="flex flex-col gap-xs">
+      <span class="font-body text-body-md text-fg-muted" data-design-text-token="body-md">Уровень JLPT</span>
+      <div class="flex flex-wrap items-center gap-sm" role="group" aria-label="Фильтр по уровню JLPT">
+        <button type="button" data-level="N5" class="jlpt-btn px-lg py-2.5 bg-primary text-bg-paper border border-primary font-label text-label-md uppercase" data-design-text-token="label-md">N5</button>
+        <button type="button" data-level="N4" class="jlpt-btn px-lg py-2.5 bg-bg-paper text-fg-black border border-border-dark font-label text-label-md uppercase hover:bg-bg-aged" data-design-text-token="label-md">N4</button>
+        <button type="button" data-level="N3" class="jlpt-btn px-lg py-2.5 bg-bg-paper text-fg-black border border-border-dark font-label text-label-md uppercase hover:bg-bg-aged" data-design-text-token="label-md">N3</button>
+        <button type="button" data-level="N2" class="jlpt-btn px-lg py-2.5 bg-bg-paper text-fg-black border border-border-dark font-label text-label-md uppercase hover:bg-bg-aged" data-design-text-token="label-md">N2</button>
+        <button type="button" data-level="N1" class="jlpt-btn px-lg py-2.5 bg-bg-paper text-fg-black border border-border-dark font-label text-label-md uppercase hover:bg-bg-aged" data-design-text-token="label-md">N1</button>
       </div>
     </section>
 
     <!-- Search Input -->
     <div>
       <label for="kanjiSearch" class="sr-only">Поиск кандзи</label>
-      <input id="kanjiSearch" type="search" placeholder="ПОИСК..." class="w-full px-gutter-md py-3 bg-light-surface-container-lowest border border-light-outline font-label text-label-md text-light-on-surface placeholder:text-light-on-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus:border-light-primary" data-design-text-token="label-md">
+      <input id="kanjiSearch" type="search" placeholder="ПОИСК..." class="w-full px-md py-3 bg-bg-paper border border-border-dark font-label text-label-md text-fg-black placeholder:text-fg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary" data-design-text-token="label-md">
     </div>
 
     <!-- Available Kanji Grid -->
-    <section class="flex flex-col gap-gutter-sm">
-      <div class="flex items-center justify-between gap-gutter-md">
-        <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Доступные кандзи</span>
-        <button id="selectAllBtn" type="button" class="font-label text-label-md uppercase tracking-wider text-light-on-surface hover:opacity-70 transition-opacity duration-state-change" data-design-text-token="label-md">ВЫДЕЛИТЬ ВСЕ</button>
+    <section class="flex flex-col gap-sm">
+      <div class="flex items-center justify-between gap-md">
+        <span class="font-body text-body-md text-fg-muted" data-design-text-token="body-md">Доступные кандзи</span>
+        <button id="selectAllBtn" type="button" class="font-label text-label-md uppercase tracking-wider text-fg-black hover:opacity-70 transition-opacity duration-fast" data-design-text-token="label-md">ВЫДЕЛИТЬ ВСЕ</button>
       </div>
 
       <div id="kanjiGrid" class="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-9 gap-2">
-        <button type="button" class="kanji-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container transition-colors duration-state-change">
-          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">人</span>
-          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ЧЕЛОВЕК</span>
+        <button type="button" class="kanji-tile border border-border-dark bg-bg-paper p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-bg-aged transition-colors duration-fast">
+          <span class="font-body text-body-lg text-fg-black" lang="ja" data-design-text-token="body-lg">人</span>
+          <span class="font-label text-label-sm uppercase text-fg-muted leading-tight" data-design-text-token="label-sm">ЧЕЛОВЕК</span>
         </button>
-        <button type="button" class="kanji-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container transition-colors duration-state-change">
-          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">一</span>
-          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ОДИН</span>
+        <button type="button" class="kanji-tile border border-border-dark bg-bg-paper p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-bg-aged transition-colors duration-fast">
+          <span class="font-body text-body-lg text-fg-black" lang="ja" data-design-text-token="body-lg">一</span>
+          <span class="font-label text-label-sm uppercase text-fg-muted leading-tight" data-design-text-token="label-sm">ОДИН</span>
         </button>
-        <button type="button" class="kanji-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container transition-colors duration-state-change">
-          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">子</span>
-          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">РЕБЕНОК</span>
+        <button type="button" class="kanji-tile border border-border-dark bg-bg-paper p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-bg-aged transition-colors duration-fast">
+          <span class="font-body text-body-lg text-fg-black" lang="ja" data-design-text-token="body-lg">子</span>
+          <span class="font-label text-label-sm uppercase text-fg-muted leading-tight" data-design-text-token="label-sm">РЕБЕНОК</span>
         </button>
-        <button type="button" class="kanji-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container transition-colors duration-state-change">
-          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">大</span>
-          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">БОЛЬШОЙ</span>
+        <button type="button" class="kanji-tile border border-border-dark bg-bg-paper p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-bg-aged transition-colors duration-fast">
+          <span class="font-body text-body-lg text-fg-black" lang="ja" data-design-text-token="body-lg">大</span>
+          <span class="font-label text-label-sm uppercase text-fg-muted leading-tight" data-design-text-token="label-sm">БОЛЬШОЙ</span>
         </button>
-        <button type="button" class="kanji-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container transition-colors duration-state-change">
-          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">生</span>
-          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ЖИЗНЬ</span>
+        <button type="button" class="kanji-tile border border-border-dark bg-bg-paper p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-bg-aged transition-colors duration-fast">
+          <span class="font-body text-body-lg text-fg-black" lang="ja" data-design-text-token="body-lg">生</span>
+          <span class="font-label text-label-sm uppercase text-fg-muted leading-tight" data-design-text-token="label-sm">ЖИЗНЬ</span>
         </button>
-        <button type="button" class="kanji-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container transition-colors duration-state-change">
-          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">水</span>
-          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ВОДА</span>
+        <button type="button" class="kanji-tile border border-border-dark bg-bg-paper p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-bg-aged transition-colors duration-fast">
+          <span class="font-body text-body-lg text-fg-black" lang="ja" data-design-text-token="body-lg">水</span>
+          <span class="font-label text-label-sm uppercase text-fg-muted leading-tight" data-design-text-token="label-sm">ВОДА</span>
         </button>
-        <button type="button" class="kanji-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container transition-colors duration-state-change">
-          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">入</span>
-          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ВХОДИТЬ</span>
+        <button type="button" class="kanji-tile border border-border-dark bg-bg-paper p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-bg-aged transition-colors duration-fast">
+          <span class="font-body text-body-lg text-fg-black" lang="ja" data-design-text-token="body-lg">入</span>
+          <span class="font-label text-label-sm uppercase text-fg-muted leading-tight" data-design-text-token="label-sm">ВХОДИТЬ</span>
         </button>
-        <button type="button" class="kanji-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container transition-colors duration-state-change">
-          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">小</span>
-          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">МАЛЫЙ</span>
+        <button type="button" class="kanji-tile border border-border-dark bg-bg-paper p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-bg-aged transition-colors duration-fast">
+          <span class="font-body text-body-lg text-fg-black" lang="ja" data-design-text-token="body-lg">小</span>
+          <span class="font-label text-label-sm uppercase text-fg-muted leading-tight" data-design-text-token="label-sm">МАЛЫЙ</span>
         </button>
-        <button type="button" class="kanji-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container transition-colors duration-state-change">
-          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">長</span>
-          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ДЛИННЫЙ</span>
+        <button type="button" class="kanji-tile border border-border-dark bg-bg-paper p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-bg-aged transition-colors duration-fast">
+          <span class="font-body text-body-lg text-fg-black" lang="ja" data-design-text-token="body-lg">長</span>
+          <span class="font-label text-label-sm uppercase text-fg-muted leading-tight" data-design-text-token="label-sm">ДЛИННЫЙ</span>
         </button>
-        <button type="button" class="kanji-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container transition-colors duration-state-change">
-          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">二</span>
-          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ДВА</span>
+        <button type="button" class="kanji-tile border border-border-dark bg-bg-paper p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-bg-aged transition-colors duration-fast">
+          <span class="font-body text-body-lg text-fg-black" lang="ja" data-design-text-token="body-lg">二</span>
+          <span class="font-label text-label-sm uppercase text-fg-muted leading-tight" data-design-text-token="label-sm">ДВА</span>
         </button>
-        <button type="button" class="kanji-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container transition-colors duration-state-change">
-          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">食</span>
-          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ЕДА</span>
+        <button type="button" class="kanji-tile border border-border-dark bg-bg-paper p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-bg-aged transition-colors duration-fast">
+          <span class="font-body text-body-lg text-fg-black" lang="ja" data-design-text-token="body-lg">食</span>
+          <span class="font-label text-label-sm uppercase text-fg-muted leading-tight" data-design-text-token="label-sm">ЕДА</span>
         </button>
-        <button type="button" class="kanji-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container transition-colors duration-state-change">
-          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">木</span>
-          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ДЕРЕВО</span>
+        <button type="button" class="kanji-tile border border-border-dark bg-bg-paper p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-bg-aged transition-colors duration-fast">
+          <span class="font-body text-body-lg text-fg-black" lang="ja" data-design-text-token="body-lg">木</span>
+          <span class="font-label text-label-sm uppercase text-fg-muted leading-tight" data-design-text-token="label-sm">ДЕРЕВО</span>
         </button>
-        <button type="button" class="kanji-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container transition-colors duration-state-change">
-          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">山</span>
-          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ГОРА</span>
+        <button type="button" class="kanji-tile border border-border-dark bg-bg-paper p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-bg-aged transition-colors duration-fast">
+          <span class="font-body text-body-lg text-fg-black" lang="ja" data-design-text-token="body-lg">山</span>
+          <span class="font-label text-label-sm uppercase text-fg-muted leading-tight" data-design-text-token="label-sm">ГОРА</span>
         </button>
-        <button type="button" class="kanji-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container transition-colors duration-state-change">
-          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">白</span>
-          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">БЕЛЫЙ</span>
+        <button type="button" class="kanji-tile border border-border-dark bg-bg-paper p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-bg-aged transition-colors duration-fast">
+          <span class="font-body text-body-lg text-fg-black" lang="ja" data-design-text-token="body-lg">白</span>
+          <span class="font-label text-label-sm uppercase text-fg-muted leading-tight" data-design-text-token="label-sm">БЕЛЫЙ</span>
         </button>
-        <button type="button" class="kanji-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container transition-colors duration-state-change">
-          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">車</span>
-          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">МАШИНА</span>
+        <button type="button" class="kanji-tile border border-border-dark bg-bg-paper p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-bg-aged transition-colors duration-fast">
+          <span class="font-body text-body-lg text-fg-black" lang="ja" data-design-text-token="body-lg">車</span>
+          <span class="font-label text-label-sm uppercase text-fg-muted leading-tight" data-design-text-token="label-sm">МАШИНА</span>
         </button>
-        <button type="button" class="kanji-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container transition-colors duration-state-change">
-          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">女</span>
-          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ЖЕНЩИНА</span>
+        <button type="button" class="kanji-tile border border-border-dark bg-bg-paper p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-bg-aged transition-colors duration-fast">
+          <span class="font-body text-body-lg text-fg-black" lang="ja" data-design-text-token="body-lg">女</span>
+          <span class="font-label text-label-sm uppercase text-fg-muted leading-tight" data-design-text-token="label-sm">ЖЕНЩИНА</span>
         </button>
-        <button type="button" class="kanji-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container transition-colors duration-state-change">
-          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">火</span>
-          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ОГОНЬ</span>
+        <button type="button" class="kanji-tile border border-border-dark bg-bg-paper p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-bg-aged transition-colors duration-fast">
+          <span class="font-body text-body-lg text-fg-black" lang="ja" data-design-text-token="body-lg">火</span>
+          <span class="font-label text-label-sm uppercase text-fg-muted leading-tight" data-design-text-token="label-sm">ОГОНЬ</span>
         </button>
-        <button type="button" class="kanji-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container transition-colors duration-state-change">
-          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">月</span>
-          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ЛУНА</span>
+        <button type="button" class="kanji-tile border border-border-dark bg-bg-paper p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-bg-aged transition-colors duration-fast">
+          <span class="font-body text-body-lg text-fg-black" lang="ja" data-design-text-token="body-lg">月</span>
+          <span class="font-label text-label-sm uppercase text-fg-muted leading-tight" data-design-text-token="label-sm">ЛУНА</span>
         </button>
       </div>
     </section>
@@ -148,8 +148,8 @@
       tile.addEventListener('click', () => {
         const next = tile.dataset.selected !== 'true';
         tile.dataset.selected = next ? 'true' : 'false';
-        tile.classList.toggle('bg-light-surface-container', next);
-        tile.classList.toggle('bg-light-surface-container-lowest', !next);
+        tile.classList.toggle('bg-bg-aged', next);
+        tile.classList.toggle('bg-bg-paper', !next);
         syncSubmitState();
       });
     });
@@ -159,8 +159,8 @@
       tiles.forEach((tile) => {
         const next = !allSelected;
         tile.dataset.selected = next ? 'true' : 'false';
-        tile.classList.toggle('bg-light-surface-container', next);
-        tile.classList.toggle('bg-light-surface-container-lowest', !next);
+        tile.classList.toggle('bg-bg-aged', next);
+        tile.classList.toggle('bg-bg-paper', !next);
       });
       syncSubmitState();
     });
@@ -168,9 +168,9 @@
     document.querySelectorAll('.jlpt-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.jlpt-btn').forEach((b) => {
-          b.className = 'jlpt-btn px-gutter-lg py-2.5 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase hover:bg-light-surface-container';
+          b.className = 'jlpt-btn px-lg py-2.5 bg-bg-paper text-fg-black border border-border-dark font-label text-label-md uppercase hover:bg-bg-aged';
         });
-        btn.className = 'jlpt-btn px-gutter-lg py-2.5 bg-light-primary text-light-on-primary border border-light-primary font-label text-label-md uppercase';
+        btn.className = 'jlpt-btn px-lg py-2.5 bg-primary text-bg-paper border border-primary font-label text-label-md uppercase';
       });
     });
   </script>

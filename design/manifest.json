@@ -1,6 +1,6 @@
 {
  "projectId": "12041964276445551044",
- "syncedAt": "2026-12-20T21:02:27.727735+00:00",
+ "syncedAt": "2026-12-20T21:34:35.622382+00:00",
  "screens": {
   "screens/consent/OfflineConsent.html": {
    "sourceUri": "screens/consent/OfflineConsent.html",
@@ -10,7 +10,7 @@
    "height": 1024,
    "html": "screens/consent/OfflineConsent.html",
    "png": "screens/consent/OfflineConsent.png",
-   "htmlSha256": "398dc5895043170a863139f80404302c81f4868a69663a633c0c67668d04859a",
+   "htmlSha256": "5b9e44671897b5154e15a56ddc56c5e79102d4c38054bf4353af3733e90979b6",
    "canvasNode": true
   },
   "screens/consent/OfflineConsentMobile.html": {
@@ -21,7 +21,7 @@
    "height": 884,
    "html": "screens/consent/OfflineConsentMobile.html",
    "png": "screens/consent/OfflineConsentMobile.png",
-   "htmlSha256": "398dc5895043170a863139f80404302c81f4868a69663a633c0c67668d04859a",
+   "htmlSha256": "5b9e44671897b5154e15a56ddc56c5e79102d4c38054bf4353af3733e90979b6",
    "canvasNode": true
   },
   "screens/counter-detail/CounterDetail.html": {
@@ -32,18 +32,18 @@
    "height": 1024,
    "html": "screens/counter-detail/CounterDetail.html",
    "png": "screens/counter-detail/CounterDetail.png",
-   "htmlSha256": "b7a4e950f864df3698dc564e45b4dd2e1c773256ae1d59d4282e4e56475f3191",
+   "htmlSha256": "95e723263ce61d0351367eacac5acc6e239f33cf67613015976955345391ade1",
    "canvasNode": true
   },
   "screens/counter-detail/CounterDetailMobile.html": {
    "sourceUri": "screens/counter-detail/CounterDetailMobile.html",
    "title": "Счётный суффикс: 本 (Mobile)",
-   "etag": "W/\"1797800191414949000\"",
+   "etag": "W/\"1797801420120186000\"",
    "width": 390,
-   "height": 963,
+   "height": 884,
    "html": "screens/counter-detail/CounterDetailMobile.html",
    "png": "screens/counter-detail/CounterDetailMobile.png",
-   "htmlSha256": "b7a4e950f864df3698dc564e45b4dd2e1c773256ae1d59d4282e4e56475f3191",
+   "htmlSha256": "95e723263ce61d0351367eacac5acc6e239f33cf67613015976955345391ade1",
    "canvasNode": true
   },
   "screens/counters-add-drawer/CountersAddDrawer.html": {
@@ -54,7 +54,7 @@
    "height": 1024,
    "html": "screens/counters-add-drawer/CountersAddDrawer.html",
    "png": "screens/counters-add-drawer/CountersAddDrawer.png",
-   "htmlSha256": "fcc18fb03a742a10ed54a66d6415d0e1c4d16a6da0db4a57b861117d887e3cbc",
+   "htmlSha256": "7081ebdff7feea933b088190c82838736858b07ff9f51ff15365d531bc0b4409",
    "canvasNode": true
   },
   "screens/counters-add-drawer/CountersAddDrawerMobile.html": {
@@ -65,7 +65,7 @@
    "height": 884,
    "html": "screens/counters-add-drawer/CountersAddDrawerMobile.html",
    "png": "screens/counters-add-drawer/CountersAddDrawerMobile.png",
-   "htmlSha256": "fcc18fb03a742a10ed54a66d6415d0e1c4d16a6da0db4a57b861117d887e3cbc",
+   "htmlSha256": "7081ebdff7feea933b088190c82838736858b07ff9f51ff15365d531bc0b4409",
    "canvasNode": true
   },
   "screens/counters/Counters.html": {
@@ -76,7 +76,7 @@
    "height": 1024,
    "html": "screens/counters/Counters.html",
    "png": "screens/counters/Counters.png",
-   "htmlSha256": "b2c238c4f4f626615f32ae1d55d65998804f1e11937dbb973aef25fc349a6857",
+   "htmlSha256": "47a8fa71bc0abbe4441705c05e81d86188c3e3b5d42d77f7adf9afd73a4c294d",
    "canvasNode": true
   },
   "screens/counters/CountersMobile.html": {
@@ -87,7 +87,7 @@
    "height": 884,
    "html": "screens/counters/CountersMobile.html",
    "png": "screens/counters/CountersMobile.png",
-   "htmlSha256": "b2c238c4f4f626615f32ae1d55d65998804f1e11937dbb973aef25fc349a6857",
+   "htmlSha256": "47a8fa71bc0abbe4441705c05e81d86188c3e3b5d42d77f7adf9afd73a4c294d",
    "canvasNode": true
   },
   "screens/delete-confirm-modal/DeleteConfirmModal.html": {
@@ -98,7 +98,7 @@
    "height": 1024,
    "html": "screens/delete-confirm-modal/DeleteConfirmModal.html",
    "png": "screens/delete-confirm-modal/DeleteConfirmModal.png",
-   "htmlSha256": "71d306b66aac2b641e4a2c64510d6aa73f43ff6d31b045e7abf10054dfdf0965",
+   "htmlSha256": "b60b286b00aa5f7746b5d6a64ca97de124d76003a9c75ad7460db5282d0d52ff",
    "canvasNode": true
   },
   "screens/delete-confirm-modal/DeleteConfirmModalMobile.html": {
@@ -109,7 +109,7 @@
    "height": 884,
    "html": "screens/delete-confirm-modal/DeleteConfirmModalMobile.html",
    "png": "screens/delete-confirm-modal/DeleteConfirmModalMobile.png",
-   "htmlSha256": "71d306b66aac2b641e4a2c64510d6aa73f43ff6d31b045e7abf10054dfdf0965",
+   "htmlSha256": "b60b286b00aa5f7746b5d6a64ca97de124d76003a9c75ad7460db5282d0d52ff",
    "canvasNode": true
   },
   "screens/examples/Examples.html": {
@@ -120,7 +120,7 @@
    "height": 1024,
    "html": "screens/examples/Examples.html",
    "png": "screens/examples/Examples.png",
-   "htmlSha256": "9a96bb8b65ee65edc7759c417abdce2a0aae1ce7be205e134698b2abfba1957a",
+   "htmlSha256": "4e52215bf4bdb1bb2b2528774bdc7f9bc4917204b9ce45525a4ac057c06ed87b",
    "canvasNode": true
   },
   "screens/examples/ExamplesMobile.html": {
@@ -131,7 +131,7 @@
    "height": 1265,
    "html": "screens/examples/ExamplesMobile.html",
    "png": "screens/examples/ExamplesMobile.png",
-   "htmlSha256": "9a96bb8b65ee65edc7759c417abdce2a0aae1ce7be205e134698b2abfba1957a",
+   "htmlSha256": "4e52215bf4bdb1bb2b2528774bdc7f9bc4917204b9ce45525a4ac057c06ed87b",
    "canvasNode": true
   },
   "screens/feedback-modal/FeedbackModal.html": {
@@ -142,7 +142,7 @@
    "height": 1024,
    "html": "screens/feedback-modal/FeedbackModal.html",
    "png": "screens/feedback-modal/FeedbackModal.png",
-   "htmlSha256": "9653b8fd59ce747371c351b76ae99b52e8d29c24c45e4c66f2583b3dc49737e7",
+   "htmlSha256": "008ea387a2cfa8d435c730165670516d3ac2b9d85fa013a68aa51af5f1cef9d7",
    "canvasNode": true
   },
   "screens/feedback-modal/FeedbackModalMobile.html": {
@@ -153,7 +153,7 @@
    "height": 884,
    "html": "screens/feedback-modal/FeedbackModalMobile.html",
    "png": "screens/feedback-modal/FeedbackModalMobile.png",
-   "htmlSha256": "9653b8fd59ce747371c351b76ae99b52e8d29c24c45e4c66f2583b3dc49737e7",
+   "htmlSha256": "008ea387a2cfa8d435c730165670516d3ac2b9d85fa013a68aa51af5f1cef9d7",
    "canvasNode": true
   },
   "screens/grammar-detail/GrammarDetail.html": {
@@ -164,7 +164,7 @@
    "height": 1024,
    "html": "screens/grammar-detail/GrammarDetail.html",
    "png": "screens/grammar-detail/GrammarDetail.png",
-   "htmlSha256": "cb4165a4c73f3821d0f0c66dfe5d9ea75372800f7852a68e6829e22230ca8711",
+   "htmlSha256": "2ef6f34eaca6534dd0eebbb713e7a3aff2b638469f77630d48b8511ea32ea44f",
    "canvasNode": true
   },
   "screens/grammar-detail/GrammarDetailMobile.html": {
@@ -175,7 +175,7 @@
    "height": 1832,
    "html": "screens/grammar-detail/GrammarDetailMobile.html",
    "png": "screens/grammar-detail/GrammarDetailMobile.png",
-   "htmlSha256": "cb4165a4c73f3821d0f0c66dfe5d9ea75372800f7852a68e6829e22230ca8711",
+   "htmlSha256": "2ef6f34eaca6534dd0eebbb713e7a3aff2b638469f77630d48b8511ea32ea44f",
    "canvasNode": true
   },
   "screens/grammar/Grammar.html": {
@@ -186,7 +186,7 @@
    "height": 1024,
    "html": "screens/grammar/Grammar.html",
    "png": "screens/grammar/Grammar.png",
-   "htmlSha256": "07ebfdd16532e66596546f705542b16dc010fc186ef2fac2e1767e790c766b26",
+   "htmlSha256": "cd8425048a362597d41d0db3a475915f19d7ccee943f553649f79add9e4952d5",
    "canvasNode": true
   },
   "screens/grammar/GrammarMobile.html": {
@@ -197,7 +197,7 @@
    "height": 1067,
    "html": "screens/grammar/GrammarMobile.html",
    "png": "screens/grammar/GrammarMobile.png",
-   "htmlSha256": "07ebfdd16532e66596546f705542b16dc010fc186ef2fac2e1767e790c766b26",
+   "htmlSha256": "cd8425048a362597d41d0db3a475915f19d7ccee943f553649f79add9e4952d5",
    "canvasNode": true
   },
   "screens/home/Home.html": {
@@ -208,7 +208,7 @@
    "height": 1024,
    "html": "screens/home/Home.html",
    "png": "screens/home/Home.png",
-   "htmlSha256": "8ce57e5a6287c5e1fde2298d6ef9c0436bf7a510f718418aa40f3ad05e10e2a7",
+   "htmlSha256": "ca8bcf483d48382b1184d990545367d69418bf6f0842253f88f27217686ab5cd",
    "canvasNode": true
   },
   "screens/home/HomeMobile.html": {
@@ -219,7 +219,7 @@
    "height": 1106,
    "html": "screens/home/HomeMobile.html",
    "png": "screens/home/HomeMobile.png",
-   "htmlSha256": "8ce57e5a6287c5e1fde2298d6ef9c0436bf7a510f718418aa40f3ad05e10e2a7",
+   "htmlSha256": "ca8bcf483d48382b1184d990545367d69418bf6f0842253f88f27217686ab5cd",
    "canvasNode": true
   },
   "screens/kanji-add-drawer/KanjiAddDrawer.html": {
@@ -230,7 +230,7 @@
    "height": 1024,
    "html": "screens/kanji-add-drawer/KanjiAddDrawer.html",
    "png": "screens/kanji-add-drawer/KanjiAddDrawer.png",
-   "htmlSha256": "1a53e6ba3e7317bee13864d786cbba1d6acab9acc8030535aaedaa88a553fefd",
+   "htmlSha256": "c7d33ffab9c9b6313cc409eae176e9a986260cd3e272fbdc5a8f073b786b2eeb",
    "canvasNode": true
   },
   "screens/kanji-add-drawer/KanjiAddDrawerMobile.html": {
@@ -241,7 +241,7 @@
    "height": 884,
    "html": "screens/kanji-add-drawer/KanjiAddDrawerMobile.html",
    "png": "screens/kanji-add-drawer/KanjiAddDrawerMobile.png",
-   "htmlSha256": "1a53e6ba3e7317bee13864d786cbba1d6acab9acc8030535aaedaa88a553fefd",
+   "htmlSha256": "c7d33ffab9c9b6313cc409eae176e9a986260cd3e272fbdc5a8f073b786b2eeb",
    "canvasNode": true
   },
   "screens/kanji-detail-writing/KanjiDetailWriting.html": {
@@ -252,7 +252,7 @@
    "height": 1024,
    "html": "screens/kanji-detail-writing/KanjiDetailWriting.html",
    "png": "screens/kanji-detail-writing/KanjiDetailWriting.png",
-   "htmlSha256": "2d0b5d8b28740883174942ac50ed3450cd41c87783a1c90b3474db937b0ea2be",
+   "htmlSha256": "3fb5e3d2e932c400f1584460cebdfcb2d1a17719d6e07c0d1b5f7a403c199f84",
    "canvasNode": true
   },
   "screens/kanji-detail-writing/KanjiDetailWritingMobile.html": {
@@ -263,7 +263,7 @@
    "height": 884,
    "html": "screens/kanji-detail-writing/KanjiDetailWritingMobile.html",
    "png": "screens/kanji-detail-writing/KanjiDetailWritingMobile.png",
-   "htmlSha256": "2d0b5d8b28740883174942ac50ed3450cd41c87783a1c90b3474db937b0ea2be",
+   "htmlSha256": "3fb5e3d2e932c400f1584460cebdfcb2d1a17719d6e07c0d1b5f7a403c199f84",
    "canvasNode": true
   },
   "screens/kanji-detail/KanjiDetail.html": {
@@ -274,18 +274,18 @@
    "height": 1024,
    "html": "screens/kanji-detail/KanjiDetail.html",
    "png": "screens/kanji-detail/KanjiDetail.png",
-   "htmlSha256": "7e66be49431720cc677241d5ba341cddce88a500fd8f038754a8acdcf1558571",
+   "htmlSha256": "c2573dfda7fb585f1262a43cde79e7a85357ca3f5f5d55c2033160027d649064",
    "canvasNode": true
   },
   "screens/kanji-detail/KanjiDetailMobile.html": {
    "sourceUri": "screens/kanji-detail/KanjiDetailMobile.html",
    "title": "Канджи: 日 (Mobile)",
-   "etag": "W/\"1797800191414949000\"",
+   "etag": "W/\"1797801420120186000\"",
    "width": 390,
-   "height": 1471,
+   "height": 884,
    "html": "screens/kanji-detail/KanjiDetailMobile.html",
    "png": "screens/kanji-detail/KanjiDetailMobile.png",
-   "htmlSha256": "7e66be49431720cc677241d5ba341cddce88a500fd8f038754a8acdcf1558571",
+   "htmlSha256": "c2573dfda7fb585f1262a43cde79e7a85357ca3f5f5d55c2033160027d649064",
    "canvasNode": true
   },
   "screens/kanji/Kanji.html": {
@@ -296,7 +296,7 @@
    "height": 1024,
    "html": "screens/kanji/Kanji.html",
    "png": "screens/kanji/Kanji.png",
-   "htmlSha256": "c9783ec8a1226e3a88f943a9626e8a698c5cf9db59a415bb14a89a9dee4e954f",
+   "htmlSha256": "833eabd8fa9bd4f5f2948968153a83cc4bdd3fcf8a8746d130f8170e4c52da6b",
    "canvasNode": true
   },
   "screens/kanji/KanjiMobile.html": {
@@ -307,7 +307,7 @@
    "height": 884,
    "html": "screens/kanji/KanjiMobile.html",
    "png": "screens/kanji/KanjiMobile.png",
-   "htmlSha256": "c9783ec8a1226e3a88f943a9626e8a698c5cf9db59a415bb14a89a9dee4e954f",
+   "htmlSha256": "833eabd8fa9bd4f5f2948968153a83cc4bdd3fcf8a8746d130f8170e4c52da6b",
    "canvasNode": true
   },
   "screens/lesson-card/LessonCard.html": {
@@ -318,7 +318,7 @@
    "height": 1024,
    "html": "screens/lesson-card/LessonCard.html",
    "png": "screens/lesson-card/LessonCard.png",
-   "htmlSha256": "264dc219352ca06ee08924859b83bc17608960fe2c2adb169894b413a409a72a",
+   "htmlSha256": "0f53e976782d344de5bffd8e44032fbf9a952ab0f245ede91ab3a69038e6f4c4",
    "canvasNode": true
   },
   "screens/lesson-card/LessonCardMobile.html": {
@@ -329,7 +329,7 @@
    "height": 884,
    "html": "screens/lesson-card/LessonCardMobile.html",
    "png": "screens/lesson-card/LessonCardMobile.png",
-   "htmlSha256": "264dc219352ca06ee08924859b83bc17608960fe2c2adb169894b413a409a72a",
+   "htmlSha256": "0f53e976782d344de5bffd8e44032fbf9a952ab0f245ede91ab3a69038e6f4c4",
    "canvasNode": true
   },
   "screens/lesson-complete/LessonComplete.html": {
@@ -340,7 +340,7 @@
    "height": 1024,
    "html": "screens/lesson-complete/LessonComplete.html",
    "png": "screens/lesson-complete/LessonComplete.png",
-   "htmlSha256": "5b14f2a8f015a8a3f7ce727847714a38403501be91dd69906003eda11b7ea1ed",
+   "htmlSha256": "6a0d2d4ec1d65999718e5dc24310888126615563ff0353692395572aa08035f5",
    "canvasNode": true
   },
   "screens/lesson-complete/LessonCompleteMobile.html": {
@@ -351,7 +351,7 @@
    "height": 884,
    "html": "screens/lesson-complete/LessonCompleteMobile.html",
    "png": "screens/lesson-complete/LessonCompleteMobile.png",
-   "htmlSha256": "5b14f2a8f015a8a3f7ce727847714a38403501be91dd69906003eda11b7ea1ed",
+   "htmlSha256": "6a0d2d4ec1d65999718e5dc24310888126615563ff0353692395572aa08035f5",
    "canvasNode": true
   },
   "screens/lesson-empty/LessonEmpty.html": {
@@ -362,7 +362,7 @@
    "height": 1024,
    "html": "screens/lesson-empty/LessonEmpty.html",
    "png": "screens/lesson-empty/LessonEmpty.png",
-   "htmlSha256": "8d7de7fda13c88bd4f4f50f13eb4bcd074c1ea663274b68eb5a344ddc88995b4",
+   "htmlSha256": "aa3612561150846a38984b8fda221fa76d3030548b6c514a59f29840e4d15d28",
    "canvasNode": true
   },
   "screens/lesson-empty/LessonEmptyMobile.html": {
@@ -373,7 +373,7 @@
    "height": 884,
    "html": "screens/lesson-empty/LessonEmptyMobile.html",
    "png": "screens/lesson-empty/LessonEmptyMobile.png",
-   "htmlSha256": "8d7de7fda13c88bd4f4f50f13eb4bcd074c1ea663274b68eb5a344ddc88995b4",
+   "htmlSha256": "aa3612561150846a38984b8fda221fa76d3030548b6c514a59f29840e4d15d28",
    "canvasNode": true
   },
   "screens/lesson-quiz/LessonQuiz.html": {
@@ -384,7 +384,7 @@
    "height": 1024,
    "html": "screens/lesson-quiz/LessonQuiz.html",
    "png": "screens/lesson-quiz/LessonQuiz.png",
-   "htmlSha256": "18d11cf5d90a73f89a66daa0238b8719455cf06c1fa0a238d43f51f8ad9b1600",
+   "htmlSha256": "5622d730760d7bc9355cc0da1cd0c35d62a6eb10016153bbcfcc9b48a6987570",
    "canvasNode": true
   },
   "screens/lesson-quiz/LessonQuizMobile.html": {
@@ -395,7 +395,7 @@
    "height": 884,
    "html": "screens/lesson-quiz/LessonQuizMobile.html",
    "png": "screens/lesson-quiz/LessonQuizMobile.png",
-   "htmlSha256": "18d11cf5d90a73f89a66daa0238b8719455cf06c1fa0a238d43f51f8ad9b1600",
+   "htmlSha256": "5622d730760d7bc9355cc0da1cd0c35d62a6eb10016153bbcfcc9b48a6987570",
    "canvasNode": true
   },
   "screens/login/Login.html": {
@@ -406,7 +406,7 @@
    "height": 1024,
    "html": "screens/login/Login.html",
    "png": "screens/login/Login.png",
-   "htmlSha256": "2836797dba788dedb7f6ac6bf52a84f6b8282353382af318c3e2f1921c2c8df8",
+   "htmlSha256": "1e85c813fb5f382cddb84504eaec2671d70d097bff556015f0f7a874b27e0316",
    "canvasNode": true
   },
   "screens/login/LoginMobile.html": {
@@ -417,7 +417,7 @@
    "height": 884,
    "html": "screens/login/LoginMobile.html",
    "png": "screens/login/LoginMobile.png",
-   "htmlSha256": "2836797dba788dedb7f6ac6bf52a84f6b8282353382af318c3e2f1921c2c8df8",
+   "htmlSha256": "1e85c813fb5f382cddb84504eaec2671d70d097bff556015f0f7a874b27e0316",
    "canvasNode": true
   },
   "screens/onboarding/Onboarding.html": {
@@ -428,7 +428,7 @@
    "height": 1024,
    "html": "screens/onboarding/Onboarding.html",
    "png": "screens/onboarding/Onboarding.png",
-   "htmlSha256": "f891205d818622f91ea9863f2c71693cd77f4fa6e49b96ec7e7fc93e45771f11",
+   "htmlSha256": "4dda56086eebf07e86f3eccb54eb7e3de7b235ca373bc30588c575c0289b5e84",
    "canvasNode": true
   },
   "screens/onboarding/OnboardingMobile.html": {
@@ -439,7 +439,7 @@
    "height": 884,
    "html": "screens/onboarding/OnboardingMobile.html",
    "png": "screens/onboarding/OnboardingMobile.png",
-   "htmlSha256": "f891205d818622f91ea9863f2c71693cd77f4fa6e49b96ec7e7fc93e45771f11",
+   "htmlSha256": "4dda56086eebf07e86f3eccb54eb7e3de7b235ca373bc30588c575c0289b5e84",
    "canvasNode": true
   },
   "screens/phrases/Phrases.html": {
@@ -450,7 +450,7 @@
    "height": 1024,
    "html": "screens/phrases/Phrases.html",
    "png": "screens/phrases/Phrases.png",
-   "htmlSha256": "247641ef8669f00adbfb951a747c023068f9df6bbb1d7c1767885c3e0a28b285",
+   "htmlSha256": "16a7a2f850004e620573d2a551b16b5b62987cd4e65c33b44a369deb7dd39418",
    "canvasNode": true
   },
   "screens/phrases/PhrasesMobile.html": {
@@ -461,7 +461,7 @@
    "height": 884,
    "html": "screens/phrases/PhrasesMobile.html",
    "png": "screens/phrases/PhrasesMobile.png",
-   "htmlSha256": "247641ef8669f00adbfb951a747c023068f9df6bbb1d7c1767885c3e0a28b285",
+   "htmlSha256": "16a7a2f850004e620573d2a551b16b5b62987cd4e65c33b44a369deb7dd39418",
    "canvasNode": true
   },
   "screens/profile/Profile.html": {
@@ -472,18 +472,18 @@
    "height": 1024,
    "html": "screens/profile/Profile.html",
    "png": "screens/profile/Profile.png",
-   "htmlSha256": "db9626dd1e851b53e0b054a2486f5cd76a02c0fbf33160f892cdc0f6b4cbb2f5",
+   "htmlSha256": "00b3df847ffb635e1b28c58b3a977e4b004bec39623c7fa8062e6354b48841cd",
    "canvasNode": true
   },
   "screens/profile/ProfileMobile.html": {
    "sourceUri": "screens/profile/ProfileMobile.html",
    "title": "Профиль и настройки (Mobile)",
-   "etag": "W/\"1797800197864589000\"",
+   "etag": "W/\"1797801420120186000\"",
    "width": 390,
-   "height": 1269,
+   "height": 884,
    "html": "screens/profile/ProfileMobile.html",
    "png": "screens/profile/ProfileMobile.png",
-   "htmlSha256": "db9626dd1e851b53e0b054a2486f5cd76a02c0fbf33160f892cdc0f6b4cbb2f5",
+   "htmlSha256": "00b3df847ffb635e1b28c58b3a977e4b004bec39623c7fa8062e6354b48841cd",
    "canvasNode": true
   },
   "screens/sets-import-drawer/SetsImportDrawer.html": {
@@ -494,7 +494,7 @@
    "height": 1024,
    "html": "screens/sets-import-drawer/SetsImportDrawer.html",
    "png": "screens/sets-import-drawer/SetsImportDrawer.png",
-   "htmlSha256": "66a3f854f8125eaff50ffd41b7d752149a1abdaab15d894aabef5d9d4d1ef872",
+   "htmlSha256": "8950316f23b82740cd09969c600da620273f049433a3cde8eaa8581387f8bd67",
    "canvasNode": true
   },
   "screens/sets-import-drawer/SetsImportDrawerMobile.html": {
@@ -505,7 +505,7 @@
    "height": 884,
    "html": "screens/sets-import-drawer/SetsImportDrawerMobile.html",
    "png": "screens/sets-import-drawer/SetsImportDrawerMobile.png",
-   "htmlSha256": "66a3f854f8125eaff50ffd41b7d752149a1abdaab15d894aabef5d9d4d1ef872",
+   "htmlSha256": "8950316f23b82740cd09969c600da620273f049433a3cde8eaa8581387f8bd67",
    "canvasNode": true
   },
   "screens/sets/Sets.html": {
@@ -516,18 +516,18 @@
    "height": 1024,
    "html": "screens/sets/Sets.html",
    "png": "screens/sets/Sets.png",
-   "htmlSha256": "40b0820f7e6ac7102f981d40dbc782d54c2e299518f3d466c5037ff878a0e03c",
+   "htmlSha256": "bdf2ef27dcbd4d17253bd10539776e39a9f449ed1f09b552687a6c4fc403fe84",
    "canvasNode": true
   },
   "screens/sets/SetsMobile.html": {
    "sourceUri": "screens/sets/SetsMobile.html",
    "title": "Наборы карточек (Mobile)",
-   "etag": "W/\"1797800189720716000\"",
+   "etag": "W/\"1797801440090579000\"",
    "width": 390,
-   "height": 1162,
+   "height": 1195,
    "html": "screens/sets/SetsMobile.html",
    "png": "screens/sets/SetsMobile.png",
-   "htmlSha256": "40b0820f7e6ac7102f981d40dbc782d54c2e299518f3d466c5037ff878a0e03c",
+   "htmlSha256": "bdf2ef27dcbd4d17253bd10539776e39a9f449ed1f09b552687a6c4fc403fe84",
    "canvasNode": true
   },
   "screens/token-popup/TokenPopup.html": {
@@ -538,7 +538,7 @@
    "height": 1024,
    "html": "screens/token-popup/TokenPopup.html",
    "png": "screens/token-popup/TokenPopup.png",
-   "htmlSha256": "0960d88ee3faea8b6c55ecf0b1d0e54330c5475e1fd514cac7acb12613b58f34",
+   "htmlSha256": "039b5215c66dec9fb609379adda50ad60b462a50cd32e1b7ab6e7c527b61cb46",
    "canvasNode": true
   },
   "screens/token-popup/TokenPopupMobile.html": {
@@ -549,7 +549,7 @@
    "height": 884,
    "html": "screens/token-popup/TokenPopupMobile.html",
    "png": "screens/token-popup/TokenPopupMobile.png",
-   "htmlSha256": "0960d88ee3faea8b6c55ecf0b1d0e54330c5475e1fd514cac7acb12613b58f34",
+   "htmlSha256": "039b5215c66dec9fb609379adda50ad60b462a50cd32e1b7ab6e7c527b61cb46",
    "canvasNode": true
   },
   "screens/word-detail/WordDetail.html": {
@@ -560,7 +560,7 @@
    "height": 1024,
    "html": "screens/word-detail/WordDetail.html",
    "png": "screens/word-detail/WordDetail.png",
-   "htmlSha256": "5395836199d3a0d31806b90ab2960a9b73ee73979509da684afa6efabed6ba66",
+   "htmlSha256": "9bb3de65ba2f3563aa24f58521fafe2122b3a7958b3f1e9701650ac1df72c71a",
    "canvasNode": true
   },
   "screens/word-detail/WordDetailMobile.html": {
@@ -571,7 +571,7 @@
    "height": 884,
    "html": "screens/word-detail/WordDetailMobile.html",
    "png": "screens/word-detail/WordDetailMobile.png",
-   "htmlSha256": "5395836199d3a0d31806b90ab2960a9b73ee73979509da684afa6efabed6ba66",
+   "htmlSha256": "9bb3de65ba2f3563aa24f58521fafe2122b3a7958b3f1e9701650ac1df72c71a",
    "canvasNode": true
   },
   "screens/words-add-anki/WordsAddAnki.html": {
@@ -582,7 +582,7 @@
    "height": 1024,
    "html": "screens/words-add-anki/WordsAddAnki.html",
    "png": "screens/words-add-anki/WordsAddAnki.png",
-   "htmlSha256": "6d37f40e35e9cc5a0108e5e6e69db052ebdc0584d90a7296a52a0ffdff59dae5",
+   "htmlSha256": "fe45af3fb7a21dd38d27d83b34d1942063bf6dd19bf6c4bf7041fa4e86364957",
    "canvasNode": true
   },
   "screens/words-add-anki/WordsAddAnkiMobile.html": {
@@ -593,7 +593,7 @@
    "height": 884,
    "html": "screens/words-add-anki/WordsAddAnkiMobile.html",
    "png": "screens/words-add-anki/WordsAddAnkiMobile.png",
-   "htmlSha256": "6d37f40e35e9cc5a0108e5e6e69db052ebdc0584d90a7296a52a0ffdff59dae5",
+   "htmlSha256": "fe45af3fb7a21dd38d27d83b34d1942063bf6dd19bf6c4bf7041fa4e86364957",
    "canvasNode": true
   },
   "screens/words-add-audio/WordsAddAudio.html": {
@@ -604,7 +604,7 @@
    "height": 1024,
    "html": "screens/words-add-audio/WordsAddAudio.html",
    "png": "screens/words-add-audio/WordsAddAudio.png",
-   "htmlSha256": "d2c92f1c37ee2a69e1757e589d625acef50fcb6e78a6d41529d13cf9faf0216e",
+   "htmlSha256": "9ab2bf67919cf65904c5d4ea7a9e145e46bc50c1aa3d8ba6e10a97b0a3e6cdd1",
    "canvasNode": true
   },
   "screens/words-add-audio/WordsAddAudioMobile.html": {
@@ -615,7 +615,7 @@
    "height": 884,
    "html": "screens/words-add-audio/WordsAddAudioMobile.html",
    "png": "screens/words-add-audio/WordsAddAudioMobile.png",
-   "htmlSha256": "d2c92f1c37ee2a69e1757e589d625acef50fcb6e78a6d41529d13cf9faf0216e",
+   "htmlSha256": "9ab2bf67919cf65904c5d4ea7a9e145e46bc50c1aa3d8ba6e10a97b0a3e6cdd1",
    "canvasNode": true
   },
   "screens/words-add-drawer/WordsAddDrawer.html": {
@@ -626,7 +626,7 @@
    "height": 1024,
    "html": "screens/words-add-drawer/WordsAddDrawer.html",
    "png": "screens/words-add-drawer/WordsAddDrawer.png",
-   "htmlSha256": "e56267100df9fbfb916c519bff4bea81dcdf6c7c684af1c1bb71d61749880d0f",
+   "htmlSha256": "8680b12934faa702ad8cd23499552084995482da6044180a9e964356778f0595",
    "canvasNode": true
   },
   "screens/words-add-drawer/WordsAddDrawerMobile.html": {
@@ -637,7 +637,7 @@
    "height": 884,
    "html": "screens/words-add-drawer/WordsAddDrawerMobile.html",
    "png": "screens/words-add-drawer/WordsAddDrawerMobile.png",
-   "htmlSha256": "e56267100df9fbfb916c519bff4bea81dcdf6c7c684af1c1bb71d61749880d0f",
+   "htmlSha256": "8680b12934faa702ad8cd23499552084995482da6044180a9e964356778f0595",
    "canvasNode": true
   },
   "screens/words-add-image/WordsAddImage.html": {
@@ -648,7 +648,7 @@
    "height": 1024,
    "html": "screens/words-add-image/WordsAddImage.html",
    "png": "screens/words-add-image/WordsAddImage.png",
-   "htmlSha256": "c530351359779866f4fa0f173399fa46e5ae8f5fce746d0a707d71c65e39d961",
+   "htmlSha256": "ae6e48e31b508bb99f9e442ee1cb12835524339972dffb03e8ba230ddccc40a2",
    "canvasNode": true
   },
   "screens/words-add-image/WordsAddImageMobile.html": {
@@ -659,7 +659,7 @@
    "height": 884,
    "html": "screens/words-add-image/WordsAddImageMobile.html",
    "png": "screens/words-add-image/WordsAddImageMobile.png",
-   "htmlSha256": "c530351359779866f4fa0f173399fa46e5ae8f5fce746d0a707d71c65e39d961",
+   "htmlSha256": "ae6e48e31b508bb99f9e442ee1cb12835524339972dffb03e8ba230ddccc40a2",
    "canvasNode": true
   },
   "screens/words-add-preview/WordsAddPreview.html": {
@@ -670,7 +670,7 @@
    "height": 1024,
    "html": "screens/words-add-preview/WordsAddPreview.html",
    "png": "screens/words-add-preview/WordsAddPreview.png",
-   "htmlSha256": "c8597072d523f16348ea7280b7d94827ae56957e8f7e1b47ca57c1f3edd62e36",
+   "htmlSha256": "79e81edbaa2acadbd839c454bd5f8d437a2ed600ce1f105d8548b88c6828ec00",
    "canvasNode": true
   },
   "screens/words-add-preview/WordsAddPreviewMobile.html": {
@@ -681,7 +681,7 @@
    "height": 884,
    "html": "screens/words-add-preview/WordsAddPreviewMobile.html",
    "png": "screens/words-add-preview/WordsAddPreviewMobile.png",
-   "htmlSha256": "c8597072d523f16348ea7280b7d94827ae56957e8f7e1b47ca57c1f3edd62e36",
+   "htmlSha256": "79e81edbaa2acadbd839c454bd5f8d437a2ed600ce1f105d8548b88c6828ec00",
    "canvasNode": true
   },
   "screens/words/Words.html": {
@@ -692,7 +692,7 @@
    "height": 1024,
    "html": "screens/words/Words.html",
    "png": "screens/words/Words.png",
-   "htmlSha256": "0a332f45e7bd5ae20f219d9f2653a65cc0412eba0ab0dfcef3f7937d2658428a",
+   "htmlSha256": "e00f4defbef3841fdcd3b91abcc48049ef4c29f4dc06a9dc9e26bd83b1191792",
    "canvasNode": true
   },
   "screens/words/WordsMobile.html": {
@@ -703,7 +703,7 @@
    "height": 884,
    "html": "screens/words/WordsMobile.html",
    "png": "screens/words/WordsMobile.png",
-   "htmlSha256": "0a332f45e7bd5ae20f219d9f2653a65cc0412eba0ab0dfcef3f7937d2658428a",
+   "htmlSha256": "e00f4defbef3841fdcd3b91abcc48049ef4c29f4dc06a9dc9e26bd83b1191792",
    "canvasNode": true
   }
  }

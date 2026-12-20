@@ -6,39 +6,39 @@
   <title>Урок: Нет карточек — Origa</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script id="tailwind-config" src="../../tailwind.config.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Noto+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Noto+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <style>
     .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
     [hidden] { display: none !important; }
   </style>
 </head>
-<body class="bg-light-surface text-light-on-surface font-body min-h-screen flex flex-col">
+<body class="bg-bg-cream text-fg-black font-body min-h-screen flex flex-col">
   <!-- Minimal Lesson Header -->
-  <header class="bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-md md:px-gutter-xl py-3">
-    <div class="max-w-5xl mx-auto flex items-center justify-between gap-gutter-md">
-      <a href="../home/Home.html" aria-label="Вернуться на главную" class="text-light-on-surface hover:opacity-70 transition-opacity duration-state-change">
-        <span class="material-symbols-outlined text-title-lg">arrow_back</span>
+  <header class="bg-bg-paper border-b border-border-light px-md md:px-xl py-3">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-md">
+      <a href="../home/Home.html" aria-label="Вернуться на главную" class="text-fg-black hover:opacity-70 transition-opacity duration-fast">
+        <span class="material-symbols-outlined text-body-lg">arrow_back</span>
       </a>
-      <div class="flex items-center gap-gutter-md">
-        <button type="button" aria-label="Переключить звук" class="text-light-on-surface hover:opacity-70 transition-opacity duration-state-change">
-          <span class="material-symbols-outlined text-title-lg">volume_up</span>
+      <div class="flex items-center gap-md">
+        <button type="button" aria-label="Переключить звук" class="text-fg-black hover:opacity-70 transition-opacity duration-fast">
+          <span class="material-symbols-outlined text-body-lg">volume_up</span>
         </button>
-        <a href="../feedback-modal/FeedbackModal.html" aria-label="Сообщить о проблеме" class="text-light-error hover:opacity-75 transition-opacity duration-state-change">
-          <span class="material-symbols-outlined text-title-lg">warning</span>
+        <a href="../feedback-modal/FeedbackModal.html" aria-label="Сообщить о проблеме" class="text-error hover:opacity-75 transition-opacity duration-fast">
+          <span class="material-symbols-outlined text-body-lg">warning</span>
         </a>
       </div>
     </div>
   </header>
 
   <!-- Centered Empty State Card -->
-  <main class="flex-1 px-gutter-md md:px-gutter-xl py-gutter-xl flex items-center justify-center">
-    <section class="w-full max-w-xl bg-light-surface-container-lowest border border-light-outline p-gutter-lg md:p-gutter-xl flex flex-col items-center text-center gap-gutter-md">
-      <h1 class="font-display text-headline-md text-light-on-surface" data-design-text-token="headline-md">Нет карточек для изучения</h1>
-      <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+  <main class="flex-1 px-md md:px-xl py-xl flex items-center justify-center">
+    <section class="w-full max-w-xl bg-bg-paper border border-border-dark p-lg md:p-xl flex flex-col items-center text-center gap-md">
+      <h1 class="font-display text-headline-sm text-fg-black" data-design-text-token="headline-sm">Нет карточек для изучения</h1>
+      <p class="font-body text-body-md text-fg-muted" data-design-text-token="body-md">
         Все карточки колоды изучены. Импортируйте новые наборы слов, чтобы продолжить.
       </p>
-      <a href="../sets/Sets.html" class="px-gutter-xl py-3.5 bg-light-primary text-light-on-primary border border-light-primary font-label text-label-lg uppercase tracking-widest hover:opacity-90 transition-opacity duration-state-change" data-design-text-token="label-lg">
+      <a href="../sets/Sets.html" class="px-xl py-3.5 bg-primary text-bg-paper border border-primary font-label text-label-md uppercase tracking-widest hover:opacity-90 transition-opacity duration-fast" data-design-text-token="label-md">
         ИМПОРТИРОВАТЬ НАБОРЫ
       </a>
     </section>

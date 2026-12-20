@@ -6,91 +6,91 @@
   <title>Канджи: 日 — Origa</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script id="tailwind-config" src="../../tailwind.config.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Noto+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Noto+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <style>
     .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
-    .origa-stack { box-shadow: 4px 4px 0 0 #FAF9F5, 5px 5px 0 0 #1C1C1A; }
+    .origa-stack { box-shadow: 6px 6px 0 0 #ede8dd, 7px 7px 0 0 #1a1915; }
     [hidden] { display: none !important; }
   </style>
 </head>
-<body class="bg-light-surface text-light-on-surface font-body">
+<body class="bg-bg-cream text-fg-black font-body">
   <div class="min-h-screen flex flex-col md:flex-row">
-    <aside class="hidden md:flex md:flex-col md:w-56 md:shrink-0 md:min-h-screen bg-light-surface-container-low border-r border-light-outline-variant justify-between">
-      <nav aria-label="Основная навигация" class="flex flex-col py-gutter-sm">
-        <a href="#home" class="flex items-center gap-gutter-md px-gutter-md py-3 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"><img src="../../images/origa_avatar.jpg" alt="Origa" class="w-6 h-6 rounded-full object-cover border border-light-outline-variant"><span class="font-label text-label-md uppercase">ГЛАВНАЯ</span></a>
-        <a href="#words" class="flex items-center gap-gutter-md px-gutter-md py-3 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"><span class="material-symbols-outlined text-title-md">translate</span><span class="font-label text-label-md uppercase">СЛОВА</span></a>
-        <a href="#grammar" class="flex items-center gap-gutter-md px-gutter-md py-3 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"><span class="material-symbols-outlined text-title-md">edit</span><span class="font-label text-label-md uppercase">ГРАММАТИКА</span></a>
-        <a href="#kanji" aria-current="page" class="flex items-center gap-gutter-md px-gutter-md py-3 bg-light-surface-container border-l-2 border-light-outline text-light-on-surface"><span class="material-symbols-outlined text-title-md">menu_book</span><span class="font-label text-label-md uppercase">КАНДЗИ</span></a>
-        <a href="#counters" class="flex items-center gap-gutter-md px-gutter-md py-3 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"><span class="material-symbols-outlined text-title-md">tag</span><span class="font-label text-label-md uppercase leading-tight">СЧЁТНЫЕ СУФФИКСЫ</span></a>
+    <aside class="hidden md:flex md:flex-col md:w-56 md:shrink-0 md:min-h-screen bg-bg-warm border-r border-border-light justify-between">
+      <nav aria-label="Основная навигация" class="flex flex-col py-sm">
+        <a href="#home" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><img src="../../images/origa_avatar.jpg" alt="Origa" class="w-6 h-6 rounded-full object-cover border border-border-light"><span class="font-label text-label-md uppercase">ГЛАВНАЯ</span></a>
+        <a href="#words" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><span class="material-symbols-outlined text-body-lg">translate</span><span class="font-label text-label-md uppercase">СЛОВА</span></a>
+        <a href="#grammar" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><span class="material-symbols-outlined text-body-lg">edit</span><span class="font-label text-label-md uppercase">ГРАММАТИКА</span></a>
+        <a href="#kanji" aria-current="page" class="flex items-center gap-md px-md py-3 bg-bg-aged border-l-2 border-border-dark text-fg-black"><span class="material-symbols-outlined text-body-lg">menu_book</span><span class="font-label text-label-md uppercase">КАНДЗИ</span></a>
+        <a href="#counters" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><span class="material-symbols-outlined text-body-lg">tag</span><span class="font-label text-label-md uppercase leading-tight">СЧЁТНЫЕ СУФФИКСЫ</span></a>
       </nav>
-      <div class="border-t border-light-outline-variant">
-        <a href="#profile" class="flex items-center gap-gutter-md px-gutter-md py-4 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"><span class="material-symbols-outlined text-title-md">person</span><span class="font-label text-label-md uppercase">ПРОФИЛЬ</span></a>
+      <div class="border-t border-border-light">
+        <a href="#profile" class="flex items-center gap-md px-md py-4 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><span class="material-symbols-outlined text-body-lg">person</span><span class="font-label text-label-md uppercase">ПРОФИЛЬ</span></a>
       </div>
     </aside>
 
-    <main class="flex-1 px-gutter-md md:px-gutter-xl py-gutter-lg pb-24 md:pb-gutter-xl">
-      <div class="max-w-5xl mx-auto flex flex-col gap-gutter-lg">
-        <header class="flex items-center justify-between pb-gutter-sm border-b border-light-outline-variant">
-          <p class="font-label text-label-md uppercase text-light-on-surface-variant">КАНДЗИ / <span class="text-light-on-surface">日</span></p>
-          <div class="flex items-center gap-gutter-md text-light-on-surface-variant">
-            <button type="button" aria-label="Избранное"><span class="material-symbols-outlined text-title-md">favorite</span></button>
-            <button type="button" aria-label="Изучено"><span class="material-symbols-outlined text-title-md">check</span></button>
-            <button type="button" aria-label="Удалить"><span class="material-symbols-outlined text-title-md">delete</span></button>
+    <main class="flex-1 px-md md:px-xl py-lg pb-24 md:pb-xl">
+      <div class="max-w-5xl mx-auto flex flex-col gap-lg">
+        <header class="flex items-center justify-between pb-sm border-b border-border-light">
+          <p class="font-label text-label-md uppercase text-fg-muted">КАНДЗИ / <span class="text-fg-black">日</span></p>
+          <div class="flex items-center gap-md text-fg-muted">
+            <button type="button" aria-label="Избранное"><span class="material-symbols-outlined text-body-lg">favorite</span></button>
+            <button type="button" aria-label="Изучено"><span class="material-symbols-outlined text-body-lg">check</span></button>
+            <button type="button" aria-label="Удалить"><span class="material-symbols-outlined text-body-lg">delete</span></button>
           </div>
         </header>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-lg items-start">
           <!-- Left Column: Kanji Overview + Vocabulary -->
-          <div class="lg:col-span-6 flex flex-col gap-gutter-lg">
-            <section class="bg-light-surface-container-lowest border border-light-outline p-gutter-lg origa-stack flex flex-col gap-gutter-md">
-              <div class="flex items-start justify-between gap-gutter-md">
-                <div class="flex items-start gap-gutter-md">
-                  <div class="w-20 h-20 border border-light-outline flex items-center justify-center shrink-0">
-                    <span class="font-headline text-display-lg text-light-on-surface">日</span>
+          <div class="lg:col-span-6 flex flex-col gap-lg">
+            <section class="bg-bg-paper border border-border-dark p-lg origa-stack flex flex-col gap-md">
+              <div class="flex items-start justify-between gap-md">
+                <div class="flex items-start gap-md">
+                  <div class="w-20 h-20 border border-border-dark flex items-center justify-center shrink-0">
+                    <span class="font-headline text-headline-lg text-fg-black">日</span>
                   </div>
-                  <div class="flex flex-col gap-gutter-sm">
-                    <p class="font-body text-title-md text-light-on-surface">солнце, день</p>
-                    <div class="flex flex-wrap items-center gap-gutter-xs">
-                      <span class="font-body text-body-sm text-light-on-surface-variant mr-1">онъёми</span>
-                      <span class="px-gutter-sm py-0.5 bg-light-surface-container text-body-sm">ニチ</span>
-                      <span class="px-gutter-sm py-0.5 bg-light-surface-container text-body-sm">ジツ</span>
+                  <div class="flex flex-col gap-sm">
+                    <p class="font-body text-body-lg text-fg-black">солнце, день</p>
+                    <div class="flex flex-wrap items-center gap-xs">
+                      <span class="font-body text-body-md text-fg-muted mr-1">онъёми</span>
+                      <span class="px-sm py-0.5 bg-bg-aged text-body-md">ニチ</span>
+                      <span class="px-sm py-0.5 bg-bg-aged text-body-md">ジツ</span>
                     </div>
-                    <div class="flex flex-wrap items-center gap-gutter-xs">
-                      <span class="font-body text-body-sm text-light-on-surface-variant mr-1">кунъёми</span>
-                      <span class="px-gutter-sm py-0.5 bg-light-surface-container text-body-sm">ひ</span>
-                      <span class="px-gutter-sm py-0.5 bg-light-surface-container text-body-sm">び</span>
-                      <span class="px-gutter-sm py-0.5 bg-light-surface-container text-body-sm">か</span>
+                    <div class="flex flex-wrap items-center gap-xs">
+                      <span class="font-body text-body-md text-fg-muted mr-1">кунъёми</span>
+                      <span class="px-sm py-0.5 bg-bg-aged text-body-md">ひ</span>
+                      <span class="px-sm py-0.5 bg-bg-aged text-body-md">び</span>
+                      <span class="px-sm py-0.5 bg-bg-aged text-body-md">か</span>
                     </div>
                   </div>
                 </div>
-                <span class="px-gutter-sm py-1 border border-light-outline-variant font-label text-label-sm uppercase text-light-on-surface-variant">НОВОЕ</span>
+                <span class="px-sm py-1 border border-border-light font-label text-label-sm uppercase text-fg-muted">НОВОЕ</span>
               </div>
-              <p class="font-label text-label-sm uppercase text-light-on-surface-variant">РАДИКАЛЫ 日</p>
+              <p class="font-label text-label-sm uppercase text-fg-muted">РАДИКАЛЫ 日</p>
             </section>
 
-            <section class="bg-light-surface-container-lowest border border-light-outline p-gutter-lg origa-stack flex flex-col gap-gutter-md">
-              <h2 class="font-body text-body-sm text-light-on-surface-variant pb-gutter-xs border-b border-light-outline-variant">Словарь</h2>
-              <div class="flex flex-col gap-gutter-sm">
-                <div class="border border-light-outline-variant p-gutter-md flex items-start gap-gutter-md">
-                  <div class="w-10 h-10 border border-light-outline-variant flex items-center justify-center shrink-0 font-body text-title-md">毎</div>
-                  <div class="flex flex-col gap-gutter-xs">
-                    <ruby class="font-body text-title-md text-light-on-surface">毎日<rt class="text-label-sm text-light-on-surface-variant">マイニチ</rt></ruby>
-                    <p class="font-body text-body-sm text-light-on-surface-variant">ежедневно · каждый день</p>
+            <section class="bg-bg-paper border border-border-dark p-lg origa-stack flex flex-col gap-md">
+              <h2 class="font-body text-body-md text-fg-muted pb-xs border-b border-border-light">Словарь</h2>
+              <div class="flex flex-col gap-sm">
+                <div class="border border-border-light p-md flex items-start gap-md">
+                  <div class="w-10 h-10 border border-border-light flex items-center justify-center shrink-0 font-body text-body-lg">毎</div>
+                  <div class="flex flex-col gap-xs">
+                    <ruby class="font-body text-body-lg text-fg-black">毎日<rt class="text-label-sm text-fg-muted">マイニチ</rt></ruby>
+                    <p class="font-body text-body-md text-fg-muted">ежедневно · каждый день</p>
                   </div>
                 </div>
-                <div class="border border-light-outline-variant p-gutter-md flex items-start gap-gutter-md">
-                  <div class="w-10 h-10 border border-light-outline-variant flex items-center justify-center shrink-0 font-body text-title-md">今</div>
-                  <div class="flex flex-col gap-gutter-xs">
-                    <ruby class="font-body text-title-md text-light-on-surface">今日<rt class="text-label-sm text-light-on-surface-variant">キョウ</rt></ruby>
-                    <p class="font-body text-body-sm text-light-on-surface-variant">сегодня · сейчас (в данный момент)</p>
+                <div class="border border-border-light p-md flex items-start gap-md">
+                  <div class="w-10 h-10 border border-border-light flex items-center justify-center shrink-0 font-body text-body-lg">今</div>
+                  <div class="flex flex-col gap-xs">
+                    <ruby class="font-body text-body-lg text-fg-black">今日<rt class="text-label-sm text-fg-muted">キョウ</rt></ruby>
+                    <p class="font-body text-body-md text-fg-muted">сегодня · сейчас (в данный момент)</p>
                   </div>
                 </div>
-                <div class="border border-light-outline-variant p-gutter-md flex items-start gap-gutter-md">
-                  <div class="w-10 h-10 border border-light-outline-variant flex items-center justify-center shrink-0 font-body text-title-md">曜</div>
-                  <div class="flex flex-col gap-gutter-xs">
-                    <ruby class="font-body text-title-md text-light-on-surface">曜日<rt class="text-label-sm text-light-on-surface-variant">ヨウビ</rt></ruby>
-                    <p class="font-body text-body-sm text-light-on-surface-variant">день недели · будни (рабочие дни)</p>
+                <div class="border border-border-light p-md flex items-start gap-md">
+                  <div class="w-10 h-10 border border-border-light flex items-center justify-center shrink-0 font-body text-body-lg">曜</div>
+                  <div class="flex flex-col gap-xs">
+                    <ruby class="font-body text-body-lg text-fg-black">曜日<rt class="text-label-sm text-fg-muted">ヨウビ</rt></ruby>
+                    <p class="font-body text-body-md text-fg-muted">день недели · будни (рабочие дни)</p>
                   </div>
                 </div>
               </div>
@@ -98,30 +98,30 @@
           </div>
 
           <!-- Right Column: Writing Practice -->
-          <div class="lg:col-span-6 flex flex-col gap-gutter-lg">
-            <section class="bg-light-surface-container-lowest border border-light-outline p-gutter-lg origa-stack flex flex-col items-center gap-gutter-md">
-              <h2 class="w-full font-body text-body-sm text-light-on-surface-variant pb-gutter-xs border-b border-light-outline-variant">Практика написания</h2>
-              <p class="font-body text-body-sm text-light-on-surface">Обведите кандзи по пунктирной линии</p>
-              <div class="w-64 h-64 border border-light-outline bg-light-surface-container-lowest flex items-center justify-center">
+          <div class="lg:col-span-6 flex flex-col gap-lg">
+            <section class="bg-bg-paper border border-border-dark p-lg origa-stack flex flex-col items-center gap-md">
+              <h2 class="w-full font-body text-body-md text-fg-muted pb-xs border-b border-border-light">Практика написания</h2>
+              <p class="font-body text-body-md text-fg-black">Обведите кандзи по пунктирной линии</p>
+              <div class="w-64 h-64 border border-border-dark bg-bg-paper flex items-center justify-center">
                 <svg viewBox="0 0 120 120" class="w-48 h-48">
-                  <rect x="24" y="20" width="72" height="80" fill="none" stroke="#D4CFC4" stroke-width="2" stroke-dasharray="4 4"/>
-                  <line x1="24" y1="60" x2="96" y2="60" stroke="#D4CFC4" stroke-width="2" stroke-dasharray="4 4"/>
-                  <line x1="34" y1="24" x2="34" y2="92" stroke="#A44A3F" stroke-width="3" stroke-dasharray="5 3" stroke-linecap="round"/>
+                  <rect x="24" y="20" width="72" height="80" fill="none" stroke="#d4cfc3" stroke-width="2" stroke-dasharray="4 4"/>
+                  <line x1="24" y1="60" x2="96" y2="60" stroke="#d4cfc3" stroke-width="2" stroke-dasharray="4 4"/>
+                  <line x1="34" y1="24" x2="34" y2="92" stroke="#8b4545" stroke-width="3" stroke-dasharray="5 3" stroke-linecap="round"/>
                 </svg>
               </div>
-              <button type="button" class="px-gutter-lg py-2.5 border border-light-outline-variant text-light-on-surface-variant font-label text-label-md uppercase hover:text-light-on-surface hover:border-light-outline">
+              <button type="button" class="px-lg py-2.5 border border-border-light text-fg-muted font-label text-label-md uppercase hover:text-fg-black hover:border-border-dark">
                 ОЧИСТИТЬ
               </button>
             </section>
 
             <!-- Stroke Order Card -->
-            <section class="bg-light-surface-container-lowest border border-light-outline p-gutter-lg origa-stack flex flex-col gap-gutter-md">
-              <h2 class="font-body text-body-sm text-light-on-surface-variant pb-gutter-xs border-b border-light-outline-variant">Порядок черт</h2>
-              <div class="grid grid-cols-4 gap-gutter-xs">
-                <div class="aspect-square border border-light-outline-variant flex items-center justify-center font-headline text-headline-md">1</div>
-                <div class="aspect-square border border-light-outline-variant flex items-center justify-center font-headline text-headline-md">2</div>
-                <div class="aspect-square border border-light-outline-variant flex items-center justify-center font-headline text-headline-md">3</div>
-                <div class="aspect-square border border-light-outline-variant flex items-center justify-center font-headline text-headline-md">日</div>
+            <section class="bg-bg-paper border border-border-dark p-lg origa-stack flex flex-col gap-md">
+              <h2 class="font-body text-body-md text-fg-muted pb-xs border-b border-border-light">Порядок черт</h2>
+              <div class="grid grid-cols-4 gap-xs">
+                <div class="aspect-square border border-border-light flex items-center justify-center font-headline text-headline-sm">1</div>
+                <div class="aspect-square border border-border-light flex items-center justify-center font-headline text-headline-sm">2</div>
+                <div class="aspect-square border border-border-light flex items-center justify-center font-headline text-headline-sm">3</div>
+                <div class="aspect-square border border-border-light flex items-center justify-center font-headline text-headline-sm">日</div>
               </div>
             </section>
           </div>

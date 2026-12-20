@@ -6,81 +6,81 @@
   <title>Счётные суффиксы — Origa</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script id="tailwind-config" src="../../tailwind.config.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Noto+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Noto+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <style>
     .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
     [hidden] { display: none !important; }
   </style>
 </head>
-<body class="bg-light-surface text-light-on-surface font-body">
+<body class="bg-bg-cream text-fg-black font-body">
   <div class="min-h-screen flex flex-col md:flex-row">
-    <aside class="hidden md:flex md:flex-col md:w-56 md:shrink-0 md:min-h-screen bg-light-surface-container-low border-r border-light-outline-variant justify-between">
-      <nav aria-label="Основная навигация" class="flex flex-col py-gutter-sm">
-        <a href="#home" class="flex items-center gap-gutter-md px-gutter-md py-3 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"><img src="../../images/origa_avatar.jpg" alt="Origa" class="w-6 h-6 rounded-full object-cover border border-light-outline-variant"><span class="font-label text-label-md uppercase">ГЛАВНАЯ</span></a>
-        <a href="#words" class="flex items-center gap-gutter-md px-gutter-md py-3 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"><span class="material-symbols-outlined text-title-md">translate</span><span class="font-label text-label-md uppercase">СЛОВА</span></a>
-        <a href="#grammar" class="flex items-center gap-gutter-md px-gutter-md py-3 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"><span class="material-symbols-outlined text-title-md">edit</span><span class="font-label text-label-md uppercase">ГРАММАТИКА</span></a>
-        <a href="#kanji" class="flex items-center gap-gutter-md px-gutter-md py-3 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"><span class="material-symbols-outlined text-title-md">menu_book</span><span class="font-label text-label-md uppercase">КАНДЗИ</span></a>
-        <a href="#counters" aria-current="page" class="flex items-center gap-gutter-md px-gutter-md py-3 bg-light-surface-container border-l-2 border-light-outline text-light-on-surface"><span class="material-symbols-outlined text-title-md">tag</span><span class="font-label text-label-md uppercase leading-tight">СЧЁТНЫЕ СУФФИКСЫ</span></a>
+    <aside class="hidden md:flex md:flex-col md:w-56 md:shrink-0 md:min-h-screen bg-bg-warm border-r border-border-light justify-between">
+      <nav aria-label="Основная навигация" class="flex flex-col py-sm">
+        <a href="#home" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><img src="../../images/origa_avatar.jpg" alt="Origa" class="w-6 h-6 rounded-full object-cover border border-border-light"><span class="font-label text-label-md uppercase">ГЛАВНАЯ</span></a>
+        <a href="#words" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><span class="material-symbols-outlined text-body-lg">translate</span><span class="font-label text-label-md uppercase">СЛОВА</span></a>
+        <a href="#grammar" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><span class="material-symbols-outlined text-body-lg">edit</span><span class="font-label text-label-md uppercase">ГРАММАТИКА</span></a>
+        <a href="#kanji" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><span class="material-symbols-outlined text-body-lg">menu_book</span><span class="font-label text-label-md uppercase">КАНДЗИ</span></a>
+        <a href="#counters" aria-current="page" class="flex items-center gap-md px-md py-3 bg-bg-aged border-l-2 border-border-dark text-fg-black"><span class="material-symbols-outlined text-body-lg">tag</span><span class="font-label text-label-md uppercase leading-tight">СЧЁТНЫЕ СУФФИКСЫ</span></a>
       </nav>
-      <div class="border-t border-light-outline-variant">
-        <a href="#profile" class="flex items-center gap-gutter-md px-gutter-md py-4 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"><span class="material-symbols-outlined text-title-md">person</span><span class="font-label text-label-md uppercase">ПРОФИЛЬ</span></a>
+      <div class="border-t border-border-light">
+        <a href="#profile" class="flex items-center gap-md px-md py-4 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><span class="material-symbols-outlined text-body-lg">person</span><span class="font-label text-label-md uppercase">ПРОФИЛЬ</span></a>
       </div>
     </aside>
 
-    <main class="flex-1 px-gutter-md md:px-gutter-xl py-gutter-lg pb-24 md:pb-gutter-xl">
-      <div class="max-w-5xl mx-auto flex flex-col gap-gutter-lg">
+    <main class="flex-1 px-md md:px-xl py-lg pb-24 md:pb-xl">
+      <div class="max-w-5xl mx-auto flex flex-col gap-lg">
         <header class="flex items-center justify-between">
-          <h1 class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Счётные суффиксы</h1>
-          <button type="button" aria-label="Добавить счётный суффикс" class="w-12 h-11 bg-light-primary text-light-on-primary flex items-center justify-center hover:opacity-90">
-            <span class="material-symbols-outlined text-title-lg">add</span>
+          <h1 class="font-headline text-headline-sm md:text-headline-lg text-fg-black" data-design-text-token="headline-lg">Счётные суффиксы</h1>
+          <button type="button" aria-label="Добавить счётный суффикс" class="w-12 h-11 bg-primary text-bg-paper flex items-center justify-center hover:opacity-90">
+            <span class="material-symbols-outlined text-body-lg">add</span>
           </button>
         </header>
 
-        <input type="search" placeholder="ПОИСК..." class="w-full bg-light-surface-container-lowest border border-light-outline px-gutter-md py-3 text-body-md text-light-on-surface placeholder:text-light-on-surface-variant uppercase tracking-widest focus:ring-0 focus:border-light-primary">
+        <input type="search" placeholder="ПОИСК..." class="w-full bg-bg-paper border border-border-dark px-md py-3 text-body-md text-fg-black placeholder:text-fg-muted uppercase tracking-widest focus:ring-0 focus:border-primary">
 
-        <div class="flex flex-col gap-gutter-sm">
-          <div class="flex flex-wrap gap-gutter-sm">
-            <button type="button" class="px-gutter-md py-2 bg-light-secondary text-light-on-secondary border border-light-outline font-label text-label-md uppercase">ВСЕ (1)</button>
-            <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">НОВЫЕ (0)</button>
-            <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">СЛОЖНЫЕ (0)</button>
-            <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">В ПРОЦЕССЕ (1)</button>
-            <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">ИЗУЧЕННЫЕ (0)</button>
-            <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">ИЗБРАННОЕ (0)</button>
+        <div class="flex flex-col gap-sm">
+          <div class="flex flex-wrap gap-sm">
+            <button type="button" class="px-md py-2 bg-fg-black text-bg-paper border border-border-dark font-label text-label-md uppercase">ВСЕ (1)</button>
+            <button type="button" class="px-md py-2 bg-bg-paper text-fg-black border border-border-dark font-label text-label-md uppercase">НОВЫЕ (0)</button>
+            <button type="button" class="px-md py-2 bg-bg-paper text-fg-black border border-border-dark font-label text-label-md uppercase">СЛОЖНЫЕ (0)</button>
+            <button type="button" class="px-md py-2 bg-bg-paper text-fg-black border border-border-dark font-label text-label-md uppercase">В ПРОЦЕССЕ (1)</button>
+            <button type="button" class="px-md py-2 bg-bg-paper text-fg-black border border-border-dark font-label text-label-md uppercase">ИЗУЧЕННЫЕ (0)</button>
+            <button type="button" class="px-md py-2 bg-bg-paper text-fg-black border border-border-dark font-label text-label-md uppercase">ИЗБРАННОЕ (0)</button>
           </div>
-          <div class="flex flex-wrap gap-gutter-sm">
-            <button type="button" class="px-gutter-md py-2 bg-light-secondary text-light-on-secondary border border-light-outline font-label text-label-md uppercase">ВСЕ (1)</button>
-            <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">N5 (1)</button>
-            <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">N4 (0)</button>
-            <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">N3 (0)</button>
-            <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">N2 (0)</button>
-            <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">N1 (0)</button>
+          <div class="flex flex-wrap gap-sm">
+            <button type="button" class="px-md py-2 bg-fg-black text-bg-paper border border-border-dark font-label text-label-md uppercase">ВСЕ (1)</button>
+            <button type="button" class="px-md py-2 bg-bg-paper text-fg-black border border-border-dark font-label text-label-md uppercase">N5 (1)</button>
+            <button type="button" class="px-md py-2 bg-bg-paper text-fg-black border border-border-dark font-label text-label-md uppercase">N4 (0)</button>
+            <button type="button" class="px-md py-2 bg-bg-paper text-fg-black border border-border-dark font-label text-label-md uppercase">N3 (0)</button>
+            <button type="button" class="px-md py-2 bg-bg-paper text-fg-black border border-border-dark font-label text-label-md uppercase">N2 (0)</button>
+            <button type="button" class="px-md py-2 bg-bg-paper text-fg-black border border-border-dark font-label text-label-md uppercase">N1 (0)</button>
           </div>
         </div>
 
-        <section class="flex flex-col gap-gutter-md">
-          <h2 class="font-label text-label-md uppercase text-light-on-surface-variant pb-gutter-xs border-b border-light-outline">JLPT N5</h2>
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
-            <article class="bg-light-surface-container-lowest border border-light-outline p-gutter-lg flex flex-col justify-between gap-gutter-md">
-              <div class="flex items-start gap-gutter-md">
-                <div class="w-16 h-16 border border-light-outline flex items-center justify-center shrink-0">
-                  <span class="font-headline text-headline-lg text-light-on-surface">本</span>
+        <section class="flex flex-col gap-md">
+          <h2 class="font-label text-label-md uppercase text-fg-muted pb-xs border-b border-border-dark">JLPT N5</h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-md">
+            <article class="bg-bg-paper border border-border-dark p-lg flex flex-col justify-between gap-md">
+              <div class="flex items-start gap-md">
+                <div class="w-16 h-16 border border-border-dark flex items-center justify-center shrink-0">
+                  <span class="font-headline text-headline-lg text-fg-black">本</span>
                 </div>
-                <div class="flex flex-col gap-gutter-xs">
-                  <span class="self-start px-gutter-sm py-1 bg-light-secondary text-light-on-secondary font-label text-label-sm uppercase">В ПРОЦЕССЕ</span>
-                  <p class="font-body text-body-md text-light-on-surface">длинные предметы: карандаши, бутылки, деревья</p>
-                  <p class="font-body text-body-sm text-light-on-surface-variant tabular-nums">Связки: 0/4</p>
+                <div class="flex flex-col gap-xs">
+                  <span class="self-start px-sm py-1 bg-fg-black text-bg-paper font-label text-label-sm uppercase">В ПРОЦЕССЕ</span>
+                  <p class="font-body text-body-md text-fg-black">длинные предметы: карандаши, бутылки, деревья</p>
+                  <p class="font-body text-body-md text-fg-muted tabular-nums">Связки: 0/4</p>
                 </div>
               </div>
-              <footer class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between">
-                <div class="flex flex-col gap-gutter-xs">
-                  <div class="flex items-center gap-gutter-sm"><span class="font-label text-label-sm uppercase text-light-on-surface-variant w-10">СЛОЖ</span><div class="w-12 h-1 bg-light-surface-container"><div class="h-full bg-light-warning w-6"></div></div></div>
-                  <div class="flex items-center gap-gutter-sm"><span class="font-label text-label-sm uppercase text-light-on-surface-variant w-10">СТАБ</span><div class="w-12 h-1 bg-light-surface-container"><div class="h-full bg-light-error w-2"></div></div></div>
+              <footer class="pt-sm border-t border-border-light flex items-center justify-between">
+                <div class="flex flex-col gap-xs">
+                  <div class="flex items-center gap-sm"><span class="font-label text-label-sm uppercase text-fg-muted w-10">СЛОЖ</span><div class="w-12 h-1 bg-bg-aged"><div class="h-full bg-warning w-6"></div></div></div>
+                  <div class="flex items-center gap-sm"><span class="font-label text-label-sm uppercase text-fg-muted w-10">СТАБ</span><div class="w-12 h-1 bg-bg-aged"><div class="h-full bg-error w-2"></div></div></div>
                 </div>
-                <div class="flex items-center gap-gutter-sm text-light-on-surface-variant">
-                  <button type="button" aria-label="Избранное"><span class="material-symbols-outlined text-title-md">favorite</span></button>
-                  <button type="button" aria-label="Изучено"><span class="material-symbols-outlined text-title-md">check</span></button>
-                  <button type="button" aria-label="Удалить"><span class="material-symbols-outlined text-title-md">delete</span></button>
+                <div class="flex items-center gap-sm text-fg-muted">
+                  <button type="button" aria-label="Избранное"><span class="material-symbols-outlined text-body-lg">favorite</span></button>
+                  <button type="button" aria-label="Изучено"><span class="material-symbols-outlined text-body-lg">check</span></button>
+                  <button type="button" aria-label="Удалить"><span class="material-symbols-outlined text-body-lg">delete</span></button>
                 </div>
               </footer>
             </article>
