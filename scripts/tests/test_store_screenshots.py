@@ -2185,3 +2185,29 @@ def test_schema2_proof_without_captured_at_is_invalid(tmp_path: Path) -> None:
     )
     with pytest.raises(ValueError, match="invalid proof"):
         read_proof_file(path)
+
+
+def test_schema2_verdict_without_captured_at_is_invalid(tmp_path: Path) -> None:
+    """Per-frame pin: a schema 2 verdict without its own `capturedAt`
+    is invalid even when the top level carries one."""
+    from _store_screenshots_proof import read_proof_file
+
+    path = tmp_path / "proof.json"
+    verdict = {
+        "changed": False,
+        "pixelDigest": "d" * 64,
+        "basePixelDigest": "e" * 64,
+        "captureCommit": "c" * 40,
+        "baseCommit": "b" * 40,
+    }
+    ss.write_json(
+        path,
+        {
+            "schema": 2,
+            "scope": "partial",
+            "capturedAt": "2026-12-09T00:00:00Z",
+            "frames": {"one--one--mobile--ru-RU": verdict},
+        },
+    )
+    with pytest.raises(ValueError, match="invalid proof frame"):
+        read_proof_file(path)

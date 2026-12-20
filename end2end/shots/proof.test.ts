@@ -99,18 +99,42 @@ test("a damaged proof is an error, not an empty verdict", async () => {
   }
 });
 
-test("the same frame in two runs must carry the same verdict on one base", () => {
-  const first = proof({ [KEY]: verdict() });
-  const second = proof({ [KEY]: verdict() });
+test("the same frame in one round must carry the same verdict", () => {
+  const round = {
+    captureCommit: "a".repeat(40),
+    baseCommit: "b".repeat(40),
+  };
+  const first = proof({ [KEY]: verdict(round) });
+  const second = proof({ [KEY]: verdict(round) });
   const merged = mergeProof(first, second);
   assert.deepEqual(merged.frames, first.frames);
   const conflicting = proof({
-    [KEY]: verdict({ changed: true, pixelDigest: "d".repeat(64) }),
+    [KEY]: verdict({ ...round, changed: true, pixelDigest: "d".repeat(64) }),
   });
   assert.throws(
     () => mergeProof(first, conflicting),
     /conflicting proof verdict/,
   );
+});
+
+test("a later round on the same base replaces the verdict with new pixels", () => {
+  const older = proof({
+    [KEY]: verdict({
+      captureCommit: "a".repeat(40),
+      baseCommit: "b".repeat(40),
+    }),
+  });
+  const newer = proof({
+    [KEY]: verdict({
+      changed: true,
+      pixelDigest: "e".repeat(64),
+      captureCommit: "1".repeat(40),
+      baseCommit: "b".repeat(40),
+      capturedAt: "2026-12-10T00:00:00.000Z",
+    }),
+  });
+  const merged = mergeProof(older, newer);
+  assert.deepEqual(merged.frames[KEY], newer.frames[KEY]);
 });
 
 test("a verdict from a newer base replaces the older anchor for its frame", () => {

@@ -258,11 +258,10 @@ export function mergeProof(
       if (sameRound && !sameVerdict(old, verdict)) {
         throw new Error(`conflicting proof verdict for ${key} — recapture`);
       }
-      // A later round (new base and/or new capture commit) supersedes:
-      // the frame was restamped by this round, so its anchor moves too.
-      frames[key] = verdict;
-      continue;
     }
+    // No old verdict, or a later round supersedes it (new base and/or new
+    // capture commit): the frame was restamped by this round, so its
+    // anchor moves with the verdict.
     frames[key] = verdict;
   }
   const capturedAt =

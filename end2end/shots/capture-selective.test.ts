@@ -76,7 +76,8 @@ test("a conflicting proof verdict is refused before any write", async () => {
     git("add", "end2end");
     git("commit", "-q", "-m", "base");
     // A legacy schema 1 file on disk: the reader normalizes it, then the
-    // conflicting incoming verdict on the same base must be refused.
+    // conflicting incoming verdict from the same round (same base and
+    // capture commit) must be refused.
     await mkdir(join(root, "docs/store-screenshots/proofs"), {
       recursive: true,
     });
