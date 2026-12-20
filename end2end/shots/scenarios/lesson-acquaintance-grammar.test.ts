@@ -80,8 +80,9 @@ mock.module("@playwright/test", {
   },
 });
 
-const { lessonAcquaintanceGrammarScenario } =
-  await import("./lesson-acquaintance-grammar.ts");
+const { lessonAcquaintanceGrammarScenario } = await import(
+  "./lesson-acquaintance-grammar.ts"
+);
 
 function visible(label: string): boolean {
   switch (label) {
