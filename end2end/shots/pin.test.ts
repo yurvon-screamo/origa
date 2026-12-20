@@ -5,6 +5,7 @@ import {
   expectPinnedGoals,
   expectPinnedHand,
   pinnedLessonRoute,
+  requiredExpect,
   requiredPin,
   shouldStopWalk,
   type LessonKind,
@@ -22,14 +23,14 @@ test("the lesson route carries the seed", () => {
 });
 
 test("the ordered kind within the window passes", () => {
-  expectPinnedHand(["normal", "quiz", "yesno"], yesnoOrder);
+  expectPinnedHand(["normal", "quiz", "yesno"], yesnoOrder, "pin-test");
 });
 
 test("the ordered kind on the last card of the window passes", () => {
   const seen: LessonKind[] = Array.from({ length: 9 }, () => "normal");
   seen.push("yesno");
 
-  expectPinnedHand(seen, yesnoOrder);
+  expectPinnedHand(seen, yesnoOrder, "pin-test");
 });
 
 test("the ordered kind on its measured card passes", () => {
@@ -38,7 +39,7 @@ test("the ordered kind on its measured card passes", () => {
     withinCards: 10,
     atCard: 3,
   };
-  expectPinnedHand(["normal", "quiz", "yesno", "yesno"], order);
+  expectPinnedHand(["normal", "quiz", "yesno", "yesno"], order, "pin-test");
 });
 
 test("the ordered kind on another card is a drift, even inside the window", () => {
@@ -48,7 +49,7 @@ test("the ordered kind on another card is a drift, even inside the window", () =
     atCard: 3,
   };
   assert.throws(
-    () => expectPinnedHand(["normal", "yesno", "quiz"], order),
+    () => expectPinnedHand(["normal", "yesno", "quiz"], order, "pin-test"),
     (error: unknown) =>
       error instanceof Error &&
       error.message.startsWith(
@@ -73,7 +74,7 @@ test("the ordered kind past the window is a drift", () => {
   const seen: LessonKind[] = Array.from({ length: 10 }, () => "normal");
   seen.push("yesno");
   assert.throws(
-    () => expectPinnedHand(seen, yesnoOrder),
+    () => expectPinnedHand(seen, yesnoOrder, "pin-test"),
     (error: unknown) =>
       error instanceof Error &&
       error.message.startsWith(
@@ -85,7 +86,7 @@ test("the ordered kind past the window is a drift", () => {
 
 test("an empty walk is a drift", () => {
   assert.throws(
-    () => expectPinnedHand([], yesnoOrder),
+    () => expectPinnedHand([], yesnoOrder, "pin-test"),
     /pinned lesson drifted/,
   );
 });
@@ -126,9 +127,46 @@ test("the order is part of the stop rule — the goals-only walk is gone", () =>
     }),
     false,
   );
+});
+
+test("the stop rule refuses a seed-only pin before reading the kind", () => {
+  // A seed-only pin orders no review kind; a walk stopping on it would
+  // silently misname the hand — the refusal is loud instead.
   assert.throws(
-    // @ts-expect-error — a stop rule without the order does not typecheck.
-    () => shouldStopWalk(new Set(["normal"]), { goals: normalGoal }),
-    TypeError,
+    () =>
+      shouldStopWalk(new Set(["normal"]), {
+        expect: undefined,
+        goals: normalGoal,
+      }),
+    /seed-only pin/,
+  );
+});
+
+test("a seed-only pin fails the hand check naming its scenario", () => {
+  // The acquaintance grammar pin carries no expect order: the hand
+  // check must name the scenario and the re-pin procedure, not crash
+  // on a kind read.
+  assert.throws(
+    () => expectPinnedHand([], undefined, "lesson-acquaintance-grammar"),
+    (error: unknown) =>
+      error instanceof Error &&
+      error.message.includes("lesson-acquaintance-grammar") &&
+      error.message.includes("re-pin"),
+  );
+});
+
+test("requiredExpect refuses a seed-only pin naming its scenario", () => {
+  const seedOnly: LessonPin = {
+    seed: 1,
+    acquaintance: { grammarCardId: "01JCAHGP8PDPMSG05VZE3S45EN" },
+    note: "seed-only",
+  };
+  assert.throws(
+    () => requiredExpect(seedOnly, "lesson-acquaintance-grammar"),
+    /lesson-acquaintance-grammar carries a seed-only pin/,
+  );
+  assert.deepEqual(
+    requiredExpect({ seed: 1, expect: yesnoOrder, note: "" }, "x"),
+    yesnoOrder,
   );
 });

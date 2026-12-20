@@ -2,12 +2,15 @@
 //! not depend on the map walk of the knowledge set. The checks below
 //! drive the observable views — not the private fields of the generator.
 
+use std::sync::OnceLock;
+
 use crate::corpus::real_dictionaries_or_skip;
+use crate::dictionary::phrase::cache_phrase_details;
 use crate::domain::knowledge::KnowledgeSet;
 use crate::domain::knowledge::LessonCardView;
 use crate::domain::memory::{Difficulty, MemoryState, Stability};
 use crate::domain::value_objects::{NativeLanguage, Question};
-use crate::domain::{Card, GrammarRuleCard, StudyCard, VocabularyCard};
+use crate::domain::{Card, GrammarRuleCard, PhraseCard, StudyCard, VocabularyCard};
 use chrono::Utc;
 use rand::{SeedableRng, rngs::StdRng};
 use ulid::Ulid;
@@ -159,5 +162,113 @@ fn a_seeded_grammar_view_is_the_same_for_the_same_seed() {
     assert!(
         quizzes > 0 && normals > 0,
         "fixture sanity: both arms of the draw are seen (quiz {quizzes}, normal {normals})"
+    );
+}
+
+static PHRASE_FIXTURE_INIT: OnceLock<()> = OnceLock::new();
+
+/// Installs the synthetic phrase details of
+/// `use_cases::tests::journeys::phrase` under this module's chunk id
+/// (same ids and texts, the pattern of
+/// `lesson_builder::determinism_tests`): whichever module initialized
+/// the process-wide phrase index first, the answers read the same,
+/// and this test never claims the index slot itself.
+fn install_synthetic_phrase_details() {
+    PHRASE_FIXTURE_INIT.get_or_init(|| {
+        let chunk_json = r#"[
+            {"i":"01KPJ5S3N1DRFFD236Z4EZ03HJ","x":"test hello","ru":"Privet mir","en":"Hello world"},
+            {"i":"01KPJ5S3N1DRFFD236Z4EZ03HK","x":"test bye","ru":"Do svidaniya mir","en":"Goodbye world"},
+            {"i":"01KPJ5S3N1DRFFD236Z4EZ03HN","x":"test morning","ru":"Dobroe utro","en":"Good morning"},
+            {"i":"01KPJ5S3N1DRFFD236Z4EZ03HM","x":"test thanks"},
+            {"i":"01KPJ5S3N1DRFFD236Z4EZ03HP","x":"test wa"},
+            {"i":"01KPJ5S3N1DRFFD236Z4EZ03HQ","x":"hello extra1"},
+            {"i":"01KPJ5S3N1DRFFD236Z4EZ03HR","x":"hello extra2"},
+            {"i":"01KPJ5S3N1DRFFD236Z4EZ03HS","x":"alpha beta"}
+        ]"#;
+        cache_phrase_details(9_299, chunk_json).expect("Failed to cache phrase details");
+    });
+}
+
+const FIXTURE_PHRASE_IDS: [&str; 8] = [
+    "01KPJ5S3N1DRFFD236Z4EZ03HJ",
+    "01KPJ5S3N1DRFFD236Z4EZ03HK",
+    "01KPJ5S3N1DRFFD236Z4EZ03HN",
+    "01KPJ5S3N1DRFFD236Z4EZ03HM",
+    "01KPJ5S3N1DRFFD236Z4EZ03HP",
+    "01KPJ5S3N1DRFFD236Z4EZ03HQ",
+    "01KPJ5S3N1DRFFD236Z4EZ03HR",
+    "01KPJ5S3N1DRFFD236Z4EZ03HS",
+];
+
+/// A knowledge set of the eight fixture phrases. Storage card ids are
+/// assigned ascending (`reversed = false`) or descending — the import
+/// generates them, so two profiles order the same phrases differently.
+fn phrase_set(reversed: bool) -> KnowledgeSet {
+    let mut ks = KnowledgeSet::new();
+    let mut pairs: Vec<(Ulid, Ulid)> = FIXTURE_PHRASE_IDS
+        .iter()
+        .enumerate()
+        .map(|(position, phrase_id)| {
+            let storage_rank = if reversed {
+                FIXTURE_PHRASE_IDS.len() - position
+            } else {
+                position + 1
+            };
+            (
+                Ulid::from(9_000u128 + storage_rank as u128),
+                Ulid::from_string(phrase_id).expect("fixture phrase id"),
+            )
+        })
+        .collect();
+    if reversed {
+        pairs.reverse();
+    }
+    for (card_id, phrase_id) in pairs {
+        ks.study_cards.insert(
+            card_id,
+            StudyCard::new(Card::Phrase(PhraseCard::new(phrase_id))),
+        );
+    }
+    ks
+}
+
+/// Под seed опции фразового квиза не зависят от порядка карт фраз в
+/// хранилище: кандидаты упорядочены по corpus phrase_id до
+/// перемешивания (id карты хранилища генерируются при импорте).
+#[test]
+fn a_seeded_phrase_quiz_is_the_same_for_the_same_seed() {
+    // Arrange
+    install_synthetic_phrase_details();
+    let hello_id = Ulid::from_string(FIXTURE_PHRASE_IDS[0]).expect("fixture phrase id");
+    let forward = phrase_set(false);
+    let backward = phrase_set(true);
+    let hello_card = Card::Phrase(PhraseCard::new(hello_id));
+    let mut study_card = StudyCard::new(hello_card);
+    study_card.seed_first_review(MemoryState::new(
+        Stability::new(10.0).unwrap(),
+        Difficulty::new(5.0).unwrap(),
+        Utc::now(),
+    ));
+
+    // Act + Assert
+    let mut first_generator = LessonViewGenerator::new(&forward, NativeLanguage::Russian);
+    let mut second_generator = LessonViewGenerator::new(&backward, NativeLanguage::Russian);
+    let mut listen_views = 0;
+    for seed in 0u64..32 {
+        let first =
+            first_generator.apply_view(&study_card, false, &mut StdRng::seed_from_u64(seed));
+        let second =
+            second_generator.apply_view(&study_card, false, &mut StdRng::seed_from_u64(seed));
+        assert_eq!(
+            first, second,
+            "seed {seed}: the phrase quiz options follow the candidate order"
+        );
+        if matches!(first, LessonCardView::PhraseListen { .. }) {
+            listen_views += 1;
+        }
+    }
+    assert!(
+        listen_views > 0,
+        "fixture sanity: a phrase-listen view is drawn, saw none"
     );
 }

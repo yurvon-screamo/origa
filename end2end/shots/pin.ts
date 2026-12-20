@@ -17,6 +17,12 @@ export type LessonKind =
   /** No marker matched — the walk cannot name the card. */
   | "unknown";
 
+/** The acquaintance part of a pin: the grammar card a seed-only pin orders. */
+export interface AcquaintancePin {
+  /** The card id the presentation and the training must deal first (by grammar). */
+  grammarCardId: string;
+}
+
 /** What a scenario orders from the hand it opens. */
 export interface LessonPin {
   /** The seed of the lesson build: `/lesson?seed=<seed>`. */
@@ -24,9 +30,12 @@ export interface LessonPin {
   /**
    * The kind the hand must deal within `withinCards` walked cards.
    * `atCard` is the measured 1-based position of its first dealt card;
-   * without it only the upper window is enforced.
+   * without it only the upper window is enforced. Absent on a seed-only
+   * pin (an acquaintance scenario orders no review kind).
    */
-  expect: { kind: LessonKind; withinCards: number; atCard?: number };
+  expect?: { kind: LessonKind; withinCards: number; atCard?: number };
+  /** The acquaintance order, when the scenario pins the acquaintance hand. */
+  acquaintance?: AcquaintancePin;
   /** Why this scenario needs a fixed hand. */
   note: string;
 }
@@ -51,6 +60,23 @@ export function pinnedLessonRoute(pin: LessonPin): string {
 }
 
 /**
+ * The expect order of a pin, for the walks that consume one. A seed-only
+ * pin (no `expect`) refuses walks loudly: acquaintance slides are not
+ * lesson kinds, and a walk over them would silently misname the hand.
+ */
+export function requiredExpect(
+  pin: LessonPin,
+  scenarioId: string,
+): NonNullable<LessonPin["expect"]> {
+  if (pin.expect === undefined) {
+    throw new Error(
+      `${scenarioId} carries a seed-only pin (no expect order) — walks do not apply; re-pin (${REPIN_PROCEDURE})`,
+    );
+  }
+  return pin.expect;
+}
+
+/**
  * Fails a walk that did not meet the ordered kind in time.
  *
  * A pinned hand is fixed; a miss means the product changed what it draws
@@ -59,7 +85,13 @@ export function pinnedLessonRoute(pin: LessonPin): string {
 export function expectPinnedHand(
   seenKinds: readonly LessonKind[],
   expect: LessonPin["expect"],
+  scenarioId: string,
 ): void {
+  if (expect === undefined) {
+    throw new Error(
+      `pinned lesson drifted: scenario ${scenarioId} carries no expect order (seed-only pin) — re-pin (${REPIN_PROCEDURE})`,
+    );
+  }
   const first = seenKinds.indexOf(expect.kind);
   const position =
     expect.atCard === undefined
@@ -103,6 +135,11 @@ export function shouldStopWalk(
   passed: ReadonlySet<string>,
   stop: { expect: LessonPin["expect"]; goals: ReadonlySet<string> },
 ): boolean {
+  if (stop.expect === undefined) {
+    throw new Error(
+      `shouldStopWalk refuses a seed-only pin: no expect order to stop on — re-pin (${REPIN_PROCEDURE})`,
+    );
+  }
   const expectMet = passed.has(stop.expect.kind);
   const goalsMet = [...stop.goals].every((goal) => passed.has(goal));
   return expectMet && goalsMet;

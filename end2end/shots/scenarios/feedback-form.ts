@@ -6,6 +6,7 @@ import {
   expectPinnedGoals,
   expectPinnedHand,
   pinnedLessonRoute,
+  requiredExpect,
   requiredPin,
 } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
@@ -40,6 +41,7 @@ export const feedbackFormScenario: ShotScenario = {
   ...descriptors["feedback-form"],
   async run({ page }, sink) {
     const pin = requiredPin("feedback-form");
+    const order = requiredExpect(pin, "feedback-form");
     await page.goto(pinnedLessonRoute(pin));
     await page
       .getByTestId("lesson-header")
@@ -61,7 +63,7 @@ export const feedbackFormScenario: ShotScenario = {
     // card is not the pinned kind fails as a pin drift. The kind check
     // alone cannot tell two same-kind cards apart — the card identity
     // is asserted on the modal subject plate below.
-    expectPinnedHand([await detectKind(page)], pin.expect);
+    expectPinnedHand([await detectKind(page)], order, "feedback-form");
 
     const captured = new Set<string>();
     const headerShot = await sink.shot("lesson-header-report-disabled", {
@@ -109,6 +111,6 @@ export const feedbackFormScenario: ShotScenario = {
     });
     if (filledShot.file !== "") captured.add("feedback-modal-filled");
 
-    expectPinnedGoals(captured, GOALS, pin.expect.withinCards);
+    expectPinnedGoals(captured, GOALS, order.withinCards);
   },
 };

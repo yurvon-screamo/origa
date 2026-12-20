@@ -79,7 +79,7 @@ const OTHER_SEEDED_TEXT = "分かんないの、分かんないんだよ";
 /** The caption the answer block shows while the dictionary warms up. */
 const DICT_LOADING_CAPTION = "Загрузка словарей…";
 const PIN = requiredPin("lesson-phrase-listen");
-const AT_CARD = PIN.expect.atCard ?? 1;
+const AT_CARD = PIN.expect?.atCard ?? 1;
 
 /**
  * A flat token list for the answer block: `textContent` concatenates

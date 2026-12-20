@@ -3,6 +3,7 @@ import { mock, test } from "node:test";
 
 import type { Page } from "@playwright/test";
 
+import { requiredPin } from "../pin.ts";
 import type { ShotContext, ShotSink } from "../types.ts";
 
 /**
@@ -16,17 +17,35 @@ import type { ShotContext, ShotSink } from "../types.ts";
  * the remaining class of origa#2800).
  */
 
+const PIN = requiredPin("lesson-acquaintance-grammar");
+const PINNED_CARD = PIN.acquaintance?.grammarCardId ?? "";
+const FOREIGN_CARD = "FOREIGN-CARD";
+
 const calls: string[] = [];
 let spinnerGone = true;
 let tokensReady = true;
+let rubyReady = true;
 /** «Дальше» кликнули раз: presentation loop ends, training is on screen. */
 let nextClicks = 0;
+/** The card each stage container deals, by its test id. */
+let dealtCardIds: Record<string, string> = {};
 
-function reset(flags: { spinnerGone?: boolean; tokensReady?: boolean }): void {
+function reset(flags: {
+  spinnerGone?: boolean;
+  tokensReady?: boolean;
+  rubyReady?: boolean;
+  presentationCardId?: string;
+  trainingCardId?: string;
+}): void {
   calls.length = 0;
   spinnerGone = flags.spinnerGone ?? true;
   tokensReady = flags.tokensReady ?? true;
+  rubyReady = flags.rubyReady ?? true;
   nextClicks = 0;
+  dealtCardIds = {
+    "acquaintance-slide": flags.presentationCardId ?? PINNED_CARD,
+    "acquaintance-training": flags.trainingCardId ?? PINNED_CARD,
+  };
 }
 
 mock.module("@playwright/test", {
@@ -94,8 +113,22 @@ function fakeLocator(label: string) {
       timeout: number;
     }): Promise<void> => {
       calls.push(`wait:${label}:${options.state}:${options.timeout}`);
+      if (!rubyReady && label.includes("ruby")) {
+        throw new Error("locator timeout (fake)");
+      }
     },
     isVisible: async (): Promise<boolean> => visible(label),
+    count: async (): Promise<number> => {
+      calls.push(`count:${label}`);
+      return 3;
+    },
+    getAttribute: async (name: string): Promise<string | null> => {
+      calls.push(`attr:${label}:${name}`);
+      const stage = Object.keys(dealtCardIds).find((testid) =>
+        label.includes(testid),
+      );
+      return stage === undefined ? null : (dealtCardIds[stage] ?? null);
+    },
     click: async (): Promise<void> => {
       calls.push(`click:${label}`);
       if (label === "id:acquaintance-next-btn") nextClicks += 1;
@@ -159,6 +192,25 @@ test("the dictionary gates precede both grammar frames, scoped to the front", as
     .map((call, index) => ({ call, index }))
     .filter(({ call }) => call === TOKEN_GATE);
 
+  assert.ok(
+    calls.includes(`goto:/lesson?seed=${PIN.seed}`),
+    `the pinned route must be opened: ${calls.join(", ")}`,
+  );
+  // The presentation slide waits out its furigana (ruby markup in
+  // the examples block, count settled) before the frame: without it
+  // the example block reflows by a line between runs (#2844).
+  const presentation = calls.indexOf(
+    "shot:grammar-presentation:acquaintance-view:true",
+  );
+  const slideRuby = calls.indexOf(
+    "wait:id:acquaintance-grammar-slide>acquaintance-grammar-examples>p>ruby:visible:45000",
+  );
+  assert.ok(presentation >= 0, "the grammar-presentation frame is missing");
+  assert.ok(
+    slideRuby >= 0 && slideRuby < presentation,
+    `the slide furigana wait must precede the presentation frame: ${calls.join(", ")}`,
+  );
+
   assert.ok(answer >= 0, "the grammar-answer frame is missing");
   assert.ok(details > answer, "the grammar-details frame follows the answer");
   assert.equal(
@@ -195,10 +247,9 @@ test("the dictionary gates precede both grammar frames, scoped to the front", as
     tokens[1].index < details,
     "tokens must be proven before the grammar-details frame",
   );
-  // No blind 700 ms pause remains anywhere: the training frames are
-  // gated on the dictionary, and the presentation slide is a
-  // synchronous MarkdownText render whose frame the sink marker
-  // already covers (origa#2836 round 2).
+  // No blind 700 ms pause remains anywhere: every grammar frame is
+  // gated on the dictionary (origa#2836 for the training front, #2844
+  // for the presentation slide).
   assert.equal(
     calls.filter((call) => call === "sleep:700").length,
     0,
@@ -236,5 +287,62 @@ test("a plain-text fallback fails the token gate without the training frames", a
     calls.filter((call) => call.startsWith("shot:")),
     ["shot:grammar-presentation:acquaintance-view:true"],
     "no training frame may be written for a front without tokens",
+  );
+});
+
+test("a foreign grammar card in the presentation fails the pin before any frame", async () => {
+  // The seed deals another grammar card first: the frame must not be
+  // written at all — the drift names both cards and the re-pin.
+  reset({ presentationCardId: FOREIGN_CARD });
+
+  await assert.rejects(
+    lessonAcquaintanceGrammarScenario.run(context(), sink()),
+    (error: unknown) =>
+      error instanceof Error &&
+      error.message.includes("pinned lesson drifted") &&
+      error.message.includes(FOREIGN_CARD) &&
+      error.message.includes(PINNED_CARD) &&
+      error.message.includes("re-pin"),
+  );
+
+  assert.deepEqual(
+    calls.filter((call) => call.startsWith("shot:")),
+    [],
+    "no frame may be written for a hand the pin did not order",
+  );
+});
+
+test("a foreign grammar card in the training fails the pin before the grammar frames", async () => {
+  // Presentation dealt the pinned card, the rotation deals a foreign
+  // one first: the presentation frame stands, no training frame does.
+  reset({ trainingCardId: FOREIGN_CARD });
+
+  await assert.rejects(
+    lessonAcquaintanceGrammarScenario.run(context(), sink()),
+    /pinned lesson drifted/,
+  );
+
+  assert.deepEqual(
+    calls.filter((call) => call.startsWith("shot:")),
+    ["shot:grammar-presentation:acquaintance-view:true"],
+    "no training frame may be written for a foreign card",
+  );
+});
+
+test("a card without ruby in the first example paragraph fails naming the assumption", async () => {
+  // The first-ruby wait times out deterministically for such a pin:
+  // the error names the assumption instead of Playwright's locator
+  // timeout, and no frame is written.
+  reset({ rubyReady: false });
+
+  await assert.rejects(
+    lessonAcquaintanceGrammarScenario.run(context(), sink()),
+    /no furigana-able text there \(re-pin assumption/,
+  );
+
+  assert.deepEqual(
+    calls.filter((call) => call.startsWith("shot:")),
+    [],
+    "no frame may be written when the slide gate cannot prove readiness",
   );
 });

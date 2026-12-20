@@ -23,10 +23,13 @@ import {
 
 export interface LessonSeedPin {
   readonly seed: number;
-  readonly expect: {
+  readonly expect?: {
     readonly kind: string;
     readonly withinCards: number;
     readonly atCard?: number;
+  };
+  readonly acquaintance?: {
+    readonly grammarCardId: string;
   };
   readonly note: string;
 }
@@ -226,23 +229,58 @@ function toScenario(entry: RawEntry): InventoryScenario {
   };
   if (v.lessonSeed === undefined) return base;
   const seed = asRecord(v.lessonSeed, line, "lessonSeed");
-  const expect = asRecord(seed.expect, line, "lessonSeed.expect");
+  const expect =
+    seed.expect === undefined
+      ? undefined
+      : asRecord(seed.expect, line, "lessonSeed.expect");
+  const acquaintance =
+    seed.acquaintance === undefined
+      ? undefined
+      : asRecord(seed.acquaintance, line, "lessonSeed.acquaintance");
+  if (expect === undefined && acquaintance === undefined) {
+    // A seed alone orders nothing: a walk pin needs its expect order,
+    // a seed-only pin needs the acquaintance card it orders.
+    throw new TomlError(
+      line,
+      "lessonSeed must carry expect and/or acquaintance",
+    );
+  }
   return {
     ...base,
     lessonSeed: {
       seed: asNumber(seed.seed, line, "lessonSeed.seed"),
-      expect: {
-        kind: asString(expect.kind, line, "lessonSeed.expect.kind"),
-        withinCards: asNumber(
-          expect.withinCards,
-          line,
-          "lessonSeed.expect.withinCards",
-        ),
-        atCard:
-          expect.atCard === undefined
-            ? undefined
-            : asNumber(expect.atCard, line, "lessonSeed.expect.atCard"),
-      },
+      ...(expect === undefined
+        ? {}
+        : {
+            expect: {
+              kind: asString(expect.kind, line, "lessonSeed.expect.kind"),
+              withinCards: asNumber(
+                expect.withinCards,
+                line,
+                "lessonSeed.expect.withinCards",
+              ),
+              ...(expect.atCard === undefined
+                ? {}
+                : {
+                    atCard: asNumber(
+                      expect.atCard,
+                      line,
+                      "lessonSeed.expect.atCard",
+                    ),
+                  }),
+            },
+          }),
+      ...(acquaintance === undefined
+        ? {}
+        : {
+            acquaintance: {
+              grammarCardId: asString(
+                acquaintance.grammarCardId,
+                line,
+                "lessonSeed.acquaintance.grammarCardId",
+              ),
+            },
+          }),
       note: asString(seed.note, line, "lessonSeed.note"),
     },
   };

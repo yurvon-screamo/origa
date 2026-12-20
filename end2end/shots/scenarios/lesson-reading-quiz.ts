@@ -6,6 +6,7 @@ import {
   expectPinnedGoals,
   expectPinnedHand,
   pinnedLessonRoute,
+  requiredExpect,
   requiredPin,
   type LessonKind,
 } from "../pin.ts";
@@ -36,6 +37,7 @@ export const lessonReadingQuizScenario: ShotScenario = {
   ...descriptors["lesson-reading-quiz"],
   async run({ page }, sink) {
     const pin = requiredPin("lesson-reading-quiz");
+    const order = requiredExpect(pin, "lesson-reading-quiz");
     await page.goto(pinnedLessonRoute(pin));
     await page
       .getByTestId("lesson-page")
@@ -47,11 +49,11 @@ export const lessonReadingQuizScenario: ShotScenario = {
       captured: new Set<string>(),
       seen: [],
     };
-    for (let card = 1; card <= pin.expect.withinCards; card += 1) {
+    for (let card = 1; card <= order.withinCards; card += 1) {
       if (await walkStep(walk)) break;
     }
-    expectPinnedHand(walk.seen, pin.expect);
-    expectPinnedGoals(walk.captured, PIN_GOALS, pin.expect.withinCards);
+    expectPinnedHand(walk.seen, order, "lesson-reading-quiz");
+    expectPinnedGoals(walk.captured, PIN_GOALS, order.withinCards);
   },
 };
 

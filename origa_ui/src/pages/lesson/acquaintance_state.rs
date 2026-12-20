@@ -1,9 +1,11 @@
 use crate::repository::HybridUserRepository;
 use leptos::{prelude::*, task::spawn_local};
 use origa::dictionary::grammar::{CommonMistake, NuanceNote};
-use origa::domain::{AcquaintanceHand, AcquaintanceSubphase, NativeLanguage};
+use origa::domain::{AcquaintanceHand, AcquaintanceSubphase, LessonRandomizer, NativeLanguage};
 use origa::use_cases::CompleteAcquaintanceHandUseCase;
+use rand::RngCore;
 use std::collections::HashSet;
+use std::sync::{Arc, Mutex, MutexGuard};
 use ulid::Ulid;
 
 use super::grammar_example::grammar_training_front_text;
@@ -286,9 +288,54 @@ pub struct AcquaintanceContext {
     /// `true` достижим только для слова в Forward-подфазе — инвариант
     /// держит `resolve_audio_front`.
     pub audio_front: RwSignal<bool>,
+    /// Поток знакомства: подбор руки и витковый порядок тренировки
+    /// рисуют из него последовательно. Заменяемый носитель: эффект
+    /// сборки урока ставит свежий экземпляр на каждый запуск (как
+    /// уроковый рандомайзер) — «Следующий урок» с тем же seed
+    /// получает тот же поток, что свежий вход.
+    pub acquaintance_randomizer: Arc<Mutex<LessonRandomizer>>,
+    /// Поток монеты аудио-фронта: отдельный от потока знакомства —
+    /// число бросков зависит от планирования Effect'ов, и общий поток
+    /// связал бы порядок витков с шедулером.
+    pub coin_randomizer: Arc<Mutex<LessonRandomizer>>,
+}
+
+/// Блокировка носителя потока: отравленный мьютекс (паника в чужом
+/// коротком заимствовании) не должен хоронить урок — поток всё равно
+/// энтропийный по построению, значение внутри не инвариант.
+fn lock_randomizer(randomizer: &Arc<Mutex<LessonRandomizer>>) -> MutexGuard<'_, LessonRandomizer> {
+    randomizer
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 impl AcquaintanceContext {
+    /// Свежие экземпляры обоих потоков на запуск эффекта сборки:
+    /// вторая рука сессии стартует с того же состояния потока, что и
+    /// первая при том же seed.
+    pub fn set_randomizers(
+        &self,
+        acquaintance_randomizer: LessonRandomizer,
+        coin_randomizer: LessonRandomizer,
+    ) {
+        *lock_randomizer(&self.acquaintance_randomizer) = acquaintance_randomizer;
+        *lock_randomizer(&self.coin_randomizer) = coin_randomizer;
+    }
+
+    /// Один бросок монеты аудио-фронта из монетного потока.
+    pub fn next_coin_roll(&self) -> bool {
+        lock_randomizer(&self.coin_randomizer).next_u64() & 1 == 0
+    }
+
+    /// Рисование из потока знакомства для витков тренировки:
+    /// заимствование короткое, без await'ов внутри.
+    pub fn with_acquaintance_randomizer<R>(
+        &self,
+        draw: impl FnOnce(&mut LessonRandomizer) -> R,
+    ) -> R {
+        draw(&mut lock_randomizer(&self.acquaintance_randomizer))
+    }
+
     /// Завершение руки: сидирование первого ревью назавтра + списание лимита
     /// одной операцией (S2), затем сразу ревью урока — без итогового
     /// экрана. Вызывается из конца тренировки (`HandCompleted`) и из

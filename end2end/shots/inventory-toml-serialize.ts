@@ -51,12 +51,22 @@ function emitScenario(lines: string[], scenario: InventoryScenario): void {
     lines.push(`baseURL = ${quote(scenario.baseURL)}`);
   lines.push(`feature = ${quote(scenario.feature)}`);
   if (scenario.lessonSeed !== undefined) {
-    const { seed, expect, note } = scenario.lessonSeed;
-    const atCard =
-      expect.atCard === undefined ? "" : `, atCard = ${expect.atCard}`;
-    lines.push(
-      `lessonSeed = { seed = ${seed}, expect = { kind = ${quote(expect.kind)}, withinCards = ${expect.withinCards}${atCard} }, note = ${quote(note)} }`,
-    );
+    const { seed, expect, acquaintance, note } = scenario.lessonSeed;
+    const parts = [`seed = ${seed}`];
+    if (expect !== undefined) {
+      const atCard =
+        expect.atCard === undefined ? "" : `, atCard = ${expect.atCard}`;
+      parts.push(
+        `expect = { kind = ${quote(expect.kind)}, withinCards = ${expect.withinCards}${atCard} }`,
+      );
+    }
+    if (acquaintance !== undefined) {
+      parts.push(
+        `acquaintance = { grammarCardId = ${quote(acquaintance.grammarCardId)} }`,
+      );
+    }
+    parts.push(`note = ${quote(note)}`);
+    lines.push(`lessonSeed = { ${parts.join(", ")} }`);
   }
   lines.push("");
 }

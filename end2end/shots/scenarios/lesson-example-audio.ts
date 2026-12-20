@@ -53,7 +53,7 @@ export const lessonExampleAudioScenario: ShotScenario = {
     await page
       .getByTestId("lesson-page")
       .waitFor({ state: "visible", timeout: 90_000 });
-    await walkPinnedHand(page, pin, {
+    await walkPinnedHand(page, "lesson-example-audio", pin, {
       goals: GOALS,
       advances: ADVANCES,
       visit: async (current) => {

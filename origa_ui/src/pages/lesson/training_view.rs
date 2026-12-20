@@ -14,7 +14,8 @@ use crate::i18n::*;
 use crate::ui_components::{is_speech_supported, speak_word, word_audio_available};
 use leptos::prelude::*;
 use leptos_use::use_event_listener;
-use origa::domain::{AcquaintanceSubphase, AnswerOutcome};
+use origa::domain::{AcquaintanceSubphase, AnswerOutcome, LessonRandomizer};
+use rand::RngCore;
 use ulid::Ulid;
 
 /// Раскрытие ответа: и кнопка, и Space ведут себя одинаково.
@@ -69,19 +70,12 @@ fn do_rate(
     ctx.current_card.set(current_id.get_untracked().non_nil());
 }
 
-/// Fisher–Yates поверх xorshift64; источник энтропии — случайные биты
-/// новых Ulid (крейт уже в дереве), внешних зависимостей не добавляет.
-fn shuffled_order(mut cards: Vec<Ulid>) -> Vec<Ulid> {
-    let mut seed = {
-        let a = Ulid::new().0;
-        let b = Ulid::new().0;
-        (a ^ (b >> 1)) as u64 | 1
-    };
+/// Fisher–Yates поверх потока знакомства урока: без seed поток —
+/// энтропия (продовая лотерея прежняя), под seed порядок витков
+/// фиксирован и не зависит от планирования Effect'ов.
+pub(super) fn shuffled_order(mut cards: Vec<Ulid>, rng: &mut LessonRandomizer) -> Vec<Ulid> {
     for i in (1..cards.len()).rev() {
-        seed ^= seed << 13;
-        seed ^= seed >> 7;
-        seed ^= seed << 17;
-        let j = (seed as usize) % (i + 1);
+        let j = (rng.next_u64() as usize) % (i + 1);
         cards.swap(i, j);
     }
     cards
@@ -110,12 +104,13 @@ fn rotation_candidates(hand: &origa::domain::AcquaintanceHand) -> Vec<Ulid> {
 fn build_rotation_order(ctx: &AcquaintanceContext) -> Vec<Ulid> {
     // with_untracked: чтение при создании компонента вне реактивного
     // контекста не должно подписываться (и не плодит console-warning).
-    ctx.state.with_untracked(|state| {
+    let candidates = ctx.state.with_untracked(|state| {
         let Some(hand) = state.hand.as_ref() else {
             return Vec::new();
         };
-        shuffled_order(rotation_candidates(hand))
-    })
+        rotation_candidates(hand)
+    });
+    ctx.with_acquaintance_randomizer(|rng| shuffled_order(candidates, rng))
 }
 
 /// Тренировка (S5): полные ротации руки до критерия каждой карты.
@@ -190,8 +185,10 @@ pub fn TrainingBody(ctx: AcquaintanceContext) -> impl IntoView {
                 .unwrap_or(false);
             let audio_available =
                 !muted && pitch && word.as_deref().is_some_and(word_audio_available);
-            // Случайность — младший бит свежего Ulid (крейт уже в дереве).
-            let roll = ulid::Ulid::new().0 & 1 == 0;
+            // Случайность — младший бит монетного потока контекста:
+            // отдельный поток, чтобы число бросков Effect'ов не
+            // двигало витковый порядок.
+            let roll = ctx.next_coin_roll();
             resolve_audio_front(word.is_some(), subphase, roll, audio_available)
         });
         ctx.audio_front.set(decision);
@@ -525,9 +522,13 @@ pub fn after_answer(
 /// Перемешивание круга с защитой стыка: первая карта нового круга не
 /// повторяет последнюю карту предыдущего — иначе одна карта идёт дважды
 /// подряд и кажется, что круг «застрял».
-fn reshuffle_avoiding_repeat(prev_last: Option<Ulid>, mut cards: Vec<Ulid>) -> Vec<Ulid> {
+fn reshuffle_avoiding_repeat(
+    prev_last: Option<Ulid>,
+    mut cards: Vec<Ulid>,
+    rng: &mut LessonRandomizer,
+) -> Vec<Ulid> {
     if cards.len() > 1 {
-        cards = shuffled_order(cards);
+        cards = shuffled_order(cards, rng);
         if prev_last.is_some_and(|last| cards[0] == last) {
             cards.swap(0, 1);
         }
@@ -584,15 +585,17 @@ fn finish_answer(
                     .map(rotation_candidates)
                     .unwrap_or_default()
             });
-            training_order.set(reshuffle_avoiding_repeat(prev_last, candidates));
+            training_order.set(ctx.with_acquaintance_randomizer(|rng| {
+                reshuffle_avoiding_repeat(prev_last, candidates, rng)
+            }));
         },
         AfterAnswerAction::NextCard { reshuffled } => {
             rotation_index.set(rotation_index.get_untracked() + 1);
             if reshuffled {
-                training_order.set(reshuffle_avoiding_repeat(
-                    prev_last,
-                    training_order.get_untracked(),
-                ));
+                let current = training_order.get_untracked();
+                training_order.set(ctx.with_acquaintance_randomizer(|rng| {
+                    reshuffle_avoiding_repeat(prev_last, current, rng)
+                }));
             }
         },
     }
@@ -766,7 +769,8 @@ mod rotation_tests {
         let y = Ulid::new();
         let z = Ulid::new();
         let cards = vec![y, z, x];
-        let reshuffled = reshuffle_avoiding_repeat(Some(x), cards);
+        let reshuffled =
+            reshuffle_avoiding_repeat(Some(x), cards, &mut LessonRandomizer::from_seed(7));
         assert_ne!(
             reshuffled[0], x,
             "первая карта нового круга не повторяет последнюю прошлого"
@@ -774,7 +778,28 @@ mod rotation_tests {
         assert_eq!(reshuffled.len(), 3);
 
         // Одиночная карта: дубль неизбежен, порядок сохранён.
-        let single = reshuffle_avoiding_repeat(Some(x), vec![x]);
+        let single =
+            reshuffle_avoiding_repeat(Some(x), vec![x], &mut LessonRandomizer::from_seed(7));
         assert_eq!(single, vec![x]);
     }
+
+    /// Под seed витковый порядок воспроизводим: два потока с одним
+    /// seed дают тождественные порядки (контракт `?seed=` знакомства).
+    #[test]
+    fn shuffled_order_under_one_seed_is_reproducible() {
+        // Arrange
+        let cards: Vec<Ulid> = (0..7).map(|_| Ulid::new()).collect();
+
+        // Act
+        let first = shuffled_order(cards.clone(), &mut LessonRandomizer::from_seed(2844));
+        let second = shuffled_order(cards, &mut LessonRandomizer::from_seed(2844));
+
+        // Assert
+        assert_eq!(first, second);
+    }
+
+    // Разделение потоков монеты и витков через AcquaintanceContext
+    // пинится wasm-тестом в lesson_wasm_tests (acquaintance_training):
+    // два независимых RNG здесь проверяли бы только независимость
+    // любых двух RNG, а не разводку контекста (#2844 ревью раунд 1).
 }

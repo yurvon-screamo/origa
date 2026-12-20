@@ -34,6 +34,22 @@ use crate::test_support::{
 
 wasm_bindgen_test_configure!(run_in_browser);
 
+/// Носитель потока знакомства тестового контекста: один конструктор
+/// на весь файл, чтобы фикстуры контекстов не расходились.
+fn test_acquaintance_randomizer()
+-> std::sync::Arc<std::sync::Mutex<origa::domain::LessonRandomizer>> {
+    std::sync::Arc::new(std::sync::Mutex::new(
+        origa::domain::LessonRandomizer::from_seed(42),
+    ))
+}
+
+/// Носитель монетного потока тестового контекста (см. выше).
+fn test_coin_randomizer() -> std::sync::Arc<std::sync::Mutex<origa::domain::LessonRandomizer>> {
+    std::sync::Arc::new(std::sync::Mutex::new(
+        origa::domain::LessonRandomizer::from_seed(42),
+    ))
+}
+
 // ═══════════════════════════════════════════════════════════════════════
 // uwuwu#2251: answer-screen defects (audit uwuwu#2247)
 // ═══════════════════════════════════════════════════════════════════════
@@ -1168,6 +1184,8 @@ mod header_progress_visibility {
             current_card: RwSignal::new(None),
             showing_answer: RwSignal::new(false),
             audio_front: RwSignal::new(false),
+            acquaintance_randomizer: test_acquaintance_randomizer(),
+            coin_randomizer: test_coin_randomizer(),
         }
     }
 
@@ -3315,7 +3333,38 @@ mod acquaintance_training {
             current_card: RwSignal::new(None),
             showing_answer: RwSignal::new(false),
             audio_front: RwSignal::new(false),
+            acquaintance_randomizer: test_acquaintance_randomizer(),
+            coin_randomizer: test_coin_randomizer(),
         }
+    }
+
+    /// Монетные броски не двигают витковый порядок: монета рисует из
+    /// монетного потока контекста, витки — из потока знакомства.
+    /// Пин идёт через производственные методы контекста (не два
+    /// независимых RNG): связка монеты с потоком витков красит его.
+    #[wasm_bindgen_test]
+    fn coin_rolls_do_not_move_the_rotation_order() {
+        // Arrange: два тождественных контекста и один пул карт
+        let cards: Vec<Ulid> = (0..7).map(|_| Ulid::new()).collect();
+        let plain = acq_context(AcquaintanceStage::Training);
+        let coin_ctx = acq_context(AcquaintanceStage::Training);
+
+        // Act: второй контекст бросает монету перед витковым порядком
+        let rolls: Vec<bool> = (0..16).map(|_| coin_ctx.next_coin_roll()).collect();
+        let plain_order = plain.with_acquaintance_randomizer(|rng| {
+            crate::pages::lesson::training_view::shuffled_order(cards.clone(), rng)
+        });
+        let coin_order = coin_ctx.with_acquaintance_randomizer(|rng| {
+            crate::pages::lesson::training_view::shuffled_order(cards, rng)
+        });
+
+        // Assert: фикстура невакуумна (монета даёт оба исхода),
+        // порядок витков от бросков не зависит
+        assert!(
+            rolls.iter().any(|roll| *roll) && rolls.iter().any(|roll| !*roll),
+            "фикстура: монета должна дать оба исхода: {rolls:?}"
+        );
+        assert_eq!(plain_order, coin_order);
     }
 
     /// Внедряет настоящую таблицу стилей приложения в страницу теста:
@@ -4622,6 +4671,8 @@ mod mixed_hand_regression {
             current_card: RwSignal::new(None),
             showing_answer: RwSignal::new(false),
             audio_front: RwSignal::new(false),
+            acquaintance_randomizer: test_acquaintance_randomizer(),
+            coin_randomizer: test_coin_randomizer(),
         }
     }
 
@@ -4828,6 +4879,8 @@ mod acquaintance_training_fronts {
             current_card: RwSignal::new(None),
             showing_answer: RwSignal::new(false),
             audio_front: RwSignal::new(false),
+            acquaintance_randomizer: test_acquaintance_randomizer(),
+            coin_randomizer: test_coin_randomizer(),
         }
     }
 
@@ -5570,6 +5623,8 @@ mod acquaintance_presentation {
             current_card: RwSignal::new(None),
             showing_answer: RwSignal::new(false),
             audio_front: RwSignal::new(false),
+            acquaintance_randomizer: test_acquaintance_randomizer(),
+            coin_randomizer: test_coin_randomizer(),
         }
     }
 
@@ -7579,6 +7634,8 @@ mod know_confirm_dispose {
             current_card: RwSignal::new(None),
             showing_answer: RwSignal::new(false),
             audio_front: RwSignal::new(false),
+            acquaintance_randomizer: test_acquaintance_randomizer(),
+            coin_randomizer: test_coin_randomizer(),
         }
     }
 

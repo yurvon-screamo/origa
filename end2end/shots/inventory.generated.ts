@@ -152,7 +152,14 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     "title": "Урок: ответ знакомства (грамматика)",
     "route": "/lesson",
     "locale": "ru-RU",
-    "preset": "acquaintance-hand"
+    "preset": "acquaintance-hand",
+    "lessonSeed": {
+      "seed": 1,
+      "acquaintance": {
+        "grammarCardId": "01JCAJMJK83RHY1KNMBDTKB7SY"
+      },
+      "note": "seed-only pin: seed 1 deals grammar card 01JCAJMJK83RHY1KNMBDTKB7SY first in presentation and training on both profiles (measured, #2844)"
+    }
   },
   "lesson-acquaintance-kanji": {
     "id": "lesson-acquaintance-kanji",
@@ -2555,20 +2562,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "lesson",
-    "published": [
-      {
-        "frame": "lesson-acquaintance-grammar--grammar-answer--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-acquaintance-grammar--grammar-answer--desktop-3e6b1dac.png",
-        "uploadedSha256": "3e6b1dac5668b3fd1210c95f2466f2e7cd27029c76e33790fb7c57dc61c61f41",
-        "uploadedAt": "2026-12-12T15:48:57.435Z"
-      },
-      {
-        "frame": "lesson-acquaintance-grammar--grammar-answer--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-acquaintance-grammar--grammar-answer--mobile-bfa32665.png",
-        "uploadedSha256": "bfa32665d287f8118d96d0b8b30fcd1a08096349c1d278274a066343233fd188",
-        "uploadedAt": "2026-12-12T15:49:00.673Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "variation:acquaintance-grammar-presentation",
@@ -2586,32 +2580,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "lesson",
-    "published": [
-      {
-        "frame": "lesson-acquaintance-grammar--grammar-details--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-acquaintance-grammar--grammar-details--desktop-b035f442.png",
-        "uploadedSha256": "b035f4425b2364267c2852e0201dc71b5a4ea6d19fdfd474ae674638a47a26cd",
-        "uploadedAt": "2026-12-12T15:48:58.458Z"
-      },
-      {
-        "frame": "lesson-acquaintance-grammar--grammar-details--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-acquaintance-grammar--grammar-details--mobile-f004d8f8.png",
-        "uploadedSha256": "f004d8f8eb1f3308e3a92fb1117cc0939a93e552ec30b9b6e1297dc0ced74d06",
-        "uploadedAt": "2026-12-12T15:49:01.224Z"
-      },
-      {
-        "frame": "lesson-acquaintance-grammar--grammar-presentation--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-acquaintance-grammar--grammar-presentation--desktop-5b65e512.png",
-        "uploadedSha256": "5b65e512958c95975f933cf8d69ffe0f2407748ae435b2e8d45d2b87b69b00ca",
-        "uploadedAt": "2026-12-12T15:48:56.421Z"
-      },
-      {
-        "frame": "lesson-acquaintance-grammar--grammar-presentation--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-acquaintance-grammar--grammar-presentation--mobile-abe18b28.png",
-        "uploadedSha256": "abe18b28d80e449eb1c2edda7e179128be6b0b3cce97bef978284914af5195aa",
-        "uploadedAt": "2026-12-12T15:48:59.919Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "variation:acquaintance-counter-slide",
@@ -3454,36 +3423,6 @@ export const publishedByFrame: Record<
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-1982/lesson-acquaintance-word-reading--word-presentation--mobile-f10f6126.png",
     "uploadedSha256": "f10f61269f9b4274266f1225a67182a47358618f0c51670b01878f48d4146820",
     "uploadedAt": "2026-12-11T14:20:53.307Z"
-  },
-  "lesson-acquaintance-grammar--grammar-answer--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-acquaintance-grammar--grammar-answer--desktop-3e6b1dac.png",
-    "uploadedSha256": "3e6b1dac5668b3fd1210c95f2466f2e7cd27029c76e33790fb7c57dc61c61f41",
-    "uploadedAt": "2026-12-12T15:48:57.435Z"
-  },
-  "lesson-acquaintance-grammar--grammar-answer--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-acquaintance-grammar--grammar-answer--mobile-bfa32665.png",
-    "uploadedSha256": "bfa32665d287f8118d96d0b8b30fcd1a08096349c1d278274a066343233fd188",
-    "uploadedAt": "2026-12-12T15:49:00.673Z"
-  },
-  "lesson-acquaintance-grammar--grammar-details--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-acquaintance-grammar--grammar-details--desktop-b035f442.png",
-    "uploadedSha256": "b035f4425b2364267c2852e0201dc71b5a4ea6d19fdfd474ae674638a47a26cd",
-    "uploadedAt": "2026-12-12T15:48:58.458Z"
-  },
-  "lesson-acquaintance-grammar--grammar-details--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-acquaintance-grammar--grammar-details--mobile-f004d8f8.png",
-    "uploadedSha256": "f004d8f8eb1f3308e3a92fb1117cc0939a93e552ec30b9b6e1297dc0ced74d06",
-    "uploadedAt": "2026-12-12T15:49:01.224Z"
-  },
-  "lesson-acquaintance-grammar--grammar-presentation--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-acquaintance-grammar--grammar-presentation--desktop-5b65e512.png",
-    "uploadedSha256": "5b65e512958c95975f933cf8d69ffe0f2407748ae435b2e8d45d2b87b69b00ca",
-    "uploadedAt": "2026-12-12T15:48:56.421Z"
-  },
-  "lesson-acquaintance-grammar--grammar-presentation--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-acquaintance-grammar--grammar-presentation--mobile-abe18b28.png",
-    "uploadedSha256": "abe18b28d80e449eb1c2edda7e179128be6b0b3cce97bef978284914af5195aa",
-    "uploadedAt": "2026-12-12T15:48:59.919Z"
   },
   "acquaintance-counter-slide--counter-presentation--desktop--ru-RU": {
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/acquaintance-counter-slide--counter-presentation--desktop-53e0105c.png",

@@ -6,6 +6,7 @@ import { assertNoLoosePhraseCards } from "../presets/phrase-listen.ts";
 import {
   expectPinnedHand,
   pinnedLessonRoute,
+  requiredExpect,
   requiredPin,
   type LessonKind,
 } from "../pin.ts";
@@ -298,6 +299,7 @@ export async function captureListenHand(
   sink: ShotSink,
 ): Promise<void> {
   const pin = requiredPin("lesson-phrase-listen");
+  const order = requiredExpect(pin, "lesson-phrase-listen");
   // The seed is proved from the stored record, not from what the preset
   // believes it wrote — a stale or partial seed fails before any frame.
   await assertNoLoosePhraseCards(page);
@@ -311,14 +313,14 @@ export async function captureListenHand(
     .waitFor({ state: "visible", timeout: 90_000 });
 
   const seen: LessonKind[] = [];
-  for (let card = 1; card <= pin.expect.withinCards; card += 1) {
+  for (let card = 1; card <= order.withinCards; card += 1) {
     if (await visible(page, '[data-testid="lesson-complete-screen"]')) break;
     const kind = await probeCard(page, card, entered);
     seen.push(kind);
     if (kind === "phrase-listen") {
       // Do not frame a hand the catalog did not order. The final
       // `expectPinnedHand` reports the drift with the measured card.
-      if (pin.expect.atCard !== undefined && card !== pin.expect.atCard) break;
+      if (order.atCard !== undefined && card !== order.atCard) break;
       await settlePlayer(page);
       await sink.shot("phrase-listen-question", {
         marker: "phrase-audio-player",
@@ -331,7 +333,7 @@ export async function captureListenHand(
     if (kind === "writing") break;
     if (!(await advanceCard(page))) break;
   }
-  expectPinnedHand(seen, pin.expect);
+  expectPinnedHand(seen, order, "lesson-phrase-listen");
 }
 
 export const lessonPhraseListenScenario: ShotScenario = {
