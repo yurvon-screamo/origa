@@ -1299,6 +1299,41 @@ def test_master_pixel_move_of_an_unchanged_slot_is_base_moved(
     assert any(f"base moved for frame {key}" in issue for issue in issues)
 
 
+def test_branch_restamp_of_an_unchanged_slot_is_red(tmp_path: Path) -> None:
+    """Slot mirror of the slotless pin (review round 3): the
+    `_master_restamped` condition at the `_unchanged_slot_issues` call
+    site is load-bearing — replacing it with True lets a branch restamp
+    of an unchanged slot pass the gate silently."""
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    key = "one--one--mobile--ru-RU"
+    relpath = _write_proof(
+        root,
+        base,
+        {
+            key: {
+                "changed": False,
+                "pixelDigest": hashlib.sha256(_png(390, 844)).hexdigest(),
+            }
+        },
+        scope="partial",
+    )
+    _commit_all(root, "proof")
+    # Branch restamps both carriers of the unchanged slot: same pixels,
+    # new stamp; master never touched the frame.
+    _write_frame(root, key, _png(390, 844), "e" * 40, "one")
+    (root / ss.STORE_DIR / "app-store/one--ru.png").write_bytes(
+        _frame_path(root, key).read_bytes()
+    )
+    issues = contract.proof_issues(root, "HEAD", [relpath], [])
+    assert any("app-store/one" in issue and "differs from" in issue for issue in issues)
+
+
 def test_prepare_tracked_changed_frame_takes_captured_at_from_verdict(
     tmp_path: Path,
 ) -> None:
