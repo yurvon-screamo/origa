@@ -234,7 +234,7 @@ function headCommit(): string {
 
 function listCommand(): number {
   console.log(
-    "Сценарии (каждый снимается в паре desktop+mobile; строки инвентаря с короткой высотой дополнительно снимаются на mobile-short; --viewports сужает прогон):",
+    "Сценарии (каждый по умолчанию снимается в паре desktop+mobile; mobile-short снимается только явным --viewports mobile-short для строк инвентаря с этим тегом; --viewports сужает прогон):",
   );
   for (const descriptor of listDescriptors()) {
     console.log(
