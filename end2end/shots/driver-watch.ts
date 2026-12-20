@@ -1,9 +1,19 @@
-import { execFile } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { createConnection } from "node:net";
 import type { Writable } from "node:stream";
 
 import { APP_PORT, APP_SERVER_TIMEOUT, parseTimeout } from "./config.ts";
+import {
+  createTreeKiller,
+  formatDuration,
+  waitForTreeDeath,
+} from "./driver-watch-kill.ts";
+
+export {
+  formatDuration,
+  killDriverTree,
+  windowsTaskkillArgs,
+} from "./driver-watch-kill.ts";
 
 /**
  * The capture-driver watch (uwuwu#2556).
@@ -85,18 +95,6 @@ export function resolveCaptureTimeout(
   return defaultMs;
 }
 
-/** `MM:SS` (hours when needed) — the elapsed labels of the stages. */
-export function formatDuration(ms: number): string {
-  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
-  const seconds = totalSeconds % 60;
-  const minutes = Math.floor(totalSeconds / 60) % 60;
-  const hours = Math.floor(totalSeconds / 3600);
-  const pad = (value: number): string => String(value).padStart(2, "0");
-  return hours > 0
-    ? `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`
-    : `${pad(minutes)}:${pad(seconds)}`;
-}
-
 /** A heartbeat is due after long silence, and at most once per interval. */
 export function heartbeatDue(
   silenceMs: number,
@@ -122,15 +120,6 @@ export function budgetExpired(elapsedMs: number, timeoutMs: number): boolean {
  */
 export function nextStage(stage: string, portReady: boolean): string {
   return portReady && stage !== STAGE_SCENARIOS ? STAGE_SCENARIOS : stage;
-}
-
-/**
- * Windows tree kill, pid-scoped: `/T` takes the whole tree of exactly
- * this pid, `/F` forces it. Never `/IM` — killing by image name would
- * take foreign processes with it.
- */
-export function windowsTaskkillArgs(pid: number, force: boolean): string[] {
-  return ["/PID", String(pid), "/T", ...(force ? ["/F"] : [])];
 }
 
 /** Signals the CLI forwards to the driver tree, and stops at. */
@@ -187,31 +176,6 @@ function probeAppPort(port: number): Promise<boolean> {
 }
 
 /**
- * Kills only the driver's own tree: its process group on POSIX (the
- * spawn is `detached`, so the group id is the child's pid), the pid
- * tree on Windows. Foreign processes are never searched by port or name.
- */
-export function killDriverTree(
-  pid: number,
-  signal: "SIGTERM" | "SIGINT" | "SIGKILL",
-  force: boolean,
-): void {
-  if (process.platform === "win32") {
-    execFile("taskkill", windowsTaskkillArgs(pid, force), () => undefined);
-    return;
-  }
-  try {
-    process.kill(-pid, signal);
-  } catch {
-    try {
-      process.kill(pid, signal);
-    } catch {
-      // The tree is already gone; the close event settles the run.
-    }
-  }
-}
-
-/**
  * Watches one spawned driver until it closes.
  *
  * Forwards driver output chunk-wise (stdout to stdout, stderr to
@@ -221,7 +185,10 @@ export function killDriverTree(
  * kill, then the CLI-side exit code 130/143 instead of the driver's.
  * A second signal during the grace escalates immediately. Handlers are
  * removed on a normal close, and a driver that closed before the
- * budget never produces a refusal.
+ * budget never produces a refusal. When the watch itself initiated
+ * the kill (budget or forwarded signal), it resolves only once the
+ * driver's process group is gone — bounded, group-scoped, see
+ * `waitForTreeDeath` for the boundary.
  */
 export async function watchDriver(
   child: ChildProcess,
@@ -236,51 +203,19 @@ export async function watchDriver(
   const probePort =
     options.probePort ?? (async () => await probeAppPort(APP_PORT));
   const pid = child.pid;
+  const killer = createTreeKiller(pid, graceMs, signals);
 
   const startedAt = now();
   let stage = options.initialStage;
   let lastOutputAt = startedAt;
   let lastHeartbeatAt = startedAt;
   let timedOut = false;
-  let receivedSignal: ForwardedSignal | null = null;
-  let escalated = false;
-  let graceTimer: NodeJS.Timeout | null = null;
   let probing = false;
 
   const announce = (line: string): void => {
     stdout.write(`[shots] ${line}\n`);
   };
   announce(`стадия «${stage}»: прошло ${formatDuration(now() - startedAt)}`);
-
-  const escalate = (): void => {
-    if (escalated || pid === undefined) return;
-    escalated = true;
-    killDriverTree(pid, "SIGKILL", true);
-  };
-  const startGrace = (): void => {
-    if (graceTimer !== null) return;
-    graceTimer = setTimeout(escalate, graceMs);
-    graceTimer.unref?.();
-  };
-
-  const onSignal = (signal: ForwardedSignal) => {
-    return (): void => {
-      if (receivedSignal !== null) {
-        // Second signal during the grace: no remainder, kill now.
-        escalate();
-        return;
-      }
-      receivedSignal = signal;
-      if (pid !== undefined) {
-        killDriverTree(pid, signal, false);
-      }
-      startGrace();
-    };
-  };
-  const onSigint = onSignal("SIGINT");
-  const onSigterm = onSignal("SIGTERM");
-  signals.on("SIGINT", onSigint);
-  signals.on("SIGTERM", onSigterm);
 
   child.stdout?.on("data", (chunk: Buffer) => {
     lastOutputAt = now();
@@ -302,10 +237,7 @@ export async function watchDriver(
         `на стадии «${stage}»: прошло ${formatDuration(elapsed)}, ` +
         `вывода нет ${formatDuration(silence)} — останавливаю драйвер\n`,
     );
-    if (pid !== undefined) {
-      killDriverTree(pid, "SIGTERM", false);
-    }
-    startGrace();
+    killer.terminate("SIGTERM");
     return true;
   };
 
@@ -357,13 +289,20 @@ export async function watchDriver(
 
   return await new Promise<WatchResult>((resolve) => {
     let settled = false;
-    const settle = (code: number | null): void => {
+    const settle = async (code: number | null): Promise<void> => {
       if (settled) return;
       settled = true;
       clearInterval(timer);
-      if (graceTimer !== null) clearTimeout(graceTimer);
-      signals.removeListener("SIGINT", onSigint);
-      signals.removeListener("SIGTERM", onSigterm);
+      // The watch initiated the kill: do not resolve on the driver's
+      // close alone, and do not cancel the grace escalation — a
+      // grandchild that ignores the polite signal must still meet
+      // SIGKILL, and the caller must not resume over a live tree
+      // (uwuwu#2807).
+      if (killer.killInitiated() && pid !== undefined) {
+        await waitForTreeDeath(pid, graceMs, stderr);
+      }
+      killer.dispose();
+      const receivedSignal = killer.receivedSignal();
       resolve({
         code:
           receivedSignal !== null
@@ -379,7 +318,11 @@ export async function watchDriver(
     // A spawn failure (missing binary) raises `error`, not `close`
     // alone: without this listener the process crashes with an
     // unhandled error event and the watch promise never settles.
-    child.once("error", () => settle(1));
-    child.once("close", (code) => settle(code));
+    child.once("error", () => {
+      void settle(1);
+    });
+    child.once("close", (code) => {
+      void settle(code);
+    });
   });
 }
