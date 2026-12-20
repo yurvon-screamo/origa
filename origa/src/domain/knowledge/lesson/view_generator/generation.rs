@@ -175,18 +175,24 @@ pub(crate) fn generate_phrase_quiz(
     let audio_file = format!("{}.opus", phrase_card.phrase_id());
     let correct_text = answer_display_text(&original_card.answer(lang).ok()?);
 
-    let mut distractors: Vec<String> = same_type_cards
+    // Кандидаты упорядочены по corpus phrase_id до перемешивания:
+    // порядок `same_type_cards` — сортировка по id карты хранилища, а
+    // эти id генерируются при импорте, то есть случайны между
+    // профилями и запусками; под seed дистракторы обязаны совпадать.
+    let mut candidates: Vec<(ulid::Ulid, String)> = same_type_cards
         .iter()
         .filter_map(|c| match c {
             Card::Example(_) => None,
-            Card::Phrase(_) => c
+            Card::Phrase(phrase_card) => c
                 .answer(lang)
                 .ok()
-                .map(|a| answer_display_text(&a))
-                .filter(|text| text != &correct_text),
+                .map(|a| (*phrase_card.phrase_id(), answer_display_text(&a)))
+                .filter(|(_, text)| text != &correct_text),
             Card::Vocabulary(_) | Card::Kanji(_) | Card::Grammar(_) | Card::Counter(_) => None,
         })
         .collect();
+    candidates.sort_by_key(|(phrase_id, _)| *phrase_id);
+    let mut distractors: Vec<String> = candidates.into_iter().map(|(_, text)| text).collect();
 
     if distractors.is_empty() {
         return None;
