@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import {
   expectPinnedGoals,
   expectPinnedHand,
+  requiredExpect,
   shouldStopWalk,
   type LessonKind,
   type LessonPin,
@@ -152,9 +153,11 @@ async function visitStep(
  */
 export async function walkPinnedHand(
   page: Page,
+  scenarioId: string,
   pin: LessonPin,
   walk: PinnedWalk,
 ): Promise<void> {
+  const expect = requiredExpect(pin, scenarioId);
   // The corpus boot can outlast the ten-second helper on a busy machine;
   // a walk that starts on the splash sees no cards at all.
   await page
@@ -163,7 +166,7 @@ export async function walkPinnedHand(
     .catch(() => undefined);
   const seen: LessonKind[] = [];
   const captured = new Set<string>();
-  for (let card = 1; card <= pin.expect.withinCards; card++) {
+  for (let card = 1; card <= expect.withinCards; card++) {
     const complete = await page
       .getByTestId("lesson-complete-screen")
       .isVisible()
@@ -181,7 +184,7 @@ export async function walkPinnedHand(
     for (const goal of step.goals) captured.add(goal);
     const kind = step.kind;
     const passed = new Set<string>([...seen, ...captured]);
-    if (shouldStopWalk(passed, { expect: pin.expect, goals: walk.goals })) {
+    if (shouldStopWalk(passed, { expect, goals: walk.goals })) {
       break;
     }
     if (kind === "writing") break;
@@ -193,6 +196,6 @@ export async function walkPinnedHand(
     );
     if (advanced === "stop") break;
   }
-  expectPinnedHand(seen, pin.expect);
-  expectPinnedGoals(captured, walk.goals, pin.expect.withinCards);
+  expectPinnedHand(seen, expect, scenarioId);
+  expectPinnedGoals(captured, walk.goals, expect.withinCards);
 }

@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 import { descriptors } from "../inventory.generated.ts";
+import { pinnedLessonRoute, requiredPin, type LessonPin } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
 
 /**
@@ -19,7 +20,8 @@ import type { ShotScenario } from "../scenario.ts";
 export const lessonAcquaintanceGrammarScenario: ShotScenario = {
   ...descriptors["lesson-acquaintance-grammar"],
   async run({ page }, sink) {
-    await page.goto("/lesson");
+    const pin = requiredPin("lesson-acquaintance-grammar");
+    await page.goto(pinnedLessonRoute(pin));
     await page
       .getByTestId("lesson-page")
       .waitFor({ state: "visible", timeout: 90_000 });
@@ -51,11 +53,22 @@ export const lessonAcquaintanceGrammarScenario: ShotScenario = {
           .isVisible()
           .catch(() => false))
       ) {
-        // The slide is a synchronous MarkdownText render (furigana is
-        // added during rendering), so there is no async readiness to
-        // wait out here — the sink marker covers the frame. Full
-        // page: the nuances list sits below the fold — the structured
-        // rendering (the VwvKYcJQHp fix) must be visible in the shot.
+        await waitForGrammarSlideReady(page);
+        // The pinned hand deals this grammar card first; a frame of
+        // any other card is a drift, never a silent substitution. The
+        // card id rides on the slide container (`acquaintance-slide`).
+        await expectPinnedGrammarCard(
+          page,
+          "acquaintance-slide",
+          pin,
+          "lesson-acquaintance-grammar",
+        );
+        // Full page: the nuances list sits below the fold — the
+        // structured rendering (the VwvKYcJQHp fix) must be visible
+        // in the shot. The readiness wait above gates the frame: the
+        // slide mounts before the dictionary resolves, and a frame
+        // taken in that window shifts a line of the example block
+        // (measured between seed-search runs, #2844).
         await sink.shot("grammar-presentation", {
           fullPage: true,
           marker: "acquaintance-view",
@@ -126,6 +139,15 @@ export const lessonAcquaintanceGrammarScenario: ShotScenario = {
           .isVisible()
           .catch(() => false)
       ) {
+        // The training rotation must deal the pinned grammar card
+        // first as well — proved on the training container's card id
+        // before any grammar frame is written.
+        await expectPinnedGrammarCard(
+          page,
+          "acquaintance-training",
+          pin,
+          "lesson-acquaintance-grammar",
+        );
         await waitForGrammarFrontReady(page);
         await sink.shot("grammar-answer", { marker: "acquaintance-training" });
 
@@ -173,6 +195,100 @@ export const lessonAcquaintanceGrammarScenario: ShotScenario = {
     expect(grammarShot, "the hand must contain a grammar slide").toBe(true);
   },
 };
+
+/**
+ * Proves the stage deals the pin's grammar card: the card id rides on
+ * the stage container (`data-card-id` of `acquaintance-slide` in the
+ * presentation, of `acquaintance-training` in the training). A seed
+ * whose first grammar card is any other card is a drift — the seed
+ * must be re-picked, never the card substituted silently.
+ */
+async function expectPinnedGrammarCard(
+  page: Page,
+  stageTestId: string,
+  pin: LessonPin,
+  scenarioId: string,
+): Promise<void> {
+  const expected = pin.acquaintance?.grammarCardId;
+  if (expected === undefined) {
+    throw new Error(
+      `${scenarioId} carries no acquaintance pin — re-pin (end2end/AGENTS.md, «Fixed lesson hands»)`,
+    );
+  }
+  const actual = await page
+    .getByTestId(stageTestId)
+    .getAttribute("data-card-id");
+  if (actual !== expected) {
+    throw new Error(
+      `pinned lesson drifted: ${scenarioId} ${stageTestId} deals card ${actual ?? "(none)"}, pin orders ${expected} — re-pin (end2end/AGENTS.md, «Fixed lesson hands»)`,
+    );
+  }
+}
+
+/**
+ * The presentation counterpart of the training-front gate below: the
+ * grammar slide is MarkdownText, not TranslatorText — no tokens and
+ * no spinner test id inside it. Its furigana lands block by block
+ * after the dictionary resolves, and a full-page frame taken
+ * mid-transition is the same screen at a different height between
+ * runs (measured, #2844: one example line plain, the next already
+ * ruby-annotated). The ready branch is positive: ruby markup exists
+ * only once furigana applied. The frame waits for ruby in the FIRST
+ * paragraph of the examples block — the settle measured between
+ * runs leaves exactly that paragraph plain while later lines are
+ * already annotated, so a slide-wide count cannot tell the states
+ * apart — then for the ruby count inside the slide to settle (the
+ * content is static, so a stable count is the settled layout).
+ * Assumption, named: the pinned card's first example paragraph
+ * carries furigana-able text (true for the pinned card, measured);
+ * a re-pin onto a card without kanji there fails at the first-ruby
+ * wait below with the assumption named in the error — not at the
+ * settle deadline, which is reachable only once a first ruby is
+ * already visible. The settle loop is deadline-bounded (60 s): an
+ * oscillating count fails loudly instead of spinning to the capture
+ * budget. Under load the 45 s ruby waits can time out before any
+ * frame — recapture on a quiet machine (same remedy as the training
+ * gate's budget above the product's 30 s).
+ * Raw CSS selectors for p/ruby, same sanction as the token
+ * selectors below (no test ids on ruby markup).
+ */
+async function waitForGrammarSlideReady(page: Page): Promise<void> {
+  const slide = page.getByTestId("acquaintance-grammar-slide");
+  await expect(slide).toBeVisible({ timeout: 30_000 });
+  const examples = slide.getByTestId("acquaintance-grammar-examples");
+  try {
+    await examples
+      .locator("p")
+      .first()
+      .locator("ruby")
+      .first()
+      .waitFor({ state: "visible", timeout: 45_000 });
+  } catch {
+    throw new Error(
+      "the grammar slide examples carry no ruby in the first paragraph within 45s — either the pinned card has no furigana-able text there (re-pin assumption, see the gate comment) or the dictionary warm-up is slow under load; recapture on a quiet machine before widening the gate",
+    );
+  }
+  const deadline = Date.now() + 60_000;
+  let lastCount = -1;
+  let stablePolls = 0;
+  while (stablePolls < 4) {
+    if (Date.now() > deadline) {
+      throw new Error(
+        "the grammar slide ruby count never settled within 60s — furigana still landing or oscillating; recapture on a quiet machine",
+      );
+    }
+    const count = await slide.locator("ruby").count();
+    if (count === lastCount && count > 0) {
+      stablePolls += 1;
+    } else {
+      stablePolls = 0;
+      lastCount = count;
+    }
+    if (stablePolls < 4) {
+      await page.waitForTimeout(250);
+    }
+  }
+}
 
 /**
  * Waits out the dictionary inside the grammar training front before a

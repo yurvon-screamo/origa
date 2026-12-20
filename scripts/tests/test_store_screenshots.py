@@ -89,17 +89,13 @@ def _fixture(tmp_path: Path) -> tuple[Path, dict, bytes]:
     ss.write_json(root / contract.CATALOG_RELPATH, catalog)
     ss.write_json(root / contract.STORE_ASSETS_RELPATH, registry)
     _write_frame(root, frame, picture, "a" * 40, "one")
-    ss.write_json(
-        root / ss.MANIFEST_RELPATH,
+    _write_fragment(
+        root,
+        slot["id"],
         {
-            "schema": 1,
-            "entries": [
-                {
-                    "id": slot["id"],
-                    "capturedAt": "2026-12-07T00:00:00Z",
-                    "commit": "a" * 40,
-                }
-            ],
+            "id": slot["id"],
+            "capturedAt": "2026-12-07T00:00:00Z",
+            "commit": "a" * 40,
         },
     )
     ss.prepare(root, None)
@@ -119,11 +115,24 @@ def test_pixel_digest_matches_the_shared_fixture(tmp_path: Path) -> None:
     assert hashlib.sha256(path.read_bytes()).hexdigest() != fixture["pixelDigest"]
 
 
-def test_prepare_writes_the_manifest_and_validate_passes(tmp_path: Path) -> None:
+def _fragment_path(root: Path, slot_id: str) -> Path:
+    return root / contract.fragment_relpath(slot_id)
+
+
+def _read_fragment(root: Path, slot_id: str) -> dict:
+    return ss.read_json(_fragment_path(root, slot_id))
+
+
+def _write_fragment(root: Path, slot_id: str, entry: dict) -> None:
+    ss.write_json(_fragment_path(root, slot_id), entry)
+
+
+def test_prepare_writes_fragments_and_validate_passes(tmp_path: Path) -> None:
     root, slot, _ = _fixture(tmp_path)
-    manifest = ss.read_json(root / ss.MANIFEST_RELPATH)
-    assert manifest["source"] == "repo-baseline"
-    assert [entry["id"] for entry in manifest["entries"]] == [slot["id"]]
+    assert not (root / ss.MANIFEST_RELPATH).exists()
+    entry = _read_fragment(root, slot["id"])
+    assert entry["id"] == slot["id"]
+    assert set(entry.keys()) == set(contract.FRAGMENT_FIELDS)
     assert ss.validate(root) == []
 
 
@@ -151,11 +160,9 @@ def test_prepare_accepts_a_shots_run(tmp_path: Path) -> None:
         },
     )
     assert ss.prepare(root, [run_dir]) == 0
-    manifest = ss.read_json(root / ss.MANIFEST_RELPATH)
-    assert manifest["source"] == "harness-run"
-    assert manifest["label"] == "store-refresh"
+    assert not (root / ss.MANIFEST_RELPATH).exists()
     assert (root / ss.STORE_DIR / slot["file"]).read_bytes() == picture
-    assert manifest["entries"][0]["commit"] == "a" * 40
+    assert _read_fragment(root, slot["id"])["commit"] == "a" * 40
 
 
 def test_a_run_from_another_commit_is_refused(
@@ -220,20 +227,16 @@ def _git_root(tmp_path: Path) -> Path:
         root / contract.STORE_ASSETS_RELPATH,
         {"assets": [{"channel": "app-store-iphone-ru", "sha256": "b" * 64}]},
     )
-    ss.write_json(
-        root / ss.MANIFEST_RELPATH,
-        {
-            "schema": 1,
-            "entries": [
-                {
-                    "id": slot["id"],
-                    "capturedAt": "2026-12-07T00:00:00Z",
-                    "commit": "a" * 40,
-                }
-                for slot in slots
-            ],
-        },
-    )
+    for slot in slots:
+        _write_fragment(
+            root,
+            slot["id"],
+            {
+                "id": slot["id"],
+                "capturedAt": "2026-12-07T00:00:00Z",
+                "commit": "a" * 40,
+            },
+        )
     ss.prepare(root, None)
     git = lambda *args: subprocess.run(  # noqa: E731
         ["git", "-C", str(root), *args], check=True, capture_output=True
@@ -267,7 +270,7 @@ def test_prepare_with_proof_restores_unchanged_frames_from_the_base(
     root = _git_root(tmp_path)
     frame_a = "one--one--mobile--ru-RU"
     frame_b = "two--two--mobile--ru-RU"
-    baseline = ss.read_json(root / ss.MANIFEST_RELPATH)
+    baseline = ss.read_manifest_entries(root)
     base_bytes = (root / ss.STORE_DIR / "app-store/one--ru.png").read_bytes()
     changed = _png(400, 900)
     run_dir = tmp_path / "run"
@@ -310,28 +313,25 @@ def test_prepare_with_proof_restores_unchanged_frames_from_the_base(
     assert ss.prepare_with_proof(root, [run_dir], "proof.json", "HEAD") == 0
     assert (root / ss.STORE_DIR / "app-store/one--ru.png").read_bytes() == base_bytes
     assert (root / ss.STORE_DIR / "app-store/two--ru.png").read_bytes() == changed
-    current = ss.read_json(root / ss.MANIFEST_RELPATH)
-    assert current["entries"][0] == baseline["entries"][0]
-    assert current["entries"][1]["commit"] == "c" * 40
-    assert current["generatedAt"] == baseline["generatedAt"]
-    assert current["source"] == baseline["source"]
+    assert not (root / ss.MANIFEST_RELPATH).exists()
+    current = ss.read_manifest_entries(root)
+    assert current["app-store/one"] == baseline["app-store/one"]
+    assert current["app-store/two"]["commit"] == "c" * 40
 
 
 def test_a_malformed_commit_is_found(tmp_path: Path) -> None:
-    root, _, _ = _fixture(tmp_path)
-    path = root / ss.MANIFEST_RELPATH
-    manifest = ss.read_json(path)
-    manifest["entries"][0]["commit"] = "short"
-    ss.write_json(path, manifest)
+    root, slot, _ = _fixture(tmp_path)
+    entry = _read_fragment(root, slot["id"])
+    entry["commit"] = "short"
+    _write_fragment(root, slot["id"], entry)
     assert any("malformed capture commit" in issue for issue in ss.validate(root))
 
 
 def test_a_commit_outside_the_frame_stamp_is_found(tmp_path: Path) -> None:
     root, slot, _ = _fixture(tmp_path)
-    path = root / ss.MANIFEST_RELPATH
-    manifest = ss.read_json(path)
-    manifest["entries"][0]["commit"] = "f" * 40
-    ss.write_json(path, manifest)
+    entry = _read_fragment(root, slot["id"])
+    entry["commit"] = "f" * 40
+    _write_fragment(root, slot["id"], entry)
     assert any(
         "capture commit differs from the documentation frame stamp" in issue
         for issue in ss.validate(root)
@@ -382,50 +382,27 @@ def test_unknown_channel_is_found(tmp_path: Path) -> None:
     assert any("unknown registry channel" in issue for issue in ss.validate(root))
 
 
-@pytest.mark.parametrize(
-    ("changed", "expected"),
-    [
-        ([], []),
-        (["docs/media/README.md"], []),
-        (["origa_ui/src/pages/home.rs"], []),
-        (["origa_ui/locales/ru.json"], []),
-        (["origa_ui/input.css"], []),
-        (["origa_ui/public/logo-32.png"], []),
-        (["origa_ui/build.rs"], []),
-        (["origa_ui/public/fonts/origa.woff2"], []),
-        (["origa_ui/tests/some_test.rs"], []),
-        (["origa_ui/AGENTS.md"], []),
-        (["origa_ui/build_config.rs"], []),
-        (["origa_ui/.stylelintrc.json"], []),
-        (["origa_ui/.gitignore"], []),
-        (
-            ["origa_ui/src/pages/home.rs", ss.MANIFEST_RELPATH],
-            ["manifest changed without refreshed store frames"],
-        ),
-        (
-            ["docs/store-screenshots/app-store/one--ru.png"],
-            ["store frames changed without a refreshed manifest"],
-        ),
-        (
-            [ss.MANIFEST_RELPATH],
-            ["manifest changed without refreshed store frames"],
-        ),
-        ([contract.CATALOG_RELPATH], []),
-        (
-            ["docs/store-screenshots/proofs/issue-2182.json"],
-            [],
-        ),
-        (
-            [
-                ss.MANIFEST_RELPATH,
-                "docs/store-screenshots/app-store/one--ru.png",
-            ],
-            [],
-        ),
-    ],
-)
-def test_pr_gate_decision_table(changed: list[str], expected: list[str]) -> None:
-    assert ss.gate_issues(changed) == expected
+def test_gate_issues_clean_on_a_synced_tree(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    assert ss.gate_issues(root, "HEAD") == []
+
+
+def test_gate_issues_flags_a_fragment_without_a_frame(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    entry = _read_fragment(root, "app-store/one")
+    entry["capturedAt"] = "2026-12-11T00:00:00Z"
+    _write_fragment(root, "app-store/one", entry)
+    assert ss.gate_issues(root, "HEAD") == [
+        "slot app-store/one: manifest fragment changed without a refreshed frame"
+    ]
+
+
+def test_gate_issues_flags_a_frame_without_a_fragment(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    (root / ss.STORE_DIR / "app-store/one--ru.png").write_bytes(_png(500, 900))
+    assert ss.gate_issues(root, "HEAD") == [
+        "slot app-store/one: store frame changed without a refreshed fragment"
+    ]
 
 
 def _commit_all(root: Path, message: str) -> str:
@@ -445,6 +422,22 @@ def _commit_all(root: Path, message: str) -> str:
     ).stdout.strip()
 
 
+def _base_frame_digest(root: Path, base_commit: str, key: str) -> str:
+    """Pixel digest of the frame at `base_commit`, as a real capture writes."""
+    from _store_screenshots_git import git_show_bytes, object_present
+    from _store_screenshots_png import EMPTY_DIGEST, pixel_digest_bytes
+
+    if not object_present(root, base_commit):
+        return EMPTY_DIGEST
+    relpath = contract.frame_relpath(root, key)
+    data = git_show_bytes(root, base_commit, relpath)
+    if data is None:
+        data = git_show_bytes(
+            root, base_commit, f"docs/ui-screenshots/images/{Path(relpath).name}"
+        )
+    return pixel_digest_bytes(data) if data is not None else EMPTY_DIGEST
+
+
 def _write_proof(
     root: Path,
     base_commit: str,
@@ -452,18 +445,30 @@ def _write_proof(
     scope: str = "partial",
     suffix: int | None = None,
 ) -> str:
+    """Write a schema 2 proof (the only shape a touched proof may take)."""
     from _store_screenshots_proof import proof_relpath
 
     relpath = proof_relpath(2182, suffix)
+    frames = {
+        key: {
+            "changed": verdict["changed"],
+            "pixelDigest": verdict["pixelDigest"],
+            "basePixelDigest": verdict.get(
+                "basePixelDigest", _base_frame_digest(root, base_commit, key)
+            ),
+            "captureCommit": verdict.get("captureCommit", "c" * 40),
+            "baseCommit": verdict.get("baseCommit", base_commit),
+            "capturedAt": verdict.get("capturedAt", "2026-12-09T00:00:00Z"),
+        }
+        for key, verdict in verdicts.items()
+    }
     ss.write_json(
         root / relpath,
         {
-            "schema": 1,
+            "schema": 2,
             "scope": scope,
-            "captureCommit": "c" * 40,
-            "baseCommit": base_commit,
             "capturedAt": "2026-12-09T00:00:00Z",
-            "frames": verdicts,
+            "frames": frames,
         },
     )
     return relpath
@@ -572,7 +577,9 @@ def test_an_unverified_changed_slot_is_red(tmp_path: Path) -> None:
     relpath = _write_proof(root, base, {})
     _commit_all(root, "partial proof")
     (root / ss.STORE_DIR / "app-store/one--ru.png").write_bytes(_png(500, 900))
-    issues = contract.proof_issues(root, "HEAD", [relpath, ss.MANIFEST_RELPATH], [])
+    issues = contract.proof_issues(
+        root, "HEAD", [relpath, contract.fragment_relpath("app-store/one")], []
+    )
     assert any("changed without a verdict" in issue for issue in issues)
 
 
@@ -698,14 +705,13 @@ def test_prepare_with_a_partial_proof_restores_slots_without_verdicts(
         capture_output=True,
         text=True,
     ).stdout.strip()
-    baseline = ss.read_json(root / ss.MANIFEST_RELPATH)
+    baseline = ss.read_manifest_entries(root)
     key = "one--one--mobile--ru-RU"
     relpath = _write_proof(
         root, base, {key: {"changed": False, "pixelDigest": "d" * 64}}
     )
     assert ss.prepare_with_proof(root, [], relpath, "HEAD") == 0
-    current = ss.read_json(root / ss.MANIFEST_RELPATH)
-    assert current["entries"] == baseline["entries"]
+    assert ss.read_manifest_entries(root) == baseline
     assert (root / ss.STORE_DIR / "app-store/one--ru.png").read_bytes() == (
         _frame_path(root, key)
     ).read_bytes()
@@ -759,8 +765,9 @@ def test_a_new_frame_without_a_base_file_is_allowed(
     target = root / ss.STORE_DIR / "app-store/new--ru.png"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(stamped)
-    manifest = ss.read_json(root / ss.MANIFEST_RELPATH)
-    manifest["entries"].append(
+    _write_fragment(
+        root,
+        "app-store/new",
         {
             "id": "app-store/new",
             "store": "app-store",
@@ -776,9 +783,8 @@ def test_a_new_frame_without_a_base_file_is_allowed(
             "proof": "stamped",
             "capturedAt": "2026-12-10T00:00:00Z",
             "commit": capture,
-        }
+        },
     )
-    ss.write_json(root / ss.MANIFEST_RELPATH, manifest)
     relpath = _write_proof(
         root,
         base,
@@ -835,12 +841,14 @@ def test_check_accepts_a_ui_pr_with_a_new_proof_after_an_old_one_is_deleted(
     new = _write_proof(root, base, verdicts, scope="full", suffix=2)
     proof_path = root / new
     proof = ss.read_json(proof_path)
-    proof["captureCommit"] = subprocess.run(
+    capture_head = subprocess.run(
         ["git", "-C", str(root), "rev-parse", "HEAD"],
         check=True,
         capture_output=True,
         text=True,
     ).stdout.strip()
+    for verdict in proof["frames"].values():
+        verdict["captureCommit"] = capture_head
     ss.write_json(proof_path, proof)
     _commit_all(root, "proof")
     assert ss.check(root, base) == []
@@ -889,8 +897,7 @@ def test_the_changed_frame_block_is_checked(
     image = _frame_path(root, key)
     image.parent.mkdir(parents=True, exist_ok=True)
     image.write_bytes(stamped)
-    manifest = ss.read_json(root / ss.MANIFEST_RELPATH)
-    entry = manifest["entries"][0]
+    entry = _read_fragment(root, "app-store/one")
     entry.update(
         {
             "commit": capture,
@@ -900,7 +907,7 @@ def test_the_changed_frame_block_is_checked(
             "height": 900,
         }
     )
-    ss.write_json(root / ss.MANIFEST_RELPATH, manifest)
+    _write_fragment(root, "app-store/one", entry)
     relpath = _write_proof(
         root,
         base,
@@ -921,14 +928,14 @@ def test_the_changed_frame_block_is_checked(
         for issue in contract.proof_issues(root, "HEAD", [relpath], [])
     )
     image.write_bytes(stamped)
-    manifest["entries"][0]["commit"] = "e" * 40
-    ss.write_json(root / ss.MANIFEST_RELPATH, manifest)
+    entry["commit"] = "e" * 40
+    _write_fragment(root, "app-store/one", entry)
     assert any(
         "manifest entry" in issue
         for issue in contract.proof_issues(root, "HEAD", [relpath], [])
     )
-    manifest["entries"][0]["commit"] = capture
-    ss.write_json(root / ss.MANIFEST_RELPATH, manifest)
+    entry["commit"] = capture
+    _write_fragment(root, "app-store/one", entry)
     target.write_bytes(_png(502, 900))
     assert any(
         "pixelDigest" in issue
@@ -936,6 +943,425 @@ def test_the_changed_frame_block_is_checked(
     )
     target.write_bytes(stamped)
     assert contract.proof_issues(root, "HEAD", [relpath], []) == []
+
+
+def test_proof_reader_normalizes_schema1_and_accepts_schema2(
+    tmp_path: Path,
+) -> None:
+    from _store_screenshots_proof import read_proof_file
+
+    key = "one--one--mobile--ru-RU"
+    legacy = tmp_path / "legacy.json"
+    ss.write_json(
+        legacy,
+        {
+            "schema": 1,
+            "scope": "full",
+            "captureCommit": "c" * 40,
+            "baseCommit": "b" * 40,
+            "capturedAt": "2026-12-10T00:00:00Z",
+            "frames": {key: {"changed": True, "pixelDigest": "d" * 64}},
+        },
+    )
+    normalized = read_proof_file(legacy)
+    assert normalized is not None and normalized["schema"] == 2
+    verdict = normalized["frames"][key]
+    assert verdict["captureCommit"] == "c" * 40
+    assert verdict["baseCommit"] == "b" * 40
+    assert verdict["basePixelDigest"] is None
+
+    modern = tmp_path / "modern.json"
+    ss.write_json(
+        modern,
+        {
+            "schema": 2,
+            "scope": "partial",
+            "capturedAt": "2026-12-11T00:00:00Z",
+            "frames": {
+                key: {
+                    "changed": False,
+                    "pixelDigest": "d" * 64,
+                    "basePixelDigest": "e" * 64,
+                    "captureCommit": "c" * 40,
+                    "baseCommit": "b" * 40,
+                    "capturedAt": "2026-12-11T00:00:00Z",
+                }
+            },
+        },
+    )
+    read_back = read_proof_file(modern)
+    assert read_back is not None
+    assert read_back["frames"][key]["basePixelDigest"] == "e" * 64
+
+
+def test_a_restamp_on_master_does_not_kill_a_changed_verdict(
+    tmp_path: Path,
+) -> None:
+    """Per-frame pin (task #2834): master restamping a frame (same pixels,
+    new stamp) must not read as 'base moved'; a pixel change must."""
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    key = "one--one--mobile--ru-RU"
+    capture = "c" * 40
+    png = _png(500, 900)
+    stamped = _stamped(png, capture, "one")
+    target = root / ss.STORE_DIR / "app-store/one--ru.png"
+    target.write_bytes(stamped)
+    _frame_path(root, key).write_bytes(stamped)
+    entry = _read_fragment(root, "app-store/one")
+    entry.update(
+        {
+            "commit": capture,
+            "sha256": hashlib.sha256(stamped).hexdigest(),
+            "bytes": len(stamped),
+            "width": 500,
+            "height": 900,
+        }
+    )
+    _write_fragment(root, "app-store/one", entry)
+    relpath = _write_proof(
+        root,
+        base,
+        {key: {"changed": True, "pixelDigest": hashlib.sha256(png).hexdigest()}},
+        scope="partial",
+    )
+    assert contract.proof_issues(root, "HEAD", [relpath], []) == []
+    _commit_all(root, "capture")
+
+    git = lambda *args: subprocess.run(  # noqa: E731
+        ["git", "-C", str(root), *args], check=True, capture_output=True
+    )
+    # Master restamps the OLD pixels under a new commit stamp: bytes move,
+    # pixels do not, and the per-frame verdict must survive.
+    git("checkout", "-q", "-b", "restamped", base)
+    _write_frame(root, key, _png(390, 844), "e" * 40, "one")
+    assert ss.prepare(root, None) == 0
+    _commit_all(root, "master restamp")
+    git("checkout", "-q", "master")
+    issues = contract.proof_issues(root, "restamped", [relpath], [])
+    assert not any("base moved" in issue for issue in issues)
+
+    # Master actually moves the pixels: the verdict is left behind.
+    git("checkout", "-q", "-b", "pixelmoved", base)
+    _write_frame(root, key, _png(501, 900), "e" * 40, "one")
+    assert ss.prepare(root, None) == 0
+    _commit_all(root, "master pixel move")
+    git("checkout", "-q", "master")
+    issues = contract.proof_issues(root, "pixelmoved", [relpath], [])
+    assert any("base moved for changed frame" in issue for issue in issues)
+
+
+def test_schema2_file_base_digest_drives_the_gate(tmp_path: Path) -> None:
+    """The file-carried `basePixelDigest` is load-bearing (review pin):
+    ignoring it in `_verdict_base_digest` would leave this green."""
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    key = "one--one--mobile--ru-RU"
+    capture = "c" * 40
+    png = _png(500, 900)
+    stamped = _stamped(png, capture, "one")
+    target = root / ss.STORE_DIR / "app-store/one--ru.png"
+    target.write_bytes(stamped)
+    image = _frame_path(root, key)
+    image.parent.mkdir(parents=True, exist_ok=True)
+    image.write_bytes(stamped)
+    entry = _read_fragment(root, "app-store/one")
+    entry.update(
+        {
+            "commit": capture,
+            "sha256": hashlib.sha256(stamped).hexdigest(),
+            "bytes": len(stamped),
+            "width": 500,
+            "height": 900,
+        }
+    )
+    _write_fragment(root, "app-store/one", entry)
+    relpath = _write_proof(
+        root,
+        base,
+        {key: {"changed": True, "pixelDigest": hashlib.sha256(png).hexdigest()}},
+        scope="partial",
+    )
+    assert contract.proof_issues(root, "HEAD", [relpath], []) == []
+    proof = ss.read_json(root / relpath)
+    proof["frames"][key]["basePixelDigest"] = "e" * 64
+    ss.write_json(root / relpath, proof)
+    assert any(
+        "base moved for changed frame" in issue
+        for issue in contract.proof_issues(root, "HEAD", [relpath], [])
+    )
+
+
+def _slotless_proof_tree(tmp_path: Path) -> tuple[Path, str, str, str]:
+    root = _git_root(tmp_path)
+    _extra_frame(root)
+    base = _commit_all(root, "add slotless frame")
+    key = "extra--extra--desktop--ru-RU"
+    verdicts = {
+        frame: {"changed": False, "pixelDigest": "d" * 64}
+        for frame in ("one--one--mobile--ru-RU", "two--two--mobile--ru-RU")
+    }
+    verdicts[key] = {
+        "changed": False,
+        "pixelDigest": hashlib.sha256(_png(1280, 800)).hexdigest(),
+    }
+    relpath = _write_proof(root, base, verdicts, scope="full")
+    _commit_all(root, "proof")
+    return root, base, relpath, key
+
+
+def test_branch_restamp_of_an_unchanged_slotless_frame_is_red(
+    tmp_path: Path,
+) -> None:
+    """US-17 pin: the byte tolerance is for a master restamp only — a
+    branch restamping an unchanged frame (same pixels, new stamp) is a
+    finding, exactly as the pre-API gate judged it."""
+    root, base, relpath, key = _slotless_proof_tree(tmp_path)
+    _write_frame(root, key, _png(1280, 800), "e" * 40, "extra")
+    issues = contract.proof_issues(root, base, [relpath], [])
+    assert any(f"frame {key}" in issue and "differs from" in issue for issue in issues)
+
+    # The same restamp performed by master (branch keeps the old bytes)
+    # is tolerated: pixels never left the verdict behind.
+    _write_frame(root, key, _png(1280, 800), "a" * 40, "extra")
+    git = lambda *args: subprocess.run(  # noqa: E731
+        ["git", "-C", str(root), *args], check=True, capture_output=True
+    )
+    git("checkout", "-q", "-b", "restamped", base)
+    _write_frame(root, key, _png(1280, 800), "e" * 40, "extra")
+    _commit_all(root, "master restamp")
+    git("checkout", "-q", "master")
+    issues = contract.proof_issues(root, "restamped", [relpath], [])
+    assert not any(f"frame {key}" in issue for issue in issues)
+
+
+def test_a_touched_schema1_proof_is_red(tmp_path: Path) -> None:
+    """Transition pin: a schema 1 proof may anchor only while untouched;
+    a PR that changes its proof file must bring schema 2."""
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    key = "one--one--mobile--ru-RU"
+    relpath = "docs/store-screenshots/proofs/issue-2182.json"
+    ss.write_json(
+        root / relpath,
+        {
+            "schema": 1,
+            "scope": "partial",
+            "captureCommit": "c" * 40,
+            "baseCommit": base,
+            "capturedAt": "2026-12-09T00:00:00Z",
+            "frames": {key: {"changed": False, "pixelDigest": "d" * 64}},
+        },
+    )
+    _commit_all(root, "legacy proof")
+    issues = contract.proof_issues(root, base, [relpath], [])
+    assert any("schema 1" in issue for issue in issues)
+    # Against a base that already carries the file, it is an anchor again.
+    issues = contract.proof_issues(root, "HEAD", [relpath], [])
+    assert not any("schema 1" in issue for issue in issues)
+    # The main transition case: the schema 1 proof already sits in the
+    # base and the branch modifies it — still red, not only for new files.
+    carried_base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    proof = ss.read_json(root / relpath)
+    proof["frames"][key]["pixelDigest"] = "f" * 64
+    ss.write_json(root / relpath, proof)
+    _commit_all(root, "modify legacy proof")
+    issues = contract.proof_issues(root, carried_base, [relpath], [])
+    assert any("schema 1" in issue for issue in issues)
+
+
+def test_one_verdict_captured_at_its_base_is_red(tmp_path: Path) -> None:
+    """Per-frame scope pin: a single verdict with captureCommit equal to
+    its baseCommit is a finding even inside a mixed proof."""
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    key = "one--one--mobile--ru-RU"
+    other_key = "two--two--mobile--ru-RU"
+    relpath = _write_proof(
+        root,
+        base,
+        {
+            key: {"changed": False, "pixelDigest": "d" * 64},
+            other_key: {"changed": False, "pixelDigest": "d" * 64},
+        },
+    )
+    proof = ss.read_json(root / relpath)
+    proof["frames"][key]["captureCommit"] = base
+    ss.write_json(root / relpath, proof)
+    _commit_all(root, "proof")
+    issues = contract.proof_issues(root, "HEAD", [relpath], [])
+    assert any("no new capture" in issue for issue in issues)
+
+
+def test_slot_anchor_orders_by_frame_verdicts(tmp_path: Path) -> None:
+    """Anchor pin: ordering reads the per-frame verdict fields, not any
+    top-level proof fields (a normalized proof has none)."""
+    root, _ = _repro_root(tmp_path)
+    head = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    _write_files(root, {"docs/note.txt": "x\n"})
+    other = _commit_all(root, "note")
+    frame = "one--one--mobile--ru-RU"
+
+    def verdict(captured_at: str, commit: str) -> dict:
+        return {
+            "changed": False,
+            "pixelDigest": "d" * 64,
+            "basePixelDigest": "e" * 64,
+            "captureCommit": commit,
+            "baseCommit": commit,
+            "capturedAt": captured_at,
+        }
+
+    proofs = [
+        (
+            "docs/store-screenshots/proofs/a.json",
+            {"frames": {frame: verdict("2026-12-13T00:00:00Z", other)}},
+        ),
+        (
+            "docs/store-screenshots/proofs/b.json",
+            {"frames": {frame: verdict("2026-12-14T00:00:00Z", head)}},
+        ),
+    ]
+    assert contract.slot_anchor(root, frame, "", proofs) == head
+
+
+def test_master_pixel_move_of_an_unchanged_slot_is_base_moved(
+    tmp_path: Path,
+) -> None:
+    """Tolerance pin: the `not pixels_moved` guard is load-bearing — when
+    master changed the pixels of an unchanged slot, a differing branch
+    carrier reads 'base moved', never the restamp tolerance."""
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    key = "one--one--mobile--ru-RU"
+    relpath = _write_proof(
+        root,
+        base,
+        {
+            key: {
+                "changed": False,
+                "pixelDigest": hashlib.sha256(_png(390, 844)).hexdigest(),
+            }
+        },
+        scope="partial",
+    )
+    _commit_all(root, "proof")
+    git = lambda *args: subprocess.run(  # noqa: E731
+        ["git", "-C", str(root), *args], check=True, capture_output=True
+    )
+    git("checkout", "-q", "-b", "pixelmoved", base)
+    _write_frame(root, key, _png(500, 900), "e" * 40, "one")
+    assert ss.prepare(root, None) == 0
+    _commit_all(root, "master pixel move")
+    git("checkout", "-q", "master")
+    # Branch carrier: old pixels under a new stamp (differs from the base
+    # bytes, pixel-equal to the verdict).
+    _write_frame(root, key, _png(390, 844), "e" * 40, "one")
+    (root / ss.STORE_DIR / "app-store/one--ru.png").write_bytes(
+        _frame_path(root, key).read_bytes()
+    )
+    issues = contract.proof_issues(root, "pixelmoved", [relpath], [])
+    assert any(f"base moved for frame {key}" in issue for issue in issues)
+
+
+def test_branch_restamp_of_an_unchanged_slot_is_red(tmp_path: Path) -> None:
+    """Slot mirror of the slotless pin (review round 3): the
+    `_master_restamped` condition at the `_unchanged_slot_issues` call
+    site is load-bearing — replacing it with True lets a branch restamp
+    of an unchanged slot pass the gate silently."""
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    key = "one--one--mobile--ru-RU"
+    relpath = _write_proof(
+        root,
+        base,
+        {
+            key: {
+                "changed": False,
+                "pixelDigest": hashlib.sha256(_png(390, 844)).hexdigest(),
+            }
+        },
+        scope="partial",
+    )
+    _commit_all(root, "proof")
+    # Branch restamps both carriers of the unchanged slot: same pixels,
+    # new stamp; master never touched the frame.
+    _write_frame(root, key, _png(390, 844), "e" * 40, "one")
+    (root / ss.STORE_DIR / "app-store/one--ru.png").write_bytes(
+        _frame_path(root, key).read_bytes()
+    )
+    issues = contract.proof_issues(root, "HEAD", [relpath], [])
+    assert any("app-store/one" in issue and "differs from" in issue for issue in issues)
+
+
+def test_prepare_tracked_changed_frame_takes_captured_at_from_verdict(
+    tmp_path: Path,
+) -> None:
+    """capturedAt pin: a changed frame taken from the tracked doc PNG
+    (no run) records the verdict's capture time, not the base entry's."""
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    key = "one--one--mobile--ru-RU"
+    capture = "c" * 40
+    png = _png(500, 900)
+    stamped = _stamped(png, capture, "one")
+    (root / ss.STORE_DIR / "app-store/one--ru.png").write_bytes(stamped)
+    _frame_path(root, key).write_bytes(stamped)
+    relpath = _write_proof(
+        root,
+        base,
+        {key: {"changed": True, "pixelDigest": hashlib.sha256(png).hexdigest()}},
+        scope="partial",
+    )
+    assert ss.prepare_with_proof(root, [], relpath, "HEAD") == 0
+    assert _read_fragment(root, "app-store/one")["capturedAt"] == (
+        "2026-12-09T00:00:00Z"
+    )
 
 
 def test_invalid_proof_scope_is_a_loud_error(tmp_path: Path) -> None:
@@ -1029,7 +1455,11 @@ def test_a_changed_documentation_frame_of_an_unchanged_slot_is_red(
 
 def test_an_unknown_proof_base_commit_is_a_named_error(tmp_path: Path) -> None:
     root = _git_root(tmp_path)
-    relpath = _write_proof(root, "b" * 40, {})
+    relpath = _write_proof(
+        root,
+        "b" * 40,
+        {"one--one--mobile--ru-RU": {"changed": False, "pixelDigest": "d" * 64}},
+    )
     with pytest.raises(ValueError, match="not in this checkout"):
         contract.proof_issues(root, "HEAD", [relpath], [])
 
@@ -1066,9 +1496,9 @@ def test_a_changed_manifest_entry_of_an_unchanged_frame_is_red(
         scope="full",
     )
     _commit_all(root, "proof")
-    manifest = ss.read_json(root / ss.MANIFEST_RELPATH)
-    manifest["entries"][0]["capturedAt"] = "2026-12-11T00:00:00Z"
-    ss.write_json(root / ss.MANIFEST_RELPATH, manifest)
+    entry = _read_fragment(root, "app-store/one")
+    entry["capturedAt"] = "2026-12-11T00:00:00Z"
+    _write_fragment(root, "app-store/one", entry)
     issues = contract.proof_issues(root, "HEAD", [relpath], [])
     assert any("unchanged manifest entry" in issue for issue in issues)
 
@@ -1657,3 +2087,202 @@ def test_same_as_base_reads_the_legacy_images_path(tmp_path: Path) -> None:
     assert contract._same_as_base(root, base, relpath, moved)
     moved.write_bytes(_png(390, 900))
     assert not contract._same_as_base(root, base, relpath, moved)
+
+
+def test_fragment_extra_field_is_a_loud_validation_error(tmp_path: Path) -> None:
+    """Strict fragment schema (task #2834): a drifted field set is loud."""
+    root, slot, _ = _fixture(tmp_path)
+    entry = _read_fragment(root, slot["id"])
+    entry["extra"] = "x"
+    _write_fragment(root, slot["id"], entry)
+    assert any(
+        "manifest fragment fields drifted" in issue for issue in ss.validate(root)
+    )
+
+
+def test_legacy_manifest_in_the_tree_is_a_validation_error(tmp_path: Path) -> None:
+    """Per-slot fragments replace the single manifest; its presence is stale."""
+    root, _, _ = _fixture(tmp_path)
+    ss.write_json(root / contract.MANIFEST_RELPATH, {"schema": 1, "entries": []})
+    assert any("legacy manifest present" in issue for issue in ss.validate(root))
+
+
+def _legacy_manifest_base(root: Path) -> tuple[str, dict[str, dict]]:
+    """Rewrites the fragments of ``root`` as a pre-PR1 single manifest."""
+    entries = ss.read_manifest_entries(root)
+    for path in (root / contract.MANIFEST_DIR).glob("*/*.json"):
+        path.unlink()
+    ss.write_json(
+        root / contract.MANIFEST_RELPATH,
+        {
+            "schema": 1,
+            "generatedAt": "2026-12-01T00:00:00Z",
+            "source": "repo-baseline",
+            "label": "legacy",
+            "entries": [entries[slot_id] for slot_id in sorted(entries)],
+        },
+    )
+    return _commit_all(root, "legacy manifest base"), entries
+
+
+def test_gate_accepts_the_migration_from_a_legacy_base_manifest(
+    tmp_path: Path,
+) -> None:
+    """Transition window: base has the single manifest.json, the branch the
+    per-slot fragments; per-slot gate compares equal entries and passes."""
+    root = _git_root(tmp_path)
+    legacy_base, entries = _legacy_manifest_base(root)
+    assert ss.base_manifest_entries(root, legacy_base) == entries
+    (root / contract.MANIFEST_RELPATH).unlink()
+    for slot_id, entry in entries.items():
+        _write_fragment(root, slot_id, entry)
+    _commit_all(root, "fragments")
+    assert ss.validate(root) == []
+    assert ss.gate_issues(root, legacy_base) == []
+
+
+def test_prepare_with_proof_reads_a_legacy_base_manifest(tmp_path: Path) -> None:
+    """The dual base reader serves prepare --proof on a pre-PR1 base."""
+    root = _git_root(tmp_path)
+    legacy_base, entries = _legacy_manifest_base(root)
+    relpath = "docs/store-screenshots/proofs/issue-2834.json"
+    ss.write_json(
+        root / relpath,
+        {
+            "schema": 2,
+            "scope": "partial",
+            "capturedAt": "2026-12-09T00:00:00Z",
+            "frames": {},
+        },
+    )
+    assert ss.prepare_with_proof(root, [], relpath, legacy_base) == 0
+    assert not (root / contract.MANIFEST_RELPATH).exists()
+    assert ss.read_manifest_entries(root) == entries
+    assert ss.validate(root) == []
+
+
+def test_schema2_proof_without_captured_at_is_invalid(tmp_path: Path) -> None:
+    """Schema 2 requires the top-level `capturedAt`, as the TS reader does."""
+    from _store_screenshots_proof import read_proof_file
+
+    path = tmp_path / "proof.json"
+    ss.write_json(
+        path,
+        {
+            "schema": 2,
+            "scope": "partial",
+            "frames": {
+                "one--one--mobile--ru-RU": {
+                    "changed": False,
+                    "pixelDigest": "d" * 64,
+                    "basePixelDigest": "e" * 64,
+                    "captureCommit": "c" * 40,
+                    "baseCommit": "b" * 40,
+                    "capturedAt": "2026-12-09T00:00:00Z",
+                }
+            },
+        },
+    )
+    with pytest.raises(ValueError, match="invalid proof"):
+        read_proof_file(path)
+
+
+def _updated_slot_branch(
+    root: Path,
+    branch: str,
+    slot_id: str,
+    frame: str,
+    screen: str,
+    png: bytes,
+    proof_suffix: int,
+) -> None:
+    """Branches off master, updates one slot through prepare_with_proof."""
+    git = lambda *args: subprocess.run(  # noqa: E731
+        ["git", "-C", str(root), *args], check=True, capture_output=True
+    )
+    base = git("rev-parse", "master").stdout.decode().strip()
+    git("checkout", "-q", "-b", branch, "master")
+    git("commit", "-q", "--allow-empty", "-m", f"anchor {branch}")
+    anchor = git("rev-parse", "HEAD").stdout.decode().strip()
+    _write_frame(root, frame, png, anchor, screen)
+    relpath = _write_proof(
+        root,
+        base,
+        {
+            frame: {
+                "changed": True,
+                "pixelDigest": hashlib.sha256(png).hexdigest(),
+                "captureCommit": anchor,
+            }
+        },
+        scope="partial",
+        suffix=proof_suffix,
+    )
+    assert ss.prepare_with_proof(root, [], relpath, "master") == 0
+    assert _read_fragment(root, slot_id)["commit"] == anchor
+    _commit_all(root, f"{branch} updates {slot_id}")
+    assert ss.gate_issues(root, "master") == []
+    assert ss.check(root, "master") == []
+
+
+def test_updated_slot_is_green_and_two_branches_merge_cleanly(
+    tmp_path: Path,
+) -> None:
+    """Green half of the per-slot gate (task #2834): a slot whose fragment
+    and store frame move together passes gate_issues/check, and two branches
+    updating different slots merge without a conflict and stay green."""
+    root = _git_root(tmp_path)
+    git = lambda *args: subprocess.run(  # noqa: E731
+        ["git", "-C", str(root), *args], check=True, capture_output=True
+    )
+    _updated_slot_branch(
+        root,
+        "branch-a",
+        "app-store/one",
+        "one--one--mobile--ru-RU",
+        "one",
+        _png(500, 900),
+        1,
+    )
+    _updated_slot_branch(
+        root,
+        "branch-b",
+        "app-store/two",
+        "two--two--mobile--ru-RU",
+        "two",
+        _png(501, 900),
+        2,
+    )
+    git("checkout", "-q", "master")
+    git("merge", "--no-ff", "--no-edit", "branch-a")
+    git("checkout", "-q", "branch-b")
+    git("merge", "--no-ff", "--no-edit", "master")
+    assert git("status", "--porcelain").stdout.decode() == ""
+    assert ss.gate_issues(root, "master") == []
+    assert ss.check(root, "master") == []
+
+
+def test_schema2_verdict_without_captured_at_is_invalid(tmp_path: Path) -> None:
+    """Per-frame pin: a schema 2 verdict without its own `capturedAt`
+    is invalid even when the top level carries one."""
+    from _store_screenshots_proof import read_proof_file
+
+    path = tmp_path / "proof.json"
+    verdict = {
+        "changed": False,
+        "pixelDigest": "d" * 64,
+        "basePixelDigest": "e" * 64,
+        "captureCommit": "c" * 40,
+        "baseCommit": "b" * 40,
+    }
+    ss.write_json(
+        path,
+        {
+            "schema": 2,
+            "scope": "partial",
+            "capturedAt": "2026-12-09T00:00:00Z",
+            "frames": {"one--one--mobile--ru-RU": verdict},
+        },
+    )
+    with pytest.raises(ValueError, match="invalid proof frame"):
+        read_proof_file(path)

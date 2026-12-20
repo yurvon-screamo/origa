@@ -152,7 +152,14 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     "title": "Урок: ответ знакомства (грамматика)",
     "route": "/lesson",
     "locale": "ru-RU",
-    "preset": "acquaintance-hand"
+    "preset": "acquaintance-hand",
+    "lessonSeed": {
+      "seed": 1,
+      "acquaintance": {
+        "grammarCardId": "01JCAJMJK83RHY1KNMBDTKB7SY"
+      },
+      "note": "seed-only pin: seed 1 deals grammar card 01JCAJMJK83RHY1KNMBDTKB7SY first in presentation and training on both profiles (measured, #2844)"
+    }
   },
   "lesson-acquaintance-kanji": {
     "id": "lesson-acquaintance-kanji",

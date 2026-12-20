@@ -4,6 +4,7 @@ import { descriptors } from "../inventory.generated.ts";
 import {
   expectPinnedHand,
   pinnedLessonRoute,
+  requiredExpect,
   requiredPin,
   type LessonKind,
 } from "../pin.ts";
@@ -26,6 +27,7 @@ export const lessonExampleRecallScenario: ShotScenario = {
   ...descriptors["lesson-example-recall"],
   async run({ page }, sink) {
     const pin = requiredPin("lesson-example-recall");
+    const order = requiredExpect(pin, "lesson-example-recall");
     const seen: LessonKind[] = [];
     await page.goto(pinnedLessonRoute(pin));
     await page
@@ -83,6 +85,6 @@ export const lessonExampleRecallScenario: ShotScenario = {
     expect(questionShown, "the token-translated sentence must render").toBe(
       true,
     );
-    expectPinnedHand(seen, pin.expect);
+    expectPinnedHand(seen, order, "lesson-example-recall");
   },
 };

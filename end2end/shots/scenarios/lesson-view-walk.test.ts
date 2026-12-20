@@ -10,6 +10,10 @@ const PIN: LessonPin = {
   expect: { kind: "yesno", withinCards: 5 },
   note: "test pin",
 };
+const PIN_EXPECT: NonNullable<LessonPin["expect"]> = {
+  kind: "yesno",
+  withinCards: 5,
+};
 
 const ADVANCES = [
   "lesson-card-next-btn",
@@ -20,11 +24,12 @@ const ADVANCES = [
 function walk(
   hand: FakeHand,
   visit: (card: LessonKind | "complete") => readonly string[],
-  overrides: Partial<LessonPin["expect"]> = {},
+  overrides: Partial<NonNullable<LessonPin["expect"]>> = {},
 ): Promise<void> {
   return walkPinnedHand(
     asPage(hand),
-    { ...PIN, expect: { ...PIN.expect, ...overrides } },
+    "lesson-view-walk-test",
+    { ...PIN, expect: { ...PIN_EXPECT, ...overrides } },
     {
       goals: new Set(["hit"]),
       advances: ADVANCES,

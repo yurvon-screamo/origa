@@ -8,11 +8,12 @@ import { test, type TestContext } from "node:test";
 import { applySelectiveCapture } from "./capture-selective.ts";
 import {
   pixelDigest,
+  readProof,
   sha256Hex,
   stampProof,
   type ShotEntry,
 } from "./manifest.ts";
-import { readStoreProof, writeStoreProof } from "./proof.ts";
+import { readStoreProof } from "./proof.ts";
 import {
   documentationDir,
   dropPublishedLinksFromInventory,
@@ -74,14 +75,23 @@ test("a conflicting proof verdict is refused before any write", async () => {
     await writeFile(join(frameDir, `${key}.png`), baseline);
     git("add", "end2end");
     git("commit", "-q", "-m", "base");
-    await writeStoreProof(join(root, proofPath), {
-      schema: 1,
-      scope: "full",
-      captureCommit: CAPTURE,
-      baseCommit: git("rev-parse", "HEAD"),
-      capturedAt: "2026-12-10T00:00:00.000Z",
-      frames: { [key]: { changed: false, pixelDigest: "f".repeat(64) } },
+    // A legacy schema 1 file on disk: the reader normalizes it, then the
+    // conflicting incoming verdict from the same round (same base and
+    // capture commit) must be refused.
+    await mkdir(join(root, "docs/store-screenshots/proofs"), {
+      recursive: true,
     });
+    await writeFile(
+      join(root, proofPath),
+      `${JSON.stringify({
+        schema: 1,
+        scope: "full",
+        captureCommit: CAPTURE,
+        baseCommit: git("rev-parse", "HEAD"),
+        capturedAt: "2026-12-10T00:00:00.000Z",
+        frames: { [key]: { changed: false, pixelDigest: "f".repeat(64) } },
+      })}\n`,
+    );
     const file = join(out, "frame.png");
     await writeFile(
       file,
@@ -237,15 +247,261 @@ test("capture against a base rewrites only the changed frame and proof", async (
 
     const proof = await readStoreProof(join(root, proofPath));
     assert.equal(proof?.scope, "full");
-    assert.equal(proof?.baseCommit, baseCommit);
-    assert.equal(proof?.captureCommit, CAPTURE);
-    assert.deepEqual(proof?.frames, {
-      [key]: { changed: false, pixelDigest: pixelDigest(same) },
-      "home--changed--desktop--ru-RU": {
-        changed: true,
-        pixelDigest: pixelDigest(different),
-      },
+    assert.equal(proof?.schema, 2);
+    const sameVerdict = proof?.frames[key];
+    assert.equal(sameVerdict?.changed, false);
+    assert.equal(sameVerdict?.pixelDigest, pixelDigest(same));
+    assert.equal(sameVerdict?.basePixelDigest, pixelDigest(same));
+    assert.equal(sameVerdict?.captureCommit, CAPTURE);
+    assert.equal(sameVerdict?.baseCommit, baseCommit);
+    assert.equal(typeof sameVerdict?.capturedAt, "string");
+    const changedVerdict = proof?.frames["home--changed--desktop--ru-RU"];
+    assert.equal(changedVerdict?.changed, true);
+    assert.equal(changedVerdict?.pixelDigest, pixelDigest(different));
+    assert.equal(changedVerdict?.captureCommit, CAPTURE);
+    assert.equal(changedVerdict?.baseCommit, baseCommit);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await rm(out, { recursive: true, force: true });
+  }
+});
+
+function entryAt(
+  screen: string,
+  file: string,
+  commit: string,
+  width: number,
+): ShotEntry {
+  const png = stampProof(minimalPng(width, 1), {
+    schema: 1,
+    commit,
+    screen,
+  });
+  return {
+    ...entry(screen, file),
+    width,
+    sha256: sha256Hex(png),
+    commit,
+  };
+}
+
+test("a second capture round at a new commit on the same base updates the frame anchor", async () => {
+  // Regression pin (task #2834): a review-fix rerun moves captureCommit
+  // while the base stays put. The rewritten frame carries the new stamp,
+  // so the kept verdict must anchor at the new captureCommit too.
+  const root = await mkdtemp(join(tmpdir(), "selective-recommit-"));
+  const out = await mkdtemp(join(tmpdir(), "selective-recommit-run-"));
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", root, ...args], { encoding: "utf-8" }).trim();
+  try {
+    git("init", "-q", "-b", "master");
+    git("config", "user.name", "Capture Test");
+    git("config", "user.email", "capture@test.local");
+    const key = "home--changed--desktop--ru-RU";
+    const frameDir = join(
+      root,
+      "end2end/documentation/features/home/screenshots",
+    );
+    const proofPath = "docs/store-screenshots/proofs/issue-2834.json";
+    await mkdir(frameDir, { recursive: true });
+    await writeFile(join(frameDir, `${key}.png`), minimalPng(1, 1));
+    git("add", "end2end");
+    git("commit", "-q", "-m", "base");
+    const baseCommit = git("rev-parse", "HEAD");
+    const first = "a".repeat(40);
+    const second = "b".repeat(40);
+    const firstPng = stampProof(minimalPng(2, 1), {
+      schema: 1,
+      commit: first,
+      screen: "changed",
     });
+    const secondPng = stampProof(minimalPng(2, 1), {
+      schema: 1,
+      commit: second,
+      screen: "changed",
+    });
+    const firstFile = join(out, "first.png");
+    const secondFile = join(out, "second.png");
+    await writeFile(firstFile, firstPng);
+    await writeFile(secondFile, secondPng);
+
+    await applySelectiveCapture({
+      repoRoot: root,
+      baseRef: "HEAD",
+      baseCommit,
+      captureCommit: first,
+      proofPath,
+      scope: "partial",
+      entries: [entryAt("changed", firstFile, first, 2)],
+    });
+    await applySelectiveCapture({
+      repoRoot: root,
+      baseRef: "HEAD",
+      baseCommit,
+      captureCommit: second,
+      proofPath,
+      scope: "partial",
+      entries: [entryAt("changed", secondFile, second, 2)],
+    });
+
+    const proof = await readStoreProof(join(root, proofPath));
+    const verdict = proof?.frames[key];
+    assert.equal(verdict?.captureCommit, second);
+    const shot = await readFile(join(frameDir, `${key}.png`));
+    assert.equal(readProof(shot)?.commit, verdict?.captureCommit);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await rm(out, { recursive: true, force: true });
+  }
+});
+
+test("a capture round on a moved base replaces the older verdict for its frame", async () => {
+  const root = await mkdtemp(join(tmpdir(), "selective-moved-base-"));
+  const out = await mkdtemp(join(tmpdir(), "selective-moved-base-run-"));
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", root, ...args], { encoding: "utf-8" }).trim();
+  try {
+    git("init", "-q", "-b", "master");
+    git("config", "user.name", "Capture Test");
+    git("config", "user.email", "capture@test.local");
+    const key = "home--home--desktop--ru-RU";
+    const frameDir = join(
+      root,
+      "end2end/documentation/features/home/screenshots",
+    );
+    const proofPath = "docs/store-screenshots/proofs/issue-2834.json";
+    await mkdir(frameDir, { recursive: true });
+    await writeFile(join(frameDir, `${key}.png`), minimalPng(1, 1));
+    git("add", "end2end");
+    git("commit", "-q", "-m", "base");
+    const firstBase = git("rev-parse", "HEAD");
+    const first = "a".repeat(40);
+    const firstFile = join(out, "first.png");
+    await writeFile(
+      firstFile,
+      stampProof(minimalPng(1, 1), {
+        schema: 1,
+        commit: first,
+        screen: "home",
+      }),
+    );
+    await applySelectiveCapture({
+      repoRoot: root,
+      baseRef: "HEAD",
+      baseCommit: firstBase,
+      captureCommit: first,
+      proofPath,
+      scope: "partial",
+      entries: [entryAt("home", firstFile, first, 1)],
+    });
+
+    await writeFile(join(frameDir, `${key}.png`), minimalPng(2, 1));
+    git("add", "end2end");
+    git("commit", "-q", "-m", "master moved");
+    const secondBase = git("rev-parse", "HEAD");
+    const second = "b".repeat(40);
+    const secondPng = stampProof(minimalPng(3, 1), {
+      schema: 1,
+      commit: second,
+      screen: "home",
+    });
+    const secondFile = join(out, "second.png");
+    await writeFile(secondFile, secondPng);
+    await applySelectiveCapture({
+      repoRoot: root,
+      baseRef: "HEAD",
+      baseCommit: secondBase,
+      captureCommit: second,
+      proofPath,
+      scope: "partial",
+      entries: [entryAt("home", secondFile, second, 3)],
+    });
+
+    const proof = await readStoreProof(join(root, proofPath));
+    const verdict = proof?.frames[key];
+    assert.equal(proof?.schema, 2);
+    assert.equal(verdict?.baseCommit, secondBase);
+    assert.equal(verdict?.captureCommit, second);
+    assert.equal(verdict?.changed, true);
+    assert.equal(verdict?.pixelDigest, pixelDigest(secondPng));
+    assert.equal(verdict?.basePixelDigest, pixelDigest(minimalPng(2, 1)));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await rm(out, { recursive: true, force: true });
+  }
+});
+
+test("continuing a schema 1 proof resolves the base pixel digests from the tree", async () => {
+  const root = await mkdtemp(join(tmpdir(), "selective-legacy-proof-"));
+  const out = await mkdtemp(join(tmpdir(), "selective-legacy-proof-run-"));
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", root, ...args], { encoding: "utf-8" }).trim();
+  try {
+    git("init", "-q", "-b", "master");
+    git("config", "user.name", "Capture Test");
+    git("config", "user.email", "capture@test.local");
+    const key = "home--home--desktop--ru-RU";
+    const other = "home--other--desktop--ru-RU";
+    const frameDir = join(
+      root,
+      "end2end/documentation/features/home/screenshots",
+    );
+    const proofPath = "docs/store-screenshots/proofs/issue-2834.json";
+    await mkdir(frameDir, { recursive: true });
+    const homePng = minimalPng(1, 1);
+    const otherPng = minimalPng(1, 1);
+    await writeFile(join(frameDir, `${key}.png`), homePng);
+    await writeFile(join(frameDir, `${other}.png`), otherPng);
+    git("add", "end2end");
+    git("commit", "-q", "-m", "base");
+    const oldBase = git("rev-parse", "HEAD");
+    await mkdir(join(root, "docs/store-screenshots/proofs"), {
+      recursive: true,
+    });
+    await writeFile(
+      join(root, proofPath),
+      `${JSON.stringify({
+        schema: 1,
+        scope: "partial",
+        captureCommit: "0".repeat(40),
+        baseCommit: oldBase,
+        capturedAt: "2026-12-10T00:00:00.000Z",
+        frames: {
+          [key]: { changed: false, pixelDigest: pixelDigest(homePng) },
+          [other]: { changed: false, pixelDigest: pixelDigest(otherPng) },
+        },
+      })}\n`,
+    );
+    await writeFile(join(root, "note.txt"), "master moved\n");
+    git("add", "note.txt");
+    git("commit", "-q", "-m", "master moved");
+    const newBase = git("rev-parse", "HEAD");
+    const capture = "c".repeat(40);
+    const file = join(out, "frame.png");
+    await writeFile(
+      file,
+      stampProof(minimalPng(1, 1), {
+        schema: 1,
+        commit: capture,
+        screen: "home",
+      }),
+    );
+    await applySelectiveCapture({
+      repoRoot: root,
+      baseRef: "HEAD",
+      baseCommit: newBase,
+      captureCommit: capture,
+      proofPath,
+      scope: "partial",
+      entries: [entryAt("home", file, capture, 1)],
+    });
+
+    const proof = await readStoreProof(join(root, proofPath));
+    const kept = proof?.frames[other];
+    assert.equal(proof?.schema, 2);
+    assert.equal(kept?.baseCommit, oldBase);
+    assert.equal(kept?.basePixelDigest, pixelDigest(otherPng));
+    assert.notEqual(kept?.basePixelDigest, "");
   } finally {
     await rm(root, { recursive: true, force: true });
     await rm(out, { recursive: true, force: true });

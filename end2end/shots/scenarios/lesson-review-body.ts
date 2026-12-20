@@ -1,5 +1,5 @@
 import { descriptors } from "../inventory.generated.ts";
-import { pinnedLessonRoute, requiredPin } from "../pin.ts";
+import { pinnedLessonRoute, requiredExpect, requiredPin } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
 import { captureReviewBody } from "./review-body.ts";
 
@@ -35,7 +35,8 @@ export const lessonReviewBodyScenario: ShotScenario = {
       .catch(() => undefined);
 
     await captureReviewBody(page, sink, {
-      expect: pin.expect,
+      scenarioId: "lesson-review-body",
+      expect: requiredExpect(pin, "lesson-review-body"),
       goals: PIN_GOALS,
     });
   },

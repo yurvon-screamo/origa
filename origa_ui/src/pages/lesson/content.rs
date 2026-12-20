@@ -129,6 +129,13 @@ pub fn LessonContent() -> impl IntoView {
             current_card: RwSignal::new(None),
             showing_answer: RwSignal::new(false),
             audio_front: RwSignal::new(false),
+            acquaintance_randomizer: std::sync::Arc::new(std::sync::Mutex::new(
+                lesson_query
+                    .with_value(|query| super::lesson_seed::lesson_acquaintance_randomizer(query)),
+            )),
+            coin_randomizer: std::sync::Arc::new(std::sync::Mutex::new(
+                lesson_query.with_value(|query| super::lesson_seed::lesson_coin_randomizer(query)),
+            )),
         });
     }
 
@@ -196,6 +203,7 @@ pub fn LessonContent() -> impl IntoView {
         }
 
         let repo = repository.clone();
+        let acq_ctx_for_build = acq_ctx.clone();
         // Unscoped with disposed guards (NOT scoped): the ambient owner
         // here is the effect's RUN owner — scoping would cancel an
         // in-flight reload whenever the effect reruns (dictionary-loading
@@ -221,6 +229,17 @@ pub fn LessonContent() -> impl IntoView {
             // review_count while is_loading=true.
             lesson_state.set(LessonState::default());
 
+            // Поток знакомства этого запуска сборки живёт локально до
+            // подбора руки: execute держит его через свои await'ы, а
+            // блокировка носителя контекста через await пережила бы
+            // чужие блокировки. После подбора продвинутый поток одной
+            // установкой уходит в контекст — витки продолжат тот же
+            // стрим. Свежий экземпляр на каждый запуск эффекта: как
+            // уроковый рандомайзер ниже, вторая рука сессии получает
+            // тот же поток, что свежий вход с тем же seed.
+            let mut hand_randomizer = lesson_query
+                .with_value(|query| super::lesson_seed::lesson_acquaintance_randomizer(query));
+
             let jlpt_content = crate::loaders::get_jlpt_content();
 
             // Рука знакомства — только нормальный урок: спец-режим практики
@@ -238,7 +257,10 @@ pub fn LessonContent() -> impl IntoView {
                 (Vec::new(), None)
             } else {
                 let select_hand = SelectAcquaintanceHandUseCase::new(&repo);
-                match select_hand.execute(jlpt_content).await {
+                let hand_selection = select_hand
+                    .execute(jlpt_content, &mut hand_randomizer)
+                    .await;
+                match hand_selection {
                     Ok(Some(ids)) if !ids.is_empty() => match repo.get_current_user().await {
                         Ok(Some(user)) => (ids, Some(user)),
                         other => {
@@ -259,6 +281,13 @@ pub fn LessonContent() -> impl IntoView {
                     },
                 }
             };
+
+            // Продвинутый поток знакомства и свежий монетный — в контекст
+            // одной установкой до показа руки (см. выше про локальный поток).
+            acq_ctx_for_build.set_randomizers(
+                hand_randomizer,
+                lesson_query.with_value(|query| super::lesson_seed::lesson_coin_randomizer(query)),
+            );
 
             if !hand_order.is_empty() {
                 // Hand build reads native_language after the selection

@@ -159,8 +159,16 @@ function pinned(
   kind: LessonKind,
   withinCards = 6,
   goals: string[] = [],
-): { expect: { kind: LessonKind; withinCards: number }; goals: Set<string> } {
-  return { expect: { kind, withinCards }, goals: new Set(goals) };
+): {
+  scenarioId: string;
+  expect: { kind: LessonKind; withinCards: number };
+  goals: Set<string>;
+} {
+  return {
+    scenarioId: "review-body-test",
+    expect: { kind, withinCards },
+    goals: new Set(goals),
+  };
 }
 
 const el = (testid: string): FakeElement => ({ tag: "div", testid });
@@ -438,6 +446,7 @@ test("the walk stops early once the order and the goals are captured", async () 
   const sink = fakeSink();
 
   const kinds = await captureReviewBody(page as unknown as Page, sink, {
+    scenarioId: "review-body-test",
     expect: yesnoOrder,
     goals: normalGoal,
   });
@@ -454,6 +463,7 @@ test("a pinned walk does not stop on its goal before the order is in", async () 
   const sink = fakeSink();
 
   await captureReviewBody(page as unknown as Page, sink, {
+    scenarioId: "review-body-test",
     expect: yesnoOrder,
     goals: normalGoal,
   });
@@ -467,6 +477,7 @@ test("a pinned hand that never dealt the order fails as a drift, frames kept", a
 
   await assert.rejects(
     captureReviewBody(page as unknown as Page, sink, {
+      scenarioId: "review-body-test",
       expect: yesnoOrder,
       goals: normalGoal,
     }),
@@ -487,6 +498,7 @@ test("the order met on an early exit but a goal without its frame is a drift", a
 
   await assert.rejects(
     captureReviewBody(page as unknown as Page, sink, {
+      scenarioId: "review-body-test",
       expect: yesnoOrder,
       goals: normalGoal,
     }),
@@ -500,6 +512,7 @@ test("the order met inside the window passes even when the walk ends sooner", as
   const sink = fakeSink();
 
   await captureReviewBody(page as unknown as Page, sink, {
+    scenarioId: "review-body-test",
     expect: yesnoOrder,
     goals: new Set(),
   });
@@ -524,6 +537,7 @@ test("a quiz card without the listen player is detected as quiz", async () => {
 test("the scenario captures the order and the goal of its pin in one walk", async () => {
   const pin = lessonReviewBodyScenario.lessonSeed;
   assert.ok(pin, "lesson-review-body carries a lesson pin");
+  assert.ok(pin.expect, "lesson-review-body carries an expect order");
   const orderedScreen: FakeScreen =
     pin.expect.kind === "yesno"
       ? yesnoScreen

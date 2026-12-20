@@ -58,9 +58,17 @@ def strip_proof(data: bytes) -> bytes:
 
 def pixel_digest(path: Path) -> str:
     """Identity of the pixels: sha256 of the PNG without its proof chunk."""
+    return pixel_digest_bytes(path.read_bytes())
+
+
+def pixel_digest_bytes(data: bytes) -> str:
+    """Pixel identity of in-memory PNG bytes (sha256 without the proof chunk)."""
     digest = hashlib.sha256()
-    digest.update(strip_proof(path.read_bytes()))
+    digest.update(strip_proof(data))
     return digest.hexdigest()
+
+
+EMPTY_DIGEST: Final[str] = hashlib.sha256(b"").hexdigest()
 
 
 def read_proof(path: Path) -> dict | None:

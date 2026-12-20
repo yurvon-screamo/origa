@@ -111,3 +111,28 @@ test("lessonSeed inline table parses with its nested expect", () => {
   });
   assert.equal(serializeInventoryToml(parsed), text);
 });
+
+test("a seed-only pin parses with its acquaintance order and no expect", () => {
+  const text = MINIMAL.replace(
+    'feature = "home"\n\n[[states]]',
+    'feature = "home"\nlessonSeed = { seed = 5, acquaintance = { grammarCardId = "01JCAHGP8PDPMSG05VZE3S45EN" }, note = "seed only" }\n\n[[states]]',
+  );
+  const parsed = parseInventoryToml(text);
+  assert.deepEqual(parsed.scenarios[0]?.lessonSeed, {
+    seed: 5,
+    acquaintance: { grammarCardId: "01JCAHGP8PDPMSG05VZE3S45EN" },
+    note: "seed only",
+  });
+  assert.equal(serializeInventoryToml(parsed), text);
+});
+
+test("a lessonSeed without expect or acquaintance is refused", () => {
+  const text = MINIMAL.replace(
+    'feature = "home"\n\n[[states]]',
+    'feature = "home"\nlessonSeed = { seed = 5, note = "bare seed" }\n\n[[states]]',
+  );
+  assert.throws(
+    () => parseInventoryToml(text),
+    /lessonSeed must carry expect and\/or acquaintance/,
+  );
+});

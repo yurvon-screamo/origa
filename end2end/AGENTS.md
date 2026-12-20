@@ -208,7 +208,16 @@ the spinner out with a budget above the product's (45 s against its
 fail loudly: a `.catch` on the wait timeout lets the run continue
 blind and writes the placeholder as the frame. The gates in
 `word-examples`, `lesson-example-recall`, `lesson-acquaintance-grammar`
-and `lesson-phrase-listen` are the pattern (origa#2836).
+and `lesson-phrase-listen` are the pattern (origa#2836). The
+`lesson-acquaintance-grammar` presentation gate waits for ruby in
+the first examples paragraph plus a settled ruby count (its slide
+is MarkdownText — no tokens, no spinner test id); under load its
+45 s waits can time out before any frame is written — that failure
+is loud by design, and the remedy is a recapture on a quiet machine,
+not a wider blind pause. A second, deterministic timeout case: a
+pin whose card has no furigana-able text in that first paragraph
+fails the same wait with the assumption named in the error — that
+one is a re-pin problem, not load.
 
 **Two-phase published links in a proof PR (uwuwu#2555).** The proof anchors
 at the HEAD of the capture run (`captureCommit`), and `inventory.toml` plus
@@ -503,6 +512,37 @@ there are no rerolls for a pinned scenario.
   a frame whose marker does not settle leaves the goal open, and the run
   ends with `pinned lesson drifted: scenario goals […]` naming the
   procedure. A lost click or a missing control is never a reroll.
+- **Acquaintance pins are seed-only.** The acquaintance hand has its
+  own derived streams off the lesson seed (in `lesson_seed.rs`,
+  domain-separated from the lesson stream so the pins above do not
+  shift): one stream for hand selection and training rotation, a
+  second for the audio-front coin. A scenario that needs a fixed
+  acquaintance card carries a seed-only pin — `expect` absent,
+  `acquaintance: { grammarCardId }` present:
+
+  ```ts
+  lessonSeed: {
+    seed: <n>,
+    acquaintance: { grammarCardId: "<card id>" },
+    note: "…",
+  }
+  ```
+
+  The scenario asserts the pinned card on the stage containers
+  (`data-card-id` of `acquaintance-slide` in the presentation, of
+  `acquaintance-training` in the training) before any frame — a
+  foreign card is a drift, never a silent substitution. The walks
+  refuse seed-only pins loudly (`requiredExpect`, `shouldStopWalk`):
+  acquaintance slides are not lesson kinds. Choosing the seed: the
+  first seed from 1 up whose FIRST grammar card in the presentation
+  and in the training is the pinned card, on both profiles — the
+  assert errors name the card actually dealt, so a miss reads the
+  dealt card and either flips the pin to it (same seed, training
+  check) or moves to the next seed. Twenty candidates without a hit
+  is a product change — report it on the task. Changing the stream
+  domain constants in `lesson_seed.rs` re-pins every acquaintance
+  scenario the same way.
+
 - **The example audio mode is told by the DOM**: the text question side
   renders `span.furigana-text` (`ExampleRubyText`), the audio mode renders
   the listen copy alone. A locale copy is not a discriminator.

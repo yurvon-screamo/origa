@@ -147,7 +147,7 @@ export const phraseDashRunScenario: ShotScenario = {
       .getByTestId("lesson-page")
       .waitFor({ state: "visible", timeout: 90_000 });
     await completeAcquaintanceHandIfPresent(page);
-    await walkPinnedHand(page, pin, {
+    await walkPinnedHand(page, "phrase-dash-run", pin, {
       goals: GOALS,
       advances: WALK_ADVANCES,
       visit: async (current) => {

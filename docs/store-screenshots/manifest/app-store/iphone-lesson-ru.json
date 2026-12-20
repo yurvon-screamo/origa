@@ -1,0 +1,16 @@
+{
+  "id": "app-store/iphone-lesson-ru",
+  "store": "app-store",
+  "file": "app-store/iphone-lesson--ru.png",
+  "sha256": "0e8cfb0c2b3fc53af6536b0230e5aa0f6a0af215ae6405eb7606c86668789cb1",
+  "bytes": 115489,
+  "width": 390,
+  "height": 844,
+  "frame": "lesson-example--acquaintance-example--mobile--ru-RU",
+  "viewport": "mobile",
+  "locale": "ru-RU",
+  "channel": "app-store-iphone-ru",
+  "proof": "stamped",
+  "capturedAt": "2026-12-18T16:14:10.540Z",
+  "commit": "0e99a86752798d15b484face0fb326808e27a262"
+}

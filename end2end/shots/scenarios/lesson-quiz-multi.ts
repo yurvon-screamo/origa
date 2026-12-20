@@ -28,7 +28,7 @@ export const lessonQuizMultiScenario: ShotScenario = {
     await page
       .getByTestId("lesson-page")
       .waitFor({ state: "visible", timeout: 90_000 });
-    await walkPinnedHand(page, pin, {
+    await walkPinnedHand(page, "lesson-quiz-multi", pin, {
       goals: GOALS,
       advances: ADVANCES,
       visit: async (current) => {
