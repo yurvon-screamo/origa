@@ -1,0 +1,16 @@
+{
+  "id": "rustore/sets-ru",
+  "store": "rustore",
+  "file": "rustore/sets--ru.png",
+  "sha256": "3bacd3817446b5d3fa0468dcd4953730d66afb60d0629b759b1bccf36cc60aef",
+  "bytes": 216573,
+  "width": 390,
+  "height": 844,
+  "frame": "sets--sets-list--mobile--ru-RU",
+  "viewport": "mobile",
+  "locale": "ru-RU",
+  "channel": null,
+  "proof": "stamped",
+  "capturedAt": "2026-12-17T02:19:09.865Z",
+  "commit": "4393163a744de06c2b9f5579aab45b55ba4e154e"
+}

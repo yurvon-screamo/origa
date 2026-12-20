@@ -24,13 +24,39 @@ from _store_screenshots_git import (
     git_show_text,
     object_present,
 )
-from _store_screenshots_png import pixel_digest, png_size, read_proof
+from _store_screenshots_png import (
+    EMPTY_DIGEST,
+    pixel_digest,
+    pixel_digest_bytes,
+    png_size,
+    read_proof,
+)
 from _store_screenshots_proof import read_proof_file
 
 SCHEMA: Final[int] = 1
 STORE_DIR: Final[str] = "docs/store-screenshots"
 CATALOG_RELPATH: Final[str] = f"{STORE_DIR}/catalog.json"
 MANIFEST_RELPATH: Final[str] = f"{STORE_DIR}/manifest.json"
+MANIFEST_DIR: Final[str] = f"{STORE_DIR}/manifest"
+# One fragment per catalog slot (task #2834): the record is the whole file,
+# so two branches touching different slots merge without a shared carrier.
+# The field set is strict — a drifted fragment is a loud validation error.
+FRAGMENT_FIELDS: Final[tuple[str, ...]] = (
+    "id",
+    "store",
+    "file",
+    "sha256",
+    "bytes",
+    "width",
+    "height",
+    "frame",
+    "viewport",
+    "locale",
+    "channel",
+    "proof",
+    "capturedAt",
+    "commit",
+)
 FEATURES_RELPATH: Final[str] = "end2end/documentation/features"
 PROOFS_DIR: Final[str] = f"{STORE_DIR}/proofs"
 STORE_README_RELPATH: Final[str] = f"{STORE_DIR}/README.md"
@@ -149,6 +175,66 @@ def sha256_of(path: Path) -> str:
     return digest.hexdigest()
 
 
+def fragment_relpath(slot_id: str) -> str:
+    """Manifest fragment of a slot: ``manifest/<store>/<name>.json``.
+
+    The slot id is ``<store>/<name>`` (e.g. ``app-store/iphone-home-ru``),
+    so the fragment is ``manifest/app-store/iphone-home-ru.json``.
+    """
+    store, _, name = slot_id.partition("/")
+    return f"{MANIFEST_DIR}/{store}/{name}.json"
+
+
+def fragment_slot_id(relpath: str) -> str:
+    """Slot id named by a fragment path (inverse of `fragment_relpath`)."""
+    parts = relpath.replace("\\", "/").split("/")
+    # [..., "manifest", "<store>", "<name>.json"]
+    return f"{parts[-2]}/{parts[-1][: -len('.json')]}"
+
+
+def manifest_fragment_paths(root: Path) -> dict[str, Path]:
+    """Working-tree fragments keyed by the slot id their path names."""
+    directory = root / MANIFEST_DIR
+    if not directory.is_dir():
+        return {}
+    found: dict[str, Path] = {}
+    for path in sorted(directory.glob("*/*.json")):
+        found[fragment_slot_id(path.relative_to(root).as_posix())] = path
+    return found
+
+
+def read_manifest_entries(root: Path) -> dict[str, dict]:
+    """Current manifest entries by slot id, from HEAD fragments only.
+
+    The legacy single ``manifest.json`` in HEAD is no longer read here
+    (PR1 of task #2834 deleted that carrier); `validate` flags its
+    presence. The base reader below keeps the legacy fallback for bases
+    predating PR1 — its removal condition is recorded in the task body.
+    """
+    entries: dict[str, dict] = {}
+    for path in manifest_fragment_paths(root).values():
+        entry = read_json(path)
+        entries[str(entry.get("id"))] = entry
+    return entries
+
+
+def base_manifest_entries(root: Path, ref: str) -> dict[str, dict]:
+    """Manifest entries at a git ref: fragments there, else legacy file."""
+    listing = git(root, "ls-tree", "-r", "--name-only", ref, "--", MANIFEST_DIR)
+    entries: dict[str, dict] = {}
+    for relpath in listing.splitlines():
+        if relpath.endswith(".json"):
+            entry = git_show_json(root, ref, relpath)
+            if entry is not None:
+                entries[str(entry.get("id"))] = entry
+    if entries:
+        return entries
+    legacy = git_show_json(root, ref, MANIFEST_RELPATH)
+    if legacy is None:
+        return {}
+    return {str(entry["id"]): entry for entry in legacy.get("entries", [])}
+
+
 def load_catalog(root: Path) -> dict:
     """Read the slot catalog and refuse a foreign schema."""
     catalog = read_json(root / CATALOG_RELPATH)
@@ -243,21 +329,28 @@ def entry_issues(root: Path, slot_id: str, slot: dict, entry: dict) -> list[str]
     return issues
 
 
-def manifest_issues(root: Path, manifest: dict, slots: dict[str, dict]) -> list[str]:
-    """Check manifest rows, orphan entries and legacy reuse."""
+def manifest_issues(
+    root: Path, entries: dict[str, dict], slots: dict[str, dict]
+) -> list[str]:
+    """Check manifest fragments, orphan entries and legacy reuse."""
     issues: list[str] = []
-    entries = {str(entry["id"]): entry for entry in manifest.get("entries", [])}
     for slot_id, slot in slots.items():
         entry = entries.get(slot_id)
         if entry is None:
-            issues.append(f"slot {slot_id}: no manifest entry")
+            issues.append(f"slot {slot_id}: no manifest fragment")
+            continue
+        if set(entry.keys()) != set(FRAGMENT_FIELDS):
+            issues.append(
+                f"slot {slot_id}: manifest fragment fields drifted "
+                f"({sorted(entry.keys())} != {sorted(FRAGMENT_FIELDS)})"
+            )
             continue
         issues.extend(entry_issues(root, slot_id, slot, entry))
     for slot_id in entries.keys() - slots.keys():
         issues.append(f"manifest entry {slot_id} has no catalog slot")
 
     legacy = legacy_shas(root)
-    for entry in manifest.get("entries", []):
+    for entry in entries.values():
         if entry.get("sha256") in legacy:
             issues.append(
                 f"entry {entry['id']}: a legacy CDN asset was reused as a frame"
@@ -266,15 +359,29 @@ def manifest_issues(root: Path, manifest: dict, slots: dict[str, dict]) -> list[
 
 
 def validate(root: Path) -> list[str]:
-    """Check the carrier: catalog, files, manifest and shot registry agree."""
+    """Check the carrier: catalog, files, fragments and registry agree."""
     issues, slots = catalog_slots(root, load_catalog(root))
-    manifest_path = root / MANIFEST_RELPATH
-    if not manifest_path.is_file():
-        return issues + [f"manifest is absent: run prepare ({MANIFEST_RELPATH})"]
-    manifest = read_json(manifest_path)
-    if manifest.get("schema") != SCHEMA:
-        issues.append(f"manifest schema is {manifest.get('schema')!r}")
-    return issues + manifest_issues(root, manifest, slots)
+    fragments = manifest_fragment_paths(root)
+    legacy_path = root / MANIFEST_RELPATH
+    if legacy_path.is_file():
+        issues.append(
+            f"legacy manifest present: {MANIFEST_RELPATH} — run prepare "
+            "to write per-slot fragments"
+        )
+    if not fragments:
+        return issues + [
+            f"manifest fragments are absent: run prepare ({MANIFEST_DIR}/<store>/<slot>.json)"
+        ]
+    for slot_id, path in fragments.items():
+        entry = read_json(path)
+        if str(entry.get("id")) != slot_id:
+            issues.append(
+                f"manifest fragment {path.relative_to(root).as_posix()}: "
+                f"entry id {entry.get('id')!r} does not match its path"
+            )
+        if slot_id not in slots:
+            issues.append(f"manifest fragment {slot_id} has no catalog slot")
+    return issues + manifest_issues(root, read_manifest_entries(root), slots)
 
 
 def _diff_paths(
@@ -303,19 +410,89 @@ def _base_moved_paths(root: Path, proof: dict, base: str) -> set[str]:
     return set(_diff_paths(root, f"{proof['baseCommit']}..{base}"))
 
 
+def _pixels_digest_at(root: Path, ref: str, relpaths: Iterable[str]) -> str | None:
+    """Pixel digest of the first present carrier at `ref`; None if absent."""
+    for relpath in relpaths:
+        data = git_show_bytes(root, ref, relpath)
+        if data is not None:
+            return pixel_digest_bytes(data)
+    return None
+
+
+def _verdict_base_digest(root: Path, verdict: dict, key: str) -> str:
+    """Pixels of the frame at the verdict's base commit.
+
+    Schema 2 verdicts carry the digest; normalized schema 1 verdicts leave
+    it unresolved and the gate computes it from the base tree (task #2834).
+    A frame absent at the base (a new frame) digests as empty bytes.
+    """
+    digest = verdict.get("basePixelDigest")
+    if digest:
+        return str(digest)
+    relpath = frame_relpath(root, key)
+    legacy = f"docs/ui-screenshots/images/{Path(relpath).name}"
+    found = _pixels_digest_at(root, str(verdict["baseCommit"]), (relpath, legacy))
+    return found if found is not None else EMPTY_DIGEST
+
+
+def _base_pixels_moved(
+    root: Path,
+    base: str,
+    verdict: dict,
+    key: str,
+    relpaths: Iterable[str] | None = None,
+) -> bool:
+    """Whether the base ref's pixels for this frame left the verdict behind.
+
+    A restamp (new bytes, same pixels) is not a move: only a pixel-digest
+    change against `basePixelDigest` kills the verdict.
+    """
+    if relpaths is None:
+        relpath = frame_relpath(root, key)
+        relpaths = (relpath, f"docs/ui-screenshots/images/{Path(relpath).name}")
+    now = _pixels_digest_at(root, base, tuple(relpaths))
+    if now is None:
+        return False
+    return now != _verdict_base_digest(root, verdict, key)
+
+
+def _master_restamped(root: Path, base: str, verdict: dict, relpath: str) -> bool:
+    """Whether master bytes moved between the verdict base and `base`.
+
+    The unchanged-verdict tolerance applies only to this case: master
+    restamped the carrier (new bytes, same pixels). A branch-side restamp
+    of an unchanged frame stays a US-17 finding ("differs from base") —
+    unless master restamped the same carrier too, which this fact cannot
+    distinguish from the branch restamp alone (declared remainder;
+    pixels are still verified against verdict and base, and the case
+    arises in CI only after a binary conflict resolved to the branch).
+    """
+    candidates = [relpath]
+    if relpath.startswith(FEATURES_RELPATH):
+        candidates.append(f"docs/ui-screenshots/images/{Path(relpath).name}")
+    for candidate in candidates:
+        before = git_show_bytes(root, str(verdict["baseCommit"]), candidate)
+        now = git_show_bytes(root, base, candidate)
+        if before is not None and now is not None:
+            return before != now
+    return False
+
+
 def _is_proof_path(path: str) -> bool:
     return path.startswith(f"{PROOFS_DIR}/") and path.endswith(".json")
 
 
 def _is_carrier_path(path: str) -> bool:
-    """A path that holds frame bytes or the manifest, not docs or proofs."""
+    """A path that holds frame bytes or a manifest fragment, not docs."""
     if path.startswith(f"{PROOFS_DIR}/") or path in (
         CATALOG_RELPATH,
         STORE_README_RELPATH,
     ):
         return False
     return path.startswith(f"{STORE_DIR}/") and (
-        path.endswith(".png") or path == MANIFEST_RELPATH
+        path.endswith(".png")
+        or path == MANIFEST_RELPATH
+        or (path.startswith(f"{MANIFEST_DIR}/") and path.endswith(".json"))
     )
 
 
@@ -324,7 +501,7 @@ def _deletion_issues(removed: Iterable[str]) -> list[str]:
         f"deletion of {path} is not supported — restore the frame"
         for path in removed
         if not _is_proof_path(path)
-        and path != STORE_README_RELPATH
+        and path not in (STORE_README_RELPATH, MANIFEST_RELPATH)
         and path.startswith((f"{STORE_DIR}/", f"{FEATURES_RELPATH}/"))
     ]
 
@@ -335,7 +512,14 @@ def _scope_issues(proof: dict, ui_changed: bool, slots: list[dict]) -> list[str]
         issues.append("a UI change needs scope=full")
     if not ui_changed and proof["scope"] not in ("full", "partial"):
         issues.append("a store-only change needs scope=full or partial")
-    if proof["captureCommit"] == proof["baseCommit"]:
+    verdicts = list(proof["frames"].values())
+    if any(verdict["captureCommit"] == verdict["baseCommit"] for verdict in verdicts):
+        issues.append("proof captureCommit equals baseCommit — no new capture")
+    elif (
+        not verdicts
+        and proof.get("captureCommit")
+        and proof.get("captureCommit") == proof.get("baseCommit")
+    ):
         issues.append("proof captureCommit equals baseCommit — no new capture")
     if proof["scope"] == "full":
         for slot in slots:
@@ -346,15 +530,20 @@ def _scope_issues(proof: dict, ui_changed: bool, slots: list[dict]) -> list[str]
 
 def _changed_slot_issues(
     root: Path,
+    base: str,
     slot: dict,
-    proof: dict,
     current_entry: dict | None,
-    moved: set[str],
+    ctx: dict,
 ) -> list[str]:
     key = str(slot["frame"])
     slot_id = str(slot["id"])
-    frame_files = _frame_paths(root, key) | {f"{STORE_DIR}/{slot['file']}"}
-    if moved & frame_files:
+    verdict = ctx["proof"]["frames"][key]
+    relpaths = (
+        f"{STORE_DIR}/{slot['file']}",
+        frame_relpath(root, key),
+        f"docs/ui-screenshots/images/{Path(frame_relpath(root, key)).name}",
+    )
+    if _base_pixels_moved(root, base, verdict, key, relpaths):
         return [
             f"base moved for changed frame {key}: merge the base into the branch, "
             "or recapture with --base"
@@ -363,20 +552,20 @@ def _changed_slot_issues(
     if not target.is_file():
         return [f"slot {slot_id}: changed frame is absent"]
     issues: list[str] = []
-    if pixel_digest(target) != proof["frames"][key]["pixelDigest"]:
+    if pixel_digest(target) != verdict["pixelDigest"]:
         issues.append(f"slot {slot_id}: frame differs from the proof pixelDigest")
     image = frame_image_path(root, key)
     if image is None or image.read_bytes() != target.read_bytes():
         issues.append(f"slot {slot_id}: store frame differs from the tracked image")
     stamp = read_proof(target)
-    if stamp is None or stamp.get("commit") != proof["captureCommit"]:
+    if stamp is None or stamp.get("commit") != verdict["captureCommit"]:
         issues.append(f"slot {slot_id}: frame stamp is not from the proof capture")
     shot = read_shot(root, key)
-    if shot is None or shot.get("commit") != proof["captureCommit"]:
+    if shot is None or shot.get("commit") != verdict["captureCommit"]:
         issues.append(
             f"slot {slot_id}: documentation frame is not from the proof capture"
         )
-    if current_entry is None or current_entry.get("commit") != proof["captureCommit"]:
+    if current_entry is None or current_entry.get("commit") != verdict["captureCommit"]:
         issues.append(f"slot {slot_id}: manifest entry is not from the proof capture")
     return issues
 
@@ -420,15 +609,27 @@ def _unchanged_slot_issues(
     key = str(slot["frame"])
     slot_id = str(slot["id"])
     base_entries = ctx["base_entries"]
-    moved = ctx["moved"]
-    frame_files = _frame_paths(root, key) | {f"{STORE_DIR}/{slot['file']}"}
+    verdict = ctx["proof"]["frames"][key]
+    relpaths = (
+        f"{STORE_DIR}/{slot['file']}",
+        frame_relpath(root, key),
+        f"docs/ui-screenshots/images/{Path(frame_relpath(root, key)).name}",
+    )
+    pixels_moved = _base_pixels_moved(root, base, verdict, key, relpaths)
     issues: list[str] = []
-    files = _carrier_files(root, slot)
     moved_reported = False
-    for relpath, current in files.items():
+    for relpath, current in _carrier_files(root, slot).items():
         if _same_as_base(root, base, relpath, current):
             continue
-        if moved & frame_files:
+        if (
+            current.is_file()
+            and pixel_digest(current) == verdict["pixelDigest"]
+            and not pixels_moved
+            and _master_restamped(root, base, verdict, relpath)
+        ):
+            # Master restamped this carrier: bytes moved there, pixels did not.
+            continue
+        if pixels_moved:
             if not moved_reported:
                 issues.append(
                     f"base moved for frame {key}: merge the base into the branch, "
@@ -449,9 +650,7 @@ def _slot_issues(
     if verdict is None:
         return _unverified_slot_issues(root, base, slot, current_entry, ctx)
     if verdict["changed"]:
-        return _changed_slot_issues(
-            root, slot, ctx["proof"], current_entry, ctx["moved"]
-        )
+        return _changed_slot_issues(root, base, slot, current_entry, ctx)
     return _unchanged_slot_issues(root, base, slot, current_entry, ctx)
 
 
@@ -477,44 +676,106 @@ def _unverified_slot_issues(
     return [f"slot {slot_id}: changed without a verdict in the proof"]
 
 
-def _slotless_frame_issues(
-    root: Path, base: str, proof: dict, key: str, verdict: dict, moved: set[str]
+def _slotless_changed_issues(
+    root: Path, base: str, key: str, verdict: dict
 ) -> list[str]:
-    """Verdicts for registry frames behind no catalog slot still bind files."""
-    frame_files = _frame_paths(root, key)
-    if verdict["changed"]:
-        if moved & frame_files:
-            return [
-                f"base moved for changed frame {key}: merge the base into the "
-                "branch, or recapture with --base"
-            ]
-        issues: list[str] = []
-        image = frame_image_path(root, key)
-        if not image.is_file():
-            issues.append(f"frame {key}: changed frame is absent")
-        elif pixel_digest(image) != verdict["pixelDigest"]:
-            issues.append(f"frame {key}: frame differs from the proof pixelDigest")
-        shot = read_shot(root, key)
-        if shot is None or shot.get("commit") != proof["captureCommit"]:
-            issues.append(
-                f"frame {key}: documentation frame is not from the proof capture"
-            )
-        return issues
-    issues = []
-    reported = False
+    if _base_pixels_moved(root, base, verdict, key):
+        return [
+            f"base moved for changed frame {key}: merge the base into the "
+            "branch, or recapture with --base"
+        ]
+    issues: list[str] = []
+    image = frame_image_path(root, key)
+    if image is None or not image.is_file():
+        issues.append(f"frame {key}: changed frame is absent")
+    elif pixel_digest(image) != verdict["pixelDigest"]:
+        issues.append(f"frame {key}: frame differs from the proof pixelDigest")
+    shot = read_shot(root, key)
+    if shot is None or shot.get("commit") != verdict["captureCommit"]:
+        issues.append(f"frame {key}: documentation frame is not from the proof capture")
+    return issues
+
+
+def _slotless_unchanged_issues(
+    root: Path, base: str, key: str, verdict: dict
+) -> list[str]:
+    issues: list[str] = []
+    pixels_moved = _base_pixels_moved(root, base, verdict, key)
     for relpath, current in _frame_carriers(root, key).items():
         if _same_as_base(root, base, relpath, current):
             continue
-        if moved & frame_files:
-            if not reported:
-                issues.append(
-                    f"base moved for frame {key}: merge the base into the branch, "
-                    "no recapture needed"
-                )
-                reported = True
-        else:
-            issues.append(f"frame {key}: {relpath} differs from {base}")
+        if pixels_moved:
+            message = (
+                f"base moved for frame {key}: merge the base into the branch, "
+                "no recapture needed"
+            )
+            if message not in issues:
+                issues.append(message)
+            continue
+        if (
+            current.is_file()
+            and pixel_digest(current) == verdict["pixelDigest"]
+            and _master_restamped(root, base, verdict, relpath)
+        ):
+            continue
+        issues.append(f"frame {key}: {relpath} differs from {base}")
     return issues
+
+
+def _slotless_frame_issues(
+    root: Path, base: str, proof: dict, key: str, verdict: dict
+) -> list[str]:
+    """Verdicts for registry frames behind no catalog slot still bind files."""
+    if verdict["changed"]:
+        return _slotless_changed_issues(root, base, key, verdict)
+    return _slotless_unchanged_issues(root, base, key, verdict)
+
+
+def _schema1_touch_issues(
+    root: Path, base: str, proof: dict, proof_path: str
+) -> list[str]:
+    """Transition rule (task #2834 slice 1): a schema 1 proof is an anchor
+    only while untouched; a PR that touches its proof must bring schema 2,
+    so the global-proof conflict class cannot ride in on an old-branch
+    proof file."""
+    if proof.get("sourceSchema") != 1:
+        return []
+    current_bytes = (root / proof_path).read_bytes()
+    if git_show_bytes(root, base, proof_path) == current_bytes:
+        return []
+    return [
+        f"proof {proof_path} is schema 1 and changed — "
+        "recapture so the proof is written as schema 2"
+    ]
+
+
+def _reference_moved_paths(
+    root: Path, base: str, proof: dict, base_commit: str
+) -> set[str]:
+    """Validate verdict base commits; path-moved set for unverified slots.
+
+    The reference base is the smallest baseCommit string (lexicographic,
+    not chronological — both branches of an unverified finding are red);
+    verified slots judge per-frame pixel digests instead.
+    """
+    verdicts = list(proof["frames"].values())
+    legacy_base = proof.get("baseCommit")
+    known_bases = {str(verdict["baseCommit"]) for verdict in verdicts}
+    if legacy_base and not known_bases:
+        known_bases = {str(legacy_base)}
+    for known in sorted(known_bases):
+        try:
+            git(root, "cat-file", "-e", known + "^{commit}")
+        except subprocess.CalledProcessError as error:
+            raise ValueError(
+                f"proof baseCommit is not in this checkout: {known}"
+            ) from error
+    if not known_bases:
+        return set()
+    reference_base = min(known_bases)
+    if base_commit == reference_base:
+        return set()
+    return _base_moved_paths(root, {"baseCommit": reference_base}, base)
 
 
 def proof_issues(
@@ -554,25 +815,16 @@ def proof_issues(
     proof = read_proof_file(root / proof_paths[0])
     if proof is None:
         raise ValueError(f"proof is absent: {proof_paths[0]}")
+    touch_issues = _schema1_touch_issues(root, base, proof, proof_paths[0])
+    if touch_issues:
+        return sorted(set(issues + touch_issues))
     slots = load_catalog(root)["slots"]
     issues.extend(_scope_issues(proof, ui_changed, slots))
 
     base_commit = git(root, "rev-parse", "--verify", base)
-    moved = (
-        set()
-        if base_commit == proof["baseCommit"]
-        else _base_moved_paths(root, proof, base)
-    )
-    base_manifest = git_show_json(root, base, MANIFEST_RELPATH)
-    base_entries = (
-        {str(entry["id"]): entry for entry in base_manifest.get("entries", [])}
-        if base_manifest
-        else {}
-    )
-    current_entries = {
-        str(entry["id"]): entry
-        for entry in read_json(root / MANIFEST_RELPATH).get("entries", [])
-    }
+    moved = _reference_moved_paths(root, base, proof, base_commit)
+    base_entries = base_manifest_entries(root, base)
+    current_entries = read_manifest_entries(root)
     ctx = {"proof": proof, "base_entries": base_entries, "moved": moved}
     for slot in slots:
         issues.extend(
@@ -581,9 +833,7 @@ def proof_issues(
     slotted = {str(slot["frame"]) for slot in slots}
     for key, verdict in proof["frames"].items():
         if key not in slotted:
-            issues.extend(
-                _slotless_frame_issues(root, base, proof, key, verdict, moved)
-            )
+            issues.extend(_slotless_frame_issues(root, base, proof, key, verdict))
     return sorted(set(issues))
 
 
@@ -776,11 +1026,20 @@ def slot_anchor(
     then proof path desc; the manifest commit is the last fallback. Absent
     proof candidates are skipped silently; None means no anchor at all.
     """
-    candidates = [
-        (str(proof["capturedAt"]), str(proof["captureCommit"]), relpath)
-        for relpath, proof in proofs
-        if frame in proof["frames"]
-    ]
+    candidates = []
+    for relpath, proof in proofs:
+        verdict = proof["frames"].get(frame)
+        if verdict is None:
+            continue
+        # Normalized proofs carry both facts per verdict; the top-level
+        # fallback keeps a raw legacy shape readable.
+        candidates.append(
+            (
+                str(verdict.get("capturedAt") or proof.get("capturedAt", "")),
+                str(verdict.get("captureCommit") or proof.get("captureCommit", "")),
+                relpath,
+            )
+        )
     candidates.sort(reverse=True)
     ordered = [commit for _, commit, _ in candidates]
     if manifest_commit:
@@ -829,12 +1088,9 @@ def reproducibility_issues(root: Path) -> list[str]:
     fires even when the PR diff never touched the slot. Unreachable anchors
     alone are not a finding — only changed inputs are.
     """
-    manifest_path = root / MANIFEST_RELPATH
-    if not manifest_path.is_file():
+    entries = read_manifest_entries(root)
+    if not entries:
         return []
-    entries = {
-        str(entry["id"]): entry for entry in read_json(manifest_path).get("entries", [])
-    }
     proofs = _proof_records(root)
     caches: dict = {"text": {}, "closure": {}, "diff": {}}
     issues: list[str] = []
