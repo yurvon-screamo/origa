@@ -73,7 +73,7 @@ colors:
 
 ## Typography
 
-Origa pairs an editorial serif display face (**Cormorant Garamond**) for welcoming greetings and section titles with a clean humanist sans-serif (**Lato**) for body copy, translations, and Japanese/furigana pairing, plus **Source Code Pro** for tracked uppercase micro-labels, keyboard shortcuts (`[ПРОБЕЛ]`, `[1]`), and numeric counters.
+Origa pairs an editorial serif display face (**Cormorant Garamond**) for welcoming greetings and section titles with a clean humanist sans-serif (**Noto Sans**, including Cyrillic) for body copy, translations, and Japanese/furigana pairing, plus **IBM Plex Mono** (including Cyrillic) for tracked uppercase micro-labels, keyboard shortcuts (`[ПРОБЕЛ]`, `[1]`), and numeric counters.
 
 ```yaml
 typography:
@@ -108,55 +108,55 @@ typography:
     lineHeight: 30px
     letterSpacing: 0px
   title-lg:
-    fontFamily: "Lato"
+    fontFamily: "Noto Sans"
     fontSize: 20px
     fontWeight: 500
     lineHeight: 28px
     letterSpacing: 0px
   title-md:
-    fontFamily: "Lato"
+    fontFamily: "Noto Sans"
     fontSize: 16px
     fontWeight: 600
     lineHeight: 24px
     letterSpacing: 0.1px
   body-lg:
-    fontFamily: "Lato"
+    fontFamily: "Noto Sans"
     fontSize: 16px
     fontWeight: 400
     lineHeight: 24px
     letterSpacing: 0px
   body-md:
-    fontFamily: "Lato"
+    fontFamily: "Noto Sans"
     fontSize: 14px
     fontWeight: 400
     lineHeight: 20px
     letterSpacing: 0.1px
   body-sm:
-    fontFamily: "Lato"
+    fontFamily: "Noto Sans"
     fontSize: 13px
     fontWeight: 400
     lineHeight: 18px
     letterSpacing: 0.1px
   label-lg:
-    fontFamily: "Lato"
+    fontFamily: "Noto Sans"
     fontSize: 12px
     fontWeight: 600
     lineHeight: 16px
     letterSpacing: 1.2px
   label-md:
-    fontFamily: "Lato"
+    fontFamily: "Noto Sans"
     fontSize: 12px
     fontWeight: 500
     lineHeight: 16px
     letterSpacing: 1.1px
   label-sm:
-    fontFamily: "Lato"
+    fontFamily: "Noto Sans"
     fontSize: 12px
     fontWeight: 600
     lineHeight: 14px
     letterSpacing: 1px
   mono-md:
-    fontFamily: "Source Code Pro"
+    fontFamily: "IBM Plex Mono"
     fontSize: 12px
     fontWeight: 500
     lineHeight: 16px

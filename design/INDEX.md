@@ -1,6 +1,6 @@
 # Эталоны Stitch — все экраны
 
-Автосборка `design/sync.py` (проект `12041964276445551044`, синк 2026-12-20T20:25:47.419830+00:00).
+Автосборка `design/sync.py` (проект `12041964276445551044`, синк 2026-12-20T21:02:27.727735+00:00).
 Файл генерируется при содержательном изменении синка — правки вручную сотрутся.
 Экранов: 64.
 
@@ -11,7 +11,7 @@
 - HTML: [`screens/consent/OfflineConsent.html`](screens/consent/OfflineConsent.html)
 - Размер ноды: 1280x1024
 - etag ноды: `W/"1797777799361324000"`
-- sha256 HTML: `9afd197a9224...`
+- sha256 HTML: `398dc5895043...`
 
 ## Загрузка материалов (Mobile)
 
@@ -20,7 +20,7 @@
 - HTML: [`screens/consent/OfflineConsentMobile.html`](screens/consent/OfflineConsentMobile.html)
 - Размер ноды: 390x884
 - etag ноды: `W/"1797797026228867000"`
-- sha256 HTML: `9afd197a9224...`
+- sha256 HTML: `398dc5895043...`
 
 ## Счётный суффикс: 本
 
@@ -28,8 +28,8 @@
 
 - HTML: [`screens/counter-detail/CounterDetail.html`](screens/counter-detail/CounterDetail.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `c300d94516ae...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `b7a4e950f864...`
 
 ## Счётный суффикс: 本 (Mobile)
 
@@ -37,8 +37,8 @@
 
 - HTML: [`screens/counter-detail/CounterDetailMobile.html`](screens/counter-detail/CounterDetailMobile.html)
 - Размер ноды: 390x963
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `c300d94516ae...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `b7a4e950f864...`
 
 ## Добавление суффиксов (Drawer)
 
@@ -46,8 +46,8 @@
 
 - HTML: [`screens/counters-add-drawer/CountersAddDrawer.html`](screens/counters-add-drawer/CountersAddDrawer.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `e462a7cc8680...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `fcc18fb03a74...`
 
 ## Добавление суффиксов (Mobile)
 
@@ -55,8 +55,8 @@
 
 - HTML: [`screens/counters-add-drawer/CountersAddDrawerMobile.html`](screens/counters-add-drawer/CountersAddDrawerMobile.html)
 - Размер ноды: 390x884
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `e462a7cc8680...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `fcc18fb03a74...`
 
 ## Счётные суффиксы
 
@@ -64,8 +64,8 @@
 
 - HTML: [`screens/counters/Counters.html`](screens/counters/Counters.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `034034d856c4...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `b2c238c4f4f6...`
 
 ## Счётные суффиксы (Mobile)
 
@@ -73,8 +73,8 @@
 
 - HTML: [`screens/counters/CountersMobile.html`](screens/counters/CountersMobile.html)
 - Размер ноды: 390x884
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `034034d856c4...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `b2c238c4f4f6...`
 
 ## Удалить карточку? (Modal)
 
@@ -82,8 +82,8 @@
 
 - HTML: [`screens/delete-confirm-modal/DeleteConfirmModal.html`](screens/delete-confirm-modal/DeleteConfirmModal.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `8fec04779516...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `71d306b66aac...`
 
 ## Удалить карточку? (Mobile)
 
@@ -91,8 +91,8 @@
 
 - HTML: [`screens/delete-confirm-modal/DeleteConfirmModalMobile.html`](screens/delete-confirm-modal/DeleteConfirmModalMobile.html)
 - Размер ноды: 390x884
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `8fec04779516...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `71d306b66aac...`
 
 ## Примеры
 
@@ -100,17 +100,17 @@
 
 - HTML: [`screens/examples/Examples.html`](screens/examples/Examples.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `69687ac3ee44...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `9a96bb8b65ee...`
 
 ## Примеры (Mobile)
 
 ![Примеры (Mobile)](screens/examples/ExamplesMobile.png)
 
 - HTML: [`screens/examples/ExamplesMobile.html`](screens/examples/ExamplesMobile.html)
-- Размер ноды: 390x1221
-- etag ноды: `W/"1797797036900213000"`
-- sha256 HTML: `69687ac3ee44...`
+- Размер ноды: 390x1265
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `9a96bb8b65ee...`
 
 ## Сообщить о проблеме (Modal)
 
@@ -118,8 +118,8 @@
 
 - HTML: [`screens/feedback-modal/FeedbackModal.html`](screens/feedback-modal/FeedbackModal.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `4ba429487d1e...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `9653b8fd59ce...`
 
 ## Сообщить о проблеме (Mobile)
 
@@ -127,8 +127,8 @@
 
 - HTML: [`screens/feedback-modal/FeedbackModalMobile.html`](screens/feedback-modal/FeedbackModalMobile.html)
 - Размер ноды: 390x884
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `4ba429487d1e...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `9653b8fd59ce...`
 
 ## Грамматика: ~ます
 
@@ -136,17 +136,17 @@
 
 - HTML: [`screens/grammar-detail/GrammarDetail.html`](screens/grammar-detail/GrammarDetail.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `9ca7a52d9e08...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `cb4165a4c73f...`
 
 ## Грамматика: ~ます (Mobile)
 
 ![Грамматика: ~ます (Mobile)](screens/grammar-detail/GrammarDetailMobile.png)
 
 - HTML: [`screens/grammar-detail/GrammarDetailMobile.html`](screens/grammar-detail/GrammarDetailMobile.html)
-- Размер ноды: 390x1774
-- etag ноды: `W/"1797797036900213000"`
-- sha256 HTML: `9ca7a52d9e08...`
+- Размер ноды: 390x1832
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `cb4165a4c73f...`
 
 ## Грамматика
 
@@ -154,8 +154,8 @@
 
 - HTML: [`screens/grammar/Grammar.html`](screens/grammar/Grammar.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `4e8a296e107e...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `07ebfdd16532...`
 
 ## Грамматика (Mobile)
 
@@ -163,8 +163,8 @@
 
 - HTML: [`screens/grammar/GrammarMobile.html`](screens/grammar/GrammarMobile.html)
 - Размер ноды: 390x1067
-- etag ноды: `W/"1797797036900213000"`
-- sha256 HTML: `4e8a296e107e...`
+- etag ноды: `W/"1797800189720716000"`
+- sha256 HTML: `07ebfdd16532...`
 
 ## Главная
 
@@ -172,17 +172,17 @@
 
 - HTML: [`screens/home/Home.html`](screens/home/Home.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797036900213000"`
-- sha256 HTML: `e2c67c0db134...`
+- etag ноды: `W/"1797800189720716000"`
+- sha256 HTML: `8ce57e5a6287...`
 
 ## Главная (Mobile)
 
 ![Главная (Mobile)](screens/home/HomeMobile.png)
 
 - HTML: [`screens/home/HomeMobile.html`](screens/home/HomeMobile.html)
-- Размер ноды: 390x1070
-- etag ноды: `W/"1797797036900213000"`
-- sha256 HTML: `e2c67c0db134...`
+- Размер ноды: 390x1106
+- etag ноды: `W/"1797800189720716000"`
+- sha256 HTML: `8ce57e5a6287...`
 
 ## Добавление кандзи (Drawer)
 
@@ -190,8 +190,8 @@
 
 - HTML: [`screens/kanji-add-drawer/KanjiAddDrawer.html`](screens/kanji-add-drawer/KanjiAddDrawer.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `4907b3f4fa00...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `1a53e6ba3e73...`
 
 ## Добавление кандзи (Mobile)
 
@@ -199,8 +199,8 @@
 
 - HTML: [`screens/kanji-add-drawer/KanjiAddDrawerMobile.html`](screens/kanji-add-drawer/KanjiAddDrawerMobile.html)
 - Размер ноды: 390x884
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `4907b3f4fa00...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `1a53e6ba3e73...`
 
 ## Канджи: Написание (Tab)
 
@@ -208,8 +208,8 @@
 
 - HTML: [`screens/kanji-detail-writing/KanjiDetailWriting.html`](screens/kanji-detail-writing/KanjiDetailWriting.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `2c1587bd8cd0...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `2d0b5d8b2874...`
 
 ## Канджи: Написание (Mobile)
 
@@ -217,8 +217,8 @@
 
 - HTML: [`screens/kanji-detail-writing/KanjiDetailWritingMobile.html`](screens/kanji-detail-writing/KanjiDetailWritingMobile.html)
 - Размер ноды: 390x884
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `2c1587bd8cd0...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `2d0b5d8b2874...`
 
 ## Канджи: 日 и практика письма
 
@@ -226,17 +226,17 @@
 
 - HTML: [`screens/kanji-detail/KanjiDetail.html`](screens/kanji-detail/KanjiDetail.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `3598d285698d...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `7e66be494317...`
 
 ## Канджи: 日 (Mobile)
 
 ![Канджи: 日 (Mobile)](screens/kanji-detail/KanjiDetailMobile.png)
 
 - HTML: [`screens/kanji-detail/KanjiDetailMobile.html`](screens/kanji-detail/KanjiDetailMobile.html)
-- Размер ноды: 390x1433
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `3598d285698d...`
+- Размер ноды: 390x1471
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `7e66be494317...`
 
 ## Канджи
 
@@ -244,8 +244,8 @@
 
 - HTML: [`screens/kanji/Kanji.html`](screens/kanji/Kanji.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `2bf9cd536a28...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `c9783ec8a122...`
 
 ## Канджи (Mobile)
 
@@ -253,8 +253,8 @@
 
 - HTML: [`screens/kanji/KanjiMobile.html`](screens/kanji/KanjiMobile.html)
 - Размер ноды: 390x884
-- etag ноды: `W/"1797797036900213000"`
-- sha256 HTML: `2bf9cd536a28...`
+- etag ноды: `W/"1797800189720716000"`
+- sha256 HTML: `c9783ec8a122...`
 
 ## Урок: Карточка и повторение
 
@@ -262,8 +262,8 @@
 
 - HTML: [`screens/lesson-card/LessonCard.html`](screens/lesson-card/LessonCard.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `76d2130d3672...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `264dc219352c...`
 
 ## Урок: Карточка (Mobile)
 
@@ -271,8 +271,8 @@
 
 - HTML: [`screens/lesson-card/LessonCardMobile.html`](screens/lesson-card/LessonCardMobile.html)
 - Размер ноды: 390x884
-- etag ноды: `W/"1797797044940170000"`
-- sha256 HTML: `76d2130d3672...`
+- etag ноды: `W/"1797800189720716000"`
+- sha256 HTML: `264dc219352c...`
 
 ## Урок завершён
 
@@ -280,8 +280,8 @@
 
 - HTML: [`screens/lesson-complete/LessonComplete.html`](screens/lesson-complete/LessonComplete.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `d10dd7eeb656...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `5b14f2a8f015...`
 
 ## Урок завершён (Mobile)
 
@@ -289,8 +289,8 @@
 
 - HTML: [`screens/lesson-complete/LessonCompleteMobile.html`](screens/lesson-complete/LessonCompleteMobile.html)
 - Размер ноды: 390x884
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `d10dd7eeb656...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `5b14f2a8f015...`
 
 ## Урок: Нет карточек
 
@@ -298,8 +298,8 @@
 
 - HTML: [`screens/lesson-empty/LessonEmpty.html`](screens/lesson-empty/LessonEmpty.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `00b29325d106...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `8d7de7fda13c...`
 
 ## Урок: Нет карточек (Mobile)
 
@@ -307,8 +307,8 @@
 
 - HTML: [`screens/lesson-empty/LessonEmptyMobile.html`](screens/lesson-empty/LessonEmptyMobile.html)
 - Размер ноды: 390x884
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `00b29325d106...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `8d7de7fda13c...`
 
 ## Урок: Квиз чтений
 
@@ -316,8 +316,8 @@
 
 - HTML: [`screens/lesson-quiz/LessonQuiz.html`](screens/lesson-quiz/LessonQuiz.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `d895b672ae7b...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `18d11cf5d90a...`
 
 ## Урок: Квиз (Mobile)
 
@@ -325,8 +325,8 @@
 
 - HTML: [`screens/lesson-quiz/LessonQuizMobile.html`](screens/lesson-quiz/LessonQuizMobile.html)
 - Размер ноды: 390x884
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `d895b672ae7b...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `18d11cf5d90a...`
 
 ## Вход в Origa
 
@@ -335,7 +335,7 @@
 - HTML: [`screens/login/Login.html`](screens/login/Login.html)
 - Размер ноды: 1280x1024
 - etag ноды: `W/"1797777786033038000"`
-- sha256 HTML: `b2f0f30f4fbb...`
+- sha256 HTML: `2836797dba78...`
 
 ## Вход в Origa (Mobile)
 
@@ -344,7 +344,7 @@
 - HTML: [`screens/login/LoginMobile.html`](screens/login/LoginMobile.html)
 - Размер ноды: 390x884
 - etag ноды: `W/"1797797025894028000"`
-- sha256 HTML: `b2f0f30f4fbb...`
+- sha256 HTML: `2836797dba78...`
 
 ## Онбординг (7 шагов)
 
@@ -353,7 +353,7 @@
 - HTML: [`screens/onboarding/Onboarding.html`](screens/onboarding/Onboarding.html)
 - Размер ноды: 1280x1024
 - etag ноды: `W/"1797777810709683000"`
-- sha256 HTML: `a1816cb916d2...`
+- sha256 HTML: `f891205d8186...`
 
 ## Онбординг (Mobile)
 
@@ -362,7 +362,7 @@
 - HTML: [`screens/onboarding/OnboardingMobile.html`](screens/onboarding/OnboardingMobile.html)
 - Размер ноды: 390x884
 - etag ноды: `W/"1797797026703619000"`
-- sha256 HTML: `a1816cb916d2...`
+- sha256 HTML: `f891205d8186...`
 
 ## Фразы
 
@@ -370,8 +370,8 @@
 
 - HTML: [`screens/phrases/Phrases.html`](screens/phrases/Phrases.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `5c16b2e14dbd...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `247641ef8669...`
 
 ## Фразы (Mobile)
 
@@ -379,8 +379,8 @@
 
 - HTML: [`screens/phrases/PhrasesMobile.html`](screens/phrases/PhrasesMobile.html)
 - Размер ноды: 390x884
-- etag ноды: `W/"1797797036900213000"`
-- sha256 HTML: `5c16b2e14dbd...`
+- etag ноды: `W/"1797800189720716000"`
+- sha256 HTML: `247641ef8669...`
 
 ## Профиль и настройки
 
@@ -388,8 +388,8 @@
 
 - HTML: [`screens/profile/Profile.html`](screens/profile/Profile.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `b7b0ec833236...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `db9626dd1e85...`
 
 ## Профиль и настройки (Mobile)
 
@@ -397,8 +397,8 @@
 
 - HTML: [`screens/profile/ProfileMobile.html`](screens/profile/ProfileMobile.html)
 - Размер ноды: 390x1269
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `b7b0ec833236...`
+- etag ноды: `W/"1797800197864589000"`
+- sha256 HTML: `db9626dd1e85...`
 
 ## Импорт набора (Drawer)
 
@@ -406,8 +406,8 @@
 
 - HTML: [`screens/sets-import-drawer/SetsImportDrawer.html`](screens/sets-import-drawer/SetsImportDrawer.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `f263ed682b89...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `66a3f854f812...`
 
 ## Импорт набора (Mobile)
 
@@ -415,8 +415,8 @@
 
 - HTML: [`screens/sets-import-drawer/SetsImportDrawerMobile.html`](screens/sets-import-drawer/SetsImportDrawerMobile.html)
 - Размер ноды: 390x884
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `f263ed682b89...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `66a3f854f812...`
 
 ## Наборы карточек
 
@@ -424,17 +424,17 @@
 
 - HTML: [`screens/sets/Sets.html`](screens/sets/Sets.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `47f67bc82c0f...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `40b0820f7e6a...`
 
 ## Наборы карточек (Mobile)
 
 ![Наборы карточек (Mobile)](screens/sets/SetsMobile.png)
 
 - HTML: [`screens/sets/SetsMobile.html`](screens/sets/SetsMobile.html)
-- Размер ноды: 390x1152
-- etag ноды: `W/"1797797036900213000"`
-- sha256 HTML: `47f67bc82c0f...`
+- Размер ноды: 390x1162
+- etag ноды: `W/"1797800189720716000"`
+- sha256 HTML: `40b0820f7e6a...`
 
 ## Попап разбора токена
 
@@ -442,8 +442,8 @@
 
 - HTML: [`screens/token-popup/TokenPopup.html`](screens/token-popup/TokenPopup.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `ccf68fe05566...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `0960d88ee3fa...`
 
 ## Попап токена (Mobile)
 
@@ -451,8 +451,8 @@
 
 - HTML: [`screens/token-popup/TokenPopupMobile.html`](screens/token-popup/TokenPopupMobile.html)
 - Размер ноды: 390x884
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `ccf68fe05566...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `0960d88ee3fa...`
 
 ## Слово: 地
 
@@ -460,8 +460,8 @@
 
 - HTML: [`screens/word-detail/WordDetail.html`](screens/word-detail/WordDetail.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797036900213000"`
-- sha256 HTML: `9e1227e4a224...`
+- etag ноды: `W/"1797800189720716000"`
+- sha256 HTML: `5395836199d3...`
 
 ## Слово: 地 (Mobile)
 
@@ -470,7 +470,7 @@
 - HTML: [`screens/word-detail/WordDetailMobile.html`](screens/word-detail/WordDetailMobile.html)
 - Размер ноды: 390x884
 - etag ноды: `W/"1797797028176148000"`
-- sha256 HTML: `9e1227e4a224...`
+- sha256 HTML: `5395836199d3...`
 
 ## Добавить слова: Anki
 
@@ -478,8 +478,8 @@
 
 - HTML: [`screens/words-add-anki/WordsAddAnki.html`](screens/words-add-anki/WordsAddAnki.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `5b175105224f...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `6d37f40e35e9...`
 
 ## Добавить слова: Anki (Mobile)
 
@@ -487,8 +487,8 @@
 
 - HTML: [`screens/words-add-anki/WordsAddAnkiMobile.html`](screens/words-add-anki/WordsAddAnkiMobile.html)
 - Размер ноды: 390x884
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `5b175105224f...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `6d37f40e35e9...`
 
 ## Добавить слова: Аудио
 
@@ -496,8 +496,8 @@
 
 - HTML: [`screens/words-add-audio/WordsAddAudio.html`](screens/words-add-audio/WordsAddAudio.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `5b1713415206...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `d2c92f1c37ee...`
 
 ## Добавить слова: Аудио (Mobile)
 
@@ -505,8 +505,8 @@
 
 - HTML: [`screens/words-add-audio/WordsAddAudioMobile.html`](screens/words-add-audio/WordsAddAudioMobile.html)
 - Размер ноды: 390x884
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `5b1713415206...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `d2c92f1c37ee...`
 
 ## Добавление слов (Drawer)
 
@@ -514,8 +514,8 @@
 
 - HTML: [`screens/words-add-drawer/WordsAddDrawer.html`](screens/words-add-drawer/WordsAddDrawer.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `f5e5cf3b5de9...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `e56267100df9...`
 
 ## Добавить слова: Текст (Mobile)
 
@@ -523,8 +523,8 @@
 
 - HTML: [`screens/words-add-drawer/WordsAddDrawerMobile.html`](screens/words-add-drawer/WordsAddDrawerMobile.html)
 - Размер ноды: 390x884
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `f5e5cf3b5de9...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `e56267100df9...`
 
 ## Добавить слова: Изображение
 
@@ -532,8 +532,8 @@
 
 - HTML: [`screens/words-add-image/WordsAddImage.html`](screens/words-add-image/WordsAddImage.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `fed2b37de0c9...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `c53035135977...`
 
 ## Добавить слова: Изображение (Mobile)
 
@@ -541,8 +541,8 @@
 
 - HTML: [`screens/words-add-image/WordsAddImageMobile.html`](screens/words-add-image/WordsAddImageMobile.html)
 - Размер ноды: 390x884
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `fed2b37de0c9...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `c53035135977...`
 
 ## Добавить слова: Предпросмотр
 
@@ -550,8 +550,8 @@
 
 - HTML: [`screens/words-add-preview/WordsAddPreview.html`](screens/words-add-preview/WordsAddPreview.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `73a1241d46b4...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `c8597072d523...`
 
 ## Добавить слова: Предпросмотр (Mobile)
 
@@ -559,8 +559,8 @@
 
 - HTML: [`screens/words-add-preview/WordsAddPreviewMobile.html`](screens/words-add-preview/WordsAddPreviewMobile.html)
 - Размер ноды: 390x884
-- etag ноды: `W/"1797797533631731000"`
-- sha256 HTML: `73a1241d46b4...`
+- etag ноды: `W/"1797800191414949000"`
+- sha256 HTML: `c8597072d523...`
 
 ## Слова
 
@@ -568,8 +568,8 @@
 
 - HTML: [`screens/words/Words.html`](screens/words/Words.html)
 - Размер ноды: 1280x1024
-- etag ноды: `W/"1797797036900213000"`
-- sha256 HTML: `4943f7800c0a...`
+- etag ноды: `W/"1797800189720716000"`
+- sha256 HTML: `0a332f45e7bd...`
 
 ## Слова (Mobile)
 
@@ -578,4 +578,4 @@
 - HTML: [`screens/words/WordsMobile.html`](screens/words/WordsMobile.html)
 - Размер ноды: 390x884
 - etag ноды: `W/"1797797027431162000"`
-- sha256 HTML: `4943f7800c0a...`
+- sha256 HTML: `0a332f45e7bd...`

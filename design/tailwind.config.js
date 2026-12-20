@@ -73,10 +73,10 @@ globalThis.tailwind.config = {
       fontFamily: {
         'display': ['"Cormorant Garamond"', 'sans-serif'],
         'headline': ['"Cormorant Garamond"', 'sans-serif'],
-        'title': ['"Lato"', 'sans-serif'],
-        'body': ['"Lato"', 'sans-serif'],
-        'label': ['"Lato"', 'sans-serif'],
-        'mono': ['"Source Code Pro"', 'monospace'],
+        'title': ['"Noto Sans"', '"Noto Sans JP"', '"Noto Sans KR"', 'sans-serif'],
+        'body': ['"Noto Sans"', '"Noto Sans JP"', '"Noto Sans KR"', 'sans-serif'],
+        'label': ['"Noto Sans"', '"Noto Sans JP"', '"Noto Sans KR"', 'sans-serif'],
+        'mono': ['"IBM Plex Mono"', '"Noto Sans JP"', '"Noto Sans KR"', 'monospace'],
       },
       fontSize: {
         'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '400' }],
