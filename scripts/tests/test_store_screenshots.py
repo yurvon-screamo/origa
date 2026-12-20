@@ -1174,6 +1174,20 @@ def test_a_touched_schema1_proof_is_red(tmp_path: Path) -> None:
     # Against a base that already carries the file, it is an anchor again.
     issues = contract.proof_issues(root, "HEAD", [relpath], [])
     assert not any("schema 1" in issue for issue in issues)
+    # The main transition case: the schema 1 proof already sits in the
+    # base and the branch modifies it — still red, not only for new files.
+    carried_base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    proof = ss.read_json(root / relpath)
+    proof["frames"][key]["pixelDigest"] = "f" * 64
+    ss.write_json(root / relpath, proof)
+    _commit_all(root, "modify legacy proof")
+    issues = contract.proof_issues(root, carried_base, [relpath], [])
+    assert any("schema 1" in issue for issue in issues)
 
 
 def test_one_verdict_captured_at_its_base_is_red(tmp_path: Path) -> None:
@@ -1187,8 +1201,14 @@ def test_one_verdict_captured_at_its_base_is_red(tmp_path: Path) -> None:
         text=True,
     ).stdout.strip()
     key = "one--one--mobile--ru-RU"
+    other_key = "two--two--mobile--ru-RU"
     relpath = _write_proof(
-        root, base, {key: {"changed": False, "pixelDigest": "d" * 64}}
+        root,
+        base,
+        {
+            key: {"changed": False, "pixelDigest": "d" * 64},
+            other_key: {"changed": False, "pixelDigest": "d" * 64},
+        },
     )
     proof = ss.read_json(root / relpath)
     proof["frames"][key]["captureCommit"] = base
@@ -1233,6 +1253,80 @@ def test_slot_anchor_orders_by_frame_verdicts(tmp_path: Path) -> None:
         ),
     ]
     assert contract.slot_anchor(root, frame, "", proofs) == head
+
+
+def test_master_pixel_move_of_an_unchanged_slot_is_base_moved(
+    tmp_path: Path,
+) -> None:
+    """Tolerance pin: the `not pixels_moved` guard is load-bearing — when
+    master changed the pixels of an unchanged slot, a differing branch
+    carrier reads 'base moved', never the restamp tolerance."""
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    key = "one--one--mobile--ru-RU"
+    relpath = _write_proof(
+        root,
+        base,
+        {
+            key: {
+                "changed": False,
+                "pixelDigest": hashlib.sha256(_png(390, 844)).hexdigest(),
+            }
+        },
+        scope="partial",
+    )
+    _commit_all(root, "proof")
+    git = lambda *args: subprocess.run(  # noqa: E731
+        ["git", "-C", str(root), *args], check=True, capture_output=True
+    )
+    git("checkout", "-q", "-b", "pixelmoved", base)
+    _write_frame(root, key, _png(500, 900), "e" * 40, "one")
+    assert ss.prepare(root, None) == 0
+    _commit_all(root, "master pixel move")
+    git("checkout", "-q", "master")
+    # Branch carrier: old pixels under a new stamp (differs from the base
+    # bytes, pixel-equal to the verdict).
+    _write_frame(root, key, _png(390, 844), "e" * 40, "one")
+    (root / ss.STORE_DIR / "app-store/one--ru.png").write_bytes(
+        _frame_path(root, key).read_bytes()
+    )
+    issues = contract.proof_issues(root, "pixelmoved", [relpath], [])
+    assert any(f"base moved for frame {key}" in issue for issue in issues)
+
+
+def test_prepare_tracked_changed_frame_takes_captured_at_from_verdict(
+    tmp_path: Path,
+) -> None:
+    """capturedAt pin: a changed frame taken from the tracked doc PNG
+    (no run) records the verdict's capture time, not the base entry's."""
+    root = _git_root(tmp_path)
+    base = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    key = "one--one--mobile--ru-RU"
+    capture = "c" * 40
+    png = _png(500, 900)
+    stamped = _stamped(png, capture, "one")
+    (root / ss.STORE_DIR / "app-store/one--ru.png").write_bytes(stamped)
+    _frame_path(root, key).write_bytes(stamped)
+    relpath = _write_proof(
+        root,
+        base,
+        {key: {"changed": True, "pixelDigest": hashlib.sha256(png).hexdigest()}},
+        scope="partial",
+    )
+    assert ss.prepare_with_proof(root, [], relpath, "HEAD") == 0
+    assert _read_fragment(root, "app-store/one")["capturedAt"] == (
+        "2026-12-09T00:00:00Z"
+    )
 
 
 def test_invalid_proof_scope_is_a_loud_error(tmp_path: Path) -> None:

@@ -461,7 +461,11 @@ def _master_restamped(root: Path, base: str, verdict: dict, relpath: str) -> boo
 
     The unchanged-verdict tolerance applies only to this case: master
     restamped the carrier (new bytes, same pixels). A branch-side restamp
-    of an unchanged frame stays a US-17 finding ("differs from base").
+    of an unchanged frame stays a US-17 finding ("differs from base") —
+    unless master restamped the same carrier too, which this fact cannot
+    distinguish from the branch restamp alone (declared remainder;
+    pixels are still verified against verdict and base, and the case
+    arises in CI only after a binary conflict resolved to the branch).
     """
     candidates = [relpath]
     if relpath.startswith(FEATURES_RELPATH):
@@ -727,6 +731,53 @@ def _slotless_frame_issues(
     return _slotless_unchanged_issues(root, base, key, verdict)
 
 
+def _schema1_touch_issues(
+    root: Path, base: str, proof: dict, proof_path: str
+) -> list[str]:
+    """Transition rule (task #2834 slice 1): a schema 1 proof is an anchor
+    only while untouched; a PR that touches its proof must bring schema 2,
+    so the global-proof conflict class cannot ride in on an old-branch
+    proof file."""
+    if proof.get("sourceSchema") != 1:
+        return []
+    current_bytes = (root / proof_path).read_bytes()
+    if git_show_bytes(root, base, proof_path) == current_bytes:
+        return []
+    return [
+        f"proof {proof_path} is schema 1 and changed — "
+        "recapture so the proof is written as schema 2"
+    ]
+
+
+def _reference_moved_paths(
+    root: Path, base: str, proof: dict, base_commit: str
+) -> set[str]:
+    """Validate verdict base commits; path-moved set for unverified slots.
+
+    The reference base is the smallest baseCommit string (lexicographic,
+    not chronological — both branches of an unverified finding are red);
+    verified slots judge per-frame pixel digests instead.
+    """
+    verdicts = list(proof["frames"].values())
+    legacy_base = proof.get("baseCommit")
+    known_bases = {str(verdict["baseCommit"]) for verdict in verdicts}
+    if legacy_base and not known_bases:
+        known_bases = {str(legacy_base)}
+    for known in sorted(known_bases):
+        try:
+            git(root, "cat-file", "-e", known + "^{commit}")
+        except subprocess.CalledProcessError as error:
+            raise ValueError(
+                f"proof baseCommit is not in this checkout: {known}"
+            ) from error
+    if not known_bases:
+        return set()
+    reference_base = min(known_bases)
+    if base_commit == reference_base:
+        return set()
+    return _base_moved_paths(root, {"baseCommit": reference_base}, base)
+
+
 def proof_issues(
     root: Path,
     base: str,
@@ -764,44 +815,14 @@ def proof_issues(
     proof = read_proof_file(root / proof_paths[0])
     if proof is None:
         raise ValueError(f"proof is absent: {proof_paths[0]}")
-    if proof.get("sourceSchema") == 1:
-        # Transition rule (task #2834 slice 1): a schema 1 proof is an
-        # anchor only while untouched; a PR that touches its proof must
-        # bring schema 2, so the global-proof conflict class cannot ride
-        # in through an old-branch proof file.
-        current_bytes = (root / proof_paths[0]).read_bytes()
-        base_bytes = git_show_bytes(root, base, proof_paths[0])
-        if base_bytes != current_bytes:
-            issues.append(
-                f"proof {proof_paths[0]} is schema 1 and changed — "
-                "recapture so the proof is written as schema 2"
-            )
-            return sorted(set(issues))
+    touch_issues = _schema1_touch_issues(root, base, proof, proof_paths[0])
+    if touch_issues:
+        return sorted(set(issues + touch_issues))
     slots = load_catalog(root)["slots"]
     issues.extend(_scope_issues(proof, ui_changed, slots))
 
     base_commit = git(root, "rev-parse", "--verify", base)
-    verdicts = list(proof["frames"].values())
-    legacy_base = proof.get("baseCommit")
-    known_bases = {str(verdict["baseCommit"]) for verdict in verdicts}
-    if legacy_base and not known_bases:
-        known_bases = {str(legacy_base)}
-    for known in sorted(known_bases):
-        try:
-            git(root, "cat-file", "-e", known + "^{commit}")
-        except subprocess.CalledProcessError as error:
-            raise ValueError(
-                f"proof baseCommit is not in this checkout: {known}"
-            ) from error
-    # The path-moved set survives only for unverified slots, anchored at the
-    # oldest verdict base; verified slots judge per-frame pixel digests.
-    moved: set[str] = set()
-    if known_bases:
-        # Message-only anchor for unverified slots: the smallest baseCommit
-        # string (lexicographic, not chronological — both branches are red).
-        reference_base = min(known_bases)
-        if base_commit != reference_base:
-            moved = _base_moved_paths(root, {"baseCommit": reference_base}, base)
+    moved = _reference_moved_paths(root, base, proof, base_commit)
     base_entries = base_manifest_entries(root, base)
     current_entries = read_manifest_entries(root)
     ctx = {"proof": proof, "base_entries": base_entries, "moved": moved}
