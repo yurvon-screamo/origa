@@ -150,36 +150,91 @@ test("the budget kills a silent driver's whole tree, grandchild included", async
   // /tmp/opencode/2556 and the grandchild would die on ENOENT.
   const beatFile = join(tmpdir(), `driver-watch-beat-${process.pid}.txt`);
   rmSync(beatFile, { force: true });
-  const script = `
-    const { spawn } = require("node:child_process");
-    const fs = require("node:fs");
-    spawn(process.execPath, ["-e", "setInterval(() => require('node:fs').writeFileSync(process.argv[1], String(Date.now())), 50)", ${JSON.stringify(beatFile)}], { stdio: "ignore" });
-    setInterval(() => {}, 1000);
-  `;
+  rmSync(`${beatFile}.tmp`, { force: true });
+  // The grandchild beats atomically (temp + rename) "<pid>:<ts>" and
+  // ignores SIGTERM: only the grace escalation to SIGKILL can stop
+  // it, so this pins both the group kill and the escalation. The old
+  // probe — a raw writeFileSync of a bare timestamp read after a
+  // fixed sleep — flaked twice over (uwuwu#2807): the kill landing
+  // between truncate and write read as 0, and a grandchild still
+  // booting when the budget expired left no file at all.
+  const grandchild = [
+    'const fs = require("node:fs");',
+    "process.on('SIGTERM', () => {});",
+    "const target = process.argv[1];",
+    "setInterval(() => {",
+    "  fs.writeFileSync(target + '.tmp', process.pid + ':' + Date.now());",
+    "  fs.renameSync(target + '.tmp', target);",
+    "}, 50);",
+  ].join("\n");
+  const script = [
+    'const { spawn } = require("node:child_process");',
+    `spawn(process.execPath, ["-e", ${JSON.stringify(grandchild)}, ${JSON.stringify(beatFile)}], { stdio: "ignore" });`,
+    "setInterval(() => {}, 1000);",
+  ].join("\n");
   const child = fakeDriver(script);
-  const result = await watchDriver(child, {
-    // Generous: the grandchild node must start under whatever load the
-    // machine carries; the budget only has to expire after it beats.
-    timeoutMs: 2_500,
-    initialStage: STAGE_DRIVER,
-    probePort: async () => false,
-    tickMs: 30,
-    killGraceMs: 300,
-    stdout: out.stream,
-    stderr: err.stream,
-  });
+  try {
+    // Wait for the first beat before the watch starts its budget:
+    // under load the grandchild node may boot slower than any fixed
+    // budget, and a tree killed before the grandchild exists proves
+    // nothing about the kill. The driver is silent, so attaching the
+    // watch after spawn loses no output.
+    const bootDeadline = Date.now() + 15_000;
+    while (!existsSync(beatFile)) {
+      assert.ok(Date.now() < bootDeadline, "grandchild never beat");
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    const result = await watchDriver(child, {
+      timeoutMs: 2_500,
+      initialStage: STAGE_DRIVER,
+      probePort: async () => false,
+      tickMs: 30,
+      killGraceMs: 300,
+      stdout: out.stream,
+      stderr: err.stream,
+    });
 
-  assert.equal(result.timedOut, true);
-  assert.equal(result.code, 1);
-  assert.match(err.text(), /превысил бюджет/);
-  assert.match(err.text(), /на стадии «driver»/);
+    assert.equal(result.timedOut, true);
+    assert.equal(result.code, 1);
+    assert.match(err.text(), /превысил бюджет/);
+    assert.match(err.text(), /на стадии «driver»/);
 
-  // The grandchild must be dead with the tree: its heartbeat file stops.
-  assert.equal(existsSync(beatFile), true);
-  const stamped = Number(readFileSync(beatFile, "utf-8"));
-  await new Promise((resolve) => setTimeout(resolve, 350));
-  assert.equal(Number(readFileSync(beatFile, "utf-8")), stamped);
-  rmSync(beatFile, { force: true });
+    // The grandchild must be dead with the tree: the beat file names
+    // its pid, and the pid must stop existing — an event-based wait,
+    // not a fixed sleep. On Windows there is no group probe; the
+    // file-stability check below is the guard there (origa#2632).
+    const stamped = readFileSync(beatFile, "utf-8");
+    assert.match(stamped, /^\d+:\d+$/);
+    const [pidText] = stamped.split(":");
+    if (process.platform !== "win32") {
+      const grandchildPid = Number(pidText);
+      const deathDeadline = Date.now() + 5_000;
+      for (;;) {
+        let aliveNow = true;
+        try {
+          process.kill(grandchildPid, 0);
+        } catch {
+          aliveNow = false;
+        }
+        if (!aliveNow) break;
+        assert.ok(
+          Date.now() < deathDeadline,
+          `grandchild ${grandchildPid} survived the tree kill`,
+        );
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    }
+    // A surviving grandchild would rewrite the file ~7 times in this
+    // window; a dead one's beat stays byte-identical.
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    assert.equal(readFileSync(beatFile, "utf-8"), stamped);
+  } finally {
+    if (child.pid !== undefined) {
+      killDriverTree(child.pid, "SIGKILL", true);
+    }
+    rmSync(beatFile, { force: true });
+    rmSync(`${beatFile}.tmp`, { force: true });
+  }
 });
 
 test("a chatty driver suppresses the heartbeat but not the budget", async () => {

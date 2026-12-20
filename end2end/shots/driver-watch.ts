@@ -211,6 +211,58 @@ export function killDriverTree(
   }
 }
 
+/** Poll cadence while waiting for the killed tree to stop existing. */
+const TREE_DEATH_POLL_MS = 20;
+/** Extra wait after the grace escalation before giving up loudly. */
+const TREE_DEATH_SETTLE_MS = 2_000;
+
+/** True while any member of the driver's process group still exists. */
+function driverGroupAlive(pid: number): boolean {
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch (error) {
+    // ESRCH: no such group — the tree is gone. EPERM: it exists.
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/**
+ * Waits until the driver's process group no longer exists. The
+ * driver's own `close` proves only the driver died: a grandchild
+ * still shutting down — or ignoring SIGTERM, so only the grace
+ * escalation can stop it — would outlive the watch return and keep
+ * the driver's ports hostage (uwuwu#2807: measured alive on return
+ * in 12/30 runs, leaked 6/6 when it ignored SIGTERM). Bounded: at
+ * grace expiry the escalation fires, and past the settle window the
+ * wait gives up with a loud line instead of hanging the CLI.
+ *
+ * POSIX only: on Windows `taskkill` is fire-and-forget and there is
+ * no group probe (origa#2632 owns that remainder).
+ */
+async function waitForTreeDeath(
+  pid: number,
+  graceMs: number,
+  escalate: () => void,
+  stderr: Writable,
+): Promise<void> {
+  if (process.platform === "win32") return;
+  const startedAt = Date.now();
+  const deadline = startedAt + graceMs + TREE_DEATH_SETTLE_MS;
+  for (;;) {
+    if (!driverGroupAlive(pid)) return;
+    const at = Date.now();
+    if (at >= startedAt + graceMs) escalate();
+    if (at >= deadline) {
+      stderr.write(
+        `[shots] дерево драйвера не остановилось за ${formatDuration(at - startedAt)} — продолжаю без него\n`,
+      );
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, TREE_DEATH_POLL_MS));
+  }
+}
+
 /**
  * Watches one spawned driver until it closes.
  *
@@ -221,7 +273,9 @@ export function killDriverTree(
  * kill, then the CLI-side exit code 130/143 instead of the driver's.
  * A second signal during the grace escalates immediately. Handlers are
  * removed on a normal close, and a driver that closed before the
- * budget never produces a refusal.
+ * budget never produces a refusal. When the watch itself initiated
+ * the kill (budget or forwarded signal), it resolves only once the
+ * driver's whole tree is gone — bounded, see `waitForTreeDeath`.
  */
 export async function watchDriver(
   child: ChildProcess,
@@ -245,6 +299,7 @@ export async function watchDriver(
   let receivedSignal: ForwardedSignal | null = null;
   let escalated = false;
   let graceTimer: NodeJS.Timeout | null = null;
+  let killStartedAt: number | null = null;
   let probing = false;
 
   const announce = (line: string): void => {
@@ -258,7 +313,8 @@ export async function watchDriver(
     killDriverTree(pid, "SIGKILL", true);
   };
   const startGrace = (): void => {
-    if (graceTimer !== null) return;
+    if (killStartedAt !== null) return;
+    killStartedAt = now();
     graceTimer = setTimeout(escalate, graceMs);
     graceTimer.unref?.();
   };
@@ -357,10 +413,18 @@ export async function watchDriver(
 
   return await new Promise<WatchResult>((resolve) => {
     let settled = false;
-    const settle = (code: number | null): void => {
+    const settle = async (code: number | null): Promise<void> => {
       if (settled) return;
       settled = true;
       clearInterval(timer);
+      // The watch initiated the kill: do not resolve on the driver's
+      // close alone, and do not cancel the grace escalation — a
+      // grandchild that ignores the polite signal must still meet
+      // SIGKILL, and the caller must not resume over a live tree
+      // (uwuwu#2807).
+      if (killStartedAt !== null && pid !== undefined) {
+        await waitForTreeDeath(pid, graceMs, escalate, stderr);
+      }
       if (graceTimer !== null) clearTimeout(graceTimer);
       signals.removeListener("SIGINT", onSigint);
       signals.removeListener("SIGTERM", onSigterm);
@@ -379,7 +443,11 @@ export async function watchDriver(
     // A spawn failure (missing binary) raises `error`, not `close`
     // alone: without this listener the process crashes with an
     // unhandled error event and the watch promise never settles.
-    child.once("error", () => settle(1));
-    child.once("close", (code) => settle(code));
+    child.once("error", () => {
+      void settle(1);
+    });
+    child.once("close", (code) => {
+      void settle(code);
+    });
   });
 }
