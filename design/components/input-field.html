@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Input Field — Origa Washi Editorial</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface p-gutter-xl max-w-5xl mx-auto font-body">
+
+  <header class="mb-section">
+    <h1 class="font-headline text-headline-lg mb-gutter-sm">Input Field</h1>
+    <p class="text-body-md text-light-on-surface-variant">
+      Sharp-edged search bars, text inputs, and form controls on ivory paper.
+    </p>
+  </header>
+
+  <section class="mb-section">
+    <h2 class="font-headline text-headline-md mb-gutter-sm">text &amp; search</h2>
+    <p class="text-body-sm text-light-on-surface-variant mb-gutter-lg">
+      Used for search bars ("ПОИСК..."), username fields, and feedback comments.
+    </p>
+    <div class="flex flex-col gap-gutter-lg max-w-md">
+      <!-- COMPONENT: input-field-text -->
+      <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs">
+        <span data-design-text-token="label-md" class="font-label text-label-md uppercase text-light-on-surface-variant">ИМЯ ПОЛЬЗОВАТЕЛЯ</span>
+        <input
+          type="text"
+          value="origa"
+          placeholder="Введите имя"
+          class="w-full bg-light-surface-container-lowest border border-light-outline px-gutter-md py-3 text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:ring-0 focus:border-light-primary"
+        >
+      </label>
+
+      <!-- COMPONENT: input-field-icon -->
+      <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="search" class="flex flex-col gap-gutter-xs">
+        <span data-design-text-token="label-md" class="font-label text-label-md uppercase text-light-on-surface-variant">ПОИСК</span>
+        <input
+          type="search"
+          placeholder="ПОИСК..."
+          class="w-full bg-light-surface-container-lowest border border-light-outline px-gutter-md py-3 text-body-md text-light-on-surface placeholder:text-light-on-surface-variant uppercase tracking-widest focus:ring-0 focus:border-light-primary"
+        >
+      </label>
+    </div>
+  </section>
+
+</body>
+</html>

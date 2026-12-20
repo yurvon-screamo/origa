@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Слова — Origa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Lato:wght@400;500;600&family=Source+Code+Pro:wght@500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body">
+  <div class="min-h-screen flex flex-col md:flex-row">
+    <!-- Desktop Sidebar -->
+    <aside class="hidden md:flex md:flex-col md:w-56 md:shrink-0 md:min-h-screen bg-light-surface-container-low border-r border-light-outline-variant justify-between">
+      <nav aria-label="Основная навигация" class="flex flex-col py-gutter-sm">
+        <a href="#home" class="flex items-center gap-gutter-md px-gutter-md py-3 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container">
+          <img src="../../images/origa_avatar.jpg" alt="Origa" class="w-6 h-6 rounded-full object-cover border border-light-outline-variant">
+          <span class="font-label text-label-md uppercase">ГЛАВНАЯ</span>
+        </a>
+        <a href="#words" aria-current="page" class="flex items-center gap-gutter-md px-gutter-md py-3 bg-light-surface-container border-l-2 border-light-outline text-light-on-surface">
+          <span class="material-symbols-outlined text-title-md">translate</span>
+          <span class="font-label text-label-md uppercase">СЛОВА</span>
+        </a>
+        <a href="#grammar" class="flex items-center gap-gutter-md px-gutter-md py-3 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container">
+          <span class="material-symbols-outlined text-title-md">edit</span>
+          <span class="font-label text-label-md uppercase">ГРАММАТИКА</span>
+        </a>
+        <a href="#kanji" class="flex items-center gap-gutter-md px-gutter-md py-3 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container">
+          <span class="material-symbols-outlined text-title-md">menu_book</span>
+          <span class="font-label text-label-md uppercase">КАНДЗИ</span>
+        </a>
+        <a href="#counters" class="flex items-center gap-gutter-md px-gutter-md py-3 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container">
+          <span class="material-symbols-outlined text-title-md">tag</span>
+          <span class="font-label text-label-md uppercase leading-tight">СЧЁТНЫЕ СУФФИКСЫ</span>
+        </a>
+      </nav>
+      <div class="border-t border-light-outline-variant">
+        <a href="#profile" class="flex items-center gap-gutter-md px-gutter-md py-4 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container">
+          <span class="material-symbols-outlined text-title-md">person</span>
+          <span class="font-label text-label-md uppercase">ПРОФИЛЬ</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-gutter-md md:px-gutter-xl py-gutter-lg pb-24 md:pb-gutter-xl">
+      <div class="max-w-5xl mx-auto flex flex-col gap-gutter-lg">
+        <!-- Header with Sub-nav & Add Button -->
+        <header class="flex flex-wrap items-center justify-between gap-gutter-md">
+          <h1 class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Слова</h1>
+          <div class="flex items-center gap-gutter-lg">
+            <nav aria-label="Подразделы слов" class="flex items-center gap-gutter-lg">
+              <a href="#sets" class="font-label text-label-md uppercase text-light-on-surface-variant hover:text-light-on-surface">ПОДБОРКИ</a>
+              <a href="#phrases" class="font-label text-label-md uppercase text-light-on-surface-variant hover:text-light-on-surface">ФРАЗЫ</a>
+              <a href="#examples" class="font-label text-label-md uppercase text-light-on-surface-variant hover:text-light-on-surface">ПРИМЕРЫ</a>
+            </nav>
+            <button type="button" aria-label="Добавить слово" class="w-12 h-11 bg-light-primary text-light-on-primary flex items-center justify-center hover:opacity-90">
+              <span class="material-symbols-outlined text-title-lg">add</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Search Input -->
+        <input type="search" placeholder="ПОИСК..." class="w-full bg-light-surface-container-lowest border border-light-outline px-gutter-md py-3 text-body-md text-light-on-surface placeholder:text-light-on-surface-variant uppercase tracking-widest focus:ring-0 focus:border-light-primary">
+
+        <!-- Status Filter Chips -->
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Статус</span>
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <button type="button" aria-pressed="true" class="px-gutter-md py-2 bg-light-secondary text-light-on-secondary border border-light-outline font-label text-label-md uppercase">ВСЕ (1)</button>
+            <button type="button" aria-pressed="false" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase hover:bg-light-surface-container-low">НОВЫЕ (1)</button>
+            <button type="button" aria-pressed="false" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase hover:bg-light-surface-container-low">СЛОЖНЫЕ (0)</button>
+            <button type="button" aria-pressed="false" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase hover:bg-light-surface-container-low">В ПРОЦЕССЕ (0)</button>
+            <button type="button" aria-pressed="false" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase hover:bg-light-surface-container-low">ИЗУЧЕННЫЕ (0)</button>
+            <button type="button" aria-pressed="false" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase hover:bg-light-surface-container-low">ИЗБРАННОЕ (0)</button>
+          </div>
+        </div>
+
+        <!-- Word Cards Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
+          <article class="bg-light-surface-container-lowest border border-light-outline p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-md">
+              <div class="text-center pt-gutter-xs">
+                <ruby class="font-body text-title-lg text-light-on-surface">
+                  私<rt class="text-label-sm text-light-on-surface-variant">ワタシ</rt>
+                </ruby>
+              </div>
+              <div>
+                <span class="inline-block px-gutter-sm py-1 border border-light-outline-variant font-label text-label-sm uppercase text-light-on-surface-variant">НОВОЕ</span>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">
+                я (местоимение первого лица, мужской или нейтральный род), мы (включая или исключая собеседника, в зависимости от контекста)
+              </p>
+              <div class="pt-gutter-sm border-t border-light-outline-variant">
+                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+                  Примечание: В японском языке выбор местоимения первого лица сильно зависит от пола, социального статуса и контекста. 'Watashi' — стандартная вежливая форма.
+                </p>
+              </div>
+            </div>
+            <footer class="pt-gutter-sm border-t border-light-outline-variant flex items-center gap-gutter-md text-light-on-surface-variant">
+              <button type="button" aria-label="Избранное" class="hover:text-light-on-surface"><span class="material-symbols-outlined text-title-md">favorite</span></button>
+              <button type="button" aria-label="Изучено" class="hover:text-light-on-surface"><span class="material-symbols-outlined text-title-md">check</span></button>
+              <button type="button" aria-label="Удалить" class="hover:text-light-error"><span class="material-symbols-outlined text-title-md">delete</span></button>
+            </footer>
+          </article>
+        </div>
+      </div>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav aria-label="Мобильная навигация" class="md:hidden fixed bottom-0 inset-x-0 bg-light-surface-container-low border-t border-light-outline-variant grid grid-cols-6 z-20">
+      <a href="#home" class="flex flex-col items-center justify-center py-2 text-light-on-surface-variant"><img src="../../images/origa_avatar.jpg" alt="Origa" class="w-5 h-5 rounded-full object-cover"><span class="font-label text-label-sm">Главная</span></a>
+      <a href="#words" aria-current="page" class="flex flex-col items-center justify-center py-2 border-t-2 border-light-outline text-light-on-surface"><span class="material-symbols-outlined text-title-md">translate</span><span class="font-label text-label-sm">Слова</span></a>
+      <a href="#grammar" class="flex flex-col items-center justify-center py-2 text-light-on-surface-variant"><span class="material-symbols-outlined text-title-md">edit</span><span class="font-label text-label-sm">Грамматика</span></a>
+      <a href="#kanji" class="flex flex-col items-center justify-center py-2 text-light-on-surface-variant"><span class="material-symbols-outlined text-title-md">menu_book</span><span class="font-label text-label-sm">Канджи</span></a>
+      <a href="#counters" class="flex flex-col items-center justify-center py-2 text-light-on-surface-variant"><span class="material-symbols-outlined text-title-md">tag</span><span class="font-label text-label-sm">Счётные</span></a>
+      <a href="#profile" class="flex flex-col items-center justify-center py-2 text-light-on-surface-variant"><span class="material-symbols-outlined text-title-md">person</span><span class="font-label text-label-sm">Профиль</span></a>
+    </nav>
+  </div>
+</body>
+</html>

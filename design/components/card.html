@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Card — Origa Washi Editorial</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface p-gutter-xl max-w-5xl mx-auto font-body">
+
+  <header class="mb-section">
+    <h1 class="font-headline text-headline-lg mb-gutter-sm">Card</h1>
+    <p class="text-body-md text-light-on-surface-variant">
+      Washi-paper cards with crisp 1px sumi-ink borders and offset card-stack edges.
+    </p>
+  </header>
+
+  <section class="mb-section">
+    <h2 class="font-headline text-headline-md mb-gutter-sm">elevated (stacked)</h2>
+    <p class="text-body-sm text-light-on-surface-variant mb-gutter-lg">
+      Used for dashboard summary panels, lesson flashcards, and modals.
+    </p>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
+      <!-- COMPONENT: card-elevated -->
+      <article
+        data-component-id="card-elevated"
+        data-component-type="card"
+        data-component-variant="elevated"
+        class="bg-light-surface-container-lowest border border-light-outline p-gutter-lg shadow-[4px_4px_0_0_#FAF9F5,5px_5px_0_0_#1C1C1A]"
+      >
+        <header class="mb-gutter-md">
+          <h3 data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface">JLPT N3</h3>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Общий прогресс курса</p>
+        </header>
+        <div>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">294 / 1772 слов изучено</p>
+        </div>
+      </article>
+
+      <!-- COMPONENT: card-action -->
+      <article
+        data-component-id="card-action"
+        data-component-type="card"
+        data-component-variant="action"
+        class="bg-light-surface-container-lowest border border-light-outline p-gutter-lg flex flex-col justify-between gap-gutter-md"
+      >
+        <header class="flex items-start justify-between gap-gutter-sm">
+          <div>
+            <p class="text-label-sm font-label text-light-on-surface-variant" data-design-text-token="label-sm">ワタシ</p>
+            <h3 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">私</h3>
+          </div>
+          <span data-design-text-token="label-sm" class="px-gutter-sm py-1 border border-light-outline-variant text-label-sm font-label text-light-on-surface-variant uppercase">НОВОЕ</span>
+        </header>
+        <div>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">я (местоимение первого лица, мужской или нейтральный род)</p>
+        </div>
+        <footer class="pt-gutter-sm border-t border-light-outline-variant flex items-center gap-gutter-md text-light-on-surface-variant">
+          <button type="button" aria-label="Избранное" class="hover:text-light-on-surface"><span class="material-symbols-outlined text-title-md">favorite</span></button>
+          <button type="button" aria-label="Изучено" class="hover:text-light-on-surface"><span class="material-symbols-outlined text-title-md">check</span></button>
+          <button type="button" aria-label="Удалить" class="hover:text-light-error"><span class="material-symbols-outlined text-title-md">delete</span></button>
+        </footer>
+      </article>
+    </div>
+  </section>
+
+  <section class="mb-section">
+    <h2 class="font-headline text-headline-md mb-gutter-sm">interactive</h2>
+    <p class="text-body-sm text-light-on-surface-variant mb-gutter-lg">
+      Selectable cards for quiz options, onboarding choices, and navigation links.
+    </p>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+      <!-- COMPONENT: card-interactive -->
+      <a
+        href="#detail"
+        data-component-id="card-interactive"
+        data-component-type="card"
+        data-component-variant="interactive"
+        class="block bg-light-surface-container-lowest border border-light-outline p-gutter-md hover:bg-light-surface-container-low transition-colors duration-state-change"
+      >
+        <header class="mb-gutter-xs">
+          <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">~は~です</h3>
+        </header>
+        <div>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Вежливо сказать, кто это, что это или какой предмет</p>
+        </div>
+      </a>
+
+      <!-- COMPONENT: card-interactive-2 -->
+      <div
+        role="button"
+        tabindex="0"
+        data-component-id="card-interactive-2"
+        data-component-type="card"
+        data-component-variant="interactive"
+        class="bg-light-surface-container-lowest border border-light-outline p-gutter-md hover:bg-light-surface-container-low transition-colors duration-state-change cursor-pointer"
+      >
+        <header>
+          <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">N4 — Базовый уровень</h3>
+        </header>
+        <div>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Разговорный японский</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</body>
+</html>

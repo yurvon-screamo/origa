@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Загрузка материалов — Origa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Lato:wght@400;500;600&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet">
+  <style>
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body">
+  <main class="min-h-screen flex items-center justify-center px-gutter-md py-section">
+    <section class="w-full max-w-md flex flex-col items-center text-center gap-gutter-lg">
+      <h1 class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">
+        Загрузка учебных материалов
+      </h1>
+      <p class="font-body text-body-md text-light-on-surface-variant text-pretty max-w-prose" data-design-text-token="body-md">
+        Origa скачивает японские словари и учебные материалы (~85 МБ) на устройство. Это происходит один раз — данные сохраняются локально и доступны офлайн.
+      </p>
+
+      <div class="p-1 border border-light-outline bg-light-surface-container-lowest">
+        <button
+          data-component-id="button-secondary"
+          data-component-type="button"
+          data-component-variant="secondary"
+          type="button"
+          class="bg-light-surface-container-lowest text-light-on-surface px-gutter-xl py-3 border border-light-outline uppercase tracking-widest hover:bg-light-surface-container-low transition-colors duration-state-change"
+        >
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">ЗАГРУЗИТЬ</span>
+        </button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

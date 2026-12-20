@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Попап разбора токена — Origa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Lato:wght@400;500;600&family=Source+Code+Pro:wght@500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .origa-stack { box-shadow: 4px 4px 0 0 #FAF9F5, 5px 5px 0 0 #1C1C1A; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body min-h-screen flex items-center justify-center p-gutter-md">
+  <main class="w-full max-w-3xl flex flex-col gap-gutter-lg">
+    <!-- Source Phrase Context Card -->
+    <article class="bg-light-surface-container-lowest border border-light-outline p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-start justify-between gap-gutter-md">
+        <p class="font-body text-title-lg text-light-on-surface leading-relaxed" lang="ja" data-design-text-token="title-lg">
+          家族<mark class="bg-light-surface-container px-1 border border-light-outline text-light-on-surface">は</mark>多い方がいいですもん
+        </p>
+        <div class="flex items-center gap-gutter-sm shrink-0">
+          <span class="px-2 py-1 border border-light-outline-variant font-label text-label-sm uppercase text-light-on-surface-variant" data-design-text-token="label-sm">НОВОЕ</span>
+          <button type="button" aria-label="Воспроизвести фразу" class="w-9 h-9 border border-light-outline flex items-center justify-center hover:bg-light-surface-container">
+            <span class="material-symbols-outlined text-title-md">play_arrow</span>
+          </button>
+        </div>
+      </div>
+      <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Лучше, когда семья большая.</p>
+    </article>
+
+    <!-- Token Inspection Popup -->
+    <section role="dialog" aria-label="Разбор токена" class="w-full max-w-sm mx-auto bg-light-surface-container-lowest border border-light-outline origa-stack p-gutter-lg flex flex-col gap-gutter-md">
+      <header class="flex items-start justify-between gap-gutter-md">
+        <div class="flex flex-col gap-1">
+          <span class="font-display text-headline-md text-light-on-surface" lang="ja" data-design-text-token="headline-md">は</span>
+          <span class="font-mono text-mono-md text-light-on-surface-variant" data-design-text-token="mono-md">частица · N5</span>
+        </div>
+        <button id="addTokenBtn" type="button" aria-label="Добавить слово в словарь" class="w-9 h-9 border border-light-outline bg-light-surface-container-lowest hover:bg-light-surface-container flex items-center justify-center transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-md">add</span>
+        </button>
+      </header>
+
+      <ul class="flex flex-col gap-gutter-xs font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">
+        <li>частица, указывающая на тему предложения</li>
+        <li>частица, указывающая на объект действия</li>
+        <li>утверждение или вопросительная частица в конце предложения</li>
+      </ul>
+
+      <footer class="border-t border-light-outline-variant pt-gutter-md flex items-center justify-between gap-gutter-sm">
+        <a href="../feedback-modal/FeedbackModal.html" class="font-label text-label-md uppercase tracking-wider text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change" data-design-text-token="label-md">
+          НЕВЕРНЫЙ ПЕРЕВОД?
+        </a>
+        <a href="../phrases/Phrases.html" class="font-label text-label-md uppercase tracking-wider text-light-on-surface hover:opacity-70 transition-opacity duration-state-change" data-design-text-token="label-md">
+          ЗАКРЫТЬ
+        </a>
+      </footer>
+    </section>
+  </main>
+
+  <script>
+    const addBtn = document.getElementById('addTokenBtn');
+    addBtn.addEventListener('click', () => {
+      const icon = addBtn.querySelector('.material-symbols-outlined');
+      const added = icon.textContent === 'check';
+      icon.textContent = added ? 'add' : 'check';
+      addBtn.classList.toggle('bg-light-primary', !added);
+      addBtn.classList.toggle('text-light-on-primary', !added);
+    });
+  </script>
+</body>
+</html>

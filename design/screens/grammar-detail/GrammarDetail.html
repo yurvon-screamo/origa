@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Грамматика: 〜ます — Origa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Lato:wght@400;500;600&family=Source+Code+Pro:wght@500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .origa-stack { box-shadow: 4px 4px 0 0 #FAF9F5, 5px 5px 0 0 #1C1C1A; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body">
+  <div class="min-h-screen flex flex-col md:flex-row">
+    <aside class="hidden md:flex md:flex-col md:w-56 md:shrink-0 md:min-h-screen bg-light-surface-container-low border-r border-light-outline-variant justify-between">
+      <nav aria-label="Основная навигация" class="flex flex-col py-gutter-sm">
+        <a href="#home" class="flex items-center gap-gutter-md px-gutter-md py-3 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"><img src="../../images/origa_avatar.jpg" alt="Origa" class="w-6 h-6 rounded-full object-cover border border-light-outline-variant"><span class="font-label text-label-md uppercase">ГЛАВНАЯ</span></a>
+        <a href="#words" class="flex items-center gap-gutter-md px-gutter-md py-3 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"><span class="material-symbols-outlined text-title-md">translate</span><span class="font-label text-label-md uppercase">СЛОВА</span></a>
+        <a href="#grammar" aria-current="page" class="flex items-center gap-gutter-md px-gutter-md py-3 bg-light-surface-container border-l-2 border-light-outline text-light-on-surface"><span class="material-symbols-outlined text-title-md">edit</span><span class="font-label text-label-md uppercase">ГРАММАТИКА</span></a>
+        <a href="#kanji" class="flex items-center gap-gutter-md px-gutter-md py-3 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"><span class="material-symbols-outlined text-title-md">menu_book</span><span class="font-label text-label-md uppercase">КАНДЗИ</span></a>
+        <a href="#counters" class="flex items-center gap-gutter-md px-gutter-md py-3 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"><span class="material-symbols-outlined text-title-md">tag</span><span class="font-label text-label-md uppercase leading-tight">СЧЁТНЫЕ СУФФИКСЫ</span></a>
+      </nav>
+      <div class="border-t border-light-outline-variant">
+        <a href="#profile" class="flex items-center gap-gutter-md px-gutter-md py-4 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"><span class="material-symbols-outlined text-title-md">person</span><span class="font-label text-label-md uppercase">ПРОФИЛЬ</span></a>
+      </div>
+    </aside>
+
+    <main class="flex-1 px-gutter-md md:px-gutter-xl py-gutter-lg pb-24 md:pb-gutter-xl">
+      <div class="max-w-5xl mx-auto flex flex-col gap-gutter-lg">
+        <!-- Contextual Header -->
+        <header class="flex items-center justify-between pb-gutter-sm border-b border-light-outline-variant">
+          <p class="font-label text-label-md uppercase text-light-on-surface-variant">ГРАММАТИКА / <span class="text-light-on-surface">〜ます</span></p>
+          <div class="flex items-center gap-gutter-lg">
+            <div class="hidden sm:flex flex-col gap-gutter-xs">
+              <div class="flex items-center gap-gutter-sm"><span class="font-label text-label-sm uppercase text-light-on-surface-variant">СЛОЖ</span><div class="w-16 h-1 bg-light-surface-container"></div></div>
+              <div class="flex items-center gap-gutter-sm"><span class="font-label text-label-sm uppercase text-light-on-surface-variant">СТАБ</span><div class="w-16 h-1 bg-light-surface-container"></div></div>
+            </div>
+            <div class="flex items-center gap-gutter-md text-light-on-surface-variant">
+              <button type="button" aria-label="Избранное"><span class="material-symbols-outlined text-title-md">favorite</span></button>
+              <button type="button" aria-label="Изучено"><span class="material-symbols-outlined text-title-md">check</span></button>
+              <button type="button" aria-label="Удалить"><span class="material-symbols-outlined text-title-md">delete</span></button>
+            </div>
+          </div>
+        </header>
+
+        <!-- Two-Column Grammar Content -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+          <div class="lg:col-span-6 flex flex-col gap-gutter-lg">
+            <!-- Pattern Header Card -->
+            <section class="bg-light-surface-container-lowest border border-light-outline p-gutter-lg origa-stack flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between">
+                <h1 class="font-body text-title-lg text-light-on-surface">〜ます</h1>
+                <span class="px-gutter-sm py-1 border border-light-outline-variant font-label text-label-sm uppercase text-light-on-surface-variant">НОВОЕ</span>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface-variant">Вежливая форма для привычек, общих фактов и будущих действий</p>
+            </section>
+
+            <!-- Explanation Card -->
+            <section class="bg-light-surface-container-lowest border border-light-outline p-gutter-lg origa-stack flex flex-col gap-gutter-md">
+              <h2 class="font-body text-body-sm text-light-on-surface-variant pb-gutter-xs border-b border-light-outline-variant">Объяснение</h2>
+              <div class="flex flex-col gap-gutter-sm text-body-md text-light-on-surface">
+                <h3 class="font-semibold">Привычки и повторяющиеся действия</h3>
+                <p><span class="bg-light-surface-container px-1">〜ます</span> позволяет вежливо рассказать о регулярных действиях. Слова вроде <ruby>毎朝<rt class="text-label-sm">マイアサ</rt></ruby> («каждое утро») помогают понять, что речь о привычке.</p>
+                <h3 class="font-semibold pt-gutter-xs">Общие факты и расписания</h3>
+                <p>Эта форма также описывает общие факты и регулярное расписание, например время открытия магазина.</p>
+                <h3 class="font-semibold pt-gutter-xs">Будущие действия</h3>
+                <p>Со словами будущего времени, например <ruby>明日<rt class="text-label-sm">アス</rt></ruby> («завтра»), та же форма обозначает будущее действие.</p>
+              </div>
+            </section>
+          </div>
+
+          <div class="lg:col-span-6 flex flex-col gap-gutter-lg">
+            <!-- Conjugation Table Card -->
+            <section class="bg-light-surface-container-lowest border border-light-outline p-gutter-lg origa-stack flex flex-col gap-gutter-md">
+              <h2 class="font-body text-body-sm text-light-on-surface-variant pb-gutter-xs border-b border-light-outline-variant">Как образовать</h2>
+              <div class="overflow-x-auto">
+                <table class="w-full border-collapse border border-light-outline-variant text-left text-body-sm">
+                  <thead class="bg-light-surface-container">
+                    <tr>
+                      <th class="p-gutter-sm border border-light-outline-variant font-semibold">Группа глаголов</th>
+                      <th class="p-gutter-sm border border-light-outline-variant font-semibold">Образование</th>
+                      <th class="p-gutter-sm border border-light-outline-variant font-semibold">Пример</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="p-gutter-sm border border-light-outline-variant">1-я группа (годан)</td>
+                      <td class="p-gutter-sm border border-light-outline-variant">Конечный слог ряда у заменить на ряд и + ます</td>
+                      <td class="p-gutter-sm border border-light-outline-variant"><ruby>書<rt>カ</rt></ruby>く → <ruby>書<rt>カ</rt></ruby>きます</td>
+                    </tr>
+                    <tr>
+                      <td class="p-gutter-sm border border-light-outline-variant">2-я группа (итидан)</td>
+                      <td class="p-gutter-sm border border-light-outline-variant">Убрать る + ます</td>
+                      <td class="p-gutter-sm border border-light-outline-variant"><ruby>食<rt>タ</rt></ruby>べる → <ruby>食<rt>タ</rt></ruby>べます</td>
+                    </tr>
+                    <tr>
+                      <td class="p-gutter-sm border border-light-outline-variant">Неправильный: する</td>
+                      <td class="p-gutter-sm border border-light-outline-variant">する → し + ます</td>
+                      <td class="p-gutter-sm border border-light-outline-variant">する → します</td>
+                    </tr>
+                    <tr>
+                      <td class="p-gutter-sm border border-light-outline-variant">Неправильный: 来る</td>
+                      <td class="p-gutter-sm border border-light-outline-variant">来る → き + ます</td>
+                      <td class="p-gutter-sm border border-light-outline-variant">来る → 来ます (きます)</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <!-- Nuances Card -->
+            <section class="bg-light-surface-container-lowest border border-light-outline p-gutter-lg origa-stack flex flex-col gap-gutter-sm">
+              <h2 class="font-body text-body-sm text-light-on-surface-variant pb-gutter-xs border-b border-light-outline-variant">Нюансы</h2>
+              <ul class="flex flex-col gap-gutter-sm text-body-md text-light-on-surface">
+                <li>— Не присоединяйте ます прямо к словарной форме: 書くます неверно; правильно 書きます.</li>
+                <li>— Не все глаголы на る относятся ко 2-й группе. Например, 走る — глагол 1-й группы: 走ります.</li>
+              </ul>
+            </section>
+          </div>
+        </div>
+
+        <!-- Interactive Practice Quiz Card -->
+        <section class="bg-light-surface-container-lowest border border-light-outline p-gutter-lg origa-stack flex flex-col gap-gutter-md">
+          <h2 class="font-body text-body-sm text-light-on-surface-variant pb-gutter-xs border-b border-light-outline-variant">Потренировать</h2>
+          <div class="flex items-center justify-between text-body-sm text-light-on-surface-variant">
+            <span class="tabular-nums">1 / 1</span>
+            <span class="tabular-nums">Правильных: 0</span>
+          </div>
+          <div class="h-1 bg-light-secondary w-full"></div>
+          <p class="font-body text-body-md text-light-on-surface">Спрягите <ruby>読<rt class="text-label-sm">ヨ</rt></ruby>む:</p>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
+            <button type="button" class="text-left px-gutter-md py-3 border border-light-outline bg-light-surface-container-lowest hover:bg-light-surface-container-low font-body text-body-md">読むます [1]</button>
+            <button type="button" class="text-left px-gutter-md py-3 border border-light-outline bg-light-surface-container-lowest hover:bg-light-surface-container-low font-body text-body-md">読まます [2]</button>
+            <button type="button" class="text-left px-gutter-md py-3 border border-light-outline bg-light-surface-container-lowest hover:bg-light-surface-container-low font-body text-body-md">読っます [3]</button>
+            <button type="button" class="text-left px-gutter-md py-3 border border-light-outline bg-light-surface-container-lowest hover:bg-light-surface-container-low font-body text-body-md">読みます [4]</button>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

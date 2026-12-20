@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вход в Origa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Lato:wght@400;500;600&family=Source+Code+Pro:wght@500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body">
+  <main class="min-h-screen flex flex-col items-center justify-center px-gutter-md py-section">
+    <div class="w-full max-w-sm flex flex-col items-center gap-gutter-lg">
+      <!-- Language switcher -->
+      <nav aria-label="Выбор языка" class="w-full flex justify-end items-center gap-gutter-sm text-light-on-surface-variant">
+        <button type="button" class="font-label text-label-md uppercase hover:text-light-on-surface" data-design-text-token="label-md">EN</button>
+        <span class="text-light-outline-variant">|</span>
+        <button type="button" class="font-label text-label-md uppercase text-light-on-surface underline underline-offset-4" data-design-text-token="label-md">RU</button>
+        <span class="text-light-outline-variant">|</span>
+        <button type="button" class="font-label text-label-md uppercase hover:text-light-on-surface" data-design-text-token="label-md">KO</button>
+        <span class="text-light-outline-variant">|</span>
+        <button type="button" class="font-label text-label-md uppercase hover:text-light-on-surface" data-design-text-token="label-md">VI</button>
+      </nav>
+
+      <!-- Brand Avatar & Tagline -->
+      <header class="flex flex-col items-center gap-gutter-md text-center">
+        <div class="w-20 h-20 rounded-full overflow-hidden border border-light-outline-variant bg-light-surface-container-low">
+          <img src="../../images/origa_avatar.jpg" alt="Origa mascot" class="w-full h-full object-cover">
+        </div>
+        <p class="font-label text-label-md uppercase tracking-widest text-light-on-surface-variant" data-design-text-token="label-md">ИЗУЧАЙТЕ ЯПОНСКИЙ ЯЗЫК</p>
+      </header>
+
+      <div class="w-full border-t border-light-outline"></div>
+
+      <!-- Password Login Link -->
+      <button type="button" class="font-label text-label-lg uppercase tracking-widest text-light-on-surface hover:text-light-primary transition-colors duration-state-change" data-design-text-token="label-lg">
+        ВОЙТИ С ПОМОЩЬЮ ПАРОЛЯ
+      </button>
+
+      <!-- Divider -->
+      <div class="w-full flex items-center gap-gutter-md">
+        <div class="flex-1 border-t border-light-outline-variant"></div>
+        <span class="font-body text-body-sm text-light-on-surface-variant text-center" data-design-text-token="body-sm">или войти/зарегистрироваться через</span>
+        <div class="flex-1 border-t border-light-outline-variant"></div>
+      </div>
+
+      <!-- OAuth Buttons -->
+      <div class="w-full flex flex-col gap-gutter-sm">
+        <button
+          data-component-id="button-dark"
+          data-component-type="button"
+          data-component-variant="primary"
+          type="button"
+          class="w-full flex items-center justify-center gap-gutter-sm bg-light-secondary text-light-on-secondary px-gutter-lg py-3 border border-light-outline hover:opacity-90 transition-opacity duration-state-change"
+        >
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">phone_iphone</span>
+          <span data-design-text-token="body-md" class="font-body text-body-md">Войти через Apple</span>
+        </button>
+
+        <button
+          data-component-id="button-secondary"
+          data-component-type="button"
+          data-component-variant="secondary"
+          type="button"
+          class="w-full flex items-center justify-center gap-gutter-sm bg-light-surface-container-lowest text-light-on-surface px-gutter-lg py-3 border border-light-outline hover:bg-light-surface-container-low transition-colors duration-state-change"
+        >
+          <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">account_circle</span>
+          <span data-design-text-token="body-md" class="font-body text-body-md">Войти через Google</span>
+        </button>
+
+        <button
+          data-component-id="button-secondary"
+          data-component-type="button"
+          data-component-variant="secondary"
+          type="button"
+          class="w-full flex items-center justify-center gap-gutter-sm bg-light-surface-container-lowest text-light-on-surface px-gutter-lg py-3 border border-light-outline hover:bg-light-surface-container-low transition-colors duration-state-change"
+        >
+          <span class="material-symbols-outlined text-title-md text-light-error" aria-hidden="true">login</span>
+          <span data-design-text-token="body-md" class="font-body text-body-md">Войти через Yandex</span>
+        </button>
+      </div>
+
+      <div class="w-full border-t border-light-outline mt-gutter-xs"></div>
+
+      <!-- Legal Links -->
+      <footer class="w-full flex flex-col gap-gutter-sm text-left">
+        <a href="#privacy" class="font-label text-label-sm uppercase tracking-widest text-light-on-surface-variant hover:text-light-on-surface" data-design-text-token="label-sm">ПОЛИТИКА КОНФИДЕНЦИАЛЬНОСТИ</a>
+        <a href="#terms" class="font-label text-label-sm uppercase tracking-widest text-light-on-surface-variant hover:text-light-on-surface" data-design-text-token="label-sm">УСЛОВИЯ ИСПОЛЬЗОВАНИЯ</a>
+      </footer>
+    </div>
+  </main>
+</body>
+</html>

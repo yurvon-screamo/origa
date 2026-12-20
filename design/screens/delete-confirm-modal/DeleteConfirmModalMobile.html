@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Удалить карточку? — Origa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Lato:wght@400;500;600&family=Source+Code+Pro:wght@500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .origa-stack { box-shadow: 4px 4px 0 0 #FAF9F5, 5px 5px 0 0 #1C1C1A; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body min-h-screen flex items-center justify-center p-gutter-md">
+  <!-- Delete Confirmation Modal -->
+  <section role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle" class="w-full max-w-xl bg-light-surface-container-lowest border border-light-outline origa-stack p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-md">
+    <header class="flex items-center justify-between gap-gutter-md">
+      <h1 id="deleteModalTitle" class="font-display text-headline-md text-light-on-surface" data-design-text-token="headline-md">Удалить карточку?</h1>
+      <a href="../grammar-detail/GrammarDetail.html" aria-label="Закрыть окно" class="text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">
+        <span class="material-symbols-outlined text-title-lg">close</span>
+      </a>
+    </header>
+
+    <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+      Карточка будет удалена без возможности восстановления.
+    </p>
+
+    <footer class="border-t border-light-outline-variant pt-gutter-md flex flex-col-reverse sm:flex-row sm:justify-end gap-gutter-sm">
+      <a href="../grammar-detail/GrammarDetail.html" class="w-full sm:w-auto text-center px-gutter-lg py-3 bg-light-surface-container-lowest border border-light-outline font-label text-label-md uppercase tracking-widest text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change" data-design-text-token="label-md">
+        ОТМЕНА
+      </a>
+      <a href="../grammar/Grammar.html" class="w-full sm:w-auto text-center px-gutter-lg py-3 bg-light-surface-container-lowest border border-light-error font-label text-label-md uppercase tracking-widest text-light-error hover:bg-light-surface-container transition-colors duration-state-change" data-design-text-token="label-md">
+        УДАЛИТЬ
+      </a>
+    </footer>
+  </section>
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Наборы карточек — Origa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Lato:wght@400;500;600&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body">
+  <div class="min-h-screen flex flex-col md:flex-row">
+    <!-- Desktop Sidebar -->
+    <aside class="hidden md:flex md:flex-col md:w-56 md:shrink-0 md:min-h-screen bg-light-surface-container-low border-r border-light-outline-variant justify-between">
+      <nav aria-label="Основная навигация" class="flex flex-col py-gutter-sm">
+        <a href="#home" class="flex items-center gap-gutter-md px-gutter-md py-3 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"><img src="../../images/origa_avatar.jpg" alt="Origa" class="w-6 h-6 rounded-full object-cover border border-light-outline-variant"><span class="font-label text-label-md uppercase">ГЛАВНАЯ</span></a>
+        <a href="#words" aria-current="page" class="flex items-center gap-gutter-md px-gutter-md py-3 bg-light-surface-container border-l-2 border-light-outline text-light-on-surface"><span class="material-symbols-outlined text-title-md">translate</span><span class="font-label text-label-md uppercase">СЛОВА</span></a>
+        <a href="#grammar" class="flex items-center gap-gutter-md px-gutter-md py-3 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"><span class="material-symbols-outlined text-title-md">edit</span><span class="font-label text-label-md uppercase">ГРАММАТИКА</span></a>
+        <a href="#kanji" class="flex items-center gap-gutter-md px-gutter-md py-3 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"><span class="material-symbols-outlined text-title-md">menu_book</span><span class="font-label text-label-md uppercase">КАНДЗИ</span></a>
+        <a href="#counters" class="flex items-center gap-gutter-md px-gutter-md py-3 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"><span class="material-symbols-outlined text-title-md">tag</span><span class="font-label text-label-md uppercase leading-tight">СЧЁТНЫЕ СУФФИКСЫ</span></a>
+      </nav>
+      <div class="border-t border-light-outline-variant">
+        <a href="#profile" class="flex items-center gap-gutter-md px-gutter-md py-4 text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"><span class="material-symbols-outlined text-title-md">person</span><span class="font-label text-label-md uppercase">ПРОФИЛЬ</span></a>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-gutter-md md:px-gutter-xl py-gutter-lg pb-24 md:pb-gutter-xl">
+      <div class="max-w-5xl mx-auto flex flex-col gap-gutter-lg">
+        <h1 class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Наборы карточек</h1>
+
+        <input type="search" placeholder="ПОИСК НАБОРОВ..." class="w-full bg-light-surface-container-lowest border border-light-outline px-gutter-md py-3 text-body-md text-light-on-surface placeholder:text-light-on-surface-variant uppercase tracking-widest focus:ring-0 focus:border-light-primary">
+
+        <!-- Filters -->
+        <div class="flex flex-col gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-body text-body-sm text-light-on-surface-variant">Уровень</span>
+            <div class="flex flex-wrap gap-gutter-sm">
+              <button type="button" class="px-gutter-md py-2 bg-light-secondary text-light-on-secondary border border-light-outline font-label text-label-md uppercase">ВСЕ УРОВНИ</button>
+              <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">N5</button>
+              <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">N4</button>
+              <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">N3</button>
+              <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">N2</button>
+              <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">N1</button>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-body text-body-sm text-light-on-surface-variant">Тип</span>
+            <div class="flex flex-wrap gap-gutter-sm">
+              <button type="button" class="px-gutter-md py-2 bg-light-secondary text-light-on-secondary border border-light-outline font-label text-label-md uppercase">ВСЕ ТИПЫ</button>
+              <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">DUOLINGO EN</button>
+              <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">DUOLINGO RU</button>
+              <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">IRODORI</button>
+              <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">JLPT</button>
+              <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">MIGII</button>
+              <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">MINNA NO NIHONGO</button>
+              <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">SPY X FAMILY</button>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-body text-body-sm text-light-on-surface-variant">Статус</span>
+            <div class="flex flex-wrap gap-gutter-sm">
+              <button type="button" class="px-gutter-md py-2 bg-light-secondary text-light-on-secondary border border-light-outline font-label text-label-md uppercase">ВСЕ</button>
+              <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">ИМПОРТИРОВАННЫЕ</button>
+              <button type="button" class="px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase">НОВЫЕ</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sets Section -->
+        <section class="flex flex-col gap-gutter-sm">
+          <h2 class="font-headline text-headline-md text-light-on-surface">Уровень N3</h2>
+          <p class="font-body text-body-sm text-light-on-surface-variant">Duolingo En</p>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
+            <article class="bg-light-surface-container-lowest border border-light-outline p-gutter-md flex flex-col justify-between gap-gutter-md">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <label class="flex items-start gap-gutter-sm cursor-pointer">
+                  <input type="checkbox" class="mt-1 w-4 h-4 border-light-outline text-light-primary focus:ring-0">
+                  <span class="font-body text-body-md text-light-on-surface">Duolingo (EN) - Section 5 Unit 1</span>
+                </label>
+                <button type="button" class="px-gutter-md py-2 bg-light-primary text-light-on-primary font-label text-label-sm uppercase shrink-0">ИМПОРТ</button>
+              </div>
+              <p class="font-body text-body-sm text-light-on-surface">Слова из модуля: express possibilities</p>
+              <span class="font-body text-body-sm text-light-on-surface-variant">22 слова</span>
+            </article>
+
+            <article class="bg-light-surface-container-lowest border border-light-outline p-gutter-md flex flex-col justify-between gap-gutter-md">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <label class="flex items-start gap-gutter-sm cursor-pointer">
+                  <input type="checkbox" class="mt-1 w-4 h-4 border-light-outline text-light-primary focus:ring-0">
+                  <span class="font-body text-body-md text-light-on-surface">Duolingo (EN) - Section 5 Unit 10</span>
+                </label>
+                <button type="button" class="px-gutter-md py-2 bg-light-primary text-light-on-primary font-label text-label-sm uppercase shrink-0">ИМПОРТ</button>
+              </div>
+              <p class="font-body text-body-sm text-light-on-surface">Слова из модуля: discuss the outdoors</p>
+              <span class="font-body text-body-sm text-light-on-surface-variant">24 слова</span>
+            </article>
+
+            <article class="bg-light-surface-container-lowest border border-light-outline p-gutter-md flex flex-col justify-between gap-gutter-md">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <label class="flex items-start gap-gutter-sm cursor-pointer">
+                  <input type="checkbox" class="mt-1 w-4 h-4 border-light-outline text-light-primary focus:ring-0">
+                  <span class="font-body text-body-md text-light-on-surface">Duolingo (EN) - Section 5 Unit 12</span>
+                </label>
+                <button type="button" class="px-gutter-md py-2 bg-light-primary text-light-on-primary font-label text-label-sm uppercase shrink-0">ИМПОРТ</button>
+              </div>
+              <p class="font-body text-body-sm text-light-on-surface">Слова из модуля: express opinions</p>
+              <span class="font-body text-body-sm text-light-on-surface-variant">28 слов</span>
+            </article>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

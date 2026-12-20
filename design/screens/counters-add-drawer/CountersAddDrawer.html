@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Добавление суффиксов — Origa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Lato:wght@400;500;600&family=Source+Code+Pro:wght@500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body min-h-screen flex justify-end">
+  <aside aria-label="Добавить суффиксы" class="w-full md:w-[680px] min-h-screen bg-light-surface-container-lowest border-l border-light-outline p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg">
+    <header class="flex items-center justify-between gap-gutter-md">
+      <h1 class="font-display text-headline-md text-light-on-surface" data-design-text-token="headline-md">Добавить суффиксы</h1>
+      <div class="flex items-center gap-gutter-md">
+        <button id="submitCountersBtn" type="button" disabled class="px-gutter-lg py-3 bg-light-primary text-light-on-primary border border-light-primary font-label text-label-md uppercase tracking-widest opacity-55 cursor-not-allowed" data-design-text-token="label-md">
+          ДОБАВИТЬ СУФФИКСЫ
+        </button>
+        <a href="../counters/Counters.html" aria-label="Закрыть панель" class="text-light-on-surface-variant hover:text-light-on-surface">
+          <span class="material-symbols-outlined text-title-lg">close</span>
+        </a>
+      </div>
+    </header>
+
+    <section class="flex flex-col gap-gutter-xs">
+      <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Уровень JLPT</span>
+      <div class="flex flex-wrap items-center gap-gutter-sm">
+        <button type="button" class="px-gutter-lg py-2.5 bg-light-primary text-light-on-primary border border-light-primary font-label text-label-md uppercase" data-design-text-token="label-md">N5</button>
+        <button type="button" class="px-gutter-lg py-2.5 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase hover:bg-light-surface-container" data-design-text-token="label-md">N4</button>
+        <button type="button" class="px-gutter-lg py-2.5 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase hover:bg-light-surface-container" data-design-text-token="label-md">N3</button>
+        <button type="button" class="px-gutter-lg py-2.5 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase hover:bg-light-surface-container" data-design-text-token="label-md">N2</button>
+        <button type="button" class="px-gutter-lg py-2.5 bg-light-surface-container-lowest text-light-on-surface border border-light-outline font-label text-label-md uppercase hover:bg-light-surface-container" data-design-text-token="label-md">N1</button>
+      </div>
+    </section>
+
+    <div>
+      <label for="counterSearch" class="sr-only">Поиск суффиксов</label>
+      <input id="counterSearch" type="search" placeholder="ПОИСК..." class="w-full px-gutter-md py-3 bg-light-surface-container-lowest border border-light-outline font-label text-label-md text-light-on-surface placeholder:text-light-on-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus:border-light-primary" data-design-text-token="label-md">
+    </div>
+
+    <section class="flex flex-col gap-gutter-sm">
+      <div class="flex items-center justify-between gap-gutter-md">
+        <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Доступные суффиксы</span>
+        <button id="selectAllCountersBtn" type="button" class="font-label text-label-md uppercase tracking-wider text-light-on-surface hover:opacity-70" data-design-text-token="label-md">ВЫДЕЛИТЬ ВСЕ</button>
+      </div>
+
+      <div class="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-9 gap-2">
+        <button type="button" class="counter-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container">
+          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">つ</span>
+          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ШТУКИ</span>
+        </button>
+        <button type="button" class="counter-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container">
+          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">人</span>
+          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ЛЮДИ</span>
+        </button>
+        <button type="button" class="counter-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container">
+          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">枚</span>
+          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ПЛОСКИЕ</span>
+        </button>
+        <button type="button" class="counter-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container">
+          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">匹</span>
+          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ЖИВОТНЫЕ</span>
+        </button>
+        <button type="button" class="counter-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container">
+          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">歳</span>
+          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ВОЗРАСТ</span>
+        </button>
+        <button type="button" class="counter-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container">
+          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">個</span>
+          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">МЕЛКИЕ</span>
+        </button>
+        <button type="button" class="counter-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container">
+          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">回</span>
+          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">РАЗЫ</span>
+        </button>
+        <button type="button" class="counter-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container">
+          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">台</span>
+          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ТЕХНИКА</span>
+        </button>
+        <button type="button" class="counter-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container">
+          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">杯</span>
+          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">НАПИТКИ</span>
+        </button>
+        <button type="button" class="counter-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container">
+          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">階</span>
+          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ЭТАЖИ</span>
+        </button>
+        <button type="button" class="counter-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container">
+          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">冊</span>
+          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">КНИГИ</span>
+        </button>
+        <button type="button" class="counter-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container">
+          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">日</span>
+          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ДНИ</span>
+        </button>
+        <button type="button" class="counter-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container">
+          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">ヶ月</span>
+          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">МЕСЯЦЫ</span>
+        </button>
+        <button type="button" class="counter-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container">
+          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">時</span>
+          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ЧАСЫ</span>
+        </button>
+        <button type="button" class="counter-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container">
+          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">分</span>
+          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">МИНУТЫ</span>
+        </button>
+        <button type="button" class="counter-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container">
+          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">年</span>
+          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ГОДЫ</span>
+        </button>
+        <button type="button" class="counter-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container">
+          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">円</span>
+          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">ИЕНЫ</span>
+        </button>
+        <button type="button" class="counter-tile border border-light-outline bg-light-surface-container-lowest p-2 flex flex-col items-center justify-center gap-1 text-center hover:bg-light-surface-container">
+          <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">週</span>
+          <span class="font-label text-label-sm uppercase text-light-on-surface-variant leading-tight" data-design-text-token="label-sm">НЕДЕЛИ</span>
+        </button>
+      </div>
+    </section>
+  </aside>
+
+  <script>
+    const tiles = Array.from(document.querySelectorAll('.counter-tile'));
+    const submitBtn = document.getElementById('submitCountersBtn');
+    const selectAllBtn = document.getElementById('selectAllCountersBtn');
+
+    function syncCounters() {
+      const count = tiles.filter((t) => t.dataset.selected === 'true').length;
+      submitBtn.disabled = count === 0;
+      submitBtn.classList.toggle('opacity-55', count === 0);
+      submitBtn.classList.toggle('cursor-not-allowed', count === 0);
+      submitBtn.textContent = count > 0 ? `ДОБАВИТЬ (${count})` : 'ДОБАВИТЬ СУФФИКСЫ';
+    }
+
+    tiles.forEach((tile) => {
+      tile.addEventListener('click', () => {
+        const next = tile.dataset.selected !== 'true';
+        tile.dataset.selected = next ? 'true' : 'false';
+        tile.classList.toggle('bg-light-surface-container', next);
+        tile.classList.toggle('bg-light-surface-container-lowest', !next);
+        syncCounters();
+      });
+    });
+
+    selectAllBtn.addEventListener('click', () => {
+      const all = tiles.every((t) => t.dataset.selected === 'true');
+      tiles.forEach((tile) => {
+        const next = !all;
+        tile.dataset.selected = next ? 'true' : 'false';
+        tile.classList.toggle('bg-light-surface-container', next);
+        tile.classList.toggle('bg-light-surface-container-lowest', !next);
+      });
+      syncCounters();
+    });
+  </script>
+</body>
+</html>

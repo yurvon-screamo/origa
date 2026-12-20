@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chip — Origa Washi Editorial</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface p-gutter-xl max-w-5xl mx-auto font-body">
+
+  <header class="mb-section">
+    <h1 class="font-headline text-headline-lg mb-gutter-sm">Chip</h1>
+    <p class="text-body-md text-light-on-surface-variant">
+      Sharp rectangular filter chips, JLPT level selectors, and card status badges.
+    </p>
+  </header>
+
+  <section class="mb-section">
+    <h2 class="font-headline text-headline-md mb-gutter-sm">filter</h2>
+    <p class="text-body-sm text-light-on-surface-variant mb-gutter-lg">
+      Toggleable status and JLPT level filter buttons with sumi-ink active fill.
+    </p>
+    <div class="flex flex-wrap items-center gap-gutter-sm">
+      <!-- COMPONENT: chip-filter-active -->
+      <button
+        data-component-id="chip-filter-active"
+        data-component-type="chip"
+        data-component-variant="filter"
+        aria-pressed="true"
+        type="button"
+        class="inline-flex items-center px-gutter-md py-2 bg-light-secondary text-light-on-secondary border border-light-outline uppercase tracking-widest"
+      >
+        <span data-design-text-token="label-md" class="font-label text-label-md">ВСЕ (1)</span>
+      </button>
+
+      <!-- COMPONENT: chip-action -->
+      <button
+        data-component-id="chip-action"
+        data-component-type="chip"
+        data-component-variant="filter"
+        aria-pressed="false"
+        type="button"
+        class="inline-flex items-center px-gutter-md py-2 bg-light-surface-container-lowest text-light-on-surface border border-light-outline uppercase tracking-widest hover:bg-light-surface-container-low transition-colors duration-state-change"
+      >
+        <span data-design-text-token="label-md" class="font-label text-label-md">НОВЫЕ (1)</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="mb-section">
+    <h2 class="font-headline text-headline-md mb-gutter-sm">status badges</h2>
+    <p class="text-body-sm text-light-on-surface-variant mb-gutter-lg">
+      Non-interactive status tags on flashcards and list items.
+    </p>
+    <div class="flex flex-wrap items-center gap-gutter-sm">
+      <!-- COMPONENT: chip-input -->
+      <span
+        data-component-id="chip-input"
+        data-component-type="chip"
+        data-component-variant="input"
+        class="inline-flex items-center px-gutter-sm py-1 bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant uppercase tracking-widest"
+      >
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">НОВОЕ</span>
+      </span>
+
+      <!-- COMPONENT: chip-with-icon -->
+      <button
+        data-component-id="chip-with-icon"
+        data-component-type="chip"
+        data-component-variant="with-icon"
+        type="button"
+        class="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 bg-light-primary text-light-on-primary uppercase tracking-widest"
+      >
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">ИЗУЧЕНО</span>
+      </button>
+    </div>
+  </section>
+
+</body>
+</html>

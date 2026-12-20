@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Импорт набора — Origa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Lato:wght@400;500;600&family=Source+Code+Pro:wght@500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body min-h-screen flex justify-end">
+  <aside aria-label="Импорт набора слов" class="w-full md:w-[680px] min-h-screen bg-light-surface-container-lowest border-l border-light-outline p-gutter-lg md:p-gutter-xl flex flex-col justify-between gap-gutter-lg">
+    <div class="flex flex-col gap-gutter-md">
+      <header class="flex items-center justify-between gap-gutter-md">
+        <h1 class="font-display text-headline-md text-light-on-surface" data-design-text-token="headline-md">Duolingo (EN) - Section 1 Unit 2</h1>
+        <a href="../sets/Sets.html" aria-label="Закрыть панель" class="text-light-on-surface-variant hover:text-light-on-surface">
+          <span class="material-symbols-outlined text-title-lg">close</span>
+        </a>
+      </header>
+
+      <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Найдено 5 слов: 0 новых, пропущено 5, 0 без перевода</p>
+
+      <div class="divide-y divide-light-outline-variant border-t border-b border-light-outline-variant">
+        <label class="flex items-start gap-gutter-md py-gutter-md cursor-pointer">
+          <input type="checkbox" checked class="mt-1 w-4 h-4 border border-light-outline bg-light-surface-container-lowest text-light-secondary focus:ring-0">
+          <div class="flex flex-col gap-1">
+            <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">やさしい</span>
+            <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">нежный; добрый; мягкий; простой</p>
+          </div>
+        </label>
+
+        <label class="flex items-start gap-gutter-md py-gutter-md cursor-pointer">
+          <input type="checkbox" checked class="mt-1 w-4 h-4 border border-light-outline bg-light-surface-container-lowest text-light-secondary focus:ring-0">
+          <div class="flex flex-col gap-1">
+            <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">人</span>
+            <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">человек; люди (в значении «люди вообще», «народ»)</p>
+          </div>
+        </label>
+
+        <label class="flex items-start gap-gutter-md py-gutter-md cursor-pointer">
+          <input type="checkbox" checked class="mt-1 w-4 h-4 border border-light-outline bg-light-surface-container-lowest text-light-secondary focus:ring-0">
+          <div class="flex flex-col gap-1">
+            <span class="font-body text-body-sm text-light-on-surface-variant" lang="ja" data-design-text-token="body-sm">ヘン</span>
+            <span class="font-body text-title-lg text-light-on-surface" lang="ja" data-design-text-token="title-lg">偏</span>
+            <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">предвзятый; пристрастный; односторонний</p>
+          </div>
+        </label>
+      </div>
+    </div>
+
+    <footer class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-gutter-sm pt-gutter-md">
+      <a href="../sets/Sets.html" class="w-full sm:w-auto text-center px-gutter-lg py-3 bg-light-surface-container-lowest border border-light-outline font-label text-label-md uppercase tracking-widest text-light-on-surface hover:bg-light-surface-container" data-design-text-token="label-md">
+        ОТМЕНА
+      </a>
+      <a href="../sets/Sets.html" class="w-full sm:w-auto text-center px-gutter-xl py-3 bg-light-primary text-light-on-primary border border-light-primary font-label text-label-md uppercase tracking-widest hover:opacity-90" data-design-text-token="label-md">
+        ИМПОРТИРОВАТЬ
+      </a>
+    </footer>
+  </aside>
+</body>
+</html>

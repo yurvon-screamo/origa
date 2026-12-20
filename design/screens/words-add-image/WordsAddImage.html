@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Добавить слова — Изображение — Origa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Lato:wght@400;500;600&family=Source+Code+Pro:wght@500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body min-h-screen flex justify-end">
+  <aside aria-label="Добавить слова: Изображение" class="w-full md:w-[680px] min-h-screen bg-light-surface-container-lowest border-l border-light-outline p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg">
+    <header class="flex items-center justify-between gap-gutter-md">
+      <h1 class="font-display text-headline-md text-light-on-surface" data-design-text-token="headline-md">Добавить слова</h1>
+      <a href="../words/Words.html" aria-label="Закрыть панель" class="text-light-on-surface-variant hover:text-light-on-surface">
+        <span class="material-symbols-outlined text-title-lg">close</span>
+      </a>
+    </header>
+
+    <nav aria-label="Способ добавления" class="flex flex-wrap items-center gap-gutter-lg border-b border-light-outline-variant">
+      <a href="../words-add-drawer/WordsAddDrawer.html" class="pb-3 border-b-2 border-transparent font-label text-label-md uppercase tracking-wider text-light-on-surface-variant hover:text-light-on-surface" data-design-text-token="label-md">ТЕКСТ</a>
+      <span aria-current="page" class="pb-3 border-b-2 border-light-outline font-label text-label-md uppercase tracking-wider text-light-on-surface" data-design-text-token="label-md">ИЗОБРАЖЕНИЕ</span>
+      <a href="../words-add-anki/WordsAddAnki.html" class="pb-3 border-b-2 border-transparent font-label text-label-md uppercase tracking-wider text-light-on-surface-variant hover:text-light-on-surface" data-design-text-token="label-md">ANKI</a>
+      <a href="../words-add-audio/WordsAddAudio.html" class="pb-3 border-b-2 border-transparent font-label text-label-md uppercase tracking-wider text-light-on-surface-variant hover:text-light-on-surface" data-design-text-token="label-md">АУДИО</a>
+    </nav>
+
+    <section class="border border-dashed border-light-outline p-gutter-xl text-center flex flex-col items-center gap-gutter-sm bg-light-surface-container-lowest">
+      <span class="material-symbols-outlined text-headline-md text-light-on-surface-variant">image</span>
+      <p class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Перетащите изображение, вставьте из буфера обмена или нажмите для выбора</p>
+      <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">PNG, JPEG, WebP (макс. 10 МБ)</p>
+      <p class="font-body text-body-sm text-light-on-surface-variant max-w-md" data-design-text-token="body-sm">При первом использовании скачиваются OCR-модели (~150 МБ). Данные кэшируются для повторного использования.</p>
+    </section>
+  </aside>
+</body>
+</html>
