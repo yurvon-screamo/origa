@@ -332,7 +332,7 @@ interface ProofCommits {
   captureCommit: string;
 }
 
-/** Resolves both commits and refuses a proof left over from another capture. */
+/** Resolves both commits; a leftover proof refuses only on scope (per-frame verdicts replace per base). */
 async function proofCommits(options: Options): Promise<ProofCommits> {
   let baseCommit = "";
   if (options.base) {

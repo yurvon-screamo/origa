@@ -25,29 +25,30 @@ import json
 import struct
 import subprocess
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterable, Sequence
+from typing import Sequence
 
 from copy import deepcopy
 
 from _store_screenshots_contract import (
     MANIFEST_RELPATH,
-    PROOFS_DIR,
-    SCHEMA,
     STORE_DIR,
+    base_manifest_entries,
+    fragment_relpath,
     frame_image_path,
+    manifest_fragment_paths,
     read_shot,
     load_catalog,
     png_size,
     proof_issues,
     read_json,
+    read_manifest_entries,
     reproducibility_issues,
     sha256_of,
     validate,
     write_json,
 )
-from _store_screenshots_git import git_show_bytes, git_show_json, head_commit
+from _store_screenshots_git import git_show_bytes, head_commit
 from _store_screenshots_png import pixel_digest, read_proof
 from _store_screenshots_proof import read_proof_file
 
@@ -100,6 +101,25 @@ def manifest_record(root: Path, slot: dict, facts: dict) -> dict:
     }
 
 
+def write_manifest_fragments(root: Path, records: Sequence[dict]) -> None:
+    """Write one fragment per slot and drop the legacy single manifest.
+
+    Fragments with no record (a retired slot) are removed so `validate`
+    sees exactly the catalog; the legacy ``manifest.json`` is unlinked —
+    `prepare` never writes it again (task #2834).
+    """
+    expected = {fragment_relpath(str(record["id"])) for record in records}
+    for record in records:
+        write_json(root / fragment_relpath(str(record["id"])), record)
+    for path in manifest_fragment_paths(root).values():
+        relpath = path.relative_to(root).as_posix()
+        if relpath not in expected:
+            path.unlink()
+    legacy = root / MANIFEST_RELPATH
+    if legacy.is_file():
+        legacy.unlink()
+
+
 def write_frame(root: Path, slot: dict, data: bytes) -> Path:
     """Write one catalog slot, creating its store folder when needed."""
     target = root / STORE_DIR / slot["file"]
@@ -131,14 +151,7 @@ def prepare(root: Path, run_dirs: Sequence[Path] | None) -> int:
         raise ValueError(
             "--run needs at least one manifest.*.json in the given directories"
         )
-    previous_manifest = (
-        read_json(root / MANIFEST_RELPATH)
-        if (root / MANIFEST_RELPATH).is_file()
-        else {}
-    )
-    previous_entries = {
-        str(e.get("id")): e for e in previous_manifest.get("entries", [])
-    }
+    previous_entries = read_manifest_entries(root)
     records: list[dict] = []
     for slot in catalog["slots"]:
         key = slot["frame"]
@@ -164,29 +177,9 @@ def prepare(root: Path, run_dirs: Sequence[Path] | None) -> int:
                 {"key": key, "capturedAt": captured_at, "commit": commit},
             )
         )
-    entries = sorted(records, key=lambda record: record["id"])
     source = "harness-run" if run else "repo-baseline"
-    path = root / MANIFEST_RELPATH
-    previous = read_json(path) if path.is_file() else {}
-    unchanged = (
-        previous.get("entries") == entries
-        and previous.get("source") == source
-        and previous.get("label") == label
-    )
-    generated_at = (
-        previous.get("generatedAt")
-        if unchanged
-        else datetime.now(timezone.utc).isoformat()
-    )
-    manifest = {
-        "schema": SCHEMA,
-        "generatedAt": generated_at,
-        "source": source,
-        "label": label,
-        "entries": entries,
-    }
-    write_json(root / MANIFEST_RELPATH, manifest)
-    print(f"Prepared {len(records)} store frames from {manifest['source']}")
+    write_manifest_fragments(root, records)
+    print(f"Prepared {len(records)} store frames from {source} ({label})")
     return 0
 
 
@@ -198,9 +191,10 @@ def proof_slot_record(root: Path, slot: dict, proof: dict, ctx: dict) -> dict:
     key = str(slot["frame"])
     verdict = proof["frames"].get(key)
     if verdict is not None and verdict["changed"]:
+        capture_commit = str(verdict["captureCommit"])
         if key in run:
             entry, source = run[key]
-            if str(entry.get("commit", "")) != proof["captureCommit"]:
+            if str(entry.get("commit", "")) != capture_commit:
                 raise ValueError(
                     f"the run of {key} is not from the proof capture commit: recapture"
                 )
@@ -210,20 +204,18 @@ def proof_slot_record(root: Path, slot: dict, proof: dict, ctx: dict) -> dict:
             if source is None:
                 raise ValueError(f"no documentation frame for {key}: capture it first")
             shot = read_shot(root, key) or {}
-            if str(shot.get("commit", "")) != proof["captureCommit"]:
+            if str(shot.get("commit", "")) != capture_commit:
                 raise ValueError(
                     f"the tracked frame {key} is not from the proof capture commit"
                 )
-            captured_at = str(
-                base_entries.get(str(slot["id"]), {}).get("capturedAt", "")
-            )
+            captured_at = str(verdict["capturedAt"])
         write_frame(root, slot, source.read_bytes())
         if pixel_digest(root / STORE_DIR / slot["file"]) != verdict["pixelDigest"]:
             raise ValueError(f"frame {key} differs from its proof pixelDigest")
         return manifest_record(
             root,
             slot,
-            {"key": key, "capturedAt": captured_at, "commit": proof["captureCommit"]},
+            {"key": key, "capturedAt": captured_at, "commit": capture_commit},
         )
 
     # An unchanged verdict, or a slot outside a partial proof, is restored
@@ -250,10 +242,12 @@ def prepare_with_proof(
     proof = read_proof_file(root / proof_path)
     if proof is None:
         raise ValueError(f"no proof at {proof_path}: recapture with --base --proof")
-    baseline = git_show_json(root, base, MANIFEST_RELPATH)
-    if baseline is None:
-        raise ValueError(f"base has no store manifest: {base}:{MANIFEST_RELPATH}")
-    base_entries = {str(entry["id"]): entry for entry in baseline.get("entries", [])}
+    base_entries = base_manifest_entries(root, base)
+    if not base_entries:
+        raise ValueError(
+            f"base has no store manifest: {base}:{MANIFEST_RELPATH} "
+            f"or fragments under {base}:docs/store-screenshots/manifest/"
+        )
     run, _ = run_entries(run_dirs) if run_dirs else ({}, "")
     if run_dirs and not run:
         raise ValueError(
@@ -265,34 +259,41 @@ def prepare_with_proof(
         proof_slot_record(root, slot, proof, ctx)
         for slot in load_catalog(root)["slots"]
     ]
-    manifest = {
-        "schema": SCHEMA,
-        "generatedAt": baseline.get("generatedAt"),
-        "source": baseline.get("source"),
-        "label": baseline.get("label"),
-        "entries": sorted(records, key=lambda record: record["id"]),
-    }
-    write_json(root / MANIFEST_RELPATH, manifest)
+    write_manifest_fragments(root, records)
     changed = sum(1 for verdict in proof["frames"].values() if verdict["changed"])
     print(f"Prepared {len(records)} store frames from proof ({changed} changed)")
     return 0
 
 
-def gate_issues(changed: Iterable[str]) -> list[str]:
-    """Carrier consistency; the proof registers are decided in proof_issues."""
-    paths = [path.replace("\\", "/") for path in changed]
-    manifest_changed = MANIFEST_RELPATH in paths
-    frames_changed = any(
-        path.startswith(f"{STORE_DIR}/")
-        and not path.startswith(f"{PROOFS_DIR}/")
-        and path.endswith(".png")
-        for path in paths
-    )
+def gate_issues(root: Path, base: str) -> list[str]:
+    """Per-slot carrier consistency against the base (task #2834).
+
+    A slot's fragment and its store frame move together: comparing entry
+    dicts and frame bytes per slot (not paths globally) keeps the PR1
+    migration itself green — base entries read from the legacy manifest
+    equal the fragments written from them.
+    """
     issues: list[str] = []
-    if frames_changed and not manifest_changed:
-        issues.append("store frames changed without a refreshed manifest")
-    if manifest_changed and not frames_changed:
-        issues.append("manifest changed without refreshed store frames")
+    current = read_manifest_entries(root)
+    base_entries = base_manifest_entries(root, base)
+    for slot in load_catalog(root)["slots"]:
+        slot_id = str(slot["id"])
+        fragment_changed = current.get(slot_id) != base_entries.get(slot_id)
+        base_bytes = git_show_bytes(root, base, f"{STORE_DIR}/{slot['file']}")
+        target = root / STORE_DIR / slot["file"]
+        frame_changed = (base_bytes is None) != (not target.is_file()) or (
+            base_bytes is not None
+            and target.is_file()
+            and target.read_bytes() != base_bytes
+        )
+        if fragment_changed and not frame_changed:
+            issues.append(
+                f"slot {slot_id}: manifest fragment changed without a refreshed frame"
+            )
+        if frame_changed and not fragment_changed:
+            issues.append(
+                f"slot {slot_id}: store frame changed without a refreshed fragment"
+            )
     return issues
 
 
@@ -332,7 +333,7 @@ def check(root: Path, base: str) -> list[str]:
     deleted = deleted_since(root, base)
     return (
         validate(root)
-        + gate_issues(changed)
+        + gate_issues(root, base)
         + proof_issues(root, base, changed, deleted)
         + reproducibility_issues(root)
     )
