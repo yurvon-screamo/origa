@@ -352,6 +352,17 @@ capture needs an explicit budget sized to the catalog. On expiry the watch names
 elapsed time and silence age and stops only the driver's own process
 tree (process group / `taskkill /PID … /T`); SIGINT/SIGTERM to the CLI
 are forwarded to that tree the same way and the CLI exits 130/143.
+When the watch itself initiated the kill (budget expiry or a
+forwarded signal), it resolves only once the driver's process
+group no longer exists — bounded by the grace plus 2 s, then a
+loud line and onward (uwuwu#2807). The contract is group-scoped:
+processes the driver tree launched `detached` (Playwright's
+webServer and browser, each a leader of its own group; the
+TrailBase fixture likewise) are not in the group, so neither the
+group kill nor the wait reaches them — on the polite path they
+die with their own groups around the driver close, on the hard
+SIGKILL path they can be orphaned as before. On Windows the wait
+does not exist (`taskkill` is fire-and-forget, origa#2632).
 **Rule:** before repeating a capture, check `ps` for a live driver tree
 from the previous attempt — repeating over a live tree is forbidden
 (the #1865 wiki rule, now backed by the tool). A cold tree (no wasm32
