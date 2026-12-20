@@ -1,11 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 import { descriptors } from "../inventory.generated.ts";
-import {
-  pinnedLessonRoute,
-  requiredPin,
-  type LessonPin,
-} from "../pin.ts";
+import { pinnedLessonRoute, requiredPin, type LessonPin } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
 
 /**

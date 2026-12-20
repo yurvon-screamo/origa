@@ -147,8 +147,7 @@ test("a seed-only pin fails the hand check naming its scenario", () => {
   // check must name the scenario and the re-pin procedure, not crash
   // on a kind read.
   assert.throws(
-    () =>
-      expectPinnedHand([], undefined, "lesson-acquaintance-grammar"),
+    () => expectPinnedHand([], undefined, "lesson-acquaintance-grammar"),
     (error: unknown) =>
       error instanceof Error &&
       error.message.includes("lesson-acquaintance-grammar") &&
@@ -166,5 +165,8 @@ test("requiredExpect refuses a seed-only pin naming its scenario", () => {
     () => requiredExpect(seedOnly, "lesson-acquaintance-grammar"),
     /lesson-acquaintance-grammar carries a seed-only pin/,
   );
-  assert.deepEqual(requiredExpect({ seed: 1, expect: yesnoOrder, note: "" }, "x"), yesnoOrder);
+  assert.deepEqual(
+    requiredExpect({ seed: 1, expect: yesnoOrder, note: "" }, "x"),
+    yesnoOrder,
+  );
 });
