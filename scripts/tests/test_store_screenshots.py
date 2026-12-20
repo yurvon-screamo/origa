@@ -2087,3 +2087,101 @@ def test_same_as_base_reads_the_legacy_images_path(tmp_path: Path) -> None:
     assert contract._same_as_base(root, base, relpath, moved)
     moved.write_bytes(_png(390, 900))
     assert not contract._same_as_base(root, base, relpath, moved)
+
+
+def test_fragment_extra_field_is_a_loud_validation_error(tmp_path: Path) -> None:
+    """Strict fragment schema (task #2834): a drifted field set is loud."""
+    root, slot, _ = _fixture(tmp_path)
+    entry = _read_fragment(root, slot["id"])
+    entry["extra"] = "x"
+    _write_fragment(root, slot["id"], entry)
+    assert any(
+        "manifest fragment fields drifted" in issue for issue in ss.validate(root)
+    )
+
+
+def test_legacy_manifest_in_the_tree_is_a_validation_error(tmp_path: Path) -> None:
+    """Per-slot fragments replace the single manifest; its presence is stale."""
+    root, _, _ = _fixture(tmp_path)
+    ss.write_json(root / contract.MANIFEST_RELPATH, {"schema": 1, "entries": []})
+    assert any("legacy manifest present" in issue for issue in ss.validate(root))
+
+
+def _legacy_manifest_base(root: Path) -> tuple[str, dict[str, dict]]:
+    """Rewrites the fragments of ``root`` as a pre-PR1 single manifest."""
+    entries = ss.read_manifest_entries(root)
+    for path in (root / contract.MANIFEST_DIR).glob("*/*.json"):
+        path.unlink()
+    ss.write_json(
+        root / contract.MANIFEST_RELPATH,
+        {
+            "schema": 1,
+            "generatedAt": "2026-12-01T00:00:00Z",
+            "source": "repo-baseline",
+            "label": "legacy",
+            "entries": [entries[slot_id] for slot_id in sorted(entries)],
+        },
+    )
+    return _commit_all(root, "legacy manifest base"), entries
+
+
+def test_gate_accepts_the_migration_from_a_legacy_base_manifest(
+    tmp_path: Path,
+) -> None:
+    """Transition window: base has the single manifest.json, the branch the
+    per-slot fragments; per-slot gate compares equal entries and passes."""
+    root = _git_root(tmp_path)
+    legacy_base, entries = _legacy_manifest_base(root)
+    assert ss.base_manifest_entries(root, legacy_base) == entries
+    (root / contract.MANIFEST_RELPATH).unlink()
+    for slot_id, entry in entries.items():
+        _write_fragment(root, slot_id, entry)
+    _commit_all(root, "fragments")
+    assert ss.validate(root) == []
+    assert ss.gate_issues(root, legacy_base) == []
+
+
+def test_prepare_with_proof_reads_a_legacy_base_manifest(tmp_path: Path) -> None:
+    """The dual base reader serves prepare --proof on a pre-PR1 base."""
+    root = _git_root(tmp_path)
+    legacy_base, entries = _legacy_manifest_base(root)
+    relpath = "docs/store-screenshots/proofs/issue-2834.json"
+    ss.write_json(
+        root / relpath,
+        {
+            "schema": 2,
+            "scope": "partial",
+            "capturedAt": "2026-12-09T00:00:00Z",
+            "frames": {},
+        },
+    )
+    assert ss.prepare_with_proof(root, [], relpath, legacy_base) == 0
+    assert not (root / contract.MANIFEST_RELPATH).exists()
+    assert ss.read_manifest_entries(root) == entries
+    assert ss.validate(root) == []
+
+
+def test_schema2_proof_without_captured_at_is_invalid(tmp_path: Path) -> None:
+    """Schema 2 requires the top-level `capturedAt`, as the TS reader does."""
+    from _store_screenshots_proof import read_proof_file
+
+    path = tmp_path / "proof.json"
+    ss.write_json(
+        path,
+        {
+            "schema": 2,
+            "scope": "partial",
+            "frames": {
+                "one--one--mobile--ru-RU": {
+                    "changed": False,
+                    "pixelDigest": "d" * 64,
+                    "basePixelDigest": "e" * 64,
+                    "captureCommit": "c" * 40,
+                    "baseCommit": "b" * 40,
+                    "capturedAt": "2026-12-09T00:00:00Z",
+                }
+            },
+        },
+    )
+    with pytest.raises(ValueError, match="invalid proof"):
+        read_proof_file(path)
