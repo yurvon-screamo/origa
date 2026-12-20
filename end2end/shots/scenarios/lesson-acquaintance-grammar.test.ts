@@ -112,6 +112,10 @@ function fakeLocator(label: string) {
       calls.push(`wait:${label}:${options.state}:${options.timeout}`);
     },
     isVisible: async (): Promise<boolean> => visible(label),
+    count: async (): Promise<number> => {
+      calls.push(`count:${label}`);
+      return 3;
+    },
     getAttribute: async (name: string): Promise<string | null> => {
       calls.push(`attr:${label}:${name}`);
       const stage = Object.keys(dealtCardIds).find((testid) =>
@@ -186,6 +190,21 @@ test("the dictionary gates precede both grammar frames, scoped to the front", as
     calls.includes(`goto:/lesson?seed=${PIN.seed}`),
     `the pinned route must be opened: ${calls.join(", ")}`,
   );
+  // The presentation slide waits out its furigana (ruby markup in
+  // the examples block, count settled) before the frame: without it
+  // the example block reflows by a line between runs (#2844).
+  const presentation = calls.indexOf(
+    "shot:grammar-presentation:acquaintance-view:true",
+  );
+  const slideRuby = calls.indexOf(
+    "wait:id:acquaintance-grammar-slide>acquaintance-grammar-examples>p>ruby:visible:45000",
+  );
+  assert.ok(presentation >= 0, "the grammar-presentation frame is missing");
+  assert.ok(
+    slideRuby >= 0 && slideRuby < presentation,
+    `the slide furigana wait must precede the presentation frame: ${calls.join(", ")}`,
+  );
+
   assert.ok(answer >= 0, "the grammar-answer frame is missing");
   assert.ok(details > answer, "the grammar-details frame follows the answer");
   assert.equal(
@@ -222,10 +241,9 @@ test("the dictionary gates precede both grammar frames, scoped to the front", as
     tokens[1].index < details,
     "tokens must be proven before the grammar-details frame",
   );
-  // No blind 700 ms pause remains anywhere: the training frames are
-  // gated on the dictionary, and the presentation slide is a
-  // synchronous MarkdownText render whose frame the sink marker
-  // already covers (origa#2836 round 2).
+  // No blind 700 ms pause remains anywhere: every grammar frame is
+  // gated on the dictionary (origa#2836 for the training front, #2844
+  // for the presentation slide).
   assert.equal(
     calls.filter((call) => call === "sleep:700").length,
     0,

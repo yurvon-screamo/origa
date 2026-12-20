@@ -57,6 +57,7 @@ export const lessonAcquaintanceGrammarScenario: ShotScenario = {
           .isVisible()
           .catch(() => false))
       ) {
+        await waitForGrammarSlideReady(page);
         // The pinned hand deals this grammar card first; a frame of
         // any other card is a drift, never a silent substitution. The
         // card id rides on the slide container (`acquaintance-slide`).
@@ -66,11 +67,12 @@ export const lessonAcquaintanceGrammarScenario: ShotScenario = {
           pin,
           "lesson-acquaintance-grammar",
         );
-        // The slide is a synchronous MarkdownText render (furigana is
-        // added during rendering), so there is no async readiness to
-        // wait out here — the sink marker covers the frame. Full
-        // page: the nuances list sits below the fold — the structured
-        // rendering (the VwvKYcJQHp fix) must be visible in the shot.
+        // Full page: the nuances list sits below the fold — the
+        // structured rendering (the VwvKYcJQHp fix) must be visible
+        // in the shot. The readiness wait above gates the frame: the
+        // slide mounts before the dictionary resolves, and a frame
+        // taken in that window shifts a line of the example block
+        // (measured between seed-search runs, #2844).
         await sink.shot("grammar-presentation", {
           fullPage: true,
           marker: "acquaintance-view",
@@ -224,6 +226,49 @@ async function expectPinnedGrammarCard(
     throw new Error(
       `pinned lesson drifted: ${scenarioId} ${stageTestId} deals card ${actual ?? "(none)"}, pin orders ${expected} — re-pin (end2end/AGENTS.md, «Fixed lesson hands»)`,
     );
+  }
+}
+
+/**
+ * The presentation counterpart of the training-front gate below: the
+ * grammar slide is MarkdownText, not TranslatorText — no tokens and
+ * no spinner test id inside it. Its furigana lands block by block
+ * after the dictionary resolves, and a full-page frame taken
+ * mid-transition is the same screen at a different height between
+ * runs (measured, #2844: one example line plain, the next already
+ * ruby-annotated). The ready branch is positive: ruby markup exists
+ * only once furigana applied. The frame waits for ruby in the FIRST
+ * paragraph of the examples block — the settle measured between
+ * runs leaves exactly that paragraph plain while later lines are
+ * already annotated, so a slide-wide count cannot tell the states
+ * apart — then for the ruby count inside the slide to settle (the
+ * content is static, so a stable count is the settled layout).
+ * Raw CSS selectors for p/ruby, same sanction as the token
+ * selectors below (no test ids on ruby markup).
+ */
+async function waitForGrammarSlideReady(page: Page): Promise<void> {
+  const slide = page.getByTestId("acquaintance-grammar-slide");
+  await expect(slide).toBeVisible({ timeout: 30_000 });
+  const examples = slide.getByTestId("acquaintance-grammar-examples");
+  await examples
+    .locator("p")
+    .first()
+    .locator("ruby")
+    .first()
+    .waitFor({ state: "visible", timeout: 45_000 });
+  let lastCount = -1;
+  let stablePolls = 0;
+  while (stablePolls < 4) {
+    const count = await slide.locator("ruby").count();
+    if (count === lastCount && count > 0) {
+      stablePolls += 1;
+    } else {
+      stablePolls = 0;
+      lastCount = count;
+    }
+    if (stablePolls < 4) {
+      await page.waitForTimeout(250);
+    }
   }
 }
 

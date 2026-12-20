@@ -503,6 +503,37 @@ there are no rerolls for a pinned scenario.
   a frame whose marker does not settle leaves the goal open, and the run
   ends with `pinned lesson drifted: scenario goals […]` naming the
   procedure. A lost click or a missing control is never a reroll.
+- **Acquaintance pins are seed-only.** The acquaintance hand has its
+  own derived streams off the lesson seed (in `lesson_seed.rs`,
+  domain-separated from the lesson stream so the pins above do not
+  shift): one stream for hand selection and training rotation, a
+  second for the audio-front coin. A scenario that needs a fixed
+  acquaintance card carries a seed-only pin — `expect` absent,
+  `acquaintance: { grammarCardId }` present:
+
+  ```ts
+  lessonSeed: {
+    seed: <n>,
+    acquaintance: { grammarCardId: "<card id>" },
+    note: "…",
+  }
+  ```
+
+  The scenario asserts the pinned card on the stage containers
+  (`data-card-id` of `acquaintance-slide` in the presentation, of
+  `acquaintance-training` in the training) before any frame — a
+  foreign card is a drift, never a silent substitution. The walks
+  refuse seed-only pins loudly (`requiredExpect`, `shouldStopWalk`):
+  acquaintance slides are not lesson kinds. Choosing the seed: the
+  first seed from 1 up whose FIRST grammar card in the presentation
+  and in the training is the pinned card, on both profiles — the
+  assert errors name the card actually dealt, so a miss reads the
+  dealt card and either flips the pin to it (same seed, training
+  check) or moves to the next seed. Twenty candidates without a hit
+  is a product change — report it on the task. Changing the stream
+  domain constants in `lesson_seed.rs` re-pins every acquaintance
+  scenario the same way.
+
 - **The example audio mode is told by the DOM**: the text question side
   renders `span.furigana-text` (`ExampleRubyText`), the audio mode renders
   the listen copy alone. A locale copy is not a discriminator.

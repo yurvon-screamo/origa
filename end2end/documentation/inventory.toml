@@ -148,7 +148,7 @@ route = "/lesson"
 locale = "ru-RU"
 preset = "acquaintance-hand"
 feature = "lesson"
-lessonSeed = { seed = 1, acquaintance = { grammarCardId = "01JCAHGP8PDPMSG05VZE3S45EN" }, note = "seed-only pin: seed 1 deals grammar card 01JCAHGP8PDPMSG05VZE3S45EN first in presentation and training on both profiles (measured, #2844)" }
+lessonSeed = { seed = 1, acquaintance = { grammarCardId = "01JCAJMJK83RHY1KNMBDTKB7SY" }, note = "seed-only pin: seed 1 deals grammar card 01JCAJMJK83RHY1KNMBDTKB7SY first in presentation and training on both profiles (measured, #2844)" }
 
 [[scenarios]]
 id = "lesson-acquaintance-kanji"
@@ -926,18 +926,6 @@ viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"
 
-[[states.published]]
-frame = "lesson-acquaintance-grammar--grammar-answer--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-acquaintance-grammar--grammar-answer--desktop-3e6b1dac.png"
-uploadedSha256 = "3e6b1dac5668b3fd1210c95f2466f2e7cd27029c76e33790fb7c57dc61c61f41"
-uploadedAt = "2026-12-12T15:48:57.435Z"
-
-[[states.published]]
-frame = "lesson-acquaintance-grammar--grammar-answer--mobile--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-acquaintance-grammar--grammar-answer--mobile-bfa32665.png"
-uploadedSha256 = "bfa32665d287f8118d96d0b8b30fcd1a08096349c1d278274a066343233fd188"
-uploadedAt = "2026-12-12T15:49:00.673Z"
-
 [[states]]
 id = "variation:acquaintance-grammar-presentation"
 kind = "variation"
@@ -948,30 +936,6 @@ screens = ["grammar-presentation", "grammar-details"]
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"
-
-[[states.published]]
-frame = "lesson-acquaintance-grammar--grammar-details--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-acquaintance-grammar--grammar-details--desktop-b035f442.png"
-uploadedSha256 = "b035f4425b2364267c2852e0201dc71b5a4ea6d19fdfd474ae674638a47a26cd"
-uploadedAt = "2026-12-12T15:48:58.458Z"
-
-[[states.published]]
-frame = "lesson-acquaintance-grammar--grammar-details--mobile--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-acquaintance-grammar--grammar-details--mobile-f004d8f8.png"
-uploadedSha256 = "f004d8f8eb1f3308e3a92fb1117cc0939a93e552ec30b9b6e1297dc0ced74d06"
-uploadedAt = "2026-12-12T15:49:01.224Z"
-
-[[states.published]]
-frame = "lesson-acquaintance-grammar--grammar-presentation--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-acquaintance-grammar--grammar-presentation--desktop-5b65e512.png"
-uploadedSha256 = "5b65e512958c95975f933cf8d69ffe0f2407748ae435b2e8d45d2b87b69b00ca"
-uploadedAt = "2026-12-12T15:48:56.421Z"
-
-[[states.published]]
-frame = "lesson-acquaintance-grammar--grammar-presentation--mobile--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/task-2025-r9/lesson-acquaintance-grammar--grammar-presentation--mobile-abe18b28.png"
-uploadedSha256 = "abe18b28d80e449eb1c2edda7e179128be6b0b3cce97bef978284914af5195aa"
-uploadedAt = "2026-12-12T15:48:59.919Z"
 
 [[states]]
 id = "variation:acquaintance-counter-slide"
