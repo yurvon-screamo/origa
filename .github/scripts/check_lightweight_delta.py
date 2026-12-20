@@ -193,6 +193,38 @@ def check_quantifier(wf: dict, all_filters: dict[str, list[str]]) -> None:
         )
 
 
+def quantifier_step(value: str | None) -> dict:
+    """Synthetic components step; None means the input is absent."""
+    with_block = {} if value is None else {"predicate-quantifier": value}
+    return {"jobs": {"changes": {"steps": [{"id": "components", "with": with_block}]}}}
+
+
+def check_quantifier_model() -> None:
+    """Pin every refusal branch of check_quantifier on synthetic steps.
+
+    The refused cases use plain (negation-free) filters where only one
+    assert can fire, so a typo inside a condition cannot hide behind
+    another branch's refusal.
+    """
+    plain = {"probe": ["x/**"]}
+    negating = {"probe": ["x/**", "!x/docs/**"]}
+    assert predicate_quantifier(quantifier_step(None)) == "some"
+    assert predicate_quantifier(quantifier_step("")) == "some"
+    check_quantifier(quantifier_step(None), plain)
+    check_quantifier(quantifier_step("some-with-excludes"), negating)
+    refused = (
+        (quantifier_step("evry"), plain),
+        (quantifier_step("every"), plain),
+        (quantifier_step("some"), negating),
+    )
+    for wf, filters in refused:
+        try:
+            check_quantifier(wf, filters)
+        except AssertionError:
+            continue
+        raise AssertionError(f"quantifier step must be refused: {wf}")
+
+
 def components_for(files: Sequence[str], all_filters: dict[str, list[str]]) -> set[str]:
     return {
         name
@@ -578,6 +610,7 @@ def main() -> None:
     # First, before every scenario: a misconfigured quantifier must stop
     # the guard with its own message, not with a downstream scenario diff.
     check_quantifier(wf, all_filters)
+    check_quantifier_model()
     check_model()
     check_contract(wf)
     check_census(all_filters)
