@@ -239,6 +239,15 @@ async function expectPinnedGrammarCard(
  * already annotated, so a slide-wide count cannot tell the states
  * apart — then for the ruby count inside the slide to settle (the
  * content is static, so a stable count is the settled layout).
+ * Assumption, named: the pinned card's first example paragraph
+ * carries furigana-able text (true for the pinned card, measured);
+ * a re-pin onto a card without kanji there needs this gate widened,
+ * and fails by the deadline below naming the assumption, not by a
+ * silent frame. The settle loop is deadline-bounded (60 s): an
+ * oscillating count fails loudly instead of spinning to the capture
+ * budget. Under load the 45 s ruby waits can time out before any
+ * frame — recapture on a quiet machine (same remedy as the training
+ * gate's budget above the product's 30 s).
  * Raw CSS selectors for p/ruby, same sanction as the token
  * selectors below (no test ids on ruby markup).
  */
@@ -252,9 +261,15 @@ async function waitForGrammarSlideReady(page: Page): Promise<void> {
     .locator("ruby")
     .first()
     .waitFor({ state: "visible", timeout: 45_000 });
+  const deadline = Date.now() + 60_000;
   let lastCount = -1;
   let stablePolls = 0;
   while (stablePolls < 4) {
+    if (Date.now() > deadline) {
+      throw new Error(
+        "the grammar slide ruby count never settled within 60s — furigana still landing or oscillating; recapture on a quiet machine",
+      );
+    }
     const count = await slide.locator("ruby").count();
     if (count === lastCount && count > 0) {
       stablePolls += 1;

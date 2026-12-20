@@ -229,14 +229,16 @@ pub fn LessonContent() -> impl IntoView {
             // review_count while is_loading=true.
             lesson_state.set(LessonState::default());
 
-            // Свежие потоки знакомства на этот запуск сборки — как
-            // уроковый рандомайзер ниже: вторая рука сессии получает
+            // Поток знакомства этого запуска сборки живёт локально до
+            // подбора руки: execute держит его через свои await'ы, а
+            // блокировка носителя контекста через await пережила бы
+            // чужие блокировки. После подбора продвинутый поток одной
+            // установкой уходит в контекст — витки продолжат тот же
+            // стрим. Свежий экземпляр на каждый запуск эффекта: как
+            // уроковый рандомайзер ниже, вторая рука сессии получает
             // тот же поток, что свежий вход с тем же seed.
-            acq_ctx_for_build.set_randomizers(
-                lesson_query
-                    .with_value(|query| super::lesson_seed::lesson_acquaintance_randomizer(query)),
-                lesson_query.with_value(|query| super::lesson_seed::lesson_coin_randomizer(query)),
-            );
+            let mut hand_randomizer = lesson_query
+                .with_value(|query| super::lesson_seed::lesson_acquaintance_randomizer(query));
 
             let jlpt_content = crate::loaders::get_jlpt_content();
 
@@ -255,14 +257,9 @@ pub fn LessonContent() -> impl IntoView {
                 (Vec::new(), None)
             } else {
                 let select_hand = SelectAcquaintanceHandUseCase::new(&repo);
-                // Поток знакомства живёт в контексте; на время подбора
-                // он вынимается из носителя, чтобы `&mut` не держать
-                // через await'ы execute, и ставится обратно после.
-                let mut hand_randomizer = acq_ctx_for_build.take_acquaintance_randomizer();
                 let hand_selection = select_hand
                     .execute(jlpt_content, &mut hand_randomizer)
                     .await;
-                acq_ctx_for_build.restore_acquaintance_randomizer(hand_randomizer);
                 match hand_selection {
                     Ok(Some(ids)) if !ids.is_empty() => match repo.get_current_user().await {
                         Ok(Some(user)) => (ids, Some(user)),
@@ -284,6 +281,13 @@ pub fn LessonContent() -> impl IntoView {
                     },
                 }
             };
+
+            // Продвинутый поток знакомства и свежий монетный — в контекст
+            // одной установкой до показа руки (см. выше про локальный поток).
+            acq_ctx_for_build.set_randomizers(
+                hand_randomizer,
+                lesson_query.with_value(|query| super::lesson_seed::lesson_coin_randomizer(query)),
+            );
 
             if !hand_order.is_empty() {
                 // Hand build reads native_language after the selection

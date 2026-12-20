@@ -73,7 +73,7 @@ fn do_rate(
 /// Fisher–Yates поверх потока знакомства урока: без seed поток —
 /// энтропия (продовая лотерея прежняя), под seed порядок витков
 /// фиксирован и не зависит от планирования Effect'ов.
-fn shuffled_order(mut cards: Vec<Ulid>, rng: &mut LessonRandomizer) -> Vec<Ulid> {
+pub(super) fn shuffled_order(mut cards: Vec<Ulid>, rng: &mut LessonRandomizer) -> Vec<Ulid> {
     for i in (1..cards.len()).rev() {
         let j = (rng.next_u64() as usize) % (i + 1);
         cards.swap(i, j);
@@ -798,25 +798,8 @@ mod rotation_tests {
         assert_eq!(first, second);
     }
 
-    /// Монетные броски витковый порядок не двигают: монета рисует из
-    /// отдельного потока контекста, поток витков не сдвигается чужими
-    /// бросками.
-    #[test]
-    fn coin_draws_do_not_move_the_rotation_order() {
-        // Arrange
-        let cards: Vec<Ulid> = (0..7).map(|_| Ulid::new()).collect();
-        let mut rotation = LessonRandomizer::from_seed(2844);
-        let mut coin = LessonRandomizer::from_seed(99);
-
-        // Act: броски монеты между витками
-        let _ = coin.next_u64();
-        let _ = coin.next_u64();
-        let order = shuffled_order(cards.clone(), &mut rotation);
-
-        // Assert: порядок равен порядку без монетных бросков
-        assert_eq!(
-            order,
-            shuffled_order(cards, &mut LessonRandomizer::from_seed(2844))
-        );
-    }
+    // Разделение потоков монеты и витков через AcquaintanceContext
+    // пинится wasm-тестом в lesson_wasm_tests (acquaintance_training):
+    // два независимых RNG здесь проверяли бы только независимость
+    // любых двух RNG, а не разводку контекста (#2844 ревью раунд 1).
 }

@@ -754,10 +754,12 @@ async fn different_seeds_select_different_hands() {
     );
 }
 
-/// Порядок вставки карт в хранилище не влияет на руку под seed:
-/// кандидаты упорядочены по Ulid до перемешивания потоком.
+/// Порядок обхода таблицы карт хранилища не влияет на руку под seed:
+/// кандидаты упорядочены по Ulid до перемешивания потоком. Два набора
+/// с одними картами собраны двумя вставками (прямой и обратной) —
+/// обход HashMap у них разный по построению хранилища.
 #[tokio::test]
-async fn same_cards_inserted_in_reverse_order_select_the_same_hand() {
+async fn same_cards_select_the_same_hand_whatever_the_map_walk() {
     // Arrange: те же карты (id → StudyCard), вставленные в обратном порядке
     let user = user_with_new_vocab_cards(12);
     let cards: Vec<(Ulid, crate::domain::StudyCard)> = user

@@ -208,7 +208,13 @@ the spinner out with a budget above the product's (45 s against its
 fail loudly: a `.catch` on the wait timeout lets the run continue
 blind and writes the placeholder as the frame. The gates in
 `word-examples`, `lesson-example-recall`, `lesson-acquaintance-grammar`
-and `lesson-phrase-listen` are the pattern (origa#2836).
+and `lesson-phrase-listen` are the pattern (origa#2836). The
+`lesson-acquaintance-grammar` presentation gate waits for ruby in
+the first examples paragraph plus a settled ruby count (its slide
+is MarkdownText — no tokens, no spinner test id); under load its
+45 s waits can time out before any frame is written — that failure
+is loud by design, and the remedy is a recapture on a quiet machine,
+not a wider blind pause.
 
 **Two-phase published links in a proof PR (uwuwu#2555).** The proof anchors
 at the HEAD of the capture run (`captureCommit`), and `inventory.toml` plus

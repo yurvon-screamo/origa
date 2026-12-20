@@ -322,25 +322,6 @@ impl AcquaintanceContext {
         *lock_randomizer(&self.coin_randomizer) = coin_randomizer;
     }
 
-    /// Забрать поток знакомства из носителя на время подбора руки:
-    /// `execute` держит `&mut` через свои await'ы, а блокировка
-    /// носителя через await пережила бы чужие блокировки. Место
-    /// потока на время подбора занимает энтропийный заглушка —
-    /// сенсорных чтений в этом окне нет (рука ещё не построена);
-    /// [`Self::restore_acquaintance_randomizer`] ставит поток обратно.
-    pub fn take_acquaintance_randomizer(&self) -> LessonRandomizer {
-        std::mem::replace(
-            &mut *lock_randomizer(&self.acquaintance_randomizer),
-            LessonRandomizer::from_entropy(),
-        )
-    }
-
-    /// Вернуть поток знакомства после подбора руки (см.
-    /// [`Self::take_acquaintance_randomizer`]).
-    pub fn restore_acquaintance_randomizer(&self, randomizer: LessonRandomizer) {
-        *lock_randomizer(&self.acquaintance_randomizer) = randomizer;
-    }
-
     /// Один бросок монеты аудио-фронта из монетного потока.
     pub fn next_coin_roll(&self) -> bool {
         lock_randomizer(&self.coin_randomizer).next_u64() & 1 == 0
