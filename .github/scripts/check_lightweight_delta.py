@@ -650,6 +650,13 @@ def main() -> None:
         ),
         Case("root README", ("README.md",), plain_class),
         Case("ci change", (".github/workflows/ci.yml",), plain_class),
+        Case(
+            "qlty config only",
+            (".qlty/qlty.toml",),
+            plain_class,
+            expect_components={"ci"},
+            expect_flags={"run_lint": True},
+        ),
         Case("empty diff", (), plain_class),
     )
 
