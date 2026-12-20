@@ -2187,6 +2187,81 @@ def test_schema2_proof_without_captured_at_is_invalid(tmp_path: Path) -> None:
         read_proof_file(path)
 
 
+def _updated_slot_branch(
+    root: Path,
+    branch: str,
+    slot_id: str,
+    frame: str,
+    screen: str,
+    png: bytes,
+    proof_suffix: int,
+) -> None:
+    """Branches off master, updates one slot through prepare_with_proof."""
+    git = lambda *args: subprocess.run(  # noqa: E731
+        ["git", "-C", str(root), *args], check=True, capture_output=True
+    )
+    base = git("rev-parse", "master").stdout.decode().strip()
+    git("checkout", "-q", "-b", branch, "master")
+    git("commit", "-q", "--allow-empty", "-m", f"anchor {branch}")
+    anchor = git("rev-parse", "HEAD").stdout.decode().strip()
+    _write_frame(root, frame, png, anchor, screen)
+    relpath = _write_proof(
+        root,
+        base,
+        {
+            frame: {
+                "changed": True,
+                "pixelDigest": hashlib.sha256(png).hexdigest(),
+                "captureCommit": anchor,
+            }
+        },
+        scope="partial",
+        suffix=proof_suffix,
+    )
+    assert ss.prepare_with_proof(root, [], relpath, "master") == 0
+    assert _read_fragment(root, slot_id)["commit"] == anchor
+    _commit_all(root, f"{branch} updates {slot_id}")
+    assert ss.gate_issues(root, "master") == []
+    assert ss.check(root, "master") == []
+
+
+def test_updated_slot_is_green_and_two_branches_merge_cleanly(
+    tmp_path: Path,
+) -> None:
+    """Green half of the per-slot gate (task #2834): a slot whose fragment
+    and store frame move together passes gate_issues/check, and two branches
+    updating different slots merge without a conflict and stay green."""
+    root = _git_root(tmp_path)
+    git = lambda *args: subprocess.run(  # noqa: E731
+        ["git", "-C", str(root), *args], check=True, capture_output=True
+    )
+    _updated_slot_branch(
+        root,
+        "branch-a",
+        "app-store/one",
+        "one--one--mobile--ru-RU",
+        "one",
+        _png(500, 900),
+        1,
+    )
+    _updated_slot_branch(
+        root,
+        "branch-b",
+        "app-store/two",
+        "two--two--mobile--ru-RU",
+        "two",
+        _png(501, 900),
+        2,
+    )
+    git("checkout", "-q", "master")
+    git("merge", "--no-ff", "--no-edit", "branch-a")
+    git("checkout", "-q", "branch-b")
+    git("merge", "--no-ff", "--no-edit", "master")
+    assert git("status", "--porcelain").stdout.decode() == ""
+    assert ss.gate_issues(root, "master") == []
+    assert ss.check(root, "master") == []
+
+
 def test_schema2_verdict_without_captured_at_is_invalid(tmp_path: Path) -> None:
     """Per-frame pin: a schema 2 verdict without its own `capturedAt`
     is invalid even when the top level carries one."""

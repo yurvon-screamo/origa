@@ -99,6 +99,42 @@ test("a damaged proof is an error, not an empty verdict", async () => {
   }
 });
 
+test("a proof missing capturedAt at the root or in a verdict is invalid", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "proof-captured-at-"));
+  const path = join(dir, "issue-2182.json");
+  try {
+    const schema2 = { ...proof({ [KEY]: verdict() }) } as Record<
+      string,
+      unknown
+    >;
+    delete schema2.capturedAt;
+    await writeFile(path, JSON.stringify(schema2));
+    await assert.rejects(readStoreProof(path), /invalid proof/);
+    await writeFile(
+      path,
+      JSON.stringify({ ...proof({ [KEY]: verdict() }), capturedAt: "" }),
+    );
+    await assert.rejects(readStoreProof(path), /invalid proof/);
+    const frame = verdict();
+    delete (frame as unknown as Record<string, unknown>).capturedAt;
+    await writeFile(path, JSON.stringify(proof({ [KEY]: frame })));
+    await assert.rejects(readStoreProof(path), /invalid proof frame/);
+    const legacy = {
+      schema: 1,
+      scope: "full",
+      captureCommit: "a".repeat(40),
+      baseCommit: "b".repeat(40),
+      frames: { [KEY]: { changed: false, pixelDigest: "c".repeat(64) } },
+    };
+    await writeFile(path, `${JSON.stringify(legacy)}\n`);
+    await assert.rejects(readStoreProof(path), /invalid proof/);
+    await writeFile(path, `${JSON.stringify({ ...legacy, capturedAt: "" })}\n`);
+    await assert.rejects(readStoreProof(path), /invalid proof/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("the same frame in one round must carry the same verdict", () => {
   const round = {
     captureCommit: "a".repeat(40),
@@ -130,6 +166,26 @@ test("a later round on the same base replaces the verdict with new pixels", () =
       pixelDigest: "e".repeat(64),
       captureCommit: "1".repeat(40),
       baseCommit: "b".repeat(40),
+      capturedAt: "2026-12-10T00:00:00.000Z",
+    }),
+  });
+  const merged = mergeProof(older, newer);
+  assert.deepEqual(merged.frames[KEY], newer.frames[KEY]);
+});
+
+test("the same capture commit on a new base replaces the verdict", () => {
+  const older = proof({
+    [KEY]: verdict({
+      captureCommit: "a".repeat(40),
+      baseCommit: "b".repeat(40),
+    }),
+  });
+  const newer = proof({
+    [KEY]: verdict({
+      changed: true,
+      pixelDigest: "e".repeat(64),
+      captureCommit: "a".repeat(40),
+      baseCommit: "f".repeat(40),
       capturedAt: "2026-12-10T00:00:00.000Z",
     }),
   });
