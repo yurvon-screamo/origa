@@ -214,7 +214,10 @@ the first examples paragraph plus a settled ruby count (its slide
 is MarkdownText — no tokens, no spinner test id); under load its
 45 s waits can time out before any frame is written — that failure
 is loud by design, and the remedy is a recapture on a quiet machine,
-not a wider blind pause.
+not a wider blind pause. A second, deterministic timeout case: a
+pin whose card has no furigana-able text in that first paragraph
+fails the same wait with the assumption named in the error — that
+one is a re-pin problem, not load.
 
 **Two-phase published links in a proof PR (uwuwu#2555).** The proof anchors
 at the HEAD of the capture run (`captureCommit`), and `inventory.toml` plus

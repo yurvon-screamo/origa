@@ -24,6 +24,7 @@ const FOREIGN_CARD = "FOREIGN-CARD";
 const calls: string[] = [];
 let spinnerGone = true;
 let tokensReady = true;
+let rubyReady = true;
 /** «Дальше» кликнули раз: presentation loop ends, training is on screen. */
 let nextClicks = 0;
 /** The card each stage container deals, by its test id. */
@@ -32,12 +33,14 @@ let dealtCardIds: Record<string, string> = {};
 function reset(flags: {
   spinnerGone?: boolean;
   tokensReady?: boolean;
+  rubyReady?: boolean;
   presentationCardId?: string;
   trainingCardId?: string;
 }): void {
   calls.length = 0;
   spinnerGone = flags.spinnerGone ?? true;
   tokensReady = flags.tokensReady ?? true;
+  rubyReady = flags.rubyReady ?? true;
   nextClicks = 0;
   dealtCardIds = {
     "acquaintance-slide": flags.presentationCardId ?? PINNED_CARD,
@@ -77,9 +80,8 @@ mock.module("@playwright/test", {
   },
 });
 
-const { lessonAcquaintanceGrammarScenario } = await import(
-  "./lesson-acquaintance-grammar.ts"
-);
+const { lessonAcquaintanceGrammarScenario } =
+  await import("./lesson-acquaintance-grammar.ts");
 
 function visible(label: string): boolean {
   switch (label) {
@@ -110,6 +112,9 @@ function fakeLocator(label: string) {
       timeout: number;
     }): Promise<void> => {
       calls.push(`wait:${label}:${options.state}:${options.timeout}`);
+      if (!rubyReady && label.includes("ruby")) {
+        throw new Error("locator timeout (fake)");
+      }
     },
     isVisible: async (): Promise<boolean> => visible(label),
     count: async (): Promise<number> => {
@@ -320,5 +325,23 @@ test("a foreign grammar card in the training fails the pin before the grammar fr
     calls.filter((call) => call.startsWith("shot:")),
     ["shot:grammar-presentation:acquaintance-view:true"],
     "no training frame may be written for a foreign card",
+  );
+});
+
+test("a card without ruby in the first example paragraph fails naming the assumption", async () => {
+  // The first-ruby wait times out deterministically for such a pin:
+  // the error names the assumption instead of Playwright's locator
+  // timeout, and no frame is written.
+  reset({ rubyReady: false });
+
+  await assert.rejects(
+    lessonAcquaintanceGrammarScenario.run(context(), sink()),
+    /no furigana-able text there \(re-pin assumption/,
+  );
+
+  assert.deepEqual(
+    calls.filter((call) => call.startsWith("shot:")),
+    [],
+    "no frame may be written when the slide gate cannot prove readiness",
   );
 });

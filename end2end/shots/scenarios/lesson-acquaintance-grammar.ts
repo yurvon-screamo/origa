@@ -241,9 +241,10 @@ async function expectPinnedGrammarCard(
  * content is static, so a stable count is the settled layout).
  * Assumption, named: the pinned card's first example paragraph
  * carries furigana-able text (true for the pinned card, measured);
- * a re-pin onto a card without kanji there needs this gate widened,
- * and fails by the deadline below naming the assumption, not by a
- * silent frame. The settle loop is deadline-bounded (60 s): an
+ * a re-pin onto a card without kanji there fails at the first-ruby
+ * wait below with the assumption named in the error — not at the
+ * settle deadline, which is reachable only once a first ruby is
+ * already visible. The settle loop is deadline-bounded (60 s): an
  * oscillating count fails loudly instead of spinning to the capture
  * budget. Under load the 45 s ruby waits can time out before any
  * frame — recapture on a quiet machine (same remedy as the training
@@ -255,12 +256,18 @@ async function waitForGrammarSlideReady(page: Page): Promise<void> {
   const slide = page.getByTestId("acquaintance-grammar-slide");
   await expect(slide).toBeVisible({ timeout: 30_000 });
   const examples = slide.getByTestId("acquaintance-grammar-examples");
-  await examples
-    .locator("p")
-    .first()
-    .locator("ruby")
-    .first()
-    .waitFor({ state: "visible", timeout: 45_000 });
+  try {
+    await examples
+      .locator("p")
+      .first()
+      .locator("ruby")
+      .first()
+      .waitFor({ state: "visible", timeout: 45_000 });
+  } catch {
+    throw new Error(
+      "the grammar slide examples carry no ruby in the first paragraph within 45s — either the pinned card has no furigana-able text there (re-pin assumption, see the gate comment) or the dictionary warm-up is slow under load; recapture on a quiet machine before widening the gate",
+    );
+  }
   const deadline = Date.now() + 60_000;
   let lastCount = -1;
   let stablePolls = 0;
