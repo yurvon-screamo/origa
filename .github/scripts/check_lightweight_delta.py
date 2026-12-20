@@ -138,16 +138,59 @@ def matches_pattern(path: str, pattern: str) -> bool:
 
 
 def matches_any(path: str, patterns: Sequence[str]) -> bool:
-    # Ordered evaluation, mirroring dorny/paths-filter: a later negated
-    # pattern (`!...`) un-matches what an earlier inclusion matched.
-    matched = False
-    for pattern in patterns:
-        if pattern.startswith("!"):
-            if matches_pattern(path, pattern[1:]):
-                matched = False
-        elif matches_pattern(path, pattern):
-            matched = True
-    return matched
+    # Final-exclusion model of dorny/paths-filter `some-with-excludes`:
+    # some positive pattern matches and no negated pattern matches,
+    # regardless of order. check_quantifier refuses every configuration
+    # this model cannot represent exactly (uwuwu#2868).
+    included = any(
+        matches_pattern(path, pattern)
+        for pattern in patterns
+        if not pattern.startswith("!")
+    )
+    excluded = any(
+        matches_pattern(path, pattern[1:])
+        for pattern in patterns
+        if pattern.startswith("!")
+    )
+    return included and not excluded
+
+
+def predicate_quantifier(wf: dict) -> str:
+    """The components step's quantifier; absent or empty is the action default."""
+    steps = wf["jobs"]["changes"]["steps"]
+    detectors = [s for s in steps if s.get("id") == "components"]
+    assert len(detectors) == 1, "expected one component detector in changes"
+    value = str(detectors[0].get("with", {}).get("predicate-quantifier") or "")
+    return value or "some"
+
+
+def check_quantifier(wf: dict, all_filters: dict[str, list[str]]) -> None:
+    """Refuse quantifier pairings matches_any cannot model.
+
+    Under the action default ('some') a negated pattern is an inverted
+    matcher, true for every path outside the mask — the e2e filter was
+    true on every PR (uwuwu#2868). An unknown value is refused the same
+    way the action refuses it, and 'every' (AND of all patterns) is
+    outside this workflow's OR-filter design.
+    """
+    quantifier = predicate_quantifier(wf)
+    assert quantifier in ("some", "every", "some-with-excludes"), (
+        f"unknown predicate-quantifier {quantifier!r}: the action refuses "
+        "unknown values, this guard mirrors it"
+    )
+    assert quantifier != "every", (
+        "predicate-quantifier 'every' is refused: component filters are "
+        "OR lists of patterns, not AND"
+    )
+    if quantifier == "some-with-excludes":
+        return
+    for name, patterns in all_filters.items():
+        negated = [p for p in patterns if p.startswith("!")]
+        assert not negated, (
+            f"filter {name}: negated patterns {negated} require "
+            "predicate-quantifier 'some-with-excludes' on the components "
+            f"step (got {quantifier!r})"
+        )
 
 
 def components_for(files: Sequence[str], all_filters: dict[str, list[str]]) -> set[str]:
@@ -207,6 +250,14 @@ def check_census(all_filters: dict[str, list[str]]) -> None:
         docs = matches_any(path, all_filters["docs_md"])
         assert tests == is_test_like(path), f"test class wrong for {path}"
         assert docs == is_doc_like(path), f"docs class wrong for {path}"
+
+
+def check_model() -> None:
+    """Pin the final-exclusion model directly, independent of the workflow."""
+    assert not matches_any("x/docs/a", ["x/**", "!x/docs/**", "x/docs/a"])
+    assert not matches_any("x/docs/a", ["!x/docs/**", "x/**"])
+    assert matches_any("x/b", ["!x/docs/**", "x/**"])
+    assert not matches_any("elsewhere/b", ["x/**", "!x/docs/**"])
 
 
 @dataclass(frozen=True)
@@ -524,6 +575,10 @@ def main() -> None:
     wf = workflow()
     all_filters = filters()
     assert set(CLASS_FILTERS).issubset(all_filters), "class filters disappeared"
+    # First, before every scenario: a misconfigured quantifier must stop
+    # the guard with its own message, not with a downstream scenario diff.
+    check_quantifier(wf, all_filters)
+    check_model()
     check_contract(wf)
     check_census(all_filters)
     check_filtered_needs(wf, all_filters, CLASS_FILTERS, evaluate)
@@ -561,6 +616,37 @@ def main() -> None:
                 "run_python_tests": True,
                 "run_lint": False,
             },
+        ),
+        Case(
+            "plain python file",
+            ("scripts/deploy_cdn.py",),
+            plain_class,
+            expect_components={"python"},
+            expect_flags={
+                "run_e2e": False,
+                "run_e2e_build": False,
+            },
+        ),
+        Case(
+            "e2e code file",
+            ("end2end/shots/capture.ts",),
+            plain_class,
+            expect_components={"e2e"},
+        ),
+        Case(
+            "documentation frames plus python file",
+            ("end2end/documentation/inventory.toml", "scripts/deploy_cdn.py"),
+            plain_class,
+            expect_components={"python", "store_shots"},
+        ),
+        Case(
+            "documentation frames plus e2e code",
+            (
+                "end2end/documentation/inventory.toml",
+                "end2end/shots/capture.ts",
+            ),
+            plain_class,
+            expect_components={"e2e", "store_shots"},
         ),
         Case("root README", ("README.md",), plain_class),
         Case("ci change", (".github/workflows/ci.yml",), plain_class),
