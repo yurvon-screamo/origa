@@ -249,7 +249,7 @@ npm run shots -- store --out /tmp/opencode/shots/<checkout-slug>/<label>        
 
 ## Дизайн-эталоны Stitch (`design/`)
 
-`design/` — эталоны из Stitch-проекта «origa» (`12041964276445551044`, DESIGN_V2): HTML-экраны канваса, их PNG-рендеры, `manifest.json` (etag ноды, размер, `htmlSha256`) и галерея `INDEX.md`. Всё содержимое каталога, кроме `README.md`, — генераты `scripts/sync_stitch_design.py`: руками не править, менять дизайн в Stitch и пересинкать.
+`design/` — эталоны из Stitch-проекта «origa» (`12041964276445551044`, DESIGN_V2): HTML-экраны канваса, их PNG-рендеры, `manifest.json` (etag ноды, размер, `htmlSha256`) и галерея `INDEX.md`. Всё содержимое каталога, кроме `README.md`, — генераты `scripts/sync_stitch_design.py`: руками не править; экраны менять в Stitch и пересинкать, дизайн-систему — в корневом `DESIGN.md` с перезаливкой в Stitch.
 
 ```bash
 python3 scripts/sync_stitch_design.py --dry-run   # план: что скачается и отрендерится
@@ -260,7 +260,7 @@ uv run --project scripts pytest scripts/tests/test_sync_stitch_design.py   # her
 - Слой «как планировалось» к слою «как есть» (`end2end/documentation/`): сравнение вручную, по `design/INDEX.md`. Машинной связки `inventory.toml` ↔ эталон пока нет.
 - `documentation/` и `bdd/` в VFS Stitch — наше зеркало e2e-контура (`end2end/documentation/`, `end2end/bdd/features/`, загружено 2026-12-20); синк их не тянет (`DOWNLOAD_SKIP_PREFIXES`), источник истины — репозиторий.
 - `design/**` вне области qlty (генераты: форматтер не может быть последним писателем HTML и `manifest.json` с пинами `htmlSha256`). Код контура — `scripts/sync_stitch_design.py` и его тест — линтается вместе с остальным `scripts/`.
-- `design/DESIGN.md` — дизайн-система Stitch-проекта (генерат). Продуктовая дизайн-система — корневой `DESIGN.md`.
+- `design/DESIGN.md` — байтовая копия корневого `DESIGN.md`: продуктовая дизайн-система загружена в Stitch как единственная дизайн-система проекта. Источник истины — корневой файл; изменили его — перезалейте в Stitch (`stitch upload design DESIGN.md --project <id>`) и пересинкайте. Расхождение копии с корневым файлом — дрейф.
 
 ## CI/CD
 
