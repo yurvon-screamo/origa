@@ -84,6 +84,7 @@
 | variation-lesson-counter-pack | /lesson | covered |
 | variation-counters-lesson | /lesson | covered |
 | variation-lesson-complete | /lesson | covered |
+| variation-lesson-review-body-example | /lesson | covered |
 | variation-lesson-review-body-quiz | /lesson | covered |
 | variation-lesson-review-body-normal | /lesson | covered |
 | variation-lesson-review-body-yesno | /lesson | covered |

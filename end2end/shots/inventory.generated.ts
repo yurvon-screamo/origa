@@ -1399,6 +1399,21 @@ export const inventory: CoverageRow[] = [
     "status": "covered"
   },
   {
+    "id": "variation:lesson-review-body-example",
+    "kind": "variation",
+    "route": "/lesson",
+    "source": "example-companion",
+    "scenario": "lesson-review-body",
+    "screens": [
+      "review-body-example-*"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered"
+  },
+  {
     "id": "variation:lesson-review-body-quiz",
     "kind": "variation",
     "route": "/lesson",
@@ -2794,6 +2809,23 @@ export const states: InventoryState[] = [
     "scenario": "lesson-unification",
     "screens": [
       "lesson-complete"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered",
+    "feature": "lesson",
+    "published": []
+  },
+  {
+    "id": "variation:lesson-review-body-example",
+    "kind": "variation",
+    "route": "/lesson",
+    "source": "example-companion",
+    "scenario": "lesson-review-body",
+    "screens": [
+      "review-body-example-*"
     ],
     "viewports": [
       "desktop",
