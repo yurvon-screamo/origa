@@ -1168,6 +1168,12 @@ mod header_progress_visibility {
             current_card: RwSignal::new(None),
             showing_answer: RwSignal::new(false),
             audio_front: RwSignal::new(false),
+            acquaintance_randomizer: std::sync::Arc::new(std::sync::Mutex::new(
+                origa::domain::LessonRandomizer::from_seed(42),
+            )),
+            coin_randomizer: std::sync::Arc::new(std::sync::Mutex::new(
+                origa::domain::LessonRandomizer::from_seed(42),
+            )),
         }
     }
 
@@ -3315,6 +3321,12 @@ mod acquaintance_training {
             current_card: RwSignal::new(None),
             showing_answer: RwSignal::new(false),
             audio_front: RwSignal::new(false),
+            acquaintance_randomizer: std::sync::Arc::new(std::sync::Mutex::new(
+                origa::domain::LessonRandomizer::from_seed(42),
+            )),
+            coin_randomizer: std::sync::Arc::new(std::sync::Mutex::new(
+                origa::domain::LessonRandomizer::from_seed(42),
+            )),
         }
     }
 
@@ -4622,6 +4634,12 @@ mod mixed_hand_regression {
             current_card: RwSignal::new(None),
             showing_answer: RwSignal::new(false),
             audio_front: RwSignal::new(false),
+            acquaintance_randomizer: std::sync::Arc::new(std::sync::Mutex::new(
+                origa::domain::LessonRandomizer::from_seed(42),
+            )),
+            coin_randomizer: std::sync::Arc::new(std::sync::Mutex::new(
+                origa::domain::LessonRandomizer::from_seed(42),
+            )),
         }
     }
 
@@ -4828,6 +4846,12 @@ mod acquaintance_training_fronts {
             current_card: RwSignal::new(None),
             showing_answer: RwSignal::new(false),
             audio_front: RwSignal::new(false),
+            acquaintance_randomizer: std::sync::Arc::new(std::sync::Mutex::new(
+                origa::domain::LessonRandomizer::from_seed(42),
+            )),
+            coin_randomizer: std::sync::Arc::new(std::sync::Mutex::new(
+                origa::domain::LessonRandomizer::from_seed(42),
+            )),
         }
     }
 
@@ -5570,6 +5594,12 @@ mod acquaintance_presentation {
             current_card: RwSignal::new(None),
             showing_answer: RwSignal::new(false),
             audio_front: RwSignal::new(false),
+            acquaintance_randomizer: std::sync::Arc::new(std::sync::Mutex::new(
+                origa::domain::LessonRandomizer::from_seed(42),
+            )),
+            coin_randomizer: std::sync::Arc::new(std::sync::Mutex::new(
+                origa::domain::LessonRandomizer::from_seed(42),
+            )),
         }
     }
 
@@ -7579,6 +7609,12 @@ mod know_confirm_dispose {
             current_card: RwSignal::new(None),
             showing_answer: RwSignal::new(false),
             audio_front: RwSignal::new(false),
+            acquaintance_randomizer: std::sync::Arc::new(std::sync::Mutex::new(
+                origa::domain::LessonRandomizer::from_seed(42),
+            )),
+            coin_randomizer: std::sync::Arc::new(std::sync::Mutex::new(
+                origa::domain::LessonRandomizer::from_seed(42),
+            )),
         }
     }
 

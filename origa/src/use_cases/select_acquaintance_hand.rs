@@ -1,8 +1,9 @@
 use crate::domain::{
-    Card, CardType, HAND_MAX_SIZE, JlptContent, MAX_COMPANION_WORDS, MAX_LESSON_SIZE, OrigaError,
-    StudyCard,
+    Card, CardType, HAND_MAX_SIZE, JlptContent, LessonRandomizer, MAX_COMPANION_WORDS,
+    MAX_LESSON_SIZE, OrigaError, StudyCard,
 };
 use crate::traits::UserRepository;
+use rand::seq::SliceRandom;
 use std::collections::{HashMap, HashSet};
 use tracing::{debug, info};
 use ulid::Ulid;
@@ -39,6 +40,7 @@ impl<'a, R: UserRepository> SelectAcquaintanceHandUseCase<'a, R> {
     pub async fn execute(
         &self,
         jlpt_content: &JlptContent,
+        randomizer: &mut LessonRandomizer,
     ) -> Result<Option<Vec<Ulid>>, OrigaError> {
         let user = self
             .repository
@@ -75,7 +77,7 @@ impl<'a, R: UserRepository> SelectAcquaintanceHandUseCase<'a, R> {
 
         // Кандидаты: новые карты, кроме фраз (фразы живут собственными
         // пайплайнами anchored/tail и знакомство не проходят).
-        let new_cards: Vec<(&Ulid, &StudyCard)> = user
+        let mut new_cards: Vec<(&Ulid, &StudyCard)> = user
             .knowledge_set()
             .study_cards()
             .iter()
@@ -83,6 +85,14 @@ impl<'a, R: UserRepository> SelectAcquaintanceHandUseCase<'a, R> {
                 study_card.memory().is_new() && !matches!(study_card.card(), Card::Phrase(_))
             })
             .collect();
+        // Порядок обхода хранилища не должен попадать в руку: кандидаты
+        // упорядочены по Ulid на входе распределения, затем поток
+        // перемешивает их. Сортировка одна сделала бы руку низшими Ulid
+        // пула — `distribute_new_cards` берёт головы очередей по типам;
+        // перемешивание сохраняет лотерею подмножества (поток из энтропии
+        // в проде, константа — под seed урока).
+        new_cards.sort_by(|left, right| left.0.cmp(right.0));
+        new_cards.shuffle(randomizer);
         if new_cards.is_empty() {
             return Ok(None);
         }
@@ -94,9 +104,8 @@ impl<'a, R: UserRepository> SelectAcquaintanceHandUseCase<'a, R> {
             .map(|(card_id, study_card)| (**card_id, *study_card))
             .collect();
 
-        let mut rng = rand::rng();
         let selected =
-            crate::domain::distribute_new_cards(new_cards, jlpt_content, hand_size, &mut rng);
+            crate::domain::distribute_new_cards(new_cards, jlpt_content, hand_size, randomizer);
         if selected.is_empty() {
             return Ok(None);
         }
