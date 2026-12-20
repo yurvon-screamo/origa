@@ -148,6 +148,7 @@ route = "/lesson"
 locale = "ru-RU"
 preset = "acquaintance-hand"
 feature = "lesson"
+lessonSeed = { seed = 1, acquaintance = { grammarCardId = "01JCAHGP8PDPMSG05VZE3S45EN" }, note = "seed-only pin: seed 1 deals grammar card 01JCAHGP8PDPMSG05VZE3S45EN first in presentation and training on both profiles (measured, #2844)" }
 
 [[scenarios]]
 id = "lesson-acquaintance-kanji"

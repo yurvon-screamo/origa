@@ -5,6 +5,7 @@ import {
   expectPinnedGoals,
   expectPinnedHand,
   pinnedLessonRoute,
+  requiredExpect,
   requiredPin,
 } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
@@ -29,6 +30,7 @@ export const lessonGrammarQuizScenario: ShotScenario = {
   ...descriptors["lesson-grammar-quiz"],
   async run({ page }, sink) {
     const pin = requiredPin("lesson-grammar-quiz");
+    const order = requiredExpect(pin, "lesson-grammar-quiz");
     await page.goto(pinnedLessonRoute(pin));
     await page
       .getByTestId("lesson-page")
@@ -37,7 +39,7 @@ export const lessonGrammarQuizScenario: ShotScenario = {
     // Name the dealt card before framing it: a hand that drifted to
     // another view fails as a pin drift, not as a locator timeout or a
     // silently different frame.
-    expectPinnedHand([await detectKind(page)], pin.expect);
+    expectPinnedHand([await detectKind(page)], order, "lesson-grammar-quiz");
 
     await page
       .getByTestId("lesson-grammar-base-word")
@@ -65,6 +67,6 @@ export const lessonGrammarQuizScenario: ShotScenario = {
     const captured = new Set<string>();
     if (questionShot.file !== "") captured.add("grammar-quiz-question");
     if (answerShot.file !== "") captured.add("grammar-quiz-answer");
-    expectPinnedGoals(captured, GOALS, pin.expect.withinCards);
+    expectPinnedGoals(captured, GOALS, order.withinCards);
   },
 };

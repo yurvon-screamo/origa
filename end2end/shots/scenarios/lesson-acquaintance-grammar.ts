@@ -1,6 +1,11 @@
 import { expect, type Page } from "@playwright/test";
 
 import { descriptors } from "../inventory.generated.ts";
+import {
+  pinnedLessonRoute,
+  requiredPin,
+  type LessonPin,
+} from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
 
 /**
@@ -19,7 +24,8 @@ import type { ShotScenario } from "../scenario.ts";
 export const lessonAcquaintanceGrammarScenario: ShotScenario = {
   ...descriptors["lesson-acquaintance-grammar"],
   async run({ page }, sink) {
-    await page.goto("/lesson");
+    const pin = requiredPin("lesson-acquaintance-grammar");
+    await page.goto(pinnedLessonRoute(pin));
     await page
       .getByTestId("lesson-page")
       .waitFor({ state: "visible", timeout: 90_000 });
@@ -51,6 +57,15 @@ export const lessonAcquaintanceGrammarScenario: ShotScenario = {
           .isVisible()
           .catch(() => false))
       ) {
+        // The pinned hand deals this grammar card first; a frame of
+        // any other card is a drift, never a silent substitution. The
+        // card id rides on the slide container (`acquaintance-slide`).
+        await expectPinnedGrammarCard(
+          page,
+          "acquaintance-slide",
+          pin,
+          "lesson-acquaintance-grammar",
+        );
         // The slide is a synchronous MarkdownText render (furigana is
         // added during rendering), so there is no async readiness to
         // wait out here — the sink marker covers the frame. Full
@@ -126,6 +141,15 @@ export const lessonAcquaintanceGrammarScenario: ShotScenario = {
           .isVisible()
           .catch(() => false)
       ) {
+        // The training rotation must deal the pinned grammar card
+        // first as well — proved on the training container's card id
+        // before any grammar frame is written.
+        await expectPinnedGrammarCard(
+          page,
+          "acquaintance-training",
+          pin,
+          "lesson-acquaintance-grammar",
+        );
         await waitForGrammarFrontReady(page);
         await sink.shot("grammar-answer", { marker: "acquaintance-training" });
 
@@ -173,6 +197,35 @@ export const lessonAcquaintanceGrammarScenario: ShotScenario = {
     expect(grammarShot, "the hand must contain a grammar slide").toBe(true);
   },
 };
+
+/**
+ * Proves the stage deals the pin's grammar card: the card id rides on
+ * the stage container (`data-card-id` of `acquaintance-slide` in the
+ * presentation, of `acquaintance-training` in the training). A seed
+ * whose first grammar card is any other card is a drift — the seed
+ * must be re-picked, never the card substituted silently.
+ */
+async function expectPinnedGrammarCard(
+  page: Page,
+  stageTestId: string,
+  pin: LessonPin,
+  scenarioId: string,
+): Promise<void> {
+  const expected = pin.acquaintance?.grammarCardId;
+  if (expected === undefined) {
+    throw new Error(
+      `${scenarioId} carries no acquaintance pin — re-pin (end2end/AGENTS.md, «Fixed lesson hands»)`,
+    );
+  }
+  const actual = await page
+    .getByTestId(stageTestId)
+    .getAttribute("data-card-id");
+  if (actual !== expected) {
+    throw new Error(
+      `pinned lesson drifted: ${scenarioId} ${stageTestId} deals card ${actual ?? "(none)"}, pin orders ${expected} — re-pin (end2end/AGENTS.md, «Fixed lesson hands»)`,
+    );
+  }
+}
 
 /**
  * Waits out the dictionary inside the grammar training front before a

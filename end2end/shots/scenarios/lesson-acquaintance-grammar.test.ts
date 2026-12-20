@@ -3,6 +3,7 @@ import { mock, test } from "node:test";
 
 import type { Page } from "@playwright/test";
 
+import { requiredPin } from "../pin.ts";
 import type { ShotContext, ShotSink } from "../types.ts";
 
 /**
@@ -16,17 +17,32 @@ import type { ShotContext, ShotSink } from "../types.ts";
  * the remaining class of origa#2800).
  */
 
+const PIN = requiredPin("lesson-acquaintance-grammar");
+const PINNED_CARD = PIN.acquaintance?.grammarCardId ?? "";
+const FOREIGN_CARD = "FOREIGN-CARD";
+
 const calls: string[] = [];
 let spinnerGone = true;
 let tokensReady = true;
 /** «Дальше» кликнули раз: presentation loop ends, training is on screen. */
 let nextClicks = 0;
+/** The card each stage container deals, by its test id. */
+let dealtCardIds: Record<string, string> = {};
 
-function reset(flags: { spinnerGone?: boolean; tokensReady?: boolean }): void {
+function reset(flags: {
+  spinnerGone?: boolean;
+  tokensReady?: boolean;
+  presentationCardId?: string;
+  trainingCardId?: string;
+}): void {
   calls.length = 0;
   spinnerGone = flags.spinnerGone ?? true;
   tokensReady = flags.tokensReady ?? true;
   nextClicks = 0;
+  dealtCardIds = {
+    "acquaintance-slide": flags.presentationCardId ?? PINNED_CARD,
+    "acquaintance-training": flags.trainingCardId ?? PINNED_CARD,
+  };
 }
 
 mock.module("@playwright/test", {
@@ -96,6 +112,13 @@ function fakeLocator(label: string) {
       calls.push(`wait:${label}:${options.state}:${options.timeout}`);
     },
     isVisible: async (): Promise<boolean> => visible(label),
+    getAttribute: async (name: string): Promise<string | null> => {
+      calls.push(`attr:${label}:${name}`);
+      const stage = Object.keys(dealtCardIds).find((testid) =>
+        label.includes(testid),
+      );
+      return stage === undefined ? null : (dealtCardIds[stage] ?? null);
+    },
     click: async (): Promise<void> => {
       calls.push(`click:${label}`);
       if (label === "id:acquaintance-next-btn") nextClicks += 1;
@@ -159,6 +182,10 @@ test("the dictionary gates precede both grammar frames, scoped to the front", as
     .map((call, index) => ({ call, index }))
     .filter(({ call }) => call === TOKEN_GATE);
 
+  assert.ok(
+    calls.includes(`goto:/lesson?seed=${PIN.seed}`),
+    `the pinned route must be opened: ${calls.join(", ")}`,
+  );
   assert.ok(answer >= 0, "the grammar-answer frame is missing");
   assert.ok(details > answer, "the grammar-details frame follows the answer");
   assert.equal(
@@ -236,5 +263,44 @@ test("a plain-text fallback fails the token gate without the training frames", a
     calls.filter((call) => call.startsWith("shot:")),
     ["shot:grammar-presentation:acquaintance-view:true"],
     "no training frame may be written for a front without tokens",
+  );
+});
+
+test("a foreign grammar card in the presentation fails the pin before any frame", async () => {
+  // The seed deals another grammar card first: the frame must not be
+  // written at all — the drift names both cards and the re-pin.
+  reset({ presentationCardId: FOREIGN_CARD });
+
+  await assert.rejects(
+    lessonAcquaintanceGrammarScenario.run(context(), sink()),
+    (error: unknown) =>
+      error instanceof Error &&
+      error.message.includes("pinned lesson drifted") &&
+      error.message.includes(FOREIGN_CARD) &&
+      error.message.includes(PINNED_CARD) &&
+      error.message.includes("re-pin"),
+  );
+
+  assert.deepEqual(
+    calls.filter((call) => call.startsWith("shot:")),
+    [],
+    "no frame may be written for a hand the pin did not order",
+  );
+});
+
+test("a foreign grammar card in the training fails the pin before the grammar frames", async () => {
+  // Presentation dealt the pinned card, the rotation deals a foreign
+  // one first: the presentation frame stands, no training frame does.
+  reset({ trainingCardId: FOREIGN_CARD });
+
+  await assert.rejects(
+    lessonAcquaintanceGrammarScenario.run(context(), sink()),
+    /pinned lesson drifted/,
+  );
+
+  assert.deepEqual(
+    calls.filter((call) => call.startsWith("shot:")),
+    ["shot:grammar-presentation:acquaintance-view:true"],
+    "no training frame may be written for a foreign card",
   );
 });

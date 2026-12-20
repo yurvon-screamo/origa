@@ -382,7 +382,9 @@ async function stepThroughCard(
 
 /** What a pinned walk must meet: the ordered kind and the scenario's frames. */
 export interface WalkTarget {
-  expect: LessonPin["expect"];
+  /** The scenario whose pin this is — named in every drift error. */
+  scenarioId: string;
+  expect: NonNullable<LessonPin["expect"]>;
   goals: ReadonlySet<string>;
 }
 
@@ -420,7 +422,7 @@ export async function captureReviewBody(
     // would be missing while the goal counted as met.
     if (shouldStopWalk(capturedKinds, target)) break;
   }
-  expectPinnedHand(seenKinds, target.expect);
+  expectPinnedHand(seenKinds, target.expect, target.scenarioId);
   // Every early exit above ends here: a goal left without its frame on a
   // fixed hand is a drift too, not a shorter walk.
   expectPinnedGoals(capturedKinds, target.goals, target.expect.withinCards);
