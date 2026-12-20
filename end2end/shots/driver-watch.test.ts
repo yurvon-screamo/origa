@@ -229,8 +229,16 @@ test("the budget kills a silent driver's whole tree, grandchild included", async
     await new Promise((resolve) => setTimeout(resolve, 350));
     assert.equal(readFileSync(beatFile, "utf-8"), stamped);
   } finally {
+    // Direct group kill, not via killDriverTree: cleanup must not
+    // depend on the code under test — under the root-only mutation
+    // the SIGTERM-ignoring grandchild would otherwise survive a red
+    // run (uwuwu#2807 review).
     if (child.pid !== undefined) {
-      killDriverTree(child.pid, "SIGKILL", true);
+      try {
+        process.kill(-child.pid, "SIGKILL");
+      } catch {
+        // The tree is already gone.
+      }
     }
     rmSync(beatFile, { force: true });
     rmSync(`${beatFile}.tmp`, { force: true });
