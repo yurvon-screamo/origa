@@ -1,7 +1,7 @@
 {
   "schema": 2,
   "scope": "full",
-  "capturedAt": "2026-12-20T17:09:11.067Z",
+  "capturedAt": "2026-12-20T18:02:13.819Z",
   "frames": {
     "acquaintance-counter-slide--counter-presentation--desktop--ru-RU": {
       "changed": true,
@@ -1021,51 +1021,51 @@
     },
     "lesson-review-body--review-body-example-3--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "a0d526f5e1d3f0d6016af3314d925606349e1ebae5125cd999c3bc6a77154adf",
+      "pixelDigest": "b59669fd65931a44437c38a1944112b12e47c84e0918783992bb691860f53518",
       "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "captureCommit": "94aa6d8dea64afbd0a99d8647251d603fe106f94",
+      "captureCommit": "ba66e4f788e8ff5c6f12e379dd64cbb8b3525daa",
       "baseCommit": "19acb3cb8c8f4d56a7255697b2a77728df3314a4",
-      "capturedAt": "2026-12-20T16:07:02.994Z"
+      "capturedAt": "2026-12-20T18:02:13.819Z"
     },
     "lesson-review-body--review-body-example-3--mobile--ru-RU": {
       "changed": true,
       "pixelDigest": "cf8fb0929502ea8608a5b7959082e217ab6e382aaf73ded4e37addd4cf5d88e7",
       "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "captureCommit": "94aa6d8dea64afbd0a99d8647251d603fe106f94",
+      "captureCommit": "ba66e4f788e8ff5c6f12e379dd64cbb8b3525daa",
       "baseCommit": "19acb3cb8c8f4d56a7255697b2a77728df3314a4",
-      "capturedAt": "2026-12-20T16:07:02.994Z"
+      "capturedAt": "2026-12-20T18:02:13.819Z"
     },
     "lesson-review-body--review-body-normal-2--desktop--ru-RU": {
       "changed": true,
       "pixelDigest": "dc2b39791226e606bb91d78d62c46e80ef75de3cc92c6a289a5f6e8d7407c28c",
       "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "captureCommit": "94aa6d8dea64afbd0a99d8647251d603fe106f94",
+      "captureCommit": "ba66e4f788e8ff5c6f12e379dd64cbb8b3525daa",
       "baseCommit": "19acb3cb8c8f4d56a7255697b2a77728df3314a4",
-      "capturedAt": "2026-12-20T16:07:02.994Z"
+      "capturedAt": "2026-12-20T18:02:13.819Z"
     },
     "lesson-review-body--review-body-normal-2--mobile--ru-RU": {
       "changed": true,
       "pixelDigest": "91b54028382c2c69db46a3b2afcf3318c7113dedbb54217db0c60111e0c1170b",
       "basePixelDigest": "a9582a98feff73839a85f65c639b4913260a61dd2ebfe4f58f46b8e9662251ea",
-      "captureCommit": "94aa6d8dea64afbd0a99d8647251d603fe106f94",
+      "captureCommit": "ba66e4f788e8ff5c6f12e379dd64cbb8b3525daa",
       "baseCommit": "19acb3cb8c8f4d56a7255697b2a77728df3314a4",
-      "capturedAt": "2026-12-20T16:07:02.994Z"
+      "capturedAt": "2026-12-20T18:02:13.819Z"
     },
     "lesson-review-body--review-body-yesno-4--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "5e848d453db3c4875e708f15daee579448ba4111f78459e0f712e24b31bbc3bd",
+      "pixelDigest": "d9e9a066d976dea8b12c1f32307a364a3b0f359cbf4569ec25fdf6ba4115da37",
       "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "captureCommit": "94aa6d8dea64afbd0a99d8647251d603fe106f94",
+      "captureCommit": "ba66e4f788e8ff5c6f12e379dd64cbb8b3525daa",
       "baseCommit": "19acb3cb8c8f4d56a7255697b2a77728df3314a4",
-      "capturedAt": "2026-12-20T16:07:02.994Z"
+      "capturedAt": "2026-12-20T18:02:13.819Z"
     },
     "lesson-review-body--review-body-yesno-4--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "ad7407710d4dc74a76189d42e9ddcbb6d7210575e00519c9fa838919cb677c9e",
+      "pixelDigest": "1fb1f71cb22424fccca549115571d3d0ffb3b5e91f12b7d93f5a939a697255d5",
       "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "captureCommit": "94aa6d8dea64afbd0a99d8647251d603fe106f94",
+      "captureCommit": "ba66e4f788e8ff5c6f12e379dd64cbb8b3525daa",
       "baseCommit": "19acb3cb8c8f4d56a7255697b2a77728df3314a4",
-      "capturedAt": "2026-12-20T16:07:02.994Z"
+      "capturedAt": "2026-12-20T18:02:13.819Z"
     },
     "lesson-unification--acquaintance-presentation--desktop--ru-RU": {
       "changed": true,
