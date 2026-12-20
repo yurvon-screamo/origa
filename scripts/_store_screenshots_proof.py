@@ -62,6 +62,9 @@ def _normalize_schema2(payload: dict, path: Path) -> dict:
     frames = payload.get("frames")
     if not isinstance(frames, dict):
         raise ValueError(f"invalid proof: {path}")
+    captured_at = payload.get("capturedAt")
+    if not isinstance(captured_at, str) or not captured_at:
+        raise ValueError(f"invalid proof: {path}")
     for key, verdict in frames.items():
         if not _schema2_verdict_ok(key, verdict):
             raise ValueError(f"invalid proof frame {key}: {path}")

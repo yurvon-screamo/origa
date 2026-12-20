@@ -230,10 +230,13 @@ function sameVerdict(a: FrameVerdict, b: FrameVerdict): boolean {
 /**
  * Combines the verdicts of several capture runs of one PR.
  *
- * Runs in one checkout may anchor at different bases (master moved between
- * rounds): a verdict from a newer base replaces the older one for its
- * frame. Only verdicts sharing one base can conflict — same base with a
- * different `changed` or pixels is a loud error, never a coin toss.
+ * A later round supersedes the older verdict for its frame: master may
+ * have moved (new base), or a review fix may have landed between rounds
+ * (new capture commit on the same base — the restamped frame and the
+ * verdict must move together, or the gate reads them as strangers).
+ * Only verdicts from the very same round (same base and capture commit)
+ * can conflict — divergent pixels inside one round are a loud error,
+ * never a coin toss.
  */
 export function mergeProof(
   previous: StoreProof | null,
@@ -249,13 +252,14 @@ export function mergeProof(
   for (const [key, verdict] of Object.entries(incoming.frames)) {
     const old = frames[key];
     if (old !== undefined) {
-      if (old.baseCommit === verdict.baseCommit) {
-        if (!sameVerdict(old, verdict)) {
-          throw new Error(`conflicting proof verdict for ${key} — recapture`);
-        }
-        continue;
+      const sameRound =
+        old.baseCommit === verdict.baseCommit &&
+        old.captureCommit === verdict.captureCommit;
+      if (sameRound && !sameVerdict(old, verdict)) {
+        throw new Error(`conflicting proof verdict for ${key} — recapture`);
       }
-      // Different base: the incoming verdict supersedes the older anchor.
+      // A later round (new base and/or new capture commit) supersedes:
+      // the frame was restamped by this round, so its anchor moves too.
       frames[key] = verdict;
       continue;
     }
