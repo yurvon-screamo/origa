@@ -53,6 +53,13 @@ MCP_V2_URL = "https://stitch.googleapis.com/mcp/v2"
 DEFAULT_PROJECT_ID = "12041964276445551044"  # origa
 SCREEN_PREFIXES = ("screens/", "html/")
 HTML_SUFFIX = ".html"
+# Origa adaptation: the «План и факт» documentation block pairs every etalon
+# with a fact frame captured at the e2e viewports (end2end/shots/viewports.ts:
+# desktop 1280x800, mobile 390x844). Stitch canvas nodes are taller (screen
+# height >= 884), so render the etalon at the viewport height for its width
+# instead of the node height: the plan PNG has the same dimensions as the
+# viewport fact frame.
+VIEWPORT_RENDER_HEIGHTS = {1280: 800, 390: 844}
 # Copied from foilcap design/sync.py — itself a vendored copy of
 # uwuwu-agent design/sync.py (uwuwu#2394; filter generalization ported in
 # uwuwu#2459; no-op finalize and manifest shape healing from foilcap#2626)
@@ -271,7 +278,7 @@ def render_index(
             lines.append(f"![{title}]({png_rel})")
             lines.append("")
         lines.append(f"- HTML: [`{uri}`]({uri})")
-        lines.append(f"- Размер ноды: {entry.get('width')}x{entry.get('height')}")
+        lines.append(f"- Размер кадра: {entry.get('width')}x{entry.get('height')}")
         if entry.get("etag"):
             lines.append(f"- etag ноды: `{entry['etag']}`")
         lines.append(f"- sha256 HTML: `{str(entry.get('htmlSha256', ''))[:12]}...`")
@@ -524,13 +531,15 @@ def collect_plan(mcp: Mcp, project_id: str, only: str):
     screens = []
     for uri in screen_files:
         node = canvas_by_uri[uri]
+        width = node.get("width") or 1280
+        node_height = node.get("height") or 1024
         screens.append(
             {
                 "sourceUri": uri,
                 "title": node.get("title") or uri,
                 "etag": node.get("etag"),
-                "width": node.get("width") or 1280,
-                "height": node.get("height") or 1024,
+                "width": width,
+                "height": VIEWPORT_RENDER_HEIGHTS.get(width, node_height),
                 "canvasNode": True,
             }
         )

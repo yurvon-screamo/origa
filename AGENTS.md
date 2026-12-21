@@ -249,7 +249,7 @@ npm run shots -- store --out /tmp/opencode/shots/<checkout-slug>/<label>        
 
 ## Дизайн-эталоны Stitch (`design/`)
 
-`design/` — эталоны из Stitch-проекта «origa» (`12041964276445551044`, DESIGN_V2): HTML-экраны канваса, их PNG-рендеры, `manifest.json` (etag ноды, размер, `htmlSha256`) и галерея `INDEX.md`. Всё содержимое каталога, кроме `README.md`, — генераты `scripts/sync_stitch_design.py`: руками не править; экраны менять в Stitch и пересинкать, дизайн-систему — в корневом `DESIGN.md` с перезаливкой в Stitch.
+`design/` — эталоны из Stitch-проекта «origa» (`12041964276445551044`, DESIGN_V2): HTML-экраны канваса, их PNG-рендеры в размерах e2e-вьюпортов (десктоп 1280×800, мобильный 390×844), `manifest.json` (etag ноды, размер кадра, `htmlSha256`) и галерея `INDEX.md`. Всё содержимое каталога, кроме `README.md`, — генераты `scripts/sync_stitch_design.py`: руками не править; экраны менять в Stitch и пересинкать, дизайн-систему — в корневом `DESIGN.md` с перезаливкой в Stitch.
 
 ```bash
 python3 scripts/sync_stitch_design.py --dry-run   # план: что скачается и отрендерится

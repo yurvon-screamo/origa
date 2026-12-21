@@ -762,5 +762,48 @@ class FinalizeBoundaryTest(unittest.TestCase):
             self.assertEqual(applied, NEW_SYNC)
 
 
+class ViewportHeightTest(unittest.TestCase):
+    """Origa adaptation: render at e2e viewport heights (1280x800, 390x844)."""
+
+    def test_desktop_and_mobile_nodes_render_at_e2e_viewport_dimensions(self):
+        nodes = [
+            {
+                "sourceUri": "screens/home/Home.html",
+                "title": "Home",
+                "width": 1280,
+                "height": 1024,
+                "etag": "e1",
+            },
+            {
+                "sourceUri": "screens/home/HomeMobile.html",
+                "title": "HomeMobile",
+                "width": 390,
+                "height": 1106,
+                "etag": "e2",
+            },
+        ]
+
+        class McpStub:
+            def call(self, method, args):
+                if method == "canvas_list":
+                    return {"nodes": nodes}
+                if method == "file_list":
+                    if args.get("directoryPath", "") == "":
+                        return {
+                            "fileEntries": [
+                                {"path": n["sourceUri"], "isDirectory": False}
+                                for n in nodes
+                            ]
+                        }
+                    return {"fileEntries": []}
+                raise AssertionError(method)
+
+        screens, _downloads, _canvas = sync.collect_plan(McpStub(), "p", "")
+        self.assertEqual(
+            [(s["width"], s["height"]) for s in screens],
+            [(1280, 800), (390, 844)],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
