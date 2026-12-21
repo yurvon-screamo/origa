@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createConnection, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -378,7 +384,7 @@ const WIN32_DRIVER = [
   // forward alone must not be the thing that stops this driver.
   'process.on("SIGINT", () => {});',
   "const [grandchildFile, beatFile, pidFile, portFile] = process.argv.slice(2);",
-  "spawn(process.execPath, [grandchildFile, beatFile, pidFile, portFile], { stdio: \"ignore\" });",
+  'spawn(process.execPath, [grandchildFile, beatFile, pidFile, portFile], { stdio: "ignore" });',
   'process.stdout.write("ready\\n");',
   "setInterval(() => {}, 1000);",
 ].join("\n");
@@ -403,7 +409,13 @@ function spawnProdFormTree(paths: Win32TreePaths): ChildProcess {
   const grandchildFile = join(paths.dir, "grandchild.js");
   return spawn(
     process.execPath,
-    [paths.driverFile, grandchildFile, paths.beatFile, paths.pidFile, paths.portFile],
+    [
+      paths.driverFile,
+      grandchildFile,
+      paths.beatFile,
+      paths.pidFile,
+      paths.portFile,
+    ],
     {
       stdio: ["inherit", "pipe", "pipe"],
       detached: process.platform !== "win32",
