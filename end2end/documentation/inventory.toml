@@ -294,7 +294,7 @@ route = "/lesson"
 locale = "ru-RU"
 preset = "due-hard-words"
 feature = "lesson"
-lessonSeed = { seed = 12, expect = { kind = "yesno", withinCards = 10 }, note = "yesno is ~2–5% of the hand cards; a reroll budget could not pair the viewports" }
+lessonSeed = { seed = 11, expect = { kind = "yesno", withinCards = 8 }, note = "seed 11 deals yesno on card 1 and all four framed kinds (yesno, example, normal, quiz) within 8 cards on desktop and mobile (measured, uwuwu#2863); the walk frames the first card of each kind only" }
 
 [[scenarios]]
 id = "lesson-unification"
@@ -1074,7 +1074,7 @@ kind = "variation"
 route = "/lesson"
 source = "example-companion"
 scenario = "lesson-review-body"
-screens = ["review-body-example-*"]
+screens = ["review-body-example-5"]
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"
@@ -1085,7 +1085,7 @@ kind = "variation"
 route = "/lesson"
 source = "quiz-option"
 scenario = "lesson-review-body"
-screens = ["review-body-quiz-*"]
+screens = ["review-body-quiz-8"]
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"
@@ -1150,7 +1150,7 @@ kind = "variation"
 route = "/lesson"
 source = "lesson-show-answer-btn"
 scenario = "lesson-review-body"
-screens = ["review-body-normal-*"]
+screens = ["review-body-normal-7"]
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"
@@ -1203,7 +1203,7 @@ kind = "variation"
 route = "/lesson"
 source = "yesno-yes-btn"
 scenario = "lesson-review-body"
-screens = ["review-body-yesno-*"]
+screens = ["review-body-yesno-1"]
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"

@@ -357,12 +357,12 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     "locale": "ru-RU",
     "preset": "due-hard-words",
     "lessonSeed": {
-      "seed": 12,
+      "seed": 11,
       "expect": {
         "kind": "yesno",
-        "withinCards": 10
+        "withinCards": 8
       },
-      "note": "yesno is ~2–5% of the hand cards; a reroll budget could not pair the viewports"
+      "note": "seed 11 deals yesno on card 1 and all four framed kinds (yesno, example, normal, quiz) within 8 cards on desktop and mobile (measured, uwuwu#2863); the walk frames the first card of each kind only"
     }
   },
   "lesson-unification": {
@@ -1405,7 +1405,7 @@ export const inventory: CoverageRow[] = [
     "source": "example-companion",
     "scenario": "lesson-review-body",
     "screens": [
-      "review-body-example-*"
+      "review-body-example-5"
     ],
     "viewports": [
       "desktop",
@@ -1420,7 +1420,7 @@ export const inventory: CoverageRow[] = [
     "source": "quiz-option",
     "scenario": "lesson-review-body",
     "screens": [
-      "review-body-quiz-*"
+      "review-body-quiz-8"
     ],
     "viewports": [
       "desktop",
@@ -1435,7 +1435,7 @@ export const inventory: CoverageRow[] = [
     "source": "lesson-show-answer-btn",
     "scenario": "lesson-review-body",
     "screens": [
-      "review-body-normal-*"
+      "review-body-normal-7"
     ],
     "viewports": [
       "desktop",
@@ -1450,7 +1450,7 @@ export const inventory: CoverageRow[] = [
     "source": "yesno-yes-btn",
     "scenario": "lesson-review-body",
     "screens": [
-      "review-body-yesno-*"
+      "review-body-yesno-1"
     ],
     "viewports": [
       "desktop",
@@ -2825,7 +2825,7 @@ export const states: InventoryState[] = [
     "source": "example-companion",
     "scenario": "lesson-review-body",
     "screens": [
-      "review-body-example-*"
+      "review-body-example-5"
     ],
     "viewports": [
       "desktop",
@@ -2842,7 +2842,7 @@ export const states: InventoryState[] = [
     "source": "quiz-option",
     "scenario": "lesson-review-body",
     "screens": [
-      "review-body-quiz-*"
+      "review-body-quiz-8"
     ],
     "viewports": [
       "desktop",
@@ -2914,7 +2914,7 @@ export const states: InventoryState[] = [
     "source": "lesson-show-answer-btn",
     "scenario": "lesson-review-body",
     "screens": [
-      "review-body-normal-*"
+      "review-body-normal-7"
     ],
     "viewports": [
       "desktop",
@@ -2974,7 +2974,7 @@ export const states: InventoryState[] = [
     "source": "yesno-yes-btn",
     "scenario": "lesson-review-body",
     "screens": [
-      "review-body-yesno-*"
+      "review-body-yesno-1"
     ],
     "viewports": [
       "desktop",

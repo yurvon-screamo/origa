@@ -350,6 +350,7 @@ async function stepThroughCard(
   page: Page,
   sink: ShotSink,
   card: number,
+  frameKind: (kind: LessonKind) => boolean,
 ): Promise<CardStep | null> {
   const completeShown = await page
     .getByTestId("lesson-complete-screen")
@@ -372,7 +373,9 @@ async function stepThroughCard(
     console.log(`[shots] card ${card}: writing card, the walk stops here`);
     return { kind, framed: false, stop: true };
   }
-  const framed = await frameQuestion(page, sink, kind, card);
+  const framed = frameKind(kind)
+    ? await frameQuestion(page, sink, kind, card)
+    : false;
   // A card kind whose controls this walk does not know stops the walk,
   // not the capture — the exam grades what was collected (a pinned
   // walk reports it as a drift below).
@@ -386,6 +389,14 @@ export interface WalkTarget {
   scenarioId: string;
   expect: NonNullable<LessonPin["expect"]>;
   goals: ReadonlySet<string>;
+  /**
+   * Frame only the first card of each goal kind and of the ordered kind;
+   * cards of every other kind are walked past without a frame
+   * (uwuwu#2863). The emitted set is then exactly the goal kinds plus the
+   * ordered kind, one frame each — the inventory names them exactly.
+   * Off by default: other walks keep framing every QUESTION_SHOTS card.
+   */
+  firstFrameOfKind?: boolean;
 }
 
 /**
@@ -411,8 +422,18 @@ export async function captureReviewBody(
 ): Promise<Set<string>> {
   const capturedKinds = new Set<string>();
   const seenKinds: LessonKind[] = [];
+  const frameKinds = target.firstFrameOfKind
+    ? new Set<string>([...target.goals, target.expect.kind])
+    : null;
   for (let card = 1; card <= target.expect.withinCards; card++) {
-    const step = await stepThroughCard(page, sink, card);
+    const step = await stepThroughCard(
+      page,
+      sink,
+      card,
+      (kind) =>
+        frameKinds === null ||
+        (frameKinds.has(kind) && !capturedKinds.has(kind)),
+    );
     if (step === null) break;
     seenKinds.push(step.kind);
     if (step.framed) capturedKinds.add(step.kind);
