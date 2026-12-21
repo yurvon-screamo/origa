@@ -464,8 +464,16 @@ def _master_restamped(root: Path, base: str, verdict: dict, relpath: str) -> boo
     of an unchanged frame stays a US-17 finding ("differs from base") —
     unless master restamped the same carrier too, which this fact cannot
     distinguish from the branch restamp alone (declared remainder;
-    pixels are still verified against verdict and base, and the case
-    arises in CI only after a binary conflict resolved to the branch).
+    pixels are still verified against verdict and base). The case arises
+    in CI not only after a binary conflict resolved to the branch: it
+    also fires for any unchanged frame whose carrier master restamped
+    between the verdict base and the current base, including a
+    deliberately older verdict base such as the mobile-short verdicts of
+    uwuwu#2649 (baseCommit `0dc9989b6b`, PR base `19acb3cb8c`; only a
+    source-digest restamp, uwuwu#2835, between them).
+    Firing is not permission: choosing an old verdict base to mask a
+    branch restamp is the rejected two-step (uwuwu#2862); without a
+    master byte move a branch restamp stays a US-17 finding.
     """
     candidates = [relpath]
     if relpath.startswith(FEATURES_RELPATH):
