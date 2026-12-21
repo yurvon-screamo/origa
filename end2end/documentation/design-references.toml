@@ -335,6 +335,10 @@ references = ["screens/lesson-complete/LessonComplete.png", "screens/lesson-comp
 
 # Тело повторения урока (due-профиль)
 [[state]]
+id = "variation:lesson-review-body-example"
+references = ["screens/lesson-quiz/LessonQuiz.png", "screens/lesson-quiz/LessonQuizMobile.png"]
+
+[[state]]
 id = "variation:lesson-review-body-quiz"
 references = ["screens/lesson-quiz/LessonQuiz.png", "screens/lesson-quiz/LessonQuizMobile.png"]
 
