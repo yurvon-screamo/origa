@@ -362,12 +362,40 @@ TrailBase fixture likewise) are not in the group, so neither the
 group kill nor the wait reaches them — on the polite path they
 die with their own groups around the driver close, on the hard
 SIGKILL path they can be orphaned as before. On Windows the wait
-does not exist (`taskkill` is fire-and-forget, origa#2632).
+does not exist (`taskkill` is fire-and-forget); the win32 live tests
+below poll for tree death instead (origa#2632).
 **Rule:** before repeating a capture, check `ps` for a live driver tree
 from the previous attempt — repeating over a live tree is forbidden
 (the #1865 wiki rule, now backed by the tool). A cold tree (no wasm32
 debug artifacts) makes preflight warn with a warm-up command carrying
 the same env pair the webServer injects.
+
+**win32 manual check (origa#2632).** The driver is spawned as node
+running the Playwright JS entry (`playwrightDriverCommand` in
+`shots/driver-watch.ts`), never as a direct `.bin/playwright.cmd`
+spawn — Node ≥ 22.18 refuses the latter with a synchronous `EINVAL`
+on win32 (live-proven), so capture never started there. Two live
+tests in `shots/driver-watch.test.ts` carry the proof on a Windows
+machine, skipped with a reason elsewhere:
+`win32 live: budget expiry kills the whole prod-form tree` and
+`win32 live: forwarded SIGINT kills the whole prod-form tree to 130`.
+Run them with `node --test shots/driver-watch.test.ts` in `end2end/`,
+or isolated with
+`node --test --test-name-pattern "win32 live" shots/driver-watch.test.ts`.
+Tree death looks like: the grandchild heartbeat file stops changing,
+its pid no longer exists, its port refuses connections and can be
+rebound; the CLI codes are 1 on budget expiry and 130 on SIGINT. To
+inspect a suspected orphaned tree use
+`tasklist /FI "PID eq <pid>"` and
+`Get-NetTCPConnection -LocalPort <port>`. Proven boundary, named
+plainly: the SIGINT test injects a `SignalSource` and proves the
+`watchDriver` contract, not a console Ctrl+C; killing the CLI itself
+from outside (e.g. `TerminateProcess` via Task Manager) runs no
+handlers and orphans the tree as before; and the committed tests
+prove a synthetic two-node tree (driver + heartbeat grandchild), not
+the real Playwright tree — the real-tree proof is a capture run
+interrupted on budget expiry on win32, checked by tree and port as
+above.
 
 **Debug-WASM preset captures (origa#2808).** A build-mode capture
 whose selected scenarios carry an N4-import preset (`onboarded`,
