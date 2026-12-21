@@ -16,6 +16,19 @@ import subprocess
 from pathlib import Path
 from typing import Final, Iterable
 
+from _store_screenshots_deletion import (
+    CATALOG_RELPATH,
+    FEATURES_RELPATH,
+    INVENTORY_RELPATH,  # noqa: F401 - re-exported for consumers and tests
+    MANIFEST_RELPATH,
+    PROOFS_DIR,
+    STORE_DIR,
+    STORE_README_RELPATH,
+    deletion_issues,
+)
+from _store_screenshots_deletion import (
+    is_proof_path as _is_proof_path,
+)
 from _store_screenshots_git import (
     diff_paths_between,
     git,
@@ -34,9 +47,10 @@ from _store_screenshots_png import (
 from _store_screenshots_proof import read_proof_file
 
 SCHEMA: Final[int] = 1
-STORE_DIR: Final[str] = "docs/store-screenshots"
-CATALOG_RELPATH: Final[str] = f"{STORE_DIR}/catalog.json"
-MANIFEST_RELPATH: Final[str] = f"{STORE_DIR}/manifest.json"
+# STORE_DIR, CATALOG_RELPATH, MANIFEST_RELPATH, FEATURES_RELPATH,
+# PROOFS_DIR, STORE_README_RELPATH and INVENTORY_RELPATH live in
+# _store_screenshots_deletion (uwuwu#2863 extraction) and are imported
+# above so every existing reference keeps its name.
 MANIFEST_DIR: Final[str] = f"{STORE_DIR}/manifest"
 # One fragment per catalog slot (task #2834): the record is the whole file,
 # so two branches touching different slots merge without a shared carrier.
@@ -57,9 +71,6 @@ FRAGMENT_FIELDS: Final[tuple[str, ...]] = (
     "capturedAt",
     "commit",
 )
-FEATURES_RELPATH: Final[str] = "end2end/documentation/features"
-PROOFS_DIR: Final[str] = f"{STORE_DIR}/proofs"
-STORE_README_RELPATH: Final[str] = f"{STORE_DIR}/README.md"
 STORE_ASSETS_RELPATH: Final[str] = "docs/media/store-assets.json"
 
 
@@ -486,10 +497,6 @@ def _master_restamped(root: Path, base: str, verdict: dict, relpath: str) -> boo
     return False
 
 
-def _is_proof_path(path: str) -> bool:
-    return path.startswith(f"{PROOFS_DIR}/") and path.endswith(".json")
-
-
 def _is_carrier_path(path: str) -> bool:
     """A path that holds frame bytes or a manifest fragment, not docs."""
     if path.startswith(f"{PROOFS_DIR}/") or path in (
@@ -504,14 +511,9 @@ def _is_carrier_path(path: str) -> bool:
     )
 
 
-def _deletion_issues(removed: Iterable[str]) -> list[str]:
-    return [
-        f"deletion of {path} is not supported — restore the frame"
-        for path in removed
-        if not _is_proof_path(path)
-        and path not in (STORE_README_RELPATH, MANIFEST_RELPATH)
-        and path.startswith((f"{STORE_DIR}/", f"{FEATURES_RELPATH}/"))
-    ]
+def _deletion_issues(root: Path, removed: Iterable[str]) -> list[str]:
+    """Guard frame deletions via _store_screenshots_deletion (uwuwu#2863)."""
+    return deletion_issues(root, removed)
 
 
 def _scope_issues(proof: dict, ui_changed: bool, slots: list[dict]) -> list[str]:
@@ -801,7 +803,7 @@ def proof_issues(
     """
     paths = [path.replace("\\", "/") for path in changed]
     removed = [path.replace("\\", "/") for path in deleted]
-    issues = _deletion_issues(removed)
+    issues = _deletion_issues(root, removed)
     ui_changed = any(is_ui_change(path) for path in paths)
     carrier = {path for path in paths if _is_carrier_path(path)}
     catalog_changed = CATALOG_RELPATH in paths

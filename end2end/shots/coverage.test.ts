@@ -315,6 +315,78 @@ test("a covered row without its own examined screen is red", async () => {
   );
 });
 
+// uwuwu#2863: the exam gate is pattern intersection, not one-way matching.
+// An exact inventory name must find its wildcard exam key (and back), an
+// exact name against an exact key stays equality, and a bare `*` matches
+// nothing.
+async function examIssues(
+  scenario: string,
+  screens: string[],
+  examKeys: string[],
+): Promise<string[]> {
+  const input = await staticInput();
+  return checkStatic({
+    ...input,
+    rows: [row({ scenario, screens })],
+    examKeys,
+  }).map((issue) => issue.problem);
+}
+
+test("an exact inventory name finds its wildcard exam key", async () => {
+  const problems = await examIssues(
+    "lesson-review-body",
+    ["review-body-quiz-18"],
+    ["lesson-review-body:review-body-quiz-*"],
+  );
+  assert.ok(!problems.some((problem) => problem.includes("no examined")));
+});
+
+test("a wildcard inventory name finds its exact exam key", async () => {
+  const problems = await examIssues(
+    "lesson-review-body",
+    ["review-body-quiz-*"],
+    ["lesson-review-body:review-body-quiz-8"],
+  );
+  assert.ok(!problems.some((problem) => problem.includes("no examined")));
+});
+
+test("a wildcard inventory name does not claim a bare-prefix exam key", async () => {
+  const problems = await examIssues(
+    "lesson-review-body",
+    ["review-body-quiz-*"],
+    ["lesson-review-body:review-body-quiz"],
+  );
+  assert.ok(problems.some((problem) => problem.includes("no examined")));
+});
+
+test("disjoint prefixes claim no examined screen", async () => {
+  const problems = await examIssues(
+    "lesson-review-body",
+    ["review-body-quiz-18"],
+    ["lesson-review-body:review-body-normal-*"],
+  );
+  assert.ok(problems.some((problem) => problem.includes("no examined")));
+});
+
+test("an exact name sharing a prefix with an exact key is still not its exam", async () => {
+  const problems = await examIssues("home", ["words"], ["home:words-full"]);
+  assert.ok(problems.some((problem) => problem.includes("no examined")));
+});
+
+test("an exact name that is only a prefix of the key wildcard claims no exam", async () => {
+  const problems = await examIssues(
+    "lesson-review-body",
+    ["review-body-quiz"],
+    ["lesson-review-body:review-body-quiz-*"],
+  );
+  assert.ok(problems.some((problem) => problem.includes("no examined")));
+});
+
+test("a bare wildcard claims no examined screen", async () => {
+  const problems = await examIssues("home", ["*"], ["home:*"]);
+  assert.ok(problems.some((problem) => problem.includes("no examined")));
+});
+
 test("an exclusion without a reason is red", async () => {
   const issues = await checkStatic(
     await staticWithRows([row({ status: "excluded" })]),

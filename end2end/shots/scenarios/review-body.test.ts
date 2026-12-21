@@ -534,26 +534,77 @@ test("a quiz card without the listen player is detected as quiz", async () => {
   assert.equal(await detectKind(page as unknown as Page), "quiz");
 });
 
+test("firstFrameOfKind frames only the first card of each goal kind", async () => {
+  // uwuwu#2863: with the flag on, a repeated goal kind gets no second
+  // frame and a non-goal kind (grammar-quiz, framed by default) gets
+  // none at all — the emitted set is exactly the goal kinds.
+  const grammarScreen: FakeScreen = [
+    el("lesson-grammar-base-word"),
+    el("lesson-card-next-btn"),
+  ];
+  const quizScreen: FakeScreen = [
+    { tag: "button", testid: "quiz-option-0" },
+    el("quiz-submit-btn"),
+  ];
+  const page = new FakePage([
+    [
+      revealScreen,
+      ratingScreen,
+      revealScreen,
+      ratingScreen,
+      grammarScreen,
+      quizScreen,
+      ratingScreen,
+      completeScreen,
+    ],
+  ]);
+  const sink = fakeSink();
+
+  const kinds = await captureReviewBody(page as unknown as Page, sink, {
+    scenarioId: "review-body-test",
+    expect: { kind: "quiz", withinCards: 6 },
+    goals: new Set(["normal", "quiz"]),
+    firstFrameOfKind: true,
+  });
+
+  assert.deepEqual(kinds, new Set(["normal", "quiz"]));
+  assert.deepEqual(sink.names, ["review-body-normal-1", "review-body-quiz-4"]);
+});
+
 test("the scenario captures the order and the goal of its pin in one walk", async () => {
   const pin = lessonReviewBodyScenario.lessonSeed;
   assert.ok(pin, "lesson-review-body carries a lesson pin");
   assert.ok(pin.expect, "lesson-review-body carries an expect order");
-  const orderedScreen: FakeScreen =
-    pin.expect.kind === "yesno"
-      ? yesnoScreen
-      : [{ tag: "button", testid: "quiz-option-0" }, el("quiz-submit-btn")];
+  const quizScreen: FakeScreen = [
+    { tag: "button", testid: "quiz-option-0" },
+    el("quiz-submit-btn"),
+  ];
+  const exampleScreen: FakeScreen = [el("lesson-example-reveal")];
+  const screenOf = (kind: string): FakeScreen => {
+    if (kind === "normal") return revealScreen;
+    if (kind === "quiz") return quizScreen;
+    if (kind === "example") return exampleScreen;
+    if (kind === "yesno") return yesnoScreen;
+    throw new Error(`unexpected pin kind in fake hand: ${kind}`);
+  };
+  // The scenario's goals plus its ordered kind, one card each — the
+  // first-frame contract (uwuwu#2863) emits exactly these four names.
+  const kinds = ["normal", "quiz", "example", pin.expect.kind];
   const page = new FakePage([
-    [orderedScreen, ratingScreen, revealScreen, ratingScreen, completeScreen],
+    [
+      ...kinds.flatMap((kind) => [screenOf(kind), ratingScreen]),
+      completeScreen,
+    ],
   ]);
   const sink = fakeSink();
 
   await lessonReviewBodyScenario.run(scenarioContext(page), sink);
 
   assert.deepEqual(page.urls, [`/lesson?seed=${pin.seed}`]);
-  assert.deepEqual(sink.names, [
-    `review-body-${pin.expect.kind}-1`,
-    "review-body-normal-2",
-  ]);
+  assert.deepEqual(
+    sink.names,
+    kinds.map((kind, index) => `review-body-${kind}-${index + 1}`),
+  );
 });
 
 test("a scenario without a pin in the catalog cannot run as pinned", () => {

@@ -3,6 +3,9 @@ import { type Locator, type Page } from "@playwright/test";
 import {
   expectPinnedGoals,
   expectPinnedHand,
+  firstFrameKinds,
+  frameWhenAllowed,
+  framesFirstOfKind,
   shouldStopWalk,
   type LessonKind,
   type LessonPin,
@@ -350,6 +353,7 @@ async function stepThroughCard(
   page: Page,
   sink: ShotSink,
   card: number,
+  frameKind: (kind: LessonKind) => boolean,
 ): Promise<CardStep | null> {
   const completeShown = await page
     .getByTestId("lesson-complete-screen")
@@ -372,7 +376,11 @@ async function stepThroughCard(
     console.log(`[shots] card ${card}: writing card, the walk stops here`);
     return { kind, framed: false, stop: true };
   }
-  const framed = await frameQuestion(page, sink, kind, card);
+  const framed = await frameWhenAllowed(
+    frameKind(kind),
+    () => frameQuestion(page, sink, kind, card),
+    false,
+  );
   // A card kind whose controls this walk does not know stops the walk,
   // not the capture — the exam grades what was collected (a pinned
   // walk reports it as a drift below).
@@ -386,11 +394,22 @@ export interface WalkTarget {
   scenarioId: string;
   expect: NonNullable<LessonPin["expect"]>;
   goals: ReadonlySet<string>;
+  /**
+   * Frame only the first card of each goal kind and of the ordered kind;
+   * cards of every other kind are walked past without a frame
+   * (uwuwu#2863). The emitted set is then exactly the goal kinds plus the
+   * ordered kind, one frame each — the inventory names them exactly.
+   * Off by default: other walks keep framing every QUESTION_SHOTS card.
+   */
+  firstFrameOfKind?: boolean;
 }
 
 /**
  * Walks the review body of a pinned scenario: every card is revealed and
- * advanced; the question-side kinds (QUESTION_SHOTS) are also captured.
+ * advanced; the question-side kinds (QUESTION_SHOTS) are also captured —
+ * unless the target carries `firstFrameOfKind`, where only the first
+ * card of each goal kind and of the ordered kind is framed and every
+ * other kind is walked past without a frame (uwuwu#2863).
  *
  * The captures are named `review-body-<kind>-<card>` — the kind depends on
  * the lesson randomizer's draw, which is exactly the coverage the semantic
@@ -411,8 +430,15 @@ export async function captureReviewBody(
 ): Promise<Set<string>> {
   const capturedKinds = new Set<string>();
   const seenKinds: LessonKind[] = [];
+  const frameKinds = firstFrameKinds(
+    target.goals,
+    target.expect.kind,
+    target.firstFrameOfKind === true,
+  );
   for (let card = 1; card <= target.expect.withinCards; card++) {
-    const step = await stepThroughCard(page, sink, card);
+    const step = await stepThroughCard(page, sink, card, (kind) =>
+      framesFirstOfKind(frameKinds, capturedKinds, kind),
+    );
     if (step === null) break;
     seenKinds.push(step.kind);
     if (step.framed) capturedKinds.add(step.kind);
