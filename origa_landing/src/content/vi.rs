@@ -77,7 +77,7 @@ pub static CONTENT: Content = Content {
     home_problem_text: "Hầu hết công cụ học tiếng Nhật đều được tạo cho người nói tiếng Anh. Những người nói tiếng Việt phải dịch qua ngôn ngữ thứ hai. Origa thay đổi điều đó. Mọi từ điển, mọi giải thích ngữ pháp, mọi thành phần giao diện đều bằng ngôn ngữ của bạn ngay từ ngày đầu tiên.",
     home_features_h2: "Tất cả những gì bạn cần. Không có gì thừa.",
     home_feature_vocab_title: "Từ vựng",
-    home_feature_vocab_text: "Từ điển tích hợp bằng tiếng Việt. Tạo thẻ trong vài giây: gõ từ, quét ảnh hoặc ghi âm.",
+    home_feature_vocab_text: "Từ điển tích hợp bằng tiếng Việt. Tạo thẻ trong vài giây: gõ từ, quét ảnh hoặc ghi âm. Từ đếm được luyện theo từng kết hợp với số, mỗi kết hợp có lịch ôn riêng.",
     home_feature_kanji_title: "Hán tự",
     home_feature_kanji_text: "Furigana tự động ẩn dần khi bạn học. Luyện viết với thứ tự nét đúng. Từ điển hán tự theo JLPT.",
     home_feature_grammar_title: "Ngữ pháp",

@@ -77,7 +77,7 @@ pub static CONTENT: Content = Content {
     home_problem_text: "Vocabulary in Anki. Kanji in WaniKani. Grammar in Bunpro. Listening on YouTube. You stitch together five subscriptions and hope they somehow connect. Origa is one app: vocabulary, kanji, grammar, listening and 200,000+ phrases, built to work together from day one.",
     home_features_h2: "Everything you need. Nothing you don't.",
     home_feature_vocab_title: "Vocabulary",
-    home_feature_vocab_text: "Built-in dictionaries in your language. Create cards in seconds: type a word, scan a photo, or record audio.",
+    home_feature_vocab_text: "Built-in dictionaries in your language. Create cards in seconds: type a word, scan a photo, or record audio. Counter suffixes are trained as number bindings, each with its own schedule.",
     home_feature_kanji_title: "Kanji",
     home_feature_kanji_text: "Automatic furigana that hides as you learn. Writing practice with stroke order. JLPT-mapped kanji dictionaries.",
     home_feature_grammar_title: "Grammar",
