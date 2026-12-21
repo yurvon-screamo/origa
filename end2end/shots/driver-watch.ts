@@ -141,13 +141,13 @@ export interface PlaywrightDriverCommand {
 
 /**
  * The driver spawn form (uwuwu#2632): `process.execPath` running the
- * Playwright JS entry, on every platform. The previous form spawned
- * `node_modules/.bin/playwright.cmd` directly on win32, which Node
- * >= 22.18 refuses with a synchronous `EINVAL` (the CVE-2024-27980
- * guard) before the watch ever attaches — proven live on win32, where
- * the same probe of the new form prints the Playwright version and
- * exits 0. Rooting the tree at node also drops the `.cmd` shim (and
- * the cmd layer under `taskkill /T`) from the tree the watch kills.
+ * Playwright JS entry, on every platform. Spawning
+ * `node_modules/.bin/playwright.cmd` directly on win32 is refused
+ * with a synchronous `EINVAL` since the CVE-2024-27980 guard landed
+ * (Node 18.20.2 / 20.12.2 / 21.7.3 / 22.0.0 and later), before the
+ * watch ever attaches. Rooting the tree at node also drops the
+ * `.cmd` shim (and the cmd layer under `taskkill /T`) from the tree
+ * the watch kills.
  */
 export function playwrightDriverCommand(
   end2endRoot: string,
