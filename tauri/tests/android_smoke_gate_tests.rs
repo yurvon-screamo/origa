@@ -34,6 +34,8 @@ case "$*" in
     "shell am start -n net.uwuwu.origa/.MainActivity") : ;;
     "shell pidof net.uwuwu.origa") printf '1234\n' ;;
     "shell am start -a android.intent.action.VIEW -d origa://selftest-ocr")
+        printf 'I Tauri/Console : [selftest-diag] pull matched tick=1 class=matched\n' >> "$STATE/log"
+        printf 'I origa : [deep-link] get_current pull: origa://selftest-ocr\n' >> "$STATE/log"
         printf 'I origa : [selftest] ocr ok: 日本語\n' >> "$STATE/log"
         printf '%s' "${STUB_JNI_LINE:-}" >> "$STATE/log" ;;
     "logcat -d") cat "$STATE/log" 2>/dev/null || true ;;
@@ -144,6 +146,36 @@ fn smoke_script_runs_the_warm_path_when_the_freezer_knob_applies() {
     assert!(
         rig.reached_install(),
         "the script must reach `install -r` after the knob is verified"
+    );
+}
+
+/// The success path prints the filtered diagnostics too (uwuwu#2869): the
+/// PR live gate proves the stage diagnostics are alive from the green
+/// job log, which archives no logcat artifact. Without the success-path
+/// dump this test is red — the script prints only the two markers and OK.
+#[test]
+fn smoke_script_prints_selftest_diagnostics_on_the_success_path() {
+    // Arrange
+    let rig = SmokeRig::new("0");
+
+    // Act
+    let output = rig.run();
+
+    // Assert
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let combined = format!("{stdout}{stderr}");
+    assert!(
+        output.status.success(),
+        "smoke script must pass on the warm path; stdout={stdout}, stderr={stderr}"
+    );
+    assert!(
+        combined.contains("[selftest-diag] pull matched"),
+        "the JS stage diagnostics must reach the job log on success; combined={combined}"
+    );
+    assert!(
+        combined.contains("[deep-link] get_current pull"),
+        "the host pull log must reach the job log on success; combined={combined}"
     );
 }
 

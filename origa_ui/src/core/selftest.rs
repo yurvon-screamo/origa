@@ -270,14 +270,78 @@ mod tests {
     use rstest::rstest;
 
     /// The pull-recovery poll must outlive the smoke script's selftest
-    /// budget: if the poll gives up before the script does, a stalled
-    /// push delivery (#1486) turns back into a red timeout.
+    /// budget with margin (uwuwu#2869): the poll clock starts at mount,
+    /// the script clock at the deep-link fire, so equality lets the poll
+    /// give up first. Budget 120 s + 30 s margin = 150 s minimum.
     #[test]
     fn pull_poll_covers_the_smoke_budget() {
         assert!(
-            PULL_TICKS as u32 * PULL_TICK_MS >= 120_000,
-            "poll lifetime {} ms is shorter than the smoke budget 120 s",
+            PULL_TICKS as u32 * PULL_TICK_MS >= 150_000,
+            "poll lifetime {} ms must cover the 120 s smoke budget plus 30 s margin",
             PULL_TICKS as u32 * PULL_TICK_MS
+        );
+    }
+
+    /// Stage diagnostics contract (uwuwu#2869): every production log point
+    /// in this module is an INFO `[selftest-diag]` line — the release
+    /// subscriber filters `debug!` out entirely, and INFO reaches logcat
+    /// via the `Tauri/Console` console layer, independent of the
+    /// `selftest_marker` IPC bridge. No `debug!` may remain in production
+    /// code here; each stage (mounted / heartbeat / matched / exhausted /
+    /// route / probe entry+outcome / marker report) carries the prefix.
+    #[test]
+    fn selftest_diag_points_are_info_not_debug() {
+        let source = include_str!("selftest.rs");
+        let production = source
+            .split_once("#[cfg(test)]\nmod tests")
+            .map(|(head, _)| head)
+            .expect("production part of selftest.rs must be extractable");
+        assert!(
+            !production.contains("debug!"),
+            "selftest production code must not log through debug! — the release \
+             subscriber drops DEBUG, so the stage would be invisible in CI"
+        );
+        for stage in [
+            "[selftest-diag] mounted",
+            "[selftest-diag] pull heartbeat",
+            "[selftest-diag] pull matched",
+            "[selftest-diag] pull exhausted",
+            "[selftest-diag] route",
+            "[selftest-diag] ocr probe",
+            "[selftest-diag] jni probe",
+            "[selftest-diag] reporting marker",
+        ] {
+            assert!(
+                production.contains(stage),
+                "missing diag stage `{stage}` in selftest.rs production code"
+            );
+        }
+        // Raw URLs must never reach a diag line (oauth/shortcut URLs carry
+        // secrets in the query) — classification only.
+        assert!(
+            production.contains("pull_class"),
+            "pull diagnostics must classify via pull_class, never the raw URL"
+        );
+    }
+
+    /// JNI probe timeout contract (uwuwu#2869): the probe races the native
+    /// call against a 20 s timeout built locally on the public
+    /// `invoke_promise` point; expiry surfaces as the existing
+    /// `[selftest] jni failed:` marker instead of silence.
+    #[test]
+    fn jni_probe_is_bounded_by_a_local_timeout() {
+        let source = include_str!("selftest.rs");
+        let production = source
+            .split_once("#[cfg(test)]\nmod tests")
+            .map(|(head, _)| head)
+            .expect("production part of selftest.rs must be extractable");
+        assert!(
+            production.contains("invoke_promise(CMD_JNI_PROBE"),
+            "the JNI probe must race the public invoke_promise point"
+        );
+        assert!(
+            production.contains("JNI_PROBE_TIMEOUT") && production.contains("from_secs(20)"),
+            "the JNI probe timeout must be named and pinned to 20 s"
         );
     }
 
