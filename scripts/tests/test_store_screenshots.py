@@ -1465,6 +1465,8 @@ def test_an_unknown_proof_base_commit_is_a_named_error(tmp_path: Path) -> None:
 
 
 def test_deleting_documentation_files_is_loud(tmp_path: Path) -> None:
+    # No inventory in the fixture tree: the features deletion fails
+    # closed (treated as claimed) and the store deletion is absolute.
     root = _git_root(tmp_path)
     issues = contract.proof_issues(
         root,
@@ -1476,6 +1478,89 @@ def test_deleting_documentation_files_is_loud(tmp_path: Path) -> None:
         ],
     )
     assert len([i for i in issues if "deletion" in i]) == 2
+
+
+def _write_inventory(root: Path, states_toml: str) -> None:
+    path = root / contract.INVENTORY_RELPATH
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(states_toml, encoding="utf-8")
+
+
+def _state_toml(
+    scenario: str, screens: str, extra: str = "", status: str = "covered"
+) -> str:
+    return (
+        "[[states]]\n"
+        f'id = "variation:{scenario}"\n'
+        'kind = "variation"\n'
+        'route = "/home"\n'
+        'source = "test-marker"\n'
+        f'scenario = "{scenario}"\n'
+        f"screens = [{screens}]\n"
+        'viewports = ["mobile"]\n'
+        f'status = "{status}"\n'
+        'feature = "one"\n'
+        f"{extra}"
+    )
+
+
+def _deletion_issues_for(root: Path, deleted: list[str]) -> list[str]:
+    issues = contract.proof_issues(root, "HEAD", [], deleted)
+    return [i for i in issues if "deletion" in i]
+
+
+def test_deleting_a_claimed_documentation_frame_is_loud(tmp_path: Path) -> None:
+    root = _git_root(tmp_path)
+    _write_inventory(root, _state_toml("one", '"claimed"'))
+    issues = _deletion_issues_for(
+        root,
+        [
+            "end2end/documentation/features/one/screenshots/one--claimed--mobile--ru-RU.png"
+        ],
+    )
+    assert len(issues) == 1 and "one--claimed" in issues[0]
+
+
+def test_deleting_an_unclaimed_documentation_frame_is_allowed(
+    tmp_path: Path,
+) -> None:
+    root = _git_root(tmp_path)
+    _write_inventory(root, _state_toml("one", '"claimed"'))
+    issues = _deletion_issues_for(
+        root,
+        [
+            "end2end/documentation/features/one/screenshots/ghost--ghost--mobile--ru-RU.png"
+        ],
+    )
+    assert issues == []
+
+
+def test_an_alias_state_does_not_claim_a_documentation_frame(
+    tmp_path: Path,
+) -> None:
+    # Parity with owningStatesForFrame: an aliasOf state never claims.
+    root = _git_root(tmp_path)
+    _write_inventory(root, _state_toml("one", '"alias-screen*"', 'aliasOf = "/home"\n'))
+    issues = _deletion_issues_for(
+        root,
+        [
+            "end2end/documentation/features/one/screenshots/"
+            "one--alias-screen--mobile--ru-RU.png"
+        ],
+    )
+    assert issues == []
+
+
+def test_deleting_a_store_slot_frame_from_features_is_loud(
+    tmp_path: Path,
+) -> None:
+    root = _git_root(tmp_path)
+    _write_inventory(root, _state_toml("other", '"claimed"'))
+    issues = _deletion_issues_for(
+        root,
+        ["end2end/documentation/features/one/screenshots/one--one--mobile--ru-RU.png"],
+    )
+    assert len(issues) == 1 and "one--one--mobile" in issues[0]
 
 
 def test_a_changed_manifest_entry_of_an_unchanged_frame_is_red(

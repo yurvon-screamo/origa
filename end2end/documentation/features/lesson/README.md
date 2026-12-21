@@ -24,9 +24,9 @@
 - Урок: результат да/нет-квиза и разворот карточки (экран /lesson) — yesno-result, yesno-result-expanded, quiz-result, quiz-result-expanded; размеры: desktop, mobile.
 - Пачка связок счётного суффикса в уроке (экран /lesson) — pack-front, pack-answer, pack-answer-table; размеры: desktop, mobile.
 - Единый урок: знакомство, тренировка, тело (экран /lesson) — lesson-complete; размеры: desktop, mobile.
-- Тело повторения урока (due-профиль) (экран /lesson) — review-body-quiz-*; размеры: desktop, mobile.
-- Тело повторения урока (due-профиль) (экран /lesson) — review-body-normal-*; размеры: desktop, mobile.
-- Тело повторения урока (due-профиль) (экран /lesson) — review-body-yesno-*; размеры: desktop, mobile.
+- Тело повторения урока (due-профиль) (экран /lesson) — review-body-quiz-8; размеры: desktop, mobile.
+- Тело повторения урока (due-профиль) (экран /lesson) — review-body-normal-7; размеры: desktop, mobile.
+- Тело повторения урока (due-профиль) (экран /lesson) — review-body-yesno-1; размеры: desktop, mobile.
 - Пачка связок счётного суффикса в уроке (экран /lesson) — pack-front; размеры: desktop, mobile.
 - Урок: обратная сторона карточки (Reversed) (экран /lesson) — card-reversed-front, card-reversed-answer; размеры: desktop, mobile.
 - Урок: мутированное слово по правилу (GrammarMutated) (экран /lesson) — grammar-mutated-front, grammar-mutated-answer; размеры: desktop, mobile.
