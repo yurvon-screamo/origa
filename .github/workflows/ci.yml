@@ -110,6 +110,11 @@ permissions:
 #    stale event sha; created_at, not rerun start), and an unrewritten
 #    history. Reruns and non-PR events keep the full matrix.
 #    Only run_* flags carry the exclusion; never an `if` on a job.
+# 8. A negated pattern in the components filters is legal only together
+#    with `predicate-quantifier: 'some-with-excludes'` on the step: under
+#    the default quantifier the negated matcher is inverted and matches
+#    everything outside the mask (uwuwu#2868 — e2e ran on every PR).
+#    check_lightweight_delta.py asserts the pairing and refuses `every`.
 #
 # Adding a job: add a run_* output to `changes`, wire the job's if, add
 # the job to check.needs AND a gate() assertion line. Always-on guards
@@ -316,6 +321,13 @@ jobs:
               if: github.event_name == 'pull_request'
               uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
               with:
+                  # Load-bearing quantifier (uwuwu#2868): under the default
+                  # 'some' a negated pattern is an inverted matcher — true
+                  # for every path outside the mask — so the e2e filter
+                  # below was true on every PR. some-with-excludes makes
+                  # the exclusion final; the delta guard refuses any
+                  # negated pattern without it.
+                  predicate-quantifier: 'some-with-excludes'
                   # The push-delta step repeats the two class filters below;
                   # check_lightweight_delta.py asserts they stay identical.
                   filters: |
@@ -442,6 +454,19 @@ jobs:
                           # (scripts/tests/test_dev_guards.py), Lint runs
                           # shellcheck/shfmt over it.
                           - Makefile
+                          # Qlty gate inputs (uwuwu#2868, #791 class): the
+                          # root linter/formatter configs match no other
+                          # component, so a config-only PR must ride ci or
+                          # Lint never runs on the edit that changes the
+                          # gate's own configuration.
+                          - .qlty/**
+                          - .semgrep.yaml
+                          - .shellcheckrc
+                          - .hadolint.yaml
+                          - .markdownlint-cli2.jsonc
+                          - .markdownlint.json
+                          - .markdownlintignore
+                          - .prettierignore
                       factory:
                           # Filter half of the factory bun audit gate
                           # in Lint (uwuwu#2676): independent of the

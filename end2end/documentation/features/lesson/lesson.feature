@@ -117,6 +117,11 @@
     Допустим пользователь открыл экран /lesson
     Тогда пользователь видит: lesson-complete (размеры: desktop, mobile).
 
+  @variation-lesson-review-body-example
+  Сценарий: Тело повторения урока (due-профиль)
+    Допустим пользователь открыл экран /lesson
+    Тогда пользователь видит: review-body-example-* (размеры: desktop, mobile).
+
   @variation-lesson-review-body-quiz
   Сценарий: Тело повторения урока (due-профиль)
     Допустим пользователь открыл экран /lesson
