@@ -4,6 +4,7 @@ import {
   expectPinnedGoals,
   expectPinnedHand,
   firstFrameKinds,
+  frameWhenAllowed,
   framesFirstOfKind,
   shouldStopWalk,
   type LessonKind,
@@ -375,9 +376,11 @@ async function stepThroughCard(
     console.log(`[shots] card ${card}: writing card, the walk stops here`);
     return { kind, framed: false, stop: true };
   }
-  const framed = frameKind(kind)
-    ? await frameQuestion(page, sink, kind, card)
-    : false;
+  const framed = await frameWhenAllowed(
+    frameKind(kind),
+    () => frameQuestion(page, sink, kind, card),
+    false,
+  );
   // A card kind whose controls this walk does not know stops the walk,
   // not the capture — the exam grades what was collected (a pinned
   // walk reports it as a drift below).

@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Final, Iterable
 
 from _store_screenshots_deletion import (
+    CATALOG_RELPATH,
     FEATURES_RELPATH,
     INVENTORY_RELPATH,  # noqa: F401 - re-exported for consumers and tests
     MANIFEST_RELPATH,
@@ -46,11 +47,10 @@ from _store_screenshots_png import (
 from _store_screenshots_proof import read_proof_file
 
 SCHEMA: Final[int] = 1
-# STORE_DIR, MANIFEST_RELPATH, FEATURES_RELPATH, PROOFS_DIR,
-# STORE_README_RELPATH and INVENTORY_RELPATH live in
+# STORE_DIR, CATALOG_RELPATH, MANIFEST_RELPATH, FEATURES_RELPATH,
+# PROOFS_DIR, STORE_README_RELPATH and INVENTORY_RELPATH live in
 # _store_screenshots_deletion (uwuwu#2863 extraction) and are imported
 # above so every existing reference keeps its name.
-CATALOG_RELPATH: Final[str] = f"{STORE_DIR}/catalog.json"
 MANIFEST_DIR: Final[str] = f"{STORE_DIR}/manifest"
 # One fragment per catalog slot (task #2834): the record is the whole file,
 # so two branches touching different slots merge without a shared carrier.
@@ -511,18 +511,9 @@ def _is_carrier_path(path: str) -> bool:
     )
 
 
-def _store_slot_frames(root: Path) -> set[str] | None:
-    """Frame keys of every catalog slot, or None when unreadable."""
-    try:
-        slots = load_catalog(root)["slots"]
-    except Exception:  # noqa: BLE001 - unreadable catalog fails closed
-        return None
-    return {str(slot["frame"]) for slot in slots}
-
-
 def _deletion_issues(root: Path, removed: Iterable[str]) -> list[str]:
     """Guard frame deletions via _store_screenshots_deletion (uwuwu#2863)."""
-    return deletion_issues(root, removed, _store_slot_frames)
+    return deletion_issues(root, removed)
 
 
 def _scope_issues(proof: dict, ui_changed: bool, slots: list[dict]) -> list[str]:

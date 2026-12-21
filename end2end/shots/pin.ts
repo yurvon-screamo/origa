@@ -125,13 +125,6 @@ export function expectPinnedGoals(
 }
 
 /**
- * The rule of a pinned walk: it goes on until the order and the goals of
- * the scenario are all captured, never past `withinCards`.
- *
- * Both walks carry a pin — the order is always part of the stop, so the
- * signature has no “goals only” mode.
- */
-/**
  * The kinds a first-frame walk frames (uwuwu#2863): the scenario's goals
  * plus the ordered kind. `null` (flag off) frames every QUESTION_SHOTS
  * card, as before.
@@ -159,6 +152,25 @@ export function framesFirstOfKind(
   );
 }
 
+/**
+ * Runs `frame` only when the walk allows this card's frame, else yields
+ * the fallback — the first-frame dispatch of a pinned walk (uwuwu#2863).
+ */
+export async function frameWhenAllowed<T>(
+  allowed: boolean,
+  frame: () => Promise<T>,
+  fallback: T,
+): Promise<T> {
+  return allowed ? await frame() : fallback;
+}
+
+/**
+ * The rule of a pinned walk: it goes on until the order and the goals of
+ * the scenario are all captured, never past `withinCards`.
+ *
+ * Both walks carry a pin — the order is always part of the stop, so the
+ * signature has no “goals only” mode.
+ */
 export function shouldStopWalk(
   passed: ReadonlySet<string>,
   stop: { expect: LessonPin["expect"]; goals: ReadonlySet<string> },

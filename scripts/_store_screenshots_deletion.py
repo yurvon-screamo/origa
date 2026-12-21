@@ -9,17 +9,21 @@ no store slot claims it (fail-closed when either source is unreadable).
 
 from __future__ import annotations
 
+import json
 import posixpath
 import tomllib
 from pathlib import Path
-from typing import Callable, Final, Iterable
+from typing import Final, Iterable
 
 STORE_DIR: Final[str] = "docs/store-screenshots"
+CATALOG_RELPATH: Final[str] = f"{STORE_DIR}/catalog.json"
 MANIFEST_RELPATH: Final[str] = f"{STORE_DIR}/manifest.json"
 FEATURES_RELPATH: Final[str] = "end2end/documentation/features"
 PROOFS_DIR: Final[str] = f"{STORE_DIR}/proofs"
 STORE_README_RELPATH: Final[str] = f"{STORE_DIR}/README.md"
 INVENTORY_RELPATH: Final[str] = "end2end/documentation/inventory.toml"
+# Mirrors the contract's catalog schema; a bump there must land here too.
+CATALOG_SCHEMA: Final[int] = 1
 
 
 def is_proof_path(path: str) -> bool:
@@ -75,10 +79,26 @@ def features_frame_claimed(
     )
 
 
+def catalog_slot_frames(root: Path) -> set[str] | None:
+    """Frame keys of every catalog slot, or None when unreadable.
+
+    The lenient sibling of the contract's strict `load_catalog`: any
+    failure (missing file, bad JSON, foreign schema) fails closed.
+    """
+    try:
+        with (root / CATALOG_RELPATH).open(encoding="utf-8") as handle:
+            catalog = json.load(handle)
+        if catalog.get("schema") != CATALOG_SCHEMA:
+            return None
+        slots = catalog["slots"]
+    except Exception:  # noqa: BLE001 - unreadable catalog fails closed
+        return None
+    return {str(slot["frame"]) for slot in slots}
+
+
 def deletion_issues(
     root: Path,
     removed: Iterable[str],
-    slot_frames_loader: Callable[[Path], set[str] | None],
 ) -> list[str]:
     """Guard frame deletions.
 
@@ -105,7 +125,7 @@ def deletion_issues(
                 continue
             if not loaded:
                 states = inventory_states(root)
-                slot_frames = slot_frames_loader(root)
+                slot_frames = catalog_slot_frames(root)
                 loaded = True
             key = posixpath.basename(path)[: -len(".png")]
             if features_frame_claimed(key, states, slot_frames):
