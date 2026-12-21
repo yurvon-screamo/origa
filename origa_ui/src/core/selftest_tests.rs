@@ -23,9 +23,9 @@ fn pull_poll_covers_the_smoke_budget() {
 /// route / probe entry+outcome / marker report) carries the prefix.
 #[test]
 fn selftest_diag_points_are_info_not_debug() {
-    let source = include_str!("../selftest.rs");
+    let source = include_str!("selftest.rs");
     let production = source
-        .split_once("#[cfg(test)]\nmod tests")
+        .split_once("#[cfg(test)]")
         .map(|(head, _)| head)
         .expect("production part of selftest.rs must be extractable");
     // Every stage must be emitted through `info!(` itself — a bare
@@ -100,9 +100,9 @@ fn selftest_diag_points_are_info_not_debug() {
 /// `[selftest] jni failed:` marker instead of silence.
 #[test]
 fn jni_probe_is_bounded_by_a_local_timeout() {
-    let source = include_str!("../selftest.rs");
+    let source = include_str!("selftest.rs");
     let production = source
-        .split_once("#[cfg(test)]\nmod tests")
+        .split_once("#[cfg(test)]")
         .map(|(head, _)| head)
         .expect("production part of selftest.rs must be extractable");
     assert!(

@@ -436,6 +436,7 @@ fn report(marker: &str) {
 }
 
 #[cfg(test)]
+#[path = "selftest_tests.rs"]
 mod tests;
 
 /// Host contour for the two behavior pins moved out of the browser suite
