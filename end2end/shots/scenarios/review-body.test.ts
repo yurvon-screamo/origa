@@ -568,10 +568,7 @@ test("firstFrameOfKind frames only the first card of each goal kind", async () =
   });
 
   assert.deepEqual(kinds, new Set(["normal", "quiz"]));
-  assert.deepEqual(sink.names, [
-    "review-body-normal-1",
-    "review-body-quiz-4",
-  ]);
+  assert.deepEqual(sink.names, ["review-body-normal-1", "review-body-quiz-4"]);
 });
 
 test("the scenario captures the order and the goal of its pin in one walk", async () => {

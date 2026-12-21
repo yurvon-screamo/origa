@@ -81,7 +81,9 @@ function patternsIntersect(pattern: string, key: string): boolean {
   if (!pattern.endsWith("*") && !key.endsWith("*")) {
     return pattern === key;
   }
-  return patternPrefix.startsWith(keyPrefix) || keyPrefix.startsWith(patternPrefix);
+  return (
+    patternPrefix.startsWith(keyPrefix) || keyPrefix.startsWith(patternPrefix)
+  );
 }
 
 function hasOwnExam(

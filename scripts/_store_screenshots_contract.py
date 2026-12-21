@@ -510,7 +510,9 @@ INVENTORY_RELPATH: Final[str] = "end2end/documentation/inventory.toml"
 
 def _screen_pattern_matches(pattern: str, screen: str) -> bool:
     """The documentation contract's matcher (`matchesScreenPattern`)."""
-    return screen.startswith(pattern[:-1]) if pattern.endswith("*") else pattern == screen
+    return (
+        screen.startswith(pattern[:-1]) if pattern.endswith("*") else pattern == screen
+    )
 
 
 def _inventory_states(root: Path) -> list[dict] | None:

@@ -1514,7 +1514,9 @@ def test_deleting_a_claimed_documentation_frame_is_loud(tmp_path: Path) -> None:
     _write_inventory(root, _state_toml("one", '"claimed"'))
     issues = _deletion_issues_for(
         root,
-        ["end2end/documentation/features/one/screenshots/one--claimed--mobile--ru-RU.png"],
+        [
+            "end2end/documentation/features/one/screenshots/one--claimed--mobile--ru-RU.png"
+        ],
     )
     assert len(issues) == 1 and "one--claimed" in issues[0]
 
@@ -1526,7 +1528,9 @@ def test_deleting_an_unclaimed_documentation_frame_is_allowed(
     _write_inventory(root, _state_toml("one", '"claimed"'))
     issues = _deletion_issues_for(
         root,
-        ["end2end/documentation/features/one/screenshots/ghost--ghost--mobile--ru-RU.png"],
+        [
+            "end2end/documentation/features/one/screenshots/ghost--ghost--mobile--ru-RU.png"
+        ],
     )
     assert issues == []
 
@@ -1536,9 +1540,7 @@ def test_an_alias_state_does_not_claim_a_documentation_frame(
 ) -> None:
     # Parity with owningStatesForFrame: an aliasOf state never claims.
     root = _git_root(tmp_path)
-    _write_inventory(
-        root, _state_toml("one", '"alias-screen*"', 'aliasOf = "/home"\n')
-    )
+    _write_inventory(root, _state_toml("one", '"alias-screen*"', 'aliasOf = "/home"\n'))
     issues = _deletion_issues_for(
         root,
         [
