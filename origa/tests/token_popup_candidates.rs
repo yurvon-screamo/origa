@@ -12,7 +12,7 @@
 mod bootstrap;
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
@@ -72,7 +72,7 @@ fn scenario_candidates() -> Vec<String> {
     candidates
 }
 
-fn example_refs(index_path: &std::path::Path, candidates: &[String]) -> Vec<(String, Vec<i64>)> {
+fn example_refs(index_path: &Path, candidates: &[String]) -> Vec<(String, Vec<i64>)> {
     let body = std::fs::read_to_string(index_path)
         .unwrap_or_else(|e| panic!("read {}: {e}", index_path.display()));
     let index: serde_json::Value = serde_json::from_str(&body)

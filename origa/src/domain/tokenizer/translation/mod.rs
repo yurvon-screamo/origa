@@ -54,14 +54,47 @@ pub const VERIFIED_PARTICLE_SURFACES: &[&str] = &[
     "のに",
 ];
 
-/// Ordinary dictionary words SudachiDict mistags as proper nouns. Only
-/// surfaces verified to be common words — not names — are listed here:
-/// あいかわらず ("as always") is a regular adverb with a dictionary article,
-/// yet tagged 固有名詞, so the name ruling below rendered it as plain text
-/// (uwuwu#2865). Real names stay plain even when the vocabulary carries an
-/// article for them (the corpus scan of 21.12.2026 found 241 such surfaces,
-/// overwhelmingly person and place names).
-pub const VERIFIED_COMMON_WORD_SURFACES: &[&str] = &["あいかわらず"];
+/// Ordinary dictionary words SudachiDict mistags as proper nouns. A surface
+/// belongs here only when corpus sentences verify it as a common word whose
+/// dictionary gloss is its own non-name sense. The mechanism is a curated
+/// list, not a heuristic: `ProperNoun` tokens with a translation are mostly
+/// real names, and many of those glosses belong to a same-surface common
+/// word (a popup would show a false gloss for the name), so "has a
+/// translation" must not open the popup by itself. The list is verified
+/// against the corpus (examples and phrases, uwuwu#2865); mistagged common
+/// words outside the corpus stay plain — the class is closed for
+/// corpus-attested surfaces, not universally.
+pub const VERIFIED_COMMON_WORD_SURFACES: &[&str] = &[
+    "あいかわらず",
+    "ロールケーキ",
+    "シートベルト",
+    "バスタオル",
+    "ボールペン",
+    "ガムテープ",
+    "マグカップ",
+    "ダース",
+    "グラム",
+    "ハーレム",
+    "ブラックボックス",
+    "ナンバーワン",
+    "ハテナ",
+    "シェイク",
+    "流石",
+    "長居",
+    "見方",
+    "邪魔者",
+    "八方",
+    "うさぎ",
+    "岸",
+    "音",
+    "千",
+    "全",
+    "八千",
+    "十人",
+    "さえ",
+    "オレ",
+    "ホラ",
+];
 
 /// Whether the UI opens a tap popup for this token. Lives in the domain so
 /// corpus guards can pin the same predicate the UI renders with (uwuwu#2552).
@@ -345,5 +378,30 @@ mod tests {
         assert!(!token_has_popup(&common));
         common.translation = Some("   ".to_string());
         assert!(!token_has_popup(&common));
+    }
+    #[test]
+    fn every_verified_common_word_surface_opens_popup_with_translation() {
+        // Guard-of-the-guard for the curated list (uwuwu#2865): every entry
+        // must be a surface the predicate actually honours, so a typo'd or
+        // dead entry cannot sit in the list claiming class coverage.
+        assert!(
+            !VERIFIED_COMMON_WORD_SURFACES.is_empty(),
+            "verified common word list must not be empty"
+        );
+        for surface in VERIFIED_COMMON_WORD_SURFACES {
+            let token = TokenTranslation {
+                surface_form: (*surface).to_string(),
+                base_form: (*surface).to_string(),
+                reading: String::new(),
+                pos: PartOfSpeech::ProperNoun,
+                translation: Some("глосса".to_string()),
+                grammar_label: None,
+                grammar_description: None,
+            };
+            assert!(
+                token_has_popup(&token),
+                "{surface} is listed but does not open a popup"
+            );
+        }
     }
 }
