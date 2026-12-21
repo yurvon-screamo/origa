@@ -34,8 +34,15 @@ case "$*" in
     "shell am start -n net.uwuwu.origa/.MainActivity") : ;;
     "shell pidof net.uwuwu.origa") printf '1234\n' ;;
     "shell am start -a android.intent.action.VIEW -d origa://selftest-ocr")
-        printf 'I origa : [selftest] ocr ok: 日本語\n' >> "$STATE/log"
-        printf '%s' "${STUB_JNI_LINE:-}" >> "$STATE/log" ;;
+        if [ "${STUB_ECHO_ONLY:-0}" = "1" ]; then
+            printf 'I Tauri/Console : [selftest-diag] reporting marker: [selftest] ocr ok: x\n' >> "$STATE/log"
+            printf 'I Tauri/Console : [selftest-diag] reporting marker: [selftest] jni ok: x\n' >> "$STATE/log"
+        else
+            printf 'I Tauri/Console : [selftest-diag] pull matched tick=1 class=matched\n' >> "$STATE/log"
+            printf 'I origa : [deep-link] get_current pull: origa://selftest-ocr\n' >> "$STATE/log"
+            printf 'I origa : [selftest] ocr ok: 日本語\n' >> "$STATE/log"
+            printf '%s' "${STUB_JNI_LINE:-}" >> "$STATE/log"
+        fi ;;
     "logcat -d") cat "$STATE/log" 2>/dev/null || true ;;
     *) : ;;
 esac
@@ -50,6 +57,7 @@ struct SmokeRig {
     freezer_value: String,
     jni_line: String,
     selftest_timeout_s: u64,
+    echo_only: bool,
 }
 
 impl SmokeRig {
@@ -80,7 +88,17 @@ impl SmokeRig {
             freezer_value: freezer_value.to_string(),
             jni_line: jni_line.to_string(),
             selftest_timeout_s: 10,
+            echo_only: false,
         }
+    }
+
+    /// Echo-only rig (code-review High, uwuwu#2869 round 2): the logcat
+    /// carries only console echo lines with the marker literal and no
+    /// native `I origa` marker — the dead-bridge shape. The script must
+    /// not accept the echo as a marker.
+    fn with_echo_only(mut self) -> Self {
+        self.echo_only = true;
+        self
     }
 
     /// Shorten the selftest wait for the silence scenario (the rig must
@@ -99,6 +117,7 @@ impl SmokeRig {
             .env("STUB_STATE_DIR", &self.dir)
             .env("STUB_FREEZER_VALUE", &self.freezer_value)
             .env("STUB_JNI_LINE", &self.jni_line)
+            .env("STUB_ECHO_ONLY", if self.echo_only { "1" } else { "0" })
             .env("EMU_LOG", self.dir.join("emulator.log"))
             .env("BOOT_TIMEOUT_S", "5")
             .env("SETTLE_S", "0")
@@ -144,6 +163,61 @@ fn smoke_script_runs_the_warm_path_when_the_freezer_knob_applies() {
     assert!(
         rig.reached_install(),
         "the script must reach `install -r` after the knob is verified"
+    );
+}
+
+/// The success path prints the filtered diagnostics too (uwuwu#2869): the
+/// PR live gate proves the stage diagnostics are alive from the green
+/// job log, which archives no logcat artifact. Without the success-path
+/// dump this test is red — the script prints only the two markers and OK.
+#[test]
+fn smoke_script_prints_selftest_diagnostics_on_the_success_path() {
+    // Arrange
+    let rig = SmokeRig::new("0");
+
+    // Act
+    let output = rig.run();
+
+    // Assert
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let combined = format!("{stdout}{stderr}");
+    assert!(
+        output.status.success(),
+        "smoke script must pass on the warm path; stdout={stdout}, stderr={stderr}"
+    );
+    assert!(
+        combined.contains("[selftest-diag] pull matched"),
+        "the JS stage diagnostics must reach the job log on success; combined={combined}"
+    );
+    assert!(
+        combined.contains("[deep-link] get_current pull"),
+        "the host pull log must reach the job log on success; combined={combined}"
+    );
+}
+
+/// Dead-bridge shape (code-review High, uwuwu#2869 round 2): console
+/// echo lines carrying the marker literal must never satisfy the marker
+/// grep — only native `I origa` lines count, so a dead `selftest_marker`
+/// bridge stays red instead of false-green.
+#[test]
+fn smoke_script_rejects_console_echo_when_the_native_bridge_is_dead() {
+    // Arrange — echo only, no native marker lines at all.
+    let rig = SmokeRig::new("0").with_echo_only().with_selftest_timeout(3);
+
+    // Act
+    let output = rig.run();
+
+    // Assert
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        !output.status.success(),
+        "console echo must not satisfy the marker grep; stdout={stdout}, stderr={stderr}"
+    );
+    assert!(
+        stderr.contains("marker never appeared"),
+        "the failure must name the missing native marker; stderr={stderr}"
     );
 }
 

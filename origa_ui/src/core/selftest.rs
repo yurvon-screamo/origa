@@ -4,22 +4,28 @@
 //! a deep link (`origa://selftest-ocr`), this module runs the probe and
 //! reports the outcome through the native `selftest_marker` command. The
 //! bridge exists because the smoke script needs a *stable, grep-able*
-//! marker — its own `I/origa` tag, the ADR-063 marker precedent. WebView
-//! console output does reach logcat (wry pipes it as `Tauri/Console`), but
-//! that channel carries arbitrary app logs under a foreign tag, while
-//! `tracing` itself has no logcat backend at all.
+//! marker — its own `I/origa` tag, the ADR-063 marker precedent. Stage
+//! diagnostics ride the console channel instead (uwuwu#2869): wry pipes
+//! WebView console output to logcat as `Tauri/Console`, INFO-level
+//! `tracing` reaches it in the release build, and that path does not
+//! depend on the `selftest_marker` IPC bridge whose health is itself one
+//! of the stages under diagnosis.
 //!
 //! Mounted on Android only: other platforms never see the deep link, so the
 //! listener simply does not exist there (zero overhead, nothing to ignore).
 
+use std::cell::RefCell;
+use std::time::Duration;
+
 use gloo_timers::future::TimeoutFuture;
-use tracing::debug;
+use tracing::info;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::JsValue;
+use wasm_bindgen_futures::JsFuture;
 
 use crate::core::device_ai;
 use crate::core::platform::platform_name;
-use crate::core::tauri::{event_listen_fn, invoke_with_args, is_tauri};
+use crate::core::tauri::{event_listen_fn, invoke_promise, invoke_with_args, is_tauri};
 
 /// Deep link fired by the Android smoke script to trigger the OCR probe.
 const SELFTEST_OCR_URL: &str = "origa://selftest-ocr";
@@ -56,9 +62,50 @@ const PROBE_EXPECTED_CHARS: &[char] = &['日', '本', '語'];
 /// URLs.
 const PULL_TICK_MS: u32 = 1500;
 /// Bounded lifetime: covers the smoke script's selftest budget (120 s,
-/// `SELFTEST_TIMEOUT_S` in android_smoke.sh) with margin, then gives up —
-/// a probe-less user session stops ticking after two minutes.
-const PULL_TICKS: usize = 80;
+/// `SELFTEST_TIMEOUT_S` in android_smoke.sh) plus a 30 s margin (150 s),
+/// then gives up — a probe-less user session stops ticking after two and
+/// a half minutes. The margin is load-bearing (uwuwu#2869): this clock
+/// starts at listener mount, the script's at the deep-link fire, so an
+/// exactly-equal budget lets the poll expire first.
+const PULL_TICKS: usize = 100;
+
+/// Heartbeat cadence for the pull poll (uwuwu#2869): one INFO diag line
+/// every 20 ticks (about 30 s) so a frozen renderer is distinguishable
+/// from a poll that simply has not seen the link yet.
+const PULL_HEARTBEAT_EVERY: usize = 20;
+
+/// Classifies one pull result for the diag lines. The raw URL never
+/// reaches a log line — oauth/shortcut URLs carry secrets in the query.
+fn pull_class(url: Option<&str>) -> &'static str {
+    match url {
+        Some(url) if parse_selftest_url(url).is_some() => "matched",
+        Some(_) => "foreign",
+        None => "empty",
+    }
+}
+
+/// Shared pull-diagnostic state between the pull closure, the route
+/// closure and the post-loop exhaustion line (all single-threaded WASM).
+/// `thread_local!` like `PROBE_IN_FLIGHT` below — the async closures of
+/// the pull engine stay capture-free (the `listener_wires_the_shared_pull_engine`
+/// pin owns their shape).
+struct PullDiag {
+    tick: usize,
+    routed: bool,
+    last_class: &'static str,
+    last_error: String,
+}
+
+thread_local! {
+    static PULL_DIAG: RefCell<PullDiag> = const {
+        RefCell::new(PullDiag {
+            tick: 0,
+            routed: false,
+            last_class: "empty",
+            last_error: String::new(),
+        })
+    };
+}
 
 /// Pull-recovery loop under test (uwuwu#1770). The WASM listener and the host
 /// tests drive the same loop and the same URL filter; only the timer, the
@@ -137,11 +184,20 @@ pub fn start_selftest_listener() {
         return;
     }
 
+    info!("[selftest-diag] mounted: pull budget {PULL_TICKS} ticks");
+
     // Pull-recovery poll (see PULL_TICK_MS): replaces the old one-shot
     // cold-start poll — the URL can land (and the push can stall) at any
     // point of the smoke budget, not only before the listener mounts.
     // Stops on the first routed selftest URL; the pushed-event listener
     // below keeps its own path.
+    PULL_DIAG.with(|diag| {
+        let mut state = diag.borrow_mut();
+        state.tick = 0;
+        state.routed = false;
+        state.last_class = "empty";
+        state.last_error.clear();
+    });
     leptos::task::spawn_local(async move {
         run_pull_recovery(
             PULL_TICKS,
@@ -149,17 +205,55 @@ pub fn start_selftest_listener() {
                 TimeoutFuture::new(PULL_TICK_MS).await;
             },
             || async {
+                let tick = PULL_DIAG.with(|diag| {
+                    let mut state = diag.borrow_mut();
+                    state.tick += 1;
+                    state.tick
+                });
                 match invoke_with_args("get_current_deep_link", &JsValue::UNDEFINED).await {
-                    Ok(url) => url.as_string(),
+                    Ok(value) => {
+                        let url = value.as_string();
+                        let class = pull_class(url.as_deref());
+                        PULL_DIAG.with(|diag| {
+                            let mut state = diag.borrow_mut();
+                            state.last_class = class;
+                            state.last_error.clear();
+                        });
+                        if class == "matched" {
+                            info!("[selftest-diag] pull matched tick={tick}");
+                        } else if tick % PULL_HEARTBEAT_EVERY == 0 {
+                            info!("[selftest-diag] pull heartbeat tick={tick} class={class}");
+                        }
+                        url
+                    },
                     Err(e) => {
-                        debug!("selftest: pull-poll failed: {e}");
+                        PULL_DIAG.with(|diag| {
+                            let mut state = diag.borrow_mut();
+                            state.last_class = "err";
+                            state.last_error = e.clone();
+                        });
+                        if tick % PULL_HEARTBEAT_EVERY == 0 {
+                            info!("[selftest-diag] pull heartbeat tick={tick} class=err error={e}");
+                        }
                         None
                     },
                 }
             },
-            |url| route_selftest(&url),
+            |url| {
+                PULL_DIAG.with(|diag| diag.borrow_mut().routed = true);
+                route_selftest(&url)
+            },
         )
         .await;
+        PULL_DIAG.with(|diag| {
+            let state = diag.borrow();
+            if !state.routed {
+                info!(
+                    "[selftest-diag] pull exhausted ticks={} class={} error={}",
+                    state.tick, state.last_class, state.last_error
+                );
+            }
+        });
     });
 
     let Some(listen) = event_listen_fn() else {
@@ -185,8 +279,9 @@ fn route_selftest(url: &str) {
     let Some(kind) = parse_selftest_url(url) else {
         return;
     };
+    info!("[selftest-diag] route: selftest deep link accepted");
     if PROBE_IN_FLIGHT.with(|slot| slot.replace(true)) {
-        debug!("selftest: probe already in flight, ignoring repeated deep link");
+        info!("[selftest-diag] route: probe already in flight, ignoring repeated deep link");
         return;
     }
     leptos::task::spawn_local(async move {
@@ -212,9 +307,16 @@ async fn run_probes() {
 /// report the outcome via the logcat bridge. Every path reports — the smoke
 /// script fails on a missing marker, so silence is never an outcome.
 async fn run_ocr_probe() {
+    info!("[selftest-diag] ocr probe entered");
     match device_ai::recognize_text(PROBE_IMAGE_B64).await {
-        Ok(result) => report(&ocr_marker(&result.text)),
-        Err(e) => report(&format!("[selftest] ocr failed: {e}")),
+        Ok(result) => {
+            info!("[selftest-diag] ocr probe outcome: ok");
+            report(&ocr_marker(&result.text));
+        },
+        Err(e) => {
+            info!("[selftest-diag] ocr probe outcome: failed: {e}");
+            report(&format!("[selftest] ocr failed: {e}"));
+        },
     }
 }
 
@@ -226,13 +328,76 @@ async fn run_ocr_probe() {
 /// bridge, reported as a failed marker rather than an ok with empty
 /// payload.
 async fn run_jni_probe() {
-    let result = match invoke_with_args(CMD_JNI_PROBE, &JsValue::UNDEFINED).await {
+    info!("[selftest-diag] jni probe entered");
+    let result = match invoke_jni_probe_with_timeout().await {
         Ok(value) => value
             .as_string()
             .ok_or_else(|| "jni_selftest_probe returned a non-string payload".to_string()),
         Err(e) => Err(e),
     };
+    match &result {
+        Ok(_) => info!("[selftest-diag] jni probe outcome: ok"),
+        Err(e) => info!("[selftest-diag] jni probe outcome: failed: {e}"),
+    }
     report(&jni_marker(&result));
+}
+
+/// Bound for the JNI probe (uwuwu#2869): without it a hung native call
+/// silences the probe queue forever — the smoke script then reports a
+/// bare deadline miss instead of a named failure.
+const JNI_PROBE_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// Sentinel the timeout promise resolves with; distinct from any payload
+/// the native probe can return (its grammar is `SecureAuthKv=ok …`).
+const JNI_TIMEOUT_SENTINEL: &str = "__selftest_jni_timeout__";
+
+/// Invokes the JNI probe raced against [`JNI_PROBE_TIMEOUT`], built
+/// locally on the public `invoke_promise` point (the private race helpers
+/// of `device_ai::invoke` are that contour's own; this module names its
+/// timeout instead of borrowing theirs silently).
+async fn invoke_jni_probe_with_timeout() -> Result<JsValue, String> {
+    let promise = invoke_promise(CMD_JNI_PROBE, &JsValue::UNDEFINED)?;
+    let raced = js_sys::Promise::race(&js_sys::Array::of2(&promise, &make_jni_timeout_promise()));
+    let settled = JsFuture::from(raced)
+        .await
+        .map_err(|e| format!("jni probe rejected: {e:?}"))?;
+    if settled.as_string().as_deref() == Some(JNI_TIMEOUT_SENTINEL) {
+        return Err(format!("jni probe timed out after {JNI_PROBE_TIMEOUT:?}"));
+    }
+    Ok(settled)
+}
+
+fn make_jni_timeout_promise() -> js_sys::Promise {
+    js_sys::Promise::new(&mut |resolve, _reject| {
+        let resolve_fn = resolve.clone();
+        gloo_timers::callback::Timeout::new(JNI_PROBE_TIMEOUT.as_millis() as u32, move || {
+            let _ = resolve_fn.unchecked_ref::<js_sys::Function>().call1(
+                &JsValue::UNDEFINED,
+                &JsValue::from_str(JNI_TIMEOUT_SENTINEL),
+            );
+        })
+        .forget();
+    })
+}
+
+/// Classifies a formed marker for the console diag line. The marker text
+/// itself must never reach the console channel (code-review High,
+/// uwuwu#2869 round 2): it carries the grep-able `[selftest] ocr ok`
+/// literal the smoke script accepts, so echoing it would satisfy the
+/// marker grep even with the IPC bridge dead — a false green. Kind and
+/// outcome suffice to prove the marker was formed.
+fn marker_kind_outcome(marker: &str) -> (&'static str, &'static str) {
+    if marker.starts_with("[selftest] ocr ok") {
+        ("ocr", "ok")
+    } else if marker.starts_with("[selftest] ocr failed") {
+        ("ocr", "failed")
+    } else if marker.starts_with("[selftest] jni ok") {
+        ("jni", "ok")
+    } else if marker.starts_with("[selftest] jni failed") {
+        ("jni", "failed")
+    } else {
+        ("unknown", "unknown")
+    }
 }
 
 /// Fires a marker through the native logcat bridge. Best-effort: a failed
@@ -245,7 +410,11 @@ async fn run_jni_probe() {
 /// Same convention as every other call site (`read_share_file`,
 /// `pick_and_read_file`): named keys on a `js_sys::Object`.
 fn report(marker: &str) {
-    debug!("selftest: reporting marker: {marker}");
+    // INFO on purpose (uwuwu#2869): the console line proves a marker was
+    // formed even when the IPC bridge below is the dead stage — kind and
+    // outcome only, never the marker text (see `marker_kind_outcome`).
+    let (kind, outcome) = marker_kind_outcome(marker);
+    info!("[selftest-diag] reporting marker kind={kind} outcome={outcome}");
     let args = js_sys::Object::new();
     if js_sys::Reflect::set(
         &args,
@@ -254,118 +423,21 @@ fn report(marker: &str) {
     )
     .is_err()
     {
-        debug!("selftest: failed to build marker args, marker dropped: {marker}");
+        info!(
+            "[selftest-diag] reporting marker kind={kind} outcome={outcome} dropped, failed to build args"
+        );
         return;
     }
     leptos::task::spawn_local(async move {
         if let Err(e) = invoke_with_args(CMD_SELFTEST_MARKER, &args.into()).await {
-            debug!("selftest: marker invoke failed: {e}");
+            info!("[selftest-diag] marker invoke failed kind={kind}: {e}");
         }
     });
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use rstest::rstest;
-
-    /// The pull-recovery poll must outlive the smoke script's selftest
-    /// budget: if the poll gives up before the script does, a stalled
-    /// push delivery (#1486) turns back into a red timeout.
-    #[test]
-    fn pull_poll_covers_the_smoke_budget() {
-        assert!(
-            PULL_TICKS as u32 * PULL_TICK_MS >= 120_000,
-            "poll lifetime {} ms is shorter than the smoke budget 120 s",
-            PULL_TICKS as u32 * PULL_TICK_MS
-        );
-    }
-
-    /// The probe asset is embedded in the source file, and a silently
-    /// truncated base64 decodes into a PNG whose data chunk fails the CRC —
-    /// BitmapFactory on Android then rejects the image with INVALID_IMAGE
-    /// and the smoke job fails on the `ocr failed` marker. Pin the full
-    /// integrity the same way the wire contracts are pinned: decode, walk
-    /// the chunk list, verify every CRC, require a zero-length IEND end.
-    #[test]
-    fn probe_image_is_a_complete_png() {
-        use base64::Engine;
-
-        fn crc32(data: &[u8]) -> u32 {
-            !data.iter().fold(0xFFFF_FFFFu32, |acc, &byte| {
-                (0..8).fold(acc ^ u32::from(byte), |acc, _| {
-                    if acc & 1 != 0 {
-                        (acc >> 1) ^ 0xEDB8_8320
-                    } else {
-                        acc >> 1
-                    }
-                })
-            })
-        }
-
-        let raw = base64::engine::general_purpose::STANDARD
-            .decode(PROBE_IMAGE_B64)
-            .expect("probe image base64 must decode");
-        assert!(
-            raw.starts_with(b"\x89PNG\r\n\x1a\n"),
-            "probe image must be a PNG"
-        );
-
-        let mut pos = 8;
-        loop {
-            assert!(
-                pos + 12 <= raw.len(),
-                "truncated PNG: chunk header at {pos} runs past the end"
-            );
-            let len = u32::from_be_bytes(raw[pos..pos + 4].try_into().unwrap()) as usize;
-            let chunk_type = &raw[pos + 4..pos + 8];
-            let crc_stored =
-                u32::from_be_bytes(raw[pos + 8 + len..pos + 12 + len].try_into().unwrap());
-            let crc_calc = crc32(&raw[pos + 4..pos + 8 + len]);
-            assert_eq!(crc_stored, crc_calc, "chunk {chunk_type:?} CRC mismatch");
-            pos += 12 + len;
-            if chunk_type == b"IEND" {
-                assert_eq!(len, 0, "IEND must be zero-length");
-                assert_eq!(pos, raw.len(), "IEND must be the last chunk");
-                break;
-            }
-        }
-    }
-
-    /// JNI marker format (uwuwu#2461): native owns the payload grammar,
-    /// the frontend wraps it verbatim — both arms pinned here, the smoke
-    /// script's grep lines are pinned in `host_tests` below.
-    #[test]
-    fn jni_marker_wraps_the_native_payload_verbatim() {
-        assert_eq!(
-            jni_marker(&Ok("SecureAuthKv=ok ShareBuffer=empty".to_string())),
-            "[selftest] jni ok: SecureAuthKv=ok ShareBuffer=empty"
-        );
-        assert_eq!(
-            jni_marker(&Ok("SecureAuthKv=ok ShareBuffer=ok".to_string())),
-            "[selftest] jni ok: SecureAuthKv=ok ShareBuffer=ok"
-        );
-        assert_eq!(
-            jni_marker(&Err("SecureAuthKv: boom".to_string())),
-            "[selftest] jni failed: SecureAuthKv: boom"
-        );
-    }
-
-    /// Deep-link routing table: the smoke script's URL resolves, every
-    /// neighbour (shortcut/oauth/prefix/suffix variants) stays untouched.
-    #[rstest]
-    #[case::exact_ocr(SELFTEST_OCR_URL, Some(SelftestKind::Ocr))]
-    #[case::trailing_slash("origa://selftest-ocr/", Some(SelftestKind::Ocr))]
-    #[case::shortcut_add("origa://add?source=camera", None)]
-    #[case::oauth("origa://auth/callback?code=x", None)]
-    #[case::prefix_variant("origa://selftest-ocrx", None)]
-    #[case::other_selftest("origa://selftest-share", None)]
-    #[case::unknown("origa://unknown", None)]
-    #[case::empty("", None)]
-    fn selftest_url_routing(#[case] url: &str, #[case] expected: Option<SelftestKind>) {
-        assert_eq!(parse_selftest_url(url), expected);
-    }
-}
+#[path = "selftest_tests.rs"]
+mod tests;
 
 /// Host contour for the two behavior pins moved out of the browser suite
 /// (uwuwu#1770). The poll loop, URL filter and marker format are production
@@ -510,7 +582,7 @@ mod host_tests {
         // purpose — a rewrite of either line must update this pin too.
         let smoke = include_str!("../../../tauri/scripts/android_smoke.sh");
         assert!(
-            smoke.contains(r#"grep '\[selftest\] ocr'"#),
+            smoke.contains(r#"grep -E 'origa *: \[selftest\] ocr'"#),
             "verbatim pin: the smoke script's grep line changed; re-check the marker contract and update this pin"
         );
         assert!(
@@ -527,7 +599,7 @@ mod host_tests {
     fn jni_marker_matches_the_smoke_script_contract() {
         let smoke = include_str!("../../../tauri/scripts/android_smoke.sh");
         assert!(
-            smoke.contains(r#"grep '\[selftest\] jni'"#),
+            smoke.contains(r#"grep -E 'origa *: \[selftest\] jni'"#),
             "verbatim pin: the smoke script's jni grep line changed; re-check the marker contract and update this pin"
         );
         assert!(
