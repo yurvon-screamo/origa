@@ -130,18 +130,15 @@ test("seedDueCards excludes Counter cards from the due target and pushes their d
     "a newcomer binding keeps having no review state",
   );
   assert.ok(
-    dateMs(out.vocabA?.memory_history.current_state?.next_review_date) <
-      nowMs,
+    dateMs(out.vocabA?.memory_history.current_state?.next_review_date) < nowMs,
     "first non-Counter card becomes due",
   );
   assert.ok(
-    dateMs(out.vocabB?.memory_history.current_state?.next_review_date) <
-      nowMs,
+    dateMs(out.vocabB?.memory_history.current_state?.next_review_date) < nowMs,
     "second non-Counter card becomes due",
   );
   assert.ok(
-    dateMs(out.vocabC?.memory_history.current_state?.next_review_date) >
-      nowMs,
+    dateMs(out.vocabC?.memory_history.current_state?.next_review_date) > nowMs,
     "third non-Counter card stays in the future",
   );
 });
@@ -203,15 +200,13 @@ test("seedDueCards counts only Vocabulary, Kanji and Grammar toward the due targ
   const nowMs = Date.now();
   for (const id of ["phrase", "example", "vocab"]) {
     assert.ok(
-      dateMs(out[id]?.memory_history.current_state?.next_review_date) >
-        nowMs,
+      dateMs(out[id]?.memory_history.current_state?.next_review_date) > nowMs,
       `${id} stays in the future`,
     );
   }
   for (const id of ["kanji", "grammar"]) {
     assert.ok(
-      dateMs(out[id]?.memory_history.current_state?.next_review_date) <
-        nowMs,
+      dateMs(out[id]?.memory_history.current_state?.next_review_date) < nowMs,
       `${id} becomes due`,
     );
   }
