@@ -5,7 +5,7 @@ locale: vi
 meta_title: "Từ vựng trong Origa — Từ điển, Âm thanh, Nhập"
 meta_description: "Từ vựng hoạt động thế nào trong Origa: từ điển tích hợp, phát âm bằng âm thanh, tạo thẻ từ văn bản hoặc nhập, và quản lý bộ từ."
 target_keywords: ["ứng dụng từ vựng tiếng nhật", "ứng dụng từ điển tiếng nhật", "thẻ ghi nhớ tiếng nhật", "thẻ từ tiếng nhật", "học từ vựng tiếng nhật"]
-lastmod: 2026-12-04
+lastmod: 2026-12-22
 status: ready
 ---
 
@@ -33,10 +33,13 @@ Có bốn cách tạo thẻ từ vựng. Toàn bộ luồng nằm trong [Bắt �
 
 - **Văn bản.** Gõ hoặc dán tiếng Nhật; Origa phân đoạn và tra bản dịch.
 - **Hình ảnh.** Chạy OCR trên máy để trích văn bản tiếng Nhật từ ảnh.
-- **Âm thanh.** Chuyển một bản ghi `.wav` thành văn bản bằng nhận dạng giọng nói (trên máy, trừ macOS).
+- **Âm thanh.** Chuyển tệp âm thanh (WAV, MP3, M4A, OGG hoặc FLAC) thành văn bản bằng nhận dạng giọng nói (trên máy, trừ macOS).
 - **Bộ bài Anki.** Nhập tệp `.apkg` có sẵn. Origa tự dò trường từ và trường nghĩa.
 
 Khi bạn thêm nhiều từ cùng lúc, Origa hiện danh sách xem trước. Bạn xác nhận phần giữ lại; bản trùng bị bỏ qua lặng lẽ.
+
+
+Văn bản và tệp được chia sẻ từ ứng dụng khác đến hộp thư đến và mở thẳng bản xem trước từ.
 
 ## Bộ từ soạn sẵn
 

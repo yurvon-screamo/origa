@@ -4,8 +4,8 @@ slug: /docs/limitations
 locale: vi
 meta_title: "Các giới hạn đã biết của Origa — Ranh giới nói thẳng"
 meta_description: "Origa còn thiếu ở đâu: STT chỉ nhận WAV, OCR chưa chính xác trên chữ trang trí, không có chế độ khách, đồng bộ cần mạng, và các ranh giới hiện tại khác."
-target_keywords: ["giới hạn origa", "giới hạn ứng dụng học tiếng nhật", "giới hạn ocr tiếng nhật", "stt tiếng nhật chỉ wav"]
-lastmod: 2026-12-04
+target_keywords: ["giới hạn origa", "giới hạn ứng dụng học tiếng nhật", "giới hạn ocr tiếng nhật", "stt tiếng nhật wav mp3 m4a ogg flac"]
+lastmod: 2026-12-22
 status: ready
 ---
 
@@ -15,9 +15,9 @@ status: ready
 
 Trang này liệt kê ranh giới hiện tại của Origa. Giới hạn không phải lỗi. Chúng mô tả điều ứng dụng chưa làm hôm nay, để bạn quyết định nó có vừa quy trình của bạn không.
 
-## Chuyển âm thanh chỉ nhận WAV
+## Định dạng chuyển âm thanh: WAV, MP3, M4A, OGG, FLAC
 
-Tính năng nhận dạng giọng nói nhận tệp `.wav`. Các định dạng phổ biến khác (MP3, M4A, OGG) hiện chưa hỗ trợ. Chuyển đổi âm thanh trước khi tải lên. Xem toàn bộ luồng trong [Chụp nhận diện](/vi/docs/capture).
+Tính năng nhận dạng giọng nói nhận tệp WAV, MP3, M4A, OGG và FLAC, tối đa 200 MB mỗi tệp. Xem toàn bộ luồng trong [Chụp nhận diện](/vi/docs/capture).
 
 ## OCR là gần đúng trên đầu vào khó
 

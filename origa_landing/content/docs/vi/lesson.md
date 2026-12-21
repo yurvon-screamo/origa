@@ -5,7 +5,7 @@ locale: vi
 meta_title: "Bài học trong Origa — Ôn tập, Thẻ, Lập lịch"
 meta_description: "Cấu trúc một bài học Origa: giai đoạn làm quen với thẻ mới (trình bày và luyện), các dạng thẻ, cách đánh giá, và lên lịch ôn tập."
 target_keywords: ["bài học origa", "cách học từ tiếng nhật mới", "lặp lại ngắt quãng tiếng nhật", "fsrs tiếng nhật", "hệ thống ôn tập tiếng nhật", "ôn thẻ tiếng nhật"]
-lastmod: 2026-09-23
+lastmod: 2026-12-22
 status: ready
 ---
 
@@ -62,6 +62,7 @@ Trong một bài học bạn sẽ gặp vài dạng:
 - **Đọc hán tự.** Bạn đọc một từ bị ẩn furigana và đưa ra cách đọc.
 - **Ngữ pháp.** Một mẫu ngữ pháp hiện trong văn cảnh; bạn hoàn thành hoặc nhận diện nó.
 - **Kết hợp từ đếm.** Hậu tố đếm (ví dụ 本) ôn các kết hợp số từng cái một: mặt trước là số với hậu tố (8本), đáp án là cách đọc của nó, đánh giá là biết / không biết cổ điển.
+- **Câu ví dụ.** Câu chứa từ bạn đang học hiện ra không kèm nghĩa. Bạn mở nghĩa trước rồi đánh dấu mình có hiểu câu hay không.
 
 Không phải thẻ nào cũng có mọi dạng. Thẻ từ vựng có thể nhận diện hoặc gợi nhớ; thẻ hán tự có thêm viết hoặc đọc; thẻ ngữ pháp có dạng riêng của ngữ pháp; thẻ từ đếm được ôn kiểu cổ điển về nghĩa.
 
