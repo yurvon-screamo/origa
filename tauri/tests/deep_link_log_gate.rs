@@ -30,6 +30,17 @@ fn squash(text: &str) -> String {
     text.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
+fn get_current_block(lib_rs: &str) -> String {
+    let start = lib_rs
+        .find("fn get_current_deep_link")
+        .expect("get_current_deep_link command missing from lib.rs — command moved?");
+    let end = lib_rs[start..]
+        .find("#[cfg_attr(mobile, tauri::mobile_entry_point)]")
+        .expect("mobile_entry_point marker missing — get_current block boundary moved?")
+        + start;
+    lib_rs[start..end].to_string()
+}
+
 #[test]
 fn deep_link_handler_logs_only_summarized_values() {
     let lib_rs = include_str!("../src/lib.rs");
@@ -102,6 +113,42 @@ fn deep_link_handler_logs_only_summarized_values() {
         assert!(
             !block.contains(raw),
             "raw value interpolation `{raw}` reached a deep-link log call — \
+             authorization codes must not be logged (uwuwu#2293)"
+        );
+    }
+}
+
+/// The throttled pull log in `get_current_deep_link` (uwuwu#2869) returns
+/// oauth URLs with `?code=` to its product consumers, so it is graded by
+/// the same variant-A rule as the handler above: positive pin on
+/// `summarize_url`, negative pin on the raw URL interpolation, and the
+/// throttle state (call counter + last logged summary) present.
+#[test]
+fn get_current_pull_log_summarizes_and_throttles() {
+    let lib_rs = include_str!("../src/lib.rs");
+    let block = squash(&get_current_block(lib_rs));
+
+    assert!(
+        block.contains("[deep-link]get_currentpull:"),
+        "the throttled pull log line `[deep-link] get_current pull:` must exist"
+    );
+    assert!(
+        block.contains("deep_link_log::summarize_url(url)"),
+        "the pull log must summarize through deep_link_log::summarize_url(url), \
+         never the raw URL"
+    );
+    assert!(
+        block.contains("AtomicUsize"),
+        "the pull throttle must keep a call counter (AtomicUsize)"
+    );
+    assert!(
+        block.contains("Mutex<Option<String>>"),
+        "the pull throttle must keep the last logged summary (Mutex<Option<String>>)"
+    );
+    for raw in ["get_currentpull:{}\",url", "pull:{url}", "pull:{}\",url"] {
+        assert!(
+            !block.contains(raw),
+            "raw URL interpolation `{raw}` reached the get_current pull log — \
              authorization codes must not be logged (uwuwu#2293)"
         );
     }

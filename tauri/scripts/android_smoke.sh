@@ -132,12 +132,16 @@ deadline=$(($(date +%s) + SELFTEST_TIMEOUT_S))
 marker=""
 jni_marker=""
 while [ "$(date +%s)" -lt "$deadline" ]; do
-	# Grep by the message substring only — the default `adb logcat -d`
-	# format separates level and tag with a space on API 34 (`I origa`),
-	# so a `I/origa` pattern would never match. Same contract as the
-	# substring markers above.
-	marker="$($ADB logcat -d 2>/dev/null | grep '\[selftest\] ocr' | tail -n 1 | tr -d '\r' || true)"
-	jni_marker="$($ADB logcat -d 2>/dev/null | grep '\[selftest\] jni' | tail -n 1 | tr -d '\r' || true)"
+	# Grep bound to the native `origa` tag — the default `adb logcat -d`
+	# format separates level and tag with a space on API 34 (`I origa   :`),
+	# so `origa *:` covers it and the older `I/origa:` form. A bare
+	# message substring is NOT enough (uwuwu#2869 review round 2): the
+	# JS console channel (`Tauri/Console`) carries `[selftest-diag]`
+	# lines, and any echo of the marker literal there would satisfy the
+	# grep with the `selftest_marker` bridge dead — a false green. Only
+	# native-tag lines prove the bridge delivered.
+	marker="$($ADB logcat -d 2>/dev/null | grep -E 'origa *: \[selftest\] ocr' | tail -n 1 | tr -d '\r' || true)"
+	jni_marker="$($ADB logcat -d 2>/dev/null | grep -E 'origa *: \[selftest\] jni' | tail -n 1 | tr -d '\r' || true)"
 	case "$jni_marker" in
 	*"[selftest] jni failed"*) fail "JNI selftest failed: $jni_marker" ;;
 	esac
@@ -154,7 +158,7 @@ done
 dump_selftest_diagnostics() {
 	echo "--- selftest diagnostics (filtered logcat) ---"
 	$ADB logcat -d 2>/dev/null |
-		grep -iE 'selftest|jni|Tauri/Console|AndroidRuntime|FATAL EXCEPTION' |
+		grep -iE 'selftest|jni|deep-link|Tauri/Console|AndroidRuntime|FATAL EXCEPTION' |
 		tail -n 50 >&2 || true
 }
 
@@ -174,5 +178,11 @@ case "$jni_marker" in
 	;;
 *) fail "JNI selftest failed: $jni_marker" ;;
 esac
+
+# Success path also dumps the stage diagnostics (uwuwu#2869): the job log
+# is the only artifact a green run keeps, and the PR live gate proves the
+# diagnostics alive from it — a dump printed only on failure would leave
+# the green path's diagnostics unproven until the next red run.
+dump_selftest_diagnostics
 
 echo "android-smoke: OK (pid=$pid, publication + verifier markers present, no panic, OCR + JNI selftests passed)"
