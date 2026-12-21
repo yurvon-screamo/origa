@@ -154,7 +154,7 @@ done
 dump_selftest_diagnostics() {
 	echo "--- selftest diagnostics (filtered logcat) ---"
 	$ADB logcat -d 2>/dev/null |
-		grep -iE 'selftest|jni|Tauri/Console|AndroidRuntime|FATAL EXCEPTION' |
+		grep -iE 'selftest|jni|deep-link|Tauri/Console|AndroidRuntime|FATAL EXCEPTION' |
 		tail -n 50 >&2 || true
 }
 
@@ -174,5 +174,11 @@ case "$jni_marker" in
 	;;
 *) fail "JNI selftest failed: $jni_marker" ;;
 esac
+
+# Success path also dumps the stage diagnostics (uwuwu#2869): the job log
+# is the only artifact a green run keeps, and the PR live gate proves the
+# diagnostics alive from it — a dump printed only on failure would leave
+# the green path's diagnostics unproven until the next red run.
+dump_selftest_diagnostics
 
 echo "android-smoke: OK (pid=$pid, publication + verifier markers present, no panic, OCR + JNI selftests passed)"

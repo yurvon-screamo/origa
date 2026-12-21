@@ -86,13 +86,62 @@ mod deep_link_log;
 #[tauri::command]
 fn get_current_deep_link(app: tauri::AppHandle) -> Option<String> {
     match app.deep_link().get_current() {
-        Ok(Some(urls)) => urls.first().map(|url| url.to_string()),
-        Ok(None) => None,
+        Ok(Some(urls)) => {
+            let first = urls.first().map(|url| url.to_string());
+            note_get_current_pull(first.as_deref());
+            first
+        },
+        Ok(None) => {
+            note_get_current_pull(None);
+            None
+        },
         Err(e) => {
+            GET_CURRENT_PULL_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            emit_get_current_pull_log(&format!("[deep-link] get_current pull error: {e:?}"));
             tracing::warn!("[deep-link] get_current error: {:?}", e);
             None
         },
     }
+}
+
+/// Throttle state for the pull diagnostic below (uwuwu#2869): the command
+/// is polled by the selftest listener every 1.5 s and by product
+/// consumers (shortcut/oauth), so the log line is emitted only on a
+/// value change (`Some`), every 20th call (`None`), and always on error.
+static GET_CURRENT_PULL_CALLS: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+static GET_CURRENT_PULL_LAST_SUMMARY: std::sync::Mutex<Option<String>> =
+    std::sync::Mutex::new(None);
+
+fn note_get_current_pull(result: Option<&str>) {
+    let call = GET_CURRENT_PULL_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+    let (should_log, description) = match result {
+        Some(url) => {
+            let summary = deep_link_log::summarize_url(url);
+            let changed = {
+                let mut last = GET_CURRENT_PULL_LAST_SUMMARY
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                let changed = last.as_deref() != Some(summary.as_str());
+                if changed {
+                    *last = Some(summary.clone());
+                }
+                changed
+            };
+            (changed, summary)
+        },
+        None => (call % 20 == 0, deep_link_log::summarize_url("")),
+    };
+    if should_log {
+        emit_get_current_pull_log(&format!("[deep-link] get_current pull: {description}"));
+    }
+}
+
+fn emit_get_current_pull_log(line: &str) {
+    #[cfg(target_os = "android")]
+    crate::android_context::logcat_info(line);
+    #[cfg(not(target_os = "android"))]
+    tracing::info!("{line}");
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
