@@ -66,6 +66,34 @@ function checkScenarios(input: StaticCheckInput): CoverageIssue[] {
     }));
 }
 
+/**
+ * Whether an inventory pattern and an exam-model key can name the same
+ * screen (uwuwu#2863): an exact name against an exact key is equality
+ * only; prefix compatibility applies only when a trailing `*` stands on
+ * at least one side. A bare `*` matches nothing, as in `matchesScreen`.
+ * The runtime examiner keeps its own direction (wildcard key against an
+ * exact screen name in `findScreenExam`) — this is the catalog gate only.
+ */
+function patternsIntersect(pattern: string, key: string): boolean {
+  if (pattern === "*" || key === "*") return false;
+  const patternWild = pattern.endsWith("*");
+  const keyWild = key.endsWith("*");
+  if (!patternWild && !keyWild) return pattern === key;
+  const patternPrefix = patternWild ? pattern.slice(0, -1) : pattern;
+  const keyPrefix = keyWild ? key.slice(0, -1) : key;
+  if (patternWild && keyWild) {
+    return (
+      patternPrefix.startsWith(keyPrefix) || keyPrefix.startsWith(patternPrefix)
+    );
+  }
+  // One exact name against one wildcard: the sets meet only when the
+  // exact name itself falls under the wildcard's prefix — a bare prefix
+  // of that prefix names no screen the wildcard covers.
+  return patternWild
+    ? key.startsWith(patternPrefix)
+    : pattern.startsWith(keyPrefix);
+}
+
 function hasOwnExam(
   examKeys: readonly string[],
   scenario: string,
@@ -75,7 +103,7 @@ function hasOwnExam(
     .filter((key) => key.startsWith(`${scenario}:`))
     .map((key) => key.slice(scenario.length + 1));
   return screens.some((pattern) =>
-    keys.some((key) => matchesScreen(pattern, key)),
+    keys.some((key) => patternsIntersect(pattern, key)),
   );
 }
 

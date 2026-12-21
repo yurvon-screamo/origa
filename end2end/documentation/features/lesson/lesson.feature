@@ -120,22 +120,22 @@
   @variation-lesson-review-body-example
   Сценарий: Тело повторения урока (due-профиль)
     Допустим пользователь открыл экран /lesson
-    Тогда пользователь видит: review-body-example-* (размеры: desktop, mobile).
+    Тогда пользователь видит: review-body-example-5 (размеры: desktop, mobile).
 
   @variation-lesson-review-body-quiz
   Сценарий: Тело повторения урока (due-профиль)
     Допустим пользователь открыл экран /lesson
-    Тогда пользователь видит: review-body-quiz-* (размеры: desktop, mobile).
+    Тогда пользователь видит: review-body-quiz-8 (размеры: desktop, mobile).
 
   @variation-lesson-review-body-normal
   Сценарий: Тело повторения урока (due-профиль)
     Допустим пользователь открыл экран /lesson
-    Тогда пользователь видит: review-body-normal-* (размеры: desktop, mobile).
+    Тогда пользователь видит: review-body-normal-7 (размеры: desktop, mobile).
 
   @variation-lesson-review-body-yesno
   Сценарий: Тело повторения урока (due-профиль)
     Допустим пользователь открыл экран /lesson
-    Тогда пользователь видит: review-body-yesno-* (размеры: desktop, mobile).
+    Тогда пользователь видит: review-body-yesno-1 (размеры: desktop, mobile).
 
   @variation-lesson-review-body-audio-recall
   Сценарий: Урок: аудио-вспоминание

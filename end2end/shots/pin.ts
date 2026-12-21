@@ -125,6 +125,46 @@ export function expectPinnedGoals(
 }
 
 /**
+ * The kinds a first-frame walk frames (uwuwu#2863): the scenario's goals
+ * plus the ordered kind. `null` (flag off) frames every QUESTION_SHOTS
+ * card, as before.
+ */
+export function firstFrameKinds(
+  goals: ReadonlySet<string>,
+  orderedKind: LessonKind,
+  enabled: boolean,
+): Set<string> | null {
+  return enabled ? new Set<string>([...goals, orderedKind]) : null;
+}
+
+/**
+ * Whether this card is framed under a first-frame walk: its kind is a
+ * framed kind not yet captured. With no restriction (`null`) every
+ * QUESTION_SHOTS card is framed.
+ */
+export function framesFirstOfKind(
+  frameKinds: ReadonlySet<string> | null,
+  capturedKinds: ReadonlySet<string>,
+  kind: LessonKind,
+): boolean {
+  return (
+    frameKinds === null || (frameKinds.has(kind) && !capturedKinds.has(kind))
+  );
+}
+
+/**
+ * Runs `frame` only when the walk allows this card's frame, else yields
+ * the fallback — the first-frame dispatch of a pinned walk (uwuwu#2863).
+ */
+export async function frameWhenAllowed<T>(
+  allowed: boolean,
+  frame: () => Promise<T>,
+  fallback: T,
+): Promise<T> {
+  return allowed ? await frame() : fallback;
+}
+
+/**
  * The rule of a pinned walk: it goes on until the order and the goals of
  * the scenario are all captured, never past `withinCards`.
  *

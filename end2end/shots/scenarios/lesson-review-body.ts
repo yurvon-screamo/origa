@@ -12,11 +12,16 @@ import { captureReviewBody } from "./review-body.ts";
  * practice in the mix. Which view a card gets is the lesson randomizer's
  * draw, and yesno is rare (~2–5% of the hand cards): a reroll budget could
  * not guarantee the desktop+mobile pair. The hand is pinned instead —
- * `/lesson?seed=` fixes it, the walk goes on until the yesno frame and
- * the normal frame are both in, and a hand that never dealt yesno fails
- * as a drift (no rerolls).
+ * `/lesson?seed=` fixes it, and the walk goes on until the ordered kind
+ * and every goal kind are framed (no rerolls — a miss is a drift).
+ *
+ * The walk frames only the first card of each goal kind and of the
+ * ordered kind (`firstFrameOfKind`, uwuwu#2863): the emitted set is
+ * exactly four names per viewport, and the inventory states name them
+ * exactly — a proof round then covers every tracked frame by
+ * construction, instead of a wildcard claim over cards past the stop.
  */
-const PIN_GOALS: ReadonlySet<string> = new Set(["normal"]);
+const PIN_GOALS: ReadonlySet<string> = new Set(["normal", "quiz", "example"]);
 
 export const lessonReviewBodyScenario: ShotScenario = {
   ...descriptors["lesson-review-body"],
@@ -38,6 +43,7 @@ export const lessonReviewBodyScenario: ShotScenario = {
       scenarioId: "lesson-review-body",
       expect: requiredExpect(pin, "lesson-review-body"),
       goals: PIN_GOALS,
+      firstFrameOfKind: true,
     });
   },
 };
