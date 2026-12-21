@@ -2407,26 +2407,7 @@ export const states: InventoryState[] = [
     "viewportsReason": "state proof runs on desktop; mobile popup layout is covered by variation:token-popup",
     "status": "covered",
     "feature": "words",
-    "published": [
-      {
-        "frame": "token-popup-add--token-popup-add-after--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2456-final/token-popup-add--token-popup-add-after--desktop-7ab6fa64.png",
-        "uploadedSha256": "7ab6fa649c282108d26fb36a0d3f2eb25876b593db516c0b021a83fe4610d446",
-        "uploadedAt": "2026-12-14T00:17:20.679Z"
-      },
-      {
-        "frame": "token-popup-add--token-popup-add-hidden--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2456-final/token-popup-add--token-popup-add-hidden--desktop-583b778c.png",
-        "uploadedSha256": "583b778c83770457a1fcc79b7f238c4c7b3403331de4e4f5b1a654644c9ea941",
-        "uploadedAt": "2026-12-14T00:17:19.121Z"
-      },
-      {
-        "frame": "token-popup-add--token-popup-add-visible--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2456-final/token-popup-add--token-popup-add-visible--desktop-c57709dd.png",
-        "uploadedSha256": "c57709dd384fdd8987f63227710b6e52d971c2ca975e31ec1c4bfa13b6350114",
-        "uploadedAt": "2026-12-14T00:17:19.814Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "variation:phrase-dash",
@@ -3250,23 +3231,7 @@ export const states: InventoryState[] = [
 export const publishedByFrame: Record<
   string,
   { url: string; uploadedSha256: string; uploadedAt: string }
-> = {
-  "token-popup-add--token-popup-add-after--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2456-final/token-popup-add--token-popup-add-after--desktop-7ab6fa64.png",
-    "uploadedSha256": "7ab6fa649c282108d26fb36a0d3f2eb25876b593db516c0b021a83fe4610d446",
-    "uploadedAt": "2026-12-14T00:17:20.679Z"
-  },
-  "token-popup-add--token-popup-add-hidden--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2456-final/token-popup-add--token-popup-add-hidden--desktop-583b778c.png",
-    "uploadedSha256": "583b778c83770457a1fcc79b7f238c4c7b3403331de4e4f5b1a654644c9ea941",
-    "uploadedAt": "2026-12-14T00:17:19.121Z"
-  },
-  "token-popup-add--token-popup-add-visible--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2456-final/token-popup-add--token-popup-add-visible--desktop-c57709dd.png",
-    "uploadedSha256": "c57709dd384fdd8987f63227710b6e52d971c2ca975e31ec1c4bfa13b6350114",
-    "uploadedAt": "2026-12-14T00:17:19.814Z"
-  }
-};
+> = {};
 
 /** Scenario id -> documentation feature folder. */
 export const scenarioFeatures: Record<string, string> = {
