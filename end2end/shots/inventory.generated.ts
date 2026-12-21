@@ -362,7 +362,7 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
         "kind": "yesno",
         "withinCards": 8
       },
-      "note": "seed 11 deals yesno on card 1 and all four framed kinds (yesno, example, normal, quiz) within 8 cards on desktop and mobile (measured, uwuwu#2863); the walk frames the first card of each kind only"
+      "note": "seed 11 deals yesno on card 1 and all four framed kinds (yesno, example, normal, quiz) within 8 cards on desktop and mobile (measured, uwuwu#2863); the walk frames the first card of each kind only; quiz-8 and example-5 card content is not seed-stable between captures — changed verdicts on them are capture noise, not UI drift (review round 3)"
     }
   },
   "lesson-unification": {
