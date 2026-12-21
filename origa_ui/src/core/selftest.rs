@@ -443,28 +443,59 @@ mod tests {
             .split_once("#[cfg(test)]\nmod tests")
             .map(|(head, _)| head)
             .expect("production part of selftest.rs must be extractable");
+        // Every stage must be emitted through `info!(` itself — a bare
+        // prefix anywhere (a string literal, a comment, a `trace!` call)
+        // does not satisfy the contract: the release subscriber drops
+        // TRACE/DEBUG exactly like the stages this pin exists to keep
+        // visible in CI (code-review mutant probe, uwuwu#2869 round 2).
         assert!(
-            !production.contains("debug!"),
-            "selftest production code must not log through debug! — the release \
-             subscriber drops DEBUG, so the stage would be invisible in CI"
+            !production.contains("debug!") && !production.contains("trace!"),
+            "selftest production code must not log through debug!/trace! — the release \
+             subscriber drops them, so the stage would be invisible in CI"
         );
         for stage in [
-            "[selftest-diag] mounted",
-            "[selftest-diag] pull heartbeat",
-            "[selftest-diag] pull matched",
-            "[selftest-diag] pull exhausted",
-            "[selftest-diag] route",
-            "[selftest-diag] ocr probe",
-            "[selftest-diag] jni probe",
-            "[selftest-diag] reporting marker",
+            "mounted",
+            "pull heartbeat",
+            "pull matched",
+            "pull exhausted",
+            "route",
+            "ocr probe",
+            "jni probe",
+            "reporting marker",
         ] {
+            let needle = format!("info!(\"[selftest-diag] {stage}");
             assert!(
-                production.contains(stage),
-                "missing diag stage `{stage}` in selftest.rs production code"
+                production.contains(&needle),
+                "diag stage `{stage}` must be emitted via `{needle}…` — \
+                 an info!-level line, not a bare prefix or a lower level"
             );
         }
-        // Raw URLs must never reach a diag line (oauth/shortcut URLs carry
-        // secrets in the query) — classification only.
+        // No diag line may interpolate the raw marker text or the raw URL
+        // (code-review High/Low, uwuwu#2869 round 2): the marker carries
+        // the grep-able `[selftest] ocr ok` literal the smoke script
+        // accepts, so echoing it into the console channel would satisfy
+        // the marker grep with the bridge dead; the URL carries oauth
+        // secrets in the query. Classification (pull_class / kind+outcome)
+        // only — checked mechanically on every `info!(` statement.
+        let mut statements = 0;
+        let mut rest = production;
+        while let Some((_, tail)) = rest.split_once("info!(") {
+            let end = tail.find(");").expect("info! statement must be terminated");
+            let statement = &tail[..end];
+            statements += 1;
+            for forbidden in ["{marker}", "{url}"] {
+                assert!(
+                    !statement.contains(forbidden),
+                    "diag line interpolates `{forbidden}` — marker literals and raw \
+                     URLs must never reach the console channel; statement: {statement}"
+                );
+            }
+            rest = &tail[end..];
+        }
+        assert!(
+            statements >= 8,
+            "expected at least the eight stage diag lines, found {statements}"
+        );
         assert!(
             production.contains("pull_class"),
             "pull diagnostics must classify via pull_class, never the raw URL"
@@ -489,6 +520,23 @@ mod tests {
         assert!(
             production.contains("JNI_PROBE_TIMEOUT") && production.contains("from_secs(20)"),
             "the JNI probe timeout must be named and pinned to 20 s"
+        );
+        // The mechanism itself, not just its names (code-review mutant
+        // probe, uwuwu#2869 round 2): deleting the `Promise::race` call
+        // must turn this pin red.
+        assert!(
+            production.contains(
+                "js_sys::Promise::race(&js_sys::Array::of2(&promise, &make_jni_timeout_promise()))"
+            ),
+            "the JNI probe promise must be raced against the timeout promise"
+        );
+        assert!(
+            production.contains("settled.as_string().as_deref() == Some(JNI_TIMEOUT_SENTINEL)"),
+            "timeout expiry must be detected via the sentinel comparison"
+        );
+        assert!(
+            production.contains("jni probe timed out after"),
+            "timeout expiry must surface as a named failure, not silence"
         );
     }
 
@@ -721,7 +769,7 @@ mod host_tests {
         // purpose — a rewrite of either line must update this pin too.
         let smoke = include_str!("../../../tauri/scripts/android_smoke.sh");
         assert!(
-            smoke.contains(r#"grep '\[selftest\] ocr'"#),
+            smoke.contains(r#"grep -E 'origa *: \[selftest\] ocr'"#),
             "verbatim pin: the smoke script's grep line changed; re-check the marker contract and update this pin"
         );
         assert!(
@@ -738,7 +786,7 @@ mod host_tests {
     fn jni_marker_matches_the_smoke_script_contract() {
         let smoke = include_str!("../../../tauri/scripts/android_smoke.sh");
         assert!(
-            smoke.contains(r#"grep '\[selftest\] jni'"#),
+            smoke.contains(r#"grep -E 'origa *: \[selftest\] jni'"#),
             "verbatim pin: the smoke script's jni grep line changed; re-check the marker contract and update this pin"
         );
         assert!(
