@@ -389,10 +389,32 @@ fn make_jni_timeout_promise() -> js_sys::Promise {
 /// "missing required key message", and the marker never reaches logcat.
 /// Same convention as every other call site (`read_share_file`,
 /// `pick_and_read_file`): named keys on a `js_sys::Object`.
+/// Classifies a formed marker for the console diag line. The marker text
+/// itself must never reach the console channel (code-review High,
+/// uwuwu#2869 round 2): it carries the grep-able `[selftest] ocr ok`
+/// literal the smoke script accepts, so echoing it would satisfy the
+/// marker grep even with the IPC bridge dead — a false green. Kind and
+/// outcome suffice to prove the marker was formed.
+fn marker_kind_outcome(marker: &str) -> (&'static str, &'static str) {
+    if marker.starts_with("[selftest] ocr ok") {
+        ("ocr", "ok")
+    } else if marker.starts_with("[selftest] ocr failed") {
+        ("ocr", "failed")
+    } else if marker.starts_with("[selftest] jni ok") {
+        ("jni", "ok")
+    } else if marker.starts_with("[selftest] jni failed") {
+        ("jni", "failed")
+    } else {
+        ("unknown", "unknown")
+    }
+}
+
 fn report(marker: &str) {
-    // INFO on purpose (uwuwu#2869): the console line proves the marker
-    // text was formed even when the IPC bridge below is the dead stage.
-    info!("[selftest-diag] reporting marker: {marker}");
+    // INFO on purpose (uwuwu#2869): the console line proves a marker was
+    // formed even when the IPC bridge below is the dead stage — kind and
+    // outcome only, never the marker text (see `marker_kind_outcome`).
+    let (kind, outcome) = marker_kind_outcome(marker);
+    info!("[selftest-diag] reporting marker kind={kind} outcome={outcome}");
     let args = js_sys::Object::new();
     if js_sys::Reflect::set(
         &args,
@@ -401,12 +423,14 @@ fn report(marker: &str) {
     )
     .is_err()
     {
-        info!("[selftest-diag] reporting marker dropped, failed to build args: {marker}");
+        info!(
+            "[selftest-diag] reporting marker kind={kind} outcome={outcome} dropped, failed to build args"
+        );
         return;
     }
     leptos::task::spawn_local(async move {
         if let Err(e) = invoke_with_args(CMD_SELFTEST_MARKER, &args.into()).await {
-            info!("[selftest-diag] marker invoke failed: {e}");
+            info!("[selftest-diag] marker invoke failed kind={kind}: {e}");
         }
     });
 }
@@ -453,6 +477,10 @@ mod tests {
             "selftest production code must not log through debug!/trace! — the release \
              subscriber drops them, so the stage would be invisible in CI"
         );
+        // Whitespace-squashed copy: `cargo fmt` may put the format literal
+        // on the line after `info!(`, which must not matter — what matters
+        // is that the macro in front of the stage prefix is `info!`.
+        let squashed: String = production.chars().filter(|c| !c.is_whitespace()).collect();
         for stage in [
             "mounted",
             "pull heartbeat",
@@ -463,11 +491,14 @@ mod tests {
             "jni probe",
             "reporting marker",
         ] {
-            let needle = format!("info!(\"[selftest-diag] {stage}");
+            let needle: String = format!("info!(\"[selftest-diag] {stage}")
+                .chars()
+                .filter(|c| !c.is_whitespace())
+                .collect();
             assert!(
-                production.contains(&needle),
-                "diag stage `{stage}` must be emitted via `{needle}…` — \
-                 an info!-level line, not a bare prefix or a lower level"
+                squashed.contains(&needle),
+                "diag stage `{stage}` must be emitted via an info!-level line, \
+                 not a bare prefix or a lower level"
             );
         }
         // No diag line may interpolate the raw marker text or the raw URL
