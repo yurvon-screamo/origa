@@ -2850,62 +2850,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "lesson",
-    "published": [
-      {
-        "frame": "lesson-review-body--review-body-quiz-1--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-1--desktop-dafb8130.png",
-        "uploadedSha256": "dafb8130e55c09bd3a238b130b04e07cccde472cd4929c84ed12d42271ef28f7",
-        "uploadedAt": "2026-12-01T17:39:21.171Z"
-      },
-      {
-        "frame": "lesson-review-body--review-body-quiz-13--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-13--mobile-c6fa5794.png",
-        "uploadedSha256": "c6fa57949b3104997d3ad4e3646bb45c28ef1f3246e0322f79fc92f2e042cc18",
-        "uploadedAt": "2026-12-01T10:58:35.584Z"
-      },
-      {
-        "frame": "lesson-review-body--review-body-quiz-14--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-14--mobile-0d3c3a83.png",
-        "uploadedSha256": "0d3c3a838704f8196f3504c04b310884abfd5f43b03d92b7323082a8ba1ccb4d",
-        "uploadedAt": "2026-12-01T10:58:36.438Z"
-      },
-      {
-        "frame": "lesson-review-body--review-body-quiz-18--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-18--mobile-b322065b.png",
-        "uploadedSha256": "b322065b3e7d266ef01674c5f70b0b8a4828c91dbdd56eb82d9e7773f41d7557",
-        "uploadedAt": "2026-12-01T10:58:39.794Z"
-      },
-      {
-        "frame": "lesson-review-body--review-body-quiz-2--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-2--desktop-7b0f67e6.png",
-        "uploadedSha256": "7b0f67e684e2b02a35229759fcea7834d7276099dcf70ab6c7ced96f5210d227",
-        "uploadedAt": "2026-12-01T17:39:21.943Z"
-      },
-      {
-        "frame": "lesson-review-body--review-body-quiz-4--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-4--mobile-d5b9ca9a.png",
-        "uploadedSha256": "d5b9ca9af07a890c195d50dde85b74442c8a7217f4a6f8babdad5048e3641085",
-        "uploadedAt": "2026-12-01T10:58:27.806Z"
-      },
-      {
-        "frame": "lesson-review-body--review-body-quiz-6--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-6--mobile-7a6e9a82.png",
-        "uploadedSha256": "7a6e9a8233e0ca339d246f4fa624bddef529f9ef04467497349a9fe7312f4ea8",
-        "uploadedAt": "2026-12-01T10:58:29.620Z"
-      },
-      {
-        "frame": "lesson-review-body--review-body-quiz-8--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-8--mobile-c8c29e78.png",
-        "uploadedSha256": "c8c29e78d2a8d1b40a853e3beea7ff20eea568b2aa9a8827e7fe8fe4487f3a81",
-        "uploadedAt": "2026-12-01T10:58:31.228Z"
-      },
-      {
-        "frame": "lesson-review-body--review-body-quiz-9--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-9--mobile-899ff372.png",
-        "uploadedSha256": "899ff3724d917012d0e8c11182a7b7dadf95592cc66df9aa102786b3a4415b7b",
-        "uploadedAt": "2026-12-01T10:58:31.986Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "variation:lesson-review-body-normal",
@@ -2922,50 +2867,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "lesson",
-    "published": [
-      {
-        "frame": "lesson-review-body--review-body-normal-1--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-1--mobile-1c565f99.png",
-        "uploadedSha256": "1c565f995331a4319c2b7371fed15e52516b378869a4054ea00092aa0a1bff95",
-        "uploadedAt": "2026-12-01T17:39:23.598Z"
-      },
-      {
-        "frame": "lesson-review-body--review-body-normal-10--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-10--mobile-ae05d48a.png",
-        "uploadedSha256": "ae05d48ade5082d747bdf2d06cf31ad5b9974652f8bb89aea6bf3706998e1cae",
-        "uploadedAt": "2026-12-01T10:58:32.784Z"
-      },
-      {
-        "frame": "lesson-review-body--review-body-normal-11--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-11--mobile-47fd16b7.png",
-        "uploadedSha256": "47fd16b717c3e9970c384ddaacfd433d56949a5e5291224ba56d357f81bcfc36",
-        "uploadedAt": "2026-12-01T10:58:33.931Z"
-      },
-      {
-        "frame": "lesson-review-body--review-body-normal-12--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-12--mobile-86752960.png",
-        "uploadedSha256": "86752960c9c310f02d66cb6b97756ab9cd4b97152722b70e36421987b6966243",
-        "uploadedAt": "2026-12-01T10:58:34.780Z"
-      },
-      {
-        "frame": "lesson-review-body--review-body-normal-17--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-17--mobile-310d9c1c.png",
-        "uploadedSha256": "310d9c1c6e069540ff1932a177df7eaa2e2859d0b9d08f445b9cac02ddc9d00f",
-        "uploadedAt": "2026-12-01T10:58:39.075Z"
-      },
-      {
-        "frame": "lesson-review-body--review-body-normal-20--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-20--mobile-cdfb1bc5.png",
-        "uploadedSha256": "cdfb1bc5cbcce924daf4222d79f9bec8a52108ecd9f6725c3d972fc73c14e021",
-        "uploadedAt": "2026-12-01T10:58:40.470Z"
-      },
-      {
-        "frame": "lesson-review-body--review-body-normal-7--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-7--mobile-876e4378.png",
-        "uploadedSha256": "876e43781c58b99c309e7ba2a7209c5ef8baca0dcd34ea857b5ecd22658a24c3",
-        "uploadedAt": "2026-12-01T10:58:30.449Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "variation:lesson-review-body-yesno",
@@ -3363,86 +3265,6 @@ export const publishedByFrame: Record<
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/task-2456-final/token-popup-add--token-popup-add-visible--desktop-c57709dd.png",
     "uploadedSha256": "c57709dd384fdd8987f63227710b6e52d971c2ca975e31ec1c4bfa13b6350114",
     "uploadedAt": "2026-12-14T00:17:19.814Z"
-  },
-  "lesson-review-body--review-body-quiz-1--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-1--desktop-dafb8130.png",
-    "uploadedSha256": "dafb8130e55c09bd3a238b130b04e07cccde472cd4929c84ed12d42271ef28f7",
-    "uploadedAt": "2026-12-01T17:39:21.171Z"
-  },
-  "lesson-review-body--review-body-quiz-13--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-13--mobile-c6fa5794.png",
-    "uploadedSha256": "c6fa57949b3104997d3ad4e3646bb45c28ef1f3246e0322f79fc92f2e042cc18",
-    "uploadedAt": "2026-12-01T10:58:35.584Z"
-  },
-  "lesson-review-body--review-body-quiz-14--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-14--mobile-0d3c3a83.png",
-    "uploadedSha256": "0d3c3a838704f8196f3504c04b310884abfd5f43b03d92b7323082a8ba1ccb4d",
-    "uploadedAt": "2026-12-01T10:58:36.438Z"
-  },
-  "lesson-review-body--review-body-quiz-18--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-18--mobile-b322065b.png",
-    "uploadedSha256": "b322065b3e7d266ef01674c5f70b0b8a4828c91dbdd56eb82d9e7773f41d7557",
-    "uploadedAt": "2026-12-01T10:58:39.794Z"
-  },
-  "lesson-review-body--review-body-quiz-2--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-2--desktop-7b0f67e6.png",
-    "uploadedSha256": "7b0f67e684e2b02a35229759fcea7834d7276099dcf70ab6c7ced96f5210d227",
-    "uploadedAt": "2026-12-01T17:39:21.943Z"
-  },
-  "lesson-review-body--review-body-quiz-4--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-4--mobile-d5b9ca9a.png",
-    "uploadedSha256": "d5b9ca9af07a890c195d50dde85b74442c8a7217f4a6f8babdad5048e3641085",
-    "uploadedAt": "2026-12-01T10:58:27.806Z"
-  },
-  "lesson-review-body--review-body-quiz-6--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-6--mobile-7a6e9a82.png",
-    "uploadedSha256": "7a6e9a8233e0ca339d246f4fa624bddef529f9ef04467497349a9fe7312f4ea8",
-    "uploadedAt": "2026-12-01T10:58:29.620Z"
-  },
-  "lesson-review-body--review-body-quiz-8--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-8--mobile-c8c29e78.png",
-    "uploadedSha256": "c8c29e78d2a8d1b40a853e3beea7ff20eea568b2aa9a8827e7fe8fe4487f3a81",
-    "uploadedAt": "2026-12-01T10:58:31.228Z"
-  },
-  "lesson-review-body--review-body-quiz-9--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-quiz-9--mobile-899ff372.png",
-    "uploadedSha256": "899ff3724d917012d0e8c11182a7b7dadf95592cc66df9aa102786b3a4415b7b",
-    "uploadedAt": "2026-12-01T10:58:31.986Z"
-  },
-  "lesson-review-body--review-body-normal-1--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-1--mobile-1c565f99.png",
-    "uploadedSha256": "1c565f995331a4319c2b7371fed15e52516b378869a4054ea00092aa0a1bff95",
-    "uploadedAt": "2026-12-01T17:39:23.598Z"
-  },
-  "lesson-review-body--review-body-normal-10--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-10--mobile-ae05d48a.png",
-    "uploadedSha256": "ae05d48ade5082d747bdf2d06cf31ad5b9974652f8bb89aea6bf3706998e1cae",
-    "uploadedAt": "2026-12-01T10:58:32.784Z"
-  },
-  "lesson-review-body--review-body-normal-11--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-11--mobile-47fd16b7.png",
-    "uploadedSha256": "47fd16b717c3e9970c384ddaacfd433d56949a5e5291224ba56d357f81bcfc36",
-    "uploadedAt": "2026-12-01T10:58:33.931Z"
-  },
-  "lesson-review-body--review-body-normal-12--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-12--mobile-86752960.png",
-    "uploadedSha256": "86752960c9c310f02d66cb6b97756ab9cd4b97152722b70e36421987b6966243",
-    "uploadedAt": "2026-12-01T10:58:34.780Z"
-  },
-  "lesson-review-body--review-body-normal-17--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-17--mobile-310d9c1c.png",
-    "uploadedSha256": "310d9c1c6e069540ff1932a177df7eaa2e2859d0b9d08f445b9cac02ddc9d00f",
-    "uploadedAt": "2026-12-01T10:58:39.075Z"
-  },
-  "lesson-review-body--review-body-normal-20--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-20--mobile-cdfb1bc5.png",
-    "uploadedSha256": "cdfb1bc5cbcce924daf4222d79f9bec8a52108ecd9f6725c3d972fc73c14e021",
-    "uploadedAt": "2026-12-01T10:58:40.470Z"
-  },
-  "lesson-review-body--review-body-normal-7--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/uwuwu-1768/lesson-review-body--review-body-normal-7--mobile-876e4378.png",
-    "uploadedSha256": "876e43781c58b99c309e7ba2a7209c5ef8baca0dcd34ea857b5ecd22658a24c3",
-    "uploadedAt": "2026-12-01T10:58:30.449Z"
   }
 };
 
