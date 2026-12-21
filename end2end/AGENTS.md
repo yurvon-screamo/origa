@@ -373,10 +373,12 @@ the same env pair the webServer injects.
 **win32 manual check (origa#2632).** The driver is spawned as node
 running the Playwright JS entry (`playwrightDriverCommand` in
 `shots/driver-watch.ts`), never as a direct `.bin/playwright.cmd`
-spawn — Node ≥ 22.18 refuses the latter with a synchronous `EINVAL`
-on win32 (live-proven), so capture never started there. Two live
-tests in `shots/driver-watch.test.ts` carry the proof on a Windows
-machine, skipped with a reason elsewhere:
+spawn — Node with the CVE-2024-27980 guard (18.20.2 / 20.12.2 /
+21.7.3 / 22.0.0 and later) refuses the latter with a synchronous
+`EINVAL` on win32, so capture never started there. Two live
+tests in `shots/driver-watch.test.ts` are the win32 check: live on a
+Windows machine, skipped there with a reason on every other
+platform:
 `win32 live: budget expiry kills the whole prod-form tree` and
 `win32 live: forwarded SIGINT kills the whole prod-form tree to 130`.
 Run them with `node --test shots/driver-watch.test.ts` in `end2end/`,
