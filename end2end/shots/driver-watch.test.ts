@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createConnection, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
@@ -299,7 +300,17 @@ test("a forwarded SIGINT escalates past an ignoring driver to 130", async () => 
 
   assert.equal(result.signal, "SIGINT");
   assert.equal(result.code, 130);
-  assert.equal(child.exitCode ?? child.signalCode, "SIGKILL");
+  if (process.platform === "win32") {
+    // signalCode is never set on win32: the platform fact is a dead
+    // pid, not a signal name (uwuwu#2632 slice 3).
+    assert.ok(child.pid !== undefined);
+    assert.throws(
+      () => process.kill(child.pid as number, 0),
+      `driver pid ${child.pid} survived the escalation`,
+    );
+  } else {
+    assert.equal(child.exitCode ?? child.signalCode, "SIGKILL");
+  }
 });
 
 test("a spawn failure settles the watch instead of crashing", async () => {
@@ -325,3 +336,235 @@ test("a spawn failure settles the watch instead of crashing", async () => {
 test("killDriverTree on a dead pid stays silent", () => {
   assert.doesNotThrow(() => killDriverTree(2_147_483_000, "SIGTERM", false));
 });
+
+// --- Live win32 tree-kill proof (uwuwu#2632, slice 3) ---
+//
+// The two tests below run only on win32, where the prod kill path is
+// `taskkill /PID … /T` instead of the POSIX process group. They repeat
+// the production spawn form (node + script file, `detached: false` on
+// win32, stdio as in `scripts/shots.ts:runDriver`) around a two-node
+// tree: a driver that spawns a grandchild holding a port, beating a
+// heartbeat file and recording its pid. The boundary is named in
+// end2end/AGENTS.md: this proves the watch kills a synthetic tree,
+// not the real Playwright tree (webServer + browser).
+
+interface Win32TreePaths {
+  dir: string;
+  driverFile: string;
+  beatFile: string;
+  pidFile: string;
+  portFile: string;
+}
+
+const WIN32_GRANDCHILD = [
+  'const fs = require("node:fs");',
+  'const net = require("node:net");',
+  'process.on("SIGTERM", () => {});',
+  "const [beatFile, pidFile, portFile] = process.argv.slice(2);",
+  "fs.writeFileSync(pidFile, String(process.pid));",
+  "const server = net.createServer(() => {});",
+  'server.listen(0, "127.0.0.1", () => {',
+  "  fs.writeFileSync(portFile, String(server.address().port));",
+  "});",
+  "setInterval(() => {",
+  "  fs.writeFileSync(beatFile + '.tmp', process.pid + ':' + Date.now());",
+  "  fs.renameSync(beatFile + '.tmp', beatFile);",
+  "}, 50);",
+].join("\n");
+
+const WIN32_DRIVER = [
+  'const { spawn } = require("node:child_process");',
+  // Ignoring SIGINT is the case the escalation exists for: the polite
+  // forward alone must not be the thing that stops this driver.
+  'process.on("SIGINT", () => {});',
+  "const [grandchildFile, beatFile, pidFile, portFile] = process.argv.slice(2);",
+  "spawn(process.execPath, [grandchildFile, beatFile, pidFile, portFile], { stdio: \"ignore\" });",
+  'process.stdout.write("ready\\n");',
+  "setInterval(() => {}, 1000);",
+].join("\n");
+
+function makeWin32Tree(): Win32TreePaths {
+  const dir = mkdtempSync(join(tmpdir(), "driver-watch-win32-"));
+  const driverFile = join(dir, "driver.js");
+  const grandchildFile = join(dir, "grandchild.js");
+  writeFileSync(driverFile, WIN32_DRIVER);
+  writeFileSync(grandchildFile, WIN32_GRANDCHILD);
+  return {
+    dir,
+    driverFile,
+    beatFile: join(dir, "beat.txt"),
+    pidFile: join(dir, "grandchild.pid"),
+    portFile: join(dir, "grandchild.port"),
+  };
+}
+
+/** Spawns the fixture tree with the production spawn options. */
+function spawnProdFormTree(paths: Win32TreePaths): ChildProcess {
+  const grandchildFile = join(paths.dir, "grandchild.js");
+  return spawn(
+    process.execPath,
+    [paths.driverFile, grandchildFile, paths.beatFile, paths.pidFile, paths.portFile],
+    {
+      stdio: ["inherit", "pipe", "pipe"],
+      detached: process.platform !== "win32",
+    },
+  );
+}
+
+async function waitForTreeReady(paths: Win32TreePaths): Promise<void> {
+  const deadline = Date.now() + 15_000;
+  while (!existsSync(paths.beatFile) || !existsSync(paths.portFile)) {
+    assert.ok(Date.now() < deadline, "grandchild never became ready");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+function portAccepts(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = createConnection({ host: "127.0.0.1", port });
+    const done = (ready: boolean): void => {
+      socket.destroy();
+      resolve(ready);
+    };
+    const timer = setTimeout(() => done(false), 2_000);
+    socket.once("connect", () => {
+      clearTimeout(timer);
+      done(true);
+    });
+    socket.once("error", () => {
+      clearTimeout(timer);
+      done(false);
+    });
+  });
+}
+
+/**
+ * The tree-kill verdict, all three legs: the grandchild pid is gone,
+ * its heartbeat stopped moving, and its port refuses connections and
+ * can be rebound. Polling, not a fixed sleep: `taskkill` is
+ * fire-and-forget on win32, so death lands asynchronously after the
+ * watch resolves.
+ */
+async function assertWin32TreeDead(paths: Win32TreePaths): Promise<void> {
+  const grandchildPid = Number(readFileSync(paths.pidFile, "utf-8"));
+  assert.ok(Number.isInteger(grandchildPid) && grandchildPid > 0);
+  const deathDeadline = Date.now() + 5_000;
+  for (;;) {
+    let alive = true;
+    try {
+      process.kill(grandchildPid, 0);
+    } catch {
+      alive = false;
+    }
+    if (!alive) break;
+    assert.ok(
+      Date.now() < deathDeadline,
+      `grandchild ${grandchildPid} survived the tree kill`,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+
+  const stamped = readFileSync(paths.beatFile, "utf-8");
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  assert.equal(
+    readFileSync(paths.beatFile, "utf-8"),
+    stamped,
+    "heartbeat kept moving after the tree kill",
+  );
+
+  const port = Number(readFileSync(paths.portFile, "utf-8"));
+  assert.equal(await portAccepts(port), false, `port ${port} still accepts`);
+  await new Promise<void>((resolve, reject) => {
+    const probe = createServer();
+    probe.once("error", reject);
+    probe.listen(port, "127.0.0.1", () => {
+      probe.close(() => resolve());
+    });
+  });
+}
+
+/** Backstop cleanup of this test's own fixtures only, by recorded pid. */
+function cleanupWin32Tree(paths: Win32TreePaths, child: ChildProcess): void {
+  try {
+    process.kill(Number(readFileSync(paths.pidFile, "utf-8")), "SIGKILL");
+  } catch {
+    // Already gone (the expected path) or never recorded.
+  }
+  if (child.pid !== undefined) {
+    try {
+      process.kill(child.pid, "SIGKILL");
+    } catch {
+      // The tree is already gone.
+    }
+  }
+  rmSync(paths.dir, { recursive: true, force: true });
+}
+
+test(
+  "win32 live: budget expiry kills the whole prod-form tree",
+  { skip: process.platform !== "win32" },
+  async () => {
+    const paths = makeWin32Tree();
+    const out = collect();
+    const err = collect();
+    const child = spawnProdFormTree(paths);
+    try {
+      await waitForTreeReady(paths);
+      const result = await watchDriver(child, {
+        timeoutMs: 500,
+        initialStage: STAGE_DRIVER,
+        probePort: async () => false,
+        tickMs: 30,
+        killGraceMs: 1_500,
+        stdout: out.stream,
+        stderr: err.stream,
+      });
+
+      assert.equal(result.timedOut, true);
+      assert.equal(result.code, 1);
+      assert.equal(result.signal, null);
+      assert.match(err.text(), /превысил бюджет/);
+      await assertWin32TreeDead(paths);
+    } finally {
+      cleanupWin32Tree(paths, child);
+    }
+  },
+);
+
+test(
+  "win32 live: forwarded SIGINT kills the whole prod-form tree to 130",
+  { skip: process.platform !== "win32" },
+  async () => {
+    const paths = makeWin32Tree();
+    const out = collect();
+    const err = collect();
+    const emitter = new EventEmitter();
+    const signals: SignalSource = {
+      on: (signal, listener) => emitter.on(signal, listener),
+      removeListener: (signal, listener) =>
+        emitter.removeListener(signal, listener),
+    };
+    const child = spawnProdFormTree(paths);
+    try {
+      await waitForTreeReady(paths);
+      const watched = watchDriver(child, {
+        timeoutMs: 60_000,
+        initialStage: STAGE_DRIVER,
+        probePort: async () => false,
+        tickMs: 30,
+        killGraceMs: 1_500,
+        stdout: out.stream,
+        stderr: err.stream,
+        signals,
+      });
+      emitter.emit("SIGINT");
+      const result = await watched;
+
+      assert.equal(result.signal, "SIGINT");
+      assert.equal(result.code, 130);
+      await assertWin32TreeDead(paths);
+    } finally {
+      cleanupWin32Tree(paths, child);
+    }
+  },
+);
