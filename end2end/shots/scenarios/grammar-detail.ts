@@ -95,6 +95,90 @@ async function tabsSettled(page: Page): Promise<void> {
     .toBe(true);
 }
 
+/** Opens the first grammar rule from the list and waits for the detail. */
+async function openFirstDetail(page: Page): Promise<void> {
+  await page.getByTestId("grammar-card-item").first().click();
+  await expect(page.getByTestId("grammar-detail-container")).toBeVisible({
+    timeout: 30_000,
+  });
+}
+
+function anyRubyText(elements: Element[]): boolean {
+  return elements.some((el) => (el.textContent ?? "").trim().length > 0);
+}
+
+/** Any ruby reading anywhere on the page (dictionary smoke signal). */
+async function anyRubyPresent(page: Page): Promise<boolean> {
+  return page.locator(".furigana-ruby .furigana-rt").evaluateAll(anyRubyText);
+}
+
+/**
+ * Ruby inside the «Примеры» block's own container, in the visible
+ * layout only: on mobile the desktop twin stays mounted but CSS-hidden
+ * (input.css), and a hidden card must not satisfy the marker — the
+ * card's own client rects tell the layouts apart. The card carries no
+ * testid (grammar_detail.rs), so the selector scopes by its section
+ * title; ru-RU is this scenario's locale.
+ */
+async function examplesRubyPresent(page: Page): Promise<boolean> {
+  return page
+    .locator(
+      '.grammar-detail-section-card:has(> .grammar-detail-section-title:text-is("Примеры"))',
+    )
+    .evaluateAll((cards) =>
+      cards.some(
+        (card) =>
+          card.getClientRects().length > 0 &&
+          [...card.querySelectorAll(".furigana-ruby .furigana-rt")].some(
+            (el) => (el.textContent ?? "").trim().length > 0,
+          ),
+      ),
+    );
+}
+
+/**
+ * Warm-up: the furigana dictionary and the precompute view are installed
+ * asynchronously after the profile loads, and MarkdownText renders once
+ * (Memo) — a block rendered before that install stays without ruby until
+ * the detail is reopened (uwuwu#2862: a capture round shipped the
+ * «Примеры» block plain while neighbouring blocks already had readings).
+ * The precompute view's readiness has no DOM signal of its own, so after
+ * the page-wide smoke poll this reopens the detail through SPA
+ * back-navigation (no reload: a reload restarts the same install race)
+ * until the block itself renders ruby. The loud readiness gate before
+ * the practice frames in run() stays the final word — a block that
+ * never readies fails there, never ships plain.
+ */
+async function warmUpExamples(page: Page): Promise<void> {
+  await expect
+    .poll(() => anyRubyPresent(page), { timeout: 120_000 })
+    .toBe(true);
+  await expect(
+    page
+      .locator(
+        '.grammar-detail-section-card:has(> .grammar-detail-section-title:text-is("Примеры"))',
+      )
+      .first(),
+  ).toBeAttached({ timeout: 30_000 });
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    // expect.poll().toBe(true) resolves undefined on success — map both
+    // outcomes to an explicit boolean so the early exit can fire.
+    const ready = await expect
+      .poll(() => examplesRubyPresent(page), { timeout: 10_000 })
+      .toBe(true)
+      .then(
+        () => true,
+        () => false,
+      );
+    if (ready) break;
+    await page.goBack();
+    await expect(page.getByTestId("grammar-card-item").first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await openFirstDetail(page);
+  }
+}
+
 /**
  * A grammar rule detail: overview, the practice session and the delete
  * confirmation. The practice preset seeds a quiz-capable rule plus one
@@ -108,16 +192,27 @@ export const grammarDetailScenario: ShotScenario = {
     await expect(page.getByTestId("grammar-card-item").first()).toBeVisible({
       timeout: 60_000,
     });
-    await page.getByTestId("grammar-card-item").first().click();
-    await expect(page.getByTestId("grammar-detail-container")).toBeVisible({
-      timeout: 30_000,
-    });
+    await openFirstDetail(page);
+    await warmUpExamples(page);
     await expect(page.getByTestId("grammar-detail-breadcrumbs")).toBeVisible({
       timeout: 30_000,
     });
     await sink.shot("grammar-detail-overview", {
       marker: "grammar-detail-breadcrumbs",
     });
+
+    // Positive readiness marker inside the «Примеры» block's own container
+    // (end2end/AGENTS.md, «Screen readiness before a frame»), checked
+    // while the overview is still the active tab: on mobile the practice
+    // tab unmounts the overview, and the CSS-hidden desktop twin must not
+    // satisfy the marker. A page-wide ruby poll is satisfied by the
+    // explanation/tip blocks and cannot see this block shipping plain
+    // (uwuwu#2862). Check the text, not rt visibility (known-kanji rubies
+    // stay visually hidden by design); the card's client rects above
+    // distinguish the visible layout.
+    await expect
+      .poll(() => examplesRubyPresent(page), { timeout: 120_000 })
+      .toBe(true);
 
     const practiceTab = page.getByTestId("grammar-detail-tabs-practice");
     if (await practiceTab.isVisible().catch(() => false)) {
@@ -142,22 +237,6 @@ export const grammarDetailScenario: ShotScenario = {
       timeout: 15_000,
     });
     await framePractice(page, "grammar-practice-progress");
-    // The furigana dictionary is installed asynchronously after the profile
-    // loads. Without this wait the first desktop pass captured the practice
-    // frames before the ruby readings arrived (uwuwu#1936). Check the text,
-    // not visibility: rubies of known kanji stay visually hidden by design,
-    // and the first ruby on the page may sit in an inactive tab.
-    await expect
-      .poll(
-        async () =>
-          page
-            .locator(".furigana-ruby .furigana-rt")
-            .evaluateAll((elements) =>
-              elements.some((el) => (el.textContent ?? "").trim().length > 0),
-            ),
-        { timeout: 120_000 },
-      )
-      .toBe(true);
     await sink.shot("grammar-practice-question", {
       marker: "grammar-practice-progress",
     });
