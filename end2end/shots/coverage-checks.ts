@@ -76,14 +76,22 @@ function checkScenarios(input: StaticCheckInput): CoverageIssue[] {
  */
 function patternsIntersect(pattern: string, key: string): boolean {
   if (pattern === "*" || key === "*") return false;
-  const patternPrefix = pattern.endsWith("*") ? pattern.slice(0, -1) : pattern;
-  const keyPrefix = key.endsWith("*") ? key.slice(0, -1) : key;
-  if (!pattern.endsWith("*") && !key.endsWith("*")) {
-    return pattern === key;
+  const patternWild = pattern.endsWith("*");
+  const keyWild = key.endsWith("*");
+  if (!patternWild && !keyWild) return pattern === key;
+  const patternPrefix = patternWild ? pattern.slice(0, -1) : pattern;
+  const keyPrefix = keyWild ? key.slice(0, -1) : key;
+  if (patternWild && keyWild) {
+    return (
+      patternPrefix.startsWith(keyPrefix) || keyPrefix.startsWith(patternPrefix)
+    );
   }
-  return (
-    patternPrefix.startsWith(keyPrefix) || keyPrefix.startsWith(patternPrefix)
-  );
+  // One exact name against one wildcard: the sets meet only when the
+  // exact name itself falls under the wildcard's prefix — a bare prefix
+  // of that prefix names no screen the wildcard covers.
+  return patternWild
+    ? key.startsWith(patternPrefix)
+    : pattern.startsWith(keyPrefix);
 }
 
 function hasOwnExam(

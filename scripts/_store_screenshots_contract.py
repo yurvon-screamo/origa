@@ -13,10 +13,21 @@ import json
 import posixpath
 import re
 import subprocess
-import tomllib
 from pathlib import Path
 from typing import Final, Iterable
 
+from _store_screenshots_deletion import (
+    FEATURES_RELPATH,
+    INVENTORY_RELPATH,  # noqa: F401 - re-exported for consumers and tests
+    MANIFEST_RELPATH,
+    PROOFS_DIR,
+    STORE_DIR,
+    STORE_README_RELPATH,
+    deletion_issues,
+)
+from _store_screenshots_deletion import (
+    is_proof_path as _is_proof_path,
+)
 from _store_screenshots_git import (
     diff_paths_between,
     git,
@@ -35,9 +46,11 @@ from _store_screenshots_png import (
 from _store_screenshots_proof import read_proof_file
 
 SCHEMA: Final[int] = 1
-STORE_DIR: Final[str] = "docs/store-screenshots"
+# STORE_DIR, MANIFEST_RELPATH, FEATURES_RELPATH, PROOFS_DIR,
+# STORE_README_RELPATH and INVENTORY_RELPATH live in
+# _store_screenshots_deletion (uwuwu#2863 extraction) and are imported
+# above so every existing reference keeps its name.
 CATALOG_RELPATH: Final[str] = f"{STORE_DIR}/catalog.json"
-MANIFEST_RELPATH: Final[str] = f"{STORE_DIR}/manifest.json"
 MANIFEST_DIR: Final[str] = f"{STORE_DIR}/manifest"
 # One fragment per catalog slot (task #2834): the record is the whole file,
 # so two branches touching different slots merge without a shared carrier.
@@ -58,9 +71,6 @@ FRAGMENT_FIELDS: Final[tuple[str, ...]] = (
     "capturedAt",
     "commit",
 )
-FEATURES_RELPATH: Final[str] = "end2end/documentation/features"
-PROOFS_DIR: Final[str] = f"{STORE_DIR}/proofs"
-STORE_README_RELPATH: Final[str] = f"{STORE_DIR}/README.md"
 STORE_ASSETS_RELPATH: Final[str] = "docs/media/store-assets.json"
 
 
@@ -487,10 +497,6 @@ def _master_restamped(root: Path, base: str, verdict: dict, relpath: str) -> boo
     return False
 
 
-def _is_proof_path(path: str) -> bool:
-    return path.startswith(f"{PROOFS_DIR}/") and path.endswith(".json")
-
-
 def _is_carrier_path(path: str) -> bool:
     """A path that holds frame bytes or a manifest fragment, not docs."""
     if path.startswith(f"{PROOFS_DIR}/") or path in (
@@ -505,27 +511,6 @@ def _is_carrier_path(path: str) -> bool:
     )
 
 
-INVENTORY_RELPATH: Final[str] = "end2end/documentation/inventory.toml"
-
-
-def _screen_pattern_matches(pattern: str, screen: str) -> bool:
-    """The documentation contract's matcher (`matchesScreenPattern`)."""
-    return (
-        screen.startswith(pattern[:-1]) if pattern.endswith("*") else pattern == screen
-    )
-
-
-def _inventory_states(root: Path) -> list[dict] | None:
-    """The live inventory's states, or None when unreadable (fail-closed)."""
-    try:
-        with (root / INVENTORY_RELPATH).open("rb") as handle:
-            data = tomllib.load(handle)
-    except (OSError, tomllib.TOMLDecodeError):
-        return None
-    states = data.get("states")
-    return states if isinstance(states, list) else None
-
-
 def _store_slot_frames(root: Path) -> set[str] | None:
     """Frame keys of every catalog slot, or None when unreadable."""
     try:
@@ -535,67 +520,9 @@ def _store_slot_frames(root: Path) -> set[str] | None:
     return {str(slot["frame"]) for slot in slots}
 
 
-def _features_frame_claimed(
-    key: str,
-    states: list[dict] | None,
-    slot_frames: set[str] | None,
-) -> bool:
-    """Whether an inventory state or a store slot claims this frame key.
-
-    Mirrors `owningStatesForFrame` (end2end/shots/frames.ts): covered,
-    non-alias, scenario, viewport and screen pattern. An unreadable
-    inventory or catalog claims everything — fail-closed (uwuwu#2863).
-    """
-    if states is None or slot_frames is None or key in slot_frames:
-        return True
-    parts = key.split("--")
-    if len(parts) < 4:
-        return True
-    scenario, viewport = parts[0], parts[-2]
-    screen = "--".join(parts[1:-2])
-    return any(
-        state.get("status") == "covered"
-        and "aliasOf" not in state
-        and state.get("scenario") == scenario
-        and viewport in state.get("viewports", [])
-        and any(
-            _screen_pattern_matches(str(pattern), screen)
-            for pattern in state.get("screens", [])
-        )
-        for state in states
-    )
-
-
 def _deletion_issues(root: Path, removed: Iterable[str]) -> list[str]:
-    """Guard frame deletions (uwuwu#2863).
-
-    The store carrier stays absolutely undeletable. A documentation PNG
-    may be deleted only when no live inventory state and no store slot
-    claims it; every other path under the features tree stays loud.
-    """
-    states: list[dict] | None = None
-    slot_frames: set[str] | None = None
-    issues: list[str] = []
-    for path in removed:
-        if _is_proof_path(path) or path in (STORE_README_RELPATH, MANIFEST_RELPATH):
-            continue
-        if path.startswith(f"{STORE_DIR}/"):
-            issues.append(f"deletion of {path} is not supported — restore the frame")
-        elif path.startswith(f"{FEATURES_RELPATH}/"):
-            if not path.endswith(".png"):
-                issues.append(
-                    f"deletion of {path} is not supported — restore the frame"
-                )
-                continue
-            if states is None and slot_frames is None:
-                states = _inventory_states(root)
-                slot_frames = _store_slot_frames(root)
-            key = posixpath.basename(path)[: -len(".png")]
-            if _features_frame_claimed(key, states, slot_frames):
-                issues.append(
-                    f"deletion of {path} is not supported — restore the frame"
-                )
-    return issues
+    """Guard frame deletions via _store_screenshots_deletion (uwuwu#2863)."""
+    return deletion_issues(root, removed, _store_slot_frames)
 
 
 def _scope_issues(proof: dict, ui_changed: bool, slots: list[dict]) -> list[str]:

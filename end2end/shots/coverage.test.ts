@@ -345,9 +345,18 @@ test("a wildcard inventory name finds its exact exam key", async () => {
   const problems = await examIssues(
     "lesson-review-body",
     ["review-body-quiz-*"],
-    ["lesson-review-body:review-body-quiz"],
+    ["lesson-review-body:review-body-quiz-8"],
   );
   assert.ok(!problems.some((problem) => problem.includes("no examined")));
+});
+
+test("a wildcard inventory name does not claim a bare-prefix exam key", async () => {
+  const problems = await examIssues(
+    "lesson-review-body",
+    ["review-body-quiz-*"],
+    ["lesson-review-body:review-body-quiz"],
+  );
+  assert.ok(problems.some((problem) => problem.includes("no examined")));
 });
 
 test("disjoint prefixes claim no examined screen", async () => {
@@ -361,6 +370,15 @@ test("disjoint prefixes claim no examined screen", async () => {
 
 test("an exact name sharing a prefix with an exact key is still not its exam", async () => {
   const problems = await examIssues("home", ["words"], ["home:words-full"]);
+  assert.ok(problems.some((problem) => problem.includes("no examined")));
+});
+
+test("an exact name that is only a prefix of the key wildcard claims no exam", async () => {
+  const problems = await examIssues(
+    "lesson-review-body",
+    ["review-body-quiz"],
+    ["lesson-review-body:review-body-quiz-*"],
+  );
   assert.ok(problems.some((problem) => problem.includes("no examined")));
 });
 

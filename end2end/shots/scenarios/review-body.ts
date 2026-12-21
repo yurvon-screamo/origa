@@ -3,6 +3,8 @@ import { type Locator, type Page } from "@playwright/test";
 import {
   expectPinnedGoals,
   expectPinnedHand,
+  firstFrameKinds,
+  framesFirstOfKind,
   shouldStopWalk,
   type LessonKind,
   type LessonPin,
@@ -401,7 +403,10 @@ export interface WalkTarget {
 
 /**
  * Walks the review body of a pinned scenario: every card is revealed and
- * advanced; the question-side kinds (QUESTION_SHOTS) are also captured.
+ * advanced; the question-side kinds (QUESTION_SHOTS) are also captured —
+ * unless the target carries `firstFrameOfKind`, where only the first
+ * card of each goal kind and of the ordered kind is framed and every
+ * other kind is walked past without a frame (uwuwu#2863).
  *
  * The captures are named `review-body-<kind>-<card>` — the kind depends on
  * the lesson randomizer's draw, which is exactly the coverage the semantic
@@ -422,17 +427,14 @@ export async function captureReviewBody(
 ): Promise<Set<string>> {
   const capturedKinds = new Set<string>();
   const seenKinds: LessonKind[] = [];
-  const frameKinds = target.firstFrameOfKind
-    ? new Set<string>([...target.goals, target.expect.kind])
-    : null;
+  const frameKinds = firstFrameKinds(
+    target.goals,
+    target.expect.kind,
+    target.firstFrameOfKind === true,
+  );
   for (let card = 1; card <= target.expect.withinCards; card++) {
-    const step = await stepThroughCard(
-      page,
-      sink,
-      card,
-      (kind) =>
-        frameKinds === null ||
-        (frameKinds.has(kind) && !capturedKinds.has(kind)),
+    const step = await stepThroughCard(page, sink, card, (kind) =>
+      framesFirstOfKind(frameKinds, capturedKinds, kind),
     );
     if (step === null) break;
     seenKinds.push(step.kind);
