@@ -131,14 +131,37 @@ export const grammarDetailScenario: ShotScenario = {
         { timeout: 120_000 },
       )
       .toBe(true);
-    await page.goBack();
-    await expect(page.getByTestId("grammar-card-item").first()).toBeVisible({
-      timeout: 30_000,
-    });
-    await page.getByTestId("grammar-card-item").first().click();
-    await expect(page.getByTestId("grammar-detail-container")).toBeVisible({
-      timeout: 30_000,
-    });
+    // The precompute view's readiness has no DOM signal of its own, and
+    // the warm-up poll above is satisfied by neighbouring blocks long
+    // before it installs. Reopen the detail (SPA back-navigation, no
+    // reload) until the «Примеры» block itself renders ruby; the loud
+    // readiness gate before the practice frames below stays the final
+    // word — a block that never readies fails there, never ships plain.
+    const examplesCard = page.locator(
+      '.grammar-detail-section-card:has(> .grammar-detail-section-title:text-is("Примеры"))',
+    );
+    const examplesRuby = (): Promise<boolean> =>
+      examplesCard
+        .locator(".furigana-ruby .furigana-rt")
+        .evaluateAll((elements) =>
+          elements.some((el) => (el.textContent ?? "").trim().length > 0),
+        );
+    await expect(examplesCard.first()).toBeAttached({ timeout: 30_000 });
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const ready = await expect
+        .poll(examplesRuby, { timeout: 10_000 })
+        .toBe(true)
+        .catch(() => false);
+      if (ready) break;
+      await page.goBack();
+      await expect(page.getByTestId("grammar-card-item").first()).toBeVisible({
+        timeout: 30_000,
+      });
+      await page.getByTestId("grammar-card-item").first().click();
+      await expect(page.getByTestId("grammar-detail-container")).toBeVisible({
+        timeout: 30_000,
+      });
+    }
     await expect(page.getByTestId("grammar-detail-breadcrumbs")).toBeVisible({
       timeout: 30_000,
     });
@@ -176,20 +199,7 @@ export const grammarDetailScenario: ShotScenario = {
     // visibility: rubies of known kanji stay visually hidden by design.
     // The card carries no testid (grammar_detail.rs), so the selector
     // scopes by its section title; ru-RU is this scenario's locale.
-    const examplesCard = page.locator(
-      '.grammar-detail-section-card:has(> .grammar-detail-section-title:text-is("Примеры"))',
-    );
-    await expect
-      .poll(
-        async () =>
-          examplesCard
-            .locator(".furigana-ruby .furigana-rt")
-            .evaluateAll((elements) =>
-              elements.some((el) => (el.textContent ?? "").trim().length > 0),
-            ),
-        { timeout: 120_000 },
-      )
-      .toBe(true);
+    await expect.poll(examplesRuby, { timeout: 120_000 }).toBe(true);
     await sink.shot("grammar-practice-question", {
       marker: "grammar-practice-progress",
     });
