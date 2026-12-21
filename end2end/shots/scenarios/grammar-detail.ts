@@ -113,7 +113,10 @@ async function anyRubyPresent(page: Page): Promise<boolean> {
 }
 
 /**
- * Ruby inside the «Примеры» block's own container. The card carries no
+ * Ruby inside the «Примеры» block's own container, in the visible
+ * layout only: on mobile the desktop twin stays mounted but CSS-hidden
+ * (input.css), and a hidden card must not satisfy the marker — the
+ * card's own client rects tell the layouts apart. The card carries no
  * testid (grammar_detail.rs), so the selector scopes by its section
  * title; ru-RU is this scenario's locale.
  */
@@ -122,8 +125,15 @@ async function examplesRubyPresent(page: Page): Promise<boolean> {
     .locator(
       '.grammar-detail-section-card:has(> .grammar-detail-section-title:text-is("Примеры"))',
     )
-    .locator(".furigana-ruby .furigana-rt")
-    .evaluateAll(anyRubyText);
+    .evaluateAll((cards) =>
+      cards.some(
+        (card) =>
+          card.getClientRects().length > 0 &&
+          [...card.querySelectorAll(".furigana-ruby .furigana-rt")].some(
+            (el) => (el.textContent ?? "").trim().length > 0,
+          ),
+      ),
+    );
 }
 
 /**
@@ -151,10 +161,15 @@ async function warmUpExamples(page: Page): Promise<void> {
       .first(),
   ).toBeAttached({ timeout: 30_000 });
   for (let attempt = 0; attempt < 8; attempt += 1) {
+    // expect.poll().toBe(true) resolves undefined on success — map both
+    // outcomes to an explicit boolean so the early exit can fire.
     const ready = await expect
       .poll(() => examplesRubyPresent(page), { timeout: 10_000 })
       .toBe(true)
-      .catch(() => false);
+      .then(
+        () => true,
+        () => false,
+      );
     if (ready) break;
     await page.goBack();
     await expect(page.getByTestId("grammar-card-item").first()).toBeVisible({
@@ -186,6 +201,19 @@ export const grammarDetailScenario: ShotScenario = {
       marker: "grammar-detail-breadcrumbs",
     });
 
+    // Positive readiness marker inside the «Примеры» block's own container
+    // (end2end/AGENTS.md, «Screen readiness before a frame»), checked
+    // while the overview is still the active tab: on mobile the practice
+    // tab unmounts the overview, and the CSS-hidden desktop twin must not
+    // satisfy the marker. A page-wide ruby poll is satisfied by the
+    // explanation/tip blocks and cannot see this block shipping plain
+    // (uwuwu#2862). Check the text, not rt visibility (known-kanji rubies
+    // stay visually hidden by design); the card's client rects above
+    // distinguish the visible layout.
+    await expect
+      .poll(() => examplesRubyPresent(page), { timeout: 120_000 })
+      .toBe(true);
+
     const practiceTab = page.getByTestId("grammar-detail-tabs-practice");
     if (await practiceTab.isVisible().catch(() => false)) {
       await practiceTab.click();
@@ -209,16 +237,6 @@ export const grammarDetailScenario: ShotScenario = {
       timeout: 15_000,
     });
     await framePractice(page, "grammar-practice-progress");
-    // Positive readiness marker inside the «Примеры» block's own container
-    // (end2end/AGENTS.md, «Screen readiness before a frame»). A page-wide
-    // ruby poll is satisfied by the explanation/tip blocks and cannot see
-    // this block shipping plain (uwuwu#2862). Check the text, not
-    // visibility: rubies of known kanji stay visually hidden by design.
-    // The card carries no testid (grammar_detail.rs), so the selector
-    // scopes by its section title; ru-RU is this scenario's locale.
-    await expect
-      .poll(() => examplesRubyPresent(page), { timeout: 120_000 })
-      .toBe(true);
     await sink.shot("grammar-practice-question", {
       marker: "grammar-practice-progress",
     });
