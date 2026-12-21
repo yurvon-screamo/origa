@@ -187,7 +187,23 @@ npm run shots -- coverage                                # inventory rows: cover
 npm run shots -- coverage --run /tmp/opencode/shots/<checkout-slug>/<label>  # compare frames with the manifest
 
 npm run shots -- store --out /tmp/opencode/shots/<checkout-slug>/<label>  # local one-off only; not in a proof PR
+npm run gen-references                                    # rebuild the «План и факт» blocks of feature READMEs from documentation/design-references.toml
+npm run gen-references -- --check                         # verify the blocks against the table without writing
 ```
+
+**Design references (план и факт).** `documentation/design-references.toml`
+is the machine link between an inventory state and its Stitch etalon in
+`../design/` (the analog of foilcap#2404 / uwuwu#2419): one row per state
+with either `references` (PNG paths from `design/manifest.json`) or a
+`reason`, an optional `[[state.screen]]` override per screen pattern, and
+`[[design_only]]` for etalons no state covers. From the table
+`npm run gen-references` regenerates the «План и факт» block between the
+`references:generated` markers of every `documentation/features/<feature>/README.md`
+(fact frame next to the etalon, per state, screen and viewport);
+`--check` verifies the blocks without writing. There is no pixel gate:
+comparison is by eye. The contract is `shots/design-references.test.ts`
+(runs in `test:unit`); after editing the table or re-syncing `design/`,
+regenerate the blocks and commit them together.
 
 A PR that changes the interface captures against a base and writes a proof:
 `npm run shots -- capture --scenario home,... --label store-refresh-<задача> --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`.

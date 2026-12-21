@@ -14,6 +14,28 @@
 - исключено словом владельца 26.11 (excluded-loading-overlay)
 - исключено словом владельца 26.11 (excluded-load-error)
 
+<!-- references:generated -->
+## План и факт
+
+«План» — эталон из дизайна (каталог `design/`), «факт» — снимок текущей реализации. Строка — состояние, его экран и размер; связь состояния с эталоном ведёт таблица `documentation/design-references.toml`. Блок между маркерами `references:generated` собирает команда `gen-references`, руками его не менять.
+
+| Состояние | Экран | Размер | Факт | План |
+| --- | --- | --- | --- | --- |
+| `page-home` Главный экран | home | desktop | ![факт](screenshots/home--home--desktop--ru-RU.png) | ![план](../../../../design/screens/home/Home.png) |
+| `page-home` Главный экран | home | mobile | ![факт](screenshots/home--home--mobile--ru-RU.png) | ![план](../../../../design/screens/home/HomeMobile.png) |
+| `variation-home-due-counter` Счётчик просроченных карточек | due-counter | desktop | ![факт](screenshots/home-due-counter--due-counter--desktop--ru-RU.png) | ![план](../../../../design/screens/home/Home.png) |
+| `variation-home-due-counter` Счётчик просроченных карточек | due-counter | mobile | ![факт](screenshots/home-due-counter--due-counter--mobile--ru-RU.png) | ![план](../../../../design/screens/home/HomeMobile.png) |
+| `variation-home-due-counter` Счётчик просроченных карточек | due-day-one | desktop | ![факт](screenshots/home-due-counter--due-day-one--desktop--ru-RU.png) | ![план](../../../../design/screens/home/Home.png) |
+| `variation-home-due-counter` Счётчик просроченных карточек | due-day-one | mobile | ![факт](screenshots/home-due-counter--due-day-one--mobile--ru-RU.png) | ![план](../../../../design/screens/home/HomeMobile.png) |
+| `variation-home-accuracy` График точности за месяц | accuracy-chart | desktop | ![факт](screenshots/home-accuracy-chart--accuracy-chart--desktop--ru-RU.png) | ![план](../../../../design/screens/home/Home.png) |
+| `variation-home-accuracy` График точности за месяц | accuracy-chart | mobile | ![факт](screenshots/home-accuracy-chart--accuracy-chart--mobile--ru-RU.png) | ![план](../../../../design/screens/home/HomeMobile.png) |
+| `variation-home-jlpt` JLPT-карточка: раскрытая матрица категорий | home-jlpt-details | desktop | ![факт](screenshots/home-jlpt-details--home-jlpt-details--desktop--ru-RU.png) | ![план](../../../../design/screens/home/Home.png) |
+| `variation-home-jlpt` JLPT-карточка: раскрытая матрица категорий | home-jlpt-details | mobile | ![факт](screenshots/home-jlpt-details--home-jlpt-details--mobile--ru-RU.png) | ![план](../../../../design/screens/home/HomeMobile.png) |
+| `variation-home-jft` Карточка готовности JFT-Basic | home-jft | desktop | ![факт](../capture/screenshots/jft-card--home-jft--desktop--ru-RU.png) | ![план](../../../../design/screens/home/Home.png) |
+| `variation-home-jft` Карточка готовности JFT-Basic | home-jft | mobile | ![факт](../capture/screenshots/jft-card--home-jft--mobile--ru-RU.png) | ![план](../../../../design/screens/home/HomeMobile.png) |
+
+<!-- /references:generated -->
+
 ## Что может сделать пользователь
 
 - Главный экран — открыть экран /home.

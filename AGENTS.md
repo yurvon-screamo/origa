@@ -257,7 +257,7 @@ python3 scripts/sync_stitch_design.py             # синк (STITCH_API_KEY в 
 uv run --project scripts pytest scripts/tests/test_sync_stitch_design.py   # hermetic-сьют синка (FakeMcp)
 ```
 
-- Слой «как планировалось» к слою «как есть» (`end2end/documentation/`): сравнение вручную, по `design/INDEX.md`. Машинной связки `inventory.toml` ↔ эталон пока нет.
+- Слой «как планировалось» к слою «как есть» (`end2end/documentation/`): `end2end/documentation/design-references.toml` связывает каждое состояние инвентаря с эталоном (или явной причиной «без плана»), а `cd end2end && npm run gen-references` собирает из таблицы блоки «План и факт» в README фич — факт и план рядом; сравнение глазами, пиксельного гейта нет. Контракт — `end2end/shots/design-references.test.ts` (в `test:unit`).
 - `documentation/` и `bdd/` в VFS Stitch — наше зеркало e2e-контура (`end2end/documentation/`, `end2end/bdd/features/`, загружено 2026-12-20); синк их не тянет (`DOWNLOAD_SKIP_PREFIXES`), источник истины — репозиторий.
 - `design/**` вне области qlty (генераты: форматтер не может быть последним писателем HTML и `manifest.json` с пинами `htmlSha256`). Код контура — `scripts/sync_stitch_design.py` и его тест — линтается вместе с остальным `scripts/`.
 - `design/DESIGN.md` — байтовая копия корневого `DESIGN.md`: продуктовая дизайн-система загружена в Stitch как единственная дизайн-система проекта. Источник истины — корневой файл; изменили его — перезалейте в Stitch (`stitch upload design DESIGN.md --project <id>`) и пересинкайте. Расхождение копии с корневым файлом — дрейф.

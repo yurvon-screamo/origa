@@ -3,8 +3,12 @@
 Здесь лежат эталонные экраны из Stitch-проекта «origa» (DESIGN_V2, id
 `12041964276445551044`): HTML по структуре VFS канваса и PNG-рендеры этого HTML.
 Это слой «как планировалось» рядом со слоем «как есть» — снимками e2e-контура в
-`end2end/documentation/` (ADR-067). Машинной связки «состояние инвентаря →
-эталон» в этом репозитории пока нет; сравнивайте по `INDEX.md` глазами.
+`end2end/documentation/` (ADR-067). Связь «состояние инвентаря → эталон» ведёт
+`end2end/documentation/design-references.toml`, а блоки «План и факт» в README
+фич (факт и эталон рядом) собирает `cd end2end && npm run gen-references`;
+сверка с таблицей — `npm run gen-references -- --check`, контракт —
+`end2end/shots/design-references.test.ts`. Пиксельного гейта нет — сравнение
+глазами; полный каталог эталонов — `INDEX.md`.
 
 Всё содержимое каталога, кроме этого файла, — генераты
 `scripts/sync_stitch_design.py`. Руками файлы не правьте: экраны меняйте в Stitch
