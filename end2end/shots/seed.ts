@@ -153,18 +153,35 @@ export function seedTypicalUserState(userJson: string): string {
   return JSON.stringify(user);
 }
 
-/** Phrases and examples are not counted by the due counter (issue #809). */
-function isCountedType(card: Record<string, unknown>): boolean {
-  const keys = Object.keys(card ?? {});
-  return !keys.includes("Phrase") && !keys.includes("Example");
+/**
+ * Card kinds the due counter counts (issue #809, uwuwu#2487): phrases
+ * and examples have their own review pipelines and stay out — the
+ * positive list mirrors `is_counted_card_type` in the product, so a
+ * new domain kind cannot slip in silently.
+ */
+const COUNTED_KINDS = new Set(["Vocabulary", "Kanji", "Grammar", "Counter"]);
+
+/** The card kind is the first key of the wire form (see presets/due-corpus.ts). */
+function cardKind(card: Record<string, unknown> | undefined): string {
+  return Object.keys(card ?? {})[0] ?? "";
+}
+
+interface MemoryHistoryWire {
+  current_state?: { next_review_date?: string } | null;
+  last_review_date?: string | null;
+}
+
+interface CounterBindingWire {
+  memory?: MemoryHistoryWire | null;
+}
+
+interface CounterCardWire {
+  bindings?: CounterBindingWire[];
 }
 
 interface StudyCard {
   card?: Record<string, unknown>;
-  memory_history?: {
-    current_state?: { next_review_date?: string } | null;
-    last_review_date?: string | null;
-  };
+  memory_history?: MemoryHistoryWire;
 }
 
 interface UserJson {
@@ -173,23 +190,41 @@ interface UserJson {
   };
 }
 
-/** Cards whose review date has come — the number the due counter shows. */
-export function countDue(user: UserJson, now: Date): number {
-  const cards = Object.values(user.knowledge_set?.study_cards ?? {});
-  const nowMs = now.getTime();
-  return cards.filter((card) => {
-    const state = card.memory_history?.current_state;
-    if (!state?.next_review_date) return false;
-    if (!isCountedType(card.card ?? {})) return false;
-    return new Date(state.next_review_date).getTime() <= nowMs;
-  }).length;
+/**
+ * Parks a Counter card outside the due debt entirely (uwuwu#2487): the
+ * product counts it by `CounterCard::is_review_due` — a due binding,
+ * or a newcomer binding under a due semantic date — so the semantic
+ * date (when one exists) and every binding date with a review state
+ * go to the future. Newcomer bindings keep having no state; the
+ * `last_review_date` stamp is bumped on every patched memory so the
+ * local seed wins the LWW merge.
+ */
+function neutralizeCounterCard(
+  card: StudyCard,
+  future: string,
+  nowStamp: string,
+): void {
+  const memory = card.memory_history;
+  if (memory?.current_state) {
+    memory.current_state.next_review_date = future;
+    memory.last_review_date = nowStamp;
+  }
+  const counter = card.card?.Counter as CounterCardWire | undefined;
+  for (const binding of counter?.bindings ?? []) {
+    const bindingMemory = binding.memory;
+    if (!bindingMemory?.current_state) continue;
+    bindingMemory.current_state.next_review_date = future;
+    bindingMemory.last_review_date = nowStamp;
+  }
 }
 
 /**
  * Rewrites the review dates: every card gets a future date, exactly
- * `dueTarget` countable cards get a past one. `last_review_date` is bumped
- * to "now" on every patched card so the local seed wins the LWW merge
- * against the server snapshot.
+ * `dueTarget` countable non-Counter cards get a past one, and Counter
+ * cards are neutralized at their bindings (see
+ * `neutralizeCounterCard`) instead of joining the target.
+ * `last_review_date` is bumped to "now" on every patched card so the
+ * local seed wins the LWW merge against the server snapshot.
  */
 export function seedDueCards(
   userJson: string,
@@ -205,12 +240,20 @@ export function seedDueCards(
 
   let due = 0;
   for (const card of cards) {
+    const kind = cardKind(card.card);
+    // Counter cards are never recruited into the target: the product
+    // reads their due state from the bindings, so the seed parks the
+    // bindings (and the semantic date) instead.
+    if (kind === "Counter") {
+      neutralizeCounterCard(card, future, nowStamp);
+      continue;
+    }
     const memory = card.memory_history;
     // A card without a review state is new — the seed must not invent
     // one, that would move the card out of the "new" bucket.
     if (!memory?.current_state) continue;
 
-    const countable = isCountedType(card.card ?? {});
+    const countable = COUNTED_KINDS.has(kind);
     if (countable && due < dueTarget) {
       memory.current_state.next_review_date = past;
       due += 1;
