@@ -54,13 +54,28 @@ pub const VERIFIED_PARTICLE_SURFACES: &[&str] = &[
     "のに",
 ];
 
+/// Ordinary dictionary words SudachiDict mistags as proper nouns. Only
+/// surfaces verified to be common words — not names — are listed here:
+/// あいかわらず ("as always") is a regular adverb with a dictionary article,
+/// yet tagged 固有名詞, so the name ruling below rendered it as plain text
+/// (uwuwu#2865). Real names stay plain even when the vocabulary carries an
+/// article for them (the corpus scan of 21.12.2026 found 241 such surfaces,
+/// overwhelmingly person and place names).
+pub const VERIFIED_COMMON_WORD_SURFACES: &[&str] = &["あいかわらず"];
+
 /// Whether the UI opens a tap popup for this token. Lives in the domain so
 /// corpus guards can pin the same predicate the UI renders with (uwuwu#2552).
 /// Proper nouns never open a popup (owner ruling, uwuwu#2552): names render
 /// as plain text, so fictional character names need no dictionary article.
+/// The verified common words above are the exception: mistagged ordinary
+/// words open a popup when a translation gives it content.
 pub fn token_has_popup(token: &TokenTranslation) -> bool {
     if token.pos == PartOfSpeech::ProperNoun {
-        return false;
+        return VERIFIED_COMMON_WORD_SURFACES.contains(&token.surface_form.as_str())
+            && token
+                .translation
+                .as_deref()
+                .is_some_and(|t| !t.trim().is_empty());
     }
     if token.pos.is_vocabulary_word() || token.grammar_label.is_some() {
         return true;
@@ -310,5 +325,25 @@ mod tests {
         assert!(!token_has_popup(&named));
         named.grammar_label = Some("имя собственное".to_string());
         assert!(!token_has_popup(&named));
+    }
+    #[test]
+    fn verified_common_word_mistagged_as_proper_noun_opens_popup() {
+        // SudachiDict tags the common adverb あいかわらず as a proper noun;
+        // the verified-surface list (uwuwu#2865) lets exactly that ordinary
+        // dictionary word open a popup — but only with a translation to show.
+        let mut common = TokenTranslation {
+            surface_form: "あいかわらず".to_string(),
+            base_form: "あいかわらず".to_string(),
+            reading: "アイカワラズ".to_string(),
+            pos: PartOfSpeech::ProperNoun,
+            translation: Some("По-прежнему".to_string()),
+            grammar_label: None,
+            grammar_description: None,
+        };
+        assert!(token_has_popup(&common));
+        common.translation = None;
+        assert!(!token_has_popup(&common));
+        common.translation = Some("   ".to_string());
+        assert!(!token_has_popup(&common));
     }
 }
