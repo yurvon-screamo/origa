@@ -62,23 +62,42 @@ fn selftest_diag_points_are_info_not_debug() {
              not a bare prefix or a lower level"
         );
     }
-    // No diag line may interpolate the raw marker text or the raw URL
-    // (code-review High/Low, uwuwu#2869 round 2): the marker carries
-    // the grep-able `[selftest] ocr ok` literal the smoke script
-    // accepts, so echoing it into the console channel would satisfy
-    // the marker grep with the bridge dead; the URL carries oauth
-    // secrets in the query. Classification (pull_class / kind+outcome)
-    // only — checked mechanically on every `info!(` statement.
+    // No diag line may pass the raw marker text or the raw URL to the
+    // format machinery (code-review High/Low, uwuwu#2869 rounds 2-3):
+    // the marker carries the grep-able `[selftest] ocr ok` literal the
+    // smoke script accepts, so echoing it into the console channel
+    // would satisfy the marker grep with the bridge dead; the URL
+    // carries oauth secrets in the query. Classification
+    // (pull_class / kind+outcome) only. Mechanically, on every
+    // `info!(` statement: (a) no named/debug substitution of either
+    // value inside the format literal (`{marker`, `{url` prefixes);
+    // (b) with string literals stripped, no code token is exactly
+    // `marker` or `url` — positional passes (`info!("… {:?}", url)`)
+    // included.
     let mut statements = 0;
     let mut rest = production;
     while let Some((_, tail)) = rest.split_once("info!(") {
         let end = tail.find(");").expect("info! statement must be terminated");
         let statement = &tail[..end];
         statements += 1;
-        for forbidden in ["{marker}", "{url}"] {
+        for forbidden in ["{marker", "{url"] {
             assert!(
                 !statement.contains(forbidden),
-                "diag line interpolates `{forbidden}` — marker literals and raw \
+                "diag line interpolates `{forbidden}…` — marker literals and raw \
+                 URLs must never reach the console channel; statement: {statement}"
+            );
+        }
+        let code_only: String = statement
+            .split('"')
+            .enumerate()
+            .filter(|(index, _)| index % 2 == 0)
+            .map(|(_, part)| part)
+            .collect::<Vec<_>>()
+            .join(" ");
+        for token in code_only.split(|c: char| !(c.is_alphanumeric() || c == '_')) {
+            assert!(
+                token != "url" && token != "marker",
+                "diag line passes `{token}` positionally — marker literals and raw \
                  URLs must never reach the console channel; statement: {statement}"
             );
         }

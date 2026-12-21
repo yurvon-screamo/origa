@@ -380,15 +380,6 @@ fn make_jni_timeout_promise() -> js_sys::Promise {
     })
 }
 
-/// Fires a marker through the native logcat bridge. Best-effort: a failed
-/// invoke is logged, never fatal (the smoke script times out on silence).
-///
-/// The Tauri v2 IPC contract expects a JSON object of named argument keys —
-/// a bare JS string deserialises into no arguments at all (`Value::String`
-/// has no `message` key), the command rejects with
-/// "missing required key message", and the marker never reaches logcat.
-/// Same convention as every other call site (`read_share_file`,
-/// `pick_and_read_file`): named keys on a `js_sys::Object`.
 /// Classifies a formed marker for the console diag line. The marker text
 /// itself must never reach the console channel (code-review High,
 /// uwuwu#2869 round 2): it carries the grep-able `[selftest] ocr ok`
@@ -409,6 +400,15 @@ fn marker_kind_outcome(marker: &str) -> (&'static str, &'static str) {
     }
 }
 
+/// Fires a marker through the native logcat bridge. Best-effort: a failed
+/// invoke is logged, never fatal (the smoke script times out on silence).
+///
+/// The Tauri v2 IPC contract expects a JSON object of named argument keys —
+/// a bare JS string deserialises into no arguments at all (`Value::String`
+/// has no `message` key), the command rejects with
+/// "missing required key message", and the marker never reaches logcat.
+/// Same convention as every other call site (`read_share_file`,
+/// `pick_and_read_file`): named keys on a `js_sys::Object`.
 fn report(marker: &str) {
     // INFO on purpose (uwuwu#2869): the console line proves a marker was
     // formed even when the IPC bridge below is the dead stage — kind and
