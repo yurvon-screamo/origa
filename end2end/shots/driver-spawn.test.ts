@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -35,13 +34,12 @@ test("the driver spawn form runs the Playwright CLI on this platform", () => {
   assert.match(probe.stdout, /^Version \d+\.\d+\.\d+/);
 });
 
-// The root form is pinned by path shape so a future edit cannot quietly
-// reintroduce the win32 `.bin` shim this task removed (uwuwu#2632):
-// the prefix is the package entry under node_modules, nothing in `.bin`.
+// The one assertion the executed probe above cannot make: the prefix
+// must never route through the `.bin` shim (uwuwu#2632) — the executed
+// form on win32 is exactly what the shim broke.
 test("the driver spawn prefix never routes through the .bin shim", () => {
   const { argsPrefix } = playwrightDriverCommand(end2endRoot);
-  assert.deepEqual(argsPrefix, [
-    join(end2endRoot, "node_modules", "@playwright", "test", "cli.js"),
-  ]);
+  assert.equal(argsPrefix.length, 1);
   assert.ok(!argsPrefix[0].split(/[\\/]/).includes(".bin"));
+  assert.ok(argsPrefix[0].endsWith("cli.js"));
 });

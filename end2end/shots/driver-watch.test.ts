@@ -30,6 +30,8 @@ import {
   STAGE_DRIVER,
   STAGE_SCENARIOS,
   type SignalSource,
+  type WatchOptions,
+  type WatchResult,
 } from "./driver-watch.ts";
 
 test("formatDuration renders mm:ss and hours when needed", () => {
@@ -308,12 +310,27 @@ test("a forwarded SIGINT escalates past an ignoring driver to 130", async () => 
   assert.equal(result.code, 130);
   if (process.platform === "win32") {
     // signalCode is never set on win32: the platform fact is a dead
-    // pid, not a signal name (uwuwu#2632 slice 3).
+    // pid, not a signal name (uwuwu#2632 slice 3). Polled, not
+    // asserted synchronously: `taskkill /T /F` holds a handle on the
+    // killed root until it exits, so `close` can land while
+    // `kill(pid, 0)` still answers for the dead driver.
     assert.ok(child.pid !== undefined);
-    assert.throws(
-      () => process.kill(child.pid as number, 0),
-      `driver pid ${child.pid} survived the escalation`,
-    );
+    const pid = child.pid as number;
+    const deathDeadline = Date.now() + 5_000;
+    for (;;) {
+      let alive = true;
+      try {
+        process.kill(pid, 0);
+      } catch {
+        alive = false;
+      }
+      if (!alive) break;
+      assert.ok(
+        Date.now() < deathDeadline,
+        `driver pid ${pid} survived the escalation`,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
   } else {
     assert.equal(child.exitCode ?? child.signalCode, "SIGKILL");
   }
@@ -495,14 +512,63 @@ async function assertWin32TreeDead(paths: Win32TreePaths): Promise<void> {
   });
 }
 
-/** Backstop cleanup of this test's own fixtures only, by recorded pid. */
+/** True while `kill(pid, 0)` answers — the pid exists right now. */
+function pidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * `watchDriver` bounded by a race: if the tree kill never lands, the
+ * watch promise never settles, and an unbounded `await` would hang
+ * the suite with the fixture tree orphaned — the test must go red
+ * and reach its cleanup instead (uwuwu#2632 review, round 1).
+ */
+async function watchTreeBounded(
+  child: ChildProcess,
+  options: WatchOptions,
+  settleMs: number = 60_000,
+): Promise<WatchResult> {
+  const watched = watchDriver(child, options);
+  let timer: NodeJS.Timeout | undefined;
+  const bound = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(
+      () =>
+        reject(
+          new Error(
+            `watchDriver did not settle within ${settleMs} ms — the tree kill never landed`,
+          ),
+        ),
+      settleMs,
+    );
+  });
+  try {
+    return await Promise.race([watched, bound]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+/**
+ * Backstop cleanup of this test's own fixtures only, by recorded
+ * pid — and only a pid verified alive at cleanup time: on the green
+ * path the grandchild is already confirmed dead, and an unverified
+ * kill by a stale pid could hit a reused pid of the machine owner.
+ */
 function cleanupWin32Tree(paths: Win32TreePaths, child: ChildProcess): void {
   try {
-    process.kill(Number(readFileSync(paths.pidFile, "utf-8")), "SIGKILL");
+    const grandchildPid = Number(readFileSync(paths.pidFile, "utf-8"));
+    if (Number.isInteger(grandchildPid) && pidAlive(grandchildPid)) {
+      process.kill(grandchildPid, "SIGKILL");
+    }
   } catch {
-    // Already gone (the expected path) or never recorded.
+    // Never recorded — nothing of ours to clean.
   }
-  if (child.pid !== undefined) {
+  if (child.pid !== undefined && pidAlive(child.pid)) {
     try {
       process.kill(child.pid, "SIGKILL");
     } catch {
@@ -514,7 +580,13 @@ function cleanupWin32Tree(paths: Win32TreePaths, child: ChildProcess): void {
 
 test(
   "win32 live: budget expiry kills the whole prod-form tree",
-  { skip: process.platform !== "win32" },
+  {
+    skip:
+      process.platform !== "win32"
+        ? "win32 only — live tree-kill proof (uwuwu#2632)"
+        : false,
+    timeout: 120_000,
+  },
   async () => {
     const paths = makeWin32Tree();
     const out = collect();
@@ -522,7 +594,7 @@ test(
     const child = spawnProdFormTree(paths);
     try {
       await waitForTreeReady(paths);
-      const result = await watchDriver(child, {
+      const result = await watchTreeBounded(child, {
         timeoutMs: 500,
         initialStage: STAGE_DRIVER,
         probePort: async () => false,
@@ -545,7 +617,13 @@ test(
 
 test(
   "win32 live: forwarded SIGINT kills the whole prod-form tree to 130",
-  { skip: process.platform !== "win32" },
+  {
+    skip:
+      process.platform !== "win32"
+        ? "win32 only — live tree-kill proof (uwuwu#2632)"
+        : false,
+    timeout: 120_000,
+  },
   async () => {
     const paths = makeWin32Tree();
     const out = collect();
@@ -559,7 +637,7 @@ test(
     const child = spawnProdFormTree(paths);
     try {
       await waitForTreeReady(paths);
-      const watched = watchDriver(child, {
+      const watched = watchTreeBounded(child, {
         timeoutMs: 60_000,
         initialStage: STAGE_DRIVER,
         probePort: async () => false,
@@ -569,6 +647,14 @@ test(
         stderr: err.stream,
         signals,
       });
+      // The driver's ready marker is written after its SIGINT-ignore
+      // handler is installed; emitting before it would miss the
+      // escalation path this test exists to exercise.
+      const readyDeadline = Date.now() + 15_000;
+      while (!out.text().includes("ready")) {
+        assert.ok(Date.now() < readyDeadline, "driver never signalled ready");
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
       emitter.emit("SIGINT");
       const result = await watched;
 
