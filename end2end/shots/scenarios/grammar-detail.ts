@@ -104,9 +104,36 @@ async function tabsSettled(page: Page): Promise<void> {
 export const grammarDetailScenario: ShotScenario = {
   ...descriptors["grammar-detail"],
   async run({ page }, sink) {
+    // Warm-up visit: the furigana dictionary and the precompute view are
+    // installed asynchronously after the profile loads, and MarkdownText
+    // renders once (Memo) — a block rendered before that install stays
+    // without ruby until the detail is reopened (uwuwu#2862: a capture
+    // round shipped the «Примеры» block plain while neighbouring blocks
+    // already had readings). Open the detail warm, wait for readings
+    // anywhere on the page, then reopen it through SPA back-navigation —
+    // no reload: a reload restarts the same install race.
     await page.goto("/grammar");
     await expect(page.getByTestId("grammar-card-item").first()).toBeVisible({
       timeout: 60_000,
+    });
+    await page.getByTestId("grammar-card-item").first().click();
+    await expect(page.getByTestId("grammar-detail-container")).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect
+      .poll(
+        async () =>
+          page
+            .locator(".furigana-ruby .furigana-rt")
+            .evaluateAll((elements) =>
+              elements.some((el) => (el.textContent ?? "").trim().length > 0),
+            ),
+        { timeout: 120_000 },
+      )
+      .toBe(true);
+    await page.goBack();
+    await expect(page.getByTestId("grammar-card-item").first()).toBeVisible({
+      timeout: 30_000,
     });
     await page.getByTestId("grammar-card-item").first().click();
     await expect(page.getByTestId("grammar-detail-container")).toBeVisible({
@@ -142,15 +169,20 @@ export const grammarDetailScenario: ShotScenario = {
       timeout: 15_000,
     });
     await framePractice(page, "grammar-practice-progress");
-    // The furigana dictionary is installed asynchronously after the profile
-    // loads. Without this wait the first desktop pass captured the practice
-    // frames before the ruby readings arrived (uwuwu#1936). Check the text,
-    // not visibility: rubies of known kanji stay visually hidden by design,
-    // and the first ruby on the page may sit in an inactive tab.
+    // Positive readiness marker inside the «Примеры» block's own container
+    // (end2end/AGENTS.md, «Screen readiness before a frame»). A page-wide
+    // ruby poll is satisfied by the explanation/tip blocks and cannot see
+    // this block shipping plain (uwuwu#2862). Check the text, not
+    // visibility: rubies of known kanji stay visually hidden by design.
+    // The card carries no testid (grammar_detail.rs), so the selector
+    // scopes by its section title; ru-RU is this scenario's locale.
+    const examplesCard = page.locator(
+      '.grammar-detail-section-card:has(> .grammar-detail-section-title:text-is("Примеры"))',
+    );
     await expect
       .poll(
         async () =>
-          page
+          examplesCard
             .locator(".furigana-ruby .furigana-rt")
             .evaluateAll((elements) =>
               elements.some((el) => (el.textContent ?? "").trim().length > 0),
