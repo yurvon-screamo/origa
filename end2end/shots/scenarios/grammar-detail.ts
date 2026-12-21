@@ -109,9 +109,7 @@ function anyRubyText(elements: Element[]): boolean {
 
 /** Any ruby reading anywhere on the page (dictionary smoke signal). */
 async function anyRubyPresent(page: Page): Promise<boolean> {
-  return page
-    .locator(".furigana-ruby .furigana-rt")
-    .evaluateAll(anyRubyText);
+  return page.locator(".furigana-ruby .furigana-rt").evaluateAll(anyRubyText);
 }
 
 /**
@@ -142,7 +140,9 @@ async function examplesRubyPresent(page: Page): Promise<boolean> {
  * never readies fails there, never ships plain.
  */
 async function warmUpExamples(page: Page): Promise<void> {
-  await expect.poll(() => anyRubyPresent(page), { timeout: 120_000 }).toBe(true);
+  await expect
+    .poll(() => anyRubyPresent(page), { timeout: 120_000 })
+    .toBe(true);
   await expect(
     page
       .locator(
