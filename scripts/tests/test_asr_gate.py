@@ -51,6 +51,8 @@ def furigana() -> dict[str, set[str]]:
         "日": {"ひ", "か", "にち"},
         "七人": {"しちにん", "ななにん"},
         "七": {"しち", "なな"},
+        "六本": {"ろっぽん"},
+        "六": {"ろく"},
     }
 
 
@@ -79,6 +81,17 @@ def test_unambiguous_kanji_transcript_matches_counter_reading(
     # Arrange — every attested reading of `三本` is `さんぼん` modulo rendaku.
     # Act / Assert
     assert text.matches_reading("さんぼん", "3本", furigana) is True
+
+
+def test_whole_word_entry_is_authoritative_over_recombination(
+    furigana: dict[str, set[str]],
+) -> None:
+    # Arrange — `六本` is attested whole-word as `ろっぽん` only, while
+    # per-character recombination would read it `ろくほん`/`ろくぼん`.
+    # Act / Assert
+    assert text.matches_reading("ろっぽん", "六本", furigana) is True
+    assert text.matches_reading("ろっぽん", "6本", furigana) is True
+    assert text.matches_reading("ろくほん", "六本", furigana) is False
 
 
 def test_kana_transcript_matches_directly(
@@ -123,7 +136,7 @@ def test_alternative_kana_reading_is_not_credited_either_way_round(
 def test_kanji_transcript_with_two_attested_readings_credits_neither(
     furigana: dict[str, set[str]],
 ) -> None:
-    # Arrange — ASR writes `7人`; the combat dictionary attests `七人`
+    # Arrange — ASR writes `7人`; the production dictionary attests `七人`
     # as both `しちにん` and `ななにん`, so the transcript verifies
     # neither reading (uwuwu#2996).
     # Act / Assert
