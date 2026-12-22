@@ -403,8 +403,7 @@ async function captureReadingQuiz(
     struck: Number(await body.getAttribute("data-quiz-struck")),
     strip: await page.getByTestId("quiz-feedback-strip").count(),
   };
-  const lenient =
-    marks.missed > 0 && marks.struck === 0 && marks.strip === 0;
+  const lenient = marks.missed > 0 && marks.struck === 0 && marks.strip === 0;
   if (!lenient) {
     console.log(
       `[shots] not a lenient state (missed ${marks.missed}, struck ${marks.struck}), moving on`,
@@ -437,4 +436,3 @@ async function answerPerfectly(
     .click({ timeout: 8_000 })
     .catch(() => undefined);
 }
-

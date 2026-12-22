@@ -81,7 +81,8 @@ async function resultMarks(page: Page): Promise<{
 }> {
   return await page.evaluate(() => ({
     options: document.querySelectorAll('[data-testid^="quiz-option-"]').length,
-    strip: document.querySelectorAll('[data-testid="quiz-feedback-strip"]').length,
+    strip: document.querySelectorAll('[data-testid="quiz-feedback-strip"]')
+      .length,
   }));
 }
 

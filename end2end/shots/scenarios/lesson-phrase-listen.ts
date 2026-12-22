@@ -248,7 +248,8 @@ async function capturePairedAnswer(page: Page, sink: ShotSink): Promise<void> {
       .filter((part) => part !== "")
       .join(" ");
   const translation = normalize(
-    (await page.locator('[data-testid="phrase-translation"]').innerText()) ?? "",
+    (await page.locator('[data-testid="phrase-translation"]').innerText()) ??
+      "",
   );
   expect(translation, "the result body carries the translation").not.toBe("");
   expect(
