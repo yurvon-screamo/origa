@@ -4,8 +4,8 @@ slug: /docs/limitations
 locale: ko
 meta_title: "Origa의 알려진 제약 — 있는 그대로의 경계"
 meta_description: "Origa가 부족한 부분: STT 형식 제한, 꾸민 텍스트에 약한 OCR, 게스트 모드 없음, 동기화에는 인터넷 필요 등 현재의 경계."
-target_keywords: ["origa 제약", "일본어 학습 앱 한계", "일본어 ocr 한계", "일본어 stt wav만"]
-lastmod: 2026-12-04
+target_keywords: ["origa 제약", "일본어 학습 앱 한계", "일본어 ocr 한계", "일본어 stt wav mp3 m4a ogg flac"]
+lastmod: 2026-12-22
 status: ready
 ---
 
@@ -15,9 +15,9 @@ status: ready
 
 이 문서는 Origa의 현재 경계를 적습니다. 제약은 버그가 아닙니다. 앱이 오늘 하지 못하는 일을 적어, 당신의 학습 방식에 맞는지 판단할 수 있게 합니다.
 
-## 오디오 전사는 WAV만 받습니다
+## 오디오 전사 형식: WAV, MP3, M4A, OGG, FLAC
 
-음성 인식 기능은 `.wav` 파일을 받습니다. 다른 흔한 형식(MP3, M4A, OGG)은 현재 지원하지 않습니다. 올리기 전에 변환하세요. 전체 흐름은 [캡처](/ko/docs/capture)를 보세요.
+음성 인식 기능은 WAV, MP3, M4A, OGG, FLAC 파일을 받으며 파일당 최대 200MB까지 가능합니다. 전체 흐름은 [캡처](/ko/docs/capture)를 보세요.
 
 ## OCR은 어려운 입력에서 근사치입니다
 

@@ -5,7 +5,7 @@ locale: en
 meta_title: "Capture in Origa — OCR and Speech Recognition"
 meta_description: "How Origa's OCR and speech recognition work: on-device OCR and audio transcription on most platforms; file transcription on macOS and live recognition on macOS, iOS and Android through the platform speech service; model downloads, formats, and limits."
 target_keywords: ["japanese ocr app", "japanese speech recognition", "japanese stt offline", "japanese text recognition", "ocr japanese learning"]
-lastmod: 2026-12-04
+lastmod: 2026-12-22
 status: ready
 ---
 
@@ -45,7 +45,7 @@ STT transcribes spoken Japanese from an audio file. Use it when you have a recor
 3. Origa transcribes it (on your device, except on macOS where the system speech recognition service is used) and shows the recognized text.
 4. Review and add the words you want.
 
-**Supported format:** WAV only. Other common formats (MP3, M4A, OGG) are not currently accepted. Convert your file before uploading.
+**Supported formats:** WAV, MP3, M4A, OGG and FLAC, up to 200 MB per file.
 
 **Live microphone:** on iOS, Android and macOS the words screen also offers live recording. It transcribes through the speech recognition service built into your operating system, so the recorded audio is processed by the platform provider.
 
