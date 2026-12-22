@@ -5,7 +5,7 @@ locale: en
 meta_title: "How Lessons Work in Origa — Reviews, Cards, Scheduling"
 meta_description: "The structure of an Origa lesson: the acquaintance stage for new cards (presentation and training), card types, rating, and review scheduling."
 target_keywords: ["origa lesson", "how to learn new japanese words", "spaced repetition japanese", "fsrs japanese", "japanese review system", "japanese flashcards review"]
-lastmod: 2026-09-23
+lastmod: 2026-12-22
 status: ready
 ---
 
@@ -62,6 +62,7 @@ You will meet several shapes during a lesson:
 - **Kanji reading.** You read a word with hidden furigana and supply the pronunciation.
 - **Grammar.** A grammar pattern is shown in context; you complete or identify it.
 - **Counter bindings.** A counter suffix (for example 本) reviews its number bindings one by one: the front is a number with the suffix (8本), the answer is its reading, and the rating is the classic know / don't-know.
+- **Example sentences.** A sentence built around a word you are learning appears without its translation. You reveal the translation first, then mark whether you understood the sentence.
 
 Not every card has every shape. A vocabulary card can be recognition or recall; a kanji card can also be writing or reading; a grammar card has grammar-specific shapes; a counter card is reviewed classically on its meaning.
 

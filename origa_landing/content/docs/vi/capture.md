@@ -5,7 +5,7 @@ locale: vi
 meta_title: "Chụp nhận diện trong Origa — OCR và nhận dạng giọng nói"
 meta_description: "OCR và nhận dạng giọng nói trong Origa hoạt động thế nào: OCR và chép tệp âm thanh chạy trên máy trên hầu hết nền tảng; chép tệp trên macOS và nhận dạng trực tiếp (macOS, iOS, Android) qua dịch vụ nhận dạng của nền tảng; khi nào mô hình được tải, định dạng, giới hạn."
 target_keywords: ["ứng dụng ocr tiếng nhật", "nhận dạng giọng nói tiếng nhật", "stt tiếng nhật ngoại tuyến", "nhận dạng văn bản tiếng nhật", "ocr học tiếng nhật"]
-lastmod: 2026-12-04
+lastmod: 2026-12-22
 status: ready
 ---
 
@@ -45,7 +45,7 @@ STT chép tiếng Nhật nói từ một tệp âm thanh. Dùng khi bạn có b�
 3. Origa chép lại (trên thiết bị, trừ macOS dùng dịch vụ nhận dạng giọng nói của hệ điều hành) và hiện văn bản nhận ra.
 4. Xem lại và thêm các từ bạn muốn.
 
-**Định dạng hỗ trợ:** chỉ WAV. Các định dạng phổ biến khác (MP3, M4A, OGG) hiện không nhận. Chuyển đổi tệp trước khi tải lên.
+**Định dạng hỗ trợ:** WAV, MP3, M4A, OGG và FLAC, tối đa 200 MB mỗi tệp.
 
 **Micro trực tiếp:** trên iOS, Android và macOS, màn hình từ cũng có ghi âm trực tiếp. Bản ghi được chép qua dịch vụ nhận dạng giọng nói của hệ điều hành, nên âm thanh do nhà cung cấp nền tảng xử lý.
 

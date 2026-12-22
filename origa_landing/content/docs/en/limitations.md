@@ -4,8 +4,8 @@ slug: /docs/limitations
 locale: en
 meta_title: "Known Limitations of Origa — Honest Boundaries"
 meta_description: "Where Origa falls short: STT format limits, OCR accuracy on stylized text, no guest mode, sync requires internet, and other current boundaries."
-target_keywords: ["origa limitations", "japanese learning app limits", "japanese ocr limits", "japanese stt wav only"]
-lastmod: 2026-12-04
+target_keywords: ["origa limitations", "japanese learning app limits", "japanese ocr limits", "japanese stt wav mp3 m4a ogg flac"]
+lastmod: 2026-12-22
 status: ready
 ---
 
@@ -15,9 +15,9 @@ status: ready
 
 This page lists the current boundaries of Origa. Limits are not bugs. They describe what the app does not do today, so you can decide whether it fits your workflow.
 
-## Audio transcription accepts WAV only
+## Audio transcription formats: WAV, MP3, M4A, OGG, FLAC
 
-The speech recognition feature accepts `.wav` files. Other common formats (MP3, M4A, OGG) are not currently supported. Convert your audio before uploading. See [Capture](/docs/capture) for the full flow.
+The speech recognition feature accepts WAV, MP3, M4A, OGG and FLAC files, up to 200 MB each. See [Capture](/docs/capture) for the full flow.
 
 ## OCR is approximate on difficult input
 

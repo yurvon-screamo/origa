@@ -5,7 +5,7 @@ locale: vi
 meta_title: "Bắt đầu với Origa — Ứng dụng học tiếng Nhật"
 meta_description: "Cài đặt Origa, đăng nhập, chọn tốc độ và trình độ, nhập từ vựng, và hoàn thành bài học đầu tiên. Hoạt động ngoại tuyến sau lần thiết lập đầu."
 target_keywords: ["ứng dụng học tiếng nhật bắt đầu", "cách dùng origa", "cài đặt ứng dụng học tiếng nhật", "bài học đầu tiên origa", "onboarding ứng dụng tiếng nhật"]
-lastmod: 2026-12-04
+lastmod: 2026-12-22
 status: ready
 ---
 
@@ -64,7 +64,7 @@ Cách thẳng nhất để học thứ quan trọng với bạn là thêm từ v
 
 - **Văn bản.** Gõ hoặc dán một từ hay câu tiếng Nhật. Origa phân đoạn nó, tra nghĩa, và hiện xem trước các thẻ có thể tạo. Bạn chọn phần giữ lại.
 - **Hình ảnh.** Kéo thả hoặc dán một ảnh, hoặc chọn tệp. Origa chạy nhận dạng ký tự quang học ngay trên máy và trích văn bản tiếng Nhật để bạn xem lại rồi thêm. Mô hình nhận dạng được tải về ở lần dùng đầu.
-- **Âm thanh.** Tải lên bản ghi `.wav`. Origa chuyển thành văn bản bằng nhận dạng giọng nói (trên thiết bị, trừ macOS dùng dịch vụ nhận dạng giọng nói của hệ điều hành) và thêm các từ nhận ra. Như OCR, mô hình tải về ở lần dùng đầu trên các nền tảng dùng mô hình này.
+- **Âm thanh.** Tải lên tệp âm thanh (WAV, MP3, M4A, OGG hoặc FLAC). Origa chuyển thành văn bản bằng nhận dạng giọng nói (trên thiết bị, trừ macOS dùng dịch vụ nhận dạng giọng nói của hệ điều hành) và thêm các từ nhận ra. Như OCR, mô hình tải về ở lần dùng đầu trên các nền tảng dùng mô hình này.
 - **Bộ bài Anki.** Nhập tệp `.apkg` có sẵn. Origa tự dò trường từ và trường nghĩa rồi đưa thẻ vào.
 
 Cả bốn cách, Origa điền phát âm (furigana), từ loại và trình độ JLPT ở chỗ làm được. Từ trùng lặp bị bỏ qua.

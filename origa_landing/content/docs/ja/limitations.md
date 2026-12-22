@@ -3,9 +3,9 @@ title: "Origaの既知の限界"
 slug: /docs/limitations
 locale: ja
 meta_title: "Origaの既知の限界 — 正直な境界"
-meta_description: "Origaの不足している点: STTはWAV形式のみ、装飾テキストでのOCR精度、ゲストモードなし、同期にインターネットが必要、その他の現在の境界。"
+meta_description: "Origaの不足している点: STTの音声形式（WAV、MP3、M4A、OGG、FLAC、200MBまで）、装飾テキストでのOCR精度、ゲストモードなし、同期にインターネットが必要、その他の現在の境界。"
 target_keywords: ["origa 限界", "日本語学習アプリ 制限", "日本語 ocr 制限", "日本語 stt wav"]
-lastmod: 2026-12-04
+lastmod: 2026-12-22
 status: ready
 ---
 
@@ -15,9 +15,9 @@ status: ready
 
 このページでは、Origaの現在の境界を列挙します。限界はバグではありません。今日時点でアプリがしないことを説明し、あなたのワークフローに合うかの判断材料にするためです。
 
-## 音声文字起こしはWAVのみ対応
+## 音声文字起こしの対応形式: WAV、MP3、M4A、OGG、FLAC
 
-音声認識機能は`.wav`ファイルを受け付けます。他の一般的な形式（MP3、M4A、OGG）は現在サポートされていません。アップロード前に音声を変換してください。全体の流れは[キャプチャ](/ja/docs/capture)を参照してください。
+音声認識機能はWAV、MP3、M4A、OGG、FLACファイルを受け付け、ファイルあたり200MBまで対応します。全体の流れは[キャプチャ](/ja/docs/capture)を参照してください。
 
 ## 難しい入力でのOCRは近似です
 
