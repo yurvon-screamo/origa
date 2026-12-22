@@ -64,8 +64,12 @@ pub const VERIFIED_PARTICLE_SURFACES: &[&str] = &[
 /// classified surface by surface against example and phrase contexts
 /// (uwuwu#2865): every `ProperNoun` surface carrying a translation in the
 /// corpus is either listed here as a verified common word or excluded as
-/// a name, place, era, brand, or name-internal fragment. Mistagged common
-/// words outside the corpus stay plain — the class is closed for
+/// a name, place, era, brand, or name-internal fragment. Named concepts
+/// whose gloss names exactly them (organizations, deities, holidays —
+/// e.g. the UN, the Red Cross, Santa Claus) are listed on the same terms
+/// as common words; single-referent names (people, places, eras) and
+/// fragments whose corpus uses do not match the gloss are not. Mistagged
+/// common words outside the corpus stay plain — the class is closed for
 /// corpus-attested surfaces, not universally.
 pub const VERIFIED_COMMON_WORD_SURFACES: &[&str] = &[
     "あいかわらず",
@@ -148,12 +152,9 @@ pub const VERIFIED_COMMON_WORD_SURFACES: &[&str] = &[
     "水金",
     "かける",
     "なら",
-    "ゆき",
     "コンピューターシステム",
     "ショート",
-    "サー",
     "マックス",
-    "ヨル",
     "ボロ",
     "バレ",
     "一刀",
@@ -162,24 +163,18 @@ pub const VERIFIED_COMMON_WORD_SURFACES: &[&str] = &[
     "三百",
     "上人",
     "中部",
-    "優",
     "北",
     "北上",
-    "原",
     "城内",
     "堀",
     "大方",
     "大社",
     "天の川",
     "奧",
-    "姫",
     "山国",
-    "川上",
-    "平安",
     "幸",
     "快",
     "所",
-    "明",
     "智",
     "有",
     "槍",
@@ -190,7 +185,6 @@ pub const VERIFIED_COMMON_WORD_SURFACES: &[&str] = &[
     "童子",
     "築城",
     "蝶々",
-    "衆",
     "許",
     "通",
     "金子",
@@ -206,6 +200,12 @@ pub const VERIFIED_COMMON_WORD_SURFACES: &[&str] = &[
     "申",
     "蓮",
     "聖",
+    "王子",
+    "バレンタイン",
+    "ホワイトハウス",
+    "サンタクロース",
+    "文殊",
+    "国際通貨基金",
 ];
 
 /// Whether the UI opens a tap popup for this token. Lives in the domain so
