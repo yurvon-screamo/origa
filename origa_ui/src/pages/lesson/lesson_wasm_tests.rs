@@ -64,16 +64,11 @@ fn count_occurrences(haystack: &str, needle: &str) -> usize {
     haystack.match_indices(needle).count()
 }
 
-/// A result tile of the quiz grid by its index.
-fn result_tile(wrapper: &web_sys::Element, index: usize) -> web_sys::Element {
+/// The struck wrong pick `index` of the quiz result, if rendered.
+fn wrong_pick(wrapper: &web_sys::Element, index: usize) -> Option<web_sys::Element> {
     wrapper
-        .query_selector(&format!("[data-testid=\"quiz-option-result-{index}\"]"))
+        .query_selector(&format!("[data-testid=\"quiz-wrong-pick-{index}\"]"))
         .expect("selector valid")
-        .unwrap_or_else(|| panic!("result tile {index} must render"))
-}
-
-fn tile_classes(wrapper: &web_sys::Element, index: usize) -> String {
-    result_tile(wrapper, index).class_name()
 }
 
 /// No verdict strip anywhere in the subtree, on any outcome.
@@ -87,12 +82,36 @@ fn assert_no_feedback_strip(wrapper: &web_sys::Element, page: &str) {
     );
 }
 
-// uwuwu#2994: the verdict strip is gone — the options grid stays
-// mounted as the result body and carries the marks. Single-choice
-// miss: the pick is struck with ✕, the right answer carries ✓, the
-// rest are dimmed.
+/// The result body marker with its `data-quiz-*` counts.
+fn result_body(wrapper: &web_sys::Element, page: &str) -> web_sys::Element {
+    let body = wrapper
+        .query_selector("[data-testid=\"quiz-result-body\"]")
+        .unwrap()
+        .unwrap_or_else(|| panic!("the result body must be marked; got: {page}"));
+    assert!(
+        body.has_attribute("data-quiz-missed") && body.has_attribute("data-quiz-struck"),
+        "the result body carries the missed/struck counts; got: {page}"
+    );
+    body
+}
+
+/// No option tile of any kind survives the answer.
+fn assert_no_option_tiles(wrapper: &web_sys::Element, page: &str) {
+    for selector in [
+        "[data-testid^=\"quiz-option-\"]",
+        "[data-testid^=\"quiz-option-result-\"]",
+    ] {
+        assert!(
+            wrapper.query_selector(selector).unwrap().is_none(),
+            "the options grid gives way to the result body ({selector}); got: {page}"
+        );
+    }
+}
+
+// uwuwu#2994 (owner's rule): a miss shows the struck wrong pick as
+// plain text, then the answer block — no tile, no strip.
 #[wasm_bindgen_test]
-async fn task2994_single_miss_marks_pick_and_answer_in_the_grid() {
+async fn task2994_single_miss_shows_the_struck_pick_then_the_answer_block() {
     let wrapper = create_wrapper();
     mount_with_i18n(&wrapper, move || {
         view! {
@@ -119,47 +138,41 @@ async fn task2994_single_miss_marks_pick_and_answer_in_the_grid() {
 
     let page = wrapper.text_content().unwrap_or_default();
     assert_no_feedback_strip(&wrapper, &page);
+    assert_no_option_tiles(&wrapper, &page);
+    let body = result_body(&wrapper, &page);
+    assert_eq!(body.get_attribute("data-quiz-struck").as_deref(), Some("1"));
+    assert_eq!(body.get_attribute("data-quiz-missed").as_deref(), Some("0"));
+    let pick = wrong_pick(&wrapper, 2).expect("the wrong pick is struck as plain text");
     assert!(
-        wrapper
-            .query_selector("[data-testid=\"quiz-result-body\"]")
-            .unwrap()
-            .is_some(),
-        "the result body must be marked; got: {page}"
+        pick.class_name().contains("quiz-wrong-pick"),
+        "got: {}",
+        pick.class_name()
     );
-    let wrong = tile_classes(&wrapper, 2);
+    assert_eq!(pick.text_content().unwrap_or_default().trim(), "いく");
     assert!(
-        wrong.contains("quiz-option-wrong"),
-        "the pick must be wrong-marked; got: {wrong}"
-    );
-    assert!(
-        wrong.contains("quiz-option-struck"),
-        "the pick must be struck; got: {wrong}"
-    );
-    let right = tile_classes(&wrapper, 0);
-    assert!(
-        right.contains("quiz-option-correct"),
-        "the answer must be ✓; got: {right}"
+        wrong_pick(&wrapper, 0).is_none(),
+        "the right answer is not struck"
     );
     assert!(
-        !right.contains("quiz-option-struck"),
-        "the answer is never struck; got: {right}"
+        wrong_pick(&wrapper, 1).is_none(),
+        "untouched options are not listed"
     );
+    // The answer block follows the struck pick.
+    let expand = wrapper
+        .query_selector("[data-testid=\"quiz-full-card-expand\"]")
+        .unwrap()
+        .expect("the answer block renders on a miss");
+    let top = |el: &web_sys::Element| el.get_bounding_client_rect().top();
     assert!(
-        tile_classes(&wrapper, 1).contains("quiz-option-dimmed"),
-        "the rest are dimmed"
-    );
-    assert!(
-        wrapper
-            .query_selector("[data-testid=\"quiz-option-2\"]")
-            .unwrap()
-            .is_none(),
-        "no question-side button survives the answer"
+        top(&pick) < top(&expand),
+        "the struck pick stands above the answer block"
     );
 }
 
-// uwuwu#2994: a correct answer marks the pick in the body — no strip.
+// uwuwu#2994 (owner's rule): a correct answer shows the answer block
+// alone — no pick, no strike, no strip.
 #[wasm_bindgen_test]
-async fn task2994_single_correct_marks_the_pick_and_has_no_strip() {
+async fn task2994_single_correct_shows_the_answer_block_only() {
     let wrapper = create_wrapper();
     mount_with_i18n(&wrapper, move || {
         view! {
@@ -186,14 +199,16 @@ async fn task2994_single_correct_marks_the_pick_and_has_no_strip() {
 
     let page = wrapper.text_content().unwrap_or_default();
     assert_no_feedback_strip(&wrapper, &page);
-    assert!(tile_classes(&wrapper, 0).contains("quiz-option-correct"));
-    assert!(tile_classes(&wrapper, 1).contains("quiz-option-dimmed"));
-    assert!(tile_classes(&wrapper, 2).contains("quiz-option-dimmed"));
+    assert_no_option_tiles(&wrapper, &page);
+    let body = result_body(&wrapper, &page);
+    assert_eq!(body.get_attribute("data-quiz-struck").as_deref(), Some("0"));
+    assert!(wrong_pick(&wrapper, 0).is_none());
+    assert!(wrong_pick(&wrapper, 2).is_none());
 }
 
-// uwuwu#2994: «не знаю» reveals the answer ✓; nothing is struck.
+// uwuwu#2994: «не знаю» shows the answer block alone — nothing is struck.
 #[wasm_bindgen_test]
-async fn task2994_single_dont_know_reveals_the_answer_unstruck() {
+async fn task2994_single_dont_know_shows_the_answer_block_unstruck() {
     let wrapper = create_wrapper();
     mount_with_i18n(&wrapper, move || {
         view! {
@@ -220,19 +235,20 @@ async fn task2994_single_dont_know_reveals_the_answer_unstruck() {
 
     let page = wrapper.text_content().unwrap_or_default();
     assert_no_feedback_strip(&wrapper, &page);
-    assert!(tile_classes(&wrapper, 0).contains("quiz-option-correct"));
+    assert_no_option_tiles(&wrapper, &page);
+    result_body(&wrapper, &page);
     for index in 0..3 {
         assert!(
-            !tile_classes(&wrapper, index).contains("quiz-option-struck"),
-            "nothing is struck on «не знаю»; tile {index}"
+            wrong_pick(&wrapper, index).is_none(),
+            "nothing is struck on «не знаю»; pick {index}"
         );
     }
 }
 
-// uwuwu#2994: the question side keeps plain option buttons and no
-// result body marker.
+// uwuwu#2994: the question side keeps plain option buttons and carries
+// no result marker.
 #[wasm_bindgen_test]
-async fn task2994_question_side_has_no_result_marker_or_marks() {
+async fn task2994_question_side_has_no_result_marker() {
     let wrapper = create_wrapper();
     mount_with_i18n(&wrapper, move || {
         view! {
@@ -267,12 +283,6 @@ async fn task2994_question_side_has_no_result_marker_or_marks() {
     );
     assert!(
         wrapper
-            .query_selector("[data-testid=\"quiz-option-result-0\"]")
-            .unwrap()
-            .is_none()
-    );
-    assert!(
-        wrapper
             .query_selector("[data-testid=\"quiz-option-0\"]")
             .unwrap()
             .is_some()
@@ -291,6 +301,65 @@ fn single_quiz_fixture_miss() -> origa::domain::QuizCard {
         ],
         QuizMode::Single,
     )
+}
+
+// uwuwu#2994 (owner's rule) on the listening quiz: a miss shows the
+// struck wrong translation as plain text above the answer block, and the
+// block names the translation of the right option (`phrase-translation`).
+#[wasm_bindgen_test]
+async fn task2994_phrase_miss_shows_struck_pick_then_the_translation() {
+    const RIGHT: &str = "Этим летом — море!";
+    const WRONG: &str = "Зимой — лыжи.";
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, move || {
+        view! {
+            <PhraseCardView
+                card_type=super::card_type::CardType::Phrase
+                audio_file="test.opus".to_string()
+                options=vec![
+                    origa::domain::QuizOption::new(RIGHT.to_string(), true, None),
+                    origa::domain::QuizOption::new(WRONG.to_string(), false, None),
+                ]
+                show_result=Signal::from(true)
+                selected_option=Some(1)
+                on_select_option=Callback::new(|_: usize| ())
+                on_dont_know=Callback::new(|()| ())
+                dont_know_selected=false
+                phrase_text=Some("今年の夏は！海！".to_string())
+                known_kanji=Signal::derive(HashSet::new)
+                waiting_for_next=Signal::from(false)
+                on_next_card=Callback::new(|()| ())
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let page = wrapper.text_content().unwrap_or_default();
+    assert_no_feedback_strip(&wrapper, &page);
+    assert_no_option_tiles(&wrapper, &page);
+    result_body(&wrapper, &page);
+    let pick = wrong_pick(&wrapper, 1).expect("the wrong pick is struck");
+    assert!(
+        pick.text_content().unwrap_or_default().contains(WRONG),
+        "got: {page}"
+    );
+    let translation = wrapper
+        .query_selector("[data-testid=\"phrase-translation\"]")
+        .unwrap()
+        .expect("the answer block names the translation of the right option");
+    assert!(
+        translation
+            .text_content()
+            .unwrap_or_default()
+            .contains(RIGHT),
+        "got: {page}"
+    );
+    let top = |el: &web_sys::Element| el.get_bounding_client_rect().top();
+    assert!(
+        top(&pick) < top(&translation),
+        "the struck pick stands above the answer block"
+    );
 }
 
 // Slice 2: the listening result shows neither the question instruction
@@ -1759,10 +1828,9 @@ async fn quiz_options_click_selects_index() {
     assert_eq!(selected.get(), Some(1), "click must select index 1");
 }
 
-// uwuwu#2994: the grid stays mounted after the answer as result tiles
-// (`quiz-option-result-{i}`, no longer buttons) — covered by the
-// task2994_* tests above. A result-state tile cannot be clicked, so
-// there is no «grid locked» guard to test at this level.
+// uwuwu#2994: after the answer the grid gives way to the result body
+// (`QuizWrongPicks` + the answer block) — covered by the task2994_*
+// tests. The question side is the only state of this component.
 // ═══════════════════════════════════════════════════════════════════════
 // QuizOptionsMulti
 // ═══════════════════════════════════════════════════════════════════════
@@ -2982,7 +3050,7 @@ async fn phrase_rating_row_disabled_blocks_dispatch() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// uwuwu#2994: multi-quiz result body (the marked grid replaces the strip)
+// uwuwu#2994: multi-quiz result body (the struck picks replace the strip)
 // ═══════════════════════════════════════════════════════════════════════
 
 /// A kanji reading quiz: options 0 (ОН) and 1 (КУН) are correct, 2 is a
@@ -3002,12 +3070,13 @@ fn tagged_multi_fixture() -> origa::domain::QuizCard {
     )
 }
 
-// Partial: picked-correct ✓, missed-correct ✓ with a dashed border,
-// the extra pick struck with ✕. uwuwu#2265: in RU the ON/KUN tags of
-// the result tiles render as the localized reading terms
-// («онъёми»/«кунъёми»), never the Latin machine tags.
+// A wrong extra pick is struck as plain text above the answer block;
+// picked-correct and missed readings are not listed (the answer block
+// carries every reading). uwuwu#2265: in RU the ON/KUN tags render as
+// the localized reading terms («онъёми»/«кунъёми»), never the Latin
+// machine tags.
 #[wasm_bindgen_test]
-async fn task2994_multi_partial_marks_tiles_with_localized_tags() {
+async fn task2994_multi_partial_shows_the_struck_extra_pick_only() {
     let wrapper = create_wrapper();
     mount_with_i18n(&wrapper, move || {
         let i18n = crate::i18n::use_i18n();
@@ -3041,46 +3110,21 @@ async fn task2994_multi_partial_marks_tiles_with_localized_tags() {
 
     let page = wrapper.text_content().unwrap_or_default();
     assert_no_feedback_strip(&wrapper, &page);
-    let picked = tile_classes(&wrapper, 0);
+    assert_no_option_tiles(&wrapper, &page);
+    let body = result_body(&wrapper, &page);
+    assert_eq!(body.get_attribute("data-quiz-struck").as_deref(), Some("1"));
+    assert_eq!(body.get_attribute("data-quiz-missed").as_deref(), Some("1"));
     assert!(
-        picked.contains("quiz-option-correct"),
-        "picked-correct is ✓; got: {picked}"
-    );
-    let missed = tile_classes(&wrapper, 1);
-    assert!(
-        missed.contains("quiz-option-correct"),
-        "missed-correct is ✓; got: {missed}"
+        wrong_pick(&wrapper, 2).is_some(),
+        "the extra pick is struck; got: {page}"
     );
     assert!(
-        missed.contains("quiz-option-missed"),
-        "missed-correct is dashed; got: {missed}"
-    );
-    let extra = tile_classes(&wrapper, 2);
-    assert!(
-        extra.contains("quiz-option-wrong"),
-        "the extra pick is wrong-marked; got: {extra}"
-    );
-    assert!(
-        extra.contains("quiz-option-struck"),
-        "the extra pick is struck; got: {extra}"
-    );
-    assert!(
-        !picked.contains("quiz-option-struck"),
+        wrong_pick(&wrapper, 0).is_none(),
         "a correct pick is never struck"
     );
     assert!(
-        !missed.contains("quiz-option-struck"),
+        wrong_pick(&wrapper, 1).is_none(),
         "a missed answer is never struck"
-    );
-    let tile0 = result_tile(&wrapper, 0).text_content().unwrap_or_default();
-    let tile1 = result_tile(&wrapper, 1).text_content().unwrap_or_default();
-    assert!(
-        tile0.contains("онъёми"),
-        "the ON tag must render as the RU term on its tile; got: {tile0}"
-    );
-    assert!(
-        tile1.contains("кунъёми"),
-        "the KUN tag must render as the RU term on its tile; got: {tile1}"
     );
     assert!(
         !page.contains("ON") && !page.contains("KUN"),
@@ -3088,10 +3132,9 @@ async fn task2994_multi_partial_marks_tiles_with_localized_tags() {
     );
 }
 
-// uwuwu#2994: «не знаю» on a multi quiz reveals every correct option ✓,
-// nothing is struck.
+// uwuwu#2994: «не знаю» on a multi quiz shows the answer block alone.
 #[wasm_bindgen_test]
-async fn task2994_multi_dont_know_reveals_every_correct_option() {
+async fn task2994_multi_dont_know_shows_the_answer_block_unstruck() {
     let wrapper = create_wrapper();
     mount_with_i18n(&wrapper, move || {
         view! {
@@ -3118,16 +3161,15 @@ async fn task2994_multi_dont_know_reveals_every_correct_option() {
 
     let page = wrapper.text_content().unwrap_or_default();
     assert_no_feedback_strip(&wrapper, &page);
+    assert_no_option_tiles(&wrapper, &page);
+    let body = result_body(&wrapper, &page);
+    assert_eq!(body.get_attribute("data-quiz-struck").as_deref(), Some("0"));
     for index in 0..3 {
-        let class = tile_classes(&wrapper, index);
         assert!(
-            !class.contains("quiz-option-struck"),
-            "nothing is struck on «не знаю»; tile {index}: {class}"
+            wrong_pick(&wrapper, index).is_none(),
+            "nothing is struck on «не знаю»; pick {index}"
         );
     }
-    assert!(tile_classes(&wrapper, 0).contains("quiz-option-correct"));
-    assert!(tile_classes(&wrapper, 1).contains("quiz-option-correct"));
-    assert!(tile_classes(&wrapper, 2).contains("quiz-option-dimmed"));
 }
 
 // uwuwu#2994: the multi question side keeps toggle buttons and carries
@@ -3168,23 +3210,17 @@ async fn task2994_multi_question_side_keeps_toggle_buttons() {
     );
     assert!(
         wrapper
-            .query_selector("[data-testid=\"quiz-option-result-0\"]")
-            .unwrap()
-            .is_none()
-    );
-    assert!(
-        wrapper
             .query_selector("[data-testid=\"quiz-option-0\"]")
             .unwrap()
             .is_some()
     );
 }
 
-// Lenient pass (#822): the body shows the same marks as a partial —
-// the picked reading ✓, the missed one dashed ✓; the pass/fail verdict
-// is the lesson progress's job, not the card's.
+// Lenient pass (#822): one reading missed, nothing wrong — the answer
+// block alone, and the body counts one missed so the scenario can
+// recognise the state.
 #[wasm_bindgen_test]
-async fn task2994_multi_lenient_pass_marks_missed_as_dashed_check() {
+async fn task2994_multi_lenient_pass_counts_the_missed_reading() {
     let wrapper = create_wrapper();
     mount_with_i18n(&wrapper, move || {
         view! {
@@ -3216,13 +3252,12 @@ async fn task2994_multi_lenient_pass_marks_missed_as_dashed_check() {
 
     let page = wrapper.text_content().unwrap_or_default();
     assert_no_feedback_strip(&wrapper, &page);
-    let missed = tile_classes(&wrapper, 1);
-    assert!(
-        missed.contains("quiz-option-correct") && missed.contains("quiz-option-missed"),
-        "got: {missed}"
-    );
-    assert!(tile_classes(&wrapper, 0).contains("quiz-option-correct"));
-    assert!(tile_classes(&wrapper, 2).contains("quiz-option-dimmed"));
+    let body = result_body(&wrapper, &page);
+    assert_eq!(body.get_attribute("data-quiz-struck").as_deref(), Some("0"));
+    assert_eq!(body.get_attribute("data-quiz-missed").as_deref(), Some("1"));
+    for index in 0..3 {
+        assert!(wrong_pick(&wrapper, index).is_none());
+    }
 }
 
 // ═══════════════════════════════════════════════════════════════════════

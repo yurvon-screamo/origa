@@ -55,20 +55,11 @@ export const lessonQuizMultiScenario: ShotScenario = {
           timeout: 10_000,
         });
         // uwuwu#2994: the answer is read in the card body — the options
-        // stay mounted as marked result tiles, the verdict strip is gone.
+        // grid gives way to the struck wrong picks above the answer
+        // block, the verdict strip is gone.
         const marks = await resultMarks(current);
-        expect(
-          marks.total,
-          "every option stays on the result side as a result tile",
-        ).toBeGreaterThan(0);
-        expect(
-          marks.correct,
-          "the result body marks the correct readings",
-        ).toBeGreaterThan(0);
-        expect(
-          marks.strip,
-          "no verdict strip below the card",
-        ).toBe(0);
+        expect(marks.options, "no option tile survives the answer").toBe(0);
+        expect(marks.strip, "no verdict strip below the card").toBe(0);
         const result = await sink.shot("multi-quiz-result", {
           marker: "quiz-result-body",
         });
@@ -80,22 +71,18 @@ export const lessonQuizMultiScenario: ShotScenario = {
   },
 };
 
-/** Result tiles by mark, plus the count of verdict strips (0 is the contract). */
+/**
+ * Result-side counts: option tiles left on the page (0 is the contract)
+ * and verdict strips (0 is the contract).
+ */
 async function resultMarks(page: Page): Promise<{
-  total: number;
-  correct: number;
+  options: number;
   strip: number;
 }> {
-  return await page.evaluate(() => {
-    const tiles = document.querySelectorAll('[data-testid^="quiz-option-result-"]');
-    return {
-      total: tiles.length,
-      correct: [...tiles].filter((el) =>
-        el.classList.contains("quiz-option-correct"),
-      ).length,
-      strip: document.querySelectorAll('[data-testid="quiz-feedback-strip"]').length,
-    };
-  });
+  return await page.evaluate(() => ({
+    options: document.querySelectorAll('[data-testid^="quiz-option-"]').length,
+    strip: document.querySelectorAll('[data-testid="quiz-feedback-strip"]').length,
+  }));
 }
 
 /**

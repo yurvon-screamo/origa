@@ -360,7 +360,7 @@ class QueuedPlayerPage {
   index = 0;
   chrome = new Set(["lesson-page"]);
   answerText = SEEDED_TEXT;
-  /** uwuwu#2251 assertion reads the ✓ result tile: the translation of the right option. */
+  /** uwuwu#2251 assertion reads the answer block: the translation of the right option. */
   stripText = "Перевод фразы";
   /** The dictionary caption stands in the sentence block until it is waited out. */
   dictLoading = false;
@@ -387,7 +387,7 @@ class QueuedPlayerPage {
 
   locator(selector: string) {
     // The ✓ result tile carrying the right option (uwuwu#2994).
-    if (selector.includes("quiz-option-correct")) {
+    if (selector.includes("phrase-translation")) {
       return { innerText: async (): Promise<string> => this.stripText };
     }
     if (selector.includes("gap-1")) {
@@ -441,8 +441,8 @@ class QueuedPlayerPage {
     }
     if (selector.includes("lesson-card-root")) {
       return {
-        // The card root spans the phrase AND the marked options grid
-        // (the ✓ tile carries the translation, uwuwu#2994).
+        // The card root spans the phrase AND its translation (the answer
+        // block names the translation of the right option, uwuwu#2994).
         innerText: async (): Promise<string> =>
           `${this.answerText}\n${this.stripText}`,
       };

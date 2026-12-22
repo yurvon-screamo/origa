@@ -16,10 +16,11 @@ use super::lesson_card_header::{
 use super::lesson_card_shell::LessonCardShell;
 use super::next_card_button::NextCardButton;
 use super::quiz_full_card_expand::QuizFullCardExpand;
-use super::quiz_ledger::{multi_marks, single_marks};
+use super::quiz_ledger::{OptionMark, count_mark, multi_marks, single_marks};
 use super::quiz_options::QuizOptions;
 use super::quiz_options_multi::QuizOptionsMulti;
 use super::quiz_result::QuizResult;
+use super::quiz_wrong_picks::QuizWrongPicks;
 
 #[derive(Clone, Copy, Default, PartialEq)]
 pub enum QuizVariant {
@@ -324,42 +325,52 @@ pub fn QuizCardView(
                 </Show>
             </div>
 
-            // The grid stays mounted after submission as the result
-            // body (tiles turn into marked result tiles).
-            // `quiz-result-body` marks the result body: present on the
-            // result side only (scenarios wait for it after an answer).
+            // Result body (uwuwu#2994, owner's rule): the struck wrong
+            // picks first, then the answer block. `quiz-result-body` and
+            // its `data-quiz-*` counts are present on the result side
+            // only; the scenario lesson-reading-quiz reads the counts to
+            // recognise the lenient state (#822).
             <div
                 data-testid=move || {
                     let submitted = if is_multi { multi_submitted.get() } else { show_result.get() };
                     submitted.then_some("quiz-result-body")
                 }
+                data-quiz-missed=move || result_marks().map(|marks| count_mark(&marks, OptionMark::Missed)).unwrap_or(0)
+                data-quiz-struck=move || result_marks().map(|marks| count_mark(&marks, OptionMark::Wrong)).unwrap_or(0)
+                class="flex flex-col gap-1"
             >
-                <Show when=move || is_multi>
-                    <QuizOptionsMulti
+                <Show when=move || if is_multi { multi_submitted.get() } else { show_result.get() }>
+                    <QuizWrongPicks
                         options=options.get_value()
-                        selected_options=selected_options.get()
-                        on_toggle=on_toggle_with_speech
+                        marks=Signal::derive(result_marks)
                         known_kanji=known_kanji
-                        marks=Signal::derive(move || multi_submitted.get().then(|| result_marks().unwrap_or_default()))
-                    />
-                </Show>
-                <Show when=move || !is_multi>
-                    <QuizOptions
-                        options=options.get_value()
-                        selected_option=selected_option
-                        on_select_option=on_select_with_speech
-                        known_kanji=known_kanji
-                        marks=Signal::derive(move || show_result.get().then(|| result_marks().unwrap_or_default()))
                     />
                 </Show>
             </div>
+
+            <Show when=move || is_multi && !multi_submitted.get()>
+                <QuizOptionsMulti
+                    options=options.get_value()
+                    selected_options=selected_options.get()
+                    on_toggle=on_toggle_with_speech
+                    known_kanji=known_kanji
+                />
+            </Show>
+            <Show when=move || !is_multi && !show_result.get()>
+                <QuizOptions
+                    options=options.get_value()
+                    selected_option=selected_option
+                    on_select_option=on_select_with_speech
+                    known_kanji=known_kanji
+                />
+            </Show>
 
             // The full-card expand on the result side: kanji cards get
             // the canonical KanjiCardDetails — its «Значение» row carries
             // the same card.answer text the removed #822 name box used to
             // show (the intent «name on the answer side» survives in the
             // details block); grammar cards get the rule expand. Other
-            // card kinds render nothing — their answer is the marked grid.
+            // card kinds render nothing.
             <Show when=move || show_result.get()>
                 <QuizFullCardExpand
                     card=card_stored.get_value()

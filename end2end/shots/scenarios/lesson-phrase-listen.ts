@@ -226,8 +226,8 @@ async function capturePairedAnswer(page: Page, sink: ShotSink): Promise<void> {
   await next.evaluate((element) => element.scrollIntoView({ block: "center" }));
   await assertLessonHeaderInViewport(page);
   // uwuwu#2251: the result side must not repeat the question
-  // instruction, and the translation (the ✓ result tile carrying the
-  // right option, uwuwu#2994) must appear exactly once in the card.
+  // instruction, and the translation (the answer block's translation of
+  // the right option, uwuwu#2994) must appear exactly once in the card.
   const cardText = await page
     .locator('[data-testid="lesson-card-root"]')
     .innerText();
@@ -248,7 +248,7 @@ async function capturePairedAnswer(page: Page, sink: ShotSink): Promise<void> {
       .filter((part) => part !== "")
       .join(" ");
   const translation = normalize(
-    (await page.locator(".quiz-option-correct").innerText()) ?? "",
+    (await page.locator('[data-testid="phrase-translation"]').innerText()) ?? "",
   );
   expect(translation, "the result body carries the translation").not.toBe("");
   expect(

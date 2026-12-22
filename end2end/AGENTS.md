@@ -510,7 +510,7 @@ there are no rerolls for a pinned scenario.
   screen without a kind but with an advance control takes a step and is
   not a drift — the walk must get past it. That includes the result screen
   the walk's own advance click produced (a multi quiz: submit unmounts the
-  options, the result keeps `quiz-result-body` (marked option tiles) and the next button) and
+  options, the result keeps `quiz-result-body` (struck wrong picks above the answer block) and the next button) and
   an unavailable example card. A card that was still loading its sentence
   when the step entered names no kind (the example card renders its root
   alone), and when it names itself during the visit the walk re-reads the

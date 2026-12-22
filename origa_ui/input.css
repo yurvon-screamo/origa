@@ -2979,95 +2979,15 @@ rt {
   opacity: 0.5;
 }
 
-/* Lesson result tiles (uwuwu#2994): a wrong pick is struck, a missed
-   correct option keeps the success accent with a dashed border. */
-.quiz-option-struck {
+/* Lesson quiz result (uwuwu#2994): a wrong pick is a struck line of
+   text above the answer block; its reading tag is not struck. */
+.quiz-wrong-pick {
   text-decoration-line: line-through;
   text-decoration-thickness: 2px;
 }
 
-.quiz-option-missed {
-  border-style: dashed;
-}
-
-.btn.quiz-option-correct {
-  background: var(--bg-warm);
-  border-color: var(--success);
-  color: var(--success);
-}
-
-.btn.quiz-option-correct:hover {
-  background: var(--bg-warm);
-  color: var(--success);
-}
-
-.btn.quiz-option-correct::before {
-  border-color: var(--success);
-}
-
-.btn.quiz-option-wrong {
-  background: var(--bg-warm);
-  border-color: var(--error);
-  color: var(--error);
-}
-
-.btn.quiz-option-wrong:hover {
-  background: var(--bg-warm);
-  color: var(--error);
-}
-
-.btn.quiz-option-wrong::before {
-  border-color: var(--error);
-}
-
-.btn.quiz-option-dimmed {
-  background: var(--bg-paper);
-  border-color: var(--border-light);
-}
-
-.btn.quiz-option-dimmed:hover {
-  background: var(--bg-paper);
-  color: var(--fg-black);
-}
-
-.quiz-option-correct::after,
-.btn.quiz-option-correct::after {
-  content: "✓";
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 20px;
-  height: 20px;
-  background: var(--success);
-  color: var(--bg-paper);
-  border-radius: 50%;
-  font-size: 11px;
-  font-weight: bold;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-  pointer-events: none;
-}
-
-.quiz-option-wrong::after,
-.btn.quiz-option-wrong::after {
-  content: "✕";
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 20px;
-  height: 20px;
-  background: var(--error);
-  color: var(--bg-paper);
-  border-radius: 50%;
-  font-size: 11px;
-  font-weight: bold;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-  pointer-events: none;
+.quiz-wrong-pick-tag {
+  text-decoration: none;
 }
 
 /* === Kанадзи Drawing Container === */

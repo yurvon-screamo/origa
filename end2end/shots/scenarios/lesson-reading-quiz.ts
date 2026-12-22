@@ -387,22 +387,25 @@ async function captureReadingQuiz(
     .catch(() => undefined);
   await page.waitForTimeout(700);
 
-  // The scenario's whole point is the LENIENT pass state (#822): the
-  // result body (uwuwu#2994 — the marked options grid, no verdict
-  // strip) shows the missed readings as dashed ✓ tiles and no struck
-  // tile. A dictionary over-match (the generator caps the correct
-  // options, so a distractor can share a dict reading) yields a
-  // partial state instead — that run is not the state this scenario
-  // documents: advance and go on.
-  await page
-    .getByTestId("quiz-result-body")
-    .waitFor({ state: "visible", timeout: 10_000 });
-  const marks = await resultMarks(page);
+  // The scenario's whole point is the LENIENT pass state (#822). The
+  // result body (uwuwu#2994 — struck wrong picks above the answer
+  // block, no verdict strip) carries its counts as data attributes: a
+  // lenient state misses readings and strikes nothing. A dictionary
+  // over-match (the generator caps the correct options, so a distractor
+  // can share a dict reading) yields a partial state instead — that run
+  // is not the state this scenario documents: advance and go on.
+  const body = page.getByTestId("quiz-result-body");
+  await body.waitFor({ state: "visible", timeout: 10_000 });
+  const marks = {
+    missed: Number(await body.getAttribute("data-quiz-missed")),
+    struck: Number(await body.getAttribute("data-quiz-struck")),
+    strip: await page.getByTestId("quiz-feedback-strip").count(),
+  };
   const lenient =
     marks.missed > 0 && marks.struck === 0 && marks.strip === 0;
   if (!lenient) {
     console.log(
-      `[shots] not a lenient state (tiles ${marks.total}, missed ${marks.missed}, struck ${marks.struck}), moving on`,
+      `[shots] not a lenient state (missed ${marks.missed}, struck ${marks.struck}), moving on`,
     );
     await page
       .getByTestId("lesson-card-next-btn")
@@ -433,22 +436,3 @@ async function answerPerfectly(
     .catch(() => undefined);
 }
 
-/** Result tiles by mark, plus the count of verdict strips (0 is the contract). */
-async function resultMarks(page: Page): Promise<{
-  total: number;
-  missed: number;
-  struck: number;
-  strip: number;
-}> {
-  return await page.evaluate(() => {
-    const tiles = [...document.querySelectorAll('[data-testid^="quiz-option-result-"]')];
-    const withClass = (name: string): number =>
-      tiles.filter((el) => el.classList.contains(name)).length;
-    return {
-      total: tiles.length,
-      missed: withClass("quiz-option-missed"),
-      struck: withClass("quiz-option-struck"),
-      strip: document.querySelectorAll('[data-testid="quiz-feedback-strip"]').length,
-    };
-  });
-}

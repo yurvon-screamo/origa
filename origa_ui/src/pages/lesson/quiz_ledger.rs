@@ -19,16 +19,9 @@ pub enum OptionMark {
     Dimmed,
 }
 
-impl OptionMark {
-    /// CSS class of a tile carrying this mark.
-    pub(crate) fn class(self) -> &'static str {
-        match self {
-            OptionMark::Correct => "quiz-option-correct",
-            OptionMark::Wrong => "quiz-option-wrong quiz-option-struck",
-            OptionMark::Missed => "quiz-option-correct quiz-option-missed",
-            OptionMark::Dimmed => "quiz-option-dimmed",
-        }
-    }
+/// How many options carry the given mark.
+pub(crate) fn count_mark(marks: &[OptionMark], mark: OptionMark) -> usize {
+    marks.iter().filter(|m| **m == mark).count()
 }
 
 /// Marks of a single-choice quiz. `None` until the answer is submitted.
@@ -233,20 +226,6 @@ mod tests {
     fn multi_dont_know_reveals_every_correct_option() {
         let marks = multi_marks(true, None, &opts(), &selection(&[2])).unwrap();
         assert_eq!(marks, vec![C, C, D]);
-    }
-
-    #[test]
-    fn marks_map_to_tile_classes() {
-        assert_eq!(OptionMark::Correct.class(), "quiz-option-correct");
-        assert_eq!(
-            OptionMark::Wrong.class(),
-            "quiz-option-wrong quiz-option-struck"
-        );
-        assert_eq!(
-            OptionMark::Missed.class(),
-            "quiz-option-correct quiz-option-missed"
-        );
-        assert_eq!(OptionMark::Dimmed.class(), "quiz-option-dimmed");
     }
 
     #[test]
