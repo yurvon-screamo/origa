@@ -9,7 +9,7 @@ use leptos::prelude::*;
 use leptos::task::tick;
 use wasm_bindgen_test::*;
 
-use crate::test_support::{create_wrapper, mount_to_wrapper};
+use crate::test_support::{create_wrapper, mount_to_wrapper, mount_with_stores};
 use crate::ui_components::{AudioButtons, MarkdownText, MarkdownVariant, derive_test_id};
 
 wasm_bindgen_test_configure!(run_in_browser);
@@ -134,6 +134,118 @@ async fn markdown_text_reactive_content_change() {
         html.contains("<strong>second</strong>"),
         "content change must re-render; got: {html}"
     );
+}
+
+/// The precompute view entry for one exact JP string: `彼` reads `かれ`.
+fn install_reading_precompute(text: &str) {
+    use origa::domain::{
+        PartOfSpeech, PrecomputedEntry, PrecomputedToken, install_precomputed_entry,
+    };
+
+    install_precomputed_entry(
+        text,
+        PrecomputedEntry {
+            furigana_spans: vec![origa::domain::AnnotatedSpan {
+                text: "彼".to_string(),
+                reading: Some("かれ".to_string()),
+                reading_spans: vec![origa::dictionary::furigana_dict::ReadingSpan {
+                    start_index: 0,
+                    end_index: 0,
+                    text: "かれ".to_string(),
+                }],
+            }],
+            tokens: vec![PrecomputedToken {
+                surface: "彼".to_string(),
+                base: "彼".to_string(),
+                reading: "かれ".to_string(),
+                pos: PartOfSpeech::Noun,
+            }],
+        },
+    );
+}
+
+/// Mounts a `furigana = true` block with the tokenizer pinned not-ready and
+/// no precompute view, and asserts the first render ships plain. Returns
+/// the block's html reader and the two readiness signals of the store.
+async fn mount_block_before_sources(
+    test_id: &'static str,
+) -> (impl Fn() -> String, RwSignal<bool>, RwSignal<bool>) {
+    use crate::loaders::dictionary::{TOKENIZER_LOADING, force_tokenizer_state_for_test};
+
+    const TEXT: &str = "彼は学生です。";
+    let _state_guard = force_tokenizer_state_for_test(TOKENIZER_LOADING);
+    origa::domain::reset_precomputed_store();
+
+    let wrapper = create_wrapper();
+    let (set_dict, get_dict) = crate::test_support::shared_cell::<RwSignal<bool>>();
+    let (set_precompute, get_precompute) = crate::test_support::shared_cell::<RwSignal<bool>>();
+    mount_with_stores(&wrapper, move |auth, _| {
+        set_dict.set(Some(auth.is_dictionary_loaded));
+        set_precompute.set(Some(auth.is_grammar_precompute_installed));
+        view! {
+            <MarkdownText
+                content=Signal::derive(|| TEXT.to_string())
+                known_kanji=HashSet::new()
+                furigana=true
+                test_id
+            />
+        }
+        .into_any()
+    });
+    let tokenizer_ready = get_dict.get().expect("captured");
+    let precompute_ready = get_precompute.get().expect("captured");
+    tick().await;
+
+    let html = move || {
+        wrapper
+            .query_selector(&format!("[data-testid=\"{test_id}\"]"))
+            .unwrap()
+            .unwrap()
+            .inner_html()
+    };
+    assert!(
+        !html().contains("furigana-ruby"),
+        "no source is ready yet, the block must ship plain; got: {}",
+        html()
+    );
+    install_reading_precompute(TEXT);
+    (html, tokenizer_ready, precompute_ready)
+}
+
+/// A block rendered before any furigana source is ready ships plain
+/// text; once a source readies, the same mount must re-render with ruby
+/// (uwuwu#3016: `Memo` used to keep the first render until the page was
+/// reopened).
+#[wasm_bindgen_test]
+async fn markdown_text_furigana_follows_tokenizer_readiness() {
+    let (html, tokenizer_ready, _precompute_ready) = mount_block_before_sources("mdx9").await;
+
+    tokenizer_ready.set(true);
+    tick().await;
+
+    assert!(
+        html().contains("furigana-ruby"),
+        "a readied tokenizer must re-render the mounted block with ruby; got: {}",
+        html()
+    );
+    origa::domain::reset_precomputed_store();
+}
+
+/// Same contract for the grammar precompute view: it installs after the
+/// first render and the store announces it through its own signal.
+#[wasm_bindgen_test]
+async fn markdown_text_furigana_follows_precompute_install() {
+    let (html, _tokenizer_ready, precompute_ready) = mount_block_before_sources("mdx10").await;
+
+    precompute_ready.set(true);
+    tick().await;
+
+    assert!(
+        html().contains("furigana-ruby"),
+        "an installed precompute view must re-render the mounted block with ruby; got: {}",
+        html()
+    );
+    origa::domain::reset_precomputed_store();
 }
 
 // ═══════════════════════════════════════════════════════════════════════
