@@ -215,9 +215,11 @@ async fn mount_block_before_sources(
 /// A block rendered before any furigana source is ready ships plain
 /// text; once a source readies, the same mount must re-render with ruby
 /// (uwuwu#3016: `Memo` used to keep the first render until the page was
-/// reopened).
+/// reopened). This test pins the `Memo` dependency on the tokenizer flag:
+/// the readings themselves come from the installed precompute entry, the
+/// live tokenizer stays out of the wasm test run.
 #[wasm_bindgen_test]
-async fn markdown_text_furigana_follows_tokenizer_readiness() {
+async fn markdown_text_furigana_follows_tokenizer_flag() {
     let (html, tokenizer_ready, _precompute_ready) = mount_block_before_sources("mdx9").await;
 
     tokenizer_ready.set(true);
@@ -225,7 +227,7 @@ async fn markdown_text_furigana_follows_tokenizer_readiness() {
 
     assert!(
         html().contains("furigana-ruby"),
-        "a readied tokenizer must re-render the mounted block with ruby; got: {}",
+        "a raised tokenizer flag must re-render the mounted block with ruby; got: {}",
         html()
     );
     origa::domain::reset_precomputed_store();
