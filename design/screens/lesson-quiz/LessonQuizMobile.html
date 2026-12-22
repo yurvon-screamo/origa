@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Урок: Квиз чтений — Origa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Noto+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .origa-stack { box-shadow: 6px 6px 0 0 #ede8dd, 7px 7px 0 0 #1a1915; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-bg-cream text-fg-black font-body min-h-screen flex flex-col">
+  <!-- Top Lesson Bar -->
+  <header class="bg-bg-paper border-b border-border-light px-md md:px-xl py-3">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-md">
+      <div class="flex items-center gap-md min-w-0">
+        <a href="../home/Home.html" aria-label="Вернуться на главную" class="text-fg-black hover:opacity-70 transition-opacity duration-fast">
+          <span class="material-symbols-outlined text-body-lg">arrow_back</span>
+        </a>
+        <div class="flex items-center gap-1.5" aria-label="Прогресс тренировки">
+          <span class="w-5 h-1.5 bg-bg-paper border border-border-dark"></span>
+          <span class="w-5 h-1.5 bg-bg-paper border border-border-dark"></span>
+          <span class="w-5 h-1.5 bg-bg-paper border border-border-dark"></span>
+          <span class="w-5 h-1.5 bg-bg-paper border border-border-dark"></span>
+          <span class="w-5 h-1.5 bg-bg-paper border border-border-dark"></span>
+        </div>
+        <span class="font-mono text-label-sm text-fg-muted whitespace-nowrap" data-design-text-token="label-sm">Карт закрыто: 0/5</span>
+      </div>
+      <div class="flex items-center gap-md shrink-0">
+        <button type="button" aria-label="Переключить звук" class="text-fg-black hover:opacity-70 transition-opacity duration-fast">
+          <span class="material-symbols-outlined text-body-lg">volume_up</span>
+        </button>
+        <a href="../feedback-modal/FeedbackModal.html" aria-label="Сообщить о проблеме" class="text-error hover:opacity-75 transition-opacity duration-fast">
+          <span class="material-symbols-outlined text-body-lg">warning</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Quiz Workspace -->
+  <main class="flex-1 px-md md:px-xl py-lg flex flex-col">
+    <div class="max-w-5xl w-full mx-auto flex-1 flex flex-col gap-md">
+      <!-- Category Chips -->
+      <div class="flex items-center gap-sm">
+        <span class="px-md py-1.5 bg-bg-paper border border-border-light font-label text-label-md uppercase text-fg-muted" data-design-text-token="label-md">ЗНАКОМСТВО</span>
+        <span id="topicChip" class="px-md py-1.5 bg-bg-paper border border-border-light font-label text-label-md uppercase text-fg-muted" data-design-text-token="label-md">СЛОВО</span>
+      </div>
+
+      <!-- Quiz Card -->
+      <section class="bg-bg-paper border border-border-dark origa-stack flex-1 min-h-[460px] md:min-h-[540px] p-lg md:p-xl flex flex-col justify-between">
+        <div class="flex justify-end">
+          <button type="button" aria-label="Воспроизвести аудио" class="w-9 h-9 border border-border-dark flex items-center justify-center text-fg-black hover:bg-bg-aged transition-colors duration-fast">
+            <span class="material-symbols-outlined text-body-lg">play_arrow</span>
+          </button>
+        </div>
+
+        <!-- Question Front -->
+        <div id="quizFront" class="my-auto text-center flex flex-col items-center gap-md py-lg">
+          <div class="flex flex-col items-center gap-1">
+            <span class="font-body text-body-md text-fg-muted tracking-wide" lang="ja" data-design-text-token="body-md">コクサイ　　　　　　　イイインカイ</span>
+            <p class="font-display text-headline-sm md:text-headline-lg text-fg-black tracking-wide" lang="ja" data-design-text-token="headline-lg">国際オリンピック委員会</p>
+          </div>
+        </div>
+
+        <!-- Revealed Answer State -->
+        <div id="quizAnswer" class="my-auto text-center flex flex-col items-center gap-md py-md" hidden>
+          <div class="flex flex-col items-center gap-1">
+            <span class="font-body text-body-md text-fg-muted" lang="ja" data-design-text-token="body-md">ワタクシ　カイシャイン</span>
+            <p class="font-display text-headline-sm md:text-headline-lg text-fg-black" lang="ja" data-design-text-token="headline-lg">
+              <span class="underline decoration-dotted decoration-border-light underline-offset-4">私は会社員</span>です。
+            </p>
+          </div>
+
+          <div class="w-full max-w-2xl border-t border-border-light pt-md flex flex-col items-center gap-sm">
+            <p class="font-display text-headline-sm text-fg-black" data-design-text-token="headline-sm">Вежливо сказать, кто это, что это или какой предмет</p>
+            <p class="font-body text-body-md text-fg-muted" lang="ja" data-design-text-token="body-md">〜は〜です</p>
+            <div class="flex flex-col items-center pt-xs">
+              <span class="font-body text-body-md text-fg-muted" lang="ja" data-design-text-token="body-md">ワタクシ　カイシャイン</span>
+              <p class="font-body text-body-lg text-fg-black" lang="ja" data-design-text-token="body-lg">私は会社員です。</p>
+            </div>
+            <p class="font-body text-body-md text-fg-muted" data-design-text-token="body-md">Я офисный работник.</p>
+            <button id="detailsToggle" type="button" class="inline-flex items-center gap-1 pt-xs font-body text-body-md text-fg-muted hover:text-fg-black underline underline-offset-4" data-design-text-token="body-md">
+              <span class="material-symbols-outlined text-body-lg">expand_more</span>
+              <span>Подробнее</span>
+            </button>
+            <p id="detailsNote" class="font-body text-body-md text-fg-muted max-w-lg pt-xs" hidden data-design-text-token="body-md">
+              Связка です завершает именное сказуемое в вежливой речи; частица は маркирует тему предложения.
+            </p>
+          </div>
+        </div>
+
+        <!-- Front Action -->
+        <div id="frontAction" class="flex justify-center pt-md">
+          <button id="revealBtn" type="button" class="px-xl py-3.5 bg-fg-black text-bg-paper border border-fg-black font-label text-label-md uppercase tracking-widest hover:opacity-90 transition-opacity duration-fast" data-design-text-token="label-md">
+            ПОКАЗАТЬ ОТВЕТ [ПРОБЕЛ]
+          </button>
+        </div>
+
+        <!-- Answer Actions -->
+        <div id="answerActions" class="grid grid-cols-1 sm:grid-cols-2 gap-md pt-md" hidden>
+          <button id="forgotBtn" type="button" class="w-full py-3.5 bg-bg-paper border border-border-dark font-label text-label-md uppercase tracking-widest text-fg-black hover:bg-bg-aged transition-colors duration-fast" data-design-text-token="label-md">
+            НЕ ПОМНЮ [1]
+          </button>
+          <a id="rememberBtn" href="../lesson-complete/LessonComplete.html" class="w-full text-center py-3.5 bg-primary border border-primary font-label text-label-md uppercase tracking-widest text-bg-paper hover:opacity-90 transition-opacity duration-fast" data-design-text-token="label-md">
+            ПОМНЮ [2] / [ПРОБЕЛ]
+          </a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const quizFront = document.getElementById('quizFront');
+    const quizAnswer = document.getElementById('quizAnswer');
+    const frontAction = document.getElementById('frontAction');
+    const answerActions = document.getElementById('answerActions');
+    const topicChip = document.getElementById('topicChip');
+    const detailsToggle = document.getElementById('detailsToggle');
+    const detailsNote = document.getElementById('detailsNote');
+
+    document.getElementById('revealBtn').addEventListener('click', () => {
+      quizFront.hidden = true;
+      frontAction.hidden = true;
+      quizAnswer.hidden = false;
+      answerActions.hidden = false;
+      topicChip.textContent = 'ГРАММАТИКА';
+    });
+
+    document.getElementById('forgotBtn').addEventListener('click', () => {
+      quizAnswer.hidden = true;
+      answerActions.hidden = true;
+      quizFront.hidden = false;
+      frontAction.hidden = false;
+      topicChip.textContent = 'СЛОВО';
+    });
+
+    detailsToggle.addEventListener('click', () => {
+      detailsNote.hidden = !detailsNote.hidden;
+    });
+  </script>
+</body>
+</html>

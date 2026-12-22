@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Button — Origa Washi Editorial</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-bg-cream text-fg-black p-xl max-w-5xl mx-auto font-body">
+
+  <header class="mb-xxl">
+    <h1 class="font-headline text-headline-lg mb-sm">Button</h1>
+    <p class="text-body-md text-fg-muted">
+      Sharp-cornered editorial buttons for Origa study actions, navigation, and modals.
+    </p>
+  </header>
+
+  <section class="mb-xxl">
+    <h2 class="font-headline text-headline-sm mb-sm">primary &amp; secondary</h2>
+    <p class="text-body-md text-fg-muted mb-lg">
+      Primary olive-moss CTA for starting lessons and advancing cards; secondary sumi-ink outline for alternative actions.
+    </p>
+    <div class="flex flex-wrap items-center gap-md">
+      <!-- COMPONENT: button-primary -->
+      <button
+        data-component-id="button-primary"
+        data-component-type="button"
+        data-component-variant="primary"
+        type="button"
+        class="inline-flex items-center justify-center gap-sm bg-primary text-bg-paper px-lg py-3 border border-primary uppercase tracking-widest hover:opacity-90 transition-opacity duration-fast focus-visible:outline-2 focus-visible:outline-border-dark disabled:opacity-40"
+      >
+        <span data-design-text-token="label-md" class="font-label text-label-md">ДАЛЕЕ</span>
+      </button>
+
+      <!-- COMPONENT: button-secondary -->
+      <button
+        data-component-id="button-secondary"
+        data-component-type="button"
+        data-component-variant="secondary"
+        type="button"
+        class="inline-flex items-center justify-center gap-sm bg-bg-paper text-fg-black px-lg py-3 border border-border-dark uppercase tracking-widest hover:bg-bg-warm transition-colors duration-fast focus-visible:outline-2 focus-visible:outline-border-dark disabled:opacity-40"
+      >
+        <span data-design-text-token="label-md" class="font-label text-label-md">ОТМЕНА</span>
+      </button>
+
+      <!-- COMPONENT: button-dark -->
+      <button
+        data-component-id="button-dark"
+        data-component-type="button"
+        data-component-variant="primary"
+        type="button"
+        class="inline-flex items-center justify-center gap-sm bg-fg-black text-bg-paper px-lg py-3 border border-fg-black uppercase tracking-widest hover:opacity-90 transition-opacity duration-fast focus-visible:outline-2 focus-visible:outline-border-dark"
+      >
+        <span data-design-text-token="label-md" class="font-label text-label-md">Проверить [Пробел]</span>
+      </button>
+
+      <!-- COMPONENT: button-destructive -->
+      <button
+        data-component-id="button-destructive"
+        data-component-type="button"
+        data-component-variant="destructive"
+        type="button"
+        class="inline-flex items-center justify-center gap-sm bg-bg-warm text-error px-lg py-3 border border-border-dark uppercase tracking-widest hover:bg-bg-aged transition-colors duration-fast"
+      >
+        <span data-design-text-token="label-md" class="font-label text-label-md">УДАЛИТЬ АККАУНТ</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="mb-xxl">
+    <h2 class="font-headline text-headline-sm mb-sm">icon</h2>
+    <p class="text-body-md text-fg-muted mb-lg">
+      Compact square icon buttons for audio playback, close, and card actions.
+    </p>
+    <div class="flex flex-wrap items-center gap-md">
+      <!-- COMPONENT: button-icon -->
+      <button
+        data-component-id="button-icon"
+        data-component-type="button"
+        data-component-variant="icon"
+        type="button"
+        aria-label="Воспроизвести аудио"
+        class="inline-flex items-center justify-center w-9 h-9 bg-bg-paper text-fg-black border border-border-dark hover:bg-bg-warm transition-colors duration-fast"
+      >
+        <span class="material-symbols-outlined text-body-lg">play_arrow</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="mb-xxl">
+    <h2 class="font-headline text-headline-sm mb-sm">with-icon</h2>
+    <p class="text-body-md text-fg-muted mb-lg">
+      Primary lesson CTA with leading book icon.
+    </p>
+    <div class="flex flex-wrap items-center gap-md">
+      <!-- COMPONENT: button-with-icon -->
+      <button
+        data-component-id="button-with-icon"
+        data-component-type="button"
+        data-component-variant="with-icon"
+        type="button"
+        class="inline-flex items-center justify-center gap-sm bg-primary text-bg-paper px-xl py-3 border border-primary uppercase tracking-widest hover:opacity-90 transition-opacity duration-fast"
+      >
+        <span class="material-symbols-outlined text-body-lg" aria-hidden="true">menu_book</span>
+        <span data-design-text-token="label-md" class="font-label text-label-md">УРОК</span>
+      </button>
+    </div>
+  </section>
+
+</body>
+</html>

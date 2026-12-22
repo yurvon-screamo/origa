@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Счётный суффикс: 本 — Origa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Noto+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-bg-cream text-fg-black font-body">
+  <div class="min-h-screen flex flex-col md:flex-row">
+    <aside class="hidden md:flex md:flex-col md:w-56 md:shrink-0 md:min-h-screen bg-bg-warm border-r border-border-light justify-between">
+      <nav aria-label="Основная навигация" class="flex flex-col py-sm">
+        <a href="#home" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><img src="../../images/origa_avatar.jpg" alt="Origa" class="w-6 h-6 rounded-full object-cover border border-border-light"><span class="font-label text-label-md uppercase">ГЛАВНАЯ</span></a>
+        <a href="#words" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><span class="material-symbols-outlined text-body-lg">translate</span><span class="font-label text-label-md uppercase">СЛОВА</span></a>
+        <a href="#grammar" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><span class="material-symbols-outlined text-body-lg">edit</span><span class="font-label text-label-md uppercase">ГРАММАТИКА</span></a>
+        <a href="#kanji" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><span class="material-symbols-outlined text-body-lg">menu_book</span><span class="font-label text-label-md uppercase">КАНДЗИ</span></a>
+        <a href="#counters" aria-current="page" class="flex items-center gap-md px-md py-3 bg-bg-aged border-l-2 border-border-dark text-fg-black"><span class="material-symbols-outlined text-body-lg">tag</span><span class="font-label text-label-md uppercase leading-tight">СЧЁТНЫЕ СУФФИКСЫ</span></a>
+      </nav>
+      <div class="border-t border-border-light">
+        <a href="#profile" class="flex items-center gap-md px-md py-4 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><span class="material-symbols-outlined text-body-lg">person</span><span class="font-label text-label-md uppercase">ПРОФИЛЬ</span></a>
+      </div>
+    </aside>
+
+    <main class="flex-1 px-md md:px-xl py-lg pb-24 md:pb-xl">
+      <div class="max-w-5xl mx-auto flex flex-col gap-lg">
+        <header class="flex items-center justify-between pb-sm border-b border-border-light">
+          <p class="font-label text-label-md uppercase text-fg-muted">СЧЁТНЫЕ СУФФИКСЫ / <span class="text-fg-black">本</span></p>
+          <div class="flex items-center gap-md text-fg-muted">
+            <button type="button" aria-label="Избранное"><span class="material-symbols-outlined text-body-lg">favorite</span></button>
+            <button type="button" aria-label="Изучено"><span class="material-symbols-outlined text-body-lg">check</span></button>
+            <button type="button" aria-label="Удалить"><span class="material-symbols-outlined text-body-lg">delete</span></button>
+          </div>
+        </header>
+
+        <section class="bg-bg-paper border border-border-dark p-lg flex items-start justify-between gap-md">
+          <div class="flex items-start gap-lg">
+            <div class="w-20 h-20 border border-border-dark flex items-center justify-center shrink-0">
+              <span class="font-headline text-headline-lg text-fg-black">本</span>
+            </div>
+            <div class="flex flex-col gap-xs">
+              <p class="font-body text-body-lg text-fg-black">длинные предметы: карандаши, бутылки, деревья</p>
+              <p class="font-body text-body-md text-fg-muted tabular-nums">Связки: 0/11</p>
+            </div>
+          </div>
+          <span class="px-sm py-1 bg-fg-black text-bg-paper font-label text-label-sm uppercase shrink-0">В ПРОЦЕССЕ</span>
+        </section>
+
+        <section class="bg-bg-paper border border-border-dark p-lg flex flex-col gap-sm">
+          <h2 class="font-label text-label-sm uppercase text-fg-muted mb-xs">ЧТЕНИЯ</h2>
+          <div class="divide-y divide-border-light">
+            <div class="py-3 flex items-center justify-between"><span class="font-body text-body-md">1×本</span><span class="font-body text-body-md">いっぽん</span></div>
+            <div class="py-3 flex items-center justify-between"><span class="font-body text-body-md">2×本</span><span class="font-body text-body-md">にほん</span></div>
+            <div class="py-3 flex items-center justify-between"><span class="font-body text-body-md">3×本</span><span class="font-body text-body-md">さんぼん</span></div>
+            <div class="py-3 flex items-center justify-between"><span class="font-body text-body-md">4×本</span><span class="font-body text-body-md">よんほん</span></div>
+            <div class="py-3 flex items-center justify-between"><span class="font-body text-body-md">5×本</span><span class="font-body text-body-md">ごほん</span></div>
+            <div class="py-3 flex items-center justify-between"><span class="font-body text-body-md">6×本</span><span class="font-body text-body-md">ろっぽん</span></div>
+            <div class="py-3 flex items-center justify-between"><span class="font-body text-body-md">7×本</span><span class="font-body text-body-md">ななほん</span></div>
+            <div class="py-3 flex items-center justify-between"><span class="font-body text-body-md">8×本</span><span class="font-body text-body-md">はっぽん</span></div>
+            <div class="py-3 flex items-center justify-between"><span class="font-body text-body-md">9×本</span><span class="font-body text-body-md">きゅうほん</span></div>
+            <div class="py-3 flex items-center justify-between"><span class="font-body text-body-md">10×本</span><span class="font-body text-body-md">じゅっぽん</span></div>
+            <div class="py-3 flex items-center justify-between"><span class="font-body text-body-md">何×本</span><span class="font-body text-body-md">なんぼん</span></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

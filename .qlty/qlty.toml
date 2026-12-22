@@ -38,6 +38,12 @@ exclude_patterns = [
     "**/*.generated.rs",
     "**/*.generated.ts",
     "**/*.d.ts",
+    # Stitch design etalons: every file under design/ is written by
+    # scripts/sync_stitch_design.py (HTML/PNG mirror of the Stitch VFS;
+    # manifest.json pins the htmlSha256 of each screen). A formatter as the
+    # last writer breaks that byte parity and reddens every sync PR. The
+    # hand-written code of the contour lives in scripts/ and is linted.
+    "design/**",
 
     # ----- E2E Test Artifacts -----
     "**/end2end/test-results/**",

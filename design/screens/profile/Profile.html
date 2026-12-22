@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Профиль и настройки — Origa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Noto+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-bg-cream text-fg-black font-body">
+  <div class="min-h-screen flex flex-col md:flex-row">
+    <!-- Desktop Sidebar -->
+    <aside class="hidden md:flex md:flex-col md:w-56 md:shrink-0 md:min-h-screen bg-bg-warm border-r border-border-light justify-between">
+      <nav aria-label="Основная навигация" class="flex flex-col py-sm">
+        <a href="#home" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged transition-colors duration-fast">
+          <img src="../../images/origa_avatar.jpg" alt="Origa" class="w-6 h-6 rounded-full object-cover border border-border-light">
+          <span class="font-label text-label-md uppercase" data-design-text-token="label-md">ГЛАВНАЯ</span>
+        </a>
+        <a href="#words" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged transition-colors duration-fast">
+          <span class="material-symbols-outlined text-body-lg">translate</span>
+          <span class="font-label text-label-md uppercase" data-design-text-token="label-md">СЛОВА</span>
+        </a>
+        <a href="#grammar" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged transition-colors duration-fast">
+          <span class="material-symbols-outlined text-body-lg">edit</span>
+          <span class="font-label text-label-md uppercase" data-design-text-token="label-md">ГРАММАТИКА</span>
+        </a>
+        <a href="#kanji" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged transition-colors duration-fast">
+          <span class="material-symbols-outlined text-body-lg">menu_book</span>
+          <span class="font-label text-label-md uppercase" data-design-text-token="label-md">КАНДЗИ</span>
+        </a>
+        <a href="#counters" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged transition-colors duration-fast">
+          <span class="material-symbols-outlined text-body-lg">tag</span>
+          <span class="font-label text-label-md uppercase leading-tight" data-design-text-token="label-md">СЧЁТНЫЕ СУФФИКСЫ</span>
+        </a>
+      </nav>
+      <div class="border-t border-border-light">
+        <a href="#profile" aria-current="page" class="flex items-center gap-md px-md py-4 bg-bg-aged border-l-2 border-border-dark text-fg-black">
+          <span class="material-symbols-outlined text-body-lg">person</span>
+          <span class="font-label text-label-md uppercase" data-design-text-token="label-md">ПРОФИЛЬ</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-md md:px-xl py-lg pb-24 md:pb-xl">
+      <div class="max-w-5xl mx-auto flex flex-col gap-lg">
+        <!-- Breadcrumb -->
+        <p class="font-label text-label-md uppercase text-fg-muted" data-design-text-token="label-md">
+          ПРОФИЛЬ / <span class="text-fg-black">ORIGA</span>
+        </p>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-lg items-start">
+          <!-- Left Column -->
+          <div class="lg:col-span-7 flex flex-col gap-lg">
+            <!-- User Settings Card -->
+            <section class="bg-bg-paper border border-border-dark p-lg flex flex-col gap-md">
+              <label class="flex flex-col gap-xs">
+                <span class="font-label text-label-sm uppercase text-fg-muted" data-design-text-token="label-sm">ИМЯ ПОЛЬЗОВАТЕЛЯ</span>
+                <input type="text" value="origa" class="w-full bg-bg-paper border border-border-dark px-md py-3 text-body-md text-fg-black focus:ring-0 focus:border-primary">
+              </label>
+
+              <div class="flex items-center justify-between pt-xs">
+                <span class="font-label text-label-sm uppercase text-fg-muted" data-design-text-token="label-sm">ЯЗЫК ИНТЕРФЕЙСА</span>
+                <div class="flex items-center gap-sm text-fg-muted">
+                  <button type="button" class="font-label text-label-md uppercase">EN</button>
+                  <span>|</span>
+                  <button type="button" class="font-label text-label-md uppercase text-fg-black underline underline-offset-4">RU</button>
+                  <span>|</span>
+                  <button type="button" class="font-label text-label-md uppercase">KO</button>
+                  <span>|</span>
+                  <button type="button" class="font-label text-label-md uppercase">VI</button>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-sm pt-xs">
+                <span class="font-label text-label-sm uppercase text-fg-muted" data-design-text-token="label-sm">ТЕМП ОБУЧЕНИЯ</span>
+                <div class="grid grid-cols-2 gap-sm">
+                  <button type="button" class="px-md py-3 border border-border-dark bg-bg-paper text-fg-black font-label text-label-md uppercase">МИНИМАЛЬНЫЙ</button>
+                  <button type="button" class="px-md py-3 border border-primary bg-primary text-bg-paper font-label text-label-md uppercase flex items-center justify-center gap-xs">
+                    <span>ЛЁГКИЙ</span>
+                    <span class="material-symbols-outlined text-body-md">info</span>
+                  </button>
+                  <button type="button" class="px-md py-3 border border-border-dark bg-bg-paper text-fg-black font-label text-label-md uppercase">СБАЛАНСИРОВАН</button>
+                  <button type="button" class="px-md py-3 border border-border-dark bg-bg-paper text-fg-black font-label text-label-md uppercase flex items-center justify-center gap-xs">
+                    <span>СЛОЖНЫЙ</span>
+                    <span class="material-symbols-outlined text-body-md text-fg-muted">info</span>
+                  </button>
+                  <button type="button" class="px-md py-3 border border-border-dark bg-bg-paper text-fg-black font-label text-label-md uppercase">МАКСИМАЛЬНЫЙ</button>
+                  <button type="button" class="px-md py-3 border border-border-dark bg-bg-paper text-fg-black font-label text-label-md uppercase flex items-center justify-center gap-xs">
+                    <span>БЕЗУМНЫЙ</span>
+                    <span class="material-symbols-outlined text-body-md text-fg-muted">info</span>
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <!-- Offline Package Card -->
+            <section class="bg-bg-paper border border-border-dark p-lg flex flex-col gap-md">
+              <div>
+                <h2 class="font-title text-body-lg text-fg-black" data-design-text-token="body-lg">Оффлайн-пакет</h2>
+                <p class="font-body text-body-md text-fg-muted" data-design-text-token="body-md">Скачать все ресурсы для работы без интернета</p>
+              </div>
+              <div>
+                <button type="button" class="bg-fg-black text-bg-paper px-lg py-3 font-label text-label-md uppercase tracking-widest hover:opacity-90">
+                  СКАЧАТЬ ПАКЕТ
+                </button>
+              </div>
+              <div class="pt-sm border-t border-border-dark flex items-center gap-sm text-fg-muted">
+                <span class="font-mono text-label-sm">...</span>
+                <span class="font-body text-body-md" data-design-text-token="body-md">Кэширование карточек... 32 / 8918 файлов</span>
+              </div>
+            </section>
+          </div>
+
+          <!-- Right Column -->
+          <div class="lg:col-span-5 flex flex-col gap-lg">
+            <!-- Password Accordion -->
+            <button type="button" class="w-full bg-bg-paper border border-border-dark p-md flex items-center justify-between text-left hover:bg-bg-warm">
+              <span class="font-title text-body-lg text-fg-black" data-design-text-token="body-lg">Пароль</span>
+              <span class="material-symbols-outlined text-body-lg text-fg-muted">expand_more</span>
+            </button>
+
+            <!-- About App -->
+            <section class="bg-bg-paper border border-border-dark p-lg flex flex-col gap-md">
+              <div>
+                <h2 class="font-title text-body-lg text-fg-black mb-xs" data-design-text-token="body-lg">О приложении</h2>
+                <dl class="font-body text-body-md text-fg-muted flex flex-col gap-xs">
+                  <div>Версия: <span class="text-fg-black">dev</span></div>
+                  <div class="truncate">Commit: <span class="font-mono text-label-sm">1b3b1eb12a081a1ad9444d3d679b60a07</span></div>
+                  <div>Дата сборки: unknown</div>
+                </dl>
+              </div>
+              <div class="pt-sm flex flex-col gap-sm">
+                <span class="font-label text-label-sm uppercase text-fg-muted" data-design-text-token="label-sm">ПРАВОВАЯ ИНФОРМАЦИЯ</span>
+                <a href="#privacy" class="font-label text-label-sm uppercase text-fg-muted hover:text-fg-black">ПОЛИТИКА КОНФИДЕНЦИАЛЬНОСТИ</a>
+                <a href="#terms" class="font-label text-label-sm uppercase text-fg-muted hover:text-fg-black">УСЛОВИЯ ИСПОЛЬЗОВАНИЯ</a>
+              </div>
+            </section>
+
+            <!-- Danger Zone -->
+            <section class="bg-bg-paper border border-border-dark p-lg flex flex-col gap-sm">
+              <h2 class="font-label text-label-sm uppercase text-error mb-xs" data-design-text-token="label-sm">ОПАСНАЯ ЗОНА</h2>
+              <button type="button" class="w-full py-3 border border-border-dark bg-bg-warm text-fg-black font-label text-label-md uppercase tracking-widest hover:bg-bg-aged">
+                ВЫЙТИ ИЗ АККАУНТА
+              </button>
+              <button type="button" class="w-full py-3 border border-border-dark bg-bg-warm text-error font-label text-label-md uppercase tracking-widest hover:bg-bg-aged">
+                УДАЛИТЬ АККАУНТ
+              </button>
+            </section>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav aria-label="Мобильная навигация" class="md:hidden fixed bottom-0 inset-x-0 bg-bg-warm border-t border-border-light grid grid-cols-6 z-20">
+      <a href="#home" class="flex flex-col items-center justify-center py-2 text-fg-muted">
+        <img src="../../images/origa_avatar.jpg" alt="Origa" class="w-5 h-5 rounded-full object-cover">
+        <span class="font-label text-label-sm">Главная</span>
+      </a>
+      <a href="#words" class="flex flex-col items-center justify-center py-2 text-fg-muted">
+        <span class="material-symbols-outlined text-body-lg">translate</span>
+        <span class="font-label text-label-sm">Слова</span>
+      </a>
+      <a href="#grammar" class="flex flex-col items-center justify-center py-2 text-fg-muted">
+        <span class="material-symbols-outlined text-body-lg">edit</span>
+        <span class="font-label text-label-sm">Грамматика</span>
+      </a>
+      <a href="#kanji" class="flex flex-col items-center justify-center py-2 text-fg-muted">
+        <span class="material-symbols-outlined text-body-lg">menu_book</span>
+        <span class="font-label text-label-sm">Канджи</span>
+      </a>
+      <a href="#counters" class="flex flex-col items-center justify-center py-2 text-fg-muted">
+        <span class="material-symbols-outlined text-body-lg">tag</span>
+        <span class="font-label text-label-sm">Счётные</span>
+      </a>
+      <a href="#profile" aria-current="page" class="flex flex-col items-center justify-center py-2 border-t-2 border-border-dark text-fg-black">
+        <span class="material-symbols-outlined text-body-lg">person</span>
+        <span class="font-label text-label-sm">Профиль</span>
+      </a>
+    </nav>
+  </div>
+</body>
+</html>

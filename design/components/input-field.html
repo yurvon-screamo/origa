@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Input Field — Origa Washi Editorial</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-bg-cream text-fg-black p-xl max-w-5xl mx-auto font-body">
+
+  <header class="mb-xxl">
+    <h1 class="font-headline text-headline-lg mb-sm">Input Field</h1>
+    <p class="text-body-md text-fg-muted">
+      Sharp-edged search bars, text inputs, and form controls on ivory paper.
+    </p>
+  </header>
+
+  <section class="mb-xxl">
+    <h2 class="font-headline text-headline-sm mb-sm">text &amp; search</h2>
+    <p class="text-body-md text-fg-muted mb-lg">
+      Used for search bars ("ПОИСК..."), username fields, and feedback comments.
+    </p>
+    <div class="flex flex-col gap-lg max-w-md">
+      <!-- COMPONENT: input-field-text -->
+      <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-xs">
+        <span data-design-text-token="label-md" class="font-label text-label-md uppercase text-fg-muted">ИМЯ ПОЛЬЗОВАТЕЛЯ</span>
+        <input
+          type="text"
+          value="origa"
+          placeholder="Введите имя"
+          class="w-full bg-bg-paper border border-border-dark px-md py-3 text-body-md text-fg-black placeholder:text-fg-muted focus:ring-0 focus:border-primary"
+        >
+      </label>
+
+      <!-- COMPONENT: input-field-icon -->
+      <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="search" class="flex flex-col gap-xs">
+        <span data-design-text-token="label-md" class="font-label text-label-md uppercase text-fg-muted">ПОИСК</span>
+        <input
+          type="search"
+          placeholder="ПОИСК..."
+          class="w-full bg-bg-paper border border-border-dark px-md py-3 text-body-md text-fg-black placeholder:text-fg-muted uppercase tracking-widest focus:ring-0 focus:border-primary"
+        >
+      </label>
+    </div>
+  </section>
+
+</body>
+</html>

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Добавить слова — Origa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Noto+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-bg-cream text-fg-black font-body min-h-screen flex justify-end">
+  <!-- Right Drawer Sheet -->
+  <aside aria-label="Добавить слова" class="w-full md:w-[680px] min-h-screen bg-bg-paper border-l border-border-dark p-lg md:p-xl flex flex-col gap-lg">
+    <!-- Header -->
+    <header class="flex items-center justify-between gap-md">
+      <h1 class="font-display text-headline-sm text-fg-black" data-design-text-token="headline-sm">Добавить слова</h1>
+      <a href="../words/Words.html" aria-label="Закрыть панель" class="text-fg-muted hover:text-fg-black transition-colors duration-fast">
+        <span class="material-symbols-outlined text-body-lg">close</span>
+      </a>
+    </header>
+
+    <!-- Tabs -->
+    <nav aria-label="Способ добавления" class="flex flex-wrap items-center gap-lg border-b border-border-light">
+      <button type="button" data-tab="text" class="add-tab pb-3 border-b-2 border-border-dark font-label text-label-md uppercase tracking-wider text-fg-black" data-design-text-token="label-md">ТЕКСТ</button>
+      <button type="button" data-tab="image" class="add-tab pb-3 border-b-2 border-transparent font-label text-label-md uppercase tracking-wider text-fg-muted hover:text-fg-black" data-design-text-token="label-md">ИЗОБРАЖЕНИЕ</button>
+      <button type="button" data-tab="anki" class="add-tab pb-3 border-b-2 border-transparent font-label text-label-md uppercase tracking-wider text-fg-muted hover:text-fg-black" data-design-text-token="label-md">ANKI</button>
+      <button type="button" data-tab="audio" class="add-tab pb-3 border-b-2 border-transparent font-label text-label-md uppercase tracking-wider text-fg-muted hover:text-fg-black" data-design-text-token="label-md">АУДИО</button>
+    </nav>
+
+    <!-- Tab: Text -->
+    <section id="tab-text" class="tab-panel flex flex-col gap-md">
+      <div class="flex flex-col gap-xs">
+        <label for="jpTextInput" class="font-body text-body-md text-fg-muted" data-design-text-token="body-md">Введите текст на японском языке</label>
+        <textarea id="jpTextInput" rows="8" placeholder="例えば、本を読みます。" class="w-full p-md bg-bg-paper border border-border-dark font-body text-body-md text-fg-black placeholder:text-fg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary" data-design-text-token="body-md"></textarea>
+      </div>
+      <div>
+        <button id="analyzeBtn" type="button" class="px-xl py-3.5 bg-primary text-bg-paper border border-primary font-label text-label-md uppercase tracking-widest hover:opacity-90 transition-opacity duration-fast" data-design-text-token="label-md">
+          АНАЛИЗИРОВАТЬ
+        </button>
+      </div>
+    </section>
+
+    <!-- Tab: Image -->
+    <section id="tab-image" class="tab-panel flex flex-col gap-md" hidden>
+      <div class="border border-dashed border-border-dark p-xl text-center flex flex-col items-center gap-sm bg-bg-warm">
+        <span class="material-symbols-outlined text-headline-sm text-fg-muted">image</span>
+        <p class="font-body text-body-md text-fg-black" data-design-text-token="body-md">Перетащите скриншот или фото страницы</p>
+        <p class="font-body text-body-md text-fg-muted" data-design-text-token="body-md">PNG, JPG или WebP — текст распознается автоматически</p>
+      </div>
+    </section>
+
+    <!-- Tab: Anki -->
+    <section id="tab-anki" class="tab-panel flex flex-col gap-md" hidden>
+      <div class="border border-dashed border-border-dark p-xl text-center flex flex-col items-center gap-sm bg-bg-warm">
+        <span class="material-symbols-outlined text-headline-sm text-fg-muted">inventory_2</span>
+        <p class="font-body text-body-md text-fg-black" data-design-text-token="body-md">Импортируйте колоду Anki (.apkg)</p>
+        <p class="font-body text-body-md text-fg-muted" data-design-text-token="body-md">Слова и предложения попадут в очередь изучения</p>
+      </div>
+    </section>
+
+    <!-- Tab: Audio -->
+    <section id="tab-audio" class="tab-panel flex flex-col gap-md" hidden>
+      <div class="border border-dashed border-border-dark p-xl text-center flex flex-col items-center gap-sm bg-bg-warm">
+        <span class="material-symbols-outlined text-headline-sm text-fg-muted">mic</span>
+        <p class="font-body text-body-md text-fg-black" data-design-text-token="body-md">Загрузите аудиозапись (MP3, WAV, M4A)</p>
+        <p class="font-body text-body-md text-fg-muted" data-design-text-token="body-md">Извлечём японскую речь и разберём на слова</p>
+      </div>
+    </section>
+  </aside>
+
+  <script>
+    const tabs = document.querySelectorAll('.add-tab');
+    const panels = document.querySelectorAll('.tab-panel');
+    const jpTextInput = document.getElementById('jpTextInput');
+    const analyzeBtn = document.getElementById('analyzeBtn');
+
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const target = tab.dataset.tab;
+        tabs.forEach((t) => {
+          const active = t.dataset.tab === target;
+          t.classList.toggle('border-border-dark', active);
+          t.classList.toggle('text-fg-black', active);
+          t.classList.toggle('border-transparent', !active);
+          t.classList.toggle('text-fg-muted', !active);
+        });
+        panels.forEach((p) => {
+          p.hidden = p.id !== `tab-${target}`;
+        });
+      });
+    });
+
+    jpTextInput.addEventListener('input', () => {
+      const hasText = jpTextInput.value.trim().length > 0;
+      analyzeBtn.classList.toggle('opacity-65', !hasText);
+    });
+  </script>
+</body>
+</html>

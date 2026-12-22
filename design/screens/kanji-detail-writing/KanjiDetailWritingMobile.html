@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Канджи: 日 — Написание — Origa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Noto+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .origa-stack { box-shadow: 6px 6px 0 0 #ede8dd, 7px 7px 0 0 #1a1915; }
+  </style>
+</head>
+<body class="bg-bg-cream text-fg-black font-body">
+  <div class="min-h-screen flex flex-col md:flex-row">
+    <!-- Desktop Sidebar -->
+    <aside class="hidden md:flex md:flex-col md:w-56 md:shrink-0 md:min-h-screen bg-bg-warm border-r border-border-light justify-between">
+      <nav aria-label="Основная навигация" class="flex flex-col py-sm">
+        <a href="../home/Home.html" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged">
+          <img src="../../images/origa_avatar.jpg" alt="Origa" class="w-6 h-6 rounded-full object-cover border border-border-light">
+          <span class="font-label text-label-md uppercase" data-design-text-token="label-md">ГЛАВНАЯ</span>
+        </a>
+        <a href="../words/Words.html" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged">
+          <span class="material-symbols-outlined text-body-lg">translate</span>
+          <span class="font-label text-label-md uppercase" data-design-text-token="label-md">СЛОВА</span>
+        </a>
+        <a href="../grammar/Grammar.html" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged">
+          <span class="material-symbols-outlined text-body-lg">edit</span>
+          <span class="font-label text-label-md uppercase" data-design-text-token="label-md">ГРАММАТИКА</span>
+        </a>
+        <a href="../kanji/Kanji.html" aria-current="page" class="flex items-center gap-md px-md py-3 bg-bg-aged border-l-2 border-border-dark text-fg-black">
+          <span class="material-symbols-outlined text-body-lg">menu_book</span>
+          <span class="font-label text-label-md uppercase" data-design-text-token="label-md">КАНДЗИ</span>
+        </a>
+        <a href="../counters/Counters.html" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged">
+          <span class="material-symbols-outlined text-body-lg">tag</span>
+          <span class="font-label text-label-md uppercase leading-tight" data-design-text-token="label-md">СЧЁТНЫЕ СУФФИКСЫ</span>
+        </a>
+      </nav>
+      <div class="border-t border-border-light">
+        <a href="../profile/Profile.html" class="flex items-center gap-md px-md py-4 text-fg-muted hover:text-fg-black hover:bg-bg-aged">
+          <span class="material-symbols-outlined text-body-lg">person</span>
+          <span class="font-label text-label-md uppercase" data-design-text-token="label-md">ПРОФИЛЬ</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-md md:px-xl py-lg pb-24 md:pb-xl">
+      <div class="max-w-3xl mx-auto flex flex-col gap-lg">
+        <!-- Breadcrumb -->
+        <nav aria-label="Хлебные крошки" class="flex items-center gap-2 font-label text-label-md uppercase text-fg-muted pb-xs border-b border-border-light">
+          <a href="../kanji/Kanji.html" class="hover:text-fg-black" data-design-text-token="label-md">КАНДЗИ</a>
+          <span>/</span>
+          <span class="text-fg-black" lang="ja" data-design-text-token="label-md">日</span>
+        </nav>
+
+        <!-- Kanji Summary Card -->
+        <section class="bg-bg-paper border border-border-dark origa-stack p-lg flex flex-col gap-md">
+          <div class="flex items-start justify-between gap-md">
+            <div class="flex items-center gap-lg">
+              <div class="w-20 h-20 border border-border-dark flex items-center justify-center shrink-0">
+                <span class="font-body text-headline-lg text-fg-black" lang="ja" data-design-text-token="headline-lg">日</span>
+              </div>
+              <div class="flex flex-col gap-2">
+                <p class="font-display text-headline-sm text-fg-black" data-design-text-token="headline-sm">солнце, день</p>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-body text-body-md text-fg-muted" data-design-text-token="body-md">онъёми</span>
+                  <span class="px-2 py-0.5 bg-bg-aged font-body text-body-md text-fg-black" lang="ja" data-design-text-token="body-md">ニチ</span>
+                  <span class="px-2 py-0.5 bg-bg-aged font-body text-body-md text-fg-black" lang="ja" data-design-text-token="body-md">ジツ</span>
+                </div>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 border border-border-light font-label text-label-sm uppercase text-fg-muted" data-design-text-token="label-sm">НОВОЕ</span>
+          </div>
+        </section>
+
+        <!-- Tabs -->
+        <nav aria-label="Разделы карточки кандзи" class="flex items-center gap-lg border-b border-border-light">
+          <a href="../kanji-detail/KanjiDetail.html" class="pb-3 border-b-2 border-transparent font-label text-label-md uppercase tracking-wider text-fg-muted hover:text-fg-black" data-design-text-token="label-md">ОБЗОР</a>
+          <span aria-current="page" class="pb-3 border-b-2 border-border-dark font-label text-label-md uppercase tracking-wider text-fg-black" data-design-text-token="label-md">НАПИСАНИЕ</span>
+        </nav>
+
+        <!-- Writing Practice Canvas -->
+        <section class="bg-bg-paper border border-border-dark p-lg flex flex-col items-center gap-md">
+          <div class="flex items-center justify-between w-full">
+            <span class="font-label text-label-md uppercase text-fg-muted" data-design-text-token="label-md">Практика письма · 4 черты</span>
+            <span class="font-mono text-label-sm text-fg-muted" data-design-text-token="label-sm">0 / 4</span>
+          </div>
+
+          <div class="relative w-64 h-64 border border-border-dark bg-bg-paper flex items-center justify-center">
+            <div class="absolute inset-x-0 top-1/2 border-t border-dashed border-border-light"></div>
+            <div class="absolute inset-y-0 left-1/2 border-l border-dashed border-border-light"></div>
+            <span class="font-body text-headline-lg text-fg-muted select-none" lang="ja" data-design-text-token="headline-lg">日</span>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-sm w-full">
+            <button type="button" class="px-lg py-2.5 bg-bg-paper border border-border-dark font-label text-label-md uppercase tracking-wider text-fg-black hover:bg-bg-aged" data-design-text-token="label-md">ОЧИСТИТЬ</button>
+            <button type="button" class="px-lg py-2.5 bg-bg-paper border border-border-dark font-label text-label-md uppercase tracking-wider text-fg-black hover:bg-bg-aged" data-design-text-token="label-md">ПОДСКАЗКА</button>
+            <button type="button" class="px-xl py-2.5 bg-primary text-bg-paper border border-primary font-label text-label-md uppercase tracking-wider hover:opacity-90" data-design-text-token="label-md">ПРОВЕРИТЬ</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav aria-label="Мобильная навигация" class="md:hidden fixed bottom-0 inset-x-0 bg-bg-warm border-t border-border-light grid grid-cols-6 py-2">
+      <a href="../home/Home.html" class="min-w-0 flex flex-col items-center gap-1 px-0.5 text-fg-muted">
+        <img src="../../images/origa_avatar.jpg" alt="Origa" class="w-5 h-5 rounded-full object-cover">
+        <span class="font-label text-[9px] tracking-normal leading-none truncate max-w-full">Главная</span>
+      </a>
+      <a href="../words/Words.html" class="min-w-0 flex flex-col items-center gap-1 px-0.5 text-fg-muted">
+        <span class="material-symbols-outlined text-body-lg">translate</span>
+        <span class="font-label text-[9px] tracking-normal leading-none truncate max-w-full">Слова</span>
+      </a>
+      <a href="../grammar/Grammar.html" class="min-w-0 flex flex-col items-center gap-1 px-0.5 text-fg-muted">
+        <span class="material-symbols-outlined text-body-lg">edit</span>
+        <span class="font-label text-[9px] tracking-normal leading-none truncate max-w-full">Грамматика</span>
+      </a>
+      <a href="../kanji/Kanji.html" aria-current="page" class="min-w-0 flex flex-col items-center gap-1 px-0.5 text-fg-black">
+        <span class="material-symbols-outlined text-body-lg">menu_book</span>
+        <span class="font-label text-[9px] tracking-normal leading-none truncate max-w-full">Канджи</span>
+      </a>
+      <a href="../counters/Counters.html" class="min-w-0 flex flex-col items-center gap-1 px-0.5 text-fg-muted">
+        <span class="material-symbols-outlined text-body-lg">tag</span>
+        <span class="font-label text-[9px] tracking-normal leading-none truncate max-w-full">Счётные</span>
+      </a>
+      <a href="../profile/Profile.html" class="min-w-0 flex flex-col items-center gap-1 px-0.5 text-fg-muted">
+        <span class="material-symbols-outlined text-body-lg">person</span>
+        <span class="font-label text-[9px] tracking-normal leading-none truncate max-w-full">Профиль</span>
+      </a>
+    </nav>
+  </div>
+</body>
+</html>

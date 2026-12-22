@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Typography — Origa Washi Editorial</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body class="bg-bg-cream text-fg-black p-xl max-w-5xl mx-auto font-body">
+
+  <header class="mb-xxl">
+    <h1 class="font-headline text-headline-lg mb-sm">Typography</h1>
+    <p class="text-body-md text-fg-muted">
+      Editorial serif display headings paired with Noto Sans body copy and tracked uppercase labels.
+    </p>
+  </header>
+
+  <section class="mb-xxl">
+    <h2 class="font-headline text-headline-sm mb-sm">display</h2>
+    <p class="text-body-md text-fg-muted mb-lg">
+      Used for page titles and greetings.
+    </p>
+    <div class="flex flex-col gap-md">
+      <!-- COMPONENT: typography-display -->
+      <h1
+        data-component-id="typography-display"
+        data-component-type="typography"
+        data-component-variant="display"
+        data-design-text-token="headline-lg"
+        class="font-display text-headline-lg text-fg-black"
+      >Добрый день, origa. Готовы к занятию?</h1>
+    </div>
+  </section>
+
+  <section class="mb-xxl">
+    <h2 class="font-headline text-headline-sm mb-sm">body &amp; label</h2>
+    <p class="text-body-md text-fg-muted mb-lg">
+      Body paragraphs, translations, and tracked uppercase navigation/badge labels.
+    </p>
+    <div class="flex flex-col gap-md">
+      <!-- COMPONENT: typography-body -->
+      <p
+        data-component-id="typography-body"
+        data-component-type="typography"
+        data-component-variant="body"
+        data-design-text-token="body-md"
+        class="font-body text-body-md text-fg-black"
+      >Origa — это приложение для изучения японского языка по карточкам с интервальными повторениями.</p>
+
+      <!-- COMPONENT: typography-label -->
+      <span
+        data-component-id="typography-label"
+        data-component-type="typography"
+        data-component-variant="label"
+        data-design-text-token="label-md"
+        class="font-label text-label-md uppercase text-fg-muted"
+      >СЧЁТНЫЕ СУФФИКСЫ / 本</span>
+    </div>
+  </section>
+
+</body>
+</html>

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Онбординг — Origa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Noto+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-bg-cream text-fg-black font-body">
+  <div class="min-h-screen flex flex-col justify-between max-w-5xl mx-auto px-md md:px-xl py-lg">
+    <!-- 7-Step Progress Header -->
+    <header class="w-full overflow-x-auto pb-sm">
+      <ol class="flex items-center justify-between gap-sm min-w-max">
+        <li class="flex items-center gap-sm">
+          <span class="w-7 h-7 flex items-center justify-center bg-primary text-bg-paper font-mono text-label-sm" data-design-text-token="label-sm">1</span>
+          <span class="font-label text-label-sm uppercase text-fg-black" data-design-text-token="label-sm">ПРИВЕТСТВИЕ</span>
+        </li>
+        <li class="w-8 border-t border-border-light"></li>
+        <li class="flex items-center gap-sm">
+          <span class="w-7 h-7 flex items-center justify-center bg-primary text-bg-paper font-mono text-label-sm" data-design-text-token="label-sm">2</span>
+          <span class="font-label text-label-sm uppercase text-fg-black" data-design-text-token="label-sm">ТЕМП</span>
+        </li>
+        <li class="w-8 border-t border-border-light"></li>
+        <li class="flex items-center gap-sm">
+          <span class="w-7 h-7 flex items-center justify-center bg-fg-black text-bg-paper font-mono text-label-sm" data-design-text-token="label-sm">3</span>
+          <span class="font-label text-label-sm uppercase text-fg-black" data-design-text-token="label-sm">УРОВЕНЬ</span>
+        </li>
+        <li class="w-8 border-t border-border-light"></li>
+        <li class="flex items-center gap-sm">
+          <span class="w-7 h-7 flex items-center justify-center border border-border-dark bg-bg-paper text-fg-black font-mono text-label-sm" data-design-text-token="label-sm">4</span>
+          <span class="font-label text-label-sm uppercase text-fg-muted" data-design-text-token="label-sm">ПРИЛОЖЕНИЯ</span>
+        </li>
+        <li class="w-8 border-t border-border-light"></li>
+        <li class="flex items-center gap-sm">
+          <span class="w-7 h-7 flex items-center justify-center border border-border-dark bg-bg-paper text-fg-black font-mono text-label-sm" data-design-text-token="label-sm">5</span>
+          <span class="font-label text-label-sm uppercase text-fg-muted" data-design-text-token="label-sm">ПРОГРЕСС</span>
+        </li>
+        <li class="w-8 border-t border-border-light"></li>
+        <li class="flex items-center gap-sm">
+          <span class="w-7 h-7 flex items-center justify-center border border-border-dark bg-bg-paper text-fg-black font-mono text-label-sm" data-design-text-token="label-sm">6</span>
+          <span class="font-label text-label-sm uppercase text-fg-muted" data-design-text-token="label-sm">ИМПОРТ</span>
+        </li>
+        <li class="w-8 border-t border-border-light"></li>
+        <li class="flex items-center gap-sm">
+          <span class="w-7 h-7 flex items-center justify-center border border-border-dark bg-bg-paper text-fg-black font-mono text-label-sm" data-design-text-token="label-sm">7</span>
+          <span class="font-label text-label-sm uppercase text-fg-muted" data-design-text-token="label-sm">ОЦЕНКА</span>
+        </li>
+      </ol>
+    </header>
+
+    <!-- Main Step Content -->
+    <main class="w-full flex flex-col gap-lg my-lg">
+      <div class="text-center flex flex-col gap-xs">
+        <h1 class="font-title text-body-lg text-fg-black" data-design-text-token="body-lg">
+          Выберите уровень JLPT, которого вы хотите достичь
+        </h1>
+        <p class="font-body text-body-md text-fg-muted" data-design-text-token="body-md">
+          Мы подберём подходящие наборы для вашего уровня
+        </p>
+      </div>
+
+      <div class="flex flex-col gap-sm" role="radiogroup" aria-label="Уровень JLPT">
+        <label class="flex items-center gap-md p-md bg-bg-paper border border-border-dark cursor-pointer hover:bg-bg-warm">
+          <input type="radio" name="jlpt" value="none" class="w-5 h-5 text-primary border-border-dark focus:ring-0">
+          <div class="flex flex-col">
+            <span class="font-body text-body-md text-fg-black" data-design-text-token="body-md">Не знаю</span>
+            <span class="font-body text-body-md text-fg-muted" data-design-text-token="body-md">Начну с самого начала</span>
+          </div>
+        </label>
+
+        <label class="flex items-center gap-md p-md bg-bg-paper border border-border-dark cursor-pointer hover:bg-bg-warm">
+          <input type="radio" name="jlpt" value="n5" class="w-5 h-5 text-primary border-border-dark focus:ring-0">
+          <div class="flex flex-col">
+            <span class="font-body text-body-md text-fg-black" data-design-text-token="body-md">N5</span>
+            <span class="font-body text-body-md text-fg-muted" data-design-text-token="body-md">Начальный уровень — базовые слова и грамматика</span>
+          </div>
+        </label>
+
+        <label class="flex items-center gap-md p-md bg-bg-aged border-2 border-border-dark cursor-pointer">
+          <input type="radio" name="jlpt" value="n4" checked class="w-5 h-5 text-primary border-border-dark focus:ring-0">
+          <div class="flex flex-col">
+            <span class="font-body text-body-md text-fg-black" data-design-text-token="body-md">N4</span>
+            <span class="font-body text-body-md text-fg-black" data-design-text-token="body-md">Базовый уровень — разговорный японский</span>
+          </div>
+        </label>
+
+        <label class="flex items-center gap-md p-md bg-bg-paper border border-border-dark cursor-pointer hover:bg-bg-warm">
+          <input type="radio" name="jlpt" value="n3" class="w-5 h-5 text-primary border-border-dark focus:ring-0">
+          <div class="flex flex-col">
+            <span class="font-body text-body-md text-fg-black" data-design-text-token="body-md">N3</span>
+            <span class="font-body text-body-md text-fg-muted" data-design-text-token="body-md">Средний уровень — повседневное общение</span>
+          </div>
+        </label>
+
+        <label class="flex items-center gap-md p-md bg-bg-paper border border-border-dark cursor-pointer hover:bg-bg-warm">
+          <input type="radio" name="jlpt" value="n2" class="w-5 h-5 text-primary border-border-dark focus:ring-0">
+          <div class="flex flex-col">
+            <span class="font-body text-body-md text-fg-black" data-design-text-token="body-md">N2</span>
+            <span class="font-body text-body-md text-fg-muted" data-design-text-token="body-md">Продвинутый — бизнес и формальный японский</span>
+          </div>
+        </label>
+
+        <label class="flex items-center gap-md p-md bg-bg-paper border border-border-dark cursor-pointer hover:bg-bg-warm">
+          <input type="radio" name="jlpt" value="n1" class="w-5 h-5 text-primary border-border-dark focus:ring-0">
+          <div class="flex flex-col">
+            <span class="font-body text-body-md text-fg-black" data-design-text-token="body-md">N1</span>
+            <span class="font-body text-body-md text-fg-muted" data-design-text-token="body-md">Эксперт — свободное владение</span>
+          </div>
+        </label>
+      </div>
+    </main>
+
+    <!-- Bottom Wizard Footer -->
+    <footer class="w-full pt-md border-t border-border-dark flex items-center justify-between">
+      <button type="button" class="px-md py-3 font-label text-label-md uppercase tracking-widest text-fg-black hover:text-primary" data-design-text-token="label-md">
+        НАЗАД
+      </button>
+      <button
+        data-component-id="button-primary"
+        data-component-type="button"
+        data-component-variant="primary"
+        type="button"
+        class="bg-primary text-bg-paper px-xl py-3 border border-primary uppercase tracking-widest hover:opacity-90 transition-opacity duration-fast"
+      >
+        <span data-design-text-token="label-md" class="font-label text-label-md">ДАЛЕЕ</span>
+      </button>
+    </footer>
+  </div>
+</body>
+</html>

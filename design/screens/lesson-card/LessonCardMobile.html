@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Урок: Карточка и повторение — Origa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Noto+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .origa-stack { box-shadow: 6px 6px 0 0 #ede8dd, 7px 7px 0 0 #1a1915; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-bg-cream text-fg-black font-body min-h-screen flex flex-col">
+  <!-- Top Lesson Bar -->
+  <header class="bg-bg-paper border-b border-border-light px-md md:px-xl py-3">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-md">
+      <div class="flex items-center gap-md min-w-0">
+        <a href="../home/Home.html" aria-label="Вернуться на главную" class="text-fg-black hover:opacity-70 transition-opacity duration-fast">
+          <span class="material-symbols-outlined text-body-lg">arrow_back</span>
+        </a>
+        <div class="flex items-center gap-1.5" aria-label="Прогресс урока">
+          <span class="w-5 h-1.5 bg-primary border border-primary"></span>
+          <span class="w-5 h-1.5 bg-primary border border-primary"></span>
+          <span class="w-5 h-1.5 bg-primary border border-primary"></span>
+          <span class="w-5 h-1.5 bg-bg-paper border border-border-dark"></span>
+          <span class="w-5 h-1.5 bg-bg-paper border border-border-dark"></span>
+        </div>
+        <span id="slideCounter" class="font-mono text-label-sm text-fg-muted whitespace-nowrap" data-design-text-token="label-sm">Слайд 4/5</span>
+      </div>
+      <div class="flex items-center gap-md shrink-0">
+        <button id="audioToggle" type="button" aria-label="Переключить звук" class="text-fg-black hover:opacity-70 transition-opacity duration-fast">
+          <span class="material-symbols-outlined text-body-lg">volume_up</span>
+        </button>
+        <a href="../feedback-modal/FeedbackModal.html" aria-label="Сообщить о проблеме" class="text-error hover:opacity-75 transition-opacity duration-fast">
+          <span class="material-symbols-outlined text-body-lg">warning</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Lesson Workspace -->
+  <main class="flex-1 px-md md:px-xl py-lg flex flex-col">
+    <div class="max-w-5xl w-full mx-auto flex-1 flex flex-col gap-md">
+      <!-- Category Chips -->
+      <div class="flex items-center gap-sm">
+        <span id="modeChip" class="px-md py-1.5 bg-bg-paper border border-border-light font-label text-label-md uppercase text-fg-muted" data-design-text-token="label-md">ЗНАКОМСТВО</span>
+        <span class="px-md py-1.5 bg-bg-paper border border-border-light font-label text-label-md uppercase text-fg-muted" data-design-text-token="label-md">СЛОВО</span>
+      </div>
+
+      <!-- Flashcard Stack -->
+      <section class="bg-bg-paper border border-border-dark origa-stack flex-1 min-h-[460px] md:min-h-[540px] p-lg md:p-xl flex flex-col justify-between">
+        <!-- Audio Play Button -->
+        <div class="flex justify-end">
+          <button type="button" aria-label="Воспроизвести произношение" class="w-9 h-9 border border-border-dark flex items-center justify-center text-fg-black hover:bg-bg-aged transition-colors duration-fast">
+            <span class="material-symbols-outlined text-body-lg">play_arrow</span>
+          </button>
+        </div>
+
+        <!-- Front / Presentation State -->
+        <div id="presentationView" class="my-auto text-center flex flex-col items-center gap-md py-lg">
+          <div class="flex flex-col items-center gap-1">
+            <span class="font-body text-body-md text-fg-muted tracking-wide" lang="ja" data-design-text-token="body-md">チョウセンミンシュシュギジンミンキョウワコク</span>
+            <p class="font-display text-headline-sm md:text-headline-lg text-fg-black tracking-wide" lang="ja" data-design-text-token="headline-lg">朝鮮民主主義人民共和国</p>
+          </div>
+          <p class="font-body text-body-md text-fg-muted" data-design-text-token="body-md">(нет перевода)</p>
+        </div>
+
+        <!-- Reversed Answer State (Hidden by default, toggled on click) -->
+        <div id="answerView" class="my-auto text-center flex flex-col items-center gap-md py-lg" hidden>
+          <span class="font-label text-label-md uppercase text-fg-muted tracking-widest" data-design-text-token="label-md">ОТВЕТ:</span>
+          <div class="flex flex-col items-center gap-1">
+            <span class="font-body text-body-md text-fg-muted" lang="ja" data-design-text-token="body-md">ヨ</span>
+            <p class="font-display text-headline-sm md:text-headline-lg text-fg-black" lang="ja" data-design-text-token="headline-lg">読む</p>
+          </div>
+          <div class="w-full max-w-2xl border-t border-border-light pt-md">
+            <p class="font-body text-body-lg text-fg-black" data-design-text-token="body-lg">читать</p>
+          </div>
+        </div>
+
+        <!-- Card Footer Actions (Presentation) -->
+        <div id="presentationActions" class="flex flex-col sm:flex-row items-center justify-between gap-md pt-md">
+          <button id="alreadyKnowBtn" type="button" class="px-md py-3 font-label text-label-md uppercase tracking-widest text-fg-muted hover:text-fg-black transition-colors duration-fast" data-design-text-token="label-md">
+            УЖЕ ЗНАЮ
+          </button>
+          <button id="nextSlideBtn" type="button" class="w-full sm:w-auto px-xl py-3.5 bg-fg-black text-bg-paper border border-fg-black font-label text-label-md uppercase tracking-widest hover:opacity-90 transition-opacity duration-fast" data-design-text-token="label-md">
+            ДАЛЕЕ → [ПРОБЕЛ]
+          </button>
+        </div>
+
+        <!-- Card Footer Actions (Review Rating) -->
+        <div id="reviewActions" class="grid grid-cols-1 sm:grid-cols-2 gap-md pt-md" hidden>
+          <button id="dontKnowBtn" type="button" class="w-full py-3.5 bg-bg-paper border border-border-dark font-label text-label-md uppercase tracking-widest text-fg-black hover:bg-bg-aged transition-colors duration-fast" data-design-text-token="label-md">
+            НЕ ЗНАЮ [1]
+          </button>
+          <a id="knowBtn" href="../lesson-complete/LessonComplete.html" class="w-full text-center py-3.5 bg-primary border border-primary font-label text-label-md uppercase tracking-widest text-bg-paper hover:opacity-90 transition-opacity duration-fast" data-design-text-token="label-md">
+            ЗНАЮ [2]
+          </a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const presentationView = document.getElementById('presentationView');
+    const answerView = document.getElementById('answerView');
+    const presentationActions = document.getElementById('presentationActions');
+    const reviewActions = document.getElementById('reviewActions');
+    const modeChip = document.getElementById('modeChip');
+    const slideCounter = document.getElementById('slideCounter');
+
+    function showReviewMode() {
+      presentationView.hidden = true;
+      presentationActions.hidden = true;
+      answerView.hidden = false;
+      reviewActions.hidden = false;
+      modeChip.textContent = 'ПОВТОРЕНИЕ';
+      slideCounter.textContent = 'Слайд 5/5';
+    }
+
+    function showPresentationMode() {
+      answerView.hidden = true;
+      reviewActions.hidden = true;
+      presentationView.hidden = false;
+      presentationActions.hidden = false;
+      modeChip.textContent = 'ЗНАКОМСТВО';
+      slideCounter.textContent = 'Слайд 4/5';
+    }
+
+    document.getElementById('nextSlideBtn').addEventListener('click', showReviewMode);
+    document.getElementById('alreadyKnowBtn').addEventListener('click', showReviewMode);
+    document.getElementById('dontKnowBtn').addEventListener('click', showPresentationMode);
+  </script>
+</body>
+</html>

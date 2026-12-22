@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вход в Origa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Noto+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-bg-cream text-fg-black font-body">
+  <main class="min-h-screen flex flex-col items-center justify-center px-md py-xxl">
+    <div class="w-full max-w-sm flex flex-col items-center gap-lg">
+      <!-- Language switcher -->
+      <nav aria-label="Выбор языка" class="w-full flex justify-end items-center gap-sm text-fg-muted">
+        <button type="button" class="font-label text-label-md uppercase hover:text-fg-black" data-design-text-token="label-md">EN</button>
+        <span class="text-border-light">|</span>
+        <button type="button" class="font-label text-label-md uppercase text-fg-black underline underline-offset-4" data-design-text-token="label-md">RU</button>
+        <span class="text-border-light">|</span>
+        <button type="button" class="font-label text-label-md uppercase hover:text-fg-black" data-design-text-token="label-md">KO</button>
+        <span class="text-border-light">|</span>
+        <button type="button" class="font-label text-label-md uppercase hover:text-fg-black" data-design-text-token="label-md">VI</button>
+      </nav>
+
+      <!-- Brand Avatar & Tagline -->
+      <header class="flex flex-col items-center gap-md text-center">
+        <div class="w-20 h-20 rounded-full overflow-hidden border border-border-light bg-bg-warm">
+          <img src="../../images/origa_avatar.jpg" alt="Origa mascot" class="w-full h-full object-cover">
+        </div>
+        <p class="font-label text-label-md uppercase tracking-widest text-fg-muted" data-design-text-token="label-md">ИЗУЧАЙТЕ ЯПОНСКИЙ ЯЗЫК</p>
+      </header>
+
+      <div class="w-full border-t border-border-dark"></div>
+
+      <!-- Password Login Link -->
+      <button type="button" class="font-label text-label-md uppercase tracking-widest text-fg-black hover:text-primary transition-colors duration-fast" data-design-text-token="label-md">
+        ВОЙТИ С ПОМОЩЬЮ ПАРОЛЯ
+      </button>
+
+      <!-- Divider -->
+      <div class="w-full flex items-center gap-md">
+        <div class="flex-1 border-t border-border-light"></div>
+        <span class="font-body text-body-md text-fg-muted text-center" data-design-text-token="body-md">или войти/зарегистрироваться через</span>
+        <div class="flex-1 border-t border-border-light"></div>
+      </div>
+
+      <!-- OAuth Buttons -->
+      <div class="w-full flex flex-col gap-sm">
+        <button
+          data-component-id="button-dark"
+          data-component-type="button"
+          data-component-variant="primary"
+          type="button"
+          class="w-full flex items-center justify-center gap-sm bg-fg-black text-bg-paper px-lg py-3 border border-border-dark hover:opacity-90 transition-opacity duration-fast"
+        >
+          <span class="material-symbols-outlined text-body-lg" aria-hidden="true">phone_iphone</span>
+          <span data-design-text-token="body-md" class="font-body text-body-md">Войти через Apple</span>
+        </button>
+
+        <button
+          data-component-id="button-secondary"
+          data-component-type="button"
+          data-component-variant="secondary"
+          type="button"
+          class="w-full flex items-center justify-center gap-sm bg-bg-paper text-fg-black px-lg py-3 border border-border-dark hover:bg-bg-warm transition-colors duration-fast"
+        >
+          <span class="material-symbols-outlined text-body-lg text-primary" aria-hidden="true">account_circle</span>
+          <span data-design-text-token="body-md" class="font-body text-body-md">Войти через Google</span>
+        </button>
+
+        <button
+          data-component-id="button-secondary"
+          data-component-type="button"
+          data-component-variant="secondary"
+          type="button"
+          class="w-full flex items-center justify-center gap-sm bg-bg-paper text-fg-black px-lg py-3 border border-border-dark hover:bg-bg-warm transition-colors duration-fast"
+        >
+          <span class="material-symbols-outlined text-body-lg text-error" aria-hidden="true">login</span>
+          <span data-design-text-token="body-md" class="font-body text-body-md">Войти через Yandex</span>
+        </button>
+      </div>
+
+      <div class="w-full border-t border-border-dark mt-xs"></div>
+
+      <!-- Legal Links -->
+      <footer class="w-full flex flex-col gap-sm text-left">
+        <a href="#privacy" class="font-label text-label-sm uppercase tracking-widest text-fg-muted hover:text-fg-black" data-design-text-token="label-sm">ПОЛИТИКА КОНФИДЕНЦИАЛЬНОСТИ</a>
+        <a href="#terms" class="font-label text-label-sm uppercase tracking-widest text-fg-muted hover:text-fg-black" data-design-text-token="label-sm">УСЛОВИЯ ИСПОЛЬЗОВАНИЯ</a>
+      </footer>
+    </div>
+  </main>
+</body>
+</html>

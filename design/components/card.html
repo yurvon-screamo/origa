@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Card — Origa Washi Editorial</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-bg-cream text-fg-black p-xl max-w-5xl mx-auto font-body">
+
+  <header class="mb-xxl">
+    <h1 class="font-headline text-headline-lg mb-sm">Card</h1>
+    <p class="text-body-md text-fg-muted">
+      Washi-paper cards with crisp 1px sumi-ink borders and offset card-stack edges.
+    </p>
+  </header>
+
+  <section class="mb-xxl">
+    <h2 class="font-headline text-headline-sm mb-sm">elevated (stacked)</h2>
+    <p class="text-body-md text-fg-muted mb-lg">
+      Used for dashboard summary panels, lesson flashcards, and modals.
+    </p>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-lg">
+      <!-- COMPONENT: card-elevated -->
+      <article
+        data-component-id="card-elevated"
+        data-component-type="card"
+        data-component-variant="elevated"
+        class="bg-bg-paper border border-border-dark p-lg shadow-[4px_4px_0_0_#fdfbf7,5px_5px_0_0_#1a1915]"
+      >
+        <header class="mb-md">
+          <h3 data-design-text-token="body-lg" class="font-title text-body-lg text-fg-black">JLPT N3</h3>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-fg-muted">Общий прогресс курса</p>
+        </header>
+        <div>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-fg-black">294 / 1772 слов изучено</p>
+        </div>
+      </article>
+
+      <!-- COMPONENT: card-action -->
+      <article
+        data-component-id="card-action"
+        data-component-type="card"
+        data-component-variant="action"
+        class="bg-bg-paper border border-border-dark p-lg flex flex-col justify-between gap-md"
+      >
+        <header class="flex items-start justify-between gap-sm">
+          <div>
+            <p class="text-label-sm font-label text-fg-muted" data-design-text-token="label-sm">ワタシ</p>
+            <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-fg-black">私</h3>
+          </div>
+          <span data-design-text-token="label-sm" class="px-sm py-1 border border-border-light text-label-sm font-label text-fg-muted uppercase">НОВОЕ</span>
+        </header>
+        <div>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-fg-black">я (местоимение первого лица, мужской или нейтральный род)</p>
+        </div>
+        <footer class="pt-sm border-t border-border-light flex items-center gap-md text-fg-muted">
+          <button type="button" aria-label="Избранное" class="hover:text-fg-black"><span class="material-symbols-outlined text-body-lg">favorite</span></button>
+          <button type="button" aria-label="Изучено" class="hover:text-fg-black"><span class="material-symbols-outlined text-body-lg">check</span></button>
+          <button type="button" aria-label="Удалить" class="hover:text-error"><span class="material-symbols-outlined text-body-lg">delete</span></button>
+        </footer>
+      </article>
+    </div>
+  </section>
+
+  <section class="mb-xxl">
+    <h2 class="font-headline text-headline-sm mb-sm">interactive</h2>
+    <p class="text-body-md text-fg-muted mb-lg">
+      Selectable cards for quiz options, onboarding choices, and navigation links.
+    </p>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-md">
+      <!-- COMPONENT: card-interactive -->
+      <a
+        href="#detail"
+        data-component-id="card-interactive"
+        data-component-type="card"
+        data-component-variant="interactive"
+        class="block bg-bg-paper border border-border-dark p-md hover:bg-bg-warm transition-colors duration-fast"
+      >
+        <header class="mb-xs">
+          <h3 data-design-text-token="body-lg" class="font-title text-body-lg text-fg-black">~は~です</h3>
+        </header>
+        <div>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-fg-muted">Вежливо сказать, кто это, что это или какой предмет</p>
+        </div>
+      </a>
+
+      <!-- COMPONENT: card-interactive-2 -->
+      <div
+        role="button"
+        tabindex="0"
+        data-component-id="card-interactive-2"
+        data-component-type="card"
+        data-component-variant="interactive"
+        class="bg-bg-paper border border-border-dark p-md hover:bg-bg-warm transition-colors duration-fast cursor-pointer"
+      >
+        <header>
+          <h3 data-design-text-token="body-lg" class="font-title text-body-lg text-fg-black">N4 — Базовый уровень</h3>
+        </header>
+        <div>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-fg-muted">Разговорный японский</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</body>
+</html>

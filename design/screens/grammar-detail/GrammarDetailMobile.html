@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Грамматика: 〜ます — Origa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Noto+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .origa-stack { box-shadow: 6px 6px 0 0 #ede8dd, 7px 7px 0 0 #1a1915; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-bg-cream text-fg-black font-body">
+  <div class="min-h-screen flex flex-col md:flex-row">
+    <aside class="hidden md:flex md:flex-col md:w-56 md:shrink-0 md:min-h-screen bg-bg-warm border-r border-border-light justify-between">
+      <nav aria-label="Основная навигация" class="flex flex-col py-sm">
+        <a href="#home" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><img src="../../images/origa_avatar.jpg" alt="Origa" class="w-6 h-6 rounded-full object-cover border border-border-light"><span class="font-label text-label-md uppercase">ГЛАВНАЯ</span></a>
+        <a href="#words" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><span class="material-symbols-outlined text-body-lg">translate</span><span class="font-label text-label-md uppercase">СЛОВА</span></a>
+        <a href="#grammar" aria-current="page" class="flex items-center gap-md px-md py-3 bg-bg-aged border-l-2 border-border-dark text-fg-black"><span class="material-symbols-outlined text-body-lg">edit</span><span class="font-label text-label-md uppercase">ГРАММАТИКА</span></a>
+        <a href="#kanji" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><span class="material-symbols-outlined text-body-lg">menu_book</span><span class="font-label text-label-md uppercase">КАНДЗИ</span></a>
+        <a href="#counters" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><span class="material-symbols-outlined text-body-lg">tag</span><span class="font-label text-label-md uppercase leading-tight">СЧЁТНЫЕ СУФФИКСЫ</span></a>
+      </nav>
+      <div class="border-t border-border-light">
+        <a href="#profile" class="flex items-center gap-md px-md py-4 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><span class="material-symbols-outlined text-body-lg">person</span><span class="font-label text-label-md uppercase">ПРОФИЛЬ</span></a>
+      </div>
+    </aside>
+
+    <main class="flex-1 px-md md:px-xl py-lg pb-24 md:pb-xl">
+      <div class="max-w-5xl mx-auto flex flex-col gap-lg">
+        <!-- Contextual Header -->
+        <header class="flex items-center justify-between pb-sm border-b border-border-light">
+          <p class="font-label text-label-md uppercase text-fg-muted">ГРАММАТИКА / <span class="text-fg-black">〜ます</span></p>
+          <div class="flex items-center gap-lg">
+            <div class="hidden sm:flex flex-col gap-xs">
+              <div class="flex items-center gap-sm"><span class="font-label text-label-sm uppercase text-fg-muted">СЛОЖ</span><div class="w-16 h-1 bg-bg-aged"></div></div>
+              <div class="flex items-center gap-sm"><span class="font-label text-label-sm uppercase text-fg-muted">СТАБ</span><div class="w-16 h-1 bg-bg-aged"></div></div>
+            </div>
+            <div class="flex items-center gap-md text-fg-muted">
+              <button type="button" aria-label="Избранное"><span class="material-symbols-outlined text-body-lg">favorite</span></button>
+              <button type="button" aria-label="Изучено"><span class="material-symbols-outlined text-body-lg">check</span></button>
+              <button type="button" aria-label="Удалить"><span class="material-symbols-outlined text-body-lg">delete</span></button>
+            </div>
+          </div>
+        </header>
+
+        <!-- Two-Column Grammar Content -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-lg items-start">
+          <div class="lg:col-span-6 flex flex-col gap-lg">
+            <!-- Pattern Header Card -->
+            <section class="bg-bg-paper border border-border-dark p-lg origa-stack flex flex-col gap-sm">
+              <div class="flex items-center justify-between">
+                <h1 class="font-body text-body-lg text-fg-black">〜ます</h1>
+                <span class="px-sm py-1 border border-border-light font-label text-label-sm uppercase text-fg-muted">НОВОЕ</span>
+              </div>
+              <p class="font-body text-body-md text-fg-muted">Вежливая форма для привычек, общих фактов и будущих действий</p>
+            </section>
+
+            <!-- Explanation Card -->
+            <section class="bg-bg-paper border border-border-dark p-lg origa-stack flex flex-col gap-md">
+              <h2 class="font-body text-body-md text-fg-muted pb-xs border-b border-border-light">Объяснение</h2>
+              <div class="flex flex-col gap-sm text-body-md text-fg-black">
+                <h3 class="font-semibold">Привычки и повторяющиеся действия</h3>
+                <p><span class="bg-bg-aged px-1">〜ます</span> позволяет вежливо рассказать о регулярных действиях. Слова вроде <ruby>毎朝<rt class="text-label-sm">マイアサ</rt></ruby> («каждое утро») помогают понять, что речь о привычке.</p>
+                <h3 class="font-semibold pt-xs">Общие факты и расписания</h3>
+                <p>Эта форма также описывает общие факты и регулярное расписание, например время открытия магазина.</p>
+                <h3 class="font-semibold pt-xs">Будущие действия</h3>
+                <p>Со словами будущего времени, например <ruby>明日<rt class="text-label-sm">アス</rt></ruby> («завтра»), та же форма обозначает будущее действие.</p>
+              </div>
+            </section>
+          </div>
+
+          <div class="lg:col-span-6 flex flex-col gap-lg">
+            <!-- Conjugation Table Card -->
+            <section class="bg-bg-paper border border-border-dark p-lg origa-stack flex flex-col gap-md">
+              <h2 class="font-body text-body-md text-fg-muted pb-xs border-b border-border-light">Как образовать</h2>
+              <div class="overflow-x-auto">
+                <table class="w-full border-collapse border border-border-light text-left text-body-md">
+                  <thead class="bg-bg-aged">
+                    <tr>
+                      <th class="p-sm border border-border-light font-semibold">Группа глаголов</th>
+                      <th class="p-sm border border-border-light font-semibold">Образование</th>
+                      <th class="p-sm border border-border-light font-semibold">Пример</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="p-sm border border-border-light">1-я группа (годан)</td>
+                      <td class="p-sm border border-border-light">Конечный слог ряда у заменить на ряд и + ます</td>
+                      <td class="p-sm border border-border-light"><ruby>書<rt>カ</rt></ruby>く → <ruby>書<rt>カ</rt></ruby>きます</td>
+                    </tr>
+                    <tr>
+                      <td class="p-sm border border-border-light">2-я группа (итидан)</td>
+                      <td class="p-sm border border-border-light">Убрать る + ます</td>
+                      <td class="p-sm border border-border-light"><ruby>食<rt>タ</rt></ruby>べる → <ruby>食<rt>タ</rt></ruby>べます</td>
+                    </tr>
+                    <tr>
+                      <td class="p-sm border border-border-light">Неправильный: する</td>
+                      <td class="p-sm border border-border-light">する → し + ます</td>
+                      <td class="p-sm border border-border-light">する → します</td>
+                    </tr>
+                    <tr>
+                      <td class="p-sm border border-border-light">Неправильный: 来る</td>
+                      <td class="p-sm border border-border-light">来る → き + ます</td>
+                      <td class="p-sm border border-border-light">来る → 来ます (きます)</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <!-- Nuances Card -->
+            <section class="bg-bg-paper border border-border-dark p-lg origa-stack flex flex-col gap-sm">
+              <h2 class="font-body text-body-md text-fg-muted pb-xs border-b border-border-light">Нюансы</h2>
+              <ul class="flex flex-col gap-sm text-body-md text-fg-black">
+                <li>— Не присоединяйте ます прямо к словарной форме: 書くます неверно; правильно 書きます.</li>
+                <li>— Не все глаголы на る относятся ко 2-й группе. Например, 走る — глагол 1-й группы: 走ります.</li>
+              </ul>
+            </section>
+          </div>
+        </div>
+
+        <!-- Interactive Practice Quiz Card -->
+        <section class="bg-bg-paper border border-border-dark p-lg origa-stack flex flex-col gap-md">
+          <h2 class="font-body text-body-md text-fg-muted pb-xs border-b border-border-light">Потренировать</h2>
+          <div class="flex items-center justify-between text-body-md text-fg-muted">
+            <span class="tabular-nums">1 / 1</span>
+            <span class="tabular-nums">Правильных: 0</span>
+          </div>
+          <div class="h-1 bg-fg-black w-full"></div>
+          <p class="font-body text-body-md text-fg-black">Спрягите <ruby>読<rt class="text-label-sm">ヨ</rt></ruby>む:</p>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-sm">
+            <button type="button" class="text-left px-md py-3 border border-border-dark bg-bg-paper hover:bg-bg-warm font-body text-body-md">読むます [1]</button>
+            <button type="button" class="text-left px-md py-3 border border-border-dark bg-bg-paper hover:bg-bg-warm font-body text-body-md">読まます [2]</button>
+            <button type="button" class="text-left px-md py-3 border border-border-dark bg-bg-paper hover:bg-bg-warm font-body text-body-md">読っます [3]</button>
+            <button type="button" class="text-left px-md py-3 border border-border-dark bg-bg-paper hover:bg-bg-warm font-body text-body-md">読みます [4]</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav aria-label="Мобильная навигация" class="md:hidden fixed bottom-0 inset-x-0 bg-bg-warm border-t border-border-light grid grid-cols-6 z-20">
+      <a href="#home" class="min-w-0 flex flex-col items-center justify-center py-2 px-0.5 text-fg-muted">
+        <img src="../../images/origa_avatar.jpg" alt="Origa" class="w-5 h-5 rounded-full object-cover">
+        <span class="font-label text-[9px] tracking-normal leading-none truncate max-w-full">Главная</span>
+      </a>
+      <a href="#words" class="min-w-0 flex flex-col items-center justify-center py-2 px-0.5 text-fg-muted">
+        <span class="material-symbols-outlined text-body-lg">translate</span>
+        <span class="font-label text-[9px] tracking-normal leading-none truncate max-w-full">Слова</span>
+      </a>
+      <a href="#grammar" aria-current="page" class="min-w-0 flex flex-col items-center justify-center py-2 px-0.5 border-t-2 border-border-dark text-fg-black">
+        <span class="material-symbols-outlined text-body-lg">edit</span>
+        <span class="font-label text-[9px] tracking-normal leading-none truncate max-w-full">Грамматика</span>
+      </a>
+      <a href="#kanji" class="min-w-0 flex flex-col items-center justify-center py-2 px-0.5 text-fg-muted">
+        <span class="material-symbols-outlined text-body-lg">menu_book</span>
+        <span class="font-label text-[9px] tracking-normal leading-none truncate max-w-full">Канджи</span>
+      </a>
+      <a href="#counters" class="min-w-0 flex flex-col items-center justify-center py-2 px-0.5 text-fg-muted">
+        <span class="material-symbols-outlined text-body-lg">tag</span>
+        <span class="font-label text-[9px] tracking-normal leading-none truncate max-w-full">Счётные</span>
+      </a>
+      <a href="#profile" class="min-w-0 flex flex-col items-center justify-center py-2 px-0.5 text-fg-muted">
+        <span class="material-symbols-outlined text-body-lg">person</span>
+        <span class="font-label text-[9px] tracking-normal leading-none truncate max-w-full">Профиль</span>
+      </a>
+    </nav>
+  </div>
+</body>
+</html>

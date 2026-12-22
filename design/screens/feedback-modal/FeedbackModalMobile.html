@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Сообщить о проблеме — Origa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Noto+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .origa-stack { box-shadow: 6px 6px 0 0 #ede8dd, 7px 7px 0 0 #1a1915; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-bg-cream text-fg-black font-body min-h-screen flex items-center justify-center p-md">
+  <!-- Modal Dialog -->
+  <section role="dialog" aria-modal="true" aria-labelledby="feedbackTitle" class="w-full max-w-xl bg-bg-paper border border-border-dark origa-stack p-lg md:p-xl flex flex-col gap-md">
+    <!-- Modal Header -->
+    <header class="flex items-center justify-between gap-md">
+      <h1 id="feedbackTitle" class="font-display text-headline-sm text-fg-black" data-design-text-token="headline-sm">Сообщить о проблеме</h1>
+      <a href="../lesson-card/LessonCard.html" aria-label="Закрыть окно" class="text-fg-muted hover:text-fg-black transition-colors duration-fast">
+        <span class="material-symbols-outlined text-body-lg">close</span>
+      </a>
+    </header>
+
+    <!-- Subject Preview -->
+    <div class="bg-bg-aged border border-border-light px-md py-3">
+      <span class="font-body text-body-lg text-fg-black" lang="ja" data-design-text-token="body-lg">験</span>
+    </div>
+
+    <!-- Reason Checkboxes -->
+    <fieldset class="flex flex-col gap-sm">
+      <legend class="font-label text-label-md uppercase tracking-wider text-fg-muted pb-xs" data-design-text-token="label-md">ЧТО НЕ ТАК?</legend>
+
+      <label class="flex items-center gap-sm cursor-pointer">
+        <input type="checkbox" checked class="w-4 h-4 border border-border-dark bg-bg-paper text-fg-black focus:ring-0">
+        <span class="font-body text-body-md text-fg-black" data-design-text-token="body-md">Опечатка</span>
+      </label>
+
+      <label class="flex items-center gap-sm cursor-pointer">
+        <input type="checkbox" checked class="w-4 h-4 border border-border-dark bg-bg-paper text-fg-black focus:ring-0">
+        <span class="font-body text-body-md text-fg-black" data-design-text-token="body-md">Неверный перевод</span>
+      </label>
+
+      <label class="flex items-center gap-sm cursor-pointer">
+        <input type="checkbox" class="w-4 h-4 border border-border-dark bg-bg-paper text-fg-black focus:ring-0">
+        <span class="font-body text-body-md text-fg-black" data-design-text-token="body-md">Нет звука</span>
+      </label>
+    </fieldset>
+
+    <!-- Optional Comment -->
+    <div class="flex flex-col gap-xs">
+      <label for="feedbackComment" class="font-label text-label-md uppercase tracking-wider text-fg-muted" data-design-text-token="label-md">КОММЕНТАРИЙ (НЕОБЯЗАТЕЛЬНО)</label>
+      <textarea id="feedbackComment" rows="4" class="w-full p-md bg-bg-paper border border-border-dark origa-stack font-body text-body-md text-fg-black focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary" data-design-text-token="body-md">Чтение не соответствует карточке</textarea>
+    </div>
+
+    <!-- Modal Actions -->
+    <footer class="border-t border-border-light pt-md flex flex-col-reverse sm:flex-row sm:justify-end gap-sm">
+      <a href="../lesson-card/LessonCard.html" class="w-full sm:w-auto text-center px-lg py-3 bg-bg-paper border border-border-dark font-label text-label-md uppercase tracking-widest text-fg-black hover:bg-bg-aged transition-colors duration-fast" data-design-text-token="label-md">
+        ОТМЕНА
+      </a>
+      <button id="sendFeedbackBtn" type="button" class="w-full sm:w-auto px-xl py-3 bg-fg-black border border-fg-black font-label text-label-md uppercase tracking-widest text-bg-paper hover:opacity-90 transition-opacity duration-fast" data-design-text-token="label-md">
+        ОТПРАВИТЬ
+      </button>
+    </footer>
+  </section>
+
+  <script>
+    document.getElementById('sendFeedbackBtn').addEventListener('click', (e) => {
+      e.currentTarget.textContent = 'ОТПРАВЛЕНО';
+      e.currentTarget.classList.remove('bg-fg-black', 'border-fg-black');
+      e.currentTarget.classList.add('bg-primary', 'border-primary');
+    });
+  </script>
+</body>
+</html>

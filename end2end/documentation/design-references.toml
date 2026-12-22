@@ -1,0 +1,440 @@
+# Таблица соответствий «состояние инвентаря — эталон дизайна» (аналог foilcap#2404 и uwuwu#2419).
+# Для каждого id из [[states]] инвентаря ровно одно из двух:
+#   references = ["screens/<slug>/<File>.png", ...]   пути относительно design/; только PNG из design/manifest.json;
+#   reason = "<почему эталона нет>"                    явная причина вместо эталона.
+# Необязательный [[state.screen]] уточняет эталон для одного screens-паттерна состояния;
+# экран без уточнения берёт references состояния. Секция design_only — экраны манифеста без состояния.
+# Блоки «План и факт» в README фич собираются из таблицы командой `npm run gen-references`
+# (--check — только сверка); руки в блок не лазят. Контракт — shots/design-references-contract.test.ts.
+# Соответствие по смыслу (тот ли эталон у состояния) сверяет владелец.
+
+# Главный экран
+[[state]]
+id = "page:root"
+references = ["screens/home/Home.png", "screens/home/HomeMobile.png"]
+
+# Публичный экран входа
+[[state]]
+id = "page:login"
+references = ["screens/login/Login.png", "screens/login/LoginMobile.png"]
+
+# Онбординг: прогресс импорта корпуса
+[[state]]
+id = "page:onboarding"
+references = ["screens/onboarding/Onboarding.png", "screens/onboarding/OnboardingMobile.png"]
+
+# Главный экран
+[[state]]
+id = "page:home"
+references = ["screens/home/Home.png", "screens/home/HomeMobile.png"]
+
+# Экран профиля
+[[state]]
+id = "page:profile"
+references = ["screens/profile/Profile.png", "screens/profile/ProfileMobile.png"]
+
+# Экран «Слова»
+[[state]]
+id = "page:words"
+references = ["screens/words/Words.png", "screens/words/WordsMobile.png"]
+
+# Слово с примерами
+[[state]]
+id = "page:word-detail"
+references = ["screens/word-detail/WordDetail.png", "screens/word-detail/WordDetailMobile.png"]
+
+# Деталь грамматики: вкладки, практика, удаление
+[[state]]
+id = "page:grammar-detail"
+references = ["screens/grammar-detail/GrammarDetail.png", "screens/grammar-detail/GrammarDetailMobile.png"]
+
+# Страница грамматики
+[[state]]
+id = "page:grammar"
+references = ["screens/grammar/Grammar.png", "screens/grammar/GrammarMobile.png"]
+
+# Поповер токена с кнопкой жалобы
+[[state]]
+id = "page:phrases"
+references = ["screens/phrases/Phrases.png", "screens/phrases/PhrasesMobile.png"]
+
+# Экран примеров
+[[state]]
+id = "page:examples"
+references = ["screens/examples/Examples.png", "screens/examples/ExamplesMobile.png"]
+
+# Детальная карточка счётного суффикса
+[[state]]
+id = "page:counters-detail"
+references = ["screens/counter-detail/CounterDetail.png", "screens/counter-detail/CounterDetailMobile.png"]
+
+# Список счётных суффиксов и дровер добавления
+[[state]]
+id = "page:counters"
+references = ["screens/counters/Counters.png", "screens/counters/CountersMobile.png"]
+
+# Практика письма кандзи
+[[state]]
+id = "page:kanji-detail"
+references = ["screens/kanji-detail/KanjiDetail.png", "screens/kanji-detail/KanjiDetailMobile.png"]
+
+[[state.screen]]
+screen = "kanji-writing-practice"
+references = ["screens/kanji-detail-writing/KanjiDetailWriting.png", "screens/kanji-detail-writing/KanjiDetailWritingMobile.png"]
+
+# Список кандзи и дровер добавления
+[[state]]
+id = "page:kanji"
+references = ["screens/kanji/Kanji.png", "screens/kanji/KanjiMobile.png"]
+
+# Единый урок: знакомство, тренировка, тело
+[[state]]
+id = "page:lesson"
+references = ["screens/lesson-card/LessonCard.png", "screens/lesson-card/LessonCardMobile.png"]
+
+[[state.screen]]
+screen = "lesson-complete"
+references = ["screens/lesson-complete/LessonComplete.png", "screens/lesson-complete/LessonCompleteMobile.png"]
+
+# Сеты: фильтры и предпросмотр импорта
+[[state]]
+id = "page:sets"
+references = ["screens/sets/Sets.png", "screens/sets/SetsMobile.png"]
+
+# Счётчик просроченных карточек
+[[state]]
+id = "variation:home-due-counter"
+references = ["screens/home/Home.png", "screens/home/HomeMobile.png"]
+
+# График точности за месяц
+[[state]]
+id = "variation:home-accuracy"
+references = ["screens/home/Home.png", "screens/home/HomeMobile.png"]
+
+# JLPT-карточка: раскрытая матрица категорий
+[[state]]
+id = "variation:home-jlpt"
+references = ["screens/home/Home.png", "screens/home/HomeMobile.png"]
+
+# Карточка готовности JFT-Basic
+[[state]]
+id = "variation:home-jft"
+references = ["screens/home/Home.png", "screens/home/HomeMobile.png"]
+
+# Карточка готовности JFT-Basic
+[[state]]
+id = "variation:sets-jft-badge"
+references = ["screens/sets/Sets.png", "screens/sets/SetsMobile.png"]
+
+# Экран «Слова»: сетка карточек
+[[state]]
+id = "variation:words-grid"
+references = ["screens/words/Words.png", "screens/words/WordsMobile.png"]
+
+# Мастер добавления слов: ввод и превью
+[[state]]
+id = "variation:words-add-wizard"
+references = ["screens/words-add-drawer/WordsAddDrawer.png", "screens/words-add-drawer/WordsAddDrawerMobile.png"]
+
+[[state.screen]]
+screen = "words-add-preview"
+references = ["screens/words-add-preview/WordsAddPreview.png", "screens/words-add-preview/WordsAddPreviewMobile.png"]
+
+[[state.screen]]
+screen = "words-add-anki"
+references = ["screens/words-add-anki/WordsAddAnki.png", "screens/words-add-anki/WordsAddAnkiMobile.png"]
+
+[[state.screen]]
+screen = "words-add-image"
+references = ["screens/words-add-image/WordsAddImage.png", "screens/words-add-image/WordsAddImageMobile.png"]
+
+[[state.screen]]
+screen = "words-add-audio"
+references = ["screens/words-add-audio/WordsAddAudio.png", "screens/words-add-audio/WordsAddAudioMobile.png"]
+
+# Список счётных суффиксов и дровер добавления
+[[state]]
+id = "variation:counters-add-drawer"
+references = ["screens/counters-add-drawer/CountersAddDrawer.png", "screens/counters-add-drawer/CountersAddDrawerMobile.png"]
+
+# Список кандзи и дровер добавления
+[[state]]
+id = "variation:kanji-add-modal"
+references = ["screens/kanji-add-drawer/KanjiAddDrawer.png", "screens/kanji-add-drawer/KanjiAddDrawerMobile.png"]
+
+# Список кандзи и дровер добавления
+[[state]]
+id = "variation:kanji-detail-tabs"
+references = ["screens/kanji-detail/KanjiDetail.png", "screens/kanji-detail/KanjiDetailMobile.png"]
+
+# Деталь грамматики: вкладки, практика, удаление
+[[state]]
+id = "variation:grammar-practice"
+references = ["screens/grammar-detail/GrammarDetail.png", "screens/grammar-detail/GrammarDetailMobile.png"]
+
+[[state.screen]]
+screen = "grammar-delete-modal"
+references = ["screens/delete-confirm-modal/DeleteConfirmModal.png", "screens/delete-confirm-modal/DeleteConfirmModalMobile.png"]
+
+# Сеты: фильтры и предпросмотр импорта
+[[state]]
+id = "variation:sets-import"
+references = ["screens/sets/Sets.png", "screens/sets/SetsMobile.png"]
+
+[[state.screen]]
+screen = "sets-import-found"
+references = ["screens/sets-import-drawer/SetsImportDrawer.png", "screens/sets-import-drawer/SetsImportDrawerMobile.png"]
+
+# Карточка счётчика в разметке
+[[state]]
+id = "variation:onboarding-counter-scoring"
+references = ["screens/onboarding/Onboarding.png", "screens/onboarding/OnboardingMobile.png"]
+
+# Онбординг: прогресс импорта корпуса
+[[state]]
+id = "variation:onboarding-import-progress"
+references = ["screens/onboarding/Onboarding.png", "screens/onboarding/OnboardingMobile.png"]
+
+# Шаги онбординга: intro → load → JLPT → apps → summary
+[[state]]
+id = "variation:onboarding-steps"
+references = ["screens/onboarding/Onboarding.png", "screens/onboarding/OnboardingMobile.png"]
+
+# Форма обратной связи в уроке
+[[state]]
+id = "variation:feedback-form"
+references = ["screens/feedback-modal/FeedbackModal.png", "screens/feedback-modal/FeedbackModalMobile.png"]
+
+# Поповер токена с кнопкой жалобы
+[[state]]
+id = "variation:token-popup"
+references = ["screens/token-popup/TokenPopup.png", "screens/token-popup/TokenPopupMobile.png"]
+
+# Поповер токена: кнопка «+ В колоду»
+[[state]]
+id = "variation:token-popup-add"
+references = ["screens/token-popup/TokenPopup.png", "screens/token-popup/TokenPopupMobile.png"]
+
+# Карточка фразы с прод-тире (#914)
+[[state]]
+id = "variation:phrase-dash"
+references = ["screens/phrases/Phrases.png", "screens/phrases/PhrasesMobile.png"]
+
+[[state.screen]]
+screen = "lesson-phrase-question-clean"
+references = ["screens/lesson-card/LessonCard.png", "screens/lesson-card/LessonCardMobile.png"]
+
+# Урок: слово знакомства — кнопка озвучки в карточке
+[[state]]
+id = "variation:acquaintance-word-presentation"
+references = ["screens/lesson-card/LessonCard.png", "screens/lesson-card/LessonCardMobile.png"]
+
+# Урок: чтение слова знакомства — вопросная сторона и пример совпадают (敵)
+[[state]]
+id = "variation:acquaintance-word-reading-agreement"
+references = ["screens/lesson-card/LessonCard.png", "screens/lesson-card/LessonCardMobile.png"]
+
+# Урок: слово знакомства — кнопка озвучки в карточке
+[[state]]
+id = "variation:acquaintance-word-audio-front"
+references = ["screens/lesson-card/LessonCard.png", "screens/lesson-card/LessonCardMobile.png"]
+
+# Урок: слово знакомства — кнопка озвучки в карточке
+[[state]]
+id = "variation:acquaintance-word-fronts"
+references = ["screens/lesson-card/LessonCard.png", "screens/lesson-card/LessonCardMobile.png"]
+
+# Урок: знакомство — длинный список переводов потоком
+[[state]]
+id = "variation:acquaintance-long-translations"
+references = ["screens/lesson-card/LessonCard.png", "screens/lesson-card/LessonCardMobile.png"]
+
+# Урок: слайд знакомства (кандзи)
+[[state]]
+id = "variation:acquaintance-kanji-presentation"
+references = ["screens/lesson-card/LessonCard.png", "screens/lesson-card/LessonCardMobile.png"]
+
+# Урок: ответ знакомства (грамматика)
+[[state]]
+id = "variation:acquaintance-grammar-answer"
+references = ["screens/lesson-card/LessonCard.png", "screens/lesson-card/LessonCardMobile.png"]
+
+# Урок: ответ знакомства (грамматика)
+[[state]]
+id = "variation:acquaintance-grammar-presentation"
+references = ["screens/lesson-card/LessonCard.png", "screens/lesson-card/LessonCardMobile.png"]
+
+# Рука знакомства: слайд счётного суффикса и ответ
+[[state]]
+id = "variation:acquaintance-counter-slide"
+references = ["screens/lesson-card/LessonCard.png", "screens/lesson-card/LessonCardMobile.png"]
+
+# Урок: знакомство и ответ
+[[state]]
+id = "variation:lesson-example"
+references = ["screens/lesson-card/LessonCard.png", "screens/lesson-card/LessonCardMobile.png"]
+
+# Урок: карта-пример
+[[state]]
+id = "variation:lesson-example-recall"
+references = ["screens/lesson-quiz/LessonQuiz.png", "screens/lesson-quiz/LessonQuizMobile.png"]
+
+# Урок: пример с кнопкой озвучки
+[[state]]
+id = "variation:lesson-example-audio"
+references = ["screens/lesson-card/LessonCard.png", "screens/lesson-card/LessonCardMobile.png"]
+
+# Урок: фраза на слух
+[[state]]
+id = "variation:lesson-phrase-listen"
+references = ["screens/lesson-quiz/LessonQuiz.png", "screens/lesson-quiz/LessonQuizMobile.png"]
+
+# Урок: аудио-вспоминание
+[[state]]
+id = "variation:lesson-audio-recall"
+references = ["screens/lesson-quiz/LessonQuiz.png", "screens/lesson-quiz/LessonQuizMobile.png"]
+
+# Урок: квиз чтений кандзи
+[[state]]
+id = "variation:lesson-quiz-single"
+references = ["screens/lesson-quiz/LessonQuiz.png", "screens/lesson-quiz/LessonQuizMobile.png"]
+
+# Урок: квиз с несколькими ответами
+[[state]]
+id = "variation:lesson-quiz-multi"
+references = ["screens/lesson-quiz/LessonQuiz.png", "screens/lesson-quiz/LessonQuizMobile.png"]
+
+# Урок: квиз чтений кандзи
+[[state]]
+id = "variation:lesson-writing-card"
+references = ["screens/lesson-card/LessonCard.png", "screens/lesson-card/LessonCardMobile.png"]
+
+# Урок: результат да/нет-квиза и разворот карточки
+[[state]]
+id = "variation:lesson-yesno-result"
+references = ["screens/lesson-quiz/LessonQuiz.png", "screens/lesson-quiz/LessonQuizMobile.png"]
+
+# Четыре счётчика одного урока: долг, бар, итог, «сегодня»
+[[state]]
+id = "variation:counters-lesson"
+references = ["screens/home/Home.png", "screens/home/HomeMobile.png"]
+
+[[state.screen]]
+screen = "lesson-complete"
+references = ["screens/lesson-complete/LessonComplete.png", "screens/lesson-complete/LessonCompleteMobile.png"]
+
+# Пачка связок счётного суффикса в уроке
+[[state]]
+id = "variation:lesson-counter-pack"
+references = ["screens/lesson-quiz/LessonQuiz.png", "screens/lesson-quiz/LessonQuizMobile.png"]
+
+# Единый урок: знакомство, тренировка, тело
+[[state]]
+id = "variation:lesson-complete"
+references = ["screens/lesson-complete/LessonComplete.png", "screens/lesson-complete/LessonCompleteMobile.png"]
+
+# Тело повторения урока (due-профиль)
+[[state]]
+id = "variation:lesson-review-body-example"
+references = ["screens/lesson-quiz/LessonQuiz.png", "screens/lesson-quiz/LessonQuizMobile.png"]
+
+[[state]]
+id = "variation:lesson-review-body-quiz"
+references = ["screens/lesson-quiz/LessonQuiz.png", "screens/lesson-quiz/LessonQuizMobile.png"]
+
+# Тело повторения урока (due-профиль)
+[[state]]
+id = "variation:lesson-review-body-normal"
+references = ["screens/lesson-quiz/LessonQuiz.png", "screens/lesson-quiz/LessonQuizMobile.png"]
+
+# Тело повторения урока (due-профиль)
+[[state]]
+id = "variation:lesson-review-body-yesno"
+references = ["screens/lesson-quiz/LessonQuiz.png", "screens/lesson-quiz/LessonQuizMobile.png"]
+
+# Урок: аудио-вспоминание
+[[state]]
+id = "variation:lesson-review-body-audio-recall"
+references = ["screens/lesson-quiz/LessonQuiz.png", "screens/lesson-quiz/LessonQuizMobile.png"]
+
+# Пачка связок счётного суффикса в уроке
+[[state]]
+id = "variation:lesson-review-body-counter-bindings"
+references = ["screens/lesson-quiz/LessonQuiz.png", "screens/lesson-quiz/LessonQuizMobile.png"]
+
+# Урок: квиз чтений кандзи
+[[state]]
+id = "variation:lesson-review-body-writing"
+references = ["screens/lesson-card/LessonCard.png", "screens/lesson-card/LessonCardMobile.png"]
+
+# Урок: обратная сторона карточки (Reversed)
+[[state]]
+id = "variation:lesson-card-reversed"
+references = ["screens/lesson-card/LessonCard.png", "screens/lesson-card/LessonCardMobile.png"]
+
+# Урок: мутированное слово по правилу (GrammarMutated)
+[[state]]
+id = "variation:lesson-card-grammar-mutated"
+references = ["screens/lesson-card/LessonCard.png", "screens/lesson-card/LessonCardMobile.png"]
+
+# Урок: квиз по грамматике (GrammarQuiz)
+[[state]]
+id = "variation:lesson-grammar-quiz"
+references = ["screens/lesson-quiz/LessonQuiz.png", "screens/lesson-quiz/LessonQuizMobile.png"]
+
+[[state]]
+id = "variation:words-filters-inbox"
+reason = "состояние исключено из съёмки: сценарий words снимает только words/words-full, сценарий sets — sets-filters; экраны words-filters/words-inbox нигде не испускаются — исключено до появления сценария (uwuwu#1691)"
+
+[[state]]
+id = "variation:sets-import-empty"
+reason = "состояние исключено из съёмки: сценарий sets снимает sets-import-found, но не пустое состояние импорта; экрана sets-import-empty нет ни в одном сценарии — исключено до появления сценария (uwuwu#1691)"
+
+# Деталь грамматики: вкладки, практика, удаление
+[[state]]
+id = "variation:grammar-practice-answer-complete"
+references = ["screens/grammar-detail/GrammarDetail.png", "screens/grammar-detail/GrammarDetailMobile.png"]
+
+# Согласие на загрузку ресурсов
+[[state]]
+id = "surface:download-consent"
+references = ["screens/consent/OfflineConsent.png", "screens/consent/OfflineConsentMobile.png"]
+
+# Пустое состояние урока
+[[state]]
+id = "surface:lesson-empty"
+references = ["screens/lesson-empty/LessonEmpty.png", "screens/lesson-empty/LessonEmptyMobile.png"]
+
+# Пустое состояние списка слов
+[[state]]
+id = "surface:lists-empty"
+reason = "в дизайне пустое состояние списка не нарисовано: экран Words показывает заполненный список"
+
+[[state]]
+id = "excluded:kanji-animation"
+reason = "состояние исключено из съёмки: исключено словом владельца 26.11"
+
+[[state]]
+id = "excluded:loading-overlay"
+reason = "состояние исключено из съёмки: исключено словом владельца 26.11"
+
+[[state]]
+id = "excluded:load-error"
+reason = "состояние исключено из съёмки: исключено словом владельца 26.11"
+
+[[state]]
+id = "excluded:tauri-native-file"
+reason = "состояние исключено из съёмки: нативная ветка недостижима в браузерной сборке"
+
+[[state]]
+id = "excluded:tauri-oauth-buttons"
+reason = "состояние исключено из съёмки: нативные OAuth-кнопки недоступны в браузерной сборке"
+
+[[state]]
+id = "excluded:tauri-ocr-device-ai"
+reason = "состояние исключено из съёмки: нативный OCR через device-ai недоступен в браузерной сборке"
+
+[[state]]
+id = "excluded:grammar-practice-mode"
+reason = "состояние исключено из съёмки: режим под выключенным флагом; обязателен при включении"
+

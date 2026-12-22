@@ -30,6 +30,7 @@
 | `end2end/documentation/` | документационный контур скринов: инвентарь, README/Gherkin по фичам и PNG | да (только метаданные и кадры) | `end2end/shots/`; маркетинг и дизайн — источник актуальных картинок |
 | `end2end/shots/examiner/canary-fixtures/` | статическая canary-выборка экзаменатора: мутации кадра home (overlap/broken/clean) + манифест с sha256 | да | `end2end/shots/examiner/static.ts` (`exam-static --canary-only`, CI-джоба `examiner`); регенерация — `end2end/shots/examiner/canary-fixtures/generate.ts` |
 | `docs/store-screenshots/` | базовые кадры витрин по подпапкам сторов: App Store, Google Play, RuStore, Microsoft Store | да | `scripts/store_screenshots.py`; подготовка и диф PR |
+| `design/` | эталоны Stitch: PNG-рендеры экранов канваса и `images/` — генераты `scripts/sync_stitch_design.py` | да (только генераты) | `design/INDEX.md` (галерея), `design/README.md`; слой «как планировалось» к `end2end/documentation/` |
 | `docs/media/store-assets.json` | реестр магазинных ассетов: ключи, хеши, происхождение | да | `scripts/publish_media.py` |
 | `store-assets/` | локальный staging для переснятых ассетов | **нет** | `scripts/publish_media.py --source store-assets/...` |
 | CDN `media/**` | сами магазинные ассеты (41 файл) | **нет** | листинги App Store (EN, RU, iPad), Play Console, соцсети; скачивается по ссылке из реестра |
@@ -53,6 +54,9 @@ CDN-префиксы магазинных ассетов (ADR-068): `media/app-s
    правка теряется при следующей регенерации.
 6. `origa_ui/public/external_icons/` — товарные знаки сторонних продуктов.
    Вне контекста шага импорта не использовать.
+7. `design/` — генераты синка из Stitch. Новая картинка там появляется только
+   через `scripts/sync_stitch_design.py`; ручная правка теряется при следующем
+   синке.
 
 ## Provenance
 

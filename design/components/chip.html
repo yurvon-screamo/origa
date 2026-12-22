@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chip — Origa Washi Editorial</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-bg-cream text-fg-black p-xl max-w-5xl mx-auto font-body">
+
+  <header class="mb-xxl">
+    <h1 class="font-headline text-headline-lg mb-sm">Chip</h1>
+    <p class="text-body-md text-fg-muted">
+      Sharp rectangular filter chips, JLPT level selectors, and card status badges.
+    </p>
+  </header>
+
+  <section class="mb-xxl">
+    <h2 class="font-headline text-headline-sm mb-sm">filter</h2>
+    <p class="text-body-md text-fg-muted mb-lg">
+      Toggleable status and JLPT level filter buttons with sumi-ink active fill.
+    </p>
+    <div class="flex flex-wrap items-center gap-sm">
+      <!-- COMPONENT: chip-filter-active -->
+      <button
+        data-component-id="chip-filter-active"
+        data-component-type="chip"
+        data-component-variant="filter"
+        aria-pressed="true"
+        type="button"
+        class="inline-flex items-center px-md py-2 bg-fg-black text-bg-paper border border-border-dark uppercase tracking-widest"
+      >
+        <span data-design-text-token="label-md" class="font-label text-label-md">ВСЕ (1)</span>
+      </button>
+
+      <!-- COMPONENT: chip-action -->
+      <button
+        data-component-id="chip-action"
+        data-component-type="chip"
+        data-component-variant="filter"
+        aria-pressed="false"
+        type="button"
+        class="inline-flex items-center px-md py-2 bg-bg-paper text-fg-black border border-border-dark uppercase tracking-widest hover:bg-bg-warm transition-colors duration-fast"
+      >
+        <span data-design-text-token="label-md" class="font-label text-label-md">НОВЫЕ (1)</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="mb-xxl">
+    <h2 class="font-headline text-headline-sm mb-sm">status badges</h2>
+    <p class="text-body-md text-fg-muted mb-lg">
+      Non-interactive status tags on flashcards and list items.
+    </p>
+    <div class="flex flex-wrap items-center gap-sm">
+      <!-- COMPONENT: chip-input -->
+      <span
+        data-component-id="chip-input"
+        data-component-type="chip"
+        data-component-variant="input"
+        class="inline-flex items-center px-sm py-1 bg-bg-paper text-fg-muted border border-border-light uppercase tracking-widest"
+      >
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">НОВОЕ</span>
+      </span>
+
+      <!-- COMPONENT: chip-with-icon -->
+      <button
+        data-component-id="chip-with-icon"
+        data-component-type="chip"
+        data-component-variant="with-icon"
+        type="button"
+        class="inline-flex items-center gap-xs px-sm py-1 bg-primary text-bg-paper uppercase tracking-widest"
+      >
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">ИЗУЧЕНО</span>
+      </button>
+    </div>
+  </section>
+
+</body>
+</html>

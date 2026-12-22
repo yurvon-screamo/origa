@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Примеры — Origa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Noto+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-bg-cream text-fg-black font-body">
+  <div class="min-h-screen flex flex-col md:flex-row">
+    <!-- Desktop Sidebar -->
+    <aside class="hidden md:flex md:flex-col md:w-56 md:shrink-0 md:min-h-screen bg-bg-warm border-r border-border-light justify-between">
+      <nav aria-label="Основная навигация" class="flex flex-col py-sm">
+        <a href="#home" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><img src="../../images/origa_avatar.jpg" alt="Origa" class="w-6 h-6 rounded-full object-cover border border-border-light"><span class="font-label text-label-md uppercase">ГЛАВНАЯ</span></a>
+        <a href="#words" aria-current="page" class="flex items-center gap-md px-md py-3 bg-bg-aged border-l-2 border-border-dark text-fg-black"><span class="material-symbols-outlined text-body-lg">translate</span><span class="font-label text-label-md uppercase">СЛОВА</span></a>
+        <a href="#grammar" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><span class="material-symbols-outlined text-body-lg">edit</span><span class="font-label text-label-md uppercase">ГРАММАТИКА</span></a>
+        <a href="#kanji" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><span class="material-symbols-outlined text-body-lg">menu_book</span><span class="font-label text-label-md uppercase">КАНДЗИ</span></a>
+        <a href="#counters" class="flex items-center gap-md px-md py-3 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><span class="material-symbols-outlined text-body-lg">tag</span><span class="font-label text-label-md uppercase leading-tight">СЧЁТНЫЕ СУФФИКСЫ</span></a>
+      </nav>
+      <div class="border-t border-border-light">
+        <a href="#profile" class="flex items-center gap-md px-md py-4 text-fg-muted hover:text-fg-black hover:bg-bg-aged"><span class="material-symbols-outlined text-body-lg">person</span><span class="font-label text-label-md uppercase">ПРОФИЛЬ</span></a>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-md md:px-xl py-lg pb-24 md:pb-xl">
+      <div class="max-w-5xl mx-auto flex flex-col gap-lg">
+        <header class="flex items-center justify-between">
+          <h1 class="font-headline text-headline-sm md:text-headline-lg text-fg-black" data-design-text-token="headline-lg">Примеры</h1>
+          <button type="button" aria-label="Информация о примерах" class="w-6 h-6 border border-border-light flex items-center justify-center text-fg-muted hover:text-fg-black">
+            <span class="font-mono text-label-sm">i</span>
+          </button>
+        </header>
+
+        <input type="search" placeholder="ПОИСК..." class="w-full bg-bg-paper border border-border-dark px-md py-3 text-body-md text-fg-black placeholder:text-fg-muted uppercase tracking-widest focus:ring-0 focus:border-primary">
+
+        <div class="flex flex-wrap gap-sm">
+          <button type="button" class="px-md py-2 bg-fg-black text-bg-paper border border-border-dark font-label text-label-md uppercase">ВСЕ (3)</button>
+          <button type="button" class="px-md py-2 bg-bg-paper text-fg-black border border-border-dark font-label text-label-md uppercase">НОВЫЕ (0)</button>
+          <button type="button" class="px-md py-2 bg-bg-paper text-fg-black border border-border-dark font-label text-label-md uppercase">СЛОЖНЫЕ (0)</button>
+          <button type="button" class="px-md py-2 bg-bg-paper text-fg-black border border-border-dark font-label text-label-md uppercase">В ПРОЦЕССЕ (3)</button>
+          <button type="button" class="px-md py-2 bg-bg-paper text-fg-black border border-border-dark font-label text-label-md uppercase">ИЗУЧЕННЫЕ (0)</button>
+          <button type="button" class="px-md py-2 bg-bg-paper text-fg-black border border-border-dark font-label text-label-md uppercase">ИЗБРАННОЕ (0)</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-md">
+          <article class="bg-bg-paper border border-border-dark p-lg flex flex-col justify-between gap-md">
+            <div class="flex flex-col gap-md">
+              <p class="font-body text-body-lg text-fg-black leading-relaxed">
+                <ruby>彼<rt class="text-label-sm text-fg-muted">カレ</rt></ruby>は<ruby>忙<rt class="text-label-sm text-fg-muted">イソガ</rt></ruby>しいからと<ruby>私<rt class="text-label-sm text-fg-muted">ワタクシ</rt></ruby>の<ruby>頼<rt class="text-label-sm text-fg-muted">タノ</rt></ruby>みを<ruby>断<rt class="text-label-sm text-fg-muted">コトワ</rt></ruby>った。
+              </p>
+              <div class="flex items-center justify-end gap-sm">
+                <span class="px-sm py-1 bg-fg-black text-bg-paper font-label text-label-sm uppercase">В ПРОЦЕССЕ</span>
+                <button type="button" aria-label="Воспроизвести" class="w-9 h-9 border border-border-dark flex items-center justify-center"><span class="material-symbols-outlined text-body-lg">play_arrow</span></button>
+              </div>
+              <p class="font-body text-body-md text-fg-black">Он отказал моей просьбе, сказав, что он очень занят.</p>
+            </div>
+            <footer class="pt-sm border-t border-border-light flex items-center justify-between gap-sm">
+              <div class="flex flex-col gap-xs">
+                <div class="flex items-center gap-sm"><span class="font-label text-label-sm uppercase text-fg-muted w-10">СЛОЖ</span><div class="w-10 h-1 bg-bg-aged"><div class="h-full bg-warning w-5"></div></div></div>
+                <div class="flex items-center gap-sm"><span class="font-label text-label-sm uppercase text-fg-muted w-10">СТАБ</span><div class="w-10 h-1 bg-bg-aged"><div class="h-full bg-error w-2"></div></div></div>
+              </div>
+              <span class="px-sm py-1 border border-border-light font-body text-body-md text-fg-muted">家族</span>
+              <div class="flex items-center gap-xs text-fg-muted">
+                <button type="button" aria-label="Избранное"><span class="material-symbols-outlined text-body-lg">favorite</span></button>
+                <button type="button" aria-label="Изучено"><span class="material-symbols-outlined text-body-lg">check</span></button>
+                <button type="button" aria-label="Удалить"><span class="material-symbols-outlined text-body-lg">delete</span></button>
+              </div>
+            </footer>
+          </article>
+
+          <article class="bg-bg-paper border border-border-dark p-lg flex flex-col justify-between gap-md">
+            <div class="flex flex-col gap-md">
+              <p class="font-body text-body-lg text-fg-black leading-relaxed">
+                <ruby>彼<rt class="text-label-sm text-fg-muted">カレ</rt></ruby>は<ruby>忘我<rt class="text-label-sm text-fg-muted">ボウガ</rt></ruby>の<ruby>境<rt class="text-label-sm text-fg-muted">サカイ</rt></ruby>をさまよっている。
+              </p>
+              <div class="flex items-center justify-end gap-sm">
+                <span class="px-sm py-1 bg-fg-black text-bg-paper font-label text-label-sm uppercase">В ПРОЦЕССЕ</span>
+                <button type="button" aria-label="Воспроизвести" class="w-9 h-9 border border-border-dark flex items-center justify-center"><span class="material-symbols-outlined text-body-lg">play_arrow</span></button>
+              </div>
+              <p class="font-body text-body-md text-fg-black">Он пребывает в состоянии полного бездумного забвения.</p>
+            </div>
+            <footer class="pt-sm border-t border-border-light flex items-center justify-between gap-sm">
+              <div class="flex flex-col gap-xs">
+                <div class="flex items-center gap-sm"><span class="font-label text-label-sm uppercase text-fg-muted w-10">СЛОЖ</span><div class="w-10 h-1 bg-bg-aged"><div class="h-full bg-warning w-4"></div></div></div>
+                <div class="flex items-center gap-sm"><span class="font-label text-label-sm uppercase text-fg-muted w-10">СТАБ</span><div class="w-10 h-1 bg-bg-aged"><div class="h-full bg-error w-2"></div></div></div>
+              </div>
+              <span class="px-sm py-1 border border-border-light font-body text-body-md text-fg-muted">生活</span>
+              <div class="flex items-center gap-xs text-fg-muted">
+                <button type="button" aria-label="Избранное"><span class="material-symbols-outlined text-body-lg">favorite</span></button>
+                <button type="button" aria-label="Изучено"><span class="material-symbols-outlined text-body-lg">check</span></button>
+                <button type="button" aria-label="Удалить"><span class="material-symbols-outlined text-body-lg">delete</span></button>
+              </div>
+            </footer>
+          </article>
+
+          <article class="bg-bg-paper border border-border-dark p-lg flex flex-col justify-between gap-md">
+            <div class="flex flex-col gap-md">
+              <p class="font-body text-body-lg text-fg-black leading-relaxed">
+                <ruby>彼<rt class="text-label-sm text-fg-muted">カレ</rt></ruby>は<ruby>忙<rt class="text-label-sm text-fg-muted">イソガ</rt></ruby>しい<ruby>生活<rt class="text-label-sm text-fg-muted">セイカツ</rt></ruby>の<ruby>中<rt class="text-label-sm text-fg-muted">ナカ</rt></ruby>で<ruby>家族<rt class="text-label-sm text-fg-muted">カゾク</rt></ruby>と<ruby>会<rt class="text-label-sm text-fg-muted">ア</rt></ruby>うことがない。
+              </p>
+              <div class="flex items-center justify-end gap-sm">
+                <span class="px-sm py-1 bg-fg-black text-bg-paper font-label text-label-sm uppercase">В ПРОЦЕССЕ</span>
+                <button type="button" aria-label="Воспроизвести" class="w-9 h-9 border border-border-dark flex items-center justify-center"><span class="material-symbols-outlined text-body-lg">play_arrow</span></button>
+              </div>
+              <p class="font-body text-body-md text-fg-black">Он не может видеться со своей семьей из-за своей напряженной работы.</p>
+            </div>
+            <footer class="pt-sm border-t border-border-light flex items-center justify-between gap-sm">
+              <div class="flex flex-col gap-xs">
+                <div class="flex items-center gap-sm"><span class="font-label text-label-sm uppercase text-fg-muted w-10">СЛОЖ</span><div class="w-10 h-1 bg-bg-aged"><div class="h-full bg-warning w-4"></div></div></div>
+                <div class="flex items-center gap-sm"><span class="font-label text-label-sm uppercase text-fg-muted w-10">СТАБ</span><div class="w-10 h-1 bg-bg-aged"><div class="h-full bg-error w-2"></div></div></div>
+              </div>
+              <span class="px-sm py-1 border border-border-light font-body text-body-md text-fg-muted">彼</span>
+              <div class="flex items-center gap-xs text-fg-muted">
+                <button type="button" aria-label="Избранное"><span class="material-symbols-outlined text-body-lg">favorite</span></button>
+                <button type="button" aria-label="Изучено"><span class="material-symbols-outlined text-body-lg">check</span></button>
+                <button type="button" aria-label="Удалить"><span class="material-symbols-outlined text-body-lg">delete</span></button>
+              </div>
+            </footer>
+          </article>
+        </div>
+      </div>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav aria-label="Мобильная навигация" class="md:hidden fixed bottom-0 inset-x-0 bg-bg-warm border-t border-border-light grid grid-cols-6 z-20">
+      <a href="#home" class="min-w-0 flex flex-col items-center justify-center py-2 px-0.5 text-fg-muted">
+        <img src="../../images/origa_avatar.jpg" alt="Origa" class="w-5 h-5 rounded-full object-cover">
+        <span class="font-label text-[9px] tracking-normal leading-none truncate max-w-full">Главная</span>
+      </a>
+      <a href="#words" aria-current="page" class="min-w-0 flex flex-col items-center justify-center py-2 px-0.5 border-t-2 border-border-dark text-fg-black">
+        <span class="material-symbols-outlined text-body-lg">translate</span>
+        <span class="font-label text-[9px] tracking-normal leading-none truncate max-w-full">Слова</span>
+      </a>
+      <a href="#grammar" class="min-w-0 flex flex-col items-center justify-center py-2 px-0.5 text-fg-muted">
+        <span class="material-symbols-outlined text-body-lg">edit</span>
+        <span class="font-label text-[9px] tracking-normal leading-none truncate max-w-full">Грамматика</span>
+      </a>
+      <a href="#kanji" class="min-w-0 flex flex-col items-center justify-center py-2 px-0.5 text-fg-muted">
+        <span class="material-symbols-outlined text-body-lg">menu_book</span>
+        <span class="font-label text-[9px] tracking-normal leading-none truncate max-w-full">Канджи</span>
+      </a>
+      <a href="#counters" class="min-w-0 flex flex-col items-center justify-center py-2 px-0.5 text-fg-muted">
+        <span class="material-symbols-outlined text-body-lg">tag</span>
+        <span class="font-label text-[9px] tracking-normal leading-none truncate max-w-full">Счётные</span>
+      </a>
+      <a href="#profile" class="min-w-0 flex flex-col items-center justify-center py-2 px-0.5 text-fg-muted">
+        <span class="material-symbols-outlined text-body-lg">person</span>
+        <span class="font-label text-[9px] tracking-normal leading-none truncate max-w-full">Профиль</span>
+      </a>
+    </nav>
+  </div>
+</body>
+</html>
