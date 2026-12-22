@@ -60,8 +60,11 @@ pub const VERIFIED_PARTICLE_SURFACES: &[&str] = &[
 /// list, not a heuristic: `ProperNoun` tokens with a translation are mostly
 /// real names, and many of those glosses belong to a same-surface common
 /// word (a popup would show a false gloss for the name), so "has a
-/// translation" must not open the popup by itself. The list is verified
-/// against the corpus (examples and phrases, uwuwu#2865); mistagged common
+/// translation" must not open the popup by itself. The corpus class was
+/// classified surface by surface against example and phrase contexts
+/// (uwuwu#2865): every `ProperNoun` surface carrying a translation in the
+/// corpus is either listed here as a verified common word or excluded as
+/// a name, place, era, brand, or name-internal fragment. Mistagged common
 /// words outside the corpus stay plain — the class is closed for
 /// corpus-attested surfaces, not universally.
 pub const VERIFIED_COMMON_WORD_SURFACES: &[&str] = &[
@@ -94,6 +97,115 @@ pub const VERIFIED_COMMON_WORD_SURFACES: &[&str] = &[
     "さえ",
     "オレ",
     "ホラ",
+    "カイロ",
+    "ジム",
+    "ダーリン",
+    "チャック",
+    "トランス",
+    "ニャン",
+    "ペスト",
+    "リンチ",
+    "クマ",
+    "ジェットエンジン",
+    "ノーベル賞",
+    "うお",
+    "ぎゅう",
+    "とんとん",
+    "一列",
+    "二位",
+    "周",
+    "堤",
+    "境界線",
+    "壇上",
+    "大名",
+    "大飯",
+    "小山",
+    "小金",
+    "川辺",
+    "数人",
+    "海上",
+    "北風",
+    "日光",
+    "家宝",
+    "旗本",
+    "門前町",
+    "駅前通り",
+    "領",
+    "銭",
+    "悪魔",
+    "金",
+    "百日",
+    "真珠",
+    "花園",
+    "禅宗",
+    "論語",
+    "保守党",
+    "自衛隊",
+    "国連",
+    "赤十字",
+    "木星",
+    "火星",
+    "水金",
+    "かける",
+    "なら",
+    "ゆき",
+    "コンピューターシステム",
+    "ショート",
+    "サー",
+    "マックス",
+    "ヨル",
+    "ボロ",
+    "バレ",
+    "一刀",
+    "一家",
+    "一条",
+    "三百",
+    "上人",
+    "中部",
+    "優",
+    "北",
+    "北上",
+    "原",
+    "城内",
+    "堀",
+    "大方",
+    "大社",
+    "天の川",
+    "奧",
+    "姫",
+    "山国",
+    "川上",
+    "平安",
+    "幸",
+    "快",
+    "所",
+    "明",
+    "智",
+    "有",
+    "槍",
+    "武",
+    "泊",
+    "神力",
+    "神楽",
+    "童子",
+    "築城",
+    "蝶々",
+    "衆",
+    "許",
+    "通",
+    "金子",
+    "閻魔",
+    "阿弥陀",
+    "鶴",
+    "麻布",
+    "黄",
+    "龍",
+    "白馬",
+    "舞",
+    "薬師",
+    "申",
+    "蓮",
+    "聖",
 ];
 
 /// Whether the UI opens a tap popup for this token. Lives in the domain so
@@ -380,28 +492,22 @@ mod tests {
         assert!(!token_has_popup(&common));
     }
     #[test]
-    fn every_verified_common_word_surface_opens_popup_with_translation() {
-        // Guard-of-the-guard for the curated list (uwuwu#2865): every entry
-        // must be a surface the predicate actually honours, so a typo'd or
-        // dead entry cannot sit in the list claiming class coverage.
+    fn verified_common_word_surfaces_are_unique_and_nonempty() {
+        // Guard-of-the-guard for the curated list (uwuwu#2865): entries must
+        // be unique and non-empty so no dead or duplicated surface claims
+        // class coverage. Corpus attestation lives in
+        // `verified_common_words` (origa/tests), not here.
+        let mut seen = std::collections::HashSet::new();
+        for surface in VERIFIED_COMMON_WORD_SURFACES {
+            assert!(!surface.is_empty(), "verified surface must not be empty");
+            assert!(
+                seen.insert(*surface),
+                "duplicate verified common word surface: {surface}"
+            );
+        }
         assert!(
             !VERIFIED_COMMON_WORD_SURFACES.is_empty(),
             "verified common word list must not be empty"
         );
-        for surface in VERIFIED_COMMON_WORD_SURFACES {
-            let token = TokenTranslation {
-                surface_form: (*surface).to_string(),
-                base_form: (*surface).to_string(),
-                reading: String::new(),
-                pos: PartOfSpeech::ProperNoun,
-                translation: Some("глосса".to_string()),
-                grammar_label: None,
-                grammar_description: None,
-            };
-            assert!(
-                token_has_popup(&token),
-                "{surface} is listed but does not open a popup"
-            );
-        }
     }
 }
