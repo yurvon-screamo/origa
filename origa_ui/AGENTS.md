@@ -1,55 +1,60 @@
-# AGENTS.md — `origa_ui` crate
+# AGENTS.md: `origa_ui` crate
 
-Leptos 0.8 / WASM frontend for Origa (Japanese learning app). CSR mode only. Rust edition 2024.
-For full-app dev: `make tauri-dev` from the repo root (Linux; supplies a loopback `TRAILBASE_URL`). On Windows/macOS, set `TRAILBASE_URL` explicitly before `cd tauri && cargo tauri dev`. Frontend-only: `cd origa_ui && trunk serve` — requires BOTH `ORIGA_CDN_BASE_URL` and a loopback `TRAILBASE_URL` (e.g. `http://127.0.0.1:4000`): without them build.rs silently bakes the production endpoints (ADR-020/023; incident uwuwu#1449 — a bare `trunk serve` hit prod TrailBase with writes). Prefer `make serve-ui` from the repo root — it checks the environment fail-closed (guards: `scripts/dev-guards.sh`) before starting trunk. The e2e dist build uses `make dist`.
+Leptos 0.8 CSR frontend of Origa, compiled to WASM with trunk. Rust 2024 edition. The design system is `DESIGN.md` at the repo root.
 
-## Source Structure
+## Running and building
+
+- Full app on Linux: `make tauri-dev` from the repo root (it supplies a loopback `TRAILBASE_URL`). On Windows and macOS set `TRAILBASE_URL`, then run `cd tauri && cargo tauri dev`.
+- Frontend only: `make serve-ui` from the repo root. It runs the environment guards before `trunk serve`. The e2e dist build is `make dist`.
+- A direct `trunk serve` needs both `ORIGA_CDN_BASE_URL` and a loopback `TRAILBASE_URL`. Without them `build.rs` bakes the production endpoints (ADR-020, ADR-023).
+
+The environment variables are listed in the root `AGENTS.md`.
+
+## Structure
 
 ```text
 origa_ui/src/
-├── lib.rs, main.rs, app.rs, i18n.rs, routes.rs
-├── core/              # config, updater, version (build.rs env vars)
-├── ui_components/     # 54 components (button, card, modal, sidebar, furigana,
-│                      #   kanji_animation, audio_player, toast, skeleton, search...)
-├── pages/             # home, login, onboarding, lesson, profile, words,
-│                      #   kanji, grammar, phrases, sets, shared
-├── repository/        # HybridUserRepository (TrailBase + IndexedDB),
-│                      #   CDN provider, dictionary cache, session mgmt
-├── store/             # AuthStore (auth state, dict loading, repo ref),
-│                      #   connectivity (online/offline)
-├── loaders/           # async data init (dictionaries, models, kanji,
-│                      #   vocabulary, grammar, phrases, pitch audio)
-├── hooks/             # custom Leptos hooks (phrase_checker)
-└── utils/             # fetch, file (OPFS), time, drag_drop, yield_
+├── app.rs, lib.rs, main.rs, routes.rs, i18n.rs
+├── core/              config, capabilities, platform, device AI, analytics, selftest
+├── ui_components/     shared components: button, card, modal, sidebar, furigana, audio player, ...
+├── pages/             home, login, onboarding, lesson, profile, words, kanji, grammar,
+│                      phrases, sets, counters, examples, shared
+├── feedback/          user feedback form: context, sink, types
+├── hooks/             phrase_checker, keyboard_shortcuts, audio_unlock
+├── loaders/           async data init: dictionaries, models, kanji, vocabulary, grammar, phrases
+├── repository/        HybridUserRepository (TrailBase + IndexedDB), CDN provider, dictionary cache
+├── store/             AuthStore, connectivity, lesson handoff, offline bundle
+├── utils/             fetch, files (OPFS), time, drag and drop, scroll lock
+└── test_support.rs    test doubles and the task panic detector
+origa_ui/locales/      en, ko, ru, vi (leptos_i18n)
 ```
 
-## Key Dependencies
+## Key dependencies
 
-| Purpose            | Crate                    |
-|--------------------|--------------------------|
-| UI framework       | Leptos 0.8 (CSR)         |
-| Routing            | leptos_router 0.8        |
-| Reactive utilities | leptos-use 0.18          |
-| i18n               | leptos_i18n 0.6          |
-| Client storage     | `idb` (IndexedDB), OPFS  |
-| WASM utilities     | `gloo`, `web-sys`        |
-| HTTP client        | TrailBase REST API       |
-| Build tool         | `trunk`                  |
+| Purpose | Crate |
+| --- | --- |
+| UI framework | Leptos 0.8 (CSR) |
+| Routing | leptos_router 0.8 |
+| Reactive utilities | leptos-use 0.19 |
+| i18n | leptos_i18n 0.6 |
+| Client storage | `idb` (IndexedDB), OPFS |
+| WASM utilities | `gloo` (timers, storage, net), `web-sys`, `wasm-bindgen` 0.2 |
+| Build tool | trunk |
 
-## Leptos 0.8 Patterns
+## Leptos 0.8 patterns
 
 ```rust
-// Signals — core reactivity
+// Signals: the core of reactivity
 let count = RwSignal::new(0);
 let derived: Signal<i32> = Signal::derive(move || count.get() * 2);
 
-// Effects — side reactions
+// Effects: side reactions
 Effect::new(move |_| { tracing::info!("Count: {}", count.get()); });
 
 // Async tasks
 spawn_local(async move { /* async operations */ });
 
-// Components — ALL interactive components MUST accept test_id
+// Components: every interactive component accepts test_id
 #[component]
 pub fn MyComponent(
     #[prop(optional, into)] test_id: Signal<String>,
@@ -62,7 +67,7 @@ pub fn MyComponent(
     }
 }
 
-// Context — global state
+// Context: global state
 let auth = use_context::<AuthStore>().expect("AuthStore not provided");
 ```
 
@@ -70,17 +75,29 @@ let auth = use_context::<AuthStore>().expect("AuthStore not provided");
 
 ### Props
 
-- All optional props: `#[prop(optional, into)]`; reactive props: `Signal<T>` or `RwSignal<T>`
+- Optional props: `#[prop(optional, into)]`. Reactive props: `Signal<T>` or `RwSignal<T>`.
 
-### Async Data
+### Async data
 
-- `spawn_local` for fire-and-forget async; `create_resource` for reactive data-fetching
-- Loader functions in `loaders/` handle async data initialization
+- `spawn_local` for fire-and-forget async; `create_resource` for reactive data fetching.
+- Loader functions in `loaders/` handle async data initialization.
 
-### State Management
+### Disposed-signal reads (Sentry family RUST-4/5/6)
 
-- `AuthStore` — auth state, dictionary loading status, repository reference
-- `RwSignal<T>` for read-write state; `Signal<T>` for derived; `provide_context`/`use_context`
+A read of a disposed reactive value panics on wasm32 (`RefCell already borrowed`, then `RuntimeError: unreachable`). Five rules keep the class closed.
+
+1. **First poll of a detached task.** Read the inputs of `spawn_local` synchronously in the component body, while the owner is alive, and move the values into the task. A signal read as the first statement inside the task panics when the poll lands after the dispose. Precedents: `translator.rs` (`lang`, `get_untracked()` in the body), `word_example_line.rs` (`word_for_load`).
+2. **Hooks of owner-less registries.** `on_stop` hooks of shared registries (the thread-local `CURRENT_AUDIO`, filled through `register_audio` in `word_audio.rs`) outlive the dispose of the component. No reactive reads inside them: capture the values and the elements at registration (a clone of the `HtmlAudioElement`; pausing a detached element is harmless). Precedent: `audio_player.rs`.
+3. **Guard invariant after `await`.** After every `await`, check the disposed guard (`!disposed.is_disposed()`) before the first signal read. Between the guard and the next `await` the reads are free. Precedent: `word_detail.rs`.
+4. **Triage by event signature.** RUST-5 (a reactive read, `reactive_graph` `Get::get`), then RUST-6 (`js-sys` `Task::run`), then RUST-1A (`unreachable`). RUST-6 needs a second poll of the same task, so the crashed task was an `Effect` or `RenderEffect` (or a hook it calls), or it read after `await`. A bare `spawn_local` with a read before its first `await` gives RUST-5 and RUST-1A without RUST-6.
+5. **Test and hunt.** A test that pins a disposed read arms the task panic detector: `test_support::arm_task_panic_detector().await` in the test itself (check that it returns `true`) and `assert_no_task_panic(context)` at the end, after the cleanup. Without the detector the panic of a detached task is invisible in the dev profile, and the probe is falsely green. Hunt from the event signature (raw breadcrumbs, the millisecond link to "Card rated"), not from a code sweep.
+
+The platform contract is in the header of `panic_family_wasm_tests.rs`. The full canon (fix selection for `spawn_local` tasks, the `reactive_graph` and `js-sys` sources): the uwuwu wiki article `Experience/frontend/Leptos 0.8 Disposed Signals and Tauri Plugin Pitfalls`.
+
+### State management
+
+- `AuthStore`: auth state, dictionary loading status, the repository reference.
+- `RwSignal<T>` for read-write state, `Signal<T>` for derived state, `provide_context`/`use_context` for dependency injection.
 
 ### i18n
 
@@ -89,146 +106,98 @@ let i18n = crate::i18n::use_i18n();
 let text = i18n.get_keys().ui().loading_animation().inner().to_string();
 ```
 
-Translations compiled at build time by `leptos_i18n_build`.
+Translations are compiled at build time by `leptos_i18n_build`. The locale files are `origa_ui/locales/*.json`.
 
 ### Logging
 
-- **Always:** `tracing::info!("Card loaded: {id}");`
-- **Never:** `web_sys::console::log_1` or `console_log!`
+- Always `tracing::info!("Card loaded: {id}");`
+- Never `web_sys::console::log_1` or `console_log!`.
 
 ### Styling
 
-- Read `DESIGN.md` for the complete design system
-- No `border-radius` on components; no `box-shadow` with blur (only hard offset shadows)
-- Fonts: Cormorant Garamond (headings), Noto Sans (body/UI text), IBM Plex Mono (code/tech data); animation prefix: `anima-*`
+- `DESIGN.md` is the complete design system.
+- No `border-radius` on components. No `box-shadow` with blur: hard offset shadows only.
+- Fonts by role: Cormorant Garamond (headings), Noto Sans (body and UI text), IBM Plex Mono (code and technical data). Animation classes carry the prefix `anima-`.
 
 ## Routing
 
-Routes defined in `routes.rs`: `/` (home), `/login`, `/onboarding`, `/profile`,
-`/words`, `/grammar`, `/phrases`, `/kanji`, `/kanji/:id`, `/lesson`, `/sets`.
-`ProtectedRoute` wraps authenticated pages — auto-redirects to Login, triggers dictionary loading.
+Routes live in `routes.rs`: `/` and `/home`, `/login`, `/onboarding`, `/profile`, `/words`, `/words/:word`, `/grammar`, `/grammar/:id`, `/phrases`, `/kanji`, `/kanji/:id`, `/lesson`, `/sets`, `/counters`, `/counters/:id`, `/examples`. `ProtectedRoute` wraps the authenticated pages: it redirects to Login and starts the dictionary loading.
 
-## Build System
+## Build system
 
-`build.rs` handles at compile time: i18n compilation, well-known set
-metadata, and env vars (`ORIGA_CDN_BASE_URL` required; `TRAILBASE_URL` required for local builds — use `make serve-ui` / `make dist` / `make tauri-dev`, which check or inject a loopback value; otherwise build.rs silently bakes the production default, ADR-020. Optional: `ORIGA_CDN_REGION`, `ORIGA_VERSION`, `ORIGA_COMMIT`, `ORIGA_BUILD_DATE`, `ORIGA_PUBLIC_BASE_URL`).
-The tokenizer dictionary is not built here — `build.rs` only verifies the
-pre-built SudachiDict files exist in the local corpus `$ORIGA_CDN_DIR` /
-`~/origa-cdn` (fail fast with a warning; the corpus is machine-local state
-outside the repository — see root AGENTS.md «Локальный корпус CDN»).
+`build.rs` handles at build time: the i18n catalogs, the well-known set metadata and the environment variables. `ORIGA_CDN_BASE_URL` and `TRAILBASE_URL` are required for local builds (the `make` targets check or inject them); without them `build.rs` bakes the production default (ADR-020). The tokenizer dictionary is not built here: `build.rs` only checks that the pre-built SudachiDict files exist in the local corpus, and warns when they do not.
 
-### `recursion_limit` (bin crate) — RESOLVED, keep the guardrails
+### `recursion_limit`
 
-Both `lib.rs` and `main.rs` now carry `#![recursion_limit = "512"]` (the bin
-used to inherit 128 and overflow with "queries overflow the depth limit!" —
-raising the limit alone used to cause mass linker errors from
-over-monomorphization, but that escape hatch is gone: dev-profile debuginfo is
-capped in the root Cargo.toml `[profile.dev]`, so oversized artifacts no longer
-kill link.exe).
+`lib.rs` and `main.rs` carry `#![recursion_limit = "512"]`. The overflow ("queries overflow the depth limit!") is solved; the guardrails stay, because the depth pressure is real:
 
-The depth pressure itself is real and still applies: tachys encodes every
-element's attributes/classes as nested generic type tuples, so piling
-**new attributes** onto deep components grows compile times toward the raised
-limit. **Guidance:** prefer changing an existing element's class **string**
-(type-neutral: `Class<&str>` stays `Class<&str>`) over adding new attributes.
-A component **prop** (e.g. `Card`'s `test_id`) is also type-neutral — it is
-packed into the Props struct, not added as a view-tree type-param. Splitting
-deep views into sub-components remains the structural fix. See ADR-027 §B3,
-ADR-029 and PR #441 for concrete cases.
+- tachys encodes the attributes and classes of every element as nested generic tuples. Piling new attributes onto deep components grows compile times toward the limit.
+- Prefer changing the class **string** of an existing element (type-neutral: `Class<&str>` stays `Class<&str>`) over adding a new attribute.
+- A component **prop** (such as the `test_id` of `Card`) is type-neutral too: it is packed into the Props struct.
+- The structural fix for a deep view is a split into sub-components.
+
+Cases: ADR-027 §B3, ADR-029.
 
 ## Development
 
-```powershell
-$env:ORIGA_CDN_BASE_URL = "https://s3.origa.uwuwu.net"  # REQUIRED
-$env:TRAILBASE_URL = "http://127.0.0.1:4000"            # REQUIRED — loopback only; without it the build bakes the production TrailBase (ADR-020, incident uwuwu#1449)
-cd tauri && cargo tauri dev          # full app on Windows/macOS; Linux: `make tauri-dev` from the repo root
-cd origa_ui && trunk serve           # frontend only — prefer `make serve-ui` from the repo root (env guards, fail-closed)
+```bash
+export ORIGA_CDN_BASE_URL="https://s3.origa.uwuwu.net"
+export TRAILBASE_URL="http://127.0.0.1:4000"        # loopback only
+make serve-ui                                        # from the repo root
 ```
 
-### `trunk serve` mutates `dist/` — rebuild before serving it statically
+### `trunk serve` mutates `dist/`: rebuild before serving it statically
 
-`trunk serve` rewrites `dist/index.html` **on disk** with its live-reload
-bridge (a WS script to `.well-known/trunk/ws` whose reconnect handler calls
-`window.location.reload()`). `trunk build` does NOT embed it. Consequences:
+`trunk serve` rewrites `dist/index.html` on disk with its live-reload bridge (a WebSocket script to `.well-known/trunk/ws` whose reconnect handler calls `window.location.reload()`). `trunk build` does not embed it.
 
-- A `dist/` that was ever served from is poisoned: `npx serve dist -s` (the
-  CI topology) will serve the reload bridge, and on any WS reconnect it
-  force-reloads the page — aborting WASM loads, interrupting Playwright
-  gotos and restarting long restores mid-flight. This exact noise masked
-  itself as an app bug during the N1-stress investigation (#492).
-- Before any static serving of `dist/` (local e2e against a release build,
-  artifact inspection), run `make dist` from the repo root — the guarded
-  `trunk build --release` overwrites the poisoned `index.html` and refuses to
-  bake the production TrailBase (uwuwu#1663).
+- A `dist/` that was served from is poisoned. `npx serve dist -s` (the CI topology) then serves the reload bridge, and on every reconnect the page force-reloads: WASM loads abort, Playwright navigations are interrupted, long restores restart.
+- Before any static serving of `dist/` (local e2e against a release build, artifact inspection) run `make dist` from the repo root: the guarded `trunk build --release` overwrites the poisoned `index.html` and refuses to bake the production TrailBase.
 
 ### Browserslist warning (`caniuse-lite is outdated`)
 
-Trunk compiles `input.css` with a standalone `tailwindcss` binary it downloads
-itself into `~/.cache/trunk/tailwindcss-3.3.5/` (default version hardcoded in
-trunk 0.21.14). The binary embeds browserslist + caniuse-lite frozen at its
-build time (Oct 2023); browserslist prints
+`Trunk.toml` pins `[tools] tailwindcss = "3.3.5"` on purpose. Trunk 0.22 and later bundle Tailwind v4, which does not read the v3-style config of this crate (`@tailwind base` plus `tailwind.config.js`) and silently drops classes, the responsive grid variants among them. The v3 standalone binary embeds a browserslist database frozen at its build time, so every local build prints:
 
 ```text
 Browserslist: caniuse-lite is outdated. Please run:
   npx update-browserslist-db@latest ...
 ```
 
-whenever the newest browser release in the embedded DB is ≥ 6 months old.
-
-`npx update-browserslist-db@latest` is a no-op here: it updates `node_modules`,
-which this crate does not have — the data lives inside the ELF binary. Pinning
-`[tools] tailwindcss = "3.4.17"` in Trunk.toml does not help either (verified:
-the 3.4.17 standalone embeds equally old data; the v3 line gets no new
-releases). Silence it with the documented browserslist flag — a runtime env
-variable read by the tailwindcss CLI, not a build.rs variable:
+The warning is harmless: the generated CSS is complete. `npx update-browserslist-db@latest` is a no-op here, because the data lives inside the binary, not in `node_modules`. Silence it with a runtime variable of the tailwindcss CLI:
 
 ```bash
-export BROWSERSLIST_IGNORE_OLD_DATA=1    # ~/.bashrc (WSL)
+export BROWSERSLIST_IGNORE_OLD_DATA=1    # ~/.bashrc on WSL
 ```
 
 ```powershell
-$env:BROWSERSLIST_IGNORE_OLD_DATA = "1"  # $PROFILE (Windows)
+$env:BROWSERSLIST_IGNORE_OLD_DATA = "1"  # $PROFILE on Windows
 ```
 
-The flag only disables the warning; the generated CSS is byte-identical.
-
-Notes:
-
-- Version drift: in the Docker image trunk prefers the system
-  `npm i -g tailwindcss@3.4.17` (PATH wins over the hardcoded version), and
-  the npm package has no browserslist in its deps — no warning there. Do not
-  install tailwindcss globally outside Docker: PATH precedence silently
-  switches the compiler used by local builds.
-- CI steps `Build WASM` (ci.yml) and `Build frontend` (tauri.yml) still print
-  the warning; env is not added because `.github/workflows/` changes require
-  explicit approval (root AGENTS.md). When approved: per-step env, or a single
-  point in `.github/actions/setup-frontend/action.yml`. Does not affect the
-  path-filter/gate invariants.
+Do not install tailwindcss globally outside Docker: PATH precedence silently switches the compiler of local builds.
 
 ## Testing
 
-```powershell
+```bash
 cargo test -p origa_ui
-cargo test -p origa_ui -- --nocapture  # with output
+cargo test -p origa_ui -- --nocapture
 ```
 
-Uses `rstest` for parameterized tests.
+Parameterized tests use `rstest`.
 
 ### WASM component tests (full suite)
 
-The runner budget is pinned in the root `.cargo/config.toml`: `WASM_BINDGEN_TEST_TIMEOUT = 180 s`. The toolchain default of 20 s cuts a full suite short on a slow runner. Cargo passes `[env]` to the runner it spawns through `CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER`; no manual export is needed. In CI the job log must show the runner reporting that budget; the exact string depends on the wasm-bindgen version (`Set timeout to 180 seconds...` in 0.2.114).
+The runner budget is pinned in the root `.cargo/config.toml`: `WASM_BINDGEN_TEST_TIMEOUT = 180` seconds. The toolchain default of 20 seconds cuts a full suite short on a slow runner. Cargo passes `[env]` to the runner it spawns; no manual export is needed.
 
-Start the hermetic CDN mirror first. Use the canonical corpus path (`$ORIGA_CDN_DIR`, otherwise `~/origa-cdn`). The script takes two arguments: root directory and port.
+Start the hermetic CDN mirror first, with the canonical corpus path (`$ORIGA_CDN_DIR`, else `~/origa-cdn`):
 
 ```bash
 nohup python3 .github/scripts/serve-cdn-cors.py ~/origa-cdn 8080 > /tmp/cdn-mirror-access.log 2>&1 &
-curl -fsS -o /dev/null http://127.0.0.1:8080/manifest.json   # mirror ready
+curl -fsS -o /dev/null http://127.0.0.1:8080/manifest.json   # the mirror is ready
 TRAILBASE_URL=http://127.0.0.1:4000 ORIGA_CDN_BASE_URL=http://localhost:8080 \
   wasm-pack test --headless --chrome origa_ui --features csr
 ```
 
-Both env values are required. Without them the build bakes production defaults (ADR-020/023) and the run stops being hermetic. Ensure no TrailBase listener runs at the baked address. A live e2e harness on that port makes remote-write tests fail by design: it switches the use-case branch and hides the completion mutant. Stop the harness or bake another loopback port with no listener (ADR-092).
-
-CI does not run the suite in one session: the WASM job splits it into sequential groups by test-path filter (uwuwu#1800, variant В) — the full single session never finishes on CI runners (180 s budget hit, zero result lines; the hanging test is not established, known class in #1770). Reproduce the CI partition locally by appending the group's filter, e.g. `... --features csr -- pages::lesson`. A single full-session run remains a valid local check, not the CI contract.
-
-On a corpus without example clips `example_recall_autoplay_announces_with_generated_clip` fails deterministically (no `examples/audio/000000.opus`), with an unstable panic-hook cascade (one or two failed tests across runs). The CI mirror carries the clip (`examples/audio/000000.opus` in `end2end/cdn-manifest.txt`, the download list feeding `download-cdn`); a hand-seeded local corpus must carry it too. The pass count changes with suite size; do not pin it. This is not a regression of the 180 s budget; without the budget the same run stops at 20 s.
+- Both env values are required. Without them the build bakes the production defaults (ADR-020, ADR-023) and the run is not hermetic.
+- No TrailBase listener may run at the baked address. A live e2e harness on that port makes the remote-write tests fail by design: it switches the use-case branch and hides the completion mutant (ADR-092). Stop the harness, or bake another loopback port that has no listener.
+- CI does not run the suite in one session. The `wasm-test` job runs sequential groups by test-path filter (`pages::lesson`, the rest of `pages::`, `ui_components::` by family, everything else): a single full session does not finish on a CI runner. Reproduce one group locally by appending its filter, for example `... --features csr -- pages::lesson`. A single full-session run is a valid local check, not the CI contract.
+- On a corpus without example clips `example_recall_autoplay_announces_with_generated_clip` fails deterministically (no `examples/audio/000000.opus`), with an unstable cascade of one or two more failed tests. The CI mirror carries the clip (`end2end/cdn-manifest.txt`, the download list of `cdn-download`); a hand-seeded local corpus must carry it too.
+- A test that pins a disposed read arms the task panic detector, see Disposed-signal reads.
