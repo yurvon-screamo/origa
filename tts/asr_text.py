@@ -118,6 +118,10 @@ def token_readings(token: str, furigana: dict[str, set[str]]) -> set[str]:
     return readings
 
 
+def matches_any_candidate(want: str, candidates: set[str]) -> bool:
+    return any(want in voicing_variants(kana(candidate)) for candidate in candidates)
+
+
 def matches_reading(
     expected: str, transcript: str, furigana: dict[str, set[str]]
 ) -> bool:
@@ -134,6 +138,20 @@ def matches_reading(
     if text == want:
         return True
     candidates: set[str] = set(furigana.get(text, ()))
+    if text in furigana:
+        # A whole-word entry is the attested reading set for this written
+        # form (uwuwu#2996): per-character recombination invents readings
+        # the dictionary never attests for the word — for `七人` it built
+        # `ななにん` out of `七`×`人` while the whole word is only
+        # `しちにん`, crediting the wrong kana reading either way round.
+        return matches_any_candidate(want, candidates)
+    candidates |= recombined_candidates(text, furigana)
+    return matches_any_candidate(want, candidates)
+
+
+def recombined_candidates(text: str, furigana: dict[str, set[str]]) -> set[str]:
+    """Two-token and per-character dictionary readings of a written form."""
+    candidates: set[str] = set()
     for split in range(1, len(text)):
         for left in token_readings(text[:split], furigana):
             for right in token_readings(text[split:], furigana):
@@ -153,4 +171,4 @@ def matches_reading(
             if len(acc) > MAX_CANDIDATES:
                 break
         candidates |= acc
-    return any(want in voicing_variants(kana(candidate)) for candidate in candidates)
+    return candidates

@@ -49,6 +49,8 @@ def furigana() -> dict[str, set[str]]:
         "二時": {"にじ", "ふたとき"},
         "八": {"はち", "や"},
         "日": {"ひ", "か", "にち"},
+        "七人": {"しちにん"},
+        "七": {"しち", "なな"},
     }
 
 
@@ -102,6 +104,26 @@ def test_wrong_number_is_rejected(
     matched = text.matches_reading("はつか", transcript, furigana)
     # Assert
     assert matched is False
+
+
+def test_alternative_kana_reading_is_not_credited_either_way_round(
+    furigana: dict[str, set[str]],
+) -> None:
+    # Arrange — the two kana readings of the counter `7人` (uwuwu#2996).
+    # Act / Assert
+    assert text.matches_reading("ななにん", "しちにん", furigana) is False
+    assert text.matches_reading("しちにん", "ななにん", furigana) is False
+
+
+def test_kanji_transcript_credits_only_the_attested_whole_word_reading(
+    furigana: dict[str, set[str]],
+) -> None:
+    # Arrange — ASR writes `7人`; the whole-word entry attests only
+    # `しちにん`, per-character recombination would invent `ななにん`.
+    # Act / Assert
+    assert text.matches_reading("ななにん", "七人", furigana) is False
+    assert text.matches_reading("ななにん", "7人", furigana) is False
+    assert text.matches_reading("しちにん", "七人", furigana) is True
 
 
 def test_empty_transcript_is_rejected(
