@@ -1508,3 +1508,9 @@ mod translator_popup_gate {
         );
     }
 }
+
+/// DOM pins for the verified common word surface gate live in their own
+/// file. The module is declared here, not in `ui_components/mod.rs`: that
+/// file is a capture input of the store-screenshot gate, a test file is not.
+#[path = "component_token_surface_wasm_tests.rs"]
+mod token_surface;

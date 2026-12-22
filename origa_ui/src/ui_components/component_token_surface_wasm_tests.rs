@@ -21,7 +21,7 @@ use wasm_bindgen_test::*;
 use crate::test_support::{create_wrapper, mount_disposable, provide_i18n};
 use crate::ui_components::TranslatorText;
 
-use super::component_i18n_wasm_tests::install_test_vocabulary;
+use super::install_test_vocabulary;
 
 wasm_bindgen_test_configure!(run_in_browser);
 

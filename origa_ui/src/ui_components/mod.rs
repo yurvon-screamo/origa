@@ -51,8 +51,6 @@ mod skeleton;
 #[cfg(all(target_arch = "wasm32", test))]
 pub(crate) mod component_i18n_wasm_tests;
 #[cfg(all(target_arch = "wasm32", test))]
-mod component_token_surface_wasm_tests;
-#[cfg(all(target_arch = "wasm32", test))]
 mod component_wasm_tests;
 #[cfg(all(target_arch = "wasm32", test))]
 mod content_wasm_tests;
