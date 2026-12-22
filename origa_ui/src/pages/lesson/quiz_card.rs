@@ -337,7 +337,7 @@ pub fn QuizCardView(
                 }
                 data-quiz-missed=move || result_marks().map(|marks| count_mark(&marks, OptionMark::Missed)).unwrap_or(0)
                 data-quiz-struck=move || result_marks().map(|marks| count_mark(&marks, OptionMark::Wrong)).unwrap_or(0)
-                class="flex flex-col gap-1"
+                class="quiz-result-body flex flex-col"
             >
                 <Show when=move || if is_multi { multi_submitted.get() } else { show_result.get() }>
                     <QuizWrongPicks

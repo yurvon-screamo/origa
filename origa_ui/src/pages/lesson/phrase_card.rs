@@ -127,7 +127,7 @@ pub fn PhraseCardView(
                 data-quiz-struck=move || {
                     phrase_marks().map(|marks| count_mark(&marks, OptionMark::Wrong)).unwrap_or(0)
                 }
-                class="flex flex-col gap-1"
+                class="quiz-result-body flex flex-col"
             >
                 <Show when=move || show_result.get()>
                     <QuizWrongPicks
@@ -147,10 +147,15 @@ pub fn PhraseCardView(
                                 .map(|o| o.text().to_string())
                                 .unwrap_or_default();
                             view! {
-                                <div class="mt-4 p-3 bg-[var(--bg-secondary)] text-center flex flex-col gap-1">
-                                    {sentences.into_iter().map(|s| view! {
-                                        <div><TranslatorText text=s /></div>
-                                    }).collect::<Vec<_>>()}
+                                // The sentence box keeps `flex flex-col gap-1`
+                                // alone in the card: the phrase-listen
+                                // scenario reads the base text by that class.
+                                <div class="mt-4 p-3 bg-[var(--bg-secondary)] text-center flex flex-col">
+                                    <div class="flex flex-col gap-1">
+                                        {sentences.into_iter().map(|s| view! {
+                                            <div><TranslatorText text=s /></div>
+                                        }).collect::<Vec<_>>()}
+                                    </div>
                                     <div data-testid="phrase-translation" class="mt-2">
                                         <Text size=TextSize::Default>
                                             <MarkdownText

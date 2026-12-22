@@ -394,8 +394,10 @@ async function captureReadingQuiz(
   // over-match (the generator caps the correct options, so a distractor
   // can share a dict reading) yields a partial state instead — that run
   // is not the state this scenario documents: advance and go on.
+  // `attached`, not `visible`: the body is an empty box on an answer
+  // without wrong picks.
   const body = page.getByTestId("quiz-result-body");
-  await body.waitFor({ state: "visible", timeout: 10_000 });
+  await body.waitFor({ state: "attached", timeout: 10_000 });
   const marks = {
     missed: Number(await body.getAttribute("data-quiz-missed")),
     struck: Number(await body.getAttribute("data-quiz-struck")),
