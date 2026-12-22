@@ -2979,6 +2979,17 @@ rt {
   opacity: 0.5;
 }
 
+/* Lesson quiz result (uwuwu#2994): a wrong pick is a struck line of
+   text above the answer block; its reading tag is not struck. */
+.quiz-wrong-pick {
+  text-decoration-line: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.quiz-wrong-pick-tag {
+  text-decoration: none;
+}
+
 .btn.quiz-option-correct {
   background: var(--bg-warm);
   border-color: var(--success);

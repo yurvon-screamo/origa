@@ -372,6 +372,21 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     "locale": "ru-RU",
     "preset": "acquaintance-hand"
   },
+  "lesson-word-quiz": {
+    "id": "lesson-word-quiz",
+    "title": "Урок: результат квиза по слову",
+    "route": "/lesson",
+    "locale": "ru-RU",
+    "preset": "due-hard-words",
+    "lessonSeed": {
+      "seed": 11,
+      "expect": {
+        "kind": "quiz",
+        "withinCards": 55
+      },
+      "note": "the lesson-review-body hand (seed 11): a word quiz on card 8; the walk answers the word quizzes until the miss, the correct answer and dont-know are framed"
+    }
+  },
   "lesson-yesno-result": {
     "id": "lesson-yesno-result",
     "title": "Урок: результат да/нет-квиза и разворот карточки",
@@ -1391,6 +1406,23 @@ export const inventory: CoverageRow[] = [
     "scenario": "lesson-unification",
     "screens": [
       "lesson-complete"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered"
+  },
+  {
+    "id": "variation:lesson-word-quiz",
+    "kind": "variation",
+    "route": "/lesson",
+    "source": "QuizCorrectPicks",
+    "scenario": "lesson-word-quiz",
+    "screens": [
+      "word-quiz-miss",
+      "word-quiz-correct",
+      "word-quiz-dont-know"
     ],
     "viewports": [
       "desktop",
@@ -2864,6 +2896,25 @@ export const states: InventoryState[] = [
     "published": []
   },
   {
+    "id": "variation:lesson-word-quiz",
+    "kind": "variation",
+    "route": "/lesson",
+    "source": "QuizCorrectPicks",
+    "scenario": "lesson-word-quiz",
+    "screens": [
+      "word-quiz-miss",
+      "word-quiz-correct",
+      "word-quiz-dont-know"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered",
+    "feature": "lesson",
+    "published": []
+  },
+  {
     "id": "variation:lesson-review-body-example",
     "kind": "variation",
     "route": "/lesson",
@@ -3546,6 +3597,7 @@ export const scenarioFeatures: Record<string, string> = {
   "lesson-reading-quiz": "lesson",
   "lesson-review-body": "lesson",
   "lesson-unification": "lesson",
+  "lesson-word-quiz": "lesson",
   "lesson-yesno-result": "lesson",
   "lists-empty": "words",
   "login": "auth",

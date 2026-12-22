@@ -15,9 +15,8 @@ use super::kanji_card_details::KanjiCardDetails;
 ///
 /// Type-driven dispatch: cards without a separate full document
 /// (vocabulary, phrase, counter, example) render nothing — their answer
-/// is already revealed on the result side. Mount point is the card BODY
-/// on the result side (content lives in the card, the verdict stays in
-/// the feedback strip — direction B doctrine). A submitted result never
+/// is the right option, drawn by `QuizCorrectPicks` in the quiz result
+/// body (uwuwu#2994). Mount point is the card BODY on the result side. A submitted result never
 /// mutates while visible, so card data is extracted once at mount.
 ///
 /// Kanji composition (plan §2): canonical mount as-is — readings and

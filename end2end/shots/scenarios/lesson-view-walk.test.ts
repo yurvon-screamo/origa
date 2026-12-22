@@ -121,9 +121,8 @@ test("a screen without a kind but with an advance control takes a step and is no
 });
 
 test("the walk passes the result screen its own submit produced", async () => {
-  // The product unmounts the quiz options on submit and holds the learner on
-  // the result screen (`quiz-feedback-strip` + `lesson-card-next-btn`): no
-  // reveal marker, one advance control. That screen takes a step instead of
+  // The product unmounts the quiz options on submit and holds the learner on the result screen (`quiz-result-body` +
+  // `lesson-card-next-btn`): no reveal marker, one advance control. That screen takes a step instead of
   // ending the walk with a false drift.
   const hand = cards(
     { kind: "quiz", multi: true },

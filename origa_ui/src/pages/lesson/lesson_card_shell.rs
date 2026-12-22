@@ -10,10 +10,9 @@ use super::LESSON_CARD_CLASS;
 /// (card-type tag, POS, quiz variant).
 ///
 /// Direction-B scaffold (task 3SekkMiYYW): the card holds ONLY content.
-/// Optional sibling zones below the card keep the reading order
-/// question → feedback → action: `feedback` renders the quiz answer
-/// ledger strip (aged paper band), `footer` renders the action buttons.
-/// Views with their own below-card blocks (example recall rating row)
+/// The optional `footer` zone below the card renders the action
+/// buttons. The quiz answer is read inside the card body itself
+/// (uwuwu#2994) — there is no separate feedback zone. Views with their own below-card blocks (example recall rating row)
 /// may keep their own scaffold — wrapping them here would break the
 /// flex chain that stretches the card to the lesson viewport.
 #[component]
@@ -26,10 +25,7 @@ pub fn LessonCardShell(
     /// `position: relative`, so the slot is a plain absolute box.
     #[prop(optional)]
     header_audio: Option<ChildrenFn>,
-    /// Feedback zone below the card (quiz answer ledger strip).
-    #[prop(optional)]
-    feedback: Option<ChildrenFn>,
-    /// Action zone below the card and the feedback strip (buttons).
+    /// Action zone below the card (buttons).
     #[prop(optional)]
     footer: Option<ChildrenFn>,
     /// Card class override: the quiz family passes
@@ -51,7 +47,6 @@ pub fn LessonCardShell(
                     {children()}
                 </div>
             </Card>
-            {feedback.map(|feedback| feedback())}
             {footer.map(|footer| footer())}
         </div>
     }

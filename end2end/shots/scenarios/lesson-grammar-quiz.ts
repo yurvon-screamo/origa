@@ -53,7 +53,7 @@ export const lessonGrammarQuizScenario: ShotScenario = {
     // Single-select grammar quizzes submit on the option click — there
     // is no submit button (that one belongs to the multi reading quiz).
     await page.getByTestId("quiz-option-0").click({ timeout: 10_000 });
-    await expect(page.getByTestId("quiz-feedback-strip")).toBeVisible({
+    await expect(page.getByTestId("quiz-result-body")).toBeVisible({
       timeout: 20_000,
     });
     await page

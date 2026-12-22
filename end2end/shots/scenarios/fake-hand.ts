@@ -55,7 +55,7 @@ const CONTROLS: Partial<
   quiz: {
     reveal: "quiz-option-0",
     answer: [
-      "quiz-feedback-strip",
+      "quiz-result-body",
       "kanji-details-toggle",
       "lesson-card-next-btn",
     ],

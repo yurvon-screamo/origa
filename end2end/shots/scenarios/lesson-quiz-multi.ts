@@ -51,20 +51,17 @@ export const lessonQuizMultiScenario: ShotScenario = {
           if (question.file !== "") captured.push("multi-quiz");
         }
         await submit.click({ timeout: 4_000 }).catch(() => undefined);
-        await expect(current.getByTestId("quiz-feedback-strip")).toBeVisible({
+        await expect(current.getByTestId("quiz-result-body")).toBeVisible({
           timeout: 10_000,
         });
-        // uwuwu#2251: exactly one 4px accent border in the strip
-        // subtree — the root's verdict stripe. Ledger rows (selected /
-        // missed / extra) must not add their own 4px accent; 1px
-        // structural borders (row tag, dashed missed-mark) excluded.
-        const accentCount = await accentBorderCount(current);
-        expect(
-          accentCount,
-          "the multi-quiz strip carries a single 4px verdict stripe",
-        ).toBe(1);
+        // uwuwu#2994: the answer is read in the card body — the options
+        // grid gives way to the struck wrong picks above the answer
+        // block, the verdict strip is gone.
+        const marks = await resultMarks(current);
+        expect(marks.options, "no option tile survives the answer").toBe(0);
+        expect(marks.strip, "no verdict strip below the card").toBe(0);
         const result = await sink.shot("multi-quiz-result", {
-          marker: "quiz-feedback-strip",
+          marker: "quiz-result-body",
         });
         if (result.file !== "") captured.push("multi-quiz-result");
         for (const goal of captured) done.add(goal);
@@ -75,18 +72,18 @@ export const lessonQuizMultiScenario: ShotScenario = {
 };
 
 /**
- * Count of 4px left borders in the feedback strip subtree (the strip
- * root's verdict stripe is the only legitimate one).
+ * Result-side counts: option tiles left on the page (0 is the contract)
+ * and verdict strips (0 is the contract).
  */
-async function accentBorderCount(page: Page): Promise<number> {
-  return await page.evaluate(() => {
-    const strip = document.querySelector('[data-testid="quiz-feedback-strip"]');
-    if (!strip) return -1;
-    const elements = [strip, ...strip.querySelectorAll("*")];
-    return elements.filter(
-      (el) => getComputedStyle(el).borderLeftWidth === "4px",
-    ).length;
-  });
+async function resultMarks(page: Page): Promise<{
+  options: number;
+  strip: number;
+}> {
+  return await page.evaluate(() => ({
+    options: document.querySelectorAll('[data-testid^="quiz-option-"]').length,
+    strip: document.querySelectorAll('[data-testid="quiz-feedback-strip"]')
+      .length,
+  }));
 }
 
 /**
