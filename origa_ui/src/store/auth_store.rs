@@ -68,6 +68,9 @@ pub struct AuthStore {
     pub is_pitch_audio_loaded: RwSignal<bool>,
     /// Dictionary tokenizer (SudachiDict) loaded
     pub is_dictionary_loaded: RwSignal<bool>,
+    /// The grammar precompute view is installed (a markdown block mounted
+    /// before it re-renders on this flag, uwuwu#3016).
+    pub is_grammar_precompute_installed: RwSignal<bool>,
     pub is_furigana_loaded: RwSignal<bool>,
     pub is_jlpt_content_loaded: RwSignal<bool>,
 
@@ -110,6 +113,7 @@ impl AuthStore {
             is_phrases_loaded: RwSignal::new(false),
             is_pitch_audio_loaded: RwSignal::new(false),
             is_dictionary_loaded: RwSignal::new(false),
+            is_grammar_precompute_installed: RwSignal::new(false),
             is_furigana_loaded: RwSignal::new(false),
             is_jlpt_content_loaded: RwSignal::new(false),
             is_data_loading_started: RwSignal::new(false),
@@ -518,6 +522,7 @@ impl AuthStore {
         self.is_phrases_loaded.set(false);
         self.is_pitch_audio_loaded.set(false);
         self.is_dictionary_loaded.set(false);
+        self.is_grammar_precompute_installed.set(false);
         self.is_furigana_loaded.set(false);
         self.is_jlpt_content_loaded.set(false);
         self.is_data_loading_started.set(false);

@@ -37,10 +37,8 @@ pub fn resolve_key_action(
         AcquaintanceStage::Training => match (showing_answer, key) {
             (false, " ") => Some(AcquaintanceKeyAction::Reveal),
             (false, "Enter") if audio_front => Some(AcquaintanceKeyAction::ReplayAudio),
-            // Space на ответе — «Помню» (юзер-репорт rc3: привычный
-            // «дальше» не работал — рука казалась застрявшей). Единый
-            // паттерн «дальше»: показ → «Далее», тренировка → «Помню».
-            (true, " ") => Some(AcquaintanceKeyAction::RateRemember),
+            // После раскрытия оценка — только [1]/[2]: мультибинд Space на
+            // «Помню» снят словом владельца (uwuwu#3013).
             (true, "1") => Some(AcquaintanceKeyAction::RateDontRemember),
             (true, "2") => Some(AcquaintanceKeyAction::RateRemember),
             _ => None,
@@ -96,22 +94,6 @@ pub fn create_acquaintance_keyboard_handler(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// Юзер-репорт (rc3): после раскрытия ответа тренировки привычный
-    /// Space ничего не делал — «застрял, не смог выйти из знакомства».
-    /// Space на ответе обязан работать как «Помню»: единый паттерн
-    /// «дальше» (Space=«Далее» в показе, Space=«Помню» в тренировке).
-    #[test]
-    fn space_on_answer_rates_remember() {
-        assert_eq!(
-            resolve_key_action(AcquaintanceStage::Training, true, false, " "),
-            Some(AcquaintanceKeyAction::RateRemember)
-        );
-        assert_eq!(
-            resolve_key_action(AcquaintanceStage::Training, true, true, " "),
-            Some(AcquaintanceKeyAction::RateRemember)
-        );
-    }
 
     #[test]
     fn presentation_space_advances() {
@@ -179,19 +161,17 @@ mod tests {
         );
     }
 
+    /// Мультибинд снят словом владельца (uwuwu#3013): «Помню» после
+    /// раскрытия оценивает только [2], Space действия не выполняет.
     #[test]
-    fn training_space_after_reveal_rates_remember() {
-        // После раскрытия Space = «Помню» (юзер-репорт rc3: привычный
-        // «дальше» не работал — рука казалась застрявшей). Ответ не
-        // скрывается и ротация не движется сама: Space идёт тем же
-        // рейтинговым путём, что [2].
+    fn training_space_after_reveal_does_nothing() {
         assert_eq!(
             resolve_key_action(AcquaintanceStage::Training, true, false, " "),
-            Some(AcquaintanceKeyAction::RateRemember)
+            None
         );
         assert_eq!(
             resolve_key_action(AcquaintanceStage::Training, true, true, " "),
-            Some(AcquaintanceKeyAction::RateRemember)
+            None
         );
     }
 

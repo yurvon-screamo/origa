@@ -1,3 +1,5 @@
+use leptos::prelude::{Set, use_context};
+
 use origa::dictionary::cdn_blob::{
     BlobFormatError, DEFLATED_RKYV_SCHEMA_VERSION, SCHEMA_VERSION, guard_matches,
 };
@@ -322,9 +324,21 @@ pub async fn load_grammar() -> Result<(), OrigaError> {
     // the live tokenizer path keeps serving grammar renders. Spawned
     // (NOT awaited): the 4.2 MB blob must never hold the grammar
     // readiness flag — and with it the startup overlay — hostage.
+    let auth = use_context::<crate::store::auth_store::AuthStore>();
     leptos::task::spawn_local(async move {
-        if let Err(e) = crate::loaders::grammar_precompute_loader::load_grammar_precompute().await {
-            tracing::warn!("📖 Grammar precompute unavailable ({e:?}), live path serves renders");
+        match crate::loaders::grammar_precompute_loader::load_grammar_precompute().await {
+            // Reactively re-renders markdown blocks mounted before the view
+            // existed (uwuwu#3016).
+            Ok(()) => {
+                if let Some(store) = auth {
+                    store.is_grammar_precompute_installed.set(true);
+                }
+            },
+            Err(e) => {
+                tracing::warn!(
+                    "📖 Grammar precompute unavailable ({e:?}), live path serves renders"
+                );
+            },
         }
     });
 
