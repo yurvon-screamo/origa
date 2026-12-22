@@ -94,13 +94,20 @@ describe("update drawer surface on the translucent paper backdrop (uwuwu#2451, u
     // uwuwu#2993: same translucent paper as the modal veil — paper hue
     // mixed with transparency, never an opaque color.
     assert.equal(backdropRule.value, "var(--backdrop)");
-    assert.match(
-      backdrop,
+    const mix = backdrop.match(
       new RegExp(
-        `^color-mix\\(\\s*in\\s+srgb\\s*,\\s*${paper}\\s+[\\d.]+%\\s*,\\s*transparent\\s*\\)$`,
+        `^color-mix\\(\\s*in\\s+srgb\\s*,\\s*${paper}\\s+([\\d.]+)%\\s*,\\s*transparent\\s*\\)$`,
         "i",
       ),
+    );
+    assert.ok(
+      mix !== null,
       `backdrop ${backdrop} must be translucent paper (color-mix of ${paper} with transparent)`,
+    );
+    const share = Number(mix[1]);
+    assert.ok(
+      share > 50 && share < 100,
+      `backdrop paper share ${share}% must leave the veil translucent (> 50%, < 100%)`,
     );
 
     const surfaceDeclarations = [

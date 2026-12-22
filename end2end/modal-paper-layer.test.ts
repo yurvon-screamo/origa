@@ -44,10 +44,7 @@ function expandVars(value: string, tokens: Map<string, string>): string {
  * Alpha of a `color-mix(in srgb, <paper> N%, transparent)` value; null when
  * the value is not that shape (an opaque color returns null too).
  */
-function translucentPaperAlpha(
-  value: string,
-  paper: string,
-): number | null {
+function translucentPaperAlpha(value: string, paper: string): number | null {
   const mix = value.match(
     /^color-mix\(\s*in\s+srgb\s*,\s*([^,]+?)\s+(\d+(?:\.\d+)?)%\s*,\s*transparent\s*\)$/i,
   );
