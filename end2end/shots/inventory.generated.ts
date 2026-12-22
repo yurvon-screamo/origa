@@ -2462,15 +2462,15 @@ export const states: InventoryState[] = [
     "published": [
       {
         "frame": "lesson-acquaintance-word-reading--word-presentation--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-acquaintance-word-reading--word-presentation--desktop-4f6b2c51.png",
-        "uploadedSha256": "4f6b2c51057621b39ad629739c1613f6d430f9ab0e1a92006a316259c3bdd26f",
-        "uploadedAt": "2026-12-22T01:30:01.065Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-word-reading--word-presentation--desktop-6a83c152.png",
+        "uploadedSha256": "6a83c152403623640dca223840e98c3b25d802b73966cef128a44d99329ef1d4",
+        "uploadedAt": "2026-12-22T04:08:40.526Z"
       },
       {
         "frame": "lesson-acquaintance-word-reading--word-presentation--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-acquaintance-word-reading--word-presentation--mobile-093c9bf2.png",
-        "uploadedSha256": "093c9bf23bf5e04b915cc7f5c4cf12136f237ba41c94ed938a47bde83425c9c7",
-        "uploadedAt": "2026-12-22T01:30:02.233Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-word-reading--word-presentation--mobile-8d0157d4.png",
+        "uploadedSha256": "8d0157d454d69405efee6a93fb1f4bf902fc052fbc26d49ab846893d1f495191",
+        "uploadedAt": "2026-12-22T04:08:42.851Z"
       }
     ]
   },
@@ -2561,15 +2561,15 @@ export const states: InventoryState[] = [
     "published": [
       {
         "frame": "lesson-acquaintance-grammar--grammar-answer--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-acquaintance-grammar--grammar-answer--desktop-cc8a4b12.png",
-        "uploadedSha256": "cc8a4b127b8ba1c88b7ed9d414b735142d2e79d419c5872620a8b26d7a587893",
-        "uploadedAt": "2026-12-22T01:29:56.647Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-answer--desktop-404d3fae.png",
+        "uploadedSha256": "404d3faeae7ee8ebbbda7509c871cc9bbe4b97146c993c1dd401722c03cfcbda",
+        "uploadedAt": "2026-12-22T04:08:32.719Z"
       },
       {
         "frame": "lesson-acquaintance-grammar--grammar-answer--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-acquaintance-grammar--grammar-answer--mobile-b5bc71f8.png",
-        "uploadedSha256": "b5bc71f88200f846e6ad0a3ea84a191adb98c8f59562e637bd52c550ba7b4ed3",
-        "uploadedAt": "2026-12-22T01:29:59.360Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-answer--mobile-fbabe729.png",
+        "uploadedSha256": "fbabe7297c3f4c7d4b514b765214504a448e87a197993e536758cbfc57cb6762",
+        "uploadedAt": "2026-12-22T04:08:37.788Z"
       }
     ]
   },
@@ -2592,27 +2592,27 @@ export const states: InventoryState[] = [
     "published": [
       {
         "frame": "lesson-acquaintance-grammar--grammar-presentation--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-acquaintance-grammar--grammar-presentation--desktop-9d9da9b4.png",
-        "uploadedSha256": "9d9da9b4dd2908706630e045a30f19b0c05e18ceabc5389ecefd95454a86db9e",
-        "uploadedAt": "2026-12-22T01:29:55.412Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-presentation--desktop-420bf10f.png",
+        "uploadedSha256": "420bf10f2b9f75a1d3d5b170c49dc8ff39aac8cb8a42fab058b4a3a2c081aa79",
+        "uploadedAt": "2026-12-22T04:08:31.127Z"
       },
       {
         "frame": "lesson-acquaintance-grammar--grammar-details--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-acquaintance-grammar--grammar-details--desktop-3760e0c4.png",
-        "uploadedSha256": "3760e0c4f09016e17420eea875f3594c770136038927673df65e947194203a91",
-        "uploadedAt": "2026-12-22T01:29:57.523Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-details--desktop-1729c544.png",
+        "uploadedSha256": "1729c544cf91080d2c8647df5d87e75edd73668f859939d4d4d230cead7ff6d9",
+        "uploadedAt": "2026-12-22T04:08:34.837Z"
       },
       {
         "frame": "lesson-acquaintance-grammar--grammar-presentation--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-acquaintance-grammar--grammar-presentation--mobile-8fe3c1a2.png",
-        "uploadedSha256": "8fe3c1a22c084838c91fa23e3448adb0c7b2b9ac079bd485427be4ca275b8ff4",
-        "uploadedAt": "2026-12-22T01:29:58.682Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-presentation--mobile-1976de73.png",
+        "uploadedSha256": "1976de73bf0c0166e1f8914483ae569d479eedcc4d8933387b356f6365ad4f6f",
+        "uploadedAt": "2026-12-22T04:08:36.507Z"
       },
       {
         "frame": "lesson-acquaintance-grammar--grammar-details--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-acquaintance-grammar--grammar-details--mobile-522108f0.png",
-        "uploadedSha256": "522108f0de03f6758a2858eb2e254d8cd7cae20f41ac15203c995a2a529085cd",
-        "uploadedAt": "2026-12-22T01:30:00.052Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-details--mobile-bf4088fa.png",
+        "uploadedSha256": "bf4088fa1f8c5f8c8eb79217e8bbe8842734757d33d579b0a2080484f3bbc489",
+        "uploadedAt": "2026-12-22T04:08:39.043Z"
       }
     ]
   },
@@ -2635,27 +2635,27 @@ export const states: InventoryState[] = [
     "published": [
       {
         "frame": "acquaintance-counter-slide--counter-presentation--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/acquaintance-counter-slide--counter-presentation--desktop-85541a8c.png",
-        "uploadedSha256": "85541a8cf420368dc186ddd8a0329d812297c4777f8ca668b75423fdedcb6141",
-        "uploadedAt": "2026-12-22T01:29:51.736Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/acquaintance-counter-slide--counter-presentation--desktop-a77ec617.png",
+        "uploadedSha256": "a77ec617f9418002555ab5570b57d36d4973f80de9f0b0b5e2d3c0362660a102",
+        "uploadedAt": "2026-12-22T04:08:24.389Z"
       },
       {
         "frame": "acquaintance-counter-slide--counter-training-answer--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/acquaintance-counter-slide--counter-training-answer--desktop-ee41a2b1.png",
-        "uploadedSha256": "ee41a2b1facd2d55113e19fcbbfcb0318b29772d358bba5617151a91d8354d7e",
-        "uploadedAt": "2026-12-22T01:29:52.450Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/acquaintance-counter-slide--counter-training-answer--desktop-41c407aa.png",
+        "uploadedSha256": "41c407aaf03250500e145ae24432b855913f04b21275382329e7db97d4089163",
+        "uploadedAt": "2026-12-22T04:08:26.576Z"
       },
       {
         "frame": "acquaintance-counter-slide--counter-presentation--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/acquaintance-counter-slide--counter-presentation--mobile-27723b55.png",
-        "uploadedSha256": "27723b553fbfa66ee33e9caa4084d3271cc9223171c18e963da6960a482996ad",
-        "uploadedAt": "2026-12-22T01:29:53.380Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/acquaintance-counter-slide--counter-presentation--mobile-0cf7a84a.png",
+        "uploadedSha256": "0cf7a84a0fe54cb9531644c97ebd0fa352de4ae476bc738fe2be5404da773650",
+        "uploadedAt": "2026-12-22T04:08:28.112Z"
       },
       {
         "frame": "acquaintance-counter-slide--counter-training-answer--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/acquaintance-counter-slide--counter-training-answer--mobile-c376c39a.png",
-        "uploadedSha256": "c376c39a7939058cc5747d91e3853548f5196dab9448a321afd2eb99d781939c",
-        "uploadedAt": "2026-12-22T01:29:54.085Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/acquaintance-counter-slide--counter-training-answer--mobile-c6d1873e.png",
+        "uploadedSha256": "c6d1873e29a25ab9d0dd552ed342f5a88e92b0dc53ff450bfb9dfbfa52489ae6",
+        "uploadedAt": "2026-12-22T04:08:29.681Z"
       }
     ]
   },
@@ -2893,15 +2893,15 @@ export const states: InventoryState[] = [
     "published": [
       {
         "frame": "lesson-review-body--review-body-example-5--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-review-body--review-body-example-5--desktop-bbf0f93a.png",
-        "uploadedSha256": "bbf0f93adefbfe53e90e3907c4eeda52e143ed53c0de027c7d1646f2110e1714",
-        "uploadedAt": "2026-12-22T01:30:08.302Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-example-5--desktop-05cbe114.png",
+        "uploadedSha256": "05cbe114a7248fa9c081f39048eef44c865a18e13b92f38c4997eb48b8108445",
+        "uploadedAt": "2026-12-22T04:08:53.866Z"
       },
       {
         "frame": "lesson-review-body--review-body-example-5--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-review-body--review-body-example-5--mobile-cfd918f3.png",
-        "uploadedSha256": "cfd918f3ae052f8aa4d7497b7d1cfe58b9fe2e1c8f3535aaf1357f49ccdbde9a",
-        "uploadedAt": "2026-12-22T01:30:11.841Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-example-5--mobile-b56b86aa.png",
+        "uploadedSha256": "b56b86aaec2095ab488d6fb3b76fbbd315170078d48bbb12b7bf819f061061cc",
+        "uploadedAt": "2026-12-22T04:08:59.608Z"
       }
     ]
   },
@@ -2923,15 +2923,15 @@ export const states: InventoryState[] = [
     "published": [
       {
         "frame": "lesson-review-body--review-body-quiz-8--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-review-body--review-body-quiz-8--desktop-33b10402.png",
-        "uploadedSha256": "33b10402364d5f38563ae10c7acc66a8bce18651181281135ef6ebb493dd3036",
-        "uploadedAt": "2026-12-22T01:30:10.314Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-quiz-8--desktop-e43333f3.png",
+        "uploadedSha256": "e43333f3a6c8fe48619cdd467b63564258719935ce2fde045b207c637c4f8298",
+        "uploadedAt": "2026-12-22T04:08:57.230Z"
       },
       {
         "frame": "lesson-review-body--review-body-quiz-8--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-review-body--review-body-quiz-8--mobile-b29291e3.png",
-        "uploadedSha256": "b29291e3f3a0e198b781f903284948ab1839f1b2346376644b2b68ffbe30c425",
-        "uploadedAt": "2026-12-22T01:30:13.684Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-quiz-8--mobile-c1189ae1.png",
+        "uploadedSha256": "c1189ae1cbfb61c8a50330cb0839de47059ea152495046841b85af73c1c9e763",
+        "uploadedAt": "2026-12-22T04:09:01.858Z"
       }
     ]
   },
@@ -2953,15 +2953,15 @@ export const states: InventoryState[] = [
     "published": [
       {
         "frame": "lesson-review-body--review-body-normal-7--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-review-body--review-body-normal-7--desktop-52660a90.png",
-        "uploadedSha256": "52660a908e20fb46cad29e1780bb9acf0588dd05407e7fd1e7e0ec885fbe1d57",
-        "uploadedAt": "2026-12-22T01:30:09.384Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-normal-7--desktop-9cba2a16.png",
+        "uploadedSha256": "9cba2a16aa005b7e8b27e1593e80c36155d7f2dae14ccf6f01c4a4f1bcd0bdf6",
+        "uploadedAt": "2026-12-22T04:08:55.522Z"
       },
       {
         "frame": "lesson-review-body--review-body-normal-7--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-review-body--review-body-normal-7--mobile-d930b438.png",
-        "uploadedSha256": "d930b43826cca173d7515f30a797ddfecb84da16bb456aba6207f101b6e2423e",
-        "uploadedAt": "2026-12-22T01:30:12.434Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-normal-7--mobile-05d8fac7.png",
+        "uploadedSha256": "05d8fac793be0f0d43b6f0fe139654a12f2ad6c8d163ac4601f8c5c61cb14ea4",
+        "uploadedAt": "2026-12-22T04:09:00.799Z"
       }
     ]
   },
@@ -2983,15 +2983,15 @@ export const states: InventoryState[] = [
     "published": [
       {
         "frame": "lesson-review-body--review-body-yesno-1--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-review-body--review-body-yesno-1--desktop-e164a37f.png",
-        "uploadedSha256": "e164a37f0e9da948d4b33cbebcb6e5490ac476e8b18078b56a266aa673a7c013",
-        "uploadedAt": "2026-12-22T01:30:07.611Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-yesno-1--desktop-db84efb4.png",
+        "uploadedSha256": "db84efb41c06516e2f843cfe49d6e4efb065b858abe528c34fb18a917befa323",
+        "uploadedAt": "2026-12-22T04:08:52.409Z"
       },
       {
         "frame": "lesson-review-body--review-body-yesno-1--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-review-body--review-body-yesno-1--mobile-320a59fc.png",
-        "uploadedSha256": "320a59fc2f1d315dc80fb4960f3d991f0e36f1b2cc46cc256700cf43f93b53dd",
-        "uploadedAt": "2026-12-22T01:30:11.200Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-yesno-1--mobile-e4a17faf.png",
+        "uploadedSha256": "e4a17faf771d9cb7d095d8ccf82883b87f971f3a93992ee18f4e7c8454f007a2",
+        "uploadedAt": "2026-12-22T04:08:58.590Z"
       }
     ]
   },
@@ -3084,27 +3084,27 @@ export const states: InventoryState[] = [
     "published": [
       {
         "frame": "lesson-grammar-mutated--grammar-mutated-front--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-grammar-mutated--grammar-mutated-front--desktop-61518125.png",
-        "uploadedSha256": "6151812593522856705bbab9f233a72110755a7b12b779639e44f9ec3751b6f5",
-        "uploadedAt": "2026-12-22T01:30:04.801Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-grammar-mutated--grammar-mutated-front--desktop-8494fd3b.png",
+        "uploadedSha256": "8494fd3b047c0db35763a8c02c80ffb6591c4cc9eaa09a9dfca4adfded90e4c4",
+        "uploadedAt": "2026-12-22T04:08:48.387Z"
       },
       {
         "frame": "lesson-grammar-mutated--grammar-mutated-answer--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-grammar-mutated--grammar-mutated-answer--desktop-60b64690.png",
-        "uploadedSha256": "60b64690eddddd205acd85cbbd20cf03d4fcc5836de2df959b67e65d027452ed",
-        "uploadedAt": "2026-12-22T01:30:05.329Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-grammar-mutated--grammar-mutated-answer--desktop-77197106.png",
+        "uploadedSha256": "7719710621488835481bf480307ef595df5107f4a864e719d02947c9194ead36",
+        "uploadedAt": "2026-12-22T04:08:49.528Z"
       },
       {
         "frame": "lesson-grammar-mutated--grammar-mutated-front--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-grammar-mutated--grammar-mutated-front--mobile-8e60799f.png",
-        "uploadedSha256": "8e60799fba40f76753f8019cbf5c7f4fc2005842eb41e1386c81ad527967eb69",
-        "uploadedAt": "2026-12-22T01:30:05.852Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-grammar-mutated--grammar-mutated-front--mobile-351c8881.png",
+        "uploadedSha256": "351c888102cfc1aacb5c3fec8f27d440d13745355f57ed8ee2b0285b22523e52",
+        "uploadedAt": "2026-12-22T04:08:50.401Z"
       },
       {
         "frame": "lesson-grammar-mutated--grammar-mutated-answer--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-grammar-mutated--grammar-mutated-answer--mobile-f3ae38f9.png",
-        "uploadedSha256": "f3ae38f9b56bc66104f58095f5bc900df3af52fe9069a614f9805b569fd656ce",
-        "uploadedAt": "2026-12-22T01:30:06.825Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-grammar-mutated--grammar-mutated-answer--mobile-db6c55ef.png",
+        "uploadedSha256": "db6c55efd0935969e40ed499bf16f2ec3677d34b4e3bd4857152404d7ed0b5f6",
+        "uploadedAt": "2026-12-22T04:08:51.271Z"
       }
     ]
   },
@@ -3225,15 +3225,15 @@ export const states: InventoryState[] = [
     "published": [
       {
         "frame": "lesson-empty--lesson-empty--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-empty--lesson-empty--desktop-5b6f409a.png",
-        "uploadedSha256": "5b6f409a7572d75f679adcd6607b99726d930e51218bc771318160c4e7269b8f",
-        "uploadedAt": "2026-12-22T01:30:03.210Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-empty--lesson-empty--desktop-f519dfd5.png",
+        "uploadedSha256": "f519dfd5a27e5016395d6394d71cb01938f483f40ad1262d2aefb07c64ad3a0c",
+        "uploadedAt": "2026-12-22T04:08:45.568Z"
       },
       {
         "frame": "lesson-empty--lesson-empty--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-empty--lesson-empty--mobile-51234131.png",
-        "uploadedSha256": "51234131242f1653991eaa4cf2640368a46772796a7df46abf66b217eee4301e",
-        "uploadedAt": "2026-12-22T01:30:04.027Z"
+        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-empty--lesson-empty--mobile-209e4680.png",
+        "uploadedSha256": "209e4680d6e6d28db600129cf8c6119f85f5054ec08f6b43699d8460972711e9",
+        "uploadedAt": "2026-12-22T04:08:47.316Z"
       }
     ]
   },
@@ -3399,134 +3399,134 @@ export const publishedByFrame: Record<
   { url: string; uploadedSha256: string; uploadedAt: string }
 > = {
   "lesson-acquaintance-word-reading--word-presentation--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-acquaintance-word-reading--word-presentation--desktop-4f6b2c51.png",
-    "uploadedSha256": "4f6b2c51057621b39ad629739c1613f6d430f9ab0e1a92006a316259c3bdd26f",
-    "uploadedAt": "2026-12-22T01:30:01.065Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-word-reading--word-presentation--desktop-6a83c152.png",
+    "uploadedSha256": "6a83c152403623640dca223840e98c3b25d802b73966cef128a44d99329ef1d4",
+    "uploadedAt": "2026-12-22T04:08:40.526Z"
   },
   "lesson-acquaintance-word-reading--word-presentation--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-acquaintance-word-reading--word-presentation--mobile-093c9bf2.png",
-    "uploadedSha256": "093c9bf23bf5e04b915cc7f5c4cf12136f237ba41c94ed938a47bde83425c9c7",
-    "uploadedAt": "2026-12-22T01:30:02.233Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-word-reading--word-presentation--mobile-8d0157d4.png",
+    "uploadedSha256": "8d0157d454d69405efee6a93fb1f4bf902fc052fbc26d49ab846893d1f495191",
+    "uploadedAt": "2026-12-22T04:08:42.851Z"
   },
   "lesson-acquaintance-grammar--grammar-answer--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-acquaintance-grammar--grammar-answer--desktop-cc8a4b12.png",
-    "uploadedSha256": "cc8a4b127b8ba1c88b7ed9d414b735142d2e79d419c5872620a8b26d7a587893",
-    "uploadedAt": "2026-12-22T01:29:56.647Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-answer--desktop-404d3fae.png",
+    "uploadedSha256": "404d3faeae7ee8ebbbda7509c871cc9bbe4b97146c993c1dd401722c03cfcbda",
+    "uploadedAt": "2026-12-22T04:08:32.719Z"
   },
   "lesson-acquaintance-grammar--grammar-answer--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-acquaintance-grammar--grammar-answer--mobile-b5bc71f8.png",
-    "uploadedSha256": "b5bc71f88200f846e6ad0a3ea84a191adb98c8f59562e637bd52c550ba7b4ed3",
-    "uploadedAt": "2026-12-22T01:29:59.360Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-answer--mobile-fbabe729.png",
+    "uploadedSha256": "fbabe7297c3f4c7d4b514b765214504a448e87a197993e536758cbfc57cb6762",
+    "uploadedAt": "2026-12-22T04:08:37.788Z"
   },
   "lesson-acquaintance-grammar--grammar-presentation--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-acquaintance-grammar--grammar-presentation--desktop-9d9da9b4.png",
-    "uploadedSha256": "9d9da9b4dd2908706630e045a30f19b0c05e18ceabc5389ecefd95454a86db9e",
-    "uploadedAt": "2026-12-22T01:29:55.412Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-presentation--desktop-420bf10f.png",
+    "uploadedSha256": "420bf10f2b9f75a1d3d5b170c49dc8ff39aac8cb8a42fab058b4a3a2c081aa79",
+    "uploadedAt": "2026-12-22T04:08:31.127Z"
   },
   "lesson-acquaintance-grammar--grammar-details--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-acquaintance-grammar--grammar-details--desktop-3760e0c4.png",
-    "uploadedSha256": "3760e0c4f09016e17420eea875f3594c770136038927673df65e947194203a91",
-    "uploadedAt": "2026-12-22T01:29:57.523Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-details--desktop-1729c544.png",
+    "uploadedSha256": "1729c544cf91080d2c8647df5d87e75edd73668f859939d4d4d230cead7ff6d9",
+    "uploadedAt": "2026-12-22T04:08:34.837Z"
   },
   "lesson-acquaintance-grammar--grammar-presentation--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-acquaintance-grammar--grammar-presentation--mobile-8fe3c1a2.png",
-    "uploadedSha256": "8fe3c1a22c084838c91fa23e3448adb0c7b2b9ac079bd485427be4ca275b8ff4",
-    "uploadedAt": "2026-12-22T01:29:58.682Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-presentation--mobile-1976de73.png",
+    "uploadedSha256": "1976de73bf0c0166e1f8914483ae569d479eedcc4d8933387b356f6365ad4f6f",
+    "uploadedAt": "2026-12-22T04:08:36.507Z"
   },
   "lesson-acquaintance-grammar--grammar-details--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-acquaintance-grammar--grammar-details--mobile-522108f0.png",
-    "uploadedSha256": "522108f0de03f6758a2858eb2e254d8cd7cae20f41ac15203c995a2a529085cd",
-    "uploadedAt": "2026-12-22T01:30:00.052Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-details--mobile-bf4088fa.png",
+    "uploadedSha256": "bf4088fa1f8c5f8c8eb79217e8bbe8842734757d33d579b0a2080484f3bbc489",
+    "uploadedAt": "2026-12-22T04:08:39.043Z"
   },
   "acquaintance-counter-slide--counter-presentation--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/acquaintance-counter-slide--counter-presentation--desktop-85541a8c.png",
-    "uploadedSha256": "85541a8cf420368dc186ddd8a0329d812297c4777f8ca668b75423fdedcb6141",
-    "uploadedAt": "2026-12-22T01:29:51.736Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/acquaintance-counter-slide--counter-presentation--desktop-a77ec617.png",
+    "uploadedSha256": "a77ec617f9418002555ab5570b57d36d4973f80de9f0b0b5e2d3c0362660a102",
+    "uploadedAt": "2026-12-22T04:08:24.389Z"
   },
   "acquaintance-counter-slide--counter-training-answer--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/acquaintance-counter-slide--counter-training-answer--desktop-ee41a2b1.png",
-    "uploadedSha256": "ee41a2b1facd2d55113e19fcbbfcb0318b29772d358bba5617151a91d8354d7e",
-    "uploadedAt": "2026-12-22T01:29:52.450Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/acquaintance-counter-slide--counter-training-answer--desktop-41c407aa.png",
+    "uploadedSha256": "41c407aaf03250500e145ae24432b855913f04b21275382329e7db97d4089163",
+    "uploadedAt": "2026-12-22T04:08:26.576Z"
   },
   "acquaintance-counter-slide--counter-presentation--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/acquaintance-counter-slide--counter-presentation--mobile-27723b55.png",
-    "uploadedSha256": "27723b553fbfa66ee33e9caa4084d3271cc9223171c18e963da6960a482996ad",
-    "uploadedAt": "2026-12-22T01:29:53.380Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/acquaintance-counter-slide--counter-presentation--mobile-0cf7a84a.png",
+    "uploadedSha256": "0cf7a84a0fe54cb9531644c97ebd0fa352de4ae476bc738fe2be5404da773650",
+    "uploadedAt": "2026-12-22T04:08:28.112Z"
   },
   "acquaintance-counter-slide--counter-training-answer--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/acquaintance-counter-slide--counter-training-answer--mobile-c376c39a.png",
-    "uploadedSha256": "c376c39a7939058cc5747d91e3853548f5196dab9448a321afd2eb99d781939c",
-    "uploadedAt": "2026-12-22T01:29:54.085Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/acquaintance-counter-slide--counter-training-answer--mobile-c6d1873e.png",
+    "uploadedSha256": "c6d1873e29a25ab9d0dd552ed342f5a88e92b0dc53ff450bfb9dfbfa52489ae6",
+    "uploadedAt": "2026-12-22T04:08:29.681Z"
   },
   "lesson-review-body--review-body-example-5--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-review-body--review-body-example-5--desktop-bbf0f93a.png",
-    "uploadedSha256": "bbf0f93adefbfe53e90e3907c4eeda52e143ed53c0de027c7d1646f2110e1714",
-    "uploadedAt": "2026-12-22T01:30:08.302Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-example-5--desktop-05cbe114.png",
+    "uploadedSha256": "05cbe114a7248fa9c081f39048eef44c865a18e13b92f38c4997eb48b8108445",
+    "uploadedAt": "2026-12-22T04:08:53.866Z"
   },
   "lesson-review-body--review-body-example-5--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-review-body--review-body-example-5--mobile-cfd918f3.png",
-    "uploadedSha256": "cfd918f3ae052f8aa4d7497b7d1cfe58b9fe2e1c8f3535aaf1357f49ccdbde9a",
-    "uploadedAt": "2026-12-22T01:30:11.841Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-example-5--mobile-b56b86aa.png",
+    "uploadedSha256": "b56b86aaec2095ab488d6fb3b76fbbd315170078d48bbb12b7bf819f061061cc",
+    "uploadedAt": "2026-12-22T04:08:59.608Z"
   },
   "lesson-review-body--review-body-quiz-8--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-review-body--review-body-quiz-8--desktop-33b10402.png",
-    "uploadedSha256": "33b10402364d5f38563ae10c7acc66a8bce18651181281135ef6ebb493dd3036",
-    "uploadedAt": "2026-12-22T01:30:10.314Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-quiz-8--desktop-e43333f3.png",
+    "uploadedSha256": "e43333f3a6c8fe48619cdd467b63564258719935ce2fde045b207c637c4f8298",
+    "uploadedAt": "2026-12-22T04:08:57.230Z"
   },
   "lesson-review-body--review-body-quiz-8--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-review-body--review-body-quiz-8--mobile-b29291e3.png",
-    "uploadedSha256": "b29291e3f3a0e198b781f903284948ab1839f1b2346376644b2b68ffbe30c425",
-    "uploadedAt": "2026-12-22T01:30:13.684Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-quiz-8--mobile-c1189ae1.png",
+    "uploadedSha256": "c1189ae1cbfb61c8a50330cb0839de47059ea152495046841b85af73c1c9e763",
+    "uploadedAt": "2026-12-22T04:09:01.858Z"
   },
   "lesson-review-body--review-body-normal-7--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-review-body--review-body-normal-7--desktop-52660a90.png",
-    "uploadedSha256": "52660a908e20fb46cad29e1780bb9acf0588dd05407e7fd1e7e0ec885fbe1d57",
-    "uploadedAt": "2026-12-22T01:30:09.384Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-normal-7--desktop-9cba2a16.png",
+    "uploadedSha256": "9cba2a16aa005b7e8b27e1593e80c36155d7f2dae14ccf6f01c4a4f1bcd0bdf6",
+    "uploadedAt": "2026-12-22T04:08:55.522Z"
   },
   "lesson-review-body--review-body-normal-7--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-review-body--review-body-normal-7--mobile-d930b438.png",
-    "uploadedSha256": "d930b43826cca173d7515f30a797ddfecb84da16bb456aba6207f101b6e2423e",
-    "uploadedAt": "2026-12-22T01:30:12.434Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-normal-7--mobile-05d8fac7.png",
+    "uploadedSha256": "05d8fac793be0f0d43b6f0fe139654a12f2ad6c8d163ac4601f8c5c61cb14ea4",
+    "uploadedAt": "2026-12-22T04:09:00.799Z"
   },
   "lesson-review-body--review-body-yesno-1--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-review-body--review-body-yesno-1--desktop-e164a37f.png",
-    "uploadedSha256": "e164a37f0e9da948d4b33cbebcb6e5490ac476e8b18078b56a266aa673a7c013",
-    "uploadedAt": "2026-12-22T01:30:07.611Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-yesno-1--desktop-db84efb4.png",
+    "uploadedSha256": "db84efb41c06516e2f843cfe49d6e4efb065b858abe528c34fb18a917befa323",
+    "uploadedAt": "2026-12-22T04:08:52.409Z"
   },
   "lesson-review-body--review-body-yesno-1--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-review-body--review-body-yesno-1--mobile-320a59fc.png",
-    "uploadedSha256": "320a59fc2f1d315dc80fb4960f3d991f0e36f1b2cc46cc256700cf43f93b53dd",
-    "uploadedAt": "2026-12-22T01:30:11.200Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-yesno-1--mobile-e4a17faf.png",
+    "uploadedSha256": "e4a17faf771d9cb7d095d8ccf82883b87f971f3a93992ee18f4e7c8454f007a2",
+    "uploadedAt": "2026-12-22T04:08:58.590Z"
   },
   "lesson-grammar-mutated--grammar-mutated-front--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-grammar-mutated--grammar-mutated-front--desktop-61518125.png",
-    "uploadedSha256": "6151812593522856705bbab9f233a72110755a7b12b779639e44f9ec3751b6f5",
-    "uploadedAt": "2026-12-22T01:30:04.801Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-grammar-mutated--grammar-mutated-front--desktop-8494fd3b.png",
+    "uploadedSha256": "8494fd3b047c0db35763a8c02c80ffb6591c4cc9eaa09a9dfca4adfded90e4c4",
+    "uploadedAt": "2026-12-22T04:08:48.387Z"
   },
   "lesson-grammar-mutated--grammar-mutated-answer--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-grammar-mutated--grammar-mutated-answer--desktop-60b64690.png",
-    "uploadedSha256": "60b64690eddddd205acd85cbbd20cf03d4fcc5836de2df959b67e65d027452ed",
-    "uploadedAt": "2026-12-22T01:30:05.329Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-grammar-mutated--grammar-mutated-answer--desktop-77197106.png",
+    "uploadedSha256": "7719710621488835481bf480307ef595df5107f4a864e719d02947c9194ead36",
+    "uploadedAt": "2026-12-22T04:08:49.528Z"
   },
   "lesson-grammar-mutated--grammar-mutated-front--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-grammar-mutated--grammar-mutated-front--mobile-8e60799f.png",
-    "uploadedSha256": "8e60799fba40f76753f8019cbf5c7f4fc2005842eb41e1386c81ad527967eb69",
-    "uploadedAt": "2026-12-22T01:30:05.852Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-grammar-mutated--grammar-mutated-front--mobile-351c8881.png",
+    "uploadedSha256": "351c888102cfc1aacb5c3fec8f27d440d13745355f57ed8ee2b0285b22523e52",
+    "uploadedAt": "2026-12-22T04:08:50.401Z"
   },
   "lesson-grammar-mutated--grammar-mutated-answer--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-grammar-mutated--grammar-mutated-answer--mobile-f3ae38f9.png",
-    "uploadedSha256": "f3ae38f9b56bc66104f58095f5bc900df3af52fe9069a614f9805b569fd656ce",
-    "uploadedAt": "2026-12-22T01:30:06.825Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-grammar-mutated--grammar-mutated-answer--mobile-db6c55ef.png",
+    "uploadedSha256": "db6c55efd0935969e40ed499bf16f2ec3677d34b4e3bd4857152404d7ed0b5f6",
+    "uploadedAt": "2026-12-22T04:08:51.271Z"
   },
   "lesson-empty--lesson-empty--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-empty--lesson-empty--desktop-5b6f409a.png",
-    "uploadedSha256": "5b6f409a7572d75f679adcd6607b99726d930e51218bc771318160c4e7269b8f",
-    "uploadedAt": "2026-12-22T01:30:03.210Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-empty--lesson-empty--desktop-f519dfd5.png",
+    "uploadedSha256": "f519dfd5a27e5016395d6394d71cb01938f483f40ad1262d2aefb07c64ad3a0c",
+    "uploadedAt": "2026-12-22T04:08:45.568Z"
   },
   "lesson-empty--lesson-empty--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865b/lesson-empty--lesson-empty--mobile-51234131.png",
-    "uploadedSha256": "51234131242f1653991eaa4cf2640368a46772796a7df46abf66b217eee4301e",
-    "uploadedAt": "2026-12-22T01:30:04.027Z"
+    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-empty--lesson-empty--mobile-209e4680.png",
+    "uploadedSha256": "209e4680d6e6d28db600129cf8c6119f85f5054ec08f6b43699d8460972711e9",
+    "uploadedAt": "2026-12-22T04:08:47.316Z"
   }
 };
 
