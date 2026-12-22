@@ -180,7 +180,7 @@ export async function visitCard(
     await option.click({ timeout: 4_000 }).catch(() => undefined);
     await page.waitForTimeout(600);
     const result = await sink.shot("quiz-result", {
-      marker: "quiz-feedback-strip",
+      marker: "quiz-result-body",
     });
     if (result.file !== "") captured.push("quiz");
     await page

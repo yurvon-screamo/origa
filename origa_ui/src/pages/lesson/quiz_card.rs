@@ -15,12 +15,8 @@ use super::lesson_card_header::{
 };
 use super::lesson_card_shell::LessonCardShell;
 use super::next_card_button::NextCardButton;
-use super::quiz_feedback_strip::QuizFeedbackStrip;
 use super::quiz_full_card_expand::QuizFullCardExpand;
-use super::quiz_ledger::{
-    LedgerVerdict, MultiFeedback, multi_dont_know_rows, multi_ledger_rows, multi_score,
-    multi_verdict, single_ledger_rows, single_verdict,
-};
+use super::quiz_ledger::{multi_marks, single_marks};
 use super::quiz_options::QuizOptions;
 use super::quiz_options_multi::QuizOptionsMulti;
 use super::quiz_result::QuizResult;
@@ -65,7 +61,6 @@ pub fn QuizCardView(
     #[prop(default = Callback::new(|_: ()| {}))] on_submit: Callback<()>,
     #[prop(default = Signal::derive(|| false))] waiting_for_next: Signal<bool>,
     #[prop(default = Callback::new(|_: ()| {}))] on_next_card: Callback<()>,
-    #[prop(default = false)] lenient_grading: bool,
     // Base word the grammar form was built from. Lesson container forwards
     // only QuizCard to this view, which shows the rule title as the question
     // and inflected forms as options — without this prop the base word is
@@ -182,64 +177,23 @@ pub fn QuizCardView(
         view! { <LessonCardHeaderAudioButton audio=quiz_audio_props /> }.into_any()
     });
 
-    // Feedback strip below the card (direction B, task 3SekkMiYYW):
-    // the verdict line + structured answer ledger, shown after the
-    // answer replaces the old in-card verdict text flow. Reading order:
-    // question (card) → feedback (strip) → action (footer).
-    let single_feedback: ChildrenFn = {
-        std::sync::Arc::new(move || {
-            view! {
-                <Show when=move || show_result.get()>
-                    {move || {
-                        let result = quiz_result();
-                        let verdict = single_verdict(result)?;
-                        let rows = single_ledger_rows(result, &options.get_value(), selected_option);
-                        Some(view! {
-                            <QuizFeedbackStrip verdict count=None rows known_kanji />
-                        })
-                    }}
-                </Show>
-            }
-            .into_any()
-        })
+    // The answer is read inside the card body (uwuwu#2994): the
+    // options grid stays mounted in the result state, every tile
+    // carries its mark, there is no verdict strip below the card.
+    let result_marks = move || {
+        if is_multi {
+            multi_marks(
+                dont_know_selected.get(),
+                multi_result_stored.get_value().as_ref(),
+                &options.get_value(),
+                &selected_options.get(),
+            )
+        } else {
+            single_marks(quiz_result(), &options.get_value(), selected_option)
+        }
     };
 
-    let multi_feedback: ChildrenFn = {
-        std::sync::Arc::new(move || {
-            view! {
-                <Show when=move || show_result.get() && multi_submitted.get()>
-                    {move || {
-                        multi_feedback_data(
-                            dont_know_selected.get(),
-                            multi_result_stored.get_value(),
-                            lenient_grading,
-                            &options.get_value(),
-                            &selected_options.get(),
-                        )
-                        .map(|fb| {
-                            view! {
-                                <QuizFeedbackStrip
-                                    verdict=fb.verdict
-                                    count=fb.count
-                                    rows=fb.rows
-                                    known_kanji
-                                />
-                            }
-                        })
-                    }}
-                </Show>
-            }
-            .into_any()
-        })
-    };
-
-    let feedback_row: ChildrenFn = if is_multi {
-        multi_feedback
-    } else {
-        single_feedback
-    };
-
-    // Action footer below the card and the feedback strip: the only
+    // Action footer below the card: the only
     // home of quiz buttons (direction B). Question side shows the
     // submission action; result side shows the next-card button.
     let footer_row: ChildrenFn = {
@@ -304,7 +258,6 @@ pub fn QuizCardView(
         <LessonCardShell
             tags=tags_row
             header_audio=header_audio_row
-            feedback=feedback_row
             footer=footer_row
             card_class=Signal::derive(|| super::LESSON_CARD_CLASS_COMPACT.to_string())
             test_id="lesson-card-root"
@@ -371,21 +324,42 @@ pub fn QuizCardView(
                 </Show>
             </div>
 
-            <Show when=move || is_multi && !multi_submitted.get()>
-                <QuizOptionsMulti
-                    options=options.get_value()
-                    selected_options=selected_options.get()
-                    on_toggle=on_toggle_with_speech
-                    known_kanji=known_kanji
-                />
-            </Show>
+            // The grid stays mounted after submission as the result
+            // body (tiles turn into marked result tiles).
+            // `quiz-result-body` marks the result body: present on the
+            // result side only (scenarios wait for it after an answer).
+            <div
+                data-testid=move || {
+                    let submitted = if is_multi { multi_submitted.get() } else { show_result.get() };
+                    submitted.then_some("quiz-result-body")
+                }
+            >
+                <Show when=move || is_multi>
+                    <QuizOptionsMulti
+                        options=options.get_value()
+                        selected_options=selected_options.get()
+                        on_toggle=on_toggle_with_speech
+                        known_kanji=known_kanji
+                        marks=Signal::derive(move || multi_submitted.get().then(|| result_marks().unwrap_or_default()))
+                    />
+                </Show>
+                <Show when=move || !is_multi>
+                    <QuizOptions
+                        options=options.get_value()
+                        selected_option=selected_option
+                        on_select_option=on_select_with_speech
+                        known_kanji=known_kanji
+                        marks=Signal::derive(move || show_result.get().then(|| result_marks().unwrap_or_default()))
+                    />
+                </Show>
+            </div>
 
             // The full-card expand on the result side: kanji cards get
             // the canonical KanjiCardDetails — its «Значение» row carries
             // the same card.answer text the removed #822 name box used to
             // show (the intent «name on the answer side» survives in the
             // details block); grammar cards get the rule expand. Other
-            // card kinds render nothing — their answer is the ledger.
+            // card kinds render nothing — their answer is the marked grid.
             <Show when=move || show_result.get()>
                 <QuizFullCardExpand
                     card=card_stored.get_value()
@@ -395,54 +369,8 @@ pub fn QuizCardView(
                 />
             </Show>
 
-            <Show when=move || !is_multi && !show_result.get()>
-                <QuizOptions
-                    options=options.get_value()
-                    selected_option=selected_option
-                    on_select_option=on_select_with_speech
-                    known_kanji=known_kanji
-                />
-            </Show>
         </LessonCardShell>
     }
-}
-
-/// The multi-quiz feedback triple: verdict, optional «K/N» counter and
-/// ledger rows. `None` while unanswered. The «не знаю» submission
-/// (no picks) yields a NotAnswered verdict with every correct option
-/// revealed — a state the old in-card flow left without any feedback.
-fn multi_feedback_data(
-    dont_know: bool,
-    multi_result: Option<MultiQuizResult>,
-    lenient_grading: bool,
-    options: &[origa::domain::QuizOption],
-    selected: &HashSet<usize>,
-) -> Option<MultiFeedback> {
-    if dont_know {
-        return Some(MultiFeedback {
-            verdict: LedgerVerdict::NotAnswered,
-            count: None,
-            rows: multi_dont_know_rows(options),
-        });
-    }
-    let multi = multi_result?;
-    let result = if lenient_grading {
-        QuizResult::from_multi_result_lenient(&multi)
-    } else {
-        QuizResult::from_multi_result(&multi)
-    };
-    let verdict = multi_verdict(result)?;
-    let count = match verdict {
-        LedgerVerdict::Correct | LedgerVerdict::LenientPass | LedgerVerdict::Errors => {
-            Some(multi_score(&multi, options))
-        },
-        _ => None,
-    };
-    Some(MultiFeedback {
-        verdict,
-        count,
-        rows: multi_ledger_rows(&multi, options, selected),
-    })
 }
 
 #[cfg(test)]
@@ -465,47 +393,5 @@ mod tests {
             should_speak_reading_selection(variant, is_muted, speech_supported),
             expected
         );
-    }
-
-    #[test]
-    fn multi_feedback_on_dont_know_reveals_correct_options() {
-        let options = vec![
-            origa::domain::QuizOption::new_simple("a".to_string(), true),
-            origa::domain::QuizOption::new_simple("b".to_string(), false),
-        ];
-        let fb = multi_feedback_data(true, None, false, &options, &HashSet::new())
-            .expect("dont know must yield feedback");
-        assert_eq!(fb.verdict, LedgerVerdict::NotAnswered);
-        assert_eq!(fb.count, None);
-        assert_eq!(fb.rows.len(), 1, "only the correct option is revealed");
-    }
-
-    #[test]
-    fn multi_feedback_without_result_and_dont_know_is_none() {
-        let options = vec![origa::domain::QuizOption::new_simple("a".to_string(), true)];
-        assert!(multi_feedback_data(false, None, false, &options, &HashSet::new()).is_none());
-    }
-
-    #[test]
-    fn multi_feedback_partial_carries_counter_and_rows() {
-        let options = vec![
-            origa::domain::QuizOption::new_simple("a".to_string(), true),
-            origa::domain::QuizOption::new_simple("b".to_string(), true),
-            origa::domain::QuizOption::new_simple("c".to_string(), false),
-        ];
-        let multi = MultiQuizResult {
-            correct_selections: vec![0],
-            missed: vec![1],
-            wrong_selections: vec![2],
-            is_perfect: false,
-        };
-        let mut selected = HashSet::new();
-        selected.insert(0);
-        selected.insert(2);
-        let fb = multi_feedback_data(false, Some(multi), true, &options, &selected)
-            .expect("partial must yield feedback");
-        assert_eq!(fb.verdict, LedgerVerdict::Errors);
-        assert_eq!(fb.count, Some((1, 2)));
-        assert_eq!(fb.rows.len(), 3, "selected + missed + extra rows");
     }
 }

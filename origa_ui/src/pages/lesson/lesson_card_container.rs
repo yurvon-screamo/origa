@@ -501,7 +501,6 @@ pub fn LessonCardContainer() -> impl IntoView {
                                     on_submit=on_quiz_submit
                                     waiting_for_next=waiting_for_next_sig
                                     on_next_card=on_next_card
-                                    lenient_grading=true
                                 />
                             })
                         } else {

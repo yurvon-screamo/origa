@@ -2979,6 +2979,17 @@ rt {
   opacity: 0.5;
 }
 
+/* Lesson result tiles (uwuwu#2994): a wrong pick is struck, a missed
+   correct option keeps the success accent with a dashed border. */
+.quiz-option-struck {
+  text-decoration-line: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.quiz-option-missed {
+  border-style: dashed;
+}
+
 .btn.quiz-option-correct {
   background: var(--bg-warm);
   border-color: var(--success);

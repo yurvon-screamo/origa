@@ -334,8 +334,9 @@ const NORMAL_CARD = new Set([
   "lesson-show-answer-btn",
   "lesson-rating-btn-again",
 ]);
-/** Markers of the listen card: quiz options, the player and its answer-side controls. */
+/** Markers of the listen card: quiz options, the player, the result body and the next control. */
 const LISTEN_CARD = new Set([
+  "quiz-result-body",
   "quiz-option-0",
   "phrase-audio-player",
   "quiz-dont-know-btn",
@@ -359,8 +360,8 @@ class QueuedPlayerPage {
   index = 0;
   chrome = new Set(["lesson-page"]);
   answerText = SEEDED_TEXT;
-  /** uwuwu#2251 assertions read the strip: verdict / translation / row label lines. */
-  stripText = "Не отвечено\nПеревод фразы\nПравильный ответ";
+  /** uwuwu#2251 assertion reads the ✓ result tile: the translation of the right option. */
+  stripText = "Перевод фразы";
   /** The dictionary caption stands in the sentence block until it is waited out. */
   dictLoading = false;
   /** The dictionary spinner never leaves: the wait times out (origa#2836). */
@@ -385,6 +386,10 @@ class QueuedPlayerPage {
   }
 
   locator(selector: string) {
+    // The ✓ result tile carrying the right option (uwuwu#2994).
+    if (selector.includes("quiz-option-correct")) {
+      return { innerText: async (): Promise<string> => this.stripText };
+    }
     if (selector.includes("gap-1")) {
       return {
         async waitFor(): Promise<void> {},
@@ -436,12 +441,10 @@ class QueuedPlayerPage {
     }
     if (selector.includes("lesson-card-root")) {
       return {
-        innerText: async (): Promise<string> => this.answerText,
-      };
-    }
-    if (selector.includes("quiz-feedback-strip")) {
-      return {
-        innerText: async (): Promise<string> => this.stripText,
+        // The card root spans the phrase AND the marked options grid
+        // (the ✓ tile carries the translation, uwuwu#2994).
+        innerText: async (): Promise<string> =>
+          `${this.answerText}\n${this.stripText}`,
       };
     }
     const exists = (): boolean => {

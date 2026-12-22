@@ -9,8 +9,7 @@ use super::dont_know_button::DontKnowButton;
 use super::lesson_card_header::LessonCardTagsQuiz;
 use super::lesson_card_shell::LessonCardShell;
 use super::next_card_button::NextCardButton;
-use super::quiz_feedback_strip::QuizFeedbackStrip;
-use super::quiz_ledger::{single_ledger_rows, single_verdict};
+use super::quiz_ledger::single_marks;
 use super::quiz_options::QuizOptions;
 use super::quiz_result::QuizResult;
 
@@ -60,24 +59,6 @@ pub fn PhraseCardView(
         .into_any()
     });
 
-    // Feedback strip below the card (direction B, task 3SekkMiYYW).
-    let feedback_row: ChildrenFn = std::sync::Arc::new(move || {
-        view! {
-            <Show when=move || show_result.get()>
-                {move || {
-                    let result = quiz_result();
-                    let verdict = single_verdict(result)?;
-                    let rows =
-                        single_ledger_rows(result, &options_stored.get_value(), selected_option);
-                    Some(view! {
-                        <QuizFeedbackStrip verdict count=None rows known_kanji />
-                    })
-                }}
-            </Show>
-        }
-        .into_any()
-    });
-
     // Action footer: «не знаю» on the question side, «далее» on the
     // result side.
     let footer_row: ChildrenFn = std::sync::Arc::new(move || {
@@ -100,7 +81,6 @@ pub fn PhraseCardView(
     view! {
         <LessonCardShell
             tags=tags_row
-            feedback=feedback_row
             footer=footer_row
             test_id="lesson-card-root"
         >
@@ -120,18 +100,31 @@ pub fn PhraseCardView(
             </Show>
         </div>
 
-            <Show when=move || !show_result.get()>
+            // The grid stays mounted after the answer as the result
+            // body (uwuwu#2994): the wrong pick is struck, the right
+            // answer carries ✓. `quiz-result-body` is present on the
+            // result side only.
+            <div
+                data-testid=move || show_result.get().then_some("quiz-result-body")
+            >
                 <QuizOptions
                     options=options_stored.get_value()
                     selected_option=selected_option
                     on_select_option=on_select_option
                     known_kanji=known_kanji
+                    marks=Signal::derive(move || {
+                        show_result.get().then(|| single_marks(
+                            quiz_result(),
+                            &options_stored.get_value(),
+                            selected_option,
+                        ).unwrap_or_default())
+                    })
                 />
-            </Show>
+            </div>
 
             // The heard phrase is the answer-side card content — it
-            // stays in the card, above the ledger. The translation is
-            // shown once by the ledger's correct-answer row (uwuwu#2251);
+            // stays in the card, below the marked options. The translation is
+            // not repeated here (uwuwu#2251);
             // a separate in-card translation block duplicated it.
             <Show when=move || show_result.get()>
                 {move || match phrase_text_stored.get_value() {
