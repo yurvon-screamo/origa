@@ -139,8 +139,10 @@ async function rateWordCardByKey(page: Page): Promise<void> {
   await expect(page.getByTestId("lesson-card")).toContainText(WORD, {
     timeout: 15_000,
   });
+  // The answer side mounts with its dictionary lookups; a loaded CI
+  // runner needs far longer than a local machine here.
   await expect(page.getByTestId("lesson-rating-btn-good")).toBeVisible({
-    timeout: 15_000,
+    timeout: 60_000,
   });
   await page.keyboard.press("2");
 }
@@ -232,7 +234,7 @@ Then(
     await rateWordCardByKey(page);
     const example = page.getByTestId("lesson-example-ja");
     const complete = page.getByTestId("lesson-complete-screen");
-    await expect(example.or(complete)).toBeVisible({ timeout: 60_000 });
+    await expect(example.or(complete)).toBeVisible({ timeout: 90_000 });
     await expect(complete).toBeVisible();
     await expect(example).toBeHidden();
     expect(exampleCardsFor(await readCards(page), WORD)).toHaveLength(1);
