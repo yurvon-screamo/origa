@@ -95,7 +95,7 @@ pub static CONTENT: Content = Content {
     home_problem_text: "語彙はAnki。漢字はWaniKani。文法はBunpro。リスニングはYouTube。5つのサブスクリプションを組み合わせて、うまく連動することを願う。Origaはひとつのアプリです:語彙、漢字、文法、リスニング、20万以上の例文が、初日から連携するように作られています。",
     home_features_h2: "必要なすべて。余計なものはなし。",
     home_feature_vocab_title: "語彙",
-    home_feature_vocab_text: "あなたの言語の内蔵辞書。単語を入力する、写真をスキャンする、音声を録音する — 数秒でカードを作れます。助数詞は数字の結びつきごとに練習され、結びつきごとに復習スケジュールが決まります。他のアプリから共有された単語やテキストは受信トレイに届き、プレビューできます。",
+    home_feature_vocab_text: "あなたの言語の内蔵辞書。単語を入力する、写真をスキャンする、音声を録音する — 数秒でカードを作れます。助数詞は数字の結びつきごとに練習され、結びつきごとに復習スケジュールが決まります。他のアプリから共有されたテキスト、画像、音声をプレビューできます。",
     home_feature_kanji_title: "漢字",
     home_feature_kanji_text: "学習が進むと隠れる自動ふりがな。筆順に沿った書き取り練習。JLPTレベル別の漢字辞書。",
     home_feature_grammar_title: "文法",

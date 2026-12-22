@@ -3,7 +3,7 @@ title: "Các giới hạn đã biết của Origa"
 slug: /docs/limitations
 locale: vi
 meta_title: "Các giới hạn đã biết của Origa — Ranh giới nói thẳng"
-meta_description: "Origa còn thiếu ở đâu: STT chỉ nhận WAV, OCR chưa chính xác trên chữ trang trí, không có chế độ khách, đồng bộ cần mạng, và các ranh giới hiện tại khác."
+meta_description: "Origa còn thiếu ở đâu: định dạng âm thanh STT (WAV, MP3, M4A, OGG, FLAC; tối đa 200 MB), OCR chưa chính xác trên chữ trang trí, không có chế độ khách, đồng bộ cần mạng, và các ranh giới hiện tại khác."
 target_keywords: ["giới hạn origa", "giới hạn ứng dụng học tiếng nhật", "giới hạn ocr tiếng nhật", "stt tiếng nhật wav mp3 m4a ogg flac"]
 lastmod: 2026-12-22
 status: ready

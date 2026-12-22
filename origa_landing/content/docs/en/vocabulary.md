@@ -38,8 +38,7 @@ There are four ways to create vocabulary cards. The full flow is described in [G
 
 When you add multiple words at once, Origa shows a preview list. You confirm which to keep; duplicates are skipped silently.
 
-
-Text and files shared from other apps land in the inbox and open straight on the word preview.
+Text, images and audio shared from other apps open the word preview right away.
 
 ## Pre-built word sets
 

@@ -38,8 +38,7 @@ Có bốn cách tạo thẻ từ vựng. Toàn bộ luồng nằm trong [Bắt �
 
 Khi bạn thêm nhiều từ cùng lúc, Origa hiện danh sách xem trước. Bạn xác nhận phần giữ lại; bản trùng bị bỏ qua lặng lẽ.
 
-
-Văn bản và tệp được chia sẻ từ ứng dụng khác đến hộp thư đến và mở thẳng bản xem trước từ.
+Văn bản, hình ảnh và âm thanh chia sẻ từ ứng dụng khác mở thẳng bản xem trước từ.
 
 ## Bộ từ soạn sẵn
 
