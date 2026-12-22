@@ -400,8 +400,8 @@ export class FeedbackPage extends BasePage {
     }).toPass({ timeout: 5_000 });
   }
 
-  /** US-1 (uwuwu#1800): the veil is a fully opaque plate — the lesson behind it must not read through. */
-  async expectBackdropOpaque(): Promise<void> {
+  /** uwuwu#2993 (supersedes the opaque plate of uwuwu#1800): the veil is translucent paper — the lesson behind reads through, dimmed. */
+  async expectBackdropTranslucent(): Promise<void> {
     await expect(async () => {
       const probe = await this.page.evaluate(() => {
         const el = document.querySelector(
@@ -413,10 +413,11 @@ export class FeedbackPage extends BasePage {
       });
       expect(probe, "backdrop element present").toBeTruthy();
       expect(probe!.opacity, "backdrop rests at full opacity").toBe("1");
+      const alpha = colorAlpha(probe!.background);
       expect(
-        colorAlpha(probe!.background),
-        `backdrop color is opaque, got ${probe!.background}`,
-      ).toBe(1);
+        alpha > 0.5 && alpha < 1,
+        `backdrop color must be translucent, got ${probe!.background} (alpha ${alpha})`,
+      ).toBe(true);
     }).toPass({ timeout: 5_000 });
   }
 

@@ -186,9 +186,9 @@ Then("плейсхолдер скрывается при фокусе", async ({
   await feedbackPage.expectPlaceholderHidesOnFocus();
 });
 
-Then("вуаль за окном непрозрачна", async ({ page }) => {
+Then("вуаль за окном полупрозрачна", async ({ page }) => {
   const feedbackPage = new FeedbackPage(page);
-  await feedbackPage.expectBackdropOpaque();
+  await feedbackPage.expectBackdropTranslucent();
 });
 
 // The resting border look, captured before the field takes focus — the
