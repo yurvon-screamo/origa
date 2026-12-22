@@ -121,9 +121,6 @@ pub fn PhraseCardView(
             // present on the result side only.
             <div
                 data-testid=move || show_result.get().then_some("quiz-result-body")
-                data-quiz-missed=move || {
-                    phrase_marks().map(|marks| count_mark(&marks, OptionMark::Missed)).unwrap_or(0)
-                }
                 data-quiz-struck=move || {
                     phrase_marks().map(|marks| count_mark(&marks, OptionMark::Wrong)).unwrap_or(0)
                 }

@@ -71,6 +71,41 @@ fn wrong_pick(wrapper: &web_sys::Element, index: usize) -> Option<web_sys::Eleme
         .expect("selector valid")
 }
 
+/// The answer line `index` of the quiz result (the right option), if rendered.
+fn correct_pick(wrapper: &web_sys::Element, index: usize) -> Option<web_sys::Element> {
+    wrapper
+        .query_selector(&format!("[data-testid=\"quiz-correct-pick-{index}\"]"))
+        .expect("selector valid")
+}
+
+/// Whether the «Правильный ответ» label stands in the result body.
+fn answer_is_labelled(wrapper: &web_sys::Element) -> bool {
+    wrapper
+        .query_selector("[data-testid=\"quiz-correct-answer-label\"]")
+        .unwrap()
+        .is_some()
+}
+
+/// The word-quiz answer body names the right option `text` inside
+/// `quiz-result-body`.
+fn assert_answer_body(wrapper: &web_sys::Element, index: usize, text: &str) {
+    let line = correct_pick(wrapper, index)
+        .unwrap_or_else(|| panic!("the answer body names the right option {index}"));
+    let got = line.text_content().unwrap_or_default();
+    assert!(
+        got.contains(text),
+        "the right option text is the answer; got: {got}"
+    );
+    assert!(
+        result_body(wrapper, "").contains(Some(line.as_ref())),
+        "the answer line lives in the result body"
+    );
+    assert!(
+        !line.class_name().contains("quiz-wrong-pick"),
+        "the answer line is not struck"
+    );
+}
+
 /// No verdict strip anywhere in the subtree, on any outcome.
 fn assert_no_feedback_strip(wrapper: &web_sys::Element, page: &str) {
     assert!(
@@ -82,15 +117,15 @@ fn assert_no_feedback_strip(wrapper: &web_sys::Element, page: &str) {
     );
 }
 
-/// The result body marker with its `data-quiz-*` counts.
+/// The result body marker; the multi quiz also carries `data-quiz-missed`.
 fn result_body(wrapper: &web_sys::Element, page: &str) -> web_sys::Element {
     let body = wrapper
         .query_selector("[data-testid=\"quiz-result-body\"]")
         .unwrap()
         .unwrap_or_else(|| panic!("the result body must be marked; got: {page}"));
     assert!(
-        body.has_attribute("data-quiz-missed") && body.has_attribute("data-quiz-struck"),
-        "the result body carries the missed/struck counts; got: {page}"
+        body.has_attribute("data-quiz-struck"),
+        "the result body carries the struck count; got: {page}"
     );
     body
 }
@@ -157,15 +192,24 @@ async fn task2994_single_miss_shows_the_struck_pick_then_the_answer_block() {
         wrong_pick(&wrapper, 1).is_none(),
         "untouched options are not listed"
     );
-    // The answer block follows the struck pick.
-    let expand = wrapper
-        .query_selector("[data-testid=\"quiz-full-card-expand\"]")
-        .unwrap()
-        .expect("the answer block renders on a miss");
+    // The word card has no full-card expand: the answer body is the
+    // right option, named with the «Правильный ответ» label, and it
+    // stands BELOW the struck pick.
+    let body = result_body(&wrapper, &page);
+    assert_answer_body(&wrapper, 0, "たべる");
+    assert!(
+        answer_is_labelled(&wrapper),
+        "a miss names the answer; got: {page}"
+    );
+    assert!(
+        body.contains(Some(pick.as_ref())),
+        "the struck pick lives in the result body"
+    );
+    let answer = correct_pick(&wrapper, 0).unwrap();
     let top = |el: &web_sys::Element| el.get_bounding_client_rect().top();
     assert!(
-        top(&pick) < top(&expand),
-        "the struck pick stands above the answer block"
+        top(&pick) < top(&answer),
+        "the struck pick stands above the answer body"
     );
 }
 
@@ -200,8 +244,12 @@ async fn task2994_single_correct_shows_the_answer_block_only() {
     let page = wrapper.text_content().unwrap_or_default();
     assert_no_feedback_strip(&wrapper, &page);
     assert_no_option_tiles(&wrapper, &page);
-    let body = result_body(&wrapper, &page);
-    assert_eq!(body.get_attribute("data-quiz-struck").as_deref(), Some("0"));
+    result_body(&wrapper, &page);
+    assert_answer_body(&wrapper, 0, "たべる");
+    assert!(
+        !answer_is_labelled(&wrapper),
+        "a correct answer shows the answer body alone, no label; got: {page}"
+    );
     assert!(wrong_pick(&wrapper, 0).is_none());
     assert!(wrong_pick(&wrapper, 2).is_none());
 }
@@ -243,6 +291,11 @@ async fn task2994_single_dont_know_shows_the_answer_block_unstruck() {
             "nothing is struck on «не знаю»; pick {index}"
         );
     }
+    assert_answer_body(&wrapper, 0, "たべる");
+    assert!(
+        answer_is_labelled(&wrapper),
+        "«не знаю» names the answer; got: {page}"
+    );
 }
 
 // uwuwu#2994: the question side keeps plain option buttons and carries

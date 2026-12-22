@@ -305,6 +305,15 @@ preset = "acquaintance-hand"
 feature = "lesson"
 
 [[scenarios]]
+id = "lesson-word-quiz"
+title = "Урок: результат квиза по слову"
+route = "/lesson"
+locale = "ru-RU"
+preset = "due-hard-words"
+feature = "lesson"
+lessonSeed = { seed = 11, expect = { kind = "quiz", withinCards = 55 }, note = "the lesson-review-body hand (seed 11): a word quiz on card 8; the walk answers the word quizzes until the miss, the correct answer and dont-know are framed" }
+
+[[scenarios]]
 id = "lesson-yesno-result"
 title = "Урок: результат да/нет-квиза и разворот карточки"
 route = "/lesson"
@@ -1118,6 +1127,17 @@ route = "/lesson"
 source = "LessonCompleteScreen"
 scenario = "lesson-unification"
 screens = ["lesson-complete"]
+viewports = ["desktop", "mobile"]
+status = "covered"
+feature = "lesson"
+
+[[states]]
+id = "variation:lesson-word-quiz"
+kind = "variation"
+route = "/lesson"
+source = "QuizCorrectPicks"
+scenario = "lesson-word-quiz"
+screens = ["word-quiz-miss", "word-quiz-correct", "word-quiz-dont-know"]
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"

@@ -3,19 +3,21 @@ use std::collections::HashSet;
 
 use super::quiz_result::QuizResult;
 
-/// The result mark of one quiz option, drawn inside the card body once
-/// the answer is submitted: the options grid stays mounted and every
-/// tile carries its mark (uwuwu#2994 — the verdict strip below the card
-/// is gone, the body alone tells the outcome).
+/// The outcome of one quiz option once the answer is submitted
+/// (uwuwu#2994 — the verdict strip below the card is gone). Pure data:
+/// the views draw `Wrong` as a struck line and `Correct` as an answer
+/// line (the latter where the card has no full-card expand); `Missed`
+/// and `Dimmed` are not drawn, `Missed` feeds the `data-quiz-missed`
+/// count.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum OptionMark {
-    /// The right answer — success accent + ✓.
+    /// The right answer, picked or revealed.
     Correct,
-    /// Picked and wrong — error accent + ✕ + strikethrough.
+    /// Picked and wrong — struck through.
     Wrong,
-    /// Right, but not picked (multi quizzes) — ✓ with a dashed border.
+    /// Right, but not picked (multi quizzes) — not drawn, counted.
     Missed,
-    /// Not part of the outcome — dimmed.
+    /// Not part of the outcome — not drawn.
     Dimmed,
 }
 
@@ -25,6 +27,8 @@ pub(crate) fn count_mark(marks: &[OptionMark], mark: OptionMark) -> usize {
 }
 
 /// Marks of a single-choice quiz. `None` until the answer is submitted.
+/// On a miss the right answer is `Correct` and the pick is `Wrong`; on
+/// «не знаю» the right answer alone is `Correct`.
 pub(crate) fn single_marks(
     result: QuizResult,
     options: &[QuizOption],
@@ -65,8 +69,8 @@ fn mark_single_tile(is_correct: bool, is_selected: bool) -> OptionMark {
     }
 }
 
-/// Marks of a multi-choice quiz: picked-correct ✓, missed-correct ✓ with
-/// a dashed border, extra picks struck, the rest dimmed. «Не знаю»
+/// Marks of a multi-choice quiz: picked-correct, missed-correct, extra
+/// picks (struck), the rest. «Не знаю»
 /// reveals every correct option. `None` until the quiz is submitted.
 /// The marks do not depend on the lenient grading flag (#822): that
 /// flag decides the pass/fail of the rating, the body shows the picks.

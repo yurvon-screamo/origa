@@ -20,7 +20,7 @@ use super::quiz_ledger::{OptionMark, count_mark, multi_marks, single_marks};
 use super::quiz_options::QuizOptions;
 use super::quiz_options_multi::QuizOptionsMulti;
 use super::quiz_result::QuizResult;
-use super::quiz_wrong_picks::QuizWrongPicks;
+use super::quiz_wrong_picks::{QuizCorrectPicks, QuizWrongPicks};
 
 #[derive(Clone, Copy, Default, PartialEq)]
 pub enum QuizVariant {
@@ -157,6 +157,9 @@ pub fn QuizCardView(
     });
 
     let is_multi = quiz_card.mode() == QuizMode::Multi;
+    // Mirrors `QuizFullCardExpand`: only kanji and grammar cards carry a
+    // full-card block; a word card's answer is the right option.
+    let card_has_expand = matches!(card, DomainCard::Kanji(_) | DomainCard::Grammar(_));
 
     let quiz_audio_props = Signal::derive(move || {
         Some(forward_header_audio(
@@ -178,9 +181,9 @@ pub fn QuizCardView(
         view! { <LessonCardHeaderAudioButton audio=quiz_audio_props /> }.into_any()
     });
 
-    // The answer is read inside the card body (uwuwu#2994): the
-    // options grid stays mounted in the result state, every tile
-    // carries its mark, there is no verdict strip below the card.
+    // The answer is read inside the card body (uwuwu#2994): the struck
+    // wrong picks, then the answer block; no verdict strip below the
+    // card.
     let result_marks = move || {
         if is_multi {
             multi_marks(
@@ -345,6 +348,17 @@ pub fn QuizCardView(
                         marks=Signal::derive(result_marks)
                         known_kanji=known_kanji
                     />
+                    // The answer body of the single word quiz: its card
+                    // has no full-card expand (only kanji and grammar
+                    // cards do), so the right option is the answer.
+                    <Show when=move || !is_multi && !card_has_expand>
+                        <QuizCorrectPicks
+                            options=options.get_value()
+                            marks=Signal::derive(result_marks)
+                            labelled=Signal::derive(move || quiz_result() != QuizResult::Correct)
+                            known_kanji=known_kanji
+                        />
+                    </Show>
                 </Show>
             </div>
 
