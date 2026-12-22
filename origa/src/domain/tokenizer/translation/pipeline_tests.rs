@@ -449,3 +449,41 @@ fn should_suppress_homonym_translation_for_particle_shi() {
         shi.translation
     );
 }
+// SudachiDict tags the common adverb あいかわらず ("as always") as a proper
+// noun, so the owner ruling for names (uwuwu#2552) rendered this ordinary
+// dictionary word as plain text (uwuwu#2865). The surface is verified as a
+// common word, so it opens a popup carrying its translation.
+#[test]
+fn should_open_popup_for_aikawarazu_mistagged_as_proper_noun() {
+    // Arrange
+    translation_dictionaries_or_skip!();
+    let text = "彼はあいかわらず丈夫だ。";
+
+    // Act
+    let tokens = tokenize_text(text).unwrap();
+    let results = lookup_tokens_translations(&tokens, &NativeLanguage::Russian, text);
+
+    // Assert
+    let word = results
+        .iter()
+        .find(|t| t.surface_form == "あいかわらず")
+        .unwrap_or_else(|| {
+            panic!(
+                "no あいかわらず token in {text:?}; tokens: {:?}",
+                results
+                    .iter()
+                    .map(|t| (t.surface_form.clone(), t.pos.clone()))
+                    .collect::<Vec<_>>()
+            )
+        });
+    assert!(
+        token_has_popup(word),
+        "あいかわらず is an ordinary dictionary word and must open a popup, got plain token: {word:?}"
+    );
+    assert!(
+        word.translation
+            .as_deref()
+            .is_some_and(|t| !t.trim().is_empty()),
+        "あいかわらず popup must carry its translation, got: {word:?}"
+    );
+}
