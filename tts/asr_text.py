@@ -118,18 +118,29 @@ def token_readings(token: str, furigana: dict[str, set[str]]) -> set[str]:
     return readings
 
 
-def matches_any_candidate(want: str, candidates: set[str]) -> bool:
-    return any(want in voicing_variants(kana(candidate)) for candidate in candidates)
+def attested_readings(text: str, furigana: dict[str, set[str]]) -> set[str]:
+    """Readings the dictionary attests for a written form.
+
+    A whole-word entry is authoritative when present; otherwise two-token
+    and per-character lookups are recombined without the gemination
+    insertions, which are matching tolerance, not attested readings.
+    """
+    if text in furigana:
+        return set(furigana[text])
+    return recombined_candidates(text, furigana, include_geminated=False)
 
 
 def matches_reading(
     expected: str, transcript: str, furigana: dict[str, set[str]]
 ) -> bool:
-    """True when the transcript is a written form of the expected kana reading.
+    """True only when the transcript verifies the expected kana reading.
 
-    Whole-word, two-token and per-character dictionary lookups are tried;
-    rendaku (h/b, k/g, s/z, t/d) and gemination are tolerated because the
-    ASR model writes kanji and numerals, not kana readings.
+    A kana transcript must equal the expected reading (rendaku tolerated).
+    A kanji/digit transcript verifies the reading only when every reading
+    attested for that written form is the expected one (modulo rendaku):
+    an ambiguous written form such as `七人` — attested both as
+    `しちにん` and `ななにん` — cannot tell which reading was spoken, so
+    ASR writing `7人` must not credit either reading (uwuwu#2996).
     """
     want = kana(expected)
     text = normalise(transcript)
@@ -137,38 +148,40 @@ def matches_reading(
         return False
     if text == want:
         return True
-    candidates: set[str] = set(furigana.get(text, ()))
-    if text in furigana:
-        # A whole-word entry is the attested reading set for this written
-        # form (uwuwu#2996): per-character recombination invents readings
-        # the dictionary never attests for the word — for `七人` it built
-        # `ななにん` out of `七`×`人` while the whole word is only
-        # `しちにん`, crediting the wrong kana reading either way round.
-        return matches_any_candidate(want, candidates)
-    candidates |= recombined_candidates(text, furigana)
-    return matches_any_candidate(want, candidates)
+    readings = attested_readings(text, furigana)
+    return bool(readings) and all(
+        want in voicing_variants(kana(reading)) for reading in readings
+    )
 
 
-def recombined_candidates(text: str, furigana: dict[str, set[str]]) -> set[str]:
+def recombined_candidates(
+    text: str, furigana: dict[str, set[str]], *, include_geminated: bool = True
+) -> set[str]:
     """Two-token and per-character dictionary readings of a written form."""
     candidates: set[str] = set()
     for split in range(1, len(text)):
         for left in token_readings(text[:split], furigana):
             for right in token_readings(text[split:], furigana):
                 candidates.add(left + right)
-                candidates.add(left + "っ" + right)
+                if include_geminated:
+                    candidates.add(left + "っ" + right)
+    candidates |= per_char_candidates(text, furigana)
+    return candidates
+
+
+def per_char_candidates(text: str, furigana: dict[str, set[str]]) -> set[str]:
+    """Per-character dictionary readings; empty when any char is unknown."""
     per_char: list[set[str]] = []
     for char in text:
         readings = token_readings(char, furigana)
         if not readings:
-            per_char = []
-            break
+            return set()
         per_char.append(readings)
-    if per_char:
-        acc = {""}
-        for readings in per_char:
-            acc = {a + b for a in acc for b in readings}
-            if len(acc) > MAX_CANDIDATES:
-                break
-        candidates |= acc
-    return candidates
+    if not per_char:
+        return set()
+    acc = {""}
+    for readings in per_char:
+        acc = {a + b for a in acc for b in readings}
+        if len(acc) > MAX_CANDIDATES:
+            break
+    return acc
