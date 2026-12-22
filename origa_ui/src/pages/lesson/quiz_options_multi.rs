@@ -4,9 +4,8 @@ use origa::domain::QuizOption;
 use std::collections::HashSet;
 
 /// The toggle grid of a multi-choice quiz. Rendered on the question
-/// side only — after submission the grid is replaced by the answer
-/// ledger strip below the card (direction B, task 3SekkMiYYW), so the
-/// per-tile result states never render.
+/// side only — after submission the grid gives way to the result body
+/// (`QuizWrongPicks` + the answer block, uwuwu#2994).
 #[component]
 pub fn QuizOptionsMulti(
     options: Vec<QuizOption>,

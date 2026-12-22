@@ -31,6 +31,7 @@
 - Урок: обратная сторона карточки (Reversed) (экран /lesson) — card-reversed-front, card-reversed-answer; размеры: desktop, mobile.
 - Урок: мутированное слово по правилу (GrammarMutated) (экран /lesson) — grammar-mutated-front, grammar-mutated-answer; размеры: desktop, mobile.
 - Урок: квиз по грамматике (GrammarQuiz) (экран /lesson) — grammar-quiz-question, grammar-quiz-answer; размеры: desktop, mobile.
+- Урок: результат квиза по слову (экран /lesson) — word-quiz-miss, word-quiz-correct, word-quiz-dont-know; размеры: desktop, mobile.
 - Пустое состояние урока (экран /lesson) — lesson-empty; размеры: desktop, mobile.
 
 ## Что может сделать пользователь
@@ -50,6 +51,7 @@
 - Урок: карта-пример — открыть экран /lesson.
 - Урок: мутированное слово по правилу (GrammarMutated) — зайти в раздел /lesson.
 - Урок: квиз по грамматике (GrammarQuiz) — перейти к экрану /lesson.
+- Урок: результат квиза по слову — открыть экран /lesson.
 - Урок: фраза на слух — открыть экран /lesson.
 - Урок: квиз с несколькими ответами — зайти в раздел /lesson.
 - Урок: квиз чтений кандзи — перейти к экрану /lesson.
@@ -94,6 +96,7 @@
 | variation-lesson-card-reversed | /lesson | covered |
 | variation-lesson-card-grammar-mutated | /lesson | covered |
 | variation-lesson-grammar-quiz | /lesson | covered |
+| variation-lesson-word-quiz | /lesson | covered |
 | surface-lesson-empty | /lesson | covered |
 
 Кадры лежат в папке `screenshots/` рядом с этим файлом; полный список состояний и сценариев — в `end2end/documentation/inventory.toml`.

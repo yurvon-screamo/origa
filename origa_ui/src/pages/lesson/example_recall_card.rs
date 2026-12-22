@@ -2,8 +2,12 @@
 //! sentence using the word — no translation; Space (or the button)
 //! reveals the translation FIRST, and only then the learner rates
 //! understood / didn't understand (the answer is visible before the
-//! self-assessment, same order as every other card). The rating never
-//! touches FSRS: advancing uses a rating-free lesson-state transition.
+//! self-assessment, same order as every other card). The answer rates
+//! the sentence's OWN example card through `on_example_answer` (uwuwu#2992:
+//! the buttons and the 1/2 keys share that callback, which advances after
+//! the rating lands) — the word owner's FSRS schedule is never touched.
+//! Only the load-failed fallback advances rating-free: there is no
+//! sentence to rate.
 //!
 //! Visual etalon: the phrase card — the QUESTION side shows plain
 //! furigana (reading only, like every question side); the ANSWER side
@@ -39,6 +43,8 @@ pub fn ExampleRecallCard(
     show_answer: Signal<bool>,
     on_show_answer: Callback<()>,
     on_advance: Callback<()>,
+    on_example_answer: Callback<bool>,
+    #[prop(optional, into)] disabled: Signal<bool>,
 ) -> impl IntoView {
     let i18n = use_i18n();
 
@@ -272,8 +278,10 @@ pub fn ExampleRecallCard(
 
         // Binary self-assessment BELOW the card — the RatingButtons
         // etalon: «didn't understand [1]» (default) on the left,
-        // «understood [2]» (olive) on the right. Each choice advances
-        // rating-free immediately.
+        // «understood [2]» (olive) on the right. Each choice rates the
+        // example through `on_example_answer` (the same callback the
+        // 1/2 keys fire, uwuwu#2992); that callback advances the lesson
+        // after the rating lands — the buttons never advance directly.
         {move || {
             if load_failed.get() {
                 return view! {
@@ -298,7 +306,8 @@ pub fn ExampleRecallCard(
                 >
                     <Button
                         variant=Signal::derive(|| ButtonVariant::Default)
-                        on_click=Callback::new(move |_| on_advance.run(()))
+                        on_click=Callback::new(move |_| on_example_answer.run(false))
+                        disabled=disabled
                         test_id=Signal::derive(|| "lesson-example-not-understood".to_string())
                     >
                         {t!(i18n, lesson.example_recall_not_understood)}
@@ -306,7 +315,8 @@ pub fn ExampleRecallCard(
                     </Button>
                     <Button
                         variant=Signal::derive(|| ButtonVariant::Olive)
-                        on_click=Callback::new(move |_| on_advance.run(()))
+                        on_click=Callback::new(move |_| on_example_answer.run(true))
+                        disabled=disabled
                         test_id=Signal::derive(|| "lesson-example-understood".to_string())
                     >
                         {t!(i18n, lesson.example_recall_understood)}

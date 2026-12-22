@@ -1,5 +1,7 @@
 use crate::i18n::*;
-use crate::ui_components::{AudioPlayer, Text, TextSize, TranslatorText, TypographyVariant};
+use crate::ui_components::{
+    AudioPlayer, MarkdownText, MarkdownVariant, Text, TextSize, TranslatorText, TypographyVariant,
+};
 use leptos::prelude::*;
 use origa::domain::QuizOption;
 use std::collections::HashSet;
@@ -9,10 +11,10 @@ use super::dont_know_button::DontKnowButton;
 use super::lesson_card_header::LessonCardTagsQuiz;
 use super::lesson_card_shell::LessonCardShell;
 use super::next_card_button::NextCardButton;
-use super::quiz_feedback_strip::QuizFeedbackStrip;
-use super::quiz_ledger::{single_ledger_rows, single_verdict};
+use super::quiz_ledger::{OptionMark, count_mark, single_marks};
 use super::quiz_options::QuizOptions;
 use super::quiz_result::QuizResult;
+use super::quiz_wrong_picks::QuizWrongPicks;
 
 #[component]
 pub fn PhraseCardView(
@@ -60,23 +62,8 @@ pub fn PhraseCardView(
         .into_any()
     });
 
-    // Feedback strip below the card (direction B, task 3SekkMiYYW).
-    let feedback_row: ChildrenFn = std::sync::Arc::new(move || {
-        view! {
-            <Show when=move || show_result.get()>
-                {move || {
-                    let result = quiz_result();
-                    let verdict = single_verdict(result)?;
-                    let rows =
-                        single_ledger_rows(result, &options_stored.get_value(), selected_option);
-                    Some(view! {
-                        <QuizFeedbackStrip verdict count=None rows known_kanji />
-                    })
-                }}
-            </Show>
-        }
-        .into_any()
-    });
+    let phrase_marks =
+        move || single_marks(quiz_result(), &options_stored.get_value(), selected_option);
 
     // Action footer: «не знаю» on the question side, «далее» on the
     // result side.
@@ -100,7 +87,6 @@ pub fn PhraseCardView(
     view! {
         <LessonCardShell
             tags=tags_row
-            feedback=feedback_row
             footer=footer_row
             test_id="lesson-card-root"
         >
@@ -129,25 +115,61 @@ pub fn PhraseCardView(
                 />
             </Show>
 
-            // The heard phrase is the answer-side card content — it
-            // stays in the card, above the ledger. The translation is
-            // shown once by the ledger's correct-answer row (uwuwu#2251);
-            // a separate in-card translation block duplicated it.
-            <Show when=move || show_result.get()>
-                {move || match phrase_text_stored.get_value() {
-                    Some(text) => {
-                        let sentences = crate::utils::text_format::split_japanese_sentences(&text);
-                        view! {
-                            <div class="mt-4 p-3 bg-[var(--bg-secondary)] text-center flex flex-col gap-1">
-                                {sentences.into_iter().map(|s| view! {
-                                    <div><TranslatorText text=s /></div>
-                                }).collect::<Vec<_>>()}
-                            </div>
-                        }.into_any()
-                    },
-                    None => view! { <div/> }.into_any(),
-                }}
-            </Show>
+            // Result body (uwuwu#2994, owner's rule): the struck wrong
+            // pick first, then the answer block — the heard phrase and
+            // the translation of the right option. `quiz-result-body` is
+            // present on the result side only.
+            <div
+                data-testid=move || show_result.get().then_some("quiz-result-body")
+                data-quiz-struck=move || {
+                    phrase_marks().map(|marks| count_mark(&marks, OptionMark::Wrong)).unwrap_or(0)
+                }
+                class="quiz-result-body flex flex-col"
+            >
+                <Show when=move || show_result.get()>
+                    <QuizWrongPicks
+                        options=options_stored.get_value()
+                        marks=Signal::derive(phrase_marks)
+                        known_kanji=known_kanji
+                    />
+                </Show>
+                <Show when=move || show_result.get()>
+                    {move || match phrase_text_stored.get_value() {
+                        Some(text) => {
+                            let sentences = crate::utils::text_format::split_japanese_sentences(&text);
+                            let translation = options_stored
+                                .get_value()
+                                .into_iter()
+                                .find(|o| o.is_correct())
+                                .map(|o| o.text().to_string())
+                                .unwrap_or_default();
+                            view! {
+                                // The sentence box keeps `flex flex-col gap-1`
+                                // alone in the card: the phrase-listen
+                                // scenario reads the base text by that class.
+                                <div class="mt-4 p-3 bg-[var(--bg-secondary)] text-center flex flex-col">
+                                    <div class="flex flex-col gap-1">
+                                        {sentences.into_iter().map(|s| view! {
+                                            <div><TranslatorText text=s /></div>
+                                        }).collect::<Vec<_>>()}
+                                    </div>
+                                    <div data-testid="phrase-translation" class="mt-2">
+                                        <Text size=TextSize::Default>
+                                            <MarkdownText
+                                                content=Signal::derive(move || translation.clone())
+                                                variant=MarkdownVariant::Default
+                                                known_kanji=known_kanji.get()
+                                                glue_punctuation=true
+                                            />
+                                        </Text>
+                                    </div>
+                                </div>
+                            }.into_any()
+                        },
+                        None => view! { <div/> }.into_any(),
+                    }}
+                </Show>
+            </div>
         </LessonCardShell>
     }
 }

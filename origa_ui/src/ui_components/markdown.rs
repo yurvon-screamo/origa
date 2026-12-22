@@ -4,6 +4,8 @@ use ammonia::clean;
 use ego_tree::NodeRef;
 use leptos::prelude::*;
 use origa::domain::{furiganize_text, furiganize_text_precomputed};
+
+use crate::store::auth_store::AuthStore;
 use pulldown_cmark::{Options, Parser, html};
 use scraper::{Html, Node};
 
@@ -241,9 +243,18 @@ pub fn MarkdownText(
     #[prop(optional, default = false)] glue_punctuation: bool,
     #[prop(optional, into)] test_id: Signal<String>,
 ) -> impl IntoView {
+    let auth: Option<AuthStore> = use_context::<AuthStore>();
     let html_content = Memo::new(move |_| {
         let rendered = render_markdown(&content.get());
         let rendered = if furigana {
+            // Both furigana sources install after the page may have mounted
+            // (the tokenizer warms in the background, the grammar precompute
+            // view is spawned): read their readiness so the block re-renders
+            // when either arrives (uwuwu#3016).
+            if let Some(store) = auth.clone() {
+                let _ = store.is_dictionary_loaded.get();
+                let _ = store.is_grammar_precompute_installed.get();
+            }
             add_furigana_to_html(&rendered, &known_kanji)
         } else {
             rendered

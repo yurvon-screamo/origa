@@ -22,8 +22,7 @@ use super::lesson_card_question::LessonCardQuestion;
 use super::lesson_progress::LessonProgress;
 use super::next_card_button::NextCardButton;
 use super::phrase_card::PhraseCardView;
-use super::quiz_feedback_strip::QuizFeedbackStrip;
-use super::quiz_ledger::{LedgerRow, LedgerRowKind, LedgerVerdict};
+use super::quiz_card::{QuizCardView, QuizVariant};
 use super::quiz_options::QuizOptions;
 use super::quiz_options_multi::QuizOptionsMulti;
 use super::yesno_card_view::YesNoCardView;
@@ -54,41 +53,6 @@ fn test_coin_randomizer() -> std::sync::Arc<std::sync::Mutex<origa::domain::Less
 // uwuwu#2251: answer-screen defects (audit uwuwu#2247)
 // ═══════════════════════════════════════════════════════════════════════
 
-/// Count elements in the subtree whose computed left border is the 4px
-/// accent. Structural 1px borders (row tag, dashed missed-mark) are
-/// excluded by construction (uwuwu#2251, review C1).
-fn accent_border_count(root: &web_sys::Element) -> usize {
-    let mut count = if computed_border_left_width(root) == "4px" {
-        1
-    } else {
-        0
-    };
-    if let Ok(all) = root.query_selector_all("*") {
-        for i in 0..all.length() {
-            let Some(el) = all
-                .get(i)
-                .and_then(|n| n.dyn_into::<web_sys::Element>().ok())
-            else {
-                continue;
-            };
-            if computed_border_left_width(&el) == "4px" {
-                count += 1;
-            }
-        }
-    }
-    count
-}
-
-fn computed_border_left_width(element: &web_sys::Element) -> String {
-    web_sys::window()
-        .expect("window in browser test")
-        .get_computed_style(element)
-        .expect("computed style resolves")
-        .expect("style exists")
-        .get_property_value("border-left-width")
-        .unwrap_or_default()
-}
-
 fn normalized_text(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -100,101 +64,354 @@ fn count_occurrences(haystack: &str, needle: &str) -> usize {
     haystack.match_indices(needle).count()
 }
 
-// Slice 1: only the strip root keeps the verdict-colored 4px border;
-// ledger rows lose their per-row accent (all row kinds — single, multi,
-// yes/no, phrase). The single incorrect outcome is the audit frame.
-#[wasm_bindgen_test]
-async fn task2251_strip_single_incorrect_has_one_accent_border() {
-    // The accent is a CSS var — inject the real stylesheet so computed
-    // border widths resolve like in the shipped app.
-    inject_lesson_stylesheet();
-    let wrapper = create_wrapper();
-    mount_with_i18n(&wrapper, || {
-        view! {
-            <QuizFeedbackStrip
-                verdict=LedgerVerdict::Incorrect
-                rows=vec![
-                    LedgerRow {
-                        text: "のむ".to_string(),
-                        tag: Some("ON".to_string()),
-                        kind: LedgerRowKind::YourAnswerWrong,
-                    },
-                    LedgerRow {
-                        text: "たべる".to_string(),
-                        tag: None,
-                        kind: LedgerRowKind::CorrectAnswer,
-                    },
-                ]
-                known_kanji=Signal::derive(HashSet::new)
-            />
-        }
-        .into_any()
-    });
-    tick().await;
+/// The struck wrong pick `index` of the quiz result, if rendered.
+fn wrong_pick(wrapper: &web_sys::Element, index: usize) -> Option<web_sys::Element> {
+    wrapper
+        .query_selector(&format!("[data-testid=\"quiz-wrong-pick-{index}\"]"))
+        .expect("selector valid")
+}
 
-    let strip = wrapper
-        .query_selector("[data-testid=\"quiz-feedback-strip\"]")
-        .ok()
-        .flatten()
-        .expect("strip must render");
-    assert_eq!(
-        accent_border_count(&strip),
-        1,
-        "exactly one 4px accent border in the strip subtree (the root); got text: {}",
-        strip.text_content().unwrap_or_default()
+/// The answer line `index` of the quiz result (the right option), if rendered.
+fn correct_pick(wrapper: &web_sys::Element, index: usize) -> Option<web_sys::Element> {
+    wrapper
+        .query_selector(&format!("[data-testid=\"quiz-correct-pick-{index}\"]"))
+        .expect("selector valid")
+}
+
+/// Whether the «Правильный ответ» label stands in the result body.
+fn answer_is_labelled(wrapper: &web_sys::Element) -> bool {
+    wrapper
+        .query_selector("[data-testid=\"quiz-correct-answer-label\"]")
+        .unwrap()
+        .is_some()
+}
+
+/// The word-quiz answer body names the right option `text` inside
+/// `quiz-result-body`.
+fn assert_answer_body(wrapper: &web_sys::Element, index: usize, text: &str) {
+    let line = correct_pick(wrapper, index)
+        .unwrap_or_else(|| panic!("the answer body names the right option {index}"));
+    let got = line.text_content().unwrap_or_default();
+    assert!(
+        got.contains(text),
+        "the right option text is the answer; got: {got}"
     );
-    assert_eq!(
-        computed_border_left_width(&strip),
-        "4px",
-        "the strip root itself keeps the verdict border"
+    assert!(
+        result_body(wrapper, "").contains(Some(line.as_ref())),
+        "the answer line lives in the result body"
+    );
+    assert!(
+        !line.class_name().contains("quiz-wrong-pick"),
+        "the answer line is not struck"
     );
 }
 
-// Slice 1, multi-quiz scope (review C2): selected-correct, missed
-// (dashed + tag) and extra-selected rows — still exactly one accent.
+/// No verdict strip anywhere in the subtree, on any outcome.
+fn assert_no_feedback_strip(wrapper: &web_sys::Element, page: &str) {
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"quiz-feedback-strip\"]")
+            .unwrap()
+            .is_none(),
+        "the verdict strip is gone from every lesson outcome; got: {page}"
+    );
+}
+
+/// The result body marker; the multi quiz also carries `data-quiz-missed`.
+fn result_body(wrapper: &web_sys::Element, page: &str) -> web_sys::Element {
+    let body = wrapper
+        .query_selector("[data-testid=\"quiz-result-body\"]")
+        .unwrap()
+        .unwrap_or_else(|| panic!("the result body must be marked; got: {page}"));
+    assert!(
+        body.has_attribute("data-quiz-struck"),
+        "the result body carries the struck count; got: {page}"
+    );
+    body
+}
+
+/// No option tile of any kind survives the answer.
+fn assert_no_option_tiles(wrapper: &web_sys::Element, page: &str) {
+    for selector in [
+        "[data-testid^=\"quiz-option-\"]",
+        "[data-testid^=\"quiz-option-result-\"]",
+    ] {
+        assert!(
+            wrapper.query_selector(selector).unwrap().is_none(),
+            "the options grid gives way to the result body ({selector}); got: {page}"
+        );
+    }
+}
+
+// uwuwu#2994 (owner's rule): a miss shows the struck wrong pick as
+// plain text, then the answer block — no tile, no strip.
 #[wasm_bindgen_test]
-async fn task2251_strip_multi_rows_have_one_accent_border() {
-    inject_lesson_stylesheet();
+async fn task2994_single_miss_shows_the_struck_pick_then_the_answer_block() {
     let wrapper = create_wrapper();
-    mount_with_i18n(&wrapper, || {
+    mount_with_i18n(&wrapper, move || {
         view! {
-            <QuizFeedbackStrip
-                verdict=LedgerVerdict::Errors
-                count=Some((1, 2))
-                rows=vec![
-                    LedgerRow {
-                        text: "シツ".to_string(),
-                        tag: Some("ON".to_string()),
-                        kind: LedgerRowKind::SelectedCorrect,
-                    },
-                    LedgerRow {
-                        text: "むろ".to_string(),
-                        tag: Some("KUN".to_string()),
-                        kind: LedgerRowKind::Missed,
-                    },
-                    LedgerRow {
-                        text: "ギュウ".to_string(),
-                        tag: None,
-                        kind: LedgerRowKind::ExtraSelected,
-                    },
-                ]
+            <QuizCardView
+                quiz_card=single_quiz_fixture_miss()
+                show_result=Signal::from(true)
+                selected_option=Some(2)
+                on_select_option=Callback::new(|_: usize| ())
+                on_dont_know=Callback::new(|_: ()| ())
+                dont_know_selected=Signal::from(false)
+                native_language=origa::domain::NativeLanguage::Russian
                 known_kanji=Signal::derive(HashSet::new)
+                quiz_variant=QuizVariant::Reading
+                selected_options=Signal::from(HashSet::new())
+                multi_submitted=Signal::from(false)
+                multi_result=None
+                on_toggle=Callback::new(|_: usize| ())
+                on_submit=Callback::new(|_: ()| ())
             />
         }
         .into_any()
     });
     tick().await;
 
-    let strip = wrapper
-        .query_selector("[data-testid=\"quiz-feedback-strip\"]")
-        .ok()
-        .flatten()
-        .expect("strip must render");
-    assert_eq!(
-        accent_border_count(&strip),
-        1,
-        "multi rows must not add accent borders; got text: {}",
-        strip.text_content().unwrap_or_default()
+    let page = wrapper.text_content().unwrap_or_default();
+    assert_no_feedback_strip(&wrapper, &page);
+    assert_no_option_tiles(&wrapper, &page);
+    let body = result_body(&wrapper, &page);
+    assert_eq!(body.get_attribute("data-quiz-struck").as_deref(), Some("1"));
+    assert_eq!(body.get_attribute("data-quiz-missed").as_deref(), Some("0"));
+    let pick = wrong_pick(&wrapper, 2).expect("the wrong pick is struck as plain text");
+    assert!(
+        pick.class_name().contains("quiz-wrong-pick"),
+        "got: {}",
+        pick.class_name()
+    );
+    assert_eq!(pick.text_content().unwrap_or_default().trim(), "いく");
+    assert!(
+        wrong_pick(&wrapper, 0).is_none(),
+        "the right answer is not struck"
+    );
+    assert!(
+        wrong_pick(&wrapper, 1).is_none(),
+        "untouched options are not listed"
+    );
+    // The word card has no full-card expand: the answer body is the
+    // right option, named with the «Правильный ответ» label, and it
+    // stands BELOW the struck pick.
+    let body = result_body(&wrapper, &page);
+    assert_answer_body(&wrapper, 0, "たべる");
+    assert!(
+        answer_is_labelled(&wrapper),
+        "a miss names the answer; got: {page}"
+    );
+    assert!(
+        body.contains(Some(pick.as_ref())),
+        "the struck pick lives in the result body"
+    );
+    let answer = correct_pick(&wrapper, 0).unwrap();
+    let top = |el: &web_sys::Element| el.get_bounding_client_rect().top();
+    assert!(
+        top(&pick) < top(&answer),
+        "the struck pick stands above the answer body"
+    );
+}
+
+// uwuwu#2994 (owner's rule): a correct answer shows the answer block
+// alone — no pick, no strike, no strip.
+#[wasm_bindgen_test]
+async fn task2994_single_correct_shows_the_answer_block_only() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, move || {
+        view! {
+            <QuizCardView
+                quiz_card=single_quiz_fixture_miss()
+                show_result=Signal::from(true)
+                selected_option=Some(0)
+                on_select_option=Callback::new(|_: usize| ())
+                on_dont_know=Callback::new(|_: ()| ())
+                dont_know_selected=Signal::from(false)
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+                quiz_variant=QuizVariant::Reading
+                selected_options=Signal::from(HashSet::new())
+                multi_submitted=Signal::from(false)
+                multi_result=None
+                on_toggle=Callback::new(|_: usize| ())
+                on_submit=Callback::new(|_: ()| ())
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let page = wrapper.text_content().unwrap_or_default();
+    assert_no_feedback_strip(&wrapper, &page);
+    assert_no_option_tiles(&wrapper, &page);
+    result_body(&wrapper, &page);
+    assert_answer_body(&wrapper, 0, "たべる");
+    assert!(
+        !answer_is_labelled(&wrapper),
+        "a correct answer shows the answer body alone, no label; got: {page}"
+    );
+    assert!(wrong_pick(&wrapper, 0).is_none());
+    assert!(wrong_pick(&wrapper, 2).is_none());
+}
+
+// uwuwu#2994: «не знаю» shows the answer block alone — nothing is struck.
+#[wasm_bindgen_test]
+async fn task2994_single_dont_know_shows_the_answer_block_unstruck() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, move || {
+        view! {
+            <QuizCardView
+                quiz_card=single_quiz_fixture_miss()
+                show_result=Signal::from(true)
+                selected_option=None
+                on_select_option=Callback::new(|_: usize| ())
+                on_dont_know=Callback::new(|_: ()| ())
+                dont_know_selected=Signal::from(true)
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+                quiz_variant=QuizVariant::Reading
+                selected_options=Signal::from(HashSet::new())
+                multi_submitted=Signal::from(false)
+                multi_result=None
+                on_toggle=Callback::new(|_: usize| ())
+                on_submit=Callback::new(|_: ()| ())
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let page = wrapper.text_content().unwrap_or_default();
+    assert_no_feedback_strip(&wrapper, &page);
+    assert_no_option_tiles(&wrapper, &page);
+    result_body(&wrapper, &page);
+    for index in 0..3 {
+        assert!(
+            wrong_pick(&wrapper, index).is_none(),
+            "nothing is struck on «не знаю»; pick {index}"
+        );
+    }
+    assert_answer_body(&wrapper, 0, "たべる");
+    assert!(
+        answer_is_labelled(&wrapper),
+        "«не знаю» names the answer; got: {page}"
+    );
+}
+
+// uwuwu#2994: the question side keeps plain option buttons and carries
+// no result marker.
+#[wasm_bindgen_test]
+async fn task2994_question_side_has_no_result_marker() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, move || {
+        view! {
+            <QuizCardView
+                quiz_card=single_quiz_fixture_miss()
+                show_result=Signal::from(false)
+                selected_option=None
+                on_select_option=Callback::new(|_: usize| ())
+                on_dont_know=Callback::new(|_: ()| ())
+                dont_know_selected=Signal::from(false)
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+                quiz_variant=QuizVariant::Reading
+                selected_options=Signal::from(HashSet::new())
+                multi_submitted=Signal::from(false)
+                multi_result=None
+                on_toggle=Callback::new(|_: usize| ())
+                on_submit=Callback::new(|_: ()| ())
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let page = wrapper.text_content().unwrap_or_default();
+    assert_no_feedback_strip(&wrapper, &page);
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"quiz-result-body\"]")
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"quiz-option-0\"]")
+            .unwrap()
+            .is_some()
+    );
+}
+
+/// A single-choice reading quiz: option 0 is the right answer.
+fn single_quiz_fixture_miss() -> origa::domain::QuizCard {
+    use origa::domain::{QuizCard, QuizMode};
+    QuizCard::new(
+        vocab_card_fixture("食べる"),
+        vec![
+            origa::domain::QuizOption::new("たべる".to_string(), true, None),
+            origa::domain::QuizOption::new("のむ".to_string(), false, None),
+            origa::domain::QuizOption::new("いく".to_string(), false, None),
+        ],
+        QuizMode::Single,
+    )
+}
+
+// uwuwu#2994 (owner's rule) on the listening quiz: a miss shows the
+// struck wrong translation as plain text above the answer block, and the
+// block names the translation of the right option (`phrase-translation`).
+#[wasm_bindgen_test]
+async fn task2994_phrase_miss_shows_struck_pick_then_the_translation() {
+    const RIGHT: &str = "Этим летом — море!";
+    const WRONG: &str = "Зимой — лыжи.";
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, move || {
+        view! {
+            <PhraseCardView
+                card_type=super::card_type::CardType::Phrase
+                audio_file="test.opus".to_string()
+                options=vec![
+                    origa::domain::QuizOption::new(RIGHT.to_string(), true, None),
+                    origa::domain::QuizOption::new(WRONG.to_string(), false, None),
+                ]
+                show_result=Signal::from(true)
+                selected_option=Some(1)
+                on_select_option=Callback::new(|_: usize| ())
+                on_dont_know=Callback::new(|()| ())
+                dont_know_selected=false
+                phrase_text=Some("今年の夏は！海！".to_string())
+                known_kanji=Signal::derive(HashSet::new)
+                waiting_for_next=Signal::from(false)
+                on_next_card=Callback::new(|()| ())
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let page = wrapper.text_content().unwrap_or_default();
+    assert_no_feedback_strip(&wrapper, &page);
+    assert_no_option_tiles(&wrapper, &page);
+    result_body(&wrapper, &page);
+    let pick = wrong_pick(&wrapper, 1).expect("the wrong pick is struck");
+    assert!(
+        pick.text_content().unwrap_or_default().contains(WRONG),
+        "got: {page}"
+    );
+    let translation = wrapper
+        .query_selector("[data-testid=\"phrase-translation\"]")
+        .unwrap()
+        .expect("the answer block names the translation of the right option");
+    assert!(
+        translation
+            .text_content()
+            .unwrap_or_default()
+            .contains(RIGHT),
+        "got: {page}"
+    );
+    let top = |el: &web_sys::Element| el.get_bounding_client_rect().top();
+    assert!(
+        top(&pick) < top(&translation),
+        "the struck pick stands above the answer block"
     );
 }
 
@@ -1664,16 +1881,9 @@ async fn quiz_options_click_selects_index() {
     assert_eq!(selected.get(), Some(1), "click must select index 1");
 }
 
-// Direction B (task 3SekkMiYYW): the options grid renders on the
-// QUESTION side only — after an answer the ledger strip below the card
-// replaces the per-tile marks entirely. The old per-tile result marks
-// (quiz-option-correct/wrong/anima-shake) are gone with it; the
-// QuizFeedbackStrip tests below cover the post-answer presentation.
-// The «grid locked while the result is shown» guard moved UP a level
-// (direction B, task 3SekkMiYYW): quiz_card.rs unmounts the grid for the
-// result side (`Show when=!show_result`), so a result-state QuizOptions
-// never exists to lock. The ledger strip below the card is the
-// result-side presentation — covered by the QuizFeedbackStrip tests.
+// uwuwu#2994: after the answer the grid gives way to the result body
+// (`QuizWrongPicks` + the answer block) — covered by the task2994_*
+// tests. The question side is the only state of this component.
 // ═══════════════════════════════════════════════════════════════════════
 // QuizOptionsMulti
 // ═══════════════════════════════════════════════════════════════════════
@@ -2133,16 +2343,16 @@ async fn yesno_card_view_correct_answer_still_shows_the_answer() {
     );
 }
 
-// Direction B (task 3SekkMiYYW): the in-card «Correct answer: Да/Нет»
-// line is gone — the ledger strip's «Правильный ответ» row reveals the
-// truth on a miss. Locale note: `mount_with_i18n` provides the context
-// without an explicit locale, so the default from build.rs
-// (`Config::new("en")`) applies — assert against the en string
+// uwuwu#2994: a correct yes/no answer marks the claim ✓ in the body —
+// no strip, no correct-answer line (the pick is trivially memorable).
+// Locale note: `mount_with_i18n` provides the context without an
+// explicit locale, so the default from build.rs (`Config::new("en")`)
+// applies — assert against the en string
 // (locales/en.json "ledger_row_correct_answer").
 #[wasm_bindgen_test]
-async fn yesno_card_view_correct_hides_correct_answer_line() {
+async fn yesno_card_view_correct_marks_the_claim_with_no_strip_or_answer_line() {
     let wrapper = create_wrapper();
-    mount_with_i18n(&wrapper, || {
+    mount_with_i18n(&wrapper, move || {
         view! {
             <YesNoCardView
                 yesno_card=yesno_fixture(true)
@@ -2160,9 +2370,59 @@ async fn yesno_card_view_correct_hides_correct_answer_line() {
     tick().await;
 
     let page = wrapper.text_content().unwrap_or_default();
+    assert_no_feedback_strip(&wrapper, &page);
     assert!(
-        !page.contains("Correct answer"),
-        "a correct answer must show only the verdict; got: {page}"
+        wrapper
+            .query_selector("[data-testid=\"quiz-result-body\"]")
+            .unwrap()
+            .is_some(),
+        "the result body marker exists on a correct answer too; got: {page}"
+    );
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"yesno-correct-answer\"]")
+            .unwrap()
+            .is_none(),
+        "a correct answer must not name the right Да/Нет; got: {page}"
+    );
+    let mark = wrapper
+        .query_selector("[data-testid=\"yesno-truth-mark\"]")
+        .unwrap()
+        .expect("the truth mark renders on the result");
+    assert_eq!(mark.text_content().unwrap_or_default().trim(), "✓");
+}
+
+// uwuwu#2994: «не знаю» names the right Да/Нет in the card body; the
+// strip is gone.
+#[wasm_bindgen_test]
+async fn yesno_card_view_dont_know_names_the_answer_in_the_body() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, move || {
+        view! {
+            <YesNoCardView
+                yesno_card=yesno_fixture(true)
+                show_result=Signal::from(true)
+                selected_answer=None
+                on_answer=Callback::new(|_: bool| {})
+                on_dont_know=Callback::new(|()| {})
+                dont_know_selected=Signal::from(true)
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let page = wrapper.text_content().unwrap_or_default();
+    assert_no_feedback_strip(&wrapper, &page);
+    let line = wrapper
+        .query_selector("[data-testid=\"yesno-correct-answer\"]")
+        .unwrap()
+        .expect("a don't-know answer must name the right Да/Нет");
+    assert!(
+        line.text_content().unwrap_or_default().contains("Yes"),
+        "the line names the right answer; got: {page}"
     );
 }
 
@@ -2455,89 +2715,16 @@ async fn yesno_card_view_incorrect_shows_correct_answer_line() {
     });
     tick().await;
 
-    let strip = wrapper
-        .query_selector("[data-testid=\"quiz-feedback-strip\"]")
-        .ok()
-        .flatten()
-        .expect("an incorrect answer must render the feedback strip");
-    let text = strip.text_content().unwrap_or_default();
+    // uwuwu#2994: the right Да/Нет is named in the card body, no strip.
+    let page = wrapper.text_content().unwrap_or_default();
+    assert_no_feedback_strip(&wrapper, &page);
+    let line = wrapper
+        .query_selector("[data-testid=\"yesno-correct-answer\"]")
+        .unwrap()
+        .expect("an incorrect answer must name the right Да/Нет in the body");
     assert!(
-        text.contains("Yes"),
-        "an incorrect answer must reveal the correct Да/Нет row; got: {text}"
-    );
-    assert!(
-        !text.contains("Your answer"),
-        "the learner's own pick must not be echoed in the ledger; got: {text}"
-    );
-}
-
-// Owner request: a correct yes/no answer shows the verdict alone — the
-// «Нет [✓ Ваш ответ]» echo told the user nothing they didn't remember.
-#[wasm_bindgen_test]
-async fn yesno_card_view_correct_shows_no_answer_rows() {
-    let wrapper = create_wrapper();
-    mount_with_i18n(&wrapper, || {
-        view! {
-            <YesNoCardView
-                yesno_card=yesno_fixture(true)
-                show_result=Signal::from(true)
-                selected_answer=Some(true)
-                on_answer=Callback::new(|_: bool| {})
-                on_dont_know=Callback::new(|()| {})
-                dont_know_selected=Signal::from(false)
-                native_language=origa::domain::NativeLanguage::Russian
-                known_kanji=Signal::derive(HashSet::new)
-            />
-        }
-        .into_any()
-    });
-    tick().await;
-
-    let strip = wrapper
-        .query_selector("[data-testid=\"quiz-feedback-strip\"]")
-        .ok()
-        .flatten()
-        .expect("a correct answer must still render the verdict strip");
-    let text = strip.text_content().unwrap_or_default();
-    assert!(
-        !text.contains("Your answer"),
-        "a correct answer must not echo the Да/Нет pick; got: {text}"
-    );
-    assert!(
-        !text.contains("Correct answer"),
-        "a correct answer must not reveal answer rows; got: {text}"
-    );
-}
-
-#[wasm_bindgen_test]
-async fn yesno_card_view_dont_know_shows_correct_answer_line() {
-    let wrapper = create_wrapper();
-    mount_with_i18n(&wrapper, || {
-        view! {
-            <YesNoCardView
-                yesno_card=yesno_fixture(true)
-                show_result=Signal::from(true)
-                selected_answer=None
-                on_answer=Callback::new(|_: bool| {})
-                on_dont_know=Callback::new(|()| {})
-                dont_know_selected=Signal::from(true)
-                native_language=origa::domain::NativeLanguage::Russian
-                known_kanji=Signal::derive(HashSet::new)
-            />
-        }
-        .into_any()
-    });
-    tick().await;
-
-    let strip = wrapper
-        .query_selector("[data-testid=\"quiz-feedback-strip\"]")
-        .ok()
-        .flatten()
-        .expect("a don't-know answer must render the feedback strip");
-    let text = strip.text_content().unwrap_or_default();
-    assert!(
-        text.contains("Yes"),
-        "a don't-know answer must reveal the correct Да/Нет row; got: {text}"
+        line.text_content().unwrap_or_default().contains("Yes"),
+        "an incorrect answer must reveal the correct Да/Нет; got: {page}"
     );
 }
 
@@ -2916,186 +3103,214 @@ async fn phrase_rating_row_disabled_blocks_dispatch() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// QuizFeedbackStrip (the direction-B answer ledger)
+// uwuwu#2994: multi-quiz result body (the struck picks replace the strip)
 // ═══════════════════════════════════════════════════════════════════════
 
-#[wasm_bindgen_test]
-async fn feedback_strip_correct_shows_success_accent() {
-    let wrapper = create_wrapper();
-    mount_with_i18n(&wrapper, || {
-        view! {
-            <QuizFeedbackStrip
-                verdict=LedgerVerdict::Correct
-                rows=vec![LedgerRow {
-                    text: "たべる".to_string(),
-                    tag: None,
-                    kind: LedgerRowKind::YourAnswerCorrect,
-                }]
-                known_kanji=Signal::derive(HashSet::new)
-            />
-        }
-        .into_any()
-    });
-    tick().await;
-
-    let strip = wrapper
-        .query_selector("[data-testid=\"quiz-feedback-strip\"]")
-        .unwrap()
-        .expect("strip must render");
-    let style = strip.get_attribute("style").unwrap_or_default();
-    assert!(
-        style.contains("var(--success)"),
-        "correct verdict must use the success accent; got: {style}"
-    );
-    let text = wrapper.text_content().unwrap_or_default();
-    assert!(
-        text.contains("たべる"),
-        "the answer row must render; got: {text}"
-    );
+/// A kanji reading quiz: options 0 (ОН) and 1 (КУН) are correct, 2 is a
+/// distractor without a tag.
+fn tagged_multi_fixture() -> origa::domain::QuizCard {
+    use origa::domain::{Card, QuizCard, QuizMode};
+    let kanji: Card = serde_json::from_str(r#"{"Kanji":{"kanji":{"text":"食"}}}"#)
+        .expect("deserialize kanji card");
+    QuizCard::new(
+        kanji,
+        vec![
+            origa::domain::QuizOption::new("ショク".to_string(), true, Some("ON".to_string())),
+            origa::domain::QuizOption::new("た".to_string(), true, Some("KUN".to_string())),
+            origa::domain::QuizOption::new("のむ".to_string(), false, None),
+        ],
+        QuizMode::Multi,
+    )
 }
 
+// A wrong extra pick is struck as plain text above the answer block;
+// picked-correct and missed readings are not listed (the answer block
+// carries every reading). uwuwu#2265: in RU the ON/KUN tags render as
+// the localized reading terms («онъёми»/«кунъёми»), never the Latin
+// machine tags.
 #[wasm_bindgen_test]
-async fn feedback_strip_errors_lists_missed_and_wrong_rows() {
+async fn task2994_multi_partial_shows_the_struck_extra_pick_only() {
     let wrapper = create_wrapper();
-    mount_with_i18n(&wrapper, || {
-        view! {
-            <QuizFeedbackStrip
-                verdict=LedgerVerdict::Errors
-                count=Some((1, 2))
-                rows=vec![
-                    LedgerRow {
-                        text: "たべる".to_string(),
-                        tag: None,
-                        kind: LedgerRowKind::SelectedCorrect,
-                    },
-                    LedgerRow {
-                        text: "のむ".to_string(),
-                        tag: None,
-                        kind: LedgerRowKind::ExtraSelected,
-                    },
-                ]
-                known_kanji=Signal::derive(HashSet::new)
-            />
-        }
-        .into_any()
-    });
-    tick().await;
-
-    let strip = wrapper
-        .query_selector("[data-testid=\"quiz-feedback-strip\"]")
-        .unwrap()
-        .expect("strip must render");
-    let style = strip.get_attribute("style").unwrap_or_default();
-    assert!(
-        style.contains("var(--error)"),
-        "errors verdict must use the error accent; got: {style}"
-    );
-    let text = wrapper.text_content().unwrap_or_default();
-    assert!(
-        text.contains("たべる"),
-        "selected row must render; got: {text}"
-    );
-    assert!(text.contains("のむ"), "extra row must render; got: {text}");
-    assert!(
-        text.contains("1/2"),
-        "the K/N counter must render on the verdict line; got: {text}"
-    );
-}
-
-#[wasm_bindgen_test]
-async fn feedback_strip_lenient_pass_is_success_and_lists_missed() {
-    // #822: a lenient pass counts as a pass but must show WHAT was
-    // missed — success accent + the missed reading as a dashed row.
-    // uwuwu#2265: in RU the domain tags ON/KUN render as the localized
-    // reading terms («онъёми»/«кунъёми»), never the Latin machine tags.
-    let wrapper = create_wrapper();
-    mount_with_i18n(&wrapper, || {
+    mount_with_i18n(&wrapper, move || {
         let i18n = crate::i18n::use_i18n();
         i18n.set_locale(crate::i18n::Locale::ru);
         view! {
-            <QuizFeedbackStrip
-                verdict=LedgerVerdict::LenientPass
-                count=Some((0, 2))
-                rows=vec![
-                    LedgerRow {
-                        text: "たべる".to_string(),
-                        tag: Some("ON".to_string()),
-                        kind: LedgerRowKind::Missed,
-                    },
-                    LedgerRow {
-                        text: "のむ".to_string(),
-                        tag: Some("KUN".to_string()),
-                        kind: LedgerRowKind::Missed,
-                    },
-                ]
+            <QuizCardView
+                quiz_card=tagged_multi_fixture()
+                show_result=Signal::from(true)
+                selected_option=None
+                on_select_option=Callback::new(|_: usize| ())
+                on_dont_know=Callback::new(|_: ()| ())
+                dont_know_selected=Signal::from(false)
+                native_language=origa::domain::NativeLanguage::Russian
                 known_kanji=Signal::derive(HashSet::new)
+                quiz_variant=QuizVariant::Reading
+                selected_options=Signal::from([0usize, 2].into_iter().collect::<HashSet<usize>>())
+                multi_submitted=Signal::from(true)
+                multi_result=Some(origa::domain::MultiQuizResult {
+            correct_selections: vec![0],
+            missed: vec![1],
+            wrong_selections: vec![2],
+            is_perfect: false,
+        })
+                on_toggle=Callback::new(|_: usize| ())
+                on_submit=Callback::new(|_: ()| ())
             />
         }
         .into_any()
     });
     tick().await;
 
-    let strip = wrapper
-        .query_selector("[data-testid=\"quiz-feedback-strip\"]")
-        .unwrap()
-        .expect("strip must render");
-    let style = strip.get_attribute("style").unwrap_or_default();
+    let page = wrapper.text_content().unwrap_or_default();
+    assert_no_feedback_strip(&wrapper, &page);
+    assert_no_option_tiles(&wrapper, &page);
+    let body = result_body(&wrapper, &page);
+    assert_eq!(body.get_attribute("data-quiz-struck").as_deref(), Some("1"));
+    assert_eq!(body.get_attribute("data-quiz-missed").as_deref(), Some("1"));
     assert!(
-        style.contains("var(--success)"),
-        "lenient pass must be success-styled; got: {style}"
-    );
-    let text = wrapper.text_content().unwrap_or_default();
-    assert!(
-        text.contains("たべる"),
-        "missed reading must be listed on a lenient pass; got: {text}"
+        wrong_pick(&wrapper, 2).is_some(),
+        "the extra pick is struck; got: {page}"
     );
     assert!(
-        text.contains("онъёми"),
-        "the ON tag must render as the RU term in the ledger row; got: {text}"
+        wrong_pick(&wrapper, 0).is_none(),
+        "a correct pick is never struck"
     );
     assert!(
-        text.contains("кунъёми"),
-        "the KUN tag must render as the RU term in the ledger row; got: {text}"
+        wrong_pick(&wrapper, 1).is_none(),
+        "a missed answer is never struck"
     );
     assert!(
-        !text.contains("ON") && !text.contains("KUN"),
-        "Latin machine tags must not leak into the RU UI; got: {text}"
+        !page.contains("ON") && !page.contains("KUN"),
+        "Latin machine tags must not leak into the RU UI; got: {page}"
     );
 }
 
+// uwuwu#2994: «не знаю» on a multi quiz shows the answer block alone.
 #[wasm_bindgen_test]
-async fn feedback_strip_not_answered_reveals_correct_answer() {
+async fn task2994_multi_dont_know_shows_the_answer_block_unstruck() {
     let wrapper = create_wrapper();
-    mount_with_i18n(&wrapper, || {
+    mount_with_i18n(&wrapper, move || {
         view! {
-            <QuizFeedbackStrip
-                verdict=LedgerVerdict::NotAnswered
-                rows=vec![LedgerRow {
-                    text: "たべる".to_string(),
-                    tag: None,
-                    kind: LedgerRowKind::CorrectAnswer,
-                }]
+            <QuizCardView
+                quiz_card=tagged_multi_fixture()
+                show_result=Signal::from(true)
+                selected_option=None
+                on_select_option=Callback::new(|_: usize| ())
+                on_dont_know=Callback::new(|_: ()| ())
+                dont_know_selected=Signal::from(true)
+                native_language=origa::domain::NativeLanguage::Russian
                 known_kanji=Signal::derive(HashSet::new)
+                quiz_variant=QuizVariant::Reading
+                selected_options=Signal::from([].into_iter().collect::<HashSet<usize>>())
+                multi_submitted=Signal::from(true)
+                multi_result=None
+                on_toggle=Callback::new(|_: usize| ())
+                on_submit=Callback::new(|_: ()| ())
             />
         }
         .into_any()
     });
     tick().await;
 
-    let strip = wrapper
-        .query_selector("[data-testid=\"quiz-feedback-strip\"]")
-        .unwrap()
-        .expect("strip must render");
-    let style = strip.get_attribute("style").unwrap_or_default();
+    let page = wrapper.text_content().unwrap_or_default();
+    assert_no_feedback_strip(&wrapper, &page);
+    assert_no_option_tiles(&wrapper, &page);
+    let body = result_body(&wrapper, &page);
+    assert_eq!(body.get_attribute("data-quiz-struck").as_deref(), Some("0"));
+    for index in 0..3 {
+        assert!(
+            wrong_pick(&wrapper, index).is_none(),
+            "nothing is struck on «не знаю»; pick {index}"
+        );
+    }
+}
+
+// uwuwu#2994: the multi question side keeps toggle buttons and carries
+// no result marker.
+#[wasm_bindgen_test]
+async fn task2994_multi_question_side_keeps_toggle_buttons() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, move || {
+        view! {
+            <QuizCardView
+                quiz_card=tagged_multi_fixture()
+                show_result=Signal::from(false)
+                selected_option=None
+                on_select_option=Callback::new(|_: usize| ())
+                on_dont_know=Callback::new(|_: ()| ())
+                dont_know_selected=Signal::from(false)
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+                quiz_variant=QuizVariant::Reading
+                selected_options=Signal::from([1].into_iter().collect::<HashSet<usize>>())
+                multi_submitted=Signal::from(false)
+                multi_result=None
+                on_toggle=Callback::new(|_: usize| ())
+                on_submit=Callback::new(|_: ()| ())
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let page = wrapper.text_content().unwrap_or_default();
+    assert_no_feedback_strip(&wrapper, &page);
     assert!(
-        style.contains("var(--fg-muted)"),
-        "not-answered verdict must be muted; got: {style}"
+        wrapper
+            .query_selector("[data-testid=\"quiz-result-body\"]")
+            .unwrap()
+            .is_none()
     );
-    let text = wrapper.text_content().unwrap_or_default();
     assert!(
-        text.contains("たべる"),
-        "the correct answer must be revealed on dont-know; got: {text}"
+        wrapper
+            .query_selector("[data-testid=\"quiz-option-0\"]")
+            .unwrap()
+            .is_some()
     );
+}
+
+// Lenient pass (#822): one reading missed, nothing wrong — the answer
+// block alone, and the body counts one missed so the scenario can
+// recognise the state.
+#[wasm_bindgen_test]
+async fn task2994_multi_lenient_pass_counts_the_missed_reading() {
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, move || {
+        view! {
+            <QuizCardView
+                quiz_card=tagged_multi_fixture()
+                show_result=Signal::from(true)
+                selected_option=None
+                on_select_option=Callback::new(|_: usize| ())
+                on_dont_know=Callback::new(|_: ()| ())
+                dont_know_selected=Signal::from(false)
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+                quiz_variant=QuizVariant::Reading
+                selected_options=Signal::from([0usize].into_iter().collect::<HashSet<usize>>())
+                multi_submitted=Signal::from(true)
+                multi_result=Some(origa::domain::MultiQuizResult {
+            correct_selections: vec![0],
+            missed: vec![1],
+            wrong_selections: vec![2],
+            is_perfect: false,
+        })
+                on_toggle=Callback::new(|_: usize| ())
+                on_submit=Callback::new(|_: ()| ())
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let page = wrapper.text_content().unwrap_or_default();
+    assert_no_feedback_strip(&wrapper, &page);
+    let body = result_body(&wrapper, &page);
+    assert_eq!(body.get_attribute("data-quiz-struck").as_deref(), Some("0"));
+    assert_eq!(body.get_attribute("data-quiz-missed").as_deref(), Some("1"));
+    for index in 0..3 {
+        assert!(wrong_pick(&wrapper, index).is_none());
+    }
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -8149,6 +8364,104 @@ async fn example_companion_keyboard_contract() {
     assert_eq!(rated.get(), 1, "control: Normal rates on 1");
 }
 
+/// uwuwu#2992: the binary answer BUTTONS must rate the example through
+/// `on_example_answer` — «Понял» with `true`, «Не понял» with `false` —
+/// exactly like the 1/2 keys do. Before the fix both buttons called the
+/// rating-free advance, so no `Card::Example` was ever created from a
+/// click/tap: the «Примеры» page stayed empty and the same premiere
+/// repeated in later lessons. The answer buttons must NOT advance
+/// rating-free themselves — advance is `on_example_answer`'s job after
+/// the use case (the load-failed «Далее» fallback keeps `on_advance`).
+#[wasm_bindgen_test]
+async fn example_recall_buttons_rate_the_example() {
+    if crate::loaders::example_loader::load_example_detail(0)
+        .await
+        .is_err()
+    {
+        crate::test_support::log_corpus_skip(
+            "example recall buttons: CDN corpus snapshot older than code (example detail unavailable)",
+        );
+        return;
+    }
+
+    let answered = RwSignal::new(Vec::<bool>::new());
+    let advanced = RwSignal::new(0u32);
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, move || {
+        // Muted lesson context: the announcement Effect must not prefetch
+        // the clip into the process-global blob cache (the autoplay test
+        // asserts it empty on entry).
+        let ctx = lesson_context();
+        ctx.is_muted.set(true);
+        provide_context(ctx);
+        view! {
+            <super::example_recall_card::ExampleRecallCard
+                sentence_id=0
+                known_kanji=Signal::derive(std::collections::HashSet::new)
+                show_answer=Signal::from(true)
+                on_show_answer=Callback::new(|_| ())
+                on_advance=Callback::new(move |_| advanced.update(|n| *n += 1))
+                on_example_answer=Callback::new(move |understood: bool| {
+                    answered.update(|v| v.push(understood));
+                })
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let buttons_rendered = wait_until(
+        || {
+            wrapper
+                .query_selector("[data-testid=\"lesson-example-understood\"]")
+                .unwrap()
+                .is_some()
+        },
+        40,
+        250,
+    )
+    .await;
+    assert!(buttons_rendered, "answer-side buttons rendered");
+
+    wrapper
+        .query_selector("[data-testid=\"lesson-example-understood\"]")
+        .unwrap()
+        .expect("understood button")
+        .dyn_into::<web_sys::HtmlElement>()
+        .unwrap()
+        .click();
+    tick().await;
+    assert_eq!(
+        answered.get_untracked(),
+        vec![true],
+        "«Понял» click rates the example as understood"
+    );
+    assert_eq!(
+        advanced.get(),
+        0,
+        "the answer buttons must not advance rating-free — advance belongs to on_example_answer after the use case"
+    );
+
+    wrapper
+        .query_selector("[data-testid=\"lesson-example-not-understood\"]")
+        .unwrap()
+        .expect("not-understood button")
+        .dyn_into::<web_sys::HtmlElement>()
+        .unwrap()
+        .click();
+    tick().await;
+    assert_eq!(
+        answered.get_untracked(),
+        vec![true, false],
+        "«Не понял» click rates the example as not understood"
+    );
+    assert_eq!(
+        advanced.get(),
+        0,
+        "still no rating-free advance from the answer buttons"
+    );
+}
+
 /// #528 regression: the card announcement must go CDN-first — the
 /// generated clip is prefetched (observable via the blob-URL cache),
 /// not spoken through platform TTS. The old bug (autoplay = speak_tts_text
@@ -8191,6 +8504,7 @@ async fn example_recall_autoplay_announces_with_generated_clip() {
                 show_answer=Signal::from(false)
                 on_show_answer=Callback::new(|_| ())
                 on_advance=Callback::new(|_| ())
+                on_example_answer=Callback::new(|_| ())
             />
         }
         .into_any()
@@ -8241,6 +8555,7 @@ async fn example_recall_failed_load_is_not_a_dead_end() {
                 show_answer=Signal::from(false)
                 on_show_answer=Callback::new(|_| ())
                 on_advance=on_advance
+                on_example_answer=Callback::new(|_| ())
             />
         }
         .into_any()
@@ -8312,6 +8627,7 @@ async fn example_reveal_button_lives_inside_centered_group() {
                 show_answer=Signal::from(false)
                 on_show_answer=Callback::new(|_| ())
                 on_advance=Callback::new(|_| ())
+                on_example_answer=Callback::new(|_| ())
             />
         }
         .into_any()
@@ -8375,6 +8691,7 @@ async fn example_audio_play_button_lives_inside_the_card() {
                     show_answer=Signal::from(show_answer)
                     on_show_answer=Callback::new(|_| ())
                     on_advance=Callback::new(|_| ())
+                on_example_answer=Callback::new(|_| ())
                 />
             }
             .into_any()

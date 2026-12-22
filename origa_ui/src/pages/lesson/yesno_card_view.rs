@@ -16,10 +16,8 @@ use super::lesson_card_header::{
 };
 use super::lesson_card_shell::LessonCardShell;
 use super::next_card_button::NextCardButton;
-use super::quiz_feedback_strip::QuizFeedbackStrip;
 use super::quiz_full_card_expand::QuizFullCardExpand;
-use super::quiz_ledger::{single_verdict, yesno_ledger_rows};
-use super::quiz_ledger_labels::yesno_label;
+use super::quiz_ledger::yesno_reveals_answer;
 use super::quiz_result::QuizResult;
 
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
@@ -180,29 +178,23 @@ pub fn YesNoCardView(
         view! { <LessonCardHeaderAudioButton audio=yesno_audio_props /> }.into_any()
     });
 
-    // Feedback strip below the card (direction B, task 3SekkMiYYW):
-    // verdict + Да/Нет ledger rows. Replaces the old in-card verdict
-    // text + «Correct answer: Да/Нет» line.
-    let feedback_row: ChildrenFn = std::sync::Arc::new(move || {
-        view! {
-            <Show when=move || show_result.get()>
-                {move || {
-                    let result = QuizResult::from(yesno_result());
-                    let verdict = single_verdict(result)?;
-                    let rows = yesno_ledger_rows(
-                        result,
-                        is_statement_correct,
-                        &yesno_label(i18n, true),
-                        &yesno_label(i18n, false),
-                    );
-                    Some(view! {
-                        <QuizFeedbackStrip verdict rows known_kanji />
-                    })
-                }}
-            </Show>
+    // The answer is read inside the card body (uwuwu#2994): the ✓/✕
+    // truth mark on the statement, plus the right Да/Нет line on a miss
+    // or «не знаю».
+    let correct_answer_line = move || {
+        if !show_result.get() || !yesno_reveals_answer(QuizResult::from(yesno_result())) {
+            return None;
         }
-        .into_any()
-    });
+        Some(format!(
+            "{}: {}",
+            t_string!(i18n, lesson.ledger_row_correct_answer),
+            if is_statement_correct {
+                t_string!(i18n, lesson.yes)
+            } else {
+                t_string!(i18n, lesson.no)
+            }
+        ))
+    };
 
     // Action footer: Да/Нет + «не знаю» on the question side, the
     // next-card button on the result side.
@@ -247,7 +239,6 @@ pub fn YesNoCardView(
         <LessonCardShell
             tags=tags_row
             header_audio=header_audio_row
-            feedback=feedback_row
             footer=footer_row
             card_class=Signal::derive(|| super::LESSON_CARD_CLASS_COMPACT.to_string())
             test_id="lesson-card-root"
@@ -285,6 +276,22 @@ pub fn YesNoCardView(
                 // a false claim is struck through in the error color
                 // with ✕, a correct claim carries ✓. This supersedes
                 // the old «a correct claim duplicates the answer» hiding.
+                // `quiz-result-body` marks the result body: present on
+                // the result side only, on every outcome.
+                <div
+                    data-testid=move || show_result.get().then_some("quiz-result-body")
+                    class="text-center"
+                >
+                    {move || correct_answer_line().map(|line| view! {
+                        <Text
+                            size=TextSize::Default
+                            class="mt-4"
+                            test_id="yesno-correct-answer"
+                        >
+                            {line}
+                        </Text>
+                    })}
+                </div>
                 <div
                     data-testid="yesno-statement"
                     style=move || {

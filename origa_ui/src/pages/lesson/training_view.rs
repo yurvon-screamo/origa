@@ -417,9 +417,7 @@ pub fn TrainingBody(ctx: AcquaintanceContext) -> impl IntoView {
                     left_test_id="acquaintance-rating-dont-know"
                     right_test_id="acquaintance-rating-remember"
                     left_hint="[1]"
-                    right_hint=Signal::derive(move || {
-                        format!("[2] / {}", t_string!(i18n, lesson.space_key))
-                    })
+                    right_hint="[2]"
                     on_left=Callback::new(move |_: ()| {
                         do_rate(
                             &ctx_stored,

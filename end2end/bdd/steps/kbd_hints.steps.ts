@@ -137,8 +137,8 @@ async function measureHints(page: import("@playwright/test").Page) {
     const measureHint = (hint: HTMLElement) => {
       const button = hint.closest("button");
       const hintRect = hint.getBoundingClientRect();
-      // A long hint can itself wrap ("[2] /" + "[ПРОБЕЛ]"): the gap is
-      // measured to its first line fragment, not the union box whose
+      // A long hint can itself wrap into several line fragments: the gap
+      // is measured to its first fragment, not the union box whose
       // left edge belongs to the last fragment.
       const hintRange = document.createRange();
       hintRange.selectNodeContents(hint);

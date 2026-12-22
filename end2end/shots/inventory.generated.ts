@@ -372,6 +372,21 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     "locale": "ru-RU",
     "preset": "acquaintance-hand"
   },
+  "lesson-word-quiz": {
+    "id": "lesson-word-quiz",
+    "title": "Урок: результат квиза по слову",
+    "route": "/lesson",
+    "locale": "ru-RU",
+    "preset": "due-hard-words",
+    "lessonSeed": {
+      "seed": 11,
+      "expect": {
+        "kind": "quiz",
+        "withinCards": 55
+      },
+      "note": "the lesson-review-body hand (seed 11): a word quiz on card 8; the walk answers the word quizzes until the miss, the correct answer and dont-know are framed"
+    }
+  },
   "lesson-yesno-result": {
     "id": "lesson-yesno-result",
     "title": "Урок: результат да/нет-квиза и разворот карточки",
@@ -1391,6 +1406,23 @@ export const inventory: CoverageRow[] = [
     "scenario": "lesson-unification",
     "screens": [
       "lesson-complete"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered"
+  },
+  {
+    "id": "variation:lesson-word-quiz",
+    "kind": "variation",
+    "route": "/lesson",
+    "source": "QuizCorrectPicks",
+    "scenario": "lesson-word-quiz",
+    "screens": [
+      "word-quiz-miss",
+      "word-quiz-correct",
+      "word-quiz-dont-know"
     ],
     "viewports": [
       "desktop",
@@ -2560,12 +2592,6 @@ export const states: InventoryState[] = [
     "feature": "lesson",
     "published": [
       {
-        "frame": "lesson-acquaintance-grammar--grammar-answer--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-answer--desktop-404d3fae.png",
-        "uploadedSha256": "404d3faeae7ee8ebbbda7509c871cc9bbe4b97146c993c1dd401722c03cfcbda",
-        "uploadedAt": "2026-12-22T04:08:32.719Z"
-      },
-      {
         "frame": "lesson-acquaintance-grammar--grammar-answer--mobile--ru-RU",
         "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-answer--mobile-fbabe729.png",
         "uploadedSha256": "fbabe7297c3f4c7d4b514b765214504a448e87a197993e536758cbfc57cb6762",
@@ -2638,12 +2664,6 @@ export const states: InventoryState[] = [
         "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/acquaintance-counter-slide--counter-presentation--desktop-a77ec617.png",
         "uploadedSha256": "a77ec617f9418002555ab5570b57d36d4973f80de9f0b0b5e2d3c0362660a102",
         "uploadedAt": "2026-12-22T04:08:24.389Z"
-      },
-      {
-        "frame": "acquaintance-counter-slide--counter-training-answer--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/acquaintance-counter-slide--counter-training-answer--desktop-41c407aa.png",
-        "uploadedSha256": "41c407aaf03250500e145ae24432b855913f04b21275382329e7db97d4089163",
-        "uploadedAt": "2026-12-22T04:08:26.576Z"
       },
       {
         "frame": "acquaintance-counter-slide--counter-presentation--mobile--ru-RU",
@@ -2866,6 +2886,25 @@ export const states: InventoryState[] = [
     "scenario": "lesson-unification",
     "screens": [
       "lesson-complete"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered",
+    "feature": "lesson",
+    "published": []
+  },
+  {
+    "id": "variation:lesson-word-quiz",
+    "kind": "variation",
+    "route": "/lesson",
+    "source": "QuizCorrectPicks",
+    "scenario": "lesson-word-quiz",
+    "screens": [
+      "word-quiz-miss",
+      "word-quiz-correct",
+      "word-quiz-dont-know"
     ],
     "viewports": [
       "desktop",
@@ -3408,11 +3447,6 @@ export const publishedByFrame: Record<
     "uploadedSha256": "8d0157d454d69405efee6a93fb1f4bf902fc052fbc26d49ab846893d1f495191",
     "uploadedAt": "2026-12-22T04:08:42.851Z"
   },
-  "lesson-acquaintance-grammar--grammar-answer--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-answer--desktop-404d3fae.png",
-    "uploadedSha256": "404d3faeae7ee8ebbbda7509c871cc9bbe4b97146c993c1dd401722c03cfcbda",
-    "uploadedAt": "2026-12-22T04:08:32.719Z"
-  },
   "lesson-acquaintance-grammar--grammar-answer--mobile--ru-RU": {
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-answer--mobile-fbabe729.png",
     "uploadedSha256": "fbabe7297c3f4c7d4b514b765214504a448e87a197993e536758cbfc57cb6762",
@@ -3442,11 +3476,6 @@ export const publishedByFrame: Record<
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/acquaintance-counter-slide--counter-presentation--desktop-a77ec617.png",
     "uploadedSha256": "a77ec617f9418002555ab5570b57d36d4973f80de9f0b0b5e2d3c0362660a102",
     "uploadedAt": "2026-12-22T04:08:24.389Z"
-  },
-  "acquaintance-counter-slide--counter-training-answer--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/acquaintance-counter-slide--counter-training-answer--desktop-41c407aa.png",
-    "uploadedSha256": "41c407aaf03250500e145ae24432b855913f04b21275382329e7db97d4089163",
-    "uploadedAt": "2026-12-22T04:08:26.576Z"
   },
   "acquaintance-counter-slide--counter-presentation--mobile--ru-RU": {
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/acquaintance-counter-slide--counter-presentation--mobile-0cf7a84a.png",
@@ -3568,6 +3597,7 @@ export const scenarioFeatures: Record<string, string> = {
   "lesson-reading-quiz": "lesson",
   "lesson-review-body": "lesson",
   "lesson-unification": "lesson",
+  "lesson-word-quiz": "lesson",
   "lesson-yesno-result": "lesson",
   "lists-empty": "words",
   "login": "auth",
