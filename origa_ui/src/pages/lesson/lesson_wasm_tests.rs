@@ -8311,6 +8311,104 @@ async fn example_companion_keyboard_contract() {
     assert_eq!(rated.get(), 1, "control: Normal rates on 1");
 }
 
+/// uwuwu#2992: the binary answer BUTTONS must rate the example through
+/// `on_example_answer` — «Понял» with `true`, «Не понял» with `false` —
+/// exactly like the 1/2 keys do. Before the fix both buttons called the
+/// rating-free advance, so no `Card::Example` was ever created from a
+/// click/tap: the «Примеры» page stayed empty and the same premiere
+/// repeated in later lessons. The answer buttons must NOT advance
+/// rating-free themselves — advance is `on_example_answer`'s job after
+/// the use case (the load-failed «Далее» fallback keeps `on_advance`).
+#[wasm_bindgen_test]
+async fn example_recall_buttons_rate_the_example() {
+    if crate::loaders::example_loader::load_example_detail(0)
+        .await
+        .is_err()
+    {
+        crate::test_support::log_corpus_skip(
+            "example recall buttons: CDN corpus snapshot older than code (example detail unavailable)",
+        );
+        return;
+    }
+
+    let answered = RwSignal::new(Vec::<bool>::new());
+    let advanced = RwSignal::new(0u32);
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, move || {
+        // Muted lesson context: the announcement Effect must not prefetch
+        // the clip into the process-global blob cache (the autoplay test
+        // asserts it empty on entry).
+        let ctx = lesson_context();
+        ctx.is_muted.set(true);
+        provide_context(ctx);
+        view! {
+            <super::example_recall_card::ExampleRecallCard
+                sentence_id=0
+                known_kanji=Signal::derive(std::collections::HashSet::new)
+                show_answer=Signal::from(true)
+                on_show_answer=Callback::new(|_| ())
+                on_advance=Callback::new(move |_| advanced.update(|n| *n += 1))
+                on_example_answer=Callback::new(move |understood: bool| {
+                    answered.update(|v| v.push(understood));
+                })
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let buttons_rendered = wait_until(
+        || {
+            wrapper
+                .query_selector("[data-testid=\"lesson-example-understood\"]")
+                .unwrap()
+                .is_some()
+        },
+        40,
+        250,
+    )
+    .await;
+    assert!(buttons_rendered, "answer-side buttons rendered");
+
+    wrapper
+        .query_selector("[data-testid=\"lesson-example-understood\"]")
+        .unwrap()
+        .expect("understood button")
+        .dyn_into::<web_sys::HtmlElement>()
+        .unwrap()
+        .click();
+    tick().await;
+    assert_eq!(
+        answered.get_untracked(),
+        vec![true],
+        "«Понял» click rates the example as understood"
+    );
+    assert_eq!(
+        advanced.get(),
+        0,
+        "the answer buttons must not advance rating-free — advance belongs to on_example_answer after the use case"
+    );
+
+    wrapper
+        .query_selector("[data-testid=\"lesson-example-not-understood\"]")
+        .unwrap()
+        .expect("not-understood button")
+        .dyn_into::<web_sys::HtmlElement>()
+        .unwrap()
+        .click();
+    tick().await;
+    assert_eq!(
+        answered.get_untracked(),
+        vec![true, false],
+        "«Не понял» click rates the example as not understood"
+    );
+    assert_eq!(
+        advanced.get(),
+        0,
+        "still no rating-free advance from the answer buttons"
+    );
+}
+
 /// #528 regression: the card announcement must go CDN-first — the
 /// generated clip is prefetched (observable via the blob-URL cache),
 /// not spoken through platform TTS. The old bug (autoplay = speak_tts_text
@@ -8353,6 +8451,7 @@ async fn example_recall_autoplay_announces_with_generated_clip() {
                 show_answer=Signal::from(false)
                 on_show_answer=Callback::new(|_| ())
                 on_advance=Callback::new(|_| ())
+                on_example_answer=Callback::new(|_| ())
             />
         }
         .into_any()
@@ -8403,6 +8502,7 @@ async fn example_recall_failed_load_is_not_a_dead_end() {
                 show_answer=Signal::from(false)
                 on_show_answer=Callback::new(|_| ())
                 on_advance=on_advance
+                on_example_answer=Callback::new(|_| ())
             />
         }
         .into_any()
@@ -8474,6 +8574,7 @@ async fn example_reveal_button_lives_inside_centered_group() {
                 show_answer=Signal::from(false)
                 on_show_answer=Callback::new(|_| ())
                 on_advance=Callback::new(|_| ())
+                on_example_answer=Callback::new(|_| ())
             />
         }
         .into_any()
@@ -8537,6 +8638,7 @@ async fn example_audio_play_button_lives_inside_the_card() {
                     show_answer=Signal::from(show_answer)
                     on_show_answer=Callback::new(|_| ())
                     on_advance=Callback::new(|_| ())
+                on_example_answer=Callback::new(|_| ())
                 />
             }
             .into_any()
