@@ -54,13 +54,173 @@ pub const VERIFIED_PARTICLE_SURFACES: &[&str] = &[
     "のに",
 ];
 
+/// Ordinary dictionary words SudachiDict mistags as proper nouns. A surface
+/// belongs here only when corpus sentences verify it as a common word whose
+/// dictionary gloss is its own non-name sense. The mechanism is a curated
+/// list, not a heuristic: `ProperNoun` tokens with a translation are mostly
+/// real names, and many of those glosses belong to a same-surface common
+/// word (a popup would show a false gloss for the name), so "has a
+/// translation" must not open the popup by itself. The corpus class was
+/// classified surface by surface against example and phrase contexts
+/// (uwuwu#2865): every `ProperNoun` surface carrying a translation in the
+/// corpus is either listed here as a verified common word or excluded as
+/// a name, place, era, brand, or name-internal fragment. Named concepts
+/// whose gloss names exactly them (organizations, deities, holidays —
+/// e.g. the UN, the Red Cross, Santa Claus) are listed on the same terms
+/// as common words; single-referent names (people, places, eras) and
+/// fragments whose corpus uses do not match the gloss are not. Mistagged
+/// common words outside the corpus stay plain — the class is closed for
+/// corpus-attested surfaces, not universally.
+pub const VERIFIED_COMMON_WORD_SURFACES: &[&str] = &[
+    "あいかわらず",
+    "ロールケーキ",
+    "シートベルト",
+    "バスタオル",
+    "ボールペン",
+    "ガムテープ",
+    "マグカップ",
+    "ダース",
+    "グラム",
+    "ハーレム",
+    "ブラックボックス",
+    "ナンバーワン",
+    "ハテナ",
+    "シェイク",
+    "流石",
+    "長居",
+    "見方",
+    "邪魔者",
+    "八方",
+    "うさぎ",
+    "岸",
+    "音",
+    "千",
+    "全",
+    "八千",
+    "十人",
+    "さえ",
+    "オレ",
+    "ホラ",
+    "カイロ",
+    "ジム",
+    "ダーリン",
+    "チャック",
+    "トランス",
+    "ニャン",
+    "ペスト",
+    "リンチ",
+    "クマ",
+    "ジェットエンジン",
+    "ノーベル賞",
+    "うお",
+    "ぎゅう",
+    "とんとん",
+    "一列",
+    "二位",
+    "周",
+    "堤",
+    "境界線",
+    "壇上",
+    "大名",
+    "大飯",
+    "小山",
+    "小金",
+    "川辺",
+    "数人",
+    "海上",
+    "北風",
+    "日光",
+    "家宝",
+    "旗本",
+    "門前町",
+    "駅前通り",
+    "領",
+    "銭",
+    "悪魔",
+    "金",
+    "百日",
+    "真珠",
+    "花園",
+    "禅宗",
+    "論語",
+    "保守党",
+    "自衛隊",
+    "国連",
+    "赤十字",
+    "木星",
+    "火星",
+    "水金",
+    "かける",
+    "なら",
+    "コンピューターシステム",
+    "ショート",
+    "マックス",
+    "ボロ",
+    "バレ",
+    "一刀",
+    "一家",
+    "一条",
+    "三百",
+    "上人",
+    "中部",
+    "北",
+    "北上",
+    "城内",
+    "堀",
+    "大方",
+    "大社",
+    "天の川",
+    "奧",
+    "山国",
+    "幸",
+    "快",
+    "所",
+    "智",
+    "有",
+    "槍",
+    "武",
+    "泊",
+    "神力",
+    "神楽",
+    "童子",
+    "築城",
+    "蝶々",
+    "許",
+    "通",
+    "金子",
+    "閻魔",
+    "阿弥陀",
+    "鶴",
+    "麻布",
+    "黄",
+    "龍",
+    "白馬",
+    "舞",
+    "薬師",
+    "申",
+    "蓮",
+    "聖",
+    "王子",
+    "バレンタイン",
+    "ホワイトハウス",
+    "サンタクロース",
+    "文殊",
+    "国際通貨基金",
+];
+
 /// Whether the UI opens a tap popup for this token. Lives in the domain so
 /// corpus guards can pin the same predicate the UI renders with (uwuwu#2552).
 /// Proper nouns never open a popup (owner ruling, uwuwu#2552): names render
 /// as plain text, so fictional character names need no dictionary article.
+/// The verified common words above are the exception: mistagged ordinary
+/// words open a popup when a translation gives it content.
 pub fn token_has_popup(token: &TokenTranslation) -> bool {
     if token.pos == PartOfSpeech::ProperNoun {
-        return false;
+        return VERIFIED_COMMON_WORD_SURFACES.contains(&token.surface_form.as_str())
+            && token
+                .translation
+                .as_deref()
+                .is_some_and(|t| !t.trim().is_empty());
     }
     if token.pos.is_vocabulary_word() || token.grammar_label.is_some() {
         return true;
@@ -310,5 +470,44 @@ mod tests {
         assert!(!token_has_popup(&named));
         named.grammar_label = Some("имя собственное".to_string());
         assert!(!token_has_popup(&named));
+    }
+    #[test]
+    fn verified_common_word_mistagged_as_proper_noun_opens_popup() {
+        // SudachiDict tags the common adverb あいかわらず as a proper noun;
+        // the verified-surface list (uwuwu#2865) lets exactly that ordinary
+        // dictionary word open a popup — but only with a translation to show.
+        let mut common = TokenTranslation {
+            surface_form: "あいかわらず".to_string(),
+            base_form: "あいかわらず".to_string(),
+            reading: "アイカワラズ".to_string(),
+            pos: PartOfSpeech::ProperNoun,
+            translation: Some("По-прежнему".to_string()),
+            grammar_label: None,
+            grammar_description: None,
+        };
+        assert!(token_has_popup(&common));
+        common.translation = None;
+        assert!(!token_has_popup(&common));
+        common.translation = Some("   ".to_string());
+        assert!(!token_has_popup(&common));
+    }
+    #[test]
+    fn verified_common_word_surfaces_are_unique_and_nonempty() {
+        // Guard-of-the-guard for the curated list (uwuwu#2865): entries must
+        // be unique and non-empty so no dead or duplicated surface claims
+        // class coverage. Corpus attestation lives in
+        // `verified_common_words` (origa/tests), not here.
+        let mut seen = std::collections::HashSet::new();
+        for surface in VERIFIED_COMMON_WORD_SURFACES {
+            assert!(!surface.is_empty(), "verified surface must not be empty");
+            assert!(
+                seen.insert(*surface),
+                "duplicate verified common word surface: {surface}"
+            );
+        }
+        assert!(
+            !VERIFIED_COMMON_WORD_SURFACES.is_empty(),
+            "verified common word list must not be empty"
+        );
     }
 }

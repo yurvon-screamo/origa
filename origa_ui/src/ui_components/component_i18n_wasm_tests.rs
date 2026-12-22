@@ -54,7 +54,9 @@ pub(crate) fn install_test_vocabulary() {
         "よ": {"ru": {"t": ["частица, обозначающая вопрос или подтверждение"], "d": ""}},
         "な": {"ru": {"t": ["быть, являться (связка)"], "d": ""}},
         "魚": {"ru": {"t": ["рыба"], "d": ""}},
-        "地": {"ru": {"t": ["земля", "почва", "суша", "материк", "место", "локация", "основание", "база", "грунт"], "d": ""}}
+        "地": {"ru": {"t": ["земля", "почва", "суша", "материк", "место", "локация", "основание", "база", "грунт"], "d": ""}},
+        "あいかわらず": {"ru": {"t": ["по-прежнему, как и прежде"], "d": ""}},
+        "名古屋": {"ru": {"t": ["Нагоя"], "d": ""}}
     }"#;
     let _ = init_vocabulary(VocabularyChunkData {
         chunk_01: particles.to_string(),
@@ -1506,3 +1508,9 @@ mod translator_popup_gate {
         );
     }
 }
+
+/// DOM pins for the verified common word surface gate live in their own
+/// file. The module is declared here, not in `ui_components/mod.rs`: that
+/// file is a capture input of the store-screenshot gate, a test file is not.
+#[path = "component_token_surface_wasm_tests.rs"]
+mod token_surface;
