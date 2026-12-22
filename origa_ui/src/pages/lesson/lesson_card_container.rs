@@ -104,8 +104,11 @@ pub fn LessonCardContainer() -> impl IntoView {
     // creates) the sentence's OWN SRS card and then advances — the word
     // owner's schedule is never touched. The is_rating gate is taken
     // SYNCHRONOUSLY before the spawn (the keyboard handler's early exit
-    // covers keys for free; the buttons share the same disabled signal
-    // as the rating buttons), mirroring the on_rate pipeline.
+    // covers keys for free). This one callback serves BOTH input paths
+    // (uwuwu#2992): the 1/2 keys via KeyboardActions and the answer-side
+    // buttons via render_lesson_card → ExampleRecallCard, which receive
+    // the same callback and the same rating_disabled_sig the rating
+    // buttons use — so clicks/taps rate exactly like keys do.
     let on_example_answer = {
         let is_completed = lesson_ctx.is_completed;
         let repository = lesson_ctx.repository.clone();
@@ -305,6 +308,7 @@ pub fn LessonCardContainer() -> impl IntoView {
                             Callback::new(move |_| show_answer()),
                             on_rate_callback,
                             on_rating_free_advance,
+                            on_example_answer,
                             rating_disabled_sig,
                             known_kanji_sig,
                             native_language,

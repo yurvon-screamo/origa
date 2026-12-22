@@ -25,13 +25,16 @@ pub(in crate::pages::lesson) fn render_lesson_card(
     on_show_answer: Callback<()>,
     on_rate_callback: Callback<Rating>,
     on_example_advance: Callback<()>,
+    on_example_answer: Callback<bool>,
     disabled: Signal<bool>,
     known_kanji: Signal<HashSet<char>>,
     native_language: RwSignal<NativeLanguage>,
 ) -> impl IntoView {
     // #528: the example-recall companion owns its whole interaction flow
-    // (sentence question → reveal translation → binary self-assessment)
-    // and advances the lesson WITHOUT an FSRS rating. start/end stay
+    // (sentence question → reveal translation → binary self-assessment).
+    // The self-assessment rates the example's OWN card via
+    // on_example_answer (uwuwu#2992 — the same callback the 1/2 keys
+    // fire); the word card's FSRS schedule stays untouched. start/end stay
     // payload of the wire variant (no highlight in this view — the
     // owner-requested token translator does not carry ranges).
     if let LessonCardView::Example {
@@ -46,6 +49,8 @@ pub(in crate::pages::lesson) fn render_lesson_card(
                 show_answer=show_answer
                 on_show_answer=on_show_answer
                 on_advance=on_example_advance
+                on_example_answer=on_example_answer
+                disabled=disabled
             />
         }
         .into_any();
