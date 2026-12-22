@@ -137,46 +137,23 @@ async function examplesRubyPresent(page: Page): Promise<boolean> {
 }
 
 /**
- * Warm-up: the furigana dictionary and the precompute view are installed
- * asynchronously after the profile loads, and MarkdownText renders once
- * (Memo) — a block rendered before that install stays without ruby until
- * the detail is reopened (uwuwu#2862: a capture round shipped the
- * «Примеры» block plain while neighbouring blocks already had readings).
+ * Readiness of the «Примеры» block: the furigana dictionary and the
+ * precompute view install asynchronously after the profile loads, and
+ * `MarkdownText` re-renders a mounted block when either lands (uwuwu#3016).
  * The precompute view's readiness has no DOM signal of its own, so after
- * the page-wide smoke poll this reopens the detail through SPA
- * back-navigation (no reload: a reload restarts the same install race)
- * until the block itself renders ruby. The loud readiness gate before
- * the practice frames in run() stays the final word — a block that
- * never readies fails there, never ships plain.
+ * the page-wide smoke poll this waits for ruby inside the block's own
+ * container on the same opening. The budget covers a slow tokenizer warmup
+ * on a cold profile; the loud readiness gate before the practice frames in
+ * run() stays the final word — a block that never readies fails there,
+ * never ships plain.
  */
 async function warmUpExamples(page: Page): Promise<void> {
   await expect
     .poll(() => anyRubyPresent(page), { timeout: 120_000 })
     .toBe(true);
-  await expect(
-    page
-      .locator(
-        '.grammar-detail-section-card:has(> .grammar-detail-section-title:text-is("Примеры"))',
-      )
-      .first(),
-  ).toBeAttached({ timeout: 30_000 });
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    // expect.poll().toBe(true) resolves undefined on success — map both
-    // outcomes to an explicit boolean so the early exit can fire.
-    const ready = await expect
-      .poll(() => examplesRubyPresent(page), { timeout: 10_000 })
-      .toBe(true)
-      .then(
-        () => true,
-        () => false,
-      );
-    if (ready) break;
-    await page.goBack();
-    await expect(page.getByTestId("grammar-card-item").first()).toBeVisible({
-      timeout: 30_000,
-    });
-    await openFirstDetail(page);
-  }
+  await expect
+    .poll(() => examplesRubyPresent(page), { timeout: 60_000 })
+    .toBe(true);
 }
 
 /**
