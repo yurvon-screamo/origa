@@ -12,7 +12,8 @@ pub use precomputed::{
     tokenize_call_count,
 };
 pub use translation::{
-    TokenTranslation, VERIFIED_PARTICLE_SURFACES, lookup_tokens_translations, token_has_popup,
+    TokenTranslation, VERIFIED_COMMON_WORD_SURFACES, VERIFIED_PARTICLE_SURFACES,
+    lookup_tokens_translations, token_has_popup,
 };
 
 use crate::domain::{JapaneseChar, OrigaError, hiragana_to_katakana};
