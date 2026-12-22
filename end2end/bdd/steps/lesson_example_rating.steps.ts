@@ -122,28 +122,29 @@ Given(
   },
 );
 
-/** Answer the word card by keys: reveal, then «Понял» (2). The card is
- * an audio-recall view (the question side is a listen prompt), so the
- * word is asserted on the ANSWER side before the rating key — a hand
- * that did not deal the seeded word must fail here, not press keys into
- * an empty page. */
+/** Answer the word card by keys: reveal, then «Понял» (2). The dealt
+ * view follows the randomizer and the corpus, so the controls are taken
+ * as a family: the standard reveal or the audio-recall one, the FSRS
+ * rating buttons or the binary know / don't-know pair. The word is
+ * asserted on the card before the rating key — a hand that did not deal
+ * the seeded word must fail here, not press keys into an empty page. */
 async function rateWordCardByKey(page: Page): Promise<void> {
   await page.getByTestId("lesson-page").waitFor({ timeout: 90_000 });
-  // The reveal button id depends on the dealt view: the standard card
-  // uses `lesson-show-answer-btn`, audio recall its own id.
   const reveal = page
     .getByTestId("lesson-show-answer-btn")
     .or(page.getByTestId("audio-recall-reveal-btn"));
   await expect(reveal.first()).toBeVisible({ timeout: 45_000 });
   await page.keyboard.press("Space");
   await expect(page.getByTestId("lesson-card")).toContainText(WORD, {
-    timeout: 15_000,
+    timeout: 60_000,
   });
   // The answer side mounts with its dictionary lookups; a loaded CI
   // runner needs far longer than a local machine here.
-  await expect(page.getByTestId("lesson-rating-btn-good")).toBeVisible({
-    timeout: 60_000,
-  });
+  const rating = page
+    .getByTestId("lesson-rating-btn-good")
+    .or(page.getByTestId("audio-recall-know-btn"))
+    .or(page.getByTestId("yesno-yes-btn"));
+  await expect(rating.first()).toBeVisible({ timeout: 60_000 });
   await page.keyboard.press("2");
 }
 
@@ -203,23 +204,29 @@ Then("на странице примеров отображается карто
 });
 
 When("пользователь снова начинает урок", async ({ page }) => {
-  // The word is made due again by hand (an «Again» on the word card
-  // ends the hand without the companion — a lesson rule outside this
-  // scenario). The next lesson deals the word, and the question is
-  // whether a second premiere is attached to it.
+  // The word is made due again by hand. The example card is pushed a
+  // month ahead: its first review can fall due within minutes, and on a
+  // slow runner the second lesson would deal that REVIEW next to the
+  // word — a legitimate card, not the repeated premiere this scenario
+  // is about.
   const stored = await readStoredUser(page);
   const user = JSON.parse(stored.value) as {
     knowledge_set?: { study_cards?: Record<string, StoredCard> };
   };
-  const state =
+  const wordState =
     user.knowledge_set?.study_cards?.[WORD_CARD_ID]?.memory_history
       ?.current_state;
-  expect(state, "the seeded word card keeps its memory state").toBeTruthy();
-  state!.next_review_date = iso(Date.now() - day);
+  expect(wordState, "the seeded word card keeps its memory state").toBeTruthy();
+  wordState!.next_review_date = iso(Date.now() - day);
+  const cards = user.knowledge_set?.study_cards ?? {};
+  for (const [id, card] of Object.entries(cards)) {
+    if (exampleCardsFor({ [id]: card }, WORD).length > 0) {
+      const state = card.memory_history?.current_state;
+      if (state) state.next_review_date = iso(Date.now() + 30 * day);
+    }
+  }
   await writeStoredUser(page, stored.key, JSON.stringify(user));
-  await page.goto("/home");
-  await page.waitForURL(/\/home$/, { timeout: 120_000 });
-  await page.goto("/lesson");
+  await page.goto("/lesson?seed=5");
 });
 
 Then(
