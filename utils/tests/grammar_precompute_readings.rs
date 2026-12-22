@@ -35,7 +35,8 @@ use origa::domain::SUDACHIDICT_DIR;
 const GRAMMAR_BLOB: &str = "grammar/grammar_precompute_v3.rkyv";
 const FURIGANA_SOURCE: &str = "dictionaries/JmdictFurigana.txt";
 const GRAMMAR_SOURCE: &str = "grammar/grammar_v3.json";
-/// Same version pin the `origa` corpus tests use (AGENTS.md, «Корпус-тесты»).
+/// Same version pin the `origa` corpus tests use
+/// (AGENTS.md, "Corpus tests and the deploy window").
 const GRAMMAR_PIN: &str = include_str!("../../origa/tests/fixtures/cdn_grammar_v3.sha256");
 const SAMPLE_RULES: &str = r#"{"rules":[
 {"title":"平和"},{"title":"努力"},{"title":"明日"},
