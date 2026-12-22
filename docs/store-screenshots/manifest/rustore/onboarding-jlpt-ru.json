@@ -2,7 +2,7 @@
   "id": "rustore/onboarding-jlpt-ru",
   "store": "rustore",
   "file": "rustore/onboarding-jlpt--ru.png",
-  "sha256": "3ad850591afe915ec2ac99defeaf0da898c2b287d2fe63f41d4bda4eeeb17297",
+  "sha256": "598e0a282ad23bc9d51e7a96b51c77f339b55eb0d1d58604d35e8b0ed958aed8",
   "bytes": 361286,
   "width": 390,
   "height": 844,
@@ -11,6 +11,6 @@
   "locale": "ru-RU",
   "channel": null,
   "proof": "stamped",
-  "capturedAt": "2026-12-22T16:01:37.781Z",
-  "commit": "e26fba40b8aa7eccbf0bdf9726f748ae0bc07c74"
+  "capturedAt": "2026-12-22T16:09:31.896Z",
+  "commit": "cc48dbe0c777bddbf71051816b1d26c65b44def6"
 }
