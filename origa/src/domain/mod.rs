@@ -84,10 +84,10 @@ pub use score_content::ScoreContentResult;
 pub use srs::{RateMode, RatingContext};
 pub use tokenizer::{
     DictionaryData, PartOfSpeech, PrecomputedEntry, PrecomputedToken, SUDACHIDICT_DIR, TokenInfo,
-    TokenTranslation, VERIFIED_PARTICLE_SURFACES, init_dictionary, install_precomputed_entries,
-    install_precomputed_entry, is_dictionary_loaded, lookup_precomputed,
-    lookup_tokens_translations, owned_precomputed_entries_len, reset_precomputed_store,
-    token_has_popup, tokenize_call_count, tokenize_text,
+    TokenTranslation, VERIFIED_COMMON_WORD_SURFACES, VERIFIED_PARTICLE_SURFACES, init_dictionary,
+    install_precomputed_entries, install_precomputed_entry, is_dictionary_loaded,
+    lookup_precomputed, lookup_tokens_translations, owned_precomputed_entries_len,
+    reset_precomputed_store, token_has_popup, tokenize_call_count, tokenize_text,
 };
 pub use user::{ONBOARDING_COMPLETED_KEY, ONBOARDING_SKIPPED_KEY, User, WordKnowledge};
 pub use value_objects::{
