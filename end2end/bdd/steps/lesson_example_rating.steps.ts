@@ -20,15 +20,9 @@ const day = 24 * 60 * 60 * 1000;
 const iso = (ms: number) =>
   new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 
-/** Optional artifact directory of a manual run (screenshots). */
-const shotsDir = () => process.env.LESSON_EXAMPLE_SHOTS_DIR ?? "";
-
-async function shoot(page: Page, name: string): Promise<void> {
-  const dir = shotsDir();
-  if (!dir) return;
-  await page.screenshot({ path: `${dir}/${name}.png` });
-}
-
+/** The wire shape of the stored user record: a serde contract of the
+ * `origa` domain (`Card::Example`, `MemoryHistory`). A serialization
+ * change in the domain breaks this seed, not the lesson. */
 type StoredCard = {
   card?: { Example?: { word?: string } } & Record<string, unknown>;
   memory_history?: {
@@ -99,26 +93,68 @@ Given(
       [WORD_CARD_ID]: seed as StoredCard,
     };
     await writeStoredUser(page, stored.key, JSON.stringify(user));
+    // The lesson build reads the examples index; a lesson started before
+    // the boot finished loading it gets no companion at all. The index
+    // response is the readiness signal, and a cached copy would produce
+    // no response: drop that one cache entry, reload, and wait for the
+    // boot to fetch the index again.
+    await page.evaluate(async () => {
+      const names = await caches.keys();
+      for (const name of names) {
+        const cache = await caches.open(name);
+        const keys = await cache.keys();
+        for (const key of keys) {
+          if (key.url.includes("examples/index.json")) {
+            await cache.delete(key);
+          }
+        }
+      }
+    });
+    const indexLoaded = page.waitForResponse(
+      (response) =>
+        response.url().includes("examples/index.json") && response.ok(),
+      { timeout: 120_000 },
+    );
     await page.reload({ waitUntil: "domcontentloaded" });
+    await indexLoaded;
     await page.waitForURL(/\/home$/, { timeout: 120_000 });
     expect(exampleCardsFor(await readCards(page), WORD)).toHaveLength(0);
   },
 );
 
-When("оценивает карточку слова клавишей «Понял»", async ({ page }) => {
+/** Answer the word card by keys: reveal, then «Понял» (2). The card is
+ * an audio-recall view (the question side is a listen prompt), so the
+ * word is asserted on the ANSWER side before the rating key — a hand
+ * that did not deal the seeded word must fail here, not press keys into
+ * an empty page. */
+async function rateWordCardByKey(page: Page): Promise<void> {
   await page.getByTestId("lesson-page").waitFor({ timeout: 90_000 });
-  // The word card is dealt first; the companion follows after the gap.
-  await page
-    .getByTestId("lesson-example-ja")
-    .waitFor({ state: "hidden", timeout: 10_000 })
-    .catch(() => undefined);
-  await page.waitForTimeout(1500);
-  await shoot(page, "1-word-card");
+  // The reveal button id depends on the dealt view: the standard card
+  // uses `lesson-show-answer-btn`, audio recall its own id.
+  const reveal = page
+    .getByTestId("lesson-show-answer-btn")
+    .or(page.getByTestId("audio-recall-reveal-btn"));
+  await expect(reveal.first()).toBeVisible({ timeout: 45_000 });
   await page.keyboard.press("Space");
-  await page.waitForTimeout(800);
-  await shoot(page, "2-word-answer");
+  await expect(page.getByTestId("lesson-card")).toContainText(WORD, {
+    timeout: 15_000,
+  });
+  await expect(page.getByTestId("lesson-rating-btn-good")).toBeVisible({
+    timeout: 15_000,
+  });
   await page.keyboard.press("2");
-  await page.waitForTimeout(1500);
+}
+
+When("оценивает карточку слова клавишей «Понял»", async ({ page }) => {
+  await rateWordCardByKey(page);
+});
+
+/** Open the pinned hand: the view generator deals the word in a random
+ * view per build, and a Reversed view presents the translation as the
+ * word — no example refs match it and no companion is attached. The
+ * seed pins a view where the companion attaches (probed on this seed). */
+When("пользователь открывает закреплённую руку примера", async ({ page }) => {
+  await page.goto("/lesson?seed=5");
 });
 
 When("раскрывает перевод примера-компаньона", async ({ page }) => {
@@ -126,8 +162,7 @@ When("раскрывает перевод примера-компаньона", 
     .getByTestId("lesson-example-ja")
     .waitFor({ state: "visible", timeout: 45_000 });
   await expect(page.getByTestId("lesson-example-unavailable")).toBeHidden();
-  await page.waitForTimeout(900);
-  await shoot(page, "3-example-question");
+  await expect(page.getByTestId("lesson-example-reveal")).toBeVisible();
   await page.getByTestId("lesson-example-reveal").click({ timeout: 10_000 });
   const sentence = page.getByTestId("lesson-example-sentence");
   await expect(sentence).toBeVisible({ timeout: 30_000 });
@@ -137,16 +172,16 @@ When("раскрывает перевод примера-компаньона", 
   await expect(
     sentence.locator(".token-word, .token-plain").first(),
   ).toBeVisible({ timeout: 30_000 });
-  await page.waitForTimeout(500);
-  await shoot(page, "4-example-answer");
+  await expect(page.getByTestId("lesson-example-understood")).toBeEnabled();
 });
 
 When("нажимает кнопку «Понял» на примере", async ({ page }) => {
   await page
     .getByTestId("lesson-example-understood")
     .click({ timeout: 10_000 });
-  await page.waitForTimeout(2500);
-  await shoot(page, "5-after-click");
+  await expect(page.getByTestId("lesson-complete-screen")).toBeVisible({
+    timeout: 30_000,
+  });
 });
 
 Then("в хранилище появилась карточка примера для слова", async ({ page }) => {
@@ -163,7 +198,6 @@ Then("на странице примеров отображается карто
   const examplesPage = new ExamplesPage(page);
   await examplesPage.goto();
   await expect(examplesPage.cardItem).toHaveCount(1, { timeout: 30_000 });
-  await shoot(page, "6-examples-page");
 });
 
 When("пользователь снова начинает урок", async ({ page }) => {
@@ -183,23 +217,24 @@ When("пользователь снова начинает урок", async ({ p
   await writeStoredUser(page, stored.key, JSON.stringify(user));
   await page.goto("/home");
   await page.waitForURL(/\/home$/, { timeout: 120_000 });
-  await shoot(page, "7-home-again");
   await page.goto("/lesson");
 });
 
 Then(
   "пример-компаньон этого слова не показывается повторно",
   async ({ page }) => {
-    // The word is dealt again; it now owns an example card, so no
-    // premiere is attached to it. Before the fix the same example came
-    // back as a companion right after the word card.
-    await page.getByTestId("lesson-page").waitFor({ timeout: 90_000 });
-    await page.keyboard.press("Space");
-    await page.waitForTimeout(1500);
-    await page.keyboard.press("2");
-    await page.waitForTimeout(6000);
-    await expect(page.getByTestId("lesson-example-ja")).toBeHidden();
-    await shoot(page, "8-lesson-again");
+    // The word is dealt again (asserted by its text); it now owns an
+    // example card, so no premiere is attached to it and the lesson ends
+    // right after the word. Before the fix the same example came back as
+    // a companion instead of the completion screen. The gate waits for
+    // either outcome, so a slow render of the companion cannot pass as
+    // "hidden" merely because it has not mounted yet.
+    await rateWordCardByKey(page);
+    const example = page.getByTestId("lesson-example-ja");
+    const complete = page.getByTestId("lesson-complete-screen");
+    await expect(example.or(complete)).toBeVisible({ timeout: 60_000 });
+    await expect(complete).toBeVisible();
+    await expect(example).toBeHidden();
     expect(exampleCardsFor(await readCards(page), WORD)).toHaveLength(1);
   },
 );
