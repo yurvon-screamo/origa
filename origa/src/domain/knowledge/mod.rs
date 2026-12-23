@@ -11,6 +11,7 @@ mod kanji;
 mod kanji_companions;
 pub mod lesson;
 mod lesson_builder;
+mod new_cards_horizon;
 mod phrase;
 mod stats_tracker;
 mod stats_updater;
@@ -40,6 +41,9 @@ pub use lesson::{
 };
 pub use lesson_builder::{MAX_LESSON_SIZE, NewCardPolicy};
 pub(crate) use lesson_builder::{distribute_new_cards, jlpt_sort_key};
+pub use new_cards_horizon::{
+    NewCardsHorizon, due_debt_count, hand_fits_due_queue, is_due_debt, new_cards_horizon,
+};
 pub use phrase::PhraseCard;
 pub use stats_tracker::StatsTracker;
 pub(crate) use vocabulary::CreateFromTextResult;

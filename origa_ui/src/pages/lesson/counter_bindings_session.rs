@@ -5,10 +5,9 @@
 //! (`RateCounterBindingUseCase`, CounterReview); после последней связки
 //! слот завершается штатным advance.
 //!
-//! Прогресс пачки живёт в ОБЩЕМ счётчике урока (юзер-репорт: вложенный
-//! «k / N» неудобен) — сессия публикует свой шаг в
-//! `LessonContext::counter_binding_step`, хедер сворачивает его в
-//! `lesson-progress-text`; собственной шкалы у карточки нет.
+//! В общем счётчике урока пачка — одна карта (uwuwu#2995): счётчик
+//! растёт один раз, по завершении слота; собственной шкалы у карточки
+//! нет.
 //!
 //! Компоновка — эталон прочих карточек урока: тег типа + кнопка
 //! озвучки чтения в строке тегов НАД карточкой (кнопка — справа,
@@ -100,20 +99,6 @@ pub fn CounterBindingsSession(
     // хендла, не владея Vec (паттерн translator.rs).
     let items = StoredValue::new(items);
 
-    // Публикация шага пачки в общий счётчик хедера (юзер-репорт: без
-    // вложенного «k / N»); headless-монтирования без LessonContext
-    // (wasm-тесты) работают как раньше — паттерн example_recall_card.
-    let lesson_ctx = use_context::<super::LessonContext>();
-    let step_ctx = lesson_ctx.clone();
-    if let Some(ctx) = step_ctx.as_ref() {
-        ctx.counter_binding_step.set(Some(0));
-    }
-    on_cleanup(move || {
-        if let Some(ctx) = lesson_ctx.as_ref() {
-            ctx.counter_binding_step.set(None);
-        }
-    });
-
     // Чтения и глосса — реестр (истина датасета); строки таблицы — общий
     // резолв counter_readings_table::rows_for_suffix (тот же контент, что
     // у раскрытия «Подробнее» обычной карточки).
@@ -190,11 +175,6 @@ pub fn CounterBindingsSession(
             revealed.set(false);
             highlighted_number.set(u8::MAX);
             current.set(index + 1);
-            // Общий счётчик шагает вместе с пачкой (вложенной шкалы
-            // больше нет — шаг уходит в хедер).
-            if let Some(ctx) = step_ctx.as_ref() {
-                ctx.counter_binding_step.set(Some(index + 1));
-            }
         }
     };
     let on_rate = Callback::new(move |rating: Rating| rate(rating));

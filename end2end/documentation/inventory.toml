@@ -46,7 +46,7 @@ feature = "counters"
 
 [[scenarios]]
 id = "counters-lesson"
-title = "Четыре счётчика одного урока: долг, бар, итог, «сегодня»"
+title = "Счётчики одного урока: горизонт, бар, итог, «сегодня»"
 route = "/home"
 locale = "ru-RU"
 preset = "counters-lesson"
@@ -102,16 +102,16 @@ preset = "onboarded-history"
 feature = "home"
 
 [[scenarios]]
-id = "home-due-counter"
-title = "Счётчик просроченных карточек"
+id = "home-jlpt-details"
+title = "JLPT-карточка: раскрытая матрица категорий"
 route = "/home"
 locale = "ru-RU"
 preset = "onboarded"
 feature = "home"
 
 [[scenarios]]
-id = "home-jlpt-details"
-title = "JLPT-карточка: раскрытая матрица категорий"
+id = "home-new-cards"
+title = "Горизонт новых карт"
 route = "/home"
 locale = "ru-RU"
 preset = "onboarded"
@@ -617,17 +617,6 @@ status = "covered"
 feature = "sets"
 
 [[states]]
-id = "variation:home-due-counter"
-kind = "variation"
-route = "/home"
-source = "today-overview"
-scenario = "home-due-counter"
-screens = ["due-counter", "due-day-one"]
-viewports = ["desktop", "mobile"]
-status = "covered"
-feature = "home"
-
-[[states]]
 id = "variation:home-accuracy"
 kind = "variation"
 route = "/home"
@@ -645,6 +634,17 @@ route = "/home"
 source = "home-jlpt-progress"
 scenario = "home-jlpt-details"
 screens = ["home-jlpt-details"]
+viewports = ["desktop", "mobile"]
+status = "covered"
+feature = "home"
+
+[[states]]
+id = "variation:home-new-cards"
+kind = "variation"
+route = "/home"
+source = "today-overview"
+scenario = "home-new-cards"
+screens = ["new-cards-deep-debt", "new-cards-day-one"]
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "home"

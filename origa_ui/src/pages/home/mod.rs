@@ -20,7 +20,7 @@ pub use activity_chart::ActivityChart;
 pub use content::HomeContent;
 pub use dashboard_stats::{
     ActivityDataPoint, CompletionForecast, RecentlyStudiedItem, compute_30day_chart_data,
-    compute_completion_forecast, compute_due_count, compute_studied_today,
+    compute_completion_forecast, compute_new_cards_horizon, compute_studied_today,
 };
 pub use home_skeleton::JlptSkeleton;
 pub use jft_readiness_card::JftReadinessCard;

@@ -2,7 +2,7 @@ use super::dashboard_stats::CompletionForecast;
 use crate::i18n::{t, td_string, use_i18n};
 use crate::ui_components::{Card, Text, TextSize, TypographyVariant};
 use leptos::prelude::*;
-use origa::domain::TodayOverview;
+use origa::domain::{NewCardsHorizon, TodayOverview};
 
 fn delta_color(delta: i32, is_positive_good: bool) -> &'static str {
     if delta == 0 {
@@ -62,7 +62,7 @@ mod tests {
 pub fn TodayOverviewCard(
     overview: Signal<TodayOverview>,
     forecast: Signal<CompletionForecast>,
-    due_count: Signal<usize>,
+    new_cards: Signal<NewCardsHorizon>,
     #[prop(optional, into)] test_id: Signal<String>,
 ) -> impl IntoView {
     let i18n = use_i18n();
@@ -101,9 +101,32 @@ pub fn TodayOverviewCard(
         td_string!(locale, home.days_label)
     });
 
-    // Отдельный сигнал: парсер атрибута `when=` обрезает выражение по
-    // оператору `>`, поэтому сравнение живёт в обычном замыкании.
-    let has_due = Signal::derive(move || due_count.get() > 0);
+    // Горизонт новых карт (uwuwu#2995): та же строка, что открывает руку
+    // знакомства. «Все карты изучены» дублирует оливковую подпись прогноза
+    // снизу — в этом состоянии строка скрыта.
+    let new_cards_text = move || {
+        let locale = i18n.get_locale();
+        match new_cards.get() {
+            NewCardsHorizon::NextLesson => {
+                td_string!(locale, home.new_cards_next_lesson).to_string()
+            },
+            NewCardsHorizon::InLessons(count) => {
+                let home = i18n.get_keys_untracked().home();
+                let single = home.new_cards_in_lessons_one().inner().to_string();
+                let dual = home.new_cards_in_lessons_few().inner().to_string();
+                let plural = home.new_cards_in_lessons_many().inner().to_string();
+                crate::i18n::counted_phrase(
+                    i18n.get_locale_untracked(),
+                    count,
+                    [&single, &dual, &plural],
+                )
+            },
+            NewCardsHorizon::DailyLimit => {
+                td_string!(locale, home.new_cards_daily_limit).to_string()
+            },
+            NewCardsHorizon::DeckExhausted => String::new(),
+        }
+    };
 
     view! {
         <Card shadow=true class=Signal::derive(|| "p-6 h-full".to_string()) test_id=test_id>
@@ -125,18 +148,12 @@ pub fn TodayOverviewCard(
                         }}
                     </Text>
 
-                    <Show when=move || has_due.get()>
-                        <span
-                            class="font-body text-[12px] text-[var(--fg-muted)] whitespace-nowrap shrink-0"
-                            data-testid=move || format!("{}-due-count", test_id.get())
-                        >
-                            {move || {
-                                let locale = i18n.get_locale();
-                                let count = u32::try_from(due_count.get()).unwrap_or(u32::MAX);
-                                td_string!(locale, home.due_review, count = count)
-                            }}
-                        </span>
-                    </Show>
+                    <span
+                        class="font-body text-[12px] text-[var(--fg-muted)] whitespace-nowrap shrink-0"
+                        data-testid=move || format!("{}-new-cards", test_id.get())
+                    >
+                        {new_cards_text}
+                    </span>
 
                     <div class="ml-auto">
                         <Show when=move || forecast.get().days_remaining.is_some()>

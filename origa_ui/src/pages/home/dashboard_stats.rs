@@ -1,5 +1,8 @@
 use chrono::{Datelike, TimeZone};
-use origa::domain::{Card, CardAnswer, CardType, DailyHistoryItem, KnowledgeSet, NativeLanguage};
+use origa::domain::{
+    Card, CardAnswer, CardType, DailyHistoryItem, KnowledgeSet, NativeLanguage, NewCardsHorizon,
+    new_cards_horizon,
+};
 
 use crate::pages::shared::format_answer_text;
 
@@ -241,51 +244,25 @@ pub fn compute_completion_forecast(
     }
 }
 
-/// Типы карт, которые считает счётчик повторений: слова, кандзи, грамматика
-/// и счётные суффиксы. Фразы и примеры исключены — у них собственные
-/// пайплайны повторения (issue #809).
-///
-/// Разбор исчерпывающий: новый тип карты в домене заставит дописать руку
-/// здесь, а не молча выпасть из счётчика (прецедент `Card::Example`, #528 v3).
-fn is_counted_card_type(card_type: CardType) -> bool {
-    match card_type {
-        CardType::Vocabulary | CardType::Kanji | CardType::Grammar | CardType::Counter => true,
-        CardType::Phrase | CardType::Example => false,
-    }
-}
+/// Горизонт новых карт для шапки Главной: тот же расчёт и тот же порядок
+/// причин, что открывает руку знакомства (uwuwu#2995).
+pub fn compute_new_cards_horizon(user: &origa::domain::User) -> NewCardsHorizon {
+    use origa::domain::DailyBudget;
 
-/// Сколько карт ждут повторения: срок повторения уже наступил.
-///
-/// Обычные типы — доменный [`MemoryHistory::is_due`]: наступил срок, а
-/// статус карты не важен — помеченные «Уже знаю» тоже считаются (решение
-/// пользователя, issue #809). Новые карты не считаются: срока у них ещё нет.
-///
-/// Счётный суффикс — по тому же предикату, по которому урок отбирает
-/// пачку: [`CounterCard::is_review_due`] от семантического срока
-/// (uwuwu#2487). Семантический срок счётчика заморожен сидом руки на
-/// «завтра» и ничего не говорит о связках; известные связки («уже знаю»)
-/// осознанно вне ротации (#415), поэтому против буквы #809 долг их не
-/// даёт — долг по смыслу виджета = «покажется в уроке».
-pub fn compute_due_count(knowledge_set: &KnowledgeSet) -> usize {
-    knowledge_set
-        .study_cards()
-        .values()
-        .filter(|study_card| is_counted_card_type(CardType::from(study_card.card())))
-        .filter(|study_card| match study_card.card() {
-            Card::Counter(counter) => counter.is_review_due(study_card.memory().is_due()),
-            _ => study_card.memory().is_due(),
-        })
-        .count()
+    let knowledge_set = user.knowledge_set();
+    let daily_new_remaining = DailyBudget::from_load(*user.daily_load())
+        .new_cards_per_day()
+        .saturating_sub(knowledge_set.new_cards_studied_today());
+    new_cards_horizon(knowledge_set, daily_new_remaining)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use origa::domain::{
-        Card, CounterCard, ExampleCard, KnowledgeSet, NativeLanguage, PhraseCard, Question,
-        RateMode, Rating, RatingContext, User, VocabularyCard,
+        Card, CounterCard, KnowledgeSet, NativeLanguage, Question, RateMode, Rating, RatingContext,
+        User, VocabularyCard,
     };
-    use ulid::Ulid;
 
     fn set_with_new_cards(n: usize) -> KnowledgeSet {
         let mut set = KnowledgeSet::new();
@@ -339,8 +316,6 @@ mod tests {
         );
     }
 
-    // ─── Счётчик повторений (issue #809) ───
-
     fn user_with_card(card: Card) -> User {
         let mut user = User::new(
             "tester@origa.local".to_string(),
@@ -349,173 +324,6 @@ mod tests {
         );
         user.create_card(card).expect("card must be created");
         user
-    }
-
-    fn vocabulary_card(word: &str) -> Card {
-        Card::Vocabulary(VocabularyCard::new_with_pos(
-            Question::new(word.to_string()).unwrap(),
-            None,
-            None,
-        ))
-    }
-
-    /// Карта со сроком повторения в прошлом: «Уже знаю» ставит срок вчера.
-    fn known_card(user: &mut User, card_id: ulid::Ulid) {
-        user.mark_card_as_known(card_id)
-            .expect("card must be marked known");
-    }
-
-    #[test]
-    fn due_count_of_empty_set_is_zero() {
-        let set = KnowledgeSet::new();
-        assert_eq!(compute_due_count(&set), 0);
-    }
-
-    #[test]
-    fn due_count_skips_cards_without_review_date() {
-        // Arrange: новая карта — срока повторения ещё нет.
-        let user = user_with_card(vocabulary_card("猫"));
-
-        // Act
-        let count = compute_due_count(user.knowledge_set());
-
-        // Assert
-        assert_eq!(count, 0, "a new card has no review date yet");
-    }
-
-    #[test]
-    fn due_count_skips_cards_with_future_review_date() {
-        // Arrange: карта, изученная в уроке, — следующий срок в будущем.
-        let mut user = user_with_card(vocabulary_card("犬"));
-        let card_id = *user.knowledge_set().study_cards().keys().next().unwrap();
-        user.rate_card(
-            card_id,
-            Rating::Good,
-            RateMode::StandardLesson,
-            RatingContext::Explicit,
-        )
-        .expect("card must be rated");
-
-        // Act
-        let count = compute_due_count(user.knowledge_set());
-
-        // Assert
-        assert_eq!(count, 0, "a card scheduled in the future is not due");
-    }
-
-    #[test]
-    fn due_count_counts_known_cards_with_passed_review_date() {
-        // Arrange: «Уже знаю» ставит срок вчера — карта просрочена.
-        let mut user = user_with_card(vocabulary_card("鳥"));
-        let card_id = *user.knowledge_set().study_cards().keys().next().unwrap();
-        known_card(&mut user, card_id);
-
-        // Act
-        let count = compute_due_count(user.knowledge_set());
-
-        // Assert: статус не важен (решение пользователя, issue #809) —
-        // считаем и карты, помеченные «Уже знаю».
-        assert_eq!(count, 1, "a known card past its review date is due");
-    }
-
-    #[test]
-    fn due_count_mixes_passed_and_future_cards() {
-        // Arrange: два просроченных, одна новая, одна с будущим сроком.
-        let mut user = User::new(
-            "tester@origa.local".to_string(),
-            NativeLanguage::English,
-            None,
-        );
-        let mut created = Vec::new();
-        for word in ["猫", "犬", "鳥", "魚"] {
-            created.push(
-                user.create_card(vocabulary_card(word))
-                    .expect("card created"),
-            );
-        }
-        known_card(&mut user, *created[0].card_id());
-        known_card(&mut user, *created[1].card_id());
-        user.rate_card(
-            *created[3].card_id(),
-            Rating::Good,
-            RateMode::StandardLesson,
-            RatingContext::Explicit,
-        )
-        .expect("card must be rated");
-
-        // Act
-        let count = compute_due_count(user.knowledge_set());
-
-        // Assert
-        assert_eq!(count, 2, "only the two cards past their date count");
-    }
-
-    #[test]
-    fn due_count_skips_phrase_and_example_cards() {
-        // Arrange: фраза и пример с просроченным сроком — свои пайплайны.
-        let mut user = User::new(
-            "tester@origa.local".to_string(),
-            NativeLanguage::English,
-            None,
-        );
-        let phrase = user
-            .create_card(Card::Phrase(PhraseCard::new(Ulid::new())))
-            .expect("phrase created");
-        let example = user
-            .create_card(Card::Example(ExampleCard::new("猫", 1)))
-            .expect("example created");
-        known_card(&mut user, *phrase.card_id());
-        known_card(&mut user, *example.card_id());
-
-        // Act
-        let count = compute_due_count(user.knowledge_set());
-
-        // Assert
-        assert_eq!(count, 0, "phrases and examples are not counted");
-    }
-
-    /// Пин #809 пересмотрен осознанно (uwuwu#2487): долг счётчика идёт по
-    /// предикату отбора урока, а известные связки вне ротации (#415) —
-    /// семантический срок «уже знаю» долг больше не даёт.
-    #[test]
-    fn due_count_skips_counter_with_only_known_bindings() {
-        // Arrange: суффикс, помеченный «уже знаю» целиком (семантика и
-        // все связки получили известную память).
-        origa::dictionary::counters::init_minimal_counters();
-        let mut counter = CounterCard::new("本");
-        counter.ensure_registry_bindings();
-        let mut user = user_with_card(Card::Counter(counter));
-        let card_id = *user.knowledge_set().study_cards().keys().next().unwrap();
-        known_card(&mut user, card_id);
-
-        // Act
-        let count = compute_due_count(user.knowledge_set());
-
-        // Assert
-        assert_eq!(
-            count, 0,
-            "known bindings are outside the lesson rotation — no debt"
-        );
-    }
-
-    #[test]
-    fn due_count_counts_counter_with_due_binding() {
-        // Arrange: одна связка с прошедшим сроком (стабильность 3.0 —
-        // не «известная»), семантика ещё новая.
-        let due = (chrono::Utc::now() - chrono::Duration::days(1)).to_rfc3339();
-        let counter: CounterCard = serde_json::from_str(&format!(
-            r#"{{"suffix":"本","bindings":[{{"number":1,"memory":{{"current_state":{{"stability":{{"value":3.0}},"difficulty":{{"value":5.0}},"next_review_date":"{due}","card_state":"Review"}},"reps":1,"lapses":0,"easy_count":0,"good_count":1,"last_review_date":"{due}","last_rating":"Good","consecutive_again":0,"ghost":null,"marked_known_at":null}}}}]}}"#
-        ))
-        .expect("deserialize counter fixture");
-        let mut set = KnowledgeSet::new();
-        set.create_card(Card::Counter(counter))
-            .expect("card created");
-
-        // Act
-        let count = compute_due_count(&set);
-
-        // Assert
-        assert_eq!(count, 1, "a due binding puts the counter into debt");
     }
 
     /// Единая фикстура счётчиков (uwuwu#2487): счётчик после руки —
@@ -537,8 +345,7 @@ mod tests {
         set.complete_acquaintance_hand(&[card_id], chrono::Utc::now() - chrono::Duration::days(1))
             .expect("hand completion seeds the semantic date");
 
-        // Assert (до пачки): долг видит новичка-связки, «сегодня» — нет.
-        assert_eq!(compute_due_count(&set), 1, "hand-seeded counter is due");
+        // Assert (до пачки): «сегодня» пуст.
         assert!(
             compute_studied_today(&set, &NativeLanguage::English).is_empty(),
             "the acquaintance hand is training, not a review today"
@@ -555,8 +362,7 @@ mod tests {
                 .expect("binding rated");
         }
 
-        // Assert (после пачки): долга нет, «сегодня» содержит карту один раз.
-        assert_eq!(compute_due_count(&set), 0, "rated pack leaves the debt");
+        // Assert (после пачки): «сегодня» содержит карту один раз.
         let studied = compute_studied_today(&set, &NativeLanguage::English);
         assert_eq!(
             studied
@@ -597,43 +403,6 @@ mod tests {
                 .count(),
             1,
             "counter studied today by its semantic date appears exactly once"
-        );
-    }
-
-    #[test]
-    fn due_count_never_exceeds_overview_total() {
-        // Arrange: две словарные карты с прошедшим сроком и одна фраза с
-        // прошедшим сроком. Фраза не считается ни счётчиком, ни сводкой —
-        // если она попадёт в счётчик, число (3) превысит «всего» (2).
-        let mut user = User::new(
-            "tester@origa.local".to_string(),
-            NativeLanguage::English,
-            None,
-        );
-        let first = user
-            .create_card(vocabulary_card("猫"))
-            .expect("card created");
-        let second = user
-            .create_card(vocabulary_card("犬"))
-            .expect("card created");
-        let phrase = user
-            .create_card(Card::Phrase(PhraseCard::new(Ulid::new())))
-            .expect("phrase created");
-        known_card(&mut user, *first.card_id());
-        known_card(&mut user, *second.card_id());
-        known_card(&mut user, *phrase.card_id());
-
-        // Act
-        let due = compute_due_count(user.knowledge_set());
-        let total = origa::domain::compute_today_overview(user.knowledge_set(), &[]).total();
-
-        // Assert: счётчик — подмножество «всего» в шапке виджета: каждая
-        // не-фразовая карта попадает ровно в один бакет сводки, а due ⇒
-        // «не новая» ⇒ бакет один из трёх «изученных».
-        assert_eq!(due, 2, "the phrase card is not counted");
-        assert!(
-            due <= total,
-            "due count {due} must not exceed the overview total {total}"
         );
     }
 }

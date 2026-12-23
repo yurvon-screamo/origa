@@ -57,16 +57,17 @@ pub use knowledge::{
     Card, CardType, CounterBindingItem, CounterBindingMemory, CounterCard, DailyHistoryItem,
     ExampleCard, ExampleKanjiWord, GrammarInfo, GrammarQuizCard, GrammarRuleCard, InsightsLog,
     KanjiCard, KnowledgeSet, LessonCard, LessonCardView, LessonData, LessonEmptyDiagnosis,
-    LessonRandomizer, LessonViewGenerator, MAX_LESSON_SIZE, MultiQuizResult, PhraseCard, QuizCard,
-    QuizMode, QuizOption, StudyCard, VocabularyCard, WORD_ALIASES, WORD_CANDIDATES,
-    WordIdentityCleanupReport, WordIdentityScanGroup, WordIdentityScanReport, WordKey, YesNoCard,
-    canonical_surface, diagnose_empty_lesson, estimate_completion_date,
+    LessonRandomizer, LessonViewGenerator, MAX_LESSON_SIZE, MultiQuizResult, NewCardsHorizon,
+    PhraseCard, QuizCard, QuizMode, QuizOption, StudyCard, VocabularyCard, WORD_ALIASES,
+    WORD_CANDIDATES, WordIdentityCleanupReport, WordIdentityScanGroup, WordIdentityScanReport,
+    WordKey, YesNoCard, canonical_surface, diagnose_empty_lesson, estimate_completion_date,
     install_precompute_for_cards, keeps_in_batch, refresh_phrase_views, scan_duplicate_cards,
     variants_of, word_key,
 };
 pub(crate) use knowledge::{
     CreateFromTextResult, MAX_COMPANION_WORDS, distribute_new_cards, jlpt_sort_key,
 };
+pub use knowledge::{due_debt_count, hand_fits_due_queue, is_due_debt, new_cards_horizon};
 pub use stats::{RatingRatio, TodayOverview, compute_rating_ratio, compute_today_overview};
 
 /// Re-exported so the UI can stay layering-clean: presentation code reaches

@@ -75,10 +75,10 @@ async fn check_and_create_ready_phrases<R: UserRepository>(
 }
 
 /// Advances the lesson by one slot; returns `true` when the slot was
-/// the last one. The slot contributes its progress-bar steps to
-/// `review_count` (uwuwu#2487): a counter pack counts per binding, an
-/// example premiere counts zero (#528 v3) — so the final «Пройдено»
-/// equals the bar's final figure.
+/// the last one. The slot adds its cards to `review_count`
+/// (uwuwu#2995): a counter pack is one card, an example premiere adds
+/// none (#528 v3) — so the final «Пройдено» equals the bar's final
+/// figure, both in cards.
 fn apply_lesson_advance(state: &mut super::lesson_state::LessonState) -> bool {
     let next_index = state.current_index + 1;
     let total = state.card_ids.len();
@@ -87,7 +87,7 @@ fn apply_lesson_advance(state: &mut super::lesson_state::LessonState) -> bool {
         .card_ids
         .get(state.current_index)
         .and_then(|id| state.cards.get(id))
-        .map(|card| super::lesson_progress::slot_step_count(card.view()))
+        .map(|card| super::lesson_progress::slot_card_count(card.view()))
         .unwrap_or(1);
     state.review_count += steps;
     state.waiting_for_next = false;
@@ -284,9 +284,9 @@ mod tests {
         LessonCardView::Normal(card)
     }
 
-    /// Тождество (а) (uwuwu#2487): на завершённом уроке «Пройдено»
-    /// равно финалу подписи бара — пачка по числу связок, премьера
-    /// примера ноль шагов с обеих сторон.
+    /// Тождество (uwuwu#2995): на завершённом уроке «Пройдено» равно
+    /// финалу подписи бара, и обе цифры считают разные карты урока —
+    /// пачка счётчика одна карта, премьера примера ноль.
     #[test]
     fn completed_lesson_review_count_equals_bar_total() {
         use origa::domain::{CounterBindingItem, ExampleCard};
@@ -325,7 +325,7 @@ mod tests {
             ..Default::default()
         };
 
-        let (_, total, _) = super::super::lesson_progress::display_progress(&state, None);
+        let (_, total, _) = super::super::lesson_progress::display_progress(&state);
         let mut completed = false;
         for _ in 0..4 {
             completed = apply_lesson_advance(&mut state);
@@ -333,8 +333,8 @@ mod tests {
 
         assert!(completed, "the fourth advance finishes the lesson");
         assert_eq!(
-            state.review_count, 5,
-            "1 + premiere 0 + pack 3 + 1 (journal)"
+            state.review_count, 3,
+            "word 1 + premiere 0 + pack 1 + word 1, in cards"
         );
         assert_eq!(state.review_count, total, "«Пройдено» equals the bar total");
     }

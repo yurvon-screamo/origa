@@ -854,10 +854,10 @@ async fn studied_today_list_renders_items_with_count() {
     assert!(text.contains('1'), "the item count must render");
 }
 
-/// Подпись знаменателя виджета (uwuwu#2487, срез 4в): примеры и
-/// счётчики по связкам входят, фразы и знакомство — нет.
+/// Оговорки под цифрой «Изучали сегодня» нет (uwuwu#2995): блок считает
+/// разные карты с оценкой за день и не поясняет состав текстом.
 #[wasm_bindgen_test]
-async fn studied_today_list_renders_caption() {
+async fn studied_today_list_renders_no_caption() {
     let wrapper = create_wrapper();
     mount_with_i18n(&wrapper, || {
         view! {
@@ -871,15 +871,11 @@ async fn studied_today_list_renders_caption() {
     });
     tick().await;
 
-    let caption = wrapper
-        .query_selector("[data-testid=\"home-studied-today-caption\"]")
-        .ok()
-        .flatten();
-    let caption = caption.expect("the studied-today caption must render even for an empty list");
-    let caption_text = caption.text_content().unwrap_or_default();
     assert!(
-        caption_text.contains("counters by binding"),
-        "the caption must carry its locale text, not an empty node; got: {caption_text}"
+        wrapper
+            .query_selector("[data-testid=\"home-studied-today-caption\"]")
+            .is_ok_and(|el| el.is_none()),
+        "the studied-today caption is removed"
     );
 }
 
@@ -988,19 +984,23 @@ async fn jft_readiness_card_visibility_tracks_coverage_signal() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// TodayOverviewCard — счётчик повторений (#809)
+// TodayOverviewCard — горизонт новых карт (uwuwu#2995)
 // ═══════════════════════════════════════════════════════════════════════
 
-/// Карточка «Обзор дня» с пустыми данными: для тестов счётчика повторений
-/// важны только проп `overview`/`forecast`, сам счётчик приходит отдельным
+/// Карточка «Обзор дня» с пустыми данными: для тестов горизонта важны
+/// только проп `overview`/`forecast`, сам горизонт приходит отдельным
 /// пропом.
-fn mount_today_overview_card(wrapper: &web_sys::Element, test_id: &'static str, due_count: usize) {
+fn mount_today_overview_card(
+    wrapper: &web_sys::Element,
+    test_id: &'static str,
+    new_cards: origa::domain::NewCardsHorizon,
+) {
     mount_with_i18n(wrapper, move || {
         view! {
             <TodayOverviewCard
                 overview=Signal::from(origa::domain::TodayOverview::default())
                 forecast=Signal::from(CompletionForecast::default())
-                due_count=Signal::from(due_count)
+                new_cards=Signal::from(new_cards)
                 test_id=test_id
             />
         }
@@ -1009,33 +1009,76 @@ fn mount_today_overview_card(wrapper: &web_sys::Element, test_id: &'static str, 
 }
 
 #[wasm_bindgen_test]
-async fn today_overview_card_shows_due_count() {
+async fn today_overview_card_shows_new_cards_horizon() {
+    use origa::domain::NewCardsHorizon;
+
     let wrapper = create_wrapper();
-    mount_today_overview_card(&wrapper, "tod1", 42);
+    mount_today_overview_card(&wrapper, "tod1", NewCardsHorizon::InLessons(42));
     tick().await;
 
-    let due = wrapper
-        .query_selector("[data-testid=\"tod1-due-count\"]")
+    let line = wrapper
+        .query_selector("[data-testid=\"tod1-new-cards\"]")
         .unwrap()
-        .expect("the due counter must render");
-    let text = due.text_content().unwrap();
+        .expect("the new-cards line must render");
+    let text = line.text_content().unwrap();
     assert!(
         text.contains("42"),
-        "counter must show the number; got: {text}"
+        "the lessons estimate must show its number; got: {text}"
     );
 }
 
+/// Оценка уроков склоняется по числу: одна и пять уроков дают разные
+/// формы существительного.
 #[wasm_bindgen_test]
-async fn today_overview_card_hides_due_count_when_nothing_is_due() {
+async fn today_overview_card_pluralizes_lessons() {
+    use leptos_i18n::{I18n, Locale};
+
+    for (lessons, tail) in [(1, "урок"), (5, "уроков")] {
+        let wrapper = create_wrapper();
+        mount_to_wrapper(&wrapper, move || {
+            provide_context(I18n::new(Locale::ru));
+            view! {
+                <TodayOverviewCard
+                    overview=Signal::from(origa::domain::TodayOverview::default())
+                    forecast=Signal::from(CompletionForecast::default())
+                    new_cards=Signal::from(origa::domain::NewCardsHorizon::InLessons(lessons))
+                    test_id="todp"
+                />
+            }
+            .into_any()
+        });
+        tick().await;
+
+        let text = wrapper
+            .query_selector("[data-testid=\"todp-new-cards\"]")
+            .unwrap()
+            .expect("the new-cards line must render")
+            .text_content()
+            .unwrap();
+        assert!(
+            text.ends_with(tail),
+            "{lessons} lessons must read «{tail}»; got: {text}"
+        );
+    }
+}
+
+#[wasm_bindgen_test]
+async fn today_overview_card_hides_line_when_deck_is_exhausted() {
+    use origa::domain::NewCardsHorizon;
+
     let wrapper = create_wrapper();
-    mount_today_overview_card(&wrapper, "tod2", 0);
+    mount_today_overview_card(&wrapper, "tod2", NewCardsHorizon::DeckExhausted);
     tick().await;
 
-    assert!(
+    assert_eq!(
         wrapper
-            .query_selector("[data-testid=\"tod2-due-count\"]")
-            .is_ok_and(|el| el.is_none()),
-        "the counter must stay hidden when no card is due"
+            .query_selector("[data-testid=\"tod2-new-cards\"]")
+            .unwrap()
+            .expect("the line node stays in the DOM")
+            .text_content()
+            .unwrap(),
+        "",
+        "the deck-exhausted state carries the olive forecast label instead"
     );
 }
 
@@ -1071,7 +1114,7 @@ async fn today_overview_hides_zero_bars_and_shows_nonzero_bars() {
             <TodayOverviewCard
                 overview=Signal::from(overview)
                 forecast=Signal::from(CompletionForecast::default())
-                due_count=Signal::from(0)
+                new_cards=Signal::from(origa::domain::NewCardsHorizon::NextLesson)
                 test_id="tod4"
             />
         }
@@ -1127,7 +1170,7 @@ async fn difficult_status_card_frame_is_black_1px() {
             <TodayOverviewCard
                 overview=Signal::from(overview)
                 forecast=Signal::from(CompletionForecast::default())
-                due_count=Signal::from(0)
+                new_cards=Signal::from(origa::domain::NewCardsHorizon::NextLesson)
                 test_id="tod-frame"
             />
         }

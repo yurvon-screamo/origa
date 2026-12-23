@@ -113,7 +113,6 @@ pub fn LessonContent() -> impl IntoView {
         known_kanji,
         native_language,
         audio_mode_active,
-        counter_binding_step: RwSignal::new(None),
     };
     provide_context(lesson_ctx);
 
