@@ -20,14 +20,20 @@ pub enum NewCardsHorizon {
     DeckExhausted,
 }
 
-/// Долг перед знакомством: просроченное ревью карты в изучении. Новые
-/// карты долгом не считаются (они и есть кандидаты руки), фразы живут
-/// собственными пайплайнами, счётчики идут пачками связок и семантически
-/// не ревьюятся, а известные («Уже знаю», стабильность выше порога)
-/// осознанно просрочены и нагрузкой обучения не являются.
+/// Долг перед знакомством: просроченное ревью карты, занимающей слот
+/// урока. Новые карты долгом не считаются (они и есть кандидаты руки),
+/// фразы живут собственными пайплайнами, счётчики идут пачками связок и
+/// семантически не ревьюятся, а примеры и «Уже знаю» (стабильность выше
+/// порога) осознанно просрочены и нагрузкой обучения не являются.
 pub fn is_due_debt(study_card: &StudyCard) -> bool {
-    !matches!(study_card.card(), Card::Phrase(_) | Card::Counter(_))
-        && !study_card.memory().is_new()
+    // Пример слова в тело урока не входят (отбор `lesson_builder` их
+    // исключает) и слот не занимают, но с шагом Learning в минуты
+    // быстро снова становятся due — как долг они закрывали руку после
+    // каждого урока с примерами (uwuwu#3014).
+    !matches!(
+        study_card.card(),
+        Card::Phrase(_) | Card::Counter(_) | Card::Example(_)
+    ) && !study_card.memory().is_new()
         && !study_card.memory().is_known_card()
         && study_card.memory().is_due()
 }
@@ -79,7 +85,7 @@ pub fn new_cards_horizon(
 mod tests {
     use super::*;
     use crate::domain::{
-        CounterCard, Difficulty, MemoryState, PhraseCard, Question, Rating, Stability,
+        CounterCard, Difficulty, ExampleCard, MemoryState, PhraseCard, Question, Rating, Stability,
         VocabularyCard,
     };
     use chrono::{Duration, Utc};
@@ -156,6 +162,19 @@ mod tests {
         );
         known.apply_review(memory, Rating::Easy);
         assert!(!is_due_debt(&known));
+    }
+
+    /// Пример не занимает слот урока — долгом не является (uwuwu#3014).
+    #[test]
+    fn overdue_example_is_not_debt() {
+        let mut example = StudyCard::new(Card::Example(ExampleCard::new("テスト", 1)));
+        let memory = MemoryState::new(
+            Stability::new(10.0).unwrap(),
+            Difficulty::new(5.0).unwrap(),
+            Utc::now() - Duration::minutes(10),
+        );
+        example.apply_review(memory, Rating::Good);
+        assert!(!is_due_debt(&example));
     }
 
     #[test]

@@ -335,6 +335,102 @@ async fn select_defers_hand_when_due_queue_is_deep() {
     );
 }
 
+/// Добавляет в набор `count` карт-примеров слова `word` с номерами
+/// предложений от `first_sentence_id`.
+fn add_example_cards(
+    user: &mut User,
+    word: &str,
+    count: usize,
+    first_sentence_id: u32,
+) -> Vec<Ulid> {
+    (0..count)
+        .map(|offset| {
+            let example = crate::domain::ExampleCard::new(word, first_sentence_id + offset as u32);
+            *user.create_card(Card::Example(example)).unwrap().card_id()
+        })
+        .collect()
+}
+
+/// Выбирает руку через use case и репозиторий с этим юзером.
+async fn select_hand(user: User) -> Option<Vec<Ulid>> {
+    let repo = InMemoryUserRepository::with_user(user);
+    SelectAcquaintanceHandUseCase::new(&repo)
+        .execute(
+            &crate::domain::JlptContent::new(),
+            &mut LessonRandomizer::from_seed(42),
+        )
+        .await
+        .unwrap()
+}
+
+/// Просроченные примеры — не долг для знакомства: они не занимают слот
+/// урока, поэтому очередь из одних примеров любой глубины руку не
+/// закрывает (регресс: прод с 16 due-примерами и 1 реальным долгом).
+#[tokio::test]
+async fn select_takes_hand_when_due_examples_exceed_lesson_capacity() {
+    // Arrange: 16 due-примеров (16 + 7 > 22, если считать их долгом) + 3 новых слова
+    let mut user = user_with_new_vocab_cards(3);
+    let example_ids = add_example_cards(&mut user, "テスト", 16, 1);
+    for id in &example_ids {
+        make_card_due(&mut user, *id);
+    }
+
+    // Act
+    let hand = select_hand(user).await;
+
+    // Assert: примеры не считаются долгом — рука собрана из новых слов
+    let hand = hand.expect("due-примеры не блокируют руку знакомства");
+    assert_eq!(hand.len(), 3, "рука из всех новых слов пула");
+    assert!(hand.iter().all(|id| !example_ids.contains(id)));
+}
+
+/// Буфер границы: 15 due-примеров и 1 due-слово дают ровно
+/// MAX_LESSON_SIZE - HAND_MAX_SIZE долгов — полная рука ещё влезает.
+#[tokio::test]
+async fn select_takes_hand_when_examples_sit_beside_a_full_due_tail() {
+    // Arrange: 1 due-слово + 15 due-примеров + 3 новых слова
+    let mut user = user_with_new_vocab_cards(4);
+    let due_word_id = *user.knowledge_set().study_cards().keys().next().unwrap();
+    make_card_due(&mut user, due_word_id);
+    let example_ids = add_example_cards(&mut user, "テスト", 15, 1);
+    for id in &example_ids {
+        make_card_due(&mut user, *id);
+    }
+
+    // Act
+    let hand = select_hand(user).await;
+
+    // Assert: долг один, хвост короткий — рука собрана
+    let hand = hand.expect("1 долг и любые due-примеры не блокируют руку");
+    assert_eq!(hand.len(), 3, "рука из трёх оставшихся новых слов");
+    assert!(hand.iter().all(|id| !example_ids.contains(id)));
+    assert!(!hand.contains(&due_word_id));
+}
+
+/// Реальные долги по-прежнему закрывают руку: 16 due-слов без примеров
+/// (16 + 7 > 22) откладывают знакомство.
+#[tokio::test]
+async fn select_defers_hand_when_sixteen_due_words_fill_the_tail() {
+    // Arrange: ровно MAX_LESSON_SIZE - HAND_MAX_SIZE + 1 = 16 due-слов + 3 новых
+    let mut user = user_with_new_vocab_cards(19);
+    let due_ids: Vec<Ulid> = user
+        .knowledge_set()
+        .study_cards()
+        .keys()
+        .copied()
+        .take(16)
+        .collect();
+    for id in due_ids {
+        make_card_due(&mut user, id);
+    }
+
+    // Act
+    let hand = select_hand(user).await;
+
+    // Assert
+    assert!(hand.is_none(), "16 due-слов закрывают руку знакомства");
+}
+
 /// Просроченная фраза — не долг для знакомства: фразы живут собственными
 /// пайплайнами и не должны блокировать руку.
 #[tokio::test]
