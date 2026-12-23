@@ -2,8 +2,8 @@
   "id": "rustore/phone-home-ru",
   "store": "rustore",
   "file": "rustore/phone-home--ru.png",
-  "sha256": "17b33d458ccc29247b72632bc8918018ee38c05298a012b538a02af347ef9d04",
-  "bytes": 192541,
+  "sha256": "ab0c1d846195cb2a38f33520b4e3ffbb5eb70374914632c78ef3c9970eb278be",
+  "bytes": 186637,
   "width": 390,
   "height": 844,
   "frame": "home--home--mobile--ru-RU",
@@ -11,6 +11,6 @@
   "locale": "ru-RU",
   "channel": null,
   "proof": "stamped",
-  "capturedAt": "2026-12-18T15:07:25.699Z",
-  "commit": "0e99a86752798d15b484face0fb326808e27a262"
+  "capturedAt": "2026-12-23T01:29:59.639Z",
+  "commit": "640141f174eba50c8858b80749c4515716b626a0"
 }
