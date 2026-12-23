@@ -4,7 +4,9 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 /**
- * The modal window must stay paper on the paper veil (uwuwu#2451).
+ * The modal window must stay paper on the paper veil (uwuwu#2451), and
+ * the veil itself is translucent paper: the page behind reads through
+ * (uwuwu#2993).
  *
  * Regression pin for the layering bug the fresh S0 baseline proved by
  * number (grammar-delete-modal: 0.6% paper inside surfaces on a fresh
@@ -31,6 +33,24 @@ function collectTokens(css: string): Map<string, string> {
     tokens.set(name, value.trim());
   }
   return tokens;
+}
+
+/** Resolves every var(--x) inside a value, not only whole-value uses. */
+function expandVars(value: string, tokens: Map<string, string>): string {
+  return value.replace(/var\(--[\w-]+\)/g, (ref) => resolveColor(ref, tokens));
+}
+
+/**
+ * Alpha of a `color-mix(in srgb, <paper> N%, transparent)` value; null when
+ * the value is not that shape (an opaque color returns null too).
+ */
+function translucentPaperAlpha(value: string, paper: string): number | null {
+  const mix = value.match(
+    /^color-mix\(\s*in\s+srgb\s*,\s*([^,]+?)\s+(\d+(?:\.\d+)?)%\s*,\s*transparent\s*\)$/i,
+  );
+  if (mix === null) return null;
+  if (mix[1].toLowerCase() !== paper.toLowerCase()) return null;
+  return Number(mix[2]) / 100;
 }
 
 function lastRuleBody(selector: string, css: string): string {
@@ -60,8 +80,8 @@ function resolveColor(value: string, tokens: Map<string, string>): string {
   return resolveColor(resolved, tokens);
 }
 
-describe("modal paper layer on the paper veil (uwuwu#2451)", () => {
-  it("paints the modal veil paper through the --backdrop token", () => {
+describe("modal paper layer on the translucent paper veil (uwuwu#2451, uwuwu#2993)", () => {
+  it("paints the modal veil as translucent paper through the --backdrop token", () => {
     // Arrange
     const tokens = collectTokens(stylesheet);
     const paper = resolveColor("var(--bg-paper)", tokens);
@@ -71,6 +91,10 @@ describe("modal paper layer on the paper veil (uwuwu#2451)", () => {
       lastRuleBody(".modal-backdrop", stylesheet),
       "background",
     );
+    const alpha = translucentPaperAlpha(
+      veil === null ? "" : expandVars(resolveColor(veil, tokens), tokens),
+      paper,
+    );
 
     // Assert
     assert.ok(veil !== null, "missing background on .modal-backdrop");
@@ -79,10 +103,12 @@ describe("modal paper layer on the paper veil (uwuwu#2451)", () => {
       "var(--backdrop)",
       `.modal-backdrop must paint through the --backdrop token, got ${veil}`,
     );
-    assert.equal(
-      resolveColor(veil, tokens),
-      paper,
-      `.modal-backdrop ${veil} must resolve to the paper token since uwuwu#2451`,
+    // uwuwu#2993 (owner, 22.12.2026: "Вариант 1"): the veil keeps the
+    // paper hue of uwuwu#2451 but lets the page read through. Fully
+    // opaque paper is the regression this pins against.
+    assert.ok(
+      alpha !== null && alpha > 0.5 && alpha < 1,
+      `--backdrop ${veil} must be paper mixed with transparency (0.5 < alpha < 1), got alpha ${alpha}`,
     );
   });
 
