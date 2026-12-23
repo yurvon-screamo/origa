@@ -1,5 +1,6 @@
 import type { ChildProcess } from "node:child_process";
 import { createConnection } from "node:net";
+import { join } from "node:path";
 import type { Writable } from "node:stream";
 
 import { APP_PORT, APP_SERVER_TIMEOUT, parseTimeout } from "./config.ts";
@@ -128,6 +129,35 @@ export type ForwardedSignal = "SIGINT" | "SIGTERM";
 /** Exit code of the CLI after a forwarded signal (128 + signal number). */
 export function signalExitCode(signal: ForwardedSignal): number {
   return signal === "SIGINT" ? 130 : 143;
+}
+
+/** The capture driver spawn form: an executable plus its argument prefix. */
+export interface PlaywrightDriverCommand {
+  /** Executable to spawn — always the running node itself. */
+  command: string;
+  /** JS entry of `@playwright/test`, passed ahead of the driver arguments. */
+  argsPrefix: string[];
+}
+
+/**
+ * The driver spawn form (uwuwu#2632): `process.execPath` running the
+ * Playwright JS entry, on every platform. Spawning
+ * `node_modules/.bin/playwright.cmd` directly on win32 is refused
+ * with a synchronous `EINVAL` since the CVE-2024-27980 guard landed
+ * (Node 18.20.2 / 20.12.2 / 21.7.3 / 22.0.0 and later), before the
+ * watch ever attaches. Rooting the tree at node also drops the
+ * `.cmd` shim (and the cmd layer under `taskkill /T`) from the tree
+ * the watch kills.
+ */
+export function playwrightDriverCommand(
+  end2endRoot: string,
+): PlaywrightDriverCommand {
+  return {
+    command: process.execPath,
+    argsPrefix: [
+      join(end2endRoot, "node_modules", "@playwright", "test", "cli.js"),
+    ],
+  };
 }
 
 /** Minimal signal surface of `process`, injectable for tests. */

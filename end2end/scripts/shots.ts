@@ -68,6 +68,7 @@ import {
   STAGE_DRIVER,
   STAGE_WEBSERVER,
   formatDuration,
+  playwrightDriverCommand,
   resolveCaptureTimeout,
   watchDriver,
 } from "../shots/driver-watch.ts";
@@ -694,15 +695,15 @@ async function runDriver(
   ollamaUrl: string,
   captureTimeoutMs: number,
 ): Promise<number> {
-  const binary = join(
-    end2endRoot,
-    "node_modules",
-    ".bin",
-    process.platform === "win32" ? "playwright.cmd" : "playwright",
-  );
+  const driver = playwrightDriverCommand(end2endRoot);
   const child = spawn(
-    binary,
-    ["test", "--config=playwright.screenshots.config.ts", "capture.spec.ts"],
+    driver.command,
+    [
+      ...driver.argsPrefix,
+      "test",
+      "--config=playwright.screenshots.config.ts",
+      "capture.spec.ts",
+    ],
     {
       cwd: end2endRoot,
       stdio: ["inherit", "pipe", "pipe"],
