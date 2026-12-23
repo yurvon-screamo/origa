@@ -49,7 +49,7 @@
     "home-new-cards:new-cards-deep-debt": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
-    "home-new-cards:new-cards-day-one": {
+    "home-new-cards:new-cards-next-lesson": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "home:home": {

@@ -4,7 +4,7 @@
 
 - Главный экран (экран /) — home; размеры: desktop, mobile.
 - Главный экран (экран /home) — home; размеры: desktop, mobile.
-- Горизонт новых карт (экран /home) — new-cards-deep-debt, new-cards-day-one; размеры: desktop, mobile.
+- Горизонт новых карт (экран /home) — new-cards-deep-debt, new-cards-next-lesson; размеры: desktop, mobile.
 - График точности за месяц (экран /home) — accuracy-chart; размеры: desktop, mobile.
 - JLPT-карточка: раскрытая матрица категорий (экран /home) — home-jlpt-details; размеры: desktop, mobile.
 - Карточка готовности JFT-Basic (экран /home) — home-jft; размеры: desktop, mobile.

@@ -812,7 +812,7 @@ export const inventory: CoverageRow[] = [
     "scenario": "home-new-cards",
     "screens": [
       "new-cards-deep-debt",
-      "new-cards-day-one"
+      "new-cards-next-lesson"
     ],
     "viewports": [
       "desktop",
@@ -2154,7 +2154,7 @@ export const states: InventoryState[] = [
     "scenario": "home-new-cards",
     "screens": [
       "new-cards-deep-debt",
-      "new-cards-day-one"
+      "new-cards-next-lesson"
     ],
     "viewports": [
       "desktop",

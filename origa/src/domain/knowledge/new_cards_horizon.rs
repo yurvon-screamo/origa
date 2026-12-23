@@ -49,7 +49,7 @@ pub fn hand_fits_due_queue(due_debts: usize) -> bool {
 /// Число уроков до руки по величине долга: минимум один.
 pub fn lessons_until_hand(due_debts: usize) -> usize {
     let free = MAX_LESSON_SIZE.saturating_sub(HAND_MAX_SIZE);
-    (due_debts.saturating_sub(free) + MAX_LESSON_SIZE - 1) / MAX_LESSON_SIZE
+    (due_debts.saturating_sub(free)).div_ceil(MAX_LESSON_SIZE)
 }
 
 /// Горизонт новых карт по состоянию набора и остатку дневного лимита.

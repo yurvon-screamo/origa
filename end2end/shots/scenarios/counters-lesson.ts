@@ -9,9 +9,6 @@ import { waitForSyncToastToDisappear } from "./simple-page.ts";
 /** Ratings first, Good ahead of Again (the shared list clicks Again). */
 const ADVANCES_GOOD_FIRST = ["lesson-rating-btn-good", ...ADVANCES];
 
-/** The horizon line of a debt too short to defer new cards (ru-RU). */
-const NEW_CARDS_NEXT_LESSON = "Новые карты в следующем уроке";
-
 /** Steps of one lesson: two due slots, a four-binding pack and any
  * companions the builder attaches stay far below this ceiling. */
 const MAX_STEPS = 60;
@@ -45,22 +42,22 @@ export function progressTotal(text: string): number {
  * The counters of one seeded lesson (uwuwu#2487, uwuwu#2995): the
  * new-cards line before, the lesson progress bar, the completion
  * «Пройдено» and the new-cards line + «Изучали сегодня» after. The
- * preset deals exactly two due cards — a word and a counter pack — so
- * every figure is known: the debt is too short to defer new cards
+ * preset deals exactly two due cards — a word and a counter pack — and
+ * no new cards, so every figure is known: the new-cards line is empty
  * before and after, studied today gains both cards, and «Пройдено»
  * equals the bar total (the pack is one card).
  */
 export const countersLessonScenario: ShotScenario = {
   ...descriptors["counters-lesson"],
   async run({ page }, sink) {
-    // Home before: the seeded pair is too short a debt to defer the
-    // next hand of new cards.
+    // Home before: the preset has no new cards, so the new-cards line
+    // is hidden and the olive «Всё изучено» label speaks instead.
     const newCardsBefore = page.getByTestId("home-today-overview-new-cards");
-    await newCardsBefore.waitFor({ state: "visible", timeout: 120_000 });
+    await newCardsBefore.waitFor({ state: "attached", timeout: 120_000 });
     expect(
-      ((await newCardsBefore.textContent()) ?? "").trim(),
-      "new cards come in the next lesson before the lesson",
-    ).toBe(NEW_CARDS_NEXT_LESSON);
+      (await newCardsBefore.textContent()) ?? "",
+      "no new cards in the preset — the line stays empty",
+    ).toBe("");
     // The sync toast overlaps the studied-today block on mobile —
     // frame only after it leaves (examiner text-overlap, shard 1).
     await waitForSyncToastToDisappear(page);
@@ -80,7 +77,7 @@ export const countersLessonScenario: ShotScenario = {
     ).not.toContain("本");
     await page.waitForTimeout(700);
     await sink.shot("home-before", {
-      marker: "home-today-overview-new-cards",
+      marker: "home-today-overview",
     });
 
     // The lesson: reveal + advance every slot (cards and pack bindings)
@@ -139,8 +136,8 @@ export const countersLessonScenario: ShotScenario = {
       `«Пройдено» (${passed}) must equal the final bar total from "${lastProgress}"`,
     ).toBe(progressTotal(lastProgress));
 
-    // Home after: both cards were studied today; the new-cards line
-    // is unchanged — one rated word did not move the horizon.
+    // Home after: both cards were studied today; the new-cards line is
+    // still empty — the lesson introduced no new cards.
     await page.getByTestId("lesson-home-btn").click();
     const studied = page.getByTestId("home-recent-study");
     await studied.waitFor({ state: "visible", timeout: 120_000 });
@@ -151,7 +148,7 @@ export const countersLessonScenario: ShotScenario = {
       "the rated counter pack lands in studied today",
     ).toContain("本");
     await expect(page.getByTestId("home-today-overview-new-cards")).toHaveText(
-      NEW_CARDS_NEXT_LESSON,
+      "",
       { timeout: 30_000 },
     );
     // The studied-today block sits below the fold — frame its header

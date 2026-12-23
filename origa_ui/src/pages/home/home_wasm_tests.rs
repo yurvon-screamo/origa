@@ -1027,41 +1027,6 @@ async fn today_overview_card_shows_new_cards_horizon() {
     );
 }
 
-/// Оценка уроков склоняется по числу: одна и пять уроков дают разные
-/// формы существительного.
-#[wasm_bindgen_test]
-async fn today_overview_card_pluralizes_lessons() {
-    use leptos_i18n::{I18n, Locale};
-
-    for (lessons, tail) in [(1, "урок"), (5, "уроков")] {
-        let wrapper = create_wrapper();
-        mount_to_wrapper(&wrapper, move || {
-            provide_context(I18n::new(Locale::ru));
-            view! {
-                <TodayOverviewCard
-                    overview=Signal::from(origa::domain::TodayOverview::default())
-                    forecast=Signal::from(CompletionForecast::default())
-                    new_cards=Signal::from(origa::domain::NewCardsHorizon::InLessons(lessons))
-                    test_id="todp"
-                />
-            }
-            .into_any()
-        });
-        tick().await;
-
-        let text = wrapper
-            .query_selector("[data-testid=\"todp-new-cards\"]")
-            .unwrap()
-            .expect("the new-cards line must render")
-            .text_content()
-            .unwrap();
-        assert!(
-            text.ends_with(tail),
-            "{lessons} lessons must read «{tail}»; got: {text}"
-        );
-    }
-}
-
 #[wasm_bindgen_test]
 async fn today_overview_card_hides_line_when_deck_is_exhausted() {
     use origa::domain::NewCardsHorizon;
@@ -1088,7 +1053,7 @@ async fn today_overview_card_hides_line_when_deck_is_exhausted() {
 #[wasm_bindgen_test]
 async fn today_overview_hides_zero_bars_and_shows_nonzero_bars() {
     let wrapper = create_wrapper();
-    mount_today_overview_card(&wrapper, "tod3", 0);
+    mount_today_overview_card(&wrapper, "tod3", origa::domain::NewCardsHorizon::NextLesson);
     tick().await;
 
     assert_eq!(

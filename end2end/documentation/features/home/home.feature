@@ -20,7 +20,7 @@
   @variation-home-new-cards
   Сценарий: Горизонт новых карт
     Допустим пользователь открыл экран /home
-    Тогда пользователь видит: new-cards-deep-debt, new-cards-day-one (размеры: desktop, mobile).
+    Тогда пользователь видит: new-cards-deep-debt, new-cards-next-lesson (размеры: desktop, mobile).
 
   @variation-home-jlpt
   Сценарий: JLPT-карточка: раскрытая матрица категорий
