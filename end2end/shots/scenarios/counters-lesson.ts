@@ -153,9 +153,7 @@ export const countersLessonScenario: ShotScenario = {
     );
     // The studied-today block sits below the fold — frame its header
     // line (the marker settles in view after the scroll).
-    await page
-      .getByTestId("home-recent-study")
-      .scrollIntoViewIfNeeded();
+    await page.getByTestId("home-recent-study").scrollIntoViewIfNeeded();
     await waitForSyncToastToDisappear(page);
     await page.waitForTimeout(700);
     await sink.shot("home-after", {

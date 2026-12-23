@@ -105,7 +105,11 @@ export const homeNewCardsScenario: ShotScenario = {
     });
 
     // State two: the same new cards behind a deep due queue.
-    const seeded = seedDueCards(seedNewCards(stored.value), new Date(), DUE_TARGET);
+    const seeded = seedDueCards(
+      seedNewCards(stored.value),
+      new Date(),
+      DUE_TARGET,
+    );
     seeded.json = makeOverdueInProgress(seeded.json);
     expect(
       seeded.due,
