@@ -4,9 +4,8 @@ use origa::domain::QuizOption;
 use std::collections::HashSet;
 
 /// The options grid of a single-choice quiz. Rendered on the question
-/// side only — after an answer the grid is replaced by the answer
-/// ledger strip below the card (direction B, task 3SekkMiYYW), so the
-/// per-option result states never render.
+/// side only — after an answer the grid gives way to the result body
+/// (`QuizWrongPicks` + the answer block, uwuwu#2994).
 #[component]
 pub fn QuizOptions(
     options: Vec<QuizOption>,

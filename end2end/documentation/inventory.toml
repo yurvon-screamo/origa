@@ -305,6 +305,15 @@ preset = "acquaintance-hand"
 feature = "lesson"
 
 [[scenarios]]
+id = "lesson-word-quiz"
+title = "Урок: результат квиза по слову"
+route = "/lesson"
+locale = "ru-RU"
+preset = "due-hard-words"
+feature = "lesson"
+lessonSeed = { seed = 11, expect = { kind = "quiz", withinCards = 55 }, note = "the lesson-review-body hand (seed 11): a word quiz on card 8; the walk answers the word quizzes until the miss, the correct answer and dont-know are framed" }
+
+[[scenarios]]
 id = "lesson-yesno-result"
 title = "Урок: результат да/нет-квиза и разворот карточки"
 route = "/lesson"
@@ -808,24 +817,6 @@ viewportsReason = "state proof runs on desktop; mobile popup layout is covered b
 status = "covered"
 feature = "words"
 
-[[states.published]]
-frame = "token-popup-add--token-popup-add-after--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/task-2456-final/token-popup-add--token-popup-add-after--desktop-7ab6fa64.png"
-uploadedSha256 = "7ab6fa649c282108d26fb36a0d3f2eb25876b593db516c0b021a83fe4610d446"
-uploadedAt = "2026-12-14T00:17:20.679Z"
-
-[[states.published]]
-frame = "token-popup-add--token-popup-add-hidden--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/task-2456-final/token-popup-add--token-popup-add-hidden--desktop-583b778c.png"
-uploadedSha256 = "583b778c83770457a1fcc79b7f238c4c7b3403331de4e4f5b1a654644c9ea941"
-uploadedAt = "2026-12-14T00:17:19.121Z"
-
-[[states.published]]
-frame = "token-popup-add--token-popup-add-visible--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/task-2456-final/token-popup-add--token-popup-add-visible--desktop-c57709dd.png"
-uploadedSha256 = "c57709dd384fdd8987f63227710b6e52d971c2ca975e31ec1c4bfa13b6350114"
-uploadedAt = "2026-12-14T00:17:19.814Z"
-
 [[states]]
 id = "variation:phrase-dash"
 kind = "variation"
@@ -858,6 +849,18 @@ screens = ["word-presentation"]
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"
+
+[[states.published]]
+frame = "lesson-acquaintance-word-reading--word-presentation--desktop--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-word-reading--word-presentation--desktop-6a83c152.png"
+uploadedSha256 = "6a83c152403623640dca223840e98c3b25d802b73966cef128a44d99329ef1d4"
+uploadedAt = "2026-12-22T04:08:40.526Z"
+
+[[states.published]]
+frame = "lesson-acquaintance-word-reading--word-presentation--mobile--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-word-reading--word-presentation--mobile-8d0157d4.png"
+uploadedSha256 = "8d0157d454d69405efee6a93fb1f4bf902fc052fbc26d49ab846893d1f495191"
+uploadedAt = "2026-12-22T04:08:42.851Z"
 
 [[states]]
 id = "variation:acquaintance-word-audio-front"
@@ -914,6 +917,12 @@ viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"
 
+[[states.published]]
+frame = "lesson-acquaintance-grammar--grammar-answer--mobile--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-answer--mobile-fbabe729.png"
+uploadedSha256 = "fbabe7297c3f4c7d4b514b765214504a448e87a197993e536758cbfc57cb6762"
+uploadedAt = "2026-12-22T04:08:37.788Z"
+
 [[states]]
 id = "variation:acquaintance-grammar-presentation"
 kind = "variation"
@@ -925,6 +934,30 @@ viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"
 
+[[states.published]]
+frame = "lesson-acquaintance-grammar--grammar-presentation--desktop--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-presentation--desktop-420bf10f.png"
+uploadedSha256 = "420bf10f2b9f75a1d3d5b170c49dc8ff39aac8cb8a42fab058b4a3a2c081aa79"
+uploadedAt = "2026-12-22T04:08:31.127Z"
+
+[[states.published]]
+frame = "lesson-acquaintance-grammar--grammar-details--desktop--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-details--desktop-1729c544.png"
+uploadedSha256 = "1729c544cf91080d2c8647df5d87e75edd73668f859939d4d4d230cead7ff6d9"
+uploadedAt = "2026-12-22T04:08:34.837Z"
+
+[[states.published]]
+frame = "lesson-acquaintance-grammar--grammar-presentation--mobile--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-presentation--mobile-1976de73.png"
+uploadedSha256 = "1976de73bf0c0166e1f8914483ae569d479eedcc4d8933387b356f6365ad4f6f"
+uploadedAt = "2026-12-22T04:08:36.507Z"
+
+[[states.published]]
+frame = "lesson-acquaintance-grammar--grammar-details--mobile--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-details--mobile-bf4088fa.png"
+uploadedSha256 = "bf4088fa1f8c5f8c8eb79217e8bbe8842734757d33d579b0a2080484f3bbc489"
+uploadedAt = "2026-12-22T04:08:39.043Z"
+
 [[states]]
 id = "variation:acquaintance-counter-slide"
 kind = "variation"
@@ -935,6 +968,24 @@ screens = ["counter-presentation", "counter-training-answer"]
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"
+
+[[states.published]]
+frame = "acquaintance-counter-slide--counter-presentation--desktop--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/acquaintance-counter-slide--counter-presentation--desktop-a77ec617.png"
+uploadedSha256 = "a77ec617f9418002555ab5570b57d36d4973f80de9f0b0b5e2d3c0362660a102"
+uploadedAt = "2026-12-22T04:08:24.389Z"
+
+[[states.published]]
+frame = "acquaintance-counter-slide--counter-presentation--mobile--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/acquaintance-counter-slide--counter-presentation--mobile-0cf7a84a.png"
+uploadedSha256 = "0cf7a84a0fe54cb9531644c97ebd0fa352de4ae476bc738fe2be5404da773650"
+uploadedAt = "2026-12-22T04:08:28.112Z"
+
+[[states.published]]
+frame = "acquaintance-counter-slide--counter-training-answer--mobile--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/acquaintance-counter-slide--counter-training-answer--mobile-c6d1873e.png"
+uploadedSha256 = "c6d1873e29a25ab9d0dd552ed342f5a88e92b0dc53ff450bfb9dfbfa52489ae6"
+uploadedAt = "2026-12-22T04:08:29.681Z"
 
 [[states]]
 id = "variation:lesson-example"
@@ -1069,15 +1120,38 @@ status = "covered"
 feature = "lesson"
 
 [[states]]
+id = "variation:lesson-word-quiz"
+kind = "variation"
+route = "/lesson"
+source = "QuizCorrectPicks"
+scenario = "lesson-word-quiz"
+screens = ["word-quiz-miss", "word-quiz-correct", "word-quiz-dont-know"]
+viewports = ["desktop", "mobile"]
+status = "covered"
+feature = "lesson"
+
+[[states]]
 id = "variation:lesson-review-body-example"
 kind = "variation"
 route = "/lesson"
-source = "example-companion"
+source = "lesson-example-reveal"
 scenario = "lesson-review-body"
 screens = ["review-body-example-5"]
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"
+
+[[states.published]]
+frame = "lesson-review-body--review-body-example-5--desktop--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-example-5--desktop-05cbe114.png"
+uploadedSha256 = "05cbe114a7248fa9c081f39048eef44c865a18e13b92f38c4997eb48b8108445"
+uploadedAt = "2026-12-22T04:08:53.866Z"
+
+[[states.published]]
+frame = "lesson-review-body--review-body-example-5--mobile--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-example-5--mobile-b56b86aa.png"
+uploadedSha256 = "b56b86aaec2095ab488d6fb3b76fbbd315170078d48bbb12b7bf819f061061cc"
+uploadedAt = "2026-12-22T04:08:59.608Z"
 
 [[states]]
 id = "variation:lesson-review-body-quiz"
@@ -1090,6 +1164,18 @@ viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"
 
+[[states.published]]
+frame = "lesson-review-body--review-body-quiz-8--desktop--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-quiz-8--desktop-e43333f3.png"
+uploadedSha256 = "e43333f3a6c8fe48619cdd467b63564258719935ce2fde045b207c637c4f8298"
+uploadedAt = "2026-12-22T04:08:57.230Z"
+
+[[states.published]]
+frame = "lesson-review-body--review-body-quiz-8--mobile--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-quiz-8--mobile-c1189ae1.png"
+uploadedSha256 = "c1189ae1cbfb61c8a50330cb0839de47059ea152495046841b85af73c1c9e763"
+uploadedAt = "2026-12-22T04:09:01.858Z"
+
 [[states]]
 id = "variation:lesson-review-body-normal"
 kind = "variation"
@@ -1101,6 +1187,18 @@ viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"
 
+[[states.published]]
+frame = "lesson-review-body--review-body-normal-7--desktop--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-normal-7--desktop-9cba2a16.png"
+uploadedSha256 = "9cba2a16aa005b7e8b27e1593e80c36155d7f2dae14ccf6f01c4a4f1bcd0bdf6"
+uploadedAt = "2026-12-22T04:08:55.522Z"
+
+[[states.published]]
+frame = "lesson-review-body--review-body-normal-7--mobile--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-normal-7--mobile-05d8fac7.png"
+uploadedSha256 = "05d8fac793be0f0d43b6f0fe139654a12f2ad6c8d163ac4601f8c5c61cb14ea4"
+uploadedAt = "2026-12-22T04:09:00.799Z"
+
 [[states]]
 id = "variation:lesson-review-body-yesno"
 kind = "variation"
@@ -1111,6 +1209,18 @@ screens = ["review-body-yesno-1"]
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"
+
+[[states.published]]
+frame = "lesson-review-body--review-body-yesno-1--desktop--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-yesno-1--desktop-db84efb4.png"
+uploadedSha256 = "db84efb41c06516e2f843cfe49d6e4efb065b858abe528c34fb18a917befa323"
+uploadedAt = "2026-12-22T04:08:52.409Z"
+
+[[states.published]]
+frame = "lesson-review-body--review-body-yesno-1--mobile--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-yesno-1--mobile-e4a17faf.png"
+uploadedSha256 = "e4a17faf771d9cb7d095d8ccf82883b87f971f3a93992ee18f4e7c8454f007a2"
+uploadedAt = "2026-12-22T04:08:58.590Z"
 
 [[states]]
 id = "variation:lesson-review-body-audio-recall"
@@ -1166,6 +1276,30 @@ screens = ["grammar-mutated-front", "grammar-mutated-answer"]
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"
+
+[[states.published]]
+frame = "lesson-grammar-mutated--grammar-mutated-front--desktop--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-grammar-mutated--grammar-mutated-front--desktop-8494fd3b.png"
+uploadedSha256 = "8494fd3b047c0db35763a8c02c80ffb6591c4cc9eaa09a9dfca4adfded90e4c4"
+uploadedAt = "2026-12-22T04:08:48.387Z"
+
+[[states.published]]
+frame = "lesson-grammar-mutated--grammar-mutated-answer--desktop--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-grammar-mutated--grammar-mutated-answer--desktop-77197106.png"
+uploadedSha256 = "7719710621488835481bf480307ef595df5107f4a864e719d02947c9194ead36"
+uploadedAt = "2026-12-22T04:08:49.528Z"
+
+[[states.published]]
+frame = "lesson-grammar-mutated--grammar-mutated-front--mobile--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-grammar-mutated--grammar-mutated-front--mobile-351c8881.png"
+uploadedSha256 = "351c888102cfc1aacb5c3fec8f27d440d13745355f57ed8ee2b0285b22523e52"
+uploadedAt = "2026-12-22T04:08:50.401Z"
+
+[[states.published]]
+frame = "lesson-grammar-mutated--grammar-mutated-answer--mobile--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-grammar-mutated--grammar-mutated-answer--mobile-db6c55ef.png"
+uploadedSha256 = "db6c55efd0935969e40ed499bf16f2ec3677d34b4e3bd4857152404d7ed0b5f6"
+uploadedAt = "2026-12-22T04:08:51.271Z"
 
 [[states]]
 id = "variation:lesson-grammar-quiz"
@@ -1231,6 +1365,18 @@ screens = ["lesson-empty"]
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"
+
+[[states.published]]
+frame = "lesson-empty--lesson-empty--desktop--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-empty--lesson-empty--desktop-f519dfd5.png"
+uploadedSha256 = "f519dfd5a27e5016395d6394d71cb01938f483f40ad1262d2aefb07c64ad3a0c"
+uploadedAt = "2026-12-22T04:08:45.568Z"
+
+[[states.published]]
+frame = "lesson-empty--lesson-empty--mobile--ru-RU"
+url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-empty--lesson-empty--mobile-209e4680.png"
+uploadedSha256 = "209e4680d6e6d28db600129cf8c6119f85f5054ec08f6b43699d8460972711e9"
+uploadedAt = "2026-12-22T04:08:47.316Z"
 
 [[states]]
 id = "surface:lists-empty"

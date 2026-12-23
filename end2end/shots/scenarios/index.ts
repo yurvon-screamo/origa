@@ -34,6 +34,7 @@ import { lessonExampleRecallScenario } from "./lesson-example-recall.ts";
 import { lessonExampleScenario } from "./lesson-example.ts";
 import { lessonReadingQuizScenario } from "./lesson-reading-quiz.ts";
 import { lessonReviewBodyScenario } from "./lesson-review-body.ts";
+import { lessonWordQuizScenario } from "./lesson-word-quiz.ts";
 import { lessonUnificationScenario } from "./lesson-unification.ts";
 import { lessonYesnoResultScenario } from "./lesson-yesno-result.ts";
 import { listsEmptyScenario } from "./lists-empty.ts";
@@ -80,6 +81,7 @@ export const implementations: Record<string, ShotScenario> = {
     lessonAcquaintanceLongTranslationsScenario,
   [lessonUnificationScenario.id]: lessonUnificationScenario,
   [lessonReviewBodyScenario.id]: lessonReviewBodyScenario,
+  [lessonWordQuizScenario.id]: lessonWordQuizScenario,
   [lessonReadingQuizScenario.id]: lessonReadingQuizScenario,
   [lessonYesnoResultScenario.id]: lessonYesnoResultScenario,
   [lessonCounterPackScenario.id]: lessonCounterPackScenario,

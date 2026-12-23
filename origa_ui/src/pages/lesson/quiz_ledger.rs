@@ -3,183 +3,120 @@ use std::collections::HashSet;
 
 use super::quiz_result::QuizResult;
 
-/// Feedback bundle of a submitted multi-quiz: the verdict, the
-/// optional «K/N» counter (selected-correct over total correct) and
-/// the ledger rows.
-pub(crate) struct MultiFeedback {
-    pub(crate) verdict: LedgerVerdict,
-    pub(crate) count: Option<(usize, usize)>,
-    pub(crate) rows: Vec<LedgerRow>,
-}
-
-/// One ruled row of the quiz answer ledger (task 3SekkMiYYW): the
-/// structured replacement for the old «verdict + missed + extra» text
-/// flow. Pure data — the [`super::quiz_feedback_strip::QuizFeedbackStrip`]
-/// component renders it.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct LedgerRow {
-    pub(crate) text: String,
-    /// Reading-type tag (ON/KUN) shown next to the text, if any.
-    pub(crate) tag: Option<String>,
-    pub(crate) kind: LedgerRowKind,
-}
-
+/// The outcome of one quiz option once the answer is submitted
+/// (uwuwu#2994 — the verdict strip below the card is gone). Pure data:
+/// the views draw `Wrong` as a struck line and `Correct` as an answer
+/// line (the latter where the card has no full-card expand); `Missed`
+/// and `Dimmed` are not drawn, `Missed` feeds the `data-quiz-missed`
+/// count.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum LedgerRowKind {
-    /// Selected and correct — «Верно», success accent.
-    SelectedCorrect,
-    /// Correct but not selected — «Пропущено», dashed muted row.
-    Missed,
-    /// Selected but wrong — «Лишнее», error accent + strikethrough.
-    ExtraSelected,
-    /// Single-choice: the learner's pick — «Ваш ответ» (the verdict
-    /// line carries the success/error color of the outcome).
-    YourAnswerWrong,
-    YourAnswerCorrect,
-    /// The right answer the learner missed — «Правильный ответ».
-    CorrectAnswer,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum LedgerVerdict {
+pub enum OptionMark {
+    /// The right answer, picked or revealed.
     Correct,
-    /// Lenient pass (#822): counted as a pass, but misses are shown.
-    LenientPass,
-    Errors,
-    Incorrect,
-    NotAnswered,
+    /// Picked and wrong — struck through.
+    Wrong,
+    /// Right, but not picked (multi quizzes) — not drawn, counted.
+    Missed,
+    /// Not part of the outcome — not drawn.
+    Dimmed,
 }
 
-/// Verdict of a submitted single-choice quiz (correct / wrong / «не знаю»).
-pub(crate) fn single_verdict(result: QuizResult) -> Option<LedgerVerdict> {
-    match result {
-        QuizResult::Correct => Some(LedgerVerdict::Correct),
-        QuizResult::Incorrect => Some(LedgerVerdict::Incorrect),
-        QuizResult::DontKnow => Some(LedgerVerdict::NotAnswered),
-        _ => None,
-    }
+/// How many options carry the given mark.
+pub(crate) fn count_mark(marks: &[OptionMark], mark: OptionMark) -> usize {
+    marks.iter().filter(|m| **m == mark).count()
 }
 
-/// Verdict of a submitted multi-choice quiz from its resolved
-/// [`QuizResult`] (already folded through the lenient grading flag).
-pub(crate) fn multi_verdict(result: QuizResult) -> Option<LedgerVerdict> {
-    match result {
-        QuizResult::MultiCorrect => Some(LedgerVerdict::Correct),
-        QuizResult::MultiLenientPass => Some(LedgerVerdict::LenientPass),
-        QuizResult::MultiPartial => Some(LedgerVerdict::Errors),
-        QuizResult::DontKnow => Some(LedgerVerdict::NotAnswered),
-        _ => None,
-    }
-}
-
-fn option_row(option: &QuizOption, kind: LedgerRowKind) -> LedgerRow {
-    LedgerRow {
-        text: option.text().to_string(),
-        tag: option.tag().map(|t| t.to_string()),
-        kind,
-    }
-}
-
-/// Rows of a single-choice quiz result: the learner's pick (verdict
-/// carries the mark) plus the right answer on a miss. Order per spec:
-/// the learner's actions first, then the correct answer.
-pub(crate) fn single_ledger_rows(
+/// Marks of a single-choice quiz. `None` until the answer is submitted.
+/// On a miss the right answer is `Correct` and the pick is `Wrong`; on
+/// «не знаю» the right answer alone is `Correct`.
+pub(crate) fn single_marks(
     result: QuizResult,
     options: &[QuizOption],
     selected: Option<usize>,
-) -> Vec<LedgerRow> {
-    let picked = selected.and_then(|i| options.get(i));
-    let correct = options.iter().find(|o| o.is_correct());
-    match result {
-        QuizResult::Correct => picked
-            .map(|o| vec![option_row(o, LedgerRowKind::YourAnswerCorrect)])
-            .unwrap_or_default(),
-        QuizResult::Incorrect => {
-            let mut rows = Vec::new();
-            if let Some(o) = picked {
-                rows.push(option_row(o, LedgerRowKind::YourAnswerWrong));
-            }
-            if let Some(o) = correct {
-                if picked != Some(o) {
-                    rows.push(option_row(o, LedgerRowKind::CorrectAnswer));
+) -> Option<Vec<OptionMark>> {
+    single_verdict(result)?;
+    Some(match result {
+        QuizResult::Correct => options
+            .iter()
+            .enumerate()
+            .map(|(index, option)| {
+                if Some(index) == selected {
+                    debug_assert!(option.is_correct());
+                    OptionMark::Correct
+                } else {
+                    OptionMark::Dimmed
                 }
-            }
-            rows
-        },
-        QuizResult::DontKnow => correct
-            .map(|o| vec![option_row(o, LedgerRowKind::CorrectAnswer)])
-            .unwrap_or_default(),
+            })
+            .collect(),
+        QuizResult::Incorrect => options
+            .iter()
+            .enumerate()
+            .map(|(index, option)| mark_single_tile(option.is_correct(), Some(index) == selected))
+            .collect(),
+        QuizResult::DontKnow => options
+            .iter()
+            .map(|option| mark_single_tile(option.is_correct(), false))
+            .collect(),
         _ => Vec::new(),
+    })
+}
+
+fn mark_single_tile(is_correct: bool, is_selected: bool) -> OptionMark {
+    match (is_correct, is_selected) {
+        (true, _) => OptionMark::Correct,
+        (false, true) => OptionMark::Wrong,
+        (false, false) => OptionMark::Dimmed,
     }
 }
 
-/// Rows of a multi-choice quiz result: selected readings, then missed
-/// ones (dashed), then extras (struck). Matching the L1 reference:
-/// selected → missed → extras.
-pub(crate) fn multi_ledger_rows(
-    multi: &MultiQuizResult,
+/// Marks of a multi-choice quiz: picked-correct, missed-correct, extra
+/// picks (struck), the rest. «Не знаю»
+/// reveals every correct option. `None` until the quiz is submitted.
+/// The marks do not depend on the lenient grading flag (#822): that
+/// flag decides the pass/fail of the rating, the body shows the picks.
+pub(crate) fn multi_marks(
+    dont_know: bool,
+    multi_result: Option<&MultiQuizResult>,
     options: &[QuizOption],
     selected: &HashSet<usize>,
-) -> Vec<LedgerRow> {
-    let mut rows = Vec::new();
-    for (index, option) in options.iter().enumerate() {
-        if option.is_correct() && selected.contains(&index) {
-            rows.push(option_row(option, LedgerRowKind::SelectedCorrect));
-        }
+) -> Option<Vec<OptionMark>> {
+    if !dont_know && multi_result.is_none() {
+        return None;
     }
-    for index in &multi.missed {
-        if let Some(option) = options.get(*index) {
-            rows.push(option_row(option, LedgerRowKind::Missed));
-        }
-    }
-    for index in &multi.wrong_selections {
-        if let Some(option) = options.get(*index) {
-            rows.push(option_row(option, LedgerRowKind::ExtraSelected));
-        }
-    }
-    rows
+    Some(
+        options
+            .iter()
+            .enumerate()
+            .map(|(index, option)| {
+                if option.is_correct() && (dont_know || selected.contains(&index)) {
+                    OptionMark::Correct
+                } else if option.is_correct() {
+                    OptionMark::Missed
+                } else if !dont_know && selected.contains(&index) {
+                    OptionMark::Wrong
+                } else {
+                    OptionMark::Dimmed
+                }
+            })
+            .collect(),
+    )
 }
 
-/// Rows of a multi-quiz «не знаю» (submitted without picks): every
-/// correct option is revealed as the answer. Today this state shows no
-/// feedback at all — the ledger closes that hole.
-pub(crate) fn multi_dont_know_rows(options: &[QuizOption]) -> Vec<LedgerRow> {
-    options
-        .iter()
-        .filter(|o| o.is_correct())
-        .map(|o| option_row(o, LedgerRowKind::CorrectAnswer))
-        .collect()
-}
-
-/// Rows of a yes/no quiz result. The localized Да/Нет labels come from
-/// the caller (`quiz_ledger_labels::yesno_label`). The learner's pick is
-/// never echoed (owner request): a pass shows the verdict strip alone —
-/// the binary choice is trivially memorable; a miss (or «не знаю»)
-/// reveals the correct answer without repeating what the user already
-/// knows they picked.
-pub(crate) fn yesno_ledger_rows(
-    result: QuizResult,
-    correct: bool,
-    yes_label: &str,
-    no_label: &str,
-) -> Vec<LedgerRow> {
-    let label = |v: bool| if v { yes_label } else { no_label }.to_string();
+/// A submitted single-choice quiz (correct / wrong / «не знаю»); `None`
+/// while unanswered.
+fn single_verdict(result: QuizResult) -> Option<()> {
     match result {
-        QuizResult::Correct => Vec::new(),
-        QuizResult::Incorrect | QuizResult::DontKnow => vec![LedgerRow {
-            text: label(correct),
-            tag: None,
-            kind: LedgerRowKind::CorrectAnswer,
-        }],
-        _ => Vec::new(),
+        QuizResult::Correct | QuizResult::Incorrect | QuizResult::DontKnow => Some(()),
+        _ => None,
     }
 }
 
-/// Selected-correct count over the total correct count — the «K/N»
-/// verdict counter of multi quizzes.
-pub(crate) fn multi_score(multi: &MultiQuizResult, options: &[QuizOption]) -> (usize, usize) {
-    let total = options.iter().filter(|o| o.is_correct()).count();
-    (multi.correct_selections.len(), total)
+/// Whether a yes/no result states the right answer in the card body.
+/// The pick is never echoed: the ✓/✕ on the statement already tells
+/// whether the claim is true, so only a miss and «не знаю» name the
+/// right Да/Нет.
+pub(crate) fn yesno_reveals_answer(result: QuizResult) -> bool {
+    matches!(result, QuizResult::Incorrect | QuizResult::DontKnow)
 }
 
 #[cfg(test)]
@@ -194,121 +131,112 @@ mod tests {
         ]
     }
 
-    #[test]
-    fn single_incorrect_rows_are_pick_then_correct_answer() {
-        let rows = single_ledger_rows(QuizResult::Incorrect, &opts(), Some(2));
-        assert_eq!(rows.len(), 2);
-        assert_eq!(rows[0].kind, LedgerRowKind::YourAnswerWrong);
-        assert_eq!(rows[0].text, "ギュウ");
-        assert_eq!(rows[1].kind, LedgerRowKind::CorrectAnswer);
-        assert_eq!(rows[1].text, "シツ");
+    /// A single-choice quiz: option 0 is the right answer.
+    fn single_opts() -> Vec<QuizOption> {
+        vec![
+            QuizOption::new_simple("シツ".to_string(), true),
+            QuizOption::new_simple("むろ".to_string(), false),
+            QuizOption::new_simple("ギュウ".to_string(), false),
+        ]
     }
 
-    #[test]
-    fn single_correct_rows_show_only_the_pick() {
-        let rows = single_ledger_rows(QuizResult::Correct, &opts(), Some(0));
-        assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].kind, LedgerRowKind::YourAnswerCorrect);
-    }
-
-    #[test]
-    fn single_dont_know_reveals_the_correct_answer() {
-        let rows = single_ledger_rows(QuizResult::DontKnow, &opts(), None);
-        assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].kind, LedgerRowKind::CorrectAnswer);
-    }
-
-    #[test]
-    fn multi_rows_order_selected_then_missed_then_extra() {
-        let mut selected = HashSet::new();
-        selected.insert(0);
-        selected.insert(2);
-        let multi = MultiQuizResult {
+    fn multi(missed: Vec<usize>, wrong: Vec<usize>) -> MultiQuizResult {
+        let is_perfect = missed.is_empty() && wrong.is_empty();
+        MultiQuizResult {
             correct_selections: vec![0],
-            missed: vec![1],
-            wrong_selections: vec![2],
-            is_perfect: false,
-        };
-        let rows = multi_ledger_rows(&multi, &opts(), &selected);
+            missed,
+            wrong_selections: wrong,
+            is_perfect,
+        }
+    }
+
+    fn selection(indexes: &[usize]) -> HashSet<usize> {
+        indexes.iter().copied().collect()
+    }
+
+    const C: OptionMark = OptionMark::Correct;
+    const W: OptionMark = OptionMark::Wrong;
+    const M: OptionMark = OptionMark::Missed;
+    const D: OptionMark = OptionMark::Dimmed;
+
+    #[test]
+    fn single_unanswered_has_no_marks() {
         assert_eq!(
-            rows.iter().map(|r| r.kind).collect::<Vec<_>>(),
-            vec![
-                LedgerRowKind::SelectedCorrect,
-                LedgerRowKind::Missed,
-                LedgerRowKind::ExtraSelected,
-            ]
+            single_marks(QuizResult::None, &single_opts(), Some(0)),
+            None
         );
-        assert_eq!(rows[2].text, "ギュウ");
+    }
+
+    #[test]
+    fn single_incorrect_marks_the_pick_and_the_answer() {
+        let marks = single_marks(QuizResult::Incorrect, &single_opts(), Some(2)).unwrap();
+        assert_eq!(marks, vec![C, D, W]);
+    }
+
+    #[test]
+    fn single_correct_marks_the_pick_and_dims_the_rest() {
+        let marks = single_marks(QuizResult::Correct, &single_opts(), Some(0)).unwrap();
+        assert_eq!(marks, vec![C, D, D]);
+    }
+
+    #[test]
+    fn single_dont_know_reveals_the_answer_without_a_strike() {
+        let marks = single_marks(QuizResult::DontKnow, &single_opts(), None).unwrap();
+        assert_eq!(marks, vec![C, D, D]);
+        assert!(!marks.contains(&W), "nothing is struck on «не знаю»");
+    }
+
+    #[test]
+    fn multi_unanswered_has_no_marks() {
+        assert_eq!(multi_marks(false, None, &opts(), &selection(&[0])), None);
+    }
+
+    #[test]
+    fn multi_marks_selected_missed_then_extra_tiles() {
+        let marks = multi_marks(
+            false,
+            Some(&multi(vec![1], vec![2])),
+            &opts(),
+            &selection(&[0, 2]),
+        )
+        .unwrap();
+        assert_eq!(marks, vec![C, M, W]);
+    }
+
+    #[test]
+    fn multi_lenient_pass_and_partial_mark_the_same_picks() {
+        let result = multi(vec![1], vec![]);
+        let selected = selection(&[0]);
+        let lenient = multi_marks(false, Some(&result), &opts(), &selected);
+        assert_eq!(lenient, Some(vec![C, M, D]));
+        assert_eq!(multi_marks(false, None, &opts(), &selected), None);
+    }
+
+    #[test]
+    fn multi_perfect_marks_every_pick() {
+        // One correct option, picked: nothing missed, nothing extra.
+        let options = [QuizOption::new_simple("a".to_string(), true)];
+        let marks = multi_marks(
+            false,
+            Some(&multi(vec![], vec![])),
+            &options,
+            &selection(&[0]),
+        )
+        .unwrap();
+        assert_eq!(marks, vec![C]);
     }
 
     #[test]
     fn multi_dont_know_reveals_every_correct_option() {
-        let rows = multi_dont_know_rows(&opts());
-        assert_eq!(rows.len(), 2);
-        assert!(rows.iter().all(|r| r.kind == LedgerRowKind::CorrectAnswer));
+        let marks = multi_marks(true, None, &opts(), &selection(&[2])).unwrap();
+        assert_eq!(marks, vec![C, C, D]);
     }
 
     #[test]
-    fn yesno_incorrect_shows_only_the_truth() {
-        let rows = yesno_ledger_rows(QuizResult::Incorrect, false, "Да", "Нет");
-        assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].kind, LedgerRowKind::CorrectAnswer);
-        assert_eq!(rows[0].text, "Нет");
-    }
-
-    // Owner request: a pass shows the verdict alone — the Да/Нет pick is
-    // trivially memorable and its echo carried no information.
-    #[test]
-    fn yesno_correct_shows_no_rows() {
-        let rows = yesno_ledger_rows(QuizResult::Correct, true, "Да", "Нет");
-        assert!(rows.is_empty());
-    }
-
-    #[test]
-    fn yesno_dont_know_reveals_the_correct_answer() {
-        let rows = yesno_ledger_rows(QuizResult::DontKnow, true, "Да", "Нет");
-        assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].kind, LedgerRowKind::CorrectAnswer);
-        assert_eq!(rows[0].text, "Да");
-    }
-
-    #[test]
-    fn verdicts_map_quiz_results() {
-        assert_eq!(
-            single_verdict(QuizResult::Correct),
-            Some(LedgerVerdict::Correct)
-        );
-        assert_eq!(
-            single_verdict(QuizResult::Incorrect),
-            Some(LedgerVerdict::Incorrect)
-        );
-        assert_eq!(
-            single_verdict(QuizResult::DontKnow),
-            Some(LedgerVerdict::NotAnswered)
-        );
-        assert_eq!(
-            multi_verdict(QuizResult::MultiCorrect),
-            Some(LedgerVerdict::Correct)
-        );
-        assert_eq!(
-            multi_verdict(QuizResult::MultiLenientPass),
-            Some(LedgerVerdict::LenientPass)
-        );
-        assert_eq!(
-            multi_verdict(QuizResult::MultiPartial),
-            Some(LedgerVerdict::Errors)
-        );
-        assert_eq!(single_verdict(QuizResult::None), None);
-    }
-
-    #[test]
-    fn multi_score_counts_selected_correct_over_total() {
-        let multi = MultiQuizResult {
-            correct_selections: vec![0],
-            missed: vec![1],
-            wrong_selections: vec![2],
-            is_perfect: false,
-        };
-        assert_eq!(multi_score(&multi, &opts()), (1, 2));
+    fn yesno_names_the_answer_on_a_miss_or_dont_know_only() {
+        assert!(!yesno_reveals_answer(QuizResult::Correct));
+        assert!(yesno_reveals_answer(QuizResult::Incorrect));
+        assert!(yesno_reveals_answer(QuizResult::DontKnow));
+        assert!(!yesno_reveals_answer(QuizResult::None));
     }
 }

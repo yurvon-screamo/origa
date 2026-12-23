@@ -387,20 +387,26 @@ async function captureReadingQuiz(
     .catch(() => undefined);
   await page.waitForTimeout(700);
 
-  // The scenario's whole point is the LENIENT pass state (#822): the
-  // ledger strip (task 3SekkMiYYW) shows «Нестрогий зачёт» with the
-  // missed readings as dashed rows. A dictionary over-match (the
-  // generator caps the correct options, so a distractor can share a
-  // dict reading) yields a partial state instead — that run is not
-  // the state this scenario documents: advance and go on.
-  const stripText =
-    (await page
-      .getByTestId("quiz-feedback-strip")
-      .textContent()
-      .catch(() => "")) ?? "";
-  if (!stripText.includes("Нестрогий зачёт")) {
+  // The scenario's whole point is the LENIENT pass state (#822). The
+  // result body (uwuwu#2994 — struck wrong picks above the answer
+  // block, no verdict strip) carries its counts as data attributes: a
+  // lenient state misses readings and strikes nothing. A dictionary
+  // over-match (the generator caps the correct options, so a distractor
+  // can share a dict reading) yields a partial state instead — that run
+  // is not the state this scenario documents: advance and go on.
+  // `attached`, not `visible`: the body is an empty box on an answer
+  // without wrong picks.
+  const body = page.getByTestId("quiz-result-body");
+  await body.waitFor({ state: "attached", timeout: 10_000 });
+  const marks = {
+    missed: Number(await body.getAttribute("data-quiz-missed")),
+    struck: Number(await body.getAttribute("data-quiz-struck")),
+    strip: await page.getByTestId("quiz-feedback-strip").count(),
+  };
+  const lenient = marks.missed > 0 && marks.struck === 0 && marks.strip === 0;
+  if (!lenient) {
     console.log(
-      `[shots] not a lenient state (${stripText.slice(0, 40)}...), moving on`,
+      `[shots] not a lenient state (missed ${marks.missed}, struck ${marks.struck}), moving on`,
     );
     await page
       .getByTestId("lesson-card-next-btn")

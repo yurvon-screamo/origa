@@ -197,6 +197,9 @@
       ],
       "expect": { "lesson-stage": ["quiz-answer", "quiz-question"] }
     },
+    "lesson-word-quiz:word-quiz-*": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
     "lesson-review-body:review-body-yesno-*": {
       "questions": [
         "text-overlap",

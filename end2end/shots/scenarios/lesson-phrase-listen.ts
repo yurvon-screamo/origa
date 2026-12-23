@@ -226,8 +226,8 @@ async function capturePairedAnswer(page: Page, sink: ShotSink): Promise<void> {
   await next.evaluate((element) => element.scrollIntoView({ block: "center" }));
   await assertLessonHeaderInViewport(page);
   // uwuwu#2251: the result side must not repeat the question
-  // instruction, and the translation (the ledger's correct-answer row)
-  // must appear exactly once across card + strip.
+  // instruction, and the translation (the answer block's translation of
+  // the right option, uwuwu#2994) must appear exactly once in the card.
   const cardText = await page
     .locator('[data-testid="lesson-card-root"]')
     .innerText();
@@ -235,24 +235,25 @@ async function capturePairedAnswer(page: Page, sink: ShotSink): Promise<void> {
     cardText,
     "the choose-answer instruction must not repeat on the result",
   ).not.toContain("Выберите правильный ответ:");
-  const stripText = await page
-    .locator('[data-testid="quiz-feedback-strip"]')
-    .innerText();
-  const stripLines = stripText
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
-  // Strip layout: verdict line, translation lines, row label line.
-  const translation = stripLines.slice(1, -1).join(" ");
-  expect(translation, "the ledger carries the translation").not.toBe("");
+  await page
+    .getByTestId("quiz-result-body")
+    .waitFor({ state: "visible", timeout: 10_000 });
+  expect(
+    await page.getByTestId("quiz-feedback-strip").isVisible(),
+    "no verdict strip below the card",
+  ).toBe(false);
   const normalize = (value: string): string =>
     value
       .split(/\s+/)
       .filter((part) => part !== "")
       .join(" ");
-  const pageText = normalize(`${cardText}\n${stripText}`);
+  const translation = normalize(
+    (await page.locator('[data-testid="phrase-translation"]').innerText()) ??
+      "",
+  );
+  expect(translation, "the result body carries the translation").not.toBe("");
   expect(
-    pageText.split(normalize(translation)).length - 1,
+    normalize(cardText).split(translation).length - 1,
     "the translation is shown exactly once",
   ).toBe(1);
   const answerText = await phraseAnswerBaseText(page);

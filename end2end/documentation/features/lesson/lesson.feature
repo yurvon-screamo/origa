@@ -162,6 +162,11 @@
     Допустим пользователь открыл экран /lesson
     Тогда пользователь видит: grammar-mutated-front, grammar-mutated-answer (размеры: desktop, mobile).
 
+  @variation-lesson-word-quiz
+  Сценарий: Урок: результат квиза по слову
+    Допустим пользователь открыл экран /lesson
+    Тогда пользователь видит: word-quiz-miss, word-quiz-correct, word-quiz-dont-know (размеры: desktop, mobile).
+
   @variation-lesson-grammar-quiz
   Сценарий: Урок: квиз по грамматике (GrammarQuiz)
     Допустим пользователь открыл экран /lesson

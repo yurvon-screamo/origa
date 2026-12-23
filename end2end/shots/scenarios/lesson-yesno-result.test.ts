@@ -55,7 +55,7 @@ test("the yes/no result frames the plain and the expanded card", async () => {
   ]);
 });
 
-test("the single-select quiz result is framed on its feedback strip", async () => {
+test("the single-select quiz result is framed on its result body", async () => {
   const hand = new FakeHand([{ kind: "quiz" }]);
   const sink = fakeSink();
 
@@ -63,7 +63,7 @@ test("the single-select quiz result is framed on its feedback strip", async () =
 
   assert.deepEqual(captured, ["quiz", "quiz-expanded"]);
   assert.deepEqual(sink.markers, [
-    { name: "quiz-result", marker: "quiz-feedback-strip" },
+    { name: "quiz-result", marker: "quiz-result-body" },
     { name: "quiz-result-expanded", marker: "kanji-details-toggle" },
   ]);
 });
