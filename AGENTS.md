@@ -1,327 +1,268 @@
-# AGENTS.md — Origa
+# AGENTS.md: Origa
 
-**Origa** — приложение для изучения японского языка (FSRS, OCR, STT, токенизация).
-Репозиторий: <https://github.com/yurvon-screamo/origa>
+Origa is a Japanese learning app: FSRS scheduling, OCR, speech-to-text, tokenization. Repository: <https://github.com/yurvon-screamo/origa>.
 
-## Стек
+Read this file first. Each crate directory adds its own rules in its `AGENTS.md`: `origa/`, `origa_ui/`, `origa_landing/`, `end2end/`.
 
-| Слой           | Технология                                                                |
-|----------------|---------------------------------------------------------------------------|
-| Workspace      | Rust 2024 edition, id `net.uwuwu.origa`                                   |
-| Бизнес-логика  | `origa/` — Clean Architecture (Use Cases → Domain → Traits)               |
-| Frontend       | `origa_ui/` — Leptos 0.8, CSR/WASM, trunk                                 |
-| Landing        | `origa_landing/` — Leptos 0.8, SSR/Axum, i18n (EN+RU)                     |
-| Desktop        | `tauri/` — Tauri v2 (Windows, Linux, macOS)                               |
-| E2E            | `end2end/` — Playwright (TypeScript)                                      |
-| CDN / Storage  | Tigris (S3-compatible, user-owned); bucket `origa-cdn`                    |
-| Утилиты        | `utils/`, `scripts/` (Python)                                             |
+## Stack
 
-## Структура проекта
+| Layer | Technology |
+| --- | --- |
+| Workspace | Rust 2024 edition, app id `net.uwuwu.origa` |
+| Core | `origa/`: domain, use cases, traits |
+| Frontend | `origa_ui/`: Leptos 0.8, CSR, WASM, built with trunk |
+| Landing | `origa_landing/`: Leptos 0.8 SSR on Axum |
+| Desktop and mobile | `tauri/`: Tauri v2 (Windows, Linux, macOS, Android, iOS) |
+| E2E and screenshots | `end2end/`: Playwright, TypeScript |
+| Client storage | IndexedDB and OPFS (`idb`); `rusqlite` for the Anki import |
+| CDN | Tigris (S3-compatible), bucket `origa`, served by CloudFront |
+
+Key dependencies: `rs-fsrs`, `lindera` with SudachiDict, `ort` with NDLOCR-Lite (OCR) and Whisper (STT), `serde`/`bincode`/`rkyv`, `leptos_router`, `leptos-use`, `leptos_i18n`, `sha2`/`hmac` (TrailBase auth), `tracing`.
+
+## Repository layout
 
 ```text
-origa/          — domain, use_cases, traits, ocr, stt, dictionary
-origa_ui/       — Leptos 0.8 frontend (WASM)
-origa_landing/  — SSR landing site (Leptos 0.8 + Axum)
-tauri/          — Tauri v2 desktop app
-end2end/     — Playwright E2E тесты
-utils/       — CLI утилиты
-scripts/     — Python скрипты обработки данных
-marketing/   — воркспейс маркетинг-агента (исполняемое; доки — docs/marketing/)
-docs/        — продуктовые доки (decisions/, marketing/, media/, .factcheck/)
-models/      — ML модели
+origa/                  core: domain, use cases, traits, OCR, STT, dictionaries
+origa_ui/               Leptos CSR frontend (WASM)
+origa_landing/          SSR landing site (Leptos + Axum)
+tauri/                  Tauri desktop and mobile app
+tauri-plugin-aswebauth/ vendored Tauri plugin
+end2end/                Playwright E2E, screenshot tool, documentation contour
+utils/                  Rust CLI for corpus and CDN data
+scripts/                Python: CDN deploy, corpus processing, dev guards, contracts
+translator/             local translation inference (Python)
+tts/                    TTS audio generation and ASR gate scripts (Python)
+docs/                   ADRs (a subset), marketing, media registry, store screenshots
+marketing/              marketing agent workspace; its docs are in docs/marketing/
+infra/                  CloudFront distributions, Bunny DNS script
+trailbase-fixture/      TrailBase app fixture for the local backend
 ```
 
-## Локальный корпус CDN ($ORIGA_CDN_DIR / ~/origa-cdn)
+## Local corpus
 
-CDN-контент (dictionaries, grammar, kanji_animations, ndlocr, phrases, pitch, well_known_set, fonts) — машинное состояние **вне репозитория**: канонический путь `$ORIGA_CDN_DIR`, иначе `~/origa-cdn`. Один seed на машину — его видят все чекауты и ворктри; repo-root `cdn/` больше не читает ничто в коде (`.gitignore`-запись оставлена как страховка от мусора).
+The CDN content (dictionaries, grammar, kanji art, the OCR model, phrases, pitch accents, the well-known set, fonts) is machine-local state outside the repository.
 
-- **Резолюция** (единый контракт, `origa/src/corpus.rs` — источник истины): `$ORIGA_CDN_DIR` → `~/origa-cdn` (`HOME`, fallback `USERPROFILE`). Те же правила повторяют `origa_ui/build.rs`, `utils` CLI, `scripts/deploy_cdn.py`, e2e shots — держать синхронно.
-- **Seed один раз**: перенести корпус из существующего чекаута (`mv <checkout>/cdn ~/origa-cdn`) или скопировать с прода (`aws s3 sync s3://<bucket> ~/origa-cdn --profile origa-t3`). CI сеет `$GITHUB_WORKSPACE/cdn` артефактом `cdn-download` и резолвит его через workflow env `ORIGA_CDN_DIR`.
-- **Пропуск только локально**: без корпуса на машине тесты-потребители рано выходят с маркером `[skip] … local corpus not found at <path>` (один на процесс; виден под `--nocapture` и в выводе упавших тестов — libtest глотает stderr зелёных тестов). В CI корпус гарантирован артефактом: отсутствие или дрейф пина — паника с адресом и хешами (`origa::corpus::corpus_available` / `corpus_pin_matches`), зелёный означает проверено. Пустая строка `CI` приравнена к unset (ADR-024) — так отдельный шаг проверяет локальную ветку. Видимость в дефолтном прогоне даёт `cargo:warning` от `origa/build.rs` (печатается cargo'ом, захвату не подвластен). Битый (присутствующий, но нечитаемый) файл — громкая паника: реальный баг seed'а не маскируется.
-- **Сборка UI без шрифтов**: `origa_ui/build.rs` деградирует gracefully (пустой реестр шрифтов, warning про словарь) — так же, как раньше без `cdn/`.
+- **Resolution**, one contract in `origa/src/corpus.rs`: `$ORIGA_CDN_DIR`, else `~/origa-cdn`. `origa_ui/build.rs`, the `utils` CLI, `scripts/deploy_cdn.py` and the e2e harness repeat the rule: keep them in sync.
+- **Seed once per machine.** Move the corpus from an old checkout (`mv <checkout>/cdn ~/origa-cdn`) or copy it from production (`aws s3 sync s3://<bucket> ~/origa-cdn --profile origa-t3`). Every checkout and worktree on the machine shares it.
+- **Without the corpus** the tests that need it exit early with `[skip] ... local corpus not found at <path>` (one line per process, visible with `--nocapture`). A present but unreadable file panics.
+- **In CI** the corpus is the `cdn-download` artifact, resolved through the workflow env `ORIGA_CDN_DIR`. A missing corpus or a drifted pin fails the build (`origa::corpus::corpus_available`, `corpus_pin_matches`): green means checked. An empty `CI` variable counts as unset (ADR-024).
+- `origa_ui/build.rs` builds without the fonts: an empty font registry and a `cargo:warning`.
 
-## Среда разработки
+## Local dev
 
-Linux: `make tauri-dev` — подставляет loopback `TRAILBASE_URL` и проверяет порт 1420.
-Windows — PowerShell-форма ниже. macOS (zsh): `export TRAILBASE_URL=http://127.0.0.1:4000` перед той же командой.
-Без `TRAILBASE_URL` сборка печёт прод-бэкенд (ADR-020).
+The local contour never talks to the production TrailBase (`app.origa.uwuwu.net`). The production CDN (`s3.origa.uwuwu.net`) is read-only and is the default local content source.
 
-```powershell
-$env:ORIGA_CDN_BASE_URL = "https://s3.origa.uwuwu.net"  # ОБЯЗАТЕЛЬНО
-$env:TRAILBASE_URL = "http://127.0.0.1:4000"            # ОБЯЗАТЕЛЬНО: иначе прод (ADR-020)
-cd tauri && cargo tauri dev
+Set before any build:
+
+```bash
+export ORIGA_CDN_BASE_URL="https://s3.origa.uwuwu.net"   # required
+export TRAILBASE_URL="http://127.0.0.1:4000"             # required for local builds
 ```
 
-### Android dev (эмулятор)
+Without `TRAILBASE_URL` the build scripts bake the production backend into the binary (ADR-020, ADR-023). For `origa_landing` also set `ORIGA_APP_BASE_URL="https://app.origa.uwuwu.net"` (see `origa_landing/AGENTS.md`).
 
-Debug WASM-бандл раздувается до ~300 МБ и крашит Android WebView кучу
-(`OutOfMemoryError` в `RustWebViewClient.shouldInterceptRequest`,
-tauri-apps/tauri#13554). Для `cargo tauri android dev` обязательно
-использовать профиль `wasm-dev` (определён в корневом `Cargo.toml`):
-стрип debug-символов + opt-level=1, компилируется быстро, WASM ~8–19 МБ.
+Canonical commands on Linux. The `make` targets run the fail-closed environment guards of `scripts/dev-guards.sh` first.
 
-```powershell
-$env:ORIGA_CDN_BASE_URL = "https://s3.origa.uwuwu.net"
-$env:TRUNK_BUILD_CARGO_PROFILE = "wasm-dev"
-cd tauri && cargo tauri android dev
+```bash
+make env-check          # environment report with remedies
+make check              # guards, cargo fmt --check, cargo clippy
+make test               # guards and cargo test --workspace
+make serve-ui           # trunk serve for origa_ui
+make serve-landing      # cargo run --bin origa_landing
+make dist               # guarded trunk build --release (the e2e dist build)
+make tauri-dev          # desktop app with a loopback TrailBase
+make e2e ARGS="..."     # cd end2end && npm test -- <args>
+make shots ARGS="..."   # cd end2end && npm run shots -- <args>
+make css-landing        # just css in origa_landing
 ```
 
-Без `TRAILBASE_URL` debug-APK печёт прод-бэкенд (ADR-020). Подстановка loopback из `make tauri-dev` для эмулятора не подходит: хост `10.0.2.2` не проходит гард. Остаток — отдельное решение владельца (uwuwu#1663).
+On Windows and macOS set `TRAILBASE_URL` yourself, then run `cd tauri && cargo tauri dev`. A direct `trunk serve`, `trunk build --release` or `cargo tauri dev` without the env bakes production silently: use the `make` targets.
 
-**JNI-контекст (ADR-063):** с Tauri 2.11 (tao 0.35) никто не публикует
-JavaVM/Application в `ndk-context` — инвариант принадлежит
-`tauri/src/android_context.rs` (публикация в `JNI_OnLoad`, Application через
-`ActivityThread.currentApplication()`). Не читайте `ndk_context` до
-`ensure_initialized()`, не добавляйте второй паблишер (ndk-context паникует
-на re-publish). Smoke-тест запуска: `tauri/scripts/android_smoke.sh
-<apk>` (используется CI-джобой `android-smoke`, маркеры успеха — в logcat).
+Plain Rust commands:
 
-### Переменные окружения (compile-time, `build.rs`)
-
-Обязательные: `ORIGA_CDN_BASE_URL`; для сборки `origa_landing` (clippy/test) — также `ORIGA_APP_BASE_URL` (или пара `ORIGA_BASE_URI` + `ORIGA_APP_URI_PREFIX`), без неё `origa_landing/build.rs` паникует.
-`TRAILBASE_URL`: обязательна для локальной web-сборки и Windows/macOS desktop-рецепта. В make-контуре (`serve-ui` / `dist` / `tauri-dev`) гард проверяет значение или подставляет loopback. В прямых сборках unset = прод-дефолт (ADR-020).
-Опциональные: `ORIGA_CDN_REGION`, `ORIGA_VERSION`, `ORIGA_COMMIT`, `ORIGA_BUILD_DATE`, `ORIGA_LANDING_BASE_URL` (дефолт `https://origa.uwuwu.net`), `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `UMAMI_WEBSITE_ID` / `UMAMI_DISABLED` (только `origa_ui` build.rs: analytics override и CI-мьют `UMAMI_DISABLED=1`; пустое значение = трекер скомпилирован out — ADR-054).
-
-**Sentry** (ADR-036): единый `SENTRY_DSN` пробрасывается во все build-скрипты; пустой/не задан = Sentry отключен. `SENTRY_ENVIRONMENT` маппится в CI из `version_type` (`stable`→`production`, `prerelease`→`staging`, иначе `development`). `SENTRY_RELEASE` выводится из `ORIGA_VERSION` (отдельная CI-переменная не нужна). Локально для теста Sentry:
-
-```powershell
-$env:SENTRY_DSN = "https://<public_key>@o<orgid>.ingest.sentry.io/<projectid>"
-$env:SENTRY_ENVIRONMENT = "development"
-$env:ORIGA_CDN_BASE_URL = "https://s3.origa.uwuwu.net"
-$env:TRAILBASE_URL = "http://127.0.0.1:4000"            # иначе прод (ADR-020)
-cd tauri && cargo tauri dev
-```
-
-**DNS naming scheme** (CI/CD production):
-
-- `ORIGA_BASE_URI` — base domain (e.g. `origa.uwuwu.net`)
-- `ORIGA_CDN_URI_PREFIX` — CDN subdomain prefix (e.g. `cdn` → `s3.origa.uwuwu.net`)
-- `ORIGA_APP_URI_PREFIX` — app subdomain prefix (e.g. `app` → `app.origa.uwuwu.net`)
-- Landing = base domain (no prefix)
-
-**DNS-зона `uwuwu.net`** (ADR-046, 2026-09-03; NS → Bunny с 2026-09-19): регистратор OnlineNIC
-(истекает 2026-11-23 — продлить!), NS = `coco`/`kiki.bunny.net`, geo-split через Scriptable DNS
-(скрипт 91629 `infra/bunny-dns/`): RF-клиенты → A-ветка, мир → CNAME напрямую (Railway/CloudFront).
-RF-ветка (ADR-061, 2026-09-30): ВМ Aeza-RU СПб `193.233.217.243`, nginx stream SNI-demux →
-Railway/Tigris, конфиги `~/rf-proxy-infra` (ВМ) + `~/rf-proxy-infra` (ноут). Старый фронт
-Aeza Frankfurt `85.192.63.249` залочен РКН из РФ целиком (жив для мира: pass/uwuwu.ru/xray).
-Cloudflare для этой зоны запрещён: ТСПУ из РФ не достаёт до CF NS (инцидент 08–09.2026) —
-не делегировать зону на CF без отдельного ADR.
-
-**Local dev:** `$env:ORIGA_CDN_BASE_URL = "https://s3.origa.uwuwu.net"` (production CDN endpoint — read-only, safe to use directly; cache policy is tiered, see CDN / S3 below). Прямые `trunk serve`, `trunk build --release` и `cargo tauri dev` без env молча печут прод-TrailBase (ADR-020/023) — известный остаток; используйте make-цели.
-**Browserslist warning:** local trunk builds of `origa_ui` print `caniuse-lite is outdated` — harmless, the data is frozen inside trunk's standalone tailwindcss binary; `npx update-browserslist-db` is a no-op here. Fix and details: `origa_ui/AGENTS.md` → Development.
-**Landing dev:** `$env:ORIGA_CDN_BASE_URL = "https://s3.origa.uwuwu.net"; $env:ORIGA_APP_BASE_URL = "https://app.origa.uwuwu.net"` (`ORIGA_LANDING_BASE_URL` необязателен — дефолт `https://origa.uwuwu.net`)
-
-## Команды
-
-```powershell
-cargo test --workspace                              # все тесты
-cargo test -p origa -- --nocapture                  # с выводом
+```bash
+cargo test --workspace
+cargo test -p origa -- --nocapture
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --check && cargo fmt
 ```
 
-Канонические make-цели dev-контура (Linux; `make env-check` / `check` / `test` / `serve-ui` / `serve-landing` / `dist` / `tauri-dev` / `e2e` / `shots` / `css-landing`) — те же команды под fail-closed env-гардами (`scripts/dev-guards.sh`): локальный контур не смотрит в прод-TrailBase, чужие слушатели портов и несобранное окружение свежего ворктри ловятся до старта серверов (`make env-check` — отчёт по окружению с remedy). Linux desktop — `make tauri-dev`; Windows/macOS — явный `TRAILBASE_URL` перед командой, без него сборка печёт прод.
+Tests use `rstest` for parameterized cases. Lint configuration: `.rustfmt.toml` (`max_width = 100`), `clippy.toml` (`cognitive-complexity-threshold = 25`), `.cargo/config.toml` (wasm32 flags, test runner budget).
 
-Тесты: `rstest` (параметризованные). Конфиги: `.rustfmt.toml` (max_width=100), `clippy.toml` (complexity=25).
+### Android dev (emulator)
 
-### Сборка лендинга (`origa_landing`)
+The debug WASM bundle is too large for the Android WebView heap (`OutOfMemoryError` in `RustWebViewClient.shouldInterceptRequest`, tauri-apps/tauri#13554). Always use the `wasm-dev` profile (root `Cargo.toml`: debug symbols stripped, `opt-level = 1`).
 
-Для пересборки CSS лендинга нужны node-зависимости: выполните `npm ci` в `origa_landing/` (альтернатива — `bun install`). Без них `cargo build -p origa_landing` не падает: когда требуется пересборка, build-скрипт печатает `cargo:warning` и продолжает с закоммиченным `style/landing.processed.css`, который может быть устаревшим (в свежем клоне закоммиченный CSS обычно свеж и пересборка не нужна вовсе). Если CSS-файла нет вовсе — сборка падает с инструкцией. Production Docker не содержит node и всегда использует закоммиченный CSS: изменили `style/landing.css` — пересоберите и закоммитьте `landing.processed.css` (`just css` в `origa_landing/`), иначе правка не попадёт в прод.
-
-### SSR-тесты лендинга (ADR-066)
-
-Целевые тесты `origa_landing` требуют фичу `ssr` — без неё они не собираются
-вообще, поэтому `cargo test --workspace` их не выполняет. Отдельная команда:
-
-```powershell
-$env:ORIGA_APP_BASE_URL = "https://app.origa.uwuwu.net"     # build.rs landing паникует без неё
-$env:ORIGA_LANDING_BASE_URL = "https://origa.uwuwu.net"      # вшивается в бинарь (env! в тестах)
-$env:CARGO_PROFILE_DEV_DEBUG = "0"; $env:CARGO_PROFILE_TEST_DEBUG = "0"
-cargo test -p origa_landing --features ssr
+```bash
+export ORIGA_CDN_BASE_URL="https://s3.origa.uwuwu.net"
+export TRUNK_BUILD_CARGO_PROFILE=wasm-dev
+cd tauri && cargo tauri android dev
 ```
 
-`CARGO_PROFILE_*_DEBUG=0` обязателен: крейт встраивает ~120 markdown-файлов
-(`include_str!` в реестрах блога и доков), debug-информация не влезает в линкер
-rust-lld (stable ≥ 1.98) — «relocation out of range» / «section too large».
-Без отладочной информации крейт линкуется за секунды вместо десяти минут.
+- The emulator host `10.0.2.2` does not pass the loopback guard: a debug APK without `TRAILBASE_URL` bakes production.
+- **JNI context (ADR-063).** Only `tauri/src/android_context.rs` publishes the JavaVM and the Application into `ndk-context` (in `JNI_OnLoad`). Do not read `ndk_context` before `ensure_initialized()` and do not add a second publisher: `ndk-context` panics on a repeated publication.
+- Smoke test of an APK: `tauri/scripts/android_smoke.sh <apk>` (the CI job `android-smoke` runs it; success markers are in logcat).
 
-## Ключевые зависимости
+## Build-time environment variables
 
-`rs-fsrs` (FSRS), `ort` + NDLOCR-Lite (OCR), `ort` + `rustfft` (Whisper STT),
-`lindera 6` + SudachiDict (токенизация; сборка: `scripts/build_sudachidict.py`), `serde`/`bincode`/`rkyv` (сериализация),
-`rusqlite` (БД), Leptos 0.8 + `leptos_router`/`leptos-use`/`leptos_i18n` (frontend),
-`sha2`/`hmac` (TrailBase auth), `tracing`/`tracing-wasm` (логирование).
-Плагины: opener, tts, deep-link (`origa://`), single-instance, updater, process.
+The `build.rs` of each crate reads them and bakes them into the binary. An empty value counts as unset (ADR-024).
+
+| Variable | Crates | Meaning |
+| --- | --- | --- |
+| `ORIGA_CDN_BASE_URL` | `origa_ui`, `tauri` | CDN origin. Required. |
+| `TRAILBASE_URL` | `origa_ui`, `tauri` | API origin. Required for local builds; the default is production. |
+| `ORIGA_APP_BASE_URL`, or `ORIGA_BASE_URI` + `ORIGA_APP_URI_PREFIX` | `origa_landing` | Links to the app. Required: `build.rs` panics without it. The pair is the CI form. |
+| `ORIGA_LANDING_BASE_URL` | `origa_landing`, `tauri` | Landing origin. Default `https://origa.uwuwu.net`. |
+| `ORIGA_CDN_DIR` | `origa`, `origa_ui` | Local corpus root, see Local corpus. |
+| `ORIGA_VERSION`, `ORIGA_COMMIT`, `ORIGA_BUILD_DATE` | `origa_ui`, `origa_landing`, `tauri` | Version stamp. |
+| `ORIGA_CDN_REGION`, `ORIGA_PUBLIC_BASE_URL` | `origa_ui` | Optional overrides. |
+| `ORIGA_APP_STORE` | `tauri` | `1` for a store build: the updater is compiled out. |
+| `TAURI_CONFIG`, `TAURI_SIGNING_PRIVATE_KEY` | `tauri` | Tauri build configuration and updater signing key. |
+| `SENTRY_DSN`, `SENTRY_ENVIRONMENT` | `origa_ui`, `tauri` | Sentry (ADR-036). An empty DSN disables it. |
+| `UMAMI_WEBSITE_ID`, `UMAMI_DISABLED` | `origa_ui` | Analytics (ADR-054). `UMAMI_DISABLED=1` compiles the tracker out. |
 
 ## CDN / S3
 
-Tigris object storage (S3-compatible, endpoint `https://t3.storage.dev`) — bucket `origa`, раздача через CloudFront (`infra/cloudfront/cf-dist-cdn-net.json`, ADR-058) прямо из Tigris; URL `https://s3.origa.uwuwu.net` вшивается через `build.rs`. Трейт: `origa/src/traits/cdn_provider.rs`, реализация: `origa_ui/src/repository/cdn_provider.rs`. Миграция на user-owned Tigris (ADR-037) была откачена в #372 (DPI-throttle на Cloudflare-роутинге для РФ); orphaned-ресурсы той миграции (user-Tigris bucket `origa-cdn` ~4 GB, R2, Worker) ждут cleanup.
+Content is deployed to Tigris (S3-compatible, endpoint `https://t3.storage.dev`, bucket `origa`) and served through CloudFront at `https://s3.origa.uwuwu.net` (ADR-058); `build.rs` bakes the URL. Trait: `origa/src/traits/cdn_provider.rs`. Implementation: `origa_ui/src/repository/cdn_provider.rs`.
 
-**Доставка из РФ** (ADR-061, 2026-09-30): RF-ветка Bunny geo-split → ВМ Aeza-RU СПб `193.233.217.243` (nginx stream SNI-demux → Railway/Tigris, серты acme.sh DNS-01 Bunny, IaC `~/rf-proxy-infra`). Мир идёт напрямую: CNAME на Railway (origa/app) и CloudFront (s3). Старый Aeza-Frankfurt фронт залочен РКН из РФ целиком (ADR-059 superseded для RF-ветки); для мира pass/uwuwu.ru/xray остаются на нём. План Б при деградации прямого маршрута — цепочка РФ→EU (~30 мин на развёртывание).
+**Credentials.** AWS profile `origa-t3` in `~/.aws/credentials`, used by `deploy_cdn.py`, `refresh_cache_control.py` and `publish_media.py`. `AWS_ACCESS_KEY_ID` in the environment wins over the profile (CI passes scoped keys this way). The `origa` profile belongs to the retired Railway bucket: do not use it.
 
-Профиль `~/.aws/credentials [origa-t3]` — для `deploy_cdn.py` / `refresh_cache_control.py`; профиль `[origa]` — легаси выведенного Railway-бакета, не использовать. Контракт кредов: env `AWS_ACCESS_KEY_ID` при наличии приоритетнее профиля — CI передаёт scoped-ключи через env. Скрины PR заливаются профилем `[origa-t3]` (endpoint `https://t3.storage.dev`, bucket `origa`) — см. «UI-скриншоты».
+**Cache policy** (`scripts/_cdn_cache.py`, applied by `deploy_cdn.py`):
 
-Все объекты — статические, но кэшируются по-разному в зависимости от частоты изменений. Политика в `scripts/_cdn_cache.py`, применяется в `deploy_cdn.py`.
+| Class | `Cache-Control` | Content |
+| --- | --- | --- |
+| Truly static | `public, max-age=31536000, immutable` | ML models, kanji art, recorded audio, the lindera dictionary, fonts |
+| Release-updated | `public, max-age=300, must-revalidate` | Content JSON: grammar, phrases, dictionary chunks, pitch accents, the well-known set |
+| Always fresh | `no-cache` | `manifest.json` |
 
-- **Truly-static** (`public, max-age=31536000, immutable`): ML-модели (`ndlocr/`, `whisper/`), kanji SVG/frames (`kanji_animations/`, `kanji_frames/`), audio фраз (`phrases/audio/`), системный словарь lindera (`dictionaries/`)
-- **Release-updated** (`public, max-age=300, must-revalidate`): контент-JSON — `grammar/`, `dictionary/`, `phrases/phrase_index.json`, `phrases/data/`, `pitch/`, `well_known_set/`
-- **Always-fresh** (`no-cache`): `manifest.json`
+`immutable` is for truly static files only. Content JSON changes every release; a year-long edge cache on it keeps the old data until someone flushes the cache by hand (the PR #182 class). A path that matches no rule gets release-updated.
 
-immutable уместен только для truly-static файлов. `grammar`/`phrases`/`dictionary` обновляются каждый релиз (W-11, P-3, L-4, S-3) — для них immutable означал CDN edge-cache poisoning (PR #182): S3 обновлялся, а edge держал годовой кэш и отдавал устаревшую версию, пока кэш не сбросили вручную.
+**Pre-parsed blobs.** `dictionaries/JmdictFurigana.rkyv` and `dictionary/vocabulary.rkyv` are built by `cargo run -p utils -- build-cdn-rkyv`. `deploy_cdn.py` regenerates them (step 0.5) and fails when a blob is older than its source. `manifest.json` carries the SHA-256 hashes of the versioned files; the client uses it to detect updates.
 
-```powershell
-python scripts/deploy_cdn.py            # генерация манифеста + инкрементальный деплой (по политике)
-python scripts/deploy_cdn.py --dry-run  # показать что будет залито + Cache-Control каждого файла
+**Release order: deploy the CDN before the app is merged or released.** E2E downloads the blobs from production (`end2end/cdn-manifest.txt`); the clients tolerate a short mismatch in either direction.
+
+### Corpus tests and the deploy window
+
+`near_miss_coverage`, `grammar_regression_checks` and `grammar_migration::merge_twins` compare the production `grammar_v3.json` with pins in the code, so a corpus deploy is followed by a fixture PR.
+
+- Grammar pin: `origa/tests/fixtures/cdn_grammar_v3.sha256` (sha256sum format). Locally a drift prints `[skip] ... corpus drift`; in CI it fails with the seen and the expected hash. The fixture PR bumps the pin together with the content pins.
+- Word key pin: `origa/tests/fixtures/word_identity_corpus.sha256` (the `dictionary/` chunks, `kanji.json`, JmdictFurigana, SudachiDict). Without the bump the contract test `word_identity_table_contract` skips locally and fails in CI.
+- After rebuilding both blobs and bumping the pin, run `cargo test -p utils --test grammar_precompute_readings -- --nocapture` and confirm that `delivered_grammar_blob_renders_anchor_readings_in_hiragana` ran without a `[skip]` marker. Before the bump the drift guard skips the blob asserts, so a green run proves nothing.
+- When the anchor readings disagree, flip `ANCHORS` and the delivered-blob expectation in the same PR (the comment above `assert_anchor_readings` in `utils/tests/grammar_precompute_readings.rs` names the shared constant).
+
+Background: the wiki doc «Origa: пин-гейт корпус-тестов грамматики» and ADR-080, ADR-098.
+
+**Rebuilding the word alias table** `origa/src/domain/knowledge/word_identity_aliases.rs` (manual procedure):
+
+1. Bump `word_identity_corpus.sha256` to the new production snapshot.
+2. Print the table: `WORD_ALIASES_PRINT=1 cargo test -p utils --test word_identity_table_contract -- --nocapture`. The output has paste-ready lines `("variant", "canonical"),` and a candidate list `"variant",`.
+3. Check the verdicts against the corpus glosses, write both lists (the stop list and the curated exceptions) into the source header, and print again: the blocks must match the source.
+4. Confirm the contract test ran without `[skip]`. Green with the marker means the table was not checked.
+
+The admission rules (`#1759`, `A`, `B`, `T`, `R`) and the curated exceptions are documented in the header of the table file; the numbers are in ADR-095.
+
+### CDN operations
+
+```bash
+python scripts/deploy_cdn.py --dry-run      # plan: the uploads and the Cache-Control of each file
+python scripts/deploy_cdn.py                # manifest and incremental deploy
+python scripts/refresh_cache_control.py --dry-run
+python scripts/refresh_cache_control.py     # rewrites Cache-Control on existing objects; idempotent
 ```
 
-**Pre-parsed rkyv-блобы** (`dictionaries/JmdictFurigana.rkyv`, `dictionary/vocabulary.rkyv`): клиенты грузят
-готовые rkyv-блобы вместо парсинга текста/JSON на каждом старте. `deploy_cdn.py` Step 0.5 автоматически
-перегенерирует их (`cargo run -p utils -- build-cdn-rkyv`, skip при свежем header) и fail-loud ассертит
-freshness против исходников. Порядок при релизе: **деплой CDN до мержа/релиза приложения** (e2e CI качает
-блобы с прода через `end2end/cdn-manifest.txt`; fallback-цепочки толерантны к окну несогласованности в обе
-стороны). Ручная правка словарей — как раньше в исходниках локального корпуса (`~/origa-cdn`); блобы перегенерятся при следующем деплое.
+Runbooks in the uwuwu wiki: «Ранбуки/CDN S3∕Tigris Operations», «Ранбуки/CDN Deploy from Non-Origin Machine». DNS and the RF delivery branch: «Деплоймент», ADR-046, ADR-061, ADR-072.
 
-Манифест (`manifest.json`) содержит SHA256 хеши версионных файлов и позволяет клиенту обнаруживать обновления. Деплоится с `Cache-Control: no-cache`.
+### Store and marketing media
 
-**Корпус-тесты и окно деплоя (grammar)**: `near_miss_coverage`, `grammar_regression_checks` и `grammar_migration::merge_twins` сравнивают скачанный `grammar_v3.json` с пинами кода, поэтому окно «деплой корпуса → мерж фикстур» неизбежно при доктрине выше и закрывается бампом пина, а не тихим пропуском. Пин версии корпуса — `origa/tests/fixtures/cdn_grammar_v3.sha256` (sha256sum-формат, `include_str!`): локально дрейф печатает `[skip] … corpus drift`, в CI — падает с seen/expected хешами (фикстурный PR обязан зайти до зелёного Test на чужих диффах). Обязанности фикстурного PR: бампить пин-файл вместе с контент-пинами; ревьювер проверяет бамп в диффе и отсутствие дрейфа в логе CI после мерджа. После пересборки обоих производных блобов и бампа пина прогнать локально `cargo test -p utils --test grammar_precompute_readings -- --nocapture` и убедиться, что тест доставленного блоба `delivered_grammar_blob_renders_anchor_readings_in_hiragana` отработал без `[skip]`-маркера; до бампа пина прогон доказательством не считается — при дрейфе pin-drift guard (`corpus_pin_drifted`) пропускает ассерты доставленного блоба, остаётся только `[skip]`-маркер. При расхождении якоря аннотатора флипнуть `ANCHORS` и ожидание доставленного блоба в том же PR: ассерты доставленного и пересобранного блоба читают одну константу `ANCHORS` (комментарий над `assert_anchor_readings` в `utils/tests/grammar_precompute_readings.rs`); ревьювер проверяет флип как часть фикстурного диффа рядом с бампом. Инстанс origa#2585 записан в вики-доке «Origa: пин-гейт корпус-тестов грамматики» (секция 15.12.2026 UTC). Пин проверенного ключа слов (`origa/tests/fixtures/word_identity_corpus.sha256`, чанки `dictionary/`, `kanji.json`, JmdictFurigana и SudachiDict) бампится по тому же правилу: при смене словаря фикстурный PR обновляет его вместе с контент-пинами, иначе контракт-тест `word_identity_table_contract` локально уходит в skip, а в CI падает. Пересборка таблицы `origa/src/domain/knowledge/word_identity_aliases.rs` — ручная процедура. Бампните пин на новый снимок прода. Запустите перебор из репо: `WORD_ALIASES_PRINT=1 cargo test -p utils --test word_identity_table_contract -- --nocapture` — тест печатает пары строками `    ("вариант", "канон"),` и кандидатов строками `    "вариант",`, готовыми к вставке в исходник. Набор правил зависит от версии таблицы: на мастере — `#1759`; после мерджа PR origa#1083 — `#1759`, `A`, `B`, `T`, `R` (uwuwu#1865). Условия и числа A/B/T/R — в ADR-095, дополнение 08.12.2026. Стоп-лист гейта по глоссам, двенадцать курируемых исключений и три разворота перечислены в шапке таблицы после мерджа #1083; до мерджа шапка знает только `#1759`. Вселенную задаёт та же версия: после мерджа — весь словарь, до мерджа — `popular_words` плюс три курируемые формы. Сверьте вердикты с глоссами корпуса, запишите оба списка в исходник и повторите печать — блоки обязаны совпасть с исходником. Контракт-тест с `--nocapture` обязан отработать без маркера `[skip]`: зелёный тест с маркером означает, что таблица не проверялась.
+Store screenshots, Play feature graphics and ad creatives live in the CDN under `media/**`, not in the repository. Registry: `docs/media/store-assets.json` (key, hash, origin, `personalData` flag). Zone map: `docs/media/README.md`. Decision: ADR-068.
 
-### Магазинные ассеты (ADR-068)
-
-Скриншоты App Store, feature graphics Play и маркетинговые креативы живут в CDN под `media/**`, а не в репо. Реестр — `docs/media/store-assets.json` (ключ, хеш, происхождение, флаг `personalData`). Карта зон — `docs/media/README.md`. Бинарник в git не идёт: новый ассет кладётся в `store-assets/` (gitignored) и публикуется скриптом.
-
-```powershell
-python scripts/publish_media.py --dry-run            # план: ключи, размеры, флаги
-python scripts/publish_media.py                      # заливка + обновление реестра
-python scripts/publish_media.py --verify             # сверка реестра с CDN (без AWS-кредов)
+```bash
+python scripts/publish_media.py --dry-run      # plan: keys, sizes, flags
+python scripts/publish_media.py                # upload and registry update
+python scripts/publish_media.py --verify       # registry against the CDN, no credentials
+python scripts/publish_media.py --source store-assets/<dir> --prefix media/<channel> --kind <kind> --channel <channel>
 ```
 
-Переснятый набор: `python scripts/publish_media.py --source store-assets/<dir> --prefix media/<канал> --kind <kind> --channel <канал>`. Ключ content-addressed — те же байты держат тот же URL. Профиль AWS — `[origa-t3]`.
+A binary never goes into git: put a new asset into `store-assets/` (gitignored) and publish it. Keys are content-addressed, so the same bytes keep the same URL.
 
-### Microsoft Store (MSIX, ADR-042)
+### Microsoft Store (MSIX)
 
-Store-дистрибуция — **MSIX-пакет**: Store сам подписывает и хостит его, CA-сертификат не нужен (linked-EXE путь ADR-041 с CDN-зеркалом `releases/` удалён — Store отклонял неподписанный EXE по 10.2.9, а подписка недоступна). Сборка: `tauri/scripts/build-msix.ps1` (единственный источник: store-build `ORIGA_APP_STORE=1` + стейджинг + MakeAppx/signtool с эфемерной самоподписью). CI: job `build-windows-store` в отдельном reusable `_build-windows-store.yml` — stable-теги + `workflow_dispatch` input `force_store_msix` (smoke → версия `0.0.0.<run>`, НЕ сабмитить). Артефакт `.msix` + `.pfx` + пароль живёт 7 дней в Actions.
+Store distribution is an MSIX package that the Store signs and hosts (ADR-042). `tauri/scripts/build-msix.ps1` is the single build source: the store build with `ORIGA_APP_STORE=1`, staging, MakeAppx and a temporary self-signed certificate. CI builds it in the job `build-windows-store` (`.github/workflows/_build-windows-store.yml`) on stable tags and through `workflow_dispatch` with `force_store_msix`.
+
+Local smoke build and install:
 
 ```powershell
-# локальная smoke-сборка и установка:
 cd tauri; ./scripts/build-msix.ps1 -Version 0.7.0
-# импортировать target/msix/Origa.msix.pfx в Cert:\CurrentUser\Trusted People (пароль в .password.txt)
+# import target/msix/Origa.msix.pfx into Cert:\CurrentUser\Trusted People (password in .password.txt)
 Add-AppxPackage -Path target/msix/Origa_0.7.0_x64.msix
 ```
 
-Updater в store-сборке скомпилирован out (`not(app_store)` гейт, политика 10.2.5); прямые загрузки NSIS обновляются через Tauri updater как раньше. Identity-плейсхолдеры `INJECT-PC-*` в манифесте заполняются после создания «MSIX or PWA app» продукта в Partner Center. Пересабмит = бамп версии. Runbook: ADR-042.
+A resubmit needs a version bump. Details: ADR-042 and the wiki runbook «Ранбуки/Release Runbook».
 
-Обновить Cache-Control на существующих объектах (one-time, после смены политики — новые upload'ы уже корректны, но старые объекты хранят прежний заголовок):
+## UI screenshots
 
-```powershell
-python scripts/refresh_cache_control.py --dry-run  # read-only: HEAD на каждый объект, показывает что изменится
-python scripts/refresh_cache_control.py             # применить (server-side copy-object с REPLACE metadata)
-```
-
-Идемпотентен: обновляются только объекты с неверным Cache-Control. При сбое на середине объект пропускается, скрипт продолжает; повторный запуск дозаполнит остальное. Ключи с shell-метасимволами (потенциальная инъекция через `pwsh -Command`) отбрасываются с предупреждением; CJK-имена kanji-файлов (`一.svg` и т.п.) обрабатываются корректно.
-
-## UI-скриншоты
-
-Скриншоты интерфейса снимает один инструмент — `end2end/shots/` (ADR-067). Документационный контур живёт в `end2end/documentation/`: `inventory.toml` — единый источник истины (сценарии + состояния), папка на фичу с README, Gherkin и PNG в `features/<фича>/screenshots/` (uwuwu#1844). Свой скрипт снятия НЕ пиши: новый экран = строка состояния в `inventory.toml` (+ перегенерация `npm run shots -- gen-inventory`); новый сценарий обязан нести ≥1 examined screen в `end2end/shots/examiner/model.json` тем же коммитом, иначе красится CI (детали и локальная проверка — `end2end/AGENTS.md`, § Screen examiner).
-
-```bash
-cd end2end
-npm run shots -- list                                          # каталог экранов (из inventory.toml)
-npm run shots -- capture --scenario home --label issue-808      # снимок (desktop 1280×800 + mobile 390×844)
-npm run shots -- capture --scenario home --label issue-808 --upload   # + заливка в CDN и ссылки
-npm run shots -- gen-inventory                                 # перегенерировать inventory.generated.ts из inventory.toml
-npm run shots -- coverage                                      # построчный инвентарь: покрыто/дыра/исключено
-npm run shots -- coverage --run /tmp/opencode/shots/<checkout-slug>/<label>     # сверка кадров, печати proof и вьюпортов с манифестом
-
-npm run shots -- store --out /tmp/opencode/shots/<checkout-slug>/<label>        # разовый локальный прогон; в гейт-PR не вызывать
-```
-
-Проверка доказательства читает печать `origa-proof` из байтов PNG (commit/screen) и сверяет commit с HEAD гейта по родству и между кадрами; поле `commit` манифеста информационное. Кадр снимается только после того, как маркер экрана установился; пересъёмка на новом коммите меняет sha256 и CDN-ключ даже при той же картинке. Печать не защищает от перепечатки PNG; `--base-url`/dist печатают HEAD чекаута, а не снятый бандл.
-
-Гейт стор-кадров описан в `docs/store-screenshots/README.md`: съёмка с правкой интерфейса идёт через `capture --base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`, обновляются только изменившиеся кадры.
-
-- **Проверка окружения до съёмки** (`shots/preflight.ts`): без шрифтов локального корпуса бандл соберётся без `@font-face` (скрины уйдут в sans-serif); чужой слушатель на портах харнеса (три порта выводятся из абсолютного пути чекаута, 1420 / 4000 / 8080 — канонические значения CI; CDN-порт только при локальном корпусе, corpus-less прогон его не биндит) — это ошибки, прогон не стартует; отставший локальный корпус и отсутствие словаря токенизатора — предупреждения.
-- **Куда падают файлы**: съёмка пишет в `/tmp/opencode/shots/<checkout-slug>/<label>/`; базовые кадры для диф-ревью живут в `end2end/documentation/features/<фича>/screenshots/` под стабильными frame-именами (capture и `store` пишут сразу туда). Старое правило «PNG в git не коммитим (#797)» отменено словом владельца 26.11 (у#1671): «делаем скрины и храним их в репе».
-- **Инвентарь**: `end2end/documentation/inventory.toml` — сценарии (`[[scenarios]]`, включая пины урока) и состояния (`[[states]]`, включая опубликованные CDN-ссылки `[[states.published]]`); `end2end/shots/inventory.generated.ts` — его генерируемая проекция (правка ТОЛЬКО через `npm run shots -- gen-inventory`). Контрактный тест `shots/documentation-contract.test.ts` держит связку инвентарь↔папки↔README/feature↔PNG↔размеры; отдельного workflow `documentation.yml` он не гейтит merge, но тот же тест идёт в gating `test:unit`.
-- **Заливка**: ключ content-addressed — `pr-screenshots/{label}/{scenario}--{screen}--{viewport}-{sha8}.png`, `immutable` допустим именно потому, что ключ содержит хеш (доктрина `scripts/_cdn_cache.py`, прецедент #182). Профиль AWS — `[origa-t3]`.
-- **Пайп фабрики** требует скрины в отчёте и в теле PR — бери их отсюда, а не пиши свой сценарий.
+One tool takes every UI screenshot: `end2end/shots/` (ADR-067). Do not write a capture script of your own: a new screen is a row in `end2end/documentation/inventory.toml` plus a scenario, a preset and an examiner entry. The commands, the proof rounds of a PR and the pinning rules are in `end2end/AGENTS.md`. The store gate contract is in `docs/store-screenshots/README.md`. Baseline PNGs are committed under `end2end/documentation/features/<feature>/screenshots/`.
 
 ## CI/CD
 
-Workflows: `ci.yml`, `docker.yml`, `tauri.yml`, `cleanup-cache.yml`, `seed-cache.yml` (посев common-кэшей на master — dispatch/schedule, PR #934).
-CI: lint + test + e2e + docker build (2 images: landing + ui).
-CD: 2 Docker images (GHCR) + Railway deploy (2 services).
-Targets: Windows x86_64, Linux x86_64, macOS aarch64. Релиз при push `master` + tag `v*.*.*`.
-Linux-каналы: `.deb` (Debian/Ubuntu) + `.rpm` (RHEL/Fedora) — оба с ин-апп self-updater (pkexec); Arch — локальная сборка пакета из релизного rpm (makepkg + pacman -U; in-app check пропускается без dpkg/rpm). Flatpak убран (ADR-065, supersedes ADR-064), AppImage убран (ADR-064).
+Workflows: `ci.yml` (lint, tests, e2e, builds, the required `CI Gate` check), `docker.yml` (two images to GHCR, Railway deploy), `tauri.yml` (desktop and mobile release builds, store uploads), `codeql.yml`, `documentation.yml`, `weekly-quality.yml`, `cleanup-cache.yml`, `seed-cache.yml`, and the reusable `_build-*.yml` and `_upload-*.yml`.
 
-**Path-based job filtering** (`ci.yml`, PR-only): джоба `changes` (dorny/paths-filter, SHA-pinned) превращает изменённые компоненты в per-job флаги `run_*`; джобы скипаются через `if: needs.changes.outputs.run_<job> == 'true'`. Компоненты: `core` (origa/**, Cargo.*, build_defaults.rs, .cargo/**, .dockerignore, .taurignore, lint-конфиги), `wasm` (origa_ui), `landing`, `tauri` (+tauri-plugin-aswebauth), `e2e` (end2end), `utils`, `tts` (tts/** → Lint), `python` (scripts/**, translator/**), `ci` (.github, .opencode, marketing/.opencode/hub, Makefile → полный прогон), `factory` (.opencode/factory/** — не run_*-флаг джобы, а выход `factory_audit` для step-level условия factory bun audit в Lint, uwuwu#2676). `run_lint` покрывает все qlty-цели (доктрина ci.yml, инвариант #5): Lint = cargo fmt/clippy + qlty check (дельта, кросс-языковой линтер+форматтер гейт). Релизные теги и workflow_dispatch форсируют полный прогон. `docs-hygiene` — гейт процессного мусора вне path-фильтра (гвард всего дерева не фильтруется по путям, #791-класс): работает на каждом PR, docs-only PR гоняет ровно его из содержательных джоб. Сам запрет и его классы — в «🚫 НИКОГДА»; механические подписи — в джобе `docs-hygiene` ci.yml.
+- **Pull requests are filtered by component.** The `changes` job turns the changed paths into `run_*` flags; a job runs when its flag is true. The invariants of that filtering are written in the header of `ci.yml`; the scripts in `.github/scripts/` (`check_lightweight_delta.py`, `check_gate_completeness.py`, `check_filtered_needs.py`) enforce them mechanically. Read the header before you add a job.
+- **`docs-hygiene` runs on every PR** and rejects process artifacts in the tree: worklogs, plans, handoffs, audit dumps, stale backups, dated one-off snapshots. Their home is the task body and the wiki.
+- **Every push to master runs the full matrix.**
+- **Release:** a `v*.*.*` tag on master (channels: ADR-025). Targets: Windows x86_64 (NSIS, MSIX), Linux x86_64 (`.deb`, `.rpm`), macOS, Android (AAB), iOS.
 
-Инварианты (нарушение = silent skip / дырявый gate; канон — доктрина в шапке ci.yml, номера совпадают):
+## Boundaries
 
-1. Gate: `skipped` легален ТОЛЬКО при `run_* == false` (path-skip); skip при `run=true` (каскадный отказ upstream) роняет CI Gate — единственный required check, fail-closed под auto-merge. `if: always()` на `check` не удалять.
-2. Флаг `run_*` джобы влечёт флаг каждой её фильтруемой зависимости (иначе skipped-dependency молча скипает джобу даже при её флаге `true`). Проверяется механически: `.github/scripts/check_filtered_needs.py`, вызванный из `.github/scripts/check_lightweight_delta.py` (канон — шапка `ci.yml`, инвариант 2).
-3. `changes` и `version` не фильтруются: gate ассертит их success-only (упавший detection = красный PR, не зелёный). То же для гвардов, проверяющих всё дерево (docs-hygiene): не фильтруются по путям (#791-класс) — фильтрованный триггер уже проверки по дереву (регистр, разделители). Гвард с фильтром легитимен, только если фильтр не уже входов его проверки (gate-completeness: `run_ci` покрывает `.github/**` — предмет его проверки).
-4. `e2e-report` без своего run-флага: следует за result'ом e2e, в gate ассертится через `run_e2e`.
+### ALWAYS
 
-Новая джоба: `run_*` output в `changes`, `if`, строка в `check.needs` + `gate()`-ассерт; её флаг должен влечь флаги всех фильтруемых зависимостей (инвариант 2); неизвестная форма `if` — отказ. Пятый обязательный шаг — классификация нового `run_*` в `.github/scripts/check_lightweight_delta.py` по классу триггера: тяжёлый флаг (джоба исключается на `tests_only` и `docs_only` дельтах) → `HEAVY_FLAGS`, и в его `run_*` выражение добавляются исключения `steps.delta_class.outputs.tests_only != 'true'` и `steps.delta_class.outputs.docs_only != 'true'` плюс push-guard `steps.push_class.outputs.tests_only != 'true'` (push-guard разрешён только тяжёлым флагам — `check_contract` ассертит равенство); флаг инфраструктурной поддержки тестов, скипаемый только на `docs_only` и бегущий на `tests_only` (образцы: `run_cdn_download`, `run_test`, `run_wasm_test`, `run_python_tests`) → `DOCS_EXTRA_FLAGS`; безусловный контур, бежит всегда (`run_lint`, matrix guard) → `KEEP_RUNNING`; намеренное PR-only исключение с обоснованием комментарием рядом → `PR_ONLY_FLAGS` (с 2026-12-17 пуст: Screen Examiner выведен из CI приказом владельца, uwuwu#2647). Без строки в одном из кортежей `check_wiring` флаг и его gate-строку не пинит, а `gate-completeness` проверяет лишь membership в `check.needs` — провал всплывёт только красным Lint в CI (origa#2430). Безусловный гвард, проверяющий всё дерево (docs-hygiene) — без `run_*`/`if`, те же `check.needs` + success-only ассерт (гвард с фильтром — только если фильтр не уже входов проверки, см. инвариант 3). Гвард `gate-completeness` (python: `.github/scripts/check_gate_completeness.py`) ассертит полноту `check.needs` механически — новая джоба вне гейта красит PR самим CI.
+- `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt` and `cargo test --workspace` before a commit.
+- `ORIGA_CDN_BASE_URL` set before any build; `TRAILBASE_URL` set before a local build.
+- Commits in English. Branch `master`. Tags `v*.*.*` for releases.
 
-## Границы
+### ASK FIRST
 
-### ✅ ВСЕГДА
+- `Cargo.toml` workspace dependencies, `.github/workflows/`, `origa/src/domain/`, linter configs.
 
-- `cargo clippy --workspace --all-targets -- -D warnings` + `cargo fmt` + `cargo test --workspace` перед коммитом
-- `ORIGA_CDN_BASE_URL` установлена перед сборкой
+### NEVER
 
-### ⚠️ СПРОСИТЕ СНАЧАЛА
+- A commit without tests. `unwrap()` in production. `#[async_trait]`. `#[allow(dead_code)]`.
+- `println!` or `console.log` in production. Removing tests.
+- Fonts other than Cormorant Garamond (headings), Noto Sans (body), IBM Plex Mono (code and technical data). Roles: `DESIGN.md`.
+- `border-radius` on the main UI. `box-shadow` with blur: hard offset shadows only.
+- Process artifacts in the repository: worklogs, plans, handoffs, audit dumps, stale backups, one-off snapshots. Their home is the task body and the wiki (gate `docs-hygiene` in `ci.yml`).
 
-- Изменения в `Cargo.toml` (workspace deps), `.github/workflows/`, `origa/src/domain/`, линтер-конфигах
+## Browser compatibility
 
-### 🚫 НИКОГДА
+Target: Baseline Widely available (a feature is interoperable in all engines for 30 months or longer). The Tauri webviews (WKWebView, WebView2, webkitgtk) share the frame. A new Web API or CSS feature needs a fallback or a clean degradation on engines outside the target. Reference: <https://web.dev/baseline>.
 
-- Коммит без тестов / `unwrap()` в production / `#[async_trait]` / `#[allow(dead_code)]`
-- `println!` / `console.log` в production / удаление тестов
-- Чужие шрифты (Inter, Roboto и т.п.): только Cormorant Garamond (заголовки), Noto Sans (основной текст), IBM Plex Mono (код и техданные) по ролям из DESIGN.md
-- `border-radius` на основных UI / `box-shadow` с blur (только жёсткие offset-тени)
-- Процессный мусор в репе: ворклоги, планы, хендоффы, выгрузки аудитов, stale-бэкапы,
-  разовые срезы — их дом тело задачи и вики (гейт `docs-hygiene` в ci.yml)
+## Marketing and SEO (`docs/marketing/`)
 
-## Браузер-совместимость (Baseline)
+Entry point: `docs/marketing/README.md`. Demand by locale: `docs/marketing/research/2026-09-16-keyword-research.md`. Master strategy: `docs/marketing/strategies/origa-seo.md`.
 
-Браузер-таргет проекта: **Baseline Widely available** (фичи интероперабельны во всех движках ≥30 месяцев; Tauri webviews — WKWebView / WebView2 / webkitgtk — та же рамка). Новые Web API/CSS допустимы с фоллбэком или чистой деградацией на движках вне таргета (web-слои: `origa_ui` WASM, `origa_landing` SSR). Ориентир — [web.dev/baseline](https://web.dev/baseline).
+Research files are named `YYYY-MM-DD-topic.md`. An outdated file is not deleted: it gets a `⚠️ Superseded` banner and a link to its successor. Keys and credentials never go into the repository (the Bing Webmaster key is in the uwuwu wiki).
 
-## Маркетинг и SEO (`docs/marketing/`)
+## Landing documentation (`/docs/*`)
 
-Вся маркетинговая/SEO-документация собрана в `docs/marketing/` (вход: `docs/marketing/README.md` — карта документов). Ключевое: спрос по 4 локалям — `docs/marketing/research/2026-09-16-keyword-research.md` (§15 — практическая валидация Wordstat/Trends/Bing API/GSC); мастер-стратегия — `docs/marketing/strategies/origa-seo.md`; исполнение контент-конвейера — issue #576. Конвенции: ресёрчи `YYYY-MM-DD-тема.md`, устаревшее не удаляется (баннер `⚠️ Superseded` + ссылка на преемника), ключи/креды в репо не хранить (ключ Bing Webmaster — в uwuwu-вики).
+The `/docs` section of the landing is markdown-driven, like the blog. Content: `origa_landing/content/docs/<locale>/*.md` for the locales `en`, `ru`, `ko`, `vi`, `ja`. The landing is the only LLM-facing surface of Origa (crawler bots do not read GitHub for Japanese queries), so accuracy matters.
 
-## Документация лендинга (`/docs/*`)
+Tone rules:
 
-Раздел `/docs` — markdown-driven (как `content/blog/`), контент в `content/docs/{en,ru,ko,vi}/*.md`,
-4 языка (EN+RU+KO+VI). Landing = единственный LLM-facing surface для Origa (GPTBot/ClaudeBot/PerplexityBot
-не индексируют GitHub для японских запросов), поэтому критична актуальность и точность.
+- No pricing, open source, license or BSL. No superlatives. No humor. Direct address ("you", «вы»).
+- No comparisons with competitors: `/compare` covers them. A doc explains how a feature works and how to use it.
+- No numbers that change between releases (cards per day, FSRS parameters, corpus sizes, latency): qualitative wording instead. Stable numbers are allowed: JLPT levels N5 to N1, file formats, model versions.
+- When a release changes the behavior of a feature named in `/docs/*`, the doc page is updated in the same PR.
 
-### Tone rules (наследуются от лендинга + дополнения)
+## Releases and CHANGELOG
 
-- Без pricing, open source, license, BSL, без superlatives, без humor,
-  прямое обращение "you"/"вы".
-- **Без сравнений с конкурентами.** `/compare` уже это закрывает. docs = "как работает + как пользоваться",
-  не "чем лучше".
-- **Без конкретных чисел**, которые могут меняться между релизами: cards/day, FSRS-параметры, размеры
-  корпусов в точных значениях, latency в мс. Качественные описания вместо цифр.
-- Числа разрешены только если они стабильны: JLPT levels N5–N1, форматы файлов (`.apk`, `.deb`),
-  версии моделей.
+- Before pushing a stable tag `v*.*.*`, fill the version section of the root `CHANGELOG.md` (format in the file header: Russian bullets, 500 characters or fewer). The `upload-rustore` job reads it; a missing or empty section fails the job.
+- Run `desloper --lang ru --json CHANGELOG.md`: findings of level p0, p1 and p2 must be zero. Fix real findings; do not bend the text to silence a false positive.
+- Store uploads are automatic on tags. Contracts and recovery: the header of `CHANGELOG.md` (RuStore), `.github/workflows/_upload-google-play.yml` and `.github/scripts/compute-android-versioncode.sh` (Google Play closed testing), `.github/workflows/_build-windows-store.yml` (MSIX).
+- A tag already delivered to Google Play cannot be pushed again: Play does not reuse a versionCode. Recover by bumping the rc suffix or the patch version.
+- Release mechanics: the wiki runbooks «Ранбуки/Release Runbook» and «Ранбуки/CI Auto-Merge and Release Mechanics».
 
-### Definition of Done (релиз)
+## Where the knowledge lives
 
-Если в релизе меняется behavior фичи, упомянутой в `/docs/*`, контент соответствующей doc-страницы
-обновляется в том же PR. Markdown-файлы коммитятся вместе с кодом.
-
-## Git
-
-Коммиты на английском. Ветка: `master`. Теги: `v*.*.*` для релизов.
-
-### Релизы и CHANGELOG
-
-- Перед пушем stable-тега `v*.*.*` заполнить секцию версии в корневом `CHANGELOG.md` (формат — в шапке файла; русский, буллеты, ≤500 символов). Секция обязательна для джобы `upload-rustore`: без неё CI-загрузка в RuStore падает до создания черновика.
-- Тексты `CHANGELOG.md` всегда прогонять через `desloper --lang ru --json CHANGELOG.md` (AI-slop аудит); находки p0/p1/p2 должны быть нулевыми — реальные находки исправлять, ложные срабатывания не править под метрику.
-- Если `upload-rustore` упал на теге — recovery: ручной ресабмит через RuStore Console («Что нового» правится там же). Первая E2E-проверка multiline whatsNew на API RuStore — первый stable-тег после внедрения CHANGELOG-механики.
-- Google Play closed testing (#747): теги stable + prerelease автоматически заливают AAB в трек `alpha` (джоба `upload-google-play`; изолирована от `release.needs` — падение загрузки не роняет GitHub Release). VersionCode для тегов считает `.github/scripts/compute-android-versioncode.sh`: `база×100 + N` для rcN, `+99` для stable — строго монотонно внутри поезда; исторические ручные заливки использовали тауриевскую формулу (максимум 4004), при неожиданной коллизии — бамп версии. Повторный пуш уже доставленного тега невозможен (versionCode burned в Play) — recovery: бамп rc-суффикса или patch. Пустой секрет `PLAY_SERVICE_ACCOUNT_JSON` = красная джоба при зелёном релизе (ожидаемое напоминание). Prerequisites: SA с ролью Release to testing в Play Console, включённый androidpublisher API в GCP-проекте SA, трек с API-именем `alpha`.
+- Requirements, architecture and stack: the Design Spec in the uwuwu wiki (`Projects/origa/Design Spec`). Decisions: ADRs in `Projects/origa/ADR/` (a few of them also in `docs/decisions/`).
+- Procedures: runbooks in `Projects/origa/Ранбуки/`. Infrastructure and credentials: `Projects/origa/Деплоймент`.
+- This file holds commands, contracts and boundaries. An incident story, a date or a current state belongs in the task, an ADR or a runbook, not here.
