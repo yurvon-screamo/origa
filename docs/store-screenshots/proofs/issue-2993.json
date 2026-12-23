@@ -1,8 +1,48 @@
 {
   "schema": 2,
   "scope": "full",
-  "capturedAt": "2026-12-22T14:43:22.705Z",
+  "capturedAt": "2026-12-23T15:47:58.787Z",
   "frames": {
+    "feedback-form--feedback-modal-filled--mobile-short--ru-RU": {
+      "changed": true,
+      "pixelDigest": "02c2ab977435e3fc5ff4bab248c7fab92ec55644888898308e75796c1b0426b8",
+      "basePixelDigest": "8bb9cb3cf7ea8d2f1ae08f493b2e8a1022631cd33c2f870fd1da2b5c6b311f5a",
+      "captureCommit": "67b9668be20504d60ec8e3222f3ab51de509dd0f",
+      "baseCommit": "6a477823357d04cf2bc5c1a222ac094b8719a490",
+      "capturedAt": "2026-12-23T15:47:58.787Z"
+    },
+    "feedback-form--feedback-modal-focus--mobile-short--ru-RU": {
+      "changed": true,
+      "pixelDigest": "9f59008b6b194fc07031f6eb169af544e3be44f3ccdc2f0da21908decb50f881",
+      "basePixelDigest": "833088ce139927a15be0725b47ed632fc7fe73f85f564051df5e4da57e7a9016",
+      "captureCommit": "67b9668be20504d60ec8e3222f3ab51de509dd0f",
+      "baseCommit": "6a477823357d04cf2bc5c1a222ac094b8719a490",
+      "capturedAt": "2026-12-23T15:47:58.787Z"
+    },
+    "feedback-form--feedback-modal-reasons--mobile-short--ru-RU": {
+      "changed": true,
+      "pixelDigest": "793007d428018eca9de9698d74696e59dfc5be553882c5a6263fed85ec8fe756",
+      "basePixelDigest": "3316315f2b7b6385a19e862fa166bd81072cea9991b4ab101aaf164066a4615e",
+      "captureCommit": "67b9668be20504d60ec8e3222f3ab51de509dd0f",
+      "baseCommit": "6a477823357d04cf2bc5c1a222ac094b8719a490",
+      "capturedAt": "2026-12-23T15:47:58.787Z"
+    },
+    "feedback-form--feedback-modal-subject--mobile-short--ru-RU": {
+      "changed": true,
+      "pixelDigest": "bbaf7ca2948e7d7688a07e3b028b3190c0682f023e00a4acb3629723c29c2533",
+      "basePixelDigest": "0dd43abb7b7218e3f2a9a90f2647b2724033f465ffaf9361bb15b67d3afc1007",
+      "captureCommit": "67b9668be20504d60ec8e3222f3ab51de509dd0f",
+      "baseCommit": "6a477823357d04cf2bc5c1a222ac094b8719a490",
+      "capturedAt": "2026-12-23T15:47:58.787Z"
+    },
+    "feedback-form--lesson-header-report-disabled--mobile-short--ru-RU": {
+      "changed": true,
+      "pixelDigest": "87ce85ea0b5ff28e051268cb0d707ad72bfafd3d2cc0d6a7602831610965315c",
+      "basePixelDigest": "c9436503e4aab4cd74a1555fae21e7cf436076f10f67c781e92b8ffe54c3cddb",
+      "captureCommit": "67b9668be20504d60ec8e3222f3ab51de509dd0f",
+      "baseCommit": "6a477823357d04cf2bc5c1a222ac094b8719a490",
+      "capturedAt": "2026-12-23T15:47:58.787Z"
+    },
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": false,
       "pixelDigest": "95ec6ad03dc8803b1eaa5de7cbd47e74f68d3047b74f7c28093f26b0041fc588",
