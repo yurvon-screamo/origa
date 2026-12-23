@@ -46,10 +46,10 @@
     "home-accuracy-chart:accuracy-chart": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
-    "home-due-counter:due-counter": {
+    "home-new-cards:new-cards-deep-debt": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
-    "home-due-counter:due-day-one": {
+    "home-new-cards:new-cards-next-lesson": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "home:home": {

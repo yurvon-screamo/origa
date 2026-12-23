@@ -55,14 +55,8 @@ pub fn LessonHeader() -> impl IntoView {
     };
 
     // The counter-bindings pack lives in the COMMON counter (owner UX
-    // request, issue #415): the display numbers count every binding of
-    // the current pack as a step — `display_progress` folds the
-    // session-published binding index in. Pack-free lessons keep the
-    // legacy slot numbers byte-for-byte (guarded by unit tests).
-    let binding_step = lesson_ctx.counter_binding_step;
-    let display = Memo::new(move |_| {
-        super::lesson_progress::display_progress(&lesson_state.get(), binding_step.get())
-    });
+    // request, issue #415) and counts as one card (uwuwu#2995).
+    let display = Memo::new(move |_| super::lesson_progress::display_progress(&lesson_state.get()));
     let current = Signal::derive(move || display.get().0);
     let total = Signal::derive(move || display.get().1);
     let core_count_signal = Signal::derive(move || display.get().2);

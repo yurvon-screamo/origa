@@ -4,7 +4,7 @@
 
 - Главный экран (экран /) — home; размеры: desktop, mobile.
 - Главный экран (экран /home) — home; размеры: desktop, mobile.
-- Счётчик просроченных карточек (экран /home) — due-counter, due-day-one; размеры: desktop, mobile.
+- Горизонт новых карт (экран /home) — new-cards-deep-debt, new-cards-next-lesson; размеры: desktop, mobile.
 - График точности за месяц (экран /home) — accuracy-chart; размеры: desktop, mobile.
 - JLPT-карточка: раскрытая матрица категорий (экран /home) — home-jlpt-details; размеры: desktop, mobile.
 - Карточка готовности JFT-Basic (экран /home) — home-jft; размеры: desktop, mobile.
@@ -18,8 +18,8 @@
 
 - Главный экран — открыть экран /home.
 - График точности за месяц — зайти в раздел /home.
-- Счётчик просроченных карточек — перейти к экрану /home.
 - JLPT-карточка: раскрытая матрица категорий — открыть экран /home.
+- Горизонт новых карт — перейти к экрану /home.
 
 ## Индекс состояний
 
@@ -27,9 +27,9 @@
 | --- | --- | --- |
 | page-root | / | covered |
 | page-home | /home | covered |
-| variation-home-due-counter | /home | covered |
 | variation-home-accuracy | /home | covered |
 | variation-home-jlpt | /home | covered |
+| variation-home-new-cards | /home | covered |
 | variation-home-jft | /home | covered |
 | excluded-loading-overlay | — | excluded |
 | excluded-load-error | — | excluded |

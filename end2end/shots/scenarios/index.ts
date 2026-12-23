@@ -9,7 +9,7 @@ import { examplesScenario } from "./examples.ts";
 import { feedbackFormScenario } from "./feedback-form.ts";
 import { grammarDetailScenario } from "./grammar-detail.ts";
 import { grammarPageScenario } from "./grammar-page.ts";
-import { homeDueCounterScenario } from "./home-due-counter.ts";
+import { homeNewCardsScenario } from "./home-new-cards.ts";
 import { homeAccuracyChartScenario } from "./home-accuracy-chart.ts";
 import { homeJlptDetailsScenario } from "./home-jlpt-details.ts";
 import { homeScenario } from "./home.ts";
@@ -65,7 +65,7 @@ export const implementations: Record<string, ShotScenario> = {
   [lessonExampleScenario.id]: lessonExampleScenario,
   [lessonExampleRecallScenario.id]: lessonExampleRecallScenario,
   [counterScoringScenario.id]: counterScoringScenario,
-  [homeDueCounterScenario.id]: homeDueCounterScenario,
+  [homeNewCardsScenario.id]: homeNewCardsScenario,
   [homeAccuracyChartScenario.id]: homeAccuracyChartScenario,
   [homeJlptDetailsScenario.id]: homeJlptDetailsScenario,
   [feedbackFormScenario.id]: feedbackFormScenario,

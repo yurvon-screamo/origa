@@ -480,3 +480,67 @@ fn identity_allowlist_predicates_match_reference_behaviour() {
         assert!(!is_identity_allowed(value), "must reject: {value:?}");
     }
 }
+
+/// uwuwu#2995: оговорки под «Пройдено» и «Изучали сегодня» и подпись долга
+/// вырезаны с корнями во всех четырёх локалях; горизонт новых карт на месте,
+/// русские формы склоняются по числу.
+#[test]
+fn new_cards_horizon_keys_and_removed_captions() {
+    for (locale, raw) in LOCALES {
+        let value: Value = serde_json::from_str(raw).unwrap_or_else(|e| panic!("{locale}: {e}"));
+        for path in [
+            &["lesson", "passed_caption"][..],
+            &["home", "studied_today_caption"],
+            &["home", "due_review"],
+        ] {
+            assert!(
+                path.iter()
+                    .try_fold(&value, |node, key| node.get(key))
+                    .is_none(),
+                "{locale}: key {} must be removed",
+                path.join(".")
+            );
+        }
+        let home = &value["home"];
+        for key in [
+            "new_cards_next_lesson",
+            "new_cards_daily_limit",
+            "new_cards_in_lessons_one",
+            "new_cards_in_lessons_few",
+            "new_cards_in_lessons_many",
+        ] {
+            assert!(
+                home[key].as_str().is_some_and(|s| !s.trim().is_empty()),
+                "{locale}: missing non-empty home.{key}"
+            );
+        }
+        for form in ["one", "few", "many"] {
+            assert!(
+                home[format!("new_cards_in_lessons_{form}")]
+                    .as_str()
+                    .is_some_and(|s| s.contains("{count}")),
+                "{locale}: home.new_cards_in_lessons_{form} must carry {{count}}"
+            );
+        }
+    }
+    let ru: Value = serde_json::from_str(LOCALES[1].1).expect("ru.json");
+    let home = &ru["home"];
+    assert!(
+        home["new_cards_in_lessons_one"]
+            .as_str()
+            .unwrap()
+            .ends_with("урок")
+    );
+    assert!(
+        home["new_cards_in_lessons_few"]
+            .as_str()
+            .unwrap()
+            .ends_with("урока")
+    );
+    assert!(
+        home["new_cards_in_lessons_many"]
+            .as_str()
+            .unwrap()
+            .ends_with("уроков")
+    );
+}

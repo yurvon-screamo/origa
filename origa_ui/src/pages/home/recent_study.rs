@@ -32,12 +32,6 @@ pub fn StudiedTodayList(
                     {move || count.get()}
                 </Text>
             </div>
-            <div class="mb-4" data-testid="home-studied-today-caption">
-                <Text size=TextSize::Small variant=TypographyVariant::Muted>
-                    {t!(i18n, home.studied_today_caption)}
-                </Text>
-            </div>
-
             <Show when=move || is_empty.get()>
                 <div class="mt-3">
                     <Text size=TextSize::Small variant=TypographyVariant::Muted>

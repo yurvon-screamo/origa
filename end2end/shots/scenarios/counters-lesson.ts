@@ -39,24 +39,26 @@ export function progressTotal(text: string): number {
 }
 
 /**
- * The four counters of uwuwu#2487 on one seeded lesson: home debt
- * before, the lesson progress bar, the completion «Пройдено» and home
- * debt + «Изучали сегодня» after. The preset deals exactly two due
- * cards — a word and a counter pack — so every figure is known:
- * debt 2 → 0, studied today gains both cards, and «Пройдено» equals
- * the bar total (the pack counts per binding, not as one slot).
+ * The counters of one seeded lesson (uwuwu#2487, uwuwu#2995): the
+ * new-cards line before, the lesson progress bar, the completion
+ * «Пройдено» and the new-cards line + «Изучали сегодня» after. The
+ * preset deals exactly two due cards — a word and a counter pack — and
+ * no new cards, so every figure is known: the new-cards line is empty
+ * before and after, studied today gains both cards, and «Пройдено»
+ * equals the bar total (the pack is one card).
  */
 export const countersLessonScenario: ShotScenario = {
   ...descriptors["counters-lesson"],
   async run({ page }, sink) {
-    // Home before: the debt widget must read exactly the seeded pair.
-    const dueBefore = page.getByTestId("home-today-overview-due-count");
-    await dueBefore.waitFor({ state: "visible", timeout: 120_000 });
+    // Home before: the preset has no new cards, so the new-cards line
+    // is hidden and the olive «Всё изучено» label speaks instead.
+    const newCardsBefore = page.getByTestId("home-today-overview-new-cards");
+    await newCardsBefore.waitFor({ state: "attached", timeout: 120_000 });
     expect(
-      firstInt((await dueBefore.textContent()) ?? ""),
-      "home debt before the lesson is the seeded word + counter",
-    ).toBe(2);
-    // The sync toast overlaps the studied-today caption on mobile —
+      (await newCardsBefore.textContent()) ?? "",
+      "no new cards in the preset — the line stays empty",
+    ).toBe("");
+    // The sync toast overlaps the studied-today block on mobile —
     // frame only after it leaves (examiner text-overlap, shard 1).
     await waitForSyncToastToDisappear(page);
     // Identity (в) is measured live: the preset stamps the pair with
@@ -75,7 +77,7 @@ export const countersLessonScenario: ShotScenario = {
     ).not.toContain("本");
     await page.waitForTimeout(700);
     await sink.shot("home-before", {
-      marker: "home-today-overview-due-count",
+      marker: "home-today-overview",
     });
 
     // The lesson: reveal + advance every slot (cards and pack bindings)
@@ -134,7 +136,8 @@ export const countersLessonScenario: ShotScenario = {
       `«Пройдено» (${passed}) must equal the final bar total from "${lastProgress}"`,
     ).toBe(progressTotal(lastProgress));
 
-    // Home after: both cards were studied today, the debt is gone.
+    // Home after: both cards were studied today; the new-cards line is
+    // still empty — the lesson introduced no new cards.
     await page.getByTestId("lesson-home-btn").click();
     const studied = page.getByTestId("home-recent-study");
     await studied.waitFor({ state: "visible", timeout: 120_000 });
@@ -144,28 +147,17 @@ export const countersLessonScenario: ShotScenario = {
       studiedText,
       "the rated counter pack lands in studied today",
     ).toContain("本");
-    // The docstring's debt claim, asserted: after the lesson the due
-    // badge is gone (or reads zero), never the pre-lesson 2.
-    const dueAfter = page.getByTestId("home-today-overview-due-count");
-    await expect
-      .poll(
-        async () => {
-          if (!(await dueAfter.isVisible().catch(() => false))) return 0;
-          return firstInt((await dueAfter.textContent()) ?? "0");
-        },
-        { timeout: 30_000 },
-      )
-      .toBe(0);
-    // The widget container is taller than the viewport and sits below
-    // the fold — frame its caption line instead (the same widget, the
-    // marker settles in view after the scroll).
-    await page
-      .getByTestId("home-studied-today-caption")
-      .scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("home-today-overview-new-cards")).toHaveText(
+      "",
+      { timeout: 30_000 },
+    );
+    // The studied-today block sits below the fold — frame its header
+    // line (the marker settles in view after the scroll).
+    await page.getByTestId("home-recent-study").scrollIntoViewIfNeeded();
     await waitForSyncToastToDisappear(page);
     await page.waitForTimeout(700);
     await sink.shot("home-after", {
-      marker: "home-studied-today-caption",
+      marker: "home-recent-study",
     });
   },
 };

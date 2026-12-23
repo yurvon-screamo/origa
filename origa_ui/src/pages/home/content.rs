@@ -6,7 +6,7 @@ use super::{
     ActivityChart, ActivityDataPoint, CompletionForecast, JftReadinessCard, JlptProgressCard,
     JlptSkeleton, RecentlyStudiedItem, StatsSection, StudiedTodayList, TodayOverview,
     TodayOverviewCard, WelcomeCard, compute_30day_chart_data, compute_completion_forecast,
-    compute_due_count, compute_studied_today, compute_today_overview,
+    compute_new_cards_horizon, compute_studied_today, compute_today_overview,
 };
 use crate::i18n::use_i18n;
 use crate::loaders::JftCandoLoaderImpl;
@@ -25,6 +25,7 @@ use leptos::task::spawn_local;
 use origa::domain::JftCoverage;
 use origa::domain::JlptProgress;
 use origa::domain::NativeLanguage;
+use origa::domain::NewCardsHorizon;
 use origa::domain::insights::{AccuracySeries, compute_daily_accuracy};
 use origa::domain::local_day;
 use origa::traits::UserRepository;
@@ -184,7 +185,7 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
     let activity_data = RwSignal::new(Vec::<ActivityDataPoint>::new());
     let native_language = RwSignal::new(NativeLanguage::English);
     let today_overview = RwSignal::new(TodayOverview::default());
-    let due_count = RwSignal::new(0usize);
+    let new_cards = RwSignal::new(NewCardsHorizon::NextLesson);
     let recent_studied = RwSignal::new(Vec::<RecentlyStudiedItem>::new());
     let known_kanji: RwSignal<HashSet<char>> = RwSignal::new(HashSet::new());
     let forecast: RwSignal<CompletionForecast> = RwSignal::new(CompletionForecast::default());
@@ -255,7 +256,7 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                             user.native_language(),
                         ));
                         today_overview.set(compute_today_overview(ks, ks.lesson_history()));
-                        due_count.set(compute_due_count(ks));
+                        new_cards.set(compute_new_cards_horizon(&user));
                         recent_studied.set(compute_studied_today(ks, user.native_language()));
                         forecast.set(compute_completion_forecast(
                             ks,
@@ -357,7 +358,7 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                         user.native_language(),
                     ));
                     today_overview.set(compute_today_overview(ks, ks.lesson_history()));
-                    due_count.set(compute_due_count(ks));
+                    new_cards.set(compute_new_cards_horizon(&user));
                     recent_studied.set(compute_studied_today(ks, user.native_language()));
                     forecast.set(compute_completion_forecast(
                         ks,
@@ -418,7 +419,7 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                     <TodayOverviewCard
                         overview=Signal::derive(move || today_overview.get())
                         forecast=Signal::derive(move || forecast.get())
-                        due_count=Signal::derive(move || due_count.get())
+                        new_cards=Signal::derive(move || new_cards.get())
                         test_id=Signal::derive(|| "home-today-overview".to_string())
                     />
 

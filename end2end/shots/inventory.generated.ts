@@ -56,7 +56,7 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
   },
   "counters-lesson": {
     "id": "counters-lesson",
-    "title": "Четыре счётчика одного урока: долг, бар, итог, «сегодня»",
+    "title": "Счётчики одного урока: горизонт, бар, итог, «сегодня»",
     "route": "/home",
     "locale": "ru-RU",
     "preset": "counters-lesson"
@@ -112,16 +112,16 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     "locale": "ru-RU",
     "preset": "onboarded-history"
   },
-  "home-due-counter": {
-    "id": "home-due-counter",
-    "title": "Счётчик просроченных карточек",
+  "home-jlpt-details": {
+    "id": "home-jlpt-details",
+    "title": "JLPT-карточка: раскрытая матрица категорий",
     "route": "/home",
     "locale": "ru-RU",
     "preset": "onboarded"
   },
-  "home-jlpt-details": {
-    "id": "home-jlpt-details",
-    "title": "JLPT-карточка: раскрытая матрица категорий",
+  "home-new-cards": {
+    "id": "home-new-cards",
+    "title": "Горизонт новых карт",
     "route": "/home",
     "locale": "ru-RU",
     "preset": "onboarded"
@@ -775,22 +775,6 @@ export const inventory: CoverageRow[] = [
     "status": "covered"
   },
   {
-    "id": "variation:home-due-counter",
-    "kind": "variation",
-    "route": "/home",
-    "source": "today-overview",
-    "scenario": "home-due-counter",
-    "screens": [
-      "due-counter",
-      "due-day-one"
-    ],
-    "viewports": [
-      "desktop",
-      "mobile"
-    ],
-    "status": "covered"
-  },
-  {
     "id": "variation:home-accuracy",
     "kind": "variation",
     "route": "/home",
@@ -813,6 +797,22 @@ export const inventory: CoverageRow[] = [
     "scenario": "home-jlpt-details",
     "screens": [
       "home-jlpt-details"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered"
+  },
+  {
+    "id": "variation:home-new-cards",
+    "kind": "variation",
+    "route": "/home",
+    "source": "today-overview",
+    "scenario": "home-new-cards",
+    "screens": [
+      "new-cards-deep-debt",
+      "new-cards-next-lesson"
     ],
     "viewports": [
       "desktop",
@@ -2113,24 +2113,6 @@ export const states: InventoryState[] = [
     "published": []
   },
   {
-    "id": "variation:home-due-counter",
-    "kind": "variation",
-    "route": "/home",
-    "source": "today-overview",
-    "scenario": "home-due-counter",
-    "screens": [
-      "due-counter",
-      "due-day-one"
-    ],
-    "viewports": [
-      "desktop",
-      "mobile"
-    ],
-    "status": "covered",
-    "feature": "home",
-    "published": []
-  },
-  {
     "id": "variation:home-accuracy",
     "kind": "variation",
     "route": "/home",
@@ -2155,6 +2137,24 @@ export const states: InventoryState[] = [
     "scenario": "home-jlpt-details",
     "screens": [
       "home-jlpt-details"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered",
+    "feature": "home",
+    "published": []
+  },
+  {
+    "id": "variation:home-new-cards",
+    "kind": "variation",
+    "route": "/home",
+    "source": "today-overview",
+    "scenario": "home-new-cards",
+    "screens": [
+      "new-cards-deep-debt",
+      "new-cards-next-lesson"
     ],
     "viewports": [
       "desktop",
@@ -3573,8 +3573,8 @@ export const scenarioFeatures: Record<string, string> = {
   "grammar-page": "grammar",
   "home": "home",
   "home-accuracy-chart": "home",
-  "home-due-counter": "home",
   "home-jlpt-details": "home",
+  "home-new-cards": "home",
   "jft-card": "capture",
   "kanji": "kanji",
   "kanji-writing-practice": "kanji",

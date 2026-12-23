@@ -1424,7 +1424,6 @@ mod header_progress_visibility {
             known_kanji: RwSignal::new(HashSet::new()),
             native_language: RwSignal::new(origa::domain::NativeLanguage::Russian),
             audio_mode_active: Memo::new(|_| false),
-            counter_binding_step: RwSignal::new(None),
         };
         let mount =
             mount_with_router_and_stores(&wrapper, Some(test_user("header-progress")), move || {
@@ -2745,7 +2744,6 @@ fn lesson_context() -> crate::pages::lesson::LessonContext {
         // Static sample: tests that need a live AudioRecall card provide
         // their own context (see audio recall tests below).
         audio_mode_active: Memo::new(|_| false),
-        counter_binding_step: RwSignal::new(None),
     }
 }
 
@@ -2787,16 +2785,18 @@ async fn lesson_complete_screen_renders_stats_and_finish_button() {
             .is_some(),
         "stats block must render"
     );
-    // Подпись знаменателя «Пройдено» (uwuwu#2487, срез 4в): рука,
-    // пачки по связкам, премьеры вне счёта, Again остаётся должной.
-    let caption = screen
-        .query_selector("[data-testid=\"lesson-complete-caption\"]")
-        .unwrap()
-        .expect("the passed-count caption must render under the number");
-    let caption_text = caption.text_content().unwrap_or_default();
+    // Оговорки под «Пройдено» больше нет (uwuwu#2995): цифра считает
+    // разные карты урока и ничего не поясняет текстом.
     assert!(
-        caption_text.contains("acquaintance hand"),
-        "the caption must carry its locale text, not an empty node; got: {caption_text}"
+        screen
+            .query_selector("[data-testid=\"lesson-complete-caption\"]")
+            .unwrap()
+            .is_none(),
+        "the passed-count caption is removed"
+    );
+    assert!(
+        screen.text_content().unwrap_or_default().contains("12"),
+        "the passed count itself stays on the screen"
     );
 }
 
@@ -4811,7 +4811,6 @@ mod acquaintance_training {
             known_kanji: RwSignal::new(HashSet::new()),
             native_language: RwSignal::new(origa::domain::NativeLanguage::Russian),
             audio_mode_active: Memo::new(|_| false),
-            counter_binding_step: RwSignal::new(None),
         };
 
         let wrapper = create_wrapper();
@@ -7189,7 +7188,6 @@ fn lesson_context_with_audio_mode(
         known_kanji: RwSignal::new(HashSet::new()),
         native_language: RwSignal::new(origa::domain::NativeLanguage::Russian),
         audio_mode_active: Memo::new(move |_| audio_mode_active),
-        counter_binding_step: RwSignal::new(None),
     }
 }
 
@@ -9133,83 +9131,6 @@ mod counter_pack_contract {
                 .unwrap()
                 .is_none(),
             "muted lesson keeps the replay button hidden"
-        );
-    }
-
-    /// Публикация шага пачки в общий счётчик (юзер-репорт: пачка живёт в
-    /// общем счётчике): сессия с контекстом выставляет
-    /// `counter_binding_step` = Some(k) по мере ответов; headless-режим
-    /// без контекста (тест выше) молча работает как раньше.
-    #[wasm_bindgen_test]
-    async fn counter_pack_publishes_step_into_lesson_context() {
-        origa::dictionary::counters::init_minimal_counters();
-        let on_rate = Callback::new(|_: (u8, origa::domain::Rating, bool)| ());
-        let card = origa::domain::Card::Counter(CounterCard::new("本"));
-        let items = vec![
-            origa::domain::CounterBindingItem::new(1),
-            origa::domain::CounterBindingItem::new(2),
-            origa::domain::CounterBindingItem::new(3),
-        ];
-
-        let wrapper = create_wrapper();
-        let card2 = card.clone();
-        let items2 = items.clone();
-        let on_rate2 = on_rate;
-        mount_with_i18n(&wrapper, move || {
-            let ctx = super::lesson_context();
-            let step = ctx.counter_binding_step;
-            provide_context(ctx);
-            view! {
-                <CounterBindingsSession
-                    card=card2
-                    items=items2
-                    on_rate_binding=on_rate2
-                    is_muted=Signal::derive(|| true)
-                    test_id=Signal::derive(|| "counter-bindings-card".to_string())
-                />
-                <pre data-testid="step-probe">{move || format!("{:?}", step.get())}</pre>
-            }
-            .into_any()
-        });
-        tick().await;
-
-        assert_eq!(
-            wrapper
-                .query_selector("[data-testid=\"step-probe\"]")
-                .unwrap()
-                .expect("probe")
-                .text_content()
-                .unwrap(),
-            "Some(0)",
-            "the mounted pack publishes its first step"
-        );
-
-        let click = |sel: &str| {
-            wrapper
-                .query_selector(sel)
-                .unwrap()
-                .expect(sel)
-                .dyn_into::<web_sys::HtmlElement>()
-                .unwrap()
-                .click();
-        };
-
-        // Первый ответ пачки: шаг обязан стать Some(1). Дальнейшие шаги
-        // покрыты нативными тестами display_progress — здесь проверяем
-        // ровно один живой переход смонтированной сессии.
-        click("[data-testid=\"counter-binding-show-answer-btn\"]");
-        tick().await;
-        click("[data-testid=\"lesson-rating-btn-good\"]");
-        tick().await;
-        assert_eq!(
-            wrapper
-                .query_selector("[data-testid=\"step-probe\"]")
-                .unwrap()
-                .expect("probe")
-                .text_content()
-                .unwrap(),
-            "Some(1)",
-            "the common counter step follows the pack"
         );
     }
 

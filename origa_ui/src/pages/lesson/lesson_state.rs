@@ -98,17 +98,6 @@ pub struct LessonContext {
     /// card renders and behaves as its base view everywhere (render,
     /// keyboard, rating) — a single source of truth, no split-brain.
     pub audio_mode_active: Memo<bool>,
-    /// 0-based index of the binding the counter-bindings pack is asking
-    /// right now (issue #415, owner UX request): the pack lives in the
-    /// COMMON lesson counter instead of a nested one, so the mounted
-    /// session publishes its step here and the header progress folds it
-    /// into `current`. `None` outside a pack (incl. the frozen last
-    /// binding — its value is the pack size minus one, kept until the
-    /// container advances and the session unmounts → cleanup resets to
-    /// `None`). A dedicated signal, not a `LessonState` write: state
-    /// writes re-run the `audio_mode_active` showing-slot memo on every
-    /// binding.
-    pub counter_binding_step: RwSignal<Option<usize>>,
 }
 
 /// Builds the per-showing audio-mode signal (see

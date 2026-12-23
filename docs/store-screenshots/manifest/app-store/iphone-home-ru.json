@@ -2,8 +2,8 @@
   "id": "app-store/iphone-home-ru",
   "store": "app-store",
   "file": "app-store/iphone-home--ru.png",
-  "sha256": "17b33d458ccc29247b72632bc8918018ee38c05298a012b538a02af347ef9d04",
-  "bytes": 192541,
+  "sha256": "9370d467ae3fe129f55138e0d1d54ff6e250d5dcd5d83919b36448bf25d7b79a",
+  "bytes": 186637,
   "width": 390,
   "height": 844,
   "frame": "home--home--mobile--ru-RU",
@@ -11,6 +11,6 @@
   "locale": "ru-RU",
   "channel": "app-store-iphone-ru",
   "proof": "stamped",
-  "capturedAt": "2026-12-18T15:07:25.699Z",
-  "commit": "0e99a86752798d15b484face0fb326808e27a262"
+  "capturedAt": "2026-12-23T05:37:36.256Z",
+  "commit": "49e4abe93e1a073584e5025d4b08efdbc3e20793"
 }

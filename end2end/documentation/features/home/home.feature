@@ -12,15 +12,15 @@
     Допустим пользователь открыл экран /home
     Тогда пользователь видит: home (размеры: desktop, mobile).
 
-  @variation-home-due-counter
-  Сценарий: Счётчик просроченных карточек
-    Допустим пользователь открыл экран /home
-    Тогда пользователь видит: due-counter, due-day-one (размеры: desktop, mobile).
-
   @variation-home-accuracy
   Сценарий: График точности за месяц
     Допустим пользователь открыл экран /home
     Тогда пользователь видит: accuracy-chart (размеры: desktop, mobile).
+
+  @variation-home-new-cards
+  Сценарий: Горизонт новых карт
+    Допустим пользователь открыл экран /home
+    Тогда пользователь видит: new-cards-deep-debt, new-cards-next-lesson (размеры: desktop, mobile).
 
   @variation-home-jlpt
   Сценарий: JLPT-карточка: раскрытая матрица категорий
