@@ -1,7 +1,7 @@
 {
   "schema": 2,
   "scope": "full",
-  "capturedAt": "2026-12-23T15:58:15.280Z",
+  "capturedAt": "2026-12-23T16:00:17.194Z",
   "frames": {
     "counters--counters-add-drawer--desktop--ru-RU": {
       "changed": true,
@@ -79,65 +79,17 @@
       "changed": true,
       "pixelDigest": "d65e6dba31bd5e2980e1f68474b7b36f1f169177e5339e480e8182a28abc01fd",
       "basePixelDigest": "5dd4537bbd1569f3bcc146049ddb0f4a247705e9320e7ab8330b81e64420611e",
-      "captureCommit": "fa0823894c4913f35192468d6adebbb21ef01edd",
+      "captureCommit": "6e291deddb6a5c32f90a6b736a689d0c295c868a",
       "baseCommit": "6a477823357d04cf2bc5c1a222ac094b8719a490",
-      "capturedAt": "2026-12-23T15:51:39.289Z"
+      "capturedAt": "2026-12-23T16:00:17.194Z"
     },
     "grammar-detail--grammar-delete-modal--mobile--ru-RU": {
       "changed": true,
       "pixelDigest": "c4c29b7e726abb1d638c388c16c1719e8f6091133cfe2a8afc2c0e97e178a442",
       "basePixelDigest": "ba9cd10ee307f5341f113dea5b1fb43f9a95f3343a9a49b37969a21235f6b9f2",
-      "captureCommit": "fa0823894c4913f35192468d6adebbb21ef01edd",
+      "captureCommit": "6e291deddb6a5c32f90a6b736a689d0c295c868a",
       "baseCommit": "6a477823357d04cf2bc5c1a222ac094b8719a490",
-      "capturedAt": "2026-12-23T15:51:39.289Z"
-    },
-    "grammar-detail--grammar-detail-overview--desktop--ru-RU": {
-      "changed": false,
-      "pixelDigest": "3656bb29523e46c845f50169a0266955082d6fc349e0942fc4d74d9e9b04bc4c",
-      "basePixelDigest": "3656bb29523e46c845f50169a0266955082d6fc349e0942fc4d74d9e9b04bc4c",
-      "captureCommit": "fa0823894c4913f35192468d6adebbb21ef01edd",
-      "baseCommit": "6a477823357d04cf2bc5c1a222ac094b8719a490",
-      "capturedAt": "2026-12-23T15:51:39.289Z"
-    },
-    "grammar-detail--grammar-detail-overview--mobile--ru-RU": {
-      "changed": false,
-      "pixelDigest": "5f3442538a2884bdb3b2baf0e59e327bfad10b2f435f723e15fff550024a150f",
-      "basePixelDigest": "5f3442538a2884bdb3b2baf0e59e327bfad10b2f435f723e15fff550024a150f",
-      "captureCommit": "fa0823894c4913f35192468d6adebbb21ef01edd",
-      "baseCommit": "6a477823357d04cf2bc5c1a222ac094b8719a490",
-      "capturedAt": "2026-12-23T15:51:39.289Z"
-    },
-    "grammar-detail--grammar-practice-answer-correct--desktop--ru-RU": {
-      "changed": false,
-      "pixelDigest": "67c29b79e153330b5bde780104bd0aafaf00a5fa1c8db84ddddf6ba8aa974f5e",
-      "basePixelDigest": "67c29b79e153330b5bde780104bd0aafaf00a5fa1c8db84ddddf6ba8aa974f5e",
-      "captureCommit": "fa0823894c4913f35192468d6adebbb21ef01edd",
-      "baseCommit": "6a477823357d04cf2bc5c1a222ac094b8719a490",
-      "capturedAt": "2026-12-23T15:51:39.289Z"
-    },
-    "grammar-detail--grammar-practice-answer-correct--mobile--ru-RU": {
-      "changed": false,
-      "pixelDigest": "a720d6f20b1b6f6bc9cb1dfc7dce888994ff79055d8d692f2e8ee5b2251ef460",
-      "basePixelDigest": "a720d6f20b1b6f6bc9cb1dfc7dce888994ff79055d8d692f2e8ee5b2251ef460",
-      "captureCommit": "fa0823894c4913f35192468d6adebbb21ef01edd",
-      "baseCommit": "6a477823357d04cf2bc5c1a222ac094b8719a490",
-      "capturedAt": "2026-12-23T15:51:39.289Z"
-    },
-    "grammar-detail--grammar-practice-complete--desktop--ru-RU": {
-      "changed": false,
-      "pixelDigest": "0d34ead90b2399988a1e3ecc44caf9b76f6efa0c9e1a678e3254e0f4b87341ae",
-      "basePixelDigest": "0d34ead90b2399988a1e3ecc44caf9b76f6efa0c9e1a678e3254e0f4b87341ae",
-      "captureCommit": "fa0823894c4913f35192468d6adebbb21ef01edd",
-      "baseCommit": "6a477823357d04cf2bc5c1a222ac094b8719a490",
-      "capturedAt": "2026-12-23T15:51:39.289Z"
-    },
-    "grammar-detail--grammar-practice-complete--mobile--ru-RU": {
-      "changed": false,
-      "pixelDigest": "8c0b0b38be011eccbc00da1349aa60a70b92e97cb2f570ef674e376d7d217084",
-      "basePixelDigest": "8c0b0b38be011eccbc00da1349aa60a70b92e97cb2f570ef674e376d7d217084",
-      "captureCommit": "fa0823894c4913f35192468d6adebbb21ef01edd",
-      "baseCommit": "6a477823357d04cf2bc5c1a222ac094b8719a490",
-      "capturedAt": "2026-12-23T15:51:39.289Z"
+      "capturedAt": "2026-12-23T16:00:17.194Z"
     },
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": false,
