@@ -275,10 +275,10 @@ When(
         .getByTestId("counter-binding-answer")
         .waitFor({ timeout: 10_000 });
     }
-    // Прогресс пачки живёт в ОБЩЕМ счётчике хедера (вложенной шкалы
-    // больше нет): шаг внутри пачки двигает именно его.
-    const progress = page.getByTestId("lesson-progress-text");
-    const before = await progress
+    // Пачка — одна карта общего счётчика (uwuwu#2995), поэтому переход
+    // к следующей связке виден по лицевой стороне: цифра меняется.
+    const frontText = page.getByTestId("counter-binding-front");
+    const before = await frontText
       .textContent({ timeout: 2_000 })
       .catch(() => null);
     // Сколько связок уже несут память — база для ожидания записи ниже.
@@ -287,18 +287,17 @@ When(
     );
     await page.keyboard.press(key);
     // Пачка переходит локально мгновенно, а запись оценки асинхронна
-    // (spawn_local → save): дожидаемся перехода по прогрессу и флеша
-    // сохранения, иначе быстрый goto перезахода проигрывает запись.
-    // Последняя связка пачки завершает слот — урок уходит с экрана
-    // карточки (следующая карта или экран завершения), прогресс меняется
-    // или исчезает вместе с хедером.
+    // (spawn_local → save): дожидаемся перехода по лицевой стороне и
+    // флеша сохранения, иначе быстрый goto перезахода проигрывает запись.
+    // Последняя связка пачки замораживается: лицевая сторона скрывается
+    // (остаётся ответ), слот завершается.
     if (before === null) {
       return;
     }
     await expect
       .poll(
         async () =>
-          await progress.textContent({ timeout: 2_000 }).catch(() => null),
+          await frontText.textContent({ timeout: 2_000 }).catch(() => null),
         { timeout: 10_000 },
       )
       .not.toBe(before);
@@ -322,14 +321,43 @@ When(
 );
 
 Then("пачка переходит к следующей цифре", async ({ page }) => {
-  // Общий счётчик шагает вместе со связками: «2/11» — вторая связка
-  // пачки из 11 (формат хедера — без пробелов, якорь от начала строки:
-  // «12/…» не должно матчиться под «2/…»).
-  const progress = page.getByTestId("lesson-progress-text");
+  // Общий счётчик пачку не шагает (одна карта, uwuwu#2995): следующая
+  // связка видна по лицевой стороне — цифра отличается от отвеченной.
+  // Отвеченная связка читается из хранилища: порядок связок задаёт
+  // реестр, конкретного числа ждать нельзя.
+  const rated = reviewedCounterBindingNumbers(await readPersistedUser(page));
+  expect(rated.length, "должна быть ровно одна оценённая связка").toBe(1);
   await expect
-    .poll(async () => progress.textContent(), { timeout: 15_000 })
-    .toMatch(/^2\//);
+    .poll(
+      async () =>
+        page
+          .getByTestId("counter-binding-front")
+          .locator("span")
+          .first()
+          .textContent(),
+      { timeout: 15_000 },
+    )
+    .not.toBe(String(rated[0]));
 });
+
+// Пачка связок — одна карта общего счётчика урока (uwuwu#2995): пока
+// пачка на экране, счётчик не двигается.
+Then("счётчик урока считает пачку одной картой", async ({ page }) => {
+  await expect
+    .poll(async () => page.getByTestId("lesson-progress-text").textContent(), {
+      timeout: 15_000,
+    })
+    .toMatch(/\/1$/);
+});
+
+Then(
+  "пройдено равно числу карт урока {string}",
+  async ({ page }, count: string) => {
+    const stats = page.getByTestId("lesson-complete-stats");
+    await stats.waitFor({ timeout: 20_000 });
+    await expect(stats).toContainText(count, { timeout: 10_000 });
+  },
+);
 
 When("пользователь раскрывает ответ связки", async ({ page }) => {
   await page.getByTestId("counter-bindings-card").waitFor({ timeout: 30_000 });
@@ -381,26 +409,25 @@ When("пользователь проходит пачку связок до к�
     await page
       .getByTestId("counter-binding-answer")
       .waitFor({ timeout: 10_000 });
-    const progressBefore = await page
-      .getByTestId("lesson-progress-text")
+    const frontText = page.getByTestId("counter-binding-front");
+    const before = await frontText
       .textContent({ timeout: 2_000 })
       .catch(() => null);
     await page.keyboard.press("2");
-    if (progressBefore === null) {
-      // Хедера на экране нет — ждать нечего.
+    if (before === null) {
+      // Лицевой стороны на экране нет — ждать нечего.
       continue;
     }
-    // Сессия переходит к следующей связке: шагает общий счётчик
-    // хедера. Последняя связка закрывает пачку — урок уходит со слота
-    // (следующая карта или экран завершения), и это тоже переход.
+    // Сессия переходит к следующей связке: меняется цифра лицевой
+    // стороны. Последняя связка замораживается — лицевая сторона
+    // скрывается, и это тоже переход.
     await expect
       .poll(
         async () => {
-          const advanced = await page
-            .getByTestId("lesson-progress-text")
+          const advanced = await frontText
             .textContent({ timeout: 2_000 })
             .catch(() => null);
-          return advanced !== progressBefore;
+          return advanced !== before;
         },
         { timeout: 15_000 },
       )
@@ -435,10 +462,10 @@ Then("отвеченная связка больше не показываетс
       { timeout: 15_000 },
     )
     .not.toBe(String(rated[0]));
-  // Общий счётчик: перезаходящая пачка без отвеченной связки — 10
-  // шагов, первая связка на позиции 1 (формат хедера без пробелов).
+  // Общий счётчик: пачка — одна карта (uwuwu#2995), на первой связке
+  // закрытых карт урока ноль.
   const progress = await page.getByTestId("lesson-progress-text").textContent();
-  expect(progress).toMatch(/^1\/10( |$)/);
+  expect(progress).toMatch(/^0\/1( |$)/);
 });
 
 When("пользователь жмёт пробел для ответа первой связки", async ({ page }) => {
