@@ -83,6 +83,8 @@ mod tabs;
 mod tag;
 mod test_id;
 mod text_to_speech;
+#[cfg(test)]
+mod text_to_speech_wasm_tests;
 mod toast;
 mod tooltip;
 mod translator;
