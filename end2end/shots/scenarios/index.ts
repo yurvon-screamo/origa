@@ -38,6 +38,7 @@ import { lessonWordQuizScenario } from "./lesson-word-quiz.ts";
 import { lessonUnificationScenario } from "./lesson-unification.ts";
 import { lessonYesnoResultScenario } from "./lesson-yesno-result.ts";
 import { listsEmptyScenario } from "./lists-empty.ts";
+import { loginOauthErrorScenario } from "./login-oauth-error.ts";
 import { loginScenario } from "./login.ts";
 import { onboardingImportProgressScenario } from "./onboarding-import-progress.ts";
 import { onboardingStepsScenario } from "./onboarding-steps.ts";
@@ -95,6 +96,7 @@ export const implementations: Record<string, ShotScenario> = {
   [grammarDetailScenario.id]: grammarDetailScenario,
   [wordsAddScenario.id]: wordsAddScenario,
   [loginScenario.id]: loginScenario,
+  [loginOauthErrorScenario.id]: loginOauthErrorScenario,
   [consentScenario.id]: consentScenario,
   [examplesScenario.id]: examplesScenario,
   [countersScenario.id]: countersScenario,
