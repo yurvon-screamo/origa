@@ -69,6 +69,37 @@ fn drawing_hint_key_removed_from_all_locales() {
     }
 }
 
+/// uwuwu#3030: строки `words.audio.wav_only` и
+/// `words.audio.unsupported_format` код не читает, а их списки форматов
+/// расходились с живым `file_type` и с `audio_chunks.rs`. Ключи удалены во
+/// всех четырёх локалях; отсутствие пинится отдельно (leaf-parity его не
+/// видит), живой `file_type` обязан называть тот же набор форматов.
+#[test]
+fn audio_dead_format_keys_removed_in_all_locales() {
+    const FORMATS: [&str; 5] = ["WAV", "MP3", "M4A", "OGG", "FLAC"];
+    for (locale, map) in &locale_maps() {
+        for key in ["words.audio.wav_only", "words.audio.unsupported_format"] {
+            assert!(
+                !map.contains_key(key),
+                "{locale}: {key} обязан отсутствовать (uwuwu#3030)"
+            );
+        }
+        let file_type = map
+            .get("words.audio.file_type")
+            .unwrap_or_else(|| panic!("{locale}: missing words.audio.file_type"));
+        for format in FORMATS {
+            assert!(
+                file_type.contains(format),
+                "{locale}: words.audio.file_type не называет {format}: {file_type:?}"
+            );
+        }
+        assert!(
+            !file_type.contains("WebM"),
+            "{locale}: words.audio.file_type называет WebM, который не принимается: {file_type:?}"
+        );
+    }
+}
+
 /// Leaf-parity: множества листьев ru/ko/vi совпадают с en (в обе стороны).
 #[test]
 fn i18n_locales_have_leaf_parity_with_en() {
