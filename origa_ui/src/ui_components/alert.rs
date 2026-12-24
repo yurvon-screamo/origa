@@ -62,7 +62,7 @@ pub fn Alert(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(target_arch = "wasm32", test))]
 mod long_message_wasm_tests {
     use super::*;
     use crate::test_support::{create_wrapper, inject_app_stylesheet, mount_with_i18n};
