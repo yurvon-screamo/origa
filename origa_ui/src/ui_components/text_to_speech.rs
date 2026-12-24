@@ -46,54 +46,14 @@ fn ensure_tauri_listener_registered() {
     });
 }
 
-async fn resolve_japanese_voice_id() -> Option<String> {
-    let cached = CACHED_VOICE_ID.with(|cell| cell.borrow().clone());
-    if let Some(id) = cached {
-        return Some(id);
-    }
-
-    if VOICE_RESOLVED.with(|f| f.get()) {
-        return None;
-    }
-
-    let invoke_fn = tauri::invoke_fn()?;
-
-    let args = js_sys::Object::new();
-    let result = invoke_fn
-        .call2(
-            &JsValue::UNDEFINED,
-            &JsValue::from_str("plugin:tts|get_voices"),
-            &args,
-        )
-        .ok()?;
-
-    let voices_js = wasm_bindgen_futures::JsFuture::from(js_sys::Promise::from(result))
-        .await
-        .ok()?;
-
-    let voices_arr = js_sys::Array::from(&voices_js);
-
+/// Voice choice over (id, name, language) triples: first `ja*` voice unless
+/// a Kyoko voice exists (Enhanced beats plain), the historical priority.
+pub(crate) fn pick_japanese_voice_id(voices: &[(String, String, String)]) -> Option<String> {
     let mut best_enhanced_kyoko: Option<String> = None;
     let mut best_compact_kyoko: Option<String> = None;
     let mut best_ja_jp: Option<String> = None;
 
-    for voice_val in voices_arr.iter() {
-        let id = js_sys::Reflect::get(&voice_val, &JsValue::from_str("id"))
-            .ok()
-            .and_then(|v| v.as_string());
-
-        let name = js_sys::Reflect::get(&voice_val, &JsValue::from_str("name"))
-            .ok()
-            .and_then(|v| v.as_string())
-            .unwrap_or_default();
-
-        let language = js_sys::Reflect::get(&voice_val, &JsValue::from_str("language"))
-            .ok()
-            .and_then(|v| v.as_string())
-            .unwrap_or_default();
-
-        let Some(id) = id else { continue };
-
+    for (id, name, language) in voices {
         if !language.starts_with("ja") {
             continue;
         }
@@ -111,11 +71,87 @@ async fn resolve_japanese_voice_id() -> Option<String> {
         }
 
         if best_ja_jp.is_none() {
-            best_ja_jp = Some(id);
+            best_ja_jp = Some(id.clone());
         }
     }
 
-    let resolved = best_enhanced_kyoko.or(best_compact_kyoko).or(best_ja_jp);
+    best_enhanced_kyoko.or(best_compact_kyoko).or(best_ja_jp)
+}
+
+/// Args for `plugin:tts|get_voices`: the command declares a `payload`
+/// argument, so the key must be present even though the empty payload is
+/// valid (`GetVoicesRequest.language` defaults server-side); language
+/// filtering stays caller-side in [`pick_japanese_voice_id`].
+pub(crate) fn build_get_voices_args() -> JsValue {
+    let args = js_sys::Object::new();
+    let _ = js_sys::Reflect::set(&args, &JsValue::from_str("payload"), &js_sys::Object::new());
+    args.into()
+}
+
+/// Unwrap a `get_voices` response: the plugin returns
+/// `GetVoicesResponse { voices }` (an object), but a bare array is accepted
+/// too. Anything else yields an empty array — the same degradation as
+/// reading a non-array response directly.
+pub(crate) fn voices_array_from_response(value: &JsValue) -> js_sys::Array {
+    if let Some(array) = value.dyn_ref::<js_sys::Array>() {
+        return array.clone();
+    }
+
+    js_sys::Reflect::get(value, &JsValue::from_str("voices"))
+        .ok()
+        .and_then(|voices| voices.dyn_into::<js_sys::Array>().ok())
+        .unwrap_or_default()
+}
+
+async fn resolve_japanese_voice_id() -> Option<String> {
+    let cached = CACHED_VOICE_ID.with(|cell| cell.borrow().clone());
+    if let Some(id) = cached {
+        return Some(id);
+    }
+
+    if VOICE_RESOLVED.with(|f| f.get()) {
+        return None;
+    }
+
+    let invoke_fn = tauri::invoke_fn()?;
+
+    let args = build_get_voices_args();
+    let result = invoke_fn
+        .call2(
+            &JsValue::UNDEFINED,
+            &JsValue::from_str("plugin:tts|get_voices"),
+            &args,
+        )
+        .ok()?;
+
+    let voices_js = wasm_bindgen_futures::JsFuture::from(js_sys::Promise::from(result))
+        .await
+        .ok()?;
+
+    let voices_arr = voices_array_from_response(&voices_js);
+
+    let voices: Vec<(String, String, String)> = voices_arr
+        .iter()
+        .filter_map(|voice_val| {
+            let id = js_sys::Reflect::get(&voice_val, &JsValue::from_str("id"))
+                .ok()
+                .and_then(|v| v.as_string())?;
+
+            let name = js_sys::Reflect::get(&voice_val, &JsValue::from_str("name"))
+                .ok()
+                .and_then(|v| v.as_string())
+                .unwrap_or_default();
+
+            let language = js_sys::Reflect::get(&voice_val, &JsValue::from_str("language"))
+                .ok()
+                .and_then(|v| v.as_string())
+                .unwrap_or_default();
+
+            Some((id, name, language))
+        })
+        .collect();
+
+    let resolved = pick_japanese_voice_id(&voices);
 
     if let Some(ref id) = resolved {
         CACHED_VOICE_ID.with(|cell| *cell.borrow_mut() = Some(id.clone()));
@@ -456,5 +492,55 @@ mod tests {
     #[test]
     fn extract_japanese_hiragana_only() {
         assert_eq!(extract_japanese_text("ありがとう thank you"), "ありがとう");
+    }
+
+    fn voice(id: &str, name: &str, language: &str) -> (String, String, String) {
+        (id.to_string(), name.to_string(), language.to_string())
+    }
+
+    #[test]
+    fn pick_prefers_enhanced_kyoko_over_plain_kyoko_and_first_ja() {
+        let voices = [
+            voice("plain-ja", "Some Voice", "ja-JP"),
+            voice("kyoko", "Kyoko", "ja-JP"),
+            voice("enhanced-kyoko", "Kyoko (Enhanced)", "ja-JP"),
+        ];
+
+        assert_eq!(
+            pick_japanese_voice_id(&voices),
+            Some("enhanced-kyoko".to_string())
+        );
+    }
+
+    #[test]
+    fn pick_prefers_plain_kyoko_over_first_ja() {
+        let voices = [
+            voice("plain-ja", "Some Voice", "ja-JP"),
+            voice("kyoko", "Kyoko", "ja-JP"),
+        ];
+
+        assert_eq!(pick_japanese_voice_id(&voices), Some("kyoko".to_string()));
+    }
+
+    #[test]
+    fn pick_falls_back_to_first_ja_voice() {
+        let voices = [
+            voice("en", "English Voice", "en-US"),
+            voice("first-ja", "Some Voice", "ja-JP"),
+            voice("second-ja", "Another Voice", "ja-JP"),
+        ];
+
+        assert_eq!(
+            pick_japanese_voice_id(&voices),
+            Some("first-ja".to_string())
+        );
+    }
+
+    #[test]
+    fn pick_ignores_non_ja_and_empty_list() {
+        let voices = [voice("en", "English Voice", "en-US")];
+
+        assert_eq!(pick_japanese_voice_id(&voices), None);
+        assert_eq!(pick_japanese_voice_id(&[]), None);
     }
 }
