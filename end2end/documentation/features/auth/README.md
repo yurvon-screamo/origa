@@ -4,6 +4,7 @@
 
 - Публичный экран входа (экран /login) — login; размеры: desktop, mobile.
 - Согласие на загрузку ресурсов — consent-screen; размеры: desktop, mobile.
+- Экран входа с длинным текстом ошибки входа — login-oauth-error; размеры: desktop, mobile.
 
 Состояния, которые здесь не снимаются:
 
@@ -19,6 +20,7 @@
 | Состояние | Маршрут | Статус |
 | --- | --- | --- |
 | page-login | /login | covered |
+| variation-login-oauth-error | /login | covered |
 | surface-download-consent | — | covered |
 | excluded-tauri-oauth-buttons | /login | excluded |
 

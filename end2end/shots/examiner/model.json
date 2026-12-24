@@ -425,6 +425,9 @@
     "login:login": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
+    "login-oauth-error:login-oauth-error": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
     "consent:consent-screen": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
