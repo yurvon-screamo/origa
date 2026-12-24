@@ -35,7 +35,11 @@ export const loginOauthErrorScenario: ShotScenario = {
         res.end();
         return;
       }
-      res.writeHead(400, `Token exchange failed: ${UNBREAKABLE_RUN}`, corsHeaders);
+      res.writeHead(
+        400,
+        `Token exchange failed: ${UNBREAKABLE_RUN}`,
+        corsHeaders,
+      );
       res.end();
     });
     const port = await new Promise<number>((resolve) => {
@@ -55,10 +59,15 @@ export const loginOauthErrorScenario: ShotScenario = {
         localStorage.setItem("pkce_verifier", JSON.stringify(verifier));
       }, "shots-pkce-verifier");
       await page.goto("/login?code=shots-oauth-error");
-      await expect(page.getByTestId("oauth-error")).toBeVisible({ timeout: 60_000 });
-      await expect(page.getByTestId("oauth-error")).toContainText(UNBREAKABLE_RUN, {
+      await expect(page.getByTestId("oauth-error")).toBeVisible({
         timeout: 60_000,
       });
+      await expect(page.getByTestId("oauth-error")).toContainText(
+        UNBREAKABLE_RUN,
+        {
+          timeout: 60_000,
+        },
+      );
       await waitForAppReady(page);
       await waitForFontsReady(page);
       await sink.shot("login-oauth-error", { marker: "oauth-error" });
