@@ -42,7 +42,10 @@
     var(--accent-olive) 40%,
     transparent
   );
-  --backdrop: var(--bg-paper);
+  /* Overlay veil (modals, drawers, update drawer): paper hue with the
+     page reading through. Opaque paper (uwuwu#2451) hid the whole screen
+     behind a drawer — uwuwu#2993, owner 22.12.2026. */
+  --backdrop: color-mix(in srgb, var(--bg-paper) 85%, transparent);
   --token-highlight: #d2d5c3;
   --token-highlight-active: #d2d5c3;
 

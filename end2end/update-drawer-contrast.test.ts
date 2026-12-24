@@ -4,10 +4,11 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 /**
- * The update drawer now sits on an opaque paper veil — the same color
- * as its own surface (uwuwu#2451, owner decision 14.12.2026: the veil
- * token --backdrop moved from bg-cream to bg-paper so overlays meet
- * the paper-dominant audit criterion). This rewrites the uwuwu#1853
+ * The update drawer sits on a paper veil — the same hue as its own
+ * surface (uwuwu#2451, owner decision 14.12.2026: the veil token
+ * --backdrop moved from bg-cream to bg-paper). Since uwuwu#2993
+ * (owner 22.12.2026) the veil is translucent: paper mixed with
+ * transparent, the page reads through. This rewrites the uwuwu#1853
  * guard, which required the surface to differ from the veil: that
  * contract is superseded, not weakened silently. The window is now
  * separated from the veil by its inner border edge — 1px solid
@@ -73,7 +74,7 @@ function resolveColor(value: string, tokens: Map<string, string>): string {
   return resolveColor(resolved, tokens);
 }
 
-describe("update drawer surface on the opaque paper backdrop (uwuwu#2451)", () => {
+describe("update drawer surface on the translucent paper backdrop (uwuwu#2451, uwuwu#2993)", () => {
   it("keeps veil and surface paper, separated by the inner border edge", () => {
     const tokens = collectTokens(stylesheet);
     const paper = resolveColor("var(--bg-paper)", tokens);
@@ -86,11 +87,27 @@ describe("update drawer surface on the opaque paper backdrop (uwuwu#2451)", () =
       backdropRule !== null,
       "missing background on .update-drawer-backdrop",
     );
-    const backdrop = resolveColor(backdropRule.value, tokens);
-    assert.equal(
-      backdrop,
-      paper,
-      `backdrop ${backdrop} must be the paper token ${paper} since uwuwu#2451`,
+    const backdrop = resolveColor(backdropRule.value, tokens).replace(
+      /var\(--[\w-]+\)/g,
+      (ref) => resolveColor(ref, tokens),
+    );
+    // uwuwu#2993: same translucent paper as the modal veil — paper hue
+    // mixed with transparency, never an opaque color.
+    assert.equal(backdropRule.value, "var(--backdrop)");
+    const mix = backdrop.match(
+      new RegExp(
+        `^color-mix\\(\\s*in\\s+srgb\\s*,\\s*${paper}\\s+([\\d.]+)%\\s*,\\s*transparent\\s*\\)$`,
+        "i",
+      ),
+    );
+    assert.ok(
+      mix !== null,
+      `backdrop ${backdrop} must be translucent paper (color-mix of ${paper} with transparent)`,
+    );
+    const share = Number(mix[1]);
+    assert.ok(
+      share > 50 && share < 100,
+      `backdrop paper share ${share}% must leave the veil translucent (> 50%, < 100%)`,
     );
 
     const surfaceDeclarations = [
