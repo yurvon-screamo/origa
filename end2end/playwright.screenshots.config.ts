@@ -11,6 +11,13 @@ import {
   resolveCdnSource,
 } from "./shots/config.ts";
 
+import { stripColorFlags } from "./helpers/color-env.ts";
+
+// The webServer inherits process.env: an agent session's NO_COLOR=1 kills
+// trunk 0.21.14 before the first build line (`--no-color` accepts only
+// true/false), so the harness removes the colour variables from its process.
+stripColorFlags();
+
 // Where the app takes its CDN content from. The same module decides it for
 // the preflight (`shots/preflight.ts`), so the check and the served bundle
 // cannot disagree. The URL is compiled into the bundle (`build.rs` →

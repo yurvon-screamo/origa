@@ -14,6 +14,11 @@ import {
 } from "./inventory-toml.ts";
 import { pixelDigest, sha256Hex, type ShotEntry } from "./manifest.ts";
 import {
+  NOISE_MAX_CHANNEL_DELTA,
+  isRenderNoise,
+  pixelDifference,
+} from "./png-pixels.ts";
+import {
   mergeProof,
   proofFrameKey,
   readStoreProof,
@@ -48,6 +53,11 @@ export interface SelectiveCaptureResult {
   proof: StoreProof;
   changed: string[];
   unchanged: string[];
+  /**
+   * Frames whose bytes differ from the base only by render noise: they
+   * count as unchanged and keep the bytes of the base. One line per frame.
+   */
+  noise: string[];
 }
 
 const FEATURES_RELPATH = "end2end/documentation/features";
@@ -330,23 +340,39 @@ export async function applySelectiveCapture(
   const verdicts: StoreProof["frames"] = {};
   const changed: string[] = [];
   const unchanged: string[] = [];
+  const noise: string[] = [];
   const sources = new Map<string, { entry: ShotEntry; png: Buffer }>();
   for (const entry of options.entries) {
     const key = proofFrameKey(entry);
     const current = await readFile(entry.file);
     const base = baseFrame(options.repoRoot, options.baseRef, key, basePaths);
-    const digest = pixelDigest(current);
-    const isChanged = base === null || pixelDigest(base) !== digest;
+    const baseDigest = base === null ? null : pixelDigest(base);
+    let frame: Buffer = current;
+    let digest = pixelDigest(current);
+    let isChanged = base === null || baseDigest !== digest;
+    if (isChanged && base !== null && baseDigest !== null) {
+      // Render noise: the screen did not change, the rasterizer did. The
+      // frame keeps the bytes of its base, so the gate sees an unchanged
+      // frame and no second round is spent on returning it.
+      const difference = pixelDifference(current, base);
+      if (difference !== null && isRenderNoise(difference)) {
+        isChanged = false;
+        frame = base;
+        digest = baseDigest;
+        noise.push(
+          `${key}: ${difference.differing} пикселей с отличием не более ${NOISE_MAX_CHANNEL_DELTA}/255 — сохранены байты базы`,
+        );
+      }
+    }
     verdicts[key] = {
       changed: isChanged,
       pixelDigest: digest,
-      basePixelDigest:
-        base === null ? sha256Hex(Buffer.alloc(0)) : pixelDigest(base),
+      basePixelDigest: baseDigest ?? sha256Hex(Buffer.alloc(0)),
       captureCommit: options.captureCommit,
       baseCommit: options.baseCommit,
       capturedAt: runCapturedAt,
     };
-    sources.set(key, { entry, png: current });
+    sources.set(key, { entry, png: frame });
     if (isChanged) changed.push(key);
     else unchanged.push(key);
   }
@@ -378,5 +404,5 @@ export async function applySelectiveCapture(
     await mergeFrame(docDir, source.entry, options.uploadFor?.(source.entry));
   }
   await writeStoreProof(join(options.repoRoot, options.proofPath), proof);
-  return { proof, changed, unchanged };
+  return { proof, changed, unchanged, noise };
 }

@@ -12,7 +12,6 @@ import {
   TRAILBASE_BASE_URL,
   TRAILBASE_PORT,
   derivedE2ePorts,
-  formatE2ePortEnv,
   type CdnSource,
   type E2ePorts,
   type ServeMode,
@@ -213,7 +212,11 @@ function checkColdBuild(facts: PreflightFacts): string[] {
       `прогреть отдельно: cd origa_ui && ` +
       `TRAILBASE_URL=${facts.expectedTrailbaseUrl} ` +
       `ORIGA_CDN_BASE_URL=${facts.cdnBaseUrl} trunk build; ` +
-      "захват на холодном дереве остаётся легальным",
+      "захват на холодном дереве остаётся легальным; " +
+      "быстрее снять через release-dist: cd origa_ui && " +
+      `TRAILBASE_URL=${facts.expectedTrailbaseUrl} ` +
+      `ORIGA_CDN_BASE_URL=${facts.cdnBaseUrl} trunk build --release, ` +
+      "затем SHOT_SERVE=dist npm run shots -- capture …",
   ];
 }
 
@@ -239,7 +242,7 @@ function checkDebugPresets(facts: PreflightFacts): string[] {
       "на стадии «сценарии» — захват остаётся легальным, но для preset-сценариев локально надёжнее release-dist: " +
       `cd origa_ui && TRAILBASE_URL=http://localhost:${derivedPorts.trailbase} ` +
       `ORIGA_CDN_BASE_URL=http://localhost:${derivedPorts.cdn} trunk build --release; ` +
-      `затем CI=true ${formatE2ePortEnv(derivedPorts)} npm run shots -- capture …`,
+      "затем SHOT_SERVE=dist npm run shots -- capture …",
   ];
 }
 
