@@ -52,6 +52,18 @@ fn effective_tokenizer_state() -> u8 {
 /// Whether the dictionary counts as ready. A forced test state is
 /// authoritative — in particular a forced LOADING/FAILED reads as not
 /// ready even when the `OnceLock` segmenter is already warmed.
+/// Whether no tokenizer warmup attempt is in flight: the dictionary is
+/// installed, or the last attempt failed. The deferred startup recovery
+/// (uwuwu#3080) waits on this so its retry never overlaps the
+/// SudachiDict inflate (WKWebView jetsam budget).
+#[cfg(target_arch = "wasm32")] // the only caller is the browser recovery task
+pub fn tokenizer_warmup_settled() -> bool {
+    matches!(
+        effective_tokenizer_state(),
+        TOKENIZER_READY | TOKENIZER_FAILED
+    ) || (test_state_override().is_none() && is_dictionary_loaded())
+}
+
 fn tokenizer_ready() -> bool {
     effective_tokenizer_state() == TOKENIZER_READY
         || (test_state_override().is_none() && is_dictionary_loaded())

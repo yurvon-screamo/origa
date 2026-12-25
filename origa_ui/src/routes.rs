@@ -1,4 +1,3 @@
-use crate::i18n::t;
 use crate::loaders::{
     data_loader::{load_counters, load_grammar, load_kanji, load_radicals, load_vocabulary},
     example_loader::load_examples,
@@ -21,7 +20,7 @@ use crate::store::auth_store::AuthStore;
 use crate::store::connectivity::ConnectivityStore;
 use crate::store::offline_bundle_store::OfflineBundleStore;
 use crate::ui_components::{
-    BottomTabBar, Button, ButtonSize, LoadingOverlay, Sidebar, bottom_nav_visible_for,
+    BottomTabBar, LoadingOverlay, RecoveryBanner, Sidebar, bottom_nav_visible_for,
     is_nav_hidden_path,
 };
 use crate::utils::now_ms;
@@ -107,7 +106,7 @@ pub fn load_failure_verdict(critical_results: &[Result<(), OrigaError>; 5]) -> b
 /// before each deferred restart of the pipeline. Empty when nothing
 /// failed, and when everything failed — the load-error screen then has
 /// its own Retry button (uwuwu#3080).
-pub fn recovery_plan(critical_failed: &[bool; 5]) -> Vec<u64> {
+pub fn recovery_plan(critical_failed: &[bool]) -> Vec<u64> {
     let any_failed = critical_failed.iter().any(|failed| *failed);
     let all_failed = critical_failed.iter().all(|failed| *failed);
     if any_failed && !all_failed {
@@ -124,17 +123,6 @@ pub enum PipelineOutcome {
     Complete,
     PartialFailure(Vec<u64>),
     FullFailure,
-}
-
-/// Whether the recovery banner is on screen: a pending plan, the app
-/// itself open (no loading overlay of a retry in flight) and no
-/// load-error screen (it carries its own Retry button).
-pub fn recovery_banner_visible(
-    recovery_pending: bool,
-    all_data_loaded: bool,
-    load_failure: bool,
-) -> bool {
-    recovery_pending && all_data_loaded && !load_failure
 }
 
 /// Pure retry plan: readiness flags of resources whose DOMAIN slot
@@ -397,11 +385,7 @@ pub(crate) async fn run_startup_pipeline(
 
     // A partial failure keeps the app open and schedules the deferred
     // recovery (uwuwu#3080); a successful restart clears the plan.
-    let critical_failed = critical_results
-        .iter()
-        .map(Result::is_err)
-        .collect::<Vec<_>>();
-    let plan = recovery_plan(critical_failed.as_slice().try_into().expect("five results"));
+    let plan = recovery_plan(&critical_results.map(|result| result.is_err()));
     if auth_store.load_generation.get_untracked() == generation {
         auth_store.recovery_pending.set(!plan.is_empty());
     }
@@ -550,7 +534,7 @@ fn reset_failed_readiness(auth_store: &AuthStore) {
 /// trusts a stale probe), bumps the generation so the old run goes
 /// silent, and restarts the pipeline. Idempotent by construction:
 /// re-running a successful loader is a domain-guard early-return.
-fn retry_load(
+pub(crate) fn retry_load(
     auth_store: AuthStore,
     repository: HybridUserRepository,
     connectivity: ConnectivityStore,
@@ -571,81 +555,6 @@ pub(crate) fn restart_load(auth_store: &AuthStore) -> u64 {
     reset_failed_readiness(auth_store);
     auth_store.is_data_loading_started.set(true);
     auth_store.load_generation.get_untracked()
-}
-
-/// Partial startup failure (uwuwu#3080): some dictionaries are missing
-/// and a deferred recovery is scheduled or exhausted. Rendered in the
-/// routes shell, once per app; hidden while a retry shows the loading
-/// overlay or the load-error screen is up.
-#[component]
-pub fn RecoveryBanner() -> impl IntoView {
-    let i18n = crate::i18n::use_i18n();
-    let auth_store = use_context::<AuthStore>().expect("AuthStore not provided");
-    let repository =
-        use_context::<HybridUserRepository>().expect("repository context not provided");
-    let connectivity = use_context::<ConnectivityStore>().expect("ConnectivityStore not provided");
-    let offline_bundle =
-        use_context::<OfflineBundleStore>().expect("OfflineBundleStore not provided");
-
-    let visible = {
-        let auth_store = auth_store.clone();
-        let _ = repository.clone();
-        let _ = connectivity.clone();
-        let _ = offline_bundle.clone();
-        Signal::derive(move || {
-            let all_data_loaded = auth_store.is_all_data_loaded().get();
-            recovery_banner_visible(
-                auth_store.recovery_pending.get_untracked(),
-                all_data_loaded,
-                auth_store.load_failure.get_untracked(),
-            )
-        })
-    };
-
-    // The retry closures own their stores: `Show` re-runs its children.
-    let (auth_store, repository, connectivity, offline_bundle) = (
-        auth_store.clone(),
-        repository.clone(),
-        connectivity.clone(),
-        offline_bundle.clone(),
-    );
-    // The retry closure owns its stores: `Show` keeps it behind `Fn`.
-    let auth_store_for_retry = auth_store.clone();
-    let repository_for_retry = repository.clone();
-    let connectivity_for_retry = connectivity.clone();
-    let offline_bundle_for_retry = offline_bundle.clone();
-    view! {
-        <Show when=move || visible.get()>
-            <div
-                class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 pt-2 bg-[var(--warning)] text-[var(--bg-paper)] text-label"
-                role="status"
-                aria-live="polite"
-                data-testid="recovery-banner"
-            >
-                <span>{t!(i18n, ui.recovery_banner.text)}</span>
-                <Button
-                    size=ButtonSize::Small
-                    test_id="recovery-banner-retry"
-                    on_click=Callback::new({
-                        let auth_store = auth_store_for_retry.clone();
-                        let repository = repository_for_retry.clone();
-                        let connectivity = connectivity_for_retry.clone();
-                        let offline_bundle = offline_bundle_for_retry.clone();
-                        move |_| {
-                            retry_load(
-                                auth_store.clone(),
-                                repository.clone(),
-                                connectivity.clone(),
-                                offline_bundle.clone(),
-                            )
-                        }
-                    })
-                >
-                    {t!(i18n, ui.recovery_banner.retry)}
-                </Button>
-            </div>
-        </Show>
-    }
 }
 
 #[component]
@@ -1154,17 +1063,6 @@ mod tests {
         assert!(recovery_plan(&[true, true, true, true, true]).is_empty());
     }
 
-    #[test]
-    fn banner_follows_the_pending_plan() {
-        // Pending plan, app open: the banner is on screen.
-        assert!(recovery_banner_visible(true, true, false));
-        // Everything loaded (a retry succeeded): no banner.
-        assert!(!recovery_banner_visible(false, true, false));
-        // A retry in flight: the loading overlay is on screen.
-        assert!(!recovery_banner_visible(true, false, false));
-        // Full failure: the load-error screen carries its own Retry.
-        assert!(!recovery_banner_visible(true, true, true));
-    }
     #[test]
     fn retry_plan_resets_only_failed_readiness_flags() {
         // Domain slots tell success from failure: vocabulary and kanji

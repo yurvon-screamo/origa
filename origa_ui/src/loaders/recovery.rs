@@ -41,7 +41,13 @@ pub fn spawn_recovery_task(
                     (seconds * 1000) as u32,
                 ))
             }),
-            tokenizer_ready: Box::new(move || auth_store.is_dictionary_loaded.get_untracked()),
+            tokenizer_ready: Box::new(move || {
+                // A FAILED warmup counts as settled: its inflate is over. The
+                // store flag alone would also count a still-running warmup
+                // of another caller as done only when it returns.
+                crate::loaders::dictionary::tokenizer_warmup_settled()
+                    || auth_store.is_dictionary_loaded.get_untracked()
+            }),
             generation: Box::new(move || auth_store.load_generation.get_untracked()),
             path: Box::new(current_path),
             restart: {
@@ -98,7 +104,7 @@ pub fn recovery_blocked_by_route(path: &str) -> bool {
 pub struct RecoveryHooks<'a> {
     /// Sleeps the given number of seconds.
     pub wait: Box<dyn FnMut(u64) -> LocalBoxFuture<'a, ()> + 'a>,
-    /// Whether the tokenizer warmup concluded.
+    /// Whether no tokenizer warmup attempt is in flight (ready or failed).
     pub tokenizer_ready: Box<dyn FnMut() -> bool + 'a>,
     /// The current startup generation.
     pub generation: Box<dyn FnMut() -> u64 + 'a>,
@@ -149,8 +155,9 @@ pub async fn run_recovery(plan: &[u64], mut generation: u64, hooks: &mut Recover
     tracing::warn!("Dictionary recovery plan exhausted");
 }
 
-/// Waits for the tokenizer warmup, at most `RECOVERY_WARMUP_LIMIT_S`.
-/// Returns `false` when a manual Retry replaced the generation meanwhile.
+/// Waits until no tokenizer warmup attempt is in flight, at most
+/// `RECOVERY_WARMUP_LIMIT_S`. Returns `false` when a manual Retry
+/// replaced the generation meanwhile.
 async fn wait_for_warmup(generation: u64, hooks: &mut RecoveryHooks<'_>) -> bool {
     let mut waited_s = 0;
     while !(hooks.tokenizer_ready)() && waited_s < RECOVERY_WARMUP_LIMIT_S {
