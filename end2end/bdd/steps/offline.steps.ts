@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { Before, Given, When, Then, test } from "../fixtures";
 import { getAppBaseUrl, getTrailBaseUrl } from "../../config";
 import { LOCAL_CDN_PORT } from "../../shots/config.ts";
-import { CDN_CACHE_NAME } from "../../helpers/cache_contract.ts";
+import { clearVocabularyCache } from "../../helpers/vocabulary_stall.ts";
 
 /**
  * Offline startup scenarios (ADR-053): the app must open from cache or
@@ -40,16 +40,6 @@ const APP_BUNDLE_PATTERN = /origa_ui-.*\.(js|wasm)/;
  * dictionary_cache.rs). localStorage/IndexedDB hold the session and the
  * user record — those must survive a dictionary-cache wipe. */
 const ORIGA_CACHE_PREFIX = "origa-";
-
-/** Every vocabulary fallback layer as URL fragments: the CDN rkyv blob
- * and the 11 JSON chunks (both keyed in origa-cdn-v1). A partial wipe
- * leaves a live layer and silently green-tests the happy path. The
- * parsed rkyv store is deleted whole (its name is a store, not a URL). */
-const VOCABULARY_CACHE_HINTS = [
-  "/dictionary/vocabulary.rkyv",
-  "/dictionary/chunk_",
-];
-const VOCABULARY_RKYV_STORE = "origa-vocabulary-rkyv-v1";
 
 async function abortExternalTraffic(page: Page): Promise<void> {
   // The app bundle bakes its TrailBase host independently of the
@@ -130,28 +120,7 @@ Given("кэш словарей пуст", async ({ page }) => {
 });
 
 Given("кэш словаря слов очищен полностью", async ({ page }) => {
-  await page.evaluate(
-    ([hints, rkyvStore, cacheName]) => {
-      return (async () => {
-        const keys = await caches.keys();
-        for (const key of keys) {
-          if (key === rkyvStore) {
-            await caches.delete(key);
-            continue;
-          }
-          if (key !== cacheName) continue;
-          const cache = await caches.open(key);
-          const requests = await cache.keys();
-          for (const request of requests) {
-            if (hints.some((hint) => request.url.includes(hint))) {
-              await cache.delete(request);
-            }
-          }
-        }
-      })();
-    },
-    [VOCABULARY_CACHE_HINTS, VOCABULARY_RKYV_STORE, CDN_CACHE_NAME] as const,
-  );
+  await clearVocabularyCache(page);
 });
 
 Given("локальный профиль пользователя отсутствует", async ({ page }) => {
