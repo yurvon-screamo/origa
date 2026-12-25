@@ -19,13 +19,14 @@ export const recoveryBannerScenario: ShotScenario = {
   async run({ page }, sink) {
     await gotoWordsWithCard(page);
     await clearVocabularyCache(page);
-    await stallVocabulary(page, 15);
+    await stallVocabulary(page, 90);
     await page.reload({ waitUntil: "domcontentloaded" });
     const banner = page.getByTestId("recovery-banner");
     await banner.waitFor({ state: "visible", timeout: 150_000 });
-    // The first pause of the plan is 5 s — too short to frame. The retry
-    // in flight hides the banner behind the loading overlay; its second
-    // appearance lasts 15 s.
+    // The stall outlives the first retry (the failed boot and the retry
+    // take about 60 s together): the first pause of the plan is 5 s — too
+    // short to frame — while the banner's second appearance lasts 15 s.
+    // The third retry loads the dictionary and clears the banner.
     await banner.waitFor({ state: "hidden", timeout: 150_000 });
     await banner.waitFor({ state: "visible", timeout: 150_000 });
     await page.getByTestId("words-card-item").first().waitFor({ state: "visible" });
