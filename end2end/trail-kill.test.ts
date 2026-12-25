@@ -12,6 +12,7 @@ import {
   readOwnTrailPid,
   winOwnTrailKillCommand,
 } from "./trail-kill.ts";
+import { waitUntil } from "./trail-pair-harness.ts";
 
 test("the Windows kill is scoped to the recorded pid and exact address", () => {
   const command = winOwnTrailKillCommand(4242, 4123);
@@ -84,7 +85,13 @@ test("a stale TrailBase of this checkout is stopped", async (t) => {
   try {
     await once(child, "spawn");
     writeFileSync(pidFile, `${child.pid}\n`);
-    assert.equal(killOwnTrailBase(port, pidFile, fixture), true);
+    // The "spawn" event can precede the kernel view of the child: under a
+    // parallel test run /proc did not yet show the fake argv0 and cwd, and
+    // the one-shot kill read a foreign process (uwuwu#2912). The check is
+    // read-only until it matches, so polling repeats it safely.
+    assert.ok(
+      await waitUntil(() => killOwnTrailBase(port, pidFile, fixture), 5000),
+    );
     const [code, signal] = await once(child, "exit");
     assert.equal(signal, "SIGTERM");
     assert.equal(code, null);

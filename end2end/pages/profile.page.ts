@@ -1,5 +1,6 @@
 import { Page, Locator, expect } from "@playwright/test";
 import { BasePage } from "./base.page";
+import { AUTOSAVE_SAVED_RE } from "../helpers/autosave";
 import {
   expectPlaceholderHiddenOnFocus,
   expectPlaceholderPainted,
@@ -144,12 +145,14 @@ export class ProfilePage extends BasePage {
   async waitForAutoSave(): Promise<void> {
     // The autosave indicator flips Saving → Saved → Idle in ~1–2s and the
     // Saved window only lasts ~1.5s. expect.poll lets us control the
-    // sampling interval so we don't miss the Saved state.
+    // sampling interval so we don't miss the Saved state. Only the Saved
+    // state ends the wait (helpers/autosave.ts): "Saving..." is the state
+    // the field must leave before the next page reads it.
     await expect
       .poll(async () => (await this.autosaveStatus.textContent()) ?? "", {
         timeout: 15_000,
         intervals: [50, 100, 250],
       })
-      .toMatch(/saved|сохранено|сохранение|saving|đã lưu|저장 중|저장됨/i);
+      .toMatch(AUTOSAVE_SAVED_RE);
   }
 }

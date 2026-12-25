@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Request } from "@playwright/test";
 import { Before, Given, When, Then, test } from "../fixtures";
 import { getAppBaseUrl, getTrailBaseUrl } from "../../config";
 import { LOCAL_CDN_PORT } from "../../shots/config.ts";
@@ -168,13 +168,25 @@ When("пользователь открывает приложение", async (
   // Undo the wipe step's bundle freeze (no-op when it was never set).
   await page.unroute(APP_BUNDLE_PATTERN);
 
+  // Only requests started after this step count. A request the warm page
+  // sent before the network went dead is not intercepted by the route and
+  // its response can land after the listeners are attached: on the master
+  // runs 51052952520 and 51646685805 that late response made the offline
+  // scenario fail with "CDN must not answer successfully offline" for a
+  // file nobody asked for offline.
+  const offlineRequests = new Set<Request>();
   page.on("request", (request) => {
     if (request.url().startsWith(CDN_ORIGIN)) {
+      offlineRequests.add(request);
       offlineNetLog.requests.push(request.url());
     }
   });
   page.on("response", (response) => {
-    if (response.url().startsWith(CDN_ORIGIN) && response.status() < 400) {
+    if (
+      offlineRequests.has(response.request()) &&
+      response.url().startsWith(CDN_ORIGIN) &&
+      response.status() < 400
+    ) {
       offlineNetLog.okResponses.push(response.url());
     }
   });
