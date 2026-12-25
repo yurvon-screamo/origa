@@ -107,18 +107,16 @@ When(
     const remaining = Math.max(budget - retryAfterMs, 1_000);
     await overlay.waitFor({ state: "detached", timeout: remaining });
     const recoveredAfterMs = Date.now() - recoveryWatchStartedAt;
-    test
-      .info()
-      .annotations.push(
-        {
-          type: "recovery",
-          description: `retry announced after ${retryAfterMs} ms`,
-        },
-        {
-          type: "recovery",
-          description: `overlay detached after ${recoveredAfterMs} ms`,
-        },
-      );
+    test.info().annotations.push(
+      {
+        type: "recovery",
+        description: `retry announced after ${retryAfterMs} ms`,
+      },
+      {
+        type: "recovery",
+        description: `overlay detached after ${recoveredAfterMs} ms`,
+      },
+    );
     for (const line of recoveryLog) console.warn(`[recovery-log] ${line}`);
     console.warn(
       `[recovery] retry announced after ${retryAfterMs} ms, detached after ${recoveredAfterMs} ms`,
