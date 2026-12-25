@@ -340,6 +340,15 @@ auth = "none"
 feature = "auth"
 
 [[scenarios]]
+id = "login-oauth-error"
+title = "Экран входа с длинным текстом ошибки входа"
+route = "/login"
+locale = "ru-RU"
+preset = "fresh"
+auth = "none"
+feature = "auth"
+
+[[scenarios]]
 id = "onboarding-import-progress"
 title = "Онбординг: прогресс импорта корпуса"
 route = "/onboarding"
@@ -455,6 +464,17 @@ route = "/login"
 source = "Login"
 scenario = "login"
 screens = ["login"]
+viewports = ["desktop", "mobile"]
+status = "covered"
+feature = "auth"
+
+[[states]]
+id = "variation:login-oauth-error"
+kind = "variation"
+route = "/login"
+source = "oauth-error"
+scenario = "login-oauth-error"
+screens = ["login-oauth-error"]
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "auth"

@@ -1131,6 +1131,12 @@ button .kbd-hint {
   border-left: 4px solid var(--fg-black);
 }
 
+/* The text column must shrink in the flex row, or an unbreakable token
+   (a raw plugin error) pushes the message past the border (uwuwu#3081). */
+.alert > div:last-child {
+  min-width: 0;
+}
+
 .progress-track {
   height: 8px;
   border: 1px solid var(--border-dark);
@@ -3730,6 +3736,8 @@ rt {
   letter-spacing: 0.05em;
   color: var(--fg-muted);
   margin-top: 4px;
+  /* Wrap an unbreakable token; ordinary words stay whole. */
+  overflow-wrap: anywhere;
 }
 
 /* Toast */

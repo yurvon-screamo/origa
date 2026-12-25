@@ -417,6 +417,14 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     "preset": "fresh",
     "auth": "none"
   },
+  "login-oauth-error": {
+    "id": "login-oauth-error",
+    "title": "Экран входа с длинным текстом ошибки входа",
+    "route": "/login",
+    "locale": "ru-RU",
+    "preset": "fresh",
+    "auth": "none"
+  },
   "onboarding-import-progress": {
     "id": "onboarding-import-progress",
     "title": "Онбординг: прогресс импорта корпуса",
@@ -541,6 +549,21 @@ export const inventory: CoverageRow[] = [
     "scenario": "login",
     "screens": [
       "login"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered"
+  },
+  {
+    "id": "variation:login-oauth-error",
+    "kind": "variation",
+    "route": "/login",
+    "source": "oauth-error",
+    "scenario": "login-oauth-error",
+    "screens": [
+      "login-oauth-error"
     ],
     "viewports": [
       "desktop",
@@ -1862,6 +1885,23 @@ export const states: InventoryState[] = [
     "scenario": "login",
     "screens": [
       "login"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered",
+    "feature": "auth",
+    "published": []
+  },
+  {
+    "id": "variation:login-oauth-error",
+    "kind": "variation",
+    "route": "/login",
+    "source": "oauth-error",
+    "scenario": "login-oauth-error",
+    "screens": [
+      "login-oauth-error"
     ],
     "viewports": [
       "desktop",
@@ -3640,6 +3680,7 @@ export const scenarioFeatures: Record<string, string> = {
   "lesson-yesno-result": "lesson",
   "lists-empty": "words",
   "login": "auth",
+  "login-oauth-error": "auth",
   "onboarding-import-progress": "onboarding",
   "onboarding-steps": "onboarding",
   "phrase-dash-run": "phrases",
