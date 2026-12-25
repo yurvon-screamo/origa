@@ -30,7 +30,7 @@ runs:
       env:
         CDN_BASE: ${{ inputs.cdn-base-url }}
         CACHE_KEY: ${{ inputs.cache-key }}
-      RUNNER_TEMP: ${{ runner.temp }}
+        # RUNNER_TEMP is a default variable of the runner.
       run: |
           set -euo pipefail
           if [ -n "$CACHE_KEY" ]; then
