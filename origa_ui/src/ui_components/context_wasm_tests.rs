@@ -2,13 +2,14 @@
 //! `CardActionBar`, `CollapsibleDescription`, `DeleteConfirmModal`,
 //! `Dropdown`, `NativeLanguageToggle`, `legal_links`, `SelectedCount`,
 //! `UpdateDrawer`, `Toast`/`ToastContainer`, `TranslatorText`,
-//! `ConnectivityBanner`, `OfflineBundleCard`, `Sidebar`, `BottomTabBar`.
+//! `ConnectivityBanner`, `OfflineBundleCard`, `RecoveryBanner`,
+//! `Sidebar`, `BottomTabBar`.
 
 #![cfg(all(target_arch = "wasm32", test))]
 
 use leptos::prelude::*;
 use leptos::task::tick;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_test::*;
@@ -19,8 +20,9 @@ use crate::test_support::{
 };
 use crate::ui_components::{
     BottomTabBar, CardActionBar, CollapsibleDescription, ConfirmModal, ConnectivityBanner,
-    DeleteConfirmModal, Dropdown, DropdownItem, NativeLanguageToggle, SelectedCount, Sidebar,
-    Toast, ToastContainer, ToastData, ToastType, TranslatorText, UpdateDrawer,
+    DeleteConfirmModal, Dropdown, DropdownItem, NativeLanguageToggle, RecoveryBanner,
+    SelectedCount, Sidebar, Toast, ToastContainer, ToastData, ToastType, TranslatorText,
+    UpdateDrawer,
 };
 
 wasm_bindgen_test_configure!(run_in_browser);
@@ -1050,6 +1052,149 @@ async fn connectivity_banner_visible_when_offline() {
     assert!(
         banner.is_ok_and(|b| b.is_some()),
         "offline store must show the banner"
+    );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// RecoveryBanner (uwuwu#3080)
+// ═══════════════════════════════════════════════════════════════════════
+
+fn mount_recovery_banner(
+    wrapper: &web_sys::Element,
+    tune: impl FnOnce(&crate::store::AuthStore) + 'static,
+) {
+    mount_with_stores(wrapper, move |auth, _connectivity| {
+        provide_context(crate::repository::HybridUserRepository::new());
+        provide_context(crate::store::offline_bundle_store::OfflineBundleStore::new());
+        tune(auth);
+        view! { <RecoveryBanner on_retry=Callback::new(|_| {}) /> }.into_any()
+    });
+}
+
+#[wasm_bindgen_test]
+async fn recovery_banner_hidden_without_a_pending_plan() {
+    let wrapper = create_wrapper();
+    mount_recovery_banner(&wrapper, |_auth| {});
+
+    tick().await;
+
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"recovery-banner\"]")
+            .unwrap()
+            .is_none(),
+        "a clean start shows no banner"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn recovery_banner_visible_while_the_plan_is_pending() {
+    let wrapper = create_wrapper();
+    mount_recovery_banner(&wrapper, |auth| {
+        auth.recovery_pending.set(true);
+        for flag in [
+            auth.is_vocabulary_loaded,
+            auth.is_kanji_loaded,
+            auth.is_grammar_loaded,
+            auth.is_radicals_loaded,
+            auth.is_phrases_loaded,
+            auth.is_pitch_audio_loaded,
+            auth.is_furigana_loaded,
+            auth.is_jlpt_content_loaded,
+        ] {
+            flag.set(true);
+        }
+    });
+
+    tick().await;
+
+    let banner = wrapper.query_selector("[data-testid=\"recovery-banner\"]");
+    assert!(
+        banner.is_ok_and(|b| b.is_some()),
+        "a pending plan shows the banner"
+    );
+    let retry = wrapper.query_selector("[data-testid=\"recovery-banner-retry\"]");
+    assert!(
+        retry.is_ok_and(|b| b.is_some()),
+        "the banner carries its Retry button"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn recovery_banner_appears_when_the_plan_becomes_pending() {
+    let wrapper = create_wrapper();
+    // The store is taken inside the mount (the context needs an owner) and
+    // driven from the test afterwards, like a boot that concludes late.
+    let store = Rc::new(RefCell::new(None::<crate::store::AuthStore>));
+    let store_in_mount = store.clone();
+    mount_recovery_banner(&wrapper, move |auth| {
+        *store_in_mount.borrow_mut() = Some(auth.clone());
+        for flag in [
+            auth.is_vocabulary_loaded,
+            auth.is_kanji_loaded,
+            auth.is_grammar_loaded,
+            auth.is_radicals_loaded,
+            auth.is_phrases_loaded,
+            auth.is_pitch_audio_loaded,
+            auth.is_furigana_loaded,
+            auth.is_jlpt_content_loaded,
+        ] {
+            flag.set(true);
+        }
+    });
+    let auth = store
+        .borrow()
+        .clone()
+        .expect("the mount captured the store");
+
+    tick().await;
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"recovery-banner\"]")
+            .unwrap()
+            .is_none(),
+        "no plan yet: no banner"
+    );
+
+    // The failed boot concludes after the mount: the plan becomes pending.
+    auth.recovery_pending.set(true);
+    tick().await;
+
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"recovery-banner\"]")
+            .unwrap()
+            .is_some(),
+        "a plan that becomes pending after the mount shows the banner"
+    );
+    // The retry resets a readiness flag: the overlay replaces the banner.
+    auth.is_vocabulary_loaded.set(false);
+    tick().await;
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"recovery-banner\"]")
+            .unwrap()
+            .is_none(),
+        "a readiness flag dropped after the mount hides the banner"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn recovery_banner_hidden_while_a_retry_shows_the_overlay() {
+    let wrapper = create_wrapper();
+    mount_recovery_banner(&wrapper, |auth| {
+        auth.recovery_pending.set(true);
+        // A retry reset the readiness flags: the loading overlay is up.
+    });
+
+    tick().await;
+
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"recovery-banner\"]")
+            .unwrap()
+            .is_none(),
+        "the overlay of a retry in flight replaces the banner"
     );
 }
 

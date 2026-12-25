@@ -461,6 +461,13 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     "locale": "ru-RU",
     "preset": "onboarded"
   },
+  "recovery-banner": {
+    "id": "recovery-banner",
+    "title": "Плашка незагрузившихся словарей",
+    "route": "/words",
+    "locale": "ru-RU",
+    "preset": "with-word"
+  },
   "sets": {
     "id": "sets",
     "title": "Сеты: фильтры и предпросмотр импорта",
@@ -1066,6 +1073,21 @@ export const inventory: CoverageRow[] = [
     "scenario": "token-popup",
     "screens": [
       "token-popup-report"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered"
+  },
+  {
+    "id": "variation:recovery-banner",
+    "kind": "variation",
+    "route": "/words",
+    "source": "RecoveryBanner",
+    "scenario": "recovery-banner",
+    "screens": [
+      "recovery-banner-waiting"
     ],
     "viewports": [
       "desktop",
@@ -2463,6 +2485,23 @@ export const states: InventoryState[] = [
     "published": []
   },
   {
+    "id": "variation:recovery-banner",
+    "kind": "variation",
+    "route": "/words",
+    "source": "RecoveryBanner",
+    "scenario": "recovery-banner",
+    "screens": [
+      "recovery-banner-waiting"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered",
+    "feature": "words",
+    "published": []
+  },
+  {
     "id": "variation:token-popup-add",
     "kind": "variation",
     "route": "/words/:word",
@@ -3646,6 +3685,7 @@ export const scenarioFeatures: Record<string, string> = {
   "onboarding-steps": "onboarding",
   "phrase-dash-run": "phrases",
   "profile": "profile",
+  "recovery-banner": "words",
   "sets": "sets",
   "token-popup": "capture",
   "token-popup-add": "capture",

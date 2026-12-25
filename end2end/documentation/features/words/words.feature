@@ -22,6 +22,11 @@
     Допустим пользователь открыл экран /words
     Тогда пользователь видит: words-add-input, words-add-preview, words-add-anki, words-add-image, words-add-audio (размеры: desktop, mobile).
 
+  @variation-recovery-banner
+  Сценарий: Плашка незагрузившихся словарей
+    Допустим пользователь открыл экран /words
+    Тогда пользователь видит: recovery-banner-waiting (размеры: desktop, mobile).
+
   @variation-token-popup-add
   Сценарий: Поповер токена: кнопка «+ В колоду»
     Допустим пользователь открыл экран /words/:word

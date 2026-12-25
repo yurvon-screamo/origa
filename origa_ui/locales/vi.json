@@ -743,6 +743,10 @@
       "body": "Không tải được dữ liệu học và thiết bị này chưa lưu gì. Hãy kiểm tra kết nối và thử lại.",
       "retry": "Thử lại"
     },
+    "recovery_banner": {
+      "text": "Không tải được từ điển",
+      "retry": "Thử lại"
+    },
     "selected_count": "Đã chọn: {}",
     "selected_count_with_label": "Đã chọn: {} {}",
     "seconds_short": "~{} giây",
