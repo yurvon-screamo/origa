@@ -1243,7 +1243,6 @@ jobs:
             - name: Download CDN data
               uses: ./.github/actions/download-cdn
               with:
-                  cache-key: cdn-data-v15-${{ hashFiles('end2end/cdn-manifest.txt') }}
                   cdn-base-url: ${{ vars.ORIGA_CDN_BASE_URL }}
 
             - name: Upload CDN artifact
@@ -2096,7 +2095,8 @@ jobs:
                     - words
                     - grammar-kanji
                     - profile-sync
-                    - onboarding-lesson
+                    - lesson-counter
+                    - onboarding-feedback
                     - onboarding-telemetry
                     - stress
         env:
@@ -2259,9 +2259,18 @@ jobs:
                       npx playwright test --project=bdd \
                         --grep "features/(profile|sync|auth|oauth_deep_link_routing)\.feature\.spec\.js"
                       ;;
-                    onboarding-lesson)
+                    # The former single `onboarding-lesson` leg carried
+                    # 1435 s of scenario time and was the critical path of
+                    # every PR (18.4 min at workers=2). Split by measured
+                    # scenario seconds (CI blob report, run 51737958513),
+                    # not by topic: 729 s here, 707 s in onboarding-feedback.
+                    lesson-counter)
                       npx playwright test --project=bdd \
-                        --grep "features/(onboarding|onboarding_scoring|lesson|lesson_empty_state|phrases_onboarding|feedback|feedback_translation|counter|counter_page|insets|kbd_hints)\.feature\.spec\.js"
+                        --grep "features/(lesson|lesson_empty_state|counter_page|kbd_hints|insets|feedback_translation)\.feature\.spec\.js"
+                      ;;
+                    onboarding-feedback)
+                      npx playwright test --project=bdd \
+                        --grep "features/(onboarding|onboarding_scoring|phrases_onboarding|feedback|counter)\.feature\.spec\.js"
                       ;;
                     onboarding-telemetry)
                       # Funnel scenario on the analytics dist (downloaded
@@ -2566,6 +2575,16 @@ jobs:
                   file: ./origa_ui/Dockerfile
                   push: false
                   cache-from: type=registry,ref=ghcr.io/yurvon-screamo/origa:ui-buildcache
+                  # The compile cache of the expensive cargo layers: the
+                  # image reads the keys through BuildKit secrets
+                  # (origa_ui/Dockerfile, sccache-env.sh). The registry
+                  # cache above only preserves layers whose inputs did not
+                  # change, and every UI pull request changes them.
+                  # Dependabot cannot read repo secrets: both mount empty
+                  # and the build stays on the disk-only cache.
+                  secrets: |
+                      sccache_key_id=${{ secrets.SCCACHE_S3_ACCESS_KEY_ID }}
+                      sccache_secret=${{ secrets.SCCACHE_S3_SECRET_KEY }}
                   build-args: |
                       ORIGA_CDN_BASE_URL=https://${{ vars.ORIGA_CDN_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}
                       ORIGA_CDN_REGION=${{ vars.ORIGA_CDN_REGION }}

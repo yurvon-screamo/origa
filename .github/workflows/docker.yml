@@ -99,6 +99,12 @@ jobs:
                   cache-to: type=registry,ref=ghcr.io/yurvon-screamo/origa:${{ matrix.image }}-buildcache,mode=max
                   provenance: false
                   no-cache: true
+                  # Same compile cache as ci.yml docker-build-ui (secrets
+                  # consumed by origa_ui/Dockerfile; ignored by the landing
+                  # image, which declares no secret mounts).
+                  secrets: |
+                      sccache_key_id=${{ secrets.SCCACHE_S3_ACCESS_KEY_ID }}
+                      sccache_secret=${{ secrets.SCCACHE_S3_SECRET_KEY }}
                   build-args: ${{ matrix.build_args }}
 
     deploy-to-railway:
