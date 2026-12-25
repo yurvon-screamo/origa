@@ -54,7 +54,10 @@ export async function clearVocabularyCache(page: Page): Promise<void> {
 /** Holds every word-dictionary request that starts within `seconds`
  * without an answer, so the app's idle watchdog fails the load. Once
  * the window closes the route lets the recovery retry through. */
-export async function stallVocabulary(page: Page, seconds: number): Promise<void> {
+export async function stallVocabulary(
+  page: Page,
+  seconds: number,
+): Promise<void> {
   const stalledUntil = Date.now() + seconds * 1000;
   for (const pattern of STALL_PATTERNS) {
     await page.context().route(pattern, async (route) => {

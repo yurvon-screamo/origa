@@ -1,18 +1,22 @@
 import { expect, type Page } from "@playwright/test";
 import { Given, When, Then, test } from "../fixtures";
 import { WordsPage } from "../../pages";
-import { clearVocabularyCache, stallVocabulary } from "../../helpers/vocabulary_stall.ts";
+import {
+  clearVocabularyCache,
+  stallVocabulary,
+} from "../../helpers/vocabulary_stall.ts";
 
 /** App log lines that tell the story of the recovery; they land in the
  * test annotations, so a red run names the stage that stalled. */
 const RETRY_LINE = /Retrying the failed dictionaries/;
-const RECOVERY_LOG = /recovery|Retrying the failed|Failed to load|warmed up|warmup failed/i;
+const RECOVERY_LOG =
+  /recovery|Retrying the failed|Failed to load|warmed up|warmup failed/i;
 const recoveryLog: string[] = [];
 /** Armed once the first boot is over, before the steps that inspect the
  * open app: a warm tree retries within seconds. The app's own log line
  * names the retry — the loading overlay alone cannot (a deck sync shows
  * the same overlay for a few milliseconds). */
-const watch: { announced:  Promise<unknown> | null } = { announced: null };
+const watch: { announced: Promise<unknown> | null } = { announced: null };
 let recoveryWatchStartedAt = 0;
 
 function recordRecoveryLog(page: Page): void {
@@ -103,10 +107,18 @@ When(
     const remaining = Math.max(budget - retryAfterMs, 1_000);
     await overlay.waitFor({ state: "detached", timeout: remaining });
     const recoveredAfterMs = Date.now() - recoveryWatchStartedAt;
-    test.info().annotations.push(
-      { type: "recovery", description: `retry announced after ${retryAfterMs} ms` },
-      { type: "recovery", description: `overlay detached after ${recoveredAfterMs} ms` },
-    );
+    test
+      .info()
+      .annotations.push(
+        {
+          type: "recovery",
+          description: `retry announced after ${retryAfterMs} ms`,
+        },
+        {
+          type: "recovery",
+          description: `overlay detached after ${recoveredAfterMs} ms`,
+        },
+      );
     for (const line of recoveryLog) console.warn(`[recovery-log] ${line}`);
     console.warn(
       `[recovery] retry announced after ${retryAfterMs} ms, detached after ${recoveredAfterMs} ms`,
@@ -122,7 +134,9 @@ When(
 );
 
 Then("карточка слова показывает перевод", async ({ page }) => {
-  const translations = firstWordCard(page).getByTestId("words-card-translations");
+  const translations = firstWordCard(page).getByTestId(
+    "words-card-translations",
+  );
   await expect(translations).not.toHaveText("?");
   await expect(translations).not.toHaveText("");
 });

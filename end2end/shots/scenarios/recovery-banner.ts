@@ -1,6 +1,9 @@
 import { descriptors } from "../inventory.generated.ts";
 import type { ShotScenario } from "../scenario.ts";
-import { clearVocabularyCache, stallVocabulary } from "../../helpers/vocabulary_stall.ts";
+import {
+  clearVocabularyCache,
+  stallVocabulary,
+} from "../../helpers/vocabulary_stall.ts";
 import { gotoWordsWithCard } from "../words-route.ts";
 import { waitForFontsReady } from "../../helpers/wait.ts";
 
@@ -29,7 +32,10 @@ export const recoveryBannerScenario: ShotScenario = {
     // The third retry loads the dictionary and clears the banner.
     await banner.waitFor({ state: "hidden", timeout: 150_000 });
     await banner.waitFor({ state: "visible", timeout: 150_000 });
-    await page.getByTestId("words-card-item").first().waitFor({ state: "visible" });
+    await page
+      .getByTestId("words-card-item")
+      .first()
+      .waitFor({ state: "visible" });
     await waitForFontsReady(page);
     await sink.shot("recovery-banner-waiting", { marker: "recovery-banner" });
   },
