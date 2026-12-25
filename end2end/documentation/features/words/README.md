@@ -6,6 +6,7 @@
 - Слово с примерами (экран /words/:word) — detail-full, detail-viewport; размеры: desktop, mobile.
 - Экран «Слова»: сетка карточек (экран /words) — grid-full, grid-viewport; размеры: desktop, mobile.
 - Мастер добавления слов: ввод и превью (экран /words) — words-add-input, words-add-preview, words-add-anki, words-add-image, words-add-audio; размеры: desktop, mobile.
+- Плашка незагрузившихся словарей (экран /words) — recovery-banner-waiting; размеры: desktop, mobile.
 - Поповер токена: кнопка «+ В колоду» (экран /words/:word) — token-popup-add-hidden, token-popup-add-visible, token-popup-add-after; размеры: desktop.
 - Пустое состояние списка слов (экран /words) — words-empty; размеры: desktop, mobile.
 
@@ -31,6 +32,7 @@
 | page-word-detail | /words/:word | covered |
 | variation-words-grid | /words | covered |
 | variation-words-add-wizard | /words | covered |
+| variation-recovery-banner | /words | covered |
 | variation-token-popup-add | /words/:word | covered |
 | variation-words-filters-inbox | /words | excluded |
 | surface-lists-empty | /words | covered |
