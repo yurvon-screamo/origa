@@ -1067,7 +1067,7 @@ fn mount_recovery_banner(
         provide_context(crate::repository::HybridUserRepository::new());
         provide_context(crate::store::offline_bundle_store::OfflineBundleStore::new());
         tune(auth);
-        view! { <RecoveryBanner /> }.into_any()
+        view! { <RecoveryBanner on_retry=Callback::new(|_| {}) /> }.into_any()
     });
 }
 

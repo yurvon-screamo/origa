@@ -798,6 +798,9 @@ pub fn AppRoutes() -> impl IntoView {
 
     let auth_store = use_context::<AuthStore>().expect("AuthStore not provided");
     let repository = auth_store.repository().clone();
+    let connectivity = use_context::<ConnectivityStore>().expect("ConnectivityStore not provided");
+    let offline_bundle =
+        use_context::<OfflineBundleStore>().expect("OfflineBundleStore not provided");
     let current_user: RwSignal<Option<User>> = RwSignal::new(None);
     let location = use_location();
 
@@ -846,7 +849,14 @@ pub fn AppRoutes() -> impl IntoView {
             <Sidebar current_user test_id="sidebar" />
         </Show>
         <main class=main_class data-testid="app-main">
-            <RecoveryBanner />
+            <RecoveryBanner on_retry=Callback::new(move |_| {
+                retry_load(
+                    auth_store.clone(),
+                    repository.clone(),
+                    connectivity.clone(),
+                    offline_bundle.clone(),
+                )
+            }) />
             <Routes fallback=|| view! { <Login/> }>
                 <Route path=path!("/") view=|| view! { <ProtectedRoute><Home/></ProtectedRoute> } />
                 <Route path=path!("login") view=Login />

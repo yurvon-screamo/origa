@@ -49,9 +49,6 @@ fn effective_tokenizer_state() -> u8 {
     test_state_override().unwrap_or_else(|| TOKENIZER_STATE.load(Ordering::Acquire))
 }
 
-/// Whether the dictionary counts as ready. A forced test state is
-/// authoritative — in particular a forced LOADING/FAILED reads as not
-/// ready even when the `OnceLock` segmenter is already warmed.
 /// Whether no tokenizer warmup attempt is in flight: the dictionary is
 /// installed, or the last attempt failed. The deferred startup recovery
 /// (uwuwu#3080) waits on this so its retry never overlaps the
@@ -64,6 +61,9 @@ pub fn tokenizer_warmup_settled() -> bool {
     ) || (test_state_override().is_none() && is_dictionary_loaded())
 }
 
+/// Whether the dictionary counts as ready. A forced test state is
+/// authoritative — in particular a forced LOADING/FAILED reads as not
+/// ready even when the `OnceLock` segmenter is already warmed.
 fn tokenizer_ready() -> bool {
     effective_tokenizer_state() == TOKENIZER_READY
         || (test_state_override().is_none() && is_dictionary_loaded())

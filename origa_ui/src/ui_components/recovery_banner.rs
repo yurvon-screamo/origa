@@ -1,14 +1,11 @@
 //! The banner of a partial startup failure (uwuwu#3080): some
 //! dictionaries are missing and a deferred recovery is scheduled or
 //! exhausted. Rendered in the routes shell once per app; hidden while a
-//! retry shows the loading overlay or the load-error screen is up.
+//! retry shows the loading overlay or the load-error screen is up. The
+//! retry action is a prop: this module does not depend on the routes.
 
 use crate::i18n::{t, use_i18n};
-use crate::repository::HybridUserRepository;
-use crate::routes::retry_load;
 use crate::store::auth_store::AuthStore;
-use crate::store::connectivity::ConnectivityStore;
-use crate::store::offline_bundle_store::OfflineBundleStore;
 use leptos::prelude::*;
 
 use super::{Button, ButtonSize};
@@ -25,14 +22,9 @@ fn recovery_banner_visible(
 }
 
 #[component]
-pub fn RecoveryBanner() -> impl IntoView {
+pub fn RecoveryBanner(#[prop(into)] on_retry: Callback<()>) -> impl IntoView {
     let i18n = use_i18n();
     let auth_store = use_context::<AuthStore>().expect("AuthStore not provided");
-    let repository =
-        use_context::<HybridUserRepository>().expect("repository context not provided");
-    let connectivity = use_context::<ConnectivityStore>().expect("ConnectivityStore not provided");
-    let offline_bundle =
-        use_context::<OfflineBundleStore>().expect("OfflineBundleStore not provided");
 
     // Every input is tracked: the banner follows each flag on its own.
     let visible = {
@@ -46,11 +38,6 @@ pub fn RecoveryBanner() -> impl IntoView {
         })
     };
 
-    // The retry closure owns its stores: `Show` keeps it behind `Fn`.
-    let auth_store_for_retry = auth_store.clone();
-    let repository_for_retry = repository.clone();
-    let connectivity_for_retry = connectivity.clone();
-    let offline_bundle_for_retry = offline_bundle.clone();
     view! {
         <Show when=move || visible.get()>
             <div
@@ -63,20 +50,7 @@ pub fn RecoveryBanner() -> impl IntoView {
                 <Button
                     size=ButtonSize::Small
                     test_id="recovery-banner-retry"
-                    on_click=Callback::new({
-                        let auth_store = auth_store_for_retry.clone();
-                        let repository = repository_for_retry.clone();
-                        let connectivity = connectivity_for_retry.clone();
-                        let offline_bundle = offline_bundle_for_retry.clone();
-                        move |_| {
-                            retry_load(
-                                auth_store.clone(),
-                                repository.clone(),
-                                connectivity.clone(),
-                                offline_bundle.clone(),
-                            )
-                        }
-                    })
+                    on_click=Callback::new(move |_| on_retry.run(()))
                 >
                     {t!(i18n, ui.recovery_banner.retry)}
                 </Button>
