@@ -373,6 +373,14 @@ preset = "onboarded"
 feature = "profile"
 
 [[scenarios]]
+id = "recovery-banner"
+title = "Плашка незагрузившихся словарей"
+route = "/words"
+locale = "ru-RU"
+preset = "with-word"
+feature = "words"
+
+[[scenarios]]
 id = "sets"
 title = "Сеты: фильтры и предпросмотр импорта"
 route = "/sets"
@@ -804,6 +812,17 @@ screens = ["token-popup-report"]
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "phrases"
+
+[[states]]
+id = "variation:recovery-banner"
+kind = "variation"
+route = "/words"
+source = "RecoveryBanner"
+scenario = "recovery-banner"
+screens = ["recovery-banner-waiting"]
+viewports = ["desktop", "mobile"]
+status = "covered"
+feature = "words"
 
 [[states]]
 id = "variation:token-popup-add"

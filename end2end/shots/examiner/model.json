@@ -356,6 +356,9 @@
     "token-popup:token-popup-report": {
       "questions": ["tofu-glyphs", "broken-state"]
     },
+    "recovery-banner:recovery-banner-waiting": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
     "token-popup-add:token-popup-add-hidden": {
       "questions": ["tofu-glyphs", "broken-state"]
     },

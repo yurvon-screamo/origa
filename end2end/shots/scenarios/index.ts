@@ -43,6 +43,7 @@ import { onboardingImportProgressScenario } from "./onboarding-import-progress.t
 import { onboardingStepsScenario } from "./onboarding-steps.ts";
 import { phraseDashRunScenario } from "./phrase-dash-run.ts";
 import { profileScenario } from "./profile.ts";
+import { recoveryBannerScenario } from "./recovery-banner.ts";
 import { setsScenario } from "./sets.ts";
 import { tokenPopupScenario } from "./token-popup.ts";
 import { tokenPopupAddScenario } from "./token-popup-add.ts";
@@ -70,6 +71,7 @@ export const implementations: Record<string, ShotScenario> = {
   [homeJlptDetailsScenario.id]: homeJlptDetailsScenario,
   [feedbackFormScenario.id]: feedbackFormScenario,
   [tokenPopupScenario.id]: tokenPopupScenario,
+  [recoveryBannerScenario.id]: recoveryBannerScenario,
   [tokenPopupAddScenario.id]: tokenPopupAddScenario,
   [jftCardScenario.id]: jftCardScenario,
   [lessonAcquaintanceGrammarScenario.id]: lessonAcquaintanceGrammarScenario,
