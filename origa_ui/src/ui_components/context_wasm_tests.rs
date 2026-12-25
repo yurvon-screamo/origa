@@ -9,7 +9,7 @@
 
 use leptos::prelude::*;
 use leptos::task::tick;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_test::*;
@@ -1123,7 +1123,12 @@ async fn recovery_banner_visible_while_the_plan_is_pending() {
 #[wasm_bindgen_test]
 async fn recovery_banner_appears_when_the_plan_becomes_pending() {
     let wrapper = create_wrapper();
-    mount_recovery_banner(&wrapper, |auth| {
+    // The store is taken inside the mount (the context needs an owner) and
+    // driven from the test afterwards, like a boot that concludes late.
+    let store = Rc::new(RefCell::new(None::<crate::store::AuthStore>));
+    let store_in_mount = store.clone();
+    mount_recovery_banner(&wrapper, move |auth| {
+        *store_in_mount.borrow_mut() = Some(auth.clone());
         for flag in [
             auth.is_vocabulary_loaded,
             auth.is_kanji_loaded,
@@ -1137,6 +1142,10 @@ async fn recovery_banner_appears_when_the_plan_becomes_pending() {
             flag.set(true);
         }
     });
+    let auth = store
+        .borrow()
+        .clone()
+        .expect("the mount captured the store");
 
     tick().await;
     assert!(
@@ -1148,7 +1157,6 @@ async fn recovery_banner_appears_when_the_plan_becomes_pending() {
     );
 
     // The failed boot concludes after the mount: the plan becomes pending.
-    let auth = use_context::<crate::store::AuthStore>().expect("AuthStore provided");
     auth.recovery_pending.set(true);
     tick().await;
 
