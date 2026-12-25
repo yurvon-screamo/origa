@@ -87,6 +87,12 @@ pub struct AuthStore {
     /// late error must not override a retry in flight.
     pub load_generation: RwSignal<u64>,
 
+    /// Partial startup failure (uwuwu#3080): at least one critical
+    /// dictionary is missing and the deferred recovery is scheduled or
+    /// exhausted. Shows the recovery banner; cleared by a run that loads
+    /// everything.
+    pub recovery_pending: RwSignal<bool>,
+
     /// Logout in progress (prevents race conditions)
     is_logging_out: RwSignal<bool>,
 
@@ -119,6 +125,7 @@ impl AuthStore {
             is_data_loading_started: RwSignal::new(false),
             load_failure: RwSignal::new(false),
             load_generation: RwSignal::new(0),
+            recovery_pending: RwSignal::new(false),
             is_logging_out: RwSignal::new(false),
             is_deleting_account: RwSignal::new(false),
         }
@@ -530,6 +537,7 @@ impl AuthStore {
         // reset, a logout after an offline failure would re-render the
         // error screen over a freshly (and successfully) loaded app.
         self.load_failure.set(false);
+        self.recovery_pending.set(false);
         self.load_generation.update(|generation| *generation += 1);
     }
 

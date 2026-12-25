@@ -18,6 +18,9 @@ pub mod phrase_data_loader;
 pub mod phrase_loader;
 pub mod pitch_audio_loader;
 pub mod precache_loader;
+// The browser-only recovery task; on the host build only its tests exist.
+#[cfg(any(target_arch = "wasm32", test))]
+pub mod recovery;
 pub mod startup_user_writers;
 pub mod well_known_set_loader;
 #[cfg(target_arch = "wasm32")]

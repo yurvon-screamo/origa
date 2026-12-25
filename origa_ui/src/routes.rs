@@ -1,3 +1,4 @@
+use crate::i18n::t;
 use crate::loaders::{
     data_loader::{load_counters, load_grammar, load_kanji, load_radicals, load_vocabulary},
     example_loader::load_examples,
@@ -20,7 +21,8 @@ use crate::store::auth_store::AuthStore;
 use crate::store::connectivity::ConnectivityStore;
 use crate::store::offline_bundle_store::OfflineBundleStore;
 use crate::ui_components::{
-    BottomTabBar, LoadingOverlay, Sidebar, bottom_nav_visible_for, is_nav_hidden_path,
+    BottomTabBar, Button, ButtonSize, LoadingOverlay, Sidebar, bottom_nav_visible_for,
+    is_nav_hidden_path,
 };
 use crate::utils::now_ms;
 use futures::Future;
@@ -99,6 +101,40 @@ pub const CRITICAL_RESOURCES: [CriticalResource; 5] = [
 /// open with the loaded subset.
 pub fn load_failure_verdict(critical_results: &[Result<(), OrigaError>; 5]) -> bool {
     critical_results.iter().all(Result::is_err)
+}
+
+/// Pure recovery plan for a PARTIAL critical failure: pauses in seconds
+/// before each deferred restart of the pipeline. Empty when nothing
+/// failed, and when everything failed — the load-error screen then has
+/// its own Retry button (uwuwu#3080).
+pub fn recovery_plan(critical_failed: &[bool; 5]) -> Vec<u64> {
+    let any_failed = critical_failed.iter().any(|failed| *failed);
+    let all_failed = critical_failed.iter().all(|failed| *failed);
+    if any_failed && !all_failed {
+        vec![5, 15, 30, 60]
+    } else {
+        Vec::new()
+    }
+}
+
+/// How one startup pipeline run concluded. `PartialFailure` carries the
+/// recovery plan of the still missing critical dictionaries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PipelineOutcome {
+    Complete,
+    PartialFailure(Vec<u64>),
+    FullFailure,
+}
+
+/// Whether the recovery banner is on screen: a pending plan, the app
+/// itself open (no loading overlay of a retry in flight) and no
+/// load-error screen (it carries its own Retry button).
+pub fn recovery_banner_visible(
+    recovery_pending: bool,
+    all_data_loaded: bool,
+    load_failure: bool,
+) -> bool {
+    recovery_pending && all_data_loaded && !load_failure
 }
 
 /// Pure retry plan: readiness flags of resources whose DOMAIN slot
@@ -209,215 +245,278 @@ pub fn start_dictionary_loading(
     connectivity: ConnectivityStore,
     offline_store: OfflineBundleStore,
 ) {
+    // Only the current generation may conclude the run — a stale run
+    // resolving after a Retry must stay silent (ADR-053), and may not
+    // schedule a recovery either.
+    let generation = auth_store.load_generation.get_untracked();
     spawn_local(async move {
-        // Only the current generation may set terminal signals — a
-        // stale run resolving after a Retry must stay silent (ADR-053).
-        let generation = auth_store.load_generation.get_untracked();
-
-        run_manifest_phase(&connectivity).await;
-
-        // Phase B: staged loading to minimize peak WASM linear memory.
-        //
-        // The iOS WKWebView process has a ~1.5 GB jetsam limit. Loading all
-        // resources simultaneously via futures::join! caused ~27 concurrent
-        // HTTP requests and ~144 MB of response bodies in the JS heap at once,
-        // plus dictionary deflate-decompression and JSON parsing
-        // — pushing peak memory past the limit and killing the process with an
-        // OOM jetsam kill (not a Rust panic the hook can catch).
-        //
-        // Stages are ordered heaviest-first so the most memory-intensive work
-        // happens while the JS heap is relatively empty. After each loader
-        // returns, its raw bytes are consumed into static OnceLock structures
-        // and the intermediate Vec/String buffers are dropped.
-        //
-        // Sizes (CDN, compressed):
-        //   Stage 1 — vocab+phrases+furigana+pitch: ~91 MB text
-        //   Stage 2 — kanji+grammar+radicals: ~4 MB text
-        //
-        // The tokenizer dictionary (SudachiDict, ~344 MB raw) is NOT part of
-        // the overlay anymore (#521): renders answer from the precompute
-        // store, and content-creation paths gate on
-        // `ensure_tokenizer_loaded`. It still loads in the background after
-        // the light phases — after them, so its inflate never overlaps the
-        // heavy stage above (iOS jetsam budget).
-
-        // Stage 1: medium resources in parallel. Each readiness flag flips
-        // as ITS loader finishes — the overlay counter no longer waits for
-        // the whole stage before moving past "1 из 8".
-        let (vocab_r, phrases_r, furigana_r, pitch_r) = futures::join!(
-            tracked(
-                "vocabulary",
-                auth_store.is_vocabulary_loaded,
-                FailureSeverity::Error,
-                load_vocabulary,
-            ),
-            tracked(
-                "phrases",
-                auth_store.is_phrases_loaded,
-                FailureSeverity::Error,
-                load_phrases,
-            ),
-            tracked(
-                "furigana",
-                auth_store.is_furigana_loaded,
-                FailureSeverity::Warn,
-                load_furigana_dict,
-            ),
-            tracked(
-                "pitch audio",
-                auth_store.is_pitch_audio_loaded,
-                FailureSeverity::Warn,
-                load_pitch_audio,
-            ),
-        );
-        // Failures are logged and flags flipped inside `tracked`; the
-        // critical results feed the failure verdict below, the
-        // best-effort ones are consumed here.
-        let _ = (furigana_r, pitch_r);
-
-        // Stage 2: light resources in parallel.
-        let (kanji_r, grammar_r, radicals_r, counters_r) = futures::join!(
-            tracked(
-                "kanji",
-                auth_store.is_kanji_loaded,
-                FailureSeverity::Error,
-                || load_with_retry(load_kanji, 1),
-            ),
-            tracked(
-                "grammar",
-                auth_store.is_grammar_loaded,
-                FailureSeverity::Error,
-                load_grammar,
-            ),
-            tracked(
-                "radicals",
-                auth_store.is_radicals_loaded,
-                FailureSeverity::Error,
-                || load_with_retry(load_radicals, 1),
-            ),
-            // Счётные суффиксы — Warn: сбой загрузки не роняет критический
-            // вердикт, приложение работает без counter-карт (issue #415).
-            tracked(
-                "counters",
-                auth_store.is_counters_loaded,
-                FailureSeverity::Warn,
-                || load_with_retry(load_counters, 1),
-            ),
-        );
-        // Счётчики не входят в критический вердикт (см. FailureSeverity::Warn).
-        let _ = counters_r;
-
-        // Full critical failure verdict (ADR-053): every critical
-        // resource down and nothing cached to fall back on → the load
-        // error screen. A partial failure keeps the app open with what
-        // loaded. Only the current generation may conclude the run.
-        let critical_results = [vocab_r, phrases_r, kanji_r, grammar_r, radicals_r];
-        if load_failure_verdict(&critical_results) {
-            if auth_store.load_generation.get_untracked() == generation {
-                // Offline start with nothing cached lands here too — the
-                // screen is correct UX, the Sentry event is not an incident
-                // (uwuwu#1454 network invariant).
-                crate::tracing_console::report_network_failure(
-                    "All critical resources failed — rendering the load error screen",
-                );
-                auth_store.load_failure.set(true);
-                return;
-            }
-            return;
-        }
-
-        // All startup writers of the user record run in sequence here;
-        // see `loaders::startup_user_writers` for the invariant.
-        crate::loaders::startup_user_writers::run_before_content(&repository).await;
-
-        // Background tokenizer warmup (#521): the dictionary left the
-        // overlay, but content-creation flows (add word, set imports)
-        // still need it — so the warmup starts HERE, in parallel with the
-        // light phases below, and is typically ready by the time the
-        // overlay lifts. Memory-wise this stays inside the iOS jetsam
-        // budget: the heavy stage-1 barrier above has completed and
-        // dropped its buffers; the remaining phases are light. Failures
-        // are non-fatal — creation paths retry on demand via
-        // `ensure_tokenizer_loaded`.
-        spawn_local({
-            let auth_store = auth_store.clone();
-            async move {
-                let warmup_started = now_ms();
-                match crate::loaders::dictionary::ensure_tokenizer_loaded().await {
-                    Ok(()) => {
-                        tracing::info!(
-                            "📖 Tokenizer dictionary warmed up in the background ({:.2}s)",
-                            (now_ms() - warmup_started) / 1000.0
-                        );
-                    },
-                    Err(e) => tracing::warn!("Background tokenizer warmup failed: {e}"),
-                }
-                auth_store.is_dictionary_loaded.set(true);
-            }
-        });
-
-        // Phase C: jlpt_content (depends on kanji + grammar). The loader
-        // already reported its failures with the network invariant (parse
-        // failures: one aggregated unconditional `error!` per process;
-        // fetch failures: one aggregated severity-routed event per
-        // attempt) — this line stays a debug breadcrumb, not a second
-        // event on the same root.
-        if let Err(e) = load_with_retry(load_jlpt_content, 1).await {
-            tracing::debug!("Failed to load jlpt_content: {e}");
-        }
-
-        // Phase D: post-load data seeding (BEFORE signaling completion).
-        // Стартовая миграция компаньонов кандзи удалена: guard от
-        // removed-слов живёт в
-        // KnowledgeSet::create_companion_vocab_cards, досоздание компаньонов
-        // выполняют пайплайны добавления кандзи (онбординг/sets/ручное).
-        crate::loaders::startup_user_writers::run_seeder(&repository).await;
-
-        // Phase D-2: examples index (the word page degrades to an empty
-        // state when it is missing). The loader severity-routes the fetch
-        // failure itself (uwuwu#1454: the index gates the whole examples
-        // family — an online 404/broken deploy would otherwise kill
-        // examples for the session with no event); this line stays a
-        // debug breadcrumb, not a second report on the same root.
-        if let Err(e) = load_examples().await {
-            tracing::debug!("Failed to load examples index: {e}");
-        }
-
-        // Phase E: auto per-card pre-cache (background, only when online)
-        if connectivity.is_online.get_untracked() {
-            if let Some(user) = auth_store.user.get_untracked() {
-                // Validate cache if marked as complete
-                let cache_state = offline_store.card_cache_state.get_untracked();
-                if cache_state == crate::store::offline_bundle_store::CardCacheState::Complete {
-                    const CARD_CACHE_MARKER_KEY: &str = "/__origa_card_cache_complete__";
-                    let is_cache_valid =
-                        crate::repository::cdn_provider::is_cached(CARD_CACHE_MARKER_KEY).await;
-                    if !is_cache_valid {
-                        tracing::warn!("Card cache marker not found, resetting to Idle");
-                        offline_store.set_card_cache_state(
-                            crate::store::offline_bundle_store::CardCacheState::Idle,
-                        );
-                    }
-                }
-
-                let cards: Vec<origa::domain::StudyCard> = user
-                    .knowledge_set()
-                    .study_cards()
-                    .values()
-                    .cloned()
-                    .collect();
-
-                if !cards.is_empty() {
-                    crate::loaders::card_precache_loader::start_card_precache(cards, offline_store);
-                }
-            }
-        }
-
-        // Signal completion only after all migrations finish
-        if auth_store.load_generation.get_untracked() == generation {
-            auth_store.is_jlpt_content_loaded.set(true);
+        let outcome =
+            run_startup_pipeline(&auth_store, &repository, &connectivity, &offline_store).await;
+        // The deferred recovery lives in the browser build only; the host
+        // build has nobody to hand the outcome to.
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = (outcome, generation);
+        #[cfg(target_arch = "wasm32")]
+        if let PipelineOutcome::PartialFailure(plan) = outcome
+            && auth_store.load_generation.get_untracked() == generation
+        {
+            crate::loaders::recovery::spawn_recovery_task(
+                auth_store,
+                repository,
+                connectivity,
+                offline_store,
+                plan,
+                generation,
+            );
         }
     });
+}
+
+/// One startup pipeline run, stages A to E.
+pub(crate) async fn run_startup_pipeline(
+    auth_store: &AuthStore,
+    repository: &HybridUserRepository,
+    connectivity: &ConnectivityStore,
+    offline_store: &OfflineBundleStore,
+) -> PipelineOutcome {
+    // Only the current generation may set terminal signals — a
+    // stale run resolving after a Retry must stay silent (ADR-053).
+    let generation = auth_store.load_generation.get_untracked();
+
+    run_manifest_phase(connectivity).await;
+
+    // Phase B: staged loading to minimize peak WASM linear memory.
+    //
+    // The iOS WKWebView process has a ~1.5 GB jetsam limit. Loading all
+    // resources simultaneously via futures::join! caused ~27 concurrent
+    // HTTP requests and ~144 MB of response bodies in the JS heap at once,
+    // plus dictionary deflate-decompression and JSON parsing
+    // — pushing peak memory past the limit and killing the process with an
+    // OOM jetsam kill (not a Rust panic the hook can catch).
+    //
+    // Stages are ordered heaviest-first so the most memory-intensive work
+    // happens while the JS heap is relatively empty. After each loader
+    // returns, its raw bytes are consumed into static OnceLock structures
+    // and the intermediate Vec/String buffers are dropped.
+    //
+    // Sizes (CDN, compressed):
+    //   Stage 1 — vocab+phrases+furigana+pitch: ~91 MB text
+    //   Stage 2 — kanji+grammar+radicals: ~4 MB text
+    //
+    // The tokenizer dictionary (SudachiDict, ~344 MB raw) is NOT part of
+    // the overlay anymore (#521): renders answer from the precompute
+    // store, and content-creation paths gate on
+    // `ensure_tokenizer_loaded`. It still loads in the background after
+    // the light phases — after them, so its inflate never overlaps the
+    // heavy stage above (iOS jetsam budget).
+
+    // Stage 1: medium resources in parallel. Each readiness flag flips
+    // as ITS loader finishes — the overlay counter no longer waits for
+    // the whole stage before moving past "1 из 8".
+    let (vocab_r, phrases_r, furigana_r, pitch_r) = futures::join!(
+        tracked(
+            "vocabulary",
+            auth_store.is_vocabulary_loaded,
+            FailureSeverity::Error,
+            load_vocabulary,
+        ),
+        tracked(
+            "phrases",
+            auth_store.is_phrases_loaded,
+            FailureSeverity::Error,
+            load_phrases,
+        ),
+        tracked(
+            "furigana",
+            auth_store.is_furigana_loaded,
+            FailureSeverity::Warn,
+            load_furigana_dict,
+        ),
+        tracked(
+            "pitch audio",
+            auth_store.is_pitch_audio_loaded,
+            FailureSeverity::Warn,
+            load_pitch_audio,
+        ),
+    );
+    // Failures are logged and flags flipped inside `tracked`; the
+    // critical results feed the failure verdict below, the
+    // best-effort ones are consumed here.
+    let _ = (furigana_r, pitch_r);
+
+    // Stage 2: light resources in parallel.
+    let (kanji_r, grammar_r, radicals_r, counters_r) = futures::join!(
+        tracked(
+            "kanji",
+            auth_store.is_kanji_loaded,
+            FailureSeverity::Error,
+            || load_with_retry(load_kanji, 1),
+        ),
+        tracked(
+            "grammar",
+            auth_store.is_grammar_loaded,
+            FailureSeverity::Error,
+            load_grammar,
+        ),
+        tracked(
+            "radicals",
+            auth_store.is_radicals_loaded,
+            FailureSeverity::Error,
+            || load_with_retry(load_radicals, 1),
+        ),
+        // Счётные суффиксы — Warn: сбой загрузки не роняет критический
+        // вердикт, приложение работает без counter-карт (issue #415).
+        tracked(
+            "counters",
+            auth_store.is_counters_loaded,
+            FailureSeverity::Warn,
+            || load_with_retry(load_counters, 1),
+        ),
+    );
+    // Счётчики не входят в критический вердикт (см. FailureSeverity::Warn).
+    let _ = counters_r;
+
+    // Full critical failure verdict (ADR-053): every critical
+    // resource down and nothing cached to fall back on → the load
+    // error screen. A partial failure keeps the app open with what
+    // loaded. Only the current generation may conclude the run.
+    let critical_results = [vocab_r, phrases_r, kanji_r, grammar_r, radicals_r];
+    if load_failure_verdict(&critical_results) {
+        if auth_store.load_generation.get_untracked() == generation {
+            // Offline start with nothing cached lands here too — the
+            // screen is correct UX, the Sentry event is not an incident
+            // (uwuwu#1454 network invariant).
+            crate::tracing_console::report_network_failure(
+                "All critical resources failed — rendering the load error screen",
+            );
+            auth_store.load_failure.set(true);
+            auth_store.recovery_pending.set(false);
+        }
+        return PipelineOutcome::FullFailure;
+    }
+
+    // A partial failure keeps the app open and schedules the deferred
+    // recovery (uwuwu#3080); a successful restart clears the plan.
+    let critical_failed = critical_results
+        .iter()
+        .map(Result::is_err)
+        .collect::<Vec<_>>();
+    let plan = recovery_plan(critical_failed.as_slice().try_into().expect("five results"));
+    if auth_store.load_generation.get_untracked() == generation {
+        auth_store.recovery_pending.set(!plan.is_empty());
+    }
+
+    // All startup writers of the user record run in sequence here;
+    // see `loaders::startup_user_writers` for the invariant.
+    crate::loaders::startup_user_writers::run_before_content(repository).await;
+
+    // Background tokenizer warmup (#521): the dictionary left the
+    // overlay, but content-creation flows (add word, set imports)
+    // still need it — so the warmup starts HERE, in parallel with the
+    // light phases below, and is typically ready by the time the
+    // overlay lifts. Memory-wise this stays inside the iOS jetsam
+    // budget: the heavy stage-1 barrier above has completed and
+    // dropped its buffers; the remaining phases are light. Failures
+    // are non-fatal — creation paths retry on demand via
+    // `ensure_tokenizer_loaded`.
+    spawn_local({
+        let auth_store = auth_store.clone();
+        async move {
+            let warmup_started = now_ms();
+            match crate::loaders::dictionary::ensure_tokenizer_loaded().await {
+                Ok(()) => {
+                    tracing::info!(
+                        "📖 Tokenizer dictionary warmed up in the background ({:.2}s)",
+                        (now_ms() - warmup_started) / 1000.0
+                    );
+                },
+                Err(e) => tracing::warn!("Background tokenizer warmup failed: {e}"),
+            }
+            auth_store.is_dictionary_loaded.set(true);
+        }
+    });
+
+    // Phase C: jlpt_content (depends on kanji + grammar). The loader
+    // already reported its failures with the network invariant (parse
+    // failures: one aggregated unconditional `error!` per process;
+    // fetch failures: one aggregated severity-routed event per
+    // attempt) — this line stays a debug breadcrumb, not a second
+    // event on the same root.
+    if let Err(e) = load_with_retry(load_jlpt_content, 1).await {
+        tracing::debug!("Failed to load jlpt_content: {e}");
+    }
+
+    // Phase D: post-load data seeding (BEFORE signaling completion).
+    // Стартовая миграция компаньонов кандзи удалена: guard от
+    // removed-слов живёт в
+    // KnowledgeSet::create_companion_vocab_cards, досоздание компаньонов
+    // выполняют пайплайны добавления кандзи (онбординг/sets/ручное).
+    crate::loaders::startup_user_writers::run_seeder(repository).await;
+
+    // Phase D-2: examples index (the word page degrades to an empty
+    // state when it is missing). The loader severity-routes the fetch
+    // failure itself (uwuwu#1454: the index gates the whole examples
+    // family — an online 404/broken deploy would otherwise kill
+    // examples for the session with no event); this line stays a
+    // debug breadcrumb, not a second report on the same root.
+    if let Err(e) = load_examples().await {
+        tracing::debug!("Failed to load examples index: {e}");
+    }
+
+    // Phase E: auto per-card pre-cache (background, only when online)
+    if connectivity.is_online.get_untracked() {
+        if let Some(user) = auth_store.user.get_untracked() {
+            // Validate cache if marked as complete
+            let cache_state = offline_store.card_cache_state.get_untracked();
+            if cache_state == crate::store::offline_bundle_store::CardCacheState::Complete {
+                const CARD_CACHE_MARKER_KEY: &str = "/__origa_card_cache_complete__";
+                let is_cache_valid =
+                    crate::repository::cdn_provider::is_cached(CARD_CACHE_MARKER_KEY).await;
+                if !is_cache_valid {
+                    tracing::warn!("Card cache marker not found, resetting to Idle");
+                    offline_store.set_card_cache_state(
+                        crate::store::offline_bundle_store::CardCacheState::Idle,
+                    );
+                }
+            }
+
+            let cards: Vec<origa::domain::StudyCard> = user
+                .knowledge_set()
+                .study_cards()
+                .values()
+                .cloned()
+                .collect();
+
+            if !cards.is_empty() {
+                crate::loaders::card_precache_loader::start_card_precache(
+                    cards,
+                    offline_store.clone(),
+                );
+            }
+        }
+    }
+
+    // Signal completion only after all migrations finish
+    if auth_store.load_generation.get_untracked() == generation {
+        auth_store.is_jlpt_content_loaded.set(true);
+    }
+    if plan.is_empty() {
+        PipelineOutcome::Complete
+    } else {
+        PipelineOutcome::PartialFailure(plan)
+    }
+}
+
+/// Whether each critical dictionary (in `CRITICAL_RESOURCES` order) is
+/// installed in its domain slot.
+fn critical_domain_loaded() -> [bool; 5] {
+    [
+        origa::dictionary::vocabulary::is_vocabulary_loaded(),
+        origa::dictionary::phrase::is_phrases_loaded(),
+        origa::dictionary::kanji::is_kanji_loaded(),
+        origa::dictionary::grammar::is_grammar_loaded(),
+        origa::dictionary::radical::is_radicals_loaded(),
+    ]
 }
 
 /// Resets the readiness flags of resources whose domain slot never
@@ -425,13 +524,7 @@ pub fn start_dictionary_loading(
 /// successful ones early-return on their domain guards. The final
 /// JLPT flag always restarts — the new pipeline sets it again.
 fn reset_failed_readiness(auth_store: &AuthStore) {
-    let domain_loaded = [
-        origa::dictionary::vocabulary::is_vocabulary_loaded(),
-        origa::dictionary::phrase::is_phrases_loaded(),
-        origa::dictionary::kanji::is_kanji_loaded(),
-        origa::dictionary::grammar::is_grammar_loaded(),
-        origa::dictionary::radical::is_radicals_loaded(),
-    ];
+    let domain_loaded = critical_domain_loaded();
     let readiness = [
         auth_store.is_vocabulary_loaded.get_untracked(),
         auth_store.is_phrases_loaded.get_untracked(),
@@ -463,14 +556,96 @@ fn retry_load(
     connectivity: ConnectivityStore,
     offline_store: OfflineBundleStore,
 ) {
+    restart_load(&auth_store);
+    start_dictionary_loading(auth_store, repository, connectivity, offline_store);
+}
+
+/// `retry_load` without the restart: the state a retry installs. Returns
+/// the generation the coming run will carry.
+pub(crate) fn restart_load(auth_store: &AuthStore) -> u64 {
     auth_store.load_failure.set(false);
     auth_store
         .load_generation
         .update(|generation| *generation += 1);
     crate::repository::cdn_provider::clear_cdn_unreachable();
-    reset_failed_readiness(&auth_store);
+    reset_failed_readiness(auth_store);
     auth_store.is_data_loading_started.set(true);
-    start_dictionary_loading(auth_store, repository, connectivity, offline_store);
+    auth_store.load_generation.get_untracked()
+}
+
+/// Partial startup failure (uwuwu#3080): some dictionaries are missing
+/// and a deferred recovery is scheduled or exhausted. Rendered in the
+/// routes shell, once per app; hidden while a retry shows the loading
+/// overlay or the load-error screen is up.
+#[component]
+pub fn RecoveryBanner() -> impl IntoView {
+    let i18n = crate::i18n::use_i18n();
+    let auth_store = use_context::<AuthStore>().expect("AuthStore not provided");
+    let repository =
+        use_context::<HybridUserRepository>().expect("repository context not provided");
+    let connectivity = use_context::<ConnectivityStore>().expect("ConnectivityStore not provided");
+    let offline_bundle =
+        use_context::<OfflineBundleStore>().expect("OfflineBundleStore not provided");
+
+    let visible = {
+        let auth_store = auth_store.clone();
+        let _ = repository.clone();
+        let _ = connectivity.clone();
+        let _ = offline_bundle.clone();
+        Signal::derive(move || {
+            let all_data_loaded = auth_store.is_all_data_loaded().get();
+            recovery_banner_visible(
+                auth_store.recovery_pending.get_untracked(),
+                all_data_loaded,
+                auth_store.load_failure.get_untracked(),
+            )
+        })
+    };
+
+    // The retry closures own their stores: `Show` re-runs its children.
+    let (auth_store, repository, connectivity, offline_bundle) = (
+        auth_store.clone(),
+        repository.clone(),
+        connectivity.clone(),
+        offline_bundle.clone(),
+    );
+    // The retry closure owns its stores: `Show` keeps it behind `Fn`.
+    let auth_store_for_retry = auth_store.clone();
+    let repository_for_retry = repository.clone();
+    let connectivity_for_retry = connectivity.clone();
+    let offline_bundle_for_retry = offline_bundle.clone();
+    view! {
+        <Show when=move || visible.get()>
+            <div
+                class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 pt-2 bg-[var(--warning)] text-[var(--bg-paper)] text-label"
+                role="status"
+                aria-live="polite"
+                data-testid="recovery-banner"
+            >
+                <span>{t!(i18n, ui.recovery_banner.text)}</span>
+                <Button
+                    size=ButtonSize::Small
+                    test_id="recovery-banner-retry"
+                    on_click=Callback::new({
+                        let auth_store = auth_store_for_retry.clone();
+                        let repository = repository_for_retry.clone();
+                        let connectivity = connectivity_for_retry.clone();
+                        let offline_bundle = offline_bundle_for_retry.clone();
+                        move |_| {
+                            retry_load(
+                                auth_store.clone(),
+                                repository.clone(),
+                                connectivity.clone(),
+                                offline_bundle.clone(),
+                            )
+                        }
+                    })
+                >
+                    {t!(i18n, ui.recovery_banner.retry)}
+                </Button>
+            </div>
+        </Show>
+    }
 }
 
 #[component]
@@ -762,6 +937,7 @@ pub fn AppRoutes() -> impl IntoView {
             <Sidebar current_user test_id="sidebar" />
         </Show>
         <main class=main_class data-testid="app-main">
+            <RecoveryBanner />
             <Routes fallback=|| view! { <Login/> }>
                 <Route path=path!("/") view=|| view! { <ProtectedRoute><Home/></ProtectedRoute> } />
                 <Route path=path!("login") view=Login />
@@ -956,6 +1132,39 @@ mod tests {
         assert!(!load_failure_verdict(&all_ok));
     }
 
+    #[test]
+    fn recovery_plan_schedules_recovery_for_partial_critical_failure() {
+        // Arrange: vocabulary, kanji and grammar stalled (the uwuwu#3080
+        // incident), phrases and radicals loaded.
+        let partial = [true, false, true, true, false];
+
+        // Act
+        let plan = recovery_plan(&partial);
+
+        // Assert: deferred retries, shortest pause first.
+        assert_eq!(plan, vec![5, 15, 30, 60]);
+    }
+
+    #[test]
+    fn recovery_plan_is_empty_without_failures_and_on_full_failure() {
+        // Nothing failed: nothing to recover.
+        assert!(recovery_plan(&[false, false, false, false, false]).is_empty());
+        // Everything failed: the load-error screen with its own Retry
+        // is already shown, a background retry would fight it.
+        assert!(recovery_plan(&[true, true, true, true, true]).is_empty());
+    }
+
+    #[test]
+    fn banner_follows_the_pending_plan() {
+        // Pending plan, app open: the banner is on screen.
+        assert!(recovery_banner_visible(true, true, false));
+        // Everything loaded (a retry succeeded): no banner.
+        assert!(!recovery_banner_visible(false, true, false));
+        // A retry in flight: the loading overlay is on screen.
+        assert!(!recovery_banner_visible(true, false, false));
+        // Full failure: the load-error screen carries its own Retry.
+        assert!(!recovery_banner_visible(true, true, true));
+    }
     #[test]
     fn retry_plan_resets_only_failed_readiness_flags() {
         // Domain slots tell success from failure: vocabulary and kanji

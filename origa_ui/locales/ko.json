@@ -743,6 +743,10 @@
       "body": "학습 자료를 내려받지 못했고 이 기기에는 아직 저장된 데이터가 없습니다. 연결을 확인하고 다시 시도하세요.",
       "retry": "다시 시도"
     },
+    "recovery_banner": {
+      "text": "사전을 불러오지 못했습니다",
+      "retry": "다시 시도"
+    },
     "selected_count": "선택됨: {}",
     "selected_count_with_label": "선택됨: {} {}",
     "seconds_short": "약 {}초",
