@@ -23,14 +23,17 @@ if [ -s "$key_id_file" ] && [ -s "$secret_file" ]; then
 	export AWS_RESPONSE_CHECKSUM_CALCULATION=when_required
 	if sccache --show-stats >/dev/null 2>&1; then
 		# Incremental units are not cacheable and poison the bucket for
-		# everyone sharing it; the host sets the same flag.
+		# everyone sharing it; the host sets the same flag. No `exit` or
+		# `return` here: this file is sourced by the build shell, and an
+		# exit would end the RUN step before cargo ever ran (the font
+		# guard at the end of the image was the only thing that noticed).
 		export CARGO_INCREMENTAL=0
 		echo "sccache: S3 backend enabled (bucket ${SCCACHE_BUCKET})"
-		exit 0
+	else
+		unset SCCACHE_BUCKET SCCACHE_ENDPOINT SCCACHE_REGION
+		unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+		echo "sccache: S3 backend did not start — disk cache only"
 	fi
-	unset SCCACHE_BUCKET SCCACHE_ENDPOINT SCCACHE_REGION
-	unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
-	echo "sccache: S3 backend did not start — disk cache only"
 else
 	echo "sccache: no S3 credentials mounted — disk cache only"
 fi
