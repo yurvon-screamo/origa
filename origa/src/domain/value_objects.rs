@@ -363,8 +363,10 @@ impl DailyLoad {
 }
 
 /// How many new anchored phrases one new vocabulary card is worth. Kept next
-/// to the budget derivation so the relationship is discoverable.
-pub(crate) const PHRASES_PER_NEW_CARD: usize = 2;
+/// to the budget derivation so the relationship is discoverable. Phrases are
+/// a variety mechanism, not study units, so the per-lesson allowance tracks
+/// the daily pace one to one (uwuwu#3141, ADR-040).
+pub(crate) const PHRASES_PER_NEW_CARD: usize = 1;
 
 /// Derived lesson-building limits for one user ([DailyLoad]).
 ///
@@ -398,9 +400,9 @@ impl DailyBudget {
     }
 
     /// Test convenience: the budget a [`DailyLoad`] with `cards` new cards
-    /// per day would yield (phrase cap = cards × 2). Matches the historical
-    /// first-lesson-of-the-day allowance for tests written before the
-    /// per-lesson cap.
+    /// per day would yield (phrase cap = cards × PHRASES_PER_NEW_CARD).
+    /// Matches the historical first-lesson-of-the-day allowance for tests
+    /// written before the per-lesson cap.
     #[cfg(test)]
     pub fn with_daily_cards(cards: usize) -> Self {
         Self::new(cards, cards * PHRASES_PER_NEW_CARD)
@@ -892,13 +894,13 @@ mod tests_daily_load {
     }
 
     #[rstest]
-    #[case::minimal(DailyLoad::Minimal, 7, 14)]
-    #[case::light(DailyLoad::Light, 14, 28)]
-    #[case::medium(DailyLoad::Medium, 21, 42)]
-    #[case::hard(DailyLoad::Hard, 28, 56)]
-    #[case::heavy(DailyLoad::Heavy, 35, 70)]
-    #[case::maximum(DailyLoad::Maximum, 42, 84)]
-    fn daily_budget_from_load_phrases_double_new_cards(
+    #[case::minimal(DailyLoad::Minimal, 7, 7)]
+    #[case::light(DailyLoad::Light, 14, 14)]
+    #[case::medium(DailyLoad::Medium, 21, 21)]
+    #[case::hard(DailyLoad::Hard, 28, 28)]
+    #[case::heavy(DailyLoad::Heavy, 35, 35)]
+    #[case::maximum(DailyLoad::Maximum, 42, 42)]
+    fn daily_budget_from_load_phrases_match_new_cards(
         #[case] load: DailyLoad,
         #[case] expected_cards: usize,
         #[case] expected_phrases: usize,
@@ -908,7 +910,7 @@ mod tests_daily_load {
         assert_eq!(
             budget.new_phrases_per_lesson(),
             expected_phrases,
-            "per-lesson phrase cap must equal the former first-lesson daily allowance"
+            "per-lesson phrase cap equals the daily new-card pace (PHRASES_PER_NEW_CARD=1, uwuwu#3141)"
         );
     }
 }

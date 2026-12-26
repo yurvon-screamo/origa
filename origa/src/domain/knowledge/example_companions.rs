@@ -20,10 +20,12 @@ use super::lesson::{LessonCard, LessonCardView, LessonData};
 use super::{Card, KnowledgeSet};
 use crate::dictionary::example::get_word_example_refs;
 
-/// Cap per lesson — parity with `MAX_COMPANION_CARDS_PER_LESSON`
-/// (kanji companions). Also the single lever against lesson bloat in
-/// ghost-heavy decks (ghost words are high-difficulty by definition).
-pub(crate) const MAX_EXAMPLE_COMPANIONS_PER_LESSON: usize = 15;
+/// Cap per lesson. Example premieres are a variety mechanism attached to
+/// studied words, not standalone study units: the cap keeps them a slice
+/// of the lesson instead of a second lesson of their own (uwuwu#3141).
+/// Also the single lever against lesson bloat in ghost-heavy decks
+/// (ghost words are high-difficulty by definition).
+pub(crate) const MAX_EXAMPLE_COMPANIONS_PER_LESSON: usize = 5;
 
 /// How many OTHER core cards may sit between the word and its example.
 const MAX_EXAMPLE_GAP: usize = 3;
@@ -132,7 +134,8 @@ pub(crate) fn mix_due_example_cards(
     now: chrono::DateTime<chrono::Utc>,
     rng: &mut impl rand::Rng,
 ) -> LessonData {
-    const MAX_DUE_EXAMPLES_PER_LESSON: usize = 5;
+    // Same variety-not-study rationale as the premiere cap above.
+    const MAX_DUE_EXAMPLES_PER_LESSON: usize = 3;
 
     let LessonData {
         mut cards,
@@ -391,12 +394,11 @@ mod tests {
             .iter()
             .filter(|(_, c)| matches!(c.view(), LessonCardView::Example { .. }))
             .count();
-        assert_eq!(companions, MAX_EXAMPLE_COMPANIONS_PER_LESSON);
-        assert_eq!(
-            out.core_count,
-            20 + MAX_EXAMPLE_COMPANIONS_PER_LESSON,
-            "core_count grows by exactly the inserted companions"
-        );
+        // Literal on purpose: the cap is the main lever of the lesson
+        // composition (uwuwu#3141), so a regression to a larger value must
+        // turn this pin red instead of tracking the constant.
+        assert_eq!(companions, 5, "premiere cap is 5 per lesson");
+        assert_eq!(out.core_count, 25, "20 core slots + 5 companions");
     }
 }
 

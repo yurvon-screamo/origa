@@ -1051,8 +1051,8 @@ fn phrase_new_cards_limited() {
     // shared first token of every fixture phrase. Therefore `phrase_tail_eligible`
     // rejects all of them (every phrase leans on the unknown "test" token), the
     // tail stays empty, and only the interleaved fallback-to-known path yields
-    // phrases — two of them, capped by the budget. That is why both phrases
-    // land in the core and `tail_phrases == 0` here.
+    // a phrase — one of them, capped by the budget. That is why the phrase
+    // lands in the core and `tail_phrases == 0` here.
     let mut knowledge_set = KnowledgeSet::new();
     for word in ["hello", "bye", "morning", "thanks"] {
         let study = knowledge_set.create_card(create_vocab_card(word)).unwrap();
@@ -1069,7 +1069,7 @@ fn phrase_new_cards_limited() {
             .unwrap();
     }
 
-    // DailyBudget::with_daily_cards(1) -> per-lesson phrase cap = 1 * 2.
+    // DailyBudget::with_daily_cards(1) -> per-lesson phrase cap = 1 * 1.
     // Four phrases are available, so the cap must be the binding constraint.
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(1),
@@ -1084,12 +1084,12 @@ fn phrase_new_cards_limited() {
     let total_phrases = core_phrases + tail_phrases;
 
     assert_eq!(
-        total_phrases, 2,
-        "New phrase cards must be capped at new_phrases_per_lesson (1 × 2), got {total_phrases}"
+        total_phrases, 1,
+        "New phrase cards must be capped at new_phrases_per_lesson (1 × 1), got {total_phrases}"
     );
     assert_eq!(
-        core_phrases, 2,
-        "Both budget-bound phrases land in the interleaved core section, got {core_phrases}"
+        core_phrases, 1,
+        "The budget-bound phrase lands in the interleaved core section, got {core_phrases}"
     );
 }
 
