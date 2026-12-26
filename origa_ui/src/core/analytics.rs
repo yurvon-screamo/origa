@@ -281,9 +281,12 @@ const ENQUEUE_JS: &str = r#"
     if (!window.__umami_enqueue) {
         window.__umami_pending = [];
         // The identify still waiting for the tracker (null once sent or
-        // reset). It survives the expiry of its own queue entry: the next
-        // event puts it back ahead of itself, so a slow tracker load never
-        // leaves the session anonymous for good.
+        // reset). Identify entries are exempt from the per-entry expiry
+        // below: expiring one would leave the session anonymous for good,
+        // because nothing re-sends it. A later event re-queues a waiting
+        // identify ahead of itself with a fresh timestamp, and a tick that
+        // finds the tracker ready puts a waiting identify back at the head
+        // of the drained queue.
         window.__umami_identify = null;
         window.__umami_identified = false;
         window.__umami_enqueue = function (kind, name, data) {
@@ -299,7 +302,10 @@ const ENQUEUE_JS: &str = r#"
                 window.__umami_identify = entry;
             } else {
                 var waiting = window.__umami_identify;
-                if (waiting && pending.indexOf(waiting) === -1) pending.push(waiting);
+                if (waiting && pending.indexOf(waiting) === -1) {
+                    waiting.enqueuedAt = Date.now();
+                    pending.push(waiting);
+                }
                 pending.push(entry);
             }
             if (window.__umami_flush_timer) return;
@@ -319,7 +325,7 @@ const ENQUEUE_JS: &str = r#"
                 var current = window.__umami_pending;
                 for (var i = 0; i < current.length; i++) {
                     var entry = current[i];
-                    if (now - entry.enqueuedAt > {max_age_ms}) {
+                    if (entry.kind !== 'identify' && now - entry.enqueuedAt > {max_age_ms}) {
                         dropped++;
                     } else {
                         kept.push(entry);
@@ -335,12 +341,17 @@ const ENQUEUE_JS: &str = r#"
                 var umami = window.umami;
                 var canTrack = umami && typeof umami.track === 'function';
                 // An identify waiting for a tracker without `identify`
-                // holds the queue only until its own entry expires.
+                // holds the queue until the tracker can take it.
                 var canIdentify = umami &&
                     (!window.__umami_identify || typeof umami.identify === 'function');
                 if (canTrack && canIdentify) {
                     clearInterval(window.__umami_flush_timer);
                     window.__umami_flush_timer = null;
+                    var waiting = window.__umami_identify;
+                    if (waiting && window.__umami_pending.indexOf(waiting) === -1) {
+                        waiting.enqueuedAt = Date.now();
+                        window.__umami_pending.unshift(waiting);
+                    }
                     var queue = window.__umami_pending.splice(0);
                     for (var j = 0; j < queue.length; j++) {
                         try {

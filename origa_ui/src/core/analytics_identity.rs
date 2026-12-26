@@ -58,25 +58,39 @@ pub(crate) fn track_user_event(name: &str, locale: &str, jlpt: Option<JapaneseLe
     analytics::track_event(name, &props);
 }
 
-/// One app-level effect (mounted in `App`): a user appearing or their level
-/// changing calls [`identify_user`]; the user leaving after a sent identify
-/// reloads the document, because the tracker cannot forget a Distinct ID.
-/// The session is already cleared at that point, so the reload lands on
-/// `/login` through the route guard.
+/// One app-level effect (mounted in `App`): a user appearing, their level
+/// changing or the interface language changing calls [`identify_user`]
+/// with the tracked locale, so session data never goes stale against the
+/// events. A repeated signal write carrying the same (id, level, locale)
+/// triple (the session refresh right after login) does not re-send. The
+/// user leaving after a sent identify reloads the document, because the
+/// tracker cannot forget a Distinct ID; the session is already cleared
+/// at that point, so the reload lands on `/login` through the route guard.
 pub(crate) fn install_identity_effect(auth_store: AuthStore, i18n: I18nContext<Locale>) {
+    let last_sent = StoredValue::new(None::<(String, String, String)>);
     Effect::new(move |_| {
+        let locale = locale_code(&i18n.get_locale());
         let identified = auth_store.user.with(|user| {
             user.as_ref()
                 .map(|user| (user.id(), user.current_japanese_level()))
         });
         match identified {
-            Some(_) => {
+            Some((_, level)) => {
                 let Some(user) = auth_store.user.get_untracked() else {
                     return;
                 };
-                identify_user(&user, locale_code(&i18n.get_locale_untracked()));
+                let sent = (
+                    user.id().to_string(),
+                    level.code().to_string(),
+                    locale.to_string(),
+                );
+                if last_sent.get_value() != Some(sent.clone()) {
+                    identify_user(&user, locale);
+                    last_sent.set_value(Some(sent));
+                }
             },
             None => {
+                last_sent.set_value(None);
                 if analytics::reset_identity() {
                     if let Err(error) = crate::core::tauri::reload_current_webview() {
                         tracing::warn!("analytics: reload after logout failed: {error}");

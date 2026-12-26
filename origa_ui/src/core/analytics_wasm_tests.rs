@@ -617,10 +617,14 @@ async fn identify_queues_and_flushes_before_later_events() {
     reset_umami_global(&window);
 }
 
-/// A dropped identify (tracker absent past the bound) is put back ahead of
-/// the next event instead of leaving the session anonymous.
+/// An identify aged past the event expiry bound is NOT dropped: identify
+/// entries are exempt from expiry, because nothing re-sends them — an
+/// expired identify would leave the session anonymous for good. When the
+/// tracker finally appears the aged identify is delivered, ahead of the
+/// event queued after it (uwuwu#3140 review round 2: pins delivery in the
+/// spy tracker, not only the queue shape).
 #[wasm_bindgen_test]
-async fn expired_identify_is_requeued_ahead_of_the_next_event() {
+async fn aged_identify_is_delivered_before_later_events() {
     let window = web_sys::window().expect("window in browser test");
     reset_umami_global(&window);
 
@@ -631,7 +635,7 @@ async fn expired_identify_is_requeued_ahead_of_the_next_event() {
             .dyn_into()
             .expect("array")
     };
-    // Age the identify past the bound and let one tick drop it.
+    // Age the identify past the bound and let ticks run.
     let stale = queue(&window).get(0);
     js_sys::Reflect::set(
         &stale,
@@ -640,18 +644,22 @@ async fn expired_identify_is_requeued_ahead_of_the_next_event() {
     )
     .expect("age");
     sleep_ms(&window, 500).await;
-    assert_eq!(queue(&window).length(), 0, "the stale identify dropped");
+    assert_eq!(
+        queue(&window).length(),
+        1,
+        "the aged identify survives the expiry ticks"
+    );
 
     track_event("late_event", &[]);
-    let pending = queue(&window);
-    assert_eq!(pending.length(), 2, "identify re-queued with the event");
-    assert_eq!(
-        js_sys::Reflect::get(&pending.get(0), &wasm_bindgen::JsValue::from_str("name"))
-            .expect("name")
-            .as_string()
-            .expect("string"),
-        USER_ID
-    );
+    install_spy(&window, true);
+    let deadline = js_sys::Date::now() + 2_000.0;
+    while call_count() < 2 {
+        assert!(js_sys::Date::now() < deadline, "queue did not flush");
+        sleep_ms(&window, 20).await;
+    }
+    assert_eq!(call(0, "method"), "identify", "identify delivered first");
+    assert_eq!(call(0, "key"), USER_ID);
+    assert_eq!(call(1, "key"), "late_event", "event follows the identify");
 
     reset_umami_global(&window);
 }
