@@ -541,6 +541,11 @@ pub(crate) fn log_corpus_skip(label: &str) {
 /// Clears the Umami test globals so a queue pin starts from a clean
 /// pending queue (the tracker itself is never installed by these pins).
 pub(crate) fn reset_umami_globals(window: &web_sys::Window) {
+    // A flusher left running by a previous test keeps its interval and
+    // would drain the next test's queue.
+    js_sys::Function::new_no_args("clearInterval(window.__umami_flush_timer);")
+        .call0(window.as_ref())
+        .expect("clear the flusher timer");
     for global in [
         "umami",
         "__umami_test_calls",
@@ -548,6 +553,8 @@ pub(crate) fn reset_umami_globals(window: &web_sys::Window) {
         "__umami_enqueue",
         "__umami_flush_timer",
         "__umami_flush_tries",
+        "__umami_identify",
+        "__umami_identified",
     ] {
         let _ = js_sys::Reflect::delete_property(window, &wasm_bindgen::JsValue::from_str(global));
     }

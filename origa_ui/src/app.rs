@@ -3,8 +3,10 @@ use leptos::task::spawn_local;
 use leptos_router::hooks::use_navigate;
 use tracing::{debug, error, trace};
 
-use crate::core::updater;
+use crate::core::analytics_identity;
+use crate::core::{analytics, updater};
 use crate::feedback::FeedbackContext;
+use crate::i18n::locale_code;
 use crate::i18n::{native_language_to_locale, use_i18n};
 use crate::pages::login::oauth_listeners::{check_url_oauth_callback, setup_oauth_listener};
 use crate::pages::shared::ListUiStore;
@@ -80,6 +82,38 @@ pub fn App() -> impl IntoView {
     // gesture so lesson-card audio (auto-played from a gesture-less Effect)
     // is not blocked. See hooks::audio_unlock.
     crate::hooks::audio_unlock::install_audio_unlock();
+
+    // Identified analytics (uwuwu#3140): a user appearing or their level
+    // changing calls `umami.identify` with the opaque account id. The
+    // tracker cannot forget a Distinct ID, so a logout after a sent identify
+    // reloads the document; the session is already cleared here, so the
+    // reload lands on /login through the route guard.
+    let i18n_for_identity = i18n;
+    let auth_store_for_identity = auth_store.clone();
+    Effect::new(move |_| {
+        let identity = auth_store_for_identity.user.with(|user| {
+            user.as_ref()
+                .map(|user| (user.id(), user.current_japanese_level()))
+        });
+        match identity {
+            Some((_, _)) => {
+                let Some(user) = auth_store_for_identity.user.get_untracked() else {
+                    return;
+                };
+                analytics_identity::identify_user(
+                    &user,
+                    locale_code(&i18n_for_identity.get_locale_untracked()),
+                );
+            },
+            None => {
+                if analytics::reset_identity() {
+                    if let Err(error) = crate::core::tauri::reload_current_webview() {
+                        tracing::warn!("analytics: reload after logout failed: {error}");
+                    }
+                }
+            },
+        }
+    });
 
     let update_info = RwSignal::new(None::<updater::UpdateInfo>);
     let download_progress = RwSignal::new(None::<f32>);

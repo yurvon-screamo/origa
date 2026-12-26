@@ -69,13 +69,28 @@ export interface UmamiCapturedEvent {
   /** Event data property, when the tracker attached one. */
   locale?: string;
   device?: string;
+  /** `platform` event property (uwuwu#3140). */
+  platform?: string;
+  /** `jlpt` event property; absent where the level is not known yet. */
+  jlpt?: string;
   /** Node-side arrival stamp (ms since epoch) taken in the route handler. */
+  arrivedAt: number;
+}
+
+/** One `identify` beacon captured from a `POST /api/send` (uwuwu#3140). */
+export interface UmamiCapturedIdentify {
+  /** Distinct id the tracker was given (the opaque account id). */
+  id: string;
+  /** Session data object sent alongside the id. */
+  data: Record<string, unknown>;
   arrivedAt: number;
 }
 
 /** Read handle for events captured by {@link collectUmamiEvents}. */
 export interface UmamiEventCollector {
   events: UmamiCapturedEvent[];
+  /** Identify beacons in arrival order; kept apart from `events`. */
+  identifies: UmamiCapturedIdentify[];
   /**
    * Event-driven wait (#2594 S0): resolves from the route handler the
    * moment the named beacon is intercepted — already-arrived events
@@ -113,6 +128,7 @@ export async function collectUmamiEvents(
   const waiters = new Set<UmamiWaiter>();
   const collector: UmamiEventCollector = {
     events: [],
+    identifies: [],
     flusherWarns: [],
     failedRequests: [],
     waitForEvent(name, options) {
@@ -146,13 +162,30 @@ export async function collectUmamiEvents(
       if (body) {
         try {
           const parsed = JSON.parse(body) as {
-            payload?: { name?: string; data?: Record<string, unknown> };
+            type?: string;
+            payload?: {
+              name?: string;
+              id?: unknown;
+              data?: Record<string, unknown>;
+            };
           };
-          if (parsed.payload?.name) {
+          if (parsed.type === "identify") {
+            const { id, data } = parsed.payload ?? {};
+            if (typeof id === "string") {
+              collector.identifies.push({
+                id,
+                data: data ?? {},
+                arrivedAt: Date.now(),
+              });
+            }
+          } else if (parsed.payload?.name) {
+            const data = parsed.payload.data ?? {};
             record({
               name: parsed.payload.name,
-              locale: parsed.payload.data?.locale as string | undefined,
-              device: parsed.payload.data?.device as string | undefined,
+              locale: data.locale as string | undefined,
+              device: data.device as string | undefined,
+              platform: data.platform as string | undefined,
+              jlpt: data.jlpt as string | undefined,
               arrivedAt: Date.now(),
             });
           }

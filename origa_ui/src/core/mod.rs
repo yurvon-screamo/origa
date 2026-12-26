@@ -1,4 +1,5 @@
 pub mod analytics;
+pub mod analytics_identity;
 #[cfg(all(target_arch = "wasm32", test))]
 mod analytics_wasm_tests;
 pub mod capabilities;
