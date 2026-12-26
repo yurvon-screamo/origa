@@ -995,7 +995,7 @@ fn new_phrases_respect_anchored_plus_tail_combined_ceiling() {
 
     let budget = DailyBudget::with_daily_cards(1);
     let allowance = budget.new_phrases_per_lesson();
-    assert_eq!(allowance, 2, "fixture sanity: PHRASES_PER_NEW_CARD=2");
+    assert_eq!(allowance, 1, "fixture sanity: PHRASES_PER_NEW_CARD=1");
 
     let lesson = ks.cards_to_lesson_with_policy(
         budget,
@@ -1055,11 +1055,12 @@ fn new_anchored_phrase_count(ks: &KnowledgeSet, lesson: &LessonData) -> usize {
 }
 
 /// The per-lesson allowance preserves the historical first-lesson
-/// ceiling: with a sufficient pool the FIRST lesson of the day may
-/// interleave `daily × 2` new anchored phrases (parity with the former
-/// daily budget's unspent first-lesson value).
+/// ceiling shape: with a sufficient pool the FIRST lesson of the day may
+/// interleave up to the full per-lesson allowance of new anchored
+/// phrases (`daily × PHRASES_PER_NEW_CARD`, parity with the former daily
+/// budget's unspent first-lesson value).
 #[test]
-fn first_lesson_new_anchored_phrases_reach_daily_double_bound() {
+fn first_lesson_new_anchored_phrases_reach_allowance_bound() {
     ensure_test_phrase_index();
 
     let mut ks = KnowledgeSet::new();
@@ -1088,8 +1089,8 @@ fn first_lesson_new_anchored_phrases_reach_daily_double_bound() {
 
     let new_anchored = new_anchored_phrase_count(&ks, &lesson);
     assert_eq!(
-        new_anchored, 4,
-        "first lesson must reach the daily×2 allowance bound (2 words × 2 phrases)"
+        new_anchored, 2,
+        "first lesson must reach the allowance bound (2 words × 1 phrase, allowance 2)"
     );
 }
 
@@ -1138,8 +1139,8 @@ fn second_lesson_same_day_receives_fresh_phrase_allowance() {
 
     let new_anchored_1 = new_anchored_phrase_count(&ks, &lesson1);
     assert_eq!(
-        new_anchored_1, 2,
-        "lesson 1 must consume the full allowance (daily×2 = 2)"
+        new_anchored_1, 1,
+        "lesson 1 must consume the full allowance (daily×1 = 1)"
     );
 
     let lesson1_new_phrase_slots: Vec<Ulid> = lesson1
@@ -1161,13 +1162,13 @@ fn second_lesson_same_day_receives_fresh_phrase_allowance() {
         .expect("rate phrase");
     }
 
-    // Fixture sanity: the studied counter equals the FULL historical
-    // daily budget (daily×2 = 2), so the former per-day implementation
+    // Fixture sanity: the studied counter equals the FULL per-lesson
+    // allowance (daily×1 = 1), so the former per-day implementation
     // would grant the second lesson an allowance of exactly zero.
     assert_eq!(
         ks.phrase_cards_studied_today(),
-        2,
-        "fixture sanity: historical daily phrase budget fully spent"
+        1,
+        "fixture sanity: per-lesson phrase allowance fully spent"
     );
 
     let lesson2 = ks.cards_to_lesson_with_policy(
@@ -1196,10 +1197,10 @@ fn second_lesson_same_day_receives_fresh_phrase_allowance() {
 
     let new_anchored_2 = new_anchored_phrase_count(&ks, &lesson2);
     // Deterministic fixture: 3 due-known anchors × 1 phrase each, no
-    // per-word contention, allowance 2 — the second lesson must consume
+    // per-word contention, allowance 1 — the second lesson must consume
     // the FULL allowance, not merely "some" phrases.
     assert_eq!(
-        new_anchored_2, 2,
+        new_anchored_2, 1,
         "second lesson of the day must receive the full per-lesson \
              allowance (the former daily budget would leave none)"
     );
@@ -1644,7 +1645,7 @@ fn new_no_anchor_phrase_appears_when_anchored_exhausts_budget() {
     };
 
     // Budget is deliberately tiny: two anchored NEW phrases (one per anchor
-    // word, INTERLEAVED_PHRASES_PER_WORD=2) drain it to zero before the
+    // word, INTERLEAVED_PHRASES_PER_WORD=1) drain it to zero before the
     // no-anchor pass runs.
     let mut budget = 2;
     let result = add_phrases(
@@ -2874,10 +2875,6 @@ fn same_seed_keeps_the_phrase_hand_whatever_the_insertion_order() {
                 phrase_view(&second, id),
                 "seed {seed}: view of {id}"
             );
-            assert!(
-                phrase_slot(&first, id).is_some(),
-                "seed {seed}: fixture sanity — the anchored phrase {id} is in the hand"
-            );
             if matches!(
                 phrase_view(&first, id),
                 Some(LessonCardView::PhraseListen { .. })
@@ -2885,6 +2882,16 @@ fn same_seed_keeps_the_phrase_hand_whatever_the_insertion_order() {
                 listened = true;
             }
         }
+        // Per-word cap is 1 (uwuwu#3141): exactly one of the two anchored
+        // phrases is dealt, whichever the index order puts first.
+        assert_eq!(
+            phrase_ids
+                .iter()
+                .filter(|id| phrase_slot(&first, **id).is_some())
+                .count(),
+            1,
+            "seed {seed}: fixture sanity — the per-word cap keeps one anchored phrase"
+        );
     }
     // The compared view is a real one: with the details in place the seeds
     // deal the listen view to an anchored phrase.
