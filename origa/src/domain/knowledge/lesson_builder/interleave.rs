@@ -1,9 +1,9 @@
 use super::*;
 
 /// How many phrases may be interleaved next to a single anchor word inside the
-/// core section. One card lets the learner meet the word in context shortly
-/// after the standalone review without saturating the lesson (lowered
-/// 2 → 1, uwuwu#3141: phrases are a variety mechanism, not study units).
+/// core section. A single card lets the learner meet the word in context
+/// shortly after the standalone review without saturating the lesson:
+/// phrases are a variety mechanism, not study units (uwuwu#3141).
 pub(super) const INTERLEAVED_PHRASES_PER_WORD: usize = 1;
 
 /// Reorders the core section (`cards[..core_count]`) so kanji and grammar are

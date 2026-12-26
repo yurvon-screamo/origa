@@ -363,10 +363,9 @@ impl DailyLoad {
 }
 
 /// How many new anchored phrases one new vocabulary card is worth. Kept next
-/// to the budget derivation so the relationship is discoverable. Lowered
-/// 2 → 1 (uwuwu#3141): the derivation from the daily pace stays, only the
-/// ratio drops, so phrases remain a variety mechanism instead of a second
-/// lesson inside the lesson.
+/// to the budget derivation so the relationship is discoverable. Phrases are
+/// a variety mechanism, not study units, so the per-lesson allowance tracks
+/// the daily pace one to one (uwuwu#3141, ADR-040).
 pub(crate) const PHRASES_PER_NEW_CARD: usize = 1;
 
 /// Derived lesson-building limits for one user ([DailyLoad]).
