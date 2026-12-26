@@ -283,10 +283,9 @@ const ENQUEUE_JS: &str = r#"
         // The identify still waiting for the tracker (null once sent or
         // reset). Identify entries are exempt from the per-entry expiry
         // below: expiring one would leave the session anonymous for good,
-        // because nothing re-sends it. A later event re-queues a waiting
-        // identify ahead of itself with a fresh timestamp, and a tick that
-        // finds the tracker ready puts a waiting identify back at the head
-        // of the drained queue.
+        // because nothing re-sends it. The entry therefore stays in the
+        // queue until a ready tick drains it, whatever the tracker load
+        // time; a later event queues behind it.
         window.__umami_identify = null;
         window.__umami_identified = false;
         window.__umami_enqueue = function (kind, name, data) {
@@ -301,11 +300,11 @@ const ENQUEUE_JS: &str = r#"
                 pending.push(entry);
                 window.__umami_identify = entry;
             } else {
+                // Unreachable in practice today (the identify never leaves
+                // the queue before it is sent); kept as the invariant that
+                // an event never queues ahead of a waiting identify.
                 var waiting = window.__umami_identify;
-                if (waiting && pending.indexOf(waiting) === -1) {
-                    waiting.enqueuedAt = Date.now();
-                    pending.push(waiting);
-                }
+                if (waiting && pending.indexOf(waiting) === -1) pending.push(waiting);
                 pending.push(entry);
             }
             if (window.__umami_flush_timer) return;
@@ -347,11 +346,6 @@ const ENQUEUE_JS: &str = r#"
                 if (canTrack && canIdentify) {
                     clearInterval(window.__umami_flush_timer);
                     window.__umami_flush_timer = null;
-                    var waiting = window.__umami_identify;
-                    if (waiting && window.__umami_pending.indexOf(waiting) === -1) {
-                        waiting.enqueuedAt = Date.now();
-                        window.__umami_pending.unshift(waiting);
-                    }
                     var queue = window.__umami_pending.splice(0);
                     for (var j = 0; j < queue.length; j++) {
                         try {

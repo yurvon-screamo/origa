@@ -664,6 +664,47 @@ async fn aged_identify_is_delivered_before_later_events() {
     reset_umami_global(&window);
 }
 
+/// The other delivery path of an aged identify: the tracker becomes ready
+/// and no event is queued after it. The ready tick must put the waiting
+/// identify back at the head of the drained queue (review round 2, Low:
+/// this branch was unpinned because the sibling test queues an event
+/// first).
+#[wasm_bindgen_test]
+async fn aged_identify_is_delivered_when_tracker_appears_without_new_event() {
+    let window = web_sys::window().expect("window in browser test");
+    reset_umami_global(&window);
+
+    identify(USER_ID, &[("locale", "en")]);
+    let queue: js_sys::Array =
+        js_sys::Reflect::get(&window, &wasm_bindgen::JsValue::from_str("__umami_pending"))
+            .expect("queue")
+            .dyn_into()
+            .expect("array");
+    js_sys::Reflect::set(
+        &queue.get(0),
+        &wasm_bindgen::JsValue::from_str("enqueuedAt"),
+        &wasm_bindgen::JsValue::from_f64(js_sys::Date::now() - 120_000.0),
+    )
+    .expect("age");
+    sleep_ms(&window, 500).await;
+
+    // No `track_event` here: only the tracker appears.
+    install_spy(&window, true);
+    let deadline = js_sys::Date::now() + 2_000.0;
+    while call_count() < 1 {
+        assert!(
+            js_sys::Date::now() < deadline,
+            "the waiting identify was not delivered by the ready tick"
+        );
+        sleep_ms(&window, 20).await;
+    }
+    assert_eq!(call_count(), 1, "only the identify goes out");
+    assert_eq!(call(0, "method"), "identify");
+    assert_eq!(call(0, "key"), USER_ID);
+
+    reset_umami_global(&window);
+}
+
 /// Reset reports a sent identify, forgets it, and drops an unsent one so a
 /// logout never identifies the next session.
 #[wasm_bindgen_test]
