@@ -860,8 +860,11 @@ SCENARIOS_DIR: Final[str] = "end2end/shots/scenarios"
 PRESETS_DIR: Final[str] = "end2end/shots/presets"
 # Shared harness files every capture runs through, re-derived on the tree
 # after #2182 (capture-selective.ts and proof.ts included).
+# inventory.generated.ts is NOT a start: it is a pure projection of
+# inventory.toml (still a carrier) through gen-inventory.ts (still a
+# start), so its content is already determined by two carriers. Counting
+# it forced a recapture on every regeneration (uwuwu#3134, spike #3077).
 SHARED_INPUTS: Final[tuple[str, ...]] = (
-    "end2end/shots/inventory.generated.ts",
     "end2end/shots/inventory-toml.ts",
     "end2end/documentation/inventory.toml",
     "end2end/scripts/gen-inventory.ts",
@@ -992,7 +995,7 @@ def _import_closure(
     stack: list[str] = state["stack"]
     while stack:
         path = stack.pop()
-        if path in seen or path.endswith(".test.ts"):
+        if path in seen or path.endswith(".test.ts") or path == END2END_CATALOG:
             continue
         text = _cached_text(root, ref, path, cache)
         if text is None:
