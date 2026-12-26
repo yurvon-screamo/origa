@@ -8,8 +8,11 @@
 //! audit derives the v3 key for every binding of the shipped
 //! `counters.json` through the public runtime function and compares the
 //! full set with `tts/counter_audio_v3_sha256.json`, and pins the deployed
-//! byte outcome of owner decision B (11.12.2026): 766 v2 clips preserved
-//! byte-identical under v3 keys, 74 regenerated.
+//! byte outcome of owner decision B (11.12.2026) as amended by uwuwu#3136:
+//! 766 v2 clips preserved byte-identical under v3 keys, 74 regenerated,
+//! minus the nine `棟` bindings re-read from the `ぼう` row to the `むね`
+//! row in #3136 (eight of them were preserved, one regenerated; all nine
+//! now carry newly generated clips): 758 preserved, 82 regenerated.
 //!
 //! Corpus policy follows ADR-098: skip locally without the corpus, hard
 //! failure in CI where the artifact guarantees it.
@@ -162,7 +165,7 @@ fn runtime_derivation_covers_every_binding_of_the_deployed_v3_pin() {
 }
 
 #[test]
-fn deployed_v3_bytes_preserve_766_v2_clips_and_regenerate_74() {
+fn deployed_v3_bytes_preserve_758_v2_clips_and_regenerate_82_after_mune_reread() {
     // Arrange
     let Some(bindings) = corpus_bindings() else {
         return;
@@ -194,11 +197,12 @@ fn deployed_v3_bytes_preserve_766_v2_clips_and_regenerate_74() {
     assert_eq!(bindings.len(), 840, "the corpus must carry 840 bindings");
     assert_eq!(v3_pin.len(), 840, "the v3 pin must cover the whole corpus");
     assert_eq!(
-        preserved, 766,
-        "owner decision B: clips outside the risk group keep their v2 bytes          under their own v3 keys"
+        preserved, 758,
+        "owner decision B (766) minus the eight preserved 棟 bindings re-read in uwuwu#3136"
     );
     assert_eq!(
-        regenerated, 74,
-        "owner decision B: the risk-group superset was regenerated under v3"
+        regenerated, 82,
+        "owner decision B risk group (74) plus the nine re-read 棟 bindings of uwuwu#3136, \
+         minus the one of them that was already in the risk group"
     );
 }
