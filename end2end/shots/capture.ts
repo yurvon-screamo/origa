@@ -10,9 +10,22 @@ import {
   stampProof,
   type ShotEntry,
 } from "./manifest.ts";
+import { decodePngRgba } from "./png-decode.ts";
 import { waitForAppReady } from "./scenarios/simple-page.ts";
 import type { ShotSink } from "./types.ts";
 import type { ViewportTag } from "./viewports.ts";
+
+/** Pixel equality of two screenshots; decoded comparison, byte fallback. */
+function screenshotsEqual(a: Buffer, b: Buffer): boolean {
+  const left = decodePngRgba(a);
+  const right = decodePngRgba(b);
+  if (left === null || right === null) return a.equals(b);
+  return (
+    left.width === right.width &&
+    left.height === right.height &&
+    left.data.equals(right.data)
+  );
+}
 
 export interface SinkOptions {
   outDir: string;
@@ -161,11 +174,79 @@ export function createSink(page: Page, options: SinkOptions): ShotSink {
       // over some control, and :hover fills would pose as the resting
       // design in the frame (precedent: scenarios moving to (2, 2)).
       await page.mouse?.move(2, 2);
+      // Finish running animations and await webfonts before the shot:
+      // the marker settling does not prove the card body under it has
+      // settled. The kanji stroke-draw animation (per-stroke delays)
+      // and a font swap both repaint subpixel edges after the marker
+      // is visible, which made one documentation frame jitter between
+      // captures on the same tree (uwuwu#2913). A frame documents the
+      // rest state, so animations are driven to their end state here
+      // rather than caught mid-flight.
+      try {
+        await page.evaluate(async () => {
+          for (const animation of document.getAnimations()) {
+            try {
+              animation.finish();
+            } catch {
+              // Infinite animations have no end state to finish to.
+            }
+          }
+          await document.fonts.ready;
+          // fonts.ready resolves while some faces are still unloaded
+          // (a face used only by late-rendered text, e.g. the stroke
+          // numbers inside the kanji SVG, loads on first use); loading
+          // every declared face makes the swap land before the shot.
+          await Promise.allSettled(
+            [...document.fonts].map((face) => face.load()),
+          );
+          await document.fonts.ready;
+          // Two frames so the repaint of the finished state reaches
+          // the compositor surface the screenshot reads (uwuwu#3134).
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          );
+        });
+      } catch {
+        // A page without evaluate (test stubs) has nothing to settle.
+      }
       const capturedAt = new Date().toISOString();
-      const captured = await page.screenshot({
-        animations: "disabled",
-        fullPage,
-      });
+      // Stability loop: a frame that changes between two consecutive
+      // screenshots has not reached its rest state in the compositor,
+      // whatever the DOM state says (the kanji stroke diagram flipped
+      // between rasterizations on the same tree, uwuwu#2913). Re-shoot
+      // after two animation frames until two consecutive frames are
+      // pixel-identical; the last shot is used either way, and the
+      // warning names the frames that never stabilised.
+      let captured: Buffer | undefined;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const shot = await page.screenshot({
+          animations: "disabled",
+          fullPage,
+        });
+        const stable =
+          captured !== undefined && screenshotsEqual(captured, shot);
+        captured = shot;
+        if (stable) break;
+        if (attempt === 3) {
+          console.warn(
+            `  ! ${options.scenario}/${name} [${options.viewport}]: frame did not stabilise after 4 screenshots`,
+          );
+        }
+        try {
+          await page.evaluate(
+            () =>
+              new Promise<void>((resolve) =>
+                requestAnimationFrame(() =>
+                  requestAnimationFrame(() => resolve()),
+                ),
+              ),
+          );
+        } catch {
+          // Same stub tolerance as the settle evaluate above.
+        }
+      }
+      if (captured === undefined)
+        throw new Error("screenshot produced no frame");
       const stamped = await stampedFrame(captured, options, name);
       await writeFile(file, stamped);
       const size = readPngSize(stamped);

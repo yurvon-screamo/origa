@@ -3,7 +3,11 @@ import { deflateSync } from "node:zlib";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { decodePngRgba } from "./png-decode.ts";
-import { isRenderNoise, pixelDifference } from "./png-pixels.ts";
+import {
+  isRasterJitter,
+  isRenderNoise,
+  pixelDifference,
+} from "./png-pixels.ts";
 
 function crc32(buf: Buffer): number {
   let c: number;
@@ -158,4 +162,29 @@ test("frames of different sizes are never noise", () => {
   const large = encodeRgb(3, 1, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
   assert.equal(pixelDifference(small, large), null);
   assert.equal(isRenderNoise(null), false);
+});
+
+// Tier 2 (uwuwu#2913): the measured raster-jitter envelope of the
+// lesson-header frame. Synthetic differences at the envelope edges.
+test("raster jitter inside the measured envelope counts as jitter", () => {
+  assert.equal(
+    isRasterJitter({ maxChannelDelta: 70, differing: 316, total: 156000 }),
+    true,
+  );
+  assert.equal(
+    isRasterJitter({ maxChannelDelta: 80, differing: 400, total: 156000 }),
+    true,
+  );
+});
+
+test("raster jitter outside the measured envelope is a real change", () => {
+  assert.equal(
+    isRasterJitter({ maxChannelDelta: 81, differing: 10, total: 156000 }),
+    false,
+  );
+  assert.equal(
+    isRasterJitter({ maxChannelDelta: 10, differing: 401, total: 156000 }),
+    false,
+  );
+  assert.equal(isRasterJitter(null), false);
 });

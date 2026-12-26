@@ -60,3 +60,31 @@ export function isRenderNoise(
     difference.differing <= difference.total * NOISE_MAX_SHARE
   );
 }
+
+/**
+ * Measured raster-jitter envelope of one frame (uwuwu#2913): the kanji
+ * stroke diagram in `lesson-header-report-disabled` flips between two
+ * or three rasterizations run-to-run on the same tree with identical
+ * DOM, layout, fonts and SVG markup (44 captures measured 26.12.2026:
+ * up to 316 differing pixels, channel delta up to 70, confined to the
+ * stroke edges around the diagram numbers). The bounds carry a small
+ * margin over the measurement and apply only to that frame (see
+ * capture-selective.ts); the declaration lives in
+ * docs/store-screenshots/README.md, "Остаток".
+ */
+export const RASTER_JITTER_MAX_PIXELS = 400;
+export const RASTER_JITTER_MAX_DELTA = 80;
+
+export function isRasterJitter(
+  difference: {
+    maxChannelDelta: number;
+    differing: number;
+    total: number;
+  } | null,
+): boolean {
+  if (difference === null || difference.total === 0) return false;
+  return (
+    difference.differing <= RASTER_JITTER_MAX_PIXELS &&
+    difference.maxChannelDelta <= RASTER_JITTER_MAX_DELTA
+  );
+}
