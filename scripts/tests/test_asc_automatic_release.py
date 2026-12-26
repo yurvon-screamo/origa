@@ -16,6 +16,7 @@ import pytest
 from asc_set_automatic_release import (
     NOOP_STATES,
     PATCH_STATES,
+    RELEASE_TYPE,
     Action,
     build_create_payload,
     build_patch_payload,
@@ -119,8 +120,25 @@ def test_create_outcome_error(code: int):
 
 
 # ---------------------------------------------------------------------------
-# Payload shapes — the AUTOMATIC contract
+# Payload shapes — the automatic-release contract
 # ---------------------------------------------------------------------------
+
+# App Store Connect accepted releaseType=AUTOMATIC up to v0.7.35 (30.09.2026).
+# On the v0.8.0 tag (24.12.2026) both platforms answered 409
+# ENTITY_ERROR.ATTRIBUTE.TYPE: "'AUTOMATIC' is not a valid value for the
+# attribute 'releaseType'. Expected one of: 'MANUAL', 'AFTER_APPROVAL',
+# 'SCHEDULED'". AFTER_APPROVAL is the App Store Connect UI option
+# "Automatically release this version after approval" — the behaviour this
+# script exists to guarantee.
+ASC_RELEASE_TYPES: frozenset[str] = frozenset({"MANUAL", "AFTER_APPROVAL", "SCHEDULED"})
+
+
+def test_release_type_is_in_the_asc_enum():
+    # The value is pinned to the enum Apple named in the 409 body. A new
+    # name (or a renamed constant) that leaves the enum reddens here before
+    # it reddens a release tag.
+    assert RELEASE_TYPE in ASC_RELEASE_TYPES
+    assert RELEASE_TYPE != "MANUAL"
 
 
 def test_create_payload_carries_automatic():
@@ -130,7 +148,7 @@ def test_create_payload_carries_automatic():
     assert data["attributes"] == {
         "versionString": "0.7.38",
         "platform": "IOS",
-        "releaseType": "AUTOMATIC",
+        "releaseType": "AFTER_APPROVAL",
     }
     assert data["relationships"]["app"]["data"] == {
         "type": "apps",
@@ -143,5 +161,5 @@ def test_patch_payload_carries_automatic_and_id():
     assert payload["data"] == {
         "type": "appStoreVersions",
         "id": "987654321",
-        "attributes": {"releaseType": "AUTOMATIC"},
+        "attributes": {"releaseType": "AFTER_APPROVAL"},
     }

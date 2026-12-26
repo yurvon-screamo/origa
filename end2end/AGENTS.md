@@ -171,6 +171,8 @@ Precedents: origa#2835, origa#2808, origa#2728.
 
 **Verification of a run.** `--run` reads the `origa-proof` stamp (commit and screen) from the PNG bytes and checks it against the HEAD of the checkout by ancestry, and across frames. The `commit` field of the manifest is informational. A frame without a stamp, with a diverging sha256, or with a negative record (an empty `file`, a marker that did not settle) is red. Every `sink.shot(name, { marker })` must name a test id, or a `css=` selector: the sink waits for the splash to detach and for the marker to be visible with a threshold of 0.8 × min(box, viewport), and captures with `animations: "disabled"`. The gate does not read the marker, only the negative record. The stamp does not protect against a re-stamped PNG. `--base-url` and dist mode stamp the HEAD of the checkout, not the bundle that was captured.
 
+**Colour variables of an agent shell.** An agent session exports `NO_COLOR=1`. The pinned `trunk` 0.21.14 reads the variable as the value of its `--no-color` flag and accepts only `true` or `false`, so `trunk serve` and `trunk build` fail on the first line (`error: invalid value '1' for '--no-color'`). Both Playwright configs call `stripColorFlags` (`helpers/color-env.ts`) before the webServer starts: the harness is immune. A manual `trunk` command in such a shell goes through `env -u NO_COLOR trunk …`, including the warm-up command the preflight prints.
+
 **Preflight.** `capture` checks the environment first (`shots/preflight.ts`). A missing `cdn/fonts/`, a poisoned `dist/`, baked `TRAILBASE_URL`/`ORIGA_CDN_BASE_URL` that disagree with the declared port trio, or an output directory inside the repository fail the run before a pixel is written. The capture repeats the baked-URL check against the served bundle (`shots/bundle.ts`) and writes the values it read into the manifest: an expected URL is never a substitute for the served one. Port matching is anchored at the digit boundary, including the edge of a 64 KB scan chunk, so a longer port cannot pass as a prefix.
 
 Then the Playwright driver (`screenshots-spec/capture.spec.ts`) takes the screenshots, and the CLI writes the captures into the documentation contour (`end2end/documentation/features/<feature>/screenshots/`, with published links in `inventory.toml`) and prints the markdown block for a pull request body.
@@ -192,12 +194,18 @@ The proven boundary, stated plainly:
 
 **Rule:** before repeating a capture, check `ps` for a live driver tree of the previous attempt. Repeating over a live tree is forbidden. A cold tree (no wasm32 debug artifacts) makes preflight warn with a warm-up command that carries the same env pair the webServer injects.
 
-**Debug-WASM preset captures.** A build-mode capture whose selected scenarios carry an N4-import preset (`N4_PRESET_IDS` in `shots/presets/registry.ts`: `onboarded`, `due-corpus`, `due-words`, `due-hard-words`, `onboarded-history`, `onboarding-summary`, `phrase-listen`) can hang for over an hour on the `scenarios` stage: the N4 import does not finish in a debug WASM (incident origa#2729). Preflight warns before the build, naming only the selected presets of that class; the capture stays legal. Locally, capture preset scenarios through a release dist instead: build the release bundle under the derived ports of this checkout, then run the harness in dist mode with that same trio explicit. Under `CI=true` the harness otherwise resolves the canonical ports, and the bundle check fails:
+**Debug-WASM preset captures.** A build-mode capture whose selected scenarios carry an N4-import preset (`N4_PRESET_IDS` in `shots/presets/registry.ts`: `onboarded`, `due-corpus`, `due-words`, `due-hard-words`, `onboarded-history`, `onboarding-summary`, `phrase-listen`) can hang for over an hour on the `scenarios` stage: the N4 import does not finish in a debug WASM (incident origa#2729). Preflight warns before the build, naming only the selected presets of that class; the capture stays legal. Capture through a release dist instead (`SHOT_SERVE=dist`): build the release bundle under the derived ports of this checkout (the preflight prints them), then run the harness with the same variable set. The default mode stays `build` (`trunk serve`, hot reload); a human developing a screen keeps it, an agent capturing frames for a proof round does not:
 
 ```bash
-cd origa_ui && TRAILBASE_URL=http://localhost:<tb> ORIGA_CDN_BASE_URL=http://localhost:<cdn> trunk build --release
-cd ../end2end && CI=true E2E_APP_PORT=<app> E2E_TRAILBASE_PORT=<tb> E2E_CDN_PORT=<cdn> npm run shots -- capture --scenario <id> --label <label>
+cd origa_ui && env -u NO_COLOR TRAILBASE_URL=http://localhost:<tb> ORIGA_CDN_BASE_URL=http://localhost:<cdn> trunk build --release
+cd ../end2end && SHOT_SERVE=dist npm run shots -- capture --scenario <id> --label <label>
 ```
+
+Measured on 25.12.2026 on an idle machine: the release build took 236 s, then a full RU proof round (7 scenarios, 36 frames) took 136 s and the EN round 19 s. The same round from a cold debug tree spends a debug build first and hangs on the N4 presets.
+
+**Agents capture through the release dist.** A proof round in an agent session starts with the two commands above. The first round pays the release build once per worktree; every later round in that worktree costs about three minutes.
+
+**Push frames apart from code.** A push that changes only frames, the proof file and the inventory runs `Download CDN` and `Python tests` and no E2E leg (the `e2e` component excludes `end2end/documentation/**`). The same files pushed together with a change under `origa_ui/**` run the whole matrix. A recapture or a restamp after a review goes in its own push; if the round also changes the screen, code first, frames after.
 
 The mismatch error prints the ready trio (`derived trio of this checkout: E2E_APP_PORT=… E2E_TRAILBASE_PORT=… E2E_CDN_PORT=…`, the path-derived trio, independent of `CI`) from both surfaces: preflight, and the repeated baked-URL check of the runner before the first frame.
 

@@ -3,9 +3,9 @@ description: "Download and cache CDN test data with integrity verification"
 
 inputs:
   cache-key:
-    description: "Cache key prefix"
+    description: "Full cache key. Empty (the default) resolves cdn-data-v15-<sha256 of the production manifest.json>"
     required: false
-    default: "cdn-data-v15"
+    default: ""
   cdn-base-url:
     description: "CDN base URL for downloading files"
     required: true
@@ -13,6 +13,36 @@ inputs:
 runs:
   using: "composite"
   steps:
+    - name: Resolve cache key
+      # Default: the content of the production manifest.json. Its hashes
+      # change with every CDN deploy, so a deploy produces a new key and a
+      # fresh entry. The callers used to pass the hash of the file LIST
+      # (end2end/cdn-manifest.txt), which a deploy does not change: the
+      # entry went stale on the first deploy after it was written, and
+      # actions/cache never overwrites an existing key. Every run then
+      # restored 563 MB, found them stale and downloaded the corpus again
+      # (5–7 minutes on the critical path; 5 of 5 runs checked,
+      # 25.12.2026). The cleanup script keeps the cdn-data-v15- prefix.
+      # A missing manifest fails the job: the download would fail for the
+      # same reason.
+      id: resolve
+      shell: bash
+      env:
+        CDN_BASE: ${{ inputs.cdn-base-url }}
+        CACHE_KEY: ${{ inputs.cache-key }}
+        # RUNNER_TEMP is a default variable of the runner.
+      run: |
+          set -euo pipefail
+          if [ -n "$CACHE_KEY" ]; then
+            echo "key=$CACHE_KEY" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          curl -sSf --retry 3 --retry-all-errors --connect-timeout 10 --max-time 60 \
+            -o "$RUNNER_TEMP/cdn-manifest.json" "${CDN_BASE}/manifest.json"
+          digest="$(sha256sum "$RUNNER_TEMP/cdn-manifest.json" | cut -c1-64)"
+          echo "key=cdn-data-v15-${digest}" >> "$GITHUB_OUTPUT"
+          echo "CDN cache key: cdn-data-v15-${digest}"
+
     - name: Cache CDN data
       # Tag runs must not save: caches stored on a tag ref are unreachable
       # from any other ref, so every tag used to add a ~0.5 GB shadow copy
@@ -24,7 +54,7 @@ runs:
       id: cache-cdn
       with:
         path: cdn
-        key: ${{ inputs.cache-key }}
+        key: ${{ steps.resolve.outputs.key }}
 
     - name: Verify cached data
       id: verify

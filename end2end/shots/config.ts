@@ -21,8 +21,22 @@ export type ServeMode = "build" | "dist";
  * preflight checked the prebuilt bundle while the config built from
  * source, the font check would be bypassed exactly where it matters
  * (a local run builds through trunk, so `cdn/fonts/` is required).
+ *
+ * Resolution order: `SHOT_SERVE=dist|build`, then `CI` (dist), then the
+ * local default `build` (hot reload through `trunk serve`). `SHOT_SERVE`
+ * exists for a local capture through a release bundle: a debug WASM
+ * hangs for over an hour on the N4-import presets, and every fresh
+ * worktree pays a debug build before its first frame. The bundle must be
+ * built under the derived port trio of this checkout; the preflight
+ * prints the command.
  */
-export const SERVE_MODE: ServeMode = process.env.CI ? "dist" : "build";
+export const SERVE_MODE: ServeMode = resolveServeMode();
+
+function resolveServeMode(): ServeMode {
+  const requested = process.env.SHOT_SERVE;
+  if (requested === "dist" || requested === "build") return requested;
+  return process.env.CI ? "dist" : "build";
+}
 
 /** Production CDN endpoint — read-only, safe as a content source. */
 export const DEFAULT_PROD_CDN_URL = "https://s3.origa.uwuwu.net";

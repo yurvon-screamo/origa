@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Set the App Store Connect release type to AUTOMATIC for a version (issue #730).
+"""Set the App Store Connect release type to AFTER_APPROVAL for a version (issue #730).
 
 With releaseType == MANUAL (the ASC default) Apple shows the manual "Release"
 button after review approval. It was forgotten for the 0.7.37 drafts. This
 script runs in CI right after the altool upload and guarantees the version's
-releaseType is AUTOMATIC: Apple publishes the app itself right after approval
+releaseType is AFTER_APPROVAL: Apple publishes the app itself right after approval
 and the button never appears.
 
 Flow:
@@ -16,9 +16,9 @@ Flow:
      — up to 3 attempts with backoff, because a version can become visible
      asynchronously after the upload.
   4. decide_action on appStoreState:
-       - PATCH state   → PATCH /v1/appStoreVersions/{id} {releaseType: AUTOMATIC}
+       - PATCH state   → PATCH /v1/appStoreVersions/{id} {releaseType: AFTER_APPROVAL}
        - NOOP state    → log + exit 0 (idempotent re-runs)
-       - no version    → POST /v1/appStoreVersions (create with AUTOMATIC)
+       - no version    → POST /v1/appStoreVersions (create with AFTER_APPROVAL)
        - unknown state → fail loud: a new Apple state is a conscious decision,
                          never a silent PATCH.
   5. POST returns 409 (version appeared between GET and POST, or an older
@@ -35,7 +35,7 @@ Usage:
         --platform IOS --version-string 0.7.38 [--bundle-id net.uwuwu.origa]
 
 Exit codes:
-    0 — release type is AUTOMATIC (patched, created, or already released)
+    0 — release type is AFTER_APPROVAL (patched, created, or already released)
     1 — API error, ambiguous app lookup, or unknown appStoreState (fail loud)
 """
 
@@ -62,8 +62,19 @@ ASC_API_BASE = "https://api.appstoreconnect.apple.com/v1"
 # How many times to re-fetch the version list before concluding the version
 # does not exist (and creating it). ASC processes uploads asynchronously, so
 # an auto-created version may lag a bit behind the altool exit.
-VERSION_FETCH_ATTEMPTS = 3
-VERSION_FETCH_BACKOFF_SECONDS = 20
+# v0.8.0 (24.12.2026): the altool auto-created version was still invisible
+# after 3 × 20 s on both platforms, the create path ran into a 409, and the
+# re-fetch (same 3 × 20 s) saw nothing either. 10 × 15 s bounds the lag at
+# 2.5 minutes per fetch.
+VERSION_FETCH_ATTEMPTS = 10
+VERSION_FETCH_BACKOFF_SECONDS = 15
+
+# App Store Connect release type that publishes the version right after
+# approval. AUTOMATIC was accepted up to v0.7.35 and is rejected since the
+# v0.8.0 tag (409 ENTITY_ERROR.ATTRIBUTE.TYPE: "Expected one of: 'MANUAL',
+# 'AFTER_APPROVAL', 'SCHEDULED'"). AFTER_APPROVAL is the Connect UI option
+# "Automatically release this version after approval".
+RELEASE_TYPE = "AFTER_APPROVAL"
 
 
 class Action(enum.Enum):
@@ -76,7 +87,7 @@ class Action(enum.Enum):
 
 
 # States where the version is editable (or waiting for the manual release
-# button) — setting releaseType=AUTOMATIC is meaningful. PENDING_DEVELOPER_
+# button) — setting releaseType=AFTER_APPROVAL is meaningful. PENDING_DEVELOPER_
 # RELEASE is the "approved, waiting for the manual button" state: the PATCH
 # is best-effort there (an immediate auto-release from PDR via the REST API
 # is NOT verified; if the API rejects or ignores it, the job reddens and the
@@ -131,7 +142,7 @@ def decide_action(state: str | None) -> Action:
 def create_outcome(http_code: int) -> str:
     """Classify the POST /appStoreVersions response code.
 
-    "created"  — draft created with AUTOMATIC, done.
+    "created"  — draft created with AFTER_APPROVAL, done.
     "conflict" — a version for this (versionString, platform) already exists
                  (it appeared between our GET and POST, or an older
                  unsabmitted version occupies the slot) → re-fetch and patch.
@@ -151,7 +162,7 @@ def build_create_payload(version_string: str, platform: str, app_id: str) -> dic
             "attributes": {
                 "versionString": version_string,
                 "platform": platform,
-                "releaseType": "AUTOMATIC",
+                "releaseType": RELEASE_TYPE,
             },
             "relationships": {"app": {"data": {"type": "apps", "id": app_id}}},
         }
@@ -163,7 +174,7 @@ def build_patch_payload(version_id: str) -> dict:
         "data": {
             "type": "appStoreVersions",
             "id": version_id,
-            "attributes": {"releaseType": "AUTOMATIC"},
+            "attributes": {"releaseType": RELEASE_TYPE},
         }
     }
 
@@ -271,7 +282,7 @@ def fetch_versions(
 def patch_release_type(
     jwt_token: str, version_id: str, version_string: str, platform: str
 ) -> None:
-    """PATCH releaseType=AUTOMATIC on an existing version. Fail loud on error."""
+    """PATCH releaseType=AFTER_APPROVAL on an existing version. Fail loud on error."""
     code, body = asc_request(
         f"{ASC_API_BASE}/appStoreVersions/{version_id}",
         jwt_token,
@@ -281,7 +292,7 @@ def patch_release_type(
     if code < 300:
         print(
             f"✅ {platform}: version {version_string} "
-            f"(id {version_id}) set to releaseType=AUTOMATIC"
+            f"(id {version_id}) set to releaseType={RELEASE_TYPE}"
         )
         return
 
@@ -306,7 +317,7 @@ def create_version(
     version_string: str,
     platform: str,
 ) -> None:
-    """Create the version with AUTOMATIC; on 409 re-fetch and patch instead.
+    """Create the version with AFTER_APPROVAL; on 409 re-fetch and patch instead.
 
     409 semantics: the version appeared between our GET and POST (async
     auto-creation), or an older unsabmitted version occupies the editable
@@ -323,7 +334,7 @@ def create_version(
     if outcome == "created":
         print(
             f"✅ {platform}: appStoreVersion {version_string} created by CI "
-            "with releaseType=AUTOMATIC"
+            "with releaseType=AFTER_APPROVAL"
         )
         return
     if outcome != "conflict":
@@ -366,7 +377,9 @@ def create_version(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description=("Set the App Store Connect release type to AUTOMATIC (issue #730)")
+        description=(
+            "Set the App Store Connect release type to AFTER_APPROVAL (issue #730)"
+        )
     )
     parser.add_argument(
         "--platform",

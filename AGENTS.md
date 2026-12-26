@@ -80,6 +80,8 @@ On Windows and macOS set `TRAILBASE_URL` yourself, then run `cd tauri && cargo t
 
 Plain Rust commands:
 
+Agent sessions export `NO_COLOR=1`. The pinned `trunk` 0.21.14 reads it as the value of `--no-color` and accepts only `true` or `false`, so `trunk serve` and `trunk build` fail on the first line. Run them as `env -u NO_COLOR trunk …`. The E2E and screenshot harness removes the variable itself.
+
 ```bash
 cargo test --workspace
 cargo test -p origa -- --nocapture
@@ -200,6 +202,8 @@ Add-AppxPackage -Path target/msix/Origa_0.7.0_x64.msix
 A resubmit needs a version bump. Details: ADR-042 and the wiki runbook «Ранбуки/Release Runbook».
 
 ## UI screenshots
+
+An agent captures through a release dist: build it under the derived ports of the checkout, then `SHOT_SERVE=dist npm run shots -- capture …` (the debug `trunk serve` build hangs for over an hour on the N4-import presets). Frames go in a push of their own: a push of only frames, the proof and the inventory runs no E2E leg.
 
 One tool takes every UI screenshot: `end2end/shots/` (ADR-067). Do not write a capture script of your own: a new screen is a row in `end2end/documentation/inventory.toml` plus a scenario, a preset and an examiner entry. The commands, the proof rounds of a PR and the pinning rules are in `end2end/AGENTS.md`. The store gate contract is in `docs/store-screenshots/README.md`. Baseline PNGs are committed under `end2end/documentation/features/<feature>/screenshots/`.
 

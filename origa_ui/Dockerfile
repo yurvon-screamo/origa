@@ -42,12 +42,24 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     pkg-config \
     protobuf-compiler \
     && rm -rf /var/lib/apt/lists/* \
-    && curl --retry 5 --retry-delay 2 --retry-all-errors -fsSL https://github.com/mozilla/sccache/releases/download/v0.14.0/sccache-v0.14.0-x86_64-unknown-linux-musl.tar.gz | tar xz \
-    && mv sccache-v0.14.0-x86_64-unknown-linux-musl/sccache /usr/local/bin/ \
+    && curl --retry 5 --retry-delay 2 --retry-all-errors -fsSL https://github.com/mozilla/sccache/releases/download/v0.20.1/sccache-v0.20.1-x86_64-unknown-linux-musl.tar.gz | tar xz \
+    && mv sccache-v0.20.1-x86_64-unknown-linux-musl/sccache /usr/local/bin/ \
     && chmod +x /usr/local/bin/sccache
 
 ENV RUSTC_WRAPPER=sccache
 ENV SCCACHE_DIR=/sccache
+
+# Shared compile cache with the host CI jobs (setup-rust): the same bucket,
+# the same sccache version, the same toolchain pin. The local /sccache
+# cache mount dies with the runner and the registry build cache never
+# exports it, so every PR rebuilt the dependency tree from scratch (deps
+# 137 s + origa/origa_ui 370 s + trunk 471 s, 25.12.2026). The S3
+# credentials arrive as BuildKit secrets and never enter a layer; without
+# them (a local build, a fork, dependabot) the wrapper keeps the disk-only
+# behaviour. CARGO_INCREMENTAL=0 matches the host: incremental units are
+# not cacheable and poison the bucket for everyone.
+COPY origa_ui/sccache-env.sh /usr/local/bin/sccache-env.sh
+RUN chmod +x /usr/local/bin/sccache-env.sh
 
 # Toolchain version from rust-toolchain.toml — the same carrier rustup and
 # .github/actions/setup-rust read (the RUST_VERSION ARG was a second,
@@ -91,8 +103,12 @@ RUN mkdir -p origa/src && echo "pub fn dummy() {}" > origa/src/lib.rs && \
 # Dummy build - only origa_ui (wasm)
 RUN --mount=type=cache,target=/sccache,sharing=locked \
     --mount=type=cache,target=/root/.cargo/registry,sharing=locked \
+    --mount=type=secret,id=sccache_key_id \
+    --mount=type=secret,id=sccache_secret \
+    set -eux; . /usr/local/bin/sccache-env.sh; \
     cargo build --release -p origa_ui --target wasm32-unknown-unknown && \
-    rm -rf origa origa_ui
+    rm -rf origa origa_ui && \
+    sccache --show-stats
 
 # Real source
 COPY origa ./origa
@@ -135,12 +151,16 @@ RUN set -eux; \
 RUN --mount=type=cache,target=/sccache,sharing=locked \
     --mount=type=cache,target=/root/.cargo/registry,sharing=locked \
     --mount=type=cache,target=/app/target,sharing=locked \
+    --mount=type=secret,id=sccache_key_id \
+    --mount=type=secret,id=sccache_secret \
+    set -eux; . /usr/local/bin/sccache-env.sh; \
     rm -rf /app/target/wasm32-unknown-unknown/release/.fingerprint/origa* && \
     rm -rf /app/target/wasm32-unknown-unknown/release/deps/origa* && \
     rm -rf /app/target/wasm32-unknown-unknown/release/deps/liboriga* && \
     rm -rf /app/target/wasm32-unknown-unknown/release/build/origa* && \
     cargo build --release -p origa --target wasm32-unknown-unknown && \
-    cargo build --release -p origa_ui --target wasm32-unknown-unknown
+    cargo build --release -p origa_ui --target wasm32-unknown-unknown && \
+    sccache --show-stats
 
 # Trunk build
 WORKDIR /app/origa_ui
@@ -148,7 +168,11 @@ WORKDIR /app/origa_ui
 RUN --mount=type=cache,target=/root/.cargo/registry,sharing=locked \
     --mount=type=cache,target=/app/target,sharing=locked \
     --mount=type=cache,target=/root/.cache/trunk,sharing=locked \
-    trunk build --release --dist dist
+    --mount=type=secret,id=sccache_key_id \
+    --mount=type=secret,id=sccache_secret \
+    set -eux; . /usr/local/bin/sccache-env.sh; \
+    trunk build --release --dist dist && \
+    sccache --show-stats
 
 # Post-build guard: the staging above is only meaningful if the subsets made
 # it through build.rs -> public/fonts -> trunk copy-dir into the distribution

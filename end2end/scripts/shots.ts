@@ -393,6 +393,8 @@ async function writeCaptureEntries(
       `\nProof: ${options.proof} — изменено кадров ${result.changed.length}, без изменений ${result.unchanged.length}`,
     );
     for (const key of result.changed) console.log(`  + ${key}`);
+    // Bytes differ from the base, pixels do not (see png-pixels.ts).
+    for (const line of result.noise) console.log(`  ~ ${line}`);
     // mergeFrame may have updated published links in inventory.toml;
     // the generated projection must follow in the same run, or the
     // documentation contract goes red until a manual gen-inventory.

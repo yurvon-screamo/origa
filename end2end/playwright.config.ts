@@ -8,6 +8,7 @@ import {
   TRAILBASE_BASE_URL,
   resolveCdnSource,
 } from "./shots/config.ts";
+import { stripColorFlags } from "./helpers/color-env.ts";
 
 const isCI = !!process.env.CI;
 
@@ -24,6 +25,10 @@ const bddTestDir = defineBddConfig({
   features: "./bdd/features",
   steps: "./bdd/**/*.ts",
 });
+
+// The webServer inherits process.env: an agent session's NO_COLOR=1
+// kills trunk 0.21.14 before the first build line.
+stripColorFlags();
 
 export default defineConfig({
   // No root testDir: native *.spec.ts tests were decommissioned — all

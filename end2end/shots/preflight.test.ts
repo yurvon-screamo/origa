@@ -114,8 +114,10 @@ test("a build capture with an N4 preset warns with the release-dist recipe", () 
   assert.ok(
     warning.includes(`ORIGA_CDN_BASE_URL=http://localhost:${derived.cdn}`),
   );
-  assert.ok(warning.includes("CI=true"));
-  assert.ok(warning.includes(formatE2ePortEnv(derived)));
+  assert.ok(warning.includes("SHOT_SERVE=dist"));
+  // No CI=true port trio in the recipe: SHOT_SERVE keeps the derived
+  // ports of the checkout, so the command copies as is.
+  assert.ok(!warning.includes("CI=true"));
 });
 
 test("the debug warning names only the selected N4 presets, all of them", () => {

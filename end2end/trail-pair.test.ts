@@ -73,7 +73,10 @@ test("the pair stops its own TrailBase and leaves another checkout alive", async
 
     assert.equal(await runScript("trailbase:stop", sandbox, env), 0);
     assert.ok(await waitUntil(async () => !(await isListening(port)), 5000));
-    assert.ok(!isAlive(ownPid));
+    // The listener closes first; the process exits a moment later (the
+    // stop script does not reap it). Under load that moment outlives the
+    // port wait, and an immediate check read a live pid (uwuwu#2912 class).
+    assert.ok(await waitUntil(async () => !isAlive(ownPid), 5000));
     assert.ok(foreign.pid !== undefined && isAlive(foreign.pid));
   } finally {
     cleanup(dir, ownPids, foreign);
