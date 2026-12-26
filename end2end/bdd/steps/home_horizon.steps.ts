@@ -79,8 +79,8 @@ function rfc3339(date: Date): string {
 }
 
 /** Local midnight of the browser's calendar day. */
-function todayStart(): Date {
-  const date = new Date();
+function todayStart(now: Date): Date {
+  const date = new Date(now.getTime());
   date.setHours(0, 0, 0, 0);
   return date;
 }
@@ -176,16 +176,20 @@ async function seedHome(page: Page, seed: HomeSeed): Promise<void> {
   const stored = await readStoredUser(page);
   const user = JSON.parse(stored.value) as Record<string, unknown>;
   const knowledgeSet = (user.knowledge_set ??= {}) as Record<string, unknown>;
-  const start = todayStart();
+  // One instant seeds the day bounds, the records and the page clock:
+  // a run crossing midnight cannot move the «today» record into yesterday.
+  const now = new Date();
+  const start = todayStart(now);
   const yesterday = new Date(start.getTime() - 3_600_000);
   const dayBefore = new Date(start.getTime() - 25 * 3_600_000);
-  const now = new Date();
   knowledgeSet.lesson_history =
     seed.historyDays === "вчера и сегодня"
-      ? // Unsorted on purpose: the latest record of each day must win.
+      ? // Unsorted on purpose, with an earlier record of today: the
+        // latest record of each day must win.
         [
-          historyItem(now, TODAY_COUNTS),
           historyItem(yesterday, YESTERDAY_COUNTS),
+          historyItem(new Date(start.getTime() + 3_600_000), [40, 1, 1, 1]),
+          historyItem(now, TODAY_COUNTS),
         ]
       : seed.historyDays === "позавчера и сегодня"
         ? [
@@ -234,6 +238,7 @@ async function seedHome(page: Page, seed: HomeSeed): Promise<void> {
   knowledgeSet.study_cards = cards;
 
   await writeStoredUser(page, stored.key, JSON.stringify(user));
+  await page.clock.setFixedTime(now);
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("home-page")).toBeVisible({ timeout: 30_000 });
 }
@@ -298,6 +303,7 @@ Then("дельты карточек статуса сравнивают сего
   const expected = TODAY_COUNTS.map((count, index) =>
     deltaText(count - YESTERDAY_COUNTS[index]),
   );
+  expect(expected).toHaveLength(4);
   for (const [index, card] of STATUS_CARDS.entries()) {
     await expect(
       page.locator(`.status-card--${card} .status-delta`),
@@ -312,6 +318,5 @@ Then(
     await expect(page.getByTestId("home-today-overview-new-cards")).toHaveText(
       text,
     );
-    await shot(page, `horizon-${text.length}`);
   },
 );
