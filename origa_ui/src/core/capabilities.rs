@@ -42,31 +42,58 @@ impl CaptureCapabilities {
         caps
     }
 
-    /// Emits a Sentry event per unavailable feature — one event each, no
-    /// noise. This turns silent degradation observable for all users (the
-    /// #570 "Observatory" recommendation). `tracing::error!` rides the
-    /// `tracing_console` layer (console.error + direct captureException,
-    /// ADR-036) as an actual event; breadcrumbs alone never surface without
-    /// a later capture, which is exactly how the Android native-OCR
-    /// degradation stayed invisible (task 20261104051142-inn7qka).
+    /// Emits the start-time degradation events. Native ASR/OCR unavailable
+    /// on a platform that expects them is ONE event naming the unavailable
+    /// features and the reason the device-ai resolution gave (uwuwu#3088:
+    /// one event per feature carried no cause, and an iOS regression could
+    /// not be diagnosed from Sentry). The native picker keeps its own event.
+    ///
+    /// `tracing::error!` rides the `tracing_console` layer (console.error +
+    /// direct captureException, ADR-036) as an actual event; breadcrumbs
+    /// alone never surface without a later capture.
     fn report_degradations(&self) {
-        let unavailable = |name: &str, expected_on: &[&str]| {
-            if expected_on.contains(&self.platform.as_str()) {
+        if expects_native_ai(&self.platform) {
+            let features = [
+                ("live_microphone", self.live_microphone),
+                ("native_file_asr", self.native_file_asr),
+                ("native_ocr", self.native_ocr),
+            ]
+            .into_iter()
+            .filter(|(_, available)| !available)
+            .map(|(name, _)| name)
+            .collect::<Vec<_>>();
+            if !features.is_empty() {
                 tracing::error!(
-                    feature = name,
                     platform = %self.platform,
-                    "capture capability unavailable on a platform that expects it"
+                    "capture capability unavailable on a platform that expects it: features={} {}",
+                    features.join(","),
+                    degradation_reason()
                 );
             }
-        };
+        }
+        if !self.native_picker && matches!(self.platform.as_str(), "windows" | "macos" | "linux") {
+            tracing::error!(
+                feature = "native_picker",
+                platform = %self.platform,
+                "capture capability unavailable on a platform that expects it"
+            );
+        }
+    }
+}
 
-        // Native ASR/OCR: expected on macOS/iOS/Android — unavailable means
-        // the device-ai capabilities query failed or returned false (#570).
-        unavailable("live_microphone", &["macos", "ios", "android"]);
-        unavailable("native_file_asr", &["macos", "ios", "android"]);
-        unavailable("native_ocr", &["macos", "ios", "android"]);
-        // Native picker: expected on all desktop Tauri shells.
-        unavailable("native_picker", &["windows", "macos", "linux"]);
+/// The `reason=` field of the degradation event, from the last device-ai
+/// resolution: `not_tauri` (no bridge), `query_failed:<text>` (the query
+/// was rejected or timed out) or `reported:false raw=<excerpt>` (the plugin
+/// answered with the feature off).
+fn degradation_reason() -> String {
+    use device_ai::Resolution;
+    match device_ai::last_resolution() {
+        None => "reason=unresolved".to_owned(),
+        Some(Resolution::NotTauri) => "reason=not_tauri".to_owned(),
+        Some(Resolution::QueryFailed(e)) => format!("reason=query_failed:{e}"),
+        Some(Resolution::Reported { raw_excerpt, .. }) => {
+            format!("reason=reported:false raw={raw_excerpt}")
+        },
     }
 }
 

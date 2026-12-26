@@ -13,6 +13,7 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen_test::*;
 
 use super::{Feature, available, reset_cached_capabilities};
+use crate::core::capabilities::CaptureCapabilities;
 use crate::core::log_capture;
 use crate::core::tauri_mock::{TauriMock, UserAgentOverride, all_available_caps, rejected_with};
 use tracing::Level;
@@ -36,13 +37,17 @@ fn events_about(marker: &str) -> Vec<(Level, String)> {
         .collect()
 }
 
+/// The gate: a capabilities query failure on a platform that expects the
+/// native path surfaces as exactly one `error!` event per start, carrying
+/// the rejection text. A quiet downgrade back to `warn!`-only would restore
+/// the original invisibility bug, so the event level itself is asserted.
 #[wasm_bindgen_test]
 async fn caps_failure_on_android_escalates_to_error_event() {
     let _serial = super::test_serial_lock().lock().await;
     log_capture::install();
     reset_cached_capabilities();
-    // The log buffer is process-global: drain once right before driving the
-    // behaviour under test so earlier suites' events stay out of the verdict.
+    // Drain once right before driving the behaviour: the log buffer is
+    // process-global and earlier suites leave their events in it.
     log_capture::take_events();
     let _ua = UserAgentOverride::install(ANDROID_UA);
     // Reject the caps query — the plugin "present but failing" scenario.
@@ -55,30 +60,31 @@ async fn caps_failure_on_android_escalates_to_error_event() {
         }
     });
 
-    // False is the expected routing outcome (fallback), the assertion below
-    // is about the observability level accompanying it.
-    let routed = available(Feature::TextRecognition).await;
-    assert!(!routed, "failed caps query must route to fallback");
+    // False is the expected routing outcome (fallback); the assertion is
+    // about the one Sentry-visible event that names the failure.
+    let caps = CaptureCapabilities::detect().await;
+    assert!(!caps.native_ocr, "failed caps query must route to fallback");
 
-    // Count by THIS test's rejection marker, not by the generic phrase:
-    // the shared log buffer accumulates caps-failure events from the other
-    // device_ai tests (availability checks, real-invoke probes) that do not
-    // drain it, so the generic phrase under-counts by pollution.
-    let all = log_capture::take_events();
-    let caps_events: Vec<_> = all
-        .iter()
-        .filter(|(_, message)| message.contains("[PLUGIN_FAILURE]"))
-        .cloned()
+    // Count the ERROR events only: the per-query refusal is a console
+    // line (warn), the event is the one `detect` writes.
+    let caps_events: Vec<_> = log_capture::take_events()
+        .into_iter()
+        .filter(|(level, message)| *level == Level::ERROR && message.contains("[PLUGIN_FAILURE]"))
         .collect();
     assert_eq!(
         caps_events.len(),
         1,
-        "exactly one caps-failure event expected, all events: {all:?}"
+        "exactly one caps-failure event expected, got: {caps_events:?}"
     );
     assert_eq!(
         caps_events[0].0,
         Level::ERROR,
         "on android a caps failure must be an error (Sentry event), got: {:?}",
+        caps_events[0]
+    );
+    assert!(
+        caps_events[0].1.contains("reason=query_failed:"),
+        "the event must name the reason, got: {:?}",
         caps_events[0]
     );
 }
@@ -162,5 +168,113 @@ async fn cached_caps_skip_the_query_and_its_event() {
     assert!(
         caps_events.is_empty(),
         "cached capabilities must not re-emit caps events, got: {caps_events:?}"
+    );
+}
+
+/// iPhone UA (the real one carries `CPU iPhone OS 18_7 like Mac OS X`):
+/// `platform_name()` resolves `ios`, a platform that expects native AI.
+const IPHONE_UA: &str = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) \
+     AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.7 Mobile/15E148 Safari/604.1";
+const DEGRADATION_MARKER: &str = "capture capability unavailable";
+
+/// Capabilities payload with every feature reported unavailable — an
+/// honest `available = false` answer from the plugin.
+fn all_unavailable_caps() -> JsValue {
+    let status = || {
+        let s = js_sys::Object::new();
+        js_sys::Reflect::set(&s, &JsValue::from_str("available"), &JsValue::FALSE)
+            .expect("set available");
+        JsValue::from(s)
+    };
+    let caps = js_sys::Object::new();
+    for key in ["speechRecognition", "speechSynthesis", "textRecognition"] {
+        js_sys::Reflect::set(&caps, &JsValue::from_str(key), &status()).expect("set feature");
+    }
+    caps.into()
+}
+
+/// Runs `CaptureCapabilities::detect` on an iPhone UA and returns the
+/// degradation events it emitted. The caller installs the bridge double
+/// before the call (a `TauriMock` or nothing for the no-bridge case).
+async fn detect_events_on_iphone() -> Vec<(Level, String)> {
+    let _serial = super::test_serial_lock().lock().await;
+    log_capture::install();
+    reset_cached_capabilities();
+    log_capture::take_events();
+    super::invoke::reset_in_flight_query();
+    let _ua = UserAgentOverride::install(IPHONE_UA);
+    let caps = CaptureCapabilities::detect().await;
+    assert!(caps.platform == "ios", "the UA must resolve to ios");
+    events_about(DEGRADATION_MARKER)
+}
+
+/// uwuwu#3088: an honest `available = false` answer is one start-time
+/// event that carries the reason and an excerpt of the plugin's answer.
+#[wasm_bindgen_test]
+async fn detect_reports_one_event_with_reported_false_reason() {
+    let _mock = TauriMock::install(|command, _args| {
+        let command = command.as_string().unwrap_or_default();
+        if command.ends_with("get_capabilities") {
+            all_unavailable_caps()
+        } else {
+            rejected_with("[UNEXPECTED]", &command)
+        }
+    });
+    let events = detect_events_on_iphone().await;
+
+    assert_eq!(events.len(), 1, "one event per start, got: {events:?}");
+    assert_eq!(events[0].0, Level::ERROR, "got: {:?}", events[0]);
+    let message = &events[0].1;
+    assert!(message.contains("reason=reported:false"), "got: {message}");
+    assert!(
+        message.contains("speechRecognition") && message.contains("textRecognition"),
+        "the excerpt of the plugin answer must name the keys, got: {message}"
+    );
+}
+
+/// uwuwu#3088: a rejected query is one start-time event that carries the
+/// rejection text; the per-query «native path degraded» error is gone.
+#[wasm_bindgen_test]
+async fn detect_reports_one_event_with_query_failed_reason() {
+    let _mock = TauriMock::install(|command, _args| {
+        let command = command.as_string().unwrap_or_default();
+        if command.ends_with("get_capabilities") {
+            rejected_with("ACL_DENIED", "command not allowed")
+        } else {
+            rejected_with("[UNEXPECTED]", &command)
+        }
+    });
+    let events = detect_events_on_iphone().await;
+
+    assert_eq!(events.len(), 1, "one event per start, got: {events:?}");
+    assert_eq!(events[0].0, Level::ERROR, "got: {:?}", events[0]);
+    let message = &events[0].1;
+    assert!(
+        message.contains("reason=query_failed:")
+            && message.contains("[ACL_DENIED] command not allowed"),
+        "got: {message}"
+    );
+    assert!(
+        !message.contains("native path degraded"),
+        "the per-query error must not double the degradation, got: {message}"
+    );
+}
+
+/// uwuwu#3088: with no Tauri bridge the event names `not_tauri` as the
+/// reason instead of leaving three causeless errors.
+#[wasm_bindgen_test]
+async fn detect_reports_one_event_with_not_tauri_reason() {
+    // A failed predecessor leaves its bridge double on `window` (the trap
+    // shim does not unwind guards): start from the no-bridge state.
+    let window = web_sys::window().expect("test browser window");
+    let _ = js_sys::Reflect::delete_property(&window, &JsValue::from_str("__TAURI__"));
+    let events = detect_events_on_iphone().await;
+
+    assert_eq!(events.len(), 1, "one event per start, got: {events:?}");
+    assert_eq!(events[0].0, Level::ERROR, "got: {:?}", events[0]);
+    assert!(
+        events[0].1.contains("reason=not_tauri"),
+        "got: {:?}",
+        events[0].1
     );
 }
