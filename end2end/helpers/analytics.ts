@@ -163,7 +163,10 @@ export async function collectUmamiEvents(
         try {
           const beacon = parseBeacon(body);
           if (beacon?.identify) {
-            collector.identifies.push({ ...beacon.identify, arrivedAt: Date.now() });
+            collector.identifies.push({
+              ...beacon.identify,
+              arrivedAt: Date.now(),
+            });
           } else if (beacon?.event) {
             record({ ...beacon.event, arrivedAt: Date.now() });
           }
