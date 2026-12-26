@@ -1,5 +1,10 @@
 import { expect } from "@playwright/test";
-import { Given, Then } from "../fixtures";
+import { Given, Then, When } from "../fixtures";
+import {
+  setupTestUser,
+  uiLogin,
+  wipeClientAuthState,
+} from "../../helpers/auth";
 import {
   collectUmamiEvents,
   expectUmamiEventSequence,
@@ -159,6 +164,136 @@ Then(
     for (const event of collector.events) {
       expect(event.platform, `platform у "${event.name}"`).toBe("web");
       expect(event.jlpt, `jlpt у "${event.name}"`).toBeUndefined();
+    }
+  },
+);
+
+// uwuwu#3140: the logout of an identified document. The tracker keeps the
+// Distinct ID in memory and has no reset API, so the app reloads the
+// document on logout; every later beacon must be anonymous.
+
+// Marker written into the identified document: gone once the document is
+// replaced (an SPA transition to /login alone keeps it).
+const LOGOUT_MARKER = "__origa_test_logout_marker";
+// Node-side stamp of the logout click of the running scenario.
+let logoutAt = 0;
+
+Then(
+  "пользователь вошёл по форме и трекер получил идентификатор его аккаунта",
+  async ({ page }) => {
+    const collector = umamiCollector!;
+    // The account only has to exist for the login; the session outlives it.
+    const user = await setupTestUser();
+    await wipeClientAuthState(page);
+    await page.goto("/login");
+    await uiLogin(page, user.email, user.password);
+    await expect
+      .poll(() => collector.identifies.length, { timeout: 60_000 })
+      .toBeGreaterThanOrEqual(1);
+    await skipWhenUmamiTrackerAbsent(page);
+    const identify = collector.identifies[0];
+    expect(identify.id, "opaque account id (ULID)").toMatch(
+      /^[0-9A-HJKMNP-TV-Z]{26}$/,
+    );
+    expect(JSON.stringify(identify)).not.toContain(user.email);
+    expect(identify.data.locale).toBe("ru");
+  },
+);
+
+Then(
+  "перезагрузка документа снова передаёт тот же идентификатор",
+  async ({ page }) => {
+    const collector = umamiCollector!;
+    const before = collector.identifies.length;
+    const reloadAt = Date.now();
+    await page.reload();
+    // Cold start of a signed-in document: the id lives in tracker memory
+    // only, so every load sends it again.
+    await expect
+      .poll(
+        () =>
+          collector.identifies.filter(({ arrivedAt }) => arrivedAt >= reloadAt)
+            .length,
+        { timeout: 60_000 },
+      )
+      .toBeGreaterThanOrEqual(1);
+    const ids = collector.identifies.slice(before).map(({ id }) => id);
+    expect(new Set(ids).size, "перезагрузка сохраняет id аккаунта").toBe(1);
+    await page.evaluate((marker) => {
+      (window as unknown as Record<string, number>)[marker] = 1;
+    }, LOGOUT_MARKER);
+  },
+);
+
+When("пользователь выходит со страницы профиля", async ({ page }) => {
+  await page.goto("/profile");
+  const logout = page.getByTestId("profile-logout-btn");
+  await expect(logout).toBeVisible({ timeout: 60_000 });
+  logoutAt = Date.now();
+  await logout.click();
+});
+
+Then(
+  "документ перезагружается на странице входа без прежнего идентификатора",
+  async ({ page }) => {
+    const collector = umamiCollector!;
+    const oldId = collector.identifies.at(-1)!.id;
+    await expect(page.getByTestId("login-page")).toBeVisible({
+      timeout: 120_000,
+    });
+
+    // Observation window for late beacons of the replaced document.
+    await page.waitForTimeout(10_000);
+    const marker = await page.evaluate(
+      (name) =>
+        (window as unknown as Record<string, number | undefined>)[name] ?? null,
+      LOGOUT_MARKER,
+    );
+    const navigation = await page.evaluate(() => {
+      const [entry] = performance.getEntriesByType(
+        "navigation",
+      ) as PerformanceNavigationTiming[];
+      return entry?.type ?? "none";
+    });
+    const leaks = collector.identifiedBeacons.filter(
+      ({ id, arrivedAt }) => id === oldId && arrivedAt >= logoutAt,
+    );
+
+    expect(
+      marker,
+      "документ заменён (метка прежнего документа не сохранилась)",
+    ).toBeNull();
+    expect(navigation, "выход перезагружает документ").toBe("reload");
+    expect(page.url()).toMatch(/\/login$/);
+    expect(
+      leaks.length,
+      `биконы с прежним id после выхода: ${JSON.stringify(leaks)}`,
+    ).toBe(0);
+  },
+);
+
+Then(
+  "вход другого аккаунта даёт трекеру другой идентификатор",
+  async ({ page }) => {
+    const collector = umamiCollector!;
+    const knownIds = new Set(collector.identifies.map(({ id }) => id));
+    const other = await setupTestUser();
+    try {
+      await uiLogin(page, other.email, other.password);
+      await expect
+        .poll(
+          () =>
+            collector.identifies.filter(({ id }) => !knownIds.has(id)).length,
+          { timeout: 60_000 },
+        )
+        .toBeGreaterThanOrEqual(1);
+      const identify = collector.identifies.find(
+        ({ id }) => !knownIds.has(id),
+      )!;
+      expect(JSON.stringify(identify)).not.toContain(other.email);
+      expect(identify.data.platform).toBe("web");
+    } finally {
+      await other.cleanup();
     }
   },
 );

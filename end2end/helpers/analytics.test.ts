@@ -5,6 +5,7 @@ import type { Page, Route } from "@playwright/test";
 
 import {
   collectUmamiEvents,
+  distinctIdOf,
   formatUmamiDiagnostics,
   pageDiagnostics,
   samplerDocId,
@@ -593,4 +594,32 @@ test("collectUmamiEvents captures platform and jlpt of an event", async () => {
   assert.equal(withLevel.device, "desktop");
   assert.equal(withoutLevel.platform, "web");
   assert.equal(withoutLevel.jlpt, undefined);
+});
+
+test("collectUmamiEvents lists the distinct id of every identified beacon", async () => {
+  const { page, deliverRaw } = fakePage();
+  const collector = await collectUmamiEvents(page);
+
+  // An identify, a pageview and an event on the same id, then an
+  // anonymous pageview after a logout.
+  const id = "01ABCDEFGHJKLMNOPQRSTUVWX";
+  for (const body of [
+    { type: "identify", payload: { id, data: {} } },
+    { payload: { url: "/profile", id } },
+    { payload: { name: "lesson_finish", data: {}, id } },
+    { payload: { url: "/login" } },
+  ]) {
+    await deliverRaw(JSON.stringify(body));
+  }
+  await deliverRaw("not json");
+
+  assert.deepEqual(
+    collector.identifiedBeacons.map(({ id }) => id),
+    [
+      "01ABCDEFGHJKLMNOPQRSTUVWX",
+      "01ABCDEFGHJKLMNOPQRSTUVWX",
+      "01ABCDEFGHJKLMNOPQRSTUVWX",
+    ],
+  );
+  assert.equal(distinctIdOf(JSON.stringify({ payload: { id: 7 } })), null);
 });

@@ -107,6 +107,12 @@ export interface UmamiEventCollector {
   flusherWarns: string[];
   /** Failed tracker-related requests (`script.js`, `/api/send`). */
   failedRequests: string[];
+  /**
+   * Distinct id of every beacon that carried one (identify, event,
+   * pageview), in arrival order with the node-side arrival stamp
+   * (uwuwu#3140: a logout must leave no later beacon on the old id).
+   */
+  identifiedBeacons: Array<{ id: string; arrivedAt: number }>;
 }
 
 /**
@@ -131,6 +137,7 @@ export async function collectUmamiEvents(
     identifies: [],
     flusherWarns: [],
     failedRequests: [],
+    identifiedBeacons: [],
     waitForEvent(name, options) {
       return waitForEventImpl(collector.events, waiters, name, options);
     },
@@ -156,28 +163,56 @@ export async function collectUmamiEvents(
   });
   await page.addInitScript(SAMPLER_INIT);
   await page.route("**/api/send", async (route) => {
-    const request = route.request();
-    if (request.method() === "POST") {
-      const body = request.postData();
-      if (body) {
-        try {
-          const beacon = parseBeacon(body);
-          if (beacon?.identify) {
-            collector.identifies.push({
-              ...beacon.identify,
-              arrivedAt: Date.now(),
-            });
-          } else if (beacon?.event) {
-            record({ ...beacon.event, arrivedAt: Date.now() });
-          }
-        } catch {
-          // Not the payload shape we track — pass it through.
-        }
-      }
-    }
+    recordBeacon(collector, route.request(), record);
     await route.continue();
   });
   return collector;
+}
+
+/** Files one intercepted beacon body into the collector lists. */
+function recordBeacon(
+  collector: UmamiEventCollector,
+  request: { method(): string; postData(): string | null },
+  record: (event: UmamiCapturedEvent) => void,
+): void {
+  if (request.method() !== "POST") return;
+  const body = request.postData();
+  if (!body) return;
+  try {
+    const beacon = parseBeacon(body);
+    const distinctId = distinctIdOf(body);
+    if (distinctId !== null) {
+      collector.identifiedBeacons.push({
+        id: distinctId,
+        arrivedAt: Date.now(),
+      });
+    }
+    if (beacon?.identify) {
+      collector.identifies.push({
+        ...beacon.identify,
+        arrivedAt: Date.now(),
+      });
+    } else if (beacon?.event) {
+      record({ ...beacon.event, arrivedAt: Date.now() });
+    }
+  } catch {
+    // Not the payload shape we track — pass it through.
+  }
+}
+
+/**
+ * Distinct id of any beacon body (the `payload.id` the tracker attaches
+ * after `identify`), or `null` for an anonymous beacon.
+ */
+export function distinctIdOf(body: string): string | null {
+  try {
+    const { payload } = JSON.parse(body) as {
+      payload?: Record<string, unknown>;
+    };
+    return typeof payload?.id === "string" ? payload.id : null;
+  } catch {
+    return null;
+  }
 }
 
 /** A beacon body split into the one shape it carries, or `null`. */
