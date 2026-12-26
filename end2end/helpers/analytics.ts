@@ -161,33 +161,11 @@ export async function collectUmamiEvents(
       const body = request.postData();
       if (body) {
         try {
-          const parsed = JSON.parse(body) as {
-            type?: string;
-            payload?: {
-              name?: string;
-              id?: unknown;
-              data?: Record<string, unknown>;
-            };
-          };
-          if (parsed.type === "identify") {
-            const { id, data } = parsed.payload ?? {};
-            if (typeof id === "string") {
-              collector.identifies.push({
-                id,
-                data: data ?? {},
-                arrivedAt: Date.now(),
-              });
-            }
-          } else if (parsed.payload?.name) {
-            const data = parsed.payload.data ?? {};
-            record({
-              name: parsed.payload.name,
-              locale: data.locale as string | undefined,
-              device: data.device as string | undefined,
-              platform: data.platform as string | undefined,
-              jlpt: data.jlpt as string | undefined,
-              arrivedAt: Date.now(),
-            });
+          const beacon = parseBeacon(body);
+          if (beacon?.identify) {
+            collector.identifies.push({ ...beacon.identify, arrivedAt: Date.now() });
+          } else if (beacon?.event) {
+            record({ ...beacon.event, arrivedAt: Date.now() });
           }
         } catch {
           // Not the payload shape we track — pass it through.
@@ -197,6 +175,43 @@ export async function collectUmamiEvents(
     await route.continue();
   });
   return collector;
+}
+
+/** A beacon body split into the one shape it carries, or `null`. */
+function parseBeacon(body: string): ParsedBeacon | null {
+  const parsed = JSON.parse(body) as {
+    type?: string;
+    payload?: Record<string, unknown>;
+  };
+  const payload = parsed.payload ?? {};
+  if (parsed.type === "identify") {
+    return typeof payload.id === "string"
+      ? {
+          identify: {
+            id: payload.id,
+            data: (payload.data ?? {}) as Record<string, unknown>,
+          },
+        }
+      : null;
+  }
+  if (typeof payload.name !== "string") {
+    return null;
+  }
+  const data = payload.data as Record<string, unknown> | undefined;
+  return {
+    event: {
+      name: payload.name,
+      locale: data?.locale as string | undefined,
+      device: data?.device as string | undefined,
+      platform: data?.platform as string | undefined,
+      jlpt: data?.jlpt as string | undefined,
+    },
+  };
+}
+
+interface ParsedBeacon {
+  identify?: Omit<UmamiCapturedIdentify, "arrivedAt">;
+  event?: Omit<UmamiCapturedEvent, "arrivedAt">;
 }
 
 /**

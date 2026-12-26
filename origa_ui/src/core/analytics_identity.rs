@@ -11,6 +11,9 @@
 //! that is needed).
 
 use crate::core::{analytics, platform};
+use crate::i18n::{I18nContext, Locale, locale_code};
+use crate::store::AuthStore;
+use leptos::prelude::*;
 use origa::domain::{JapaneseLevel, User};
 
 /// Session data of `identify`, sent at the moment of the call: exactly
@@ -53,6 +56,35 @@ pub(crate) fn track_user_event(name: &str, locale: &str, jlpt: Option<JapaneseLe
     let props = event_props(locale, jlpt);
     let props: Vec<(&str, &str)> = props.iter().map(|(k, v)| (*k, v.as_str())).collect();
     analytics::track_event(name, &props);
+}
+
+/// One app-level effect (mounted in `App`): a user appearing or their level
+/// changing calls [`identify_user`]; the user leaving after a sent identify
+/// reloads the document, because the tracker cannot forget a Distinct ID.
+/// The session is already cleared at that point, so the reload lands on
+/// `/login` through the route guard.
+pub(crate) fn install_identity_effect(auth_store: AuthStore, i18n: I18nContext<Locale>) {
+    Effect::new(move |_| {
+        let identified = auth_store.user.with(|user| {
+            user.as_ref()
+                .map(|user| (user.id(), user.current_japanese_level()))
+        });
+        match identified {
+            Some(_) => {
+                let Some(user) = auth_store.user.get_untracked() else {
+                    return;
+                };
+                identify_user(&user, locale_code(&i18n.get_locale_untracked()));
+            },
+            None => {
+                if analytics::reset_identity() {
+                    if let Err(error) = crate::core::tauri::reload_current_webview() {
+                        tracing::warn!("analytics: reload after logout failed: {error}");
+                    }
+                }
+            },
+        }
+    });
 }
 
 /// Pure device classifier for event properties. Mobile when the UA
