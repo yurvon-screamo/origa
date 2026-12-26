@@ -39,6 +39,10 @@ const TIMEOUT_SENTINEL: &str = "__device_ai_timeout__";
 
 /// Query the native AI capabilities on the current platform.
 ///
+/// Returns the decoded capabilities and an excerpt of the raw answer — the
+/// excerpt rides into the degradation event when the answer reports
+/// features unavailable (uwuwu#3088).
+///
 /// Concurrent callers share one in-flight query: the raced plugin promise is
 /// stored until it settles, and late callers await the same promise instead
 /// of starting their own IPC round-trip. Without this, a caller arriving
@@ -48,7 +52,7 @@ const TIMEOUT_SENTINEL: &str = "__device_ai_timeout__";
 /// the live-recognition button (#570). On failure the slot is dropped, so
 /// the next call starts a fresh query (retry semantics live in
 /// `cached_or_query`, which caches successes only).
-pub async fn get_capabilities() -> Result<Capabilities, String> {
+pub async fn get_capabilities() -> Result<(Capabilities, String), String> {
     let raced = IN_FLIGHT_QUERY.with(|slot| {
         slot.borrow_mut()
             .get_or_insert_with(start_capabilities_query)
@@ -70,8 +74,11 @@ pub async fn get_capabilities() -> Result<Capabilities, String> {
     });
 
     let raw = outcome?;
-    serde_wasm_bindgen::from_value::<Capabilities>(raw)
-        .map_err(|e| format!("get_capabilities decode failed: {e:?}"))
+    let excerpt = super::raw_excerpt(&raw);
+    let decoded = serde_wasm_bindgen::from_value::<Capabilities>(raw);
+    decoded
+        .map(|caps| (caps, excerpt.clone()))
+        .map_err(|e| format!("get_capabilities decode failed: {e:?} raw={excerpt}"))
 }
 
 /// Starts the capabilities query and races it against the timeout guard.

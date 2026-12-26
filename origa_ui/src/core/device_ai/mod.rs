@@ -32,6 +32,8 @@ use std::cell::RefCell;
 
 use contracts::{Capabilities, RecognitionResult, TextRecognitionResult};
 
+use leptos::wasm_bindgen::JsValue;
+
 use crate::core::tauri;
 
 /// Feature identifiers used by routing decisions.
@@ -50,6 +52,27 @@ impl Feature {
     }
 }
 
+/// How the last capabilities resolution ended — the `reason=` of the
+/// start-time degradation event (uwuwu#3088: the event named the feature
+/// but not the cause, so an iOS regression could not be told apart from
+/// a missing bridge or a rejected query).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Resolution {
+    /// No Tauri shell: the plugin was never asked.
+    NotTauri,
+    /// The query was rejected or timed out; carries the rejection text.
+    QueryFailed(String),
+    /// The plugin answered; `raw_excerpt` is the start of its answer.
+    Reported {
+        speech: bool,
+        ocr: bool,
+        raw_excerpt: String,
+    },
+}
+
+/// Longest plugin-answer excerpt kept in the resolution.
+const RAW_EXCERPT_CHARS: usize = 300;
+
 thread_local! {
     /// Capabilities cache. `None` = not yet queried; `Some(caps)` = queried
     /// (possibly all-unavailable). Queried once per session to avoid repeated
@@ -57,11 +80,36 @@ thread_local! {
     static CACHED_CAPABILITIES: RefCell<Option<Capabilities>> = const { RefCell::new(None) };
 }
 
+thread_local! {
+    /// Outcome of the last capabilities resolution. `None` until a
+    /// resolution recorded one; read once per start by `detect`.
+    static LAST_RESOLUTION: RefCell<Option<Resolution>> = const { RefCell::new(None) };
+}
+
+fn record_resolution(resolution: Resolution) {
+    LAST_RESOLUTION.with(|slot| *slot.borrow_mut() = Some(resolution));
+}
+
+/// The outcome of the last capabilities resolution, if any was recorded.
+pub fn last_resolution() -> Option<Resolution> {
+    LAST_RESOLUTION.with(|slot| slot.borrow().clone())
+}
+
+/// First [`RAW_EXCERPT_CHARS`] characters of the plugin's answer as JSON
+/// (or its debug form when it is not JSON-serialisable).
+pub(super) fn raw_excerpt(raw: &JsValue) -> String {
+    let text = js_sys::JSON::stringify(raw)
+        .map(|json| json.as_string().unwrap_or_default())
+        .unwrap_or_else(|_| format!("{raw:?}"));
+    text.chars().take(RAW_EXCERPT_CHARS).collect()
+}
+
 /// Test hook: clears the capabilities cache so each test starts clean and
 /// stays order-independent.
 #[cfg(all(target_arch = "wasm32", test))]
 pub(crate) fn reset_cached_capabilities() {
     CACHED_CAPABILITIES.with(|c| *c.borrow_mut() = None);
+    LAST_RESOLUTION.with(|slot| *slot.borrow_mut() = None);
 }
 
 /// Returns `true` if the device-ai plugin could be present at all.
@@ -87,6 +135,7 @@ pub fn plugin_compiled_in() -> bool {
 pub async fn available(feature: Feature) -> bool {
     if !plugin_compiled_in() {
         tracing::debug!("device-ai: {feature:?} unavailable — not running in a Tauri WebView");
+        record_resolution(Resolution::NotTauri);
         return false;
     }
     let caps = match cached_or_query().await {
@@ -146,8 +195,13 @@ async fn cached_or_query() -> Result<Capabilities, String> {
     }
 
     match invoke::get_capabilities().await {
-        Ok(caps) => {
+        Ok((caps, raw_excerpt)) => {
             CACHED_CAPABILITIES.with(|c| *c.borrow_mut() = Some(caps.clone()));
+            record_resolution(Resolution::Reported {
+                speech: caps.speech_recognition.available,
+                ocr: caps.text_recognition.available,
+                raw_excerpt,
+            });
             tracing::info!(
                 "device-ai: native capabilities — speech_recognition={}, text_recognition={}",
                 caps.speech_recognition.available,
@@ -158,14 +212,12 @@ async fn cached_or_query() -> Result<Capabilities, String> {
         Err(e) => {
             // Unreachable for plugin-less platforms (skipped above), so every
             // Err here is a capabilities failure on a platform that expects
-            // the native path — a degradation, not routine fallback routing:
-            // escalate to an error so it surfaces as a Sentry event (warn
-            // only lands as a breadcrumb, which is invisible without a later
-            // capture).
-            tracing::error!(
-                "device-ai: capabilities query failed ({e}) — native path degraded on a \
-                 platform that expects it"
-            );
+            // the native path — a degradation. The Sentry event is the one
+            // start-time event of `CaptureCapabilities::detect`, which reads
+            // this outcome and names the reason (uwuwu#3088); here it stays a
+            // console line, not a second event per query.
+            tracing::warn!("device-ai: capabilities query failed ({e}), using fallback");
+            record_resolution(Resolution::QueryFailed(e));
             Ok(Capabilities::all_unavailable())
         },
     }
