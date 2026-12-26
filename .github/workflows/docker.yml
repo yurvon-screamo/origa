@@ -98,7 +98,12 @@ jobs:
                   cache-from: type=registry,ref=ghcr.io/yurvon-screamo/origa:${{ matrix.image }}-buildcache
                   cache-to: type=registry,ref=ghcr.io/yurvon-screamo/origa:${{ matrix.image }}-buildcache,mode=max
                   provenance: false
-                  no-cache: true
+                  # No no-cache: layers are content-addressed by their
+                  # inputs, so reuse cannot ship a stale layer, and a
+                  # release build then reuses (and refreshes) the same
+                  # registry cache the PR builds read. The old
+                  # `no-cache: true` rebuilt every layer on every tag
+                  # while still writing the cache it refused to read.
                   # Same compile cache as ci.yml docker-build-ui (secrets
                   # consumed by origa_ui/Dockerfile; ignored by the landing
                   # image, which declares no secret mounts).
