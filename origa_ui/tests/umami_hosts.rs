@@ -17,11 +17,13 @@
 //! | Desktop CSP (built) | `tauri/build_config.rs` | `script-src`, `connect-src` |
 //! | Desktop CSP (committed) | `tauri/tauri.conf.json` | `csp` |
 //!
-//! plus the website id: the landing tag pins the production id (the landing
-//! is a prod-only surface), and `origa_ui/build_config.rs` must keep the same
-//! production constant as its context default for CI builds (website-id split
-//! by build context since 2026-11-10: app builds also report to «Origa (dev)»
-//! locally — ADR-054 §Decision-1 amended by isolation task 20261109071819).
+//! plus the website ids (UM-3138-1, uwuwu#3138): the landing and the app
+//! report to different websites — the landing tag pins the landing website
+//! «Origa», and `origa_ui/build_config.rs` keeps the app website «Origa App»
+//! as its production context default for CI builds. The website-id split by
+//! build context since 2026-11-10 still applies on top: app builds also
+//! report to «Origa (dev)» locally (ADR-054 §Decision-1 amended by isolation
+//! task 20261109071819).
 
 const ANALYTICS_RS: &str = include_str!("../src/core/analytics.rs");
 const BUILD_CONFIG_RS: &str = include_str!("../build_config.rs");
@@ -81,11 +83,18 @@ fn landing_tag_matches_the_wasm_injection() {
 }
 
 #[test]
-fn landing_and_app_report_to_one_website() {
+fn landing_and_app_report_to_different_websites() {
+    // UM-3138-1 (uwuwu#3138): the landing stays on the existing website,
+    // the app moves to its own — the two ids must differ, and each pins
+    // its literal so a silent swap of either side breaks this guard.
+    let landing_id = value_after(LANDING_APP_RS, "data-website-id=\"");
     let default_id = value_after(BUILD_CONFIG_RS, "const DEFAULT_UMAMI_WEBSITE_ID: &str = \"");
-    assert_eq!(
-        value_after(LANDING_APP_RS, "data-website-id=\""),
-        default_id
+
+    assert_eq!(landing_id, "57c7d57f-3bd9-48cf-b9ee-ea02c95d967a");
+    assert_eq!(default_id, "f5455092-147a-407d-8552-6307194df7b6");
+    assert_ne!(
+        landing_id, default_id,
+        "the landing and the app must not report to one website"
     );
 }
 

@@ -243,6 +243,39 @@ fn privacy_policy_discloses_platform_asr_per_adr035_matrix() {
     }
 }
 
+/// UM-3138-2 (uwuwu#3138): the landing tracker now also sends page
+/// performance metrics and JavaScript error reports to Umami, so every
+/// place the policy enumerates what Umami receives must name them — the
+/// usage-analytics row, the storage list and the third-party list.
+#[test]
+fn privacy_policy_discloses_landing_performance_and_errors_collection() {
+    let en = Locale::En.content().privacy_body;
+    let ru = Locale::Ru.content().privacy_body;
+
+    for marker in ["performance metrics", "JavaScript error"] {
+        assert!(
+            en.contains(marker),
+            "the EN policy must disclose landing collection of {marker:?}"
+        );
+    }
+    for marker in ["метрики загрузки", "ошибках JavaScript"] {
+        assert!(
+            ru.contains(marker),
+            "the RU policy must disclose landing collection of {marker:?}"
+        );
+    }
+    // All three Umami mentions per locale carry the disclosure, not only
+    // the usage-analytics row.
+    assert!(
+        en.matches("JavaScript error").count() >= 3,
+        "every EN Umami mention must disclose the JavaScript error reports"
+    );
+    assert!(
+        ru.matches("ошибках JavaScript").count() >= 3,
+        "every RU Umami mention must disclose the JavaScript error reports"
+    );
+}
+
 #[test]
 fn terms_disclose_platform_speech_recognition() {
     let en = Locale::En.content();
