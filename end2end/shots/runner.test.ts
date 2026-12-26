@@ -24,6 +24,13 @@ import { DEFAULT_VIEWPORTS } from "./viewports.ts";
 // Viewports the fake scenario walked, in run order.
 const walkedViewports: ViewportTag[] = [];
 
+// Fault injection of the failure-path tests: a scenario that throws,
+// a session whose close() throws over a dead context (uwuwu#3015).
+const faults: { scenario: Error | null; close: Error | null } = {
+  scenario: null,
+  close: null,
+};
+
 mock.module("./session.ts", {
   namedExports: {
     openShotSession: async (): Promise<{
@@ -33,7 +40,9 @@ mock.module("./session.ts", {
     }> => ({
       context: {} as BrowserContext,
       page: {} as Page,
-      close: async () => {},
+      close: async () => {
+        if (faults.close) throw faults.close;
+      },
     }),
   },
 });
@@ -76,6 +85,7 @@ mock.module("./scenarios/index.ts", {
       locale: "ru-RU" as const,
       preset: "fresh" as const,
       run: async (_context: ShotContext, sink: ShotSink) => {
+        if (faults.scenario) throw faults.scenario;
         await sink.shot("screen", { marker: "screen-root" });
       },
     }),
@@ -124,4 +134,44 @@ test("an explicit viewports override narrows the walk", async () => {
 
 test("the default pair is exactly desktop and mobile", () => {
   assert.deepEqual(DEFAULT_VIEWPORTS, ["desktop", "mobile"]);
+});
+
+test("a failed scenario surfaces its own error, not the close() failure", async () => {
+  const scenarioError = new Error("marker never settled");
+  const closeError = new Error(
+    "browserContext.close: Protocol error (Target.disposeBrowserContext)",
+  );
+  faults.scenario = scenarioError;
+  faults.close = closeError;
+  const logged: string[] = [];
+  const originalError = console.error;
+  console.error = (...args: unknown[]) => {
+    logged.push(args.map(String).join(" "));
+  };
+  try {
+    await assert.rejects(
+      runScenario(
+        browser,
+        "runner-mock",
+        runOptions({ viewports: ["mobile"] }),
+      ),
+      (error: unknown) => error === scenarioError,
+    );
+  } finally {
+    console.error = originalError;
+    faults.scenario = null;
+    faults.close = null;
+  }
+  // The scenario error is named with its stage before the close runs,
+  // and the close failure is a separate line of its own.
+  const first = logged.findIndex((line) =>
+    line.includes("marker never settled"),
+  );
+  const second = logged.findIndex((line) =>
+    line.includes("Target.disposeBrowserContext"),
+  );
+  assert.ok(first >= 0, "scenario error is logged with its stage");
+  assert.ok(second > first, "close failure is logged after the scenario error");
+  assert.match(logged[first] ?? "", /scenario\.run/);
+  assert.match(logged[second] ?? "", /runner-mock \[mobile\]/);
 });
