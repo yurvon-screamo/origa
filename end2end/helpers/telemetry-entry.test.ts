@@ -81,8 +81,11 @@ function collectorWith(
 ): UmamiEventCollector {
   return {
     events: [],
+    identifies: [],
     flusherWarns: [],
     failedRequests: [],
+    identifiedBeacons: [],
+    beaconArrivals: [],
     waitForEvent,
   };
 }

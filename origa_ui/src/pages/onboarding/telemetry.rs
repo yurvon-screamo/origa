@@ -12,7 +12,10 @@
 //! remain visible as funnel drop-off (ADR-054 §5 semantics).
 
 use super::onboarding_state::OnboardingStep;
-use crate::core::analytics;
+use crate::core::analytics_identity;
+#[cfg(test)]
+use crate::core::analytics_identity::classify_device;
+use origa::domain::JapaneseLevel;
 
 /// Which boundary of a step the event marks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,50 +52,25 @@ fn event_name(step: OnboardingStep, phase: StepPhase) -> String {
     format!("onboarding_{}_{}", step_slug(step), phase_suffix(phase))
 }
 
-/// Pure device classifier for event properties. Mobile when the UA
-/// identifies a phone/tablet browser, or when a Macintosh UA carries real
-/// touch — the canonical iPadOS 13+ desktop-mode signature (`navigator.
-/// platform` reports "MacIntel" there, but `maxTouchPoints` is >1 on iPads
-/// and 0–1 on desktop Macs). Note: Umami's own device dimension is UA-only
-/// and keeps classifying those iPads as desktop — this property
-/// deliberately diverges (see ADR-054 §5).
-fn classify_device(user_agent: &str, max_touch_points: u32) -> &'static str {
-    let ua = user_agent.to_lowercase();
-    let phone_class = ["android", "iphone", "ipad", "ipod", "mobile"]
-        .iter()
-        .any(|token| ua.contains(token));
-    let ipad_desktop_mode = ua.contains("macintosh") && max_touch_points > 1;
-    if phone_class || ipad_desktop_mode {
-        "mobile"
-    } else {
-        "desktop"
+/// `jlpt` rides an onboarding event only from the completion of the level
+/// step onward: before it a new user has only the domain default (N5), and
+/// a slice by it would lie. The value is the level chosen on that step
+/// (omitted when the user picked «unknown»).
+fn step_carries_jlpt(step: OnboardingStep, phase: StepPhase) -> bool {
+    use OnboardingStep::*;
+    match step {
+        Intro | Load => false,
+        Jlpt => phase == StepPhase::Complete,
+        Apps | Progress | Summary | Scoring => true,
     }
 }
 
-/// Live device read for event properties. Non-DOM falls back to "desktop":
-/// telemetry is best-effort and must never panic (ADR-054 contract).
-/// `pub(super)` so the finish callback can attach the same property to
-/// the programmatic `onboarding_complete` event.
-pub(super) fn device() -> &'static str {
-    let Some(window) = web_sys::window() else {
-        return "desktop";
-    };
-    let navigator = window.navigator();
-    let user_agent = navigator.user_agent().unwrap_or_default();
-    // web-sys exposes the IDL `long` — never negative in practice, so a
-    // failed conversion (defensive) degrades to "no touch".
-    let max_touch_points = u32::try_from(navigator.max_touch_points()).unwrap_or(0);
-    classify_device(&user_agent, max_touch_points)
-}
-
-/// Emits `onboarding_<step>_<phase>` with `locale` + `device` event
-/// properties. Fire-and-forget: telemetry failures are logged inside the
-/// analytics layer, never surfaced to the flow.
-fn track_step(step: OnboardingStep, phase: StepPhase, locale: &str) {
-    analytics::track_event(
-        &event_name(step, phase),
-        &[("locale", locale), ("device", device())],
-    );
+/// Emits `onboarding_<step>_<phase>` with `locale`, `device`, `platform`
+/// and, by [`step_carries_jlpt`], `jlpt`. Fire-and-forget: telemetry
+/// failures are logged inside the analytics layer, never surfaced.
+fn track_step(step: OnboardingStep, phase: StepPhase, locale: &str, jlpt: Option<JapaneseLevel>) {
+    let jlpt = jlpt.filter(|_| step_carries_jlpt(step, phase));
+    analytics_identity::track_user_event(&event_name(step, phase), locale, jlpt);
 }
 
 /// sessionStorage key of the last started step slug in this tab session.
@@ -129,29 +107,25 @@ fn should_emit_start(step: OnboardingStep) -> bool {
 
 /// Step entry: `onboarding_<step>_start`, deduped against remounts and
 /// in-tab reloads.
-pub(super) fn track_step_start(step: OnboardingStep, locale: &str) {
+pub(super) fn track_step_start(step: OnboardingStep, locale: &str, jlpt: Option<JapaneseLevel>) {
     if should_emit_start(step) {
-        track_step(step, StepPhase::Start, locale);
+        track_step(step, StepPhase::Start, locale, jlpt);
     }
 }
 
 /// Step forward action succeeded: `onboarding_<step>_complete` (fires once
 /// per transition point — no dedup needed).
-pub(super) fn track_step_complete(step: OnboardingStep, locale: &str) {
-    track_step(step, StepPhase::Complete, locale);
+pub(super) fn track_step_complete(step: OnboardingStep, locale: &str, jlpt: Option<JapaneseLevel>) {
+    track_step(step, StepPhase::Complete, locale, jlpt);
 }
 
-/// Emits `onboarding_complete` with the same `locale` + `device`
-/// properties the declarative button attribute carried (ADR-054 §5.1).
-/// Fired at the entry of the finish callback (attempt semantics: the
-/// callback navigates home on both Ok and Err), so the event goes
-/// through the pending queue instead of racing the navigation as a
-/// declarative tracker click did (uwuwu#2594 D-class).
-pub(super) fn track_onboarding_complete(locale: &str) {
-    analytics::track_event(
-        "onboarding_complete",
-        &[("locale", locale), ("device", device())],
-    );
+/// Emits `onboarding_complete` with `locale`, `device`, `platform` and the
+/// chosen `jlpt` (ADR-054 §5.1). Fired at the entry of the finish callback
+/// (attempt semantics: the callback navigates home on both Ok and Err), so
+/// the event goes through the pending queue instead of racing the
+/// navigation as a declarative tracker click did (uwuwu#2594 D-class).
+pub(super) fn track_onboarding_complete(locale: &str, jlpt: Option<JapaneseLevel>) {
+    analytics_identity::track_user_event("onboarding_complete", locale, jlpt);
 }
 
 #[cfg(test)]
@@ -195,6 +169,21 @@ mod tests {
         #[case] expected: &str,
     ) {
         assert_eq!(event_name(step, phase), expected);
+    }
+
+    #[rstest]
+    #[case(OnboardingStep::Intro, StepPhase::Start, false)]
+    #[case(OnboardingStep::Load, StepPhase::Complete, false)]
+    #[case(OnboardingStep::Jlpt, StepPhase::Start, false)]
+    #[case(OnboardingStep::Jlpt, StepPhase::Complete, true)]
+    #[case(OnboardingStep::Apps, StepPhase::Start, true)]
+    #[case(OnboardingStep::Scoring, StepPhase::Start, true)]
+    fn jlpt_rides_only_from_level_completion(
+        #[case] step: OnboardingStep,
+        #[case] phase: StepPhase,
+        #[case] expected: bool,
+    ) {
+        assert_eq!(step_carries_jlpt(step, phase), expected);
     }
 
     #[rstest]

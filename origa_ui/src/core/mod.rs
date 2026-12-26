@@ -1,5 +1,6 @@
 pub mod analytics;
-#[cfg(all(target_arch = "wasm32", test))]
+pub mod analytics_identity;
+mod analytics_identity_wasm_tests;
 mod analytics_wasm_tests;
 pub mod capabilities;
 pub mod config;
