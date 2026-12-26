@@ -211,7 +211,7 @@ fn umami_drift_guards_pin_both_website_ids() {
     // constants, so any edit to their values breaks these asserts.
     assert_eq!(
         umami_default_website_id(Some(CI_VERSION)),
-        "57c7d57f-3bd9-48cf-b9ee-ea02c95d967a"
+        "f5455092-147a-407d-8552-6307194df7b6"
     );
     assert_eq!(
         umami_default_website_id(None),

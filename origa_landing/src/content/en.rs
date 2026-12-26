@@ -311,7 +311,7 @@ pub const PR_BODY_EN: &str = r#"
       <tr><td>Imported sets</td><td>Identifiers of content sets you imported (the set contents themselves are public catalog data).</td></tr>
       <tr><td>Optional profile</td><td>A Telegram user identifier, only if you choose to link a Telegram account.</td></tr>
       <tr><td>Diagnostics</td><td>Crash reports, performance traces, and technical logs, sent to Sentry (sentry.io), a third-party error-monitoring service. They include the app version, operating system version, and device model, and an anonymous installation identifier, a random UUID generated on first launch and used to count installations. These records are not linked to your account, email, or learning progress.</td></tr>
-      <tr><td>Usage analytics</td><td>Aggregated page and screen view statistics for this website, the web app and the desktop and mobile applications (pages and screens visited, referrer, approximate country, browser and operating system), collected by our self-hosted Umami instance (umami.origa.uwuwu.net), a privacy-focused analytics service operated by Origa. The tracker sets no cookies, uses no cross-site identifiers, does not store IP addresses, and is not linked to your account or the diagnostics identifier. If your browser sends a Do Not Track signal, pageviews are not recorded.</td></tr>
+      <tr><td>Usage analytics</td><td>Aggregated page and screen view statistics for this website, the web app and the desktop and mobile applications (pages and screens visited, referrer, approximate country, browser and operating system; from this website also page performance metrics and JavaScript error reports), collected by our self-hosted Umami instance (umami.origa.uwuwu.net), a privacy-focused analytics service operated by Origa. The tracker sets no cookies, uses no cross-site identifiers, does not store IP addresses, and is not linked to your account or the diagnostics identifier. If your browser sends a Do Not Track signal, pageviews are not recorded.</td></tr>
       <tr><td>Feedback form</td><td>The message you submit through the in-app feedback form is sent to Sentry (sentry.io) with technical context tags. Reports are anonymous: name and email are not requested. Not linked to your account.</td></tr>
     </tbody>
   </table>
@@ -335,7 +335,7 @@ pub const PR_BODY_EN: &str = r#"
   <ul>
     <li>Account and progress data: the TrailBase server at <code>app.origa.uwuwu.net</code>, hosted in Singapore.</li>
     <li>Crash reports, performance traces and technical logs: Sentry (sentry.io), hosted in the USA. These records are not linked to your account.</li>
-    <li>Aggregated usage-analytics statistics (website, web app, desktop and mobile applications): our self-hosted Umami instance (umami.origa.uwuwu.net), operated by Origa. Anonymous records, not linked to your account.</li>
+    <li>Aggregated usage-analytics statistics (website, web app, desktop and mobile applications): our self-hosted Umami instance (umami.origa.uwuwu.net), operated by Origa. The website tracker also sends page performance metrics and JavaScript error reports. Anonymous records, not linked to your account.</li>
     <li>Audio sent to speech recognition (file transcription on macOS; live microphone recognition on macOS, iOS and Android): processed by the speech recognition service of your operating system (Apple or Google). Origa does not store it on its own servers.</li>
     <li>Static assets (dictionaries, machine-learning models, phrase audio): the CDN at <code>s3.origa.uwuwu.net</code>. These are public catalog content, not user data.</li>
     <li>OAuth sign-in is handled by Google, Yandex, and Apple according to their respective privacy policies.</li>
@@ -366,7 +366,7 @@ pub const PR_BODY_EN: &str = r#"
     <li>Yandex OAuth (oauth.yandex.ru) — optional sign-in provider.</li>
     <li>Apple OAuth (appleid.apple.com) — optional sign-in provider.</li>
     <li>Sentry (sentry.io) — crash reporting and error monitoring; receives crash reports, performance traces, technical logs and anonymous feedback-form submissions, not linked to your account.</li>
-    <li>Umami (umami.origa.uwuwu.net) — privacy-focused usage analytics, self-hosted and operated by Origa; receives anonymous, cookieless page and screen view events from the website, web app and desktop/mobile applications, not linked to your account.</li>
+    <li>Umami (umami.origa.uwuwu.net) — privacy-focused usage analytics, self-hosted and operated by Origa; receives anonymous, cookieless page and screen view events from the website, web app and desktop/mobile applications, and page performance metrics and JavaScript error reports from the website, not linked to your account.</li>
     <li>Apple and Google — providers of the speech recognition services built into macOS, iOS and Android, used for audio transcription on macOS and for live microphone recognition; they process the audio according to their respective privacy policies.</li>
     <li>Static CDN (s3.origa.uwuwu.net) — public catalog content.</li>
   </ul>
