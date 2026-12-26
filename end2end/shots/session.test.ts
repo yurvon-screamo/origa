@@ -19,6 +19,7 @@ const observed: {
   initScripts: number;
   storedNames: string[];
   forcedCoarse: boolean | undefined;
+  closeError: Error | null;
 } = {
   logins: [],
   presets: [],
@@ -28,6 +29,7 @@ const observed: {
   initScripts: 0,
   storedNames: [],
   forcedCoarse: undefined,
+  closeError: null,
 };
 
 function reset(): void {
@@ -39,6 +41,7 @@ function reset(): void {
   observed.initScripts = 0;
   observed.storedNames.length = 0;
   observed.forcedCoarse = undefined;
+  observed.closeError = null;
 }
 
 let storedName = "origa";
@@ -99,12 +102,15 @@ const fakeBrowser = {
   ): Promise<BrowserContext> => {
     observed.contexts.push(contextOptions);
     return {
+      on: () => undefined,
+      browser: () => undefined,
       addInitScript: async () => {
         observed.initScripts += 1;
       },
       newPage: async (): Promise<Page> => {
         observed.pages += 1;
         return {
+          on: () => undefined,
           goto: async () => undefined,
           reload: async () => undefined,
           waitForURL: async () => undefined,
@@ -115,6 +121,7 @@ const fakeBrowser = {
       },
       close: async () => {
         observed.closes += 1;
+        if (observed.closeError) throw observed.closeError;
       },
     } as unknown as BrowserContext;
   },
@@ -250,4 +257,35 @@ test("a session closes its context when the pointer mode contradicts the viewpor
     /mobile-short context reports \(pointer: coarse\)=false, expected true/,
   );
   assert.equal(observed.closes, 1);
+});
+
+test("a failing close() never replaces the error of the opening path", async () => {
+  // A dead context throws its own Protocol error on close(); the
+  // pointer-mode refusal that triggered the close must stay the error
+  // the caller sees (uwuwu#3015).
+  reset();
+  observed.forcedCoarse = true; // contradicts the desktop viewport
+  observed.closeError = new Error(
+    "browserContext.close: Protocol error (Target.disposeBrowserContext)",
+  );
+  const logged: string[] = [];
+  const originalError = console.error;
+  console.error = (...args: unknown[]) => {
+    logged.push(args.map(String).join(" "));
+  };
+  try {
+    await assert.rejects(
+      openShotSession(options()),
+      (error: unknown) =>
+        error instanceof Error && error.message.includes("(pointer: coarse)"),
+    );
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(observed.closes, 1);
+  assert.equal(
+    logged.filter((line) => line.includes("Target.disposeBrowserContext"))
+      .length,
+    1,
+  );
 });

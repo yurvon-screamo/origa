@@ -13,6 +13,7 @@ import {
 } from "../helpers/auth.ts";
 import { presets } from "./presets/index.ts";
 import type { PresetId } from "./presets/registry.ts";
+import { closeWithoutMasking } from "./closing.ts";
 import { readStoredUser, writeStoredUser } from "./seed.ts";
 import { VIEWPORTS, type ViewportTag } from "./viewports.ts";
 
@@ -49,6 +50,30 @@ export interface ShotSession {
   page: Page;
   /** Removes the test account and closes the browser context. */
   close(): Promise<void>;
+}
+
+/**
+ * Reports the browser-level failures of one session: a crashed page or
+ * context, an uncaught page error, a browser that went away. The harness
+ * never "recovers" these — it only makes sure the report names them.
+ */
+function attachBrowserDiagnostics(
+  context: BrowserContext,
+  page: Page,
+  label: string,
+): void {
+  const report = (event: string, detail?: unknown): void => {
+    console.error(
+      `  ! browser event [${label}]: ${event}${
+        detail === undefined ? "" : `: ${String(detail)}`
+      }`,
+    );
+  };
+  context.on("weberror", (error) => report("weberror", error));
+  page.on("crash", () => report("page crash"));
+  page.on("pageerror", (error) => report("pageerror", error));
+  page.on("close", () => report("page closed"));
+  context.browser()?.on("disconnected", () => report("browser disconnected"));
 }
 
 /**
@@ -115,10 +140,18 @@ export async function openShotSession(
   await context.addInitScript(pinGreetingHours, SHOT_HOST_HOURS);
   const page = await context.newPage();
 
+  // Browser-level failures of the session, reported as their own lines.
+  // Without them a crashed renderer showed only as a close() exception
+  // after the scenario had already failed (uwuwu#2649, uwuwu#3015).
+  attachBrowserDiagnostics(context, page, `${options.viewport}`);
+
   try {
     await assertPointerMode(page, options.viewport);
   } catch (error) {
-    await context.close();
+    await closeWithoutMasking(
+      () => context.close(),
+      `context of the ${options.viewport} session after the pointer-mode refusal`,
+    );
     throw error;
   }
 
@@ -126,7 +159,10 @@ export async function openShotSession(
     try {
       await page.goto(options.baseURL, { waitUntil: "domcontentloaded" });
     } catch (error) {
-      await context.close();
+      await closeWithoutMasking(
+        () => context.close(),
+        `context of the ${options.viewport} session after a failed first navigation`,
+      );
       throw error;
     }
     return {
@@ -158,7 +194,10 @@ export async function openShotSession(
       await pinDisplayName(page);
     }
   } catch (error) {
-    await context.close();
+    await closeWithoutMasking(
+      () => context.close(),
+      `context of the ${options.viewport} session after a failed login or preset`,
+    );
     await deleteTestUserWithRetry(token, csrfToken, userId, email).catch(
       () => undefined,
     );
