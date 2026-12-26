@@ -181,7 +181,7 @@ cargo test -p origa_ui
 cargo test -p origa_ui -- --nocapture
 ```
 
-Parameterized tests use `rstest`.
+Parameterized tests use `rstest` in native tests. Under the wasm-bindgen-test runner a `#[rstest]` case is not collected: the crate compiles, the case never appears in the run and the suite stays green without it (checked in uwuwu#3182: a two-case `#[rstest]` next to a plain test ran as `1 passed`). Write parameterized cases under WASM as plain `#[wasm_bindgen_test]` functions (one per case, or a loop over the inputs) in a module gated `#[cfg(all(target_arch = "wasm32", test))]`; the pattern is `ui_components::alert::long_message_wasm_tests`.
 
 ### WASM component tests (full suite)
 
@@ -201,3 +201,6 @@ TRAILBASE_URL=http://127.0.0.1:4000 ORIGA_CDN_BASE_URL=http://localhost:8080 \
 - CI does not run the suite in one session. The `wasm-test` job runs sequential groups by test-path filter (`pages::lesson`, the rest of `pages::`, `ui_components::` by family, everything else): a single full session does not finish on a CI runner. Reproduce one group locally by appending its filter, for example `... --features csr -- pages::lesson`. A single full-session run is a valid local check, not the CI contract.
 - On a corpus without example clips `example_recall_autoplay_announces_with_generated_clip` fails deterministically (no `examples/audio/000000.opus`), with an unstable cascade of one or two more failed tests. The CI mirror carries the clip (`end2end/cdn-manifest.txt`, the download list of `cdn-download`); a hand-seeded local corpus must carry it too.
 - A test that pins a disposed read arms the task panic detector, see Disposed-signal reads.
+- Resource limits: the run starts a headless Chrome. Do not put it under `ulimit -v` (a virtual-memory ceiling): Chrome fails to start with `driver failed to bind port`, which reads as a harness failure. Bound the run with `timeout <seconds>` and `CARGO_BUILD_JOBS=<n>` instead; `ulimit -v` stays for runs without a browser.
+- A test that pins computed styles or geometry (widths, overflow, `display`) calls `crate::test_support::inject_app_stylesheet()` before mounting: the harness page is bare HTML without the built stylesheet. The guard attribute `style[data-app-css]` keeps a full suite from installing the sheet twice. The sheet is the raw `input.css`: the browser skips the `@tailwind` directives, so only hand-written rules apply and utility-class layout is not pinned here.
+- Guard the stylesheet in such a test with an assert on a known property of the target class, for example `assert_eq!(computed(&alert, "display"), "flex", "stylesheet not applied")`. Without the guard a missing sheet reads as a real layout failure.
