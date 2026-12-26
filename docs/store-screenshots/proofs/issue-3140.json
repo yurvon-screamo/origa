@@ -1,8 +1,48 @@
 {
   "schema": 2,
   "scope": "full",
-  "capturedAt": "2026-12-26T20:59:44.761Z",
+  "capturedAt": "2026-12-26T21:06:36.122Z",
   "frames": {
+    "feedback-form--feedback-modal-filled--mobile-short--ru-RU": {
+      "changed": false,
+      "pixelDigest": "02c2ab977435e3fc5ff4bab248c7fab92ec55644888898308e75796c1b0426b8",
+      "basePixelDigest": "02c2ab977435e3fc5ff4bab248c7fab92ec55644888898308e75796c1b0426b8",
+      "captureCommit": "57719946e867b7bf11ea6c9eef4830e555304743",
+      "baseCommit": "ae6089096dd3e02e182ffb43375f177a5a172342",
+      "capturedAt": "2026-12-26T21:06:36.122Z"
+    },
+    "feedback-form--feedback-modal-focus--mobile-short--ru-RU": {
+      "changed": false,
+      "pixelDigest": "9f59008b6b194fc07031f6eb169af544e3be44f3ccdc2f0da21908decb50f881",
+      "basePixelDigest": "9f59008b6b194fc07031f6eb169af544e3be44f3ccdc2f0da21908decb50f881",
+      "captureCommit": "57719946e867b7bf11ea6c9eef4830e555304743",
+      "baseCommit": "ae6089096dd3e02e182ffb43375f177a5a172342",
+      "capturedAt": "2026-12-26T21:06:36.122Z"
+    },
+    "feedback-form--feedback-modal-reasons--mobile-short--ru-RU": {
+      "changed": false,
+      "pixelDigest": "793007d428018eca9de9698d74696e59dfc5be553882c5a6263fed85ec8fe756",
+      "basePixelDigest": "793007d428018eca9de9698d74696e59dfc5be553882c5a6263fed85ec8fe756",
+      "captureCommit": "57719946e867b7bf11ea6c9eef4830e555304743",
+      "baseCommit": "ae6089096dd3e02e182ffb43375f177a5a172342",
+      "capturedAt": "2026-12-26T21:06:36.122Z"
+    },
+    "feedback-form--feedback-modal-subject--mobile-short--ru-RU": {
+      "changed": false,
+      "pixelDigest": "bbaf7ca2948e7d7688a07e3b028b3190c0682f023e00a4acb3629723c29c2533",
+      "basePixelDigest": "bbaf7ca2948e7d7688a07e3b028b3190c0682f023e00a4acb3629723c29c2533",
+      "captureCommit": "57719946e867b7bf11ea6c9eef4830e555304743",
+      "baseCommit": "ae6089096dd3e02e182ffb43375f177a5a172342",
+      "capturedAt": "2026-12-26T21:06:36.122Z"
+    },
+    "feedback-form--lesson-header-report-disabled--mobile-short--ru-RU": {
+      "changed": false,
+      "pixelDigest": "0d005934d3a3b4f625247c869ecbb6ca00a36a959bf50a87325c617f12dee9a7",
+      "basePixelDigest": "0d005934d3a3b4f625247c869ecbb6ca00a36a959bf50a87325c617f12dee9a7",
+      "captureCommit": "57719946e867b7bf11ea6c9eef4830e555304743",
+      "baseCommit": "ae6089096dd3e02e182ffb43375f177a5a172342",
+      "capturedAt": "2026-12-26T21:06:36.122Z"
+    },
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": false,
       "pixelDigest": "95ec6ad03dc8803b1eaa5de7cbd47e74f68d3047b74f7c28093f26b0041fc588",
