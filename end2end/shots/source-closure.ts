@@ -14,8 +14,11 @@ const BARREL_LEAVES = new Set([
 ]);
 // Fallback copy of SHARED_INPUTS from scripts/_store_screenshots_contract.py,
 // used when that file is not under the tree being digested (fixtures).
+// inventory.generated.ts is deliberately absent here and in importClosure:
+// it is a pure projection of inventory.toml (a carrier) through
+// gen-inventory.ts (a python-side start), so counting it only forced
+// recaptures on regenerations (uwuwu#3134, spike #3077).
 const SHARED_FALLBACK = [
-  "inventory.generated.ts",
   "inventory-toml.ts",
   "inventory-toml-values.ts",
   "inventory-toml-serialize.ts",
@@ -114,7 +117,12 @@ export async function importClosure(
   const stack = [...starts];
   while (stack.length > 0) {
     const rel = stack.pop()!;
-    if (seen.has(rel) || rel.endsWith(".test.ts")) continue;
+    if (
+      seen.has(rel) ||
+      rel.endsWith(".test.ts") ||
+      rel === "end2end/shots/inventory.generated.ts"
+    )
+      continue;
     const text = await readText(root, rel);
     if (text === null) continue;
     seen.add(rel);

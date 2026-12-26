@@ -15,6 +15,8 @@ import {
 import { pixelDigest, sha256Hex, type ShotEntry } from "./manifest.ts";
 import {
   NOISE_MAX_CHANNEL_DELTA,
+  RASTER_JITTER_MAX_DELTA,
+  isRasterJitter,
   isRenderNoise,
   pixelDifference,
 } from "./png-pixels.ts";
@@ -355,12 +357,25 @@ export async function applySelectiveCapture(
       // frame keeps the bytes of its base, so the gate sees an unchanged
       // frame and no second round is spent on returning it.
       const difference = pixelDifference(current, base);
-      if (difference !== null && isRenderNoise(difference)) {
+      const tier1 = difference !== null && isRenderNoise(difference);
+      // Tier 2 is scoped to the one measured frame (uwuwu#2913): its
+      // kanji stroke diagram rasterizes into two or three states
+      // run-to-run. The envelope and the declaration live in
+      // png-pixels.ts and docs/store-screenshots/README.md.
+      const tier2 =
+        !tier1 &&
+        difference !== null &&
+        entry.screen === "lesson-header-report-disabled" &&
+        entry.viewport === "mobile-short" &&
+        isRasterJitter(difference);
+      if (tier1 || tier2) {
         isChanged = false;
         frame = base;
         digest = baseDigest;
         noise.push(
-          `${key}: ${difference.differing} пикселей с отличием не более ${NOISE_MAX_CHANNEL_DELTA}/255 — сохранены байты базы`,
+          tier2
+            ? `${key}: ${difference.differing} пикселей в измеренной огибающей дрожания растеризации (не более ${RASTER_JITTER_MAX_DELTA}/255) — сохранены байты базы`
+            : `${key}: ${difference.differing} пикселей с отличием не более ${NOISE_MAX_CHANNEL_DELTA}/255 — сохранены байты базы`,
         );
       }
     }

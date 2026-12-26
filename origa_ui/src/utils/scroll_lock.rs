@@ -163,22 +163,51 @@ pub fn lock_count_for_tests() -> usize {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
+
+    // LOCK_COUNT is process-global and libtest runs this module's tests
+    // in parallel: without a lock, a neighbour's lock/unlock lands
+    // between reset_for_tests() and the assert and the count reads 2
+    // instead of 0 (uwuwu#2924, a constructively racy flake that reddened
+    // the required Test job). One mutex serialises both tests; the guard
+    // resets the counter on entry and on drop, so a panicking assert does
+    // not leak its count into the next test. A poisoned lock (an earlier
+    // panic while held) is recovered into its guard instead of failing
+    // every later test.
+    static TEST_LOCK: Mutex<()> = Mutex::new(());
+
+    struct TestGuard {
+        _guard: std::sync::MutexGuard<'static, ()>,
+    }
+
+    impl TestGuard {
+        fn new() -> Self {
+            let guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            reset_for_tests();
+            Self { _guard: guard }
+        }
+    }
+
+    impl Drop for TestGuard {
+        fn drop(&mut self) {
+            reset_for_tests();
+        }
+    }
 
     #[test]
     fn lock_twice_unlock_once_stays_locked() {
-        reset_for_tests();
+        let _guard = TestGuard::new();
         lock_scroll();
         lock_scroll();
         unlock_scroll();
         assert_eq!(lock_count_for_tests(), 1, "one lock must remain held");
         unlock_scroll();
         assert_eq!(lock_count_for_tests(), 0);
-        reset_for_tests();
     }
 
     #[test]
     fn unlock_without_lock_is_ignored_without_underflow() {
-        reset_for_tests();
+        let _guard = TestGuard::new();
         unlock_scroll();
         assert_eq!(
             lock_count_for_tests(),
@@ -193,6 +222,5 @@ mod tests {
         );
         unlock_scroll();
         assert_eq!(lock_count_for_tests(), 0);
-        reset_for_tests();
     }
 }
