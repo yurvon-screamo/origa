@@ -4,6 +4,8 @@
 //! tracker script to `<head>`. The e2e guard (smoke.feature) covers the OFF
 //! path instead; these two complement so neither regression is silent.
 
+#![cfg(all(target_arch = "wasm32", test))]
+
 use crate::core::analytics::{
     UMAMI_SCRIPT_SRC, identify, inject_umami, reset_identity, track_event,
 };
