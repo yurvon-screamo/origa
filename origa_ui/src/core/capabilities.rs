@@ -83,16 +83,34 @@ impl CaptureCapabilities {
 
 /// The `reason=` field of the degradation event, from the last device-ai
 /// resolution: `not_tauri` (no bridge), `query_failed:<text>` (the query
-/// was rejected or timed out) or `reported:false raw=<excerpt>` (the plugin
-/// answered with the feature off).
+/// was rejected or timed out) or `reported:false(<false plugin keys>)
+/// raw=<excerpt>` (the plugin answered with those features off).
 fn degradation_reason() -> String {
     use device_ai::Resolution;
     match device_ai::last_resolution() {
         None => "reason=unresolved".to_owned(),
         Some(Resolution::NotTauri) => "reason=not_tauri".to_owned(),
         Some(Resolution::QueryFailed(e)) => format!("reason=query_failed:{e}"),
-        Some(Resolution::Reported { raw_excerpt, .. }) => {
-            format!("reason=reported:false raw={raw_excerpt}")
+        Some(Resolution::Reported {
+            speech,
+            ocr,
+            raw_excerpt,
+        }) => {
+            let mut false_keys = Vec::new();
+            if !speech {
+                false_keys.push("speechRecognition");
+            }
+            if !ocr {
+                false_keys.push("textRecognition");
+            }
+            if false_keys.is_empty() {
+                format!("reason=reported raw={raw_excerpt}")
+            } else {
+                format!(
+                    "reason=reported:false({}) raw={raw_excerpt}",
+                    false_keys.join(",")
+                )
+            }
         },
     }
 }

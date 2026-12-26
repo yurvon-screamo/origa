@@ -193,6 +193,31 @@ fn all_unavailable_caps() -> JsValue {
     caps.into()
 }
 
+/// Capabilities payload with speech available and OCR reported
+/// unavailable — a single false feature.
+fn speech_available_ocr_unavailable_caps() -> JsValue {
+    let status = |available| {
+        let s = js_sys::Object::new();
+        let value = if available {
+            JsValue::TRUE
+        } else {
+            JsValue::FALSE
+        };
+        js_sys::Reflect::set(&s, &JsValue::from_str("available"), &value).expect("set available");
+        JsValue::from(s)
+    };
+    let caps = js_sys::Object::new();
+    for (key, available) in [
+        ("speechRecognition", true),
+        ("speechSynthesis", false),
+        ("textRecognition", false),
+    ] {
+        js_sys::Reflect::set(&caps, &JsValue::from_str(key), &status(available))
+            .expect("set feature");
+    }
+    caps.into()
+}
+
 /// Runs `CaptureCapabilities::detect` on an iPhone UA and returns the
 /// degradation events it emitted. The caller installs the bridge double
 /// before the call (a `TauriMock` or nothing for the no-bridge case).
@@ -225,10 +250,43 @@ async fn detect_reports_one_event_with_reported_false_reason() {
     assert_eq!(events.len(), 1, "one event per start, got: {events:?}");
     assert_eq!(events[0].0, Level::ERROR, "got: {:?}", events[0]);
     let message = &events[0].1;
-    assert!(message.contains("reason=reported:false"), "got: {message}");
+    assert!(
+        message.contains("reason=reported:false(speechRecognition,textRecognition)"),
+        "got: {message}"
+    );
     assert!(
         message.contains("speechRecognition") && message.contains("textRecognition"),
         "the excerpt of the plugin answer must name the keys, got: {message}"
+    );
+}
+
+/// uwuwu#3088 (review Low): when only OCR is reported unavailable,
+/// the label names only that key, not both features.
+#[wasm_bindgen_test]
+async fn detect_reports_only_the_false_key_in_reported_reason() {
+    let _mock = TauriMock::install(|command, _args| {
+        let command = command.as_string().unwrap_or_default();
+        if command.ends_with("get_capabilities") {
+            speech_available_ocr_unavailable_caps()
+        } else {
+            rejected_with("[UNEXPECTED]", &command)
+        }
+    });
+    let events = detect_events_on_iphone().await;
+
+    assert_eq!(events.len(), 1, "one event per start, got: {events:?}");
+    let message = &events[0].1;
+    assert!(
+        message.contains("reason=reported:false(textRecognition)"),
+        "got: {message}"
+    );
+    assert!(
+        !message.contains("reported:false(speechRecognition"),
+        "the available feature must not be labelled false, got: {message}"
+    );
+    assert!(
+        message.contains("features=native_ocr"),
+        "only OCR is unavailable, got: {message}"
     );
 }
 
