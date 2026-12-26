@@ -57,17 +57,24 @@ pub fn shell(_options: LeptosOptions) -> impl IntoView {
                 // (include_str!); pinned by end2end's
                 // `landing-umami-queue.test.ts`.
                 <script inner_html=include_str!("umami_queue.js") />
-                // Umami Cloud analytics (ADR-054). Static tag: the landing is
-                // never executed inside CI, so no build-time mute gate is
-                // needed. `data-domains` restricts tracking to the production
-                // host (local dev is not tracked); `data-do-not-track`
-                // respects the browser DNT setting.
+                // Umami analytics (ADR-054; uwuwu#3138). Static tag: the
+                // landing is never executed inside CI, so no build-time mute
+                // gate is needed. This tag reports to the landing website
+                // «Origa» — the app reports to its own website «Origa App».
+                // `data-performance`/`data-errors` enable Core Web Vitals
+                // and browser JS error collection (disclosed on /privacy).
+                // `data-domains` restricts tracking to the production hosts,
+                // `origa.uwuwu.net` and its mirror `origa.jp` (local dev is
+                // not tracked); `data-do-not-track` respects the browser DNT
+                // setting.
                 <script
                     defer
                     src="https://umami.origa.uwuwu.net/script.js"
                     data-website-id="57c7d57f-3bd9-48cf-b9ee-ea02c95d967a"
                     data-host-url="https://umami.origa.uwuwu.net"
-                    data-domains="origa.uwuwu.net"
+                    data-domains="origa.uwuwu.net,origa.jp"
+                    data-performance="true"
+                    data-errors="true"
                     data-do-not-track="true"
                 ></script>
             </head>

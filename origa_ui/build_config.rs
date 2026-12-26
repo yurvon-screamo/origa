@@ -51,21 +51,21 @@ pub(crate) fn resolve_cdn(env_value: Option<&str>) -> String {
 }
 
 /// Production website ID on the self-hosted Umami instance (umami.origa.uwuwu.net,
-/// website «Origa»). Website IDs are public identifiers — every visitor's page
-/// HTML exposes them in the tracker tag — so committing the default is safe
-/// (unlike, say, an API key). Used by `resolve_umami` as the default for
-/// production-context builds, mirroring the `resolve_trailbase` empty-handling
-/// contract (ADR-020). See ADR-054 (integration) and §7 (self-host migration,
-/// 2026-10).
-pub(crate) const DEFAULT_UMAMI_WEBSITE_ID: &str = "57c7d57f-3bd9-48cf-b9ee-ea02c95d967a";
+/// website «Origa App» — the app's own website since the landing/app split,
+/// uwuwu#3138; the landing keeps reporting to «Origa»). Website IDs are public
+/// identifiers — every visitor's page HTML exposes them in the tracker tag —
+/// so committing the default is safe (unlike, say, an API key). Used by
+/// `resolve_umami` as the default for production-context builds, mirroring
+/// the `resolve_trailbase` empty-handling contract (ADR-020). See ADR-054
+/// (integration) and §7 (self-host migration, 2026-10).
+pub(crate) const DEFAULT_UMAMI_WEBSITE_ID: &str = "f5455092-147a-407d-8552-6307194df7b6";
 
 /// Dev/test website ID on the same Umami instance (website «Origa (dev)»,
 /// domain `localhost`). Local builds — `trunk serve`, `cargo tauri dev`,
 /// local e2e (`playwright.config.ts` webServer) and local shots — all run
 /// without `ORIGA_VERSION`, so `umami_default_website_id` routes their
 /// localhost/tauri.localhost traffic here instead of polluting the
-/// production dashboard (isolation task 20261109071819; ADR-054 consequence
-/// «splitting into two websites remains a plan upgrade away»). Same public
+/// production dashboard (isolation task 20261109071819). Same public
 /// identifier status as the production ID above.
 pub(crate) const DEFAULT_UMAMI_DEV_WEBSITE_ID: &str = "f0af05d8-a31b-462c-8f6c-999b95da1aa4";
 

@@ -14,6 +14,7 @@ import { inventory } from "./inventory.generated.ts";
 import { scopedDigestProvider } from "./source-digest.ts";
 import type { Examiner } from "./examiner/examine.ts";
 import type { ShotEntry, ShotManifest } from "./manifest.ts";
+import { closeWithoutMasking } from "./closing.ts";
 import { openShotSession } from "./session.ts";
 import { getImplementation } from "./scenarios/index.ts";
 import { DEFAULT_VIEWPORTS, type ViewportTag } from "./viewports.ts";
@@ -84,6 +85,7 @@ export async function runScenario(
       auth: scenario.auth,
       consent: scenario.consent,
     });
+    let failed = false;
     try {
       const sink = createSink(session.page, {
         outDir: options.outDir,
@@ -114,8 +116,27 @@ export async function runScenario(
         sink,
       );
       entries.push(...sink.entries);
+    } catch (error) {
+      // The first error is logged before anything can replace it: a
+      // scenario that died with its browser context already gone used
+      // to surface the close() exception instead, and a round was spent
+      // on that false diagnosis (uwuwu#2649).
+      failed = true;
+      console.error(
+        `  ✗ ${scenario.id} [${viewport}]: failed at stage "scenario.run": ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      throw error;
     } finally {
-      await session.close();
+      if (failed) {
+        await closeWithoutMasking(
+          () => session.close(),
+          `close() after the failed scenario ${scenario.id} [${viewport}]`,
+        );
+      } else {
+        await session.close();
+      }
     }
   }
 

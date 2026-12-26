@@ -152,6 +152,49 @@ async fn locale_links_render_clean_data_locale_attribute() {
     );
 }
 
+/// UM-3138-2/3 (uwuwu#3138): the landing tracker collects Core Web Vitals
+/// and JS errors and counts traffic from both production hostnames. The
+/// attributes are read off the rendered tag (DOM), not substrings, for the
+/// same reason as the regression class above.
+#[tokio::test]
+async fn landing_tracker_tag_collects_performance_and_errors_on_both_domains() {
+    let (status, body) = get("/").await;
+    assert_eq!(status, StatusCode::OK);
+    let doc = Html::parse_document(&body);
+    let selector = Selector::parse("script[src='https://umami.origa.uwuwu.net/script.js']")
+        .expect("valid selector");
+    let tag = doc
+        .select(&selector)
+        .next()
+        .expect("the landing must render the Umami tracker tag");
+
+    assert_eq!(
+        tag.value().attr("data-website-id"),
+        Some("57c7d57f-3bd9-48cf-b9ee-ea02c95d967a"),
+        "the landing keeps reporting to the existing Origa website"
+    );
+    assert_eq!(
+        tag.value().attr("data-performance"),
+        Some("true"),
+        "the landing tracker must collect page performance metrics (UM-3138-2)"
+    );
+    assert_eq!(
+        tag.value().attr("data-errors"),
+        Some("true"),
+        "the landing tracker must collect JavaScript errors (UM-3138-2)"
+    );
+    let domains = tag
+        .value()
+        .attr("data-domains")
+        .expect("the tracker tag must pin data-domains");
+    for host in ["origa.uwuwu.net", "origa.jp"] {
+        assert!(
+            domains.split(',').any(|d| d.trim() == host),
+            "data-domains must include {host}: {domains}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn rendered_pages_have_no_literal_attr_prefixes() {
     for path in ["/", "/download"] {
