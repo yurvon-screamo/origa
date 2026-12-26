@@ -116,15 +116,20 @@ jobs:
         runs-on: ubuntu-latest
         container: ghcr.io/railwayapp/cli:latest
         steps:
+            # The secret holds a workspace token, and the CLI accepts a
+            # workspace token only as RAILWAY_API_TOKEN: as RAILWAY_TOKEN
+            # the same CLI answers "Unauthorized" (verified 26.12.2026;
+            # a redeploy by service ID alone then succeeds). A project
+            # token would take the RAILWAY_TOKEN name instead.
             - name: Deploy landing
               run: railway redeploy -y --service ${{ secrets.RAILWAY_SERVICE_ID_LANDING }}
               env:
-                  RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+                  RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
 
             - name: Deploy UI
               run: railway redeploy -y --service ${{ secrets.RAILWAY_SERVICE_ID_UI }}
               env:
-                  RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+                  RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
 
     notify-indexnow:
         name: Notify IndexNow
