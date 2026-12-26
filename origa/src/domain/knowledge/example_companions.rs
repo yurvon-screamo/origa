@@ -20,10 +20,12 @@ use super::lesson::{LessonCard, LessonCardView, LessonData};
 use super::{Card, KnowledgeSet};
 use crate::dictionary::example::get_word_example_refs;
 
-/// Cap per lesson — parity with `MAX_COMPANION_CARDS_PER_LESSON`
-/// (kanji companions). Also the single lever against lesson bloat in
-/// ghost-heavy decks (ghost words are high-difficulty by definition).
-pub(crate) const MAX_EXAMPLE_COMPANIONS_PER_LESSON: usize = 15;
+/// Cap per lesson. Lowered 15 → 5 (uwuwu#3141): example premieres are a
+/// variety mechanism attached to studied words, not standalone study
+/// units, and at 15 they saturated the lesson alongside phrases.
+/// Also the single lever against lesson bloat in ghost-heavy decks
+/// (ghost words are high-difficulty by definition).
+pub(crate) const MAX_EXAMPLE_COMPANIONS_PER_LESSON: usize = 5;
 
 /// How many OTHER core cards may sit between the word and its example.
 const MAX_EXAMPLE_GAP: usize = 3;
@@ -132,7 +134,9 @@ pub(crate) fn mix_due_example_cards(
     now: chrono::DateTime<chrono::Utc>,
     rng: &mut impl rand::Rng,
 ) -> LessonData {
-    const MAX_DUE_EXAMPLES_PER_LESSON: usize = 5;
+    // Lowered 5 → 3 (uwuwu#3141), same variety-not-study rationale as
+    // the premiere cap above.
+    const MAX_DUE_EXAMPLES_PER_LESSON: usize = 3;
 
     let LessonData {
         mut cards,

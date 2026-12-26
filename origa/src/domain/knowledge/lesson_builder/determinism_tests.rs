@@ -198,13 +198,13 @@ fn due_example_cards_keep_the_same_order_whatever_the_insertion_order() {
     let first = mix(&forward);
     let second = mix(&backward);
 
-    // Assert: the cap keeps the five earliest ids, and each card is
+    // Assert: the cap keeps the three earliest ids, and each card is
     // inserted at the core end — the result reads newest-inserted first.
-    assert_eq!(first.len(), 5, "the cap keeps five due examples");
+    assert_eq!(first.len(), 3, "the cap keeps three due examples");
     assert_eq!(first, second, "the same mix whatever the map walk");
     assert_eq!(
         first,
-        (6_000u128..6_005).rev().map(Ulid::from).collect::<Vec<_>>(),
+        (6_000u128..6_003).rev().map(Ulid::from).collect::<Vec<_>>(),
         "equal dates fall back to the earliest card ids"
     );
 }

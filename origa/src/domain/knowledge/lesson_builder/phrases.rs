@@ -6,7 +6,9 @@ use super::*;
 /// are MIXED INTO the lesson (no dedicated end zone, see PR #203). This slot
 /// is independent of the new-anchored-phrase allowance: up to this many
 /// no-anchor phrases (due + new) appear every lesson.
-pub(super) const TAIL_PHRASE_PER_LESSON: usize = 5;
+/// Lowered 5 → 3 (uwuwu#3141), same variety-not-study rationale as the
+/// anchored-phrase caps.
+pub(super) const TAIL_PHRASE_PER_LESSON: usize = 3;
 
 /// Tail phrases only reinforce already-mastered material: no single known word
 /// may appear in more than this many tail phrases, otherwise a frequent word
