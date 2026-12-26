@@ -255,7 +255,11 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                             ks.lesson_history(),
                             user.native_language(),
                         ));
-                        today_overview.set(compute_today_overview(ks, ks.lesson_history()));
+                        today_overview.set(compute_today_overview(
+                            ks,
+                            ks.lesson_history(),
+                            local_day::today_start(),
+                        ));
                         new_cards.set(compute_new_cards_horizon(&user));
                         recent_studied.set(compute_studied_today(ks, user.native_language()));
                         forecast.set(compute_completion_forecast(
@@ -357,7 +361,11 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                         ks.lesson_history(),
                         user.native_language(),
                     ));
-                    today_overview.set(compute_today_overview(ks, ks.lesson_history()));
+                    today_overview.set(compute_today_overview(
+                        ks,
+                        ks.lesson_history(),
+                        local_day::today_start(),
+                    ));
                     new_cards.set(compute_new_cards_horizon(&user));
                     recent_studied.set(compute_studied_today(ks, user.native_language()));
                     forecast.set(compute_completion_forecast(
