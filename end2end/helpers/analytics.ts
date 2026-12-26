@@ -113,6 +113,13 @@ export interface UmamiEventCollector {
    * (uwuwu#3140: a logout must leave no later beacon on the old id).
    */
   identifiedBeacons: Array<{ id: string; arrivedAt: number }>;
+  /**
+   * Every intercepted beacon in arrival order with whether it carried
+   * a Distinct ID (uwuwu#3140): the lower bound that proves an
+   * anonymous beacon actually arrived after a logout — an empty leak
+   * list alone proves nothing.
+   */
+  beaconArrivals: Array<{ identified: boolean; arrivedAt: number }>;
 }
 
 /**
@@ -138,6 +145,7 @@ export async function collectUmamiEvents(
     flusherWarns: [],
     failedRequests: [],
     identifiedBeacons: [],
+    beaconArrivals: [],
     waitForEvent(name, options) {
       return waitForEventImpl(collector.events, waiters, name, options);
     },
@@ -178,9 +186,15 @@ function recordBeacon(
   if (request.method() !== "POST") return;
   const body = request.postData();
   if (!body) return;
+  // Every intercepted beacon is an arrival, parseable or not:
+  // `distinctIdOf` never throws and yields null for an unparseable body.
+  const distinctId = distinctIdOf(body);
+  collector.beaconArrivals.push({
+    identified: distinctId !== null,
+    arrivedAt: Date.now(),
+  });
   try {
     const beacon = parseBeacon(body);
-    const distinctId = distinctIdOf(body);
     if (distinctId !== null) {
       collector.identifiedBeacons.push({
         id: distinctId,

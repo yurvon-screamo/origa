@@ -622,4 +622,10 @@ test("collectUmamiEvents lists the distinct id of every identified beacon", asyn
     ],
   );
   assert.equal(distinctIdOf(JSON.stringify({ payload: { id: 7 } })), null);
+  // Every beacon is an arrival; only the anonymous ones (the post-logout
+  // pageview and the unparseable body) carry no Distinct ID.
+  assert.deepEqual(
+    collector.beaconArrivals.map(({ identified }) => identified),
+    [true, true, true, false, false],
+  );
 });

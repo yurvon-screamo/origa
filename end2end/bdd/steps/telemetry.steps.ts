@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { Given, Then, When } from "../fixtures";
+import { Given, Then, When, test } from "../fixtures";
 import {
   setupTestUser,
   uiLogin,
@@ -175,8 +175,9 @@ Then(
 // Marker written into the identified document: gone once the document is
 // replaced (an SPA transition to /login alone keeps it).
 const LOGOUT_MARKER = "__origa_test_logout_marker";
-// Node-side stamp of the logout click of the running scenario.
-let logoutAt = 0;
+// Annotation carrying the logout-click stamp from the When step to the
+// Then step (per-scenario state without module globals).
+const LOGOUT_ANNOTATION = "logout-click";
 
 Then(
   "пользователь вошёл по форме и трекер получил идентификатор его аккаунта",
@@ -229,7 +230,10 @@ When("пользователь выходит со страницы профил
   await page.goto("/profile");
   const logout = page.getByTestId("profile-logout-btn");
   await expect(logout).toBeVisible({ timeout: 60_000 });
-  logoutAt = Date.now();
+  test.info().annotations.push({
+    type: LOGOUT_ANNOTATION,
+    description: String(Date.now()),
+  });
   await logout.click();
 });
 
@@ -238,12 +242,37 @@ Then(
   async ({ page }) => {
     const collector = umamiCollector!;
     const oldId = collector.identifies.at(-1)!.id;
+    const logoutAt = Number(
+      test
+        .info()
+        .annotations.filter(
+          (annotation) => annotation.type === LOGOUT_ANNOTATION,
+        )
+        .at(-1)?.description ?? 0,
+    );
+    expect(logoutAt, "шаг выхода записал метку времени клика").toBeGreaterThan(
+      0,
+    );
+
     await expect(page.getByTestId("login-page")).toBeVisible({
       timeout: 120_000,
     });
 
-    // Observation window for late beacons of the replaced document.
-    await page.waitForTimeout(10_000);
+    // Lower bound, event-driven: an anonymous beacon must actually
+    // arrive after the logout — an empty leak list alone proves nothing
+    // when nothing arrived at all.
+    await expect
+      .poll(
+        () =>
+          collector.beaconArrivals.filter(
+            ({ identified, arrivedAt }) => !identified && arrivedAt >= logoutAt,
+          ).length,
+        { timeout: 60_000 },
+      )
+      .toBeGreaterThanOrEqual(1);
+    // Settle window for late stragglers of the replaced document.
+    await page.waitForTimeout(3_000);
+
     const marker = await page.evaluate(
       (name) =>
         (window as unknown as Record<string, number | undefined>)[name] ?? null,
@@ -255,6 +284,9 @@ Then(
       ) as PerformanceNavigationTiming[];
       return entry?.type ?? "none";
     });
+    const anonymousAfter = collector.beaconArrivals.filter(
+      ({ identified, arrivedAt }) => !identified && arrivedAt >= logoutAt,
+    ).length;
     const leaks = collector.identifiedBeacons.filter(
       ({ id, arrivedAt }) => id === oldId && arrivedAt >= logoutAt,
     );
@@ -265,6 +297,10 @@ Then(
     ).toBeNull();
     expect(navigation, "выход перезагружает документ").toBe("reload");
     expect(page.url()).toMatch(/\/login$/);
+    expect(
+      anonymousAfter,
+      "после выхода пришёл хотя бы один анонимный бикон",
+    ).toBeGreaterThanOrEqual(1);
     expect(
       leaks.length,
       `биконы с прежним id после выхода: ${JSON.stringify(leaks)}`,

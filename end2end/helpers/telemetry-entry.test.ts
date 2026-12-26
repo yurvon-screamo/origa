@@ -85,6 +85,7 @@ function collectorWith(
     flusherWarns: [],
     failedRequests: [],
     identifiedBeacons: [],
+    beaconArrivals: [],
     waitForEvent,
   };
 }
