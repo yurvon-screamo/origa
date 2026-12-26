@@ -11,7 +11,7 @@
 //!
 //! When tracking is enabled and no explicit `UMAMI_WEBSITE_ID` was set, the
 //! website id default follows the build context: a real `ORIGA_VERSION`
-//! (CI surfaces) reports to the production website «Origa», local builds
+//! (CI surfaces) reports to the production app website «Origa App», local builds
 //! (unset/empty/`"dev"`) report to the dev website «Origa (dev)» on the same
 //! instance — dev/e2e/shots traffic stays out of the production dashboard
 //! while remaining fully visible in its own site (isolation task
