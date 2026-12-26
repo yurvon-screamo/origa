@@ -95,6 +95,23 @@ pub fn LessonCompleteScreen(is_completed: RwSignal<bool>, review_count: usize) -
     let toasts: RwSignal<Vec<ToastData>> = RwSignal::new(Vec::new());
     let auth_store = use_context::<crate::store::AuthStore>();
 
+    // `lesson_finish` carries `locale`, `device`, `platform` and the
+    // domain's current level (uwuwu#3140). The level is read before the
+    // sync closure takes the store.
+    let lesson_jlpt = auth_store.as_ref().and_then(|store| {
+        store.user.with(|user| {
+            user.as_ref()
+                .map(origa::domain::User::current_japanese_level)
+        })
+    });
+    let track_lesson_finish = move || {
+        crate::core::analytics_identity::track_user_event(
+            "lesson_finish",
+            locale_code(&i18n.get_locale_untracked()),
+            lesson_jlpt,
+        );
+    };
+
     let sync_with_server = {
         let lesson_ctx = lesson_ctx.clone();
         move || {
@@ -261,7 +278,7 @@ pub fn LessonCompleteScreen(is_completed: RwSignal<bool>, review_count: usize) -
                     variant=Signal::derive(|| ButtonVariant::Filled)
                     class=Signal::derive(|| "btn-multiline".to_string())
                     on_click=Callback::new(move |_: leptos::ev::MouseEvent| {
-                        crate::core::analytics::track_event("lesson_finish", &[]);
+                        track_lesson_finish();
                         go_next_lesson.run(());
                     })
                 >
@@ -273,7 +290,7 @@ pub fn LessonCompleteScreen(is_completed: RwSignal<bool>, review_count: usize) -
                     variant=Signal::derive(|| ButtonVariant::Ghost)
                     class=Signal::derive(|| "btn-multiline".to_string())
                     on_click=Callback::new(move |_: leptos::ev::MouseEvent| {
-                        crate::core::analytics::track_event("lesson_finish", &[]);
+                        track_lesson_finish();
                         go_home.run(());
                     })
                 >

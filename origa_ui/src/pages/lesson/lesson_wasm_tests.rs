@@ -2853,6 +2853,89 @@ async fn lesson_complete_screen_buttons_queue_lesson_finish() {
     reset_umami_globals(&window);
 }
 
+/// `lesson_finish` carries the user event properties through the
+/// production queue entry (uwuwu#3140): `locale`, `device` and
+/// `platform` always, `jlpt` only for a signed-in user (the domain's
+/// current level at mount). Both exit buttons, signed-in and anonymous.
+/// Replacing the props with an empty list — the pre-#3140 behaviour —
+/// reddens this pin.
+#[wasm_bindgen_test]
+async fn lesson_complete_screen_buttons_queue_lesson_finish_with_props() {
+    use crate::test_support::{pending_umami_event_props, reset_umami_globals};
+
+    let window = web_sys::window().expect("window in browser test");
+    // `platform_name` must read this browser, not a Tauri stub a
+    // neighbouring test installed on the shared page.
+    let _ =
+        js_sys::Reflect::delete_property(&window, &wasm_bindgen::JsValue::from_str("__TAURI__"));
+
+    for signed_in in [true, false] {
+        for test_id in ["lesson-next-btn", "lesson-home-btn"] {
+            reset_umami_globals(&window);
+            let wrapper = create_wrapper();
+            let user = signed_in.then(|| test_user("lessonfinish3140"));
+            let captured_i18n =
+                StoredValue::new(None::<crate::i18n::I18nContext<crate::i18n::Locale>>);
+            let _mount = mount_with_router_and_stores(&wrapper, user, move || {
+                let i18n = crate::i18n::use_i18n();
+                i18n.set_locale(crate::i18n::Locale::ru);
+                captured_i18n.set_value(Some(i18n));
+                provide_context(lesson_context());
+                provide_context(StoredValue::new(()));
+                let is_completed = RwSignal::new(true);
+                view! {
+                    <crate::pages::lesson::complete_screen::LessonCompleteScreen
+                        is_completed=is_completed
+                        review_count=12
+                    />
+                }
+                .into_any()
+            });
+            tick().await;
+            let settled_i18n = captured_i18n.get_value().expect("i18n captured at mount");
+            let settled_locale = crate::test_support::settle_locale(&settled_i18n).await;
+
+            let button = wrapper
+                .query_selector("[data-testid=\"lesson-complete-screen\"]")
+                .unwrap()
+                .unwrap()
+                .query_selector(&format!("[data-testid=\"{test_id}\"]"))
+                .unwrap()
+                .unwrap()
+                .unchecked_into::<web_sys::HtmlButtonElement>();
+            button.click();
+
+            let props: std::collections::BTreeMap<String, String> =
+                pending_umami_event_props(&window, "lesson_finish")
+                    .into_iter()
+                    .collect();
+            let keys: Vec<&str> = props.keys().map(String::as_str).collect();
+            if signed_in {
+                assert_eq!(
+                    keys,
+                    ["device", "jlpt", "locale", "platform"],
+                    "{test_id} signed-in: lesson_finish property keys"
+                );
+                assert_eq!(props["jlpt"], "N5", "{test_id}: the domain's current level");
+            } else {
+                assert_eq!(
+                    keys,
+                    ["device", "locale", "platform"],
+                    "{test_id} anonymous: no jlpt without a user"
+                );
+            }
+            assert_eq!(
+                props["locale"],
+                crate::i18n::locale_code(&settled_locale),
+                "{test_id}: the settled interface locale"
+            );
+            assert_eq!(props["device"], "desktop", "{test_id}: device class");
+            assert_eq!(props["platform"], "web", "{test_id}: platform");
+        }
+    }
+    reset_umami_globals(&window);
+}
+
 /// The «Пройдено N» stats card stays width-bounded and centered
 /// (uwuwu#2564 phase 1) instead of stretching as a thin strip across
 /// the whole screen.

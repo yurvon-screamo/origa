@@ -210,6 +210,33 @@ where
     f()
 }
 
+/// The locale a fresh i18n context settles to: `set_locale` and the
+/// cookie/navigator sync race for a few ticks after mount, so a pin
+/// must read the settled value instead of assuming one (uwuwu#3140
+/// test-review round). Returns the locale once three consecutive polls
+/// agree.
+pub(crate) async fn settle_locale(
+    i18n: &crate::i18n::I18nContext<crate::i18n::Locale>,
+) -> crate::i18n::Locale {
+    let seen = std::cell::RefCell::new((None::<crate::i18n::Locale>, 0u32));
+    let _ = wait_until(
+        || {
+            let now = i18n.get_locale_untracked();
+            let mut state = seen.borrow_mut();
+            if state.0 == Some(now) {
+                state.1 += 1;
+            } else {
+                *state = (Some(now), 0);
+            }
+            state.1 >= 2
+        },
+        100,
+        20,
+    )
+    .await;
+    i18n.get_locale_untracked()
+}
+
 /// Restores the document pathname after a navigation test: pushes the
 /// original URL back via the History API so later Router mounts observe the
 /// same deterministic starting route (see `mount_with_router` docs).
@@ -541,6 +568,11 @@ pub(crate) fn log_corpus_skip(label: &str) {
 /// Clears the Umami test globals so a queue pin starts from a clean
 /// pending queue (the tracker itself is never installed by these pins).
 pub(crate) fn reset_umami_globals(window: &web_sys::Window) {
+    // A flusher left running by a previous test keeps its interval and
+    // would drain the next test's queue.
+    js_sys::Function::new_no_args("clearInterval(window.__umami_flush_timer);")
+        .call0(window.as_ref())
+        .expect("clear the flusher timer");
     for global in [
         "umami",
         "__umami_test_calls",
@@ -548,6 +580,8 @@ pub(crate) fn reset_umami_globals(window: &web_sys::Window) {
         "__umami_enqueue",
         "__umami_flush_timer",
         "__umami_flush_tries",
+        "__umami_identify",
+        "__umami_identified",
     ] {
         let _ = js_sys::Reflect::delete_property(window, &wasm_bindgen::JsValue::from_str(global));
     }
@@ -575,6 +609,53 @@ pub(crate) fn pending_umami_event_names(window: &web_sys::Window) -> Vec<String>
         }
     }
     names
+}
+
+/// Properties of the first queued entry named `event_name`, as sorted
+/// (key, value) pairs — the assertion surface for event-property pins
+/// (uwuwu#3140), which must read the production queue entry, not a
+/// re-derived prop list.
+pub(crate) fn pending_umami_event_props(
+    window: &web_sys::Window,
+    event_name: &str,
+) -> Vec<(String, String)> {
+    let Ok(pending) =
+        js_sys::Reflect::get(window, &wasm_bindgen::JsValue::from_str("__umami_pending"))
+    else {
+        return Vec::new();
+    };
+    let Ok(pending) = pending.dyn_into::<js_sys::Array>() else {
+        return Vec::new();
+    };
+    for index in 0..pending.length() {
+        let entry = pending.get(index);
+        let Ok(name) = js_sys::Reflect::get(&entry, &wasm_bindgen::JsValue::from_str("name"))
+        else {
+            continue;
+        };
+        if name.as_string().as_deref() != Some(event_name) {
+            continue;
+        }
+        let Ok(data) = js_sys::Reflect::get(&entry, &wasm_bindgen::JsValue::from_str("data"))
+        else {
+            return Vec::new();
+        };
+        let Ok(data) = data.dyn_into::<js_sys::Object>() else {
+            return Vec::new();
+        };
+        let mut props: Vec<(String, String)> = js_sys::Object::keys(&data)
+            .iter()
+            .filter_map(|key| {
+                let key = key.as_string()?;
+                let value =
+                    js_sys::Reflect::get(&data, &wasm_bindgen::JsValue::from_str(&key)).ok()?;
+                Some((key, value.as_string()?))
+            })
+            .collect();
+        props.sort();
+        return props;
+    }
+    Vec::new()
 }
 
 /// Warms the tokenizer and reports whether the test can observe it.

@@ -244,7 +244,10 @@ fn onboarding_complete_queues_with_locale_and_device_props() {
     let window = web_sys::window().expect("window in browser test");
     reset_umami_globals(&window);
 
-    crate::pages::onboarding::telemetry::track_onboarding_complete("ru");
+    crate::pages::onboarding::telemetry::track_onboarding_complete(
+        "ru",
+        Some(origa::domain::JapaneseLevel::N3),
+    );
 
     assert_eq!(
         pending_umami_event_names(&window),

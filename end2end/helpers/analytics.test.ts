@@ -5,6 +5,7 @@ import type { Page, Route } from "@playwright/test";
 
 import {
   collectUmamiEvents,
+  distinctIdOf,
   formatUmamiDiagnostics,
   pageDiagnostics,
   samplerDocId,
@@ -27,6 +28,7 @@ import {
 interface FakePage {
   page: Page;
   deliver: (name: string) => Promise<void>;
+  deliverRaw: (body: string) => Promise<void>;
   initScripts: unknown[];
   emit: (event: string, payload: unknown) => void;
 }
@@ -51,21 +53,21 @@ function fakePage(): FakePage {
       listeners.set(event, registered);
     },
   } as unknown as Page;
-  const deliver = async (name: string): Promise<void> => {
+  const deliverRaw = async (body: string): Promise<void> => {
     assert.ok(routeHandler, "route handler must be installed");
     const route = {
-      request: () => ({
-        method: () => "POST",
-        postData: () => JSON.stringify({ payload: { name, data: {} } }),
-      }),
+      request: () => ({ method: () => "POST", postData: () => body }),
       continue: async () => {},
     } as unknown as Route;
     await routeHandler(route);
   };
+  const deliver = async (name: string): Promise<void> => {
+    await deliverRaw(JSON.stringify({ payload: { name, data: {} } }));
+  };
   const emit = (event: string, payload: unknown): void => {
     for (const handler of listeners.get(event) ?? []) handler(payload);
   };
-  return { page, deliver, initScripts, emit };
+  return { page, deliver, deliverRaw, initScripts, emit };
 }
 
 const delay = (ms: number): Promise<void> =>
@@ -531,4 +533,99 @@ test("readSamplerDocId returns the token and null without a sampler", () => {
   } finally {
     g.window = prevWindow;
   }
+});
+
+// uwuwu#3140: identify beacons and the new event properties.
+
+test("collectUmamiEvents files an identify beacon apart from events", async () => {
+  const { page, deliverRaw } = fakePage();
+  const collector = await collectUmamiEvents(page);
+
+  await deliverRaw(
+    JSON.stringify({
+      type: "identify",
+      payload: {
+        website: "w",
+        id: "01ABCDEFGHJKLMNOPQRSTUVWX",
+        data: { locale: "ru", jlpt: "N5", platform: "web" },
+      },
+    }),
+  );
+  await deliverRaw(
+    JSON.stringify({ payload: { name: "lesson_finish", data: {} } }),
+  );
+
+  assert.deepEqual(
+    collector.identifies.map((identify) => identify.id),
+    ["01ABCDEFGHJKLMNOPQRSTUVWX"],
+  );
+  assert.deepEqual(collector.identifies[0].data, {
+    locale: "ru",
+    jlpt: "N5",
+    platform: "web",
+  });
+  assert.deepEqual(
+    collector.events.map((event) => event.name),
+    ["lesson_finish"],
+  );
+});
+
+test("collectUmamiEvents captures platform and jlpt of an event", async () => {
+  const { page, deliverRaw } = fakePage();
+  const collector = await collectUmamiEvents(page);
+
+  await deliverRaw(
+    JSON.stringify({
+      payload: {
+        name: "onboarding_jlpt_complete",
+        data: { locale: "ru", device: "desktop", platform: "web", jlpt: "N4" },
+      },
+    }),
+  );
+  await deliverRaw(
+    JSON.stringify({
+      payload: { name: "onboarding_intro_start", data: { platform: "web" } },
+    }),
+  );
+
+  const [withLevel, withoutLevel] = collector.events;
+  assert.equal(withLevel.platform, "web");
+  assert.equal(withLevel.jlpt, "N4");
+  assert.equal(withLevel.device, "desktop");
+  assert.equal(withoutLevel.platform, "web");
+  assert.equal(withoutLevel.jlpt, undefined);
+});
+
+test("collectUmamiEvents lists the distinct id of every identified beacon", async () => {
+  const { page, deliverRaw } = fakePage();
+  const collector = await collectUmamiEvents(page);
+
+  // An identify, a pageview and an event on the same id, then an
+  // anonymous pageview after a logout.
+  const id = "01ABCDEFGHJKLMNOPQRSTUVWX";
+  for (const body of [
+    { type: "identify", payload: { id, data: {} } },
+    { payload: { url: "/profile", id } },
+    { payload: { name: "lesson_finish", data: {}, id } },
+    { payload: { url: "/login" } },
+  ]) {
+    await deliverRaw(JSON.stringify(body));
+  }
+  await deliverRaw("not json");
+
+  assert.deepEqual(
+    collector.identifiedBeacons.map(({ id }) => id),
+    [
+      "01ABCDEFGHJKLMNOPQRSTUVWX",
+      "01ABCDEFGHJKLMNOPQRSTUVWX",
+      "01ABCDEFGHJKLMNOPQRSTUVWX",
+    ],
+  );
+  assert.equal(distinctIdOf(JSON.stringify({ payload: { id: 7 } })), null);
+  // Every beacon is an arrival; only the anonymous ones (the post-logout
+  // pageview and the unparseable body) carry no Distinct ID.
+  assert.deepEqual(
+    collector.beaconArrivals.map(({ identified }) => identified),
+    [true, true, true, false, false],
+  );
 });
