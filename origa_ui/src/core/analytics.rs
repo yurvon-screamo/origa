@@ -313,8 +313,12 @@ const ENQUEUE_JS: &str = r#"
                 var now = Date.now();
                 var kept = [];
                 var dropped = 0;
-                for (var i = 0; i < pending.length; i++) {
-                    var entry = pending[i];
+                // Read the live global every tick: the expiry below replaces
+                // the array, and a closure captured at enqueue time
+                // would go stale and drop everything queued later.
+                var current = window.__umami_pending;
+                for (var i = 0; i < current.length; i++) {
+                    var entry = current[i];
                     if (now - entry.enqueuedAt > {max_age_ms}) {
                         dropped++;
                     } else {

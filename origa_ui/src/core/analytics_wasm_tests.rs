@@ -700,3 +700,30 @@ fn reset_identity_reports_and_forgets_the_identify() {
 
     reset_umami_global(&window);
 }
+
+/// Slow tracker: the queue survives several flusher ticks before the
+/// tracker appears, and an event queued after a tick is not lost. Each
+/// tick replaces the queue array, so a tick reading a stale array drops
+/// everything queued after the first one (seen live in uwuwu#3140: the
+/// tracker loaded 8 s late and `onboarding_intro_start` never left).
+#[wasm_bindgen_test]
+async fn entries_queued_after_a_tick_survive_until_the_tracker_appears() {
+    let window = web_sys::window().expect("window in browser test");
+    reset_umami_global(&window);
+
+    track_event("before_first_tick", &[("locale", "ru")]);
+    sleep_ms(&window, 650).await;
+    track_event("after_several_ticks", &[("locale", "ru")]);
+    sleep_ms(&window, 450).await;
+
+    install_spy(&window, true);
+    let deadline = js_sys::Date::now() + 2_000.0;
+    while call_count() < 2 {
+        assert!(js_sys::Date::now() < deadline, "queue did not flush");
+        sleep_ms(&window, 20).await;
+    }
+    assert_eq!(call(0, "key"), "before_first_tick", "FIFO order required");
+    assert_eq!(call(1, "key"), "after_several_ticks", "queued after a tick");
+
+    reset_umami_global(&window);
+}
