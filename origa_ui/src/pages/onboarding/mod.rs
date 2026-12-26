@@ -135,6 +135,10 @@ pub fn Onboarding() -> impl IntoView {
     let navigate_for_finish = navigate.clone();
 
     let state = RwSignal::new(OnboardingState::new());
+    // Level chosen on the JLPT step, for the `jlpt` event property of the
+    // telemetry (uwuwu#3140). Untracked reads happen in callbacks that run
+    // outside the reactive owner.
+    let event_jlpt = Memo::new(move |_| state.get().selected_level);
     let current_user: RwSignal<Option<User>> = RwSignal::new(None);
     // Display name typed on the intro step; prefilled from the profile once
     // the user loads. Stays empty for Apple relay emails (no usable default)
@@ -274,7 +278,7 @@ pub fn Onboarding() -> impl IntoView {
     Effect::new(move |_| {
         let step = current_step.get();
         let locale = locale_code(&i18n_for_step_start.get_locale_untracked());
-        track_step_start(step, locale);
+        track_step_start(step, locale, event_jlpt.get_untracked());
     });
 
     let repo_for_init = repository.clone();
@@ -358,7 +362,7 @@ pub fn Onboarding() -> impl IntoView {
         let completed_step = state.get_untracked().current_step;
         if !matches!(completed_step, OnboardingStep::Scoring) {
             let locale = locale_code(&i18n.get_locale_untracked());
-            track_step_complete(completed_step, locale);
+            track_step_complete(completed_step, locale, event_jlpt.get_untracked());
         }
         state.update(|s| {
             s.go_to_next_step();
@@ -385,6 +389,7 @@ pub fn Onboarding() -> impl IntoView {
         repository.clone(),
         is_finishing,
         i18n,
+        event_jlpt,
         disposed,
         navigate_for_finish,
     );

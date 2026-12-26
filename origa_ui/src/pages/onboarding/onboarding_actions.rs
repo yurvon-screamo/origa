@@ -6,6 +6,7 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use leptos_i18n::I18nContext;
 use leptos_router::NavigateOptions;
+use origa::domain::JapaneseLevel;
 use origa::traits::UserRepository;
 use origa::use_cases::{
     CompleteOnboardingScoringUseCase, ImportOnboardingSetsUseCase, ImportProgressEvent,
@@ -237,7 +238,11 @@ pub(super) fn create_on_start_import_callback(
                 tracing::info!("No sets selected for import — advancing to scoring");
                 // An empty selection is a valid summary completion: the
                 // user moved on to scoring (issue #774 / ADR-054 §5.1).
-                track_step_complete(Summary, locale_code(&i18n.get_locale_untracked()));
+                track_step_complete(
+                    Summary,
+                    locale_code(&i18n.get_locale_untracked()),
+                    state.get().selected_level,
+                );
                 state.update(|s| {
                     s.go_to_next_step();
                 });
@@ -310,7 +315,11 @@ pub(super) fn create_on_start_import_callback(
 
                     // The import checkpoint committed: the user moved on to
                     // scoring (issue #774 / ADR-054 §5.1).
-                    track_step_complete(Summary, locale_code(&i18n.get_locale_untracked()));
+                    track_step_complete(
+                        Summary,
+                        locale_code(&i18n.get_locale_untracked()),
+                        state.get().selected_level,
+                    );
                     state.update(|s| {
                         s.go_to_next_step();
                     });
@@ -340,6 +349,7 @@ pub(super) fn create_on_finish_callback<N>(
     repository: crate::repository::HybridUserRepository,
     is_finishing: RwSignal<bool>,
     i18n: I18nContext<Locale>,
+    jlpt: Memo<Option<JapaneseLevel>>,
     disposed: StoredValue<()>,
     navigate: N,
 ) -> Callback<()>
@@ -352,7 +362,10 @@ where
         // the event enters the pending queue instead of racing the
         // navigation as the old declarative button click did
         // (uwuwu#2594 D-class; ADR-054 §5.1).
-        track_onboarding_complete(locale_code(&i18n.get_locale_untracked()));
+        track_onboarding_complete(
+            locale_code(&i18n.get_locale_untracked()),
+            jlpt.get_untracked(),
+        );
         let repo = repository.clone();
         let nav = navigate.clone();
         is_finishing.set(true);

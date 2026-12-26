@@ -130,5 +130,35 @@ Then(
     ).toEqual(expectedNames);
 
     await expectUmamiEventSequence(collector, ONBOARDING_EVENT_FUNNEL);
+
+    // uwuwu#3140: the signed-in user is identified to the tracker with the
+    // session restore. The id is the opaque account id and the session data
+    // is closed to three aggregate keys. Arrival order against the funnel
+    // is not asserted: `intro_start` fires on mount, before the session is
+    // restored, so it can legitimately beat the identify.
+    expect(
+      collector.identifies.length,
+      "identify beacon of the signed-in user",
+    ).toBeGreaterThanOrEqual(1);
+    const identify = collector.identifies[0];
+    expect(identify.id.length, "distinct id is non-empty").toBeGreaterThan(0);
+    const identifyBody = JSON.stringify(identify);
+    expect(identifyBody, "no email in the identify").not.toContain("@");
+    expect(Object.keys(identify.data).sort()).toEqual([
+      "jlpt",
+      "locale",
+      "platform",
+    ]);
+    expect(identify.data.locale).toBe("ru");
+    expect(identify.data.platform).toBe("web");
+
+    // Event properties: every step event carries the platform. `jlpt` is
+    // omitted before the level step completes — the walk leaves the level
+    // untouched, so the key stays absent through the whole funnel here;
+    // its presence after a choice is pinned by the wasm rule test.
+    for (const event of collector.events) {
+      expect(event.platform, `platform у "${event.name}"`).toBe("web");
+      expect(event.jlpt, `jlpt у "${event.name}"`).toBeUndefined();
+    }
   },
 );

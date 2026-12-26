@@ -103,15 +103,91 @@ pub(crate) fn analytics_enabled() -> bool {
 /// `props` become the tracker's event data object (visible in Umami's
 /// event properties), so values must be strings per the tracker contract.
 pub(crate) fn track_event(name: &str, props: &[(&str, &str)]) {
-    use wasm_bindgen::JsCast;
-
     if !analytics_enabled() {
         return;
     }
     let Some(window) = web_sys::window() else {
         return;
     };
+    let data = props_object(props);
+    dispatch(&window, Beacon::Event, name, &data);
+}
 
+/// `umami.identify(id, data)` (uwuwu#3140): `id` becomes the beacon's
+/// Distinct ID, `data` is the session data. Shares the event queue: while
+/// the tracker is not ready the identify waits in FIFO order and goes out
+/// before every event queued after it. The tracker keeps the Distinct ID in
+/// memory only, so the caller repeats the call after every document load.
+pub(crate) fn identify(id: &str, props: &[(&str, &str)]) {
+    if !analytics_enabled() {
+        return;
+    }
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let data = props_object(props);
+    dispatch(&window, Beacon::Identify, id, &data);
+}
+
+/// Forgets the identify state of this document: drops an identify that is
+/// still waiting for the tracker and returns whether an identify was already
+/// sent from here. The tracker has no reset API, so a `true` means the
+/// document has to be reloaded to stop attributing beacons to that user.
+pub(crate) fn reset_identity() -> bool {
+    if !analytics_enabled() {
+        return false;
+    }
+    let Some(window) = web_sys::window() else {
+        return false;
+    };
+    RESET_FN.with(|reset| {
+        reset
+            .call0(window.as_ref())
+            .ok()
+            .and_then(|sent| sent.as_bool())
+            .unwrap_or(false)
+    })
+}
+
+thread_local! {
+    /// JS side of [`reset_identity`]: see the field docs on
+    /// `__umami_identify` and `__umami_identified` in [`ENQUEUE_JS`].
+    static RESET_FN: js_sys::Function = js_sys::Function::new_no_args(
+        "var pending = window.__umami_pending || [];
+         window.__umami_pending = pending.filter(function (e) {
+             return e.kind !== 'identify';
+         });
+         window.__umami_identify = null;
+         var sent = window.__umami_identified === true;
+         window.__umami_identified = false;
+         return sent;",
+    );
+}
+
+/// Which tracker method a queued or immediate call goes through.
+#[derive(Clone, Copy)]
+enum Beacon {
+    Event,
+    Identify,
+}
+
+impl Beacon {
+    fn method(self) -> &'static str {
+        match self {
+            Beacon::Event => "track",
+            Beacon::Identify => "identify",
+        }
+    }
+
+    fn kind(self) -> &'static str {
+        match self {
+            Beacon::Event => "event",
+            Beacon::Identify => "identify",
+        }
+    }
+}
+
+fn props_object(props: &[(&str, &str)]) -> js_sys::Object {
     let data = js_sys::Object::new();
     for (key, value) in props {
         let _set = js_sys::Reflect::set(
@@ -120,11 +196,17 @@ pub(crate) fn track_event(name: &str, props: &[(&str, &str)]) {
             &wasm_bindgen::JsValue::from_str(value),
         );
     }
+    data
+}
 
-    let umami = match js_sys::Reflect::get(&window, &wasm_bindgen::JsValue::from_str("umami")) {
+/// Sends through `window.umami` when it is ready, queues otherwise.
+fn dispatch(window: &web_sys::Window, beacon: Beacon, key: &str, data: &js_sys::Object) {
+    use wasm_bindgen::JsCast;
+
+    let umami = match js_sys::Reflect::get(window, &wasm_bindgen::JsValue::from_str("umami")) {
         Ok(umami) if !umami.is_undefined() && !umami.is_null() => umami,
         _ => {
-            enqueue_pending(&window, name, &data);
+            enqueue_pending(window, beacon, key, data);
             return;
         },
     };
@@ -132,35 +214,49 @@ pub(crate) fn track_event(name: &str, props: &[(&str, &str)]) {
     // `window.umami` can exist before `track` is callable (script
     // present but still initializing, or a partially-aborted load):
     // that is the same not-ready state as a missing tracker, so the
-    // event queues instead of dropping. Defensive parity with the
+    // beacon queues instead of dropping. Defensive parity with the
     // absent-tracker branch, closed in 2026-12 (uwuwu#2594); no CI
     // sample has isolated this state yet — the attributed first-event
     // losses were e2e document handoffs (the event died with the
     // entry document's queue), not drops in a half-initialized
     // tracker. Pinned by
     // `track_event_queues_when_umami_present_without_track`.
-    let track_fn = match js_sys::Reflect::get(&umami, &wasm_bindgen::JsValue::from_str("track")) {
-        Ok(track) => match track.dyn_into::<js_sys::Function>() {
-            Ok(track_fn) => track_fn,
+    let method = beacon.method();
+    let send_fn = match js_sys::Reflect::get(&umami, &wasm_bindgen::JsValue::from_str(method)) {
+        Ok(send) => match send.dyn_into::<js_sys::Function>() {
+            Ok(send_fn) => send_fn,
             Err(_) => {
-                enqueue_pending(&window, name, &data);
+                enqueue_pending(window, beacon, key, data);
                 return;
             },
         },
         Err(_) => {
-            enqueue_pending(&window, name, &data);
+            enqueue_pending(window, beacon, key, data);
             return;
         },
     };
 
-    // `this` must be the `umami` object: the tracker exposes track as an
-    // object method, and a detached call can lose its receiver.
-    if let Err(error) = track_fn.call2(&umami, &wasm_bindgen::JsValue::from_str(name), &data) {
-        tracing::warn!("Umami: track call failed for {name}: {error:?}");
+    // `this` must be the `umami` object: the tracker exposes its methods as
+    // object methods, and a detached call can lose its receiver.
+    let name = wasm_bindgen::JsValue::from_str(key);
+    match send_fn.call2(&umami, &name, data) {
+        Ok(_) => mark_identified(window, beacon),
+        Err(error) => tracing::warn!("Umami: {method} call failed for {key}: {error:?}"),
     }
 }
 
-/// Poll interval and per-event give-up bound of the pending-event
+/// Records in the document that the identify went out, for [`reset_identity`].
+fn mark_identified(window: &web_sys::Window, beacon: Beacon) {
+    if matches!(beacon, Beacon::Identify) {
+        let _ = js_sys::Reflect::set(
+            window,
+            &wasm_bindgen::JsValue::from_str("__umami_identified"),
+            &wasm_bindgen::JsValue::TRUE,
+        );
+    }
+}
+
+/// Poll interval and per-entry give-up bound of the pending-beacon
 /// flusher (uwuwu#2594 branch B): each queued event lives at most
 /// [`PENDING_FLUSH_MAX_AGE_MS`] on its own clock; expiry drops only the
 /// aged entries, fresher ones keep waiting. The 60 s bound is aligned
@@ -184,8 +280,28 @@ const PENDING_FLUSH_MAX_AGE_S: u32 = 60;
 const ENQUEUE_JS: &str = r#"
     if (!window.__umami_enqueue) {
         window.__umami_pending = [];
-        window.__umami_enqueue = function (name, data) {
-            window.__umami_pending.push({ name: name, data: data, enqueuedAt: Date.now() });
+        // The identify still waiting for the tracker (null once sent or
+        // reset). It survives the expiry of its own queue entry: the next
+        // event puts it back ahead of itself, so a slow tracker load never
+        // leaves the session anonymous for good.
+        window.__umami_identify = null;
+        window.__umami_identified = false;
+        window.__umami_enqueue = function (kind, name, data) {
+            var entry = { kind: kind, name: name, data: data, enqueuedAt: Date.now() };
+            var pending = window.__umami_pending;
+            if (kind === 'identify') {
+                // A newer identify of the same document replaces the older
+                // unsent one.
+                for (var k = pending.length - 1; k >= 0; k--) {
+                    if (pending[k].kind === 'identify') pending.splice(k, 1);
+                }
+                pending.push(entry);
+                window.__umami_identify = entry;
+            } else {
+                var waiting = window.__umami_identify;
+                if (waiting && pending.indexOf(waiting) === -1) pending.push(waiting);
+                pending.push(entry);
+            }
             if (window.__umami_flush_timer) return;
             window.__umami_flush_timer = setInterval(function () {
                 // Per-event expiry (uwuwu#2594 branch B): only entries
@@ -197,8 +313,12 @@ const ENQUEUE_JS: &str = r#"
                 var now = Date.now();
                 var kept = [];
                 var dropped = 0;
-                for (var i = 0; i < window.__umami_pending.length; i++) {
-                    var entry = window.__umami_pending[i];
+                // Read the live global every tick: the expiry below replaces
+                // the array, and a closure captured at enqueue time
+                // would go stale and drop everything queued later.
+                var current = window.__umami_pending;
+                for (var i = 0; i < current.length; i++) {
+                    var entry = current[i];
                     if (now - entry.enqueuedAt > {max_age_ms}) {
                         dropped++;
                     } else {
@@ -212,36 +332,49 @@ const ENQUEUE_JS: &str = r#"
                     );
                 }
                 window.__umami_pending = kept;
-                if (window.umami && typeof window.umami.track === 'function') {
+                var umami = window.umami;
+                var canTrack = umami && typeof umami.track === 'function';
+                // An identify waiting for a tracker without `identify`
+                // holds the queue only until its own entry expires.
+                var canIdentify = umami &&
+                    (!window.__umami_identify || typeof umami.identify === 'function');
+                if (canTrack && canIdentify) {
                     clearInterval(window.__umami_flush_timer);
                     window.__umami_flush_timer = null;
-                    var pending = window.__umami_pending.splice(0);
-                    for (var j = 0; j < pending.length; j++) {
+                    var queue = window.__umami_pending.splice(0);
+                    for (var j = 0; j < queue.length; j++) {
                         try {
-                            window.umami.track(pending[j].name, pending[j].data);
+                            var item = queue[j];
+                            if (item.kind === 'identify') {
+                                window.__umami_identify = null;
+                                umami.identify(item.name, item.data);
+                                window.__umami_identified = true;
+                            } else {
+                                umami.track(item.name, item.data);
+                            }
                         } catch (e) {}
                     }
                     return;
                 }
-                if (kept.length === 0) {
+                if (kept.length === 0 && !window.__umami_identify) {
                     clearInterval(window.__umami_flush_timer);
                     window.__umami_flush_timer = null;
                 }
             }, {interval_ms});
         };
     }
-    window.__umami_enqueue(name, data);
+    window.__umami_enqueue(kind, name, data);
 "#;
 
-/// Queues an event for `window.umami` and installs the one-shot flusher
+/// Queues a beacon for `window.umami` and installs the one-shot flusher
 /// (idempotent). The flusher lives entirely in the JS snippet: on each tick
 /// it drops entries past the per-event bound (with a console warn), then
 /// waits for a usable tracker and drains the survivors in FIFO order —
-/// preserving event order — and clears itself.
-fn enqueue_pending(window: &web_sys::Window, name: &str, data: &js_sys::Object) {
+/// preserving beacon order — and clears itself.
+fn enqueue_pending(window: &web_sys::Window, beacon: Beacon, key: &str, data: &js_sys::Object) {
     thread_local! {
         static ENQUEUE_FN: js_sys::Function = js_sys::Function::new_with_args(
-            "name, data",
+            "kind, name, data",
             ENQUEUE_JS
                 .replace("{max_age_ms}", &PENDING_FLUSH_MAX_AGE_MS.to_string())
                 .replace("{max_age_s}", &PENDING_FLUSH_MAX_AGE_S.to_string())
@@ -251,8 +384,10 @@ fn enqueue_pending(window: &web_sys::Window, name: &str, data: &js_sys::Object) 
     }
 
     ENQUEUE_FN.with(|enqueue| {
-        if let Err(error) = enqueue.call2(window, &wasm_bindgen::JsValue::from_str(name), data) {
-            tracing::warn!("Umami: enqueue of {name} failed: {error:?}");
+        let kind = wasm_bindgen::JsValue::from_str(beacon.kind());
+        let name = wasm_bindgen::JsValue::from_str(key);
+        if let Err(error) = enqueue.call3(window, &kind, &name, data) {
+            tracing::warn!("Umami: enqueue of {key} failed: {error:?}");
         }
     });
 }

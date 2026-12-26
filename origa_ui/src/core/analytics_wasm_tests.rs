@@ -4,7 +4,9 @@
 //! tracker script to `<head>`. The e2e guard (smoke.feature) covers the OFF
 //! path instead; these two complement so neither regression is silent.
 
-use crate::core::analytics::{UMAMI_SCRIPT_SRC, inject_umami, track_event};
+use crate::core::analytics::{
+    UMAMI_SCRIPT_SRC, identify, inject_umami, reset_identity, track_event,
+};
 use wasm_bindgen::JsCast;
 use wasm_bindgen_test::wasm_bindgen_test;
 
@@ -98,6 +100,11 @@ fn inject_umami_sets_domain_allowlist_and_do_not_track() {
 /// fetched one) would overwrite `umami` on its own, so deletion cannot
 /// break it here.
 fn reset_umami_global(window: &web_sys::Window) {
+    // A flusher left running by a previous test keeps its interval and
+    // would drain the next test's queue.
+    js_sys::Function::new_no_args("clearInterval(window.__umami_flush_timer);")
+        .call0(window.as_ref())
+        .expect("clear the flusher timer");
     for global in [
         "umami",
         "__umami_test_calls",
@@ -105,6 +112,8 @@ fn reset_umami_global(window: &web_sys::Window) {
         "__umami_enqueue",
         "__umami_flush_timer",
         "__umami_flush_tries",
+        "__umami_identify",
+        "__umami_identified",
     ] {
         let _ = js_sys::Reflect::delete_property(window, &wasm_bindgen::JsValue::from_str(global));
     }
@@ -458,6 +467,263 @@ async fn track_event_queues_when_umami_present_without_track() {
         .as_string()
         .expect("string");
     assert_eq!(name, "early_event");
+
+    reset_umami_global(&window);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// identify (uwuwu#3140)
+// ═══════════════════════════════════════════════════════════════════════
+
+/// Spy tracker: `track` and `identify` record their receiver, key and data.
+fn install_spy(window: &web_sys::Window, with_identify: bool) {
+    js_sys::Reflect::set(
+        window,
+        &wasm_bindgen::JsValue::from_str("__umami_test_calls"),
+        &js_sys::Array::new().into(),
+    )
+    .expect("set call log");
+    let make = |method: &str| {
+        js_sys::Function::new_with_args(
+            "key, data",
+            &format!(
+                "window.__umami_test_calls.push({{ method: '{method}', receiver: this, key: key, data: data }});"
+            ),
+        )
+    };
+    let umami = js_sys::Object::new();
+    js_sys::Reflect::set(
+        &umami,
+        &wasm_bindgen::JsValue::from_str("track"),
+        &make("track"),
+    )
+    .expect("set track");
+    if with_identify {
+        js_sys::Reflect::set(
+            &umami,
+            &wasm_bindgen::JsValue::from_str("identify"),
+            &make("identify"),
+        )
+        .expect("set identify");
+    }
+    js_sys::Reflect::set(window, &wasm_bindgen::JsValue::from_str("umami"), &umami)
+        .expect("set umami global");
+}
+
+fn call(index: u32, field: &str) -> String {
+    let calls: js_sys::Array = js_sys::Reflect::get(
+        &web_sys::window().expect("window"),
+        &wasm_bindgen::JsValue::from_str("__umami_test_calls"),
+    )
+    .expect("call log")
+    .dyn_into()
+    .expect("array");
+    let call = calls.get(index);
+    let value = js_sys::Reflect::get(&call, &wasm_bindgen::JsValue::from_str(field))
+        .expect("field recorded");
+    value.as_string().unwrap_or_else(|| format!("{value:?}"))
+}
+
+fn call_count() -> u32 {
+    let calls: js_sys::Array = js_sys::Reflect::get(
+        &web_sys::window().expect("window"),
+        &wasm_bindgen::JsValue::from_str("__umami_test_calls"),
+    )
+    .expect("call log")
+    .dyn_into()
+    .expect("array");
+    calls.length()
+}
+
+fn session_data_keys() -> Vec<String> {
+    let window = web_sys::window().expect("window");
+    let calls: js_sys::Array = js_sys::Reflect::get(
+        &window,
+        &wasm_bindgen::JsValue::from_str("__umami_test_calls"),
+    )
+    .expect("call log")
+    .dyn_into()
+    .expect("array");
+    let data = js_sys::Reflect::get(&calls.get(0), &wasm_bindgen::JsValue::from_str("data"))
+        .expect("data recorded");
+    js_sys::Object::keys(&data.dyn_into::<js_sys::Object>().expect("object"))
+        .iter()
+        .map(|k| k.as_string().expect("string key"))
+        .collect()
+}
+
+const USER_ID: &str = "01ABCDEFGHJKLMNOPQRSTUVWX";
+
+/// Red-first pin of the task: the identify goes through `umami.identify`
+/// with the id as a string, the umami object as receiver and exactly the
+/// three session data keys — no email.
+#[wasm_bindgen_test]
+fn identify_calls_umami_identify_with_id_and_session_data() {
+    let window = web_sys::window().expect("window in browser test");
+    reset_umami_global(&window);
+    install_spy(&window, true);
+
+    identify(
+        USER_ID,
+        &[("locale", "en"), ("jlpt", "N5"), ("platform", "web")],
+    );
+
+    assert_eq!(call_count(), 1);
+    assert_eq!(call(0, "method"), "identify");
+    assert_eq!(call(0, "key"), USER_ID);
+    assert_eq!(session_data_keys(), ["locale", "jlpt", "platform"]);
+    let body = format!("{} {}", call(0, "key"), call(0, "data"));
+    assert!(!body.contains('@'), "no email in the identify: {body}");
+    assert!(
+        js_sys::Reflect::get(
+            &window,
+            &wasm_bindgen::JsValue::from_str("__umami_identified")
+        )
+        .expect("flag")
+        .as_bool()
+        .expect("bool"),
+        "a sent identify marks the document"
+    );
+
+    reset_umami_global(&window);
+}
+
+/// Tracker not ready: identify waits, then goes out before the event queued
+/// after it.
+#[wasm_bindgen_test]
+async fn identify_queues_and_flushes_before_later_events() {
+    let window = web_sys::window().expect("window in browser test");
+    reset_umami_global(&window);
+
+    identify(USER_ID, &[("locale", "en")]);
+    track_event("after_identify", &[]);
+
+    let pending: js_sys::Array =
+        js_sys::Reflect::get(&window, &wasm_bindgen::JsValue::from_str("__umami_pending"))
+            .expect("queue")
+            .dyn_into()
+            .expect("array");
+    assert_eq!(pending.length(), 2, "identify and the event wait together");
+
+    install_spy(&window, true);
+    let deadline = js_sys::Date::now() + 2_000.0;
+    while call_count() < 2 {
+        assert!(js_sys::Date::now() < deadline, "queue did not flush");
+        sleep_ms(&window, 20).await;
+    }
+    assert_eq!(call(0, "method"), "identify", "identify leads the queue");
+    assert_eq!(call(1, "key"), "after_identify");
+
+    reset_umami_global(&window);
+}
+
+/// A dropped identify (tracker absent past the bound) is put back ahead of
+/// the next event instead of leaving the session anonymous.
+#[wasm_bindgen_test]
+async fn expired_identify_is_requeued_ahead_of_the_next_event() {
+    let window = web_sys::window().expect("window in browser test");
+    reset_umami_global(&window);
+
+    identify(USER_ID, &[("locale", "en")]);
+    let queue = |window: &web_sys::Window| -> js_sys::Array {
+        js_sys::Reflect::get(window, &wasm_bindgen::JsValue::from_str("__umami_pending"))
+            .expect("queue")
+            .dyn_into()
+            .expect("array")
+    };
+    // Age the identify past the bound and let one tick drop it.
+    let stale = queue(&window).get(0);
+    js_sys::Reflect::set(
+        &stale,
+        &wasm_bindgen::JsValue::from_str("enqueuedAt"),
+        &wasm_bindgen::JsValue::from_f64(js_sys::Date::now() - 120_000.0),
+    )
+    .expect("age");
+    sleep_ms(&window, 500).await;
+    assert_eq!(queue(&window).length(), 0, "the stale identify dropped");
+
+    track_event("late_event", &[]);
+    let pending = queue(&window);
+    assert_eq!(pending.length(), 2, "identify re-queued with the event");
+    assert_eq!(
+        js_sys::Reflect::get(&pending.get(0), &wasm_bindgen::JsValue::from_str("name"))
+            .expect("name")
+            .as_string()
+            .expect("string"),
+        USER_ID
+    );
+
+    reset_umami_global(&window);
+}
+
+/// Reset reports a sent identify, forgets it, and drops an unsent one so a
+/// logout never identifies the next session.
+#[wasm_bindgen_test]
+fn reset_identity_reports_and_forgets_the_identify() {
+    let window = web_sys::window().expect("window in browser test");
+    reset_umami_global(&window);
+    assert!(!reset_identity(), "no identify in this document yet");
+
+    identify(USER_ID, &[("locale", "en")]);
+    let queue = js_sys::Reflect::get(&window, &wasm_bindgen::JsValue::from_str("__umami_pending"))
+        .expect("queue")
+        .dyn_into::<js_sys::Array>()
+        .expect("array");
+    assert_eq!(queue.length(), 1, "unsent identify waits");
+    assert!(!reset_identity(), "an unsent identify needs no reload");
+    let remaining =
+        js_sys::Reflect::get(&window, &wasm_bindgen::JsValue::from_str("__umami_pending"))
+            .expect("queue after reset")
+            .dyn_into::<js_sys::Array>()
+            .expect("array");
+    assert_eq!(remaining.length(), 0, "the unsent identify is dropped");
+    track_event("after_logout", &[]);
+    let queue = js_sys::Reflect::get(&window, &wasm_bindgen::JsValue::from_str("__umami_pending"))
+        .expect("queue")
+        .dyn_into::<js_sys::Array>()
+        .expect("array");
+    assert_eq!(queue.length(), 1, "the dropped identify is not re-queued");
+
+    install_spy(&window, true);
+    identify(USER_ID, &[("locale", "en")]);
+    assert!(reset_identity(), "a sent identify asks for the reload");
+    assert!(!reset_identity(), "the flag clears after the first read");
+    assert!(
+        js_sys::Reflect::get(
+            &window,
+            &wasm_bindgen::JsValue::from_str("__umami_identified")
+        )
+        .expect("flag")
+        .is_falsy(),
+        "document marked anonymous again"
+    );
+
+    reset_umami_global(&window);
+}
+
+/// Slow tracker: the queue survives several flusher ticks before the
+/// tracker appears, and an event queued after a tick is not lost. Each
+/// tick replaces the queue array, so a tick reading a stale array drops
+/// everything queued after the first one (seen live in uwuwu#3140: the
+/// tracker loaded 8 s late and `onboarding_intro_start` never left).
+#[wasm_bindgen_test]
+async fn entries_queued_after_a_tick_survive_until_the_tracker_appears() {
+    let window = web_sys::window().expect("window in browser test");
+    reset_umami_global(&window);
+
+    track_event("before_first_tick", &[("locale", "ru")]);
+    sleep_ms(&window, 650).await;
+    track_event("after_several_ticks", &[("locale", "ru")]);
+    sleep_ms(&window, 450).await;
+
+    install_spy(&window, true);
+    let deadline = js_sys::Date::now() + 2_000.0;
+    while call_count() < 2 {
+        assert!(js_sys::Date::now() < deadline, "queue did not flush");
+        sleep_ms(&window, 20).await;
+    }
+    assert_eq!(call(0, "key"), "before_first_tick", "FIFO order required");
+    assert_eq!(call(1, "key"), "after_several_ticks", "queued after a tick");
 
     reset_umami_global(&window);
 }

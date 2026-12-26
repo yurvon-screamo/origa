@@ -3,8 +3,10 @@ use leptos::task::spawn_local;
 use leptos_router::hooks::use_navigate;
 use tracing::{debug, error, trace};
 
+use crate::core::analytics_identity;
 use crate::core::updater;
 use crate::feedback::FeedbackContext;
+
 use crate::i18n::{native_language_to_locale, use_i18n};
 use crate::pages::login::oauth_listeners::{check_url_oauth_callback, setup_oauth_listener};
 use crate::pages::shared::ListUiStore;
@@ -100,6 +102,9 @@ pub fn App() -> impl IntoView {
             update_info_clone.set(Some(info));
         }
     });
+
+    // Identified analytics after login (uwuwu#3140).
+    analytics_identity::install_identity_effect(auth_store.clone(), i18n);
 
     let i18n_for_lang = i18n;
     Effect::new(move |_| {
