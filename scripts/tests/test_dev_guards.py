@@ -8,6 +8,7 @@ merge without its regression running. One table, two carriers: the sh
 script stays the source of truth, this file only runs it.
 """
 
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -19,6 +20,12 @@ def test_dev_guards_decision_table() -> None:
     result = subprocess.run(
         ["sh", "scripts/dev-guards.test.sh"],
         cwd=REPO_ROOT,
+        # The table is a pure verdict check: a caller's ORIGA_*/TRAILBASE_URL
+        # must not leak into it (origa#3236).
+        env={
+            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+            "HOME": os.environ.get("HOME", "/tmp"),
+        },
         capture_output=True,
         text=True,
         timeout=120,

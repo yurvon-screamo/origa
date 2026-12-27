@@ -167,6 +167,20 @@ serve_ui_port() {
 # of duplicating the derivation here: a stale shell default would guard the
 # wrong ports while the harness binds different ones. Prints app, trailbase,
 # cdn — in that order.
+# True when Node can load the TypeScript config at all: present, new enough
+# for type stripping (>= 22.18), and able to start amaro's Wasm. The last
+# one fails under an address-space ceiling (`ulimit -v` up to ~8 GB on
+# Node 22): the version check passes, the import dies with
+# "WebAssembly.Instance(): Out of memory" (origa#3236). Callers distinguish
+# "cannot measure" from "guard refused".
+harness_node_ready() {
+	command -v node >/dev/null 2>&1 || return 1
+	# The same import harness_ports performs, nothing beside it: the probe
+	# cannot drift from the operation it guards.
+	(cd "$GUARD_REPO_ROOT" && node --input-type=module -e \
+		"await import('./end2end/shots/config.ts')") >/dev/null 2>&1
+}
+
 harness_ports() {
 	_hp_ports=$(cd "$GUARD_REPO_ROOT" && node --input-type=module -e \
 		"import { APP_PORT, TRAILBASE_PORT, LOCAL_CDN_PORT } from './end2end/shots/config.ts'; console.log(APP_PORT, TRAILBASE_PORT, LOCAL_CDN_PORT)") || return 1
@@ -447,7 +461,7 @@ guard_serve_ui() {
 guard_e2e() {
 	guard_npm
 	guard_e2e_env
-	_hp=$(harness_ports) || guard_fail "не удалось получить порты e2e-харнеса"
+	_hp=$(harness_ports) || guard_fail "не удалось получить порты e2e-харнеса (Node не читает end2end/shots/config.ts; частая причина — потолок адресного пространства ulimit -v, запусти без него)"
 	_ep_app=$(printf '%s\n' "$_hp" | sed -n 1p)
 	_ep_tb=$(printf '%s\n' "$_hp" | sed -n 2p)
 	_ep_cdn_all=$(printf '%s\n' "$_hp" | sed -n 3p)
@@ -539,38 +553,45 @@ env_check() {
 	else
 		printf 'OK   порт serve-ui %s свободен\n' "$_sp_port"
 	fi
-	_hp=$(harness_ports) || guard_fail "не удалось получить порты e2e-харнеса"
-	_ec_app=$(printf '%s\n' "$_hp" | sed -n 1p)
-	_ec_tb=$(printf '%s\n' "$_hp" | sed -n 2p)
-	_ec_cdn=$(printf '%s\n' "$_hp" | sed -n 3p)
-	if [ "$_ec_app" != "$_sp_port" ]; then
-		if [ -n "$(list_listeners "$_ec_app")" ]; then
-			if check_listeners e2e app "$_ec_app" "порт e2e-приложения $_ec_app"; then
-				printf 'OK   порт e2e-приложения %s: %s\n' "$_ec_app" "$(listener_ok_note "$_ec_app" app)"
+	if ! harness_node_ready; then
+		# Cannot measure the e2e ports: a hole with a remedy, the report
+		# goes on to its summary instead of dying on a Node stack trace.
+		_ec_holes=$((_ec_holes + 1))
+		printf 'HOLE Node не читает end2end/shots/config.ts — порты e2e-харнеса не проверены; частая причина — потолок адресного пространства (ulimit -v до ~8 ГБ ломает TS-загрузчик Node), запусти без него\n'
+	else
+		_hp=$(harness_ports) || guard_fail "не удалось получить порты e2e-харнеса"
+		_ec_app=$(printf '%s\n' "$_hp" | sed -n 1p)
+		_ec_tb=$(printf '%s\n' "$_hp" | sed -n 2p)
+		_ec_cdn=$(printf '%s\n' "$_hp" | sed -n 3p)
+		if [ "$_ec_app" != "$_sp_port" ]; then
+			if [ -n "$(list_listeners "$_ec_app")" ]; then
+				if check_listeners e2e app "$_ec_app" "порт e2e-приложения $_ec_app"; then
+					printf 'OK   порт e2e-приложения %s: %s\n' "$_ec_app" "$(listener_ok_note "$_ec_app" app)"
+				else
+					_ec_holes=$((_ec_holes + 1))
+				fi
+			else
+				printf 'OK   порт e2e-приложения %s свободен\n' "$_ec_app"
+			fi
+		fi
+		if [ -n "$(list_listeners "$_ec_tb")" ]; then
+			if check_listeners e2e trailbase "$_ec_tb" "порт TrailBase $_ec_tb"; then
+				printf 'OK   порт TrailBase %s: %s\n' "$_ec_tb" "$(listener_ok_note "$_ec_tb" trailbase)"
 			else
 				_ec_holes=$((_ec_holes + 1))
 			fi
 		else
-			printf 'OK   порт e2e-приложения %s свободен\n' "$_ec_app"
+			printf 'OK   порт TrailBase %s свободен\n' "$_ec_tb"
 		fi
-	fi
-	if [ -n "$(list_listeners "$_ec_tb")" ]; then
-		if check_listeners e2e trailbase "$_ec_tb" "порт TrailBase $_ec_tb"; then
-			printf 'OK   порт TrailBase %s: %s\n' "$_ec_tb" "$(listener_ok_note "$_ec_tb" trailbase)"
+		if ! corpus_dir >/dev/null; then
+			printf 'OK   порт CDN %s не актуален (корпуса нет — харнес не биндит)\n' "$_ec_cdn"
+		elif [ -z "$(list_listeners "$_ec_cdn")" ]; then
+			printf 'OK   порт CDN %s свободен\n' "$_ec_cdn"
+		elif check_listeners e2e cdn "$_ec_cdn" "порт CDN $_ec_cdn"; then
+			printf 'OK   порт CDN %s: %s\n' "$_ec_cdn" "$(listener_ok_note "$_ec_cdn" cdn)"
 		else
 			_ec_holes=$((_ec_holes + 1))
 		fi
-	else
-		printf 'OK   порт TrailBase %s свободен\n' "$_ec_tb"
-	fi
-	if ! corpus_dir >/dev/null; then
-		printf 'OK   порт CDN %s не актуален (корпуса нет — харнес не биндит)\n' "$_ec_cdn"
-	elif [ -z "$(list_listeners "$_ec_cdn")" ]; then
-		printf 'OK   порт CDN %s свободен\n' "$_ec_cdn"
-	elif check_listeners e2e cdn "$_ec_cdn" "порт CDN $_ec_cdn"; then
-		printf 'OK   порт CDN %s: %s\n' "$_ec_cdn" "$(listener_ok_note "$_ec_cdn" cdn)"
-	else
-		_ec_holes=$((_ec_holes + 1))
 	fi
 
 	if [ "$_ec_holes" -gt 0 ]; then

@@ -419,7 +419,7 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
   },
   "login-oauth-error": {
     "id": "login-oauth-error",
-    "title": "Экран входа с длинным текстом ошибки входа",
+    "title": "Экран входа с сообщением об отказе входа",
     "route": "/login",
     "locale": "ru-RU",
     "preset": "fresh",
