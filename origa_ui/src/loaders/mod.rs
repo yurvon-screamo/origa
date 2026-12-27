@@ -29,6 +29,8 @@ pub mod word_creation;
 pub mod word_identity_scan;
 
 pub use jft_cando_loader::JftCandoLoaderImpl;
-pub use jlpt_content_loader::{get_jlpt_content, recalculate_user_jlpt_progress};
+pub use jlpt_content_loader::{
+    get_jlpt_content, loaded_jlpt_content, recalculate_user_jlpt_progress,
+};
 pub use ocr_model_loader::ModelLoader;
 pub use well_known_set_loader::WellKnownSetLoaderImpl;

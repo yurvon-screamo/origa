@@ -45,6 +45,19 @@ const ALL_RATE_MODES: [RateMode; 7] = [
     RateMode::CounterReview,
 ];
 
+impl Rating {
+    /// Ответ в рейтинг (uwuwu#3102, пункт 2 аудита): верный ответ или «знаю»
+    /// — `Good`, иначе `Again`. Один источник правила для викторин, «да/нет»
+    /// и аудио-показа.
+    pub fn from_outcome(is_correct: bool) -> Rating {
+        if is_correct {
+            Rating::Good
+        } else {
+            Rating::Again
+        }
+    }
+}
+
 struct SrsConfig {
     request_retention: f64,
     maximum_interval: i32,
@@ -210,6 +223,12 @@ fn schedule_next_review(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn rating_from_outcome_maps_binary_verdict() {
+        assert_eq!(Rating::from_outcome(true), Rating::Good);
+        assert_eq!(Rating::from_outcome(false), Rating::Again);
+    }
+
     use super::*;
     use chrono::Duration;
     use rstest::rstest;

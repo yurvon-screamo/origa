@@ -1,4 +1,4 @@
-use crate::domain::{JapaneseLevel, NativeLanguage, User};
+use crate::domain::{DailyLoad, JapaneseLevel, NativeLanguage, User};
 use crate::traits::UserRepository;
 use crate::use_cases::ImportOnboardingSetsUseCase;
 use crate::use_cases::tests::fixtures::{
@@ -57,6 +57,7 @@ async fn import_creates_grammar_for_non_jlpt_set_when_target_allows_it() {
     let result = use_case
         .execute(
             repo.get_current_user().await.unwrap().unwrap(),
+            DailyLoad::default(),
             vec!["minna_n4_1".to_string()],
             JapaneseLevel::N4,
         )
@@ -84,6 +85,7 @@ async fn import_expands_grammar_to_every_level_up_to_target() {
     let low = uc_low
         .execute(
             repo_low.get_current_user().await.unwrap().unwrap(),
+            DailyLoad::default(),
             vec!["jlpt_n5".to_string()],
             JapaneseLevel::N5,
         )
@@ -95,6 +97,7 @@ async fn import_expands_grammar_to_every_level_up_to_target() {
     let high = uc_high
         .execute(
             repo_high.get_current_user().await.unwrap().unwrap(),
+            DailyLoad::default(),
             vec!["jlpt_n5".to_string()],
             JapaneseLevel::N3,
         )
@@ -124,6 +127,7 @@ async fn import_skips_kanji_above_target_level() {
     let n5_result = use_case
         .execute(
             repo.get_current_user().await.unwrap().unwrap(),
+            DailyLoad::default(),
             vec!["jlpt_n4".to_string()],
             JapaneseLevel::N5,
         )
@@ -136,6 +140,7 @@ async fn import_skips_kanji_above_target_level() {
     let n4_result = uc_n4
         .execute(
             repo_n4.get_current_user().await.unwrap().unwrap(),
+            DailyLoad::default(),
             vec!["jlpt_n4".to_string()],
             JapaneseLevel::N4,
         )
@@ -169,6 +174,7 @@ async fn import_creates_kanji_from_dictionary_not_from_vocab() {
     let result = use_case
         .execute(
             repo.get_current_user().await.unwrap().unwrap(),
+            DailyLoad::default(),
             vec!["jlpt_n5".to_string()],
             JapaneseLevel::N4,
         )
@@ -196,6 +202,7 @@ async fn import_kanji_does_not_create_above_target_level() {
     let n5_result = uc_n5
         .execute(
             repo_n5.get_current_user().await.unwrap().unwrap(),
+            DailyLoad::default(),
             vec!["jlpt_n4".to_string()],
             JapaneseLevel::N5,
         )
@@ -207,6 +214,7 @@ async fn import_kanji_does_not_create_above_target_level() {
     let n4_result = uc_n4
         .execute(
             repo_n4.get_current_user().await.unwrap().unwrap(),
+            DailyLoad::default(),
             vec!["jlpt_n4".to_string()],
             JapaneseLevel::N4,
         )

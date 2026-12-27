@@ -194,6 +194,23 @@ impl CounterCard {
         self.bindings.iter().all(|b| b.memory.is_new())
     }
 
+    /// Изучено/всего по связкам карты (uwuwu#3102, пункт 11 аудита): одна
+    /// функция для списка счётчиков и страницы счётчика.
+    pub fn binding_progress(&self) -> (usize, usize) {
+        let known = self
+            .bindings
+            .iter()
+            .filter(|binding| binding.memory.is_known_card())
+            .count();
+        (known, self.bindings.len())
+    }
+
+    /// Изучена ли связка с числом `number`. Числа вне связок карты не изучены.
+    pub fn is_binding_known(&self, number: u8) -> bool {
+        self.binding_memory(number)
+            .is_some_and(|memory| memory.is_known_card())
+    }
+
     /// Все связки прошли порог `is_known_card()` (issue #2128, запись
     /// L-1). Пустой набор НЕ обучен: `all()` по пустому набору дал бы true,
     /// а карта без сидированных связок не имеет доказательства знания.
@@ -339,11 +356,49 @@ impl From<CounterCard> for Card {
 mod tests {
     use super::*;
     use crate::dictionary::counters::tests::{TEST_HON, TEST_NIN, init_test_counters};
+    use crate::domain::Rating;
+    use crate::domain::memory::{
+        Difficulty, KNOWN_CARD_STABILITY_THRESHOLD, MemoryState, Stability,
+    };
+    use chrono::{Duration, Utc};
 
     fn seeded_card(suffix: &str) -> CounterCard {
         let mut card = CounterCard::new(suffix);
         card.ensure_registry_bindings();
         card
+    }
+
+    #[test]
+    fn binding_progress_counts_known_bindings_only() {
+        init_test_counters();
+        let mut card = seeded_card(TEST_HON);
+        let total = card.bindings().len();
+        let first = card.bindings()[0].number();
+        assert_eq!(card.binding_progress(), (0, total));
+        assert!(!card.is_binding_known(first));
+
+        // One binding rated through the public path: the rest stay new.
+        let memory = MemoryState::new(
+            Stability::new(KNOWN_CARD_STABILITY_THRESHOLD + 1.0).expect("stability"),
+            Difficulty::new(3.0).expect("difficulty"),
+            Utc::now() - Duration::days(1),
+        );
+        card.bindings_mut()[0]
+            .memory
+            .apply_review(memory, Rating::Easy);
+
+        assert_eq!(card.binding_progress(), (1, total));
+        assert!(card.is_binding_known(first));
+        assert!(
+            !card.is_binding_known(200),
+            "a number without a binding is not known"
+        );
+    }
+
+    #[test]
+    fn binding_progress_of_card_without_bindings_is_zero_of_zero() {
+        init_test_counters();
+        assert_eq!(CounterCard::new(TEST_NIN).binding_progress(), (0, 0));
     }
 
     fn rate_binding_progress(card: &mut CounterCard) {

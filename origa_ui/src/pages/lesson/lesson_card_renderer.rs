@@ -166,6 +166,7 @@ pub(in crate::pages::lesson) fn render_lesson_card(
                     left_hint="[1]"
                     right_hint="[2]"
                     disabled=disabled
+                    // Explicit user rating (uwuwu#3102): see binary_rating_buttons.
                     on_left=Callback::new(move |_| on_rate_callback.run(Rating::Again))
                     on_right=Callback::new(move |_| on_rate_callback.run(Rating::Good))
                 />

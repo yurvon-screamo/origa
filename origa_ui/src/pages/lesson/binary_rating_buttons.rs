@@ -77,6 +77,8 @@ pub fn RatingButtons(
             left_hint="[1]"
             right_hint="[2]"
             disabled
+            // Explicit user rating (uwuwu#3102): the buttons carry the
+            // rating the user chose, no answer-to-rating rule applies.
             on_left=Callback::new(move |_| on_rate_stored.get_value().run(Rating::Again))
             on_right=Callback::new(move |_| on_rate_stored.get_value().run(Rating::Good))
         />

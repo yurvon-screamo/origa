@@ -25,11 +25,7 @@ pub fn create_on_audio_select(
             return;
         }
 
-        let rating = if knows_word {
-            Rating::Good
-        } else {
-            Rating::Again
-        };
+        let rating = Rating::from_outcome(knows_word);
         on_rate.run(rating);
     })
 }

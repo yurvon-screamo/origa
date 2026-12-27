@@ -284,6 +284,21 @@ pub enum CardType {
     Example,
 }
 
+impl CardType {
+    /// Секция онбординга-скоринга (uwuwu#3102, пункт 7 аудита): грамматика,
+    /// кандзи, слова, фразы, счётные суффиксы, примеры. Меньше — раньше.
+    pub fn scoring_section(&self) -> u8 {
+        match self {
+            CardType::Grammar => 0,
+            CardType::Kanji => 1,
+            CardType::Vocabulary => 2,
+            CardType::Phrase => 3,
+            CardType::Counter => 4,
+            CardType::Example => 5,
+        }
+    }
+}
+
 /// Uniqueness identity of a card for bulk-import deduplication: card type
 /// plus content key. A vocabulary word and a kanji may share the same
 /// surface text (「日」), so the type discriminates otherwise-equal keys —
