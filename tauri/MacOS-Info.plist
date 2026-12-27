@@ -6,6 +6,13 @@
 	<string>public.app-category.education</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>ru</string>
+		<string>ko</string>
+		<string>vi</string>
+	</array>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Origa recognizes Japanese speech to transcribe audio input.</string>
 	<key>NSMicrophoneUsageDescription</key>

@@ -1,0 +1,5 @@
+/* System permission prompts (uwuwu #3239). */
+"NSCameraUsageDescription" = "Origa dùng máy ảnh để chụp văn bản tiếng Nhật nhằm nhận dạng ký tự.";
+"NSPhotoLibraryUsageDescription" = "Origa đọc ảnh để nhận dạng văn bản tiếng Nhật.";
+"NSMicrophoneUsageDescription" = "Origa ghi âm để chuyển giọng nói tiếng Nhật thành văn bản.";
+"NSSpeechRecognitionUsageDescription" = "Origa nhận dạng giọng nói tiếng Nhật để chuyển đầu vào giọng nói thành văn bản.";
