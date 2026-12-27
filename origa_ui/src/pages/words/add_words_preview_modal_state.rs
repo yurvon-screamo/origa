@@ -246,20 +246,7 @@ impl PreviewModalState {
 mod tests {
     use super::*;
 
-    use origa::domain::PartOfSpeech;
     use rstest::rstest;
-
-    fn analyzed(base_form: &str, is_known: bool, meaning: Option<&str>) -> AnalyzedWord {
-        AnalyzedWord {
-            base_form: base_form.to_string(),
-            reading: String::new(),
-            part_of_speech: PartOfSpeech::Noun,
-            is_known,
-            meaning: meaning.map(str::to_string),
-            is_counter: false,
-            duplicate_in_selection: false,
-        }
-    }
 
     #[rstest]
     #[case::initial_input(0, false, AnalysisStage::Input)]

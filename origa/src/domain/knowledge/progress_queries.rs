@@ -25,7 +25,7 @@ impl KnowledgeSet {
                 latest_review_on(study_card, today).map(|date| (date, study_card))
             })
             .collect();
-        cards.sort_by(|a, b| b.0.cmp(&a.0));
+        cards.sort_by_key(|(date, _)| std::cmp::Reverse(*date));
         cards
             .into_iter()
             .map(|(_, study_card)| study_card)
