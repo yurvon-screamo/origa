@@ -3,7 +3,7 @@
 //! trunk copies `public/` into the dist before cargo runs `origa_ui`'s
 //! `build.rs`, so a first build in a clean tree shipped a dist without
 //! `public/fonts` (uwuwu#3221). `Trunk.toml` runs this binary through
-//! `[build] before-build-command`, so the mirror is on disk before that copy.
+//! the `[[hooks]] stage = "pre_build"` hook, so the mirror is on disk before that copy.
 //!
 //! Exit code 0 also when the corpus has no `fonts/` directory: the build must
 //! stay green on a machine without the corpus; `end2end/shots` preflight

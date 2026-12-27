@@ -1,7 +1,7 @@
 //! Tests for the shared font staging module (`origa_ui/stage_fonts.rs`).
 //!
 //! The module is the single copy routine behind both staging sites: the
-//! `origa-stage-fonts` binary that trunk runs through `before-build-command`
+//! `origa-stage-fonts` binary that trunk runs through its `pre_build` hook
 //! (before trunk copies `public/` into the dist) and `build.rs`, which keeps
 //! `public/fonts` in sync on incremental cargo rebuilds.
 

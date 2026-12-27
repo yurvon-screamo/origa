@@ -641,7 +641,7 @@ fn strip_hash_suffix(filename: &str) -> String {
 /// existing trunk `copy-dir href="public"` serves them at `/fonts/` on the
 /// local origin (Tauri builds, first-launch offline CJK). The copy routine is
 /// shared with the `origa-stage-fonts` binary that trunk runs first through
-/// `before-build-command` (`Trunk.toml`): trunk copies `public/` into the dist
+/// the `[[hooks]] stage = "pre_build"` hook in `Trunk.toml`: trunk copies `public/` into the dist
 /// before this script runs on a first build, so the hook owns the cold start
 /// and this script owns incremental cargo rebuilds inside one trunk session.
 ///

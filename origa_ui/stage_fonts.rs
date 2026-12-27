@@ -3,7 +3,7 @@
 //! Shared by two staging sites through `#[path]`:
 //!
 //! - the `origa-stage-fonts` binary (`origa_ui/stage_fonts/`), which trunk
-//!   runs through `[build] before-build-command` in `Trunk.toml`: trunk copies
+//!   runs through the `[[hooks]] stage = "pre_build"` hook in `Trunk.toml`: trunk copies
 //!   `public/` into the dist before cargo starts `build.rs`, so the fonts have
 //!   to be on disk before any trunk stage;
 //! - `origa_ui/build.rs`, which keeps the mirror in sync on incremental cargo
@@ -86,8 +86,9 @@ fn prune_stale(dest_dir: &Path, staged: &[String]) -> Result<(), String> {
             .and_then(|n| n.to_str())
             .is_some_and(|name| staged.iter().any(|s| s == name));
         if !still_canonical {
-            fs::remove_file(&path)
-                .map_err(|e| format!("Failed to remove stale font {}: {e}", path.display()))?;
+            // Best-effort, as in the original `build.rs` body: a stale file
+            // locked by another process (Windows) must not fail the build.
+            let _ = fs::remove_file(&path);
         }
     }
     Ok(())
