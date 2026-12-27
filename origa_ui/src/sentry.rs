@@ -180,7 +180,10 @@ pub(crate) fn build_init_js(dsn: &str, release: &str, environment: &str) -> Stri
                     var pending = window.{pending_key} || [];
                     window.{pending_key} = [];
                     for (var i = 0; i < pending.length; i++) {{
-                        Sentry.captureMessage(pending[i].msg, {{ tags: pending[i].tags }});
+                        Sentry.captureMessage(pending[i].msg, {{
+                            tags: pending[i].tags,
+                            fingerprint: pending[i].fingerprint
+                        }});
                     }}
                 }} catch (e) {{ /* a queued message must never break init */ }}
             }};
@@ -188,6 +191,136 @@ pub(crate) fn build_init_js(dsn: &str, release: &str, environment: &str) -> Stri
         before_send = BEFORE_SEND_FN,
         pending_key = PENDING_MESSAGES_KEY
     )
+}
+
+/// Sentry fingerprint of a WASM-layer event: the event class, stable
+/// between releases. Every `error!` and panic text is wrapped in `new Error`
+/// at one call site, so the stack is the same for all of them and Sentry's
+/// stack grouping puts every class into one issue (uwuwu#3216). The
+/// fingerprint replaces that grouping: `['ui', <file>, <class>]`.
+///
+/// - file: the path of the LAST `[<path>:<line>]` locator in the text (the
+///   `tracing_console` layer appends one), or the location of a panic
+///   header (`panicked at <path>:<line>:<col>:`), without the line number
+///   and without the `origa_ui/` prefix; `no-file` without a locator.
+/// - class, first match wins: the token `features=<list>` (checked before
+///   `feature=`, which is its substring), then the token `feature=<name>`
+///   (structural fields of the degradation events), then the message head:
+///   the text up to the first `: ` or ` (`, at most 80 characters. Every
+///   locator is cut out of the text first: one inside the message
+///   (`report_network_failure`) names a call site, not a class.
+///
+/// A line number would give every class a new group on each release; a
+/// variable part (`reason=`, `raw=`, a chunk id) must not split a class.
+pub(crate) fn event_fingerprint(text: &str) -> Vec<String> {
+    const HEAD_LIMIT: usize = 80;
+    let (file, body) = split_locator(text);
+    let head = body.trim();
+    let class = struct_token(head, "features")
+        .or_else(|| struct_token(head, "feature"))
+        .map(str::to_owned)
+        .unwrap_or_else(|| message_head(head, HEAD_LIMIT));
+    vec!["ui".to_owned(), file, class]
+}
+
+/// The file of the event and the text its class is read from.
+fn split_locator(text: &str) -> (String, String) {
+    if let Some(rest) = text.strip_prefix("panicked at ") {
+        if let Some((location, body)) = rest.split_once(":\n") {
+            return (strip_line(location), body.to_owned());
+        }
+    }
+    let spans = locator_spans(text);
+    if spans.is_empty() {
+        return ("no-file".to_owned(), text.to_owned());
+    }
+    let (last_start, last_end) = *spans.last().expect("non-empty");
+    let file = strip_line(&text[last_start + 1..last_end - 1]);
+    let mut body = String::with_capacity(text.len());
+    let mut from = 0;
+    for (start, end) in spans {
+        body.push_str(&text[from..start]);
+        from = end;
+    }
+    body.push_str(&text[from..]);
+    (file, body)
+}
+
+/// Every `[<path>:<line>]` locator in the text as a `(start, end)` range
+/// over `text`, in order. A locator is a path with a dot and no whitespace,
+/// closed by `:<line>`: a bracketed word of prose does not qualify.
+fn locator_spans(text: &str) -> Vec<(usize, usize)> {
+    let mut spans = Vec::new();
+    let mut from = 0;
+    while let Some(at) = text[from..].find('[') {
+        let open = from + at;
+        let Some(len) = text[open..].find(']') else {
+            break;
+        };
+        let close = open + len + 1;
+        let inner = &text[open + 1..close - 1];
+        if is_locator(inner) {
+            spans.push((open, close));
+        }
+        from = close;
+    }
+    spans
+}
+
+fn is_locator(inner: &str) -> bool {
+    if inner.contains(char::is_whitespace) || !inner.contains('.') {
+        return false;
+    }
+    match inner.rsplit_once(':') {
+        Some((path, line)) => {
+            !path.is_empty() && !line.is_empty() && line.bytes().all(|b| b.is_ascii_digit())
+        },
+        _ => false,
+    }
+}
+
+/// Drops the trailing `:<line>[:<col>]` and the crate prefix of a path.
+fn strip_line(path: &str) -> String {
+    let mut path = path;
+    while let Some((head, tail)) = path.rsplit_once(':') {
+        if tail.is_empty() || !tail.bytes().all(|b| b.is_ascii_digit()) {
+            break;
+        }
+        path = head;
+    }
+    path.strip_prefix("origa_ui/").unwrap_or(path).to_owned()
+}
+
+/// `<key>=<value>` as one whitespace-delimited token at a word boundary.
+fn struct_token<'a>(text: &'a str, key: &str) -> Option<&'a str> {
+    let pattern = format!("{key}=");
+    let mut from = 0;
+    while let Some(at) = text[from..].find(&pattern) {
+        let start = from + at;
+        let word_start = start == 0 || text[..start].ends_with(char::is_whitespace);
+        let end = text[start..]
+            .find(char::is_whitespace)
+            .map_or(text.len(), |len| start + len);
+        if word_start && end > start + pattern.len() {
+            return Some(&text[start..end]);
+        }
+        from = end.max(start + 1);
+    }
+    None
+}
+
+/// The message up to its variable part: the first `: ` or ` (`.
+fn message_head(text: &str, limit: usize) -> String {
+    let cut = [": ", " ("]
+        .iter()
+        .filter_map(|sep| text.find(sep))
+        .min()
+        .unwrap_or(text.len());
+    let mut head: String = text[..cut].chars().take(limit).collect();
+    if head.is_empty() {
+        head = text.chars().take(limit).collect();
+    }
+    head
 }
 
 /// Forward a message to Sentry as a captured exception.
@@ -205,8 +338,9 @@ pub(crate) fn build_init_js(dsn: &str, release: &str, environment: &str) -> Stri
 /// 1. **Wrap in `new Error(msg)`** — Sentry groups events by stack trace.
 ///    Passing a bare string collapses every panic into a single issue group
 ///    in the dashboard, making them indistinguishable. `js_sys::Error::new`
-///    captures a synthetic JS stack at this call site, which Sentry uses for
-///    deduplication and grouping.
+///    captures a synthetic JS stack at this call site. That stack is the
+///    same for every event, so the grouping is carried by the explicit
+///    `fingerprint` option ([`event_fingerprint`]), not by the stack.
 ///
 /// 2. **Call `Sentry.flush(2000)`** — `captureException` only queues the
 ///    event; the actual HTTP POST to the ingest endpoint happens on the next
@@ -233,7 +367,13 @@ pub fn capture_exception(msg: &str) {
     let Some(capture_fn) = capture.dyn_ref::<js_sys::Function>() else {
         return;
     };
-    let _ = capture_fn.call1(&sentry_obj, &error);
+    let options = js_sys::Object::new();
+    let _ = Reflect::set(
+        &options,
+        &JsValue::from_str("fingerprint"),
+        &fingerprint_value(&event_fingerprint(msg)),
+    );
+    let _ = capture_fn.call2(&sentry_obj, &error, &options);
 
     // Force the SDK to send the queued event immediately. Without this the
     // event may never leave the buffer if the WASM trap cascades.
@@ -267,7 +407,26 @@ pub fn capture_message(msg: &str, tags: &[(&str, &str)]) {
     };
     let options = js_sys::Object::new();
     let _ = Reflect::set(&options, &JsValue::from_str("tags"), &tags_object(tags));
+    let _ = Reflect::set(
+        &options,
+        &JsValue::from_str("fingerprint"),
+        &message_fingerprint(msg),
+    );
     let _ = capture_fn.call2(&sentry_obj, &JsValue::from_str(msg), &options);
+}
+
+/// The fingerprint of a `capture_message` event: its name. The counters are
+/// tag values, so the name is the stable class.
+fn message_fingerprint(msg: &str) -> JsValue {
+    fingerprint_value(&["ui".to_owned(), msg.to_owned()])
+}
+
+fn fingerprint_value(parts: &[String]) -> JsValue {
+    let array = js_sys::Array::new();
+    for part in parts {
+        array.push(&JsValue::from_str(part));
+    }
+    array.into()
 }
 
 /// Builds the JS tags object shared by a direct capture and a queued one.
@@ -306,6 +465,11 @@ fn queue_message(msg: &str, tags: &[(&str, &str)]) {
     let entry = js_sys::Object::new();
     let _ = Reflect::set(&entry, &JsValue::from_str("msg"), &JsValue::from_str(msg));
     let _ = Reflect::set(&entry, &JsValue::from_str("tags"), &tags_object(tags));
+    let _ = Reflect::set(
+        &entry,
+        &JsValue::from_str("fingerprint"),
+        &message_fingerprint(msg),
+    );
     array.push(&entry);
 }
 
@@ -450,8 +614,140 @@ mod tests {
             "the bootstrap must read the pre-loader queue"
         );
         assert!(
-            js.contains("Sentry.captureMessage(pending[i].msg, { tags: pending[i].tags })"),
+            js.contains("tags: pending[i].tags,"),
             "queued messages must be delivered with their tags"
+        );
+        assert!(
+            js.contains("fingerprint: pending[i].fingerprint"),
+            "queued messages must be delivered with their fingerprint"
+        );
+    }
+
+    const DEGRADATION_MIC: &str = "capture capability unavailable on a platform that expects it: \
+     features=live_microphone platform=windows reason=query_failed:timeout \
+     [origa_ui/src/core/capabilities.rs:68]";
+    const DEGRADATION_OCR: &str = "capture capability unavailable on a platform that expects it: \
+     features=native_ocr platform=windows reason=reported:false(native_ocr) \
+     [origa_ui/src/core/capabilities.rs:68]";
+
+    fn fingerprint(text: &str) -> Vec<String> {
+        event_fingerprint(text)
+    }
+
+    /// The class of a degradation event is its `features=` list.
+    #[test]
+    fn event_fingerprint_takes_features_token() {
+        assert_eq!(
+            fingerprint(DEGRADATION_MIC),
+            ["ui", "src/core/capabilities.rs", "features=live_microphone"]
+        );
+    }
+
+    /// A different feature list is a different class; a different `reason=`
+    /// or `raw=` is the same class.
+    #[test]
+    fn event_fingerprint_splits_features_and_joins_reason() {
+        assert_ne!(fingerprint(DEGRADATION_MIC), fingerprint(DEGRADATION_OCR));
+        let other_reason = DEGRADATION_MIC.replace("query_failed:timeout", "not_tauri raw=abc");
+        assert_eq!(fingerprint(DEGRADATION_MIC), fingerprint(&other_reason));
+    }
+
+    /// `feature=` (the `native_picker` event) is checked after `features=`:
+    /// on a text with both tokens the class is the whole `features=` token,
+    /// not the `feature=s=…` tail of it.
+    #[test]
+    fn event_fingerprint_checks_features_before_feature() {
+        let picker = "capture capability unavailable on a platform that expects it \
+                     feature=native_picker platform=\"linux\" [origa_ui/src/core/capabilities.rs:76]";
+        assert_eq!(
+            fingerprint(picker),
+            ["ui", "src/core/capabilities.rs", "feature=native_picker"]
+        );
+        let both = format!("{DEGRADATION_MIC} feature=native_picker");
+        assert_eq!(fingerprint(&both), fingerprint(DEGRADATION_MIC));
+    }
+
+    /// Without a structural token the class is the message head: the text
+    /// up to the first `: ` or ` (`; the line number is not part of it.
+    #[test]
+    fn event_fingerprint_takes_message_head() {
+        assert_eq!(
+            fingerprint(
+                "Example chunk fetch failed: chunk 7, Timeout(5s) [origa_ui/src/loaders/example_loader.rs:176]"
+            ),
+            [
+                "ui",
+                "src/loaders/example_loader.rs",
+                "Example chunk fetch failed"
+            ]
+        );
+        assert_eq!(
+            fingerprint(
+                "CacheStorage API unavailable (offline) [origa_ui/src/loaders/model_cache.rs:41]"
+            ),
+            [
+                "ui",
+                "src/loaders/model_cache.rs",
+                "CacheStorage API unavailable"
+            ]
+        );
+        assert_eq!(
+            fingerprint(
+                "Example chunk fetch failed: chunk 9 [origa_ui/src/loaders/example_loader.rs:200]"
+            ),
+            fingerprint(
+                "Example chunk fetch failed: chunk 7 [origa_ui/src/loaders/example_loader.rs:176]"
+            )
+        );
+    }
+
+    /// A locator inside the message (`report_network_failure` carries one)
+    /// is not the event's file: the last locator wins.
+    #[test]
+    fn event_fingerprint_uses_the_last_locator() {
+        assert_eq!(
+            fingerprint(
+                "CDN is unreachable [src/repository/x.rs:10] [origa_ui/src/tracing_console.rs:145]"
+            ),
+            ["ui", "src/tracing_console.rs", "CDN is unreachable"]
+        );
+    }
+
+    /// A panic text is `panicked at <path>:<line>:<col>:` + newline +
+    /// message (`PanicHookInfo::to_string`, rustc 1.100): the file comes
+    /// from the header, the class from the message.
+    #[test]
+    fn event_fingerprint_reads_panic_header() {
+        assert_eq!(
+            fingerprint(
+                "panicked at origa_ui/src/foo.rs:12:5:\ncalled `Option::unwrap()` on a `None` value"
+            ),
+            [
+                "ui",
+                "src/foo.rs",
+                "called `Option::unwrap()` on a `None` value"
+            ]
+        );
+    }
+
+    /// No locator: the file is `no-file`, the class is the message head.
+    #[test]
+    fn event_fingerprint_without_locator() {
+        assert_eq!(
+            fingerprint("word_identity_cleanup"),
+            ["ui", "no-file", "word_identity_cleanup"]
+        );
+        assert_eq!(fingerprint(""), ["ui", "no-file", ""]);
+    }
+
+    /// The head is cut at 80 characters so a long message stays a group
+    /// key, not a paragraph.
+    #[test]
+    fn event_fingerprint_caps_the_head() {
+        let long = "x".repeat(200);
+        assert_eq!(
+            fingerprint(&long),
+            vec!["ui".to_owned(), "no-file".to_owned(), "x".repeat(80)]
         );
     }
 
@@ -749,13 +1045,22 @@ mod wasm_tests {
                     window.__bridgeCaptureCount = 0;
                     window.__bridgeLastIsError = false;
                     window.__bridgeLastMessage = '';
+                    window.__bridgeLastFingerprint = '';
+                    window.__bridgeMessageCount = 0;
+                    window.__bridgeLastMessageOptions = null;
                     window.__bridgeFlushCount = 0;
                     window.__bridgeFlushTimeout = -1;
                     window.__pendingSentryStub = {
-                        captureException: function(e) {
+                        captureException: function(e, o) {
                             window.__bridgeCaptureCount++;
                             window.__bridgeLastIsError = (e instanceof Error);
                             window.__bridgeLastMessage = (e && e.message) ? e.message : '';
+                            window.__bridgeLastFingerprint = (o && o.fingerprint)
+                                ? JSON.stringify(o.fingerprint) : '';
+                        },
+                        captureMessage: function(m, o) {
+                            window.__bridgeMessageCount++;
+                            window.__bridgeLastMessageOptions = o || null;
                         },
                         flush: function(t) {
                             window.__bridgeFlushCount++;
@@ -777,8 +1082,9 @@ mod wasm_tests {
         fn drop(&mut self) {
             let _ = js_sys::eval(
                 "delete window.__bridgeCaptureCount; delete window.__bridgeLastIsError; \
-                 delete window.__bridgeLastMessage; delete window.__bridgeFlushCount; \
-                 delete window.__bridgeFlushTimeout;",
+                 delete window.__bridgeLastMessage; delete window.__bridgeLastFingerprint; \
+                 delete window.__bridgeMessageCount; delete window.__bridgeLastMessageOptions; \
+                 delete window.__bridgeFlushCount; delete window.__bridgeFlushTimeout;",
             );
         }
     }
@@ -868,6 +1174,11 @@ mod wasm_tests {
             2000.0,
             "flush budget is 2000 ms"
         );
+        assert_eq!(
+            bridge_str("window.__bridgeLastFingerprint"),
+            r#"["ui","no-file","uwuwu1454 bridge pin"]"#,
+            "the class rides on the captureException options as a fingerprint"
+        );
     }
 
     /// `capture_exception` runs on every WASM panic, including Sentry-disabled
@@ -932,6 +1243,104 @@ mod wasm_tests {
             captured.contains(&format!("[origa_ui/src/sentry.rs:{err_line}]")),
             "layer-owned source locator is present: {captured}"
         );
+        // The locator names the file of the class; the line number stays
+        // out of the fingerprint (uwuwu#3216).
+        assert_eq!(
+            bridge_str("window.__bridgeLastFingerprint"),
+            format!(r#"["ui","src/sentry.rs","uwuwu1454 routed error"]"#),
+            "a routed error is fingerprinted by its file and message head"
+        );
+    }
+
+    /// A structural field makes the class: the degradation events of
+    /// `core/capabilities.rs` carry `features=` or `feature=`, and the
+    /// variable `reason=` must not reach the fingerprint.
+    #[wasm_bindgen_test]
+    fn error_event_with_structural_field_is_fingerprinted_by_it() {
+        use tracing_subscriber::prelude::*;
+        let _stub = SentryCaptureStub::install();
+
+        let subscriber = tracing_subscriber::Registry::default()
+            .with(crate::tracing_console::ConsoleSentryLayer::new());
+        tracing::subscriber::with_default(subscriber, || {
+            tracing::error!(
+                feature = "native_picker",
+                platform = "linux",
+                reason = "query_failed:timeout",
+                "capture capability unavailable on a platform that expects it"
+            );
+        });
+
+        assert_eq!(
+            bridge_num("window.__bridgeCaptureCount"),
+            1.0,
+            "the routed error reached captureException"
+        );
+        assert_eq!(
+            bridge_str("window.__bridgeLastFingerprint"),
+            r#"["ui","src/sentry.rs","feature=native_picker"]"#,
+            "the class is the structural token of the event's own file"
+        );
+    }
+
+    /// A message queued before the loader leaves `sentryOnLoad` with its
+    /// fingerprint in the captureMessage options, not only with its tags.
+    #[wasm_bindgen_test]
+    fn queued_message_is_delivered_with_its_fingerprint() {
+        let _guard = SentryValueGuard::install(JsValue::UNDEFINED);
+        let window = web_sys::window().expect("window");
+        let _ = Reflect::set(
+            &window,
+            &JsValue::from_str(PENDING_MESSAGES_KEY),
+            &js_sys::Array::new(),
+        );
+        capture_message("word_identity_cleanup", &[("removed", "2")]);
+
+        let stub = js_sys::eval(
+            r#"(function() {
+                window.__queuedMessageOptions = null;
+                return {
+                    init: function() {},
+                    setTag: function() {},
+                    captureMessage: function(m, o) { window.__queuedMessageOptions = o; }
+                };
+            })()"#,
+        )
+        .expect("sdk stub builds");
+        let _stub_guard = SentryValueGuard::install(stub);
+        init_with(
+            "https://abc123def456@o789.ingest.sentry.io/42",
+            "1.0.0",
+            "test",
+        );
+        js_sys::eval("window.sentryOnLoad();").expect("sentryOnLoad runs");
+
+        let options = js_sys::eval("window.__queuedMessageOptions").expect("options recorder");
+        assert!(
+            !options.is_null(),
+            "the queued message must reach Sentry.captureMessage"
+        );
+        let fp = Reflect::get(&options, &"fingerprint".into())
+            .expect("fingerprint option")
+            .dyn_into::<js_sys::Array>()
+            .expect("fingerprint is an array");
+        let parts: Vec<String> = fp
+            .iter()
+            .map(|v| v.as_string().unwrap_or_default())
+            .collect();
+        assert_eq!(
+            parts,
+            ["ui".to_owned(), "word_identity_cleanup".to_owned()],
+            "the queued message carries its class fingerprint"
+        );
+        let tags = Reflect::get(&options, &"tags".into()).expect("tags option");
+        let removed = Reflect::get(&tags, &"removed".into()).expect("removed tag");
+        assert_eq!(
+            removed.as_string().as_deref(),
+            Some("2"),
+            "tags stay intact"
+        );
+        let _ = js_sys::eval("delete window.__queuedMessageOptions;");
     }
 
     /// Receiver half of hole #1: the injected bootstrap's `sentryOnLoad`
@@ -1060,6 +1469,35 @@ mod wasm_tests {
 
         // The layer routes this to console.error + captureException.
         tracing::error!("probe-c uwuwu1454 error channel end-to-end");
+
+        sleep_ms(3000).await;
+    }
+
+    /// LIVE PROBE (uwuwu#3216): three degradation-shaped `error!` events go
+    /// through the real layer and SDK: two classes by `features=` and one
+    /// same-class event with another `reason=`. The groups are read from
+    /// Sentry by REST after the run; `#[ignore]`-gated like probes A and C.
+    #[wasm_bindgen_test]
+    #[ignore = "live delivery probe — probe build only, run with --ignored"]
+    async fn live_probe_fingerprint() {
+        if ENVIRONMENT != "probe" || DSN.is_empty() {
+            return;
+        }
+        crate::init_tracing();
+        assert!(wait_sentry(40).await, "SDK did not load within 20s");
+
+        tracing::error!(
+            "probe-3216 capture capability unavailable on a platform that expects it: features=live_microphone {}",
+            "reason=probe_a"
+        );
+        tracing::error!(
+            "probe-3216 capture capability unavailable on a platform that expects it: features=native_ocr {}",
+            "reason=probe_b"
+        );
+        tracing::error!(
+            "probe-3216 capture capability unavailable on a platform that expects it: features=live_microphone {}",
+            "reason=probe_c"
+        );
 
         sleep_ms(3000).await;
     }
