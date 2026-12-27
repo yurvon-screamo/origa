@@ -178,8 +178,19 @@ async function seedHome(page: Page, seed: HomeSeed): Promise<void> {
   const knowledgeSet = (user.knowledge_set ??= {}) as Record<string, unknown>;
   // One instant seeds the day bounds, the records and the page clock:
   // a run crossing midnight cannot move the «today» record into yesterday.
+  // It stays the wall clock on purpose: a page clock ahead of the real
+  // time makes the sync merge overwrite the «today» record with live counts.
   const now = new Date();
   const start = todayStart(now);
+  // In the first hour of the day start + 1 h is later than «now»; the
+  // earlier record of today is squeezed between the day start and «now»
+  // so that it never becomes the latest record of the day.
+  const earlierToday = new Date(
+    Math.max(
+      start.getTime(),
+      Math.min(start.getTime() + 3_600_000, now.getTime() - 60_000),
+    ),
+  );
   const yesterday = new Date(start.getTime() - 3_600_000);
   const dayBefore = new Date(start.getTime() - 25 * 3_600_000);
   knowledgeSet.lesson_history =
@@ -188,7 +199,7 @@ async function seedHome(page: Page, seed: HomeSeed): Promise<void> {
         // latest record of each day must win.
         [
           historyItem(yesterday, YESTERDAY_COUNTS),
-          historyItem(new Date(start.getTime() + 3_600_000), [40, 1, 1, 1]),
+          historyItem(earlierToday, [40, 1, 1, 1]),
           historyItem(now, TODAY_COUNTS),
         ]
       : seed.historyDays === "позавчера и сегодня"
