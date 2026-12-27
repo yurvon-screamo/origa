@@ -67,6 +67,7 @@ pub enum OAuthFailure {
 ///
 /// Anything else is an unknown failure.
 pub fn classify_plugin_error(raw: &str) -> OAuthFailure {
+    let raw = unwrap_invoke_rejection(raw);
     if raw == "cancelled" {
         return OAuthFailure::Cancelled;
     }
@@ -74,6 +75,19 @@ pub fn classify_plugin_error(raw: &str) -> OAuthFailure {
         return OAuthFailure::Unavailable;
     }
     OAuthFailure::Failed
+}
+
+/// Unwraps the string `tauri::invoke_with_args` builds for a rejected
+/// promise, `invoke('<command>') rejected: JsValue("<text>")`, down to the
+/// plugin's own `<text>`. Other strings pass through unchanged.
+fn unwrap_invoke_rejection(raw: &str) -> &str {
+    let Some((head, tail)) = raw.split_once(" rejected: JsValue(\"") else {
+        return raw;
+    };
+    if !head.starts_with("invoke('") || !tail.ends_with("\")") {
+        return raw;
+    }
+    tail.strip_suffix("\")").unwrap_or(tail)
 }
 
 /// The user-facing message for an OAuth failure, or `None` when no alert is
@@ -138,6 +152,22 @@ mod plugin_error_tests {
         OAuthFailure::Failed
     )]
     #[case::session_error("no main window", OAuthFailure::Failed)]
+    #[case::wrapped_cancelled(
+        "invoke('plugin:aswebauth|sign_in_with_apple') rejected: JsValue(\"cancelled\")",
+        OAuthFailure::Cancelled
+    )]
+    #[case::wrapped_1000(
+        "invoke('plugin:aswebauth|sign_in_with_apple') rejected: JsValue(\"apple sign-in failed (code 1000): The operation couldn't be completed.\")",
+        OAuthFailure::Unavailable
+    )]
+    #[case::wrapped_other(
+        "invoke('plugin:aswebauth|sign_in_with_apple') rejected: JsValue(\"apple sign-in failed (code 1002): failed\")",
+        OAuthFailure::Failed
+    )]
+    #[case::invoke_call_failed(
+        "invoke('plugin:aswebauth|sign_in_with_apple') call failed: JsValue(TypeError)",
+        OAuthFailure::Failed
+    )]
     #[case::empty("", OAuthFailure::Failed)]
     fn classifies_plugin_rejections(#[case] raw: &str, #[case] expected: OAuthFailure) {
         assert_eq!(classify_plugin_error(raw), expected, "raw: {raw}");

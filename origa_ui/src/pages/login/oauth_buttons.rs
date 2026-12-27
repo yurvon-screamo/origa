@@ -519,8 +519,12 @@ async fn native_apple_sign_in(
             // exactly what App Review rejects. The raw plugin rejection goes
             // to `tracing`; the user sees a phrase for the reason only.
             let failure = classify_plugin_error(&e);
-            report_debug!(debug_sink, "native apple sign-in failed: {e}");
-            tracing::warn!(error = %e, ?failure, "Native Apple sign-in failed");
+            if failure == OAuthFailure::Cancelled {
+                report_debug!(debug_sink, "native apple sign-in cancelled by user");
+            } else {
+                report_debug!(debug_sink, "native apple sign-in failed: {e}");
+                tracing::warn!(error = %e, ?failure, "Native Apple sign-in failed");
+            }
             return Err(failure);
         },
     };

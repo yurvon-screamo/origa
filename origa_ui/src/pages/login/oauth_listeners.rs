@@ -108,7 +108,15 @@ pub(crate) async fn process_oauth_url(
     }
 
     let failure = callback_failure(url);
-    warn!(url = %url, ?failure, "OAuth callback URL has no 'code' param and no fragment");
+    if failure == OAuthFailure::Cancelled {
+        debug!(
+            url = %url,
+            ?failure,
+            "OAuth callback refused by the user on the provider page"
+        );
+    } else {
+        warn!(url = %url, ?failure, "OAuth callback URL has no 'code' param and no fragment");
+    }
     Err(failure)
 }
 
