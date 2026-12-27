@@ -28,6 +28,7 @@ import io
 import json
 import plistlib
 import re
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -137,8 +138,6 @@ def test_tauri_conf_maps_every_macos_strings_file() -> None:
 # The script runs inside the Apple workflow against the built `.app` (macOS) or
 # the `.ipa` payload (iOS). A missing bundle fails loudly; the cases below run
 # it on synthetic bundles through the same `main()`.
-
-import zipfile
 
 _SCRIPT = _REPO_ROOT / ".github" / "scripts" / "check_bundle_localizations.py"
 _spec = importlib.util.spec_from_file_location("check_bundle_localizations", _SCRIPT)
