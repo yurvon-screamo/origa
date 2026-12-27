@@ -50,9 +50,11 @@ async function bootMockedTauriApp(
   browser: import("@playwright/test").Browser,
   session: OAuthTauriSession,
   consoleLogs: string[],
-  opts: { currentDeepLink?: string } = {},
+  opts: { currentDeepLink?: string; locale?: string } = {},
 ): Promise<void> {
-  const context = await browser.newContext({ baseURL: getAppBaseUrl() });
+  const context = await browser.newContext(
+    opts.locale ? { baseURL: getAppBaseUrl(), locale: opts.locale } : { baseURL: getAppBaseUrl() },
+  );
   // Register for teardown before anything can fail: if boot dies below
   // (e.g. the settle marker times out), the After hook still closes the
   // context instead of leaking it.
@@ -62,6 +64,7 @@ async function bootMockedTauriApp(
     pkceVerifier: "e2e-pkce-verifier",
   });
   const page = await context.newPage();
+  session.page = page;
   // All console types: the pinned error-branch messages arrive as
   // console.log (tracing-wasm), app panics as console.error — pinning is
   // by substring, the type prefix keeps failure output diagnosable.
@@ -96,6 +99,88 @@ Given(
     });
   },
 );
+
+/** A boot with a pinned UI locale, for scenarios that read a phrase. */
+Given(
+  "приложение запущено в моке Tauri без сессии на русском",
+  async ({ browser, oauthTauriSession, oauthConsoleLogs }) => {
+    await bootMockedTauriApp(browser, oauthTauriSession, oauthConsoleLogs, {
+      locale: "ru-RU",
+    });
+  },
+);
+
+/** The token-exchange endpoint of the TrailBase fixture (oauth_listeners.rs). */
+const TOKEN_EXCHANGE_URL = "**/api/auth/v1/token";
+
+const TOKEN_EXCHANGE_CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+/** uwuwu#3181: the exchange answers with a refusal; the body carries the
+ * server's reason phrase the user must not see. */
+Given(
+  "обмен кода отвечает статусом {int} с текстом {string}",
+  async ({ oauthTauriSession }, status: number, body: string) => {
+    const { page } = oauthTauriSession;
+    expect(page, "boot step must have run").not.toBeNull();
+    await page!.route(TOKEN_EXCHANGE_URL, (route) =>
+      route.fulfill({
+        status,
+        contentType: "text/plain",
+        headers: TOKEN_EXCHANGE_CORS_HEADERS,
+        body,
+      }),
+    );
+  },
+);
+
+/** uwuwu#3181: the exchange never reaches the server (offline, DNS). */
+Given("обмен кода обрывается по сети", async ({ oauthTauriSession }) => {
+  const { page } = oauthTauriSession;
+  expect(page, "boot step must have run").not.toBeNull();
+  await page!.route(TOKEN_EXCHANGE_URL, (route) => route.abort("connectionfailed"));
+});
+
+/** uwuwu#3181: the alert carries the locale phrase for the reason and
+ * neither the server's text nor the library's error prefix. */
+Then(
+  "блок ошибки входа показывает фразу {string} без текста {string}",
+  async ({ oauthTauriSession }, phrase: string, raw: string) => {
+    const { page } = oauthTauriSession;
+    expect(page, "boot step must have run").not.toBeNull();
+    const alert = page!.getByTestId("oauth-error");
+    await expect(alert).toBeVisible({ timeout: 15_000 });
+    await expect(alert).toContainText(phrase);
+    await expect(alert).not.toContainText(raw);
+    await expect(alert).not.toContainText("API error");
+  },
+);
+
+/** uwuwu#3181 OE-3181-2: after the async callback settles, the login
+ * screen carries no OAuth alert at all (the cancel clears the block). */
+Then("блок ошибки входа не показан", async ({ oauthTauriSession }) => {
+  const { page } = oauthTauriSession;
+  expect(page, "boot step must have run").not.toBeNull();
+  await page!.waitForTimeout(SETTLE_MS);
+  await expect(page!.getByTestId("oauth-error")).toHaveCount(0);
+});
+
+/** uwuwu#3181 OE-3181-2: the provider's `access_denied` is a cancellation:
+ * the listener classifies it as `Cancelled` (tracing-wasm line), so
+ * `oauth_failure_message` returns `None` and no alert is rendered. */
+Then("отказ входа распознан как отмена пользователя", async ({ oauthConsoleLogs }) => {
+  await expect
+    .poll(
+      () => oauthConsoleLogs.some((text) => text.includes("failure=Cancelled")),
+      { timeout: 5_000 },
+    )
+    .toBe(true);
+  const failures = oauthConsoleLogs.filter((text) => text.includes("failure="));
+  expect(failures, "one callback, one classification line").toHaveLength(1);
+});
 
 When(
   "приходит deep-link {string}",
