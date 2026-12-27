@@ -55,7 +55,11 @@ def _yml_localizations(text: str) -> list[str]:
     # Accept both the inline form `[en, ru]` and the block form with `- en` items.
     match = re.search(r"CFBundleLocalizations:\s*\[([^\]]*)\]", text)
     if match:
-        return [item.strip().strip("'\"") for item in match.group(1).split(",") if item.strip()]
+        return [
+            item.strip().strip("'\"")
+            for item in match.group(1).split(",")
+            if item.strip()
+        ]
     match = re.search(r"CFBundleLocalizations:\s*\n((?:\s+-\s*\S+\s*\n)+)", text)
     if match:
         return re.findall(r"-\s*(\S+)", match.group(1))
@@ -81,7 +85,9 @@ def test_ui_locale_set_is_the_declared_set() -> None:
 
 
 def test_ios_project_declares_every_ui_locale() -> None:
-    assert set(_yml_localizations(_IOS_YML.read_text(encoding="utf-8"))) == _ui_locales()
+    assert (
+        set(_yml_localizations(_IOS_YML.read_text(encoding="utf-8"))) == _ui_locales()
+    )
 
 
 def test_macos_plist_declares_every_ui_locale() -> None:
@@ -94,7 +100,9 @@ def test_macos_plist_declares_every_ui_locale() -> None:
     ("carrier", "plist_path", "strings_dir"),
     [("ios", _IOS_PLIST, _IOS_STRINGS_DIR), ("macos", _MAC_PLIST, _MAC_STRINGS_DIR)],
 )
-def test_strings_folder_covers_every_ui_locale(carrier, plist_path, strings_dir) -> None:
+def test_strings_folder_covers_every_ui_locale(
+    carrier, plist_path, strings_dir
+) -> None:
     assert _lproj_locales(strings_dir) == _ui_locales(), carrier
 
 
@@ -103,7 +111,9 @@ def test_strings_folder_covers_every_ui_locale(carrier, plist_path, strings_dir)
     [("ios", _IOS_PLIST, _IOS_STRINGS_DIR), ("macos", _MAC_PLIST, _MAC_STRINGS_DIR)],
 )
 @pytest.mark.parametrize("lang", ["en", "ru", "ko", "vi"])
-def test_strings_file_matches_the_plist_usage_keys(carrier, plist_path, strings_dir, lang) -> None:
+def test_strings_file_matches_the_plist_usage_keys(
+    carrier, plist_path, strings_dir, lang
+) -> None:
     entries = _strings_keys(strings_dir / f"{lang}.lproj" / "InfoPlist.strings")
     assert set(entries) == _usage_keys(plist_path), carrier
     assert all(value.strip() for value in entries.values()), (carrier, lang)
@@ -115,8 +125,12 @@ def test_en_strings_repeat_the_plist_text() -> None:
         (_MAC_PLIST, _MAC_STRINGS_DIR),
     ):
         with plist_path.open("rb") as fh:
-            plist_text = {k: v for k, v in plistlib.load(fh).items() if _USAGE_KEY_RE.match(k)}
-        assert _strings_keys(strings_dir / "en.lproj" / "InfoPlist.strings") == plist_text
+            plist_text = {
+                k: v for k, v in plistlib.load(fh).items() if _USAGE_KEY_RE.match(k)
+            }
+        assert (
+            _strings_keys(strings_dir / "en.lproj" / "InfoPlist.strings") == plist_text
+        )
 
 
 def test_project_yml_ships_the_resources_folder() -> None:
@@ -154,7 +168,9 @@ def _write_strings(path: Path, keys) -> None:
     path.write_text("".join(f'"{key}" = "x";\n' for key in keys), encoding="utf-8")
 
 
-def _make_mac_app(root: Path, locales=_EXPECTED_LOCALES, plist_locales=_EXPECTED_LOCALES) -> Path:
+def _make_mac_app(
+    root: Path, locales=_EXPECTED_LOCALES, plist_locales=_EXPECTED_LOCALES
+) -> Path:
     app = root / "Origa.app"
     (app / "Contents").mkdir(parents=True, exist_ok=True)
     info = {
@@ -167,11 +183,19 @@ def _make_mac_app(root: Path, locales=_EXPECTED_LOCALES, plist_locales=_EXPECTED
     with (app / "Contents" / "Info.plist").open("wb") as fh:
         plistlib.dump(info, fh)
     for lang in locales:
-        _write_strings(app / "Contents" / "Resources" / f"{lang}.lproj" / "InfoPlist.strings", _MAC_KEYS)
+        _write_strings(
+            app / "Contents" / "Resources" / f"{lang}.lproj" / "InfoPlist.strings",
+            _MAC_KEYS,
+        )
     return app
 
 
-def _make_ipa(root: Path, locales=_EXPECTED_LOCALES, plist_locales=_EXPECTED_LOCALES, keys=_IOS_KEYS) -> Path:
+def _make_ipa(
+    root: Path,
+    locales=_EXPECTED_LOCALES,
+    plist_locales=_EXPECTED_LOCALES,
+    keys=_IOS_KEYS,
+) -> Path:
     payload = root / "payload"
     app = payload / "Origa.app"
     app.mkdir(parents=True, exist_ok=True)

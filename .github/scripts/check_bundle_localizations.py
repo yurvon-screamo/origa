@@ -63,7 +63,11 @@ def _check_app(bundle: Path, out: TextIO) -> int:
     problems: list[str] = []
 
     info_path = next(
-        (p for p in (bundle / "Info.plist", bundle / "Contents" / "Info.plist") if p.is_file()),
+        (
+            p
+            for p in (bundle / "Info.plist", bundle / "Contents" / "Info.plist")
+            if p.is_file()
+        ),
         bundle / "Info.plist",
     )
     if not info_path.is_file():
@@ -90,7 +94,10 @@ def _check_app(bundle: Path, out: TextIO) -> int:
             if not entries.get(key, "").strip():
                 problems.append(f"{strings}: {key} is missing or empty")
 
-    print(f"bundle localizations of {bundle.name}: {'OK' if not problems else 'INCOMPLETE'}", file=out)
+    print(
+        f"bundle localizations of {bundle.name}: {'OK' if not problems else 'INCOMPLETE'}",
+        file=out,
+    )
     for problem in problems:
         print(f"  - {problem}", file=out)
     return 1 if problems else 0
@@ -98,11 +105,15 @@ def _check_app(bundle: Path, out: TextIO) -> int:
 
 def _find_single_app(root: Path, out: TextIO) -> Path | None:
     apps = sorted(
-        path for path in root.rglob("*.app")
+        path
+        for path in root.rglob("*.app")
         if path.is_dir() and (path / "Info.plist").is_file()
     )
     if len(apps) != 1:
-        print(f"error: expected one .app with Info.plist under {root}, found {len(apps)}", file=out)
+        print(
+            f"error: expected one .app with Info.plist under {root}, found {len(apps)}",
+            file=out,
+        )
         return None
     return apps[0]
 
