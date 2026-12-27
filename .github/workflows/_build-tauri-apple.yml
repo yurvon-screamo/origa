@@ -847,6 +847,7 @@ jobs:
                   python3 "$GITHUB_WORKSPACE/.github/scripts/check_bundle_localizations.py" \
                     --app "$APP_PATH"
 
+            - name: Build .pkg via productbuild
               id: pkg
               timeout-minutes: 10
               env:
