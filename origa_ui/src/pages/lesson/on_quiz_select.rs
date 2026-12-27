@@ -1,6 +1,6 @@
 use super::lesson_state::LessonState;
 use leptos::prelude::*;
-use origa::domain::{LessonCardView, Rating};
+use origa::domain::Rating;
 
 pub fn create_on_quiz_select(lesson_state: RwSignal<LessonState>) -> Callback<usize> {
     // Defensive: without a dispose sentinel in context the handler returns a
@@ -27,23 +27,8 @@ pub fn create_on_quiz_select(lesson_state: RwSignal<LessonState>) -> Callback<us
         };
 
         if let Some(lesson_card) = lesson_state.get().cards.get(&card_id) {
-            let is_correct = match lesson_card.view() {
-                LessonCardView::Quiz(q) | LessonCardView::KanjiReadingQuiz(q) => {
-                    Some(q.check_answer(option_index))
-                },
-                LessonCardView::GrammarQuiz(gq) => Some(gq.quiz().check_answer(option_index)),
-                LessonCardView::PhraseListen { options, .. } => {
-                    options.get(option_index).map(|o| o.is_correct())
-                },
-                _ => None,
-            };
-
-            if let Some(is_correct) = is_correct {
-                let rating = if is_correct {
-                    Rating::Good
-                } else {
-                    Rating::Again
-                };
+            if let Some(is_correct) = lesson_card.view().single_choice_correct(option_index) {
+                let rating = Rating::from_outcome(is_correct);
 
                 // Pure-manual advance (ADR-051): the user dismisses the
                 // feedback card themselves via Space/Enter/click. The previous

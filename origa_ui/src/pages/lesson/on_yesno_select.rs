@@ -26,11 +26,7 @@ pub fn create_on_yesno_select(lesson_state: RwSignal<LessonState>) -> Callback<b
             return;
         };
 
-        let rating = if yesno.check_answer(answer) {
-            Rating::Good
-        } else {
-            Rating::Again
-        };
+        let rating = Rating::from_outcome(yesno.check_answer(answer));
 
         // Pure-manual advance (ADR-051): the user dismisses the feedback card
         // themselves via Space/Enter/click. Replaces the previous 1500ms timer.

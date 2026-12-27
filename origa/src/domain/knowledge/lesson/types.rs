@@ -6,6 +6,7 @@ use ulid::Ulid;
 use crate::domain::Card;
 use crate::domain::knowledge::card::CardType;
 use crate::domain::memory::Rating;
+use crate::domain::srs::RateMode;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct QuizOption {
     text: String,
@@ -415,6 +416,22 @@ impl LessonCardView {
         }
     }
 
+    /// Вердикт одиночного выбора в вариантах-викторинах (uwuwu#3102, пункт 2
+    /// аудита). `None` — вид не отвечает на выбор варианта одиночным
+    /// вердиктом; мультивыбор разбирает `QuizCard::check_multi_answers`.
+    pub fn single_choice_correct(&self, option_index: usize) -> Option<bool> {
+        match self {
+            LessonCardView::Quiz(q) | LessonCardView::KanjiReadingQuiz(q) => {
+                Some(q.check_answer(option_index))
+            },
+            LessonCardView::GrammarQuiz(gq) => Some(gq.quiz().check_answer(option_index)),
+            LessonCardView::PhraseListen { options, .. } => {
+                options.get(option_index).map(|o| o.is_correct())
+            },
+            _ => None,
+        }
+    }
+
     pub fn grammar_info(&self) -> Option<&GrammarInfo> {
         match self {
             LessonCardView::GrammarMutated { grammar_info, .. } => Some(grammar_info),
@@ -473,6 +490,24 @@ impl LessonCard {
 
     pub fn grammar_info(&self) -> Option<&GrammarInfo> {
         self.view.grammar_info()
+    }
+
+    /// Режим оценки слота (uwuwu#3102, пункт 1 аудита): фраза в любом
+    /// слоте — `PhraseReview`; краткосрочная карта — `ShortTerm`; грамматика
+    /// и кандзи — свои режимы; остальное (в том числе счётный суффикс) —
+    /// классический «знаю / не знаю».
+    pub fn rate_mode(&self) -> RateMode {
+        if CardType::from(self.card()) == CardType::Phrase {
+            return RateMode::PhraseReview;
+        }
+        if self.is_short_term {
+            return RateMode::ShortTerm;
+        }
+        match CardType::from(self.card()) {
+            CardType::Grammar => RateMode::GrammarReview,
+            CardType::Kanji => RateMode::KanjiReview,
+            _ => RateMode::StandardLesson,
+        }
     }
 
     fn card_type(&self) -> CardType {
@@ -591,7 +626,7 @@ impl IntoIterator for LessonData {
 mod tests {
     use super::*;
     use crate::domain::Card;
-    use crate::domain::knowledge::{CounterCard, PhraseCard, VocabularyCard};
+    use crate::domain::knowledge::{CounterCard, GrammarRuleCard, KanjiCard, PhraseCard, VocabularyCard};
     use crate::domain::value_objects::Question;
 
     fn make_vocabulary_lesson_card(id: Ulid) -> (Ulid, LessonCard) {
@@ -604,6 +639,99 @@ mod tests {
     fn make_phrase_lesson_card(id: Ulid) -> (Ulid, LessonCard) {
         let card = Card::Phrase(PhraseCard::new_test_with_id(id));
         (id, LessonCard::new(id, LessonCardView::Normal(card), false))
+    }
+
+    fn normal_card(card: Card, is_short_term: bool) -> LessonCard {
+        LessonCard::new(Ulid::new(), LessonCardView::Normal(card), is_short_term)
+    }
+
+    fn counter_card() -> Card {
+        crate::dictionary::counters::init_minimal_counters();
+        Card::Counter(CounterCard::new("本"))
+    }
+
+    #[test]
+    fn rate_mode_phrase_in_any_slot() {
+        let card = make_phrase_lesson_card(Ulid::new()).1;
+        assert_eq!(card.rate_mode(), RateMode::PhraseReview);
+    }
+
+    #[test]
+    fn rate_mode_vocab_by_short_term_flag() {
+        let question = Question::new("test".to_string()).unwrap();
+        let vocab = || Card::Vocabulary(VocabularyCard::new(question.clone()));
+        assert_eq!(normal_card(vocab(), true).rate_mode(), RateMode::ShortTerm);
+        assert_eq!(normal_card(vocab(), false).rate_mode(), RateMode::StandardLesson);
+    }
+
+    #[test]
+    fn rate_mode_grammar_kanji_counter() {
+        let grammar = normal_card(Card::Grammar(GrammarRuleCard::new_test()), false);
+        assert_eq!(grammar.rate_mode(), RateMode::GrammarReview);
+        let kanji = normal_card(Card::Kanji(KanjiCard::new_test("本".to_string())), false);
+        assert_eq!(kanji.rate_mode(), RateMode::KanjiReview);
+        assert_eq!(normal_card(counter_card(), false).rate_mode(), RateMode::StandardLesson);
+    }
+
+    #[test]
+    fn rate_mode_short_term_wins_over_card_type() {
+        let kanji = normal_card(Card::Kanji(KanjiCard::new_test("本".to_string())), true);
+        assert_eq!(kanji.rate_mode(), RateMode::ShortTerm);
+    }
+
+    #[test]
+    fn rate_mode_phrase_wins_over_short_term() {
+        let (id, card) = make_phrase_lesson_card(Ulid::new());
+        let short_term = LessonCard::new(id, card.into_view(), true);
+        assert_eq!(short_term.rate_mode(), RateMode::PhraseReview);
+    }
+
+    fn quiz_view(card: Card, correct_index: usize) -> LessonCardView {
+        let options: Vec<QuizOption> = (0..4)
+            .map(|i| QuizOption::new_simple(format!("opt{i}"), i == correct_index))
+            .collect();
+        LessonCardView::Quiz(QuizCard::new(card, options, QuizMode::Single))
+    }
+
+    #[test]
+    fn single_choice_verdict_by_option_index() {
+        let view = quiz_view(Card::Phrase(PhraseCard::new(Ulid::new())), 2);
+        assert_eq!(view.single_choice_correct(2), Some(true));
+        assert_eq!(view.single_choice_correct(1), Some(false));
+        let kanji_reading = match view {
+            LessonCardView::Quiz(q) => LessonCardView::KanjiReadingQuiz(q),
+            other => other,
+        };
+        assert_eq!(kanji_reading.single_choice_correct(2), Some(true));
+    }
+
+    #[test]
+    fn single_choice_grammar_quiz_and_phrase_listen() {
+        let quiz = QuizCard::new(
+            Card::Phrase(PhraseCard::new(Ulid::new())),
+            vec![QuizOption::new_simple("a".to_string(), false)],
+            QuizMode::Single,
+        );
+        let grammar = LessonCardView::GrammarQuiz(GrammarQuizCard::new(
+            Card::Phrase(PhraseCard::new(Ulid::new())),
+            GrammarInfo::new(None, "p".to_string(), "d".to_string()),
+            "w".to_string(),
+            quiz,
+        ));
+        assert_eq!(grammar.single_choice_correct(0), Some(false));
+        let listen = LessonCardView::PhraseListen {
+            card: Card::Phrase(PhraseCard::new(Ulid::new())),
+            audio_file: String::new(),
+            options: vec![QuizOption::new_simple("a".to_string(), true)],
+        };
+        assert_eq!(listen.single_choice_correct(0), Some(true));
+        assert_eq!(listen.single_choice_correct(7), None);
+    }
+
+    #[test]
+    fn single_choice_none_for_non_quiz_views() {
+        let view = LessonCardView::Normal(Card::Phrase(PhraseCard::new(Ulid::new())));
+        assert_eq!(view.single_choice_correct(0), None);
     }
 
     #[test]

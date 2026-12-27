@@ -9,32 +9,6 @@ use origa::use_cases::{CreatePhraseCardUseCase, RateCardWithSideEffectsUseCase};
 use tracing::warn;
 use ulid::Ulid;
 
-fn determine_rate_mode(card: &LessonCard) -> RateMode {
-    if CardType::from(card.card()) == CardType::Phrase {
-        return RateMode::PhraseReview;
-    }
-    if card.is_short_term() {
-        return RateMode::ShortTerm;
-    }
-    match CardType::from(card.card()) {
-        CardType::Grammar => RateMode::GrammarReview,
-        CardType::Kanji => RateMode::KanjiReview,
-        // Phrase cards are intercepted by the early return above. Counter
-        // cards rate as the classic know/don't-know semantic review.
-        _ => RateMode::StandardLesson,
-    }
-}
-
-fn extract_grammar_rule_id(card: &LessonCard) -> Option<Ulid> {
-    match card.view() {
-        origa::domain::LessonCardView::GrammarMutated { grammar_info, .. } => {
-            grammar_info.rule_id()
-        },
-        origa::domain::LessonCardView::GrammarQuiz(gq) => gq.grammar_info().rule_id(),
-        _ => None,
-    }
-}
-
 async fn check_and_create_ready_phrases<R: UserRepository>(
     card_id: Ulid,
     card_type: CardType,
@@ -165,9 +139,9 @@ pub fn create_on_rate_callback(
         let lesson_card = state.cards.get(&slot_id);
         let real_card_id = lesson_card.map(|lc| lc.card_id());
         let rate_mode = lesson_card
-            .map(determine_rate_mode)
+            .map(LessonCard::rate_mode)
             .unwrap_or(RateMode::StandardLesson);
-        let grammar_rule_id = lesson_card.and_then(extract_grammar_rule_id);
+        let grammar_rule_id = lesson_card.and_then(LessonCard::grammar_info).map(|g| g.rule_id());
         let card_type = lesson_card
             .map(|lc| CardType::from(lc.card()))
             .unwrap_or(CardType::Vocabulary);
@@ -205,73 +179,7 @@ pub fn create_on_rate_callback(
 
 #[cfg(test)]
 mod tests {
-    use super::determine_rate_mode;
-    use origa::domain::{CounterCard, LessonCard, RateMode};
-
-    fn counter_lesson_card() -> LessonCard {
-        origa::dictionary::counters::init_minimal_counters();
-        let counter = CounterCard::new("本");
-        LessonCard::new(
-            ulid::Ulid::new(),
-            LessonCardView::Normal(origa::domain::Card::Counter(counter)),
-            false,
-        )
-    }
-
-    /// Семантический показ счётного суффикса рейтится StandardLesson —
-    /// effective_mode пробрасывает Counter без ремапа, как и вокаб.
-    #[test]
-    fn counter_semantic_showing_rates_in_standard_lesson() {
-        let card = counter_lesson_card();
-        assert_eq!(determine_rate_mode(&card), RateMode::StandardLesson);
-    }
-
     use super::*;
-    use origa::domain::{LessonCardView, PhraseCard};
-
-    fn phrase_lesson_card(is_short_term: bool) -> LessonCard {
-        let card = Card::Phrase(PhraseCard::new(Ulid::new()));
-        LessonCard::new(Ulid::new(), LessonCardView::Normal(card), is_short_term)
-    }
-
-    // `VocabularyCard::new` is `#[cfg(test)] pub(crate)` in the `origa` crate,
-    // so it cannot be reached from `origa_ui` tests (different crate, even with
-    // `cfg(test)`). We therefore round-trip a vocab card through its public
-    // serde representation. This is intentionally fragile: any change to the
-    // `VocabularyCard` serialization shape will break this helper loudly, which
-    // is preferable to a silent mismatch between the test fixture and prod data.
-    fn vocab_lesson_card(is_short_term: bool) -> LessonCard {
-        let card: Card = serde_json::from_str(
-            r#"{"Vocabulary":{"word":{"text":"test"},"reverse_side":null,"pos":null}}"#,
-        )
-        .expect("deserialize vocab card");
-        LessonCard::new(Ulid::new(), LessonCardView::Normal(card), is_short_term)
-    }
-
-    // A phrase card placed inside the core section (index < core_count) must
-    // still be reviewed as a phrase now that the mode is derived from card
-    // type rather than the positional threshold.
-    #[test]
-    fn determine_rate_mode_phrase_at_core_position() {
-        let card = phrase_lesson_card(false);
-        assert_eq!(determine_rate_mode(&card), RateMode::PhraseReview);
-    }
-
-    // A vocab card placed past the core boundary must NOT be treated as a
-    // phrase review; it falls through to the standard / short-term branches.
-    #[test]
-    fn determine_rate_mode_vocab_at_phrase_position() {
-        let card = vocab_lesson_card(false);
-        assert_ne!(determine_rate_mode(&card), RateMode::PhraseReview);
-        assert_eq!(determine_rate_mode(&card), RateMode::StandardLesson);
-    }
-
-    #[test]
-    fn determine_rate_mode_short_term_vocab_uses_short_term() {
-        let card = vocab_lesson_card(true);
-        assert_eq!(determine_rate_mode(&card), RateMode::ShortTerm);
-    }
-
     fn slot(id: Ulid, view: LessonCardView) -> LessonCard {
         LessonCard::new(id, view, false)
     }
