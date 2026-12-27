@@ -89,6 +89,19 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --check && cargo fmt
 ```
 
+### Python tests
+
+```bash
+uv sync --frozen --project scripts
+uv run --project scripts pytest scripts/tests
+```
+
+`uv run --frozen --project scripts pytest scripts/tests` does the same in one line: it syncs the environment from the lock file and never touches `uv.lock`.
+
+The dependencies (`pytest`, `xlrd`, `boto3` and the rest) are declared in `scripts/pyproject.toml` and locked in `scripts/uv.lock`. The system python has no `pytest`, and `uv run --with pytest` without the project fails at collection because the other dependencies are missing.
+
+`scripts/tests` covers the tooling of `scripts/` and the guards of `.github/scripts/`. The CI job `run_python_tests` runs the same command and adds one more module (`translator/scripts/test_judge_calibration.py`); the test list is in `.github/workflows/ci.yml`.
+
 Tests use `rstest` for parameterized cases. Lint configuration: `.rustfmt.toml` (`max_width = 100`), `clippy.toml` (`cognitive-complexity-threshold = 25`), `.cargo/config.toml` (wasm32 flags, test runner budget).
 
 ### Android dev (emulator)
