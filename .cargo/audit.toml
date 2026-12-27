@@ -21,16 +21,20 @@
 #    updater stack is bumped (removing zip via precise 2.14.1 cascade
 #    was explicitly deferred by the owner to a separate row).
 #  - zbus 5.19.0 (RUSTSEC-2026-0724, added 27.12.2026, task #3252):
-#    Linux-only, transitive via tauri-plugin-opener 2.7.3 and
-#    tauri-plugin-single-instance 2.5.5 (both require zbus ^5.9; the
+#    Linux-only, transitive via tauri-plugin-opener 2.5.5 and
+#    tauri-plugin-single-instance 2.4.0 (both require zbus ^5.9; the
 #    plugins-workspace v2 branch still pins zbus 5.9 in its workspace
 #    manifest - verified 27.12.2026). The patch exists only in zbus
 #    6.9.0, which removed the blocking API both plugins use
 #    (zbus::blocking::Connection, proxy/interface macros over a sync
 #    connection) - probed locally 27.12.2026, E0432. Migrating means
-#    forking/rewriting both Linux backends async, not a bump; the
-#    bump to the latest 2.x plugins + zbus 5.19.0 was done anyway
-#    (task #3252) and does not close this advisory. Exposure until
+#    forking/rewriting both Linux backends async, not a bump. A bump
+#    to the latest 2.x plugins (opener 2.7.3, single-instance 2.5.5,
+#    tauri 2.12.7 cascade) was attempted in this task and reverted
+#    the same day: the Android smoke job failed 2/2 runs with the
+#    app process dying within 5s of launch (APK builds fine; master
+#    smoke is green on the pre-bump stack) - the full bump needs its
+#    own diagnosis row before it can land. Exposure until
 #    then: a local D-Bus peer sending a message with an unknown
 #    header field through a broker that passes such fields on
 #    (dbus-broker / dbus-daemon < 1.13 for unknown fields; pre-6.0
@@ -63,9 +67,11 @@ ignore = [
     "RUSTSEC-2026-0441", # pin-utils 0.1.0 (unmaintained)
     "RUSTSEC-2024-0370", # proc-macro-error 1.0.4 (unmaintained)
     "RUSTSEC-2026-0173", # proc-macro-error2 2.0.1 (unmaintained)
-# Removed 27.12.2026 (task #3252 bump): the five unic-* entries left
-# Cargo.lock with the tauri 2.12 cascade (verified by an audit run
-# without this file - no unic-* findings remain).
+    "RUSTSEC-2025-0081", # unic-char-property 0.9.0 (unmaintained)
+    "RUSTSEC-2025-0075", # unic-char-range 0.9.0 (unmaintained)
+    "RUSTSEC-2025-0080", # unic-common 0.9.0 (unmaintained)
+    "RUSTSEC-2025-0100", # unic-ucd-ident 0.9.0 (unmaintained)
+    "RUSTSEC-2025-0098", # unic-ucd-version 0.9.0 (unmaintained)
     "RUSTSEC-2024-0449", # unsafe-libyaml 0.2.11 (unmaintained)
     "RUSTSEC-2026-0371", # zbus_names 4.3.5 (unmaintained)
     "RUSTSEC-2026-0370", # zvariant 5.15.1 (unmaintained)
