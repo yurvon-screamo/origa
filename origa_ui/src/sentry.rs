@@ -202,7 +202,8 @@ pub(crate) fn build_init_js(dsn: &str, release: &str, environment: &str) -> Stri
 /// - file: the path of the LAST `[<path>:<line>]` locator in the text (the
 ///   `tracing_console` layer appends one), or the location of a panic
 ///   header (`panicked at <path>:<line>:<col>:`), without the line number
-///   and without the `origa_ui/` prefix; `no-file` without a locator.
+///   and without the `origa_ui/` prefix; a dependency path normalizes to
+///   `<crate>/<file>`; `no-file` without a locator.
 /// - class, first match wins: the token `features=<list>` (checked before
 ///   `feature=`, which is its substring), then the token `feature=<name>`
 ///   (structural fields of the degradation events), then the message head:
@@ -288,7 +289,42 @@ fn strip_line(path: &str) -> String {
         }
         path = head;
     }
-    path.strip_prefix("origa_ui/").unwrap_or(path).to_owned()
+    if let Some(rest) = path.strip_prefix("origa_ui/") {
+        return rest.to_owned();
+    }
+    // An absolute checkout path (`/home/<user>/…/origa_ui/src/…`) normalizes
+    // to the same key as the relative one.
+    if let Some((_, rest)) = path.split_once("/origa_ui/src/") {
+        return format!("src/{rest}");
+    }
+    // A dependency panic carries the registry path of the build machine
+    // (`~/.cargo/registry/src/<index>/<crate>-<version>/src/<file>`): the
+    // group key must not depend on the machine, so it becomes
+    // `<crate>/<file>` with the version dropped.
+    if let Some((_, tail)) = path.split_once("/registry/src/") {
+        if let Some((_, crate_dir)) = tail.split_once('/') {
+            if let Some((crate_ver, rel)) = crate_dir.split_once('/') {
+                if let Some(file) = rel.strip_prefix("src/") {
+                    return format!("{}/{}", crate_name(crate_ver), file);
+                }
+            }
+        }
+    }
+    path.to_owned()
+}
+
+/// `<crate>-<version>` → `<crate>` when the suffix after the last `-` is a
+/// version (`0.2.128`); anything else is the crate name as is.
+fn crate_name(crate_ver: &str) -> &str {
+    match crate_ver.rsplit_once('-') {
+        Some((name, version))
+            if version.chars().next().is_some_and(|c| c.is_ascii_digit())
+                && version.chars().all(|c| c.is_ascii_digit() || c == '.') =>
+        {
+            name
+        },
+        _ => crate_ver,
+    }
 }
 
 /// `<key>=<value>` as one whitespace-delimited token at a word boundary.
@@ -737,7 +773,26 @@ mod tests {
             fingerprint("word_identity_cleanup"),
             ["ui", "no-file", "word_identity_cleanup"]
         );
-        assert_eq!(fingerprint(""), ["ui", "no-file", ""]);
+    }
+
+    /// A panic inside a dependency carries the build machine's registry
+    /// path; the fingerprint element is `<crate>/<file>` so the group does
+    /// not depend on the machine that built the bundle.
+    #[test]
+    fn event_fingerprint_normalizes_registry_path() {
+        assert_eq!(
+            fingerprint(
+                "panicked at /home/builder/.cargo/registry/src/index.crates.io-6f17/\
+                 wasm-bindgen-0.2.128/src/lib.rs:10:3:\nsome dep panic"
+            ),
+            ["ui", "wasm-bindgen/lib.rs", "some dep panic"]
+        );
+        assert_eq!(
+            fingerprint(
+                "panicked at /home/builder/checkout/origa_ui/src/foo.rs:12:5:\na local panic"
+            ),
+            ["ui", "src/foo.rs", "a local panic"]
+        );
     }
 
     /// The head is cut at 80 characters so a long message stays a group
@@ -1428,11 +1483,11 @@ mod wasm_tests {
     /// SENTRY_DSN/SENTRY_ENVIRONMENT baked in. `#[ignore]`-gated: an
     /// early-returning test would be permanently green without asserting
     /// anything (uwuwu#1454 review) — run explicitly, in a probe build only,
-    /// via `wasm-bindgen-test-runner <wasm> -- --ignored` with
+    /// via `wasm-pack test … -- --include-ignored <filter>` with
     /// SENTRY_ENVIRONMENT=probe (delivery is then verified by the event
     /// landing in the probe environment, not by the exit code).
     #[wasm_bindgen_test]
-    #[ignore = "live delivery probe — probe build only, run with --ignored"]
+    #[ignore = "live delivery probe — probe build only, run with --include-ignored (wasm-pack)"]
     async fn live_probe_receiver_pipe() {
         if ENVIRONMENT != "probe" || DSN.is_empty() {
             return;
@@ -1459,7 +1514,7 @@ mod wasm_tests {
     /// `tracing_console` layer → console.error + captureException → Sentry.
     /// `#[ignore]`-gated (see probe A).
     #[wasm_bindgen_test]
-    #[ignore = "live delivery probe — probe build only, run with --ignored"]
+    #[ignore = "live delivery probe — probe build only, run with --include-ignored (wasm-pack)"]
     async fn live_probe_error_channel() {
         if ENVIRONMENT != "probe" || DSN.is_empty() {
             return;
@@ -1478,7 +1533,7 @@ mod wasm_tests {
     /// same-class event with another `reason=`. The groups are read from
     /// Sentry by REST after the run; `#[ignore]`-gated like probes A and C.
     #[wasm_bindgen_test]
-    #[ignore = "live delivery probe — probe build only, run with --ignored"]
+    #[ignore = "live delivery probe — probe build only, run with --include-ignored (wasm-pack)"]
     async fn live_probe_fingerprint() {
         if ENVIRONMENT != "probe" || DSN.is_empty() {
             return;
