@@ -15,6 +15,7 @@ mod jlpt_content_store;
 mod jlpt_progress;
 mod knowledge;
 pub mod local_day;
+pub(crate) mod ready_phrases;
 pub use local_day::whole_days_until;
 mod memory;
 mod onboarding_level;
@@ -82,6 +83,7 @@ pub use onboarding_level::{
     cumulative_jlpt_levels, jlpt_set_id, jlpt_set_level, onboarding_target_level,
 };
 pub use onboarding_scoring::scoring_queue;
+pub use ready_phrases::ready_phrases_for_word;
 pub use stats::{RatingRatio, TodayOverview, compute_rating_ratio, compute_today_overview};
 
 /// Re-exported so the UI can stay layering-clean: presentation code reaches

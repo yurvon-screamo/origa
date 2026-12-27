@@ -22,3 +22,4 @@ mod phrase;
 mod yesno_journey;
 
 mod manual_form_tables;
+mod rate_with_phrase_seeding;

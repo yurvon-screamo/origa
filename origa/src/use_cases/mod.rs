@@ -22,6 +22,7 @@ mod migrate_counters;
 mod migrate_grammar_cards;
 mod onboarding_load;
 mod rate_card;
+mod rate_card_with_phrase_seeding;
 mod rate_card_with_side_effects;
 mod rate_counter_binding;
 mod rate_example;
@@ -45,6 +46,7 @@ pub use writing_forms::lemma_forms;
 #[cfg(test)]
 mod tests;
 
+pub use crate::domain::ready_phrases_for_word;
 pub use add_counter_cards::AddCounterCardsUseCase;
 pub use analyze_text_for_cards::{
     AnalyzeTextForCardsUseCase, AnalyzeTextResult, AnalyzedWord, addable_base_forms,
@@ -73,6 +75,7 @@ pub use migrate_counters::MigrateCountersForExistingUsersUseCase;
 pub use migrate_grammar_cards::{MigrateGrammarCardsUseCase, MigrationReport, migrate_user_cards};
 pub use onboarding_load::SaveOnboardingLoadUseCase;
 pub use rate_card::RateCardUseCase;
+pub use rate_card_with_phrase_seeding::RateCardWithPhraseSeedingUseCase;
 pub use rate_card_with_side_effects::RateCardWithSideEffectsUseCase;
 pub use rate_counter_binding::RateCounterBindingUseCase;
 pub use rate_example::RateExampleUseCase;
