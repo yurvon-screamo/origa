@@ -27,14 +27,12 @@ use ulid::Ulid;
 
 /// Find the user's vocabulary study card for a dictionary word.
 fn find_word_card(user: &User, word: &str) -> Option<(Ulid, StudyCard)> {
+    // Exact-text lookup is a domain rule (`vocabulary_card_by_word`,
+    // uwuwu#3102); the UI clones the card for its signal.
     let found = user
         .knowledge_set()
-        .study_cards()
-        .iter()
-        .find_map(|(id, card)| match card.card() {
-            DomainCard::Vocabulary(v) if v.word().text() == word => Some((*id, card.clone())),
-            _ => None,
-        });
+        .vocabulary_card_by_word(word)
+        .map(|(id, card)| (*id, card.clone()));
     if found.is_none() {
         // #528 owner report: the action bar was missing on a card the
         // owner considers theirs. Log the exact mismatch for diagnosis:

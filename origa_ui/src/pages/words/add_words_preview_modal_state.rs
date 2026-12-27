@@ -48,18 +48,18 @@ pub fn analysis_stage(words_count: usize, is_analyzing: bool) -> AnalysisStage {
     }
 }
 
-/// Whether a previewed candidate can become a new card. A selection
-/// duplicate (another form of the same word is in the input) is not
-/// addable: the batch keeps one canonical card per family.
+/// Whether a previewed candidate can become a new card. The rule is the
+/// domain `AnalyzedWord::is_addable` (uwuwu#3102); kept as the UI entry
+/// point of the preview.
 pub fn is_addable(word: &AnalyzedWord) -> bool {
-    !word.is_known && word.meaning.is_some() && !word.duplicate_in_selection
+    word.is_addable()
 }
 
 /// Base forms that may be selected for creation.
 pub fn addable_base_forms(words: &[AnalyzedWord]) -> HashSet<String> {
     words
         .iter()
-        .filter(|word| is_addable(word))
+        .filter(|word| word.is_addable())
         .map(|word| word.base_form.clone())
         .collect()
 }
@@ -273,54 +273,5 @@ mod tests {
         #[case] expected: AnalysisStage,
     ) {
         assert_eq!(analysis_stage(words_count, is_analyzing), expected);
-    }
-
-    #[test]
-    fn known_word_with_meaning_is_not_addable() {
-        assert!(!is_addable(&analyzed("手", true, Some("hand"))));
-    }
-
-    #[test]
-    fn word_without_meaning_is_not_addable() {
-        assert!(!is_addable(&analyzed("入れる", false, None)));
-    }
-
-    #[test]
-    fn new_word_with_meaning_is_addable() {
-        assert!(is_addable(&analyzed("食べる", false, Some("eat"))));
-    }
-
-    #[test]
-    fn addable_forms_exclude_known_words_and_words_without_meaning() {
-        let words = vec![
-            analyzed("手", true, Some("hand")),
-            analyzed("入れる", false, None),
-            analyzed("食べる", false, Some("eat")),
-        ];
-
-        assert_eq!(
-            addable_base_forms(&words),
-            HashSet::from(["食べる".to_string()])
-        );
-    }
-
-    #[test]
-    fn selection_duplicate_is_not_addable() {
-        let mut duplicate = analyzed("青", false, Some("blue"));
-        duplicate.duplicate_in_selection = true;
-        assert!(!is_addable(&duplicate));
-        assert!(
-            addable_base_forms(&[duplicate]).is_empty(),
-            "the duplicate row never enters the selection"
-        );
-    }
-
-    #[test]
-    fn counter_candidate_with_gloss_is_addable() {
-        let mut counter = analyzed("本", false, Some("long objects"));
-        counter.is_counter = true;
-        counter.part_of_speech = PartOfSpeech::Suffix;
-
-        assert!(is_addable(&counter));
     }
 }

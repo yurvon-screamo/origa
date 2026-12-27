@@ -185,9 +185,10 @@ pub fn CountersDetail() -> impl IntoView {
                                                         n => n.to_string(),
                                                     },
                                                     r.reading().to_string(),
-                                                    counter_card
-                                                        .binding_memory(r.number())
-                                                        .is_some_and(|m| m.is_known_card()),
+                                                    // Known-flag of a reading
+                                                    // row is the domain rule
+                                                    // `is_binding_known`.
+                                                    counter_card.is_binding_known(r.number()),
                                                 )
                                             })
                                             .collect()
@@ -204,8 +205,13 @@ pub fn CountersDetail() -> impl IntoView {
                         format_answer_text(card_for_answer.card(), &lang)
                     });
 
-                    let known_count = readings.iter().filter(|r| r.2).count();
-                    let total = readings.len();
+                    // Same function as the list (`binding_progress`,
+                    // uwuwu#3102): for a card without bindings the label
+                    // reads 0/0.
+                    let (known_count, total) = match card.card() {
+                        DomainCard::Counter(counter_card) => counter_card.binding_progress(),
+                        _ => (0, 0),
+                    };
                     let bindings_label = Signal::derive(move || {
                         i18n.get_keys()
                             .counters()

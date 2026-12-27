@@ -48,7 +48,7 @@ pub use new_cards_horizon::{
     NewCardsHorizon, due_debt_count, hand_fits_due_queue, is_due_debt, new_cards_horizon,
 };
 pub use phrase::PhraseCard;
-pub use progress_queries::StudyTotals;
+pub use progress_queries::{StudyTotals, find_vocabulary_card_by_word};
 pub use stats_tracker::StatsTracker;
 pub(crate) use vocabulary::CreateFromTextResult;
 pub use vocabulary::{VocabularyCard, install_precompute_for_cards};

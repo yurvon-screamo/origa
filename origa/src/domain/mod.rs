@@ -63,8 +63,9 @@ pub use knowledge::{
     NewCardsHorizon, PhraseCard, QuizCard, QuizMode, QuizOption, StudyCard, StudyTotals,
     VocabularyCard, WORD_ALIASES, WORD_CANDIDATES, WordIdentityCleanupReport,
     WordIdentityScanGroup, WordIdentityScanReport, WordKey, YesNoCard, canonical_surface,
-    diagnose_empty_lesson, estimate_completion_date, install_precompute_for_cards, keeps_in_batch,
-    refresh_phrase_views, scan_duplicate_cards, variants_of, word_key,
+    diagnose_empty_lesson, estimate_completion_date, find_vocabulary_card_by_word,
+    install_precompute_for_cards, keeps_in_batch, refresh_phrase_views, scan_duplicate_cards,
+    variants_of, word_key,
 };
 pub(crate) use knowledge::{
     CreateFromTextResult, MAX_COMPANION_WORDS, distribute_new_cards, jlpt_sort_key,

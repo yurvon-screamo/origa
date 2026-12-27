@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use chrono::{DateTime, NaiveDate, Utc};
 use ulid::Ulid;
 
@@ -55,13 +57,21 @@ impl KnowledgeSet {
     /// Словарная карта с точно таким текстом слова (uwuwu#3102): поиск по
     /// поверхности, не по семейству (`User::is_word_known`).
     pub fn vocabulary_card_by_word(&self, word: &str) -> Option<(&Ulid, &StudyCard)> {
-        self.study_cards
-            .iter()
-            .find_map(|(id, study_card)| match study_card.card() {
-                Card::Vocabulary(vocab) if vocab.word().text() == word => Some((id, study_card)),
-                _ => None,
-            })
+        find_vocabulary_card_by_word(&self.study_cards, word)
     }
+}
+
+/// Словарная карта с точно таким текстом слова среди `study_cards`.
+pub fn find_vocabulary_card_by_word<'a>(
+    study_cards: &'a HashMap<Ulid, StudyCard>,
+    word: &str,
+) -> Option<(&'a Ulid, &'a StudyCard)> {
+    study_cards
+        .iter()
+        .find_map(|(id, study_card)| match study_card.card() {
+            Card::Vocabulary(vocab) if vocab.word().text() == word => Some((id, study_card)),
+            _ => None,
+        })
 }
 
 /// Самая поздняя дата отзыва карты, попавшая в локальные сутки `today`
