@@ -1,5 +1,4 @@
-use origa::domain::{LessonData, LessonRandomizer, NativeLanguage, refresh_phrase_views};
-use origa::traits::UserRepository;
+use origa::domain::LessonRandomizer;
 
 /// The seed of this lesson's hand, when the URL names one: `/lesson?seed=7`
 /// builds the hand a test ordered. Without the parameter the seed is OS
@@ -61,30 +60,6 @@ pub(super) fn lesson_query() -> String {
     web_sys::window()
         .and_then(|w| w.location().search().ok())
         .unwrap_or_default()
-}
-
-/// Re-selects the review phrase views once their details are in the
-/// cache, before the lesson is published — on the lesson's own
-/// randomizer, so the seed still fixes the hand.
-pub(super) async fn refresh_phrase_views_after_details<R: UserRepository>(
-    repository: &R,
-    lesson_data: &mut LessonData,
-    native_language: NativeLanguage,
-    randomizer: &mut LessonRandomizer,
-) {
-    let refreshed = match repository.get_current_user().await {
-        Ok(Some(user)) => refresh_phrase_views(
-            lesson_data,
-            user.knowledge_set(),
-            native_language,
-            randomizer,
-        ),
-        _ => {
-            tracing::debug!("phrase view refresh skipped: user unavailable");
-            0
-        },
-    };
-    tracing::debug!(views = refreshed, "phrase views refreshed");
 }
 
 #[cfg(test)]
@@ -186,66 +161,5 @@ mod tests {
     #[case::empty_query("")]
     fn parse_lesson_seed_unusable_input_means_not_given(#[case] query: &str) {
         assert_eq!(parse_lesson_seed(query), None);
-    }
-}
-
-#[cfg(test)]
-mod refresh_tests {
-    use super::refresh_phrase_views_after_details;
-    use origa::domain::{
-        Card, LessonCard, LessonCardView, LessonData, LessonRandomizer, NativeLanguage, OrigaError,
-        PhraseCard, User,
-    };
-    use origa::traits::UserRepository;
-    use std::future::Future;
-    use ulid::Ulid;
-
-    /// A repository with no current user: the refresh has nothing to
-    /// rebuild from, and must leave the hand alone.
-    struct NoUser;
-
-    impl UserRepository for NoUser {
-        fn get_current_user(&self) -> impl Future<Output = Result<Option<User>, OrigaError>> {
-            std::future::ready(Ok(None))
-        }
-        fn save(&self, _user: &User) -> impl Future<Output = Result<(), OrigaError>> {
-            std::future::ready(Ok(()))
-        }
-        fn delete(&self, _user_id: Ulid) -> impl Future<Output = Result<(), OrigaError>> {
-            std::future::ready(Ok(()))
-        }
-    }
-
-    /// Covers the early exit only: with no current user the refresh has
-    /// nothing to rebuild from, and the hand must come through untouched.
-    /// The branch with a user (the actual view rebuild) needs the phrase
-    /// cache and is not unit-tested here.
-    #[tokio::test]
-    async fn refresh_without_a_user_keeps_the_hand() {
-        // Arrange
-        let card_id = Ulid::new();
-        let hand = LessonCard::new(
-            card_id,
-            LessonCardView::Normal(Card::Phrase(PhraseCard::new(card_id))),
-            false,
-        );
-        let mut lesson = LessonData {
-            cards: vec![(card_id, hand.clone())],
-            core_count: 1,
-        };
-        let mut randomizer = LessonRandomizer::from_seed(7);
-
-        // Act
-        refresh_phrase_views_after_details(
-            &NoUser,
-            &mut lesson,
-            NativeLanguage::Russian,
-            &mut randomizer,
-        )
-        .await;
-
-        // Assert
-        assert_eq!(lesson.cards.len(), 1, "no user — the hand stays");
-        assert_eq!(lesson.cards[0].1, hand, "no user — the card is untouched");
     }
 }

@@ -42,6 +42,9 @@ pub use lesson::{
     LessonRandomizer, LessonViewGenerator, MultiQuizResult, QuizCard, QuizMode, QuizOption,
     YesNoCard, refresh_phrase_views,
 };
+pub use lesson::{
+    ExampleCandidate, count_unknown_words, deck_vocabulary_words, pick_easiest_example,
+};
 pub use lesson_builder::{MAX_LESSON_SIZE, NewCardPolicy};
 pub(crate) use lesson_builder::{distribute_new_cards, jlpt_sort_key};
 pub use new_cards_horizon::{

@@ -78,7 +78,10 @@ pub use knowledge::{
 pub(crate) use knowledge::{
     CreateFromTextResult, MAX_COMPANION_WORDS, distribute_new_cards, jlpt_sort_key,
 };
-pub use knowledge::{due_debt_count, hand_fits_due_queue, is_due_debt, new_cards_horizon};
+pub use knowledge::{
+    ExampleCandidate, count_unknown_words, deck_vocabulary_words, due_debt_count,
+    hand_fits_due_queue, is_due_debt, new_cards_horizon, pick_easiest_example,
+};
 pub use onboarding_level::{
     cumulative_jlpt_levels, jlpt_set_id, jlpt_set_level, onboarding_target_level,
 };

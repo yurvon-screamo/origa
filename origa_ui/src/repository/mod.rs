@@ -10,6 +10,7 @@ mod hybrid_repository;
 mod idb_sync_wasm_tests;
 mod knowledge_set_codec;
 pub(crate) mod legacy_migration;
+pub mod lesson_content;
 pub mod login_failure;
 pub(crate) mod session;
 mod sync_meta_store;

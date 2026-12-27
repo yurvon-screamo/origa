@@ -21,5 +21,6 @@ mod onboarding;
 mod phrase;
 mod yesno_journey;
 
+mod build_lesson;
 mod manual_form_tables;
 mod rate_with_phrase_seeding;

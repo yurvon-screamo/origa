@@ -1,6 +1,7 @@
 mod add_counter_cards;
 mod analyze_text_for_cards;
 mod anki_identity;
+mod build_lesson;
 mod cleanup_word_identity;
 mod complete_acquaintance_hand;
 mod complete_onboarding_scoring;
@@ -51,6 +52,7 @@ pub use add_counter_cards::AddCounterCardsUseCase;
 pub use analyze_text_for_cards::{
     AnalyzeTextForCardsUseCase, AnalyzeTextResult, AnalyzedWord, addable_base_forms,
 };
+pub use build_lesson::{BuildLessonUseCase, BuiltLesson};
 pub use cleanup_word_identity::CleanupWordIdentityUseCase;
 pub use complete_acquaintance_hand::CompleteAcquaintanceHandUseCase;
 pub use complete_onboarding_scoring::CompleteOnboardingScoringUseCase;

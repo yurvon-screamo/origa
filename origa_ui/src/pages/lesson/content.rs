@@ -8,17 +8,16 @@ use super::empty_state_view::LessonEmptyState;
 use super::header::LessonHeader;
 use super::lesson_card_container::LessonCardContainer;
 use super::lesson_state::{LessonContext, LessonMode, LessonState};
-use super::phrase_cleanup;
 use crate::i18n::*;
 use crate::repository::HybridUserRepository;
+use crate::repository::lesson_content::LoaderLessonContentSource;
 use crate::store::auth_store::AuthStore;
 use crate::ui_components::{Spinner, Text, TextSize, TypographyVariant};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use origa::domain::{Card, LessonEmptyDiagnosis, diagnose_empty_lesson};
+use origa::domain::{LessonEmptyDiagnosis, diagnose_empty_lesson};
 use origa::traits::UserRepository;
-use origa::use_cases::SelectAcquaintanceHandUseCase;
-use origa::use_cases::SelectCardsToLessonUseCase;
+use origa::use_cases::{BuildLessonUseCase, SelectAcquaintanceHandUseCase};
 use std::collections::HashSet;
 use ulid::Ulid;
 
@@ -320,71 +319,34 @@ pub fn LessonContent() -> impl IntoView {
                 }
             }
 
-            let use_case = SelectCardsToLessonUseCase::new(&repo);
             let new_card_policy = origa::domain::NewCardPolicy::Exclude;
             // One randomizer for the whole build: the use case and the
-            // phrase view refresh below draw from the same stream.
+            // phrase view refresh inside it draw from the same stream.
             let mut lesson_randomizer =
                 lesson_query.with_value(|query| super::lesson_seed::lesson_randomizer(query));
-            let cards_result = use_case
-                .execute(new_card_policy, jlpt_content, &mut lesson_randomizer)
+            // Selection, easiest examples, phrase cleanup and phrase view
+            // refresh run in one use case (uwuwu#3104, UC-3104-4). Only a
+            // selection failure is an error; the other steps degrade with
+            // a log and the lesson is still published.
+            let built_lesson = BuildLessonUseCase::new(&repo, &LoaderLessonContentSource)
+                .execute(
+                    new_card_policy,
+                    jlpt_content,
+                    &mut lesson_randomizer,
+                    native_language.get_untracked(),
+                )
                 .await;
 
             if is_disposed.is_disposed() {
                 return;
             }
 
-            match cards_result {
-                Ok(mut lesson_data) => {
-                    // #528 owner fix: retarget each PREMIERE example slot
-                    // to its easiest sentence (fewest unknown words against
-                    // the user's vocabulary), then warm the sentence cache
-                    // for every example slot — card renders never wait on
-                    // the network mid-lesson.
-                    super::example_selection::pick_easiest_examples(&mut lesson_data.cards, &repo)
-                        .await;
+            match built_lesson {
+                Ok(built) => {
+                    let lesson_data = built.lesson;
+                    // Warm the sentence cache for every example slot —
+                    // card renders never wait on the network mid-lesson.
                     super::example_selection::prefetch_example_sentences(&lesson_data.cards);
-
-                    let phrase_ids: Vec<Ulid> = lesson_data
-                        .cards
-                        .iter()
-                        .filter_map(|(_, lc)| {
-                            if let Card::Phrase(pc) = lc.view().card() {
-                                Some(*pc.phrase_id())
-                            } else {
-                                None
-                            }
-                        })
-                        .collect();
-
-                    if !phrase_ids.is_empty() {
-                        phrase_cleanup::drop_permanently_missing(
-                            &repo,
-                            &phrase_ids,
-                            &mut lesson_data.cards,
-                        )
-                        .await;
-                    }
-
-                    // The phrase-cleanup awaits above precede the
-                    // resolved_mode reads below — fence the window.
-                    if is_disposed.is_disposed() {
-                        return;
-                    }
-
-                    // Lesson views were chosen before the phrase detail
-                    // cache was filled.
-                    super::lesson_seed::refresh_phrase_views_after_details(
-                        &repo,
-                        &mut lesson_data,
-                        native_language.get_untracked(),
-                        &mut lesson_randomizer,
-                    )
-                    .await;
-
-                    if is_disposed.is_disposed() {
-                        return;
-                    }
 
                     let card_ids = lesson_data.card_ids();
                     let cards = lesson_data.cards_map();
