@@ -118,12 +118,31 @@ def _find_single_app(root: Path, out: TextIO) -> Path | None:
     return apps[0]
 
 
+def _escaping_members(archive: zipfile.ZipFile) -> list[str]:
+    # zip-slip guard: a member with an absolute path or a `..` component
+    # would land outside the temp directory on extractall. The input here is
+    # the workflow's own artifact, but the gate must stay safe on any .ipa.
+    return [
+        name
+        for name in archive.namelist()
+        if Path(name).is_absolute() or ".." in Path(name).parts
+    ]
+
+
 def check_ipa(ipa_path: Path, out: TextIO) -> int:
     if not zipfile.is_zipfile(ipa_path):
         print(f"error: {ipa_path} is not a zip archive", file=out)
         return 2
     with tempfile.TemporaryDirectory(prefix="origa-ipa-") as tmp:
         with zipfile.ZipFile(ipa_path) as archive:
+            escaping = _escaping_members(archive)
+            if escaping:
+                for name in escaping:
+                    print(
+                        f"error: archive member escapes the destination: {name}",
+                        file=out,
+                    )
+                return 2
             archive.extractall(tmp)
         app = _find_single_app(Path(tmp), out)
         if app is None:

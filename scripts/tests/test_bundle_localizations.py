@@ -263,3 +263,14 @@ def test_gate_fails_on_a_missing_bundle(tmp_path: Path) -> None:
     code, log = _run(["--app", str(tmp_path / "Nope.app")])
     assert "not found" in log
     assert code == 2
+
+
+def test_gate_refuses_ipa_members_escaping_the_destination(tmp_path: Path) -> None:
+    ipa = tmp_path / "hostile.ipa"
+    with zipfile.ZipFile(ipa, "w") as archive:
+        archive.writestr("../escape.txt", "x")
+        archive.writestr("Payload/Origa.app/Info.plist", plistlib.dumps({}))
+    code, log = _run(["--ipa", str(ipa)])
+    assert code == 2
+    assert "../escape.txt" in log
+    assert not (tmp_path.parent / "escape.txt").exists()
