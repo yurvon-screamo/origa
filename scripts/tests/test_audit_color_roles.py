@@ -172,8 +172,7 @@ GOLDEN_PROBE_PINS = [
 
 def assert_probe_frame_pinned(png: Path) -> None:
     """Frame bytes must match the pin the golden numbers were measured on."""
-    if not png.exists():
-        pytest.skip(f"probe frame not present in this checkout: {png.name}")
+    assert png.exists(), f"probe frame missing from the checkout: {png.name}"
     digest = hashlib.sha256(png.read_bytes()).hexdigest()
     assert digest == PROBE_SHA256[png], (
         f"{png.name}: probe frames were recaptured, repin the numbers "

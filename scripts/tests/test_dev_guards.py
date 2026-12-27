@@ -22,7 +22,10 @@ def test_dev_guards_decision_table() -> None:
         cwd=REPO_ROOT,
         # The table is a pure verdict check: a caller's ORIGA_*/TRAILBASE_URL
         # must not leak into it (origa#3236).
-        env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(REPO_ROOT)},
+        env={
+            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+            "HOME": os.environ.get("HOME", "/tmp"),
+        },
         capture_output=True,
         text=True,
         timeout=120,
