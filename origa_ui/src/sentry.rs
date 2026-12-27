@@ -1247,7 +1247,7 @@ mod wasm_tests {
         // out of the fingerprint (uwuwu#3216).
         assert_eq!(
             bridge_str("window.__bridgeLastFingerprint"),
-            format!(r#"["ui","src/sentry.rs","uwuwu1454 routed error"]"#),
+            r#"["ui","src/sentry.rs","uwuwu1454 routed error"]"#,
             "a routed error is fingerprinted by its file and message head"
         );
     }
