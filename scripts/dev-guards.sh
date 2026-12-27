@@ -175,9 +175,10 @@ serve_ui_port() {
 # "cannot measure" from "guard refused".
 harness_node_ready() {
 	command -v node >/dev/null 2>&1 || return 1
-	node --input-type=module -e \
-		"import { stripTypeScriptModuleTypes } from 'node:module'; stripTypeScriptModuleTypes('const a: number = 1')" \
-		>/dev/null 2>&1
+	# The same import harness_ports performs, nothing beside it: the probe
+	# cannot drift from the operation it guards.
+	(cd "$GUARD_REPO_ROOT" && node --input-type=module -e \
+		"await import('./end2end/shots/config.ts')") >/dev/null 2>&1
 }
 
 harness_ports() {
