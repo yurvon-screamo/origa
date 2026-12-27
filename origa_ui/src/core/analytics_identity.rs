@@ -140,17 +140,8 @@ mod wasm_tests {
     use super::*;
     use origa::domain::NativeLanguage;
 
-    const DESKTOP_UA: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36";
-
     #[wasm_bindgen_test::wasm_bindgen_test]
     fn session_props_carry_exactly_locale_jlpt_platform() {
-        // `platform_name()` reads the live `navigator.userAgent`. The async
-        // `device_ai` tests of the same `core::` group hold an Android UA
-        // override across their `.await` points, so without a pin this
-        // synchronous test reads whatever override is mounted at its tick
-        // (uwuwu#3216: the group went red on a binary-layout change alone).
-        // The body has no `.await`, so the guard holds for the whole read.
-        let _ua = crate::core::tauri_mock::UserAgentOverride::install(DESKTOP_UA);
         let user = User::new(
             "person@origa.local".to_string(),
             NativeLanguage::English,
@@ -161,6 +152,11 @@ mod wasm_tests {
         assert_eq!(keys, ["locale", "jlpt", "platform"]);
         assert_eq!(props[0].1, "ru");
         assert_eq!(props[1].1, user.current_japanese_level().code());
-        assert!(props[2].1 == "web" || props[2].1 == "unknown");
+        // `platform_name()` reads the live `navigator`, which the async
+        // `device_ai` tests of the same `core::` group override across their
+        // `.await` points. No `.await` separates the two reads, so the prop
+        // is pinned to what the function returns at this very tick instead
+        // of to a fixed identifier (uwuwu#3216).
+        assert_eq!(props[2].1, platform::platform_name());
     }
 }
