@@ -431,7 +431,6 @@
     "create_profile_error": "프로필 생성 실패: {}",
     "load_profile_error": "프로필 불러오기 실패: {}",
     "profile_not_found": "생성 후 프로필을 찾을 수 없습니다",
-    "save_session_error": "세션 저장 실패: {}",
     "email_not_in_token": "인증 토큰에서 이메일을 찾을 수 없습니다. 다시 로그인해 주세요.",
     "auth_code_not_found": "콜백 URL에서 인증 코드를 찾을 수 없습니다",
     "google_login": "Google로 로그인",

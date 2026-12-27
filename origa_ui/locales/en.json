@@ -431,7 +431,6 @@
     "create_profile_error": "Failed to create profile: {}",
     "load_profile_error": "Failed to load profile: {}",
     "profile_not_found": "Profile not found after creation",
-    "save_session_error": "Failed to save session: {}",
     "email_not_in_token": "Email not found in auth token. Please try logging in again.",
     "auth_code_not_found": "Authorization code not found in callback URL",
     "google_login": "Sign in with Google",

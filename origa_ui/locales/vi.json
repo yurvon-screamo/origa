@@ -431,7 +431,6 @@
     "create_profile_error": "Không thể tạo hồ sơ: {}",
     "load_profile_error": "Không thể tải hồ sơ: {}",
     "profile_not_found": "Không tìm thấy hồ sơ sau khi tạo",
-    "save_session_error": "Không thể lưu phiên: {}",
     "email_not_in_token": "Không tìm thấy email trong mã thông báo xác thực. Vui lòng đăng nhập lại.",
     "auth_code_not_found": "Không tìm thấy mã xác thực trong URL gọi lại",
     "google_login": "Đăng nhập bằng Google",

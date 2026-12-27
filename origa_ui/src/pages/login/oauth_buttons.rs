@@ -380,14 +380,18 @@ async fn open_oauth_url(
                 return;
             },
             Err(e) => {
-                report_debug!(debug_sink, "aswebauth failed: {e}");
                 auth_store.is_oauth_loading.set(false);
-                // Technical failure must NOT silently degrade to the default
-                // browser — that is exactly the behavior App Review rejects.
-                // Surface the failure to the user instead. A dismissed Safari
-                // window (`cancelled`) shows no error and does not reopen.
+                // A dismissed Safari window shows no error and does not
+                // reopen the browser (against the user's intent). Technical
+                // failure must NOT silently degrade to the default browser
+                // either — that is what App Review rejects: surface it.
                 let failure = classify_plugin_error(&e);
-                tracing::warn!(error = %e, ?failure, "OAuth authentication session failed");
+                if failure == OAuthFailure::Cancelled {
+                    report_debug!(debug_sink, "aswebauth cancelled by user");
+                } else {
+                    report_debug!(debug_sink, "aswebauth failed: {e}");
+                    tracing::warn!(error = %e, ?failure, "OAuth authentication session failed");
+                }
                 super::oauth_listeners::handle_oauth_result(Err(failure), &auth_store, &i18n);
                 return;
             },

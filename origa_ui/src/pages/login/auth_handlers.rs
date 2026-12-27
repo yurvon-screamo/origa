@@ -223,8 +223,10 @@ pub async fn handle_oauth_callback_desktop(
     auth_store: &AuthStore,
     i18n: &I18nContext<Locale>,
 ) -> Result<Option<User>, OAuthFailure> {
-    let parsed =
-        url::Url::parse(url).map_err(|e| OAuthFailure::Message(format!("Invalid URL: {e}")))?;
+    let parsed = url::Url::parse(url).map_err(|e| {
+        tracing::warn!(error = %e, "OAuth callback URL could not be parsed");
+        OAuthFailure::Failed
+    })?;
 
     let code = parsed
         .query_pairs()
