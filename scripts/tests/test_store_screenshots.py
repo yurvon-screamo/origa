@@ -1930,6 +1930,11 @@ def test_is_visual_input_table() -> None:
     assert not contract.is_visual_input("origa/tests/it.rs")
     assert not contract.is_visual_input("origa/README.md")
     assert not contract.is_visual_input("origa/src/x_test.rs")
+    assert not contract.is_visual_input("origa/src/use_cases/tests/mod.rs")
+    assert not contract.is_visual_input("origa/src/use_cases/tests/sample.apkg")
+    assert not contract.is_visual_input("origa/src/test_support.rs")
+    assert not contract.is_visual_input("origa/src/test_support/tests.rs")
+    assert contract.is_visual_input("origa/src/use_cases/mod.rs")
     assert not contract.is_visual_input("end2end/shots/scenarios/one.ts")
     assert not contract.is_visual_input("scripts/store_screenshots.py")
 
