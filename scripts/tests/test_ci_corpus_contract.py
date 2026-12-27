@@ -39,6 +39,8 @@ CI_FILE = _REPO_ROOT / ".github" / "workflows" / "ci.yml"
 PYTHON_JOB = "python-tests"
 RESTORE_STEP = "Restore CDN data"
 ARTIFACT_UNPACK_STEP = "Download CDN artifact (cache miss)"
+DOWNLOAD_STEP = "Download CDN data"
+ARTIFACT_UPLOAD_STEP = "Upload CDN artifact"
 PYTEST_STEP = "Run pytest"
 TEST_JOB = "test"
 CORPUS_LESS_STEP = "Run tests (corpus-less)"
@@ -135,6 +137,45 @@ def test_cdn_data_artifact_downloads_are_conditional(workflow: Path):
     assert not offenders, (
         f"{workflow.name}: unconditional cdn-data download: {offenders}"
     )
+
+
+def test_cdn_download_uploads_the_artifact_only_on_a_cache_miss():
+    """On a cache hit every consumer restores the entry: no one reads the artifact."""
+    steps = _steps_of("cdn-download")
+    download = steps[_step_index("cdn-download", DOWNLOAD_STEP)]
+    assert download.get("id") == "cdn", (
+        f"{DOWNLOAD_STEP!r} in cdn-download must keep id 'cdn': the upload step "
+        "reads steps.cdn.outputs.cache_miss"
+    )
+    upload = steps[_step_index("cdn-download", ARTIFACT_UPLOAD_STEP)]
+    assert _step_index("cdn-download", DOWNLOAD_STEP) < _step_index(
+        "cdn-download", ARTIFACT_UPLOAD_STEP
+    ), f"{ARTIFACT_UPLOAD_STEP!r} must follow {DOWNLOAD_STEP!r}"
+    condition = str(upload.get("if") or "")
+    assert "steps.cdn.outputs.cache_miss == 'true'" in condition, (
+        f"{ARTIFACT_UPLOAD_STEP!r} must run only when steps.cdn.outputs.cache_miss "
+        "is 'true': the 563 MB upload costs 26–31 s on the critical path of "
+        "every consumer (uwuwu#3223)"
+    )
+
+
+@pytest.mark.parametrize(
+    "workflow", sorted((_REPO_ROOT / ".github" / "workflows").glob("*.yml"))
+)
+def test_cdn_data_artifact_uploads_are_conditional(workflow: Path):
+    """An unconditional cdn-data upload is the 26–31 s × every run regression."""
+    jobs = _workflow(workflow).get("jobs") or {}
+    offenders = []
+    for job_name, job in jobs.items():
+        for step in job.get("steps") or []:
+            if "upload-artifact" not in str(step.get("uses") or ""):
+                continue
+            if step.get("with", {}).get("name") != "cdn-data":
+                continue
+            if "cache_miss" in str(step.get("if")):
+                continue
+            offenders.append(f"{job_name}: {step.get('name')!r}")
+    assert not offenders, f"{workflow.name}: unconditional cdn-data upload: {offenders}"
 
 
 def test_python_delta_triggers_corpus_download():
