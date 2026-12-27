@@ -4,22 +4,40 @@
 //! context into the [`ndk-context`] crate global, and every reader of
 //! `ndk_context::android_context()` (the rustls-platform-verifier init in
 //! `lib.rs`, `tauri-plugin-tts`) panicked with "android context was not
-//! initialized" on launch. We own that invariant now: the JVM calls
-//! [`JNI_OnLoad`] when the native library is loaded (neither tao, wry nor
-//! tauri define that symbol), we capture the JavaVM there, resolve the
-//! Application context via `ActivityThread.currentApplication()`, and
-//! publish both into `ndk-context` for every consumer. See ADR-063.
+//! initialized" on launch. Under tao 0.35 we owned that invariant: the
+//! JVM called [`JNI_OnLoad`] at library load, we captured the JavaVM
+//! there, resolved the Application via `ActivityThread.currentApplication()`,
+//! and published both into `ndk-context` for every consumer (ADR-063).
+//!
+//! Tauri 2.12 (tao 0.37) resumed publishing inside its own
+//! `ndk_glue::onCreate`, and `ndk-context` asserts on a second
+//! initialization — so the eager JNI_OnLoad publication became the
+//! *first* of two calls and tao's became the fatal second one: SIGABRT
+//! in `Rust_onCreate` ~20 ms after library load, before `run()` ever
+//! executed (task #3262, reproduced on emulator 28.12.2026). Ownership
+//! therefore flipped back: `JNI_OnLoad` now only captures the JavaVM,
+//! tao's glue publishes during activity creation, and
+//! [`ensure_initialized`] (called first thing in `run()`) is the
+//! fallback for glue that does not publish — it stores our own
+//! Application/classloader globals for `app_context()` readers and
+//! calls `initialize_android_context` only when a probe shows nobody
+//! has published yet. Exactly one publisher wins on either tao
+//! generation.
 //!
 //! Failure policy: every step degrades to `false` + `tracing::error!` +
 //! logcat. Nothing here may panic — it runs across the JNI FFI boundary and
 //! release profiles build with `panic = "abort"` (uncatchable).
 //!
-//! Single-publisher assumption (ADR-063): in this process only this module
-//! calls `ndk_context::initialize_android_context`. The CAS guard protects
-//! against our own re-entry (a second `JNI_OnLoad` is possible on
-//! classloader splits); a hypothetical foreign publisher would abort on
-//! ndk-context's `assert!(previous.is_some())` in `panic = "abort"` profiles
-//! — `catch_unwind` only helps in unwind-enabled ones (debug/smoke).
+//! Single-publisher assumption (ADR-063, revised by #3262): in this
+//! process either tao's glue (≥ 0.37) or this module (≤ 0.35 fallback)
+//! publishes, never both — the probe + CAS in [`publish`] enforce it
+//! from our side, and we must never publish eagerly at load time again.
+//! Note the probe is `catch_unwind`-based: in `panic = "abort"`
+//! profiles a probe panic is uncatchable, so there the fallback simply
+//! never publishes when nobody did (degraded TLS, not a dead app) —
+//! the assert in `initialize_android_context` fires only on a *second*
+//! call, which the probe-then-initialize sequence on the main thread
+//! cannot produce.
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
@@ -45,15 +63,18 @@ static PUBLISHED: AtomicBool = AtomicBool::new(false);
 /// a JavaVM is reachable, before any Tauri startup code runs. Always returns
 /// `JNI_VERSION_1_6`: `JNI_ERR` would fail the `loadLibrary` call and kill
 /// the app outright, which is strictly worse than degraded TLS.
+///
+/// Capture-only since #3262: publishing here made tao 0.37's own
+/// `ndk_glue::onCreate` publication the second `initialize_android_context`
+/// call, whose assert aborted the launch before `run()`. Publication is
+/// owned by [`ensure_initialized`] now (fallback for glue that does not
+/// publish); the "[android-context] published" marker moved there with it.
 #[unsafe(no_mangle)]
 pub extern "system" fn JNI_OnLoad(
     vm: *mut jni::sys::JavaVM,
     _reserved: *mut core::ffi::c_void,
 ) -> jni::sys::jint {
     JAVA_VM_PTR.store(vm as usize, Ordering::Release);
-    if ensure_initialized() {
-        logcat_info("[android-context] published JavaVM+Application to ndk-context");
-    }
     jni::sys::JNI_VERSION_1_6
 }
 
@@ -61,8 +82,9 @@ pub extern "system" fn JNI_OnLoad(
 ///
 /// Returns `true` when a valid context is available to readers (`java_vm`,
 /// `app_context`), `false` on any failure — logging the reason, never
-/// panicking. Normal flow: `JNI_OnLoad` already did the work and this is a
-/// cheap no-op.
+/// panicking. Normal flow on tao ≥ 0.37: the glue already published in
+/// `onCreate`, this only captures our own globals and confirms via probe;
+/// on tao ≤ 0.35 this is the publisher (see module docs, #3262).
 pub fn ensure_initialized() -> bool {
     if is_published() {
         return true;
@@ -100,7 +122,11 @@ pub fn ensure_initialized() -> bool {
         return false;
     };
 
-    publish(app_global, loader_global)
+    let published = publish(app_global, loader_global);
+    if published {
+        logcat_info("[android-context] published JavaVM+Application to ndk-context");
+    }
+    published
 }
 
 /// Whether `ndk-context` has been populated by this module.
@@ -164,9 +190,26 @@ fn publish(app_global: jni::objects::GlobalRef, loader_global: jni::objects::Glo
         return true;
     }
 
+    // Foreign-publisher probe (#3262): tao ≥ 0.37 publishes in its
+    // `ndk_glue::onCreate`, which runs before `run()` (hence before this
+    // module's first `ensure_initialized` call) on the main thread.
+    // `android_context()` panics when uninitialized, so a catch_unwind
+    // probe distinguishes the generations without a second
+    // `initialize_android_context` call ever happening. Our pointers
+    // above are stored regardless: `app_context()` readers use them,
+    // not the ndk-context global.
+    let foreign_published = std::panic::catch_unwind(ndk_context::android_context).is_ok();
+    if foreign_published {
+        tracing::info!(
+            "[android-context] ndk-context already published by the \
+             platform glue; keeping our captured globals only"
+        );
+        return true;
+    }
+
     // Safety: both pointers are process-lifetime global refs (leaked above,
     // pinned by the GC) and the JavaVM is the one the JVM handed to
-    // JNI_OnLoad. Single-publisher guarantee: the CAS above.
+    // JNI_OnLoad. Single-publisher guarantee: the probe above + CAS.
     let publication = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| unsafe {
         ndk_context::initialize_android_context(
             JAVA_VM_PTR.load(Ordering::Acquire) as *mut core::ffi::c_void,
