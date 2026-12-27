@@ -18,3 +18,15 @@ open = false
 # the project to Tailwind v4 is a separate task.
 [tools]
 tailwindcss = "3.3.5"
+
+# trunk copies `public/` into the dist before cargo runs `origa_ui`'s build.rs,
+# so the fonts that build.rs stages into `public/fonts/` were missing from the
+# dist of a first build in a clean tree (uwuwu#3221). The hook puts them there
+# before any trunk stage, however trunk is started (make dist, trunk serve,
+# tauri dev, CI); build.rs keeps the mirror current on incremental rebuilds.
+# The command is spawned directly (no shell), so it is the same on every OS.
+# Exit code 0 also without a local corpus: the build stays green.
+[[hooks]]
+stage = "pre_build"
+command = "cargo"
+command_arguments = ["run", "--quiet", "-p", "origa-stage-fonts"]

@@ -1,0 +1,14 @@
+[package]
+name = "origa-stage-fonts"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license-file.workspace = true
+repository.workspace = true
+readme.workspace = true
+publish = false
+description = "Stage cdn/fonts/*.woff2 into origa_ui/public/fonts before a trunk build"
+
+[[bin]]
+name = "origa-stage-fonts"
+path = "src/main.rs"

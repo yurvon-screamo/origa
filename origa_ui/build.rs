@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 
 #[path = "build_config.rs"]
 mod build_config;
+#[path = "stage_fonts.rs"]
+mod stage_fonts;
 
 fn main() {
     handle_i18n();
@@ -99,6 +101,8 @@ fn main() {
     println!("cargo:rerun-if-env-changed=SENTRY_ENVIRONMENT");
     println!("cargo:rerun-if-changed=build_config.rs");
     println!("cargo:rerun-if-changed=../build_defaults.rs");
+    println!("cargo:rerun-if-changed=corpus_dir.rs");
+    println!("cargo:rerun-if-changed=stage_fonts.rs");
 }
 
 /// Local corpus root (mirrors `origa::corpus::cdn_dir`): `$ORIGA_CDN_DIR`
@@ -106,7 +110,7 @@ fn main() {
 /// outside the repository; a build script cannot import the crate, so the
 /// resolution contract is mirrored here — keep the two in sync.
 fn cdn_dir() -> PathBuf {
-    build_config::resolve_corpus_dir(
+    build_config::corpus_dir::resolve_corpus_dir(
         env::var_os("ORIGA_CDN_DIR").as_deref(),
         env::var_os("HOME").as_deref(),
         env::var_os("USERPROFILE").as_deref(),
@@ -635,10 +639,11 @@ fn strip_hash_suffix(filename: &str) -> String {
 
 /// Copy the canonical `cdn/fonts/*.woff2` into `origa_ui/public/fonts/` so the
 /// existing trunk `copy-dir href="public"` serves them at `/fonts/` on the
-/// local origin (Tauri builds, first-launch offline CJK). trunk does not accept
-/// assets outside the `index.html` directory (trunk-rs/trunk#1045), so we stage
-/// the canonical files inside `public/` first. `public/fonts/` is gitignored —
-/// `cdn/fonts/` remains the single source of truth, mirrored verbatim here.
+/// local origin (Tauri builds, first-launch offline CJK). The copy routine is
+/// shared with the `origa-stage-fonts` binary that trunk runs first through
+/// the `[[hooks]] stage = "pre_build"` hook in `Trunk.toml`: trunk copies `public/` into the dist
+/// before this script runs on a first build, so the hook owns the cold start
+/// and this script owns incremental cargo rebuilds inside one trunk session.
 ///
 /// Idempotent: re-runs only when `cdn/fonts/` changes (`rerun-if-changed`), and
 /// only rewrites a target file when its bytes differ from the source, so
@@ -660,57 +665,11 @@ fn stage_fonts_for_bundling() {
 
     println!("cargo:rerun-if-changed={}", src_dir.display());
 
-    fs::create_dir_all(&dest_dir).expect("Failed to create public/fonts/");
-
-    let mut staged: Vec<String> = Vec::new();
-    for entry in fs::read_dir(&src_dir)
-        .unwrap_or_else(|_| panic!("Failed to read {}", src_dir.display()))
-        .flatten()
-    {
-        let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("woff2") {
-            continue;
-        }
-        let filename = match path.file_name().and_then(|n| n.to_str()) {
-            Some(name) => name.to_owned(),
-            None => continue,
-        };
-        let dest = dest_dir.join(&filename);
-
-        let copy_needed = match fs::read(&path) {
-            Ok(src_bytes) => match fs::read(&dest) {
-                Ok(dest_bytes) => src_bytes != dest_bytes,
-                Err(_) => true,
-            },
-            Err(e) => panic!("Failed to read source font {}: {e}", path.display()),
-        };
-        if copy_needed {
-            fs::copy(&path, &dest)
-                .unwrap_or_else(|_| panic!("Failed to stage font {filename} into public/fonts/"));
-        }
-        staged.push(filename);
-    }
-
-    // Prune stale woff2 in dest that no longer exist in the canonical source
-    // (keeps public/fonts/ an exact mirror, avoids shipping removed subsets).
-    if dest_dir.is_dir() {
-        for entry in fs::read_dir(&dest_dir).into_iter().flatten().flatten() {
-            let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) != Some("woff2") {
-                continue;
-            }
-            let still_canonical = path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .is_some_and(|name| staged.iter().any(|s| s == name));
-            if !still_canonical {
-                let _ = fs::remove_file(&path);
-            }
-        }
-    }
+    let staged = stage_fonts::stage_fonts(&src_dir, &dest_dir)
+        .unwrap_or_else(|e| panic!("Failed to stage bundled fonts: {e}"));
 
     println!(
         "cargo:warning=Staged {} bundled font(s) into public/fonts/",
-        staged.len()
+        staged
     );
 }

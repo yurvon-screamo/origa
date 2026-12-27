@@ -85,6 +85,7 @@ COPY tauri/Cargo.toml ./tauri/
 COPY tauri-plugin-aswebauth/Cargo.toml ./tauri-plugin-aswebauth/
 COPY origa/Cargo.toml ./origa/
 COPY origa_ui/Cargo.toml ./origa_ui/
+COPY origa_ui/stage_fonts/Cargo.toml ./origa_ui/stage_fonts/
 COPY origa_landing/Cargo.toml ./origa_landing/
 COPY .cargo .cargo
 
@@ -92,6 +93,7 @@ COPY .cargo .cargo
 RUN mkdir -p origa/src && echo "pub fn dummy() {}" > origa/src/lib.rs && \
     mkdir -p origa_ui/src && echo "pub fn dummy() {}" > origa_ui/src/lib.rs && \
     echo "fn main() {}" > origa_ui/src/main.rs && \
+    mkdir -p origa_ui/stage_fonts/src && echo "fn main() {}" > origa_ui/stage_fonts/src/main.rs && \
     mkdir -p utils/src && echo "pub fn dummy() {}" > utils/src/lib.rs && \
     mkdir -p tauri/src && echo "pub fn dummy() {}" > tauri/src/lib.rs && \
     mkdir -p tauri-plugin-aswebauth/src && echo "pub fn dummy() {}" > tauri-plugin-aswebauth/src/lib.rs && \
