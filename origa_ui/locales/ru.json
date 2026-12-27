@@ -434,15 +434,15 @@
     "save_session_error": "Не удалось сохранить сессию: {}",
     "email_not_in_token": "Email не найден в токене авторизации. Попробуйте войти снова.",
     "auth_code_not_found": "Код авторизации не найден в callback URL",
-    "token_exchange_error": "Ошибка обмена токена: {}",
     "google_login": "Войти через Google",
     "yandex_login": "Войти через Yandex",
     "apple_login": "Войти через Apple",
     "apple_email_missing": "Apple не передал адрес электронной почты для этого аккаунта. Войдите через Google, Яндекс или по email.",
-    "oauth_session_error": "Не удалось открыть окно входа: {}",
-    "unsupported_callback": "Неподдерживаемый формат callback URL",
     "login_failed": "Неверный email или пароль",
-    "login_retry_error": "Проблема с сетью. Проверьте подключение и попробуйте снова."
+    "login_retry_error": "Проблема с сетью. Проверьте подключение и попробуйте снова.",
+    "oauth_unavailable": "Этот способ входа недоступен на устройстве. Войдите другим способом.",
+    "oauth_exchange_failed": "Вход не завершился. Попробуйте ещё раз или выберите другой способ.",
+    "oauth_login_failed": "Не удалось войти. Попробуйте ещё раз."
   },
   "words": {
     "add_words": "Добавить слова",

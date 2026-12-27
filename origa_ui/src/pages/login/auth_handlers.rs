@@ -1,7 +1,7 @@
 use crate::i18n::{I18nContext, Locale, locale_to_native_language};
 use crate::repository::{
-    AuthError, TrailBaseClient, get_session, set_session_async, take_pkce_verifier_async,
-    uuid_to_ulid,
+    AuthError, OAuthFailure, TrailBaseClient, get_session, set_session_async,
+    take_pkce_verifier_async, uuid_to_ulid,
 };
 use crate::store::auth_store::AuthStore;
 use crate::utils::display_name::default_username_for_email;
@@ -181,49 +181,63 @@ pub(super) fn create_new_user_from_session(
     ))
 }
 
+/// Saves the session of a parsed callback; a storage fault is an unknown
+/// failure for the user (the raw error goes to `tracing`).
+async fn save_oauth_session(
+    session: &crate::repository::session::TrailBaseSession,
+) -> Result<(), OAuthFailure> {
+    set_session_async(session).await.map_err(|e| {
+        tracing::warn!(error = %e, "OAuth session could not be saved");
+        OAuthFailure::Failed
+    })
+}
+
 pub async fn handle_oauth_callback(
     url_fragment: &str,
     auth_store: &AuthStore,
     i18n: &I18nContext<Locale>,
-) -> Result<User, String> {
-    let session = TrailBaseClient::parse_tokens_from_url(url_fragment)?;
-    set_session_async(&session).await.map_err(|e| {
-        i18n.get_keys_untracked()
-            .login()
-            .save_session_error()
-            .inner()
-            .replace("{}", &e.to_string())
+) -> Result<User, OAuthFailure> {
+    let session = TrailBaseClient::parse_tokens_from_url(url_fragment).map_err(|e| {
+        tracing::warn!(error = %e, "OAuth callback fragment has no tokens");
+        OAuthFailure::Failed
     })?;
+    save_oauth_session(&session).await?;
 
     if session.email.is_empty() {
-        return Err(i18n
-            .get_keys_untracked()
-            .login()
-            .email_not_in_token()
-            .inner()
-            .to_string());
+        return Err(OAuthFailure::Message(
+            i18n.get_keys_untracked()
+                .login()
+                .email_not_in_token()
+                .inner()
+                .to_string(),
+        ));
     }
 
-    get_or_create_profile(auth_store, &session.email, i18n).await
+    get_or_create_profile(auth_store, &session.email, i18n)
+        .await
+        .map_err(OAuthFailure::Message)
 }
 
 pub async fn handle_oauth_callback_desktop(
     url: &str,
     auth_store: &AuthStore,
     i18n: &I18nContext<Locale>,
-) -> Result<Option<User>, String> {
-    let parsed = url::Url::parse(url).map_err(|e| format!("Invalid URL: {}", e))?;
+) -> Result<Option<User>, OAuthFailure> {
+    let parsed =
+        url::Url::parse(url).map_err(|e| OAuthFailure::Message(format!("Invalid URL: {e}")))?;
 
     let code = parsed
         .query_pairs()
         .find(|(k, _)| k == "code")
         .map(|(_, v)| v.to_string())
         .ok_or_else(|| {
-            i18n.get_keys()
-                .login()
-                .auth_code_not_found()
-                .inner()
-                .to_string()
+            OAuthFailure::Message(
+                i18n.get_keys()
+                    .login()
+                    .auth_code_not_found()
+                    .inner()
+                    .to_string(),
+            )
         })?;
 
     let Some(verifier) = take_pkce_verifier_async().await else {
@@ -240,50 +254,35 @@ pub async fn handle_oauth_callback_desktop(
     {
         Ok(session) => session,
         Err(e) => {
-            // Transport and server outages must not read as token
-            // corruption: this is the reviewer-visible path (App Review
-            // 2026-09) that surfaced raw "Network error: … idle
-            // timeout…" diagnostics.
-            match e {
-                AuthError::NetworkError(_) | AuthError::ServerError(_) => {
-                    tracing::error!(error = %e, "OAuth token exchange failure");
-                    return Err(i18n
-                        .get_keys_untracked()
-                        .login()
-                        .login_retry_error()
-                        .inner()
-                        .to_string());
-                },
-                other => {
-                    return Err(i18n
-                        .get_keys_untracked()
-                        .login()
-                        .token_exchange_error()
-                        .inner()
-                        .replace("{}", &other.to_string()));
-                },
-            }
+            // Transport and server outages keep the retry hint (App Review
+            // 2026-09 saw raw "Network error: … idle timeout…" here); a
+            // refused exchange gets its own phrase. Neither shows the raw
+            // error: it goes to `tracing`.
+            let failure = match &e {
+                AuthError::NetworkError(_) | AuthError::ServerError(_) => OAuthFailure::Network,
+                AuthError::SessionExpired
+                | AuthError::InvalidCredentials
+                | AuthError::ApiError(_) => OAuthFailure::Exchange,
+            };
+            tracing::warn!(error = %e, ?failure, "OAuth token exchange failure");
+            return Err(failure);
         },
     };
 
-    set_session_async(&session).await.map_err(|e| {
-        i18n.get_keys_untracked()
-            .login()
-            .save_session_error()
-            .inner()
-            .replace("{}", &e.to_string())
-    })?;
+    save_oauth_session(&session).await?;
 
     if session.email.is_empty() {
-        return Err(i18n
-            .get_keys_untracked()
-            .login()
-            .email_not_in_token()
-            .inner()
-            .to_string());
+        return Err(OAuthFailure::Message(
+            i18n.get_keys_untracked()
+                .login()
+                .email_not_in_token()
+                .inner()
+                .to_string(),
+        ));
     }
 
     get_or_create_profile(auth_store, &session.email, i18n)
         .await
         .map(Some)
+        .map_err(OAuthFailure::Message)
 }
