@@ -23,6 +23,8 @@ The contract pinned here:
 
 from __future__ import annotations
 
+import importlib.util
+import io
 import json
 import plistlib
 import re
@@ -136,8 +138,6 @@ def test_tauri_conf_maps_every_macos_strings_file() -> None:
 # the `.ipa` payload (iOS). A missing bundle fails loudly; the cases below run
 # it on synthetic bundles through the same `main()`.
 
-import importlib.util
-import io
 import zipfile
 
 _SCRIPT = _REPO_ROOT / ".github" / "scripts" / "check_bundle_localizations.py"
