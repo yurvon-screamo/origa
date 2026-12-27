@@ -5,6 +5,8 @@ import {
   assertNoUnknownInvokes,
   dispatchDeepLink,
   installTauriMock,
+  rejectDeferredInvoke,
+  waitForInvoke,
 } from "../../helpers/tauri-mock";
 import { getAppBaseUrl } from "../../config";
 
@@ -50,7 +52,7 @@ async function bootMockedTauriApp(
   browser: import("@playwright/test").Browser,
   session: OAuthTauriSession,
   consoleLogs: string[],
-  opts: { currentDeepLink?: string; locale?: string } = {},
+  opts: { currentDeepLink?: string; locale?: string; platform?: string } = {},
 ): Promise<void> {
   const context = await browser.newContext(
     opts.locale ? { baseURL: getAppBaseUrl(), locale: opts.locale } : { baseURL: getAppBaseUrl() },
@@ -62,6 +64,7 @@ async function bootMockedTauriApp(
   await installTauriMock(context, {
     currentDeepLink: opts.currentDeepLink ?? "",
     pkceVerifier: "e2e-pkce-verifier",
+    platform: opts.platform,
   });
   const page = await context.newPage();
   session.page = page;
@@ -110,6 +113,52 @@ Given(
   },
 );
 
+/** The page of a booted session. Every step runs after a boot step, so one
+ * guard here replaces a `page!` per step. */
+function pageOf(session: OAuthTauriSession): Page {
+  const { page, context } = session;
+  expect(context, "boot step must have run").not.toBeNull();
+  return page!;
+}
+
+/** uwuwu#3181 OE-3181-3, OE-3181-2: an Apple host (navigator.platform
+ * "MacIntel" makes `tauri::is_apple()` true), so the Apple button takes
+ * the native sheet (`uses_native_apple_sign_in`). The aswebauth plugin
+ * invoke stays pending in the mock until the scenario rejects it. */
+Given(
+  "приложение запущено в моке Tauri без сессии на русском на устройстве Apple",
+  async ({ browser, oauthTauriSession, oauthConsoleLogs }) => {
+    await bootMockedTauriApp(browser, oauthTauriSession, oauthConsoleLogs, {
+      locale: "ru-RU",
+      platform: "MacIntel",
+    });
+  },
+);
+
+const APPLE_SIGN_IN_INVOKE = "plugin:aswebauth|sign_in_with_apple";
+
+/** The user taps «Войти через Apple»; the native sheet is the plugin
+ * invoke, which the mock keeps pending. The step waits for that invoke
+ * so the next step rejects a sheet the app has really opened. */
+When("пользователь нажимает кнопку Apple", async ({ oauthTauriSession }) => {
+  const page = pageOf(oauthTauriSession);
+  await page.getByTestId("oauth-apple").click();
+  await waitForInvoke(page, APPLE_SIGN_IN_INVOKE);
+});
+
+/** The plugin rejects with `reason`: the sheet refused or was dismissed. */
+When("окно входа Apple отвечает ошибкой {string}", async ({ oauthTauriSession }, reason: string) => {
+  await rejectDeferredInvoke(pageOf(oauthTauriSession), APPLE_SIGN_IN_INVOKE, reason);
+});
+
+/** The flow is over: the login overlay (its spinner is the marker the
+ * `LoadingOverlay` of app.rs carries) is gone from the screen. */
+Then("экран входа снова доступен", async ({ oauthTauriSession }) => {
+  await expect(pageOf(oauthTauriSession).getByTestId("loading-spinner")).toHaveCount(0, {
+    timeout: 15_000,
+  });
+});
+
 /** The token-exchange endpoint of the TrailBase fixture (oauth_listeners.rs). */
 const TOKEN_EXCHANGE_URL = "**/api/auth/v1/token";
 
@@ -124,9 +173,7 @@ const TOKEN_EXCHANGE_CORS_HEADERS = {
 Given(
   "обмен кода отвечает статусом {int} с текстом {string}",
   async ({ oauthTauriSession }, status: number, body: string) => {
-    const { page } = oauthTauriSession;
-    expect(page, "boot step must have run").not.toBeNull();
-    await page!.route(TOKEN_EXCHANGE_URL, (route) =>
+    await pageOf(oauthTauriSession).route(TOKEN_EXCHANGE_URL, (route) =>
       route.fulfill({
         status,
         contentType: "text/plain",
@@ -139,9 +186,9 @@ Given(
 
 /** uwuwu#3181: the exchange never reaches the server (offline, DNS). */
 Given("обмен кода обрывается по сети", async ({ oauthTauriSession }) => {
-  const { page } = oauthTauriSession;
-  expect(page, "boot step must have run").not.toBeNull();
-  await page!.route(TOKEN_EXCHANGE_URL, (route) => route.abort("connectionfailed"));
+  await pageOf(oauthTauriSession).route(TOKEN_EXCHANGE_URL, (route) =>
+    route.abort("connectionfailed"),
+  );
 });
 
 /** uwuwu#3181: the alert carries the locale phrase for the reason and
@@ -149,9 +196,7 @@ Given("обмен кода обрывается по сети", async ({ oauthTa
 Then(
   "блок ошибки входа показывает фразу {string} без текста {string}",
   async ({ oauthTauriSession }, phrase: string, raw: string) => {
-    const { page } = oauthTauriSession;
-    expect(page, "boot step must have run").not.toBeNull();
-    const alert = page!.getByTestId("oauth-error");
+    const alert = pageOf(oauthTauriSession).getByTestId("oauth-error");
     await expect(alert).toBeVisible({ timeout: 15_000 });
     await expect(alert).toContainText(phrase);
     await expect(alert).not.toContainText(raw);
@@ -159,19 +204,18 @@ Then(
   },
 );
 
-/** uwuwu#3181 OE-3181-2: after the async callback settles, the login
- * screen carries no OAuth alert at all (the cancel clears the block). */
+/** uwuwu#3181 OE-3181-2: once the flow has settled (a preceding step
+ * waited for its end signal), the login screen carries no OAuth alert. */
 Then("блок ошибки входа не показан", async ({ oauthTauriSession }) => {
-  const { page } = oauthTauriSession;
-  expect(page, "boot step must have run").not.toBeNull();
-  await page!.waitForTimeout(SETTLE_MS);
-  await expect(page!.getByTestId("oauth-error")).toHaveCount(0);
+  await expect(pageOf(oauthTauriSession).getByTestId("oauth-error")).toHaveCount(0);
 });
 
 /** uwuwu#3181 OE-3181-2: the provider's `access_denied` is a cancellation:
  * the listener classifies it as `Cancelled` (tracing-wasm line), so
  * `oauth_failure_message` returns `None` and no alert is rendered. */
 Then("отказ входа распознан как отмена пользователя", async ({ oauthConsoleLogs }) => {
+  // The classification line is written by the listener right before it
+  // clears the alert: it is the end signal of the cancelled flow.
   await expect
     .poll(
       () => oauthConsoleLogs.some((text) => text.includes("failure=Cancelled")),

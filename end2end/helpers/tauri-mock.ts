@@ -1,3 +1,4 @@
+import { expect } from "@playwright/test";
 import type { BrowserContext, Page } from "@playwright/test";
 
 /**
@@ -27,8 +28,19 @@ export interface TauriMockWindow {
     events: Map<string, Array<(event: { payload: unknown }) => void>>;
     openedUrls: string[];
     unknownInvokes: string[];
+    /** Every invoke the app made, in order (uwuwu#3181 Apple scenarios). */
+    invokeLog: string[];
+    /** Rejectors of deferred plugin invokes, one per pending call. */
+    deferredRejectors: Map<string, Array<(reason: string) => void>>;
   };
 }
+
+/**
+ * Plugin commands whose answer the test gives explicitly. The invoke stays
+ * pending until `rejectDeferredInvoke` settles it with a rejection string,
+ * the way the aswebauth plugin rejects (a plain string, not an Error).
+ */
+export const DEFERRED_INVOKES = ["plugin:aswebauth|sign_in_with_apple"] as const;
 
 /** The complete invoke surface this mock stands in for. */
 export const KNOWN_INVOKES = [
@@ -53,6 +65,11 @@ export interface TauriMockOptions {
   currentDeepLink?: string;
   /** Seed the PKCE verifier so a real auth-callback reaches the token exchange. */
   pkceVerifier?: string;
+  /**
+   * Value of `navigator.platform` for every frame, e.g. "MacIntel" for an
+   * Apple host (`core/tauri.rs` reads it through `is_apple`).
+   */
+  platform?: string;
 }
 
 export async function installTauriMock(
@@ -60,14 +77,25 @@ export async function installTauriMock(
   options: TauriMockOptions = {},
 ): Promise<void> {
   await context.addInitScript(
-    ({ currentDeepLink, pkceVerifier, knownInvokes }) => {
+    ({ currentDeepLink, pkceVerifier, knownInvokes, deferredInvokes, platform }) => {
       const mock = {
         currentDeepLink,
         store: new Map<string, string>(),
         events: new Map<string, Array<(event: { payload: unknown }) => void>>(),
         openedUrls: [] as string[],
         unknownInvokes: [] as string[],
+        invokeLog: [] as string[],
+        deferredRejectors: new Map<
+          string,
+          Array<(reason: string) => void>
+        >(),
       };
+      if (platform !== undefined) {
+        Object.defineProperty(navigator, "platform", {
+          configurable: true,
+          get: () => platform,
+        });
+      }
       if (pkceVerifier !== undefined) {
         // Key mirrors PKCE_VERIFIER_KEY in origa_ui/src/repository/session.rs.
         mock.store.set("pkce_verifier", pkceVerifier);
@@ -102,6 +130,14 @@ export async function installTauriMock(
       (window as unknown as { __TAURI__: unknown }).__TAURI__ = {
         core: {
           invoke: (cmd: string, args?: { key?: string; value?: string }) => {
+            mock.invokeLog.push(cmd);
+            if (deferredInvokes.includes(cmd)) {
+              return new Promise((_, reject) => {
+                const queue = mock.deferredRejectors.get(cmd) ?? [];
+                queue.push(reject);
+                mock.deferredRejectors.set(cmd, queue);
+              });
+            }
             const handler = knownInvokes.includes(cmd)
               ? handlers[cmd]
               : undefined;
@@ -134,8 +170,51 @@ export async function installTauriMock(
       currentDeepLink: options.currentDeepLink ?? "",
       pkceVerifier: options.pkceVerifier,
       knownInvokes: KNOWN_INVOKES as readonly string[],
+      deferredInvokes: DEFERRED_INVOKES as readonly string[],
+      platform: options.platform,
     },
   );
+}
+
+/**
+ * Waits until the app invoked `cmd` at least once.
+ */
+export async function waitForInvoke(page: Page, cmd: string): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate((command) => {
+          const mock = (window as unknown as TauriMockWindow).__tauriMock;
+          return mock.invokeLog.filter((entry) => entry === command).length;
+        }, cmd),
+      { timeout: 10_000 },
+    )
+    .toBeGreaterThan(0);
+}
+
+/**
+ * Settles the oldest pending `cmd` invoke with a rejection string, the
+ * wire form of a plugin refusal. Fails when the app has no such invoke
+ * pending: the scenario would otherwise assert against a flow that never
+ * reached the plugin.
+ */
+export async function rejectDeferredInvoke(
+  page: Page,
+  cmd: string,
+  reason: string,
+): Promise<void> {
+  const rejected = await page.evaluate(
+    ({ command, rejection }) => {
+      const mock = (window as unknown as TauriMockWindow).__tauriMock;
+      const queue = mock.deferredRejectors.get(command) ?? [];
+      const reject = queue.shift();
+      if (reject === undefined) return false;
+      reject(rejection);
+      return true;
+    },
+    { command: cmd, rejection: reason },
+  );
+  if (!rejected) throw new Error(`no pending invoke of ${cmd} to reject`);
 }
 
 /**

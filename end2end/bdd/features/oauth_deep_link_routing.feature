@@ -43,4 +43,25 @@
   Сценарий: Отказ пользователя на странице провайдера не показывает ошибку входа
     Допустим приложение запущено в моке Tauri без сессии на русском
     Когда приходит deep-link "origa://auth/callback?error=access_denied&state=e2e"
-    Тогда блок ошибки входа не показан
+    Тогда отказ входа распознан как отмена пользователя
+    И блок ошибки входа не показан
+
+
+  # Исходный симптом uwuwu#3181: кнопка Apple на устройстве Apple ведёт на
+  # нативный лист (invoke plugin:aswebauth|sign_in_with_apple). Мок держит
+  # инвок pending и отвергает его строкой плагина; путь: кнопка →
+  # open_oauth_url → native_apple_sign_in → classify_plugin_error →
+  # handle_oauth_result → блок oauth-error.
+  Сценарий: Отказ Apple с кодом 1000 показывает совет войти другим способом
+    Допустим приложение запущено в моке Tauri без сессии на русском на устройстве Apple
+    Когда пользователь нажимает кнопку Apple
+    И окно входа Apple отвечает ошибкой "apple sign-in failed (code 1000): The operation couldn't be completed. (com.apple.AuthenticationServices.AuthorizationError error 1000.) (check that the installed build embeds the Sign in with Apple entitlement and the device is signed into iCloud)"
+    Тогда блок ошибки входа показывает фразу "недоступен на устройстве" без текста "entitlement"
+    И экран входа снова доступен
+
+  Сценарий: Отмена окна Apple не показывает ошибку входа
+    Допустим приложение запущено в моке Tauri без сессии на русском на устройстве Apple
+    Когда пользователь нажимает кнопку Apple
+    И окно входа Apple отвечает ошибкой "cancelled"
+    Тогда экран входа снова доступен
+    И блок ошибки входа не показан
