@@ -160,7 +160,7 @@ fn probe_path_targets_the_exact_row_with_percent_encoded_stamp() {
     assert!(path.contains("filter[id][$eq]=7"));
     assert!(path.contains("limit=1"));
     assert!(
-        path.contains("filter[updated_at][$gt]=2026-09-20T10%3A00%3A00%2B00%3A00"),
+        path.contains("filter[updated_at][$ne]=2026-09-20T10%3A00%3A00%2B00%3A00"),
         "the stamp must be percent-encoded (+ → %2B, : → %3A), got: {path}"
     );
     assert!(
