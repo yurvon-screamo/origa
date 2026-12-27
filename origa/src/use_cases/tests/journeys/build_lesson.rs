@@ -136,6 +136,7 @@ fn example_slot_id(lesson: &LessonData) -> u32 {
 
 #[test]
 fn unknown_words_are_counted_against_the_known_set() {
+    crate::corpus::real_dictionaries_or_skip!();
     setup();
     let known = HashSet::from(["猫".to_string()]);
     assert_eq!(count_unknown_words("猫は魚を食べる", &known), 2);
@@ -185,6 +186,7 @@ fn tie_keeps_the_first_candidate() {
 
 #[tokio::test]
 async fn premiere_is_retargeted_to_the_easiest_sentence() {
+    crate::corpus::real_dictionaries_or_skip!();
     setup();
     let repo = InMemoryUserRepository::with_user(user());
     let source = FakeSource {
