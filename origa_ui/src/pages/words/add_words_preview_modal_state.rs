@@ -48,20 +48,10 @@ pub fn analysis_stage(words_count: usize, is_analyzing: bool) -> AnalysisStage {
     }
 }
 
-/// Whether a previewed candidate can become a new card. The rule is the
-/// domain `AnalyzedWord::is_addable` (uwuwu#3102); kept as the UI entry
-/// point of the preview.
-pub fn is_addable(word: &AnalyzedWord) -> bool {
-    word.is_addable()
-}
-
-/// Base forms that may be selected for creation.
+/// Base forms that may be selected for creation: the domain rule
+/// (`origa::use_cases::addable_base_forms`, uwuwu#3102).
 pub fn addable_base_forms(words: &[AnalyzedWord]) -> HashSet<String> {
-    words
-        .iter()
-        .filter(|word| word.is_addable())
-        .map(|word| word.base_form.clone())
-        .collect()
+    origa::use_cases::addable_base_forms(words)
 }
 
 #[derive(Clone)]

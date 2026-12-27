@@ -60,16 +60,17 @@ mod tests {
     }
 
     #[test]
-    fn reviewed_card_without_high_difficulty_is_in_progress() {
-        let status = reviewed(1.0, 3.0).status();
+    fn reviewed_card_below_known_threshold_without_high_difficulty_is_in_progress() {
+        let study_card = reviewed(1.0, 3.0);
         assert!(
-            matches!(status, CardStatus::InProgress | CardStatus::Learned),
-            "a rated card is never New or Hard: {status:?}"
+            !study_card.memory().is_known_card(),
+            "fixture must stay below the known threshold"
         );
-        assert_eq!(
-            reviewed(1.0, 3.0).memory().is_known_card(),
-            status == CardStatus::Learned
+        assert!(
+            !study_card.memory().is_high_difficulty(),
+            "fixture is not hard"
         );
+        assert_eq!(study_card.status(), CardStatus::InProgress);
     }
 
     #[test]

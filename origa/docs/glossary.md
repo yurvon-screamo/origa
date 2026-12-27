@@ -37,7 +37,6 @@
 
 Порядок проверки часть контракта. В коде: `StudyCard::status()`. Подпись и цвет тега выбирает UI.
 
-
 История памяти [MemoryHistory] — последовательность всех повторений карточки: текущий MemoryState + список ReviewLog. Используется для merge между устройствами и расчёта SRS. В коде: `domain::memory::MemoryHistory`.
 
 Лог повторения [ReviewLog] — запись одного повторения: rating + interval + timestamp + ULID. В коде: `domain::memory::ReviewLog`.

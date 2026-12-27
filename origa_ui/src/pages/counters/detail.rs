@@ -168,7 +168,7 @@ pub fn CountersDetail() -> impl IntoView {
                     let card_id = *card.card_id();
                     let status = CardStatus::from_study_card(&card);
 
-                    let (suffix, readings) = match card.card() {
+                    let (suffix, readings, (known_count, total)) = match card.card() {
                         DomainCard::Counter(counter_card) => {
                             // Чтения — реестр (истина датасета), статус
                             // изученности — память связки карты юзера.
@@ -194,7 +194,10 @@ pub fn CountersDetail() -> impl IntoView {
                                             .collect()
                                     })
                                     .unwrap_or_default();
-                            (counter_card.suffix().to_string(), rows)
+                            // One rule for the list and this page:
+                            // `binding_progress` (uwuwu#3102).
+                            let progress = counter_card.binding_progress();
+                            (counter_card.suffix().to_string(), rows, progress)
                         },
                         _ => return None,
                     };
@@ -205,13 +208,7 @@ pub fn CountersDetail() -> impl IntoView {
                         format_answer_text(card_for_answer.card(), &lang)
                     });
 
-                    // Same function as the list (`binding_progress`,
-                    // uwuwu#3102): for a card without bindings the label
-                    // reads 0/0.
-                    let (known_count, total) = match card.card() {
-                        DomainCard::Counter(counter_card) => counter_card.binding_progress(),
-                        _ => (0, 0),
-                    };
+                    // For a card without bindings the label reads 0/0.
                     let bindings_label = Signal::derive(move || {
                         i18n.get_keys()
                             .counters()

@@ -209,29 +209,6 @@ mod tests {
     }
 
     #[test]
-    fn daily_new_remaining_spend_limited_to_budget() {
-        use crate::domain::{DailyBudget, User};
-        let mut user = User::new(
-            "a@b.c".to_string(),
-            crate::domain::NativeLanguage::English,
-            None,
-        );
-        user.set_daily_load(crate::domain::DailyLoad::Light);
-        let budget = DailyBudget::from_load(crate::domain::DailyLoad::Light).new_cards_per_day();
-        assert_eq!(user.daily_new_remaining(), budget, "nothing studied yet");
-
-        let id = *user.create_card(vocab("あ")).unwrap().card_id();
-        user.rate_card(
-            id,
-            crate::domain::Rating::Good,
-            crate::domain::RateMode::StandardLesson,
-            crate::domain::RatingContext::Explicit,
-        )
-        .unwrap();
-        assert_eq!(user.daily_new_remaining(), budget - 1, "one new card spent");
-    }
-
-    #[test]
     fn vocabulary_card_by_exact_word_text() {
         let set = set_with(vec![
             vocab("猫"),

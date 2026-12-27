@@ -1,7 +1,8 @@
 use ulid::Ulid;
 
 use crate::domain::{
-    DailyLoad, JapaneseLevel, JlptContent, NativeLanguage, RateMode, Rating, RatingContext, User,
+    DailyLoad, JapaneseLevel, JlptContent, NativeLanguage, OrigaError, RateMode, Rating,
+    RatingContext, User,
 };
 use crate::traits::UserRepository;
 use crate::use_cases::tests::fixtures::{InMemoryUserRepository, create_test_vocab_card};
@@ -154,6 +155,47 @@ async fn save_onboarding_load_recalculates_progress_with_content() {
         .unwrap();
     assert_eq!(detail.words.learned, 1);
     assert!(!saved.is_set_imported(crate::domain::ONBOARDING_SKIPPED_KEY));
+}
+
+#[tokio::test]
+async fn onboarding_load_read_failure_is_reported_as_load_not_save() {
+    // Arrange: a repository whose read fails and whose save must never run.
+    #[derive(Clone, Default)]
+    struct UnreadableRepo {
+        saves: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    }
+    impl crate::traits::UserRepository for UnreadableRepo {
+        async fn get_current_user(&self) -> Result<Option<User>, OrigaError> {
+            Err(OrigaError::RepositoryError {
+                reason: "IndexedDB unavailable".to_string(),
+            })
+        }
+        async fn save(&self, _user: &User) -> Result<(), OrigaError> {
+            self.saves.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(())
+        }
+        async fn save_sync(&self, user: &User) -> Result<(), OrigaError> {
+            self.save(user).await
+        }
+        async fn delete(&self, _user_id: Ulid) -> Result<(), OrigaError> {
+            Ok(())
+        }
+    }
+    let repo = UnreadableRepo::default();
+    let saves = repo.saves.clone();
+
+    // Act
+    let result = SaveOnboardingLoadUseCase::new(&repo)
+        .execute(DailyLoad::Light, None)
+        .await;
+    let skipped = SkipOnboardingUseCase::new(&repo)
+        .execute(DailyLoad::Light, None)
+        .await;
+
+    // Assert: the read failure is distinguishable from a save failure.
+    assert!(matches!(result, Err(OrigaError::CurrentUserLoad { .. })));
+    assert!(matches!(skipped, Err(OrigaError::CurrentUserLoad { .. })));
+    assert_eq!(saves.load(std::sync::atomic::Ordering::SeqCst), 0);
 }
 
 #[tokio::test]

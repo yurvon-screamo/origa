@@ -1,3 +1,4 @@
+use super::skip_onboarding::current_user;
 use crate::domain::{DailyLoad, JlptContent, OrigaError};
 use crate::traits::UserRepository;
 use tracing::info;
@@ -19,11 +20,7 @@ impl<'a, R: UserRepository> SaveOnboardingLoadUseCase<'a, R> {
         daily_load: DailyLoad,
         jlpt: Option<&JlptContent>,
     ) -> Result<(), OrigaError> {
-        let mut user = self
-            .repository
-            .get_current_user()
-            .await?
-            .ok_or(OrigaError::CurrentUserNotExist)?;
+        let mut user = current_user(self.repository).await?;
 
         user.set_daily_load(daily_load);
         if let Some(content) = jlpt {

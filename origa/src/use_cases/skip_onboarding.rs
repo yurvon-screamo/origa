@@ -1,6 +1,20 @@
-use crate::domain::{DailyLoad, JlptContent, ONBOARDING_SKIPPED_KEY, OrigaError};
+use crate::domain::{DailyLoad, JlptContent, ONBOARDING_SKIPPED_KEY, OrigaError, User};
 use crate::traits::UserRepository;
 use tracing::info;
+
+/// The current user for an onboarding profile write. A failed read
+/// (`CurrentUserLoad`) is kept apart from a missing record
+/// (`CurrentUserNotExist`) and from a failed save: the UI reports only the
+/// save failure to the user (uwuwu#3102).
+pub(crate) async fn current_user(repository: &impl UserRepository) -> Result<User, OrigaError> {
+    repository
+        .get_current_user()
+        .await
+        .map_err(|error| OrigaError::CurrentUserLoad {
+            reason: error.to_string(),
+        })?
+        .ok_or(OrigaError::CurrentUserNotExist)
+}
 
 /// Онбординг пропущен (uwuwu#3102, проверка «8 строк»): дневная нагрузка и
 /// отметка пропуска записываются одним `save_sync`.
@@ -19,11 +33,7 @@ impl<'a, R: UserRepository> SkipOnboardingUseCase<'a, R> {
         daily_load: DailyLoad,
         jlpt: Option<&JlptContent>,
     ) -> Result<(), OrigaError> {
-        let mut user = self
-            .repository
-            .get_current_user()
-            .await?
-            .ok_or(OrigaError::CurrentUserNotExist)?;
+        let mut user = current_user(self.repository).await?;
 
         user.set_daily_load(daily_load);
         user.mark_set_as_imported(ONBOARDING_SKIPPED_KEY.to_string());

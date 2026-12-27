@@ -1861,3 +1861,35 @@ mod tests {
         assert_eq!(n1.words.total, 1);
     }
 }
+
+#[cfg(test)]
+mod daily_budget_tests {
+    use super::*;
+    use crate::domain::knowledge::{Card, VocabularyCard};
+    use crate::domain::value_objects::Question;
+
+    fn vocab(word: &str) -> Card {
+        Card::Vocabulary(VocabularyCard::new(
+            Question::new(word.to_string()).unwrap(),
+        ))
+    }
+
+    #[test]
+    fn daily_new_remaining_spend_limited_to_budget() {
+        use crate::domain::DailyBudget;
+        let mut user = User::new("a@b.c".to_string(), NativeLanguage::English, None);
+        user.set_daily_load(crate::domain::DailyLoad::Light);
+        let budget = DailyBudget::from_load(crate::domain::DailyLoad::Light).new_cards_per_day();
+        assert_eq!(user.daily_new_remaining(), budget, "nothing studied yet");
+
+        let id = *user.create_card(vocab("あ")).unwrap().card_id();
+        user.rate_card(
+            id,
+            crate::domain::Rating::Good,
+            crate::domain::RateMode::StandardLesson,
+            crate::domain::RatingContext::Explicit,
+        )
+        .unwrap();
+        assert_eq!(user.daily_new_remaining(), budget - 1, "one new card spent");
+    }
+}

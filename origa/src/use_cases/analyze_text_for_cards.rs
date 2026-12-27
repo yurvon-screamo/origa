@@ -38,15 +38,13 @@ impl AnalyzedWord {
     }
 }
 
-impl AnalyzeTextResult {
-    /// Основы кандидатов, которые можно завести.
-    pub fn addable_base_forms(&self) -> HashSet<String> {
-        self.words
-            .iter()
-            .filter(|word| word.is_addable())
-            .map(|word| word.base_form.clone())
-            .collect()
-    }
+/// Основы кандидатов, которые можно завести.
+pub fn addable_base_forms(words: &[AnalyzedWord]) -> HashSet<String> {
+    words
+        .iter()
+        .filter(|word| word.is_addable())
+        .map(|word| word.base_form.clone())
+        .collect()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -342,18 +340,13 @@ mod tests {
         counter.part_of_speech = PartOfSpeech::Suffix;
         assert!(counter.is_addable(), "counter candidate with a gloss");
 
-        let result = AnalyzeTextResult {
-            words: vec![
-                word("手", true, Some("hand")),
-                word("入れる", false, None),
-                word("食べる", false, Some("eat")),
-            ],
-            total_found: 3,
-            known_count: 1,
-            new_count: 2,
-        };
+        let words = vec![
+            word("手", true, Some("hand")),
+            word("入れる", false, None),
+            word("食べる", false, Some("eat")),
+        ];
         assert_eq!(
-            result.addable_base_forms(),
+            addable_base_forms(&words),
             HashSet::from(["食べる".to_string()])
         );
     }

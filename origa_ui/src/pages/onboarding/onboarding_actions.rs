@@ -141,7 +141,14 @@ where
                 .await;
             // A missing local user record is a storage anomaly no toast
             // advice can fix: log only and re-enable the button.
-            if matches!(skipped, Err(origa::domain::OrigaError::CurrentUserNotExist)) {
+            // A failed read (`CurrentUserLoad`) is the same log-only
+            // anomaly as a missing record: nothing was saved, so no save
+            // toast (uwuwu#3102).
+            if matches!(
+                skipped,
+                Err(origa::domain::OrigaError::CurrentUserNotExist
+                    | origa::domain::OrigaError::CurrentUserLoad { .. })
+            ) {
                 tracing::error!("Onboarding skip: get_current_user error");
                 if disposed.is_disposed() {
                     return;
@@ -209,7 +216,11 @@ pub(super) fn create_on_start_import_callback(
                 let saved = SaveOnboardingLoadUseCase::new(&repo)
                     .execute(daily_load, loaded_jlpt_content())
                     .await;
-                if matches!(saved, Err(origa::domain::OrigaError::CurrentUserNotExist)) {
+                if matches!(
+                    saved,
+                    Err(origa::domain::OrigaError::CurrentUserNotExist
+                        | origa::domain::OrigaError::CurrentUserLoad { .. })
+                ) {
                     tracing::error!(
                         "Onboarding empty import: get_current_user failed or no user record"
                     );
