@@ -141,7 +141,9 @@ pub fn create_on_rate_callback(
         let rate_mode = lesson_card
             .map(LessonCard::rate_mode)
             .unwrap_or(RateMode::StandardLesson);
-        let grammar_rule_id = lesson_card.and_then(LessonCard::grammar_info).map(|g| g.rule_id());
+        let grammar_rule_id = lesson_card
+            .and_then(LessonCard::grammar_info)
+            .and_then(|g| g.rule_id());
         let card_type = lesson_card
             .map(|lc| CardType::from(lc.card()))
             .unwrap_or(CardType::Vocabulary);
@@ -180,6 +182,7 @@ pub fn create_on_rate_callback(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use origa::domain::LessonCardView;
     fn slot(id: Ulid, view: LessonCardView) -> LessonCard {
         LessonCard::new(id, view, false)
     }
@@ -197,7 +200,7 @@ mod tests {
     /// пачка счётчика одна карта, премьера примера ноль.
     #[test]
     fn completed_lesson_review_count_equals_bar_total() {
-        use origa::domain::{CounterBindingItem, ExampleCard};
+        use origa::domain::{CounterBindingItem, CounterCard, ExampleCard};
         use std::collections::HashMap;
 
         let pack_card = Card::Counter(CounterCard::new("本"));
