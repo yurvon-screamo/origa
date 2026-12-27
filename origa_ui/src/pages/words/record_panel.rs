@@ -39,7 +39,7 @@ struct Session {
     secs: RwSignal<u32>,
     live_text: RwSignal<String>,
     stop_requested: RwSignal<bool>,
-    disposed: Callback<(), bool>,
+    disposed: std::sync::Arc<std::sync::atomic::AtomicBool>,
     audio_state: RwSignal<AudioState>,
     status_text: RwSignal<Option<String>>,
     error_message: RwSignal<Option<String>>,
@@ -51,15 +51,20 @@ struct Session {
 
 impl Session {
     /// Read after every `await` of the session, before any signal read.
-    /// A disposed owner reads as not alive instead of panicking.
+    /// A disposed owner reads as not alive instead of panicking. The flag
+    /// is read directly: a `Callback::run` panics on a disposed owner
+    /// whatever its body does.
     fn alive(&self) -> bool {
-        !self.disposed.run(()) && self.generation.try_get_untracked() == Some(self.run)
+        !self.disposed.load(std::sync::atomic::Ordering::SeqCst)
+            && self.generation.try_get_untracked() == Some(self.run)
     }
 }
 
 #[component]
 pub fn RecordPanel(
-    disposed: Callback<(), bool>,
+    /// Set when the tab unmounts; polled after every await, so a plain
+    /// flag, never a reactive value.
+    disposed: std::sync::Arc<std::sync::atomic::AtomicBool>,
     on_text_extracted: Callback<String>,
     on_error: Callback<String>,
     /// Signals for the shared transcription state (parent tab owns them).
@@ -85,6 +90,7 @@ pub fn RecordPanel(
         stale_run: None,
     };
 
+    let disposed_for_start = disposed.clone();
     let on_start = Callback::new(move |_: leptos::ev::MouseEvent| {
         error_message.set(None);
         error_title.set(None);
@@ -102,7 +108,7 @@ pub fn RecordPanel(
             secs,
             live_text,
             stop_requested,
-            disposed,
+            disposed: disposed_for_start.clone(),
             audio_state,
             status_text,
             error_message,
@@ -140,7 +146,7 @@ pub fn RecordPanel(
                 i18n,
                 chunks,
                 stop_ctx.clone(),
-                disposed,
+                disposed.clone(),
                 on_text_extracted,
                 on_error,
             );
@@ -219,7 +225,7 @@ pub fn RecordPanel(
 /// refusal or three failures in a row. The text reaches the receiver once.
 async fn run_native_session(session: Session) {
     session.phase.set(Phase::Recording);
-    tick_seconds(session.phase, session.secs, session.disposed);
+    tick_seconds(session.phase, session.secs, session.disposed.clone());
     let mut state = SessionState::default();
     loop {
         let outcome = asr_provider::recognize_live_via_device_ai().await;
@@ -344,7 +350,7 @@ async fn start_whisper(session: Session) {
                 return;
             }
             session.phase.set(Phase::Recording);
-            tick_seconds(session.phase, session.secs, session.disposed);
+            tick_seconds(session.phase, session.secs, session.disposed.clone());
         },
         Err(error) => {
             if !session.alive() {
@@ -376,11 +382,17 @@ async fn start_whisper(session: Session) {
 }
 
 /// Seconds ticker of the recording status line; ends with the recording.
-fn tick_seconds(phase: RwSignal<Phase>, secs: RwSignal<u32>, disposed: Callback<(), bool>) {
+fn tick_seconds(
+    phase: RwSignal<Phase>,
+    secs: RwSignal<u32>,
+    disposed: std::sync::Arc<std::sync::atomic::AtomicBool>,
+) {
     spawn_local(async move {
         loop {
             gloo_timers::future::TimeoutFuture::new(1_000).await;
-            if disposed.run(()) || phase.try_get_untracked() != Some(Phase::Recording) {
+            if disposed.load(std::sync::atomic::Ordering::SeqCst)
+                || phase.try_get_untracked() != Some(Phase::Recording)
+            {
                 return;
             }
             {

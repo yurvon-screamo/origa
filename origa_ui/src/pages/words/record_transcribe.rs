@@ -16,7 +16,7 @@ pub(super) fn transcribe_recorded(
     i18n: leptos_i18n::I18nContext<crate::i18n::Locale>,
     chunks: Vec<Vec<u8>>,
     ctx: TranscribeContext,
-    disposed: Callback<(), bool>,
+    disposed: std::sync::Arc<std::sync::atomic::AtomicBool>,
     on_text_extracted: Callback<String>,
     on_error: Callback<String>,
 ) {
@@ -31,7 +31,9 @@ pub(super) fn transcribe_recorded(
                 .pop_front()
                 .map(|wav_bytes| Ok(WavChunk { wav_bytes }))
         };
-        let is_cancelled = move || disposed.run(()) || ctx_for_cancel.is_stale();
+        let flag = disposed.clone();
+        let is_cancelled =
+            move || flag.load(std::sync::atomic::Ordering::SeqCst) || ctx_for_cancel.is_stale();
         let on_fragment = move |fragment: u32| {
             if !ctx_for_fragment.is_stale() {
                 ctx_for_fragment.status_text.set(Some(
@@ -52,7 +54,7 @@ pub(super) fn transcribe_recorded(
 
         let result = run_chunk_loop(next_chunk, is_cancelled, on_fragment, recognize).await;
 
-        if disposed.run(()) {
+        if disposed.load(std::sync::atomic::Ordering::SeqCst) {
             return;
         }
         match result {
