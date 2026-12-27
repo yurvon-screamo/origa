@@ -31,14 +31,14 @@ type MetaStore = InMemorySyncMetaStore;
 // ═══════════════════════════════════════════════════════════════════════
 
 #[derive(Clone, Default)]
-struct SpyLocal {
+pub(super) struct SpyLocal {
     state: Arc<Mutex<Option<User>>>,
     saves: Arc<Mutex<Vec<Ulid>>>,
     fail_saves: bool,
 }
 
 impl SpyLocal {
-    fn with_user(user: User) -> Self {
+    pub(super) fn with_user(user: User) -> Self {
         Self {
             state: Arc::new(Mutex::new(Some(user))),
             saves: Arc::new(Mutex::new(Vec::new())),
@@ -52,8 +52,12 @@ impl SpyLocal {
         self
     }
 
-    fn save_count(&self) -> usize {
+    pub(super) fn save_count(&self) -> usize {
         self.saves.lock().unwrap().len()
+    }
+
+    pub(super) fn user(&self) -> Option<User> {
+        self.state.lock().unwrap().clone()
     }
 }
 
@@ -88,14 +92,14 @@ impl LocalUserPresence for SpyLocal {
 /// Simulated TrailBase row store. `normalize_on_save` mimics server-side
 /// normalization (e.g. a column the client did not send) to prove the
 /// recorded fingerprint comes from the re-fetched server bytes.
-struct SpyRemote {
+pub(super) struct SpyRemote {
     rows: Arc<Mutex<Vec<Value>>>,
     fetches: Arc<Mutex<usize>>,
     pushes: Arc<Mutex<Vec<i64>>>,
     creates: Arc<Mutex<Vec<Ulid>>>,
     probes: Arc<Mutex<usize>>,
     /// Programmed delta-probe verdict for the NEXT probe call; `None`
-    /// derives the answer from the stored rows (id match + `$gt` on
+    /// derives the answer from the stored rows (id match + `$ne` on
     /// `updated_at`, mirroring the server-side filter).
     probe_answer: Mutex<Option<Result<bool, OrigaError>>>,
     /// Hook executed right before a probe answers — simulates a parallel
@@ -107,10 +111,14 @@ struct SpyRemote {
     /// Hook executed right after a push lands — used to simulate a
     /// concurrent user action (card rated) inside the sync window.
     on_push: Option<Box<dyn Fn() + Send + Sync>>,
+    /// The pushing device's clock offset: every push is stamped with
+    /// `Utc::now() + offset` instead of the real clock, so a test can
+    /// model two devices whose clocks disagree.
+    clock_offset: Mutex<chrono::Duration>,
 }
 
 impl SpyRemote {
-    fn new(rows: Vec<Value>) -> Self {
+    pub(super) fn new(rows: Vec<Value>) -> Self {
         Self {
             rows: Arc::new(Mutex::new(rows)),
             fetches: Arc::new(Mutex::new(0)),
@@ -122,22 +130,50 @@ impl SpyRemote {
             fail_pushes: false,
             on_push: None,
             on_probe: None,
+            clock_offset: Mutex::new(chrono::Duration::zero()),
         }
     }
 
     /// The row a probe for `record_id` with `seen_updated_at` would answer,
     /// derived from the stored rows exactly like the server-side filter:
-    /// the row with that id whose `updated_at` sorts past the stamp.
-    fn probe_row(&self, record_id: i64, seen_updated_at: &str) -> Option<Value> {
+    /// the row with that id whose `updated_at` differs from the stamp.
+    /// The stamp is not "newer than": it is written by the pushing
+    /// device's own clock, so the other device's row may carry a stamp
+    /// that sorts either side of the seen one.
+    pub(super) fn probe_row(&self, record_id: i64, seen_updated_at: &str) -> Option<Value> {
         let rows = self.rows.lock().unwrap();
         rows.iter()
             .find(|row| row.get("id").and_then(Value::as_i64) == Some(record_id))
             .filter(|row| {
                 row.get("updated_at")
                     .and_then(Value::as_str)
-                    .is_some_and(|ts| ts > seen_updated_at)
+                    .is_some_and(|ts| ts != seen_updated_at)
             })
             .cloned()
+    }
+
+    /// Sets the clock of the device that pushes next (see `clock_offset`).
+    pub(super) fn set_clock_offset(&self, offset: chrono::Duration) {
+        *self.clock_offset.lock().unwrap() = offset;
+    }
+
+    /// The `updated_at` stamp of the stored row, rendered the way a fetched
+    /// `RemoteRow` renders it (RFC3339 with `+00:00`).
+    pub(super) fn stored_stamp(&self) -> String {
+        let rows = self.rows.lock().unwrap();
+        let raw = rows[0]["updated_at"].as_str().expect("stored stamp");
+        chrono::DateTime::parse_from_rfc3339(raw)
+            .expect("stored stamp parses")
+            .with_timezone(&chrono::Utc)
+            .to_rfc3339()
+    }
+
+    pub(super) fn probe_count(&self) -> usize {
+        *self.probes.lock().unwrap()
+    }
+
+    pub(super) fn fetch_count(&self) -> usize {
+        *self.fetches.lock().unwrap()
     }
 
     fn row_for_fetch(&self) -> Result<Option<RemoteRow>, OrigaError> {
@@ -169,6 +205,20 @@ impl SpyRemote {
 
         // The stored server row: pushed payload + id + simulated
         // server-side normalization (columns the client never sends).
+        // The device clock stamps the wire-bump (`user_to_json` calls
+        // `Utc::now()`): the pushed payload and the stored row carry the
+        // same shifted stamp, so the meta's seen stamp follows the clock.
+        let pushed = {
+            let offset = *self.clock_offset.lock().unwrap();
+            if offset.is_zero() {
+                pushed
+            } else {
+                let mut stamped = pushed;
+                stamped["updated_at"] = json!((chrono::Utc::now() + offset).to_rfc3339());
+                stamped
+            }
+        };
+
         let mut row = pushed.clone();
         row["id"] = json!(record_id);
         if self.normalize_on_save {
@@ -253,7 +303,7 @@ thread_local! {
     static TRAILBASE_ID: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
 }
 
-fn fixture_user(email: &str) -> User {
+pub(super) fn fixture_user(email: &str) -> User {
     User::new(
         email.to_string(),
         origa::domain::NativeLanguage::Russian,
@@ -274,11 +324,11 @@ fn fixture_row(email: &str) -> Value {
 }
 
 /// A stamp that is always in the future relative to any push a test can
-/// make (`user_to_json` stamps with `Utc::now()`): the probe's `$gt` is a
-/// lexicographic string comparison, so a bumped stamp must sort past
-/// whatever the priming push wrote. Replaces far-future literals — a
-/// hardcoded "tomorrow" is a date bomb that silently degrades the test
-/// after it passes (the 2026-09-21 incident).
+/// make (`user_to_json` stamps with `Utc::now()`): the probe compares the
+/// stamp as a string, so a bumped stamp must differ from whatever the
+/// priming push wrote. Replaces far-future literals — a hardcoded
+/// "tomorrow" is a date bomb that silently degrades the test after it
+/// passes (the 2026-09-21 incident).
 fn future_stamp() -> String {
     (chrono::Utc::now() + chrono::Duration::days(365)).to_rfc3339()
 }
@@ -404,7 +454,7 @@ fn remote_change_takes_full_path() {
 
     // Another device changes the remote row's content — a compliant writer
     // bumps the `updated_at` stamp with it (the wire bump in user_to_json).
-    // The bumped stamp is generated a year out: it must sort past the
+    // The bumped stamp is generated a year out: it must differ from the
     // priming push's own stamp no matter when the test runs.
     {
         let mut rows = remote.rows.lock().unwrap();
@@ -703,7 +753,7 @@ fn false_probe_alarm_self_heals_via_the_skip_branch() {
     futures::executor::block_on(prime_synced_state(&local, &remote, &meta));
 
     // Only the stamp moves; the fingerprint-relevant content does not.
-    // The bumped stamp is generated a year out: it must sort past the
+    // The bumped stamp is generated a year out: it must differ from the
     // priming push's own stamp no matter when the test runs.
     let bumped_stamp = future_stamp();
     {
@@ -807,7 +857,7 @@ fn a_newer_stale_duplicate_row_does_not_fire_the_probe() {
     let mut stale_dup = fixture_row("a@example.com");
     stale_dup["id"] = json!(9);
     stale_dup["username"] = json!("dup-legacy");
-    stale_dup["updated_at"] = json!(future_stamp()); // must sort past any push
+    stale_dup["updated_at"] = json!(future_stamp()); // must differ from any push
     let remote = SpyRemote::new(vec![canonical, stale_dup]);
     let meta = MetaStore::default();
     futures::executor::block_on(prime_synced_state(&local, &remote, &meta));

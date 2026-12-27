@@ -36,9 +36,9 @@ use serde::{Deserialize, Serialize};
 ///   the count reaches [`PROBE_SKIP_FULL_CHECK_INTERVAL`], the next sync
 ///   trigger ignores the probe's verdict and runs one full check — the
 ///   bounded safety valve for every false-negative class the probe can
-///   have (cross-device clock skew, timestamp collisions, format drift,
-///   server-side row deletion, post-push reconstruction drift — see
-///   ADR-060).
+///   have (timestamp collisions, format drift, server-side row deletion,
+///   post-push reconstruction drift — see ADR-060; the probe compares
+///   stamps on inequality, so cross-device clock skew is not one of them).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SyncMeta {
     pub last_synced_fingerprint: Option<String>,
@@ -122,7 +122,7 @@ impl SyncMeta {
     /// has seen a full row (the fingerprint-skip branch included — that is
     /// what makes a false probe alarm self-healing) and after a push (the
     /// stamp is the pushed wire-bump, passed through verbatim so the
-    /// probe's lexicographic `$gt` compares the exact stored bytes —
+    /// probe's lexicographic `$ne` compares the exact stored bytes —
     /// ADR-060). Resets the skip counter.
     pub fn record_probe_row(&mut self, record_id: i64, updated_at: String) {
         self.last_synced_record_id = Some(record_id);

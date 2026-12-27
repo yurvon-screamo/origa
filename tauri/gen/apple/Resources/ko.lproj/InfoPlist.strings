@@ -1,0 +1,5 @@
+/* System permission prompts (uwuwu #3239). */
+"NSCameraUsageDescription" = "Origa는 일본어 텍스트를 촬영해 OCR 인식에 사용합니다.";
+"NSPhotoLibraryUsageDescription" = "Origa는 사진에서 일본어 텍스트를 OCR로 인식합니다.";
+"NSMicrophoneUsageDescription" = "Origa는 일본어 음성을 전사하기 위해 오디오를 녹음합니다.";
+"NSSpeechRecognitionUsageDescription" = "Origa는 음성 입력을 전사하기 위해 일본어 음성을 인식합니다.";

@@ -1,6 +1,7 @@
 name: origa-app
 options:
   bundleIdPrefix: net.uwuwu.origa
+  developmentLanguage: en
   deploymentTarget:
     iOS: 26.0
 fileGroups: [../../src]
@@ -37,6 +38,9 @@ targets:
         buildPhase: resources
         type: folder
       - path: LaunchScreen.storyboard
+      # <lang>.lproj/InfoPlist.strings: localized system permission prompts;
+      # the folder is a variant group, its regions land in knownRegions.
+      - path: Resources
     info:
       path: origa-app_iOS/Info.plist
       properties:
@@ -55,6 +59,7 @@ targets:
         CFBundleShortVersionString: 0.1.0
         CFBundleVersion: "0.1.0"
         CFBundleDisplayName: Origa
+        CFBundleLocalizations: [en, ru, ko, vi]
         LSApplicationCategoryType: public.app-category.education
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: "Origa uses the camera to capture Japanese text for OCR."

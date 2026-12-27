@@ -1,0 +1,3 @@
+/* System permission prompts (uwuwu #3239). */
+"NSMicrophoneUsageDescription" = "Origa ghi âm để chuyển giọng nói tiếng Nhật thành văn bản.";
+"NSSpeechRecognitionUsageDescription" = "Origa nhận dạng giọng nói tiếng Nhật để chuyển đầu vào giọng nói thành văn bản.";

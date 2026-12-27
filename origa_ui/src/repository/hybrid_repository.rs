@@ -17,6 +17,9 @@ use crate::repository::trailbase_repository::{
 use crate::repository::wire_fingerprint::wire_row_fingerprint;
 
 #[cfg(test)]
+#[path = "hybrid_sync_clock_skew_tests.rs"]
+mod sync_clock_skew_tests;
+#[cfg(test)]
 #[path = "hybrid_sync_tests.rs"]
 mod sync_tests;
 
@@ -233,8 +236,9 @@ pub(crate) async fn sync_merge(
                         // The periodic valve: after enough consecutive
                         // skips one full check runs anyway — the bounded
                         // answer to every false-negative class the probe
-                        // can have (clock skew, timestamp collisions,
-                        // format drift, server-side row deletion).
+                        // can have (timestamp collisions, format drift,
+                        // server-side row deletion; clock skew left the
+                        // list when the probe became an inequality).
                         let mut counted = fresh;
                         counted.probe_skips_since_full += 1;
                         meta_store.store(&counted).await?;
