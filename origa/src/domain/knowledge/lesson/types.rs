@@ -626,7 +626,9 @@ impl IntoIterator for LessonData {
 mod tests {
     use super::*;
     use crate::domain::Card;
-    use crate::domain::knowledge::{CounterCard, GrammarRuleCard, KanjiCard, PhraseCard, VocabularyCard};
+    use crate::domain::knowledge::{
+        CounterCard, GrammarRuleCard, KanjiCard, PhraseCard, VocabularyCard,
+    };
     use crate::domain::value_objects::Question;
 
     fn make_vocabulary_lesson_card(id: Ulid) -> (Ulid, LessonCard) {
@@ -661,7 +663,10 @@ mod tests {
         let question = Question::new("test".to_string()).unwrap();
         let vocab = || Card::Vocabulary(VocabularyCard::new(question.clone()));
         assert_eq!(normal_card(vocab(), true).rate_mode(), RateMode::ShortTerm);
-        assert_eq!(normal_card(vocab(), false).rate_mode(), RateMode::StandardLesson);
+        assert_eq!(
+            normal_card(vocab(), false).rate_mode(),
+            RateMode::StandardLesson
+        );
     }
 
     #[test]
@@ -670,7 +675,10 @@ mod tests {
         assert_eq!(grammar.rate_mode(), RateMode::GrammarReview);
         let kanji = normal_card(Card::Kanji(KanjiCard::new_test("本".to_string())), false);
         assert_eq!(kanji.rate_mode(), RateMode::KanjiReview);
-        assert_eq!(normal_card(counter_card(), false).rate_mode(), RateMode::StandardLesson);
+        assert_eq!(
+            normal_card(counter_card(), false).rate_mode(),
+            RateMode::StandardLesson
+        );
     }
 
     #[test]
