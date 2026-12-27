@@ -214,6 +214,9 @@ test("every carrier channel reddens the digest, non-carriers do not", async (t) 
     ["origa_ui/src/feedback/sink_test.rs", "test in tree changed\n", false],
     ["origa_ui/src/pages/lesson/header_tests.rs", "tests changed\n", false],
     ["origa/tests/core_test.rs", "core test changed\n", false],
+    ["origa/src/journeys/tests/mod.rs", "core tests module changed\n", false],
+    ["origa/src/test_support.rs", "core test support changed\n", false],
+    ["origa/src/use_cases/mod.rs", "core product module changed\n", true],
     ["origa_ui/src/unrelated.rs", "unrelated changed\n", false],
     [
       "end2end/shots/presets/only-via-barrel.ts",

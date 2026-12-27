@@ -159,6 +159,12 @@ def is_visual_input(path: str) -> bool:
         return False
     if name.startswith("origa/tests/"):
         return False
+    # Core test modules (`origa/src/**/tests/`, `test_support*`) compile
+    # under `#[cfg(test)]` only and are absent from the wasm32 dep-info.
+    if name.startswith("origa/src/test_support"):
+        return False
+    if name.startswith("origa/src/") and "/tests/" in name:
+        return False
     if name.endswith(("_test.rs", "_tests.rs", ".md", ".sh", ".c")):
         return False
     return True

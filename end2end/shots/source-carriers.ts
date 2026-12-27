@@ -40,7 +40,11 @@ function isPlatformInput(rel: string): boolean {
     return !JUNK_DIRS.has(second);
   }
   if (rel.startsWith("origa/")) {
-    return !rel.startsWith("origa/tests/");
+    if (rel.startsWith("origa/tests/")) return false;
+    // Core test modules compile under `#[cfg(test)]` only (dep-info of the
+    // wasm32 `origa` build lists none of them), so they cannot move pixels.
+    if (rel.startsWith("origa/src/test_support")) return false;
+    return !rel.startsWith("origa/src/") || !rel.includes("/tests/");
   }
   return false;
 }
