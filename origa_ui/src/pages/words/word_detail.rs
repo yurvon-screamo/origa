@@ -27,14 +27,12 @@ use ulid::Ulid;
 
 /// Find the user's vocabulary study card for a dictionary word.
 fn find_word_card(user: &User, word: &str) -> Option<(Ulid, StudyCard)> {
+    // Exact-text lookup is a domain rule (`vocabulary_card_by_word`,
+    // uwuwu#3102); the UI clones the card for its signal.
     let found = user
         .knowledge_set()
-        .study_cards()
-        .iter()
-        .find_map(|(id, card)| match card.card() {
-            DomainCard::Vocabulary(v) if v.word().text() == word => Some((*id, card.clone())),
-            _ => None,
-        });
+        .vocabulary_card_by_word(word)
+        .map(|(id, card)| (*id, card.clone()));
     if found.is_none() {
         // #528 owner report: the action bar was missing on a card the
         // owner considers theirs. Log the exact mismatch for diagnosis:
@@ -399,5 +397,50 @@ pub(super) fn ExampleCard(
                 {move || translation.get()}
             </div>
         </div>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn user_with_vocab(word: &str) -> User {
+        let mut user = User::new(
+            "tester@origa.local".to_string(),
+            NativeLanguage::English,
+            None,
+        );
+        user.create_card(
+            serde_json::from_str::<DomainCard>(&format!(
+                r#"{{"Vocabulary":{{"word":{{"text":"{word}"}},"reverse_side":null,"pos":null}}}}"#
+            ))
+            .expect("vocab card"),
+        )
+        .expect("card created");
+        user
+    }
+
+    #[test]
+    fn find_word_card_matches_the_exact_word_text() {
+        let user = user_with_vocab("猫");
+        let found = find_word_card(&user, "猫").expect("the stored word has its card");
+        assert_eq!(
+            user.knowledge_set()
+                .get_card(found.0)
+                .map(StudyCard::card_id),
+            Some(&found.0)
+        );
+        assert!(
+            find_word_card(&user, "ねこ").is_none(),
+            "a reading is not the stored word text"
+        );
+        assert!(
+            find_word_card(
+                &User::new("e@x".to_string(), NativeLanguage::English, None),
+                "猫"
+            )
+            .is_none(),
+            "a user without the word has no card"
+        );
     }
 }

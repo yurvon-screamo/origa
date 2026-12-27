@@ -1,4 +1,4 @@
-use origa::domain::{Card, CardAnswer, NativeLanguage};
+use origa::domain::{Card, CardAnswer, NativeLanguage, OrigaError};
 
 /// Extract plain-text representation of a card answer for display
 /// (search, metrics, card lists).
@@ -10,6 +10,18 @@ pub fn format_answer_text(card: &Card, lang: &NativeLanguage) -> String {
         Ok(answer) => answer.text_projection(),
         Err(_) => String::new(),
     }
+}
+
+/// Text of a ready domain answer, or the fallback when the answer is not
+/// available (uwuwu#3102). `text_projection()` already joins the vocabulary
+/// translations with ", ", so callers stop taking the answer apart by hand.
+pub fn answer_text_or(
+    answer: Result<CardAnswer, OrigaError>,
+    fallback: impl FnOnce() -> String,
+) -> String {
+    answer
+        .map(|a| a.text_projection())
+        .unwrap_or_else(|_| fallback())
 }
 
 /// Extract translations + description for WordTranslations component.
@@ -64,6 +76,26 @@ mod tests {
         let (translations, description) = format_answer_parts(&card, &NativeLanguage::Russian);
         assert_eq!(translations, vec!["ねこ".to_string()]);
         assert_eq!(description, None);
+    }
+
+    #[test]
+    fn answer_text_or_projects_or_falls_back() {
+        let vocab = VocabularyCard::new_with_pos(
+            Question::new("cat".to_string()).unwrap(),
+            None,
+            Some(Question::new("ねこ".to_string()).unwrap()),
+        );
+        let card = Card::Vocabulary(vocab);
+        let lang = NativeLanguage::English;
+        assert_eq!(
+            answer_text_or(card.answer(&lang), || "fallback".to_string()),
+            "ねこ"
+        );
+        let missing = Err::<CardAnswer, OrigaError>(OrigaError::CurrentUserNotExist);
+        assert_eq!(
+            answer_text_or(missing, || "fallback".to_string()),
+            "fallback"
+        );
     }
 
     #[test]

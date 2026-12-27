@@ -94,6 +94,22 @@ A read of a disposed reactive value panics on wasm32 (`RefCell already borrowed`
 
 The platform contract is in the header of `panic_family_wasm_tests.rs`. The full canon (fix selection for `spawn_local` tasks, the `reactive_graph` and `js-sys` sources): the uwuwu wiki article `Experience/frontend/Leptos 0.8 Disposed Signals and Tauri Plugin Pitfalls`.
 
+### Границы слоёв
+
+Правило домена (`origa/AGENTS.md`) имеет встречную часть для UI. Логика, решающая, что пишется в память пользователя и в SRS и что считается изученным, живёт в `origa`; UI вызывает её и показывает результат.
+
+Запрещено в `origa_ui/src` вне тестов:
+
+- выбирать `RateMode` (домен: `LessonCard::rate_mode`);
+- переводить ответ в `Rating` (домен: `Rating::from_outcome`);
+- вызывать `mark_card_as_known`, `set_daily_load`, `mark_set_as_imported` на `User` вне юскейса;
+- считать статус и прогресс карточки (домен: `StudyCard::status`, `CounterCard::binding_progress`, `KnowledgeSet::studied_today`, `is_all_studied`);
+- собирать id доменных сущностей строкой.
+
+Разрешено: состояние показа, вызовы юскейсов, проекция доменного ответа в строку через общий хелпер (`pages/shared/card_answer_helper.rs`).
+
+Логика, оставленная в UI по решению, сопровождается комментарием с причиной у места. Проверка правила — юнит-тест в `origa`; в UI остаётся вызов.
+
 ### State management
 
 - `AuthStore`: auth state, dictionary loading status, the repository reference.

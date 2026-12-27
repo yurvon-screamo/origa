@@ -46,8 +46,38 @@ pub fn local_date(ts: DateTime<Utc>) -> NaiveDate {
     ts.with_timezone(&chrono::Local).date_naive()
 }
 
+/// Полных суток от `now` до `target`, минимум 1: неполные сутки считаются
+/// как целые («осталось ~N дней»).
+pub fn whole_days_until(target: DateTime<Utc>, now: DateTime<Utc>) -> usize {
+    let hours = target.signed_duration_since(now).num_hours();
+    ((hours as f64) / 24.0).ceil().max(1.0) as usize
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn whole_days_round_up_with_a_floor_of_one() {
+        use super::whole_days_until;
+        use chrono::TimeZone;
+
+        let now = Utc.with_ymd_and_hms(2026, 9, 20, 12, 0, 0).unwrap();
+        let at = |days: i64, hour: u32| {
+            now + Duration::days(days) + chrono::Duration::hours(i64::from(hour))
+        };
+        assert_eq!(whole_days_until(at(3, 0), now), 3, "exactly 72 h");
+        assert_eq!(whole_days_until(at(3, 1), now), 4, "73 h rounds up");
+        assert_eq!(
+            whole_days_until(at(0, 1), now),
+            1,
+            "one hour left is one day"
+        );
+        assert_eq!(
+            whole_days_until(now - Duration::hours(5), now),
+            1,
+            "a past date is never zero"
+        );
+    }
+
     use super::*;
     use chrono::{Duration, TimeZone, Timelike};
     use rstest::rstest;

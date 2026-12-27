@@ -1,5 +1,5 @@
 use origa::dictionary::phrase::{get_phrases_by_token, is_phrases_loaded};
-use origa::domain::{Card, StudyCard};
+use origa::domain::StudyCard;
 use origa::use_cases::collect_known_grammar_rules;
 use ulid::Ulid;
 
@@ -34,11 +34,10 @@ pub fn find_ready_phrases(word: &str, study_cards: &HashMap<Ulid, StudyCard>) ->
 }
 
 fn is_known_vocabulary_word(word: &str, study_cards: &HashMap<Ulid, StudyCard>) -> bool {
-    study_cards.values().any(|sc| {
-        matches!(sc.card(), Card::Vocabulary(vocab)
-            if vocab.word().text() == word
-            && sc.memory().is_known_card())
-    })
+    // Exact-text lookup is a domain rule (uwuwu#3102); readiness still
+    // requires the known-card threshold.
+    origa::domain::find_vocabulary_card_by_word(study_cards, word)
+        .is_some_and(|(_, sc)| sc.memory().is_known_card())
 }
 
 #[cfg(test)]
