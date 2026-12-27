@@ -5,6 +5,8 @@ mod content;
 mod counter_card_item;
 mod counter_item;
 mod counter_list;
+#[cfg(all(target_arch = "wasm32", test))]
+mod counters_wasm_tests;
 mod detail;
 mod header;
 

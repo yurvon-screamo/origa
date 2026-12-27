@@ -399,3 +399,48 @@ pub(super) fn ExampleCard(
         </div>
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn user_with_vocab(word: &str) -> User {
+        let mut user = User::new(
+            "tester@origa.local".to_string(),
+            NativeLanguage::English,
+            None,
+        );
+        user.create_card(
+            serde_json::from_str::<DomainCard>(&format!(
+                r#"{{"Vocabulary":{{"word":{{"text":"{word}"}},"reverse_side":null,"pos":null}}}}"#
+            ))
+            .expect("vocab card"),
+        )
+        .expect("card created");
+        user
+    }
+
+    #[test]
+    fn find_word_card_matches_the_exact_word_text() {
+        let user = user_with_vocab("猫");
+        let found = find_word_card(&user, "猫").expect("the stored word has its card");
+        assert_eq!(
+            user.knowledge_set()
+                .get_card(found.0)
+                .map(StudyCard::card_id),
+            Some(&found.0)
+        );
+        assert!(
+            find_word_card(&user, "ねこ").is_none(),
+            "a reading is not the stored word text"
+        );
+        assert!(
+            find_word_card(
+                &User::new("e@x".to_string(), NativeLanguage::English, None),
+                "猫"
+            )
+            .is_none(),
+            "a user without the word has no card"
+        );
+    }
+}

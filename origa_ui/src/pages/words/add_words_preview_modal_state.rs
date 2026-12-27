@@ -238,6 +238,29 @@ mod tests {
 
     use rstest::rstest;
 
+    #[test]
+    fn ui_addable_base_forms_follow_the_domain_rule() {
+        let word = |base: &str, known: bool, meaning: Option<&str>| AnalyzedWord {
+            base_form: base.to_string(),
+            reading: String::new(),
+            part_of_speech: origa::domain::PartOfSpeech::Noun,
+            is_known: known,
+            meaning: meaning.map(str::to_string),
+            is_counter: false,
+            duplicate_in_selection: false,
+        };
+        let words = vec![
+            word("手", true, Some("hand")),
+            word("入れる", false, None),
+            word("食べる", false, Some("eat")),
+        ];
+        assert_eq!(
+            addable_base_forms(&words),
+            HashSet::from(["食べる".to_string()]),
+            "the preview selects what the domain rule admits"
+        );
+    }
+
     #[rstest]
     #[case::initial_input(0, false, AnalysisStage::Input)]
     #[case::analyzing(0, true, AnalysisStage::Analyzing)]
