@@ -456,7 +456,7 @@ impl AuthStore {
                     },
                     _ => {
                         tracing::error!(error = %e, "OAuth token exchange failed");
-                        Err(OAuthFailure::Message(e.to_string()))
+                        Err(OAuthFailure::Exchange)
                     },
                 }
             },

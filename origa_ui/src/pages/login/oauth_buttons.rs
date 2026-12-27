@@ -1,8 +1,8 @@
 use crate::core::tauri;
 use crate::i18n::{I18nContext, Locale, t, use_i18n};
-use crate::repository::OAuthProvider;
 use crate::repository::set_pkce_verifier_async;
 use crate::repository::trailbase_client::trailbase_url;
+use crate::repository::{OAuthFailure, OAuthProvider, classify_plugin_error};
 use crate::store::auth_store::AuthStore;
 use js_sys::Promise;
 use leptos::prelude::*;
@@ -313,7 +313,7 @@ async fn open_oauth_url(
         auth_store.oauth_error.set(None);
         auth_store.is_oauth_loading.set(true);
         let result = native_apple_sign_in(debug_sink, &auth_store, &i18n).await;
-        super::oauth_listeners::handle_oauth_result(result, &auth_store);
+        super::oauth_listeners::handle_oauth_result(result, &auth_store, &i18n);
         auth_store.is_oauth_loading.set(false);
         return;
     }
@@ -375,31 +375,24 @@ async fn open_oauth_url(
                 let result =
                     super::oauth_listeners::process_oauth_url(&callback_url, &auth_store, &i18n)
                         .await;
-                super::oauth_listeners::handle_oauth_result(result, &auth_store);
+                super::oauth_listeners::handle_oauth_result(result, &auth_store, &i18n);
                 auth_store.is_oauth_loading.set(false);
-                return;
-            },
-            Err(e) if e == "cancelled" => {
-                report_debug!(debug_sink, "aswebauth cancelled by user");
-                auth_store.is_oauth_loading.set(false);
-                // User dismissed Safari — do NOT fall through to the opener;
-                // re-opening the browser would go against their intent.
                 return;
             },
             Err(e) => {
-                report_debug!(debug_sink, "aswebauth failed: {e}");
                 auth_store.is_oauth_loading.set(false);
-                // Technical failure must NOT silently degrade to the default
-                // browser — that is exactly the behavior App Review rejects.
-                // Surface the failure to the user instead.
-                let message = i18n
-                    .get_keys_untracked()
-                    .login()
-                    .oauth_session_error()
-                    .inner()
-                    .replace("{}", &e);
-                auth_store.oauth_error.set(Some(message));
-                tracing::warn!("OAuth authentication session failed: {e}");
+                // A dismissed Safari window shows no error and does not
+                // reopen the browser (against the user's intent). Technical
+                // failure must NOT silently degrade to the default browser
+                // either — that is what App Review rejects: surface it.
+                let failure = classify_plugin_error(&e);
+                if failure == OAuthFailure::Cancelled {
+                    report_debug!(debug_sink, "aswebauth cancelled by user");
+                } else {
+                    report_debug!(debug_sink, "aswebauth failed: {e}");
+                    tracing::warn!(error = %e, ?failure, "OAuth authentication session failed");
+                }
+                super::oauth_listeners::handle_oauth_result(Err(failure), &auth_store, &i18n);
                 return;
             },
         }
@@ -508,33 +501,31 @@ async fn invoke_sign_in_with_apple() -> Result<NativeAppleCredential, String> {
 /// Native Sign in with Apple flow: system sheet → identity token → login
 /// endpoint → session → profile.
 ///
-/// Returns `Ok(None)` when the user cancelled the sheet (a silent outcome by
-/// design — re-opening any browser flow would go against their intent), an
-/// `Err(message)` ready for `handle_oauth_result` otherwise.
+/// Returns `Ok(None)` never: a dismissed sheet is `Err(Cancelled)`, which
+/// `handle_oauth_result` renders as no alert at all (re-opening any browser
+/// flow would go against the user's intent).
 async fn native_apple_sign_in(
     debug_sink: Option<OAuthDebugSink>,
     auth_store: &AuthStore,
     i18n: &I18nContext<Locale>,
-) -> Result<Option<origa::domain::User>, String> {
+) -> Result<Option<origa::domain::User>, OAuthFailure> {
     use crate::repository::TrailBaseClient;
+    use crate::repository::trailbase_client::AppleNativeLoginError;
 
     let credential = match invoke_sign_in_with_apple().await {
         Ok(credential) => credential,
-        Err(e) if e == "cancelled" => {
-            report_debug!(debug_sink, "native apple sign-in cancelled by user");
-            return Ok(None);
-        },
         Err(e) => {
             // Technical failure must NOT degrade to any web flow — that is
-            // exactly what App Review rejects. Surface it to the user.
-            report_debug!(debug_sink, "native apple sign-in failed: {e}");
-            tracing::warn!("Native Apple sign-in failed: {e}");
-            return Err(i18n
-                .get_keys_untracked()
-                .login()
-                .oauth_session_error()
-                .inner()
-                .replace("{}", &e));
+            // exactly what App Review rejects. The raw plugin rejection goes
+            // to `tracing`; the user sees a phrase for the reason only.
+            let failure = classify_plugin_error(&e);
+            if failure == OAuthFailure::Cancelled {
+                report_debug!(debug_sink, "native apple sign-in cancelled by user");
+            } else {
+                report_debug!(debug_sink, "native apple sign-in failed: {e}");
+                tracing::warn!(error = %e, ?failure, "Native Apple sign-in failed");
+            }
+            return Err(failure);
         },
     };
     report_debug!(debug_sink, "native apple sign-in sheet completed");
@@ -545,57 +536,48 @@ async fn native_apple_sign_in(
         .await
     {
         Ok(session) => session,
-        Err(crate::repository::trailbase_client::AppleNativeLoginError::MissingEmail) => {
+        Err(AppleNativeLoginError::MissingEmail) => {
             // First authorization without a shared email and no existing
             // account: Apple will never resend the email for this Apple ID.
             // Tell the user which alternatives exist instead of a generic
             // failure they cannot act on.
-            return Err(i18n
-                .get_keys_untracked()
-                .login()
-                .apple_email_missing()
-                .inner()
-                .to_string());
-        },
-        Err(crate::repository::trailbase_client::AppleNativeLoginError::Network(message)) => {
-            // Transport failure (timeout, DNS, offline) — the credentials
-            // were not implicated; a retry hint beats raw diagnostics
-            // (App Review 2026-09 saw "idle timeout after 10000 ms" here).
-            report_debug!(debug_sink, "apple native login network failure: {message}");
-            return Err(i18n
-                .get_keys_untracked()
-                .login()
-                .login_retry_error()
-                .inner()
-                .to_string());
+            return Err(OAuthFailure::Message(
+                i18n.get_keys_untracked()
+                    .login()
+                    .apple_email_missing()
+                    .inner()
+                    .to_string(),
+            ));
         },
         Err(e) => {
-            report_debug!(debug_sink, "apple native login exchange failed: {e}");
-            return Err(i18n
-                .get_keys_untracked()
-                .login()
-                .token_exchange_error()
-                .inner()
-                .replace("{}", &e.to_string()));
+            // `Network` (timeout, DNS, offline) keeps the retry hint (App
+            // Review 2026-09 saw "idle timeout after 10000 ms" here); `Api`
+            // is a refused exchange. The raw text goes to `tracing` only.
+            let failure = match &e {
+                AppleNativeLoginError::Network(_) => OAuthFailure::Network,
+                AppleNativeLoginError::Api(_) => OAuthFailure::Exchange,
+                AppleNativeLoginError::MissingEmail => unreachable!("handled above"),
+            };
+            report_debug!(debug_sink, "apple native login failed: {e}");
+            tracing::warn!(error = %e, ?failure, "Native Apple login endpoint failed");
+            return Err(failure);
         },
     };
-
-    // The endpoint's JWT carries the account's stored email, so this is only
-    // empty for accounts that were never anchored on an address.
     if session.email.is_empty() {
-        return Err(i18n
-            .get_keys_untracked()
-            .login()
-            .email_not_in_token()
-            .inner()
-            .to_string());
+        return Err(OAuthFailure::Message(
+            i18n.get_keys_untracked()
+                .login()
+                .email_not_in_token()
+                .inner()
+                .to_string(),
+        ));
     }
 
     super::auth_handlers::get_or_create_profile(auth_store, &session.email, i18n)
         .await
         .map(Some)
+        .map_err(OAuthFailure::Message)
 }
-
 #[cfg(test)]
 mod redirect_uri_tests {
     use super::*;
