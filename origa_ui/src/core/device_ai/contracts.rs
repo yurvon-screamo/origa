@@ -42,6 +42,7 @@ impl Capabilities {
 /// Result of one-shot speech recognition (live microphone or audio file).
 #[derive(Debug, Clone, Deserialize, Default, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+#[cfg(target_arch = "wasm32")]
 pub struct RecognitionResult {
     #[serde(default)]
     pub text: String,

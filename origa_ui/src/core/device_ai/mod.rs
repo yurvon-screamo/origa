@@ -30,7 +30,9 @@ mod invoke_wasm_tests;
 
 use std::cell::RefCell;
 
-use contracts::{Capabilities, RecognitionResult, TextRecognitionResult};
+#[cfg(target_arch = "wasm32")]
+use contracts::RecognitionResult;
+use contracts::{Capabilities, TextRecognitionResult};
 
 use leptos::wasm_bindgen::JsValue;
 
@@ -231,6 +233,9 @@ pub async fn recognize_text(base64: &str) -> Result<TextRecognitionResult, Strin
 
 /// One-shot live-microphone recognition. Returns `Err` if unavailable —
 /// callers fall back to recording + Whisper WASM.
+///
+/// WASM-only: the plugin's JS bridge.
+#[cfg(target_arch = "wasm32")]
 pub async fn recognize_live(language: &str) -> Result<RecognitionResult, String> {
     invoke::recognize_live(language).await
 }

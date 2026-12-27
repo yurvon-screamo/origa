@@ -3,11 +3,15 @@
 //! File-based recognition requires the macOS-only `device_ai_recognize_file`
 //! Tauri command (the JS plugin surface accepts only live-microphone input).
 //! Live recognition goes through the plugin's `speech_recognize` command.
-//! Both return `None` when unavailable so callers fall back to Whisper WASM.
+//! The file path returns `None` when unavailable so the caller falls back to
+//! Whisper WASM; the live path classifies every outcome (see [`LiveOutcome`]).
 
+#[cfg(target_arch = "wasm32")]
 use crate::core::device_ai::{self, Feature};
+#[cfg(target_arch = "wasm32")]
 use tracing::{error, info};
 
+#[cfg(target_arch = "wasm32")]
 const JA_JP: &str = "ja-JP";
 
 /// Recognize speech in a base64-encoded audio buffer via native device-ai
@@ -62,26 +66,50 @@ pub(super) async fn recognize_file_via_device_ai(base64_audio: &str) -> Option<S
 /// Error code the plugin reports when a live session ended without any
 /// recognized speech (bounded no-speech budget, see the fork's
 /// `speech_live_ctrl.rs`).
+#[cfg(any(target_arch = "wasm32", test))]
 const NO_SPEECH_CODE: &str = "[NO_SPEECH_DETECTED]";
+/// Plugin code for a missing microphone permission: the platform shows its
+/// own prompt and refuses the call until the user answers it.
+#[cfg(any(target_arch = "wasm32", test))]
+const PERMISSION_CODE: &str = "[PERMISSION_REQUIRED]";
+
+/// Outcome of one live-microphone call to the native recognizer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg(target_arch = "wasm32")]
+pub(super) enum LiveOutcome {
+    Text(String),
+    /// The call ended on silence before any speech.
+    NoSpeech,
+    /// The microphone permission is missing; the string is the reason.
+    PermissionRequired(String),
+    /// Any other refusal; the string is the reason.
+    Failed(String),
+}
 
 /// Perform one-shot live-microphone recognition via native device-ai.
-/// Returns `Some(text)` on success, or `None` when unavailable/failed.
-pub(super) async fn recognize_live_via_device_ai() -> Option<String> {
+///
+/// WASM-only: invoked solely from the record panel of the WASM build.
+#[cfg(target_arch = "wasm32")]
+pub(super) async fn recognize_live_via_device_ai() -> LiveOutcome {
     if !device_ai::available(Feature::SpeechRecognition).await {
         info!("ASR (live): native device-ai unavailable, using Whisper WASM fallback");
-        return None;
+        return LiveOutcome::Failed("native device-ai unavailable".to_string());
     }
     info!("ASR (live): using native device-ai recognition");
 
     match device_ai::recognize_live(JA_JP).await {
-        Ok(result) => Some(result.text),
+        Ok(result) => LiveOutcome::Text(result.text),
         Err(e) => {
             // "No speech" is an expected user outcome, not a failure of the
             // native path — returning an empty string routes the caller to
             // its no-speech message instead of disabling the button.
             if e.contains(NO_SPEECH_CODE) {
                 info!("ASR (live): no speech detected");
-                return Some(String::new());
+                return LiveOutcome::NoSpeech;
+            }
+            if e.contains(PERMISSION_CODE) {
+                info!("ASR (live): microphone permission required");
+                return LiveOutcome::PermissionRequired(e);
             }
             // Same reachability as the OCR escalation (ocr_device_ai.rs):
             // native path failed after caps=available — a genuine
@@ -89,14 +117,14 @@ pub(super) async fn recognize_live_via_device_ai() -> Option<String> {
             // bridge. (NO_SPEECH above is an expected user outcome and
             // stays a breadcrumb-level info.)
             error!("device-ai live ASR failed: {e}");
-            None
+            LiveOutcome::Failed(e)
         },
     }
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
-    use super::NO_SPEECH_CODE;
+    use super::{NO_SPEECH_CODE, PERMISSION_CODE};
 
     /// The marker must match how `describe_rejection` formats plugin errors
     /// (see `core/device_ai/invoke.rs`) — both sides of the contract are
@@ -112,6 +140,19 @@ mod tests {
         assert!(!timeout.contains(NO_SPEECH_CODE));
         let generic = "plugin command rejected: [SPEECH_RECOGNITION_FAILED] boom".to_string();
         assert!(!generic.contains(NO_SPEECH_CODE));
+        for code in [NO_SPEECH_CODE, PERMISSION_CODE] {
+            let rejection = format!("plugin command rejected: {code} x");
+            assert!(
+                rejection.contains(code),
+                "{code} must survive the transport"
+            );
+        }
+    }
+
+    /// The no-speech and permission markers must not shadow each other.
+    #[test]
+    fn outcome_codes_are_distinct() {
+        assert_ne!(NO_SPEECH_CODE, PERMISSION_CODE);
     }
 }
 
@@ -121,8 +162,7 @@ mod wasm_tests {
     //! review round 1 Common-1): a native-path failure after caps=available
     //! must log at `error` level (a Sentry event) — both the file and the
     //! live path — while the no-speech outcome stays `info` (a user outcome,
-    //! not a degradation). Levels themselves are the assertion targets: the
-    //! returned values (`None` / `Some("")`) are identical across levels.
+    //! not a degradation).
 
     use super::*;
     use crate::core::log_capture;
@@ -193,8 +233,8 @@ mod wasm_tests {
         let result = recognize_live_via_device_ai().await;
 
         assert!(
-            result.is_none(),
-            "failed native live ASR must fall back (return None)"
+            matches!(result, LiveOutcome::Failed(_)),
+            "failed native live ASR must report a failure, got {result:?}"
         );
         let events = log_capture::take_events()
             .into_iter()
@@ -221,9 +261,9 @@ mod wasm_tests {
         let result = recognize_live_via_device_ai().await;
 
         assert_eq!(
-            result.as_deref(),
-            Some(""),
-            "no-speech must route to the caller's empty-string branch, not a fallback"
+            result,
+            LiveOutcome::NoSpeech,
+            "no-speech is its own outcome, not a failure"
         );
         // One snapshot, two filters — take_events() clears the buffer, so a
         // second call would see an empty log.

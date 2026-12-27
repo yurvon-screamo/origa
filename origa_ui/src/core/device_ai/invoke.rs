@@ -22,15 +22,19 @@ use wasm_bindgen_futures::JsFuture;
 
 use crate::core::tauri;
 
-use super::contracts::{Capabilities, RecognitionResult, TextRecognitionResult};
+#[cfg(target_arch = "wasm32")]
+use super::contracts::RecognitionResult;
+use super::contracts::{Capabilities, TextRecognitionResult};
 
 const CMD_GET_CAPABILITIES: &str = "plugin:device-ai-apis|get_capabilities";
 const CMD_VISION_RECOGNIZE_TEXT: &str = "plugin:device-ai-apis|vision_recognize_text";
+#[cfg(target_arch = "wasm32")]
 const CMD_SPEECH_RECOGNIZE: &str = "plugin:device-ai-apis|speech_recognize";
 
 /// Default guard for quick operations (capabilities, OCR). Live recognition
 /// may run for the full utterance, so it passes a longer timeout.
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(20);
+#[cfg(target_arch = "wasm32")]
 const LIVE_RECOGNITION_TIMEOUT: Duration = Duration::from_secs(45);
 
 /// Sentinel value a timeout promise resolves with so the race can tell a
@@ -48,8 +52,8 @@ const TIMEOUT_SENTINEL: &str = "__device_ai_timeout__";
 /// of starting their own IPC round-trip. Without this, a caller arriving
 /// while a query is running would receive a synthetic failure (the old
 /// `CAPABILITIES_LOADING` shortcut) and — being a one-shot caller such as
-/// `AudioLiveRecorder`'s mount effect — never re-check, permanently hiding
-/// the live-recognition button (#570). On failure the slot is dropped, so
+/// the record press of the audio tab — never re-check, permanently hiding
+/// live recognition (#570). On failure the slot is dropped, so
 /// the next call starts a fresh query (retry semantics live in
 /// `cached_or_query`, which caches successes only).
 pub async fn get_capabilities() -> Result<(Capabilities, String), String> {
@@ -154,6 +158,7 @@ pub(super) fn build_recognize_text_payload(base64: &str) -> js_sys::Object {
 
 /// Perform one-shot live-microphone speech recognition. Returns when the
 /// speaker pauses. Not streaming — partial results are not reported.
+#[cfg(target_arch = "wasm32")]
 pub async fn recognize_live(language: &str) -> Result<RecognitionResult, String> {
     let options = js_sys::Object::new();
     set_str(&options, "language", language);
