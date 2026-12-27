@@ -9,6 +9,18 @@ inputs:
   cdn-base-url:
     description: "CDN base URL for downloading files"
     required: true
+  restore-only:
+    description: >-
+      "true": restore the cache entry, never save it, never download from the
+      CDN. On a miss the caller unpacks the cdn-data artifact of cdn-download
+      (outputs.cache_miss). For the consumer jobs (uwuwu#3200).
+    required: false
+    default: "false"
+
+outputs:
+  cache_miss:
+    description: '"true" when cdn/ was not restored from a fresh cache entry"'
+    value: ${{ steps.verify.outputs.cache_miss }}
 
 runs:
   using: "composite"
@@ -43,13 +55,27 @@ runs:
           echo "key=cdn-data-v15-${digest}" >> "$GITHUB_OUTPUT"
           echo "CDN cache key: cdn-data-v15-${digest}"
 
+    - name: Restore CDN data
+      # Restore-only mode (consumer jobs): reads the entry, writes nothing,
+      # so it is allowed on tags and concurrent consumers cannot race each
+      # other or cdn-download for the key. The cache step below stays
+      # skipped; the two modes switch by `if`, because the runner does not
+      # evaluate expressions in a composite step's `uses` (actions/runner#895).
+      if: inputs.restore-only == 'true'
+      uses: actions/cache/restore@v4
+      id: restore-cdn
+      with:
+        path: cdn
+        key: ${{ steps.resolve.outputs.key }}
+
     - name: Cache CDN data
       # Tag runs must not save: caches stored on a tag ref are unreachable
       # from any other ref, so every tag used to add a ~0.5 GB shadow copy
       # and the pile exhausted the 10 GB repo budget (issue #803). With the
       # step skipped, cache-hit is empty → the verify step reports a miss →
       # the data is downloaded fresh; nothing is written on tag refs.
-      if: github.ref_type != 'tag'
+      # Skipped in restore-only mode: only cdn-download saves the entry.
+      if: inputs.restore-only != 'true' && github.ref_type != 'tag'
       uses: actions/cache@v4
       id: cache-cdn
       with:
@@ -61,11 +87,15 @@ runs:
       shell: bash
       env:
         CDN_BASE: ${{ inputs.cdn-base-url }}
+        # Exactly one of the two cache steps ran; a skipped step leaves an
+        # empty output, so an empty pair is a miss by construction.
+        RESTORE_HIT: ${{ steps.restore-cdn.outputs.cache-hit }}
+        CACHE_HIT: ${{ steps.cache-cdn.outputs.cache-hit }}
       run: |
         set -euo pipefail
         VERIFY="$GITHUB_ACTION_PATH/scripts/verify_cdn_integrity.py"
 
-        if [ "${{ steps.cache-cdn.outputs.cache-hit }}" != "true" ]; then
+        if [ "$RESTORE_HIT" != "true" ] && [ "$CACHE_HIT" != "true" ]; then
           echo "cache_miss=true" >> "$GITHUB_OUTPUT"
           exit 0
         fi
@@ -98,7 +128,9 @@ runs:
         echo "cache_miss=false" >> "$GITHUB_OUTPUT"
 
     - name: Download CDN data
-      if: steps.verify.outputs.cache_miss == 'true'
+      # Not in restore-only mode: a consumer takes the artifact of
+      # cdn-download instead of hitting the prod CDN (uwuwu#3200).
+      if: inputs.restore-only != 'true' && steps.verify.outputs.cache_miss == 'true'
       shell: bash
       env:
         CDN_BASE: ${{ inputs.cdn-base-url }}
@@ -183,6 +215,10 @@ runs:
         fi
 
     - name: Final verification
+      # Runs after a fresh download, and after a restore in the default mode.
+      # Skipped only when restore-only hit a miss: cdn/ is left empty for
+      # the artifact the caller unpacks (verified by cdn-download itself).
+      if: inputs.restore-only != 'true' || steps.verify.outputs.cache_miss != 'true'
       shell: bash
       run: |
         set -euo pipefail

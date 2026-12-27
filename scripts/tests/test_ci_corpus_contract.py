@@ -1,21 +1,26 @@
 """Regression pins for the two corpus modes in CI (ADR-083/080).
 
-CI unpacks ``cdn-data`` before the corpus-present suites: a missing corpus or
+CI seeds ``cdn/`` before the corpus-present suites: a missing corpus or
 a drifted pin is a hard failure in ``origa::corpus::corpus_available`` /
-``corpus_pin_matches``, never a green skip. The corpus-less lib step keeps the
-other half of the contract honest: with the canonical empty overrides
+``corpus_pin_matches``, never a green skip. Consumers restore the
+``cdn-data-v15-<manifest sha256>`` cache entry (uwuwu#3200) and unpack the
+``cdn-data`` artifact only on a cache miss. The corpus-less lib step keeps
+the other half of the contract honest: with the canonical empty overrides
 (``CI: ""``, ``ORIGA_CDN_DIR: ""``) every corpus fixture probes, prints its
 marker and bails out — a regression back to unwrap()/expect() turns it red.
 
 The workflow text is the only executable statement the repo makes about the
 wiring (same doctrine as ``test_ci_no_fail_fast.py``). These pins assert:
 
-1. ``python-tests`` waits for ``cdn-download`` and unpacks the artifact before
-   pytest — the corpus anchor test resolves ``$ORIGA_CDN_DIR``.
+1. ``python-tests`` waits for ``cdn-download`` and seeds ``cdn/`` (cache
+   restore, artifact on miss) before pytest — the corpus anchor test resolves
+   ``$ORIGA_CDN_DIR``.
+   Every ``cdn-data`` artifact download in ``ci.yml`` is conditional on a
+   cache miss: the unconditional downloads cost 563 MB × 14 per run.
 2. ``run_cdn_download`` includes the python component, so the dependency is a
    subset relation and cannot cause an illegal skipped-dependency cascade.
 3. the ``test`` job runs the corpus-less lib step with both empty overrides
-   before the artifact unpack.
+   before ``cdn/`` is seeded.
 4. another workflow (``weekly-quality.yml``) resolves the corpus it unpacks.
 
 Pure file reads, no network.
@@ -32,10 +37,20 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 CI_FILE = _REPO_ROOT / ".github" / "workflows" / "ci.yml"
 
 PYTHON_JOB = "python-tests"
-ARTIFACT_UNPACK_STEP = "Download CDN artifact"
+RESTORE_STEP = "Restore CDN data"
+ARTIFACT_UNPACK_STEP = "Download CDN artifact (cache miss)"
 PYTEST_STEP = "Run pytest"
 TEST_JOB = "test"
 CORPUS_LESS_STEP = "Run tests (corpus-less)"
+RESTORE_ONLY_JOBS = (
+    PYTHON_JOB,
+    TEST_JOB,
+    "wasm-test",
+    "e2e-build",
+    "e2e-build-analytics",
+    "android-smoke",
+    "e2e",
+)
 
 
 def _workflow(path: Path = CI_FILE) -> dict:
@@ -67,12 +82,58 @@ def test_python_tests_waits_for_the_corpus_artifact():
         "python-tests lost its cdn-download dependency: the corpus anchor test "
         "would fail on every python PR for lack of corpus"
     )
+    restore = _step_index(PYTHON_JOB, RESTORE_STEP)
     unpack = _step_index(PYTHON_JOB, ARTIFACT_UNPACK_STEP)
     pytest = _step_index(PYTHON_JOB, PYTEST_STEP)
-    assert unpack < pytest, (
-        "the CDN artifact must be unpacked before pytest: $ORIGA_CDN_DIR "
-        "points at <workspace>/cdn, so a later unpack leaves the anchor test "
-        "failing or skipping"
+    assert restore < unpack < pytest, (
+        "cdn/ must be seeded (restore, then the artifact on a miss) before "
+        "pytest: $ORIGA_CDN_DIR points at <workspace>/cdn, so a later seed "
+        "leaves the anchor test failing or skipping"
+    )
+
+
+def test_consumers_restore_the_cache_and_fall_back_to_the_artifact():
+    """Restore-only consumers never write the cache nor hit the prod CDN."""
+    for job_name in RESTORE_ONLY_JOBS:
+        steps = _steps_of(job_name)
+        restore = steps[_step_index(job_name, RESTORE_STEP)]
+        assert "download-cdn" in str(restore.get("uses")), (
+            f"{job_name}: {RESTORE_STEP!r} must use the download-cdn action"
+        )
+        assert restore.get("with", {}).get("restore-only") is True, (
+            f"{job_name}: {RESTORE_STEP!r} must pass restore-only: true — a "
+            "consumer that saves the cache races cdn-download for the key"
+        )
+        assert restore.get("id") == "cdn", (
+            f"{job_name}: {RESTORE_STEP!r} must keep id 'cdn': the fallback "
+            "step reads steps.cdn.outputs.cache_miss"
+        )
+        unpack = steps[_step_index(job_name, ARTIFACT_UNPACK_STEP)]
+        assert "cache_miss" in str(unpack.get("if")), (
+            f"{job_name}: the cdn-data artifact must be downloaded only on a "
+            "cache miss (uwuwu#3200)"
+        )
+
+
+@pytest.mark.parametrize(
+    "workflow", sorted((_REPO_ROOT / ".github" / "workflows").glob("*.yml"))
+)
+def test_cdn_data_artifact_downloads_are_conditional(workflow: Path):
+    """An unconditional cdn-data download is the 563 MB × 14 regression."""
+    jobs = _workflow(workflow).get("jobs") or {}
+    offenders = []
+    for job_name, job in jobs.items():
+        for step in job.get("steps") or []:
+            uses = str(step.get("uses") or "")
+            if "download-artifact" not in uses:
+                continue
+            if step.get("with", {}).get("name") != "cdn-data":
+                continue
+            if "cache_miss" in str(step.get("if")):
+                continue
+            offenders.append(f"{job_name}: {step.get('name')!r}")
+    assert not offenders, (
+        f"{workflow.name}: unconditional cdn-data download: {offenders}"
     )
 
 
@@ -91,11 +152,11 @@ def test_python_delta_triggers_corpus_download():
 
 
 def test_corpus_less_step_uses_the_canonical_empty_overrides():
-    """The local-skip branch must be exercised before the artifact unpack."""
+    """The local-skip branch must be exercised before cdn/ is seeded."""
     corpus_less = _step_index(TEST_JOB, CORPUS_LESS_STEP)
     unpack = _step_index(TEST_JOB, ARTIFACT_UNPACK_STEP)
     assert corpus_less < unpack, (
-        "the corpus-less step must run before the artifact unpack: it is "
+        "the corpus-less step must run before cdn/ is seeded: it is "
         "absent by construction only while cdn/ is not seeded"
     )
     env = _steps_of(TEST_JOB)[corpus_less].get("env") or {}
@@ -114,7 +175,7 @@ def test_corpus_less_step_uses_the_canonical_empty_overrides():
 
 
 def test_coverage_job_resolves_the_unpacked_corpus():
-    """Another workflow unpacks cdn/ too — it needs the same resolver override."""
+    """Another workflow seeds cdn/ too — it needs the same resolver override."""
     coverage = _workflow(_REPO_ROOT / ".github" / "workflows" / "weekly-quality.yml")[
         "jobs"
     ]["coverage"]
