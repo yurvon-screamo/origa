@@ -20,6 +20,25 @@
 #    malicious archive cannot reach zip extraction. Review when the
 #    updater stack is bumped (removing zip via precise 2.14.1 cascade
 #    was explicitly deferred by the owner to a separate row).
+#  - zbus 5.19.0 (RUSTSEC-2026-0724, added 27.12.2026, task #3252):
+#    Linux-only, transitive via tauri-plugin-opener 2.7.3 and
+#    tauri-plugin-single-instance 2.5.5 (both require zbus ^5.9; the
+#    plugins-workspace v2 branch still pins zbus 5.9 in its workspace
+#    manifest - verified 27.12.2026). The patch exists only in zbus
+#    6.9.0, which removed the blocking API both plugins use
+#    (zbus::blocking::Connection, proxy/interface macros over a sync
+#    connection) - probed locally 27.12.2026, E0432. Migrating means
+#    forking/rewriting both Linux backends async, not a bump; the
+#    bump to the latest 2.x plugins + zbus 5.19.0 was done anyway
+#    (task #3252) and does not close this advisory. Exposure until
+#    then: a local D-Bus peer sending a message with an unknown
+#    header field through a broker that passes such fields on
+#    (dbus-broker / dbus-daemon < 1.13 for unknown fields; pre-6.0
+#    zbus also stops at unknown flags) cuts the app off the bus:
+#    denial of service only (CVSS 5.5, AV:L), no data impact.
+#    Review: drop this entry when a released tauri-plugin-opener /
+#    tauri-plugin-single-instance requires zbus >= 6.9.0, when the
+#    Tauri v3 line is adopted, or when a 5.x backport is published.
 [advisories]
 ignore = [
     "RUSTSEC-2026-0367", # zip 2.4.2 + 4.6.1 (see header)
@@ -28,6 +47,7 @@ ignore = [
     "RUSTSEC-2026-0429", # zip 2.4.2 + 4.6.1 (see header)
     "RUSTSEC-2026-0545", # zip 2.4.2 + 4.6.1 (see header)
     "RUSTSEC-2026-0548", # zip 2.4.2 + 4.6.1 (see header)
+    "RUSTSEC-2026-0724", # zbus 5.19.0 (see header)
 
 # WARNING class (unmaintained/unsound), recorded 12.12.2026 after
 # slices 1-3. Review condition for every entry below: drop the entry
@@ -43,15 +63,13 @@ ignore = [
     "RUSTSEC-2026-0441", # pin-utils 0.1.0 (unmaintained)
     "RUSTSEC-2024-0370", # proc-macro-error 1.0.4 (unmaintained)
     "RUSTSEC-2026-0173", # proc-macro-error2 2.0.1 (unmaintained)
-    "RUSTSEC-2025-0081", # unic-char-property 0.9.0 (unmaintained)
-    "RUSTSEC-2025-0075", # unic-char-range 0.9.0 (unmaintained)
-    "RUSTSEC-2025-0080", # unic-common 0.9.0 (unmaintained)
-    "RUSTSEC-2025-0100", # unic-ucd-ident 0.9.0 (unmaintained)
-    "RUSTSEC-2025-0098", # unic-ucd-version 0.9.0 (unmaintained)
+# Removed 27.12.2026 (task #3252 bump): the five unic-* entries left
+# Cargo.lock with the tauri 2.12 cascade (verified by an audit run
+# without this file - no unic-* findings remain).
     "RUSTSEC-2024-0449", # unsafe-libyaml 0.2.11 (unmaintained)
-    "RUSTSEC-2026-0371", # zbus_names 4.3.1 (unmaintained)
-    "RUSTSEC-2026-0370", # zvariant 5.10.0 (unmaintained)
-    "RUSTSEC-2026-0372", # zvariant_derive 5.10.0 (unmaintained)
+    "RUSTSEC-2026-0371", # zbus_names 4.3.5 (unmaintained)
+    "RUSTSEC-2026-0370", # zvariant 5.15.1 (unmaintained)
+    "RUSTSEC-2026-0372", # zvariant_derive 5.15.1 (unmaintained)
     "RUSTSEC-2026-0221", # event-listener 5.4.1 (unsound)
     "RUSTSEC-2024-0429", # glib 0.18.5 (unsound)
     "RUSTSEC-2026-0097", # rand 0.8.5 (unsound)
