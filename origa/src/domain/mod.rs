@@ -13,6 +13,7 @@ mod jlpt_content;
 mod jlpt_progress;
 mod knowledge;
 pub mod local_day;
+pub use local_day::whole_days_until;
 mod memory;
 pub(crate) mod onboarding_scoring;
 mod score_content;
@@ -55,15 +56,15 @@ pub use jlpt_progress::{
 };
 pub use knowledge::NewCardPolicy;
 pub use knowledge::{
-    Card, CardType, CounterBindingItem, CounterBindingMemory, CounterCard, DailyHistoryItem,
-    ExampleCard, ExampleKanjiWord, GrammarInfo, GrammarQuizCard, GrammarRuleCard, InsightsLog,
-    KanjiCard, KnowledgeSet, LessonCard, LessonCardView, LessonData, LessonEmptyDiagnosis,
-    LessonRandomizer, LessonViewGenerator, MAX_LESSON_SIZE, MultiQuizResult, NewCardsHorizon,
-    PhraseCard, QuizCard, QuizMode, QuizOption, StudyCard, VocabularyCard, WORD_ALIASES,
-    WORD_CANDIDATES, WordIdentityCleanupReport, WordIdentityScanGroup, WordIdentityScanReport,
-    WordKey, YesNoCard, canonical_surface, diagnose_empty_lesson, estimate_completion_date,
-    install_precompute_for_cards, keeps_in_batch, refresh_phrase_views, scan_duplicate_cards,
-    variants_of, word_key,
+    Card, CardStatus, CardType, CounterBindingItem, CounterBindingMemory, CounterCard,
+    DailyHistoryItem, ExampleCard, ExampleKanjiWord, GrammarInfo, GrammarQuizCard, GrammarRuleCard,
+    InsightsLog, KanjiCard, KnowledgeSet, LessonCard, LessonCardView, LessonData,
+    LessonEmptyDiagnosis, LessonRandomizer, LessonViewGenerator, MAX_LESSON_SIZE, MultiQuizResult,
+    NewCardsHorizon, PhraseCard, QuizCard, QuizMode, QuizOption, StudyCard, StudyTotals,
+    VocabularyCard, WORD_ALIASES, WORD_CANDIDATES, WordIdentityCleanupReport,
+    WordIdentityScanGroup, WordIdentityScanReport, WordKey, YesNoCard, canonical_surface,
+    diagnose_empty_lesson, estimate_completion_date, install_precompute_for_cards, keeps_in_batch,
+    refresh_phrase_views, scan_duplicate_cards, variants_of, word_key,
 };
 pub(crate) use knowledge::{
     CreateFromTextResult, MAX_COMPANION_WORDS, distribute_new_cards, jlpt_sort_key,

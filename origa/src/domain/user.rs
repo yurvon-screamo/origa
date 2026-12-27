@@ -6,7 +6,7 @@ use ulid::Ulid;
 
 use crate::dictionary::vocabulary::get_translation;
 use crate::domain::{
-    Card, CardType, DailyLoad, JapaneseLevel, JlptContent, JlptProgress, KnowledgeSet,
+    Card, CardType, DailyBudget, DailyLoad, JapaneseLevel, JlptContent, JlptProgress, KnowledgeSet,
     NativeLanguage, OrigaError, RateMode, Rating, RatingContext, ScoreContentResult, StudyCard,
     score_content,
 };
@@ -218,6 +218,14 @@ impl User {
     pub fn set_daily_load(&mut self, daily_load: DailyLoad) {
         self.daily_load = daily_load;
         self.touch();
+    }
+
+    /// Остаток дневного бюджета новых карт (uwuwu#3102, пункт 9 аудита):
+    /// лимит по нагрузке минус изученные сегодня, без ухода в минус.
+    pub fn daily_new_remaining(&self) -> usize {
+        DailyBudget::from_load(self.daily_load)
+            .new_cards_per_day()
+            .saturating_sub(self.knowledge_set.new_cards_studied_today())
     }
 
     pub fn updated_at(&self) -> &DateTime<Utc> {
