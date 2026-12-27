@@ -6062,6 +6062,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "origa-stage-fonts"
+version = "0.1.0"
+
+[[package]]
 name = "origa_landing"
 version = "0.1.0"
 dependencies = [
