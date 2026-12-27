@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use crate::corpus::{cdn_dir, corpus_absent};
-use crate::domain::{JapaneseLevel, NativeLanguage, User};
+use crate::domain::{DailyLoad, JapaneseLevel, NativeLanguage, User};
 use crate::traits::UserRepository;
 use crate::use_cases::ImportOnboardingSetsUseCase;
 use crate::use_cases::tests::fixtures::{InMemoryUserRepository, MockCdnProvider};
@@ -34,6 +34,7 @@ async fn import_sets(
     let result = use_case
         .execute(
             repo.get_current_user().await.unwrap().unwrap(),
+            DailyLoad::default(),
             set_ids.iter().map(|s| s.to_string()).collect(),
             target_level,
         )

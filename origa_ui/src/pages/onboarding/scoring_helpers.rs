@@ -1,6 +1,7 @@
 use crate::i18n::*;
 use crate::pages::lesson::card_type::CardType;
-use origa::domain::{Card as DomainCard, CardAnswer, NativeLanguage, StudyCard};
+use crate::pages::shared::answer_text_or;
+use origa::domain::{Card as DomainCard, NativeLanguage, StudyCard, scoring_queue};
 use ulid::Ulid;
 
 #[derive(Clone)]
@@ -44,22 +45,14 @@ pub(super) fn extract_card_data(
         DomainCard::Vocabulary(v) => ScoringCard {
             card_id,
             question: v.word().text().to_string(),
-            answer: match v.answer(lang).ok() {
-                Some(CardAnswer::Vocabulary { translations, .. }) => translations.join(", "),
-                Some(other) => other.text_projection(),
-                None => no_translation(),
-            },
+            answer: answer_text_or(v.answer(lang), no_translation),
             readings: None,
             card_type: CardType::Vocabulary,
         },
         DomainCard::Kanji(k) => ScoringCard {
             card_id,
             question: k.kanji().text().to_string(),
-            answer: match k.description(lang).ok() {
-                Some(CardAnswer::Vocabulary { translations, .. }) => translations.join(", "),
-                Some(other) => other.text_projection(),
-                None => no_translation(),
-            },
+            answer: answer_text_or(k.description(lang), no_translation),
             readings: format_kanji_readings(k, locale),
             card_type: CardType::Kanji,
         },
@@ -70,11 +63,7 @@ pub(super) fn extract_card_data(
                 .ok()
                 .map(|q| q.text().to_string())
                 .unwrap_or_default(),
-            answer: match g.description(lang).ok() {
-                Some(CardAnswer::Vocabulary { translations, .. }) => translations.join(", "),
-                Some(other) => other.text_projection(),
-                None => no_translation(),
-            },
+            answer: answer_text_or(g.description(lang), no_translation),
             readings: None,
             card_type: CardType::Grammar,
         },
@@ -90,11 +79,7 @@ pub(super) fn extract_card_data(
         DomainCard::Counter(c) => ScoringCard {
             card_id,
             question: c.suffix().to_string(),
-            answer: match c.answer(lang).ok() {
-                Some(CardAnswer::Vocabulary { translations, .. }) => translations.join(", "),
-                Some(other) => other.text_projection(),
-                None => no_translation(),
-            },
+            answer: answer_text_or(c.answer(lang), no_translation),
             readings: None,
             card_type: CardType::Counter,
         },
@@ -110,59 +95,105 @@ pub(super) fn extract_card_data(
     }
 }
 
-/// Builds the scoring queue ordered by [`CardType::sort_order`] (Grammar →
-/// Kanji → Vocabulary → Phrase) and then alphabetically by question within
-/// each section so the ordering is stable across reloads.
+/// Builds the display cards of the onboarding scoring queue. Which cards
+/// enter and in what order is decided by the domain
+/// [`origa::domain::scoring_queue`]; this function only projects each card
+/// into its question, answer and readings.
 pub(super) fn build_scoring_cards(
     study_cards: &std::collections::HashMap<Ulid, StudyCard>,
     lang: &NativeLanguage,
     locale: Locale,
 ) -> Vec<ScoringCard> {
-    let mut cards: Vec<ScoringCard> = study_cards
-        .values()
-        .filter(|sc| sc.memory().is_new())
+    scoring_queue(study_cards, lang)
+        .into_iter()
+        .filter_map(|card_id| study_cards.get(&card_id))
         .map(|sc| extract_card_data(sc, lang, locale))
-        .collect();
-    cards.sort_by(|a, b| {
-        a.card_type
-            .sort_order()
-            .cmp(&b.card_type.sort_order())
-            .then_with(|| a.question.cmp(&b.question))
-    });
-    cards
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
     use origa::domain::JapaneseLevel;
 
     #[test]
-    fn sort_order_grammar_before_kanji_before_vocabulary_before_phrase() {
-        // Act
-        let order_grammar = CardType::Grammar.sort_order();
-        let order_kanji = CardType::Kanji.sort_order();
-        let order_vocab = CardType::Vocabulary.sort_order();
-        let order_phrase = CardType::Phrase.sort_order();
-
-        // Assert — the onboarding scoring step relies on this exact ordering
-        // (Grammar → Kanji → Vocabulary → Phrase) to lay out progress-bar
-        // sections. A regression here would silently scramble the queue.
-        assert!(order_grammar < order_kanji);
-        assert!(order_kanji < order_vocab);
-        assert!(order_vocab < order_phrase);
+    fn build_scoring_cards_follows_the_domain_queue() {
+        // The projection keeps the domain order (words by question text)
+        // and reads each card by the id the queue returned. Section order
+        // (grammar → kanji → words → phrases) is pinned in origa.
+        let question = |text: &str| {
+            let card: origa::domain::Card = serde_json::from_str(&format!(
+                r#"{{"Vocabulary":{{"word":{{"text":"{text}"}},"reverse_side":null,"pos":null}}}}"#
+            ))
+            .expect("vocab card");
+            card
+        };
+        let mut study_cards = std::collections::HashMap::new();
+        for card in [question("ん"), question("あ"), question("か")] {
+            let sc = StudyCard::new(card);
+            study_cards.insert(*sc.card_id(), sc);
+        }
+        let cards = build_scoring_cards(&study_cards, &NativeLanguage::English, Locale::en);
+        let questions: Vec<&str> = cards.iter().map(|c| c.question.as_str()).collect();
+        assert_eq!(questions, vec!["あ", "か", "ん"]);
+        assert!(cards.iter().all(|c| c.card_type == CardType::Vocabulary));
+        for card in &cards {
+            assert!(study_cards.contains_key(&card.card_id));
+        }
     }
 
     #[test]
-    fn sort_order_values_are_stable() {
-        // The actual numeric values are part of the contract (e.g. progress
-        // markers depend on the relative order, not the absolute numbers, but
-        // keeping the values dense u8 starting at 0 makes the section math
-        // easy to follow in ScoringProgressBar).
-        assert_eq!(CardType::Grammar.sort_order(), 0);
-        assert_eq!(CardType::Kanji.sort_order(), 1);
-        assert_eq!(CardType::Vocabulary.sort_order(), 2);
-        assert_eq!(CardType::Phrase.sort_order(), 3);
+    fn build_scoring_cards_keeps_sections_and_skips_known_cards() {
+        // The queue of the onboarding scoring step through the UI projection:
+        // sections follow the domain order, a rated card never enters.
+        origa::dictionary::counters::init_minimal_counters();
+        let counter = StudyCard::new(DomainCard::Counter(origa::domain::CounterCard::new("本")));
+        let phrase = StudyCard::new(DomainCard::Phrase(origa::domain::PhraseCard::new(
+            Ulid::new(),
+        )));
+        let phrase_card_id = *phrase.card_id();
+        let mut user = origa::domain::User::new(
+            "tester@origa.local".to_string(),
+            NativeLanguage::English,
+            None,
+        );
+        let known_vocab = user
+            .create_card(
+                serde_json::from_str::<DomainCard>(
+                    r#"{"Vocabulary":{"word":{"text":"あ"},"reverse_side":null,"pos":null}}"#,
+                )
+                .expect("vocab card"),
+            )
+            .expect("card created")
+            .clone();
+        user.rate_card(
+            *known_vocab.card_id(),
+            origa::domain::Rating::Good,
+            origa::domain::RateMode::StandardLesson,
+            origa::domain::RatingContext::Explicit,
+        )
+        .expect("card rated");
+        let known = user
+            .knowledge_set()
+            .get_card(*known_vocab.card_id())
+            .expect("rated card");
+        assert!(!known.memory().is_new(), "fixture must be rated");
+        let mut study_cards = std::collections::HashMap::new();
+        for study_card in [phrase, counter, known.clone()] {
+            study_cards.insert(*study_card.card_id(), study_card);
+        }
+
+        let cards = build_scoring_cards(&study_cards, &NativeLanguage::English, Locale::en);
+
+        // Inserted phrase first: the counter section still comes after it.
+        let types: Vec<CardType> = cards.iter().map(|c| c.card_type).collect();
+        assert_eq!(types, vec![CardType::Phrase, CardType::Counter]);
+        assert_eq!(cards[0].card_id, phrase_card_id);
+        assert!(
+            cards.iter().all(|c| c.card_id != *known.card_id()),
+            "a rated card stays out of the scoring queue"
+        );
     }
 
     #[test]

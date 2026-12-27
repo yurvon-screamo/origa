@@ -6,7 +6,7 @@ use tracing::{debug, info, warn};
 use web_time::Instant;
 
 use crate::domain::resolve_set_path;
-use crate::domain::{JapaneseLevel, OrigaError, User, WellKnownSet};
+use crate::domain::{DailyLoad, JapaneseLevel, OrigaError, User, WellKnownSet};
 use crate::traits::{CdnProvider, UserRepository};
 use crate::use_cases::import_onboarding_progress::{ImportPhase, ImportProgressEvent};
 use crate::use_cases::import_onboarding_steps::{
@@ -46,11 +46,14 @@ impl<'a, R: UserRepository, C: CdnProvider> ImportOnboardingSetsUseCase<'a, R, C
     pub async fn execute(
         &self,
         user: User,
+        daily_load: DailyLoad,
         set_ids: Vec<String>,
         target_level: JapaneseLevel,
     ) -> Result<ImportOnboardingResult, OrigaError> {
-        self.execute_with_progress(user, set_ids, target_level, |_| std::future::ready(()))
-            .await
+        self.execute_with_progress(user, daily_load, set_ids, target_level, |_| {
+            std::future::ready(())
+        })
+        .await
     }
 
     /// Same pipeline as [`Self::execute`], reporting progress through
@@ -60,6 +63,7 @@ impl<'a, R: UserRepository, C: CdnProvider> ImportOnboardingSetsUseCase<'a, R, C
     pub async fn execute_with_progress<F, Fut>(
         &self,
         mut user: User,
+        daily_load: DailyLoad,
         set_ids: Vec<String>,
         target_level: JapaneseLevel,
         on_progress: F,
@@ -70,6 +74,9 @@ impl<'a, R: UserRepository, C: CdnProvider> ImportOnboardingSetsUseCase<'a, R, C
     {
         debug!(user_id = %user.id(), set_count = set_ids.len(), ?target_level, "Starting onboarding sets import");
 
+        // Дневная нагрузка шага 2 записывается вместе с импортом (uwuwu#3102):
+        // UI больше не правит профиль перед вызовом.
+        user.set_daily_load(daily_load);
         let native_language = *user.native_language();
         let import_started = Instant::now();
 

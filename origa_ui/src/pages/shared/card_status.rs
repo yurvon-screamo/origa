@@ -3,6 +3,9 @@ use crate::ui_components::TagVariant;
 use leptos_i18n::I18nContext;
 use origa::domain::StudyCard;
 
+/// Display status of a card: the rule lives in the domain
+/// (`StudyCard::status`, uwuwu#3102), this enum keeps the label and the tag
+/// colour.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum CardStatus {
     #[default]
@@ -14,15 +17,11 @@ pub enum CardStatus {
 
 impl CardStatus {
     pub fn from_study_card(card: &StudyCard) -> Self {
-        let memory = card.memory();
-        if memory.is_new() {
-            CardStatus::New
-        } else if memory.is_high_difficulty() {
-            CardStatus::Hard
-        } else if memory.is_known_card() {
-            CardStatus::Learned
-        } else {
-            CardStatus::InProgress
+        match card.status() {
+            origa::domain::CardStatus::New => CardStatus::New,
+            origa::domain::CardStatus::Hard => CardStatus::Hard,
+            origa::domain::CardStatus::InProgress => CardStatus::InProgress,
+            origa::domain::CardStatus::Learned => CardStatus::Learned,
         }
     }
 

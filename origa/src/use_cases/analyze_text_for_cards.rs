@@ -6,6 +6,8 @@ use crate::{
     domain::{JapaneseChar, JapaneseText, OrigaError, PartOfSpeech, User, tokenize_text},
     traits::UserRepository,
 };
+use std::collections::HashSet;
+
 use serde::{Deserialize, Serialize};
 use tracing::{debug, info};
 
@@ -25,6 +27,24 @@ pub struct AnalyzedWord {
     /// входят — суффикс 人 и слово 人 живут разными картами.
     #[serde(default)]
     pub duplicate_in_selection: bool,
+}
+
+impl AnalyzedWord {
+    /// Может ли кандидат стать новой картой (uwuwu#3102, пункт 8 аудита):
+    /// слово неизвестно, у него есть значение, и строка не является дублем
+    /// другой формы того же слова в вводе.
+    pub fn is_addable(&self) -> bool {
+        !self.is_known && self.meaning.is_some() && !self.duplicate_in_selection
+    }
+}
+
+/// Основы кандидатов, которые можно завести.
+pub fn addable_base_forms(words: &[AnalyzedWord]) -> HashSet<String> {
+    words
+        .iter()
+        .filter(|word| word.is_addable())
+        .map(|word| word.base_form.clone())
+        .collect()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -297,6 +317,40 @@ impl<'a, R: UserRepository> AnalyzeTextForCardsUseCase<'a, R> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn addable_candidate_rules() {
+        let word = |base: &str, known: bool, meaning: Option<&str>| AnalyzedWord {
+            base_form: base.to_string(),
+            reading: String::new(),
+            part_of_speech: PartOfSpeech::Noun,
+            is_known: known,
+            meaning: meaning.map(str::to_string),
+            is_counter: false,
+            duplicate_in_selection: false,
+        };
+        assert!(!word("手", true, Some("hand")).is_addable(), "known word");
+        assert!(!word("入れる", false, None).is_addable(), "no meaning");
+
+        let mut duplicate = word("青", false, Some("blue"));
+        duplicate.duplicate_in_selection = true;
+        assert!(!duplicate.is_addable(), "selection duplicate");
+
+        let mut counter = word("本", false, Some("long objects"));
+        counter.is_counter = true;
+        counter.part_of_speech = PartOfSpeech::Suffix;
+        assert!(counter.is_addable(), "counter candidate with a gloss");
+
+        let words = vec![
+            word("手", true, Some("hand")),
+            word("入れる", false, None),
+            word("食べる", false, Some("eat")),
+        ];
+        assert_eq!(
+            addable_base_forms(&words),
+            HashSet::from(["食べる".to_string()])
+        );
+    }
+
     use super::*;
     use crate::domain::tokenizer::TokenInfo;
     use crate::use_cases::writing_forms::is_writing_list;

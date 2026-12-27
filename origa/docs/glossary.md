@@ -28,6 +28,15 @@
 - Review [CardState::Review] — карточка в регулярном повторении. Значение по умолчанию (`#[default]`).
 - Relearning [CardState::Relearning] — забыта (Again на Review), вернулась в заучивание.
 
+Статус карточки [CardStatus] — состояние карты для списков и счётчиков, одно значение на карту:
+
+- Новая [CardStatus::New] — память карты новая.
+- Трудная [CardStatus::Hard] — карта не новая, высокая сложность (`is_high_difficulty`).
+- Изучена [CardStatus::Learned] — карта прошла порог известной (`is_known_card`).
+- В процессе [CardStatus::InProgress] — оценённая карта без высокой сложности, ещё не известная.
+
+Порядок проверки часть контракта. В коде: `StudyCard::status()`. Подпись и цвет тега выбирает UI.
+
 История памяти [MemoryHistory] — последовательность всех повторений карточки: текущий MemoryState + список ReviewLog. Используется для merge между устройствами и расчёта SRS. В коде: `domain::memory::MemoryHistory`.
 
 Лог повторения [ReviewLog] — запись одного повторения: rating + interval + timestamp + ULID. В коде: `domain::memory::ReviewLog`.

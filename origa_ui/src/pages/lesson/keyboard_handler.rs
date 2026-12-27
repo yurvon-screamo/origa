@@ -324,6 +324,7 @@ fn handle_audio_rate_key(key: &str, on_answer: &Callback<bool>) {
 fn handle_rating_key(key: &str, on_rate: &Callback<Rating>) {
     match key {
         "1" => {
+            // Explicit user rating (uwuwu#3102): a key is a rating button.
             on_rate.run(Rating::Again);
         },
         "2" => {

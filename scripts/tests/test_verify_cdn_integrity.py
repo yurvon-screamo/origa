@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = (
@@ -265,3 +266,72 @@ def test_presence_only_mode(tmp_path: Path) -> None:
 
     assert code == 0, output
     assert "OK:" in output, output
+
+
+# --- Composite wiring (uwuwu#3200) -----------------------------------------
+
+
+def _action() -> dict:
+    action_file = REPO_ROOT / ".github" / "actions" / "download-cdn" / "action.yml"
+    return yaml.safe_load(action_file.read_text(encoding="utf-8"))
+
+
+def _action_steps() -> dict[str, dict]:
+    steps = _action()["runs"]["steps"]
+    return {step["name"]: step for step in steps}
+
+
+def _cond(step: dict, key: str) -> str:
+    """`if` may omit the ${{ }} wrapper; compare the bare expression."""
+    value = str(step[key])
+    return value.removeprefix("${{").removesuffix("}}").strip()
+
+
+def test_action_declares_restore_only_input_and_cache_miss_output():
+    action = _action()
+    assert "restore-only" in (action.get("inputs") or {}), (
+        "download-cdn lost its restore-only input: consumers would save the "
+        "cache and race cdn-download for the key"
+    )
+    assert (
+        action["outputs"]["cache_miss"]["value"]
+        == "${{ steps.verify.outputs.cache_miss }}"
+    ), "consumers gate the artifact fallback on cache_miss of the download-cdn action"
+
+
+def test_cache_steps_switch_by_condition_not_by_expression_in_uses():
+    steps = _action_steps()
+    restore = steps["Restore CDN data"]
+    cache = steps["Cache CDN data"]
+    assert restore["uses"] == "actions/cache/restore@v4"
+    assert _cond(restore, "if") == "inputs.restore-only == 'true'"
+    assert cache["uses"] == "actions/cache@v4"
+    assert (
+        _cond(cache, "if")
+        == "inputs.restore-only != 'true' && github.ref_type != 'tag'"
+    )
+    assert restore["id"] == "restore-cdn" and cache["id"] == "cache-cdn"
+    assert restore["with"] == cache["with"]
+    for name, step in steps.items():
+        assert "${{" not in str(step.get("uses") or ""), (
+            f"{name}: the runner does not evaluate expressions in a composite "
+            "step's uses (actions/runner#895)"
+        )
+
+
+def test_verify_treats_empty_cache_outputs_as_a_miss():
+    steps = _action_steps()
+    env = steps["Verify cached data"]["env"]
+    assert env["RESTORE_HIT"] == "${{ steps.restore-cdn.outputs.cache-hit }}"
+    assert env["CACHE_HIT"] == "${{ steps.cache-cdn.outputs.cache-hit }}"
+    assert steps["Verify cached data"]["id"] == "verify"
+
+
+def test_download_and_final_verification_are_conditional():
+    steps = _action_steps()
+    assert _cond(steps["Download CDN data"], "if") == (
+        "inputs.restore-only != 'true' && steps.verify.outputs.cache_miss == 'true'"
+    )
+    assert _cond(steps["Final verification"], "if") == (
+        "inputs.restore-only != 'true' || steps.verify.outputs.cache_miss != 'true'"
+    )

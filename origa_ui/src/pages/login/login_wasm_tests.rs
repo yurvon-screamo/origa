@@ -10,7 +10,7 @@ use scraper::{Html, Selector};
 use wasm_bindgen::JsCast;
 use wasm_bindgen_test::*;
 
-use crate::repository::LoginFailure;
+use crate::repository::{LoginFailure, OAuthFailure, classify_plugin_error, oauth_failure_message};
 use crate::test_support::{create_wrapper, mount_with_i18n, mount_with_stores, shared_cell};
 
 wasm_bindgen_test_configure!(run_in_browser);
@@ -482,6 +482,81 @@ async fn profile_sync_failures_map_to_the_retry_message() {
     assert!(
         message.contains("Network problem"),
         "a post-login sync failure must offer a retry, not blame credentials, got: {message}"
+    );
+}
+
+fn oauth_failure_message_probe(failure: OAuthFailure) -> Option<String> {
+    let wrapper = create_wrapper();
+    let out = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let sink = out.clone();
+    mount_with_i18n(&wrapper, move || {
+        *sink.borrow_mut() = Some(oauth_failure_message(&crate::i18n::use_i18n(), &failure));
+        view! { <div></div> }.into_any()
+    });
+    out.borrow().clone().flatten()
+}
+
+const RAW_APPLE_1000: &str = "apple sign-in failed (code 1000): The operation couldn't be completed. (com.apple.AuthenticationServices.AuthorizationError error 1000.) (check that the installed build embeds the Sign in with Apple entitlement and the device is signed into iCloud)";
+
+/// uwuwu#3181 OE-3181-1, OE-3181-3: the Apple code-1000 rejection (no
+/// entitlement in the build, no iCloud sign-in) becomes the "sign in another
+/// way" phrase; no plugin text reaches the message.
+#[wasm_bindgen_test]
+async fn apple_code_1000_maps_to_the_unavailable_phrase_without_plugin_text() {
+    let failure = classify_plugin_error(&format!(
+        "invoke('plugin:aswebauth|sign_in_with_apple') rejected: JsValue(\"{RAW_APPLE_1000}\")"
+    ));
+    let message = oauth_failure_message_probe(failure).expect("unavailable must produce a message");
+    for technical in ["invoke", "JsValue", "entitlement", "code 1000", "com.apple"] {
+        assert!(
+            !message.contains(technical),
+            "the alert must not carry `{technical}`: {message}"
+        );
+    }
+    assert!(
+        message.contains("Sign in another way"),
+        "an unavailable provider must point to other methods, got: {message}"
+    );
+}
+
+/// OE-3181-2: a dismissed provider window renders no alert at all.
+#[wasm_bindgen_test]
+async fn cancelled_oauth_failure_renders_no_message() {
+    assert_eq!(
+        oauth_failure_message_probe(classify_plugin_error("cancelled")),
+        None
+    );
+}
+
+/// OE-3181-4, OE-3181-5, OE-3181-6: every remaining reason maps to its own
+/// parameterless locale phrase; the raw text stays in `tracing`.
+#[wasm_bindgen_test]
+async fn oauth_failures_map_to_their_reason_phrases() {
+    let exchange = oauth_failure_message_probe(OAuthFailure::Exchange).unwrap();
+    assert!(
+        exchange.contains("Sign-in did not complete"),
+        "a refused exchange: {exchange}"
+    );
+    let network = oauth_failure_message_probe(OAuthFailure::Network).unwrap();
+    assert!(
+        network.contains("Network problem"),
+        "a transport failure: {network}"
+    );
+    let failed = oauth_failure_message_probe(OAuthFailure::Failed).unwrap();
+    assert!(
+        failed.contains("Could not sign in"),
+        "an unknown failure: {failed}"
+    );
+    for message in [exchange, network, failed] {
+        assert!(
+            !message.contains("API error") && !message.contains(':'),
+            "no raw error text in `{message}`"
+        );
+    }
+    assert_eq!(
+        oauth_failure_message_probe(OAuthFailure::Message("ready phrase".to_string())),
+        Some("ready phrase".to_string()),
+        "a rendered message passes through unchanged"
     );
 }
 

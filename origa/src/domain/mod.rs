@@ -15,8 +15,10 @@ mod jlpt_content_store;
 mod jlpt_progress;
 mod knowledge;
 pub mod local_day;
+pub use local_day::whole_days_until;
 mod memory;
 mod onboarding_level;
+pub(crate) mod onboarding_scoring;
 mod score_content;
 mod serde_utils;
 mod srs;
@@ -61,13 +63,14 @@ pub use jlpt_progress::{
 };
 pub use knowledge::NewCardPolicy;
 pub use knowledge::{
-    Card, CardType, CounterBindingItem, CounterBindingMemory, CounterCard, DailyHistoryItem,
-    ExampleCard, ExampleKanjiWord, GrammarInfo, GrammarQuizCard, GrammarRuleCard, InsightsLog,
-    KanjiCard, KnowledgeSet, LessonCard, LessonCardView, LessonData, LessonEmptyDiagnosis,
-    LessonRandomizer, LessonViewGenerator, MAX_LESSON_SIZE, MultiQuizResult, NewCardsHorizon,
-    PhraseCard, QuizCard, QuizMode, QuizOption, StudyCard, VocabularyCard, WORD_ALIASES,
-    WORD_CANDIDATES, WordIdentityCleanupReport, WordIdentityScanGroup, WordIdentityScanReport,
-    WordKey, YesNoCard, canonical_surface, diagnose_empty_lesson, estimate_completion_date,
+    Card, CardStatus, CardType, CounterBindingItem, CounterBindingMemory, CounterCard,
+    DailyHistoryItem, ExampleCard, ExampleKanjiWord, GrammarInfo, GrammarQuizCard, GrammarRuleCard,
+    InsightsLog, KanjiCard, KnowledgeSet, LessonCard, LessonCardView, LessonData,
+    LessonEmptyDiagnosis, LessonRandomizer, LessonViewGenerator, MAX_LESSON_SIZE, MultiQuizResult,
+    NewCardsHorizon, PhraseCard, QuizCard, QuizMode, QuizOption, StudyCard, StudyTotals,
+    VocabularyCard, WORD_ALIASES, WORD_CANDIDATES, WordIdentityCleanupReport,
+    WordIdentityScanGroup, WordIdentityScanReport, WordKey, YesNoCard, canonical_surface,
+    diagnose_empty_lesson, estimate_completion_date, find_vocabulary_card_by_word,
     install_precompute_for_cards, keeps_in_batch, refresh_phrase_views, scan_duplicate_cards,
     variants_of, word_key,
 };
@@ -78,6 +81,7 @@ pub use knowledge::{due_debt_count, hand_fits_due_queue, is_due_debt, new_cards_
 pub use onboarding_level::{
     cumulative_jlpt_levels, jlpt_set_id, jlpt_set_level, onboarding_target_level,
 };
+pub use onboarding_scoring::scoring_queue;
 pub use stats::{RatingRatio, TodayOverview, compute_rating_ratio, compute_today_overview};
 
 /// Re-exported so the UI can stay layering-clean: presentation code reaches

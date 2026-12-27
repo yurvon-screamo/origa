@@ -1,8 +1,7 @@
 use crate::repository::HybridUserRepository;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use origa::domain::recalculate_jlpt_progress_if_loaded;
-use origa::traits::UserRepository;
+use origa::use_cases::MarkCardsAsKnownUseCase;
 use ulid::Ulid;
 
 use super::scoring_helpers::ScoringCard;
@@ -68,36 +67,23 @@ pub(super) fn spawn_mark_all_effect(state: MarkAllState) {
 
         let repo = repository.clone();
         spawn_local(async move {
-            let Ok(Some(mut user)) = repo.get_current_user().await else {
-                is_rating.set(false);
-                return;
-            };
-
-            let mut success_count: usize = 0;
-            for card_id in &remaining_ids {
-                if let Some(study_card) = user.knowledge_set().get_card(*card_id) {
-                    if !study_card.memory().is_new() {
-                        continue;
-                    }
-                }
-
-                if user.mark_card_as_known(*card_id).is_ok() {
-                    success_count += 1;
-                } else {
-                    tracing::warn!("Failed to rate card {} in batch mark-all", card_id);
-                }
-            }
+            let use_case = MarkCardsAsKnownUseCase::new(&repo);
+            let marked = use_case
+                .execute(&remaining_ids, crate::loaders::loaded_jlpt_content())
+                .await;
 
             if disposed.is_disposed() {
                 return;
             }
 
-            recalculate_jlpt_progress_if_loaded(&mut user);
-            if repo.save(&user).await.is_ok() {
-                known_count.update(|c| *c += success_count);
-                scoring_completed.set(true);
-            } else {
-                tracing::error!("Failed to save user after batch mark-all-known");
+            match marked {
+                Ok(success_count) => {
+                    known_count.update(|c| *c += success_count);
+                    scoring_completed.set(true);
+                },
+                Err(e) => {
+                    tracing::error!(error = ?e, "Batch mark-all-known failed");
+                },
             }
 
             is_rating.set(false);

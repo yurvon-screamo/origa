@@ -41,14 +41,12 @@ pub fn CounterCardItem(
 
     let (suffix, bindings_summary, is_multi) = match study_card.card() {
         DomainCard::Counter(counter_card) => {
-            let known = counter_card
-                .bindings()
-                .iter()
-                .filter(|b| b.memory().is_known_card())
-                .count();
+            // One rule for the list and the detail page:
+            // `CounterCard::binding_progress` (uwuwu#3102).
+            let (known, total) = counter_card.binding_progress();
             (
                 counter_card.suffix().to_string(),
-                format!("{known}/{}", counter_card.bindings().len()),
+                format!("{known}/{total}"),
                 counter_card.is_multi_char(),
             )
         },

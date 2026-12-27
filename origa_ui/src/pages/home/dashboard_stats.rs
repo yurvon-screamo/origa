@@ -1,10 +1,11 @@
 use chrono::{Datelike, TimeZone};
 use origa::domain::{
-    Card, CardAnswer, CardType, DailyHistoryItem, KnowledgeSet, NativeLanguage, NewCardsHorizon,
+    Card, CardType, DailyHistoryItem, KnowledgeSet, NativeLanguage, NewCardsHorizon,
     new_cards_horizon,
 };
 
 use crate::pages::shared::format_answer_text;
+use origa::domain::whole_days_until;
 
 pub(crate) const RU_MONTHS_SHORT: [&str; 12] = [
     "янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек",
@@ -65,58 +66,17 @@ pub fn compute_30day_chart_data(
         .collect()
 }
 
-/// Дата, по которой карта попадает в «Изучали сегодня»: семантический
-/// отзыв сегодня ЛИБО (для счётчика) хотя бы одна связка, оценённая
-/// сегодня, — оценка связки пишет только память ячейки, семантический
-/// `last_review_date` не трогает (uwuwu#2487). Возвращается максимум из
-/// сегодняшних дат — он же ключ сортировки списка.
-fn studied_today_date(
-    sc: &origa::domain::StudyCard,
-    today: chrono::NaiveDate,
-) -> Option<chrono::DateTime<chrono::Utc>> {
-    let is_today = |ts: chrono::DateTime<chrono::Utc>| {
-        chrono::Local
-            .from_utc_datetime(&ts.naive_utc())
-            .date_naive()
-            >= today
-    };
-    let mut latest: Option<chrono::DateTime<chrono::Utc>> = None;
-    let consider = |ts: chrono::DateTime<chrono::Utc>, latest: &mut Option<_>| {
-        if is_today(ts) && latest.is_none_or(|cur| ts > cur) {
-            *latest = Some(ts);
-        }
-    };
-    if let Some(ts) = sc.memory().last_review_date() {
-        consider(ts, &mut latest);
-    }
-    if let Card::Counter(counter) = sc.card() {
-        for binding in counter.bindings() {
-            if let Some(ts) = binding.memory().last_review_date() {
-                consider(ts, &mut latest);
-            }
-        }
-    }
-    latest
-}
-
 pub fn compute_studied_today(
     knowledge_set: &KnowledgeSet,
     lang: &NativeLanguage,
 ) -> Vec<RecentlyStudiedItem> {
+    // Which cards count as «studied today» is a domain rule
+    // (`KnowledgeSet::studied_today`); the UI passes the local date and
+    // projects each card into a display row (uwuwu#3102).
     let today = chrono::Local::now().date_naive();
 
-    let mut cards_today: Vec<_> = knowledge_set
-        .study_cards()
-        .values()
-        .filter(|sc| !matches!(CardType::from(sc.card()), CardType::Phrase))
-        .filter_map(|sc| studied_today_date(sc, today).map(|date| (date, sc)))
-        .collect();
-
-    cards_today.sort_by_key(|(date, _)| std::cmp::Reverse(*date));
-
-    let cards_today: Vec<_> = cards_today.into_iter().map(|(_, sc)| sc).collect();
-
-    cards_today
+    knowledge_set
+        .studied_today(today)
         .into_iter()
         .map(|sc| {
             let card = sc.card();
@@ -159,13 +119,10 @@ pub fn compute_studied_today(
                     (reading, None)
                 },
                 Card::Grammar(g) => {
-                    let short_desc = match g.short_description(lang).ok() {
-                        Some(CardAnswer::Vocabulary { translations, .. }) => {
-                            Some(translations.join(", "))
-                        },
-                        Some(other) => Some(other.text_projection()),
-                        None => None,
-                    };
+                    let short_desc = g
+                        .short_description(lang)
+                        .ok()
+                        .map(|answer| answer.text_projection());
                     (None, short_desc)
                 },
                 _ => (None, None),
@@ -197,21 +154,8 @@ pub fn compute_completion_forecast(
 ) -> CompletionForecast {
     use origa::domain::estimate_completion_date;
 
-    let mut new_cards_remaining = 0usize;
-    let mut total_cards = 0usize;
-
-    for study_card in knowledge_set.study_cards().values() {
-        let card = study_card.card();
-        if matches!(CardType::from(card), CardType::Phrase) {
-            continue;
-        }
-        total_cards += 1;
-        if study_card.memory().is_new() {
-            new_cards_remaining += 1;
-        }
-    }
-
-    let is_all_studied = total_cards > 0 && new_cards_remaining == 0;
+    let new_cards_remaining = knowledge_set.study_totals().new_remaining;
+    let is_all_studied = knowledge_set.is_all_studied();
 
     let (days_remaining, target_date_label) = if new_cards_remaining > 0 {
         match estimate_completion_date(history, new_cards_remaining) {
@@ -225,9 +169,7 @@ pub fn compute_completion_forecast(
                 };
                 let date_label = format!("~{} {}", day, month_str);
 
-                let now = chrono::Utc::now();
-                let duration = date.signed_duration_since(now);
-                let days = (duration.num_hours() as f64 / 24.0).ceil().max(1.0) as usize;
+                let days = whole_days_until(date, chrono::Utc::now());
 
                 (Some(days), date_label)
             },
@@ -247,13 +189,7 @@ pub fn compute_completion_forecast(
 /// Горизонт новых карт для шапки Главной: тот же расчёт и тот же порядок
 /// причин, что открывает руку знакомства (uwuwu#2995).
 pub fn compute_new_cards_horizon(user: &origa::domain::User) -> NewCardsHorizon {
-    use origa::domain::DailyBudget;
-
-    let knowledge_set = user.knowledge_set();
-    let daily_new_remaining = DailyBudget::from_load(*user.daily_load())
-        .new_cards_per_day()
-        .saturating_sub(knowledge_set.new_cards_studied_today());
-    new_cards_horizon(knowledge_set, daily_new_remaining)
+    new_cards_horizon(user.knowledge_set(), user.daily_new_remaining())
 }
 
 #[cfg(test)]

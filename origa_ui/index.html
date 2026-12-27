@@ -102,11 +102,13 @@
       data-integrity="none"
     />
     <link data-trunk rel="copy-dir" href="public" />
-    <!-- Fonts are copied into public/fonts/ by build.rs (from the canonical
-             cdn/fonts/) so the existing public/ copy-dir above serves them at
-             /fonts/ on the local origin. trunk does not accept assets outside
-             the index.html directory (trunk-rs/trunk#1045), so we stage them
-             inside public/ first. See ADR-028. -->
+    <!-- Fonts are copied into public/fonts/ from the canonical cdn/fonts/
+             by the pre_build hook (Trunk.toml) before this copy-dir runs and
+             kept current by build.rs on rebuilds, so the public/ copy-dir
+             above serves them at /fonts/ on the local origin. trunk does not
+             accept assets outside the index.html directory
+             (trunk-rs/trunk#1045), so we stage them inside public/ first.
+             See ADR-028. -->
     <link
       data-trunk
       rel="rust"

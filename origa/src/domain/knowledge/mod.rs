@@ -1,4 +1,5 @@
 mod card;
+mod card_status;
 mod companion_candidates;
 mod counter;
 mod daily_history;
@@ -13,6 +14,7 @@ pub mod lesson;
 mod lesson_builder;
 mod new_cards_horizon;
 mod phrase;
+mod progress_queries;
 mod stats_tracker;
 mod stats_updater;
 #[cfg(test)]
@@ -25,6 +27,7 @@ mod word_identity_merge;
 
 use card::ImportDedupKey;
 pub use card::{Card, CardType, StudyCard};
+pub use card_status::CardStatus;
 pub use counter::{CounterBindingMemory, CounterCard};
 #[cfg(test)]
 pub(crate) use daily_history::DailyStatsUpdate;
@@ -45,6 +48,7 @@ pub use new_cards_horizon::{
     NewCardsHorizon, due_debt_count, hand_fits_due_queue, is_due_debt, new_cards_horizon,
 };
 pub use phrase::PhraseCard;
+pub use progress_queries::{StudyTotals, find_vocabulary_card_by_word};
 pub use stats_tracker::StatsTracker;
 pub(crate) use vocabulary::CreateFromTextResult;
 pub use vocabulary::{VocabularyCard, install_precompute_for_cards};

@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::corpus::{cdn_dir, corpus_absent};
-use crate::domain::{JapaneseLevel, NativeLanguage, OrigaError, User};
+use crate::domain::{DailyLoad, JapaneseLevel, NativeLanguage, OrigaError, User};
 use crate::traits::{CdnProvider, UserRepository};
 use crate::use_cases::tests::fixtures::{InMemoryUserRepository, MockCdnProvider};
 use crate::use_cases::{ImportOnboardingSetsUseCase, ImportPhase, ImportProgressEvent};
@@ -197,6 +197,7 @@ async fn parallel_fetch_runs_set_requests_concurrently() {
     let result = use_case
         .execute(
             repo.get_current_user().await.unwrap().unwrap(),
+            DailyLoad::default(),
             ids,
             JapaneseLevel::N5,
         )
@@ -240,7 +241,9 @@ async fn owner_scale_import_with_network_latency_stays_within_budget() {
         let use_case = ImportOnboardingSetsUseCase::new(&repo, &cdn);
         let user = repo.get_current_user().await.unwrap().unwrap();
         let started = Instant::now();
-        let result = use_case.execute(user, ids.clone(), JapaneseLevel::N3).await;
+        let result = use_case
+            .execute(user, DailyLoad::default(), ids.clone(), JapaneseLevel::N3)
+            .await;
         let elapsed = started.elapsed();
         let result = result.expect("import with a complete mock corpus must succeed");
         created = result.created_vocabulary + result.created_kanji;
@@ -280,7 +283,9 @@ async fn owner_scale_import_cpu_stays_within_budget() {
         let use_case = ImportOnboardingSetsUseCase::new(&repo, &cdn);
         let user = repo.get_current_user().await.unwrap().unwrap();
         let started = Instant::now();
-        let result = use_case.execute(user, ids.clone(), JapaneseLevel::N3).await;
+        let result = use_case
+            .execute(user, DailyLoad::default(), ids.clone(), JapaneseLevel::N3)
+            .await;
         let elapsed = started.elapsed();
         let result = result.expect("import with a complete mock corpus must succeed");
         created = result.created_vocabulary + result.created_kanji;
@@ -326,6 +331,7 @@ async fn import_reports_the_input_order_first_set_error() {
     let error = use_case
         .execute(
             repo.get_current_user().await.unwrap().unwrap(),
+            DailyLoad::default(),
             ids.to_vec(),
             JapaneseLevel::N5,
         )
@@ -365,6 +371,7 @@ async fn progress_events_cover_every_phase_in_order() {
     use_case
         .execute_with_progress(
             repo.get_current_user().await.unwrap().unwrap(),
+            DailyLoad::default(),
             ids,
             JapaneseLevel::N4,
             |event: ImportProgressEvent| {

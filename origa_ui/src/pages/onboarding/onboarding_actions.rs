@@ -1,4 +1,6 @@
 use crate::i18n::{Locale, locale_code};
+use crate::loaders::loaded_jlpt_content;
+use origa::domain::recalculate_jlpt_progress_if_loaded;
 use crate::repository::cdn_provider;
 use crate::ui_components::{ToastData, ToastType};
 use leptos::prelude::*;
@@ -6,11 +8,10 @@ use leptos::task::spawn_local;
 use leptos_i18n::I18nContext;
 use leptos_router::NavigateOptions;
 use origa::domain::JapaneseLevel;
-use origa::domain::recalculate_jlpt_progress_if_loaded;
 use origa::traits::UserRepository;
 use origa::use_cases::{
     CompleteOnboardingScoringUseCase, ImportOnboardingSetsUseCase, ImportProgressEvent,
-    USERNAME_MAX_CHARS,
+    SaveOnboardingLoadUseCase, SkipOnboardingUseCase, USERNAME_MAX_CHARS,
 };
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -129,19 +130,6 @@ where
             // get_current_user is a local-only read (IndexedDB); its failure
             // is a storage anomaly no toast advice can fix — log-only by
             // design. The flag reset just re-enables the button.
-            let Ok(Some(mut user)) = repo.get_current_user().await else {
-                tracing::error!("Onboarding skip: get_current_user error");
-                if disposed.is_disposed() {
-                    return;
-                }
-                is_skipping.set(false);
-                return;
-            };
-
-            user.set_daily_load(daily_load);
-            user.mark_set_as_imported(origa::domain::ONBOARDING_SKIPPED_KEY.to_string());
-            recalculate_jlpt_progress_if_loaded(&mut user);
-
             // Hard block on remote failure: completing onboarding is a sync
             // checkpoint, so the user must not proceed to /home without a
             // canonical remote record. This differs from the import path
@@ -149,7 +137,27 @@ where
             // already committed locally by the time this save runs. The
             // failure is surfaced as an error toast and the button un-sticks
             // so the user can retry with a plain re-click.
-            if let Err(e) = repo.save_sync(&user).await {
+            let skipped = SkipOnboardingUseCase::new(&repo)
+                .execute(daily_load, loaded_jlpt_content())
+                .await;
+            // A missing local user record is a storage anomaly no toast
+            // advice can fix: log only and re-enable the button.
+            // A failed read (`CurrentUserLoad`) is the same log-only
+            // anomaly as a missing record: nothing was saved, so no save
+            // toast (uwuwu#3102).
+            if matches!(
+                skipped,
+                Err(origa::domain::OrigaError::CurrentUserNotExist
+                    | origa::domain::OrigaError::CurrentUserLoad { .. })
+            ) {
+                tracing::error!("Onboarding skip: get_current_user error");
+                if disposed.is_disposed() {
+                    return;
+                }
+                is_skipping.set(false);
+                return;
+            }
+            if let Err(e) = skipped {
                 tracing::error!("Onboarding skip: save error: {:?}", e);
                 if disposed.is_disposed() {
                     return;
@@ -203,7 +211,17 @@ pub(super) fn create_on_start_import_callback(
             // get_current_user branches stay log-only: a storage anomaly has
             // no actionable advice.
             if set_ids.is_empty() {
-                let Ok(Some(mut user)) = repo.get_current_user().await else {
+                // Hard block on remote failure: this save commits the daily
+                // load picked on step 2 — proceeding without it would
+                // silently drop the user's choice.
+                let saved = SaveOnboardingLoadUseCase::new(&repo)
+                    .execute(daily_load, loaded_jlpt_content())
+                    .await;
+                if matches!(
+                    saved,
+                    Err(origa::domain::OrigaError::CurrentUserNotExist
+                        | origa::domain::OrigaError::CurrentUserLoad { .. })
+                ) {
                     tracing::error!(
                         "Onboarding empty import: get_current_user failed or no user record"
                     );
@@ -212,15 +230,8 @@ pub(super) fn create_on_start_import_callback(
                     }
                     is_importing.set(false);
                     return;
-                };
-
-                user.set_daily_load(daily_load);
-                recalculate_jlpt_progress_if_loaded(&mut user);
-
-                // Hard block on remote failure: this save commits the daily
-                // load picked on step 2 — proceeding without it would
-                // silently drop the user's choice.
-                if let Err(e) = repo.save_sync(&user).await {
+                }
+                if let Err(e) = saved {
                     tracing::error!("Onboarding empty import: save error: {:?}", e);
                     if disposed.is_disposed() {
                         return;
@@ -279,10 +290,11 @@ pub(super) fn create_on_start_import_callback(
                 return;
             }
 
-            // Recalculation runs against the domain JLPT content store
-            // (uwuwu#3104). Applied here so the single save_sync inside
-            // execute persists both it and the imported cards together.
-            user.set_daily_load(daily_load);
+            // recalculate_user_jlpt_progress depends on JLPT_CONTENT (UI-side
+            // CDN singleton), so it cannot move into origa/ yet (uwuwu#3104,
+            // item 12). Applied here so the single save_sync inside execute
+            // persists both it and the imported cards together. The daily
+            // load is written by the use case itself (uwuwu#3102).
             recalculate_jlpt_progress_if_loaded(&mut user);
 
             let use_case = ImportOnboardingSetsUseCase::new(&repo, cdn);
@@ -292,7 +304,7 @@ pub(super) fn create_on_start_import_callback(
             // (tokenization on WASM blocks cooperatively only between chunks).
             import_progress.set(None);
             let result = use_case
-                .execute_with_progress(user, set_ids, target_level, |event| {
+                .execute_with_progress(user, daily_load, set_ids, target_level, |event| {
                     import_progress.set(Some(event));
                     crate::utils::yield_to_browser()
                 })

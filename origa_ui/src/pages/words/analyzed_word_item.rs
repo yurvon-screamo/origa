@@ -1,6 +1,6 @@
 use crate::i18n::{t, td_string, use_i18n};
 use crate::pages::icons::{CHECK_CIRCLE_ICON, ICON_CLASS_KNOWN, ICON_CLASS_NEW, PLUS_CIRCLE_ICON};
-use crate::pages::words::add_words_preview_modal_state::is_addable;
+
 use crate::ui_components::{
     Checkbox, FuriganaText, MarkdownText, MarkdownVariant, Tag, TagVariant, Text, TextSize,
     Tooltip, TooltipPlacementMode, TypographyVariant,
@@ -63,7 +63,8 @@ pub fn AnalyzedWordItem(
     // юзер должен видеть разницу до добавления.
     let is_counter = analyzed_word.is_counter;
 
-    let is_disabled = !is_addable(&analyzed_word);
+    // Addability is the domain rule `AnalyzedWord::is_addable` (uwuwu#3102).
+    let is_disabled = !analyzed_word.is_addable();
     let meaning_stored = StoredValue::new(analyzed_word.meaning.clone());
     let known_kanji_stored = StoredValue::new(known_kanji);
 

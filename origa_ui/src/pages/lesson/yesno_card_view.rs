@@ -30,6 +30,9 @@ pub enum YesNoResult {
 }
 
 impl YesNoResult {
+    // Accepted decision (uwuwu#3102, item 13): this verdict only chooses
+    // what to show; the rating comes from `Rating::from_outcome` in the
+    // answer handler.
     pub fn from_answer(is_correct: bool, user_said_yes: bool, showing_result: bool) -> Self {
         if !showing_result {
             return YesNoResult::None;
