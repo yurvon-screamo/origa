@@ -1,7 +1,8 @@
 use crate::core::tauri;
 use crate::i18n::{I18nContext, Locale};
 use crate::pages::login::auth_handlers::{handle_oauth_callback, handle_oauth_callback_desktop};
-use crate::repository::{OAuthFailure, take_pkce_verifier_async};
+use crate::repository::take_pkce_verifier_async;
+use crate::repository::{OAuthFailure, oauth_failure_message};
 use crate::store::auth_store::AuthStore;
 use gloo_timers::future::TimeoutFuture;
 use leptos::prelude::*;
@@ -10,7 +11,7 @@ use leptos::wasm_bindgen::JsCast;
 use leptos::wasm_bindgen::prelude::*;
 use origa::domain::User;
 use std::sync::{Mutex, OnceLock};
-use tracing::{debug, error, trace, warn};
+use tracing::{debug, error, info, trace, warn};
 use wasm_bindgen_futures::JsFuture;
 
 const LOGIN_PATH: &str = "/login";
@@ -59,7 +60,7 @@ pub fn setup_oauth_listener(auth_store: AuthStore, i18n: I18nContext<Locale>) {
             auth_store.is_oauth_loading.set(true);
             let result = process_oauth_url(&url, &auth_store, &i18n).await;
             debug!(result = ?result, "process_oauth_url result");
-            handle_oauth_result(result, &auth_store);
+            handle_oauth_result(result, &auth_store, &i18n);
             auth_store.is_oauth_loading.set(false);
         });
     });
@@ -90,7 +91,7 @@ pub(crate) async fn process_oauth_url(
     url: &str,
     auth_store: &AuthStore,
     i18n: &I18nContext<Locale>,
-) -> Result<Option<User>, String> {
+) -> Result<Option<User>, OAuthFailure> {
     let parsed = url::Url::parse(url);
     trace!(parsed = ?parsed, "URL parse result");
 
@@ -106,16 +107,43 @@ pub(crate) async fn process_oauth_url(
             .map(Some);
     }
 
-    error!(url = %url, "URL has no 'code' param and no fragment");
-    Err(i18n
-        .get_keys_untracked()
-        .login()
-        .unsupported_callback()
-        .inner()
-        .to_string())
+    let failure = callback_failure(url);
+    // Level info, not debug: the e2e pin of the cancelled flow reads this
+    // classification line from the console of a release build, and not
+    // warn: a refusal on the provider page is not an error.
+    info!(
+        url = %url,
+        ?failure,
+        "OAuth callback URL has no 'code' param and no fragment"
+    );
+    Err(failure)
 }
 
-pub(crate) fn handle_oauth_result(result: Result<Option<User>, String>, auth_store: &AuthStore) {
+/// Classifies a callback URL that carries neither a `code` query parameter
+/// nor a fragment. The provider reports a refusal the user made on its own
+/// page as `error=access_denied`: that is a cancellation, not a failure.
+/// Anything else is an unknown failure. Pure, for native tests.
+pub(crate) fn callback_failure(url: &str) -> OAuthFailure {
+    let access_denied = url::Url::parse(url).ok().is_some_and(|parsed| {
+        parsed
+            .query_pairs()
+            .any(|(key, value)| key == "error" && value == "access_denied")
+    });
+    if access_denied {
+        OAuthFailure::Cancelled
+    } else {
+        OAuthFailure::Failed
+    }
+}
+
+/// The single render point for OAuth failures started by the deep-link
+/// listener and the native auth window. The raw error is already in
+/// `tracing`; only a locale phrase reaches `oauth_error`.
+pub(crate) fn handle_oauth_result(
+    result: Result<Option<User>, OAuthFailure>,
+    auth_store: &AuthStore,
+    i18n: &I18nContext<Locale>,
+) {
     match result {
         Ok(Some(user)) => {
             debug!(user_id = %user.id(), "OAuth success — updating user signal");
@@ -124,9 +152,15 @@ pub(crate) fn handle_oauth_result(result: Result<Option<User>, String>, auth_sto
         Ok(None) => {
             debug!("OAuth callback skipped (verifier already consumed)");
         },
-        Err(e) => {
-            error!(error = %e, "OAuth callback error");
-            auth_store.oauth_error.set(Some(e));
+        Err(failure) => {
+            if failure == OAuthFailure::Cancelled {
+                debug!("OAuth callback cancelled by user");
+            } else {
+                warn!(?failure, "OAuth callback error");
+            }
+            auth_store
+                .oauth_error
+                .set(oauth_failure_message(i18n, &failure));
         },
     }
 }
@@ -208,7 +242,7 @@ fn poll_current_deep_link(auth_store: AuthStore, i18n: I18nContext<Locale>) {
             auth_store.is_oauth_loading.set(true);
             let result = process_oauth_url(&url, &auth_store, &i18n).await;
             debug!(result = ?result, "current deep-link process result");
-            handle_oauth_result(result, &auth_store);
+            handle_oauth_result(result, &auth_store, &i18n);
             auth_store.is_oauth_loading.set(false);
         });
     });
@@ -287,7 +321,7 @@ pub fn start_resume_polling(auth_store: AuthStore, i18n: I18nContext<Locale>) {
             auth_store.is_oauth_loading.set(true);
             let result = process_oauth_url(&url, &auth_store, &i18n).await;
             debug!(result = ?result, "resume-poll process result");
-            handle_oauth_result(result, &auth_store);
+            handle_oauth_result(result, &auth_store, &i18n);
             auth_store.is_oauth_loading.set(false);
             return;
         }
@@ -362,25 +396,21 @@ async fn process_oauth_flow(
         Ok(_) => {
             debug!("OAuth flow success — navigation to /home handled by App() Effect");
         },
-        Err(e) => {
+        Err(failure) => {
             is_oauth_loading.set(false);
-            error!(?e, "OAuth flow failed");
-            auth_store.oauth_error.set(Some(match e {
-                OAuthFailure::Network => i18n
-                    .get_keys_untracked()
-                    .login()
-                    .login_retry_error()
-                    .inner()
-                    .to_string(),
-                OAuthFailure::Message(message) => message,
-            }));
+            error!(?failure, "OAuth flow failed");
+            auth_store
+                .oauth_error
+                .set(oauth_failure_message(&i18n, &failure));
         },
     }
 }
 
 #[cfg(test)]
 mod auth_callback_routing_tests {
-    use super::is_auth_callback_url;
+    use super::{callback_failure, is_auth_callback_url};
+    use crate::repository::OAuthFailure;
+    use rstest::rstest;
 
     /// The oauth listener owns `origa://auth/callback*` (ownership contract
     /// documented in `core/shortcut_links.rs`): every deep-link URL that
@@ -389,7 +419,7 @@ mod auth_callback_routing_tests {
     /// are skipped silently by the routing filter before any auth state is
     /// touched — a foreign URL must not produce an `oauth_error` or flicker
     /// `is_oauth_loading` on /login.
-    #[rstest::rstest]
+    #[rstest]
     #[case::code_param("origa://auth/callback?code=abc", true)]
     #[case::fragment("origa://auth/callback#access_token=x", true)]
     #[case::bare_callback("origa://auth/callback", true)]
@@ -400,5 +430,24 @@ mod auth_callback_routing_tests {
     #[case::case_sensitive("ORIGA://AUTH/CALLBACK?code=x", false)]
     fn routes_auth_callback_urls(#[case] url: &str, #[case] expected: bool) {
         assert_eq!(is_auth_callback_url(url), expected, "routing of {url}");
+    }
+
+    #[rstest]
+    #[case::access_denied(
+        "origa://auth/callback?error=access_denied&state=abc",
+        OAuthFailure::Cancelled
+    )]
+    #[case::access_denied_first(
+        "origa://auth/callback?state=abc&error=access_denied",
+        OAuthFailure::Cancelled
+    )]
+    #[case::bare_callback("origa://auth/callback", OAuthFailure::Failed)]
+    #[case::other_error("origa://auth/callback?error=server_error", OAuthFailure::Failed)]
+    #[case::prefix_looking(
+        "origa://auth/callback?error=access_denied_extra",
+        OAuthFailure::Failed
+    )]
+    fn classifies_callbacks_without_code(#[case] url: &str, #[case] expected: OAuthFailure) {
+        assert_eq!(callback_failure(url), expected, "url: {url}");
     }
 }

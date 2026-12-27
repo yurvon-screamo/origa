@@ -431,18 +431,17 @@
     "create_profile_error": "프로필 생성 실패: {}",
     "load_profile_error": "프로필 불러오기 실패: {}",
     "profile_not_found": "생성 후 프로필을 찾을 수 없습니다",
-    "save_session_error": "세션 저장 실패: {}",
     "email_not_in_token": "인증 토큰에서 이메일을 찾을 수 없습니다. 다시 로그인해 주세요.",
     "auth_code_not_found": "콜백 URL에서 인증 코드를 찾을 수 없습니다",
-    "token_exchange_error": "토큰 교환 오류: {}",
     "google_login": "Google로 로그인",
     "yandex_login": "Yandex로 로그인",
     "apple_login": "Apple로 로그인",
     "apple_email_missing": "Apple이 이 계정의 이메일 주소를 공유하지 않았습니다. Google, Yandex 또는 이메일로 로그인해 주세요.",
-    "oauth_session_error": "로그인 창을 열 수 없습니다: {}",
-    "unsupported_callback": "지원하지 않는 콜백 URL 형식입니다",
     "login_failed": "이메일 또는 비밀번호가 올바르지 않습니다",
-    "login_retry_error": "네트워크 문제가 발생했습니다. 연결을 확인하고 다시 시도해 주세요."
+    "login_retry_error": "네트워크 문제가 발생했습니다. 연결을 확인하고 다시 시도해 주세요.",
+    "oauth_unavailable": "이 기기에서는 이 로그인 방법을 사용할 수 없습니다. 다른 방법으로 로그인하세요.",
+    "oauth_exchange_failed": "로그인이 완료되지 않았습니다. 다시 시도하거나 다른 방법을 선택하세요.",
+    "oauth_login_failed": "로그인하지 못했습니다. 다시 시도하세요."
   },
   "words": {
     "add_words": "단어 추가",

@@ -117,11 +117,17 @@ ok "e2e cdn unknown" listener_verdict e2e cdn unknown "-"
 _node_version=$(node -p 'process.versions.node' 2>/dev/null || true)
 _node_major=$(printf '%s\n' "$_node_version" | cut -d. -f1)
 _node_minor=$(printf '%s\n' "$_node_version" | cut -d. -f2)
-if [ -n "$_node_major" ] && { [ "$_node_major" -gt 22 ] || { [ "$_node_major" -eq 22 ] && [ "$_node_minor" -ge 18 ]; }; }; then
+if [ -z "$_node_major" ] || [ "$_node_major" -lt 22 ] || { [ "$_node_major" -eq 22 ] && [ "$_node_minor" -lt 18 ]; }; then
+	printf 'SKIP harness ports: Node >=22.18 is needed to import .ts config\n'
+elif ! harness_node_ready; then
+	# Node of the right version that still cannot load the TS config: an
+	# address-space ceiling (`ulimit -v`) kills amaro's Wasm. The machine is
+	# under test here, not the guards.
+	printf 'SKIP harness ports: Node cannot load the TS config (address-space limit? run without ulimit -v)\n'
+else
+	ok "harness node ready" harness_node_ready
 	ok "harness ports resolve" harness_ports
 	eq "harness ports: three values" "3" "$(harness_ports | wc -l | tr -d ' ')"
-else
-	printf 'SKIP harness ports: Node >=22.18 is needed to import .ts config\n'
 fi
 
 # GUARD_WHY carries a reason on refusals (NFT: remedy-bearing messages)
