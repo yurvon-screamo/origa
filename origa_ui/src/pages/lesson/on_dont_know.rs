@@ -20,6 +20,8 @@ pub fn create_on_dont_know(lesson_state: RwSignal<LessonState>) -> Callback<()> 
         // source of the "stuck on the answer window" complaint.
         lesson_state.update(|state| {
             state.waiting_for_next = true;
+            // Accepted decision (uwuwu#3102): «не знаю» is the user's own
+            // rating, not a rule that derives a rating from an answer.
             state.pending_rating = Some(Rating::Again);
         });
     })
