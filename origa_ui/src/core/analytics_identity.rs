@@ -152,6 +152,11 @@ mod wasm_tests {
         assert_eq!(keys, ["locale", "jlpt", "platform"]);
         assert_eq!(props[0].1, "ru");
         assert_eq!(props[1].1, user.current_japanese_level().code());
-        assert!(props[2].1 == "web" || props[2].1 == "unknown");
+        // `platform_name()` reads the live `navigator`, which the async
+        // `device_ai` tests of the same `core::` group override across their
+        // `.await` points. No `.await` separates the two reads, so the prop
+        // is pinned to what the function returns at this very tick instead
+        // of to a fixed identifier (uwuwu#3216).
+        assert_eq!(props[2].1, platform::platform_name());
     }
 }
