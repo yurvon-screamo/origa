@@ -16,8 +16,10 @@ concurrency:
 env:
     CARGO_TERM_COLOR: always
     # Local corpus root for tests and build scripts (origa::corpus contract):
-    # the cdn-download job / artifact unpack into `<workspace>/cdn`, so every
-    # job that seeds the corpus resolves it through this override without
+    # the cdn-download job downloads into `<workspace>/cdn` and saves the
+    # cdn-data-v15-<manifest sha256> cache entry; every consumer restores that
+    # entry and unpacks the cdn-data artifact only on a cache miss (uwuwu#3200).
+    # Jobs that seed the corpus resolve it through this override without
     # moving artifact paths.
     ORIGA_CDN_DIR: ${{ github.workspace }}/cdn
     # Single source of the Linux system packages (GTK speech stack):
@@ -1074,10 +1076,18 @@ jobs:
             - name: Install dependencies
               run: uv sync --frozen --project scripts
 
-            - name: Download CDN artifact
+            - name: Restore CDN data
               # Same corpus root as the Rust suites: workflow env points
               # $ORIGA_CDN_DIR at <workspace>/cdn. The anchor test fails
-              # loudly with this path if the unpack is missing.
+              # loudly with this path if cdn/ is not seeded (uwuwu#3200).
+              id: cdn
+              uses: ./.github/actions/download-cdn
+              with:
+                  cdn-base-url: ${{ vars.ORIGA_CDN_BASE_URL }}
+                  restore-only: true
+
+            - name: Download CDN artifact (cache miss)
+              if: steps.cdn.outputs.cache_miss == 'true'
               uses: actions/download-artifact@v8
               with:
                   name: cdn-data
@@ -1310,7 +1320,20 @@ jobs:
               # --no-fail-fast per the #933 pin: uniform with both suites.
               run: cargo test -p origa --lib --no-fail-fast
 
-            - name: Download CDN artifact
+            - name: Restore CDN data
+              # Cache entry cdn-data-v15-<sha256 of the prod manifest>, same
+              # key as cdn-download (uwuwu#3200). Restore-only: the job never
+              # saves the cache nor downloads from the CDN.
+              id: cdn
+              uses: ./.github/actions/download-cdn
+              with:
+                  cdn-base-url: ${{ vars.ORIGA_CDN_BASE_URL }}
+                  restore-only: true
+
+            - name: Download CDN artifact (cache miss)
+              # First run after a CDN deploy, tag runs, an evicted entry: the
+              # corpus comes from cdn-download's artifact, as before.
+              if: steps.cdn.outputs.cache_miss == 'true'
               uses: actions/download-artifact@v8
               with:
                   name: cdn-data
@@ -1512,7 +1535,20 @@ jobs:
               with:
                   targets: wasm32-unknown-unknown
 
-            - name: Download CDN artifact
+            - name: Restore CDN data
+              # Cache entry cdn-data-v15-<sha256 of the prod manifest>, same
+              # key as cdn-download (uwuwu#3200). Restore-only: the job never
+              # saves the cache nor downloads from the CDN.
+              id: cdn
+              uses: ./.github/actions/download-cdn
+              with:
+                  cdn-base-url: ${{ vars.ORIGA_CDN_BASE_URL }}
+                  restore-only: true
+
+            - name: Download CDN artifact (cache miss)
+              # First run after a CDN deploy, tag runs, an evicted entry: the
+              # corpus comes from cdn-download's artifact, as before.
+              if: steps.cdn.outputs.cache_miss == 'true'
               uses: actions/download-artifact@v8
               with:
                   name: cdn-data
@@ -1685,7 +1721,20 @@ jobs:
               working-directory: origa_landing
               run: npm ci && npm run build:css
 
-            - name: Download CDN artifact
+            - name: Restore CDN data
+              # Cache entry cdn-data-v15-<sha256 of the prod manifest>, same
+              # key as cdn-download (uwuwu#3200). Restore-only: the job never
+              # saves the cache nor downloads from the CDN.
+              id: cdn
+              uses: ./.github/actions/download-cdn
+              with:
+                  cdn-base-url: ${{ vars.ORIGA_CDN_BASE_URL }}
+                  restore-only: true
+
+            - name: Download CDN artifact (cache miss)
+              # First run after a CDN deploy, tag runs, an evicted entry: the
+              # corpus comes from cdn-download's artifact, as before.
+              if: steps.cdn.outputs.cache_miss == 'true'
               uses: actions/download-artifact@v8
               with:
                   name: cdn-data
@@ -1778,7 +1827,20 @@ jobs:
               working-directory: origa_landing
               run: npm ci && npm run build:css
 
-            - name: Download CDN artifact
+            - name: Restore CDN data
+              # Cache entry cdn-data-v15-<sha256 of the prod manifest>, same
+              # key as cdn-download (uwuwu#3200). Restore-only: the job never
+              # saves the cache nor downloads from the CDN.
+              id: cdn
+              uses: ./.github/actions/download-cdn
+              with:
+                  cdn-base-url: ${{ vars.ORIGA_CDN_BASE_URL }}
+                  restore-only: true
+
+            - name: Download CDN artifact (cache miss)
+              # First run after a CDN deploy, tag runs, an evicted entry: the
+              # corpus comes from cdn-download's artifact, as before.
+              if: steps.cdn.outputs.cache_miss == 'true'
               uses: actions/download-artifact@v8
               with:
                   name: cdn-data
@@ -1958,7 +2020,20 @@ jobs:
             - name: Add cargo bin to PATH
               run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
-            - name: Download CDN artifact
+            - name: Restore CDN data
+              # Cache entry cdn-data-v15-<sha256 of the prod manifest>, same
+              # key as cdn-download (uwuwu#3200). Restore-only: the job never
+              # saves the cache nor downloads from the CDN.
+              id: cdn
+              uses: ./.github/actions/download-cdn
+              with:
+                  cdn-base-url: ${{ vars.ORIGA_CDN_BASE_URL }}
+                  restore-only: true
+
+            - name: Download CDN artifact (cache miss)
+              # First run after a CDN deploy, tag runs, an evicted entry: the
+              # corpus comes from cdn-download's artifact, as before.
+              if: steps.cdn.outputs.cache_miss == 'true'
               uses: actions/download-artifact@v8
               with:
                   name: cdn-data
@@ -2125,7 +2200,20 @@ jobs:
                   name: wasm-dist-analytics
                   path: origa_ui/dist/
 
-            - name: Download CDN artifact
+            - name: Restore CDN data
+              # Cache entry cdn-data-v15-<sha256 of the prod manifest>, same
+              # key as cdn-download (uwuwu#3200). Restore-only: the job never
+              # saves the cache nor downloads from the CDN.
+              id: cdn
+              uses: ./.github/actions/download-cdn
+              with:
+                  cdn-base-url: ${{ vars.ORIGA_CDN_BASE_URL }}
+                  restore-only: true
+
+            - name: Download CDN artifact (cache miss)
+              # First run after a CDN deploy, tag runs, an evicted entry: the
+              # corpus comes from cdn-download's artifact, as before.
+              if: steps.cdn.outputs.cache_miss == 'true'
               uses: actions/download-artifact@v8
               with:
                   name: cdn-data
