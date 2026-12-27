@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use crate::corpus::{cdn_dir, corpus_absent};
 use crate::domain::value_objects::Question;
 use crate::domain::{
-    Card, JapaneseLevel, NativeLanguage, OrigaError, User, VocabularyCard, WORD_ALIASES,
+    Card, DailyLoad, JapaneseLevel, NativeLanguage, OrigaError, User, VocabularyCard, WORD_ALIASES,
     WellKnownSet, scan_duplicate_cards, word_key,
 };
 use crate::traits::UserRepository;
@@ -291,7 +291,7 @@ async fn import_one_set(set: &CorpusSet) -> User {
         .expect("the seeded user must be readable")
         .expect("the seeded user must exist");
     use_case
-        .execute(user, vec![set.id.clone()], set.level)
+        .execute(user, DailyLoad::default(), vec![set.id.clone()], set.level)
         .await
         .expect("the corpus set must import");
     repo.get_current_user()

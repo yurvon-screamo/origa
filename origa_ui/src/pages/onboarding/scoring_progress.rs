@@ -114,11 +114,11 @@ pub fn ScoringProgressBar(
                             .filter(move |s| s.end < total_val)
                             .collect::<Vec<_>>()
                     }
-                    key=|s| (s.card_type.sort_order(), s.start, s.end)
+                    key=|s| (s.card_type.domain().scoring_section(), s.start, s.end)
                     children=move |s| {
                         let total_val = total.get();
                         let pct = (s.end as f64 / total_val.max(1) as f64) * 100.0;
-                        let marker_test_id = format!("scoring-progress-marker-{}", s.card_type.sort_order());
+                        let marker_test_id = format!("scoring-progress-marker-{}", s.card_type.domain().scoring_section());
                         let color_class = section_color_class(s.card_type);
                         view! {
                             <div
@@ -190,7 +190,7 @@ mod tests {
 
     #[test]
     fn compute_section_bounds_preserves_sorted_input() {
-        // Sorted by sort_order: Grammar(0) → Kanji(1) → Vocabulary(2) → Phrase(3)
+        // Sorted by the domain scoring section: Grammar(0) → Kanji(1) → Vocabulary(2) → Phrase(3)
         let card_types = vec![
             CardType::Grammar,
             CardType::Kanji,

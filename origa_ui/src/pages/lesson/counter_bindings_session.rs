@@ -214,6 +214,7 @@ pub fn CounterBindingsSession(
             },
             "1" if revealed.get_untracked() => {
                 ev.prevent_default();
+                // Explicit user rating (uwuwu#3102): know / don't know.
                 on_rate.run(Rating::Again);
             },
             "2" if revealed.get_untracked() => {

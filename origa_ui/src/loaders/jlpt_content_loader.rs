@@ -322,6 +322,12 @@ pub fn recalculate_user_jlpt_progress(user: &mut origa::domain::User) {
     }
 }
 
+/// The loaded JLPT content, `None` until the CDN payload arrived. Use cases
+/// take it as `Option<&JlptContent>`: `None` keeps the stored progress as is.
+pub fn loaded_jlpt_content() -> Option<&'static JlptContent> {
+    JLPT_CONTENT.get()
+}
+
 pub fn get_jlpt_content() -> &'static JlptContent {
     JLPT_CONTENT
         .get()

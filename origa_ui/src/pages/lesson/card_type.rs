@@ -73,21 +73,16 @@ impl CardType {
         }
     }
 
-    /// Stable ordering used by the onboarding scoring step to group cards by
-    /// type so the user evaluates grammar first, then kanji, then vocabulary,
-    /// then phrases — rather than the hash-randomized order of `HashMap`.
-    /// Lower numbers come first.
-    pub fn sort_order(&self) -> u8 {
+    /// The domain card type of this display tag. Section order and other
+    /// rules stay in the domain (`CardType::scoring_section`).
+    pub fn domain(&self) -> origa::domain::CardType {
         match self {
-            CardType::Grammar => 0,
-            CardType::Kanji => 1,
-            CardType::Vocabulary => 2,
-            CardType::Phrase => 3,
-            // Счётные суффиксы — в конце ряда: существующие порядки
-            // стабильны (issue #415). Примеры (#528 v3) — предпоследние
-            // (рядом с фразами); онбординг их не показывает (exhaustiveness).
-            CardType::Counter => 4,
-            CardType::Example => 5,
+            CardType::Vocabulary => origa::domain::CardType::Vocabulary,
+            CardType::Kanji => origa::domain::CardType::Kanji,
+            CardType::Grammar => origa::domain::CardType::Grammar,
+            CardType::Phrase => origa::domain::CardType::Phrase,
+            CardType::Counter => origa::domain::CardType::Counter,
+            CardType::Example => origa::domain::CardType::Example,
         }
     }
 }
@@ -118,14 +113,6 @@ mod tests {
         assert_eq!(CardType::Phrase.tag_variant(), TagVariant::Default);
         assert_eq!(CardType::Counter.tag_variant(), TagVariant::Default);
         assert_eq!(CardType::Example.tag_variant(), TagVariant::Default);
-    }
-
-    #[test]
-    fn sort_order_is_grammar_first_then_kanji_vocab_phrase() {
-        assert_eq!(CardType::Grammar.sort_order(), 0);
-        assert_eq!(CardType::Kanji.sort_order(), 1);
-        assert_eq!(CardType::Vocabulary.sort_order(), 2);
-        assert_eq!(CardType::Phrase.sort_order(), 3);
     }
 
     #[test]

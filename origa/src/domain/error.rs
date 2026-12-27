@@ -14,6 +14,12 @@ pub enum ErrorCategory {
 pub enum OrigaError {
     #[error("Current user does not exist")]
     CurrentUserNotExist,
+    /// The stored user record could not be read at all (storage failure).
+    /// Distinct from [`Self::CurrentUserNotExist`]: UI paths that treat a
+    /// read failure as a log-only anomaly match both variants, a failed
+    /// save is reported to the user (uwuwu#3102).
+    #[error("Current user could not be read: {reason}")]
+    CurrentUserLoad { reason: String },
     #[error("Card with id {card_id} not found")]
     CardNotFound { card_id: Ulid },
     #[error("Card with question '{question}' already exists")]
@@ -145,7 +151,8 @@ impl OrigaError {
             | Self::OcrError { .. }
             | Self::SttError { .. }
             | Self::NetworkError { .. }
-            | Self::TranslationError { .. } => ErrorCategory::Infrastructure,
+            | Self::TranslationError { .. }
+            | Self::CurrentUserLoad { .. } => ErrorCategory::Infrastructure,
 
             Self::KradfileError { .. }
             | Self::AnkiInvalidFile { .. }
@@ -191,6 +198,16 @@ mod tests {
     fn current_user_not_exist() {
         let error = OrigaError::CurrentUserNotExist;
         assert_display_contains(&error, "Current user does not exist");
+        assert_serialization_roundtrip(error);
+    }
+
+    #[test]
+    fn current_user_load() {
+        let error = OrigaError::CurrentUserLoad {
+            reason: "IndexedDB unavailable".to_string(),
+        };
+        assert_display_contains(&error, "IndexedDB unavailable");
+        assert!(error.is_infrastructure());
         assert_serialization_roundtrip(error);
     }
 
