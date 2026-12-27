@@ -144,6 +144,59 @@ mod tests {
     }
 
     #[test]
+    fn build_scoring_cards_keeps_sections_and_skips_known_cards() {
+        // The queue of the onboarding scoring step through the UI projection:
+        // sections follow the domain order, a rated card never enters.
+        origa::dictionary::counters::init_minimal_counters();
+        let counter = StudyCard::new(DomainCard::Counter(origa::domain::CounterCard::new("本")));
+        let phrase = StudyCard::new(DomainCard::Phrase(origa::domain::PhraseCard::new(
+            Ulid::new(),
+        )));
+        let phrase_card_id = *phrase.card_id();
+        let mut user = origa::domain::User::new(
+            "tester@origa.local".to_string(),
+            NativeLanguage::English,
+            None,
+        );
+        let known_vocab = user
+            .create_card(
+                serde_json::from_str::<DomainCard>(
+                    r#"{"Vocabulary":{"word":{"text":"あ"},"reverse_side":null,"pos":null}}"#,
+                )
+                .expect("vocab card"),
+            )
+            .expect("card created")
+            .clone();
+        user.rate_card(
+            *known_vocab.card_id(),
+            origa::domain::Rating::Good,
+            origa::domain::RateMode::StandardLesson,
+            origa::domain::RatingContext::Explicit,
+        )
+        .expect("card rated");
+        let known = user
+            .knowledge_set()
+            .get_card(*known_vocab.card_id())
+            .expect("rated card");
+        assert!(!known.memory().is_new(), "fixture must be rated");
+        let mut study_cards = std::collections::HashMap::new();
+        for study_card in [phrase, counter, known.clone()] {
+            study_cards.insert(*study_card.card_id(), study_card);
+        }
+
+        let cards = build_scoring_cards(&study_cards, &NativeLanguage::English, Locale::en);
+
+        // Inserted phrase first: the counter section still comes after it.
+        let types: Vec<CardType> = cards.iter().map(|c| c.card_type).collect();
+        assert_eq!(types, vec![CardType::Phrase, CardType::Counter]);
+        assert_eq!(cards[0].card_id, phrase_card_id);
+        assert!(
+            cards.iter().all(|c| c.card_id != *known.card_id()),
+            "a rated card stays out of the scoring queue"
+        );
+    }
+
+    #[test]
     fn japanese_level_ordering_n5_lowest() {
         // Sanity-check the JapaneseLevel ordering assumed by import code paths
         // that derive target_level — keeps the test module self-documenting.

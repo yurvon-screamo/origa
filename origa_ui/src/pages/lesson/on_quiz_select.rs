@@ -109,6 +109,24 @@ mod tests {
         assert_eq!(state.pending_rating, Some(Rating::Good));
     }
 
+    #[test]
+    fn quiz_select_wrong_option_rates_again() {
+        let state = Owner::new().with(|| {
+            provide_context(StoredValue::<()>::new(()));
+            let card = quiz_lesson_card(phrase_card(), 0);
+            let (lesson_state, _) = setup_state(card);
+            let on_quiz_select = create_on_quiz_select(lesson_state);
+
+            on_quiz_select.run(1);
+            lesson_state.get()
+        });
+
+        assert!(state.showing_answer);
+        assert_eq!(state.selected_quiz_option, Some(1));
+        assert!(state.waiting_for_next);
+        assert_eq!(state.pending_rating, Some(Rating::Again));
+    }
+
     // Non-phrase branch was previously gated by a 1500ms spawn_local timer;
     // pure-manual advance (ADR-051) unified it with the phrase branch. Both
     // branches now set `waiting_for_next` synchronously; only the synchronous
