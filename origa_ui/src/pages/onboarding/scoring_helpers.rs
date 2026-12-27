@@ -119,30 +119,28 @@ mod tests {
 
     #[test]
     fn build_scoring_cards_follows_the_domain_queue() {
-        // The projection keeps the domain order (grammar → kanji → words)
-        // and reads each card by the id the queue returned.
+        // The projection keeps the domain order (words by question text)
+        // and reads each card by the id the queue returned. Section order
+        // (grammar → kanji → words → phrases) is pinned in origa.
         let question = |text: &str| {
-            origa::domain::Card::Vocabulary(
-                origa::domain::VocabularyCard::from_known_word(text, &NativeLanguage::English)
-                    .expect("vocab card"),
-            )
+            let card: origa::domain::Card = serde_json::from_str(&format!(
+                r#"{{"Vocabulary":{{"word":{{"text":"{text}"}},"reverse_side":null,"pos":null}}}}"#
+            ))
+            .expect("vocab card");
+            card
         };
-        let kanji = origa::domain::Card::Kanji(
-            origa::domain::KanjiCard::new("本".to_string()).expect("kanji card"),
-        );
         let mut study_cards = std::collections::HashMap::new();
-        for card in [kanji, question("犬"), question("猫")] {
+        for card in [question("ん"), question("あ"), question("か")] {
             let sc = StudyCard::new(card);
             study_cards.insert(*sc.card_id(), sc);
         }
         let cards = build_scoring_cards(&study_cards, &NativeLanguage::English, Locale::en);
-        let types: Vec<CardType> = cards.iter().map(|c| c.card_type).collect();
-        assert_eq!(
-            types,
-            vec![CardType::Kanji, CardType::Vocabulary, CardType::Vocabulary]
-        );
-        assert_eq!(cards[1].question, "犬");
-        assert_eq!(cards[2].question, "猫");
+        let questions: Vec<&str> = cards.iter().map(|c| c.question.as_str()).collect();
+        assert_eq!(questions, vec!["あ", "か", "ん"]);
+        assert!(cards.iter().all(|c| c.card_type == CardType::Vocabulary));
+        for card in &cards {
+            assert!(study_cards.contains_key(&card.card_id));
+        }
     }
 
     #[test]
