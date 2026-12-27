@@ -11,7 +11,7 @@ use leptos::wasm_bindgen::JsCast;
 use leptos::wasm_bindgen::prelude::*;
 use origa::domain::User;
 use std::sync::{Mutex, OnceLock};
-use tracing::{debug, error, trace, warn};
+use tracing::{debug, error, info, trace, warn};
 use wasm_bindgen_futures::JsFuture;
 
 const LOGIN_PATH: &str = "/login";
@@ -108,15 +108,14 @@ pub(crate) async fn process_oauth_url(
     }
 
     let failure = callback_failure(url);
-    if failure == OAuthFailure::Cancelled {
-        debug!(
-            url = %url,
-            ?failure,
-            "OAuth callback refused by the user on the provider page"
-        );
-    } else {
-        warn!(url = %url, ?failure, "OAuth callback URL has no 'code' param and no fragment");
-    }
+    // Level info, not debug: the e2e pin of the cancelled flow reads this
+    // classification line from the console of a release build, and not
+    // warn: a refusal on the provider page is not an error.
+    info!(
+        url = %url,
+        ?failure,
+        "OAuth callback URL has no 'code' param and no fragment"
+    );
     Err(failure)
 }
 

@@ -55,7 +55,9 @@ async function bootMockedTauriApp(
   opts: { currentDeepLink?: string; locale?: string; platform?: string } = {},
 ): Promise<void> {
   const context = await browser.newContext(
-    opts.locale ? { baseURL: getAppBaseUrl(), locale: opts.locale } : { baseURL: getAppBaseUrl() },
+    opts.locale
+      ? { baseURL: getAppBaseUrl(), locale: opts.locale }
+      : { baseURL: getAppBaseUrl() },
   );
   // Register for teardown before anything can fail: if boot dies below
   // (e.g. the settle marker times out), the After hook still closes the
@@ -147,14 +149,23 @@ When("пользователь нажимает кнопку Apple", async ({ oa
 });
 
 /** The plugin rejects with `reason`: the sheet refused or was dismissed. */
-When("окно входа Apple отвечает ошибкой {string}", async ({ oauthTauriSession }, reason: string) => {
-  await rejectDeferredInvoke(pageOf(oauthTauriSession), APPLE_SIGN_IN_INVOKE, reason);
-});
+When(
+  "окно входа Apple отвечает ошибкой {string}",
+  async ({ oauthTauriSession }, reason: string) => {
+    await rejectDeferredInvoke(
+      pageOf(oauthTauriSession),
+      APPLE_SIGN_IN_INVOKE,
+      reason,
+    );
+  },
+);
 
 /** The flow is over: the login overlay (its spinner is the marker the
  * `LoadingOverlay` of app.rs carries) is gone from the screen. */
 Then("экран входа снова доступен", async ({ oauthTauriSession }) => {
-  await expect(pageOf(oauthTauriSession).getByTestId("loading-spinner")).toHaveCount(0, {
+  await expect(
+    pageOf(oauthTauriSession).getByTestId("loading-spinner"),
+  ).toHaveCount(0, {
     timeout: 15_000,
   });
 });
@@ -207,24 +218,32 @@ Then(
 /** uwuwu#3181 OE-3181-2: once the flow has settled (a preceding step
  * waited for its end signal), the login screen carries no OAuth alert. */
 Then("блок ошибки входа не показан", async ({ oauthTauriSession }) => {
-  await expect(pageOf(oauthTauriSession).getByTestId("oauth-error")).toHaveCount(0);
+  await expect(
+    pageOf(oauthTauriSession).getByTestId("oauth-error"),
+  ).toHaveCount(0);
 });
 
 /** uwuwu#3181 OE-3181-2: the provider's `access_denied` is a cancellation:
  * the listener classifies it as `Cancelled` (tracing-wasm line), so
  * `oauth_failure_message` returns `None` and no alert is rendered. */
-Then("отказ входа распознан как отмена пользователя", async ({ oauthConsoleLogs }) => {
-  // The classification line is written by the listener right before it
-  // clears the alert: it is the end signal of the cancelled flow.
-  await expect
-    .poll(
-      () => oauthConsoleLogs.some((text) => text.includes("failure=Cancelled")),
-      { timeout: 5_000 },
-    )
-    .toBe(true);
-  const failures = oauthConsoleLogs.filter((text) => text.includes("failure="));
-  expect(failures, "one callback, one classification line").toHaveLength(1);
-});
+Then(
+  "отказ входа распознан как отмена пользователя",
+  async ({ oauthConsoleLogs }) => {
+    // The classification line is written by the listener right before it
+    // clears the alert: it is the end signal of the cancelled flow.
+    await expect
+      .poll(
+        () =>
+          oauthConsoleLogs.some((text) => text.includes("failure=Cancelled")),
+        { timeout: 5_000 },
+      )
+      .toBe(true);
+    const failures = oauthConsoleLogs.filter((text) =>
+      text.includes("failure="),
+    );
+    expect(failures, "one callback, one classification line").toHaveLength(1);
+  },
+);
 
 When(
   "приходит deep-link {string}",

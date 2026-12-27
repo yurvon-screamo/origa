@@ -40,7 +40,9 @@ export interface TauriMockWindow {
  * pending until `rejectDeferredInvoke` settles it with a rejection string,
  * the way the aswebauth plugin rejects (a plain string, not an Error).
  */
-export const DEFERRED_INVOKES = ["plugin:aswebauth|sign_in_with_apple"] as const;
+export const DEFERRED_INVOKES = [
+  "plugin:aswebauth|sign_in_with_apple",
+] as const;
 
 /** The complete invoke surface this mock stands in for. */
 export const KNOWN_INVOKES = [
@@ -77,7 +79,13 @@ export async function installTauriMock(
   options: TauriMockOptions = {},
 ): Promise<void> {
   await context.addInitScript(
-    ({ currentDeepLink, pkceVerifier, knownInvokes, deferredInvokes, platform }) => {
+    ({
+      currentDeepLink,
+      pkceVerifier,
+      knownInvokes,
+      deferredInvokes,
+      platform,
+    }) => {
       const mock = {
         currentDeepLink,
         store: new Map<string, string>(),
@@ -85,10 +93,7 @@ export async function installTauriMock(
         openedUrls: [] as string[],
         unknownInvokes: [] as string[],
         invokeLog: [] as string[],
-        deferredRejectors: new Map<
-          string,
-          Array<(reason: string) => void>
-        >(),
+        deferredRejectors: new Map<string, Array<(reason: string) => void>>(),
       };
       if (platform !== undefined) {
         Object.defineProperty(navigator, "platform", {
