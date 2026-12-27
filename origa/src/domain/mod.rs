@@ -10,10 +10,13 @@ pub mod insights;
 mod japanese;
 mod jft_cando;
 mod jlpt_content;
+pub(crate) mod jlpt_content_index;
+mod jlpt_content_store;
 mod jlpt_progress;
 mod knowledge;
 pub mod local_day;
 mod memory;
+mod onboarding_level;
 mod score_content;
 mod serde_utils;
 mod srs;
@@ -49,6 +52,10 @@ pub use jft_cando::{
     BandCoverage, CandoEntry, JftBand, JftCandoCatalog, JftCandoLevel, JftCoverage,
 };
 pub use jlpt_content::{JlptContent, JlptContentError};
+pub use jlpt_content_store::{
+    jlpt_content_or_default, loaded_jlpt_content, recalculate_jlpt_progress,
+    recalculate_jlpt_progress_if_loaded, set_jlpt_content,
+};
 pub use jlpt_progress::{
     CategoryCounts, CategoryProgress, JlptProgress, LevelProgressDetail, ProgressUpdate,
 };
@@ -68,6 +75,9 @@ pub(crate) use knowledge::{
     CreateFromTextResult, MAX_COMPANION_WORDS, distribute_new_cards, jlpt_sort_key,
 };
 pub use knowledge::{due_debt_count, hand_fits_due_queue, is_due_debt, new_cards_horizon};
+pub use onboarding_level::{
+    cumulative_jlpt_levels, jlpt_set_id, jlpt_set_level, onboarding_target_level,
+};
 pub use stats::{RatingRatio, TodayOverview, compute_rating_ratio, compute_today_overview};
 
 /// Re-exported so the UI can stay layering-clean: presentation code reaches

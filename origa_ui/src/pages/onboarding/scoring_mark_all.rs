@@ -1,7 +1,7 @@
-use crate::loaders::recalculate_user_jlpt_progress;
 use crate::repository::HybridUserRepository;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
+use origa::domain::recalculate_jlpt_progress_if_loaded;
 use origa::traits::UserRepository;
 use ulid::Ulid;
 
@@ -92,7 +92,7 @@ pub(super) fn spawn_mark_all_effect(state: MarkAllState) {
                 return;
             }
 
-            recalculate_user_jlpt_progress(&mut user);
+            recalculate_jlpt_progress_if_loaded(&mut user);
             if repo.save(&user).await.is_ok() {
                 known_count.update(|c| *c += success_count);
                 scoring_completed.set(true);

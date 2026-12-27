@@ -1,7 +1,10 @@
 use std::collections::{HashMap, HashSet};
 
 use origa::domain::WellKnownSetMeta;
-use origa::domain::{DailyLoad, JapaneseLevel};
+use origa::domain::{
+    DailyLoad, JapaneseLevel, cumulative_jlpt_levels, jlpt_set_id, jlpt_set_level,
+    onboarding_target_level,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OnboardingStep {
@@ -165,36 +168,22 @@ impl OnboardingState {
         }
     }
 
-    fn is_jlpt_set_id(id: &str) -> bool {
-        id.starts_with("jlpt_n")
-    }
-
     pub fn clear_previous_jlpt_selections(&mut self) {
-        self.sets_to_import.retain(|s| !Self::is_jlpt_set_id(&s.id));
+        self.sets_to_import
+            .retain(|s| jlpt_set_level(&s.id).is_none());
     }
 
     pub fn set_jlpt_level(&mut self, level: Option<JapaneseLevel>) {
         self.selected_level = level;
         self.clear_previous_jlpt_selections();
 
-        let levels_order = [
-            JapaneseLevel::N5,
-            JapaneseLevel::N4,
-            JapaneseLevel::N3,
-            JapaneseLevel::N2,
-            JapaneseLevel::N1,
-        ];
-
-        if let Some(selected) = level {
-            for &lvl in &levels_order {
-                let set_id = format!("jlpt_{}", level_to_lowercase(lvl));
-                if let Some(jlpt_set) = self.available_sets.iter().find(|s| s.id == set_id) {
-                    self.sets_to_import.push(jlpt_set.clone());
-                }
-
-                if lvl == selected {
-                    break;
-                }
+        let Some(selected) = level else {
+            return;
+        };
+        for lvl in cumulative_jlpt_levels(selected) {
+            let set_id = jlpt_set_id(lvl);
+            if let Some(jlpt_set) = self.available_sets.iter().find(|s| s.id == set_id) {
+                self.sets_to_import.push(jlpt_set.clone());
             }
         }
     }
@@ -203,29 +192,13 @@ impl OnboardingState {
     /// level explicitly picked in `JlptStep`; otherwise falls back to the
     /// highest level among the selected sets so that, for example, choosing
     /// only Minna N4 still imports N4 grammar/kanji without a JLPT selection.
-    ///
-    /// NOTE: until `selected_level` is persisted into `user.jlpt_progress`
-    /// (separate bug, out of scope), the fallback branch is always reached on
-    /// a fresh app start. The branch is still exercised when the user has not
-    /// picked a JLPT level in the current onboarding session.
+    /// The rule lives in the domain (`onboarding_target_level`,
+    /// uwuwu#3104, UC-3104-5).
     pub fn target_level(&self) -> JapaneseLevel {
-        self.selected_level.unwrap_or_else(|| {
-            self.sets_to_import
-                .iter()
-                .map(|s| s.level)
-                .max()
-                .unwrap_or(JapaneseLevel::N5)
-        })
-    }
-}
-
-fn level_to_lowercase(level: JapaneseLevel) -> &'static str {
-    match level {
-        JapaneseLevel::N5 => "n5",
-        JapaneseLevel::N4 => "n4",
-        JapaneseLevel::N3 => "n3",
-        JapaneseLevel::N2 => "n2",
-        JapaneseLevel::N1 => "n1",
+        onboarding_target_level(
+            self.selected_level,
+            self.sets_to_import.iter().map(|s| s.level),
+        )
     }
 }
 

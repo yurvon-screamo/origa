@@ -1,5 +1,4 @@
 use crate::i18n::{Locale, locale_code};
-use crate::loaders::recalculate_user_jlpt_progress;
 use crate::repository::cdn_provider;
 use crate::ui_components::{ToastData, ToastType};
 use leptos::prelude::*;
@@ -7,6 +6,7 @@ use leptos::task::spawn_local;
 use leptos_i18n::I18nContext;
 use leptos_router::NavigateOptions;
 use origa::domain::JapaneseLevel;
+use origa::domain::recalculate_jlpt_progress_if_loaded;
 use origa::traits::UserRepository;
 use origa::use_cases::{
     CompleteOnboardingScoringUseCase, ImportOnboardingSetsUseCase, ImportProgressEvent,
@@ -140,7 +140,7 @@ where
 
             user.set_daily_load(daily_load);
             user.mark_set_as_imported(origa::domain::ONBOARDING_SKIPPED_KEY.to_string());
-            recalculate_user_jlpt_progress(&mut user);
+            recalculate_jlpt_progress_if_loaded(&mut user);
 
             // Hard block on remote failure: completing onboarding is a sync
             // checkpoint, so the user must not proceed to /home without a
@@ -215,7 +215,7 @@ pub(super) fn create_on_start_import_callback(
                 };
 
                 user.set_daily_load(daily_load);
-                recalculate_user_jlpt_progress(&mut user);
+                recalculate_jlpt_progress_if_loaded(&mut user);
 
                 // Hard block on remote failure: this save commits the daily
                 // load picked on step 2 — proceeding without it would
@@ -279,12 +279,11 @@ pub(super) fn create_on_start_import_callback(
                 return;
             }
 
-            // recalculate_user_jlpt_progress depends on JLPT_CONTENT (UI-side
-            // CDN singleton), so it cannot move into origa/. Applied here so
-            // the single save_sync inside execute persists both it and the
-            // imported cards together.
+            // Recalculation runs against the domain JLPT content store
+            // (uwuwu#3104). Applied here so the single save_sync inside
+            // execute persists both it and the imported cards together.
             user.set_daily_load(daily_load);
-            recalculate_user_jlpt_progress(&mut user);
+            recalculate_jlpt_progress_if_loaded(&mut user);
 
             let use_case = ImportOnboardingSetsUseCase::new(&repo, cdn);
             // The hook doubles as the cooperative yield: every progress tick
