@@ -55,6 +55,8 @@ thread_local! {
     static PENDING: RefCell<Vec<js_sys::Function>> = const { RefCell::new(Vec::new()) };
     static LATE_STREAM_STOPS: Cell<u32> = const { Cell::new(0) };
     static DELIVERED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    /// Recognizer calls the scripted plugin has seen.
+    static CALLS: Cell<u32> = const { Cell::new(0) };
 }
 
 fn delivered() -> Vec<String> {
@@ -71,6 +73,13 @@ fn script_plugin(replies: &[Reply]) -> TauriMock {
             .ends_with("get_capabilities")
         {
             return all_available_caps();
+        }
+        if !command
+            .as_string()
+            .unwrap_or_default()
+            .ends_with("get_capabilities")
+        {
+            CALLS.with(|count| count.set(count.get() + 1));
         }
         let reply = REPLIES
             .with(|slot| slot.borrow_mut().pop_front())
@@ -98,6 +107,14 @@ fn script_plugin(replies: &[Reply]) -> TauriMock {
 }
 
 /// Lets the hanging recognizer call of the session finish with `text`.
+fn reset_calls() {
+    CALLS.with(|count| count.set(0));
+}
+
+fn calls() -> u32 {
+    CALLS.with(Cell::get)
+}
+
 fn resolve_pending(text: &str) {
     let resolve = PENDING
         .with(|slot| slot.borrow_mut().pop())
@@ -218,6 +235,7 @@ struct Strings {
     starting: String,
     unavailable: String,
     permission: String,
+    recording_secs: String,
     start_failed: String,
     start_timeout: String,
 }
@@ -233,6 +251,7 @@ fn mount_stage(timing: RecordTiming) -> Stage {
         *strings_out.borrow_mut() = Some(Strings {
             finishing: keys.words().audio().record_finishing().inner().to_string(),
             starting: keys.words().audio().record_starting().inner().to_string(),
+            recording_secs: keys.words().audio().recording_secs().inner().to_string(),
             unavailable: keys.words().audio().live_unavailable().inner().to_string(),
             permission: keys
                 .words()
@@ -523,4 +542,79 @@ async fn whisper_start_timeout_releases_the_late_stream() {
         "no capture starts late"
     );
     assert_no_task_panic("whisper timeout");
+}
+
+/// The timer runs on the native path too: the status line must not sit
+/// at zero for the whole lesson.
+#[wasm_bindgen_test]
+async fn native_session_runs_the_timer() {
+    assert!(arm_task_panic_detector().await, "panic detector armed");
+    let _serial = device_ai::test_serial_lock().lock().await;
+    let (_mock, _ua) = plugin_platform(&[Reply::Pending]).await;
+    let stage = mount_stage(FAST);
+    tick().await;
+
+    stage.click("words-record-btn");
+    // Two ticks of the one-second timer.
+    let two = stage.strings.recording_secs.replacen("{}", "2", 1);
+    stage
+        .wait_until(move |s| s.text_content().contains(&two))
+        .await;
+    assert!(
+        stage.find("words-record-stop-btn").is_some(),
+        "still recording"
+    );
+    assert_no_task_panic("native timer");
+}
+
+/// «Stop» pressed during the retry pause does not launch another
+/// uninterruptible recognizer call.
+#[wasm_bindgen_test]
+async fn stop_during_the_retry_pause_launches_no_new_call() {
+    assert!(arm_task_panic_detector().await, "panic detector armed");
+    let _serial = device_ai::test_serial_lock().lock().await;
+    let (_mock, _ua) = plugin_platform(&[Reply::Reject("SPEECH_RECOGNITION_FAILED", "boom")]).await;
+    reset_calls();
+    let mut timing = FAST;
+    timing.retry_base_ms = 400;
+    let stage = mount_stage(timing);
+    tick().await;
+
+    stage.click("words-record-btn");
+    // The first call refused; the session is in its retry pause.
+    stage
+        .wait_until(|s| s.find("words-record-stop-btn").is_some() && calls() == 1)
+        .await;
+    stage.click("words-record-stop-btn");
+    gloo_timers::future::TimeoutFuture::new(1_000).await;
+
+    assert_eq!(calls(), 1, "no second call after stop in the pause");
+    assert!(stage.find("words-record-btn").is_some(), "back to idle");
+    assert!(
+        stage.alert_title().as_deref() != Some(stage.strings.unavailable.as_str()),
+        "stop is not a failure"
+    );
+    assert_no_task_panic("stop in the retry pause");
+}
+
+/// The reason under the heading carries no plugin code.
+#[wasm_bindgen_test]
+async fn failure_reason_is_shown_without_the_code_prefix() {
+    assert!(arm_task_panic_detector().await, "panic detector armed");
+    let _serial = device_ai::test_serial_lock().lock().await;
+    let (_mock, _ua) =
+        plugin_platform(&[Reply::Reject("PERMISSION_REQUIRED", "record audio")]).await;
+    let stage = mount_stage(FAST);
+    tick().await;
+
+    stage.click("words-record-btn");
+    stage
+        .wait_until(|s| s.alert_title().as_deref() == Some(stage.strings.permission.as_str()))
+        .await;
+    assert_eq!(
+        stage.alert_message().as_deref(),
+        Some("record audio"),
+        "the code stays in the journal, not on the screen"
+    );
+    assert_no_task_panic("visible reason");
 }

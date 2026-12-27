@@ -16,12 +16,17 @@ mod native_file_button;
 mod ocr_device_ai;
 mod ocr_file_utils;
 mod ocr_processing;
-// Record panel: browser-only, mic capture through the WebAudio graph.
+// Record panel of the audio tab and its browser-only capture and
+// transcription halves.
+#[cfg(target_arch = "wasm32")]
+mod record_capture;
 #[cfg(target_arch = "wasm32")]
 mod record_panel;
 #[cfg(all(target_arch = "wasm32", test))]
 mod record_panel_wasm_tests;
 mod record_session;
+#[cfg(target_arch = "wasm32")]
+mod record_transcribe;
 mod transcript;
 mod transcript_view;
 pub(crate) mod vocabulary_card_item;

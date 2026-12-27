@@ -3,76 +3,19 @@
 // The backend is chosen at the press. With a native recognizer the session
 // is a loop of one-shot `speech_recognize` calls (the plugin has no stop
 // command, see `record_session.rs`). Without one the session is the
-// long-form microphone capture (AU-3): WebAudio records mono PCM at a
-// 16 kHz AudioContext (the browser resamples the mic input), 30-second
-// chunks are encoded to WAV while recording, so memory grows ~1 MB per
-// chunk, and Whisper transcribes them. MediaRecorder is deliberately not
-// used — its webm/opus output has no decoder in the stack. Browser-only
-// module (mic capture through the WebAudio graph).
-//
-// Capture state lives in thread_locals (the pattern of the cached Whisper
-// model): the UI callbacks are Send-gated, and Rc handles are not.
+// long-form microphone capture of `record_capture.rs`, transcribed by
+// Whisper through `record_transcribe.rs`. Browser-only module.
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use std::cell::RefCell;
 use tracing::info;
-use wasm_bindgen::JsCast;
-use wasm_bindgen_futures::JsFuture;
 
 use super::asr_provider::{self, LiveOutcome};
-use super::audio_chunks::{WavChunk, encode_wav_s16_mono};
-use super::audio_transcribe::{
-    AudioState, TranscribeContext, run_chunk_loop, transcribe_wav_bytes,
-};
+use super::audio_transcribe::{AudioState, TranscribeContext};
+use super::record_capture::{StartFailure, start_capture, stop_recording};
 use super::record_session::{Backend, RecordTiming, Segment, SessionState, StartError, Step};
+use super::record_transcribe::transcribe_recorded;
 use crate::i18n::{t, use_i18n};
 use crate::ui_components::{Button, ButtonVariant, Text, TextSize, TypographyVariant};
-
-const CHUNK_SECONDS: f64 = 30.0;
-const TARGET_RATE: u32 = 16_000;
-
-thread_local! {
-    static ACTIVE_CAPTURE: RefCell<Option<ActiveCapture>> = const { RefCell::new(None) };
-    static CAPTURE_BUFFERS: RefCell<Option<CaptureBuffers>> = const { RefCell::new(None) };
-}
-
-#[derive(Default)]
-struct CaptureBuffers {
-    pcm: Vec<f32>,
-    chunks: Vec<Vec<u8>>,
-}
-
-/// Stops the mic and disconnects the graph when dropped. Owns the audio
-/// callback closure, so dropping it also unregisters the listener.
-struct ActiveCapture {
-    stream: web_sys::MediaStream,
-    context: web_sys::AudioContext,
-    source: web_sys::MediaStreamAudioSourceNode,
-    processor: web_sys::ScriptProcessorNode,
-    listener: Option<wasm_bindgen::closure::Closure<dyn FnMut(web_sys::AudioProcessingEvent)>>,
-}
-
-impl Drop for ActiveCapture {
-    fn drop(&mut self) {
-        self.processor.set_onaudioprocess(None);
-        self.listener = None;
-        let _ = self.source.disconnect();
-        let _ = self.processor.disconnect();
-        let _ = self.context.close();
-        stop_stream_tracks(&self.stream);
-    }
-}
-
-/// Releases the OS-level capture (enabled=false only mutes — the mic
-/// indicator would stay on).
-fn stop_stream_tracks(stream: &web_sys::MediaStream) {
-    let tracks = stream.get_audio_tracks();
-    for index in 0..tracks.length() {
-        if let Ok(track) = tracks.get(index).dyn_into::<web_sys::MediaStreamTrack>() {
-            track.stop();
-        }
-    }
-}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Phase {
@@ -85,11 +28,6 @@ enum Phase {
     Finishing,
 }
 
-enum StartFailure {
-    Timeout,
-    Other(String),
-}
-
 /// One started session: its signals and the handles it reports through.
 /// `run` is the generation the session was started in; a newer start or a
 /// disposed tab makes every later step of this one a no-op.
@@ -97,6 +35,8 @@ struct Session {
     run: u64,
     generation: RwSignal<u64>,
     phase: RwSignal<Phase>,
+    /// Seconds of the recording status line.
+    secs: RwSignal<u32>,
     live_text: RwSignal<String>,
     stop_requested: RwSignal<bool>,
     disposed: Callback<(), bool>,
@@ -111,8 +51,9 @@ struct Session {
 
 impl Session {
     /// Read after every `await` of the session, before any signal read.
+    /// A disposed owner reads as not alive instead of panicking.
     fn alive(&self) -> bool {
-        !self.disposed.run(()) && self.generation.get_untracked() == self.run
+        !self.disposed.run(()) && self.generation.try_get_untracked() == Some(self.run)
     }
 }
 
@@ -158,6 +99,7 @@ pub fn RecordPanel(
             run,
             generation,
             phase,
+            secs,
             live_text,
             stop_requested,
             disposed,
@@ -180,7 +122,7 @@ pub fn RecordPanel(
             }
             match Backend::choose(native) {
                 Backend::Native => run_native_session(session).await,
-                Backend::Whisper => start_whisper(session, secs).await,
+                Backend::Whisper => start_whisper(session).await,
             }
         });
     });
@@ -190,7 +132,6 @@ pub fn RecordPanel(
             return;
         }
         stop_requested.set(true);
-        phase.set(Phase::Finishing);
         if backend.get_untracked() == Some(Backend::Whisper) {
             // Whisper chunks are in memory already: transcribe them now.
             phase.set(Phase::Idle);
@@ -203,6 +144,9 @@ pub fn RecordPanel(
                 on_text_extracted,
                 on_error,
             );
+        } else {
+            // The running native call is not interruptible: wait for it.
+            phase.set(Phase::Finishing);
         }
     });
 
@@ -275,6 +219,7 @@ pub fn RecordPanel(
 /// refusal or three failures in a row. The text reaches the receiver once.
 async fn run_native_session(session: Session) {
     session.phase.set(Phase::Recording);
+    tick_seconds(session.phase, session.secs, session.disposed);
     let mut state = SessionState::default();
     loop {
         let outcome = asr_provider::recognize_live_via_device_ai().await;
@@ -292,6 +237,11 @@ async fn run_native_session(session: Session) {
                 )
                 .await;
                 if !session.alive() {
+                    return;
+                }
+                // Stop pressed during the pause: no new uninterruptible call.
+                if session.stop_requested.get_untracked() {
+                    deliver(&session, state.text());
                     return;
                 }
             },
@@ -384,16 +334,17 @@ fn fail(session: &Session, error: StartError) {
 }
 
 /// Opens the microphone and starts the Whisper capture.
-async fn start_whisper(session: Session, secs: RwSignal<u32>) {
+async fn start_whisper(session: Session) {
     info!("Record start: Whisper session, opening the microphone");
-    match open_capture(session.timing.start_timeout_ms).await {
-        Ok(active) => {
+    match start_capture(session.timing.start_timeout_ms).await {
+        Ok(()) => {
             if !session.alive() {
+                // The tab is gone: the open microphone must not outlive it.
+                stop_recording();
                 return;
             }
-            install_capture(active);
             session.phase.set(Phase::Recording);
-            tick_seconds(session.phase, secs, session.disposed);
+            tick_seconds(session.phase, session.secs, session.disposed);
         },
         Err(error) => {
             if !session.alive() {
@@ -429,237 +380,12 @@ fn tick_seconds(phase: RwSignal<Phase>, secs: RwSignal<u32>, disposed: Callback<
     spawn_local(async move {
         loop {
             gloo_timers::future::TimeoutFuture::new(1_000).await;
-            if disposed.run(()) || phase.get_untracked() != Phase::Recording {
+            if disposed.run(()) || phase.try_get_untracked() != Some(Phase::Recording) {
                 return;
             }
-            secs.update(|value| *value += 1);
-        }
-    });
-}
-
-/// Stops the capture and returns the recorded WAV chunks.
-fn stop_recording() -> Vec<Vec<u8>> {
-    ACTIVE_CAPTURE.with(|slot| *slot.borrow_mut() = None); // Drop = mic off
-    CAPTURE_BUFFERS.with(|slot| {
-        let Some(buffers) = &mut *slot.borrow_mut() else {
-            return Vec::new();
-        };
-        let tail = std::mem::take(&mut buffers.pcm);
-        let mut chunks = std::mem::take(&mut buffers.chunks);
-        if !tail.is_empty() {
-            chunks.push(encode_wav_s16_mono(&tail, TARGET_RATE));
-        }
-        chunks
-    })
-}
-
-fn install_capture(active: ActiveCapture) {
-    ACTIVE_CAPTURE.with(|slot| *slot.borrow_mut() = Some(active));
-    CAPTURE_BUFFERS.with(|slot| *slot.borrow_mut() = Some(CaptureBuffers::default()));
-}
-
-/// Opens the microphone. The permission prompt is the user's time, so the
-/// request is bounded by `timeout_ms`: a stream that arrives after the bound
-/// is released at once, or the mic indicator would stay on with no owner.
-/// Every step is logged: a start that hangs must never be a silent button.
-async fn open_capture(timeout_ms: u32) -> Result<ActiveCapture, StartFailure> {
-    let window = web_sys::window().ok_or_else(|| StartFailure::Other("No window".into()))?;
-    let media_devices = match window.navigator().media_devices() {
-        Ok(devices) => devices,
-        Err(_) => {
-            info!("Record start: no media devices in this context");
-            return Err(StartFailure::Other(
-                "No media devices in this context".to_string(),
-            ));
-        },
-    };
-    let constraints = web_sys::MediaStreamConstraints::new();
-    constraints.set_audio_bool(true);
-    let promise = match media_devices.get_user_media_with_constraints(&constraints) {
-        Ok(promise) => promise,
-        Err(e) => {
-            info!("Record start: getUserMedia call failed: {e:?}");
-            return Err(StartFailure::Other(format!(
-                "Microphone access failed: {e:?}"
-            )));
-        },
-    };
-    info!("Record start: waiting for the microphone stream");
-    let stream: web_sys::MediaStream = match futures::future::select(
-        Box::pin(JsFuture::from(promise)),
-        gloo_timers::future::TimeoutFuture::new(timeout_ms),
-    )
-    .await
-    {
-        futures::future::Either::Left((result, _)) => match result {
-            Ok(stream) => stream.unchecked_into(),
-            Err(e) => {
-                info!("Record start: getUserMedia rejected: {e:?}");
-                return Err(StartFailure::Other(format!(
-                    "Microphone access denied: {e:?}"
-                )));
-            },
-        },
-        futures::future::Either::Right((_, late)) => {
-            info!("Record start: getUserMedia did not answer within {timeout_ms} ms");
-            // The promise is still alive: a late stream must not leak.
-            spawn_local(async move {
-                if let Ok(stream) = late.await {
-                    stop_stream_tracks(&stream.unchecked_into::<web_sys::MediaStream>());
-                    info!("Record start: late microphone stream released");
-                }
-            });
-            return Err(StartFailure::Timeout);
-        },
-    };
-    info!("Record start: microphone stream granted");
-
-    // Any failure from here on must release the mic tracks: ActiveCapture
-    // does not exist yet, so its Drop will not run.
-    let options = web_sys::AudioContextOptions::new();
-    options.set_sample_rate(TARGET_RATE as f32);
-    let context = match web_sys::AudioContext::new_with_context_options(&options) {
-        Ok(context) => context,
-        Err(e) => {
-            stop_stream_tracks(&stream);
-            return Err(StartFailure::Other(format!("AudioContext failed: {e:?}")));
-        },
-    };
-    let source = match context.create_media_stream_source(&stream) {
-        Ok(source) => source,
-        Err(e) => {
-            stop_stream_tracks(&stream);
-            return Err(StartFailure::Other(format!("Audio source failed: {e:?}")));
-        },
-    };
-    let processor = match context
-        .create_script_processor_with_buffer_size_and_number_of_input_channels_and_number_of_output_channels(
-            4096,
-            1,
-            1,
-        ) {
-        Ok(processor) => processor,
-        Err(e) => {
-            stop_stream_tracks(&stream);
-            return Err(StartFailure::Other(format!("Audio processor failed: {e:?}")));
-        },
-    };
-
-    // PCM accumulation + chunk pre-encoding for the whole capture lifetime.
-    let listener = wasm_bindgen::closure::Closure::wrap(Box::new(
-        move |event: web_sys::AudioProcessingEvent| {
-            // A failed buffer read skips this callback tick instead of
-            // trapping the whole app (panics in audio callbacks are fatal).
-            let Some(input) = event.input_buffer().ok() else {
-                return;
-            };
-            // The processor is mono (single input channel) — take channel 0.
-            let frame = input.get_channel_data(0).unwrap_or_default();
-            CAPTURE_BUFFERS.with(|slot| {
-                let Some(buffers) = &mut *slot.borrow_mut() else {
-                    return;
-                };
-                buffers.pcm.extend_from_slice(&frame);
-                let chunk_samples = (CHUNK_SECONDS * f64::from(TARGET_RATE)).ceil() as usize;
-                while buffers.pcm.len() >= chunk_samples {
-                    let chunk: Vec<f32> = buffers.pcm.drain(..chunk_samples).collect();
-                    buffers
-                        .chunks
-                        .push(encode_wav_s16_mono(&chunk, TARGET_RATE));
-                }
-            });
-        },
-    )
-        as Box<dyn FnMut(web_sys::AudioProcessingEvent)>);
-    processor.set_onaudioprocess(Some(listener.as_ref().unchecked_ref()));
-
-    Ok(ActiveCapture {
-        stream,
-        context,
-        source,
-        processor,
-        listener: Some(listener),
-    })
-}
-
-/// Transcribes the recorded chunks and delivers the joined text to the
-/// transcript screen. Reuses the shared chunk loop — the same semantics as
-/// the file path (progress per fragment, silent chunks skipped, fail-fast
-/// with the fragment number).
-fn transcribe_recorded(
-    i18n: leptos_i18n::I18nContext<crate::i18n::Locale>,
-    chunks: Vec<Vec<u8>>,
-    ctx: TranscribeContext,
-    disposed: Callback<(), bool>,
-    on_text_extracted: Callback<String>,
-    on_error: Callback<String>,
-) {
-    let mut chunk_queue = std::collections::VecDeque::from(chunks);
-    let ctx = std::rc::Rc::new(ctx);
-    let ctx_for_cancel = ctx.clone();
-    let ctx_for_fragment = ctx.clone();
-    let ctx_for_recognize = ctx.clone();
-    spawn_local(async move {
-        let next_chunk = move || {
-            chunk_queue
-                .pop_front()
-                .map(|wav_bytes| Ok(WavChunk { wav_bytes }))
-        };
-        let is_cancelled = move || disposed.run(()) || ctx_for_cancel.is_stale();
-        let on_fragment = move |fragment: u32| {
-            if !ctx_for_fragment.is_stale() {
-                ctx_for_fragment.status_text.set(Some(
-                    i18n.get_keys()
-                        .words()
-                        .audio()
-                        .fragment_progress()
-                        .inner()
-                        .to_string()
-                        .replacen("{}", &fragment.to_string(), 1),
-                ));
+            {
+                let _ = secs.try_update(|value| *value += 1);
             }
-        };
-        let recognize = move |wav_bytes: Vec<u8>| {
-            let ctx = ctx_for_recognize.clone();
-            async move { transcribe_wav_bytes(&wav_bytes, &ctx).await }
-        };
-
-        let result = run_chunk_loop(next_chunk, is_cancelled, on_fragment, recognize).await;
-
-        if disposed.run(()) {
-            return;
-        }
-        match result {
-            Ok(text) if text.trim().is_empty() => {
-                ctx.audio_state.set(AudioState::Error);
-                ctx.error_message.set(Some(
-                    i18n.get_keys()
-                        .words()
-                        .audio()
-                        .no_speech()
-                        .inner()
-                        .to_string(),
-                ));
-            },
-            Ok(text) => {
-                ctx.audio_state.set(AudioState::Ready);
-                ctx.status_text.set(None);
-                on_text_extracted.run(text);
-            },
-            Err((fragment, reason)) => {
-                let message = i18n
-                    .get_keys()
-                    .words()
-                    .audio()
-                    .interrupted_on_fragment()
-                    .inner()
-                    .to_string()
-                    .replacen("{}", &fragment.to_string(), 1)
-                    .replacen("{}", &reason, 1);
-                ctx.audio_state.set(AudioState::Error);
-                ctx.error_message.set(Some(message.clone()));
-                on_error.run(message);
-            },
         }
     });
 }

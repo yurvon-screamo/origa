@@ -63,6 +63,22 @@ pub(super) async fn recognize_file_via_device_ai(base64_audio: &str) -> Option<S
     }
 }
 
+/// The user-facing part of a plugin refusal. `describe_rejection` keeps the
+/// structured `[CODE] message` for the journal and for routing; the screen
+/// gets the message alone.
+#[cfg(any(target_arch = "wasm32", test))]
+pub(super) fn visible_reason(error: &str) -> String {
+    let trimmed = error.trim();
+    let after_code = match trimmed.find('[') {
+        Some(start) => match trimmed[start..].find("] ") {
+            Some(end) => &trimmed[start + end + 2..],
+            None => trimmed,
+        },
+        None => trimmed,
+    };
+    after_code.trim().to_string()
+}
+
 /// Error code the plugin reports when a live session ended without any
 /// recognized speech (bounded no-speech budget, see the fork's
 /// `speech_live_ctrl.rs`).
@@ -109,7 +125,7 @@ pub(super) async fn recognize_live_via_device_ai() -> LiveOutcome {
             }
             if e.contains(PERMISSION_CODE) {
                 info!("ASR (live): microphone permission required");
-                return LiveOutcome::PermissionRequired(e);
+                return LiveOutcome::PermissionRequired(visible_reason(&e));
             }
             // Same reachability as the OCR escalation (ocr_device_ai.rs):
             // native path failed after caps=available — a genuine
@@ -117,14 +133,27 @@ pub(super) async fn recognize_live_via_device_ai() -> LiveOutcome {
             // bridge. (NO_SPEECH above is an expected user outcome and
             // stays a breadcrumb-level info.)
             error!("device-ai live ASR failed: {e}");
-            LiveOutcome::Failed(e)
+            LiveOutcome::Failed(visible_reason(&e))
         },
     }
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
-    use super::{NO_SPEECH_CODE, PERMISSION_CODE};
+    use super::{NO_SPEECH_CODE, PERMISSION_CODE, visible_reason};
+
+    #[test]
+    fn visible_reason_drops_the_code_and_the_transport_prefix() {
+        assert_eq!(
+            visible_reason("plugin command rejected: [PERMISSION_REQUIRED] record audio"),
+            "record audio"
+        );
+        assert_eq!(
+            visible_reason("plugin command timed out after 45s"),
+            "plugin command timed out after 45s"
+        );
+        assert_eq!(visible_reason("  plain  "), "plain");
+    }
 
     /// The marker must match how `describe_rejection` formats plugin errors
     /// (see `core/device_ai/invoke.rs`) — both sides of the contract are

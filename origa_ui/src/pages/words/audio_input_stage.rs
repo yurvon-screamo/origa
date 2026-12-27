@@ -40,6 +40,16 @@ pub(super) fn AudioInputStage(
     // capabilities query reports native ASR unavailable.
     let needs_model_download = RwSignal::new(false);
     let disposed = StoredValue::new(());
+    // The record panel polls this after every await, including after the tab
+    // is unmounted: a reactive read would panic there, a plain flag does not.
+    #[cfg(target_arch = "wasm32")]
+    let tab_gone = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    #[cfg(target_arch = "wasm32")]
+    let panel_disposed = {
+        let flag = tab_gone.clone();
+        on_cleanup(move || flag.store(true, std::sync::atomic::Ordering::SeqCst));
+        Callback::new(move |_: ()| tab_gone.load(std::sync::atomic::Ordering::SeqCst))
+    };
     spawn_local(async move {
         let native_available =
             crate::core::device_ai::available(crate::core::device_ai::Feature::SpeechRecognition)
@@ -133,7 +143,7 @@ pub(super) fn AudioInputStage(
                                 #[cfg(target_arch = "wasm32")]
                                 view! {
                                     <RecordPanel
-                                        disposed=Callback::new(move |_: ()| disposed.is_disposed())
+                                        disposed=panel_disposed
                                         on_text_extracted=on_text_extracted
                                         on_error
                                         audio_state
