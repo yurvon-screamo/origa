@@ -4,6 +4,9 @@
 //! правило долга — им пользуется и отбор руки, и Главная.
 
 use super::{Card, KnowledgeSet, StudyCard};
+use chrono::Utc;
+
+use crate::domain::memory::GhostState;
 use crate::domain::{HAND_MAX_SIZE, MAX_LESSON_SIZE};
 
 /// Когда откроется следующая рука знакомства с новыми картами.
@@ -20,22 +23,29 @@ pub enum NewCardsHorizon {
     DeckExhausted,
 }
 
-/// Долг перед знакомством: просроченное ревью карты, занимающей слот
-/// урока. Новые карты долгом не считаются (они и есть кандидаты руки),
-/// фразы живут собственными пайплайнами, счётчики идут пачками связок и
-/// семантически не ревьюятся, а примеры и «Уже знаю» (стабильность выше
-/// порога) осознанно просрочены и нагрузкой обучения не являются.
+/// Долг перед знакомством: карты, которые уроки реально берут до руки
+/// новых карт. Новые карты долгом не считаются (они и есть кандидаты
+/// руки), фразы живут собственными пайплайнами, счётчики идут пачками
+/// связок и семантически не ревьюятся. Просроченные «Уже знаю» входят:
+/// отбор урока берёт их в ядро, и они занимают слоты. Карта с активным
+/// добиванием и закрытым окном в урок не попадает, пока окно не
+/// откроется, поэтому уроки такой долг не закрывают (uwuwu#3135).
 pub fn is_due_debt(study_card: &StudyCard) -> bool {
+    let memory = study_card.memory();
     // Пример слова в тело урока не входят (отбор `lesson_builder` их
     // исключает) и слот не занимают, но с шагом Learning в минуты
     // быстро снова становятся due — как долг они закрывали руку после
     // каждого урока с примерами (uwuwu#3014).
+    let ghost_window_closed = match memory.ghost() {
+        Some(GhostState::Active { due_at, .. }) => due_at > &Utc::now(),
+        _ => false,
+    };
     !matches!(
         study_card.card(),
         Card::Phrase(_) | Card::Counter(_) | Card::Example(_)
-    ) && !study_card.memory().is_new()
-        && !study_card.memory().is_known_card()
-        && study_card.memory().is_due()
+    ) && !memory.is_new()
+        && memory.is_due()
+        && !ghost_window_closed
 }
 
 pub fn due_debt_count(knowledge_set: &KnowledgeSet) -> usize {
@@ -84,6 +94,7 @@ pub fn new_cards_horizon(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::memory::{GhostRung, GhostState};
     use crate::domain::{
         CounterCard, Difficulty, ExampleCard, MemoryState, PhraseCard, Question, Rating, Stability,
         VocabularyCard,
@@ -150,10 +161,11 @@ mod tests {
         ))));
     }
 
-    /// «Уже знаю»: стабильность выше порога известности — карта
-    /// осознанно просрочена, знакомство из-за неё не откладывается.
+    /// Просроченная «Уже знаю» (стабильность выше порога известности)
+    /// занимает слот урока через `fill_core_due_known` — долг (uwuwu#3135,
+    /// R2: долгом считают карты, которые урок реально берёт до руки).
     #[test]
-    fn overdue_known_card_is_not_debt() {
+    fn overdue_known_card_is_debt() {
         let mut known = card_in_progress("単語", Utc::now() - Duration::hours(1));
         let memory = MemoryState::new(
             Stability::new(22.0).unwrap(),
@@ -161,7 +173,62 @@ mod tests {
             Utc::now() - Duration::hours(1),
         );
         known.apply_review(memory, Rating::Easy);
-        assert!(!is_due_debt(&known));
+        assert!(!known.memory().is_new());
+        assert!(is_due_debt(&known));
+    }
+
+    /// Карта с активным добиванием и закрытым окном в урок не попадает
+    /// (отбор ядра исключает активные добивания, рука добиваний ждёт
+    /// окна): уроки такой долг не закрывают, рукой он не считается
+    /// (uwuwu#3135, R2).
+    #[test]
+    fn ghost_with_closed_window_is_not_debt() {
+        let now = Utc::now();
+        let mut closed = card_in_progress("閉", now - Duration::hours(1));
+        closed
+            .memory_history_mut_for_test()
+            .set_ghost_for_test(Some(GhostState::active(
+                GhostRung::Second,
+                now + Duration::days(1),
+                now - Duration::hours(2),
+            )));
+        assert!(closed.memory().is_due());
+        assert!(!is_due_debt(&closed));
+
+        let free = MAX_LESSON_SIZE - HAND_MAX_SIZE;
+        let mut cards: Vec<StudyCard> = (0..=free)
+            .map(|i| card_in_progress(&format!("добивание{i}"), now - Duration::hours(1)))
+            .collect();
+        for card in &mut cards {
+            card.memory_history_mut_for_test()
+                .set_ghost_for_test(Some(GhostState::active(
+                    GhostRung::First,
+                    now + Duration::hours(3),
+                    now - Duration::hours(1),
+                )));
+        }
+        cards.push(StudyCard::new(Card::Vocabulary(VocabularyCard::new(
+            Question::new("новая".to_string()).unwrap(),
+        ))));
+        assert_eq!(
+            new_cards_horizon(&set_with(cards), 10),
+            NewCardsHorizon::NextLesson
+        );
+    }
+
+    /// Активное добивание с открытым окном идёт в урок рукой добиваний:
+    /// слот занимает, поэтому остаётся долгом.
+    #[test]
+    fn ghost_with_open_window_is_debt() {
+        let now = Utc::now();
+        let mut open = card_in_progress("開", now - Duration::hours(1));
+        open.memory_history_mut_for_test()
+            .set_ghost_for_test(Some(GhostState::active(
+                GhostRung::First,
+                now - Duration::hours(1),
+                now - Duration::hours(2),
+            )));
+        assert!(is_due_debt(&open));
     }
 
     /// Пример не занимает слот урока — долгом не является (uwuwu#3014).

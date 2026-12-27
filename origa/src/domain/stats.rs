@@ -1,3 +1,5 @@
+use chrono::{DateTime, Duration, Utc};
+
 use super::{CardType, DailyHistoryItem, KnowledgeSet};
 
 #[derive(Clone, Default)]
@@ -28,6 +30,7 @@ pub struct RatingRatio {
 pub fn compute_today_overview(
     knowledge_set: &KnowledgeSet,
     history: &[DailyHistoryItem],
+    today_start: DateTime<Utc>,
 ) -> TodayOverview {
     let mut overview = TodayOverview::default();
 
@@ -48,16 +51,17 @@ pub fn compute_today_overview(
         }
     }
 
-    if history.len() >= 2 {
-        let mut sorted: Vec<_> = history.to_vec();
-        sorted.sort_by_key(|a| a.timestamp());
-        let today = sorted.last().expect("last item exists");
-        let yesterday = sorted
+    // Дельта — «сегодня против календарного вчера» (uwuwu#3135, R1):
+    // по последней записи каждого дня; без записи вчера дельты нет.
+    let latest_in = |from: DateTime<Utc>, to: Option<DateTime<Utc>>| {
+        history
             .iter()
-            .rev()
-            .nth(1)
-            .expect("second-to-last item exists");
-
+            .filter(|item| item.timestamp() >= from && to.is_none_or(|to| item.timestamp() < to))
+            .max_by_key(|item| item.timestamp())
+    };
+    let yesterday = latest_in(today_start - Duration::days(1), Some(today_start));
+    let today = latest_in(today_start, None);
+    if let Some((today, yesterday)) = today.zip(yesterday) {
         overview.new_delta = Some((today.new_words() as i64 - yesterday.new_words() as i64) as i32);
         overview.learned_delta =
             Some((today.known_words() as i64 - yesterday.known_words() as i64) as i32);
@@ -98,8 +102,9 @@ pub fn compute_rating_ratio(history: &[DailyHistoryItem]) -> Option<RatingRatio>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::knowledge::DailyStatsUpdate;
     use crate::domain::{
-        Card, KnowledgeSet, RateMode, Rating, RatingContext, VocabularyCard,
+        Card, DailyHistoryItem, KnowledgeSet, RateMode, Rating, RatingContext, VocabularyCard,
         value_objects::Question,
     };
 
@@ -114,7 +119,7 @@ mod tests {
         let ks = KnowledgeSet::new();
         let history: Vec<DailyHistoryItem> = vec![];
 
-        let overview = compute_today_overview(&ks, &history);
+        let overview = compute_today_overview(&ks, &history, Utc::now());
 
         assert_eq!(overview.new_count, 0);
         assert_eq!(overview.learned_count, 0);
@@ -137,13 +142,95 @@ mod tests {
 
         ks.mark_card_as_known(*card3.card_id()).unwrap();
 
-        let overview = compute_today_overview(&ks, ks.lesson_history());
+        let overview = compute_today_overview(&ks, ks.lesson_history(), Utc::now());
 
         assert_eq!(overview.new_count, 2);
         assert_eq!(overview.learned_count, 1);
         assert_eq!(overview.in_progress_count, 0);
         assert_eq!(overview.difficult_count, 0);
         assert_eq!(overview.total(), 3);
+    }
+
+    fn item(timestamp: DateTime<Utc>, new: usize, known: usize) -> DailyHistoryItem {
+        let mut item = DailyHistoryItem::new();
+        item.update_stats(DailyStatsUpdate {
+            avg_stability: 0.0,
+            avg_difficulty: 0.0,
+            total_words: new + known,
+            known_words: known,
+            new_words: new,
+            in_progress_words: 0,
+            high_difficulty_words: 0,
+            positive_ratings: 0,
+            negative_ratings: 0,
+            total_ratings: 0,
+            new_cards_studied_today: 0,
+            phrase_cards_studied_today: 0,
+        });
+        item.set_timestamp_for_test(timestamp);
+        item
+    }
+
+    fn deltas(overview: &TodayOverview) -> [Option<i32>; 4] {
+        [
+            overview.new_delta,
+            overview.learned_delta,
+            overview.in_progress_delta,
+            overview.difficult_delta,
+        ]
+    }
+
+    /// Между вчера и сегодня нет записи (пропущенный день): дельта
+    /// «сегодня против вчера» не считается, а не против последней
+    /// записи (uwuwu#3135, R1).
+    #[test]
+    fn overview_delta_is_none_without_yesterday_record() {
+        let ks = KnowledgeSet::new();
+        let today_start = Utc::now();
+        let history = [
+            item(today_start - Duration::days(2), 10, 5),
+            item(today_start + Duration::hours(1), 7, 14),
+        ];
+
+        assert_eq!(
+            deltas(&compute_today_overview(&ks, &history, today_start)),
+            [None; 4]
+        );
+    }
+
+    #[test]
+    fn overview_delta_compares_today_with_yesterday() {
+        let ks = KnowledgeSet::new();
+        let today_start = Utc::now();
+        let history = [
+            item(today_start - Duration::days(2), 1, 1),
+            item(today_start - Duration::hours(3), 10, 5),
+            item(today_start + Duration::hours(1), 7, 14),
+        ];
+
+        assert_eq!(
+            deltas(&compute_today_overview(&ks, &history, today_start)),
+            [Some(-3), Some(9), Some(0), Some(0)]
+        );
+    }
+
+    /// Из нескольких записей каждого дня берётся последняя (вчера —
+    /// запись 20 часов назад, а не 22; сегодня — запись 2 часа спустя).
+    #[test]
+    fn overview_delta_takes_the_latest_record_of_each_day() {
+        let ks = KnowledgeSet::new();
+        let today_start = Utc::now();
+        let history = [
+            item(today_start - Duration::hours(20), 12, 3),
+            item(today_start + Duration::hours(1), 8, 9),
+            item(today_start - Duration::hours(22), 10, 5),
+            item(today_start + Duration::hours(2), 7, 14),
+        ];
+
+        assert_eq!(
+            deltas(&compute_today_overview(&ks, &history, today_start)),
+            [Some(-5), Some(11), Some(0), Some(0)]
+        );
     }
 
     #[test]
