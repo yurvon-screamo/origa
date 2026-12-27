@@ -4,6 +4,8 @@ Two layers per the approved plan:
 
 - CI layer: pure-python classifier unit tests on synthetic histograms.
   Always run in the python-tests job (no system packages there).
+- Frame binding: sha256 of the two probe frames against the pin, pure
+  python, runs in CI on every capture PR.
 - Integration layer: golden probe frames through the real ImageMagick
   histogram. Skipped when neither magick nor convert is installed;
   CI intentionally does not run it, local runs verify the golden numbers.
@@ -11,6 +13,7 @@ Two layers per the approved plan:
 
 from __future__ import annotations
 
+import hashlib
 import shutil
 from pathlib import Path
 
@@ -148,16 +151,46 @@ def test_aggregate_excludes_fullpage_and_low_confidence():
     assert agg["mobile"]["median_accent_pct"] == pytest.approx(2.0)
 
 
+# The golden numbers are bound to the exact bytes of the probe frames: a
+# recapture changes the picture, and the shares drift with it. The pins were
+# measured on the frames of commit eb09186dd (recaptured 2026-12-22,
+# uwuwu#2865) with ImageMagick 7.1.2-37 on 2026-12-27 (origa#3236) through
+# `audit.histogram_entries` (`magick <png> -format %c histogram:info:`).
+# A recapture of a probe frame goes red on purpose: remeasure and repin in
+# the same PR.
+PROBE_SHA256 = {
+    PROBE_DESKTOP: "a77ec617f9418002555ab5570b57d36d4973f80de9f0b0b5e2d3c0362660a102",
+    PROBE_MOBILE: "0cf7a84a0fe54cb9531644c97ebd0fa352de4ae476bc738fe2be5404da773650",
+}
+
+# png, surfaces_pct, accent role %, exact %, delta<=3 %
+GOLDEN_PROBE_PINS = [
+    (PROBE_DESKTOP, 97.0, 0.2, 78.3, 83.3),
+    (PROBE_MOBILE, 95.0, 0.5, 79.5, 84.2),
+]
+
+
+def assert_probe_frame_pinned(png: Path) -> None:
+    """Frame bytes must match the pin the golden numbers were measured on."""
+    if not png.exists():
+        pytest.skip(f"probe frame not present in this checkout: {png.name}")
+    digest = hashlib.sha256(png.read_bytes()).hexdigest()
+    assert digest == PROBE_SHA256[png], (
+        f"{png.name}: probe frames were recaptured, repin the numbers "
+        f"(sha256 {digest[:12]}, pinned {PROBE_SHA256[png][:12]})"
+    )
+
+
+@pytest.mark.parametrize("png", [PROBE_DESKTOP, PROBE_MOBILE])
+def test_probe_frames_match_pinned_bytes(png):
+    # Pure python, so CI runs it on every capture PR without ImageMagick.
+    assert_probe_frame_pinned(png)
+
+
 @pytest.mark.skipif(TOOL is None, reason="neither magick nor convert installed")
-@pytest.mark.skipif(
-    not PROBE_DESKTOP.exists() or not PROBE_MOBILE.exists(),
-    reason="probe frames not present in this checkout",
-)
-@pytest.mark.parametrize(
-    "png, surfaces, accent, exact, delta3",
-    [(PROBE_DESKTOP, 96.5, 0.7, 78.3, 83.4), (PROBE_MOBILE, 94.3, 2.2, 79.6, 84.3)],
-)
+@pytest.mark.parametrize("png, surfaces, accent, exact, delta3", GOLDEN_PROBE_PINS)
 def test_golden_probe_frames(png, surfaces, accent, exact, delta3):
+    assert_probe_frame_pinned(png)
     metrics = audit.classify_histogram(audit.histogram_entries(png, TOOL))
     assert metrics["surfaces_pct"] == pytest.approx(surfaces, abs=0.2)
     assert metrics["role_pct"]["accent"] == pytest.approx(accent, abs=0.2)
