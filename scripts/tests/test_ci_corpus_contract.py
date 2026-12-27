@@ -175,9 +175,7 @@ def test_cdn_data_artifact_uploads_are_conditional(workflow: Path):
             if "cache_miss" in str(step.get("if")):
                 continue
             offenders.append(f"{job_name}: {step.get('name')!r}")
-    assert not offenders, (
-        f"{workflow.name}: unconditional cdn-data upload: {offenders}"
-    )
+    assert not offenders, f"{workflow.name}: unconditional cdn-data upload: {offenders}"
 
 
 def test_python_delta_triggers_corpus_download():
