@@ -14,7 +14,9 @@ DNS), `umami.origa` moved to a plain zone CNAME for both geo branches
 (variant A, ADR-072 in the uwuwu wiki; task 202611060809) — see §7, Domain.
 Amended again (2026-12-12, task #2106): one named CI contour runs WITH
 analytics — the onboarding funnel scenario (§5.1) executes in CI on a
-dedicated analytics build pinned to the dev website id; see §2.
+dedicated analytics build pinned to the dev website id; see §2. Amended again (2026-12-26, uwuwu#3138, PR
+origa#1244): analytics is split into two websites, «Origa» for the landing
+and «Origa App» for the app — see §8.
 
 ## Context
 
@@ -26,7 +28,8 @@ nothing about which screens or journeys users go through.
 
 Requirements for the analytics provider, fixed by the product owner:
 
-- **One website for both surfaces** (landing + app share a free Umami Cloud
+- **One website for both surfaces** *(superseded 2026-12-26, §8: landing and
+  app report to separate websites)* (landing + app share a free Umami Cloud
   plan website id). Paths do not overlap (`/features`, `/blog/*` vs
   `/words`, `/lesson`), and Umami session hashes include the hostname, so
   landing and app visitors never merge.
@@ -50,6 +53,7 @@ open-source core, hosted by the creators.
 
 - **Landing** — a static `<script defer>` tag in `shell()`
   (`origa_landing/src/app.rs`) with `data-domains="origa.uwuwu.net"`
+  *(since 2026-12-26, §8: `"origa.uwuwu.net,origa.jp"`)*
   (local dev is not tracked) and `data-do-not-track="true"`. The landing is
   never executed inside CI, so no mute gate is needed. No CSP header is
   served for the landing (ADR-015 stamps only
@@ -72,7 +76,10 @@ open-source core, hosted by the creators.
   (`DEFAULT_UMAMI_WEBSITE_ID` in `build_config.rs`). Website ids are public
   identifiers (visible in every page's HTML), safe to commit — unlike an API
   key.
-- Default (unset) → production website id → analytics ON.
+- Default (unset) → production website id → analytics ON. *(Since
+  2026-11-09, ADR-082 in the uwuwu wiki: the default is chosen per build
+  contour — a release build (`ORIGA_VERSION` set) gets the production id,
+  a local build gets the dev id `DEFAULT_UMAMI_DEV_WEBSITE_ID`.)*
 
 `ci.yml` sets `UMAMI_DISABLED=1` in exactly two steps: the e2e-build
 `Build WASM` (its `wasm-dist` artifact also feeds CI-validated
@@ -313,8 +320,8 @@ listed although the app ships `OAuthProvider::Apple`.
   attributes (`analytics_wasm_tests.rs`).
 - Web vs desktop app traffic is distinguishable only by hostname in the
   payload (and desktop's empty referrer); Umami's UI may not expose a
-  hostname filter on the free plan. Splitting into two websites remains a
-  plan upgrade away.
+  hostname filter on the free plan. ~~Splitting into two websites remains a
+  plan upgrade away.~~ *(done 2026-12-26, §8)*
 - Ad blockers blocking `cloud.umami.is` cause undercounting (accepted; the
   bypass is a paid cloud feature).
 - New env vars to document: `UMAMI_WEBSITE_ID`, `UMAMI_DISABLED` (see root
@@ -404,13 +411,15 @@ users, our own endpoints and limits, our own data.
   (byte-equality drift test unchanged).
 - New website id: `DEFAULT_UMAMI_WEBSITE_ID` points at the website created
   on the self-hosted instance (same one-website-for-all-surfaces contract
-  as §Decision-1; `data-domains` unchanged).
+  as §Decision-1 *(superseded 2026-12-26, §8)*; `data-domains` unchanged).
 - The wasm tests additionally assert that `data-host-url` equals the script
   origin host.
 - **New cross-crate drift guard** (`origa_ui/tests/umami_hosts.rs`): the
   tracker constants, the landing tag, the built CSP and the committed
   `tauri.conf.json` CSP must all name the same analytics host, and the
-  landing tag must carry the same website id as `DEFAULT_UMAMI_WEBSITE_ID`.
+  landing tag must carry the same website id as `DEFAULT_UMAMI_WEBSITE_ID`
+  *(since 2026-12-26, §8: the landing id and the app default id are pinned
+  as two different literals — `landing_and_app_report_to_different_websites`)*.
   Before it, nothing tied the desktop CSP to the tracker's endpoint — the
   exact gap that made the §3 incident silent (a mismatch dropped 100% of
   desktop beacons with every test still green).
@@ -441,3 +450,52 @@ is unchanged — same Umami software, now on our infrastructure.
 - Accepted operational cost: one more always-on Railway service + Postgres
   (usage-billed), backups now our responsibility (Railway Postgres backups
   enabled).
+
+## §8. Amendment (2026-12-26): Two websites, «Origa» and «Origa App» (uwuwu#3138, PR origa#1244)
+
+### Why
+
+Landing and app traffic landed in one website, so "product-wide" aggregates
+mixed two audiences and every report needed a hostname filter. The
+self-hosted instance has no website quota, so the §Consequences assumption
+("splitting is a plan upgrade away") no longer applied.
+
+### Decision
+
+| Website | Receives | Website id | Domains |
+| --- | --- | --- | --- |
+| «Origa» | landing (SSR, `origa_landing/src/app.rs`) | `57c7d57f-3bd9-48cf-b9ee-ea02c95d967a` | `origa.uwuwu.net`, `origa.jp` |
+| «Origa App» | app: web production, desktop, store and mobile release builds (`DEFAULT_UMAMI_WEBSITE_ID` in `origa_ui/build_config.rs`) | `f5455092-147a-407d-8552-6307194df7b6` | unchanged, §4 |
+
+Owner's decision: uwuwu#3138, records UM-3138-1…4, 2026-12-26 (transferred
+to the Design Spec as NFT-55, NFT-56, NFT-57, UC-42). Source of the ids:
+the code; the table above is not a second source — `origa_ui/tests/umami_hosts.rs::landing_and_app_report_to_different_websites`
+pins both literals and asserts they differ.
+
+- **Landing tag**: `data-domains="origa.uwuwu.net,origa.jp"` (the `.jp` mirror
+  is counted), `data-performance="true"` (Core Web Vitals), `data-errors="true"`
+  (browser JS errors). Sentry stays as the error telemetry (origa#3139).
+- **App**: only the id changed. `data-domains`, the dev website
+  `f0af05d8-a31b-462c-8f6c-999b95da1aa4` (ADR-082) and the mute gate (§2)
+  are unchanged.
+- **Unchanged**: the tracker host, the CSP, the pending queue and the event
+  names.
+
+### Consequences
+
+- **History is not migrated.** App pageviews before the release that carries
+  this change stay in «Origa»; reports that cover both periods read two
+  websites.
+- **Native builds move with the next release.** Installed desktop and mobile
+  builds keep writing to «Origa» until they update; the share fades over
+  weeks, it does not stop on the merge date.
+- **«Whole product» aggregates are a sum of two websites.** The reports
+  configured on «Origa» (runbook §5–6) split: "Landing to Web app" and the
+  download breakdown are landing-only and stay valid; the onboarding funnel
+  and the weekly retention report are app-only and must be created on
+  «Origa App» — until then they show landing traffic only. Whether they
+  were re-created is not recorded in this ADR.
+- **Crons read one website.** `origa-umami-weekly-stats` reads «Origa» and
+  no longer sees the app (the cron card is the owner's, uwuwu#3138).
+- **§Decision-1, §7 and §Consequences** statements named above are history,
+  kept as written and marked as superseded.
