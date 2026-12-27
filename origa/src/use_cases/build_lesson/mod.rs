@@ -20,11 +20,11 @@ use crate::use_cases::SelectCardsToLessonUseCase;
 
 mod phrase_cleanup;
 
-/// Собранный урок и число фраз, удалённых из колоды на шаге чистки.
+/// Собранный урок: отбор карт, примеры премьер, чистка фраз и показы
+/// фраз выполнены.
 #[derive(Debug)]
 pub struct BuiltLesson {
     pub lesson: LessonData,
-    pub removed_phrase_cards: usize,
 }
 
 pub struct BuildLessonUseCase<'a, R: UserRepository, C: LessonContentSource> {
@@ -49,14 +49,11 @@ impl<'a, R: UserRepository, C: LessonContentSource> BuildLessonUseCase<'a, R, C>
             .await?;
 
         self.pick_easiest_examples(&mut lesson).await;
-        let removed_phrase_cards = self.drop_permanently_missing_phrases(&mut lesson).await;
+        self.drop_permanently_missing_phrases(&mut lesson).await;
         self.refresh_phrase_views(&mut lesson, native_language, randomizer)
             .await;
 
-        Ok(BuiltLesson {
-            lesson,
-            removed_phrase_cards,
-        })
+        Ok(BuiltLesson { lesson })
     }
 
     /// Для каждой премьеры примера словарной карты с двумя и более
