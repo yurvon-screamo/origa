@@ -38,7 +38,11 @@
       "icons/icon.ico"
     ],
     "resources": {
-      "gen/apple/PrivacyInfo.xcprivacy": "PrivacyInfo.xcprivacy"
+      "gen/apple/PrivacyInfo.xcprivacy": "PrivacyInfo.xcprivacy",
+      "resources/en.lproj/InfoPlist.strings": "en.lproj/InfoPlist.strings",
+      "resources/ru.lproj/InfoPlist.strings": "ru.lproj/InfoPlist.strings",
+      "resources/ko.lproj/InfoPlist.strings": "ko.lproj/InfoPlist.strings",
+      "resources/vi.lproj/InfoPlist.strings": "vi.lproj/InfoPlist.strings"
     },
     "linux": {
       "deb": {

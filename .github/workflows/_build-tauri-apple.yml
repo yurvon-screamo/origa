@@ -328,6 +328,16 @@ jobs:
                   echo "path=$IPA_PATH" >> "$GITHUB_OUTPUT"
                   ls -la "$IPA_PATH"
 
+            - name: Check bundle localizations (.ipa)
+              #
+              # The App Store "Languages" field and the system permission
+              # prompts come from the bundle: CFBundleLocalizations plus
+              # <lang>.lproj/InfoPlist.strings. An .ipa without them ships an
+              # English-only card (uwuwu #3239). Runs before the upload.
+              run: |
+                  python3 "$GITHUB_WORKSPACE/.github/scripts/check_bundle_localizations.py" \
+                    --ipa "${{ steps.ipa.outputs.path }}"
+
             - name: Re-sign .ipa with the CI distribution identity
               #
               # -exportArchive re-signs the app using the entitlements of
@@ -829,7 +839,14 @@ jobs:
                     --profile "$RUNNER_TEMP/embedded.provisionprofile" \
                     --entitlement com.apple.developer.applesignin
 
-            - name: Build .pkg via productbuild
+            - name: Check bundle localizations (.app)
+              #
+              # Same gate as the .ipa step: the .app must declare en, ru, ko, vi
+              # and carry every localized InfoPlist.strings (uwuwu #3239).
+              run: |
+                  python3 "$GITHUB_WORKSPACE/.github/scripts/check_bundle_localizations.py" \
+                    --app "$APP_PATH"
+
               id: pkg
               timeout-minutes: 10
               env:
