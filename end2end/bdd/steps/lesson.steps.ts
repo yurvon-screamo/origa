@@ -317,7 +317,10 @@ Then("однотокенное слово целиком внутри карто
   ).toBe(true);
 
   const geometry = await measureWordLines(word);
-  expect(geometry.lines.length, "у слова должна быть хотя бы одна строка").toBeGreaterThanOrEqual(1);
+  expect(
+    geometry.lines.length,
+    "у слова должна быть хотя бы одна строка",
+  ).toBeGreaterThanOrEqual(1);
   for (const line of geometry.lines) {
     expect(line.left).toBeGreaterThanOrEqual(geometry.container.left - 2);
     expect(
