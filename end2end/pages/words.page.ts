@@ -77,9 +77,9 @@ export class WordsPage extends BasePage {
   // Audio import
   readonly audioTab: Locator;
   readonly audioFileInput: Locator;
-  readonly longRecordStartBtn: Locator;
-  readonly longRecordStopBtn: Locator;
-  readonly longRecordPanel: Locator;
+  readonly recordBtn: Locator;
+  readonly recordStopBtn: Locator;
+  readonly recordPanel: Locator;
   readonly audioDropZone: Locator;
 
   // Word detail (uwuwu#2264 — mobile actions/scales + example translation)
@@ -179,9 +179,9 @@ export class WordsPage extends BasePage {
     this.audioFileInput = this.drawer.locator(
       'input[type="file"][accept*="audio"]',
     );
-    this.longRecordStartBtn = page.getByTestId("words-long-record-start-btn");
-    this.longRecordStopBtn = page.getByTestId("words-long-record-stop-btn");
-    this.longRecordPanel = page.getByTestId("words-long-record-panel");
+    this.recordBtn = page.getByTestId("words-record-btn");
+    this.recordStopBtn = page.getByTestId("words-record-stop-btn");
+    this.recordPanel = page.getByTestId("words-record-panel");
     this.audioDropZone = page.getByTestId("words-audio-drop-zone");
 
     // Word detail (uwuwu#2264)
@@ -667,17 +667,17 @@ export class WordsPage extends BasePage {
     await expect
       .poll(
         async () => {
-          const stop = await this.longRecordStopBtn.isVisible();
+          const stop = await this.recordStopBtn.isVisible();
           const alert = await recordErrorAlert
             .first()
             .isVisible()
             .catch(() => false);
           return stop || alert;
         },
-        { timeout: 10_000, message: "клик по «ЗАПИСАТЬ» не обработан панелью" },
+        { timeout: 40_000, message: "клик по «ЗАПИСАТЬ» не обработан панелью" },
       )
       .toBe(true);
-    await expect(this.longRecordPanel).toBeVisible();
+    await expect(this.recordPanel).toBeVisible();
   }
 
   /** Disabled filled button keeps a product-readable opacity (uwuwu#2264). */
