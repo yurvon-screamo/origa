@@ -115,7 +115,7 @@ cd tauri && cargo tauri android dev
 ```
 
 - The emulator host `10.0.2.2` does not pass the loopback guard: a debug APK without `TRAILBASE_URL` bakes production.
-- **JNI context (ADR-063).** Only `tauri/src/android_context.rs` publishes the JavaVM and the Application into `ndk-context` (in `JNI_OnLoad`). Do not read `ndk_context` before `ensure_initialized()` and do not add a second publisher: `ndk-context` panics on a repeated publication.
+- **JNI context (ADR-063).** `JNI_OnLoad` in `tauri/src/android_context.rs` only captures the JavaVM and never publishes into `ndk-context` at load time. Publication has exactly one owner per tao generation: the tao ≥ 0.37 glue publishes in its `ndk_glue::onCreate`; `ensure_initialized()` (first call in `run()`) is the fallback for glue that does not publish and calls `initialize_android_context` only when a probe shows nobody has published yet. Do not read `ndk_context` before `ensure_initialized()` and do not add a second publisher: `ndk-context` panics on a repeated publication.
 - Smoke test of an APK: `tauri/scripts/android_smoke.sh <apk>` (the CI job `android-smoke` runs it; success markers are in logcat).
 
 ## Build-time environment variables

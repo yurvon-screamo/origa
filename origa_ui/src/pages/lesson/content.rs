@@ -282,6 +282,11 @@ pub fn LessonContent() -> impl IntoView {
 
             // Продвинутый поток знакомства и свежий монетный — в контекст
             // одной установкой до показа руки (см. выше про локальный поток).
+            // The hand selection awaits above: fence the disposed window
+            // before the first read past them (rule 3, uwuwu#3273).
+            if is_disposed.is_disposed() {
+                return;
+            }
             acq_ctx_for_build.set_randomizers(
                 hand_randomizer,
                 lesson_query.with_value(|query| super::lesson_seed::lesson_coin_randomizer(query)),

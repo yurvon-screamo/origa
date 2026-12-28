@@ -9,6 +9,8 @@ mod audio_chunks;
 mod audio_input_stage;
 mod audio_transcribe;
 mod content;
+#[cfg(all(target_arch = "wasm32", test))]
+mod disposed_read_wasm_tests;
 mod header;
 mod image_input_stage;
 mod inbox;
