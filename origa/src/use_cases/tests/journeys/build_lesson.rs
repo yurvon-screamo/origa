@@ -400,3 +400,19 @@ async fn refresh_without_a_user_keeps_the_hand() {
     assert_eq!(lesson.cards.len(), 1, "no user — the hand stays");
     assert_eq!(lesson.cards[0].1, hand, "no user — the card is untouched");
 }
+
+#[test]
+fn unknown_words_match_on_base_or_surface_form() {
+    crate::corpus::real_dictionaries_or_skip!();
+    setup();
+    // ご飯を食べた tokenizes to ご飯 (base 御飯) and 食べ (base 食べる):
+    // each vocabulary token matches the deck by its surface form
+    // (ご飯, 食べ) or by its base form (御飯, 食べる), and by neither
+    // when only one of the two forms of one token is known.
+    let by_surface = HashSet::from(["ご飯".to_string(), "食べ".to_string()]);
+    assert_eq!(count_unknown_words("ご飯を食べた", &by_surface), 0);
+    let by_base = HashSet::from(["御飯".to_string(), "食べる".to_string()]);
+    assert_eq!(count_unknown_words("ご飯を食べた", &by_base), 0);
+    let only_grains = HashSet::from(["ご飯".to_string()]);
+    assert_eq!(count_unknown_words("ご飯を食べた", &only_grains), 1);
+}

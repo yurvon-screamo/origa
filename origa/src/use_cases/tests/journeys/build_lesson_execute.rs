@@ -172,3 +172,162 @@ async fn execute_returns_the_selection_error() {
         "no later step runs after a failed selection"
     );
 }
+
+/// Фикстурный индекс примеров под тест-локом: слово たべる с двумя
+/// примерами (101 лёгкое, 102 трудное по числу незнакомых слов).
+/// Сброс индекса на выходе — по образцу determinism_tests.
+struct ExampleIndexReset;
+
+impl Drop for ExampleIndexReset {
+    fn drop(&mut self) {
+        crate::dictionary::example::reset_example_index_for_test();
+    }
+}
+
+fn install_example_fixture() -> (std::sync::MutexGuard<'static, ()>, ExampleIndexReset) {
+    use crate::dictionary::example::{
+        EXAMPLE_INDEX_TEST_LOCK, init_example_index, reset_example_index_for_test,
+    };
+    let guard = EXAMPLE_INDEX_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    reset_example_index_for_test();
+    init_example_index(
+        r#"{ "v": 1, "h": "", "s": 200, "words": {
+            "たべる": { "refs": [[101, 0, 3], [102, 0, 3]] }
+        } }"#,
+    )
+    .expect("fixture example index");
+    (guard, ExampleIndexReset)
+}
+
+fn premiere_sentence(lesson: &LessonData) -> Option<u32> {
+    lesson
+        .cards
+        .iter()
+        .find_map(|(_, lesson_card)| match lesson_card.view() {
+            crate::domain::LessonCardView::Example {
+                sentence_id,
+                premiere: true,
+                ..
+            } => Some(*sentence_id),
+            _ => None,
+        })
+}
+
+#[tokio::test]
+#[expect(
+    clippy::await_holding_lock,
+    reason = "the std lock serializes tests over the process-global example index; the fixture must stay installed across the awaited execute"
+)]
+async fn execute_retargets_the_premiere_to_the_easiest_sentence() {
+    crate::corpus::real_dictionaries_or_skip!();
+    setup();
+    let (_guard, _reset) = install_example_fixture();
+
+    let (mut owner, _) = user_with_known(&["test", "hello", "thanks"]);
+    let vocabulary = crate::domain::VocabularyCard::new(
+        crate::domain::Question::new("たべる".to_string()).expect("question"),
+    );
+    let study_card = owner
+        .create_card(Card::Vocabulary(vocabulary))
+        .expect("vocabulary card");
+    // In-progress and due, so the companion pass attaches a premiere.
+    owner
+        .knowledge_set_mut()
+        .study_cards_mut_for_test()
+        .get_mut(study_card.card_id())
+        .expect("seeded card")
+        .seed_first_review(crate::domain::MemoryState::new(
+            crate::domain::Stability::new(3.0).unwrap(),
+            crate::domain::Difficulty::new(5.0).unwrap(),
+            chrono::Utc::now() - chrono::Duration::days(2),
+        ));
+
+    // Guard: on seed 4 the selection alone deals the harder sentence.
+    let selected =
+        SelectCardsToLessonUseCase::new(&InMemoryUserRepository::with_user(owner.clone()))
+            .execute(
+                NewCardPolicy::Inject,
+                &JlptContent::new(),
+                &mut LessonRandomizer::from_seed(4),
+            )
+            .await
+            .expect("selection");
+    assert_eq!(
+        premiere_sentence(&selected),
+        Some(102),
+        "the selection deals the harder premiere on seed 4"
+    );
+
+    let repo = InMemoryUserRepository::with_user(owner);
+    let source = FakeSource {
+        // 101: one unknown word (ご飯); 102: two (猫, 魚). 食べる is in the deck.
+        sentences: vec![(101, "ご飯を食べる"), (102, "猫は魚を食べる")],
+        known_phrases: HashSet::new(),
+    };
+
+    let built = BuildLessonUseCase::new(&repo, &source)
+        .execute(
+            NewCardPolicy::Inject,
+            &JlptContent::new(),
+            &mut LessonRandomizer::from_seed(4),
+            NativeLanguage::Russian,
+        )
+        .await
+        .expect("lesson is built");
+
+    assert_eq!(
+        premiere_sentence(&built.lesson),
+        Some(101),
+        "execute retargets the premiere to the easiest sentence"
+    );
+}
+
+#[tokio::test]
+async fn execute_refreshes_phrase_views_when_details_are_cached() {
+    setup();
+    let (mut owner, _) = user_with_known(&["test", "hello", "thanks"]);
+    for phrase_id in [phrase_id_hello(), phrase_id_thanks()] {
+        let study_card = owner
+            .create_card(Card::Phrase(PhraseCard::new(phrase_id)))
+            .expect("phrase card");
+        owner
+            .mark_card_as_known(*study_card.card_id())
+            .expect("phrase known");
+    }
+    let repo = InMemoryUserRepository::with_user(owner.clone());
+
+    // Guard: the selection alone deals both phrases as plain Normal views.
+    let selected = select(&InMemoryUserRepository::with_user(owner)).await;
+    assert!(
+        selected
+            .cards
+            .iter()
+            .filter(|(_, lc)| matches!(lc.view().card(), Card::Phrase(_)))
+            .all(|(_, lc)| matches!(lc.view(), crate::domain::LessonCardView::Normal(_))),
+        "the selection deals plain phrase views"
+    );
+
+    let source = FakeSource {
+        sentences: Vec::new(),
+        known_phrases: HashSet::from([phrase_id_hello(), phrase_id_thanks()]),
+    };
+    let built = BuildLessonUseCase::new(&repo, &source)
+        .execute(
+            NewCardPolicy::Inject,
+            &JlptContent::new(),
+            &mut LessonRandomizer::from_seed(SEED),
+            NativeLanguage::Russian,
+        )
+        .await
+        .expect("lesson is built");
+
+    assert!(
+        built.lesson.cards.iter().any(|(_, lc)| matches!(
+            lc.view(),
+            crate::domain::LessonCardView::PhraseListen { .. }
+        )),
+        "execute rebuilds at least one cached phrase view after the cleanup"
+    );
+}
