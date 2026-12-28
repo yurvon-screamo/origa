@@ -126,7 +126,11 @@ pub fn RecordPanel(
             if !session.alive() {
                 return;
             }
-            match Backend::choose(native) {
+            let chosen = Backend::choose(native);
+            // «Stop» branches on this: a native call is waited for, a Whisper
+            // capture is transcribed at once.
+            let _ = backend.try_set(Some(chosen));
+            match chosen {
                 Backend::Native => run_native_session(session).await,
                 Backend::Whisper => start_whisper(session).await,
             }
