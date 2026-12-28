@@ -261,14 +261,19 @@ Then("крупное слово переносится по правилам kin
   ).toBe(true);
 
   const geometry = await measureWordLines(word);
-  // uwuwu#3104: a long word may also shrink to fit one line on a narrow
-  // screen (tester fail on the single-token word 朝鮮民主主義人民共和国,
-  // whose ruby cannot wrap at display size). The pin keeps its core
-  // checks for every line count: inside the card, no small-kana starts.
+  // uwuwu#3104: below the `sm` breakpoint (640px, the Tailwind default the
+  // headline size classes key on) a long word shrinks to fit one line — the
+  // tester fail on 朝鮮民主主義人民共和国, whose ruby cannot wrap at
+  // display size. From `sm` up the display size stays and the word MUST
+  // wrap between tokens (the original pin). Inside-the-card and kinsoku
+  // checks hold for every width.
+  const viewportWidth = page.viewportSize()?.width ?? 0;
   expect(
     geometry.lines.length,
-    "у слова должна быть хотя бы одна строка",
-  ).toBeGreaterThanOrEqual(1);
+    viewportWidth < 640
+      ? "у слова должна быть хотя бы одна строка"
+      : "на широком экране длинное слово должно переноситься",
+  ).toBeGreaterThanOrEqual(viewportWidth < 640 ? 1 : 2);
   for (const line of geometry.lines) {
     expect(
       SMALL_KANA.test(line.first),

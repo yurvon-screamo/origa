@@ -1,5 +1,5 @@
 use super::acquaintance_state::{AcquaintanceContext, AcquaintanceSlideData};
-use super::acquaintance_view::word_headline_size;
+use super::acquaintance_view::word_headline_class;
 use super::grammar_example::grammar_training_front_text;
 use crate::i18n::*;
 use crate::ui_components::{FuriganaText, TranslatorText, speak_word};
@@ -17,10 +17,7 @@ fn WordTrainingFront(
     known_kanji: HashSet<char>,
     native_language: NativeLanguage,
 ) -> impl IntoView {
-    let headline_class = format!(
-        "font-serif {} text-[var(--fg-black)] word-presentation",
-        word_headline_size(&word)
-    );
+    let headline_class = word_headline_class(&word);
     view! {
         <p class=headline_class>
             <FuriganaText

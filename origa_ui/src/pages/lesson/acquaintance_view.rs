@@ -570,8 +570,8 @@ fn PresentationBody(ctx: AcquaintanceContext) -> impl IntoView {
 /// (`.furigana-ruby` nowrap, #2564), so it ran past the card edge. On
 /// narrow screens the size steps down with word length so the whole word
 /// fits; on wider screens the display size stays, where long words wrap
-/// between tokens instead (the lesson BDD pins that wrap).
-pub(super) fn word_headline_size(word: &str) -> &'static str {
+/// between tokens instead (the lesson BDD pins that wrap from 640px up).
+fn word_headline_size(word: &str) -> &'static str {
     match word.chars().count() {
         0..=5 => "text-5xl",
         6..=7 => "text-5xl max-sm:text-4xl",
@@ -579,6 +579,15 @@ pub(super) fn word_headline_size(word: &str) -> &'static str {
         11..=14 => "text-5xl max-sm:text-2xl",
         _ => "text-5xl max-sm:text-xl",
     }
+}
+
+/// Class line of a presented word headline: serif, the length-based size
+/// and the shared word-presentation rules.
+pub(super) fn word_headline_class(word: &str) -> String {
+    format!(
+        "font-serif {} text-[var(--fg-black)] word-presentation",
+        word_headline_size(word)
+    )
 }
 
 #[component]
@@ -594,10 +603,7 @@ fn WordSlide(
 
     view! {
         <div class="text-center space-y-4" data-testid="acquaintance-word-slide">
-            <p class=format!(
-                    "font-serif {} leading-tight text-[var(--fg-black)] word-presentation",
-                    word_headline_size(&word)
-                )>
+            <p class=format!("{} leading-tight", word_headline_class(&word))>
                 <FuriganaText
                     text=word_stored.get_value()
                     known_kanji=known_kanji.get_untracked()
@@ -1078,7 +1084,7 @@ fn CounterSlide(
 
 #[cfg(test)]
 mod word_headline_size_tests {
-    use super::word_headline_size;
+    use super::{word_headline_class, word_headline_size};
 
     #[test]
     fn short_words_keep_the_display_size_everywhere() {
@@ -1104,6 +1110,15 @@ mod word_headline_size_tests {
         assert_eq!(
             word_headline_size("あいうえおかきくけこさしすせそ"),
             "text-5xl max-sm:text-xl"
+        );
+    }
+
+    #[test]
+    fn headline_class_carries_the_size_and_the_shared_rules() {
+        let class = word_headline_class("国際オリンピック委員会");
+        assert_eq!(
+            class,
+            "font-serif text-5xl max-sm:text-2xl text-[var(--fg-black)] word-presentation"
         );
     }
 }

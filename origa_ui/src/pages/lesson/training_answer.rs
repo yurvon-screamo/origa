@@ -1,5 +1,5 @@
 use super::acquaintance_state::{AcquaintanceContext, AcquaintanceSlideData};
-use super::acquaintance_view::word_headline_size;
+use super::acquaintance_view::word_headline_class;
 use super::grammar_details_expand::GrammarDetailsExpand;
 use super::grammar_example::grammar_example_answer_parts;
 use super::kanji_card_details::KanjiCardDetails;
@@ -45,10 +45,7 @@ pub(super) fn TrainingAnswerSlide(
                             translations.join(", ")
                         };
                         if reverse {
-                            let headline_class = format!(
-                                "font-serif {} text-[var(--fg-black)] word-presentation",
-                                word_headline_size(&word)
-                            );
+                            let headline_class = word_headline_class(&word);
                             view! {
                                 <p class=headline_class>
                                     <FuriganaText
@@ -65,10 +62,7 @@ pub(super) fn TrainingAnswerSlide(
                             // звук) — ответ показывает слово и перевод, как
                             // текстовый фронт после раскрытия. Повтор
                             // доступен кнопкой в шапке (владелец, 2026-09-16).
-                            let headline_class = format!(
-                                "font-serif {} text-[var(--fg-black)] word-presentation",
-                                word_headline_size(&word)
-                            );
+                            let headline_class = word_headline_class(&word);
                             view! {
                                 <p class=headline_class>
                                     <FuriganaText
