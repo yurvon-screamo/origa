@@ -2426,7 +2426,9 @@ def test_compaction_keeps_only_the_latest_verdict_per_frame(tmp_path: Path) -> N
     _write_proofs(
         root,
         {
-            "issue-1.json": _proof_payload([FRAME_A, FRAME_B], "2026-12-01T00:00:00Z", old),
+            "issue-1.json": _proof_payload(
+                [FRAME_A, FRAME_B], "2026-12-01T00:00:00Z", old
+            ),
             # Supersedes FRAME_A only: issue-1 stays the anchor of FRAME_B.
             "issue-2.json": _proof_payload([FRAME_A], "2026-12-02T00:00:00Z", new),
             # Supersedes FRAME_B as well: issue-1 is now fully covered.
@@ -2465,7 +2467,8 @@ def test_compaction_ties_break_on_path_like_the_anchor(tmp_path: Path) -> None:
 def test_compaction_is_idempotent_after_the_last_proof(tmp_path: Path) -> None:
     root = tmp_path
     _write_proofs(
-        root, {"issue-9.json": _proof_payload([FRAME_A], "2026-12-01T00:00:00Z", "d" * 40)}
+        root,
+        {"issue-9.json": _proof_payload([FRAME_A], "2026-12-01T00:00:00Z", "d" * 40)},
     )
     assert ss.compact_proofs(root) == 0
     assert _proof_names(root) == ["issue-9.json"]
@@ -2481,7 +2484,8 @@ def test_compaction_reads_a_damaged_proof_loudly(tmp_path: Path) -> None:
 
     root = tmp_path
     _write_proofs(
-        root, {"issue-1.json": _proof_payload([FRAME_A], "2026-12-01T00:00:00Z", "e" * 40)}
+        root,
+        {"issue-1.json": _proof_payload([FRAME_A], "2026-12-01T00:00:00Z", "e" * 40)},
     )
     (root / contract.PROOFS_DIR / "issue-2.json").write_text("[]", encoding="utf-8")
     with pytest.raises(ValueError, match="invalid proof"):

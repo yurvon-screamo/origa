@@ -21,7 +21,6 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from pathlib import Path
 from typing import Final
 
 from _store_screenshots_deletion import PROOFS_DIR
@@ -39,7 +38,9 @@ def proof_relpath(task: str | int, suffix: int | None = None) -> str:
     return f"docs/store-screenshots/proofs/{name}.json"
 
 
-def verdict_anchor_key(verdict: dict, proof: dict, relpath: str) -> tuple[str, str, str]:
+def verdict_anchor_key(
+    verdict: dict, proof: dict, relpath: str
+) -> tuple[str, str, str]:
     """Order key of a frame verdict: capturedAt, captureCommit, then path.
 
     ``slot_anchor`` and compaction share this key, so what compaction keeps
@@ -62,13 +63,10 @@ def redundant_proofs(root: Path) -> list[Path]:
     if not directory.is_dir():
         return []
     records = [
-        (path.name, read_proof_file(path))
-        for path in sorted(directory.glob("*.json"))
+        (path.name, read_proof_file(path)) for path in sorted(directory.glob("*.json"))
     ]
     latest: dict[str, tuple[str, str, str]] = {}
     for name, proof in records:
-        if proof is None:
-            continue
         for frame, verdict in proof["frames"].items():
             key = verdict_anchor_key(verdict, proof, name)
             if frame not in latest or key > latest[frame]:
