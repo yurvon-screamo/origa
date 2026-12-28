@@ -44,7 +44,7 @@ from _store_screenshots_png import (
     png_size,
     read_proof,
 )
-from _store_screenshots_proof import read_proof_file
+from _store_screenshots_proof import read_proof_file, verdict_anchor_key
 
 SCHEMA: Final[int] = 1
 # STORE_DIR, CATALOG_RELPATH, MANIFEST_RELPATH, FEATURES_RELPATH,
@@ -1052,13 +1052,7 @@ def slot_anchor(
             continue
         # Normalized proofs carry both facts per verdict; the top-level
         # fallback keeps a raw legacy shape readable.
-        candidates.append(
-            (
-                str(verdict.get("capturedAt") or proof.get("capturedAt", "")),
-                str(verdict.get("captureCommit") or proof.get("captureCommit", "")),
-                relpath,
-            )
-        )
+        candidates.append(verdict_anchor_key(verdict, proof, relpath))
     candidates.sort(reverse=True)
     ordered = [commit for _, commit, _ in candidates]
     if manifest_commit:

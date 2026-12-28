@@ -2376,3 +2376,127 @@ def test_schema2_verdict_without_captured_at_is_invalid(tmp_path: Path) -> None:
     )
     with pytest.raises(ValueError, match="invalid proof frame"):
         read_proof_file(path)
+
+
+FRAME_A = "a--a--mobile--ru-RU"
+FRAME_B = "b--b--mobile--ru-RU"
+FRAME_C = "c--c--mobile--ru-RU"
+
+
+def _proof_payload(frames: list[str], captured_at: str, commit: str) -> dict:
+    """A schema 2 proof: one changed verdict per frame, all from one commit."""
+    return {
+        "schema": 2,
+        "scope": "partial",
+        "capturedAt": captured_at,
+        "frames": {
+            frame: {
+                "changed": True,
+                "pixelDigest": "1" * 64,
+                "basePixelDigest": "2" * 64,
+                "captureCommit": commit,
+                "baseCommit": "0" * 40,
+                "capturedAt": captured_at,
+            }
+            for frame in frames
+        },
+    }
+
+
+def _write_proofs(root: Path, payloads: dict[str, dict]) -> None:
+    directory = root / contract.PROOFS_DIR
+    directory.mkdir(parents=True, exist_ok=True)
+    for name, payload in payloads.items():
+        ss.write_json(directory / name, payload)
+
+
+def _proof_names(root: Path) -> list[str]:
+    directory = root / contract.PROOFS_DIR
+    if not directory.is_dir():
+        return []
+    return sorted(path.name for path in directory.glob("*.json"))
+
+
+def test_compaction_keeps_only_the_latest_verdict_per_frame(tmp_path: Path) -> None:
+    """A file survives while at least one of its verdicts is a frame anchor."""
+    from _store_screenshots_proof import redundant_proofs
+
+    root = tmp_path
+    old, new = "a" * 40, "b" * 40
+    _write_proofs(
+        root,
+        {
+            "issue-1.json": _proof_payload([FRAME_A, FRAME_B], "2026-12-01T00:00:00Z", old),
+            # Supersedes FRAME_A only: issue-1 stays the anchor of FRAME_B.
+            "issue-2.json": _proof_payload([FRAME_A], "2026-12-02T00:00:00Z", new),
+            # Supersedes FRAME_B as well: issue-1 is now fully covered.
+            "issue-3.json": _proof_payload([FRAME_B], "2026-12-03T00:00:00Z", new),
+            # Older than issue-4 for its only frame.
+            "issue-4.json": _proof_payload([FRAME_C], "2026-12-04T00:00:00Z", old),
+            "issue-5.json": _proof_payload([FRAME_C], "2026-12-01T00:00:00Z", new),
+        },
+    )
+    removed = [path.name for path in redundant_proofs(root)]
+    assert removed == ["issue-1.json", "issue-5.json"]
+    assert ss.compact_proofs(root) == 2
+    assert _proof_names(root) == ["issue-2.json", "issue-3.json", "issue-4.json"]
+    # Idempotent: a second pass finds nothing.
+    assert redundant_proofs(root) == []
+    assert ss.compact_proofs(root) == 0
+    assert _proof_names(root) == ["issue-2.json", "issue-3.json", "issue-4.json"]
+
+
+def test_compaction_ties_break_on_path_like_the_anchor(tmp_path: Path) -> None:
+    """Equal capturedAt and commit: the greater path is the anchor."""
+    from _store_screenshots_proof import redundant_proofs
+
+    root = tmp_path
+    commit = "c" * 40
+    _write_proofs(
+        root,
+        {
+            "issue-1.json": _proof_payload([FRAME_A], "2026-12-01T00:00:00Z", commit),
+            "issue-2.json": _proof_payload([FRAME_A], "2026-12-01T00:00:00Z", commit),
+        },
+    )
+    assert [path.name for path in redundant_proofs(root)] == ["issue-1.json"]
+
+
+def test_compaction_is_idempotent_after_the_last_proof(tmp_path: Path) -> None:
+    root = tmp_path
+    _write_proofs(
+        root, {"issue-9.json": _proof_payload([FRAME_A], "2026-12-01T00:00:00Z", "d" * 40)}
+    )
+    assert ss.compact_proofs(root) == 0
+    assert _proof_names(root) == ["issue-9.json"]
+
+
+def test_compaction_without_a_proofs_directory_is_a_no_op(tmp_path: Path) -> None:
+    assert ss.compact_proofs(tmp_path) == 0
+    assert not (tmp_path / contract.PROOFS_DIR).exists()
+
+
+def test_compaction_reads_a_damaged_proof_loudly(tmp_path: Path) -> None:
+    from _store_screenshots_proof import redundant_proofs
+
+    root = tmp_path
+    _write_proofs(
+        root, {"issue-1.json": _proof_payload([FRAME_A], "2026-12-01T00:00:00Z", "e" * 40)}
+    )
+    (root / contract.PROOFS_DIR / "issue-2.json").write_text("[]", encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid proof"):
+        redundant_proofs(root)
+
+
+def test_prepare_compacts_superseded_proofs(tmp_path: Path) -> None:
+    """The repo-baseline prepare path runs the compaction after the manifest."""
+    root, _, _ = _fixture(tmp_path)
+    _write_proofs(
+        root,
+        {
+            "issue-1.json": _proof_payload([FRAME_A], "2026-12-01T00:00:00Z", "a" * 40),
+            "issue-2.json": _proof_payload([FRAME_A], "2026-12-02T00:00:00Z", "b" * 40),
+        },
+    )
+    assert ss.prepare(root, None) == 0
+    assert _proof_names(root) == ["issue-2.json"]
