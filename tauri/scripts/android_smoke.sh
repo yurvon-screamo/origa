@@ -37,6 +37,16 @@ fail() {
 	echo "::error::android-smoke: $1" >&2
 	echo "--- emulator.log tail ---" >&2
 	tail -n 40 "${EMU_LOG:-/tmp/emulator.log}" >&2 2>/dev/null || true
+	# Filtered dump first (task #3262): the raw tail is flooded by system
+	# process spam at the moment of death, so the app's own crash lines
+	# scroll out of the last 200 before anyone reads them. The crash
+	# buffer holds the FATAL/tombstone record separately.
+	echo "--- logcat crash buffer ---" >&2
+	$ADB logcat -d -b crash 2>/dev/null | tail -n 100 >&2 || true
+	echo "--- logcat filtered (package/runtime) ---" >&2
+	$ADB logcat -d 2>/dev/null |
+		grep -E 'net\.uwuwu\.origa|AndroidRuntime|FATAL EXCEPTION|origa *:|[Ww]ry|WebView|tauri' |
+		tail -n 200 >&2 || true
 	echo "--- logcat tail ---" >&2
 	$ADB logcat -d 2>/dev/null | tail -n 200 >&2 || true
 	exit 1
