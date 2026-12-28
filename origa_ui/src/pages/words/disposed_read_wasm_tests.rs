@@ -395,10 +395,12 @@ async fn p2_dispose_after_the_microphone_is_refused() {
 // P6: the transcript screen of the audio tab
 // ═══════════════════════════════════════════════════════════════════════
 
-async fn open_transcript(seam: bool) -> Page {
+/// `None` when the tokenizer dictionary is unavailable: the analysis the
+/// transcript buttons start cannot run there, so the probes skip.
+async fn open_transcript(seam: bool) -> Option<Page> {
     if !require_tokenizer_or_skip("P6 transcript").await {
         set_seam_flag(false);
-        return mount_words(false).await;
+        return None;
     }
     let page = mount_words(seam).await;
     deliver_transcript().await;
@@ -419,7 +421,7 @@ async fn open_transcript(seam: bool) -> Page {
             .and_then(|st| st.get_item("__origa_e2e_seam").ok().flatten()),
         page.wrapper.text_content().unwrap_or_default()
     );
-    page
+    Some(page)
 }
 
 async fn finish_probe(page: Page, context: &str) {
@@ -432,14 +434,18 @@ async fn finish_probe(page: Page, context: &str) {
 #[wasm_bindgen_test]
 async fn p6_dispose_right_after_the_transcript_screen_opens() {
     assert!(arm_task_panic_detector().await, "panic detector armed");
-    let page = open_transcript(true).await;
+    let Some(page) = open_transcript(true).await else {
+        return;
+    };
     finish_probe(page, "P6: dispose on the transcript screen").await;
 }
 
 #[wasm_bindgen_test]
 async fn p6_dispose_while_the_selected_sentences_are_analyzed() {
     assert!(arm_task_panic_detector().await, "panic detector armed");
-    let page = open_transcript(true).await;
+    let Some(page) = open_transcript(true).await else {
+        return;
+    };
     click(&page.wrapper, "words-transcript-analyze-btn");
     tick().await;
     finish_probe(page, "P6: dispose during the transcript analysis").await;
@@ -448,7 +454,9 @@ async fn p6_dispose_while_the_selected_sentences_are_analyzed() {
 #[wasm_bindgen_test]
 async fn p6_dispose_while_all_transcript_text_is_analyzed() {
     assert!(arm_task_panic_detector().await, "panic detector armed");
-    let page = open_transcript(true).await;
+    let Some(page) = open_transcript(true).await else {
+        return;
+    };
     click(&page.wrapper, "words-transcript-use-all-btn");
     tick().await;
     finish_probe(page, "P6: dispose during the use-all analysis").await;
@@ -457,7 +465,9 @@ async fn p6_dispose_while_all_transcript_text_is_analyzed() {
 #[wasm_bindgen_test]
 async fn p6_dispose_after_leaving_the_transcript_screen() {
     assert!(arm_task_panic_detector().await, "panic detector armed");
-    let page = open_transcript(true).await;
+    let Some(page) = open_transcript(true).await else {
+        return;
+    };
     click(&page.wrapper, "words-transcript-back-btn");
     tick().await;
     finish_probe(page, "P6: dispose after the transcript back button").await;
