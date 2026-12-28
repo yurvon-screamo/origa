@@ -1,8 +1,10 @@
-import { expect } from "@playwright/test";
-import { Then, When } from "../fixtures";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
+import { Given, Then, When } from "../fixtures";
 import { getAdminToken } from "../../fixtures/admin";
-import { getTrailBaseUrl } from "../../config";
+import { getAppBaseUrl, getTrailBaseUrl } from "../../config";
 import { readUserStoreKeys } from "../../helpers/indexeddb";
+import { apiLogin, waitForLoginComplete } from "../../helpers/auth";
+import { WordsPage } from "../../pages/words.page";
 
 const NIL_USER_ID = "0".repeat(26);
 
@@ -157,3 +159,192 @@ Then("на сервере одна запись пользователя", async
     "Expected TrailBase auth cookies",
   ).toBeGreaterThan(0);
 });
+
+// ═══════════════════════════════════════════════════════════════════════
+// Cross-device clock skew in the delta probe (uwuwu#3261)
+// ═══════════════════════════════════════════════════════════════════════
+//
+// `updated_at` is stamped by the pushing device's clock (chrono reads
+// `new Date()` on wasm32). The second device boots with its Date shifted
+// ahead, so its push carries a stamp no honest clock will ever pass. The
+// first device's later edit then sorts BEFORE the seen stamp: an inequality
+// probe answers it, a "newer than" probe answers "unchanged" until the
+// 20-skip valve.
+
+interface FastClockDevice {
+  context: BrowserContext;
+  page: Page;
+  /** The shift the device's clock was booted with, in milliseconds. */
+  offsetMs: number;
+}
+
+/** The fast-clock device of a scenario, keyed by the first device's page. */
+const fastClockDevices = new WeakMap<Page, FastClockDevice>();
+
+function fastClockDevice(firstDevicePage: Page): FastClockDevice {
+  const device = fastClockDevices.get(firstDevicePage);
+  if (!device) {
+    throw new Error(
+      "no fast-clock device: the step «второе устройство входит в тот же аккаунт с часами… вперёд» must run first",
+    );
+  }
+  return device;
+}
+
+const USER_RECORD_WRITE = /\/api\/records\/v1\/domain_user/;
+
+Given(
+  "второе устройство входит в тот же аккаунт с часами на {int} минут вперёд",
+  async ({ browser, page, testUser }, minutes: number) => {
+    const origin = getAppBaseUrl();
+    const context = await browser.newContext({ baseURL: origin });
+    // Shift only the wall clock: `Date.now()` and `new Date()` run ahead,
+    // timers and performance stay real, so the app's sync cadence is
+    // untouched. Origin-guarded like the other init scripts.
+    await context.addInitScript(
+      ({ appOrigin, offsetMs }) => {
+        if (window.location.origin !== appOrigin) return;
+        const RealDate = Date;
+        // A Proxy over the real constructor: `new Date()` with no args and
+        // `Date.now()` read the shifted clock, every other form (a
+        // timestamp, a string, `Date.parse`, `Date.UTC`) is the real Date.
+        const ShiftedDate = new Proxy(RealDate, {
+          construct(target, args) {
+            if (args.length === 0) {
+              return new target(RealDate.now() + offsetMs);
+            }
+            return new target(...(args as [number | string | Date]));
+          },
+          apply(target, _thisArg, args) {
+            if (args.length === 0) {
+              return new target(RealDate.now() + offsetMs).getTime();
+            }
+            return new target(...(args as [number | string | Date])).getTime();
+          },
+          get(target, prop, receiver) {
+            if (prop === "now") {
+              return () => RealDate.now() + offsetMs;
+            }
+            return Reflect.get(target, prop, receiver);
+          },
+        });
+        window.Date = ShiftedDate as DateConstructor;
+      },
+      { appOrigin: origin, offsetMs: minutes * 60_000 },
+    );
+    await apiLogin(context, testUser.email, testUser.password);
+    const pageB = await context.newPage();
+    await pageB.setViewportSize({ width: 1280, height: 720 });
+    await pageB.goto(origin, { waitUntil: "domcontentloaded" });
+    await waitForLoginComplete(pageB);
+    await expect(pageB.getByTestId("home-page")).toBeVisible({
+      timeout: 120_000,
+    });
+    fastClockDevices.set(page, {
+      context,
+      page: pageB,
+      offsetMs: minutes * 60_000,
+    });
+  },
+);
+
+When(
+  "на втором устройстве переключается избранное первой карточки и дожидается сохранения",
+  async ({ page, testUser }) => {
+    const { page: pageB } = fastClockDevice(page);
+    const testUserEmail = testUser.email;
+    const wordsPage = new WordsPage(pageB);
+    await wordsPage.goto();
+    await wordsPage.expectWordsVisible();
+    const favBtn = pageB
+      .locator('[data-testid*="card-item"]')
+      .first()
+      .locator('[data-testid*="favorite"]')
+      .first();
+    // The listener is armed before the click: the save_sync PATCH leaves
+    // in a fire-and-forget task right after the optimistic UI flip.
+    const write = pageB.waitForResponse(
+      (resp) =>
+        USER_RECORD_WRITE.test(resp.url()) && resp.request().method() !== "GET",
+      { timeout: 30_000 },
+    );
+    await favBtn.click();
+    const resp = await write;
+    expect(
+      resp.ok(),
+      `second device save must succeed, got ${resp.status()}`,
+    ).toBe(true);
+
+    // Harness premise check: the row on the server must carry the shifted
+    // stamp. Without this a silent clock-shift failure would turn the
+    // scenario into a plain two-browser sync test.
+    const { offsetMs } = fastClockDevice(page);
+    const admin = await getAdminToken();
+    const url = `${getTrailBaseUrl()}/api/records/v1/domain_user?filter[email][$eq]=${encodeURIComponent(
+      testUserEmail,
+    )}&`;
+    const read = await fetch(url, {
+      headers: {
+        Authorization: `Bearer ${admin.token}`,
+        "csrf-token": admin.csrfToken,
+      },
+    });
+    const data = (await read.json()) as {
+      records: Array<{ updated_at?: string }>;
+    };
+    const stamp = Date.parse(data.records[0]?.updated_at ?? "");
+    expect(
+      Number.isFinite(stamp),
+      `updated_at must parse: ${JSON.stringify(data.records[0])}`,
+    ).toBe(true);
+    expect(
+      stamp - Date.now(),
+      "second device must have stamped the row with its fast clock",
+    ).toBeGreaterThan(offsetMs - 60_000);
+  },
+);
+
+When(
+  "на втором устройстве перезагружается главная и дожидается синхронизации",
+  async ({ page }) => {
+    const { page: pageB } = fastClockDevice(page);
+    // A restart is one home mount, which is one delta probe on a clean
+    // state. When the probe answers with the row, the merge path pushes
+    // the merged state back: the PATCH is the observable "the probe saw
+    // the other device's edit". Under a "newer than" probe the answer is
+    // empty and no PATCH ever comes.
+    const push = pageB.waitForResponse(
+      (resp) =>
+        USER_RECORD_WRITE.test(resp.url()) &&
+        resp.request().method() === "PATCH",
+      { timeout: 60_000 },
+    );
+    // A restart is a full load of the app root: the home route mounts and
+    // its effect runs one sync. A `reload()` would reopen whatever route
+    // the device was on (here: /words) and mount no home.
+    await pageB.goto(getAppBaseUrl(), { waitUntil: "domcontentloaded" });
+    await expect(pageB.getByTestId("home-page")).toBeVisible({
+      timeout: 120_000,
+    });
+    const resp = await push;
+    expect(
+      resp.ok(),
+      `second device merge push must succeed, got ${resp.status()}`,
+    ).toBe(true);
+  },
+);
+
+Then(
+  "на втором устройстве количество карточек в списке слов равно {int}",
+  async ({ page }, total: number) => {
+    const { page: pageB } = fastClockDevice(page);
+    const wordsPage = new WordsPage(pageB);
+    await wordsPage.goto();
+    await wordsPage.expectWordsVisible();
+    // The status filter carries the card count of the local store; a
+    // device that missed the first device's edit still shows the old one.
+    await expect(
+      pageB.getByRole("button", { name: /^Все \(\d+\)$/ }),
+    ).toHaveText(`Все (${total})`, { timeout: 15_000 });
+  },
+);

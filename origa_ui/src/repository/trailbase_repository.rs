@@ -56,8 +56,8 @@ impl RemoteRow {
     /// The row's `updated_at` as the server stores it (RFC3339). Feeds the
     /// delta-probe bookkeeping — the probe compares against exactly this
     /// rendering, and every push writes the same renderer's output (see
-    /// `user_to_json`), so the lexicographic `$gt` comparison is
-    /// consistent across the fleet.
+    /// `user_to_json`), so the probe's equality comparison is consistent
+    /// across the fleet.
     pub(crate) fn updated_at_rfc3339(&self) -> String {
         self.row.updated_at.to_rfc3339()
     }
@@ -136,7 +136,10 @@ pub(crate) trait RemoteUserSource {
     fn create(&self, user: &User) -> impl Future<Output = Result<SavedWireRow, OrigaError>>;
 
     /// The delta probe: re-fetches the exact row `record_id` only when its
-    /// `updated_at` moved past `seen_updated_at`. `Ok(None)` — unchanged
+    /// `updated_at` differs from `seen_updated_at`. The stamp is written
+    /// by the pushing device's own clock, so another device's change may
+    /// carry a stamp on either side of the seen one: the comparison is
+    /// inequality, not "newer". `Ok(None)` — unchanged
     /// (the common steady state, ~20 bytes of wire). `Ok(Some(row))` — the
     /// row itself, ready for the merge path (no second fetch needed).
     /// Auth errors map like every other sync request so `SessionExpired`
@@ -266,7 +269,10 @@ impl TrailBaseUserRepository {
         }
     }
 
-    /// Builds the delta-probe path: the exact row, only when newer.
+    /// Builds the delta-probe path: the exact row, only when its stamp
+    /// differs from the seen one (`$ne`, not `$gt`: the stamp comes from
+    /// the pushing device's clock, and a device with a fast clock would
+    /// otherwise never see a slower device's later edits).
     /// Percent-encoding matters — `+00:00` must travel as `%2B00%3A00`,
     /// otherwise the qs parser decodes the raw `+` into a space and the
     /// probe silently degrades to the safety valve.
@@ -276,7 +282,7 @@ impl TrailBaseUserRepository {
         seen_updated_at: &str,
     ) -> String {
         format!(
-            "/api/records/v1/{}?filter[id][$eq]={}&filter[updated_at][$gt]={}&limit=1",
+            "/api/records/v1/{}?filter[id][$eq]={}&filter[updated_at][$ne]={}&limit=1",
             table_name,
             urlencoding::encode(&record_id.to_string()),
             urlencoding::encode(seen_updated_at),
@@ -298,8 +304,9 @@ impl TrailBaseUserRepository {
 
         // The filters target the exact row; an empty answer means no
         // change. A row deleted server-side also answers empty — that
-        // difference is detected by the periodic full check (the valve),
-        // same class of bounded freshness as clock skew.
+        // difference is detected by the periodic full check (the valve).
+        // Cross-device clock skew is NOT a probe blind spot: the filter
+        // is an inequality, a stamp that sorts either way answers.
         let Some(row) = rows.into_iter().next() else {
             return Ok(None);
         };

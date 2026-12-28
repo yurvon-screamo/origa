@@ -1,0 +1,5 @@
+/* System permission prompts (uwuwu #3239). */
+"NSCameraUsageDescription" = "Origa использует камеру, чтобы снимать японский текст для распознавания.";
+"NSPhotoLibraryUsageDescription" = "Origa читает фотографии, чтобы распознать японский текст.";
+"NSMicrophoneUsageDescription" = "Origa записывает звук, чтобы транскрибировать японскую речь.";
+"NSSpeechRecognitionUsageDescription" = "Origa распознаёт японскую речь, чтобы транскрибировать голосовой ввод.";
