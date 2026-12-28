@@ -564,6 +564,21 @@ fn PresentationBody(ctx: AcquaintanceContext) -> impl IntoView {
     }
 }
 
+/// Headline size for a presented word (uwuwu#3104, tester fail): a long
+/// single-token word such as 朝鮮民主主義人民共和国 at text-5xl is wider
+/// than the card and its ruby cannot wrap (`.furigana-ruby` nowrap,
+/// #2564), so it ran past the card edge on a phone width. Short words keep
+/// the display size; longer words step down so the whole word fits.
+pub(super) fn word_headline_size(word: &str) -> &'static str {
+    match word.chars().count() {
+        0..=5 => "text-5xl",
+        6..=7 => "text-4xl",
+        8..=10 => "text-3xl",
+        11..=14 => "text-2xl",
+        _ => "text-xl",
+    }
+}
+
 #[component]
 fn WordSlide(
     word: String,
@@ -577,7 +592,10 @@ fn WordSlide(
 
     view! {
         <div class="text-center space-y-4" data-testid="acquaintance-word-slide">
-            <p class="font-serif text-5xl leading-tight text-[var(--fg-black)] word-presentation">
+            <p class=format!(
+                    "font-serif {} leading-tight text-[var(--fg-black)] word-presentation",
+                    word_headline_size(&word)
+                )>
                 <FuriganaText
                     text=word_stored.get_value()
                     known_kanji=known_kanji.get_untracked()
@@ -1053,5 +1071,28 @@ fn CounterSlide(
                 test_id=Signal::derive(|| "acquaintance-counter-slide-table".to_string())
             />
         </div>
+    }
+}
+
+#[cfg(test)]
+mod word_headline_size_tests {
+    use super::word_headline_size;
+
+    #[test]
+    fn short_words_keep_the_display_size() {
+        assert_eq!(word_headline_size("猫"), "text-5xl");
+        assert_eq!(word_headline_size("毎朝"), "text-5xl");
+        assert_eq!(word_headline_size("あいうえお"), "text-5xl");
+    }
+
+    #[test]
+    fn long_single_token_words_step_down() {
+        // 朝鮮民主主義人民共和国 — the word from the tester fail frame.
+        assert_eq!(word_headline_size("朝鮮民主主義人民共和国"), "text-2xl");
+        assert_eq!(word_headline_size("あいうえおかきくけこさ"), "text-2xl");
+        assert_eq!(
+            word_headline_size("あいうえおかきくけこさしすせそ"),
+            "text-xl"
+        );
     }
 }
