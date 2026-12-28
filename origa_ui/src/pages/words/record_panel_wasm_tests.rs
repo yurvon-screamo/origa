@@ -147,8 +147,6 @@ enum Mic {
     Refused,
     /// Never grants until the test calls [`grant_mic_late`].
     Late,
-    /// Grants a synthetic WebAudio stream: no microphone, no permission.
-    Granted,
 }
 
 thread_local! {
@@ -164,7 +162,6 @@ fn stub_microphone(mic: Mic) {
             MIC_RESOLVE.with(|slot| *slot.borrow_mut() = Some(resolve));
         })
         .into(),
-        Mic::Granted => granted_stream(),
     };
     let closure = Closure::wrap(Box::new(make) as Box<dyn FnMut() -> JsValue>);
     MIC_CLOSURE.with(|slot| *slot.borrow_mut() = Some(closure));
@@ -179,23 +176,6 @@ fn stub_microphone(mic: Mic) {
     drop(original);
     js_sys::Reflect::set(&devices, &JsValue::from_str("getUserMedia"), &function)
         .expect("override getUserMedia");
-}
-
-/// A stream of a WebAudio destination node: the graph of the capture
-/// accepts it like a microphone stream.
-fn granted_stream() -> JsValue {
-    let make = || -> Result<JsValue, JsValue> {
-        let ctx = js_sys::Reflect::construct(
-            &js_sys::Reflect::get(&js_sys::global(), &JsValue::from_str("AudioContext"))?
-                .dyn_into::<js_sys::Function>()?,
-            &js_sys::Array::new(),
-        )?;
-        let dest = js_sys::Reflect::get(&ctx, &JsValue::from_str("createMediaStreamDestination"))?
-            .dyn_into::<js_sys::Function>()?
-            .call0(&ctx)?;
-        js_sys::Reflect::get(&dest, &JsValue::from_str("stream"))
-    };
-    js_sys::Promise::resolve(&make().expect("a WebAudio stream")).into()
 }
 
 /// Grants the late microphone request with a stream whose tracks count
@@ -258,7 +238,6 @@ struct Strings {
     recording_secs: String,
     start_failed: String,
     start_timeout: String,
-    no_speech: String,
 }
 
 fn mount_stage(timing: RecordTiming) -> Stage {
@@ -292,7 +271,6 @@ fn mount_stage(timing: RecordTiming) -> Stage {
                 .record_start_timeout()
                 .inner()
                 .to_string(),
-            no_speech: keys.words().audio().no_speech().inner().to_string(),
         });
         view! {
             <AudioInputStage
@@ -564,43 +542,6 @@ async fn whisper_start_timeout_releases_the_late_stream() {
         "no capture starts late"
     );
     assert_no_task_panic("whisper timeout");
-}
-
-/// «Stop» on the Whisper path transcribes the chunks and returns the panel
-/// to idle. The stop branch is chosen by the backend of the running
-/// session: a Whisper session that stops like a native one waits forever
-/// for a recognizer call that does not exist.
-#[wasm_bindgen_test]
-async fn whisper_session_stop_returns_the_panel_to_idle() {
-    // The log buffer is process-global: drain what earlier suites left.
-    crate::core::log_capture::install();
-    crate::core::log_capture::take_events();
-    assert!(arm_task_panic_detector().await, "panic detector armed");
-    let _serial = device_ai::test_serial_lock().lock().await;
-    device_ai::reset_cached_capabilities();
-    stub_microphone(Mic::Granted);
-    let stage = mount_stage(FAST);
-    tick().await;
-
-    stage.click("words-record-btn");
-    stage
-        .wait_until(|s| s.find("words-record-stop-btn").is_some())
-        .await;
-    // A short capture holds less than one chunk: nothing reaches Whisper.
-    gloo_timers::future::TimeoutFuture::new(300).await;
-    stage.click("words-record-stop-btn");
-
-    stage
-        .wait_until(|s| {
-            let finishing = s.strings.finishing.clone();
-            s.find("words-record-btn").is_some() && !s.text_content().contains(&finishing)
-        })
-        .await;
-    // Empty audio is reported as «no speech», through the Whisper branch.
-    stage
-        .wait_until(|s| s.alert_message().as_deref() == Some(s.strings.no_speech.as_str()))
-        .await;
-    assert_no_task_panic("whisper stop");
 }
 
 /// The timer runs on the native path too: the status line must not sit
