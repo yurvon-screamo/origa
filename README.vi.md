@@ -8,7 +8,8 @@
 
 **Học tiếng Nhật không qua trung gian tiếng Anh.**
 
-オリガ là ứng dụng học tiếng Nhật và ôn luyện cho kỳ thi JLPT.
+オリガ là ứng dụng học tiếng Nhật và ôn luyện cho kỳ thi JLPT: từ điển tích hợp ~99 nghìn từ bằng tiếng Việt, Nga, Anh, Hàn,
+675 quy tắc ngữ pháp N5–N1, hán tự, 200K+ câu, ôn tập FSRS. Ôn tập và từ điển hoạt động ngoại tuyến, không cần cài đặt. 7 nền tảng.
 
 Thuật toán lặp lại ngắt quãng (FSRS), OCR tích hợp, nhận dạng văn bản và giọng nói. OCR và chép tệp âm thanh chạy trên thiết bị (macOS dùng dịch vụ nhận dạng của hệ điều hành); nhận dạng giọng nói trực tiếp dùng dịch vụ OS trên macOS/iOS/Android và Whisper WASM ở nền tảng khác. Cần internet để đăng nhập, tải nội dung và đồng bộ.
 
@@ -36,7 +37,7 @@ Thuật toán lặp lại ngắt quãng (FSRS), OCR tích hợp, nhận dạng v
 
 ### Từ vựng
 
-* Từ điển tích hợp bằng tiếng mẹ đẻ của bạn.
+* Từ điển tích hợp ~99 nghìn từ bằng tiếng Việt, Nga, Anh, Hàn. Không cần cài đặt và hoạt động ngoại tuyến.
 * Tạo thẻ siêu nhanh: chỉ cần gõ một từ hoặc câu tiếng Nhật.
 * Tự động nhận dạng và trích xuất từ vựng từ văn bản, ảnh và âm thanh.
 * Nhập sẵn bộ từ từ các ứng dụng phổ biến và giáo trình kinh điển.
@@ -52,7 +53,7 @@ Thuật toán lặp lại ngắt quãng (FSRS), OCR tích hợp, nhận dạng v
 
 ### Ngữ pháp
 
-* Tài liệu ngữ pháp tích hợp có cấu trúc, bao trùm cấp độ JLPT N5–N1.
+* Tài liệu ngữ pháp tích hợp có cấu trúc: 675 quy tắc bao trùm cấp độ JLPT N5–N1, luyện trong lặp lại ngắt quãng.
 * Học theo ngữ cảnh: quy tắc ngữ pháp được giải thích bằng những từ bạn *đã* học.
 * Bài kiểm tra thực hành để củng cố các mẫu câu ngữ pháp.
 
@@ -117,7 +118,7 @@ Gỡ cài đặt: `sudo pacman -R origa-bin`. Ứng dụng không tự cập nh�
 sudo dnf install https://github.com/yurvon-screamo/origa/releases/latest/download/Origa_x86_64.rpm
 ```
 
-> Tất cả các phiên bản đều hỗ trợ chế độ ngoại tuyến.
+> Ở mọi phiên bản, ôn tập và từ điển hoạt động ngoại tuyến.
 
 Tất cả bản dựng và ghi chú phát hành: [GitHub Releases](https://github.com/yurvon-screamo/origa/releases/latest).
 

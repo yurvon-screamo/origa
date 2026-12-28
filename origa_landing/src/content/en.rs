@@ -30,11 +30,11 @@ pub static CONTENT: Content = Content {
     footer_resources: "Resources",
     footer_license: "License",
 
-    home_meta_title: "Origa — App to Learn Japanese: Kanji, Grammar, JLPT, Offline",
-    home_meta_description: "Learn Japanese free: vocabulary, kanji and grammar N5–N1, 200K+ native phrases and JLPT analytics. Offline, in your own language.",
-    home_schema_feature_list: "Vocabulary, Kanji, Grammar, Listening, JLPT Analytics, Offline Mode",
+    home_meta_title: "Origa — App to Learn Japanese: Kanji, Grammar N5–N1, Dictionaries",
+    home_meta_description: "Free Japanese learning app: built-in dictionaries with ~99K words in English, Russian, Korean and Vietnamese, 675 grammar rules N5–N1, kanji, 200K+ phrases, FSRS review. Dictionaries and review work offline, no setup.",
+    home_schema_feature_list: "Built-in dictionaries with ~99K words in 4 languages, kanji, 675 grammar rules N5–N1 trained in SRS, 200K+ phrases, FSRS review, listening, JLPT analytics, audio and speech recognition, offline dictionaries and review",
     home_hero_title: "The app to learn Japanese in your own language",
-    home_hero_subtitle: "Vocabulary, kanji and grammar from N5 to N1, listening and 200,000+ native phrases, all in one app. No English required.",
+    home_hero_subtitle: "Built-in dictionaries with ~99K words in English, Russian, Korean and Vietnamese, 675 grammar rules from N5 to N1, kanji, 200K+ phrases and FSRS review, all in one app. No English required.",
     home_cta_primary: "Download",
     home_cta_secondary: "Open web app",
     home_carousel_labels: &[
@@ -66,7 +66,7 @@ pub static CONTENT: Content = Content {
             "200,000+ native phrases with audio, from everyday talk to set expressions. Listen, repeat, and pick up how Japanese is actually spoken.",
         ),
     ],
-    home_stats_line: "200,000+ native phrases with audio · N5–N1 grammar & kanji · Windows · Linux · macOS · Android · iOS · Web · Offline",
+    home_stats_line: "~99K words in 4 languages · 675 grammar rules N5–N1 · 200K+ phrases · FSRS · Windows · Linux · macOS · Android · iOS · Web · Dictionaries and review offline",
     home_faq_free_question: "Is Origa free?",
     home_faq_free_answer: "Yes. The apps for every platform and the web version are free.",
     home_faq_wanikani_question: "Does Origa sync with WaniKani?",
@@ -95,7 +95,7 @@ pub static CONTENT: Content = Content {
     home_cta_title: "Start learning Japanese your way",
 
     features_meta_title: "Vocabulary, Kanji, Grammar & Listening | Origa",
-    features_meta_description: "Built-in dictionaries, smart flashcards, automatic furigana, kanji and grammar N5–N1, 200K+ phrases with audio, offline, all in one app.",
+    features_meta_description: "Built-in dictionaries with ~99K words in English, Russian, Korean and Vietnamese, 675 grammar rules N5–N1, kanji, 200K+ phrases with audio, FSRS review. Dictionaries and review work offline, no setup.",
     features_schema_how_to_name: "How to build Japanese vocabulary with Origa",
     features_h1: "Everything for Japanese learning",
     features_vocab_h2: "Vocabulary",
@@ -210,7 +210,7 @@ pub static CONTENT: Content = Content {
     compare_score: "Coverage",
 
     download_meta_title: "Download Origa — Offline Japanese Learning App",
-    download_meta_description: "Download Origa free for Windows, Linux, macOS, Android, or iOS. Study offline.",
+    download_meta_description: "Download Origa free for Windows, Linux, macOS, Android, or iOS. Dictionaries and review work offline, no setup required.",
     download_h1: "Get Origa",
     download_windows: "Windows",
     download_windows_formats: ".exe",

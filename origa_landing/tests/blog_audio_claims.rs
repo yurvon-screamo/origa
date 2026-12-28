@@ -582,3 +582,54 @@ async fn rendered_articles_disclose_the_platform_asr_matrix() {
         }
     }
 }
+
+/// uwuwu#3330: the canonical numbers (corpus count: ~99K words in four
+/// languages, 675 grammar rules; 200K+ phrases by the owner's word) and the
+/// scoped offline promise live in llms.txt and every README. The retired
+/// wiki numbers (97.5K, 720 rules) must not come back.
+#[test]
+fn llms_txt_and_readmes_carry_the_canon_numbers() {
+    let cases: &[(&str, &[&str], &str)] = &[
+        (
+            "public/llms.txt",
+            &["~99k words", "675 grammar", "200k+ phrases"],
+            "review and dictionaries work offline",
+        ),
+        (
+            "../README.md",
+            &["~99k words", "675 grammar rules", "200k+ phrases"],
+            "review and dictionaries work offline",
+        ),
+        (
+            "../README.ru.md",
+            &["~99 тыс. слов", "675 правил", "200 000+ фраз"],
+            "повторение и словари работают офлайн",
+        ),
+        (
+            "../README.ko.md",
+            &["약 9만 9천", "675개 문법 규칙", "20만+ 문장"],
+            "복습과 사전은 오프라인",
+        ),
+        (
+            "../README.vi.md",
+            &["~99 nghìn", "675 quy tắc", "200k+ câu"],
+            "ôn tập và từ điển hoạt động ngoại tuyến",
+        ),
+    ];
+    for (path, numbers, offline) in cases {
+        let text = read_rel(path).to_lowercase();
+        for marker in *numbers {
+            assert!(text.contains(marker), "{path} must carry {marker:?}");
+        }
+        assert!(
+            text.contains(offline),
+            "{path} must scope offline to review and dictionaries"
+        );
+        for stale in ["720 rules", "720 правил", "720개", "97.5k", "97,5 тыс"] {
+            assert!(
+                !text.contains(stale),
+                "{path} still carries the retired number {stale:?}"
+            );
+        }
+    }
+}

@@ -48,11 +48,11 @@ pub static CONTENT: Content = Content {
     footer_resources: "リソース",
     footer_license: "ライセンス",
 
-    home_meta_title: "Origa — 日本語学習アプリ:漢字・文法・JLPT・オフライン",
-    home_meta_description: "日本語を無料で学ぶ:語彙、N5–N1の漢字と文法、ネイティブ音声付き例文20万以上、JLPT分析。完全オフライン、あなたの言語で学べます。",
-    home_schema_feature_list: "語彙, 漢字, 文法, リスニング, JLPT分析, オフラインモード",
+    home_meta_title: "Origa — 日本語学習アプリ:漢字・文法 N5–N1・辞書",
+    home_meta_description: "Origaは日本語学習アプリ:英語・ロシア語・韓国語・ベトナム語の約9万9千語の内蔵辞書、N5–N1の675の文法規則、漢字、20万以上のフレーズ、FSRSによる復習。辞書と復習はオフラインで動作し、設定は不要です。",
+    home_schema_feature_list: "4言語対応の内蔵辞書, 漢字, SRSで練習するN5–N1の675の文法規則, 20万以上のフレーズ, FSRS復習, リスニング, JLPT分析, 音声と音声認識, 辞書と復習はオフライン",
     home_hero_title: "自分の言語で日本語を学べるアプリ",
-    home_hero_subtitle: "語彙、N5からN1までの漢字と文法、リスニング、ネイティブ例文20万以上がひとつのアプリに。英語は必要ありません。",
+    home_hero_subtitle: "英語・ロシア語・韓国語・ベトナム語の約9万9千語の内蔵辞書、N5からN1までの675の文法規則、漢字、20万以上のフレーズ、FSRSによる復習がひとつのアプリに。英語は必要ありません。",
     home_cta_primary: "ダウンロード",
     home_cta_secondary: "ウェブアプリを開く",
     home_carousel_labels: &[
@@ -84,7 +84,7 @@ pub static CONTENT: Content = Content {
             "ネイティブ音声付きの例文20万以上 — 日常会話から慣用表現まで。聞いて、真似して、実際に使われている日本語を身につけます。",
         ),
     ],
-    home_stats_line: "音声付きネイティブ例文20万以上 · N5–N1の文法と漢字 · Windows · Linux · macOS · Android · iOS · Web · オフライン",
+    home_stats_line: "4言語対応の約9万9千語の辞書 · N5–N1の675の文法規則 · 20万以上のフレーズ · FSRS · Windows · Linux · macOS · Android · iOS · Web · 辞書と復習はオフライン",
     home_faq_free_question: "Origaは無料ですか？",
     home_faq_free_answer: "はい。すべてのプラットフォーム向けアプリとウェブ版が無料で使えます。",
     home_faq_wanikani_question: "OrigaはWaniKaniと同期しますか？",
@@ -113,7 +113,7 @@ pub static CONTENT: Content = Content {
     home_cta_title: "自分のやり方で日本語学習を始めよう",
 
     features_meta_title: "語彙・漢字・文法・リスニング | Origa",
-    features_meta_description: "内蔵辞書、スマートなフラッシュカード、自動ふりがな、N5–N1の漢字と文法、音声付き例文20万以上、オフライン完結 — すべてひとつのアプリで。",
+    features_meta_description: "内蔵辞書、自動ふりがな、N5–N1の675の文法規則、漢字、20万以上の音声付きフレーズ、FSRS復習。辞書と復習はオフラインで動作します。",
     features_schema_how_to_name: "Origaで日本語の語彙を増やす方法",
     features_h1: "日本語学習に必要なすべて",
     features_vocab_h2: "語彙",
@@ -228,7 +228,7 @@ pub static CONTENT: Content = Content {
     compare_score: "カバレッジ",
 
     download_meta_title: "Origaをダウンロード — オフライン日本語学習アプリ",
-    download_meta_description: "Windows、Linux、macOS、Android、iOS向けのOrigaを無料でダウンロード。オフライン学習に対応。",
+    download_meta_description: "Windows、Linux、macOS、Android、iOS向けのOrigaを無料でダウンロード。辞書と復習はオフラインで動作します。",
     download_h1: "Origaを手に入れる",
     download_windows: "Windows",
     download_windows_formats: ".exe",

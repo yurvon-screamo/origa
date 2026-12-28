@@ -31,10 +31,10 @@ pub static CONTENT: Content = Content {
     footer_license: "라이선스",
 
     home_meta_title: "Origa — 일본어 학습 앱: 한자, 문법, JLPT",
-    home_meta_description: "무료 일본어 입문 및 JLPT 대비 앱: N5–N1 한자·문법, 어휘, 20만+ 원어민 문장. 완전 오프라인, 한국어 인터페이스.",
-    home_schema_feature_list: "어휘, 한자, 문법, 듣기, JLPT 분석, 오프라인 모드",
+    home_meta_description: "무료 일본어 학습 앱: 영어·러시아어·한국어·베트남어 약 9만 9천 단어 내장 사전, N5–N1 675개 문법 규칙, 한자, 20만+ 문장, FSRS 복습. 사전과 복습은 오프라인으로 작동하며 설정이 필요 없습니다.",
+    home_schema_feature_list: "4개 언어 약 9만 9천 단어 내장 사전, 한자, SRS로 연습하는 N5–N1 675개 문법 규칙, 20만+ 문장, FSRS 복습, 듣기, JLPT 분석, 오디오와 음성 인식, 사전과 복습 오프라인",
     home_hero_title: "모국어로 일본어를 배우는 앱",
-    home_hero_subtitle: "어휘, N5–N1 한자·문법, 듣기, 20만 개 이상의 원어민 문장이 모두 하나의 앱에. 영어 없이도 학습할 수 있습니다.",
+    home_hero_subtitle: "영어·러시아어·한국어·베트남어 약 9만 9천 단어 내장 사전, N5–N1 675개 문법 규칙, 한자, 20만 개 이상의 문장, FSRS 복습이 모두 하나의 앱에. 영어 없이도 학습할 수 있습니다.",
     home_cta_primary: "다운로드",
     home_cta_secondary: "웹 앱 열기",
     home_carousel_labels: &[
@@ -66,7 +66,7 @@ pub static CONTENT: Content = Content {
             "원어민 오디오가 있는 20만 개 이상의 문장 — 일상 표현부터 관용 표현까지. 듣고 따라 말하며 실제로 쓰이는 일본어를 익힙니다.",
         ),
     ],
-    home_stats_line: "오디오 포함 20만+ 문장 · N5–N1 문법·한자 · Windows · Linux · macOS · Android · iOS · Web · 오프라인",
+    home_stats_line: "4개 언어 약 9만 9천 단어 사전 · N5–N1 675개 문법 규칙 · 20만+ 문장 · FSRS · Windows · Linux · macOS · Android · iOS · Web · 사전과 복습 오프라인",
     home_faq_free_question: "Origa는 무료인가요?",
     home_faq_free_answer: "네. 모든 플랫폼용 앱과 웹 버전을 무료로 이용할 수 있습니다.",
     home_faq_wanikani_question: "Origa는 WaniKani와 동기화되나요?",
@@ -95,7 +95,7 @@ pub static CONTENT: Content = Content {
     home_cta_title: "나만의 방식으로 일본어 학습을 시작하세요",
 
     features_meta_title: "어휘, 한자, 문법 및 듣기 | Origa",
-    features_meta_description: "내장 사전, FSRS 플래시카드, 자동 후리가나, JLPT 문법, 한자 N5–N1, 20만 개 이상의 오디오 문장. 완전 오프라인.",
+    features_meta_description: "내장 사전, FSRS 플래시카드, 자동 후리가나, N5–N1 675개 문법 규칙, 한자, 20만 개 이상의 오디오 문장. 사전과 복습은 오프라인으로 작동합니다.",
     features_schema_how_to_name: "Origa로 일본어 어휘를 기르는 방법",
     features_h1: "일본어 학습에 필요한 모든 것",
     features_vocab_h2: "어휘",
@@ -210,7 +210,7 @@ pub static CONTENT: Content = Content {
     compare_score: "커버리지",
 
     download_meta_title: "Origa 다운로드 — 오프라인 일본어 학습 앱",
-    download_meta_description: "Windows, Linux, macOS, Android, iOS용 Origa를 무료로 다운로드하세요. 오프라인 학습을 지원합니다.",
+    download_meta_description: "Windows, Linux, macOS, Android, iOS용 Origa를 무료로 다운로드하세요. 사전과 복습은 오프라인으로 작동합니다.",
     download_h1: "Origa 받기",
     download_windows: "Windows",
     download_windows_formats: ".exe",

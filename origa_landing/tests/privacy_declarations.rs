@@ -686,3 +686,45 @@ async fn privacy_and_capture_pages_render_honest_texts_in_all_locales() {
         "the capture docs must disclose the macOS platform speech recognizer"
     );
 }
+
+/// uwuwu#3330: the home/features/download strings of every locale carry the
+/// canonical line. Offline is scoped to review and dictionaries (ADR-093),
+/// so an unscoped "offline" sentence-ending claim, a "fully offline" and a
+/// "native speaker" audio promise are banned in the rewritten fields. Each
+/// field is checked separately so a revert of one field turns red alone.
+#[test]
+fn rewritten_landing_strings_scope_offline_and_drop_native_audio() {
+    let cases: &[(Locale, &[&str])] = &[
+        (Locale::En, &["offline.", "native", "offline mode"]),
+        (
+            Locale::Ru,
+            &["офлайн.", "оригинальной озвучкой", "офлайн-режим"],
+        ),
+        (Locale::Ko, &["완전 오프라인", "원어민"]),
+        (Locale::Vi, &["offline.", "bản ngữ"]),
+        (
+            Locale::Ja,
+            &["完全オフライン", "ネイティブ", "オフライン学習"],
+        ),
+    ];
+    for (locale, banned) in cases {
+        let c = locale.content();
+        let fields: [(&str, &str); 7] = [
+            ("home_meta_title", c.home_meta_title),
+            ("home_meta_description", c.home_meta_description),
+            ("home_hero_subtitle", c.home_hero_subtitle),
+            ("home_stats_line", c.home_stats_line),
+            ("home_schema_feature_list", c.home_schema_feature_list),
+            ("features_meta_description", c.features_meta_description),
+            ("download_meta_description", c.download_meta_description),
+        ];
+        for (name, value) in fields {
+            for marker in *banned {
+                assert!(
+                    !contains_ignore_case(value, marker),
+                    "{locale:?}.{name} still carries {marker:?}: {value}"
+                );
+            }
+        }
+    }
+}

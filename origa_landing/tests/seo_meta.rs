@@ -909,3 +909,72 @@ async fn fallback_renders_use_canonical_twitter_image() {
         );
     }
 }
+
+/// uwuwu#3330: the home description is the canonical line in every locale —
+/// corpus numbers (~99K words in four languages, 675 grammar rules, 200K+
+/// phrases) and the grammar level range N5–N1. The numbers are in the
+/// locale's own notation; one shared figure across locales is a drift.
+#[tokio::test]
+async fn home_schema_description_carries_the_canon_numbers_all_locales() {
+    let cases: &[(&str, &[&str])] = &[
+        (
+            "/",
+            &["~99K words", "675 grammar rules", "200K+ phrases", "N5–N1"],
+        ),
+        (
+            "/ru",
+            &["~99 тыс. слов", "675 правил", "200 000+ фраз", "N5–N1"],
+        ),
+        ("/ko", &["약 9만 9천", "675개 문법 규칙", "20만+", "N5–N1"]),
+        ("/vi", &["~99 nghìn", "675 quy tắc", "200K+", "N5–N1"]),
+        ("/ja", &["約9万9千語", "675の文法規則", "20万以上", "N5–N1"]),
+    ];
+    for (uri, markers) in cases {
+        let body = get_body(uri).await;
+        let value: serde_json::Value =
+            serde_json::from_str(&first_jsonld_block(&body)).expect("JSON-LD must parse");
+        let description = value
+            .get("description")
+            .and_then(|v| v.as_str())
+            .expect("SoftwareApplication schema must have a description");
+        for marker in *markers {
+            assert!(
+                description.contains(marker),
+                "home description on {uri} must carry {marker:?}; got: {description}"
+            );
+        }
+        // og:description feeds the link preview: same line as the schema.
+        assert!(
+            body.contains(&format!(
+                "property=\"og:description\" content=\"{description}\""
+            )),
+            "{uri} og:description must equal the schema description"
+        );
+    }
+}
+
+/// uwuwu#3330 (origa#3239): the app's interface and dictionary languages are
+/// listed on SoftwareApplication; `inLanguage` stays the single page locale.
+#[tokio::test]
+async fn software_application_schema_lists_the_app_languages() {
+    for uri in ["/", "/ru", "/ko", "/vi", "/ja"] {
+        let body = get_body(uri).await;
+        let value: serde_json::Value =
+            serde_json::from_str(&first_jsonld_block(&body)).expect("JSON-LD must parse");
+        let languages = value
+            .get("availableLanguage")
+            .and_then(|v| v.as_array())
+            .unwrap_or_else(|| panic!("availableLanguage must be an array on {uri}"));
+        let codes: Vec<&str> = languages.iter().filter_map(|v| v.as_str()).collect();
+        assert_eq!(
+            codes,
+            ["en", "ru", "ko", "vi"],
+            "availableLanguage on {uri}"
+        );
+        assert_eq!(
+            value.get("operatingSystem").and_then(|v| v.as_str()),
+            Some("iOS, iPadOS, Windows, Linux, macOS, Android, Web"),
+            "operatingSystem on {uri} must keep the 7 platforms"
+        );
+    }
+}
