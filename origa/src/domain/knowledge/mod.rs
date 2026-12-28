@@ -38,9 +38,10 @@ pub use grammar::GrammarRuleCard;
 pub use insights_log::InsightsLog;
 pub use kanji::{ExampleKanjiWord, KanjiCard};
 pub use lesson::{
-    CounterBindingItem, GrammarInfo, GrammarQuizCard, LessonCard, LessonCardView, LessonData,
-    LessonRandomizer, LessonViewGenerator, MultiQuizResult, QuizCard, QuizMode, QuizOption,
-    YesNoCard, refresh_phrase_views,
+    CounterBindingItem, ExampleCandidate, GrammarInfo, GrammarQuizCard, LessonCard, LessonCardView,
+    LessonData, LessonRandomizer, LessonViewGenerator, MultiQuizResult, QuizCard, QuizMode,
+    QuizOption, YesNoCard, count_unknown_words, deck_vocabulary_words, pick_easiest_example,
+    refresh_phrase_views,
 };
 pub use lesson_builder::{MAX_LESSON_SIZE, NewCardPolicy};
 pub(crate) use lesson_builder::{distribute_new_cards, jlpt_sort_key};

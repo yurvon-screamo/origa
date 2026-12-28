@@ -1,5 +1,5 @@
 use crate::i18n::{Locale, locale_code};
-use crate::loaders::{loaded_jlpt_content, recalculate_user_jlpt_progress};
+use crate::loaders::loaded_jlpt_content;
 use crate::repository::cdn_provider;
 use crate::ui_components::{ToastData, ToastType};
 use leptos::prelude::*;
@@ -7,6 +7,7 @@ use leptos::task::spawn_local;
 use leptos_i18n::I18nContext;
 use leptos_router::NavigateOptions;
 use origa::domain::JapaneseLevel;
+use origa::domain::recalculate_jlpt_progress_if_loaded;
 use origa::traits::UserRepository;
 use origa::use_cases::{
     CompleteOnboardingScoringUseCase, ImportOnboardingSetsUseCase, ImportProgressEvent,
@@ -291,12 +292,11 @@ pub(super) fn create_on_start_import_callback(
                 return;
             }
 
-            // recalculate_user_jlpt_progress depends on JLPT_CONTENT (UI-side
-            // CDN singleton), so it cannot move into origa/ yet (uwuwu#3104,
-            // item 12). Applied here so the single save_sync inside execute
+            // Recalculation runs against the domain JLPT content store
+            // (uwuwu#3104, item 12). Applied here so the single save_sync inside execute
             // persists both it and the imported cards together. The daily
             // load is written by the use case itself (uwuwu#3102).
-            recalculate_user_jlpt_progress(&mut user);
+            recalculate_jlpt_progress_if_loaded(&mut user);
 
             let use_case = ImportOnboardingSetsUseCase::new(&repo, cdn);
             // The hook doubles as the cooperative yield: every progress tick

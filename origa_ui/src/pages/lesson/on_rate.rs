@@ -1,52 +1,11 @@
 use super::lesson_state::LessonContext;
 use crate::core::haptics;
-use crate::hooks::phrase_checker;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use origa::domain::{Card, CardType, LessonCard, RateMode, Rating};
-use origa::traits::UserRepository;
-use origa::use_cases::{CreatePhraseCardUseCase, RateCardWithSideEffectsUseCase};
+use origa::domain::{CardType, LessonCard, RateMode, Rating};
+use origa::use_cases::RateCardWithPhraseSeedingUseCase;
 use tracing::warn;
 use ulid::Ulid;
-
-async fn check_and_create_ready_phrases<R: UserRepository>(
-    card_id: Ulid,
-    card_type: CardType,
-    repo: &R,
-    rating: Rating,
-) {
-    // Early exit before the repo round-trip: phrase creation only applies to
-    // vocabulary cards rated Good/Easy. Skipping the get_current_user() call
-    // for Kanji/Grammar/Phrase cards eliminates a redundant IndexedDB read on
-    // every rating, which was the primary source of the "slow kanji advance"
-    // symptom — the async chain waited on this fetch before advancing.
-    if rating == Rating::Again || card_type != CardType::Vocabulary {
-        return;
-    }
-
-    let Some(user) = repo.get_current_user().await.ok().flatten() else {
-        return;
-    };
-
-    let Some(sc) = user.knowledge_set().study_cards().get(&card_id) else {
-        return;
-    };
-
-    let Card::Vocabulary(vocab) = sc.card() else {
-        return;
-    };
-
-    let word = vocab.word().text().to_string();
-    let ready_phrases =
-        phrase_checker::find_ready_phrases(&word, user.knowledge_set().study_cards());
-
-    if !ready_phrases.is_empty() {
-        let create_phrase_use_case = CreatePhraseCardUseCase::new(repo);
-        if let Err(e) = create_phrase_use_case.execute(ready_phrases).await {
-            warn!(error = ?e, "Failed to create phrase cards");
-        }
-    }
-}
 
 /// Advances the lesson by one slot; returns `true` when the slot was
 /// the last one. The slot adds its cards to `review_count`
@@ -144,6 +103,9 @@ pub fn create_on_rate_callback(
         let grammar_rule_id = lesson_card
             .and_then(LessonCard::grammar_info)
             .and_then(|g| g.rule_id());
+        // Known from the presented card, without reading the deck: the
+        // phrase step exits before any repository read for non-vocabulary
+        // cards (uwuwu#3104 review, Common 1).
         let card_type = lesson_card
             .map(|lc| CardType::from(lc.card()))
             .unwrap_or(CardType::Vocabulary);
@@ -158,16 +120,17 @@ pub fn create_on_rate_callback(
         let is_rating = is_rating;
 
         spawn_local(async move {
-            let use_case = RateCardWithSideEffectsUseCase::new(&repo);
+            // One use case: the rating is saved first, then ready phrase
+            // cards (uwuwu#3104, UC-3104-3). Its `Err` is the rating error;
+            // phrase failures are logged inside it.
+            let use_case = RateCardWithPhraseSeedingUseCase::new(&repo);
 
             if let Err(e) = use_case
-                .execute(real_card_id, rate_mode, rating, grammar_rule_id)
+                .execute(real_card_id, card_type, rate_mode, rating, grammar_rule_id)
                 .await
             {
                 warn!(error = ?e, "Failed to rate card");
             }
-
-            check_and_create_ready_phrases(real_card_id, card_type, &repo, rating).await;
 
             if is_disposed.is_disposed() {
                 return;
@@ -182,7 +145,7 @@ pub fn create_on_rate_callback(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use origa::domain::LessonCardView;
+    use origa::domain::{Card, LessonCardView};
     fn slot(id: Ulid, view: LessonCardView) -> LessonCard {
         LessonCard::new(id, view, false)
     }

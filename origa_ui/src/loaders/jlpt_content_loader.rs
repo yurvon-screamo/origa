@@ -1,17 +1,10 @@
-use std::sync::OnceLock;
-
-use origa::dictionary::grammar::GRAMMAR_RULES;
-use origa::dictionary::kanji::KANJI_DICTIONARY;
-use origa::domain::JlptContent;
-use origa::domain::{JapaneseLevel, OrigaError};
+use origa::domain::JapaneseLevel;
+use origa::domain::{JlptContent, OrigaError, jlpt_set_id, resolve_set_path, set_jlpt_content};
 use origa::traits::CdnProvider;
 use serde::Deserialize;
 
 use crate::repository::cdn_provider;
 use crate::utils::now_ms;
-
-static JLPT_CONTENT: OnceLock<JlptContent> = OnceLock::new();
-static DEFAULT_JLPT_CONTENT: OnceLock<JlptContent> = OnceLock::new();
 
 #[derive(Debug, Deserialize)]
 struct JlptWordsFile {
@@ -63,7 +56,7 @@ fn report_jlpt_fetch_failures(failures: &[String], total: usize) {
 }
 
 pub async fn load_jlpt_content() -> Result<(), OrigaError> {
-    if JLPT_CONTENT.get().is_some() {
+    if origa::domain::loaded_jlpt_content().is_some() {
         tracing::debug!("JLPT content already loaded");
         return Ok(());
     }
@@ -73,7 +66,7 @@ pub async fn load_jlpt_content() -> Result<(), OrigaError> {
 
     let content = load_content().await?;
 
-    let _ = JLPT_CONTENT.set(content);
+    set_jlpt_content(content);
     tracing::info!("JLPT content loaded ({:.2}s)", (now_ms() - start) / 1000.0);
     Ok(())
 }
@@ -81,105 +74,12 @@ pub async fn load_jlpt_content() -> Result<(), OrigaError> {
 async fn load_content() -> Result<JlptContent, OrigaError> {
     let mut content = JlptContent::new();
 
-    let start = now_ms();
-    build_kanji_index(&mut content);
-    tracing::info!(
-        "JLPT: kanji index built from domain ({:.2}s)",
-        (now_ms() - start) / 1000.0
-    );
-
-    let start = now_ms();
-    build_grammar_index(&mut content);
-    tracing::info!(
-        "JLPT: grammar index built from domain ({:.2}s)",
-        (now_ms() - start) / 1000.0
-    );
-
-    let start = now_ms();
+    content.index_kanji();
+    content.index_grammar();
     load_words(&mut content).await?;
-    tracing::info!("JLPT: words loaded ({:.2}s)", (now_ms() - start) / 1000.0);
-
-    let start = now_ms();
-    build_counters_index(&mut content);
-    tracing::info!(
-        "JLPT: counters indexed ({:.2}s)",
-        (now_ms() - start) / 1000.0
-    );
+    content.index_counters();
 
     Ok(content)
-}
-
-fn build_kanji_index(content: &mut JlptContent) {
-    let Some(db) = KANJI_DICTIONARY.get() else {
-        tracing::warn!("JLPT: kanji dictionary not loaded, skipping kanji index");
-        return;
-    };
-
-    for level in JapaneseLevel::ALL {
-        let kanji_list = db.get_kanji_list(&level);
-        let set: std::collections::HashSet<String> =
-            kanji_list.iter().map(|k| k.kanji().to_string()).collect();
-        if !set.is_empty() {
-            content.kanji_by_level.insert(level, set);
-        }
-    }
-
-    tracing::info!(
-        "JLPT kanji indexed ({} entries)",
-        content
-            .kanji_by_level
-            .values()
-            .map(|s| s.len())
-            .sum::<usize>()
-    );
-}
-
-fn build_grammar_index(content: &mut JlptContent) {
-    let Some(rules) = GRAMMAR_RULES.get() else {
-        tracing::warn!("JLPT: grammar rules not loaded, skipping grammar index");
-        return;
-    };
-
-    for rule in rules.iter() {
-        content
-            .grammar_by_level
-            .entry(*rule.level())
-            .or_default()
-            .insert(rule.rule_id().to_string());
-    }
-
-    tracing::info!(
-        "JLPT grammar indexed ({} entries)",
-        content
-            .grammar_by_level
-            .values()
-            .map(|s| s.len())
-            .sum::<usize>()
-    );
-}
-
-fn build_counters_index(content: &mut JlptContent) {
-    let counters = origa::dictionary::counters::COUNTERS.get();
-    match counters {
-        Some(entries) if !entries.is_empty() => {
-            for entry in entries {
-                content
-                    .counters_by_level
-                    .entry(entry.level())
-                    .or_default()
-                    .insert(entry.suffix().to_string());
-            }
-            tracing::info!(
-                "JLPT counters indexed ({} entries)",
-                content
-                    .counters_by_level
-                    .values()
-                    .map(|s| s.len())
-                    .sum::<usize>()
-            );
-        },
-        _ => tracing::warn!("JLPT: counters registry not loaded, skipping counter index"),
-    }
 }
 
 /// Once-per-process guards for the aggregated content reports
@@ -203,20 +103,17 @@ pub(crate) fn reset_jlpt_report_guards() {
 async fn load_words(content: &mut JlptContent) -> Result<(), OrigaError> {
     use futures::future::join_all;
 
-    let levels = [
-        (JapaneseLevel::N5, "jlpt_n5.json"),
-        (JapaneseLevel::N4, "jlpt_n4.json"),
-        (JapaneseLevel::N3, "jlpt_n3.json"),
-        (JapaneseLevel::N2, "jlpt_n2.json"),
-        (JapaneseLevel::N1, "jlpt_n1.json"),
-    ];
+    let levels = JapaneseLevel::ALL.map(|level| {
+        let path = resolve_set_path(&jlpt_set_id(level));
+        (level, path)
+    });
 
     let start = now_ms();
     let cdn = cdn_provider();
     let fetch_futures: Vec<_> = levels
         .iter()
-        .map(|(_, filename)| {
-            let path = format!("well_known_set/{}", filename);
+        .map(|(_, path)| {
+            let path = path.clone();
             async move { cdn.fetch_text(&path).await }
         })
         .collect();
@@ -298,40 +195,6 @@ async fn load_words(content: &mut JlptContent) -> Result<(), OrigaError> {
     }
 
     Ok(())
-}
-
-pub fn recalculate_user_jlpt_progress(user: &mut origa::domain::User) {
-    if let Some(content) = JLPT_CONTENT.get() {
-        let n5_words = content.total_words(origa::domain::JapaneseLevel::N5);
-        let n4_words = content.total_words(origa::domain::JapaneseLevel::N4);
-        let known_count = user
-            .knowledge_set()
-            .study_cards()
-            .values()
-            .filter(|sc| sc.memory().is_known_card())
-            .count();
-        tracing::info!(
-            "Recalculating JLPT progress: N5 words={}, N4 words={}, known cards={}",
-            n5_words,
-            n4_words,
-            known_count,
-        );
-        user.recalculate_jlpt_progress(content);
-    } else {
-        tracing::warn!("JLPT content not loaded, skipping progress recalculation");
-    }
-}
-
-/// The loaded JLPT content, `None` until the CDN payload arrived. Use cases
-/// take it as `Option<&JlptContent>`: `None` keeps the stored progress as is.
-pub fn loaded_jlpt_content() -> Option<&'static JlptContent> {
-    JLPT_CONTENT.get()
-}
-
-pub fn get_jlpt_content() -> &'static JlptContent {
-    JLPT_CONTENT
-        .get()
-        .unwrap_or_else(|| DEFAULT_JLPT_CONTENT.get_or_init(JlptContent::new))
 }
 
 /// The aggregated report pinned live (uwuwu#1454 round 4): five level

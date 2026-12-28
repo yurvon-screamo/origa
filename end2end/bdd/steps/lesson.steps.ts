@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { Given, When, Then } from "../fixtures";
 import { HomePage, LessonPage, WordsPage } from "../../pages";
 import {
@@ -217,8 +217,18 @@ Then("подписи кнопок оценки не обрезаются", async
 });
 
 Given("в карточке слова длинное японское слово", async ({ page }) => {
-  // Rewrite the seeded Vocabulary card before the lesson builds its hand:
-  // a one-character word can never wrap, so it cannot falsify kinsoku.
+  await rewriteSeededWord(page, "国際オリンピック委員会");
+});
+
+Given("в карточке слова однотокенное длинное слово", async ({ page }) => {
+  // The tester fail word (uwuwu#3104): one token, so no wrap opportunity
+  // at display size — only the stepped-down headline keeps it on the card.
+  await rewriteSeededWord(page, "朝鮮民主主義人民共和国");
+});
+
+/** Rewrite the seeded Vocabulary card before the lesson builds its hand:
+ *  a one-character word can never wrap, so it cannot falsify kinsoku. */
+async function rewriteSeededWord(page: Page, text: string) {
   const stored = await readStoredUser(page);
   const user = JSON.parse(stored.value) as {
     knowledge_set?: {
@@ -231,10 +241,10 @@ Given("в карточке слова длинное японское слово
   const cards = Object.values(user.knowledge_set?.study_cards ?? {});
   const card = cards.find((entry) => entry.card?.Vocabulary?.word);
   if (!card) throw new Error("seeded vocabulary card is missing");
-  card.card!.Vocabulary!.word!.text = "国際オリンピック委員会";
+  card.card!.Vocabulary!.word!.text = text;
   await writeStoredUser(page, stored.key, JSON.stringify(user));
   await page.reload({ waitUntil: "domcontentloaded" });
-});
+}
 
 Then("крупное слово переносится по правилам kinsoku", async ({ page }) => {
   const slide = page.getByTestId("acquaintance-word-slide");
@@ -261,10 +271,19 @@ Then("крупное слово переносится по правилам kin
   ).toBe(true);
 
   const geometry = await measureWordLines(word);
+  // uwuwu#3104: below the `sm` breakpoint (640px, the Tailwind default the
+  // headline size classes key on) a long word shrinks to fit one line — the
+  // tester fail on 朝鮮民主主義人民共和国, whose ruby cannot wrap at
+  // display size. From `sm` up the display size stays and the word MUST
+  // wrap between tokens (the original pin). Inside-the-card and kinsoku
+  // checks hold for every width.
+  const viewportWidth = page.viewportSize()?.width ?? 0;
   expect(
     geometry.lines.length,
-    "слово должно реально переноситься",
-  ).toBeGreaterThan(1);
+    viewportWidth < 640
+      ? "у слова должна быть хотя бы одна строка"
+      : "на широком экране длинное слово должно переноситься",
+  ).toBeGreaterThanOrEqual(viewportWidth < 640 ? 1 : 2);
   for (const line of geometry.lines) {
     expect(
       SMALL_KANA.test(line.first),
@@ -272,6 +291,42 @@ Then("крупное слово переносится по правилам kin
     ).toBe(false);
     expect(line.left).toBeGreaterThanOrEqual(geometry.container.left - 2);
     expect(line.right).toBeLessThanOrEqual(geometry.container.right + 2);
+  }
+});
+
+Then("однотокенное слово целиком внутри карточки", async ({ page }) => {
+  const slide = page.getByTestId("acquaintance-word-slide");
+  const next = page.getByTestId("acquaintance-next-btn");
+  for (let i = 0; i < 12; i++) {
+    if (await slide.isVisible().catch(() => false)) break;
+    await next.click({ timeout: 2_000 }).catch(() => undefined);
+    await slide
+      .waitFor({ state: "visible", timeout: 700 })
+      .then(() => true)
+      .catch(() => false);
+  }
+  await expect(slide, "сценарий должен дойти до слайда слова").toBeVisible({
+    timeout: 10_000,
+  });
+
+  const word = slide.locator(".word-presentation").first();
+  const surface = (await word.textContent())?.replace(/\([^)]*\)/g, "") ?? "";
+  expect(
+    surface.includes("朝鮮民主主義人民共和国"),
+    `ожидалось однотокенное слово, получено "${surface}"`,
+  ).toBe(true);
+
+  const geometry = await measureWordLines(word);
+  expect(
+    geometry.lines.length,
+    "у слова должна быть хотя бы одна строка",
+  ).toBeGreaterThanOrEqual(1);
+  for (const line of geometry.lines) {
+    expect(line.left).toBeGreaterThanOrEqual(geometry.container.left - 2);
+    expect(
+      line.right,
+      `строка "${line.first}" не должна выходить за правый край карточки`,
+    ).toBeLessThanOrEqual(geometry.container.right + 2);
   }
 });
 

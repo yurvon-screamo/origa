@@ -1,7 +1,11 @@
+pub(crate) mod easiest_example;
 mod randomizer;
 mod types;
 mod view_generator;
 
+pub use easiest_example::{
+    ExampleCandidate, count_unknown_words, deck_vocabulary_words, pick_easiest_example,
+};
 pub use randomizer::LessonRandomizer;
 pub use types::{
     CounterBindingItem, GrammarInfo, GrammarQuizCard, LessonCard, LessonCardView, LessonData,

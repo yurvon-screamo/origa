@@ -1,6 +1,7 @@
 mod add_counter_cards;
 mod analyze_text_for_cards;
 mod anki_identity;
+mod build_lesson;
 mod cleanup_word_identity;
 mod complete_acquaintance_hand;
 mod complete_onboarding_scoring;
@@ -22,6 +23,7 @@ mod migrate_counters;
 mod migrate_grammar_cards;
 mod onboarding_load;
 mod rate_card;
+mod rate_card_with_phrase_seeding;
 mod rate_card_with_side_effects;
 mod rate_counter_binding;
 mod rate_example;
@@ -49,6 +51,7 @@ pub use add_counter_cards::AddCounterCardsUseCase;
 pub use analyze_text_for_cards::{
     AnalyzeTextForCardsUseCase, AnalyzeTextResult, AnalyzedWord, addable_base_forms,
 };
+pub use build_lesson::{BuildLessonUseCase, BuiltLesson};
 pub use cleanup_word_identity::CleanupWordIdentityUseCase;
 pub use complete_acquaintance_hand::CompleteAcquaintanceHandUseCase;
 pub use complete_onboarding_scoring::CompleteOnboardingScoringUseCase;
@@ -73,6 +76,7 @@ pub use migrate_counters::MigrateCountersForExistingUsersUseCase;
 pub use migrate_grammar_cards::{MigrateGrammarCardsUseCase, MigrationReport, migrate_user_cards};
 pub use onboarding_load::SaveOnboardingLoadUseCase;
 pub use rate_card::RateCardUseCase;
+pub use rate_card_with_phrase_seeding::RateCardWithPhraseSeedingUseCase;
 pub use rate_card_with_side_effects::RateCardWithSideEffectsUseCase;
 pub use rate_counter_binding::RateCounterBindingUseCase;
 pub use rate_example::RateExampleUseCase;

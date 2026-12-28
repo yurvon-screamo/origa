@@ -10,7 +10,6 @@ use super::{
 };
 use crate::i18n::use_i18n;
 use crate::loaders::JftCandoLoaderImpl;
-use crate::loaders::recalculate_user_jlpt_progress;
 use crate::repository::{HybridUserRepository, get_last_sync_time, set_last_sync_time};
 use crate::store::AuthStore;
 use crate::store::ConnectivityStore;
@@ -28,6 +27,7 @@ use origa::domain::NativeLanguage;
 use origa::domain::NewCardsHorizon;
 use origa::domain::insights::{AccuracySeries, compute_daily_accuracy};
 use origa::domain::local_day;
+use origa::domain::recalculate_jlpt_progress_if_loaded;
 use origa::traits::UserRepository;
 
 use std::collections::HashSet;
@@ -228,7 +228,7 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                         return;
                     }
                     let progress_before_recalc = user.jlpt_progress().clone();
-                    recalculate_user_jlpt_progress(&mut user);
+                    recalculate_jlpt_progress_if_loaded(&mut user);
                     user_name.set(display_name_for(user.username(), user.email()));
 
                     // Diagnostics for the "stats stale until sync" report:
@@ -347,7 +347,7 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                     // only write (and deep-copy the user) when the recalc
                     // changed the progress (ADR-045).
                     let progress_before_recalc = user.jlpt_progress().clone();
-                    recalculate_user_jlpt_progress(&mut user);
+                    recalculate_jlpt_progress_if_loaded(&mut user);
                     let ks = user.knowledge_set();
                     jlpt_progress.set(user.jlpt_progress().clone());
                     known_kanji.set(ks.get_known_kanji());

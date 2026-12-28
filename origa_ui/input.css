@@ -2112,6 +2112,15 @@ button .kbd-hint {
   word-break: normal;
 }
 
+/* Presentation words (uwuwu#3104 tester fail): when even the stepped-down
+   headline size cannot fit a very long single-token word, the ruby may
+   break inside the presentation instead of running past the card edge.
+   Words that fit keep one line — break opportunities are only taken on
+   overflow. The global nowrap (#2564) stays for inline text elsewhere. */
+.word-presentation .furigana-ruby {
+  white-space: normal;
+}
+
 .furigana-ruby {
   ruby-align: center;
   line-height: 2;
