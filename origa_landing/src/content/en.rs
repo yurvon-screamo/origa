@@ -31,7 +31,7 @@ pub static CONTENT: Content = Content {
     footer_license: "License",
 
     home_meta_title: "Origa — App to Learn Japanese: Kanji, Grammar N5–N1, Dictionaries",
-    home_meta_description: "Free Japanese learning app: built-in dictionaries with ~99K words in English, Russian, Korean and Vietnamese, 675 grammar rules N5–N1, kanji, 200K+ phrases, FSRS review. Dictionaries and review work offline, no setup.",
+    home_meta_description: "Learn Japanese: dictionaries with ~99K words in English, Russian, Korean and Vietnamese, 675 grammar rules N5–N1, kanji, 200K+ phrases, FSRS. Offline: dictionaries and review.",
     home_schema_feature_list: "Built-in dictionaries with ~99K words in 4 languages, kanji, 675 grammar rules N5–N1 trained in SRS, 200K+ phrases, FSRS review, listening, JLPT analytics, audio and speech recognition, offline dictionaries and review",
     home_hero_title: "The app to learn Japanese in your own language",
     home_hero_subtitle: "Built-in dictionaries with ~99K words in English, Russian, Korean and Vietnamese, 675 grammar rules from N5 to N1, kanji, 200K+ phrases and FSRS review, all in one app. No English required.",
