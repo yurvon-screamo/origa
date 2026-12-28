@@ -195,10 +195,12 @@ pub(super) fn create_on_start_import_callback(
         // commit regardless of the page's lifetime.
         let daily_load = state.get_untracked().daily_load;
         let target_level = state.get_untracked().target_level();
+        // Same snapshot rule: the final sets were read as the task's first
+        // statement — a tracked read on the first poll of a detached task
+        // panics when the poll lands after the dispose (rule 1, uwuwu#3273).
+        let set_ids = state.get_untracked().get_final_sets();
 
         spawn_local(async move {
-            let set_ids = state.get().get_final_sets();
-
             // An empty selection is a valid outcome: the user chose to import
             // nothing. Persist the choices made on the earlier steps (daily
             // load, JLPT progress) through the same sync checkpoint as the
