@@ -566,16 +566,18 @@ fn PresentationBody(ctx: AcquaintanceContext) -> impl IntoView {
 
 /// Headline size for a presented word (uwuwu#3104, tester fail): a long
 /// single-token word such as 朝鮮民主主義人民共和国 at text-5xl is wider
-/// than the card and its ruby cannot wrap (`.furigana-ruby` nowrap,
-/// #2564), so it ran past the card edge on a phone width. Short words keep
-/// the display size; longer words step down so the whole word fits.
+/// than the card on a phone width and its ruby cannot wrap
+/// (`.furigana-ruby` nowrap, #2564), so it ran past the card edge. On
+/// narrow screens the size steps down with word length so the whole word
+/// fits; on wider screens the display size stays, where long words wrap
+/// between tokens instead (the lesson BDD pins that wrap).
 pub(super) fn word_headline_size(word: &str) -> &'static str {
     match word.chars().count() {
         0..=5 => "text-5xl",
-        6..=7 => "text-4xl",
-        8..=10 => "text-3xl",
-        11..=14 => "text-2xl",
-        _ => "text-xl",
+        6..=7 => "text-5xl max-sm:text-4xl",
+        8..=10 => "text-5xl max-sm:text-3xl",
+        11..=14 => "text-5xl max-sm:text-2xl",
+        _ => "text-5xl max-sm:text-xl",
     }
 }
 
@@ -1079,20 +1081,29 @@ mod word_headline_size_tests {
     use super::word_headline_size;
 
     #[test]
-    fn short_words_keep_the_display_size() {
+    fn short_words_keep_the_display_size_everywhere() {
         assert_eq!(word_headline_size("猫"), "text-5xl");
         assert_eq!(word_headline_size("毎朝"), "text-5xl");
-        assert_eq!(word_headline_size("あいうえお"), "text-5xl");
     }
 
     #[test]
-    fn long_single_token_words_step_down() {
+    fn long_words_step_down_only_on_narrow_screens() {
         // 朝鮮民主主義人民共和国 — the word from the tester fail frame.
-        assert_eq!(word_headline_size("朝鮮民主主義人民共和国"), "text-2xl");
-        assert_eq!(word_headline_size("あいうえおかきくけこさ"), "text-2xl");
+        assert_eq!(
+            word_headline_size("朝鮮民主主義人民共和国"),
+            "text-5xl max-sm:text-2xl"
+        );
+        assert_eq!(
+            word_headline_size("あいうえおか"),
+            "text-5xl max-sm:text-4xl"
+        );
+        assert_eq!(
+            word_headline_size("あいうえおかきくけこ"),
+            "text-5xl max-sm:text-3xl"
+        );
         assert_eq!(
             word_headline_size("あいうえおかきくけこさしすせそ"),
-            "text-xl"
+            "text-5xl max-sm:text-xl"
         );
     }
 }
