@@ -34,10 +34,7 @@ Then(
   "кнопка «ЗАПИСАТЬ» имеет непрозрачный фон или видимую границу",
   async ({ page }) => {
     const wordsPage = new WordsPage(page);
-    await wordsPage.expectBoxedButton(
-      wordsPage.longRecordStartBtn,
-      "кнопка записи",
-    );
+    await wordsPage.expectBoxedButton(wordsPage.recordBtn, "кнопка записи");
   },
 );
 
@@ -46,7 +43,7 @@ Then(
   async ({ page }) => {
     const wordsPage = new WordsPage(page);
     await wordsPage.expectLeftEdgeAligned(
-      wordsPage.longRecordStartBtn,
+      wordsPage.recordBtn,
       wordsPage.audioDropZone,
       "кнопка записи",
     );
@@ -137,7 +134,7 @@ Then("окно добавления закрыто", async ({ page }) => {
 
 When("пользователь нажимает кнопку «ЗАПИСАТЬ»", async ({ page }) => {
   const wordsPage = new WordsPage(page);
-  await wordsPage.longRecordStartBtn.click();
+  await wordsPage.recordBtn.click();
 });
 
 Then("панель записи обработала клик", async ({ page }) => {

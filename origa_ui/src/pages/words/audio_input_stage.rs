@@ -12,9 +12,8 @@ use super::audio_transcribe::{
 use crate::i18n::use_i18n;
 use crate::ui_components::{Alert, AlertType, Button, ButtonVariant};
 
-use super::audio_live_recorder::AudioLiveRecorder;
 #[cfg(target_arch = "wasm32")]
-use super::long_record_panel::LongRecordPanel;
+use super::record_panel::RecordPanel;
 
 #[component]
 pub(super) fn AudioInputStage(
@@ -22,10 +21,18 @@ pub(super) fn AudioInputStage(
     on_text_extracted: Callback<String>,
     on_error: Callback<String>,
     on_switch_to_text: Callback<()>,
+    /// Durations of the record panel; tests shorten them.
+    #[prop(optional)]
+    record_timing: super::record_session::RecordTiming,
 ) -> impl IntoView {
     let i18n = use_i18n();
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = &record_timing;
     let audio_state = RwSignal::new(AudioState::Idle);
     let error_message = RwSignal::new(None::<String>);
+    // Localized heading of the warning; `None` means the transcription
+    // heading. A refused record start has its own heading.
+    let error_title = RwSignal::new(None::<String>);
     let status_text = RwSignal::new(None::<String>);
     // Guideline 4.2.3(ii): disclose the Whisper fallback download size before
     // the user commits to transcription. The native device-ai path (macOS,
@@ -33,6 +40,15 @@ pub(super) fn AudioInputStage(
     // capabilities query reports native ASR unavailable.
     let needs_model_download = RwSignal::new(false);
     let disposed = StoredValue::new(());
+    // The record panel polls this after every await, including after the tab
+    // is unmounted: a reactive read would panic there, a plain flag does not.
+    #[cfg(target_arch = "wasm32")]
+    let tab_gone = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    #[cfg(target_arch = "wasm32")]
+    {
+        let flag = tab_gone.clone();
+        on_cleanup(move || flag.store(true, std::sync::atomic::Ordering::SeqCst));
+    }
     spawn_local(async move {
         let native_available =
             crate::core::device_ai::available(crate::core::device_ai::Feature::SpeechRecognition)
@@ -44,6 +60,7 @@ pub(super) fn AudioInputStage(
         if !is_open.get() {
             audio_state.set(AudioState::Idle);
             error_message.set(None);
+            error_title.set(None);
             status_text.set(None);
         }
     });
@@ -121,26 +138,24 @@ pub(super) fn AudioInputStage(
                                     </div>
                                 </label>
                             </div>
-                            <AudioLiveRecorder
-                                on_text_extracted
-                                on_error
-                            />
                             {(
                                 #[cfg(target_arch = "wasm32")]
                                 view! {
-                                    <LongRecordPanel
-                                        disposed=Callback::new(move |_: ()| disposed.is_disposed())
+                                    <RecordPanel
+                                        disposed=tab_gone.clone()
                                         on_text_extracted=on_text_extracted
                                         on_error
                                         audio_state
                                         status_text
                                         error_message
+                                        error_title
+                                        timing=record_timing
                                     />
                                 }
                                 .into_any(),
                                 #[cfg(not(target_arch = "wasm32"))]
                                 view! {
-                                    <div data-testid="words-long-record-panel"></div>
+                                    <div data-testid="words-record-panel"></div>
                                 }
                                 .into_any(),
                             )}
@@ -149,7 +164,11 @@ pub(super) fn AudioInputStage(
                                     <div>
                                         <Alert
                                             alert_type=Signal::derive(|| AlertType::Warning)
-                                            title=Signal::derive(move || i18n.get_keys().words().audio().transcription_failed().inner().to_string())
+                                            title=Signal::derive(move || {
+                                                error_title
+                                                    .get()
+                                                    .unwrap_or_else(|| i18n.get_keys().words().audio().transcription_failed().inner().to_string())
+                                            })
                                             message=Signal::derive(move || msg.clone())
                                         />
                                         <Button
