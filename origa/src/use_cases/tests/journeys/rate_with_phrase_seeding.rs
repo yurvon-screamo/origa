@@ -3,15 +3,17 @@
 //! индекс процесс-wide, тесты одного бинарника делят его.
 
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use ulid::Ulid;
 
 use crate::traits::UserRepository;
 
 use crate::dictionary::phrase::{cache_phrase_details, init_phrase_index};
-use crate::domain::{Card, NativeLanguage, PhraseCard, RateMode, Rating, User};
+use crate::domain::{
+    Card, CardType, NativeLanguage, PhraseCard, RateMode, Rating, User, ready_phrases_for_word,
+};
 use crate::domain::{Question, VocabularyCard, find_vocabulary_card_by_word};
 use crate::use_cases::RateCardWithPhraseSeedingUseCase;
-use crate::use_cases::ready_phrases_for_word;
 use crate::use_cases::tests::fixtures::InMemoryUserRepository;
 
 static PHRASE_INIT: OnceLock<()> = OnceLock::new();
@@ -100,7 +102,13 @@ async fn rating_good_creates_ready_phrase_cards_and_saves_them() {
     let repo = InMemoryUserRepository::with_user(user);
 
     RateCardWithPhraseSeedingUseCase::new(&repo)
-        .execute(card_ids[0], RateMode::StandardLesson, Rating::Good, None)
+        .execute(
+            card_ids[0],
+            CardType::Vocabulary,
+            RateMode::StandardLesson,
+            Rating::Good,
+            None,
+        )
         .await
         .expect("rating with phrase seeding");
 
@@ -118,7 +126,13 @@ async fn rating_again_creates_no_phrases() {
     let repo = InMemoryUserRepository::with_user(user);
 
     RateCardWithPhraseSeedingUseCase::new(&repo)
-        .execute(card_ids[0], RateMode::StandardLesson, Rating::Again, None)
+        .execute(
+            card_ids[0],
+            CardType::Vocabulary,
+            RateMode::StandardLesson,
+            Rating::Again,
+            None,
+        )
         .await
         .expect("rating");
 
@@ -133,7 +147,13 @@ async fn phrase_with_unknown_grammar_rule_is_not_created() {
     let repo = InMemoryUserRepository::with_user(user);
 
     RateCardWithPhraseSeedingUseCase::new(&repo)
-        .execute(card_ids[0], RateMode::StandardLesson, Rating::Good, None)
+        .execute(
+            card_ids[0],
+            CardType::Vocabulary,
+            RateMode::StandardLesson,
+            Rating::Good,
+            None,
+        )
         .await
         .expect("rating");
 
@@ -150,7 +170,13 @@ async fn phrase_with_existing_card_is_skipped_and_the_rest_are_created() {
     let repo = InMemoryUserRepository::with_user(user);
 
     RateCardWithPhraseSeedingUseCase::new(&repo)
-        .execute(card_ids[0], RateMode::StandardLesson, Rating::Good, None)
+        .execute(
+            card_ids[0],
+            CardType::Vocabulary,
+            RateMode::StandardLesson,
+            Rating::Good,
+            None,
+        )
         .await
         .expect("rating");
 
@@ -169,6 +195,26 @@ async fn phrase_with_existing_card_is_skipped_and_the_rest_are_created() {
     );
 }
 
+/// Считает чтения пользователя: шаг фраз не должен читать колоду
+/// для несловарной карточки (uwuwu#3104, ревью раунд 1, Common 1).
+struct CountingReads {
+    inner: InMemoryUserRepository,
+    reads: AtomicUsize,
+}
+
+impl UserRepository for CountingReads {
+    async fn get_current_user(&self) -> Result<Option<User>, crate::domain::OrigaError> {
+        self.reads.fetch_add(1, Ordering::SeqCst);
+        self.inner.get_current_user().await
+    }
+    async fn save(&self, user: &User) -> Result<(), crate::domain::OrigaError> {
+        self.inner.save(user).await
+    }
+    async fn delete(&self, user_id: Ulid) -> Result<(), crate::domain::OrigaError> {
+        self.inner.delete(user_id).await
+    }
+}
+
 #[tokio::test]
 async fn rating_a_non_vocabulary_card_creates_no_phrases() {
     setup();
@@ -181,6 +227,7 @@ async fn rating_a_non_vocabulary_card_creates_no_phrases() {
     RateCardWithPhraseSeedingUseCase::new(&repo)
         .execute(
             *phrase.card_id(),
+            CardType::Phrase,
             RateMode::PhraseReview,
             Rating::Good,
             None,
@@ -190,6 +237,34 @@ async fn rating_a_non_vocabulary_card_creates_no_phrases() {
 
     let saved = repo.get_current_user().await.unwrap().unwrap();
     assert_eq!(phrase_ids(&saved), vec![phrase_id_thanks()]);
+}
+
+#[tokio::test]
+async fn rating_a_non_vocabulary_card_does_not_read_the_user_for_phrases() {
+    setup();
+    let (mut user, _) = user_with_known(&["test", "hello"]);
+    let phrase = user
+        .create_card(Card::Phrase(PhraseCard::new(phrase_id_thanks())))
+        .expect("phrase card");
+    let repo = CountingReads {
+        inner: InMemoryUserRepository::with_user(user),
+        reads: AtomicUsize::new(0),
+    };
+
+    RateCardWithPhraseSeedingUseCase::new(&repo)
+        .execute(
+            *phrase.card_id(),
+            CardType::Phrase,
+            RateMode::PhraseReview,
+            Rating::Good,
+            None,
+        )
+        .await
+        .expect("rating");
+
+    // One read belongs to the rating itself; the phrase step must not
+    // read the deck again for a non-vocabulary card.
+    assert_eq!(repo.reads.load(Ordering::SeqCst), 1);
 }
 
 #[test]

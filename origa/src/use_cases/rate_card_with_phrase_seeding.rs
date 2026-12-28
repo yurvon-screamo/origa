@@ -11,7 +11,7 @@ use tracing::warn;
 use ulid::Ulid;
 
 use crate::domain::ready_phrases_for_word;
-use crate::domain::{Card, OrigaError, RateMode, Rating, User};
+use crate::domain::{Card, CardType, OrigaError, RateMode, Rating, User};
 use crate::traits::UserRepository;
 use crate::use_cases::{CreatePhraseCardUseCase, RateCardWithSideEffectsUseCase};
 
@@ -27,6 +27,7 @@ impl<'a, R: UserRepository> RateCardWithPhraseSeedingUseCase<'a, R> {
     pub async fn execute(
         &self,
         card_id: Ulid,
+        card_type: CardType,
         rate_mode: RateMode,
         rating: Rating,
         grammar_rule_id: Option<Ulid>,
@@ -35,7 +36,11 @@ impl<'a, R: UserRepository> RateCardWithPhraseSeedingUseCase<'a, R> {
             .execute(card_id, rate_mode, rating, grammar_rule_id)
             .await;
 
-        if rating != Rating::Again {
+        // Early exit before the repository round-trip: phrase creation
+        // only applies to vocabulary cards rated Good/Easy. Reading the
+        // user here for Kanji/Grammar/Phrase cards delays the slot advance
+        // (uwuwu#3104 review, Common 1).
+        if rating != Rating::Again && card_type == CardType::Vocabulary {
             self.seed_ready_phrases(card_id).await;
         }
 

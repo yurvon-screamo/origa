@@ -2,7 +2,7 @@ use super::lesson_state::LessonContext;
 use crate::core::haptics;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use origa::domain::{LessonCard, RateMode, Rating};
+use origa::domain::{CardType, LessonCard, RateMode, Rating};
 use origa::use_cases::RateCardWithPhraseSeedingUseCase;
 use tracing::warn;
 use ulid::Ulid;
@@ -103,6 +103,12 @@ pub fn create_on_rate_callback(
         let grammar_rule_id = lesson_card
             .and_then(LessonCard::grammar_info)
             .and_then(|g| g.rule_id());
+        // Known from the presented card, without reading the deck: the
+        // phrase step exits before any repository read for non-vocabulary
+        // cards (uwuwu#3104 review, Common 1).
+        let card_type = lesson_card
+            .map(|lc| CardType::from(lc.card()))
+            .unwrap_or(CardType::Vocabulary);
 
         let Some(real_card_id) = real_card_id else {
             return;
@@ -120,7 +126,7 @@ pub fn create_on_rate_callback(
             let use_case = RateCardWithPhraseSeedingUseCase::new(&repo);
 
             if let Err(e) = use_case
-                .execute(real_card_id, rate_mode, rating, grammar_rule_id)
+                .execute(real_card_id, card_type, rate_mode, rating, grammar_rule_id)
                 .await
             {
                 warn!(error = ?e, "Failed to rate card");

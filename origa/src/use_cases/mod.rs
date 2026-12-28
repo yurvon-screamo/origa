@@ -47,7 +47,6 @@ pub use writing_forms::lemma_forms;
 #[cfg(test)]
 mod tests;
 
-pub use crate::domain::ready_phrases_for_word;
 pub use add_counter_cards::AddCounterCardsUseCase;
 pub use analyze_text_for_cards::{
     AnalyzeTextForCardsUseCase, AnalyzeTextResult, AnalyzedWord, addable_base_forms,
