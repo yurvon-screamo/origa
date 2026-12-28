@@ -1,10 +1,12 @@
 mod file_well_known_set_loader;
 mod in_memory_repository;
+mod scripted_repository;
 
 pub(crate) use crate::corpus::real_dictionaries_or_skip;
 pub(crate) use crate::test_support::init_phrase_index_from_cdn;
 pub use file_well_known_set_loader::MockCdnProvider;
 pub use in_memory_repository::InMemoryUserRepository;
+pub use scripted_repository::{ReadScript, ScriptedRepo};
 
 use crate::domain::{Card, NativeLanguage, Question, User, VocabularyCard};
 

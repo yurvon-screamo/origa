@@ -22,5 +22,7 @@ mod phrase;
 mod yesno_journey;
 
 mod build_lesson;
+mod build_lesson_execute;
 mod manual_form_tables;
 mod rate_with_phrase_seeding;
+mod rate_with_phrase_seeding_errors;

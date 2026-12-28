@@ -18,11 +18,11 @@ use crate::use_cases::tests::fixtures::InMemoryUserRepository;
 
 static PHRASE_INIT: OnceLock<()> = OnceLock::new();
 
-fn phrase_id_hello() -> Ulid {
+pub(super) fn phrase_id_hello() -> Ulid {
     Ulid::from_string("01KPJ5S3N1DRFFD236Z4EZ03HJ").expect("valid ULID")
 }
 
-fn phrase_id_thanks() -> Ulid {
+pub(super) fn phrase_id_thanks() -> Ulid {
     Ulid::from_string("01KPJ5S3N1DRFFD236Z4EZ03HM").expect("valid ULID")
 }
 
@@ -53,7 +53,7 @@ fn init_test_phrases() {
     });
 }
 
-fn setup() {
+pub(super) fn setup() {
     crate::test_support::init_real_dictionaries();
     init_test_phrases();
 }
@@ -68,7 +68,7 @@ fn add_known_word(user: &mut User, word: &str) -> Ulid {
     card_id
 }
 
-fn user_with_known(words: &[&str]) -> (User, Vec<Ulid>) {
+pub(super) fn user_with_known(words: &[&str]) -> (User, Vec<Ulid>) {
     let mut user = User::new(
         "phrase-seed@example.com".to_string(),
         NativeLanguage::Russian,
@@ -81,7 +81,7 @@ fn user_with_known(words: &[&str]) -> (User, Vec<Ulid>) {
     (user, ids)
 }
 
-fn phrase_ids(user: &User) -> Vec<Ulid> {
+pub(super) fn phrase_ids(user: &User) -> Vec<Ulid> {
     let mut ids: Vec<Ulid> = user
         .knowledge_set()
         .study_cards()

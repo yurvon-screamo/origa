@@ -21,7 +21,7 @@ use crate::use_cases::tests::fixtures::InMemoryUserRepository;
 
 static PHRASE_INIT: OnceLock<()> = OnceLock::new();
 
-fn phrase_id_hello() -> Ulid {
+pub(super) fn phrase_id_hello() -> Ulid {
     Ulid::from_string("01KPJ5S3N1DRFFD236Z4EZ03HJ").expect("valid ULID")
 }
 
@@ -52,16 +52,16 @@ fn init_test_phrases() {
     });
 }
 
-fn setup() {
+pub(super) fn setup() {
     crate::test_support::init_real_dictionaries();
     init_test_phrases();
 }
 
 /// Fake content source: sentence texts by id, phrase ids whose details
 /// are known.
-struct FakeSource {
-    sentences: Vec<(u32, &'static str)>,
-    known_phrases: HashSet<Ulid>,
+pub(super) struct FakeSource {
+    pub(super) sentences: Vec<(u32, &'static str)>,
+    pub(super) known_phrases: HashSet<Ulid>,
 }
 
 impl LessonContentSource for FakeSource {
@@ -94,7 +94,7 @@ fn ref_(sentence_id: u32, start: i32, end: i32) -> ExampleCandidate {
     }
 }
 
-fn user() -> User {
+pub(super) fn user() -> User {
     User::new(
         "build-lesson@example.com".to_string(),
         NativeLanguage::Russian,
