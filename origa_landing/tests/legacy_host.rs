@@ -4,6 +4,10 @@
 //! `Host: origa.uwuwu.net` gets `301 Moved Permanently` to the same path and
 //! query on `origa.jp`, cached for a day like the other permanent redirects.
 //! Other methods pass through, other hosts are not redirected.
+//!
+//! Layer order is part of the contract: the redirect sits outside
+//! `strip_trailing_slash`, so an old link with a trailing slash goes straight
+//! to `origa.jp` and never to a day-cached redirect back to the old host.
 
 #![cfg(feature = "ssr")]
 
@@ -77,6 +81,22 @@ async fn legacy_host_redirects_the_root_and_crawl_files() {
             location.as_deref(),
             Some(format!("https://origa.jp{uri}").as_str())
         );
+    }
+}
+
+/// The redirect must run before `strip_trailing_slash`: with the layers
+/// swapped, `/docs/` on the old host answers `308` to
+/// `origa.uwuwu.net/docs` (cached for a day) and never reaches the `301`.
+#[tokio::test]
+async fn legacy_host_redirect_runs_before_the_trailing_slash_strip() {
+    for uri in ["/docs/", "/ru/blog/"] {
+        let (status, location, cache) = send(LEGACY, Method::GET, uri).await;
+        assert_eq!(status, StatusCode::MOVED_PERMANENTLY, "{uri}");
+        assert_eq!(
+            location.as_deref(),
+            Some(format!("https://origa.jp{uri}").as_str())
+        );
+        assert_eq!(cache.as_deref(), Some(REDIRECT_CACHE), "{uri}");
     }
 }
 
