@@ -18,6 +18,7 @@ import pytest
 import yaml
 
 import check_filtered_needs as guard
+import check_lightweight_delta as delta
 from check_lightweight_delta import (
     CLASS_FILTERS,
     Case,
@@ -173,3 +174,32 @@ def test_guard_rejects_drifted_pinned_if(monkeypatch):
     wf = _workflow()
     with pytest.raises(AssertionError, match="pinned if drifted"):
         guard.check_filtered_needs(wf, _component_filters(wf), CLASS_FILTERS, evaluate)
+
+
+def test_step_inputs_accept_the_real_workflow():
+    delta.check_step_inputs(_workflow(), _component_filters(_workflow()))
+
+
+def test_step_inputs_reject_a_module_no_component_enables():
+    """Red-green: a gate module outside every component must name itself."""
+    wf = _workflow()
+    all_filters = _component_filters(wf)
+    all_filters["python"] = [p for p in all_filters["python"] if p != "scripts/**"]
+    all_filters["store_shots"] = [
+        p for p in all_filters["store_shots"] if not p.startswith("scripts/_store")
+    ]
+    with pytest.raises(AssertionError, match="_store_screenshots_proof.py"):
+        delta.check_step_inputs(wf, all_filters)
+
+
+def test_store_shots_component_covers_the_gate_imports():
+    """The store_shots component lists each module the gate imports."""
+    wf = _workflow()
+    all_filters = _component_filters(wf)
+    closure = delta.python_closure(
+        "scripts/store_screenshots.py", set(delta.tracked_files())
+    )
+    uncovered = [
+        p for p in closure if not delta.matches_any(p, all_filters["store_shots"])
+    ]
+    assert uncovered == [], f"store_shots misses gate inputs: {uncovered}"

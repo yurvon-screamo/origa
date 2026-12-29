@@ -351,6 +351,14 @@ jobs:
                           - 'origa/tests/**'
                           - 'origa_ui/src/*_tests.rs'
                           - 'origa_ui/src/**/*_tests.rs'
+                          # Canonical module form, same as origa: a
+                          # `<mod>/tests.rs` is a test file for the census
+                          # (check_lightweight_delta is_test_like) and must
+                          # be one for the filter too, or Lint refuses the
+                          # PR (origa#2957, instance origa#2869).
+                          - 'origa_ui/src/tests.rs'
+                          - 'origa_ui/src/**/tests.rs'
+                          - 'origa_ui/src/**/tests/**'
                           - 'origa_ui/tests/**'
                           - 'end2end/*.test.ts'
                           - 'end2end/**/*.test.ts'
@@ -426,6 +434,12 @@ jobs:
                           - scripts/store_screenshots.py
                           - scripts/_store_screenshots_contract.py
                           - scripts/tests/test_store_screenshots.py
+                          # Every module the gate imports (proof, deletion,
+                          # git, png). The gate step still runs for these
+                          # through the python component (scripts/**); the
+                          # listing keeps the component equal to the
+                          # step's inputs, which check_step_inputs pins.
+                          - scripts/_store_screenshots_*.py
                       ci:
                           - .github/**
                           # The toolchain pin: a bump-PR touching only this
@@ -537,6 +551,14 @@ jobs:
                           - 'origa/tests/**'
                           - 'origa_ui/src/*_tests.rs'
                           - 'origa_ui/src/**/*_tests.rs'
+                          # Canonical module form, same as origa: a
+                          # `<mod>/tests.rs` is a test file for the census
+                          # (check_lightweight_delta is_test_like) and must
+                          # be one for the filter too, or Lint refuses the
+                          # PR (origa#2957, instance origa#2869).
+                          - 'origa_ui/src/tests.rs'
+                          - 'origa_ui/src/**/tests.rs'
+                          - 'origa_ui/src/**/tests/**'
                           - 'origa_ui/tests/**'
                           - 'end2end/*.test.ts'
                           - 'end2end/**/*.test.ts'

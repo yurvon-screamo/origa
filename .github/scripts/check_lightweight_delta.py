@@ -8,6 +8,7 @@ then simulates files -> components -> counts -> run_* -> job result.
 
 from __future__ import annotations
 
+import ast
 import re
 import subprocess
 import sys
@@ -20,7 +21,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ci_expr import eval_bool  # noqa: E402
-from check_filtered_needs import check_filtered_needs  # noqa: E402
+from check_filtered_needs import check_filtered_needs, flag_from_if  # noqa: E402
 from classify_push_delta import (  # noqa: E402
     PushFacts,
     collect,
@@ -66,6 +67,7 @@ JOB_OVERRIDES = {
     "run_docker_ui": "docker-build-ui",
 }
 ALL_COMPONENTS = set("core wasm e2e tauri landing utils tts python ci".split())
+STEP_SCRIPT = re.compile(r"(?:^|\s)python3? +((?:\.github|scripts)/[\w/]+\.py)")
 COMPONENT_ROOTS = {"origa", "origa_ui", "end2end"}
 REPO = "yurvon-screamo/origa"
 BEFORE = "1" * 40
@@ -282,6 +284,91 @@ def check_census(all_filters: dict[str, list[str]]) -> None:
         docs = matches_any(path, all_filters["docs_md"])
         assert tests == is_test_like(path), f"test class wrong for {path}"
         assert docs == is_doc_like(path), f"docs class wrong for {path}"
+
+
+def imported_names(tree: ast.AST) -> list[str]:
+    """Absolute module names an import statement names; relative ones skip."""
+    names: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.extend(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            names.append(node.module)
+    return names
+
+
+def sibling_modules(folder: str, name: str, tracked: set[str]) -> list[str]:
+    """Tracked files an absolute import resolves to next to the importer."""
+    stem = f"{folder}/{name.replace('.', '/')}"
+    found = []
+    for candidate in (f"{stem}.py", f"{stem}/__init__.py"):
+        if candidate in tracked:
+            found.append(candidate)
+    return found
+
+
+def python_closure(entry: str, tracked: set[str]) -> list[str]:
+    """Repo-local modules `entry` imports, directly or through each other.
+
+    A module name resolves against the importing file's directory only:
+    that is how the CI scripts import their siblings (`sys.path` is the
+    script directory). Third-party and stdlib names resolve to nothing.
+    """
+    seen: list[str] = []
+    stack = [entry]
+    while stack:
+        path = stack.pop()
+        if path in seen:
+            continue
+        seen.append(path)
+        source = (REPO_ROOT / path).read_text(encoding="utf-8")
+        folder = path.rsplit("/", 1)[0]
+        for name in imported_names(ast.parse(source)):
+            stack.extend(sibling_modules(folder, name, tracked))
+    return seen
+
+
+def check_step_inputs(wf: dict, all_filters: dict[str, list[str]]) -> None:
+    """Every module a CI step script imports must switch its own job on.
+
+    A job gated by `run_x` runs a repo script; the script's import closure
+    is the job's input. A closure file that no component matches (a
+    component that alone turns `run_x` on) can change on a PR where the
+    job legally skips: the logic reaches master unexecuted (uwuwu#3343).
+    """
+    components = {
+        name: patterns
+        for name, patterns in all_filters.items()
+        if name not in CLASS_FILTERS
+    }
+    tracked = set(tracked_files())
+    plain = Case("plain", ())
+    checked = 0
+    for job, spec in wf["jobs"].items():
+        steps = spec.get("steps") or []
+        if job == "changes" or not steps:
+            continue
+        try:
+            flag = flag_from_if(job, spec.get("if", ""))
+        except AssertionError:
+            continue
+        enabling = {
+            name
+            for name in components
+            if evaluate(wf["jobs"]["changes"]["outputs"][flag], {name}, {}, plain)
+        }
+        for step in steps:
+            for entry in STEP_SCRIPT.findall(str(step.get("run") or "")):
+                for path in python_closure(entry, tracked):
+                    checked += 1
+                    witness = [
+                        name for name in enabling if matches_any(path, components[name])
+                    ]
+                    assert witness, (
+                        f"{job}: {entry} imports {path}, which no component "
+                        f"enabling {flag} matches"
+                    )
+    assert checked, "no step scripts found: the pin lost its subjects"
 
 
 def check_model() -> None:
@@ -614,6 +701,7 @@ def main() -> None:
     check_model()
     check_contract(wf)
     check_census(all_filters)
+    check_step_inputs(wf, all_filters)
     check_filtered_needs(wf, all_filters, CLASS_FILTERS, evaluate)
 
     rust_test = "origa/src/domain/knowledge/lesson_builder/tests.rs"
@@ -627,6 +715,11 @@ def main() -> None:
             "wasm tests", ("origa_ui/src/loaders/example_loader_tests.rs",), test_class
         ),
         Case("e2e unit tests", ("end2end/shots/capture.test.ts",), test_class),
+        Case(
+            "wasm nested tests module",
+            ("origa_ui/src/core/selftest/tests.rs",),
+            test_class,
+        ),
         Case("mixed diff", (rust_test, prod_file), plain_class),
         Case("e2e docs", ("end2end/AGENTS.md", "end2end/README.md"), docs_class),
         Case("core docs", ("origa/docs/glossary.md",), docs_class),
