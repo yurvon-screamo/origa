@@ -27,7 +27,10 @@ pub fn software_application_schema(locale: Locale) -> String {
         "operatingSystem": "iOS, iPadOS, Windows, Linux, macOS, Android, Web",
         "description": c.home_meta_description,
         "featureList": c.home_schema_feature_list,
-        "inLanguage": locale.as_str()
+        "inLanguage": locale.as_str(),
+        // UI and dictionary languages of the app (origa#3239); `inLanguage`
+        // stays a single BCP-47 string — the language of this page.
+        "availableLanguage": ["en", "ru", "ko", "vi"]
     })
     .to_string()
 }

@@ -11,7 +11,7 @@
 
 **Learn Japanese without an English middleman.**
 
-オリガ is an app for learning Japanese and preparing for the JLPT exam.
+オリガ is an app for learning Japanese and preparing for the JLPT exam: built-in dictionaries with ~99K words in English, Russian, Korean and Vietnamese, 675 grammar rules N5–N1, kanji, 200K+ phrases, FSRS spaced repetition. Review and dictionaries work offline; no setup is required. 7 platforms.
 
 Spaced repetition algorithms (FSRS), built-in OCR, text and audio recognition. OCR and audio-file transcription run on your device (except on macOS, which uses the system speech recognition service); live speech recognition uses the OS service on macOS/iOS/Android and Whisper WASM elsewhere. An internet connection is needed for sign-in, content download and sync.
 
@@ -39,7 +39,7 @@ Spaced repetition algorithms (FSRS), built-in OCR, text and audio recognition. O
 
 ### Vocabulary
 
-* Built-in dictionaries in your native language.
+* Built-in dictionaries with ~99K words in English, Russian, Korean and Vietnamese, no setup required; they work offline.
 * Ultra-fast card creation: just type a word or sentence in Japanese.
 * Automatic recognition and extraction of vocabulary from text, photos, and audio.
 * Import ready-made word sets from other popular apps and classic textbooks.
@@ -55,7 +55,7 @@ Spaced repetition algorithms (FSRS), built-in OCR, text and audio recognition. O
 
 ### Grammar
 
-* Built-in structured grammar reference covering JLPT levels N5–N1.
+* Built-in structured grammar reference: 675 rules covering JLPT levels N5–N1, trained in spaced repetition.
 * Contextual learning: grammar rules are explained using words you've *already* learned.
 * Practical tests to reinforce grammar patterns.
 
@@ -120,7 +120,7 @@ Remove with `sudo pacman -R origa-bin`. The app does not update in-app on Arch; 
 sudo dnf install https://github.com/yurvon-screamo/origa/releases/latest/download/Origa_x86_64.rpm
 ```
 
-> All versions support offline mode.
+> All versions: review and dictionaries work offline.
 
 All builds and release notes: [GitHub Releases](https://github.com/yurvon-screamo/origa/releases/latest).
 

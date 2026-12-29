@@ -31,10 +31,10 @@ pub static CONTENT: Content = Content {
     footer_license: "Giấy phép",
 
     home_meta_title: "Origa — Ứng dụng học tiếng Nhật: Hán tự, Ngữ pháp, JLPT",
-    home_meta_description: "Ứng dụng học tiếng Nhật miễn phí cho người mới bắt đầu: hán tự và ngữ pháp N5–N1, từ vựng, 200K+ câu bản ngữ, JLPT. Offline, bằng tiếng Việt.",
-    home_schema_feature_list: "Từ vựng, Hán tự, Ngữ pháp, Nghe, Phân tích JLPT, Chế độ ngoại tuyến",
+    home_meta_description: "Ứng dụng học tiếng Nhật miễn phí: từ điển tích hợp ~99 nghìn từ bằng tiếng Việt, Nga, Anh, Hàn, 675 quy tắc ngữ pháp N5–N1, hán tự, 200K+ câu, ôn tập FSRS. Từ điển và ôn tập hoạt động ngoại tuyến, không cần cài đặt.",
+    home_schema_feature_list: "Từ điển tích hợp ~99 nghìn từ trong 4 ngôn ngữ, hán tự, 675 quy tắc ngữ pháp N5–N1 luyện trong SRS, 200.000+ câu, ôn tập FSRS, nghe, phân tích JLPT, âm thanh và nhận dạng giọng nói, từ điển và ôn tập ngoại tuyến",
     home_hero_title: "Ứng dụng học tiếng Nhật bằng tiếng mẹ đẻ",
-    home_hero_subtitle: "Từ vựng, hán tự và ngữ pháp N5–N1, nghe và hơn 200.000 câu bản ngữ, tất cả trong một ứng dụng. Không cần tiếng Anh.",
+    home_hero_subtitle: "Từ điển tích hợp ~99 nghìn từ bằng tiếng Việt, Nga, Anh, Hàn, 675 quy tắc ngữ pháp N5–N1, hán tự, hơn 200.000 câu và ôn tập FSRS, tất cả trong một ứng dụng. Không cần tiếng Anh.",
     home_cta_primary: "Tải xuống",
     home_cta_secondary: "Mở ứng dụng web",
     home_carousel_labels: &[
@@ -66,7 +66,7 @@ pub static CONTENT: Content = Content {
             "Hơn 200.000 câu bản ngữ có audio, từ hội thoại thường ngày đến thành ngữ. Nghe, nói theo và bắt cách người Nhật thực sự nói.",
         ),
     ],
-    home_stats_line: "200.000+ câu có audio · Ngữ pháp & hán tự N5–N1 · Windows · Linux · macOS · Android · iOS · Web · Ngoại tuyến",
+    home_stats_line: "~99 nghìn từ trong 4 ngôn ngữ · 675 quy tắc ngữ pháp N5–N1 · 200.000+ câu · FSRS · Windows · Linux · macOS · Android · iOS · Web · Từ điển và ôn tập ngoại tuyến",
     home_faq_free_question: "Origa có miễn phí không?",
     home_faq_free_answer: "Có. Ứng dụng trên mọi nền tảng và phiên bản web đều miễn phí.",
     home_faq_wanikani_question: "Origa có đồng bộ với WaniKani không?",
@@ -95,7 +95,7 @@ pub static CONTENT: Content = Content {
     home_cta_title: "Bắt đầu học tiếng Nhật theo cách của bạn",
 
     features_meta_title: "Hán tự, Ngữ pháp, Từ vựng & Nghe | Origa",
-    features_meta_description: "Từ điển tích hợp, flashcard FSRS, furigana tự động, ngữ pháp JLPT, hán tự N5–N1 và hơn 200.000 câu có audio, tất cả trong một ứng dụng.",
+    features_meta_description: "Từ điển tích hợp ~99 nghìn từ bằng tiếng Việt, Nga, Anh, Hàn, flashcard FSRS, furigana tự động, 675 quy tắc ngữ pháp N5–N1, hán tự và hơn 200.000 câu có audio, tất cả trong một ứng dụng. Từ điển và ôn tập hoạt động ngoại tuyến.",
     features_schema_how_to_name: "Cách xây dựng từ vựng tiếng Nhật với Origa",
     features_h1: "Tất cả để học tiếng Nhật",
     features_vocab_h2: "Từ vựng",
@@ -210,7 +210,7 @@ pub static CONTENT: Content = Content {
     compare_score: "Độ phủ",
 
     download_meta_title: "Tải Origa — ứng dụng học tiếng Nhật offline",
-    download_meta_description: "Tải Origa miễn phí cho Windows, Linux, macOS, Android hoặc iOS. Học tiếng Nhật offline.",
+    download_meta_description: "Tải Origa miễn phí cho Windows, Linux, macOS, Android hoặc iOS. Từ điển và ôn tập hoạt động ngoại tuyến, không cần cài đặt.",
     download_h1: "Tải Origa",
     download_windows: "Windows",
     download_windows_formats: ".exe",
