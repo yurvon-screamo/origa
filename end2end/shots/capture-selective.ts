@@ -363,6 +363,7 @@ export async function applySelectiveCapture(
     let frame: Buffer = current;
     let digest = pixelDigest(current);
     let isChanged = base === null || baseDigest !== digest;
+    let keptBaseBytes = false;
     if (isChanged && base !== null && baseDigest !== null) {
       // Render noise: the screen did not change, the rasterizer did. The
       // frame keeps the bytes of its base, so the gate sees an unchanged
@@ -383,6 +384,7 @@ export async function applySelectiveCapture(
         isChanged = false;
         frame = base;
         digest = baseDigest;
+        keptBaseBytes = true;
         noise.push(
           tier2
             ? `${key}: ${difference.differing} пикселей в измеренной огибающей дрожания растеризации (не более ${RASTER_JITTER_MAX_DELTA}/255) — сохранены байты базы`
@@ -393,8 +395,9 @@ export async function applySelectiveCapture(
     // A scoped frame whose pixels did not move but whose carrier digest
     // did (a source-only change) is written as a restamp: the same pixels
     // with the stamp of this run. Without it the delivery gate stays red on
-    // the stale digest, and no standard capture can ever clear it.
-    if (!isChanged && base !== null) {
+    // the stale digest, and no standard capture can ever clear it. Never over
+    // a noise verdict: there the base bytes are the frame on purpose.
+    if (!isChanged && base !== null && !keptBaseBytes) {
       const digest = readProof(current)?.sourceDigest;
       if (digest !== undefined && readProof(base)?.sourceDigest !== digest) {
         isChanged = true;
