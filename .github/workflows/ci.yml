@@ -2552,7 +2552,8 @@ jobs:
         # ASC accepts exactly one build per version — tauri.yml is the
         # single uploader; CI only validates the build path.
         needs: [changes, version, e2e-build]
-        if: needs.changes.outputs.run_build_macos == 'true'
+        # Temporarily skipped on pull_request: GitHub arm64 runner capacity is short; restore when the queue normalizes.
+        if: needs.changes.outputs.run_build_macos == 'true' && github.event_name != 'pull_request'
         # Same as build-tauri: caller jobs cannot carry timeout-minutes,
         # the ceiling lives in the reusable workflow itself.
         uses: ./.github/workflows/_build-tauri-apple.yml
@@ -2768,8 +2769,9 @@ jobs:
                   # build-macos legs are actor-filtered inside the reusable
                   # Apple workflow (dependabot[bot] never builds macOS), so
                   # for dependabot PRs the whole job is intentionally skipped
-                  # — mirror that filter here to keep the skip legal.
-                  gate "build-macos" "${{ needs.build-macos.result }}" "${{ needs.changes.outputs.run_build_macos == 'true' && github.actor != 'dependabot[bot]' }}"
+                  # — mirror that filter here to keep the skip legal. Temporarily also
+            # skipped on pull_request (arm64 capacity short); restore with the job.
+                  gate "build-macos" "${{ needs.build-macos.result }}" "${{ needs.changes.outputs.run_build_macos == 'true' && github.actor != 'dependabot[bot]' && github.event_name != 'pull_request' }}"
                   gate "docker-build-landing" "${{ needs.docker-build-landing.result }}" "${{ needs.changes.outputs.run_docker_landing }}"
                   gate "docker-build-ui" "${{ needs.docker-build-ui.result }}" "${{ needs.changes.outputs.run_docker_ui }}"
                   gate "cargo-audit" "${{ needs.cargo-audit.result }}" "${{ needs.changes.outputs.run_cargo_audit }}"
