@@ -195,10 +195,12 @@ fn capabilities_mobile_has_no_updater_permission() {
 fn capabilities_template_substitutes_staging_hosts() {
     let content = build_capabilities_content(
         "https://landing.staging.example.com",
+        "https://legacy.staging.example.com",
         "https://api.staging.example.com",
     );
 
     assert!(content.contains("https://landing.staging.example.com/*"));
+    assert!(content.contains("https://legacy.staging.example.com/*"));
     assert!(content.contains("https://api.staging.example.com/*"));
 
     // The full permission structure must survive host substitution — these
