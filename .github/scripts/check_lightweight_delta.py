@@ -21,7 +21,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ci_expr import eval_bool  # noqa: E402
-from check_filtered_needs import check_filtered_needs, flag_from_if  # noqa: E402
+from check_filtered_needs import IF_EXCEPTIONS, check_filtered_needs, flag_from_if  # noqa: E402
 from classify_push_delta import (  # noqa: E402
     PushFacts,
     collect,
@@ -67,7 +67,14 @@ JOB_OVERRIDES = {
     "run_docker_ui": "docker-build-ui",
 }
 ALL_COMPONENTS = set("core wasm e2e tauri landing utils tts python ci".split())
-STEP_SCRIPT = re.compile(r"(?:^|\s)python3? +((?:\.github|scripts)/[\w/]+\.py)")
+# A repo script named anywhere in a `run:`: also behind a variable prefix
+# such as `$GITHUB_WORKSPACE/`, or inside a `docker run` command line. The
+# path must start a token, so `translator/scripts/x.py` is not cut into a
+# `scripts/` tail. Not seen: python modules started by a shell wrapper
+# (`.sh`) or through `-m`.
+STEP_SCRIPT = re.compile(
+    r"(?<![\w./-])(?:\$[\w{}]+/)?((?:\.github|scripts)/[\w/]+\.py)"
+)
 COMPONENT_ROOTS = {"origa", "origa_ui", "end2end"}
 REPO = "yurvon-screamo/origa"
 BEFORE = "1" * 40
@@ -328,6 +335,22 @@ def python_closure(entry: str, tracked: set[str]) -> list[str]:
     return seen
 
 
+def job_flag(job: str, spec: dict) -> str | None:
+    """The single run_* flag gating `job`; None when no flag can skip it.
+
+    A job without an `if` always runs. A composite `if` is refused unless
+    the job is pinned in `check_filtered_needs.IF_EXCEPTIONS`.
+    """
+    if not str(spec.get("if") or "").strip():
+        return None
+    try:
+        return flag_from_if(job, spec.get("if", ""))
+    except AssertionError:
+        if job in IF_EXCEPTIONS:
+            return None
+        raise
+
+
 def check_step_inputs(wf: dict, all_filters: dict[str, list[str]]) -> None:
     """Every module a CI step script imports must switch its own job on.
 
@@ -335,6 +358,8 @@ def check_step_inputs(wf: dict, all_filters: dict[str, list[str]]) -> None:
     is the job's input. A closure file that no component matches (a
     component that alone turns `run_x` on) can change on a PR where the
     job legally skips: the logic reaches master unexecuted (uwuwu#3343).
+    Jobs without an `if` always run and are not checked; the pinned
+    composite-`if` jobs of `check_filtered_needs` are skipped by name.
     """
     components = {
         name: patterns
@@ -345,19 +370,17 @@ def check_step_inputs(wf: dict, all_filters: dict[str, list[str]]) -> None:
     plain = Case("plain", ())
     checked = 0
     for job, spec in wf["jobs"].items():
-        steps = spec.get("steps") or []
-        if job == "changes" or not steps:
+        if job == "changes" or not spec.get("steps"):
             continue
-        try:
-            flag = flag_from_if(job, spec.get("if", ""))
-        except AssertionError:
+        if job_flag(job, spec) is None:
             continue
+        flag = job_flag(job, spec)
         enabling = {
             name
             for name in components
             if evaluate(wf["jobs"]["changes"]["outputs"][flag], {name}, {}, plain)
         }
-        for step in steps:
+        for step in spec["steps"]:
             for entry in STEP_SCRIPT.findall(str(step.get("run") or "")):
                 for path in python_closure(entry, tracked):
                     checked += 1

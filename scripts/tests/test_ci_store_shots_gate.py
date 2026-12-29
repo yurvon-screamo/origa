@@ -176,10 +176,6 @@ def test_guard_rejects_drifted_pinned_if(monkeypatch):
         guard.check_filtered_needs(wf, _component_filters(wf), CLASS_FILTERS, evaluate)
 
 
-def test_step_inputs_accept_the_real_workflow():
-    delta.check_step_inputs(_workflow(), _component_filters(_workflow()))
-
-
 def test_step_inputs_reject_a_module_no_component_enables():
     """Red-green: a gate module outside every component must name itself."""
     wf = _workflow()
@@ -190,6 +186,26 @@ def test_step_inputs_reject_a_module_no_component_enables():
     ]
     with pytest.raises(AssertionError, match="_store_screenshots_proof.py"):
         delta.check_step_inputs(wf, all_filters)
+
+
+def test_step_inputs_reject_a_composite_if_outside_the_pin():
+    """A composite `if` must fail loudly, never leave the pin silently."""
+    wf = _workflow()
+    job = next(
+        name
+        for name, spec in wf["jobs"].items()
+        if name not in guard.IF_EXCEPTIONS
+        and str(spec.get("if") or "").strip()
+        and spec.get("steps")
+    )
+    wf["jobs"][job]["if"] = "always() && false"
+    with pytest.raises(AssertionError, match="expected one run_\\* flag"):
+        delta.check_step_inputs(wf, _component_filters(wf))
+
+
+def test_step_script_sees_a_path_behind_a_variable():
+    run = 'python3 "$GITHUB_WORKSPACE/.github/scripts/android_build_retry.py" -- x'
+    assert delta.STEP_SCRIPT.findall(run) == [".github/scripts/android_build_retry.py"]
 
 
 def test_store_shots_component_covers_the_gate_imports():

@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use tracing::debug;
 
 // Session lifecycle: refresh, logout, password change.
@@ -42,21 +42,43 @@ const REFRESH_ATTEMPT_LIMIT: usize = 3;
 /// the winner's session.
 pub(crate) struct RefreshGate {
     in_progress: AtomicBool,
-    /// Failure of the flight that finished last: the waiters of that flight
-    /// answer with it instead of each starting a POST of their own.
-    last_failure: Mutex<Option<AuthError>>,
+    /// Outcome of the flight that finished last, with its number: a waiter
+    /// answers with the failure of the flight it waited on, not of a later
+    /// one, and never starts a POST of its own.
+    last_outcome: Mutex<FlightOutcome>,
+    flights: AtomicU64,
+}
+
+#[derive(Clone, Default)]
+struct FlightOutcome {
+    flight: u64,
+    failure: Option<AuthError>,
 }
 
 impl RefreshGate {
     pub(crate) const fn new() -> Self {
         Self {
             in_progress: AtomicBool::new(false),
-            last_failure: Mutex::new(None),
+            last_outcome: Mutex::new(FlightOutcome {
+                flight: 0,
+                failure: None,
+            }),
+            flights: AtomicU64::new(0),
         }
     }
 
-    fn last_failure(&self) -> Option<AuthError> {
-        self.last_failure.lock().unwrap().clone()
+    /// The flight a caller is waiting on: the one in progress now.
+    fn current_flight(&self) -> u64 {
+        self.flights.load(Ordering::SeqCst) + 1
+    }
+
+    /// The failure of `flight`, when it is the one that finished last.
+    fn failure_of(&self, flight: u64) -> Option<AuthError> {
+        let guard = self.last_outcome.lock().ok()?;
+        let outcome = guard.clone();
+        (outcome.flight == flight)
+            .then_some(outcome.failure)
+            .flatten()
     }
 
     fn is_in_progress(&self) -> bool {
@@ -73,7 +95,13 @@ impl RefreshGate {
     /// Ends the flight and records its outcome for the callers that are
     /// waiting on it.
     fn release(&self, result: &Result<TrailBaseSession, AuthError>) {
-        *self.last_failure.lock().unwrap() = result.as_ref().err().cloned();
+        if let Ok(mut slot) = self.last_outcome.lock() {
+            *slot = FlightOutcome {
+                flight: self.current_flight(),
+                failure: result.as_ref().err().cloned(),
+            };
+        }
+        self.flights.fetch_add(1, Ordering::SeqCst);
         self.in_progress.store(false, Ordering::SeqCst);
     }
 
@@ -88,10 +116,11 @@ impl RefreshGate {
     async fn wait_until_idle(&self, timeout_ms: u32) -> Result<(), AuthError> {
         let start = current_timestamp();
         let timeout_secs = timeout_ms as u64 / 1000;
-        let mut waited = false;
+        let mut waited_on: Option<u64> = None;
 
         while self.is_in_progress() {
-            waited = true;
+            let flight = waited_on.unwrap_or_else(|| self.current_flight());
+            waited_on = Some(flight);
             let elapsed = current_timestamp().saturating_sub(start);
             if elapsed >= timeout_secs {
                 tracing::error!(
@@ -107,12 +136,16 @@ impl RefreshGate {
             gate_sleep(REFRESH_RETRY_DELAY_MS).await;
         }
 
-        if waited {
-            if let Some(error) = self.last_failure() {
-                return Err(error);
-            }
+        match waited_on {
+            // The flight ended while this caller slept: answer with its
+            // outcome. A later flight already in the record means the
+            // session was read fresh after the one we waited on.
+            Some(flight) => match self.failure_of(flight) {
+                Some(error) => Err(error),
+                None => Ok(()),
+            },
+            None => Ok(()),
         }
-        Ok(())
     }
 }
 
@@ -572,6 +605,60 @@ mod tests {
             );
         }
         assert_eq!(*refreshes_started.lock().unwrap(), 1);
+    }
+
+    /// The waiter answers with the failure of the flight it waited on,
+    /// not of a later one: after a successful flight and a failed next one
+    /// the session is fresh, and the waiter adopts it.
+    #[test]
+    fn waiter_does_not_inherit_a_later_flights_failure() {
+        let gate = RefreshGate::new();
+        let sessions = Arc::new(Mutex::new(stale_session()));
+
+        let mut results = futures::executor::block_on(async {
+            let reads = Arc::clone(&sessions);
+            let op_sessions = Arc::clone(&sessions);
+            let winner = refresh_under_single_flight(
+                &gate,
+                move || Some(reads.lock().unwrap().clone()),
+                move |_| {
+                    let op_sessions = Arc::clone(&op_sessions);
+                    Box::pin(async move {
+                        yield_once().await;
+                        let fresh = fresh_session();
+                        *op_sessions.lock().unwrap() = fresh.clone();
+                        Ok(fresh)
+                    })
+                },
+            );
+            // Reads a stale session of its own: after the winner it starts
+            // the next flight, and that one fails.
+            let stale = Arc::new(Mutex::new(stale_session()));
+            let loser = refresh_under_single_flight(
+                &gate,
+                move || Some(stale.lock().unwrap().clone()),
+                move |_| {
+                    Box::pin(async move {
+                        yield_once().await;
+                        Err(AuthError::NetworkError("offline".to_string()))
+                    })
+                },
+            );
+            let reads = Arc::clone(&sessions);
+            let waiter = refresh_under_single_flight(
+                &gate,
+                move || Some(reads.lock().unwrap().clone()),
+                |_| unreachable!("the waiter adopts the winner's session"),
+            );
+            let joined = futures::future::join3(winner, loser, waiter).await;
+            vec![joined.0, joined.1, joined.2]
+        });
+        let waiter = results.pop().expect("three callers");
+
+        assert!(results[0].is_ok(), "the winner refreshes");
+        assert!(results[1].is_err(), "the next flight fails");
+        let session = waiter.expect("the waiter waited on the successful flight");
+        assert_eq!(session.refresh_token, "fresh-token");
     }
 
     /// A failed flight does not poison the gate: a caller arriving after it
