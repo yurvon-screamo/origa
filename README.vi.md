@@ -8,8 +8,9 @@
 
 **Học tiếng Nhật không qua trung gian tiếng Anh.**
 
-オリガ là ứng dụng học tiếng Nhật và ôn luyện cho kỳ thi JLPT: từ điển tích hợp ~99 nghìn từ bằng tiếng Việt, Nga, Anh, Hàn,
-675 quy tắc ngữ pháp N5–N1, hán tự, 200K+ câu, ôn tập FSRS. Ôn tập và từ điển hoạt động ngoại tuyến, không cần cài đặt. 7 nền tảng.
+オリガ là ứng dụng học tiếng Nhật từ những gì bạn đọc, xem và nghe, bằng tiếng mẹ đẻ: OCR trên thiết bị và nhận dạng giọng nói
+biến những gì bạn gặp thành thẻ ôn tập FSRS. Bên trong: từ điển tích hợp ~99 nghìn từ bằng tiếng Việt, Nga, Anh, Hàn,
+675 quy tắc ngữ pháp N5–N1, hán tự, 200K+ câu. Ôn tập và từ điển hoạt động ngoại tuyến, không cần cài đặt. 7 nền tảng.
 
 Thuật toán lặp lại ngắt quãng (FSRS), OCR tích hợp, nhận dạng văn bản và giọng nói. OCR và chép tệp âm thanh chạy trên thiết bị (macOS dùng dịch vụ nhận dạng của hệ điều hành); nhận dạng giọng nói trực tiếp dùng dịch vụ OS trên macOS/iOS/Android và Whisper WASM ở nền tảng khác. Cần internet để đăng nhập, tải nội dung và đồng bộ.
 

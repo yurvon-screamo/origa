@@ -12,6 +12,7 @@
 use axum::body::Body;
 use http::{Request, StatusCode};
 use http_body_util::BodyExt;
+use origa_landing::content::Locale;
 use tower::ServiceExt;
 
 mod common;
@@ -108,7 +109,9 @@ async fn ru_home_schema_description_is_russian_not_english() {
         .and_then(|v| v.as_str())
         .expect("SoftwareApplication schema must have a description");
     assert!(
-        description.contains("лексика") || description.contains("кандзи"),
+        description.contains("лексика")
+            || description.contains("кандзи")
+            || description.contains("японск"),
         "RU description should be Russian; got: {description}"
     );
 }
@@ -975,6 +978,115 @@ async fn software_application_schema_lists_the_app_languages() {
             value.get("operatingSystem").and_then(|v| v.as_str()),
             Some("iOS, iPadOS, Windows, Linux, macOS, Android, Web"),
             "operatingSystem on {uri} must keep the 7 platforms"
+        );
+    }
+}
+
+/// uwuwu#3330, owner's word 2026-12-29: the product is the face of every
+/// surface — learn Japanese from what you read, watch and listen to; OCR
+/// and speech recognition make FSRS cards. Dictionaries and the corpus
+/// numbers are proof in the second place, never the opening.
+#[tokio::test]
+async fn home_surfaces_lead_with_the_product_not_dictionaries() {
+    let cases: &[(&str, &str, &str)] = &[
+        ("/", "Learn Japanese from what you read", "dictionar"),
+        ("/ru", "Учите японский из того", "словар"),
+        ("/ko", "읽고, 보고, 듣는 것으로", "사전"),
+        ("/vi", "Học tiếng Nhật từ những gì", "từ điển"),
+        ("/ja", "読んだ・見た・聞いたものから", "辞書"),
+    ];
+    let locale_of = |uri: &str| match uri {
+        "/ru" => Locale::Ru,
+        "/ko" => Locale::Ko,
+        "/vi" => Locale::Vi,
+        "/ja" => Locale::Ja,
+        _ => Locale::En,
+    };
+    for (uri, lead, dictionary) in cases {
+        let body = get_body(uri).await;
+        let value: serde_json::Value =
+            serde_json::from_str(&first_jsonld_block(&body)).expect("JSON-LD must parse");
+        let description = value
+            .get("description")
+            .and_then(|v| v.as_str())
+            .expect("SoftwareApplication schema must have a description");
+        assert!(
+            description.starts_with(lead),
+            "home description on {uri} must lead with the product, {lead:?}; got: {description}"
+        );
+        let head = description
+            .chars()
+            .take(60)
+            .collect::<String>()
+            .to_lowercase();
+        assert!(
+            !head.contains(dictionary),
+            "home description on {uri} opens with dictionaries: {description}"
+        );
+        let feature_list = value
+            .get("featureList")
+            .and_then(|v| v.as_str())
+            .expect("SoftwareApplication schema must have a featureList");
+        assert!(
+            !feature_list.to_lowercase().starts_with(dictionary),
+            "featureList on {uri} must not open with dictionaries: {feature_list}"
+        );
+    }
+    // Titles of the home and download pages: the product, no dictionary
+    // list, no unscoped offline (the old download titles promised it).
+    let offline = |uri: &str| match uri {
+        "/ru" => "офлайн",
+        "/ko" => "오프라인",
+        "/ja" => "オフライン",
+        _ => "offline",
+    };
+    for (uri, lead, dictionary) in cases {
+        let c = locale_of(uri).content();
+        let title = c.home_meta_title.to_lowercase();
+        assert!(
+            title.contains(&lead.to_lowercase()) && !title.contains(dictionary),
+            "home title on {uri} must lead with the product: {}",
+            c.home_meta_title
+        );
+        let download_title = c.download_meta_title.to_lowercase();
+        assert!(
+            !download_title.contains(offline(uri)) && !download_title.contains(dictionary),
+            "download title on {uri} must not promise offline or open with dictionaries: {}",
+            c.download_meta_title
+        );
+        let body = get_body(uri).await;
+        assert!(
+            body.contains(&format!("<title>{}</title>", c.home_meta_title)),
+            "rendered <title> on {uri} must be the gated home title"
+        );
+        assert!(
+            body.contains(&format!(
+                "name=\"description\" content=\"{}\"",
+                c.home_meta_description
+            )),
+            "rendered meta description on {uri} must be the gated description"
+        );
+        assert!(
+            body.contains(c.home_hero_subtitle),
+            "rendered home on {uri} must show the hero subtitle the gate reads"
+        );
+    }
+    for (uri, _, dictionary) in cases {
+        let c = locale_of(uri).content();
+        let hero_head = c
+            .home_hero_subtitle
+            .chars()
+            .take(60)
+            .collect::<String>()
+            .to_lowercase();
+        assert!(
+            !hero_head.contains(dictionary),
+            "hero subtitle on {uri} opens with dictionaries: {}",
+            c.home_hero_subtitle
+        );
+        assert!(
+            c.home_hero_subtitle.contains("FSRS") && c.home_meta_description.contains("FSRS"),
+            "{uri} must name FSRS cards next to the product lead"
         );
     }
 }
