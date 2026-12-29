@@ -309,7 +309,7 @@ async function loadKanjiDict(page: Page): Promise<KanjiEntry[]> {
   // E2E_CDN_PORT override), the production CDN otherwise.
   for (const base of [
     `http://localhost:${LOCAL_CDN_PORT}`,
-    "https://s3.origa.uwuwu.net",
+    "https://s3.origa.jp",
   ]) {
     const entries = await page.evaluate(async (url) => {
       try {

@@ -188,6 +188,18 @@ describe("handleQuery (Bunny script 91629)", () => {
       assert.equal(answer.hostname, S3_WORLD_CNAME);
       assert.equal(answer.ttl, 300);
     });
+
+    it("answers s3.origa.jp with the same failover CNAME while the VM is dead", async () => {
+      const handleQuery = await import("./handleQuery.js").then(
+        (m) => m.default,
+      );
+
+      const answer = handleQuery(query("s3.origa.jp.", "RU"));
+
+      assert.ok(answer instanceof CnameRecord);
+      assert.equal(answer.hostname, S3_WORLD_CNAME);
+      assert.equal(answer.ttl, 300);
+    });
   });
 
   describe("with Bunny Monitoring returning an unknown status shape", () => {
@@ -328,34 +340,43 @@ describe("README ↔ handleQuery.js doc-contract pins", () => {
 
   it("pins exactly two attached names in README to the script's hostname guard", async () => {
     const documented = attachedDocSections().map((section) => section.name);
-    assert.deepEqual(documented, ["s3.origa", "content.origa"]);
-    assert.match(readme, /to \*\*two\*\* names/);
+    assert.deepEqual(documented, [
+      "s3.origa.uwuwu.net",
+      "s3.origa.jp",
+      "content.origa.uwuwu.net",
+    ]);
+    assert.match(readme, /to \*\*three\*\* names/);
 
     const handleQuery = await import("./handleQuery.js").then((m) => m.default);
     const candidates = [
-      ...documented.map((name) => `${name}.uwuwu.net`),
+      ...documented,
       "origa.uwuwu.net",
       "app.origa.uwuwu.net",
       "umami.origa.uwuwu.net",
       "pass.uwuwu.net",
+      "origa.jp",
+      "app.origa.jp",
     ];
     const answered = candidates.filter(
       (hostname) => handleQuery(query(hostname, "US")) !== undefined,
     );
 
-    assert.deepEqual(
-      answered,
-      documented.map((name) => `${name}.uwuwu.net`),
-    );
+    assert.deepEqual(answered, documented);
   });
 
   it("pins README targets to the answers the script actually returns", async () => {
-    const [s3, content] = attachedDocSections();
+    const [s3, s3jp, content] = attachedDocSections();
     const handleQuery = await import("./handleQuery.js").then((m) => m.default);
 
     const worldAnswer = handleQuery(query("s3.origa.uwuwu.net", "US"));
     const rfAnswer = handleQuery(query("s3.origa.uwuwu.net", "RU"));
     const contentAnswer = handleQuery(query("content.origa.uwuwu.net", "US"));
+    const jpWorldAnswer = handleQuery(query("s3.origa.jp", "US"));
+    const jpRfAnswer = handleQuery(query("s3.origa.jp", "RU"));
+    assert.ok(jpWorldAnswer instanceof CnameRecord);
+    assert.equal(jpWorldAnswer.hostname, worldAnswer.hostname);
+    assert.ok(jpRfAnswer instanceof ARecord);
+    assert.equal(jpRfAnswer.ip, rfAnswer.ip);
 
     assert.ok(rfAnswer instanceof ARecord);
     assert.ok(worldAnswer instanceof CnameRecord);
@@ -385,7 +406,7 @@ describe("README ↔ handleQuery.js doc-contract pins", () => {
         `${name} must grey-answer`,
       );
     }
-    assert.match(readme, /answers only the two attached names/);
+    assert.match(readme, /answers only the three attached names/);
     assert.match(readme, /returns `undefined` for anything else/);
   });
 });

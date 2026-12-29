@@ -50,12 +50,12 @@ The CDN content (dictionaries, grammar, kanji art, the OCR model, phrases, pitch
 
 ## Local dev
 
-The local contour never talks to the production TrailBase (`app.origa.uwuwu.net`). The production CDN (`s3.origa.uwuwu.net`) is read-only and is the default local content source.
+The local contour never talks to the production TrailBase (`app.origa.uwuwu.net`). The production CDN (`s3.origa.jp`; `s3.origa.uwuwu.net` is the soft fallback for older releases) is read-only and is the default local content source.
 
 Set before any build:
 
 ```bash
-export ORIGA_CDN_BASE_URL="https://s3.origa.uwuwu.net"   # required
+export ORIGA_CDN_BASE_URL="https://s3.origa.jp"   # required
 export TRAILBASE_URL="http://127.0.0.1:4000"             # required for local builds
 ```
 
@@ -109,7 +109,7 @@ The dependencies (`pytest`, `xlrd`, `boto3` and the rest) are declared in `scrip
 The debug WASM bundle is too large for the Android WebView heap (`OutOfMemoryError` in `RustWebViewClient.shouldInterceptRequest`, tauri-apps/tauri#13554). Always use the `wasm-dev` profile (root `Cargo.toml`: debug symbols stripped, `opt-level = 1`).
 
 ```bash
-export ORIGA_CDN_BASE_URL="https://s3.origa.uwuwu.net"
+export ORIGA_CDN_BASE_URL="https://s3.origa.jp"
 export TRUNK_BUILD_CARGO_PROFILE=wasm-dev
 cd tauri && cargo tauri android dev
 ```
@@ -126,8 +126,8 @@ The `build.rs` of each crate reads them and bakes them into the binary. An empty
 | --- | --- | --- |
 | `ORIGA_CDN_BASE_URL` | `origa_ui`, `tauri` | CDN origin. Required. |
 | `TRAILBASE_URL` | `origa_ui`, `tauri` | API origin. Required for local builds; the default is production. |
-| `ORIGA_APP_BASE_URL`, or `ORIGA_BASE_URI` + `ORIGA_APP_URI_PREFIX` | `origa_landing` | Links to the app. Required: `build.rs` panics without it. The pair is the CI form. |
-| `ORIGA_LANDING_BASE_URL` | `origa_landing`, `tauri` | Landing origin. Default `https://origa.uwuwu.net`. |
+| `ORIGA_APP_BASE_URL` | `origa_landing` | Links to the app. Required: `build.rs` panics without it. |
+| `ORIGA_LANDING_BASE_URL` | `origa_landing`, `tauri` | Landing origin. Default `https://origa.jp`. |
 | `ORIGA_CDN_DIR` | `origa`, `origa_ui` | Local corpus root, see Local corpus. |
 | `ORIGA_VERSION`, `ORIGA_COMMIT`, `ORIGA_BUILD_DATE` | `origa_ui`, `origa_landing`, `tauri` | Version stamp. |
 | `ORIGA_CDN_REGION`, `ORIGA_PUBLIC_BASE_URL` | `origa_ui` | Optional overrides. |
@@ -138,7 +138,7 @@ The `build.rs` of each crate reads them and bakes them into the binary. An empty
 
 ## CDN / S3
 
-Content is deployed to Tigris (S3-compatible, endpoint `https://t3.storage.dev`, bucket `origa`) and served through CloudFront at `https://s3.origa.uwuwu.net` (ADR-058); `build.rs` bakes the URL. Trait: `origa/src/traits/cdn_provider.rs`. Implementation: `origa_ui/src/repository/cdn_provider.rs`.
+Content is deployed to Tigris (S3-compatible, endpoint `https://t3.storage.dev`, bucket `origa`) and served through CloudFront at `https://s3.origa.jp` and `https://s3.origa.uwuwu.net` (ADR-058); `build.rs` bakes the URL, the main name is `s3.origa.jp`. Trait: `origa/src/traits/cdn_provider.rs`. Implementation: `origa_ui/src/repository/cdn_provider.rs`.
 
 **Credentials.** AWS profile `origa-t3` in `~/.aws/credentials`, used by `deploy_cdn.py`, `refresh_cache_control.py` and `publish_media.py`. `AWS_ACCESS_KEY_ID` in the environment wins over the profile (CI passes scoped keys this way). The `origa` profile belongs to the retired Railway bucket: do not use it.
 

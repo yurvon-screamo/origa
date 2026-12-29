@@ -14,7 +14,7 @@ biến những gì bạn gặp thành thẻ ôn tập FSRS. Bên trong: từ đi
 
 Thuật toán lặp lại ngắt quãng (FSRS), OCR tích hợp, nhận dạng văn bản và giọng nói. OCR và chép tệp âm thanh chạy trên thiết bị (macOS dùng dịch vụ nhận dạng của hệ điều hành); nhận dạng giọng nói trực tiếp dùng dịch vụ OS trên macOS/iOS/Android và Whisper WASM ở nền tảng khác. Cần internet để đăng nhập, tải nội dung và đồng bộ.
 
-**Trang web:** <https://origa.uwuwu.net> · **Ứng dụng web:** <https://app.origa.uwuwu.net>
+**Trang web:** <https://origa.jp> · **Ứng dụng web:** <https://app.origa.uwuwu.net>
 
 ![Bảng điều khiển chính của Origa](origa_landing/public/images/en.hero.png)
 
@@ -71,7 +71,7 @@ Thuật toán lặp lại ngắt quãng (FSRS), OCR tích hợp, nhận dạng v
 
 ## 📥 Tải xuống
 
-Cách đơn giản nhất để cài đặt Origa là [trang tải xuống](https://origa.uwuwu.net/vi/download). Trang sẽ đề xuất bản dựng phù hợp với hệ thống của bạn.
+Cách đơn giản nhất để cài đặt Origa là [trang tải xuống](https://origa.jp/vi/download). Trang sẽ đề xuất bản dựng phù hợp với hệ thống của bạn.
 
 [![Tải xuống trên App Store](origa_landing/public/badges/app-store-vi.svg)](https://apps.apple.com/app/origa-jlpt-learn-japanese/id6795012532)
 
@@ -96,7 +96,7 @@ pkgver=VERSION
 pkgrel=1
 pkgdesc="Origa desktop (local build from release rpm)"
 arch=('x86_64')
-url="https://origa.uwuwu.net"
+url="https://origa.jp"
 license=('LicenseRef-BSL-1.1')
 depends=('webkit2gtk-4.1' 'gtk3')
 provides=('origa')

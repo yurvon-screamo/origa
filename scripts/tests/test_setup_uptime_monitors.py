@@ -51,6 +51,8 @@ def test_desired_set_matches_the_runbook() -> None:
         "app-healthcheck",
         "s3-manifest",
         "content-tigris",
+        "origa-landing-fallback",
+        "s3-manifest-fallback",
     ]
     landing = setup.DESIRED_MONITORS[0]
     assert landing.domain_expiry_reminder is True, "uwuwu.net expiry must be watched"
@@ -58,7 +60,7 @@ def test_desired_set_matches_the_runbook() -> None:
 
 def test_v2_payload_follows_the_vendor_docs() -> None:
     payload = setup.build_v2_payload(setup.DESIRED_MONITORS[0])
-    assert payload["Target"] == "https://origa.uwuwu.net/"
+    assert payload["Target"] == "https://origa.jp/"
     assert payload["Frequency"] == "1"
     assert payload["Locations"] == {"fra": True, "waw": True, "lon": True, "ams": True}
     assert payload["FailsBeforeAlert"] == 2

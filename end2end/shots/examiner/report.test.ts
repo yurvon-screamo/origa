@@ -169,11 +169,11 @@ test("an issue draft carries verified fields only and the fingerprint line", () 
   const finding = collectFindings([record()])[0];
   const draft = renderIssueDraft(
     finding,
-    "https://s3.origa.uwuwu.net/x.png",
+    "https://s3.origa.jp/x.png",
     "rc-0.7.1",
   );
   assert.ok(draft.title.startsWith("[manual-test] home/home (desktop): "));
-  assert.ok(draft.body.includes("https://s3.origa.uwuwu.net/x.png"));
+  assert.ok(draft.body.includes("https://s3.origa.jp/x.png"));
   assert.ok(draft.body.includes(`fingerprint: ${finding.fingerprint}`));
   assert.ok(draft.body.includes("подтверди дефект глазами"));
 });

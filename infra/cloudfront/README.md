@@ -7,7 +7,7 @@ Live configuration of the three production distributions (account
 
 | File | Distribution ID | CNAME | Origin |
 |---|---|---|---|
-| `cf-dist-cdn-net.json` | E2PA2EEZKABSOK | `s3.origa.uwuwu.net` | `origa.t3.tigrisfiles.io` (Tigris bucket `origa`, public) |
+| `cf-dist-cdn-net.json` | E2PA2EEZKABSOK | `s3.origa.uwuwu.net`, `s3.origa.jp` (origa#3235; the committed JSON predates the alias and the two-SAN certificate) | `origa.t3.tigrisfiles.io` (Tigris bucket `origa`, public) |
 | `cf-dist-api-net.json` | E246LJ2I68OZBT | `app.origa.uwuwu.net` | `9fmm6y4e.up.railway.app` (TrailBase) |
 | `cf-dist-landing-net.json` | E1PUUG8XMRV8EV | `origa.uwuwu.net` | `c2qj368z.up.railway.app` (landing) |
 
@@ -31,7 +31,11 @@ Live configuration of the three production distributions (account
   custom `origa-manifest-nocache` instead.
 - One certificate per distribution; `*.uwuwu.net` does NOT cover
   `s3.origa.uwuwu.net` (wildcard matches one level) — the live cert is
-  `*.origa.uwuwu.net` + `origa.uwuwu.net`.
+  `*.origa.uwuwu.net` + `origa.uwuwu.net`. The `origa.jp` name on the CDN
+  distribution needs its own ACM certificate in us-east-1 (`s3.origa.jp`,
+  DNS validation in the Bunny zone `origa.jp` 1100689). A distribution
+  binds ONE certificate: the new one must carry both SANs, `s3.origa.jp` and
+  `s3.origa.uwuwu.net`, otherwise the old name (JP-3235-3) stops answering.
 - Origin read timeout max is 60s.
 
 ## 2026-09-19 hotfix

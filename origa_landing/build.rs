@@ -17,29 +17,15 @@ fn main() {
     let app_base_url = std::env::var("ORIGA_APP_BASE_URL")
         .ok()
         .filter(|v| !v.is_empty())
-        .unwrap_or_else(|| {
-            let base_uri = std::env::var("ORIGA_BASE_URI").ok();
-            let app_prefix = std::env::var("ORIGA_APP_URI_PREFIX").ok();
-            match (app_prefix, base_uri) {
-                (Some(prefix), Some(base)) => format!("https://{prefix}.{base}"),
-                _ => panic!(
-                    "ORIGA_APP_BASE_URL or (ORIGA_APP_URI_PREFIX + ORIGA_BASE_URI) env vars must be set"
-                ),
-            }
-        });
+        .unwrap_or_else(|| panic!("ORIGA_APP_BASE_URL env var must be set"));
     println!("cargo:rustc-env=ORIGA_APP_BASE_URL={app_base_url}");
-    // Tracked unconditionally: ORIGA_BASE_URI/ORIGA_APP_URI_PREFIX are read
-    // only on the fallback branch above, but cargo must invalidate the
-    // emitted app address when either changes.
     println!("cargo:rerun-if-env-changed=ORIGA_APP_BASE_URL");
-    println!("cargo:rerun-if-env-changed=ORIGA_BASE_URI");
-    println!("cargo:rerun-if-env-changed=ORIGA_APP_URI_PREFIX");
 
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR not set");
 
     build_css();
     emit_css_cache_tag(&manifest_dir);
-    generate_sitemap(&manifest_dir, &landing_base_url);
+    generate_sitemap(&manifest_dir);
 }
 
 // FNV-1a cache tag over the BUILT stylesheet, exported as
@@ -185,7 +171,7 @@ fn run_tailwind(input: &std::path::Path, output: &std::path::Path, manifest_dir:
 /// e.g. `docker.yml`) → last commit date of the template (`git log`) →
 /// `1970-01-01` sentinel with a warning. The sentinel keeps local builds green
 /// in environments without git history; CI always supplies `ORIGA_BUILD_DATE`.
-fn generate_sitemap(manifest_dir: &str, landing_base_url: &str) {
+fn generate_sitemap(manifest_dir: &str) {
     println!("cargo:rerun-if-changed=public/sitemap.xml.tmpl");
     println!("cargo:rerun-if-env-changed=ORIGA_BUILD_DATE");
     println!("cargo:rerun-if-changed=content");
@@ -212,12 +198,7 @@ fn generate_sitemap(manifest_dir: &str, landing_base_url: &str) {
 
     let article_dates = collect_article_lastmods(manifest_dir);
     let rendered = tmpl.replace("{{LASTMOD}}", "{{LASTMOD_PENDING}}");
-    let final_xml = apply_per_url_lastmod(
-        &rendered,
-        landing_base_url,
-        &default_lastmod,
-        &article_dates,
-    );
+    let final_xml = apply_per_url_lastmod(&rendered, &default_lastmod, &article_dates);
 
     std::fs::write(&out_path, final_xml)
         .unwrap_or_else(|e| panic!("failed to write {}: {e}", out_path.display()));
@@ -308,7 +289,6 @@ fn frontmatter_lastmod(path: &std::path::Path) -> Option<String> {
 /// `<loc>`/`<lastmod>`) — a broken sitemap must fail the build loudly.
 fn apply_per_url_lastmod(
     rendered: &str,
-    landing_base_url: &str,
     default_date: &str,
     article_dates: &std::collections::HashMap<String, String>,
 ) -> String {
@@ -337,7 +317,17 @@ fn apply_per_url_lastmod(
         out.push_str(LOC_CLOSE);
         out.push_str(&tail[..lm_idx]);
 
-        let path = url.strip_prefix(landing_base_url).unwrap_or(url);
+        // The template URLs carry the canonical origin (origa.jp since
+        // origa#3235); cut the path from the URL itself so a build env
+        // pointing at another origin cannot silently flatten every lastmod
+        // to the default date.
+        let path = match url.split_once("://") {
+            Some((_, rest)) => match rest.find('/') {
+                Some(idx) => &rest[idx..],
+                None => "/",
+            },
+            None => url,
+        };
         let date = article_dates.get(path).map_or(default_date, |d| d);
         out.push_str(LM_OPEN);
         out.push_str(date);

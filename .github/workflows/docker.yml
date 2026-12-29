@@ -51,7 +51,7 @@ jobs:
                       dockerfile: ./origa_landing/Dockerfile
                       build_args: |
                           ORIGA_LANDING_BASE_URL=https://${{ vars.ORIGA_BASE_URI }}
-                          ORIGA_APP_BASE_URL=https://${{ vars.ORIGA_APP_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}
+                          ORIGA_APP_BASE_URL=${{ vars.ORIGA_API_BASE_URL }}
                           ORIGA_BUILD_DATE=${{ needs.version.outputs.build_date }}
                     - image: ui
                       dockerfile: ./origa_ui/Dockerfile
@@ -61,7 +61,7 @@ jobs:
                           ORIGA_BUILD_DATE=${{ needs.version.outputs.build_date }}
                           ORIGA_CDN_BASE_URL=${{ vars.ORIGA_CDN_BASE_URL }}
                           ORIGA_CDN_REGION=${{ vars.ORIGA_CDN_REGION }}
-                          TRAILBASE_URL=https://${{ vars.ORIGA_APP_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}
+                          TRAILBASE_URL=${{ vars.ORIGA_API_BASE_URL }}
 
         steps:
             - name: Checkout repository

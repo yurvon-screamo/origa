@@ -613,7 +613,7 @@ jobs:
         runs-on: macos-26-intel
         timeout-minutes: 30
         env:
-            ORIGA_CDN_BASE_URL: "https://${{ vars.ORIGA_CDN_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}"
+            ORIGA_CDN_BASE_URL: "${{ vars.ORIGA_CDN_BASE_URL }}"
         steps:
             - name: Checkout repository
               uses: actions/checkout@v7
@@ -653,7 +653,7 @@ jobs:
         runs-on: macos-26-intel
         timeout-minutes: 30
         env:
-            ORIGA_CDN_BASE_URL: "https://${{ vars.ORIGA_CDN_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}"
+            ORIGA_CDN_BASE_URL: "${{ vars.ORIGA_CDN_BASE_URL }}"
             # Mirror the release build context (tauri.conf.json bundle/iOS
             # minimumSystemVersion = 26.0, xcodeproj IPHONEOS_DEPLOYMENT_TARGET
             # = 26.0). tauri-utils link_swift_library falls back to iOS 13.0
@@ -810,10 +810,10 @@ jobs:
         runs-on: ubuntu-24.04
         timeout-minutes: 30
         env:
-            ORIGA_CDN_BASE_URL: "https://${{ vars.ORIGA_CDN_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}"
+            ORIGA_CDN_BASE_URL: "${{ vars.ORIGA_CDN_BASE_URL }}"
             ORIGA_LANDING_BASE_URL: "https://${{ vars.ORIGA_BASE_URI }}"
-            ORIGA_APP_BASE_URL: "https://${{ vars.ORIGA_APP_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}"
-            TRAILBASE_URL: "https://${{ vars.ORIGA_APP_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}"
+            ORIGA_APP_BASE_URL: "${{ vars.ORIGA_API_BASE_URL }}"
+            TRAILBASE_URL: "${{ vars.ORIGA_API_BASE_URL }}"
         steps:
             - name: Checkout repository
               uses: actions/checkout@v7
@@ -1276,10 +1276,10 @@ jobs:
         runs-on: ubuntu-24.04
         timeout-minutes: 60
         env:
-            ORIGA_CDN_BASE_URL: "https://${{ vars.ORIGA_CDN_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}"
+            ORIGA_CDN_BASE_URL: "${{ vars.ORIGA_CDN_BASE_URL }}"
             ORIGA_LANDING_BASE_URL: "https://${{ vars.ORIGA_BASE_URI }}"
-            ORIGA_APP_BASE_URL: "https://${{ vars.ORIGA_APP_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}"
-            TRAILBASE_URL: "https://${{ vars.ORIGA_APP_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}"
+            ORIGA_APP_BASE_URL: "${{ vars.ORIGA_API_BASE_URL }}"
+            TRAILBASE_URL: "${{ vars.ORIGA_API_BASE_URL }}"
         steps:
             - name: Checkout repository
               uses: actions/checkout@v7
@@ -1383,7 +1383,7 @@ jobs:
             # origa_landing/build.rs panics without the app URL and stamps
             # the landing URL into the binary (env! in the tests).
             ORIGA_LANDING_BASE_URL: "https://${{ vars.ORIGA_BASE_URI }}"
-            ORIGA_APP_BASE_URL: "https://${{ vars.ORIGA_APP_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}"
+            ORIGA_APP_BASE_URL: "${{ vars.ORIGA_API_BASE_URL }}"
             # origa_landing embeds ~120 markdown files (include_str! in the
             # blog and docs registries), so its debug-info string table
             # grows past what rust-lld — the default linker on stable
@@ -1500,7 +1500,9 @@ jobs:
             # page (rc27/rc31/rc33, PR #876 x4 flakes).
             ORIGA_CDN_BASE_URL: http://localhost:8080
             # Same hermeticity rule for TrailBase: without this value
-            # build.rs bakes https://app.origa.uwuwu.net (ADR-020) and the
+            # build.rs bakes the production API host, https://app.origa.uwuwu.net
+            # (ADR-020; the app host stays on uwuwu.net after the origa.jp
+            # move, origa#3235), and the
             # quick-add click test's real save_sync pushes to production on
             # every PR. The loopback address has no listener in this job,
             # which also pins the click test's Err branch (ADR-020 incident
@@ -2623,7 +2625,7 @@ jobs:
                   cache-from: type=registry,ref=ghcr.io/yurvon-screamo/origa:landing-buildcache
                   build-args: |
                       ORIGA_LANDING_BASE_URL=https://${{ vars.ORIGA_BASE_URI }}
-                      ORIGA_APP_BASE_URL=https://${{ vars.ORIGA_APP_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}
+                      ORIGA_APP_BASE_URL=${{ vars.ORIGA_API_BASE_URL }}
 
     docker-build-ui:
         name: Docker Build (ui)
@@ -2680,9 +2682,9 @@ jobs:
                       sccache_key_id=${{ secrets.SCCACHE_S3_ACCESS_KEY_ID }}
                       sccache_secret=${{ secrets.SCCACHE_S3_SECRET_KEY }}
                   build-args: |
-                      ORIGA_CDN_BASE_URL=https://${{ vars.ORIGA_CDN_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}
+                      ORIGA_CDN_BASE_URL=${{ vars.ORIGA_CDN_BASE_URL }}
                       ORIGA_CDN_REGION=${{ vars.ORIGA_CDN_REGION }}
-                      TRAILBASE_URL=https://${{ vars.ORIGA_APP_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}
+                      TRAILBASE_URL=${{ vars.ORIGA_API_BASE_URL }}
 
     check:
         name: CI Gate

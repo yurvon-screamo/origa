@@ -64,15 +64,15 @@ pub fn shell(_options: LeptosOptions) -> impl IntoView {
                 // `data-performance`/`data-errors` enable Core Web Vitals
                 // and browser JS error collection (disclosed on /privacy).
                 // `data-domains` restricts tracking to the production hosts,
-                // `origa.uwuwu.net` and its mirror `origa.jp` (local dev is
-                // not tracked); `data-do-not-track` respects the browser DNT
+                // `origa.jp` and its soft fallback `origa.uwuwu.net` (local
+                // dev is not tracked); `data-do-not-track` respects the browser DNT
                 // setting.
                 <script
                     defer
                     src="https://umami.origa.uwuwu.net/script.js"
                     data-website-id="57c7d57f-3bd9-48cf-b9ee-ea02c95d967a"
                     data-host-url="https://umami.origa.uwuwu.net"
-                    data-domains="origa.uwuwu.net,origa.jp"
+                    data-domains="origa.jp,origa.uwuwu.net"
                     data-performance="true"
                     data-errors="true"
                     data-do-not-track="true"
