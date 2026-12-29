@@ -12,6 +12,7 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tracing::debug;
 
@@ -41,13 +42,21 @@ const REFRESH_ATTEMPT_LIMIT: usize = 3;
 /// the winner's session.
 pub(crate) struct RefreshGate {
     in_progress: AtomicBool,
+    /// Failure of the flight that finished last: the waiters of that flight
+    /// answer with it instead of each starting a POST of their own.
+    last_failure: Mutex<Option<AuthError>>,
 }
 
 impl RefreshGate {
     pub(crate) const fn new() -> Self {
         Self {
             in_progress: AtomicBool::new(false),
+            last_failure: Mutex::new(None),
         }
+    }
+
+    fn last_failure(&self) -> Option<AuthError> {
+        self.last_failure.lock().unwrap().clone()
     }
 
     fn is_in_progress(&self) -> bool {
@@ -61,18 +70,28 @@ impl RefreshGate {
             .is_ok()
     }
 
-    fn release(&self) {
+    /// Ends the flight and records its outcome for the callers that are
+    /// waiting on it.
+    fn release(&self, result: &Result<TrailBaseSession, AuthError>) {
+        *self.last_failure.lock().unwrap() = result.as_ref().err().cloned();
         self.in_progress.store(false, Ordering::SeqCst);
     }
 
     /// Polls until the in-flight refresh completes (or the deadline
-    /// passes). The poll delay is cooperative on native builds — a
-    /// blocking sleep would deadlock the single-threaded test executor.
+    /// passes). A caller that waited out a failed flight answers with that
+    /// flight's error: a network failure of the winner is the answer for
+    /// every waiter, not a reason to run one more POST per waiter (each
+    /// hangs for the platform's connect budget while the other waiters
+    /// run into the coordination timeout). The poll delay is cooperative
+    /// on native builds — a blocking sleep would deadlock the
+    /// single-threaded test executor.
     async fn wait_until_idle(&self, timeout_ms: u32) -> Result<(), AuthError> {
         let start = current_timestamp();
         let timeout_secs = timeout_ms as u64 / 1000;
+        let mut waited = false;
 
         while self.is_in_progress() {
+            waited = true;
             let elapsed = current_timestamp().saturating_sub(start);
             if elapsed >= timeout_secs {
                 tracing::error!(
@@ -86,6 +105,12 @@ impl RefreshGate {
 
             debug!("Waiting for refresh completion, elapsed: {}s", elapsed);
             gate_sleep(REFRESH_RETRY_DELAY_MS).await;
+        }
+
+        if waited {
+            if let Some(error) = self.last_failure() {
+                return Err(error);
+            }
         }
         Ok(())
     }
@@ -163,7 +188,7 @@ where
         if gate.try_acquire() {
             let token = session.refresh_token.clone();
             let result = refresh(token).await;
-            gate.release();
+            gate.release(&result);
             return result;
         }
         // Lost the acquire race — loop, wait for the winner, adopt.
@@ -508,6 +533,87 @@ mod tests {
                 "{status} must be an API error carrying the status, got: {error}"
             ),
         }
+    }
+
+    /// The waiters of a failed refresh answer with its error: a network
+    /// failure of the winner is not a reason for every waiter to start a
+    /// POST of its own (Sentry RUST-1S, origa#3335).
+    #[test]
+    fn waiters_answer_with_the_winners_failure() {
+        let gate = RefreshGate::new();
+        let sessions = Arc::new(Mutex::new(stale_session()));
+        let refreshes_started = Arc::new(Mutex::new(0usize));
+
+        let results = futures::executor::block_on(async {
+            let mut callers = Vec::new();
+            for _ in 0..3 {
+                let read_sessions = Arc::clone(&sessions);
+                let started = Arc::clone(&refreshes_started);
+                callers.push(refresh_under_single_flight(
+                    &gate,
+                    move || Some(read_sessions.lock().unwrap().clone()),
+                    move |_| {
+                        let started = Arc::clone(&started);
+                        Box::pin(async move {
+                            *started.lock().unwrap() += 1;
+                            yield_once().await;
+                            Err(AuthError::NetworkError("offline".to_string()))
+                        })
+                    },
+                ));
+            }
+            futures::future::join_all(callers).await
+        });
+
+        for result in results {
+            assert!(
+                matches!(result, Err(AuthError::NetworkError(ref m)) if m == "offline"),
+                "every waiter must answer with the winner's failure, got: {result:?}"
+            );
+        }
+        assert_eq!(*refreshes_started.lock().unwrap(), 1);
+    }
+
+    /// A failed flight does not poison the gate: a caller arriving after it
+    /// ran its own refresh.
+    #[test]
+    fn caller_after_a_failed_flight_refreshes_again() {
+        let gate = RefreshGate::new();
+        let sessions = Arc::new(Mutex::new(stale_session()));
+        let refreshes_started = Arc::new(Mutex::new(0usize));
+        let started = Arc::clone(&refreshes_started);
+        let read_sessions = Arc::clone(&sessions);
+
+        futures::executor::block_on(refresh_under_single_flight(
+            &gate,
+            move || Some(read_sessions.lock().unwrap().clone()),
+            move |_| {
+                let started = Arc::clone(&started);
+                Box::pin(async move {
+                    *started.lock().unwrap() += 1;
+                    Err(AuthError::NetworkError("offline".to_string()))
+                })
+            },
+        ))
+        .expect_err("the first flight fails");
+
+        let read_sessions = Arc::clone(&sessions);
+        let started = Arc::clone(&refreshes_started);
+        let session = futures::executor::block_on(refresh_under_single_flight(
+            &gate,
+            move || Some(read_sessions.lock().unwrap().clone()),
+            move |_| {
+                let started = Arc::clone(&started);
+                Box::pin(async move {
+                    *started.lock().unwrap() += 1;
+                    Ok(fresh_session())
+                })
+            },
+        ))
+        .expect("a later caller is not answerable for the failed flight");
+
+        assert_eq!(session.refresh_token, "fresh-token");
+        assert_eq!(*refreshes_started.lock().unwrap(), 2);
     }
 
     /// A caller arriving while the gate is idle and the session already
