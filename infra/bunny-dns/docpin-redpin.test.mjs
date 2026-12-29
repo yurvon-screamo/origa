@@ -145,11 +145,7 @@ describe("doc-contract pins stay effective (red-pin gate)", () => {
   });
 
   it("a script guard missing the origa.jp CDN name fails the attached-names pin", () => {
-    mutate(
-      "handleQuery.js",
-      '    hostname !== "s3.origa.jp" &&\n',
-      '',
-    );
+    mutate("handleQuery.js", '    hostname !== "s3.origa.jp" &&\n', "");
     assertRed();
   });
 
