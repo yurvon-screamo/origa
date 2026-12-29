@@ -10,9 +10,12 @@ mod secure_kv_ios;
 // (see the ADR-036 addendum). Plain std::fs helpers — no AppHandle — so
 // the module stays unit-testable.
 mod install_id;
-// Android JNI context ownership: since Tauri 2.11 (tao 0.35) nothing
-// publishes the JavaVM/Application into `ndk-context`, so this module owns
-// the invariant (JNI_OnLoad capture + publication). See ADR-063.
+// Android JNI context ownership: this module captures the JavaVM in
+// `JNI_OnLoad` and guards the `ndk-context` publication. Under tao >= 0.37
+// the tao glue publishes in `ndk_glue::onCreate`; `ensure_initialized()`
+// (called first in `run()`) is the fallback for glue that does not publish.
+// Nothing may publish at library load: a second publication aborts. See
+// ADR-063 and the module header.
 #[cfg(target_os = "android")]
 mod android_context;
 // device-ai native file-based speech recognition. macOS-only — the device-ai
@@ -152,10 +155,12 @@ pub fn run() {
     // transport) must be initialized with a JNI context before any TLS
     // handshake. Without this, the first HTTPS request panics with
     // "Expect rustls-platform-verifier to be initialized" and aborts the
-    // process. The JavaVM/Application are published into `ndk-context` by
-    // `JNI_OnLoad` at library load (see `android_context`, ADR-063) — this
-    // call is defense-in-depth for paths where publication has not happened
-    // yet, and the verifier init below reads from that publication.
+    // process. Under tao >= 0.37 the JavaVM/Application are published into
+    // `ndk-context` by the tao glue in `ndk_glue::onCreate`; `JNI_OnLoad`
+    // only captures the JavaVM (see `android_context`, ADR-063). This call
+    // is the fallback for glue that does not publish: it publishes only
+    // when a probe shows nobody has, and the verifier init below reads from
+    // that publication.
     #[cfg(target_os = "android")]
     android_context::ensure_initialized();
 
