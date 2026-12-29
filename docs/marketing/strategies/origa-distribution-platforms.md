@@ -261,7 +261,7 @@ Origa — приложение для изучения японского (deskt
 native UI на RU/VI/KO (большинство JP-apps EN-only), локальный OCR (NDLOCR)
 + STT (Whisper), FSRS-6, 200K+ нативных фраз с аудио.
 
-- Landing: https://origa.uwuwu.net
+- Landing: https://origa.jp
 - Repo: https://github.com/yurvon-screamo/origa (BSL 1.1)
 - Free for personal use
 

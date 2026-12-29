@@ -4,7 +4,8 @@
 # Runs every 15 minutes from cron (runbook «Uptime Monitoring Runbook
 # (ADR-074)» in the project wiki):
 #   * DNS assertions against pinned resolvers (RU pair + world),
-#   * the pinned-IP HTTP probe of the RF branch of s3.origa.uwuwu.net,
+#   * the pinned-IP HTTP probe of the RF branch of both CDN names
+#     (s3.origa.jp since origa#3235, s3.origa.uwuwu.net as the fallback),
 #   * the TSPU reachability probe of the Railway-served hosts from RF,
 #   * the openssl expiry probe of the umami certificate (no HTTP pings),
 #   * the edge-script drift probe (Bunny script 91629 metadata pair),
@@ -52,12 +53,18 @@ readonly APP_HOST="app.origa.uwuwu.net"
 readonly UMAMI_HOST="umami.origa.uwuwu.net"
 readonly CONTENT_HOST="content.origa.uwuwu.net"
 readonly S3_HOST="s3.origa.uwuwu.net"
+# Main landing and CDN names since origa#3235; the .net names above stay
+# asserted as long as they serve as the soft fallback.
+readonly ORIGA_JP_HOST="origa.jp"
+readonly S3_JP_HOST="s3.origa.jp"
+readonly S3_HOSTS=("$S3_JP_HOST" "$S3_HOST")
 
 readonly ORIGA_CNAME="c2qj368z.up.railway.app."
 readonly APP_CNAME="9fmm6y4e.up.railway.app."
 readonly UMAMI_CNAME="07wyrdxw.up.railway.app."
 readonly CONTENT_CNAME="origa.t3.tigrisbucket.io."
 readonly S3_WORLD_CNAME="d3gbi3wo8j4c2w.cloudfront.net."
+readonly ORIGA_JP_CNAME="xynjyzc3.up.railway.app."
 
 log() { printf '%s %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*"; }
 
@@ -127,9 +134,8 @@ cname_matches() {
 }
 
 s3_ru_is_vm_ip() {
-	local resolver="$1"
-	local answer
-	answer=$(dig +short "$S3_HOST" "@$resolver" A 2>/dev/null | head -n1 || true)
+	local resolver="$1" host="$2" answer
+	answer=$(dig +short "$host" "@$resolver" A 2>/dev/null | head -n1 || true)
 	[[ $answer == "$RF_IP" ]]
 }
 
@@ -140,12 +146,15 @@ check_dns_ru() {
 	local failures=0 detail="" resolver host expected
 
 	for resolver in "$RU_RESOLVER_PRIMARY" "$RU_RESOLVER_SECONDARY"; do
-		if ! s3_ru_is_vm_ip "$resolver"; then
-			failures=$((failures + 1))
-			detail+="s3@${resolver}!=RF-IP; "
-		fi
-		for host in "$ORIGA_HOST" "$APP_HOST" "$UMAMI_HOST" "$CONTENT_HOST"; do
+		for host in "${S3_HOSTS[@]}"; do
+			if ! s3_ru_is_vm_ip "$resolver" "$host"; then
+				failures=$((failures + 1))
+				detail+="${host}@${resolver}!=RF-IP; "
+			fi
+		done
+		for host in "$ORIGA_JP_HOST" "$ORIGA_HOST" "$APP_HOST" "$UMAMI_HOST" "$CONTENT_HOST"; do
 			case "$host" in
+			"$ORIGA_JP_HOST") expected="$ORIGA_JP_CNAME" ;;
 			"$ORIGA_HOST") expected="$ORIGA_CNAME" ;;
 			"$APP_HOST") expected="$APP_CNAME" ;;
 			"$UMAMI_HOST") expected="$UMAMI_CNAME" ;;
@@ -168,13 +177,16 @@ check_dns_ru() {
 check_dns_world() {
 	local failures=0 detail="" host expected
 
-	if ! cname_matches "$WORLD_RESOLVER" "$S3_HOST" "$S3_WORLD_CNAME"; then
-		failures=$((failures + 1))
-		detail+="s3@world!=${S3_WORLD_CNAME}; "
-	fi
+	for host in "${S3_HOSTS[@]}"; do
+		if ! cname_matches "$WORLD_RESOLVER" "$host" "$S3_WORLD_CNAME"; then
+			failures=$((failures + 1))
+			detail+="${host}@world!=${S3_WORLD_CNAME}; "
+		fi
+	done
 
-	for host in "$ORIGA_HOST" "$APP_HOST" "$UMAMI_HOST" "$CONTENT_HOST"; do
+	for host in "$ORIGA_JP_HOST" "$ORIGA_HOST" "$APP_HOST" "$UMAMI_HOST" "$CONTENT_HOST"; do
 		case "$host" in
+		"$ORIGA_JP_HOST") expected="$ORIGA_JP_CNAME" ;;
 		"$ORIGA_HOST") expected="$ORIGA_CNAME" ;;
 		"$APP_HOST") expected="$APP_CNAME" ;;
 		"$UMAMI_HOST") expected="$UMAMI_CNAME" ;;
@@ -217,26 +229,29 @@ check_ru_resolvers_alive() {
 # path never carries. The Tigris x-tigris-* headers are present on BOTH
 # branches (the Tigris origin sets them) — they do not discriminate.
 check_rf_branch() {
-	local headers
-	headers=$(curl -sS -D - -o /dev/null --max-time 20 \
-		--resolve "${S3_HOST}:443:${RF_IP}" \
-		"https://${S3_HOST}/manifest.json" 2>/dev/null) || headers=""
-	local http_code
-	http_code=$(head -n1 <<<"$headers" | awk '{print $2}')
-	http_code="${http_code:-000}"
+	# Every CDN name goes through the VM: one outcome, the first failure
+	# names the host it was seen on.
+	local host headers http_code
+	for host in "${S3_HOSTS[@]}"; do
+		headers=$(curl -sS -D - -o /dev/null --max-time 20 \
+			--resolve "${host}:443:${RF_IP}" \
+			"https://${host}/manifest.json" 2>/dev/null) || headers=""
+		http_code=$(head -n1 <<<"$headers" | awk '{print $2}')
+		http_code="${http_code:-000}"
 
-	if [[ $http_code != "200" ]]; then
-		record_outcome "rf-branch" fail "http_code=${http_code}"
-		return
-	fi
-	if ! grep -qi '^server: nginx/' <<<"$headers"; then
-		record_outcome "rf-branch" fail "no VM nginx header"
-		return
-	fi
-	if grep -qiE '^(via|x-cache|x-amz-cf-id):' <<<"$headers"; then
-		record_outcome "rf-branch" fail "CloudFront markers on the pinned IP"
-		return
-	fi
+		if [[ $http_code != "200" ]]; then
+			record_outcome "rf-branch" fail "${host} http_code=${http_code}"
+			return
+		fi
+		if ! grep -qi '^server: nginx/' <<<"$headers"; then
+			record_outcome "rf-branch" fail "${host} no VM nginx header"
+			return
+		fi
+		if grep -qiE '^(via|x-cache|x-amz-cf-id):' <<<"$headers"; then
+			record_outcome "rf-branch" fail "${host} CloudFront markers on the pinned IP"
+			return
+		fi
+	done
 	record_outcome "rf-branch" ok "200 from VM nginx"
 }
 
@@ -351,6 +366,7 @@ main() {
 	check_dns_world
 	check_ru_resolvers_alive
 	check_rf_branch
+	check_rf_railway "$ORIGA_JP_HOST"
 	check_rf_railway "$ORIGA_HOST"
 	check_rf_railway "$APP_HOST"
 	check_umami_certificate

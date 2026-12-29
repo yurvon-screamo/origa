@@ -12,7 +12,7 @@
 
 간격 반복 알고리즘(FSRS), 내장 OCR, 텍스트 및 음성 인식. OCR과 오디오 파일 전사는 기기에서 실행되고(macOS는 시스템 음성 인식 서비스 사용), 실시간 음성 인식은 macOS/iOS/Android에서 OS 서비스를, 그 외 플랫폼에서는 Whisper WASM을 사용합니다. 인터넷은 로그인, 콘텐츠 다운로드, 동기화에 필요합니다.
 
-**웹사이트:** <https://origa.uwuwu.net> · **웹 앱:** <https://app.origa.uwuwu.net>
+**웹사이트:** <https://origa.jp> · **웹 앱:** <https://app.origa.uwuwu.net>
 
 ![Origa 메인 대시보드](origa_landing/public/images/en.hero.png)
 
@@ -69,7 +69,7 @@
 
 ## 📥 다운로드
 
-Origa를 설치하는 가장 쉬운 방법은 [다운로드 페이지](https://origa.uwuwu.net/ko/download)입니다. 시스템에 맞는 빌드를 제안합니다.
+Origa를 설치하는 가장 쉬운 방법은 [다운로드 페이지](https://origa.jp/ko/download)입니다. 시스템에 맞는 빌드를 제안합니다.
 
 [![App Store에서 다운로드](origa_landing/public/badges/app-store-ko.svg)](https://apps.apple.com/app/origa-jlpt-learn-japanese/id6795012532)
 
@@ -94,7 +94,7 @@ pkgver=VERSION
 pkgrel=1
 pkgdesc="Origa desktop (local build from release rpm)"
 arch=('x86_64')
-url="https://origa.uwuwu.net"
+url="https://origa.jp"
 license=('LicenseRef-BSL-1.1')
 depends=('webkit2gtk-4.1' 'gtk3')
 provides=('origa')

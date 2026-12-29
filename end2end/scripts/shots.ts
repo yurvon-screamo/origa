@@ -80,7 +80,7 @@ const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 
 loadDotenv({ path: join(end2endRoot, ".env"), override: true, quiet: true });
 
-const CDN_HOST = "https://s3.origa.uwuwu.net";
+const CDN_HOST = "https://s3.origa.jp";
 const CDN_BUCKET = "origa";
 const CDN_ENDPOINT = "https://t3.storage.dev";
 const CDN_PROFILE = "origa-t3";

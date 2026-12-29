@@ -2,8 +2,8 @@ use crate::core::tauri;
 use crate::i18n::{t, use_i18n};
 use leptos::prelude::*;
 
-const PRIVACY_URL: &str = "https://origa.uwuwu.net/privacy";
-const TERMS_URL: &str = "https://origa.uwuwu.net/terms";
+const PRIVACY_URL: &str = "https://origa.jp/privacy";
+const TERMS_URL: &str = "https://origa.jp/terms";
 
 // Plain function returning AnyView (not `#[component]`) so the call site
 // inserts an already-erased view. The bin crate inherits the default

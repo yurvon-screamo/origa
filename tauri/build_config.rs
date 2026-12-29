@@ -26,7 +26,14 @@ mod defaults;
 pub(crate) use defaults::{DEFAULT_CDN, DEFAULT_TRAILBASE};
 
 /// Production landing URL. Used when `ORIGA_LANDING_BASE_URL` env var is unset.
-pub(crate) const DEFAULT_LANDING: &str = "https://origa.uwuwu.net";
+pub(crate) const DEFAULT_LANDING: &str = "https://origa.jp";
+
+/// The previous landing and CDN names (origa#3235): the main names moved to
+/// `origa.jp`, the old ones stay in the CSP as the soft fallback for the
+/// lifetime of the old domain (JP-3235-3). Opened links only, never fetched
+/// as a second CDN.
+pub(crate) const LEGACY_LANDING: &str = "https://origa.uwuwu.net";
+pub(crate) const LEGACY_CDN: &str = "https://s3.origa.uwuwu.net";
 
 /// Production Sentry ingest host. Used when `SENTRY_DSN` is unset OR when the
 /// DSN cannot be parsed. Pinned to the exact host (not a `*.sentry.io`
@@ -36,7 +43,8 @@ pub(crate) const DEFAULT_LANDING: &str = "https://origa.uwuwu.net";
 pub(crate) const DEFAULT_SENTRY_INGEST_HOST: &str = "o4511840951992320.ingest.us.sentry.io";
 
 /// Build the Content-Security-Policy directive by substituting env-controlled
-/// hosts into the static template. The CDN host is referenced from `font-src`
+/// hosts and the legacy production fallback names (origa#3235) into the
+/// static template. The CDN host is referenced from `font-src`
 /// because all fonts are self-hosted there (ADR-028). Other third-party hosts
 /// (huggingface, cdn.pyke.io for ort-rs WASM, signal.pyke.io for pyke SDK
 /// telemetry, OAuth providers) remain hardcoded — they are not
@@ -78,8 +86,9 @@ pub(crate) fn build_csp(
     trailbase: &str,
     sentry_ingest_host: &str,
 ) -> String {
+    let (legacy_cdn, legacy_landing) = (LEGACY_CDN, LEGACY_LANDING);
     format!(
-        "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://cdn.pyke.io https://js.sentry-cdn.com https://browser.sentry-cdn.com https://umami.origa.uwuwu.net; connect-src 'self' ipc: http://ipc.localhost data: {cdn} {landing} {trailbase} https://huggingface.co https://signal.pyke.io https://cdn.pyke.io https://cdn.jsdelivr.net https://browser.sentry-cdn.com https://{sentry_ingest_host} https://umami.origa.uwuwu.net; img-src 'self' data: blob: {cdn}; media-src 'self' blob: data: {cdn}; style-src 'self' 'unsafe-inline'; font-src 'self' {cdn}; form-action 'self' https://accounts.google.com https://oauth.yandex.ru; frame-ancestors 'none'; worker-src 'self' blob:; child-src 'self' blob:"
+        "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://cdn.pyke.io https://js.sentry-cdn.com https://browser.sentry-cdn.com https://umami.origa.uwuwu.net; connect-src 'self' ipc: http://ipc.localhost data: {cdn} {legacy_cdn} {landing} {legacy_landing} {trailbase} https://huggingface.co https://signal.pyke.io https://cdn.pyke.io https://cdn.jsdelivr.net https://browser.sentry-cdn.com https://{sentry_ingest_host} https://umami.origa.uwuwu.net; img-src 'self' data: blob: {cdn} {legacy_cdn}; media-src 'self' blob: data: {cdn} {legacy_cdn}; style-src 'self' 'unsafe-inline'; font-src 'self' {cdn} {legacy_cdn}; form-action 'self' https://accounts.google.com https://oauth.yandex.ru; frame-ancestors 'none'; worker-src 'self' blob:; child-src 'self' blob:"
     )
 }
 

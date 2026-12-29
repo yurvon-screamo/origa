@@ -488,7 +488,7 @@ fn identity_allowlist_predicates_match_reference_behaviour() {
         "50%",
         "1,000",
         "10:30",
-        "https://origa.uwuwu.net/docs",
+        "https://origa.jp/docs",
         "http://x",
         "user@example.com",
         "user+tag@mail.example.org",

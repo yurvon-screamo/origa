@@ -18,7 +18,7 @@ OCR и распознавание речи превращают встречен
 (на macOS — системный сервис распознавания); живое распознавание на macOS/iOS/Android — через
 сервис ОС, на остальных платформах локально. Интернет нужен для входа, загрузки контента и синхронизации.
 
-**Сайт:** <https://origa.uwuwu.net> · **Web-версия:** <https://app.origa.uwuwu.net>
+**Сайт:** <https://origa.jp> · **Web-версия:** <https://app.origa.uwuwu.net>
 
 ![Origa — главный экран](origa_landing/public/images/ru.hero.png)
 
@@ -75,7 +75,7 @@ OCR и распознавание речи превращают встречен
 
 ## 📥 Скачать
 
-Проще всего установить Origa со [страницы загрузки](https://origa.uwuwu.net/ru/download) — она предложит подходящую сборку для вашей системы.
+Проще всего установить Origa со [страницы загрузки](https://origa.jp/ru/download) — она предложит подходящую сборку для вашей системы.
 
 [![Скачать в App Store](origa_landing/public/badges/app-store-ru.svg)](https://apps.apple.com/app/origa-jlpt-learn-japanese/id6795012532)
 
@@ -100,7 +100,7 @@ pkgver=VERSION
 pkgrel=1
 pkgdesc="Origa desktop (local build from release rpm)"
 arch=('x86_64')
-url="https://origa.uwuwu.net"
+url="https://origa.jp"
 license=('LicenseRef-BSL-1.1')
 depends=('webkit2gtk-4.1' 'gtk3')
 provides=('origa')

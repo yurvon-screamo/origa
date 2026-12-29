@@ -39,7 +39,7 @@ function resolveServeMode(): ServeMode {
 }
 
 /** Production CDN endpoint — read-only, safe as a content source. */
-export const DEFAULT_PROD_CDN_URL = "https://s3.origa.uwuwu.net";
+export const DEFAULT_PROD_CDN_URL = "https://s3.origa.jp";
 
 /** Repository root — `end2end/` lives one level below it. */
 export const repoRoot = join(fileURLToPath(new URL("../..", import.meta.url)));

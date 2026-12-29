@@ -140,7 +140,7 @@ COPY end2end/cdn-manifest.txt ./end2end/cdn-manifest.txt
 # pipefail comes from the SHELL instruction above (bash); POSIX set lacks the
 # flag (hadolint SC3040).
 RUN set -eux; \
-    cdn_base="${ORIGA_CDN_BASE_URL:-https://s3.origa.uwuwu.net}"; \
+    cdn_base="${ORIGA_CDN_BASE_URL:-https://s3.origa.jp}"; \
     mkdir -p "${ORIGA_CDN_DIR}/fonts"; \
     sed -n '/# FONTS-START/,/# FONTS-END/p' end2end/cdn-manifest.txt \
       | grep '\.woff2$' \

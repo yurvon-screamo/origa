@@ -159,7 +159,7 @@ Cases: ADR-027 §B3, ADR-029.
 ## Development
 
 ```bash
-export ORIGA_CDN_BASE_URL="https://s3.origa.uwuwu.net"
+export ORIGA_CDN_BASE_URL="https://s3.origa.jp"
 export TRAILBASE_URL="http://127.0.0.1:4000"        # loopback only
 make serve-ui                                        # from the repo root
 ```

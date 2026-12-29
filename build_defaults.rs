@@ -25,4 +25,8 @@ pub(crate) const DEFAULT_TRAILBASE: &str = "https://app.origa.uwuwu.net";
 /// resolved against its own origin (`tauri.localhost`) instead of the CDN,
 /// causing resources to be served from the local bundle and wrapped in blob
 /// URLs by `CacheFirstCdnProvider`. See ADR-023.
-pub(crate) const DEFAULT_CDN: &str = "https://s3.origa.uwuwu.net";
+///
+/// `origa.jp` is the main CDN name since origa#3235; the previous name
+/// `s3.origa.uwuwu.net` keeps serving older releases (JP-3235-3). The app
+/// host stays on `uwuwu.net` by the owner's decision of 29.12.2026.
+pub(crate) const DEFAULT_CDN: &str = "https://s3.origa.jp";

@@ -18,6 +18,7 @@
 		{
 			"identifier": "opener:default",
 			"allow": [
+				{ "url": "https://origa.jp/*" },
 				{ "url": "https://origa.uwuwu.net/*" },
 				{ "url": "https://app.origa.uwuwu.net/*" }
 			]
