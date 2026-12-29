@@ -80,6 +80,14 @@ async fn legacy_host_redirects_the_root_and_crawl_files() {
     }
 }
 
+/// `Host` may carry the default port explicitly: same name, same redirect.
+#[tokio::test]
+async fn legacy_host_with_explicit_port_redirects() {
+    let (status, location, _) = send("origa.uwuwu.net:443", Method::GET, "/terms").await;
+    assert_eq!(status, StatusCode::MOVED_PERMANENTLY);
+    assert_eq!(location.as_deref(), Some("https://origa.jp/terms"));
+}
+
 #[tokio::test]
 async fn legacy_host_redirects_head_like_get() {
     let (status, location, _) = send(LEGACY, Method::HEAD, "/download").await;

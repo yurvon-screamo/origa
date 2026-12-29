@@ -27,6 +27,15 @@ const REDIRECT_CACHE: &str = "public, max-age=86400";
 /// Build the `Location` for the fallback redirect: the target keeps the path
 /// and the query of the request, only the host changes.
 pub(crate) fn legacy_redirect_location(host: &str, path_and_query: &str) -> Option<String> {
+    // A `Host` with an explicit port (`origa.uwuwu.net:443`) is the same
+    // name; anything else, subdomains included, is not redirected.
+    let host = host.rsplit_once(':').map_or(host, |(name, port)| {
+        if port.chars().all(|c| c.is_ascii_digit()) && !name.contains(':') {
+            name
+        } else {
+            host
+        }
+    });
     if host != LEGACY_LANDING_HOST {
         return None;
     }
@@ -103,6 +112,10 @@ mod tests {
 
     #[test]
     fn other_hosts_are_left_alone() {
+        assert_eq!(
+            legacy_redirect_location("origa.uwuwu.net:443", "/docs").as_deref(),
+            Some("https://origa.jp/docs")
+        );
         for host in ["origa.jp", "www.origa.uwuwu.net", "localhost:3000", ""] {
             assert_eq!(legacy_redirect_location(host, "/docs"), None, "{host}");
         }

@@ -86,3 +86,17 @@ fn every_read_env_var_declares_a_rerun_watch() {
         );
     }
 }
+
+/// The Docker image bakes its own default of the landing origin
+/// (`origa_landing/Dockerfile`, `ARG ORIGA_LANDING_BASE_URL`): it must agree
+/// with `DEFAULT_LANDING`, otherwise a build without the build argument
+/// ships another canonical host than a cargo build does.
+#[test]
+fn dockerfile_default_landing_matches_default_landing() {
+    let dockerfile = include_str!("../Dockerfile");
+    let expected = format!("ARG ORIGA_LANDING_BASE_URL={DEFAULT_LANDING}");
+    assert!(
+        dockerfile.contains(&expected),
+        "Dockerfile must default ORIGA_LANDING_BASE_URL to {DEFAULT_LANDING}"
+    );
+}
